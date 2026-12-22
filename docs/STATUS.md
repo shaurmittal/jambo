@@ -10,7 +10,7 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 
 ## Done
 
-- Dec 22, 2026: M1, design tokens and the app shell. The Jambo colors, type sizes and Inter are in place, the ten primitives exist, and the top bar, sidebar, calibration card, mobile drawer and six coming-soon pages work. Store and user names are typed in. Today and Schedule are stand-in pages.
+- Dec 22, 2026: M1, design tokens and the app shell. The Jambo colors, type sizes and Inter are in place, the ten primitives exist, and the top bar, sidebar, calibration card, mobile drawer and six coming-soon pages work. The sidebar has no count badges (Shaurya's decision, see `docs/DECISIONS.md`). Store and user names are typed in. Today and Schedule are stand-in pages.
 - Dec 22, 2026: M0, project setup. The Next.js app, tooling, local Supabase, README and CI workflow exist. The app is one placeholder page. No tables, no sign-in, no demo data yet.
 - Dec 22, 2026: project brief written (this folder's `CLAUDE.md` and `docs/`).
 
@@ -34,9 +34,8 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 - **M2:** `/` redirects to `/today` in `next.config.ts`. Check it still fits once `src/proxy.ts` sends signed-out users to `/login`.
 - **M4 and M6:** `/today` and `/schedule` are stand-in pages. The sidebar link is "current" only on an exact address match (`src/features/shell/nav-link.tsx`), so change that if a page gains sub-routes. A dynamic route without `generateStaticParams` needs `<Suspense>` around the two components that call `usePathname` (`NavLink`, `MobileDrawer`).
 - **M4 and M6:** after Undo is pressed in a toast with the keyboard, focus can land on the page body (this comes from sonner). Put focus back on something sensible where it matters. A toast shown while a dialog or sheet is open has not been tested.
-- **M5 and M6:** replace the typed-in sidebar counts in the placeholder file with real counts.
 - **Any milestone:** the ghost button's hover is faint on the cream page background, because `--surface-inset` is close to `--bg`. It is clear on cards and the top bar. A ghost button placed straight on the page needs another hover.
-- **Design doc:** the shell diagram in `docs/02-design-system.md` shows Purchasing (2). The Phase 1 spec says the demo count is 1, and the app shows 1.
+- **Later phase (notifications):** the sidebar has no count badges. Shaurya decided the mock-up's numbers are notification counts, so they wait until notifications exist.
 - **M2:** in `supabase/config.jsonc`, `auth.enable_signup` is still `true` (the spec wants existing users only) and `additional_redirect_urls` still has the default `https://127.0.0.1:3000`. New tables in `public` are reachable through the API as soon as they exist, so each table's RLS policies go in the same migration as the table. Delete `supabase/migrations/.gitkeep` when the first real migration is added.
 - **M7:** check that Vercel accepts the pinned Node in `package.json` (`devEngines.runtime`). It has not been tested there.
 

@@ -20,7 +20,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         }
       />
       <div className="flex flex-1">
-        <Sidebar badges={shell.badges} calibration={shell.calibration} />
+        <Sidebar calibration={shell.calibration} />
         {/* tabIndex lets the skip link move the keyboard here. The outline is
             off because this is a region to read, not a control. */}
         <main

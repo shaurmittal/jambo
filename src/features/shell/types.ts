@@ -1,12 +1,3 @@
-/** The sidebar items that can show a count at their right edge. */
-export type NavBadgeKey = "missedDemand" | "purchasing";
-
-export type NavBadge = {
-  count: number;
-  /** True paints the badge mustard. False keeps it neutral. */
-  needsAttention: boolean;
-};
-
 export type ShellStore = {
   name: string;
   label: string;
@@ -28,5 +19,4 @@ export type ShellData = {
   store: ShellStore;
   user: ShellUser;
   calibration: Calibration;
-  badges: Record<NavBadgeKey, NavBadge>;
 };

@@ -1,12 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-/** The sidebar, top to bottom. `name` is what a screen reader says. */
+/** The sidebar, top to bottom. */
 const navLinks = [
   { name: "Today", href: "/today" },
   { name: "Ask Jambo", href: "/ask" },
   { name: "Stock and sizes", href: "/stock" },
-  { name: "Missed demand 9 missed requests", href: "/missed-demand" },
-  { name: "Purchasing 1 pending reorder", href: "/purchasing" },
+  { name: "Missed demand", href: "/missed-demand" },
+  { name: "Purchasing", href: "/purchasing" },
   { name: "Profit and loss", href: "/profit-and-loss" },
   { name: "Suppliers", href: "/suppliers" },
   { name: "Schedule", href: "/schedule" },

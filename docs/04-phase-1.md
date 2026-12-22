@@ -188,7 +188,7 @@ Desktop: four KPI cards in a row, three recommendation cards in a row, two panel
 
 ### Shell data
 
-The shell reads real data too. The store name, label and user come from the database. The calibration card shows the day number from `calibration_started_on` and hides after day 7. Sidebar badges are counts from data, never typed in: Missed demand shows yesterday's request count (9 in the demo), and Purchasing shows the number of pending reorder recommendations (1 in the demo, where the mock-up shows 2). The "Demo data" chip shows whenever `stores.is_demo` is true.
+The shell reads real data too. The store name, label and user come from the database. The calibration card shows the day number from `calibration_started_on` and hides after day 7. The sidebar shows no count badges in this phase. The numbers beside Missed demand and Purchasing in the mock-up are notification counts (things the owner has not seen yet), and Jambo has no notifications yet. The "Demo data" chip shows whenever `stores.is_demo` is true.
 
 ### Header
 
