@@ -46,3 +46,54 @@ export async function signIn(who: keyof typeof demoAccounts) {
 }
 
 export type Person = Awaited<ReturnType<typeof signIn>>;
+
+/** The tables of the schedule migration. */
+export const scheduleTables = [
+  "employees",
+  "employee_pay",
+  "employee_availability",
+  "time_off",
+  "shifts",
+  "schedule_weeks",
+  "demand_forecast_hourly",
+] as const;
+
+/**
+ * Every schedule row this person can read, with no filter at all, in a fixed
+ * order. The API gives at most 1000 rows per request, and the busiest demo
+ * table has 737.
+ */
+export async function scheduleSeenBy({ db }: Person) {
+  const [employees, pay, availability, timeOff, shifts, weeks, forecast] =
+    await Promise.all([
+      db.from("employees").select().order("id"),
+      db.from("employee_pay").select().order("id"),
+      db.from("employee_availability").select().order("id"),
+      db.from("time_off").select().order("id"),
+      db.from("shifts").select().order("id"),
+      db.from("schedule_weeks").select().order("id"),
+      db.from("demand_forecast_hourly").select().order("id"),
+    ]);
+  for (const { error } of [
+    employees,
+    pay,
+    availability,
+    timeOff,
+    shifts,
+    weeks,
+    forecast,
+  ]) {
+    if (error) throw error;
+  }
+  return {
+    employees: employees.data ?? [],
+    employee_pay: pay.data ?? [],
+    employee_availability: availability.data ?? [],
+    time_off: timeOff.data ?? [],
+    shifts: shifts.data ?? [],
+    schedule_weeks: weeks.data ?? [],
+    demand_forecast_hourly: forecast.data ?? [],
+  };
+}
+
+export type SeenSchedule = Awaited<ReturnType<typeof scheduleSeenBy>>;
