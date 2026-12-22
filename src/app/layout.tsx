@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
 // No "weight" option: Inter then loads as a variable font, so every weight
@@ -10,15 +11,20 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Jambo",
+  // A page that sets the title "Today" shows as "Today · Jambo" in the tab.
+  title: { default: "Jambo", template: "%s · Jambo" },
   description:
     "The unofficial manager for independent shoe and apparel stores.",
+  icons: { icon: { url: "/brand/jambo-bear.svg", type: "image/svg+xml" } },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${inter.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        {children}
+        <Toaster />
+      </body>
     </html>
   );
 }

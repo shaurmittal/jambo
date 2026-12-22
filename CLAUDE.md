@@ -44,10 +44,11 @@ What Milestone 0 actually installed (reasons are in `docs/DECISIONS.md`):
 
 - **Node 26 is pinned in `package.json`** (`devEngines.runtime`) and pnpm downloads it, so every `pnpm` command runs on it whatever Node the machine has. Inside this repo use `pnpm exec` and `pnpm dlx`, never `npm` or `npx`: those fail with `EBADDEVENGINES` on any other Node version. Bare `node` is the machine's Node, so use `pnpm exec node`.
 - **TypeScript is pinned at 6.0.x.** The lint tooling does not support 7 yet. Do not upgrade it without checking `typescript-eslint`'s supported range.
-- **shadcn/ui is on Base UI primitives** (style `base-nova`), not Radix. `cn` in `src/lib/utils.ts` comes from shadcn's `cn` package.
+- **shadcn/ui is on Base UI primitives** (style `base-nova`), not Radix.
 - **Tailwind runs through `@tailwindcss/turbopack`** in `next.config.ts`. There is no PostCSS config.
 - **Cache Components is on** (`cacheComponents: true`). Anything read per request (cookies, auth, the database) must sit inside `<Suspense>` or the build fails. Read the Next.js docs on it before writing the first page that reads data.
 - **Vitest runs in the `node` environment by default.** A component test opts in by starting the file with `// @vitest-environment jsdom`.
+- **`cn` comes from `@/lib/utils`, configured with the Jambo class names** (since M1). Never import it from `"cn"`. The details are in `.claude/rules/frontend.md`.
 - **The Supabase CLI is a dev dependency** (run it as `pnpm exec supabase`). Its config is `supabase/config.jsonc`.
 
 ## Commands
@@ -79,7 +80,7 @@ CLAUDE.md
 docs/                  specs, roadmap, status, decisions, design references
 src/app/               routes: (marketing), (auth), (app)/today, (app)/schedule, ...
 src/features/          one folder per feature: today, schedule, recommendations, shell
-src/components/ui/     shadcn/ui primitives, restyled
+src/components/ui/     shadcn/ui primitives, restyled (see them all at /dev/components while pnpm dev runs)
 src/lib/domain/        pure business logic with unit tests (labor cost, coverage, shift rules)
 src/lib/supabase/      client.ts, server.ts, proxy.ts, database.types.ts
 supabase/              migrations/, config.jsonc

@@ -2,7 +2,7 @@
 
 Jambo is the "unofficial manager" for independent shoe and apparel stores in the US and Canada. It is designed to connect to the store's point of sale, remember every item, size and sale, capture what customers asked for and couldn't buy, and give the owner a short list of decisions each morning, with reasons for and against. Nothing happens until the owner approves.
 
-**Where the project is today:** project setup only. The app has one placeholder page. There are no database tables, no sign-in and no demo data yet. `docs/STATUS.md` has the latest progress.
+**Where the project is today:** the app shell (top bar, sidebar, mobile menu) and the design system are built. Today and Schedule are stand-in pages, and every other sidebar link opens a "Coming soon" page. The store and user names are typed in. There are no database tables, no sign-in and no demo data yet. While `pnpm dev` is running, `/dev/components` shows every button, chip and card. `docs/STATUS.md` has the latest progress.
 
 ## What you need first
 
