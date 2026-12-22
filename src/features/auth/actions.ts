@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient as createPlainClient } from "@supabase/supabase-js";
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { demoAccounts, DEMO_PASSWORD } from "@/lib/demo/accounts";
 import { supabaseEnv } from "@/lib/supabase/env";
@@ -108,5 +109,9 @@ export async function signInAsDemoOwner(): Promise<DemoSignInFailure> {
 export async function signOut(): Promise<void> {
   const supabase = await createClient();
   await supabase.auth.signOut({ scope: "local" });
+  // The browser keeps recent pages in memory for the Back button. Forget them,
+  // so nobody can press Back into this person's store. Removing the cookies
+  // does that too, but there are none left if the session had already ended.
+  refresh();
   redirect(LOGIN_PATH);
 }

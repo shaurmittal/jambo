@@ -15,18 +15,22 @@ type PageRequest = {
  *
  * Every page needs a signed-in person unless it is listed in `isPublicPath`,
  * so a new page is private without anyone having to remember.
+ *
+ * This only guards opening pages (GET and HEAD). A form goes to its Server
+ * Action even when the session has ended, because the browser is waiting for
+ * that action's answer and breaks on a redirect to another page. So every
+ * Server Action has to check for itself who is asking.
  */
 export function redirectFor({
   pathname,
   method,
   isSignedIn,
 }: PageRequest): string | null {
-  if (!isSignedIn) return isPublicPath(pathname) ? null : LOGIN_PATH;
-
-  // Only when opening the page. A form sent from a login page that was still
-  // open in another tab must reach its Server Action to get an answer.
   const isOpeningPage = method === "GET" || method === "HEAD";
-  return pathname === LOGIN_PATH && isOpeningPage ? SIGNED_IN_HOME : null;
+  if (!isOpeningPage) return null;
+
+  if (!isSignedIn) return isPublicPath(pathname) ? null : LOGIN_PATH;
+  return pathname === LOGIN_PATH ? SIGNED_IN_HOME : null;
 }
 
 function isPublicPath(pathname: string): boolean {

@@ -14,8 +14,12 @@ describe("signed out", () => {
     },
   );
 
-  test("sending a form to a private page also goes to the login page", () => {
-    expect(signedOut("/today", "POST")).toBe("/login");
+  test("a HEAD request for a private page goes there too", () => {
+    expect(signedOut("/today", "HEAD")).toBe("/login");
+  });
+
+  test("a form sent from a page left open still reaches its Server Action", () => {
+    expect(signedOut("/today", "POST")).toBeNull();
   });
 
   test.each(["/login", "/auth/confirm", "/dev/components"])(

@@ -11,6 +11,7 @@ import {
 } from "./sections";
 import {
   DialogDemo,
+  DropdownMenuDemo,
   PopoverDemo,
   SegmentedControlDemo,
   SheetDemo,
@@ -54,12 +55,13 @@ export default function ComponentsPage() {
         <SegmentedControlDemo />
       </Section>
 
-      <Section title="Dialog, sheet and popover">
+      <Section title="Dialog, sheet, popover and menu">
         <Row>
           <DialogDemo />
           <SheetDemo side="right" />
           <SheetDemo side="left" />
           <PopoverDemo />
+          <DropdownMenuDemo />
         </Row>
       </Section>
 

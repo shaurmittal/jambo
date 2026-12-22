@@ -1,5 +1,6 @@
 "use client";
 
+import { CopyIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,15 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Popover,
   PopoverContent,
@@ -118,6 +128,31 @@ export function PopoverDemo() {
         </Button>
       </PopoverContent>
     </Popover>
+  );
+}
+
+export function DropdownMenuDemo() {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="secondary" />}>
+        Open menu
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Sam, Saturday 12 to 4 PM</DropdownMenuLabel>
+          <DropdownMenuItem onClick={() => toast("Shift copied.")}>
+            <CopyIcon />
+            Copy shift
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled>Move shift, disabled</DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => toast("Shift deleted.")}>
+          <Trash2Icon />
+          Delete shift
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

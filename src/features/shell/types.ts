@@ -1,22 +1,26 @@
-export type ShellStore = {
-  name: string;
-  label: string;
-  isDemo: boolean;
-};
-
-export type ShellUser = {
-  name: string;
-  initials: string;
-};
-
 export type Calibration = {
   day: number;
   totalDays: number;
 };
 
-/** Everything the top bar and sidebar need to know. */
+export type ShellStore = {
+  name: string;
+  label: string;
+  isDemo: boolean;
+  /** `null` when calibration has not started. */
+  calibration: Calibration | null;
+};
+
+export type ShellUser = {
+  /** Their full name, or their email address if we do not know it. */
+  name: string;
+  email: string;
+  initials: string;
+};
+
+/** Everything the top bar, sidebar and drawer need to know. */
 export type ShellData = {
-  store: ShellStore;
   user: ShellUser;
-  calibration: Calibration;
+  /** `null` when the person is signed in but belongs to no store. */
+  store: ShellStore | null;
 };

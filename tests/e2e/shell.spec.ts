@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { openWith } from "./helpers";
 
 /** The sidebar, top to bottom. */
 const navLinks = [
@@ -56,7 +57,7 @@ test.describe("on a wide screen", () => {
     await expect(current).toHaveAttribute("href", "/schedule");
   });
 
-  test("the top bar shows the store, the demo label and the user", async ({
+  test("the top bar shows the store, the demo label and the user, from the database", async ({
     page,
   }) => {
     await page.goto("/today");
@@ -66,6 +67,10 @@ test.describe("on a wide screen", () => {
     await expect(topBar.getByText("Demo data")).toBeVisible();
     await expect(topBar.getByText("Maya Okonkwo")).toBeVisible();
     await expect(topBar.getByText("MO", { exact: true })).toBeVisible();
+    // The name and initials are one button.
+    await expect(
+      topBar.getByRole("button", { name: "Account menu, Maya Okonkwo" }),
+    ).toHaveText("Maya OkonkwoMO");
     await expect(
       topBar.getByRole("button", { name: "Open menu" }),
     ).toBeHidden();
@@ -91,13 +96,17 @@ test.describe("on a wide screen", () => {
     });
   }
 
-  test("Tab goes skip link, wordmark, then the sidebar in order", async ({
+  test("Tab goes skip link, wordmark, account menu, then the sidebar in order", async ({
     page,
   }) => {
     await page.goto("/today");
+    const accountButton = page.getByRole("button", { name: /^Account menu/ });
+    // It arrives a moment after the frame. Tabbing before then would skip it.
+    await expect(accountButton).toBeVisible();
     const stops = [
       page.getByRole("link", { name: "Skip to content" }),
       page.getByRole("banner").getByRole("link", { name: "jambo" }),
+      accountButton,
       ...navLinks.map(({ name }) =>
         mainNav(page).getByRole("link", { name, exact: true }),
       ),
@@ -127,14 +136,8 @@ test.describe("on a phone", () => {
     page.getByRole("button", { name: "Open menu" });
   const drawer = (page: Page) => page.getByRole("dialog", { name: "Menu" });
 
-  async function openDrawer(page: Page) {
-    // The button does nothing until React has started in the browser, so
-    // press it again if the first press came too early.
-    await expect(async () => {
-      if (!(await drawer(page).isVisible())) await menuButton(page).click();
-      await expect(drawer(page)).toBeVisible({ timeout: 1000 });
-    }).toPass();
-  }
+  const openDrawer = (page: Page) =>
+    openWith(() => menuButton(page).click(), drawer(page));
 
   test("the sidebar is replaced by a drawer with the same links", async ({
     page,
