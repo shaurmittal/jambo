@@ -23,16 +23,109 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            [_ in never]: never
+            "memberships": {
+                  Row: {
+                    "created_at": string,"id": string,"role": Database["public"]['Enums']["store_role"],"store_id": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"role": Database["public"]['Enums']["store_role"],"store_id": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"role"?: Database["public"]['Enums']["store_role"],"store_id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "memberships_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organizations": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"profiles": {
+                  Row: {
+                    "avatar_url": string | null,"created_at": string,"full_name": string | null,"id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "avatar_url"?: string | null,"created_at"?: string,"full_name"?: string | null,"id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "avatar_url"?: string | null,"created_at"?: string,"full_name"?: string | null,"id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"store_hours": {
+                  Row: {
+                    "closes_at": string | null,"created_at": string,"id": string,"is_closed": boolean,"opens_at": string | null,"store_id": string,"updated_at": string,"weekday": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "closes_at"?: string | null,"created_at"?: string,"id"?: string,"is_closed"?: boolean,"opens_at"?: string | null,"store_id": string,"updated_at"?: string,"weekday": number
+                  }
+                  Update: {
+                    "closes_at"?: string | null,"created_at"?: string,"id"?: string,"is_closed"?: boolean,"opens_at"?: string | null,"store_id"?: string,"updated_at"?: string,"weekday"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "store_hours_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"stores": {
+                  Row: {
+                    "calibration_started_on": string | null,"created_at": string,"currency": string,"gross_margin_target_pct": number,"id": string,"is_demo": boolean,"label": string,"labor_target_pct": number,"latitude": number | null,"longitude": number | null,"min_rest_hours": number,"min_staff_on_floor": number,"name": string,"organization_id": string,"overtime_weekly_hours": number,"timezone": string,"transactions_per_staff_hour": number,"updated_at": string,"week_starts_on": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "calibration_started_on"?: string | null,"created_at"?: string,"currency"?: string,"gross_margin_target_pct": number,"id"?: string,"is_demo"?: boolean,"label": string,"labor_target_pct": number,"latitude"?: number | null,"longitude"?: number | null,"min_rest_hours"?: number,"min_staff_on_floor"?: number,"name": string,"organization_id": string,"overtime_weekly_hours"?: number,"timezone": string,"transactions_per_staff_hour": number,"updated_at"?: string,"week_starts_on"?: number
+                  }
+                  Update: {
+                    "calibration_started_on"?: string | null,"created_at"?: string,"currency"?: string,"gross_margin_target_pct"?: number,"id"?: string,"is_demo"?: boolean,"label"?: string,"labor_target_pct"?: number,"latitude"?: number | null,"longitude"?: number | null,"min_rest_hours"?: number,"min_staff_on_floor"?: number,"name"?: string,"organization_id"?: string,"overtime_weekly_hours"?: number,"timezone"?: string,"transactions_per_staff_hour"?: number,"updated_at"?: string,"week_starts_on"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "stores_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
-            [_ in never]: never
+            "has_store_role":
+{ Args: { "allowed_roles": (Database["public"]['Enums']["store_role"])[],"target_store": string }; Returns: boolean
+                           },
+"is_store_member":
+{ Args: { "target_store": string }; Returns: boolean
+                           }
           }
           Enums: {
-            [_ in never]: never
+            "store_role": "owner"|"manager"|"staff"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -152,7 +245,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            
+            "store_role": ["owner", "manager", "staff"]
           }
         }
 } as const
