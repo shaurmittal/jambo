@@ -22,8 +22,6 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 
 ## Waiting on the founders
 
-- **Try signing in.** Run `pnpm db:start`, `pnpm db:reset` and `pnpm dev`, open http://localhost:3000, and follow "Signing in locally" in the README. Say if any wording on the sign-in page or in the email should change.
-- **Push to GitHub.** The commits are local only. Create the empty private `jambo` repository, then run `git remote add origin <address>` and `git push -u origin main`. The CI workflow has never run, so check the Actions tab after the first push.
 - **Optional: install Node 26 on your Mac.** The project already uses its own Node 26 through pnpm, so nothing is blocked. Installing it only makes `npm` and `npx` work inside the folder too.
 - Final bear logo and mascot art (a placeholder SVG is in `public/brand/`).
 - The open questions at the end of `docs/04-phase-1.md`.
@@ -55,7 +53,9 @@ _Add one entry per session: date, what changed, what was verified, what is next.
 
 **Verified on this Mac.** After `pnpm db:reset` from scratch and `pnpm db:types` (the types file did not change): `pnpm lint`, `pnpm typecheck`, `pnpm test` (151 tests), `pnpm format:check`, `pnpm test:db` (24 tests) and `pnpm test:e2e` (39 tests) pass, and `pnpm build` succeeds with every app page partially prerendered. A separate walkthrough in headless Chromium confirmed: signed-out `/today` lands on `/login`; the demo button opens Today showing Northside Shoes and Maya Okonkwo; a link read from the local inbox signs in; an unknown address gets the same message, no email and no access; Sign out works by mouse and keyboard at 1440px and 390px; Noor sees only Lakeshore and no calibration card. The seed refused a hosted address without making a network call. The calibration card was checked on day 7 (shown) and day 8 (hidden), and the no-store screen was checked by removing a membership, then restoring it with the seed. Screenshots of `/login` and the shell at 1440px and 390px were compared with the design system.
 
-**Not verified.** Safari, Firefox, a real phone and a real screen reader (everything ran in headless Chromium). A hosted Supabase project and real email (none exists yet). What the app shows when Supabase is stopped. The hourly email limit, which only has a unit test. The CI workflow has still not run on GitHub.
+**Not verified.** Safari, Firefox, a real phone and a real screen reader (everything ran in headless Chromium). A hosted Supabase project and real email (none exists yet). What the app shows when Supabase is stopped. The hourly email limit, which only has a unit test.
+
+**Pushed.** M1 and M2 are on GitHub (`shaurmittal/jambo`, private, branch `main`). The CI workflow passed there: lint, typecheck and the unit tests. `pnpm test:db` and the browser tests are not in CI until M4.
 
 **Next.** M3, in a fresh conversation.
 
