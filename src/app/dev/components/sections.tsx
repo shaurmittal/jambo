@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/card";
 import { CategoryTag } from "@/components/ui/category-tag";
 import { Chip } from "@/components/ui/chip";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Row, Section } from "./section";
 
 const buttonVariants = ["primary", "secondary", "ghost"] as const;
@@ -150,6 +152,39 @@ export function CardSection() {
             </Chip>
           </CardContent>
         </Card>
+      </div>
+    </Section>
+  );
+}
+
+export function InputSection() {
+  return (
+    <Section title="Label and input">
+      <div className="grid items-start gap-4 rounded-card border bg-surface p-5 md:grid-cols-3">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="demo-input">Store name</Label>
+          <Input id="demo-input" placeholder="Northside Shoes" />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="demo-input-invalid">Email, with an error</Label>
+          <Input
+            id="demo-input-invalid"
+            defaultValue="maya@"
+            aria-invalid
+            aria-describedby="demo-input-error"
+          />
+          <p id="demo-input-error" className="text-small text-danger">
+            Enter an email address like name@example.com.
+          </p>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="demo-input-disabled">Time zone, disabled</Label>
+          <Input
+            id="demo-input-disabled"
+            defaultValue="America/Toronto"
+            disabled
+          />
+        </div>
       </div>
     </Section>
   );

@@ -3,7 +3,12 @@ import { notFound } from "next/navigation";
 import { CategoryTag } from "@/components/ui/category-tag";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
-import { ButtonSection, CardSection, ChipSection } from "./sections";
+import {
+  ButtonSection,
+  CardSection,
+  ChipSection,
+  InputSection,
+} from "./sections";
 import {
   DialogDemo,
   PopoverDemo,
@@ -32,6 +37,7 @@ export default function ComponentsPage() {
       </header>
 
       <ButtonSection />
+      <InputSection />
       <ChipSection />
 
       <Section title="Category tag">
