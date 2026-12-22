@@ -42,15 +42,15 @@ All Phase 1 screens read from the database. The seed script builds this store. N
 | Priya Shah | Assistant manager | $21 | 40 | Available every day |
 | Diego Ramirez | Sales associate | $17 | 36 | Not Sundays |
 | Marcus Bell | Stock and sales | $17 | 32 | Afternoons and evenings |
-| Sam Carter | Sales associate, part-time | $18 | 24 | Available Saturdays 10 AM to 6 PM. Not scheduled this Saturday. 16 hours this week. |
+| Sam Carter | Sales associate, part-time | $18 | 24 | Available Saturdays 10 AM to 6 PM and weekday evenings from 4 PM. Not scheduled this Saturday. 16 hours this week (Monday to Thursday, 4 to 8 PM). |
 | Lena Novak | Sales associate, part-time | $16 | 20 | Not Saturdays |
 | Aisha Khan | Sales associate, part-time | $16 | 20 | Evenings and weekends |
 
 These people are fictional.
 
-**Dates are relative to the day the seed runs** ("seed day"), in the store's time zone, so the demo always looks current. Re-run `pnpm db:seed` to refresh it.
+**Dates are relative to the day the seed runs** ("seed day"), in the store's time zone, so the demo always looks current. Re-run `pnpm db:seed` to refresh it. "This Saturday" is the first Saturday on or after the seed day, and "this week" is the week that holds it. So when the seed runs on a Sunday, "this week" is the week starting the next day, and the Saturday shortage is never in the past. `demoWeeks()` in `src/lib/demo/schedule.ts` gives the dates.
 
-**Schedule data:** last week and this week are fully scheduled and posted. Next week is empty. This Saturday is scheduled as: Priya 10 AM to 6 PM, Diego 10 AM to 6 PM, Marcus 12 to 8 PM, Aisha 4 to 8 PM. That gives 2 people from 10 to 12, 3 from 12 to 4, 4 from 4 to 6 and 2 from 6 to 8.
+**Schedule data:** last week and this week are fully scheduled and posted (24 shifts each, the same pattern, set out in `src/lib/demo/schedule.ts`). Next week is empty. Pay rates are in `employee_pay`, which staff cannot read. This Saturday is scheduled as: Priya 10 AM to 6 PM, Diego 10 AM to 6 PM, Marcus 12 to 8 PM, Aisha 4 to 8 PM. That gives 2 people from 10 to 12, 3 from 12 to 4, 4 from 4 to 6 and 2 from 6 to 8.
 
 **Forecast data** (`demand_forecast_hourly`, source `seed`): eight weeks back and two weeks ahead, for every open hour. Weekdays total about 50 sales a day with a lunchtime and after-work bump. This Saturday is the important one:
 
@@ -428,9 +428,9 @@ Done when: signing in as Maya shows her store in the shell, and a second user ca
 
 ### M3. Schedule data and rules
 
-- Migrations: `employees`, `employee_availability`, `time_off`, `shifts` (with the exclusion constraint), `schedule_weeks`, `demand_forecast_hourly`.
+- Migrations: `employees`, `employee_pay`, `employee_availability`, `time_off`, `shifts` (with the exclusion constraint), `schedule_weeks`, `demand_forecast_hourly`.
 - `src/lib/time/` and `src/lib/domain/` for shifts, labor, coverage and warnings, each with tests written first.
-- Seed part 2: employees, availability, three weeks of shifts, the forecast.
+- Seed part 2: employees, pay, availability, two posted weeks of shifts with an empty week after them, the forecast.
 
 Done when: the unit tests cover every rule in "Business rules", including the daylight-saving cases.
 

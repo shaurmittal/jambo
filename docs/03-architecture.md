@@ -128,7 +128,7 @@ $$;
 ```
 
 - New tables also take all privileges away from the `anon` and `authenticated` roles and grant back only what their policies allow.
-- Typical policies: members can `select`. Owners and managers can `insert`, `update` and `delete` (checked with a second helper, `has_store_role(store_id, array['owner','manager'])`). Staff get read-only access to the schedule.
+- Typical policies: members can `select`. Owners and managers can `insert`, `update` and `delete` (checked with a second helper, `has_store_role(store_id, array['owner','manager'])`). Staff get read-only access to the schedule, and no access to pay (`employee_pay`).
 - The secret (service role) key bypasses RLS. It is used only by offline jobs and scripts (the seed script, later the night manager and connectors), never in a request from a browser.
 - Decision and activity logs are append-only: no update or delete policy exists.
 - Customer personal data (later: phone numbers for "text me when it's back") lives in its own table with tighter policies and never goes to ML training or to a language model.
@@ -151,13 +151,16 @@ Phase 1 creates the tables below. Later phases add the catalog, sales, stock and
 
 | Table | Key columns | Notes |
 | --- | --- | --- |
-| `employees` | `id`, `store_id`, `full_name`, `role_title`, `hourly_rate_cents`, `max_weekly_hours`, `color`, `is_active`, `user_id` (nullable) | An employee is not necessarily an app user. |
-| `employee_availability` | `employee_id`, `store_id`, `weekday`, `available_from`, `available_to` | Several rows per day allowed. No row means unavailable that day. |
+| `employees` | `id`, `store_id`, `full_name`, `role_title`, `max_weekly_hours`, `color` (a design-token name: `brand`, `mustard`, `lilac`, `success`), `is_active`, `user_id` (nullable) | An employee is not necessarily an app user. Never deleted, only switched off. Pay is not here, because staff can read this table. |
+| `employee_pay` | `employee_id`, `store_id`, `hourly_rate_cents` | One row per employee. Only owners and managers can read or write it. RLS hides rows, not columns, which is why pay has its own table. |
+| `employee_availability` | `employee_id`, `store_id`, `weekday`, `available_from`, `available_to` | Several rows per day allowed. No row means unavailable that day. All day is 00:00 to 24:00. |
 | `time_off` | `employee_id`, `store_id`, `starts_on`, `ends_on`, `reason` | Whole days. |
-| `shifts` | `id`, `store_id`, `employee_id` (nullable = open shift), `starts_at`, `ends_at`, `break_minutes`, `note`, `status` (`draft`, `published`), `source` (`manual`, `jambo`, `copied`), `recommendation_id` (nullable) | See constraints below. |
-| `schedule_weeks` | `store_id`, `week_start_date`, `published_at`, `published_by` | One row per store and week once it has been posted. |
+| `shifts` | `id`, `store_id`, `employee_id` (nullable = open shift), `starts_at`, `ends_at`, `break_minutes`, `note`, `status` (`draft`, `published`), `source` (`manual`, `jambo`, `copied`), `published_at` (nullable) | See constraints below. `published_at` is when the shift was last posted. `recommendation_id` (nullable) is added in M5, with the table it points at. |
+| `schedule_weeks` | `store_id`, `week_start_date`, `published_at`, `published_by`, `removed_since_published` | One row per store and week once it has been posted. "N unposted changes" is the week's draft shifts plus `removed_since_published` (posted shifts deleted since the last posting). |
 
-Shift constraints: `ends_at > starts_at`, length at most 16 hours, and no overlapping shifts for the same employee, enforced in the database:
+Every table that points at an employee uses both `employee_id` and `store_id`, so a row in one store cannot point at another store's employee (the database ignores RLS when it checks such a link).
+
+Shift constraints: `ends_at > starts_at`, length at most 16 hours, a break shorter than the shift, and no overlapping shifts for the same employee, enforced in the database:
 
 ```sql
 create extension if not exists btree_gist;
@@ -170,7 +173,7 @@ alter table shifts add constraint shifts_no_overlap
 
 | Table | Key columns | Notes |
 | --- | --- | --- |
-| `demand_forecast_hourly` | `store_id`, `hour_start`, `expected_transactions`, `expected_sales_cents`, `baseline_transactions`, `source` (`seed`, `rules`, `model`), `model_version` | In Phase 1 the seed fills this. Later the ML service writes it. The schedule page only ever reads this table. |
+| `demand_forecast_hourly` | `store_id`, `hour_start`, `expected_transactions`, `expected_sales_cents`, `baseline_transactions`, `source` (`seed`, `rules`, `model`), `model_version` | In Phase 1 the seed fills this. Later the ML service writes it. The schedule page only ever reads this table: nobody can write it through the API. `hour_start` need not be a whole UTC hour (Newfoundland is half an hour off). |
 | `daily_store_metrics` | `store_id`, `business_date`, `sales_cents`, `cogs_cents`, `transactions`, `units`, `missed_demand_cents`, `missed_demand_requests`, `labor_cost_cents` | In Phase 1 the seed fills this. Later it is computed from POS data. |
 | `cash_outlook` | `store_id`, `as_of_date`, `horizon_days`, `cash_after_bills_cents`, `daily_points` (jsonb) | Seeded in Phase 1. Replaced by real bills and balances in the money phase. |
 | `weather_daily` | `store_id`, `forecast_date`, `condition`, `temp_now_f`, `temp_high_f`, `temp_low_f`, `fetched_at` | A cache, so the page never waits on a weather API. |

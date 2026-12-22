@@ -5,11 +5,12 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 ## Now
 
 - **Phase:** 1 (web app: Today and Schedule)
-- **Milestone:** M2, database, auth and tenancy. Done. M3 (schedule data and rules) is next and not started.
+- **Milestone:** M3, schedule data and rules. Done. M4 (schedule page) is next and not started.
 - **ML track:** ML-0 not started.
 
 ## Done
 
+- Dec 22, 2026: M3, schedule data and rules. Seven schedule tables exist with Row Level Security, and pay is in its own table that staff cannot read. The time-zone helpers and the rules for hours, labor cost, coverage and shift warnings are tested pure functions. The seed builds two posted weeks of shifts and an hourly forecast around today's date, with one planned shortage: Saturday 12 to 4 PM, one person short. No page uses any of it yet: `/schedule` is still a stand-in.
 - Dec 22, 2026: M2, database, auth and tenancy. The first five tables exist with Row Level Security. Sign-in works by emailed link for existing users only, with a development-only "Sign in as demo owner" button. The seed builds two demo stores and three people. The shell shows the signed-in person and their store from the database, and the name in the top bar is a menu with Sign out. Today and Schedule are still stand-in pages.
 - Dec 22, 2026: M1, design tokens and the app shell. The Jambo colors, type sizes and Inter are in place, the ten primitives exist, and the top bar, sidebar, calibration card, mobile drawer and six coming-soon pages work. The sidebar has no count badges (Shaurya's decision, see `docs/DECISIONS.md`). Store and user names are typed in. Today and Schedule are stand-in pages.
 - Dec 22, 2026: M0, project setup. The Next.js app, tooling, local Supabase, README and CI workflow exist. The app is one placeholder page. No tables, no sign-in, no demo data yet.
@@ -17,19 +18,41 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 
 ## Next
 
-1. M3: schedule data and rules.
-2. M4: schedule page.
+1. M4: schedule page.
+2. M5: Today data and the recommendation engine.
 
 ## Waiting on the founders
 
+- **Read the M3 entries in `docs/DECISIONS.md`.** Shaurya said to go ahead without reading the M3 plan, so three changes to the data model and the "this Saturday" rule were Claude's choice: pay in its own table, two columns for counting unposted changes, and the demo week sliding forward on Sundays. Say if any should change before M4 builds on them.
+- **M3 is committed on this Mac only.** It is not pushed until Shaurya says so.
 - **Optional: install Node 26 on your Mac.** The project already uses its own Node 26 through pnpm, so nothing is blocked. Installing it only makes `npm` and `npx` work inside the folder too.
 - Final bear logo and mascot art (a placeholder SVG is in `public/brand/`).
 - The open questions at the end of `docs/04-phase-1.md`.
 
 ## Notes for later milestones
 
-- **M3 and M5 (new tables):** copy the pattern in `supabase/migrations/20261222105450_tenancy.sql`: RLS on, policies that call `is_store_member` or `has_store_role`, `revoke all … from anon, authenticated`, then grant back only what the policies allow. Add each new table to the tests in `tests/db/`. Seed parts 2 and 3 go in `scripts/seed/`, called from the marked place in `scripts/seed-demo.ts`.
-- **M3:** `src/lib/time/calendar-day.ts` already has "today in the store's time zone" and day arithmetic, built on `Intl`. Extend that folder. Add `date-fns` and `@date-fns/tz` only if the schedule needs them.
+- **M5 (new tables):** copy the pattern in `supabase/migrations/20261222105450_tenancy.sql` and `20261222123312_schedule.sql`: RLS on, policies that call `is_store_member` or `has_store_role`, `revoke all … from anon, authenticated`, then grant back only what the policies allow. Add each new table to the tests in `tests/db/`. Seed part 3 goes in `scripts/seed/`, called from the marked place in `scripts/seed-demo.ts`, with its rows built by pure functions in `src/lib/demo/` as part 2 does.
+- **M4 (what M3 left ready).** Everything below is pure and tested. The page's `queries.ts` maps database rows to the shapes in `src/lib/domain/schedule-types.ts` (instants as `Date`, days as "2026-12-26", times as "10:00" or "10:00:00").
+  - `src/lib/time/zoned.ts`: `zonedTimeToUtc(day, time, zone)` gives a `Date`. `utcToZoned(instant, zone)` gives `{ day, time, minutes }`. `businessDayOf(instant, zone)` gives the day. `dayBounds(day, zone)` and `weekBounds(weekStart, zone)` give `{ start, end }`. `hoursOfDay(day, from, to, zone)` gives `{ start, end, time }[]`. `snapToQuarterHour(instant)`, `minutesOfTime(time)` and `timeOfMinutes(minutes)`. In `calendar-day.ts`: `weekdayOf`, `startOfWeek(day, weekStartsOn)`, `weekDays(weekStart)`, `addDays`, `daysBetween`, `todayInTimeZone`.
+  - `src/lib/domain/shifts.ts`: `shiftMinutes`, `paidMinutes`, `defaultBreakMinutes`, `shiftsOverlap`, `shiftDay`, `shiftWeekStart`, `shiftsOnDay`, `shiftsInWeek`, `shiftsStartingIn`.
+  - `src/lib/domain/labor.ts`: `shiftCostCents(paidMinutes, rateCents)`, `averageHourlyRateCents(employees, rates)`, `weeklyPaidMinutes(shifts, weekStart, settings)` (a person with no shifts is absent, so use `?? 0`), and `summarizeLabor({ shifts, employees, rates, forecastHours, period })`, which gives `{ paidMinutes, costCents, shiftCount, openShiftCount, unpricedShiftCount, forecastSalesCents, laborPct }`. `laborPct` is unrounded, and `null` means "No forecast yet".
+  - `src/lib/domain/coverage.ts`: `coverageForDay(...)` gives one `{ start, end, time, endTime, expectedTransactions, needed, scheduled, short }` per open hour. `shortfallRuns(hours)` gives every run of short hours (the chip's "Short 12–4"). `findGaps(hours)` gives the runs of 2 hours or more. `coverageForWeek(...)` gives `{ day, hours, runs, gaps }` for seven days. Also `staffNeeded` and `staffScheduled`.
+  - `src/lib/domain/shift-checks.ts`: `checkShift(candidate, context)` and `checkAllShifts({ shifts, employees, availability, timeOff, settings, openingHours })` give `{ errors, warnings }` with the spec's codes. `checkAllShifts` returns them by shift id.
+  - `src/lib/domain/schedule-enums.ts`: the status, source and color lists with zod schemas.
+- **M4 (traps).**
+  - Pay is in `employee_pay`. Staff get no rows, so `rates` is empty for them and `unpricedShiftCount` is above 0: show no cost figures to staff, not "$0". Adding an employee is two writes (employee, then pay).
+  - Pass inactive employees to `checkAllShifts` too, or it throws. Load each person's shifts from a day before and after the week, or `short_rest` across the week's edge is missed. Give an unsaved shift an id no other shift has.
+  - Tell hours apart by `start`, never by `time`. Work out lengths from instants. A shift that ends past midnight needs `addDays(day, 1)` for its end.
+  - "N unposted changes" is the week's draft shifts plus `schedule_weeks.removed_since_published`. M4 must add 1 to that number when a shift with `published_at` set is deleted (a database trigger or the Server Action, to be decided), set `published_at` on every shift when posting, and set the number back to 0.
+  - The database refuses a shift whose end is not after its start under the name `shifts_break_shorter_than_shift`. Run `checkShift` first and never turn a constraint name into a message. An overlap is error code `23P01`.
+  - A break is not checked for 15-minute steps, and a negative break is `invalid_range`. The form should validate both.
+  - The seeded week has no warnings, so the e2e test for a warning must create one.
+  - Ask `demoWeeks(seedDay, weekStartsOn)` in `src/lib/demo/schedule.ts` which week has the shifts. On a Sunday the story week is the calendar's next week. Lena has time off on the Thursday and Friday of the empty week, where she has shifts to copy, for the "skipped" message.
+  - The seed is not one transaction. Do not run `pnpm db:seed` while tests are reading the database.
+  - `src/lib/time/` has no display formatting yet ("12 – 4 PM", "Dec 21 – 27"). Add it there, with the zone passed in. Add `date-fns` only if `Intl` is not enough.
+  - The database tests do not cover an owner adding an employee, a pay row or a posted week (they cannot be deleted through the API, so a test would leave rows behind), or the manager role (no demo user has it). M4's "Post to team" and team sheet depend on those inserts, so their e2e tests are the first real check.
+- **M5.** `shifts.recommendation_id` is added there, with the `recommendations` table. `suggestShifts` must skip people who would get a warning: for the Saturday shift, Aisha and Lena are ruled out only by warnings (`short_rest`, `outside_availability`), not errors. `src/lib/demo/seeded-week.test.ts` already proves Sam is the only clean pick. Decide what a seed re-run does with the decision log, which may never be deleted, and whether a suggestion for a time already past should be made (on a Saturday afternoon the shortage is partly over).
+- **Before staff logins ship.** Staff who can sign in can read draft shifts, shift notes and time-off reasons. Decide whether to hide them.
 - **M4 and M6 (pages that read data):** `StoreGate` in the `(app)` layout decides what people see, but it does not protect data: Next still renders the page behind it. Every page must read through a `queries.ts` function that checks the user, with RLS behind it. `getShellData()` in `src/features/shell/queries.ts` shows the pattern (`io()`, `getClaims()`, then the reads), but it returns only what the shell shows. The pages will need the current store's id and settings, so move the "who is signed in and which store" part somewhere shared (for example `src/lib/auth/`) when the first page needs it.
 - **M4 and M5 (Server Actions):** the proxy lets every form through, so each action must start with `getClaims()` and return a typed error when nobody is signed in.
 - **M4:** the browser tests and `pnpm test:db` need Supabase in CI. Add both to the workflow together.
@@ -46,6 +69,16 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 ## Log
 
 _Add one entry per session: date, what changed, what was verified, what is next._
+
+### Dec 22, 2026: M3, schedule data and rules
+
+**Changed.** One migration adds `employees`, `employee_pay`, `employee_availability`, `time_off`, `shifts`, `schedule_weeks` and `demand_forecast_hourly`, four enums, and the rule that one person cannot have overlapping shifts. `src/lib/time/zoned.ts` converts between store time and UTC. `src/lib/domain/` gained the rules for shifts, labor, coverage and shift checks. Seed part 2 builds the employees, two posted weeks of shifts and the forecast from pure functions in `src/lib/demo/schedule.ts`. No dependency was added and no command changed. The work was done by five Opus subagents, each reviewed by the orchestrating session, which made two fixes of its own: the forecast refuses "not a number", and a negative break is an `invalid_range`. Choices the docs did not cover are in `docs/DECISIONS.md`.
+
+**Verified on this Mac.** After `pnpm db:reset` from scratch and `pnpm db:types` (no change to the committed types): `pnpm lint`, `pnpm typecheck`, `pnpm test` (538 tests), `pnpm format:check`, `pnpm test:db` (68 tests) and `pnpm test:e2e` (39 tests) pass, and `pnpm build` succeeds. The time and rule tests also pass with the machine set to Los Angeles and India time. The seeded week was checked three ways that agree: by hand (146.5 hours, $2,623.50, 6.8356% of a $38,380 forecast), by the rules in `seeded-week.test.ts` for six seed days, and by a SQL query on the real database. The same query found exactly four short hours in the two scheduled weeks: Saturday 12, 1, 2 and 3 PM, one person each. An overlapping shift written with SQL was refused. Loosening three access rules on purpose made 8 database tests fail, and the database was then rebuilt. Running the seed twice left identical rows in all seven tables. The browser tests signed in as the demo owner and read Northside Shoes and Maya from the shell.
+
+**Not verified.** The real database was only ever seeded on a Tuesday: other seed days, Sundays and the daylight-saving weeks are covered by unit tests on the row builders. A seed re-run on a later date is not tested (a throwaway shift and employee being cleared is the nearest check). An owner adding an employee, pay or a posted week through the API, and the manager role, are covered only by SQL run in a rolled-back transaction, not by `pnpm test:db`. No browser other than headless Chromium. Nothing is pushed, so CI has not run on M3.
+
+**Next.** M4, in a fresh conversation.
 
 ### Dec 22, 2026: M2, database, auth and tenancy
 

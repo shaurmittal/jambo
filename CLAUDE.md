@@ -60,6 +60,16 @@ What Milestone 2 added (reasons are in `docs/DECISIONS.md`):
 - **The local email inbox is `http://127.0.0.1:54324`** (Mailpit). `tests/e2e/mailbox.ts` reads it.
 - **Demo users and their local-only password are in `src/lib/demo/accounts.ts`.** The seed (`scripts/seed-demo.ts`) is the only code that reads the secret key.
 
+What Milestone 3 added (reasons are in `docs/DECISIONS.md`):
+
+- **Pay is in `employee_pay`, not on `employees`.** Staff can read `employees` and get no rows from `employee_pay`. Never put something staff must not see in a table staff can read: RLS hides rows, not columns. Cost figures give pay away, so do not show them to staff.
+- **Every conversion between store time and UTC goes through `src/lib/time/zoned.ts`** (`zonedTimeToUtc`, `utcToZoned`, `dayBounds`, `weekBounds`, `hoursOfDay`). Work out a shift's length by subtracting instants, never clock times. Move between days with `addDays`, never by adding 24 hours.
+- **The schedule rules in `src/lib/domain/` take plain shapes (`schedule-types.ts`), not database rows.** A page's query maps rows to them. `docs/STATUS.md` lists the functions.
+- **Files in `src/lib/time/`, `src/lib/domain/` and `src/lib/demo/` import each other with relative paths ending in `.ts`**, never `@/`. The seed loads them with plain Node. Their test files may use `@/`.
+- **The demo schedule's dates come from `demoWeeks()` in `src/lib/demo/schedule.ts`.** "This week" is the week holding the first Saturday on or after the seed day, so on a Sunday it is the calendar's next week. Tests must ask `demoWeeks()` and never assume the current week.
+- **`pnpm db:seed` resets the two demo stores' schedules** (it deletes and rewrites their rows). Do not run it while `pnpm test:db` is running.
+- **No `date-fns` yet.** `src/lib/time/` is built on `Intl`.
+
 ## Commands
 
 Keep this list correct when you add or rename scripts.
@@ -77,7 +87,7 @@ pnpm build          # production build
 pnpm db:start       # supabase start (local Postgres and Auth in Docker)
 pnpm db:stop        # supabase stop (keeps the data)
 pnpm db:reset       # rebuild the local database from migrations, then seed it
-pnpm db:seed        # build or repair the demo data around today's date (local database only; safe to re-run)
+pnpm db:seed        # build the demo data around today's date, resetting the demo stores' schedules (local database only; safe to re-run)
 pnpm db:types       # regenerate src/lib/supabase/database.types.ts (database must be running)
 ```
 
@@ -92,6 +102,8 @@ src/app/               routes: (marketing), (auth), (app)/today, (app)/schedule,
 src/features/          one folder per feature: today, schedule, recommendations, shell
 src/components/ui/     shadcn/ui primitives, restyled (see them all at /dev/components while pnpm dev runs)
 src/lib/domain/        pure business logic with unit tests (labor cost, coverage, shift rules)
+src/lib/time/          store-time-zone helpers: every conversion between store time and UTC
+src/lib/demo/          the demo accounts and the pure builders of the demo schedule rows
 src/lib/supabase/      client.ts, server.ts, proxy.ts, database.types.ts
 supabase/              migrations/, config.jsonc
 scripts/               seed-demo.ts and other one-off scripts

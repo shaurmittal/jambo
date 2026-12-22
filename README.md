@@ -2,7 +2,7 @@
 
 Jambo is the "unofficial manager" for independent shoe and apparel stores in the US and Canada. It is designed to connect to the store's point of sale, remember every item, size and sale, capture what customers asked for and couldn't buy, and give the owner a short list of decisions each morning, with reasons for and against. Nothing happens until the owner approves.
 
-**Where the project is today:** the database has its first tables (businesses, stores, people and opening hours), each locked down so one store can never see another's rows. Sign-in works with an emailed link, for existing users only. The app shell (top bar, sidebar, mobile menu) shows the signed-in person and their store from the database. Today and Schedule are still stand-in pages, and every other sidebar link opens a "Coming soon" page. All data is demo data, built by `pnpm db:seed`. While `pnpm dev` is running, `/dev/components` shows every button, chip and card. `docs/STATUS.md` has the latest progress.
+**Where the project is today:** the database has its tenancy tables (businesses, stores, people and opening hours) and its schedule tables (employees, pay, availability, time off, shifts, posted weeks and the hourly forecast), each locked down so one store can never see another's rows. The rules for hours, labor cost, coverage and shift warnings exist as tested functions, but no page shows them yet. Sign-in works with an emailed link, for existing users only. The app shell (top bar, sidebar, mobile menu) shows the signed-in person and their store from the database. Today and Schedule are still stand-in pages, and every other sidebar link opens a "Coming soon" page. All data is demo data, built by `pnpm db:seed`. While `pnpm dev` is running, `/dev/components` shows every button, chip and card. `docs/STATUS.md` has the latest progress.
 
 ## What you need first
 
@@ -62,7 +62,7 @@ You do not need to install the Supabase command line tool. It comes with the pro
    pnpm db:reset
    ```
 
-   It ends with "Demo data is ready" and lists two made-up stores and three made-up people.
+   It ends with "Demo data is ready" and lists two made-up stores, three made-up people who can sign in, and each store's employees, shifts and forecast hours.
 
 7. Start the app and open [http://localhost:3000](http://localhost:3000). Use `localhost`, not `127.0.0.1`: the sign-in email links to `localhost`, and a browser treats the two as different sites.
 
@@ -91,7 +91,7 @@ The seed creates these people. All are fictional.
 
 Lakeshore Outfitters exists so the tests can prove that one store's people cannot see another store's data. Sign in as Noor with an emailed link to see it for yourself: she sees her store and nothing of Northside.
 
-If sign-in says the demo owner does not exist, or the data looks wrong, run `pnpm db:seed`. It repairs the demo data without erasing anything else. An address the seed did not create gets the same "a link is on its way" message as a real one, and no email. That is on purpose, so the page never reveals who has an account.
+If sign-in says the demo owner does not exist, or the data looks wrong, run `pnpm db:seed`. It puts the two demo stores back to how they started, with the schedule built around today's date, so anything you changed in a demo store is lost. It never deletes a user, and it touches nothing outside the demo stores. An address the seed did not create gets the same "a link is on its way" message as a real one, and no email. That is on purpose, so the page never reveals who has an account.
 
 ## Commands
 
@@ -111,7 +111,7 @@ If sign-in says the demo owner does not exist, or the data looks wrong, run `pnp
 | `pnpm db:start`     | Starts the local database (Docker must be running)                                                                                                              |
 | `pnpm db:stop`      | Stops the local database and keeps its data                                                                                                                     |
 | `pnpm db:reset`     | **Erases** the local database, rebuilds it from `supabase/migrations/`, then runs `pnpm db:seed`                                                                |
-| `pnpm db:seed`      | Builds or repairs the demo stores and people. Safe to run at any time. It refuses to run against anything but the local database                                |
+| `pnpm db:seed`      | Builds the demo stores and people, and resets their schedules around today's date. Safe to run at any time. It refuses anything but the local database          |
 | `pnpm db:types`     | Updates the TypeScript types to match the local database. Start the database first: if it is not running, the command fails and leaves the types file as it was |
 
 Before the first `pnpm test:e2e`, download the test browser once:
