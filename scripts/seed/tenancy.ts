@@ -201,7 +201,10 @@ async function seedMembership(db: Db, account: Account, userId: string) {
   mustWork(error, `adding ${account.email} to their store`);
 }
 
-/** Runs part 1, and returns what now exists for the closing summary. */
+/**
+ * Runs part 1. Returns what now exists for the closing summary, and the user
+ * ids of the demo accounts, by email, for part 2.
+ */
 export async function seedTenancy(newClient: () => Db) {
   const db = newClient();
   const storeKeys: StoreKey[] = ["northside", "lakeshore"];
@@ -209,17 +212,21 @@ export async function seedTenancy(newClient: () => Db) {
 
   const accounts: Account[] = Object.values(demoAccounts);
   const existingIds = await findUserIdsByEmail(db);
+  const userIds = new Map<string, string>();
   for (const account of accounts) {
     const existingId = existingIds.get(account.email);
     const userId = await seedUser(newClient, account, existingId);
     await seedMembership(db, account, userId);
+    userIds.set(account.email, userId);
   }
 
-  return storeKeys.map((key) => ({
+  const stores = storeKeys.map((key) => ({
+    key,
     name: demoStores[key].name,
     label: storeSeeds[key].settings.label,
     people: accounts
       .filter((account) => account.store === key)
       .map((account) => `${account.fullName} (${account.role})`),
   }));
+  return { stores, userIds };
 }

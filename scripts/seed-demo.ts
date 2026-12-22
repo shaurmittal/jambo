@@ -6,8 +6,9 @@
  * address that is not this computer.
  *
  * It is safe to run again at any time: it creates what is missing and corrects
- * what is there. It never deletes a user, so people who are signed in stay
- * signed in.
+ * what is there. The demo stores' employees and schedules are put back to how
+ * they started, so changes made to them in the app are lost. It never deletes a
+ * user, so people who are signed in stay signed in.
  *
  * Plain Node runs this file, so imports need the ".ts" ending and cannot use
  * the "@/" alias.
@@ -16,6 +17,7 @@ import { createClient } from "@supabase/supabase-js";
 import { demoAccounts } from "../src/lib/demo/accounts.ts";
 import { isLocalSupabaseUrl } from "../src/lib/demo/local-only.ts";
 import type { Database } from "../src/lib/supabase/database.types.ts";
+import { seedSchedule } from "./seed/schedule.ts";
 import { seedTenancy } from "./seed/tenancy.ts";
 
 /** Checks the settings, and stops before any network call if they are wrong. */
@@ -48,12 +50,15 @@ async function main() {
     });
 
   // Part 1 (M2): users, businesses, stores, opening hours.
-  const stores = await seedTenancy(newClient);
-  // Part 2 (M3) and part 3 (M5) go here.
+  const { stores, userIds } = await seedTenancy(newClient);
+  // Part 2 (M3): employees, shifts, posted weeks, the hourly forecast.
+  const schedules = await seedSchedule(newClient(), userIds);
+  // Part 3 (M5) goes here.
 
   console.log("Demo data is ready. It is for local development only.");
   for (const store of stores) {
     console.log(`  ${store.name} (${store.label}): ${store.people.join(", ")}`);
+    console.log(`    ${schedules[store.key]}`);
   }
   console.log(`Demo owner: ${demoAccounts.northsideOwner.email}`);
 }
