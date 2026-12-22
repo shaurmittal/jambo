@@ -1,0 +1,10 @@
+docs/
+CLAUDE.md
+.claude/
+pnpm-lock.yaml
+.next/
+supabase/
+playwright-report/
+test-results/
+src/lib/supabase/database.types.ts
+next-env.d.ts

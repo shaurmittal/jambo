@@ -1,0 +1,121 @@
+# Jambo
+
+Jambo is the "unofficial manager" for independent shoe and apparel stores in the US and Canada. It connects to the store's POS, remembers every item, size and sale, captures the demand a POS never sees (what customers asked for and couldn't buy), and each morning gives the owner a short list of decisions with reasons for and against. Nothing happens until the owner approves.
+
+The team is two founders. Shaurya builds the product with Claude Code and is new to parts of this stack and to machine learning, so explain decisions in plain language and say what you verified. The goal is a YC application in 2027 with real pilot stores.
+
+## Current phase: Phase 1
+
+Build the web app with two working pages, **Today** and **Schedule**, on a real database with seeded demo data. Everything else in the sidebar is a "coming soon" page. The full spec, task order and acceptance criteria are in `docs/04-phase-1.md`. Read it before writing Phase 1 code.
+
+Do not build features from later phases early. If a later phase seems to need a hook now (a column, an interface), add the smallest hook and note it in `docs/DECISIONS.md`.
+
+## Where the detail lives
+
+Read the doc that matches the task before starting. Do not read all of them every session.
+
+| When you are | Read |
+| --- | --- |
+| Starting any session | `docs/STATUS.md` (what is done, what is next) |
+| Unsure what the product is or why | `docs/01-product.md` |
+| Building or changing any UI | `docs/02-design-system.md` and the images in `docs/design/` |
+| Touching the database, auth, folders or the AI layer | `docs/03-architecture.md` |
+| Working on Phase 1 | `docs/04-phase-1.md` |
+| Planning beyond Phase 1 | `docs/05-roadmap.md` (write each new phase's spec in `docs/phases/`) |
+| Working in `ml/` | `docs/06-ml-plan.md` |
+| About to make a choice the docs don't cover | `docs/DECISIONS.md` (check first, then add yours) |
+
+Path-scoped rules in `.claude/rules/` load automatically for `src/`, `supabase/`, `scripts/` and `ml/`. `docs/00-start-here.md` is Shaurya's own guide to this folder.
+
+## Stack
+
+Install the latest stable version of each at setup time, then pin it in the lockfile. Several of these are newer than your training data, so read the current docs before using an API you are not sure of. Next.js publishes its docs index at `https://nextjs.org/docs/llms.txt`.
+
+- **Web:** Next.js (App Router, 16.5 or newer; note `proxy.ts` replaced `middleware.ts` in Next 16), React, TypeScript in strict mode.
+- **Styling:** Tailwind CSS v4 (CSS-first config with `@theme`), shadcn/ui components restyled to the Jambo tokens, `lucide-react` icons, Recharts for charts.
+- **Data:** Supabase (Postgres, Auth, Row Level Security). Use `@supabase/supabase-js` and `@supabase/ssr`. SQL migrations live in `supabase/migrations/`. No ORM.
+- **Forms and validation:** `react-hook-form` and `zod`. Every Server Action validates its input with zod.
+- **Dates:** `date-fns` with `@date-fns/tz`. Drag and drop: `@dnd-kit`.
+- **Tests:** Vitest for unit tests, Playwright for end-to-end tests.
+- **ML (from the ML track):** Python managed with `uv`, in `ml/`. See `docs/06-ml-plan.md`.
+- **Package manager:** pnpm. **Hosting:** Vercel for the web app, Supabase cloud for the database.
+
+What Milestone 0 actually installed (reasons are in `docs/DECISIONS.md`):
+
+- **Node 26 is pinned in `package.json`** (`devEngines.runtime`) and pnpm downloads it, so every `pnpm` command runs on it whatever Node the machine has. Inside this repo use `pnpm exec` and `pnpm dlx`, never `npm` or `npx`: those fail with `EBADDEVENGINES` on any other Node version. Bare `node` is the machine's Node, so use `pnpm exec node`.
+- **TypeScript is pinned at 6.0.x.** The lint tooling does not support 7 yet. Do not upgrade it without checking `typescript-eslint`'s supported range.
+- **shadcn/ui is on Base UI primitives** (style `base-nova`), not Radix. `cn` in `src/lib/utils.ts` comes from shadcn's `cn` package.
+- **Tailwind runs through `@tailwindcss/turbopack`** in `next.config.ts`. There is no PostCSS config.
+- **Cache Components is on** (`cacheComponents: true`). Anything read per request (cookies, auth, the database) must sit inside `<Suspense>` or the build fails. Read the Next.js docs on it before writing the first page that reads data.
+- **Vitest runs in the `node` environment by default.** A component test opts in by starting the file with `// @vitest-environment jsdom`.
+- **The Supabase CLI is a dev dependency** (run it as `pnpm exec supabase`). Its config is `supabase/config.jsonc`.
+
+## Commands
+
+Keep this list correct when you add or rename scripts.
+
+```bash
+pnpm dev            # run the app at http://localhost:3000
+pnpm lint           # eslint
+pnpm typecheck      # next typegen, then tsc --noEmit
+pnpm test           # vitest (unit tests)
+pnpm test:watch     # vitest, re-running on save
+pnpm test:e2e       # playwright (starts the dev server itself; needs local Supabase from M2 on)
+pnpm format         # prettier --write (pnpm format:check only checks)
+pnpm build          # production build
+pnpm db:start       # supabase start (local Postgres and Auth in Docker)
+pnpm db:stop        # supabase stop (keeps the data)
+pnpm db:reset       # rebuild the local database from migrations, then seed it
+pnpm db:seed        # rebuild the demo store around today's date (a placeholder until M2)
+pnpm db:types       # regenerate src/lib/supabase/database.types.ts (database must be running)
+```
+
+Before you say a task is done, run `pnpm lint`, `pnpm typecheck` and the tests that cover what you changed. Report failures with their output. Do not claim something works if you did not run it.
+
+## Repository layout
+
+```
+CLAUDE.md
+docs/                  specs, roadmap, status, decisions, design references
+src/app/               routes: (marketing), (auth), (app)/today, (app)/schedule, ...
+src/features/          one folder per feature: today, schedule, recommendations, shell
+src/components/ui/     shadcn/ui primitives, restyled
+src/lib/domain/        pure business logic with unit tests (labor cost, coverage, shift rules)
+src/lib/supabase/      client.ts, server.ts, proxy.ts, database.types.ts
+supabase/              migrations/, config.jsonc
+scripts/               seed-demo.ts and other one-off scripts
+ml/                    Python forecasting work (separate from the web app)
+public/brand/          bear logo and brand images
+```
+
+## Rules that apply everywhere
+
+**Product rules**
+
+- Jambo proposes, the owner decides. Every recommendation has Approve, Edit and Skip. Never carry out an action the owner has not approved.
+- Never show an action as done unless it happened. If Jambo cannot carry something out yet (for example the POS is not connected), say so in the UI in plain words.
+- Every recommendation shows its evidence and at least one reason against. If the data behind it is thin, say so.
+- Every Approve, Edit and Skip is written to an append-only decision log. That log is future training data, so never update or delete its rows.
+- Language models never do arithmetic or invent numbers. Numbers come from the database, the forecasting models or pure functions in `src/lib/domain/`. A language model may only explain numbers it was given.
+- Demo and seeded data is always labelled as demo data in the UI.
+
+**Engineering rules**
+
+- Every table that holds store data has a `store_id` and a Row Level Security policy. Never ship a table without RLS. Never use the Supabase secret (service role) key in code that handles a user request.
+- Money is stored as integer cents. Times are stored as `timestamptz` in UTC and shown in the store's own time zone, never the browser's.
+- Business logic lives in pure functions in `src/lib/domain/` with unit tests. Components and Server Actions call those functions and stay thin.
+- Server Components read data. Server Actions change data. Do not add API routes unless something outside the app needs to call in.
+- TypeScript: no `any`, no `@ts-ignore`. Use the generated database types.
+- Accessibility: every interactive element works with the keyboard, has a visible focus ring and an accessible name. Text contrast is at least 4.5 to 1. Color is never the only signal.
+- Use the design tokens in `docs/02-design-system.md`. Do not invent colors, and do not use the mustard or lilac as text colors.
+- Secrets go in `.env.local`, which is gitignored. Keep `.env.example` up to date with the variable names and no values.
+- Do not add a dependency for something small. When you do add one, say why in the commit message.
+
+**How to work**
+
+- For any task bigger than a small fix, write a short plan first and wait for Shaurya's go-ahead if the plan changes the data model, adds a dependency or departs from a spec.
+- Work in small steps. One milestone task per commit, with a message that says what changed and why. Commit only when asked, or at the end of a task Shaurya approved.
+- If a spec is ambiguous or seems wrong, ask instead of guessing. If you must choose, choose the simpler option and record it in `docs/DECISIONS.md`.
+- At the end of every session, update `docs/STATUS.md`: what was finished, what is in progress, what is next, and anything Shaurya needs to do.
+- When Shaurya corrects you or you learn something non-obvious about this codebase, add it to this file or the matching rule file so the next session knows it.
+- When you first write code that calls a language model, read the provider's current docs for model names and parameters. Do not rely on memory for those.
