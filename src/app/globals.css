@@ -2,43 +2,172 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/*
+  Jambo is light theme only, and nothing in the app sets a "dark" class.
+  This line has to stay anyway: without it, the "dark:" classes inside the
+  shadcn components would switch on for people whose computer is in dark mode.
+*/
 @custom-variant dark (&:is(.dark *));
 
+/*
+  1. THE COLORS
+  The one place where color values are written down. They come from the table
+  in docs/02-design-system.md. src/app/globals.test.ts checks that they match
+  it and that text stays readable, so keep them as 6-digit hex.
+*/
+:root {
+  /* Page, cards and lines */
+  --bg: #f2ede5;
+  --surface: #fbf8f3;
+  --surface-inset: #f5f0e8;
+  --border: #e4dbcd;
+  --border-strong: #8c8378;
+
+  /* Text. Use --ink-subtle on --surface only: it is too faint elsewhere. */
+  --ink: #1c1a18;
+  --ink-muted: #5f5850;
+  --ink-subtle: #7a7168;
+
+  /* For each color below, "-tint" is a pale chip background and "-ink" is
+     the text color that goes on that tint. */
+  --brand: #8e5634;
+  --brand-tint: #ebddd2;
+  --brand-ink: #6e3f22;
+
+  /* Mustard and lilac are fills only. Never use them as text colors. */
+  --mustard: #e0a93c;
+  --mustard-tint: #f6e7c6;
+  --mustard-ink: #6b4a0e;
+  --lilac: #d3c0d8;
+  --lilac-tint: #eee5f0;
+  --lilac-ink: #4f3b57;
+
+  /* Good and bad status */
+  --success: #3f6b3a;
+  --success-tint: #e1eddc;
+  --success-ink: #2f5a2b;
+  --danger: #a63a2b;
+  --danger-tint: #f6deda;
+  --danger-ink: #8a2a1e;
+
+  /*
+    shadcn/ui components look for these names. Each one points at a Jambo
+    color, so a newly added component already comes out in our palette.
+    In our own code, prefer the Jambo names above.
+  */
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: var(--surface);
+  --secondary: var(--surface);
+  --secondary-foreground: var(--ink);
+  --muted: var(--surface-inset);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--surface-inset);
+  --accent-foreground: var(--ink);
+  --destructive: var(--danger);
+  --input: var(--border-strong);
+  --ring: var(--ink);
+
+  /* Base corner radius (10px). The shadcn radius scale is built from it. */
+  --radius: 0.625rem;
+}
+
+/*
+  2. TURNING THE VALUES INTO CLASS NAMES
+  Tailwind reads this block and creates classes from it. For example,
+  --color-brand gives us "bg-brand", "text-brand" and "border-brand".
+*/
 @theme inline {
+  /* Jambo colors */
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-inset: var(--surface-inset);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-subtle: var(--ink-subtle);
+  --color-brand: var(--brand);
+  --color-brand-tint: var(--brand-tint);
+  --color-brand-ink: var(--brand-ink);
+  --color-mustard: var(--mustard);
+  --color-mustard-tint: var(--mustard-tint);
+  --color-mustard-ink: var(--mustard-ink);
+  --color-lilac: var(--lilac);
+  --color-lilac-tint: var(--lilac-tint);
+  --color-lilac-ink: var(--lilac-ink);
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-success-ink: var(--success-ink);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-danger-ink: var(--danger-ink);
+
+  /* shadcn color names (aliases, see above) */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Font. next/font sets --font-sans to Inter in src/app/layout.tsx. */
+  --font-sans: var(--font-sans);
+  --font-heading: var(--font-sans);
+
+  /*
+    Text sizes. One class sets size, line height, weight and letter spacing,
+    so "text-title" is all a card title needs. 1rem is 16px.
+  */
+  --text-greeting: 2rem; /* 32 / 38 */
+  --text-greeting--line-height: 2.375rem;
+  --text-greeting--letter-spacing: -0.02em;
+  --text-greeting--font-weight: 650;
+  --text-kpi: 2.125rem; /* 34 / 38 */
+  --text-kpi--line-height: 2.375rem;
+  --text-kpi--font-weight: 650;
+  --text-title: 1.125rem; /* 18 / 24 */
+  --text-title--line-height: 1.5rem;
+  --text-title--font-weight: 600;
+  --text-body: 0.9375rem; /* 15 / 22 */
+  --text-body--line-height: 1.375rem;
+  --text-body--font-weight: 400;
+  --text-small: 0.875rem; /* 14 / 20 */
+  --text-small--line-height: 1.25rem;
+  --text-small--font-weight: 400;
+  --text-label: 0.75rem; /* 12 / 16 */
+  --text-label--line-height: 1rem;
+  --text-label--letter-spacing: 0.08em;
+  --text-label--font-weight: 600;
+  --text-chip: 0.8125rem; /* 13 / 18 */
+  --text-chip--line-height: 1.125rem;
+  --text-chip--font-weight: 500;
+  --text-caption: 0.75rem; /* 12 / 16 */
+  --text-caption--line-height: 1rem;
+  --text-caption--font-weight: 400;
+
+  /* Rounded corners: "rounded-card", "rounded-panel", "rounded-control" */
+  --radius-card: 1rem; /* 16px, cards */
+  --radius-panel: 0.75rem; /* 12px, panels inside cards */
+  --radius-control: 0.625rem; /* 10px, buttons and inputs */
+
+  /* The radius scale shadcn components use */
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -46,85 +175,62 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Shadows: "shadow-card" and "shadow-popover" (popovers and dialogs) */
+  --shadow-card: 0 1px 2px rgb(28 26 24 / 0.04);
+  --shadow-popover: 0 8px 24px rgb(28 26 24 / 0.1);
 }
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+/*
+  3. SECTION LABEL
+  The small uppercase headings such as INVENTORY and MONEY, as one class.
+*/
+@utility section-label {
+  @apply text-label text-ink-muted uppercase;
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-}
-
+/*
+  4. DEFAULTS FOR EVERY PAGE
+  Classes on an element always win over the rules in this "base" layer.
+*/
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
+
   html {
     @apply font-sans;
+  }
+
+  body {
+    @apply bg-bg text-body text-ink;
+  }
+
+  /* The ring that shows keyboard users where they are. A component with the
+     "outline-none" class turns this off, so do not use that class on
+     anything a person can click or type in. */
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+}
+
+/*
+  5. REDUCED MOTION
+  Some people ask their computer for less movement. For them, animations and
+  transitions finish instantly. The durations are near zero, not zero, so the
+  browser still reports "finished" to components that wait for it.
+*/
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
   }
 }
