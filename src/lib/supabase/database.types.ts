@@ -23,7 +23,99 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "memberships": {
+            "demand_forecast_hourly": {
+                  Row: {
+                    "baseline_transactions": number,"created_at": string,"expected_sales_cents": number,"expected_transactions": number,"hour_start": string,"id": string,"model_version": string | null,"source": Database["public"]['Enums']["forecast_source"],"store_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "baseline_transactions": number,"created_at"?: string,"expected_sales_cents": number,"expected_transactions": number,"hour_start": string,"id"?: string,"model_version"?: string | null,"source": Database["public"]['Enums']["forecast_source"],"store_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "baseline_transactions"?: number,"created_at"?: string,"expected_sales_cents"?: number,"expected_transactions"?: number,"hour_start"?: string,"id"?: string,"model_version"?: string | null,"source"?: Database["public"]['Enums']["forecast_source"],"store_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "demand_forecast_hourly_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"employee_availability": {
+                  Row: {
+                    "available_from": string,"available_to": string,"created_at": string,"employee_id": string,"id": string,"store_id": string,"updated_at": string,"weekday": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "available_from": string,"available_to": string,"created_at"?: string,"employee_id": string,"id"?: string,"store_id": string,"updated_at"?: string,"weekday": number
+                  }
+                  Update: {
+                    "available_from"?: string,"available_to"?: string,"created_at"?: string,"employee_id"?: string,"id"?: string,"store_id"?: string,"updated_at"?: string,"weekday"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "employee_availability_employee_id_store_id_fkey"
+      columns: ["employee_id","store_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","store_id"]
+    },{
+      foreignKeyName: "employee_availability_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"employee_pay": {
+                  Row: {
+                    "created_at": string,"employee_id": string,"hourly_rate_cents": number,"id": string,"store_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"employee_id": string,"hourly_rate_cents": number,"id"?: string,"store_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"employee_id"?: string,"hourly_rate_cents"?: number,"id"?: string,"store_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "employee_pay_employee_id_store_id_fkey"
+      columns: ["employee_id","store_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","store_id"]
+    },{
+      foreignKeyName: "employee_pay_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"employees": {
+                  Row: {
+                    "color": Database["public"]['Enums']["employee_color"],"created_at": string,"full_name": string,"id": string,"is_active": boolean,"max_weekly_hours": number,"role_title": string,"store_id": string,"updated_at": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "color"?: Database["public"]['Enums']["employee_color"],"created_at"?: string,"full_name": string,"id"?: string,"is_active"?: boolean,"max_weekly_hours": number,"role_title": string,"store_id": string,"updated_at"?: string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "color"?: Database["public"]['Enums']["employee_color"],"created_at"?: string,"full_name"?: string,"id"?: string,"is_active"?: boolean,"max_weekly_hours"?: number,"role_title"?: string,"store_id"?: string,"updated_at"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "employees_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"memberships": {
                   Row: {
                     "created_at": string,"id": string,"role": Database["public"]['Enums']["store_role"],"store_id": string,"updated_at": string,"user_id": string
                   }
@@ -71,6 +163,52 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"schedule_weeks": {
+                  Row: {
+                    "created_at": string,"id": string,"published_at": string,"published_by": string | null,"removed_since_published": number,"store_id": string,"updated_at": string,"week_start_date": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"published_at"?: string,"published_by"?: string | null,"removed_since_published"?: number,"store_id": string,"updated_at"?: string,"week_start_date": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"published_at"?: string,"published_by"?: string | null,"removed_since_published"?: number,"store_id"?: string,"updated_at"?: string,"week_start_date"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "schedule_weeks_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"shifts": {
+                  Row: {
+                    "break_minutes": number,"created_at": string,"employee_id": string | null,"ends_at": string,"id": string,"note": string | null,"published_at": string | null,"source": Database["public"]['Enums']["shift_source"],"starts_at": string,"status": Database["public"]['Enums']["shift_status"],"store_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "break_minutes"?: number,"created_at"?: string,"employee_id"?: string | null,"ends_at": string,"id"?: string,"note"?: string | null,"published_at"?: string | null,"source"?: Database["public"]['Enums']["shift_source"],"starts_at": string,"status"?: Database["public"]['Enums']["shift_status"],"store_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "break_minutes"?: number,"created_at"?: string,"employee_id"?: string | null,"ends_at"?: string,"id"?: string,"note"?: string | null,"published_at"?: string | null,"source"?: Database["public"]['Enums']["shift_source"],"starts_at"?: string,"status"?: Database["public"]['Enums']["shift_status"],"store_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "shifts_employee_id_store_id_fkey"
+      columns: ["employee_id","store_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","store_id"]
+    },{
+      foreignKeyName: "shifts_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"store_hours": {
                   Row: {
                     "closes_at": string | null,"created_at": string,"id": string,"is_closed": boolean,"opens_at": string | null,"store_id": string,"updated_at": string,"weekday": number
@@ -111,6 +249,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"time_off": {
+                  Row: {
+                    "created_at": string,"employee_id": string,"ends_on": string,"id": string,"reason": string | null,"starts_on": string,"store_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"employee_id": string,"ends_on": string,"id"?: string,"reason"?: string | null,"starts_on": string,"store_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"employee_id"?: string,"ends_on"?: string,"id"?: string,"reason"?: string | null,"starts_on"?: string,"store_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "time_off_employee_id_store_id_fkey"
+      columns: ["employee_id","store_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","store_id"]
+    },{
+      foreignKeyName: "time_off_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -125,7 +289,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "store_role": "owner"|"manager"|"staff"
+            "employee_color": "brand"|"mustard"|"lilac"|"success","forecast_source": "seed"|"rules"|"model","shift_source": "manual"|"jambo"|"copied","shift_status": "draft"|"published","store_role": "owner"|"manager"|"staff"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -245,7 +409,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "store_role": ["owner", "manager", "staff"]
+            "employee_color": ["brand", "mustard", "lilac", "success"],"forecast_source": ["seed", "rules", "model"],"shift_source": ["manual", "jambo", "copied"],"shift_status": ["draft", "published"],"store_role": ["owner", "manager", "staff"]
           }
         }
 } as const
