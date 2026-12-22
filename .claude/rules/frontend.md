@@ -21,3 +21,7 @@ paths:
 - The focus ring is one global `:focus-visible` rule in `globals.css`. Never put `outline-none` on anything a person can click or type in, and remove shadcn's `focus-visible:ring-*` classes from new components.
 - Only use the text and background pairs listed in `src/app/globals.test.ts`. `--ink-subtle` is for `--surface` only. Do not fade text with opacity (for example `text-ink/60`), because that makes a pair the contrast test cannot see. If a design needs a new pair, add it to the test.
 - `/dev/components` (development only) shows every primitive. Add new primitives and variants to it.
+- Every Server Action starts with `supabase.auth.getClaims()` and returns a typed error when nobody is signed in. The proxy does not stop forms.
+- A component that reads cookies, the database or the clock sits inside `<Suspense>`, with a placeholder the same size as what replaces it. Never `await` in `src/app/(app)/layout.tsx`.
+- In browser tests, never sign out with the shared saved session (`tests/e2e/.auth/owner.json`): every other test uses it. A test that signs in or out makes its own session with `signInAsDemoOwner(page)` from `tests/e2e/helpers.ts`, starting from an empty storage state. Take screenshots only after the page has loaded fully: Playwright hides the text cursor with an inline style, which React reports as a hydration error if it lands first.
+- `shadcn add` can change `package.json`. Use `pnpm dlx shadcn@latest add <name> --view` to read the file first, and copy in only the parts we use.

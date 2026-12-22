@@ -95,7 +95,7 @@ A feature folder holds its components, a `queries.ts` (reads, server only), an `
 - **Reads:** a Server Component calls a function in the feature's `queries.ts`, which uses the server Supabase client. RLS limits the rows to the user's stores. Fetch in parallel with `Promise.all`, and wrap slow sections in `<Suspense>` with a skeleton.
 - **Writes:** a Client Component calls a Server Action. The action (1) checks the user with `supabase.auth.getClaims()`, (2) parses input with zod, (3) runs domain checks from `src/lib/domain/`, (4) writes to the database, (5) calls `revalidatePath`, and (6) returns `{ ok: true, data }` or `{ ok: false, error: { code, message } }`. Actions never throw for expected failures.
 - **Optimistic UI:** used for dragging shifts and for Approve and Skip, with rollback and a toast if the action fails.
-- **Current store:** a user may belong to several stores. The current store id is kept in a cookie and checked against the user's memberships on every request. Phase 1 has one store per user but must not assume it.
+- **Current store:** a user may belong to several stores. The current store id is kept in a cookie and checked against the user's memberships on every request. Phase 1 has one store per user but must not assume it. The cookie is `jambo_store`. Nothing writes it until a store switcher exists: without it, the user's oldest membership is used (`src/lib/domain/current-store.ts`).
 
 ## Authentication
 
@@ -105,7 +105,7 @@ Supabase Auth with email magic links (no passwords to manage). Follow the curren
 - Environment: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 - Files: `src/lib/supabase/client.ts` (browser), `server.ts` (server, cookie-based) and `proxy.ts` (session refresh), called from `src/proxy.ts`.
 - Protect pages on the server with `supabase.auth.getClaims()`. Do not trust `getSession()` in server code.
-- Signed-out users who open an `(app)` route are sent to `/login`. Signed-in users who open `/login` are sent to `/today`.
+- Signed-out users who open an `(app)` route are sent to `/login`. Signed-in users who open `/login` are sent to `/today`. The proxy does this for page loads only and treats every page as private unless `src/features/auth/route-guard.ts` lists it. Forms always reach their Server Action, which checks the user itself.
 - For local development and Playwright, the seed script creates a demo owner, and a dev-only "Sign in as demo owner" button appears on `/login` when `NODE_ENV` is not production.
 
 ## Security model
@@ -127,6 +127,7 @@ as $$
 $$;
 ```
 
+- New tables also take all privileges away from the `anon` and `authenticated` roles and grant back only what their policies allow.
 - Typical policies: members can `select`. Owners and managers can `insert`, `update` and `delete` (checked with a second helper, `has_store_role(store_id, array['owner','manager'])`). Staff get read-only access to the schedule.
 - The secret (service role) key bypasses RLS. It is used only by offline jobs and scripts (the seed script, later the night manager and connectors), never in a request from a browser.
 - Decision and activity logs are append-only: no update or delete policy exists.
@@ -143,7 +144,7 @@ Phase 1 creates the tables below. Later phases add the catalog, sales, stock and
 | `organizations` | `id`, `name` | One per business. |
 | `stores` | `id`, `organization_id`, `name`, `label`, `timezone` (IANA), `currency`, `week_starts_on` (0 Sunday to 6 Saturday), `latitude`, `longitude`, `labor_target_pct`, `gross_margin_target_pct`, `min_staff_on_floor`, `transactions_per_staff_hour`, `overtime_weekly_hours`, `min_rest_hours`, `calibration_started_on`, `is_demo` | `label` is "Store 1". The targets and thresholds are per-store settings. |
 | `profiles` | `id` = `auth.users.id`, `full_name`, `avatar_url` | Created by a trigger on signup. |
-| `memberships` | `user_id`, `store_id`, `role` (`owner`, `manager`, `staff`) | Unique on user and store. |
+| `memberships` | `id`, `user_id`, `store_id`, `role` (`owner`, `manager`, `staff`) | Unique on user and store. No write policy: nobody can add or change a membership through the API. |
 | `store_hours` | `store_id`, `weekday`, `opens_at`, `closes_at`, `is_closed` | One row per weekday. |
 
 ### Team and schedule

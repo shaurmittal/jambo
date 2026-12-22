@@ -51,6 +51,15 @@ What Milestone 0 actually installed (reasons are in `docs/DECISIONS.md`):
 - **`cn` comes from `@/lib/utils`, configured with the Jambo class names** (since M1). Never import it from `"cn"`. The details are in `.claude/rules/frontend.md`.
 - **The Supabase CLI is a dev dependency** (run it as `pnpm exec supabase`). Its config is `supabase/config.jsonc`.
 
+What Milestone 2 added (reasons are in `docs/DECISIONS.md`):
+
+- **`src/proxy.ts` only redirects page loads.** Every page is private unless `src/features/auth/route-guard.ts` lists it as public. Forms always reach their Server Action, so every Server Action must start by checking `supabase.auth.getClaims()`.
+- **Read as the signed-in user with `await createClient()` from `@/lib/supabase/server`**, inside `<Suspense>`. Call `await io()` from `next/cache` before `getClaims()` or anything else that looks at the clock, or `next dev` logs an error. `getShellData()` in `src/features/shell/queries.ts` shows the pattern.
+- **`StoreGate` in the `(app)` layout hides pages but does not protect data.** A page that reads data must check the user in its own query.
+- **Open the app at `http://localhost:3000`, not `127.0.0.1`.** The sign-in email links to `localhost`, and cookies do not cross between the two.
+- **The local email inbox is `http://127.0.0.1:54324`** (Mailpit). `tests/e2e/mailbox.ts` reads it.
+- **Demo users and their local-only password are in `src/lib/demo/accounts.ts`.** The seed (`scripts/seed-demo.ts`) is the only code that reads the secret key.
+
 ## Commands
 
 Keep this list correct when you add or rename scripts.
@@ -61,13 +70,14 @@ pnpm lint           # eslint
 pnpm typecheck      # next typegen, then tsc --noEmit
 pnpm test           # vitest (unit tests)
 pnpm test:watch     # vitest, re-running on save
-pnpm test:e2e       # playwright (starts the dev server itself; needs local Supabase from M2 on)
+pnpm test:db        # vitest against local Supabase: the RLS tests in tests/db/ (database must be running and seeded)
+pnpm test:e2e       # playwright (starts the dev server itself; needs local Supabase running; re-seeds the demo data first)
 pnpm format         # prettier --write (pnpm format:check only checks)
 pnpm build          # production build
 pnpm db:start       # supabase start (local Postgres and Auth in Docker)
 pnpm db:stop        # supabase stop (keeps the data)
 pnpm db:reset       # rebuild the local database from migrations, then seed it
-pnpm db:seed        # rebuild the demo store around today's date (a placeholder until M2)
+pnpm db:seed        # build or repair the demo data around today's date (local database only; safe to re-run)
 pnpm db:types       # regenerate src/lib/supabase/database.types.ts (database must be running)
 ```
 

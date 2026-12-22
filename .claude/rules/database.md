@@ -18,3 +18,7 @@ paths:
 - After any schema change, run `pnpm db:types` and commit the regenerated types.
 - `scripts/seed-demo.ts` builds the demo store described in `docs/04-phase-1.md`. It is the only code allowed to use the secret key, and only against the local database or a demo store. Keep it working after every migration.
 - Never put the Supabase secret key in client code or in any variable that starts with `NEXT_PUBLIC_`.
+- Supabase gives the `anon` and `authenticated` roles every privilege on a new `public` table and function. In the same migration, `revoke all on table … from anon, authenticated`, then grant back only what the policies allow. For a helper function, revoke execute from `public` and `anon`. `supabase/migrations/20261222105450_tenancy.sql` is the pattern to copy.
+- Add every new table to the RLS tests in `tests/db/` (run with `pnpm test:db`). Those tests sign in as the seeded users with the publishable key and never use the secret key. A blocked write shows up in two ways: a permission error (code `42501`) where the role has no privilege, or no error and zero rows where a policy hides the row, so check the row count.
+- `psql` is not installed on the Mac. To run SQL by hand: `docker exec -i supabase_db_jambo psql -U postgres`. A change to `supabase/config.jsonc` or an email template needs `pnpm db:stop` then `pnpm db:start`.
+- The seed must stay safe to re-run and must never delete users (people and tests may be signed in). Setting a password through the admin API signs that user out everywhere, so the seed only sets it when it is wrong.
