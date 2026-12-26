@@ -196,7 +196,9 @@ begin
     (store_id, recommendation_id, user_id, decision, original_payload, skip_reason, skip_note)
   values (
     rec.store_id, rec.id, (select auth.uid()), 'skipped', rec.payload,
-    reason, nullif(trim(note), '')
+    -- Spaces, tabs and line breaks around the note go. A note of nothing else
+    -- is no note.
+    reason, nullif(btrim(note, E' \t\n\r'), '')
   )
   returning * into new_decision;
 

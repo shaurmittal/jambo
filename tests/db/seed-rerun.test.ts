@@ -5,19 +5,21 @@ import { demoEmployees, demoWeeks } from "@/lib/demo/schedule";
 import { todayInTimeZone } from "@/lib/time/calendar-day";
 import { zonedTimeToUtc } from "@/lib/time/zoned";
 import {
+  addSuggestion,
+  historyOf,
   type Person,
   scheduleSeenBy,
-  type SeenSchedule,
   signIn,
+  staffingSuggestion,
+  todaySeenBy,
 } from "./clients";
 
 // Proves that `pnpm db:seed` can run again at any time: it gives the same demo
 // data with the same ids, clears what was clicked together since, and does not
 // sign anybody out.
 //
-// The data depends on the day, so these tests fail if midnight on a Saturday
-// (store time) passes while they run, or if the database was last seeded in an
-// earlier week. Running them again fixes both.
+// The data depends on the day, so these tests fail if midnight (store time)
+// passes while they run. Running them again fixes that.
 
 const SEED_TIMEOUT_MS = 60_000;
 
@@ -27,11 +29,15 @@ let theo: Person; // Staff at Lakeshore Outfitters.
 
 // Every test uses these sessions after the seed has run. That only works
 // because the seed does not reset a password that is already right.
+//
+// The seed runs once up front, because the tests compare with what they find:
+// other test files leave decisions behind, which only the seed can clear.
 beforeAll(async () => {
+  runSeed();
   maya = await signIn("northsideOwner");
   noor = await signIn("lakeshoreOwner");
   theo = await signIn("lakeshoreStaff");
-});
+}, SEED_TIMEOUT_MS);
 
 afterAll(async () => {
   for (const person of [maya, noor, theo]) {
@@ -42,24 +48,47 @@ afterAll(async () => {
 /** Throws, with what the seed printed, when the seed fails. */
 const runSeed = () => execFileSync("pnpm", ["db:seed"], { stdio: "pipe" });
 
-/** Every column except the two that say when a row was written. */
-function withoutTimestamps(seen: SeenSchedule) {
+/**
+ * Columns that move with the clock: when a row was written, when the activity
+ * happened ("20 minutes ago") and when the weather was fetched.
+ */
+const CLOCK_COLUMNS = ["created_at", "updated_at", "occurred_at", "fetched_at"];
+
+function withoutClock(seen: Record<string, object[]>) {
   return Object.fromEntries(
     Object.entries(seen).map(([table, rows]) => [
       table,
-      rows.map((row) => {
-        const rest: Partial<typeof row> = { ...row };
-        delete rest.created_at;
-        delete rest.updated_at;
-        return rest;
-      }),
+      rows.map((row) =>
+        Object.fromEntries(
+          Object.entries(row).filter(
+            ([column]) => !CLOCK_COLUMNS.includes(column),
+          ),
+        ),
+      ),
     ]),
   );
 }
 
+/** Every row of both stores, in the schedule's tables and in Today's. */
 const snapshot = async () => ({
-  northside: withoutTimestamps(await scheduleSeenBy(maya)),
-  lakeshore: withoutTimestamps(await scheduleSeenBy(noor)),
+  northside: withoutClock({
+    ...(await scheduleSeenBy(maya)),
+    ...(await todaySeenBy(maya)),
+  }),
+  lakeshore: withoutClock({
+    ...(await scheduleSeenBy(noor)),
+    ...(await todaySeenBy(noor)),
+  }),
+});
+
+/** How many rows of the Today tables a store has right after the seed. */
+const countsOf = (seen: Record<string, object[]>) => ({
+  daily_store_metrics: seen.daily_store_metrics.length,
+  cash_outlook: seen.cash_outlook.length,
+  weather_daily: seen.weather_daily.length,
+  recommendations: seen.recommendations.length,
+  activity_events: seen.activity_events.length,
+  agenda_items: seen.agenda_items.length,
 });
 
 describe("running the seed again", { timeout: SEED_TIMEOUT_MS }, () => {
@@ -67,6 +96,22 @@ describe("running the seed again", { timeout: SEED_TIMEOUT_MS }, () => {
     const before = await snapshot();
     expect(before.northside.shifts).toHaveLength(48);
     expect(before.lakeshore.shifts).toHaveLength(7);
+    expect(countsOf(before.northside)).toEqual({
+      daily_store_metrics: 60,
+      cash_outlook: 1,
+      weather_daily: 1,
+      recommendations: 2,
+      activity_events: 3,
+      agenda_items: 1,
+    });
+    expect(countsOf(before.lakeshore)).toEqual({
+      daily_store_metrics: 14,
+      cash_outlook: 1,
+      weather_daily: 1,
+      recommendations: 1,
+      activity_events: 1,
+      agenda_items: 1,
+    });
     runSeed();
     expect(await snapshot()).toEqual(before);
   });
@@ -110,6 +155,67 @@ describe("running the seed again", { timeout: SEED_TIMEOUT_MS }, () => {
       // Only finds something when the seed failed to remove it.
       await maya.db.from("shifts").delete().eq("id", id);
     }
+  });
+
+  test("puts every recommendation back to pending, and clears the decisions and actions", async () => {
+    const before = await snapshot();
+    const seeded = async (person: Person, kind: "reorder" | "markdown") => {
+      const { data, error } = await person.db
+        .from("recommendations")
+        .select("id")
+        .eq("generated_by", "seed")
+        .eq("kind", kind)
+        .single();
+      if (error) throw error;
+      return data.id;
+    };
+    const skip = async (person: Person, id: string) => {
+      const { error } = await person.db.rpc("skip_recommendation", {
+        target_recommendation: id,
+      });
+      if (error) throw error;
+    };
+    const approve = async (
+      person: Person,
+      id: string,
+      outcome: "done" | "needs_connection",
+    ) => {
+      const { error } = await person.db.rpc("approve_recommendation", {
+        target_recommendation: id,
+        outcome,
+      });
+      if (error) throw error;
+    };
+
+    await skip(maya, await seeded(maya, "markdown"));
+    await approve(maya, await seeded(maya, "reorder"), "needs_connection");
+    await skip(noor, await seeded(noor, "markdown"));
+    // This one also put a shift on the schedule, which points back at it.
+    const suggestion = await addSuggestion(
+      maya,
+      "northside",
+      staffingSuggestion("northside", 400),
+    );
+    await approve(maya, suggestion.id, "done");
+    expect((await historyOf(maya, suggestion.id)).shifts).toHaveLength(1);
+
+    const decided = await snapshot();
+    expect(decided.northside.recommendation_decisions).toHaveLength(3);
+    expect(decided.northside.actions).toHaveLength(2);
+    expect(decided.lakeshore.recommendation_decisions).toHaveLength(1);
+
+    runSeed();
+
+    const after = await snapshot();
+    for (const store of [after.northside, after.lakeshore]) {
+      expect(store.recommendations.length).toBeGreaterThan(0);
+      for (const row of store.recommendations) {
+        expect(row).toMatchObject({ generated_by: "seed", status: "pending" });
+      }
+      expect(store.recommendation_decisions).toEqual([]);
+      expect(store.actions).toEqual([]);
+    }
+    expect(after).toEqual(before);
   });
 
   test("keeps the three demo users, with the same ids", async () => {
