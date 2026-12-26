@@ -24,6 +24,32 @@ Run these from inside `ml/`.
 
 To add a library, use `uv add <name>`. Commit both `pyproject.toml` and `uv.lock` afterwards.
 
+## How a forecast is tested
+
+We cannot wait a month to find out whether a forecasting method is any good, so we test it on the past. This is called a **backtest**. The code is in `src/jambo_ml/backtest/` and `src/jambo_ml/metrics/`.
+
+**Cut-off.** The date we pretend is today. With a cut-off of March 10, the method sees sales up to March 9 and forecasts from March 10 on. We already know what happened, so we can compare.
+
+**Fold.** One cut-off together with the days to forecast after it. We use several, because a method can get lucky once. For example, with 7-day forecasts and data that ends on March 31, three folds are:
+
+| Fold | Learns from      | Forecasts      |
+| ---- | ---------------- | -------------- |
+| 0    | up to March 10   | March 11 to 17 |
+| 1    | up to March 17   | March 18 to 24 |
+| 2    | up to March 24   | March 25 to 31 |
+
+**No peeking.** A method may only use what was known before the cut-off. Suppose we forecast March 11 and one of the inputs is "average sales in March". That average includes March 11 itself, so the test looks great and the method fails in a real store, where the rest of March has not happened yet. The backtest code never hands over the sales of the test days. A test also changes every sale after the cut-off and checks that the forecast stays the same. One thing it cannot check: a column that was worked out from later days before the backtest started. Whoever builds a column has to get that right.
+
+**The scores.** Say boots sold 1, 2 and 5 pairs on the last three days before the cut-off. In the next two days they sold 5 and 1, and we forecast 3 and 5. Our errors are 2 and 4.
+
+- **MASE** (mean absolute scaled error) divides our average error by how much sales used to change from one day to the next. The changes were 1 and 3, which is 2 on average. Our average error is 3, so MASE is 3 / 2 = **1.5**. Lower is better and 0 is perfect. Above 1 means our errors were bigger than those of someone who, in the past, guessed each day would equal the day before.
+- **RMSSE** (root mean squared scaled error) does the same with every number multiplied by itself, so one big miss costs more than several small ones. Errors: (4 + 16) / 2 = 10. Changes: (1 + 9) / 2 = 5. Then 10 / 5 = 2, and the square root of 2 is about **1.41**. Lower is better.
+- **Bias** says whether we are too high or too low overall. We forecast 3 + 5 = 8 and 5 + 1 = 6 were sold, so bias is (8 - 6) / 6 = **+0.33**: 33% too high. Close to 0 is best. Misses in opposite directions cancel out, so a bias of 0 does not mean the forecasts are good. Read it next to the other two.
+
+Zeros before a product's first sale are ignored, because it was probably not on sale yet. A product whose past sales never changed has nothing to divide by, so it gets no MASE or RMSSE. The results say how many products that was.
+
+Beware of products that sell on few days. For something that sells one pair every ten days, forecasting 0 every day gets a better MASE than forecasting the true average of 0.1. RMSSE puts those two the right way round, and bias shows the problem at once (-1.0, which is 100% too low). Never pick a method on MASE alone.
+
 ## Good to know
 
 - **Datasets live in `ml/data/` and never go into git.** A fresh copy of the repo does not have them. Tests that need one are marked `needs_data` and are skipped when it is missing.
