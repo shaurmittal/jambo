@@ -14,10 +14,10 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 | S2 | Arrivals and requests from Ishnoor's generators, one week end to end, replay | Done, pushed (524 tests) |
 | S4a | Parquet export of both layers with schema checks, stores written one at a time, the catalog as an observed table | Done, pushed |
 | S3a | Buying, deliveries, prices, cash, recounts, and the check that stock adds up over 2 stores and 90 days | Done, pushed (`7a9ef1d`, then `d824979`; 721 tests). 2 stores x 90 days reconcile for every variant and day |
-| S3b | Returns, stock lost without a record, deliveries booked in wrong | In progress (agent, started 03:36) |
-| S3c | Sales that reach the records late | Not started. Split off from S3b: it changes what the owner sees and when money is posted, so it gets its own step |
+| S3b | Returns, stock lost without a record, deliveries booked in wrong | Done, pushed (`483bb4b`, 824 tests). 0 mismatches in 32 stores x 365 days for two seeds |
+| S3c | Sales that reach the records late, and closed days (no returns or losses on a closed day, and two new observed tables: the stores and their opening days) | In progress (agent, started 04:08) |
 | S4b | The generate command, run reports (time, memory, disk, the guide's measurements), the weekly sales table for the test harness, the data card | Done, pushed (`b320b65`) |
-| Data | 2 stores x 7 days, then 2 x 90, then 32 x 365, with the data card and distributions | First round done at about 03:40 from code `b320b65` (table below). To be made again after S3b, and again when Ishnoor changes the reorder rule |
+| Data | 2 stores x 7 days, then 2 x 90, then 32 x 365, with the data card and distributions | Made three times so far: at `b320b65`, at `bab69a7` (Ishnoor's reorder fix) and at `483bb4b` (returns, losses, wrong receipts). Tables below. To be made again after S3c |
 | Baselines | The ten simple forecasting methods from ML-0, run on the generated stores through the same test harness. A trial only: results go to an ignored folder, not the official leaderboard, because the data is not fit yet | Done, pushed (`8e6a619`). Trial numbers below |
 | PR | A draft pull request for the founders to review | At the end of the night (decision 15) |
 
@@ -61,6 +61,25 @@ All from seed 42, first day 2026-01-05, code `b320b65`, in `ml/data/synthetic_v1
 | 2 stores, 90 days, after | 1,104 | 31.9% | 45.9% | 39.6% | 34 days |
 | 32 stores, 365 days, before | 172,310 | 61.4% | 74.1% | 47.2% | 69 days |
 | 32 stores, 365 days, after | 213,660 | 52.3% | 66.0% | 28.3% | 34 days |
+
+**With returns, losses and wrong receipts** (code `483bb4b`, made at about 04:10, in `ml/data/synthetic_v1/rev-483bb4b/`). The 7-day and 90-day runs were each made twice and came out identical. Nine more 90-day runs each have one effect switched off (buying, markdowns, campaigns, conditions, seasons, hourly pattern, returns, losses, wrong receipts), and each differs from the full run.
+
+| 32 stores, 365 days | Value |
+| --- | ---: |
+| Time to make, memory at the peak, on disk | 98 seconds, 1,005 MB, 82.7 MB |
+| Rows | 7,329,070 |
+| Units sold | 236,638 |
+| Left with nothing | 47.1% |
+| First choice unmet | 61.2% |
+| Variant-days with an empty shelf | 26.8% |
+| Sales that came back | 14.4% (nine in ten went back on the shelf) |
+| Units lost without a record | 2,065, or 0.87% of units sold |
+| Deliveries typed in wrong | 995 of 33,153 |
+| Counts that found a difference | 2,329 of 54,500 |
+| Variant-days where the record and the shelf disagree | 4.0% (0.7% say stock when the shelf is empty) |
+| Cash | never below zero. The middle store ends on 258 thousand, the richest on 2.1 million |
+
+Unmet demand fell a little more (66% to 61%) because returned items go back on the shelf. The baselines were run again on this data (trial folder only): the best method scores a WRMSSE of 0.95 where it scored 0.84 before, so the newer data is harder to forecast, not easier. Sales now stop and start with the stock.
 
 Better, and still not a believable store: two in three shoppers miss their first choice. The reason has changed. Almost every item is ordered now, but **the best sellers are the emptiest shelves**: an item asked for 40 times a month is empty 80% of the time, and one asked for less than once a month only 19%. The owner's rule orders from recent sales, and an empty shelf has no sales, so the more something sells out the less of it is ordered. Deliveries also take twice as long as promised (28 days against 14), and busy stores sit on more than a million in unspent cash. All three went to Ishnoor with the numbers (handoff file, 04:03).
 
@@ -112,6 +131,9 @@ Run at about 03:55 on the first 32-store, 365-day dataset (made before Ishnoor's
 | 13 | Sales that reach the records late became their own step (S3c) after returns, losses and wrong receipts. | It changes what the owner can see in the evening and when sales reach the books, so it is riskier than the other three and easier to check alone. | Yes |
 | 14 | Four of Ishnoor's Markdown notes are left out of the format check (`ml/pyproject.toml`). | The checks on a pull request run the format step before the tests, and his notes fail it, so the tests would never run there. He was asked at 03:10 and has not pushed since. The line says when to remove it. | Undone at 03:57: he formatted them, so they are checked again |
 | 15 | The draft pull request is opened once, near the end of the night. | The web app's checks run on every push to a pull request, including the job that starts a database, and this branch is pushed many times a night. That would use up GitHub's free minutes for nothing. In the meantime the pushed code is checked on a clean copy on this Mac: at `9ef1599` the lockfile matches, lint passes and 721 tests pass. | Yes |
+| 16 | Every rate behind returns, losses and wrong receipts is a placeholder chosen by the runtime (`troubles.py`): 9 in 10 returns can be sold again; a unit on the shelf has a daily chance of 0.005%, 0.01% or 0.02% of vanishing, per store; 3% of deliveries are typed in one or two units off. | Ishnoor's generators say who plans to return and when, and leave the rest to the runtime. The loss rate was set so that the middle store loses about 1% of the units it sells. None is measured in a real store. | Yes, constants in one file |
+| 17 | The owner's "units sold in the last 28 days" does not subtract returns. | A returned item that goes back on the shelf is already in the stock record the owner orders against, so subtracting it would count it twice. | Yes |
+| 18 | A wrongly booked delivery can be worked out from the observed layer (the supplier's bill is for what really came). That is left as it is. | A real owner can do the same by checking the bill against the receipt. It only means no model should be told these errors are invisible. | Yes |
 | 11 | The rule that leaves sold-out items sold out for good (recommendation 7) was **not** worked around. Data generated before Ishnoor changes it is for testing the pipeline and is labelled not fit for training. | The reorder rule is his to choose, and the guide says not to build a second business generator. | Yes |
 
 ## Recommendations for the morning

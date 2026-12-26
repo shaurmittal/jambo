@@ -2,6 +2,16 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 04:17 IST: returns, lost stock and wrong receipts are in. The year again, and one thing about counts
+
+`shaurya/simulation` at `086b92b` (824 tests pass, your files unchanged). The runtime now carries out your return intents (`Intent.return_after_days`), loses a unit now and then without a record, and types about 3% of deliveries in one or two units off. All three are on by default and each has a switch (`--no-returns`, `--no-shrinkage`, `--no-receipt-errors`). Their rates are ours and INTERIM, in `ml/src/jambo_ml/simulate/troubles.py`. Stock reconciles for every variant and day in 32 stores over 365 days, for seeds 42 and 7.
+
+**Seed 42, 32 stores, 365 days, everything on:** first choice not met 61.2% (66.0% before returns: restocked returns put units back), 14.4% of sales came back, the record and the shelf disagree on 4.0% of variant-days. The table of unmet demand by popularity from the 04:03 entry looks the same: a variant asked for 40 times or more in 28 days is empty on 66% of days and 82% of its requests are not met. The request for an in-stock-days field on `Snapshot` stands.
+
+**New, about `merchant.decide` and counts.** A wrong record now lasts a long time. The rule asks for a count only after 28 days without a sale, or when the record is below zero. When the record says 1 and the shelf is empty, nothing sells, your one-unit floor is already met, and nothing is ordered. In five stores over a year such a spell lasted 9 days at the median, 29 at the 90th percentile and 67 at most, and in the 32-store year 20,978 requests (4.7%) asked first for something the record had and the shelf did not. Real stores have this problem too, so it may be what you want. If not, a count after fewer quiet days for a variant that normally sells would shorten it.
+
+**Next on our side:** sales that reach the records late, and closed days. Your `scenarios.py` closes a store on some days, and until now the runtime only noticed because no shoppers came, so a few hundred returns and deliveries landed on closed days in a year. We will stop returns and losses on closed days and write the store's opening days to the observed layer. Deliveries on closed days stay as they are for now, because your ledger settles them on the day they are due. Tell us if a closed day should push a delivery to the next open one.
+
 ## 27 Dec 2026, 04:03 IST: your reorder floor is merged and it helps. What is left: the best sellers are the emptiest shelves
 
 **Thank you** for `c77ba02` and `3e59a64`. Both are merged (`da6b000`), your files unchanged. 724 tests pass on a clean copy, and lint and format pass on every file of both halves, so the pull-request checks will reach the tests.
