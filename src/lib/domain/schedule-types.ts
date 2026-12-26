@@ -13,6 +13,12 @@
  * Weekdays are numbers: 0 is Sunday, 6 is Saturday.
  */
 
+import type {
+  EmployeeColor,
+  ShiftSource,
+  ShiftStatus,
+} from "./schedule-enums.ts";
+
 /** The store settings the schedule rules need (from the `stores` table). */
 export type StoreScheduleSettings = {
   /** An IANA name such as "America/New_York". */
@@ -85,3 +91,35 @@ export type ForecastHour = {
  * is not, so 9:00 to 14:00 and 14:00 to 18:00 touch but do not overlap.
  */
 export type TimeRange = { start: Date; end: Date };
+
+/**
+ * A shift as the Schedule page shows it: what the rules need, plus the note
+ * and where the shift stands with the team.
+ *
+ * `publishedAt` is when the shift was last posted, or `null` if it never was.
+ * A draft with a `publishedAt` was posted and then edited.
+ */
+export type PlannedShift = ScheduleShift & {
+  note: string | null;
+  status: ShiftStatus;
+  source: ShiftSource;
+  publishedAt: Date | null;
+};
+
+/** A person as the Schedule page shows them. Pay is never part of this. */
+export type TeamMember = ScheduleEmployee & {
+  fullName: string;
+  /** The job, for example "Sales associate". */
+  roleTitle: string;
+  color: EmployeeColor;
+};
+
+/**
+ * The record of a week having been posted to the team (from
+ * `schedule_weeks`). A week that was never posted has none.
+ */
+export type WeekPosting = {
+  publishedAt: Date;
+  /** Posted shifts deleted since the week was last posted. */
+  removedSincePublished: number;
+};

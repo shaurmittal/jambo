@@ -1,6 +1,7 @@
-/** Where a person lands after signing in, and where they are sent to do it. */
-export const SIGNED_IN_HOME = "/today";
-export const LOGIN_PATH = "/login";
+import { LOGIN_PATH, SIGNED_IN_HOME } from "@/lib/auth/paths";
+
+// The two paths live in src/lib/auth/ so shared code can use them too.
+export { LOGIN_PATH, SIGNED_IN_HOME };
 
 type PageRequest = {
   /** The path only, without the "?..." part. */
