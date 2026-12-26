@@ -8,8 +8,10 @@ event_id and sequence count observed rows only. Numbering them together with the
 events would leave gaps, and a gap would show that a shopper left with nothing.
 """
 
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, fields
 from datetime import date, datetime
+from typing import Protocol
 
 
 @dataclass(frozen=True)
@@ -25,8 +27,10 @@ class ObservedSale:
     day: date  # on the store's own calendar
     variant_id: str
     units: int
-    paid_cents: int
+    paid_cents: int  # what the shopper paid, with any discount already taken off
     currency: str
+    # The published discount on that day, in hundredths of a percent (2500 is 25% off).
+    discount_bps: int = 0
 
 
 @dataclass(frozen=True)
@@ -85,6 +89,126 @@ class CatalogRow:
 
 
 @dataclass(frozen=True)
+class OpeningStock:
+    """What the stock system said for one variant when the store first opened in the run.
+
+    It is one line of the same first stock list as the variant's CatalogRow, so the two share
+    an event_id and a sequence. Only a store with a catalog has these rows.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime
+    available_at: datetime
+    day: date
+    variant_id: str
+    recorded_units: int
+
+
+@dataclass(frozen=True)
+class ObservedOrder:
+    """One line the owner ordered from a supplier, on the evening it was ordered."""
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime
+    available_at: datetime
+    day: date
+    order_id: str
+    variant_id: str
+    supplier_id: str
+    units: int
+    unit_cost_cents: int
+    promised_day: date  # the supplier's word, not a fact
+
+
+@dataclass(frozen=True)
+class ObservedReceipt:
+    """One delivery, as it was booked in on the morning it came.
+
+    An order that comes in parts has one row for each part. received_units can be 0: the
+    supplier only sent word that the rest is cancelled.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime
+    available_at: datetime
+    day: date
+    delivery_id: str
+    order_id: str
+    variant_id: str
+    received_units: int
+    cancelled_units: int
+
+
+@dataclass(frozen=True)
+class PriceChange:
+    """A new price at the till, from the opening of this day until the next change.
+
+    A variant with no row sells at its list price.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime
+    available_at: datetime
+    day: date
+    variant_id: str
+    price_cents: int
+    discount_bps: int
+
+
+@dataclass(frozen=True)
+class ObservedPosting:
+    """One line in the store's books: a sale, invoice, payment, credit or refund."""
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime
+    available_at: datetime
+    day: date
+    kind: str
+    reference: str  # the sale or the invoice it is about
+    cents: int
+    due_day: date | None  # only an invoice has one
+
+
+@dataclass(frozen=True)
+class CashBalance:
+    """The store's money at the end of the day."""
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime
+    available_at: datetime
+    day: date
+    cash_cents: int
+    payable_cents: int  # all unpaid bills together, due or not
+
+
+class _Row(Protocol):
+    """What every observed row has, whichever table it is in."""
+
+    @property
+    def store_id(self) -> str: ...
+    @property
+    def available_at(self) -> datetime: ...
+
+
+@dataclass(frozen=True)
 class ObservedLog:
     """Every observed row of a run. Rows are only ever added: a correction is a new row."""
 
@@ -92,14 +216,15 @@ class ObservedLog:
     snapshots: tuple[StockSnapshot, ...] = ()
     adjustments: tuple[ObservedAdjustment, ...] = ()
     catalog: tuple[CatalogRow, ...] = ()
+    opening_stock: tuple[OpeningStock, ...] = ()
+    purchase_orders: tuple[ObservedOrder, ...] = ()
+    receipts: tuple[ObservedReceipt, ...] = ()
+    price_changes: tuple[PriceChange, ...] = ()
+    postings: tuple[ObservedPosting, ...] = ()
+    cash: tuple[CashBalance, ...] = ()
 
     def for_store(self, store_id: str) -> "ObservedLog":
-        return ObservedLog(
-            sales=tuple(row for row in self.sales if row.store_id == store_id),
-            snapshots=tuple(row for row in self.snapshots if row.store_id == store_id),
-            adjustments=tuple(row for row in self.adjustments if row.store_id == store_id),
-            catalog=tuple(row for row in self.catalog if row.store_id == store_id),
-        )
+        return self._where(lambda row: row.store_id == store_id)
 
     def visible_before(self, cutoff: datetime) -> "ObservedLog":
         """The rows the store's systems showed before the cutoff.
@@ -107,9 +232,13 @@ class ObservedLog:
         A row that became available exactly at the cutoff is left out: a forecast made at
         10:00 does not know what was recorded at 10:00.
         """
+        return self._where(lambda row: row.available_at < cutoff)
+
+    def _where(self, keep: Callable[[_Row], bool]) -> "ObservedLog":
+        """The same log with only some rows. It goes over every table, so none is forgotten."""
         return ObservedLog(
-            sales=tuple(row for row in self.sales if row.available_at < cutoff),
-            snapshots=tuple(row for row in self.snapshots if row.available_at < cutoff),
-            adjustments=tuple(row for row in self.adjustments if row.available_at < cutoff),
-            catalog=tuple(row for row in self.catalog if row.available_at < cutoff),
+            **{
+                table.name: tuple(row for row in getattr(self, table.name) if keep(row))
+                for table in fields(self)
+            }
         )

@@ -1,0 +1,443 @@
+"""One store's run through time.
+
+A store is run one business day at a time. The day's events are collected, put in one fixed
+order (see ordering.py) and processed once:
+
+- Before opening, the back office (the owner's side, when there is one) says what arrives, what
+  everything costs today and what gets counted.
+- During the day deliveries come first, then new prices, then the shoppers in the order they
+  walk in. A count fixes the record. A request goes to the checkout.
+- At the close the recorded units go to the observed layer and the true shelf to the hidden one.
+- After the close the back office does its evening: it orders, pays bills and closes the books.
+
+Going day by day matters. A day's shoppers are only made when the days before it are over, so
+they can react to a price the owner set the evening before, and the owner can only ever react
+to days that have already been.
+"""
+
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field, fields
+from datetime import date, datetime
+
+from jambo_ml.simulate.core.checks import (
+    check_evening,
+    check_morning,
+    check_request,
+    check_scenario,
+    offered_on,
+)
+from jambo_ml.simulate.core.clock import BusinessDay, business_days, local_day
+from jambo_ml.simulate.core.interfaces import (
+    Adjustment,
+    DayDemand,
+    Delivery,
+    Morning,
+    Request,
+    StoreScenario,
+)
+from jambo_ml.simulate.core.ordering import EventKind, Scheduled, in_processing_order
+from jambo_ml.simulate.core.owner_view import OwnerRecords
+from jambo_ml.simulate.inventory.checkout import checkout
+from jambo_ml.simulate.inventory.ledger import Inventory
+from jambo_ml.simulate.observations.hidden import (
+    AdjustmentCause,
+    DeliveryPlan,
+    HiddenLog,
+    OpeningBalance,
+    PhysicalBalance,
+    RequestOutcome,
+    TrafficDay,
+)
+from jambo_ml.simulate.observations.observed import (
+    CashBalance,
+    CatalogRow,
+    ObservedAdjustment,
+    ObservedLog,
+    ObservedOrder,
+    ObservedPosting,
+    ObservedReceipt,
+    ObservedSale,
+    OpeningStock,
+    PriceChange,
+    StockSnapshot,
+)
+
+# The hidden cause of a change to the record that came from counting the shelf.
+RECOUNT = "recount"
+
+
+@dataclass
+class _Rows:
+    """Everything a run has written so far. The lists are named after the tables."""
+
+    sales: list[ObservedSale] = field(default_factory=list)
+    snapshots: list[StockSnapshot] = field(default_factory=list)
+    adjustments: list[ObservedAdjustment] = field(default_factory=list)
+    catalog: list[CatalogRow] = field(default_factory=list)
+    opening_stock: list[OpeningStock] = field(default_factory=list)
+    purchase_orders: list[ObservedOrder] = field(default_factory=list)
+    receipts: list[ObservedReceipt] = field(default_factory=list)
+    price_changes: list[PriceChange] = field(default_factory=list)
+    postings: list[ObservedPosting] = field(default_factory=list)
+    cash: list[CashBalance] = field(default_factory=list)
+
+    outcomes: list[RequestOutcome] = field(default_factory=list)
+    balances: list[PhysicalBalance] = field(default_factory=list)
+    adjustment_causes: list[AdjustmentCause] = field(default_factory=list)
+    traffic: list[TrafficDay] = field(default_factory=list)
+    opening_balances: list[OpeningBalance] = field(default_factory=list)
+    delivery_plans: list[DeliveryPlan] = field(default_factory=list)
+
+    def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
+        """The two output layers. A table without a list here is an error, never a gap."""
+
+        def tables(log_type: type) -> dict[str, tuple[object, ...]]:
+            return {table.name: tuple(getattr(self, table.name)) for table in fields(log_type)}
+
+        return ObservedLog(**tables(ObservedLog)), HiddenLog(**tables(HiddenLog))
+
+
+@dataclass(frozen=True)
+class _NewPrice:
+    """The event of a price at the till changing."""
+
+    variant_id: str
+
+
+@dataclass(frozen=True)
+class _Recount:
+    """The event of someone counting one variant on the shelf."""
+
+    variant_id: str
+
+
+class StoreRun:
+    """One store's run: its stock, and the numbers that carry on from one day to the next."""
+
+    def __init__(self, run_id: str, scenario: StoreScenario) -> None:
+        self.run_id = run_id
+        self.scenario = scenario
+        self.rows = _Rows()
+        self.days = business_days(scenario.store, scenario.first_day, scenario.days)
+        check_scenario(scenario, self.days)
+        # The stock is set up once, here. After this only events change it.
+        self.inventory = Inventory(scenario.opening_units)
+        self.owner_records = OwnerRecords(self.inventory.record)
+        self.back_office = None if scenario.back_office is None else scenario.back_office.fresh()
+        # What the till charges today, and the discounts already in those prices.
+        self.price_cents = dict(scenario.price_cents)
+        self.discount_bps: dict[str, int] = {}
+        self.sequence = 0
+        self.observed_count = 0
+        self.used_ids: set[str] = set()
+
+    def run(self) -> tuple[ObservedLog, HiddenLog]:
+        self._write_opening()
+        adjustments = [
+            Scheduled(a.at, EventKind.COUNT, a.adjustment_id, a) for a in self.scenario.adjustments
+        ]
+        for day in self.days:
+            # An adjustment made after closing time belongs to the next day's events. The owner
+            # finds it in the system in the morning, so it is processed before the day is planned.
+            self._process(event for event in adjustments if event.at < day.opens_at)
+            due = [event for event in adjustments if day.opens_at <= event.at <= day.closes_at]
+            adjustments = [event for event in adjustments if event.at > day.closes_at]
+            self._process([*due, *self._mornings_events(day), *self._shoppers_and_close(day)])
+            self._evening(day)
+        self._process(adjustments)
+        return self.rows.as_logs()
+
+    # --- Collecting the day's events ---
+
+    def _mornings_events(self, day: BusinessDay) -> list[Scheduled]:
+        """What the back office has settled for today: deliveries, new prices and counts."""
+        if self.back_office is None:
+            return []
+        visible = self.owner_records.view_at(day.opens_at)
+        morning = self.back_office.morning(day, visible)
+        check_morning(self.scenario, day.day, morning)
+
+        def event(kind: EventKind, key: str, payload: object) -> Scheduled:
+            return Scheduled(day.opens_at, kind, key, payload)
+
+        return [
+            *(event(EventKind.RECEIPT, d.event_id, d) for d in morning.deliveries),
+            *(
+                event(
+                    EventKind.PRICE_CHANGE, f"price/{day.day}/{variant_id}", _NewPrice(variant_id)
+                )
+                for variant_id in self._set_prices(morning)
+            ),
+            *(
+                event(EventKind.COUNT, f"recount/{day.day}/{variant_id}", _Recount(variant_id))
+                for variant_id in morning.recounts
+            ),
+        ]
+
+    def _set_prices(self, morning: Morning) -> list[str]:
+        """Put today's prices in the till. Returns the variants whose price is a new one."""
+        # A variant on its first day on sale has no price from yesterday. Its list price is
+        # what a buyer would have expected, so that is what it is compared with.
+        before = {**self.scenario.price_cents, **self.price_cents}
+        self.price_cents = dict(morning.price_cents)
+        self.discount_bps = dict(morning.discount_bps)
+        return [v for v, cents in self.price_cents.items() if cents != before[v]]
+
+    def _shoppers_and_close(self, day: BusinessDay) -> list[Scheduled]:
+        """The day's requests, its close and, with a demand source, its line of traffic."""
+        requests = [r for r in self.scenario.requests if day.opens_at <= r.at < day.closes_at]
+        events = [Scheduled(day.closes_at, EventKind.CLOSE, f"close/{day.day}", day)]
+        if self.scenario.demand is not None:
+            demand = self.scenario.demand.requests_for(day, dict(self.discount_bps))
+            for request in demand.requests:
+                check_request(self.scenario, request, [day])
+            requests.extend(demand.requests)
+            events.append(Scheduled(day.closes_at, EventKind.CLOSE, f"traffic/{day.day}", demand))
+        events.extend(Scheduled(r.at, EventKind.REQUEST, r.request_id, r) for r in requests)
+        return events
+
+    # --- Processing them ---
+
+    def _process(self, events: Iterable[Scheduled]) -> None:
+        for event in in_processing_order(events):
+            self._take_id(event.key)
+            match event.payload:
+                case Delivery() as delivery:
+                    self._receive(event, delivery)
+                case _NewPrice(variant_id):
+                    self._change_price(event, variant_id)
+                case Request() as request:
+                    self._serve(event, request)
+                case Adjustment(variant_id=variant_id, delta_units=units, cause=cause):
+                    self._adjust(event, variant_id, units, cause)
+                case _Recount(variant_id):
+                    # Only now does anyone look at the shelf. The record is set to what is there.
+                    difference = self.inventory.physical(variant_id) - self.inventory.recorded(
+                        variant_id
+                    )
+                    self._adjust(event, variant_id, difference, RECOUNT)
+                case BusinessDay() as day:
+                    self._close(event, day)
+                case DayDemand() as demand:
+                    self._count_traffic(event, demand)
+
+    def _receive(self, event: Scheduled, delivery: Delivery) -> None:
+        # Cancelled units never existed for the store. Only what arrived goes on the shelf.
+        self.inventory.receive(delivery.event_id, delivery.variant_id, delivery.received)
+        self.rows.receipts.append(
+            ObservedReceipt(
+                **self._observed(event.at),
+                day=self._local_day(event.at),
+                delivery_id=delivery.event_id,
+                order_id=delivery.order_id,
+                variant_id=delivery.variant_id,
+                received_units=delivery.received,
+                cancelled_units=delivery.cancelled,
+            )
+        )
+
+    def _change_price(self, event: Scheduled, variant_id: str) -> None:
+        self.rows.price_changes.append(
+            PriceChange(
+                **self._observed(event.at),
+                day=self._local_day(event.at),
+                variant_id=variant_id,
+                price_cents=self.price_cents[variant_id],
+                discount_bps=self.discount_bps.get(variant_id, 0),
+            )
+        )
+
+    def _serve(self, event: Scheduled, request: Request) -> None:
+        sold = checkout(request, self.inventory)
+        sale_event_id = None
+        if sold is not None:
+            sale = ObservedSale(
+                **self._observed(event.at),
+                day=self._local_day(event.at),
+                variant_id=sold,
+                units=1,
+                paid_cents=self.price_cents[sold],
+                currency=self.scenario.store.currency,
+                discount_bps=self.discount_bps.get(sold, 0),
+            )
+            self.rows.sales.append(sale)
+            self.owner_records.add(sale)
+            sale_event_id = sale.event_id
+        self.rows.outcomes.append(
+            RequestOutcome(
+                **self._hidden(event.at, event.key),
+                first_choice=request.first_choice,
+                alternatives=request.alternatives,
+                fulfilled_variant=sold,
+                sale_event_id=sale_event_id,
+                return_after_days=request.return_after_days,
+            )
+        )
+
+    def _adjust(self, event: Scheduled, variant_id: str, delta_units: int, cause: str) -> None:
+        self.inventory.adjust_record(event.key, variant_id, delta_units)
+        seen = ObservedAdjustment(
+            **self._observed(event.at),
+            day=self._local_day(event.at),
+            variant_id=variant_id,
+            delta_units=delta_units,
+        )
+        self.rows.adjustments.append(seen)
+        self.rows.adjustment_causes.append(
+            AdjustmentCause(
+                **self._hidden(event.at, event.key),
+                variant_id=variant_id,
+                observed_event_id=seen.event_id,
+                cause=cause,
+            )
+        )
+
+    def _close(self, event: Scheduled, day: BusinessDay) -> None:
+        for variant_id in self.inventory.variants:
+            if not offered_on(self.scenario, variant_id, day.day):
+                continue
+            self.rows.snapshots.append(
+                StockSnapshot(
+                    **self._observed(event.at),
+                    day=day.day,
+                    variant_id=variant_id,
+                    recorded_units=self.inventory.recorded(variant_id),
+                )
+            )
+            self.rows.balances.append(
+                PhysicalBalance(
+                    **self._hidden(event.at, event.key),
+                    day=day.day,
+                    variant_id=variant_id,
+                    physical_units=self.inventory.physical(variant_id),
+                )
+            )
+
+    def _count_traffic(self, event: Scheduled, demand: DayDemand) -> None:
+        self.rows.traffic.append(
+            TrafficDay(
+                **self._hidden(event.at, event.key),
+                day=self._local_day(event.at),
+                visits=demand.visits,
+                requests=len(demand.requests),
+            )
+        )
+
+    # --- Before the first opening and after each close ---
+
+    def _write_opening(self) -> None:
+        """List the store's products and their opening stock, as of the first opening."""
+        day = self.days[0]
+        for variant in sorted(self.scenario.variants, key=lambda variant: variant.variant_id):
+            # One line of the stock list, written to two tables, so both rows get one number.
+            line = self._observed(day.opens_at)
+            self.rows.catalog.append(CatalogRow(**line, **asdict(variant)))
+            self.rows.opening_stock.append(
+                OpeningStock(
+                    **line,
+                    day=day.day,
+                    variant_id=variant.variant_id,
+                    recorded_units=self.inventory.recorded(variant.variant_id),
+                )
+            )
+            self.rows.opening_balances.append(
+                OpeningBalance(
+                    **self._hidden(day.opens_at, "opening"),
+                    day=day.day,
+                    variant_id=variant.variant_id,
+                    physical_units=self.inventory.physical(variant.variant_id),
+                )
+            )
+
+    def _evening(self, day: BusinessDay) -> None:
+        """Write down what the owner did after the close: orders, books and cash."""
+        if self.back_office is None:
+            return
+        evening = self.back_office.evening(day, self.owner_records.view_at(day.closes_at))
+        check_evening(self.scenario, day.day, evening)
+        key = f"evening/{day.day}"
+        self._take_id(key)
+        for order in evening.orders:
+            self._take_id(order.order_id, counts=False)
+            self.rows.purchase_orders.append(
+                ObservedOrder(
+                    **self._observed(day.closes_at),
+                    day=day.day,
+                    order_id=order.order_id,
+                    variant_id=order.variant_id,
+                    supplier_id=order.supplier_id,
+                    units=order.units,
+                    unit_cost_cents=order.unit_cost_cents,
+                    promised_day=order.promised_day,
+                )
+            )
+        for posting in evening.postings:
+            self.rows.postings.append(
+                ObservedPosting(
+                    **self._observed(day.closes_at),
+                    day=day.day,
+                    kind=posting.kind,
+                    reference=posting.reference,
+                    cents=posting.cents,
+                    due_day=posting.due_day,
+                )
+            )
+        self.rows.cash.append(
+            CashBalance(
+                **self._observed(day.closes_at),
+                day=day.day,
+                cash_cents=evening.cash_cents,
+                payable_cents=evening.payable_cents,
+            )
+        )
+        # The suppliers' plans are about the future. They go to the hidden layer and nowhere else.
+        for planned in evening.planned:
+            self.rows.delivery_plans.append(
+                DeliveryPlan(
+                    **self._hidden(day.closes_at, key),
+                    day=day.day,
+                    order_id=planned.order_id,
+                    delivery_id=planned.event_id,
+                    arrives_day=planned.due_day,
+                    units_to_receive=planned.received,
+                    units_to_cancel=planned.cancelled,
+                )
+            )
+
+    # --- What rows have in common ---
+
+    def _take_id(self, key: str, *, counts: bool = True) -> None:
+        """Use up an id. The ordering refuses one used twice in a day. This covers the run.
+
+        An event also takes the next place in the run's hidden order of events.
+        """
+        if key in self.used_ids:
+            raise ValueError(f"The event id {key!r} is used twice")
+        self.used_ids.add(key)
+        if counts:
+            self.sequence += 1
+
+    def _observed(self, at: datetime) -> dict[str, object]:
+        """The first columns of the next observed row. Hidden events never use up a number."""
+        self.observed_count += 1
+        return {
+            "run_id": self.run_id,
+            "store_id": self.scenario.store.store_id,
+            "event_id": f"obs-{self.observed_count:06d}",
+            "sequence": self.observed_count,
+            "at": at,
+            "available_at": at,
+        }
+
+    def _hidden(self, at: datetime, key: str) -> dict[str, object]:
+        """The first columns of a hidden row written for the event with this id."""
+        return {
+            "run_id": self.run_id,
+            "store_id": self.scenario.store.store_id,
+            "event_id": key,
+            "sequence": self.sequence,
+            "at": at,
+        }
+
+    def _local_day(self, at: datetime) -> date:
+        return local_day(at, self.scenario.store.timezone)

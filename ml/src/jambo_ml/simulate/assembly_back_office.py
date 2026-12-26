@@ -1,0 +1,306 @@
+"""Joining the world's owner to the runtime: buying, deliveries, prices and money.
+
+simulate/world/ decides how an owner thinks: when to reorder, when to mark something down,
+which bills there are. This file is the clerk in between. It looks up what the owner can see,
+asks the world's modules in the order their notes give (ml/docs/world/V2.md), remembers what
+they expect the caller to remember, and hands the answers to the runtime.
+
+The owner is only ever shown Visible: the stock record and the sales so far. The suppliers'
+private schedules are kept here, in _coming, and are read on the day a delivery comes and not
+before. What a rule needs that the world does not give yet is drawn here and marked INTERIM.
+"""
+
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass, field, replace
+from datetime import date, timedelta
+
+from jambo_ml.simulate.core.clock import BusinessDay
+from jambo_ml.simulate.core.interfaces import (
+    BookPosting,
+    Delivery,
+    Evening,
+    Morning,
+    PlacedOrder,
+    PlannedDelivery,
+    Visible,
+)
+from jambo_ml.simulate.core.streams import stream
+from jambo_ml.simulate.world.buying import Buyer, Line, buyer, plan
+from jambo_ml.simulate.world.catalog import Variant
+from jambo_ml.simulate.world.commitments import PurchaseLedger
+from jambo_ml.simulate.world.finance import Kind, Posting
+from jambo_ml.simulate.world.merchant import Snapshot, Terms
+from jambo_ml.simulate.world.network import deliveries
+from jambo_ml.simulate.world.promotions import Campaign, campaign, prices
+from jambo_ml.simulate.world.supply import Fulfillment, Order
+
+# --- INTERIM values: the world has no generator for these yet (see handoff-for-ishnoor.md) ---
+
+# INTERIM: every supplier gives the store 30 days to pay.
+NET_DAYS = 30
+
+
+@dataclass(frozen=True)
+class SupplierTerms:
+    """How a supplier sells: how long it takes, and in what quantities."""
+
+    lead_days: int  # days between the order and the promised delivery
+    pack: int  # orders are a whole number of packs
+    minimum: int  # the fewest units one order line can have
+
+
+def supplier_terms(seed: int, supplier_id: str) -> SupplierTerms:
+    """INTERIM: a supplier's lead time and pack size, drawn once per supplier.
+
+    They belong to the supplier and not to the store, so two stores that buy from the same one
+    get the same terms.
+    """
+    rng = stream(seed, "interim-supplier-terms", supplier_id)
+    lead_days, pack = rng.choice((7, 14, 28)), rng.choice((1, 6, 12))
+    return SupplierTerms(lead_days=lead_days, pack=pack, minimum=pack)
+
+
+def opening_cash_cents(rows: Sequence[Variant]) -> int:
+    """INTERIM: the money in the bank on the first morning.
+
+    Half of what the opening stock cost, plus four weeks of sales if that stock sold at its
+    list price over a quarter (13 weeks):
+
+        stock at cost / 2 + 4 x (stock at list price / 13)
+
+    It uses only what the store itself knows, never its hidden number of visitors.
+    """
+    at_cost = sum(row.opening_units * row.cost_cents for row in rows)
+    at_list_price = sum(row.opening_units * row.price_cents for row in rows)
+    return at_cost // 2 + 4 * at_list_price // 13
+
+
+def interim_settings(seed: int, rows: Sequence[Variant]) -> dict[str, object]:
+    """Every INTERIM value and rule behind a store, for the run manifest."""
+    return {
+        "note": "INTERIM: chosen by the runtime until simulate/world/ generates them",
+        "supplier_terms": {
+            name: asdict(supplier_terms(seed, name))
+            for name in sorted({row.supplier_id for row in rows})
+        },
+        "net_days": NET_DAYS,
+        "opening_cash_cents": opening_cash_cents(rows),
+        "payment_rule": "in full, from the due day on, once cash covers it, oldest first",
+        "markdown_rule": "every proposal is accepted, from the next morning until the recorded "
+        "units reach 0",
+    }
+
+
+# --- The owner ---
+
+
+@dataclass
+class WorldBackOffice:
+    """One generated store's owner. Everything it does follows from the seed, the store, the
+    day and what the owner could see by then."""
+
+    seed: int
+    store_id: str
+    currency: str
+    first_day: date
+    rows: tuple[Variant, ...]
+    opening_cash: int
+    markdowns: bool = True
+    campaigns: bool = True
+
+    policy: Buyer = field(init=False)
+    _row: dict[str, Variant] = field(init=False)
+    terms: dict[str, Terms] = field(init=False)  # by variant
+    book: PurchaseLedger = field(init=False)
+    # Deliveries on their way, by the day they really come. Nothing may read ahead in this.
+    _coming: dict[date, list[tuple[Order, Fulfillment]]] = field(init=False, default_factory=dict)
+    # Units that have come in so far, by order.
+    _received: Counter[str] = field(init=False, default_factory=Counter)
+    # The order that was the first buy of a variant launching during the run, by variant.
+    _first_buy: dict[str, str] = field(init=False, default_factory=dict)
+    # Bills as they were posted, oldest first.
+    _unpaid: list[Posting] = field(init=False, default_factory=list)
+    # What went into the books today. A bill is posted in the morning and handed over at night.
+    _posted: list[Posting] = field(init=False, default_factory=list)
+    _marked_down: dict[str, int] = field(init=False, default_factory=dict)
+    _campaigns: list[Campaign] = field(init=False, default_factory=list)
+    _to_count: tuple[str, ...] = field(init=False, default=())
+
+    def __post_init__(self) -> None:
+        self.policy = buyer(self.seed, self.store_id)
+        self.book = PurchaseLedger(self.store_id, self.currency, self.opening_cash)
+        self._row = {row.variant_id: row for row in self.rows}
+        self.terms = {}
+        for row in self.rows:
+            supplier = supplier_terms(self.seed, row.supplier_id)
+            self.terms[row.variant_id] = Terms(
+                unit_cents=row.cost_cents,
+                pack=supplier.pack,
+                minimum=supplier.minimum,
+                lead_days=supplier.lead_days,
+            )
+
+    def fresh(self) -> "WorldBackOffice":
+        """The same owner on the first day: opening cash in the bank and empty books."""
+        return replace(self)
+
+    # --- Before opening ---
+
+    def morning(self, day: BusinessDay, visible: Visible) -> Morning:
+        today = day.day
+        arrived = tuple(
+            self._settle(order, event, today) for order, event in self._coming.pop(today, ())
+        )
+        self._maybe_start_a_campaign(today)
+        published = prices(
+            self.store_id, today, self.rows, self._campaigns, accepted=self._marked_down
+        )
+        recounts, self._to_count = self._to_count, ()
+        return Morning(
+            price_cents=dict(published.cents),
+            discount_bps=dict(published.discounts),
+            deliveries=arrived,
+            recounts=recounts,
+        )
+
+    def _settle(self, order: Order, event: Fulfillment, today: date) -> Delivery:
+        """Book one delivery in. Settling posts the bill for what came, so nothing else may."""
+        order_id, variant_id = order.order_id, order.variant_id
+        invoice = self.book.settle(order_id, event, day=today)
+        if invoice is not None:
+            self._posted.append(invoice)
+            self._unpaid.append(invoice)
+        self._received[order_id] += event.received
+        if self._first_buy.get(variant_id) == order_id and event.cancelled:
+            # The supplier's last word on this order. If nothing of it ever came, the launch
+            # still needs a first buy.
+            if self._received[order_id] == 0:
+                del self._first_buy[variant_id]
+        return Delivery(event.event_id, order_id, variant_id, event.received, event.cancelled)
+
+    def _maybe_start_a_campaign(self, today: date) -> None:
+        """On a review day the owner may put something on offer, from this morning on.
+
+        The day is drawn here and not the evening before, because a campaign starts on the day
+        it is drawn for. Drawn after the close, a one-day campaign would never be seen.
+        """
+        self._campaigns = [offer for offer in self._campaigns if offer.stop > today]
+        days_in = (today - self.first_day).days
+        if self.campaigns and days_in > 0 and days_in % self.policy.review_days == 0:
+            offer = campaign(self.seed, self.store_id, today, self.rows)
+            if offer is not None:
+                self._campaigns.append(offer)
+
+    # --- After the close ---
+
+    def evening(self, day: BusinessDay, visible: Visible) -> Evening:
+        today = day.day
+        for sale in visible.sales_on(today):
+            self._post(f"sale/{sale.event_id}", "sale", sale.event_id, sale.paid_cents, today)
+        self._pay_bills(today)
+        orders, planned = self._review(today, visible)
+        posted, self._posted = self._posted, []
+        return Evening(
+            cash_cents=self.book.cash_cents,
+            payable_cents=self.book.due_through(date.max),
+            orders=tuple(orders),
+            postings=tuple(BookPosting(p.kind, p.reference, p.cents, p.due) for p in posted),
+            planned=tuple(planned),
+        )
+
+    def _post(self, event_id: str, kind: Kind, reference: str, cents: int, today: date) -> None:
+        posting = Posting(event_id, self.store_id, self.currency, today, kind, reference, cents)
+        self.book.post(posting)
+        self._posted.append(posting)
+
+    def _pay_bills(self, today: date) -> None:
+        """INTERIM: pay each bill in full from its due day on, once the cash covers it.
+
+        The oldest bill goes first. One the store cannot pay tonight waits, and a smaller one
+        after it may still be paid.
+        """
+        waiting = []
+        for bill in self._unpaid:
+            if bill.due <= today and bill.cents <= self.book.cash_cents:
+                key = f"payment/{bill.reference}"
+                self._post(key, "payment", bill.reference, bill.cents, today)
+            else:
+                waiting.append(bill)
+        self._unpaid = waiting
+
+    def _review(
+        self, today: date, visible: Visible
+    ) -> tuple[list[PlacedOrder], list[PlannedDelivery]]:
+        """Ask the world's buying policy what to do, and do it."""
+        # INTERIM: a markdown ends when the system says the last unit is gone.
+        self._marked_down = {
+            v: bps for v, bps in self._marked_down.items() if visible.recorded_units(v) > 0
+        }
+        decided = plan(
+            self.seed,
+            self.store_id,
+            today,
+            [self._line(row, today, visible) for row in self.rows],
+            self.policy,
+            cash_cents=self.book.cash_cents,
+            due_cents=self.book.due_through(date.max),
+            reserved_cents=self.book.reserved_cents,
+        )
+        self._to_count = decided.recounts
+        if self.markdowns:
+            # INTERIM: the owner accepts every markdown the policy proposes.
+            self._marked_down |= dict(decided.discounts)
+        orders, planned = [], []
+        for order in decided.orders:
+            placed, schedule = self._place(order)
+            orders.append(placed)
+            planned.extend(schedule)
+        return orders, planned
+
+    def _line(self, row: Variant, today: date, visible: Visible) -> Line:
+        """What the owner knows about one variant tonight."""
+        variant_id = row.variant_id
+        last_sale = visible.last_sale_day(variant_id)
+        waiting_since = row.launch if last_sale is None else last_sale
+        return Line(
+            Snapshot(
+                variant_id=variant_id,
+                as_of=today,
+                recorded=visible.recorded_units(variant_id),
+                on_order=self.book.on_order(variant_id),
+                sold_28d=visible.units_sold(variant_id, today - timedelta(days=27), today),
+                # Before the launch day this would be below zero.
+                days_since_sale=max(0, (today - waiting_since).days),
+                budget_cents=max(0, self.book.cash_cents),
+            ),
+            self.terms[variant_id],
+            # The launch day stays announced after it has passed. The policy ignores it once
+            # the first buy is made. But a first buy can be cancelled, and that news comes at
+            # the launch or later, so this is what lets the owner try again.
+            announced_launch=row.launch if row.launch > self.first_day else None,
+            launch_ordered=variant_id in self._first_buy,
+        )
+
+    def _place(self, order: Order) -> tuple[PlacedOrder, list[PlannedDelivery]]:
+        """Accept one order, and let the supplier make its private plan for it."""
+        row = self._row[order.variant_id]
+        self.book.accept(order, row.supplier_id, net_days=NET_DAYS)
+        if row.launch > self.first_day:
+            self._first_buy.setdefault(order.variant_id, order.order_id)
+        schedule = deliveries(self.seed, row.supplier_id, order)
+        for event in schedule:
+            self._coming.setdefault(event.due, []).append((order, event))
+        placed = PlacedOrder(
+            order_id=order.order_id,
+            variant_id=order.variant_id,
+            supplier_id=row.supplier_id,
+            units=order.units,
+            unit_cost_cents=order.terms.unit_cents,
+            placed_day=order.placed,
+            promised_day=order.promised,
+        )
+        return placed, [
+            PlannedDelivery(order.order_id, e.event_id, e.due, e.received, e.cancelled)
+            for e in schedule
+        ]

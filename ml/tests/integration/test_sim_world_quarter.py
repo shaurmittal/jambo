@@ -1,0 +1,688 @@
+"""Generated stores for 90 days with an owner who buys, prices and pays.
+
+This is the S3 exit condition of the build guide: two stores run for 90 days, and the stock
+adds up for every variant on every day. The owner's rules come from simulate/world/, through
+simulate/assembly_back_office.py.
+"""
+
+from collections import Counter, defaultdict
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, fields, replace
+from datetime import date, timedelta
+from functools import cache
+from pathlib import Path
+
+import pytest
+
+from jambo_ml.simulate import assembly_back_office
+from jambo_ml.simulate.assembly import WorldOptions, world_store
+from jambo_ml.simulate.assembly_back_office import (
+    NET_DAYS,
+    WorldBackOffice,
+    opening_cash_cents,
+    supplier_terms,
+)
+from jambo_ml.simulate.core.clock import BusinessDay, business_days
+from jambo_ml.simulate.core.interfaces import (
+    Adjustment,
+    BackOffice,
+    Evening,
+    Morning,
+    StoreScenario,
+    Visible,
+)
+from jambo_ml.simulate.core.run import RunResult, run_batch
+from jambo_ml.simulate.observations.hidden import demand_totals
+from jambo_ml.simulate.observations.observed import ObservedSale
+from jambo_ml.simulate.reconcile import reconcile
+from jambo_ml.simulate.storage.parquet import (
+    read_hidden,
+    read_observed,
+    run_fingerprint,
+    run_to_disk,
+    write_run,
+)
+from jambo_ml.simulate.world.business import business
+from jambo_ml.simulate.world.buying import Buyer, Line, Plan, buyer, plan
+from jambo_ml.simulate.world.catalog import Variant, catalog
+from jambo_ml.simulate.world.network import Disruption, deliveries
+from jambo_ml.simulate.world.promotions import Campaign
+from jambo_ml.simulate.world.shopper import preferences
+from jambo_ml.simulate.world.supply import Fulfillment, Order
+
+SEED = 42
+MONDAY = date(2026, 1, 5)
+QUARTER = 90
+MONTH = 30
+DAY = timedelta(days=1)
+STORES = ("store-0", "store-1")
+
+NORMAL = WorldOptions()
+NO_BUYING = WorldOptions(buying=False)
+NO_OFFERS = WorldOptions(markdowns=False, campaigns=False)
+
+
+def run(*scenarios: StoreScenario, run_id: str = "run-1") -> RunResult:
+    return run_batch(run_id=run_id, seed=SEED, scenarios=scenarios, code_revision="test")
+
+
+@cache
+def one_store(index: int, options: WorldOptions, days: int = QUARTER) -> RunResult:
+    return run(world_store(SEED, index, MONDAY, days, options))
+
+
+@dataclass
+class WatchedOffice:
+    """A generated store's back office, with someone noting its open orders every evening."""
+
+    inner: WorldBackOffice
+    # What was on order at each close, by day and variant.
+    on_order: dict[tuple[date, str], int] = field(default_factory=dict)
+
+    def fresh(self) -> "WatchedOffice":
+        self.on_order.clear()
+        return WatchedOffice(self.inner.fresh(), self.on_order)
+
+    def morning(self, day: BusinessDay, visible: Visible) -> Morning:
+        return self.inner.morning(day, visible)
+
+    def evening(self, day: BusinessDay, visible: Visible) -> Evening:
+        evening = self.inner.evening(day, visible)
+        for row in self.inner.rows:
+            self.on_order[day.day, row.variant_id] = self.inner.book.on_order(row.variant_id)
+        return evening
+
+
+@cache
+def quarter() -> tuple[RunResult, Mapping[str, WatchedOffice]]:
+    """Stores 0 and 1 for 90 days. Kept, because most tests look at this run."""
+    scenarios, offices = [], {}
+    for index in (0, 1):
+        scenario = world_store(SEED, index, MONDAY, QUARTER)
+        offices[scenario.store.store_id] = WatchedOffice(scenario.back_office)
+        scenarios.append(replace(scenario, back_office=offices[scenario.store.store_id]))
+    return run(*scenarios), offices
+
+
+def rows_of(result: RunResult, store_id: str, last_day: date | None = None) -> dict[str, list]:
+    """Every row of one store in both layers, by table, up to the close of last_day."""
+    observed, hidden = result.observed.for_store(store_id), result.hidden.for_store(store_id)
+    end = None
+    if last_day is not None:
+        end = next(row.at for row in observed.cash if row.day == last_day)
+    return {
+        table.name: [
+            replace(row, run_id="")
+            for row in getattr(log, table.name)
+            if end is None or row.at <= end
+        ]
+        for log in (observed, hidden)
+        for table in fields(log)
+    }
+
+
+def asked(result: RunResult, before: date = date.max) -> list[tuple[object, ...]]:
+    """What every shopper wanted before this day, and nothing about what they got."""
+    return [
+        (o.event_id, o.at, o.first_choice, o.alternatives, o.return_after_days)
+        for o in result.hidden.outcomes
+        if o.event_id < before.isoformat()  # a request's id starts with its local day
+    ]
+
+
+# --- The exit condition ---
+
+
+@pytest.mark.parametrize("store_id", STORES)
+def test_two_stores_run_for_90_days_and_the_stock_adds_up_by_variant_and_day(store_id: str) -> None:
+    result, _ = quarter()
+    observed, hidden = result.observed.for_store(store_id), result.hidden.for_store(store_id)
+    assert len({row.day for row in hidden.balances}) == QUARTER
+    assert reconcile(observed, hidden) == ()
+
+
+# --- Something actually happens ---
+
+
+@pytest.mark.parametrize("store_id", STORES)
+def test_the_quarter_has_orders_deliveries_offers_and_counts(store_id: str) -> None:
+    observed = quarter()[0].observed.for_store(store_id)
+    assert len(observed.purchase_orders) > 20
+    assert sum(row.received_units for row in observed.receipts) > 100
+    assert any(row.discount_bps for row in observed.price_changes)
+    assert any(row.discount_bps for row in observed.sales)
+    assert observed.adjustments
+    assert {row.kind for row in observed.postings} == {"sale", "invoice", "payment"}
+
+
+def test_suppliers_are_late_split_boxes_and_cancel() -> None:
+    result, _ = quarter()
+    promised = {row.order_id: row.promised_day for row in result.observed.purchase_orders}
+    assert any(row.day > promised[row.order_id] for row in result.observed.receipts)
+    assert any(row.delivery_id.endswith("/partial") for row in result.observed.receipts)
+    assert any(row.cancelled_units for row in result.observed.receipts)
+
+
+def test_stock_comes_back_after_a_stockout() -> None:
+    result, _ = quarter()
+    empty_since: dict[str, date] = {}
+    back = set()
+    for row in result.hidden.balances:
+        if row.physical_units == 0:
+            empty_since.setdefault(row.variant_id, row.day)
+        elif row.variant_id in empty_since:
+            back.add(row.variant_id)
+    assert len(back) > 20
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_buying_leaves_far_fewer_shoppers_without_their_first_choice(index: int) -> None:
+    def unmet_share(result: RunResult) -> float:
+        outcomes = result.hidden.for_store(f"store-{index}").outcomes
+        return demand_totals(outcomes).unmet_first_choices / len(outcomes)
+
+    without = one_store(index, NO_BUYING)
+    assert without.observed.receipts == without.observed.purchase_orders == ()
+    assert unmet_share(quarter()[0]) < 0.75 * unmet_share(without)
+
+
+@pytest.mark.parametrize("store_id", STORES)
+def test_a_launch_gets_one_first_buy_unless_all_of_it_was_cancelled(store_id: str) -> None:
+    observed = quarter()[0].observed.for_store(store_id)
+    launching = {r.variant_id: r.launch_day for r in observed.catalog if r.launch_day > MONDAY}
+    came = Counter()
+    for row in observed.receipts:
+        came[row.order_id] += row.received_units
+    first_buys = defaultdict(list)
+    sold = {row.variant_id for row in observed.sales}
+    for order in observed.purchase_orders:
+        # Before anything of it has sold, a variant can only be on its first buy.
+        if order.variant_id in launching and (
+            order.variant_id not in sold or order.day < launching[order.variant_id]
+        ):
+            first_buys[order.variant_id].append(order)
+    assert sum(len(orders) == 1 for orders in first_buys.values()) > 10
+    for orders in first_buys.values():
+        assert all(came[order.order_id] == 0 for order in orders[:-1])
+    # Bought in time, a launch opens with stock on the shelf.
+    opened_with = {
+        s.variant_id: s.recorded_units
+        for s in observed.snapshots
+        if s.day == launching.get(s.variant_id)
+    }
+    assert any(units > 0 for units in opened_with.values())
+
+
+# --- The money ---
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_the_money_adds_up_at_every_close(index: int) -> None:
+    result, _ = quarter()
+    observed = result.observed.for_store(f"store-{index}")
+    settings = result.manifest.scenario["stores"][index]
+    cash = settings["source"]["interim"]["opening_cash_cents"]
+    assert cash > 0
+
+    sales, posted = Counter(), defaultdict(Counter)
+    for sale in observed.sales:
+        sales[sale.day] += sale.paid_cents
+    for row in observed.postings:
+        posted[row.kind][row.day] += row.cents
+    received = Counter()
+    unit_cost = {row.order_id: row.unit_cost_cents for row in observed.purchase_orders}
+    for row in observed.receipts:
+        received[row.day] += row.received_units * unit_cost[row.order_id]
+
+    owed = 0
+    assert len(observed.cash) == QUARTER
+    for row in observed.cash:
+        assert posted["sale"][row.day] == sales[row.day]
+        # Only units that came are billed, never the cancelled ones.
+        assert posted["invoice"][row.day] == received[row.day]
+        cash += sales[row.day] - posted["payment"][row.day]
+        owed += received[row.day] - posted["payment"][row.day]
+        assert (row.cash_cents, row.payable_cents) == (cash, owed)
+        assert row.cash_cents >= 0
+
+
+def test_every_invoice_is_paid_at_most_once_in_full_and_not_before_it_is_due() -> None:
+    result, _ = quarter()
+    paid = 0
+    for store_id in STORES:
+        postings = result.observed.for_store(store_id).postings
+        invoices = {row.reference: row for row in postings if row.kind == "invoice"}
+        payments = [row for row in postings if row.kind == "payment"]
+        assert len({row.reference for row in payments}) == len(payments)
+        for payment in payments:
+            invoice = invoices[payment.reference]
+            assert payment.cents == invoice.cents
+            assert payment.day >= invoice.due_day == invoice.day + timedelta(days=NET_DAYS)
+        paid += len(payments)
+        assert len({row.reference for row in postings if row.kind == "sale"}) == len(
+            result.observed.for_store(store_id).sales
+        )
+    assert paid > 20
+
+
+@pytest.mark.parametrize("store_id", STORES)
+def test_what_is_on_order_is_what_was_ordered_and_has_not_come_or_been_cancelled(
+    store_id: str,
+) -> None:
+    result, offices = quarter()
+    observed = result.observed.for_store(store_id)
+    open_units = Counter()
+    ordered, settled = defaultdict(list), defaultdict(list)
+    for order in observed.purchase_orders:
+        ordered[order.day].append(order)
+    for row in observed.receipts:
+        settled[row.day].append(row)
+
+    variants = [row.variant_id for row in observed.catalog]
+    for offset in range(QUARTER):
+        day = MONDAY + offset * DAY
+        for order in ordered[day]:
+            open_units[order.variant_id] += order.units
+        for row in settled[day]:
+            open_units[row.variant_id] -= row.received_units + row.cancelled_units
+        noted = {v: offices[store_id].on_order[day, v] for v in variants}
+        assert noted == {v: open_units[v] for v in variants}
+    assert any(units > 0 for units in open_units.values())
+
+
+# --- Prices ---
+
+
+@pytest.mark.parametrize("store_id", STORES)
+def test_every_sale_is_at_the_last_published_price(store_id: str) -> None:
+    observed = quarter()[0].observed.for_store(store_id)
+    list_price = {row.variant_id: row.list_price_cents for row in observed.catalog}
+    price = {variant: (cents, 0) for variant, cents in list_price.items()}
+    changes = defaultdict(list)
+    for change in observed.price_changes:
+        changes[change.day].append(change)
+    sales = defaultdict(list)
+    for sale in observed.sales:
+        sales[sale.day].append(sale)
+    for offset in range(QUARTER):
+        day = MONDAY + offset * DAY
+        for change in changes[day]:
+            assert (change.price_cents, change.discount_bps) != price[change.variant_id]
+            price[change.variant_id] = (change.price_cents, change.discount_bps)
+        for sale in sales[day]:
+            assert (sale.paid_cents, sale.discount_bps) == price[sale.variant_id]
+    for change in observed.price_changes:
+        full = list_price[change.variant_id]
+        assert abs(change.price_cents - full * (1 - change.discount_bps / 10_000)) <= 0.5
+
+
+def test_offers_can_be_turned_off_one_by_one() -> None:
+    def discounts(options: WorldOptions) -> set[int]:
+        # Store 3 has stale stock on day one, and its first campaign comes a week later.
+        changes = one_store(3, options, 5).observed.price_changes
+        return {row.discount_bps for row in changes}
+
+    assert discounts(NO_OFFERS) == set()
+    assert discounts(NO_BUYING) == set()
+    only_markdowns = discounts(WorldOptions(campaigns=False))
+    assert only_markdowns
+    assert discounts(NORMAL) == only_markdowns
+    assert one_store(3, WorldOptions(markdowns=False), 8).observed.price_changes
+    assert {
+        row.day for row in one_store(3, WorldOptions(markdowns=False), 8).observed.price_changes
+    } == {MONDAY + 7 * DAY}
+
+
+# --- Nothing in the past depends on the future, or on another store ---
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_the_first_month_of_the_quarter_is_the_one_month_run(index: int) -> None:
+    month = one_store(index, NORMAL, MONTH)
+    last_day = MONDAY + (MONTH - 1) * DAY
+    first_month = rows_of(quarter()[0], f"store-{index}", last_day)
+    assert first_month == rows_of(month, f"store-{index}")
+    # This holds for the suppliers' plans too, and some of those reach past the month.
+    assert any(plan.arrives_day > last_day for plan in first_month["delivery_plans"])
+
+
+def test_the_same_seed_gives_the_same_rows_whatever_the_order_of_the_batch() -> None:
+    again = run(*(world_store(SEED, index, MONDAY, QUARTER) for index in (1, 0)))
+    assert again.observed == quarter()[0].observed
+    assert again.hidden == quarter()[0].hidden
+
+
+def test_a_scenario_can_be_run_twice() -> None:
+    # The back office keeps books. They have to be empty again at the start of every run.
+    scenario = world_store(SEED, 1, MONDAY, 10)
+    assert run(scenario) == run(scenario)
+
+
+# --- Shoppers do not know what is on the shelf ---
+
+
+def test_with_no_offers_the_same_shoppers_come_to_a_full_store_and_an_empty_one() -> None:
+    buying = one_store(0, NO_OFFERS)
+    empty = one_store(0, WorldOptions(stock_multiplier=0, buying=False))
+    assert empty.observed.sales == ()
+    assert buying.observed.receipts
+    assert asked(buying) == asked(empty)
+
+
+def test_requests_only_change_once_a_discount_is_published() -> None:
+    # Store 2's shoppers react to a discount. Those of stores 0 and 1 do not, so they would
+    # pass this test without it meaning anything.
+    assert preferences(SEED, business(SEED, 2)).markdown_response > 0
+    options = WorldOptions(markdowns=False)
+    offers = one_store(2, options, 12)
+    plain = one_store(2, replace(options, campaigns=False), 12)
+    first_discount = min(row.day for row in offers.observed.price_changes)
+    assert first_discount > MONDAY
+    assert asked(offers, before=first_discount) == asked(plain, before=first_discount)
+    assert asked(offers) != asked(plain)
+
+
+# --- The owner cannot see the shelf ---
+
+
+def test_orders_follow_the_record_and_not_the_shelf() -> None:
+    # Three versions of one store. In the second, the shelf holds 40 more of one variant than
+    # the stock system says. In the third the shelf is as it was and the system says 40 more.
+    plain = replace(world_store(SEED, 0, MONDAY, MONTH, NO_OFFERS))
+    normal = run(plain)
+    ordered = Counter(order.variant_id for order in normal.observed.purchase_orders)
+    counted = {row.variant_id for row in normal.observed.adjustments}
+    ran_out = {row.variant_id for row in normal.hidden.balances if row.physical_units == 0}
+    variant = next(v for v, _ in ordered.most_common() if v not in counted | ran_out)
+    (opening,) = business_days(plain.store, MONDAY, 1)
+
+    def miscounted(units: int) -> Adjustment:
+        return Adjustment("miscount", opening.opens_at, variant, units, "a box in the back")
+
+    more = {**plain.opening_units, variant: plain.opening_units[variant] + 40}
+    hidden_box = run(replace(plain, opening_units=more, adjustments=(miscounted(-40),)))
+    ghost_box = run(replace(plain, adjustments=(miscounted(40),)))
+
+    def shelf(result: RunResult) -> list[int]:
+        return [b.physical_units for b in result.hidden.balances if b.variant_id == variant]
+
+    def orders(result: RunResult) -> list[tuple[str, int]]:
+        return [(order.order_id, order.units) for order in result.observed.purchase_orders]
+
+    assert shelf(hidden_box) == [units + 40 for units in shelf(normal)]
+    assert orders(hidden_box) == orders(normal)
+    assert [row.cash_cents for row in hidden_box.observed.cash] == [
+        row.cash_cents for row in normal.observed.cash
+    ]
+    assert orders(ghost_box) != orders(normal)
+
+
+# --- Saved and read back ---
+
+
+def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
+    result, _ = quarter()
+    scenarios = [world_store(SEED, index, MONDAY, QUARTER) for index in (0, 1)]
+    streamed = run_to_disk(
+        run_id="run-1", seed=SEED, scenarios=scenarios, root=tmp_path / "a", code_revision="test"
+    )
+    for log, read in ((result.observed, read_observed), (result.hidden, read_hidden)):
+        assert all(getattr(log, table.name) for table in fields(log)), "every table has rows"
+        assert read(streamed) == log
+    saved_whole = write_run(result, tmp_path / "b")
+    assert run_fingerprint(streamed) == run_fingerprint(saved_whole)
+
+
+# --- The interim values ---
+
+
+def test_supplier_terms_belong_to_the_supplier_and_the_seed() -> None:
+    names = [f"supplier-{n}" for n in range(200)]
+    drawn = [supplier_terms(SEED, name) for name in names]
+    assert drawn == [supplier_terms(SEED, name) for name in names]
+    assert drawn != [supplier_terms(SEED + 1, name) for name in names]
+    assert {terms.lead_days for terms in drawn} == {7, 14, 28}
+    assert {terms.pack for terms in drawn} == {1, 6, 12}
+
+
+def test_opening_cash_is_worked_out_from_the_catalogs_opening_stock() -> None:
+    rows = catalog(SEED, business(SEED, 0), MONDAY)[:2]
+    two = tuple(
+        replace(row, opening_units=units, cost_cents=1000, price_cents=2600)
+        for row, units in zip(rows, (3, 2), strict=True)
+    )
+    # Half of 5 units at a cost of 1000, and 4 of 13 weeks' worth of 5 units at 2600.
+    assert opening_cash_cents(two) == 2500 + 4000
+    # Asking "what if the shelves had been empty?" changes the shelves and not the bank.
+    empty = world_store(SEED, 0, MONDAY, 1, WorldOptions(stock_multiplier=0))
+    normal = world_store(SEED, 0, MONDAY, 1)
+    assert empty.source["interim"] == normal.source["interim"]
+    cash = normal.source["interim"]["opening_cash_cents"]
+    assert empty.back_office.book.cash_cents == normal.back_office.book.cash_cents == cash
+
+
+def test_the_source_records_every_interim_setting_and_only_when_the_owner_buys() -> None:
+    interim = world_store(SEED, 0, MONDAY, 1).source["interim"]
+    rows = catalog(SEED, business(SEED, 0), MONDAY)
+    assert interim["opening_cash_cents"] == opening_cash_cents(rows)
+    assert interim["net_days"] == 30
+    assert interim["supplier_terms"] == {
+        name: {"lead_days": terms.lead_days, "pack": terms.pack, "minimum": terms.pack}
+        for name in sorted({row.supplier_id for row in rows})
+        for terms in [supplier_terms(SEED, name)]
+    }
+    assert "interim" not in world_store(SEED, 0, MONDAY, 1, NO_BUYING).source
+    assert world_store(SEED, 0, MONDAY, 1, NO_BUYING).back_office is None
+
+
+# --- The owner's rules, one evening at a time ---
+
+
+@dataclass
+class WrittenView:
+    """What the owner sees, written by hand."""
+
+    recorded: Mapping[str, int] = field(default_factory=dict)
+    sold: Mapping[tuple[str, date], int] = field(default_factory=dict)
+
+    def recorded_units(self, variant_id: str) -> int:
+        return self.recorded.get(variant_id, 0)
+
+    def units_sold(self, variant_id: str, first_day: date, last_day: date) -> int:
+        return sum(
+            units
+            for (variant, day), units in self.sold.items()
+            if variant == variant_id and first_day <= day <= last_day
+        )
+
+    def last_sale_day(self, variant_id: str) -> date | None:
+        return max((day for variant, day in self.sold if variant == variant_id), default=None)
+
+    def sales_on(self, day: date) -> tuple[ObservedSale, ...]:
+        return ()
+
+
+def small_office(launch: date, **changes: object) -> tuple[WorldBackOffice, Variant]:
+    """Store 1's back office with one variant to look after, and plenty of cash."""
+    store = business(SEED, 1)
+    row = replace(catalog(SEED, store, MONDAY)[0], launch=launch, cost_cents=1000, price_cents=2600)
+    settings = {"markdowns": True, "campaigns": False, "opening_cash": 1_000_000, **changes}
+    office = WorldBackOffice(
+        seed=SEED,
+        store_id=store.store_id,
+        currency=store.currency,
+        first_day=MONDAY,
+        rows=(row,),
+        **settings,
+    )
+    return office, row
+
+
+def days_from(first: date, count: int) -> tuple[BusinessDay, ...]:
+    return business_days(business(SEED, 1), first, count)
+
+
+def test_the_review_is_given_the_record_the_last_28_days_and_the_open_orders(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    lines: list[Line] = []
+    money: list[dict[str, int]] = []
+
+    def watched(
+        seed: int, store_id: str, day: date, given: list[Line], policy: Buyer, **cents: int
+    ) -> Plan:
+        lines.extend(given)
+        money.append(cents)
+        return plan(seed, store_id, day, given, Buyer(1, 0, 1, 0), **cents)
+
+    monkeypatch.setattr(assembly_back_office, "plan", watched)
+    office, row = small_office(launch=MONDAY - 10 * DAY)
+    today, tomorrow = days_from(MONDAY + 40 * DAY, 2)
+    sold = {(row.variant_id, today.day - n * DAY): units for n, units in ((1, 9), (27, 5), (28, 7))}
+    view = WrittenView({row.variant_id: 3}, sold)
+
+    evening = office.evening(today, view)
+    office.evening(tomorrow, view)
+    first, second = lines
+    seen = first.visible
+    assert (seen.recorded, seen.on_order, seen.sold_28d, seen.days_since_sale) == (3, 0, 14, 1)
+    assert (seen.as_of, seen.budget_cents) == (today.day, 1_000_000)
+    assert first.announced_launch is None
+    assert first.terms.unit_cents == 1000
+
+    (order,) = evening.orders
+    assert second.visible.on_order == order.units > 0
+    assert (second.visible.sold_28d, second.visible.days_since_sale) == (9, 2)
+    assert money == [
+        {"cash_cents": 1_000_000, "due_cents": 0, "reserved_cents": 0},
+        {"cash_cents": 1_000_000, "due_cents": 0, "reserved_cents": order.units * 1000},
+    ]
+
+
+def test_a_variant_that_never_sold_has_waited_since_its_launch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    lines: list[Line] = []
+
+    def watched(
+        seed: int, store_id: str, day: date, given: list[Line], *_: object, **__: int
+    ) -> Plan:
+        lines.extend(given)
+        return Plan(0, 0, (), (), (), ())
+
+    monkeypatch.setattr(assembly_back_office, "plan", watched)
+    old, _ = small_office(launch=MONDAY - 50 * DAY)
+    new, _ = small_office(launch=MONDAY + 3 * DAY)
+    today, *_, later = days_from(MONDAY, 6)
+    for office, day in ((old, today), (new, today), (new, later)):
+        office.evening(day, WrittenView())
+    assert [line.visible.days_since_sale for line in lines] == [50, 0, 2]
+    assert [line.announced_launch for line in lines] == [None, MONDAY + 3 * DAY, MONDAY + 3 * DAY]
+
+
+def cancels_everything(seed: int, supplier_id: str, order: Order) -> tuple[Fulfillment, ...]:
+    return deliveries(seed, supplier_id, order, override=Disruption(0, shutdown=True))
+
+
+def sends_everything(seed: int, supplier_id: str, order: Order) -> tuple[Fulfillment, ...]:
+    return (Fulfillment(f"{order.order_id}/final", order.promised, order.units, 0),)
+
+
+@pytest.mark.parametrize(
+    ("supplier", "first_buys"), [(cancels_everything, 4), (sends_everything, 1)]
+)
+def test_a_first_buy_is_made_again_only_after_all_of_it_was_cancelled(
+    monkeypatch: pytest.MonkeyPatch,
+    supplier: Callable[[int, str, Order], tuple[Fulfillment, ...]],
+    first_buys: int,
+) -> None:
+    monkeypatch.setattr(assembly_back_office, "deliveries", supplier)
+    office, row = small_office(launch=MONDAY + 5 * DAY)
+    lead = timedelta(days=supplier_terms(SEED, row.supplier_id).lead_days)
+    orders, received = [], 0
+    for day in days_from(MONDAY, 3 * lead.days + 1):
+        morning = office.morning(day, WrittenView())
+        received += sum(delivery.received for delivery in morning.deliveries)
+        # Whatever came is gone again by the evening, without a sale: the shelf looks as empty
+        # as before the first buy. That must not start another one.
+        orders += office.evening(day, WrittenView()).orders
+    # Each try waits for the supplier's answer to the one before. That is after the launch by
+    # then, so the owner has to be able to buy a launch in late.
+    assert [order.placed_day for order in orders] == [MONDAY + n * lead for n in range(first_buys)]
+    assert (received > 0) == (supplier is sends_everything)
+
+
+def test_a_bill_waits_until_the_cash_covers_it_and_is_then_paid_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(assembly_back_office, "deliveries", sends_everything)
+    monkeypatch.setattr(assembly_back_office, "buyer", lambda seed, store_id: Buyer(1, 0, 1, 0))
+    office, row = small_office(launch=MONDAY + 5 * DAY)
+    terms = supplier_terms(SEED, row.supplier_id)
+    bill = terms.pack * 1000
+    due = MONDAY + timedelta(days=terms.lead_days + NET_DAYS)
+    rich_again = due + 3 * DAY
+    paid = []
+    for day in days_from(MONDAY, terms.lead_days + NET_DAYS + 6):
+        office.morning(day, WrittenView())
+        if day.day == due - DAY:
+            office.book.cash_cents = bill - 1  # one cent short
+        if day.day == rich_again:
+            office.book.cash_cents = bill
+        evening = office.evening(day, WrittenView())
+        paid += [(day.day, p.cents) for p in evening.postings if p.kind == "payment"]
+        if due <= day.day < rich_again:
+            assert (evening.cash_cents, evening.payable_cents) == (bill - 1, bill)
+    assert paid == [(rich_again, bill)]
+    assert (evening.cash_cents, evening.payable_cents) == (0, 0)
+
+
+def test_a_markdown_starts_the_next_morning_and_ends_when_the_record_reaches_zero(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    office, row = small_office(launch=MONDAY - 100 * DAY)
+
+    def proposes_once(seed: int, store_id: str, day: date, *_: object, **__: int) -> Plan:
+        cuts = ((row.variant_id, 2500),) if day == MONDAY else ()
+        return Plan(0, 0, (), (), (row.variant_id,) if day == MONDAY else (), cuts)
+
+    monkeypatch.setattr(assembly_back_office, "plan", proposes_once)
+    prices, counts = [], []
+    for day, left in zip(days_from(MONDAY, 5), (4, 4, 1, 0, 6), strict=True):
+        view = WrittenView({row.variant_id: left})
+        morning = office.morning(day, view)
+        prices.append((morning.price_cents[row.variant_id], dict(morning.discount_bps)))
+        counts.append(morning.recounts)
+        office.evening(day, view)
+    cheap = (1950, {row.variant_id: 2500})
+    assert prices == [(2600, {}), cheap, cheap, cheap, (2600, {})]
+    # What the review wants counted is counted the next morning, once.
+    assert counts == [(), (row.variant_id,), (), (), ()]
+
+
+def test_a_campaign_is_drawn_once_per_review_day_and_starts_that_morning(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    drawn = []
+
+    def one_day_offer(seed: int, store_id: str, start: date, rows: tuple[Variant, ...]) -> Campaign:
+        drawn.append(start)
+        return Campaign(store_id, start, start, start + DAY, 1500)
+
+    monkeypatch.setattr(assembly_back_office, "campaign", one_day_offer)
+    monkeypatch.setattr(assembly_back_office, "buyer", lambda seed, store_id: Buyer(3, 0, 1, 0))
+    office, row = small_office(launch=MONDAY - 10 * DAY, campaigns=True)
+    on_offer = []
+    for day in days_from(MONDAY, 8):
+        if office.morning(day, WrittenView()).discount_bps == {row.variant_id: 1500}:
+            on_offer.append(day.day)
+        office.evening(day, WrittenView())
+    # The first review day comes one review interval after the first day.
+    assert drawn == on_offer == [MONDAY + 3 * DAY, MONDAY + 6 * DAY]
+
+
+def test_the_back_office_fits_the_interface_the_runtime_asks_for() -> None:
+    office: BackOffice | None = world_store(SEED, 0, MONDAY, 1).back_office
+    assert isinstance(office, WorldBackOffice)
+    assert office.policy == buyer(SEED, "store-0")
+    assert office.fresh() is not office

@@ -3,17 +3,21 @@
 Everything a run needs to know about one store is in a StoreScenario. The shoppers' requests
 can be written out by hand and handed in ("injected"), or come from a DemandSource that makes
 them one day at a time. The checkout does not know the difference.
+
+The owner's side (buying, deliveries, prices, money) is one more part, the BackOffice. The
+runtime asks it two questions a day and does not know how it decides.
 """
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 
 if TYPE_CHECKING:
     # Only for the type notes below. The clock imports this file, so a real import would go
     # round in a circle.
     from jambo_ml.simulate.core.clock import BusinessDay
+    from jambo_ml.simulate.observations.observed import ObservedSale
 
 
 class StoreLike(Protocol):
@@ -96,7 +100,7 @@ class DemandSource(Protocol):
         """Every request of this day.
 
         discount_bps is the published discount of each variant on sale, in hundredths of a
-        percent (2500 is 25% off). Nothing is discounted yet, so for now it is always empty.
+        percent (2500 is 25% off). A variant at its normal price is not in it.
         """
         ...
 
@@ -118,6 +122,128 @@ class VariantInfo:
     launch_day: date  # the first local day it is offered
     cost_cents: int  # what the store pays for one unit
     list_price_cents: int  # the price before any discount
+
+
+@dataclass(frozen=True)
+class Delivery:
+    """What a supplier brings this morning for one order. An order can come in parts."""
+
+    event_id: str  # its own id, so that it cannot be put on the shelf twice
+    order_id: str
+    variant_id: str
+    received: int  # units that arrive
+    cancelled: int = 0  # units of the order the supplier now says it will never send
+
+
+@dataclass(frozen=True)
+class Morning:
+    """What the owner's side has settled before the store opens."""
+
+    # Today's price at the till for every variant that has launched, and for no other.
+    price_cents: Mapping[str, int]
+    # Today's published discount, in hundredths of a percent (2500 is 25% off). A variant at
+    # its normal price is left out. It is already in price_cents: it is not taken off again.
+    discount_bps: Mapping[str, int] = field(default_factory=dict)
+    deliveries: tuple[Delivery, ...] = ()
+    # Variants the owner counts this morning. The back office only names them. What the count
+    # finds is on the shelf, which it cannot see.
+    recounts: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class PlacedOrder:
+    """One line the owner ordered from a supplier."""
+
+    order_id: str
+    variant_id: str
+    supplier_id: str
+    units: int
+    unit_cost_cents: int
+    placed_day: date
+    promised_day: date  # when the supplier says it will come, which may not be when it does
+
+
+type PostingKind = Literal["sale", "invoice", "payment", "credit", "refund"]
+
+
+@dataclass(frozen=True)
+class BookPosting:
+    """One line in the store's books."""
+
+    kind: PostingKind
+    reference: str  # the sale or the invoice it is about
+    cents: int
+    due_day: date | None = None  # for an invoice: the last day to pay it
+
+
+@dataclass(frozen=True)
+class PlannedDelivery:
+    """When a delivery will really come. Only the supplier knows. The owner must never see it."""
+
+    order_id: str
+    event_id: str
+    due_day: date
+    received: int
+    cancelled: int
+
+
+@dataclass(frozen=True)
+class Evening:
+    """What the owner did after closing time."""
+
+    cash_cents: int  # in the bank at the end of the day
+    payable_cents: int  # all unpaid bills together
+    orders: tuple[PlacedOrder, ...] = ()
+    postings: tuple[BookPosting, ...] = ()
+    # Not the owner's: the suppliers' private plans for today's orders. Hidden layer only.
+    planned: tuple[PlannedDelivery, ...] = ()
+
+
+class Visible(Protocol):
+    """All an owner can look up in the store's own systems.
+
+    The shelf, the shoppers who left with nothing and the suppliers' plans are not here.
+    """
+
+    def recorded_units(self, variant_id: str) -> int:
+        """What the stock system says now. The shelf may hold something else."""
+        ...
+
+    def units_sold(self, variant_id: str, first_day: date, last_day: date) -> int:
+        """Units sold on these days of the store's calendar, both ends included."""
+        ...
+
+    def last_sale_day(self, variant_id: str) -> date | None:
+        """The day it last sold, or None if it has not sold since the run began."""
+        ...
+
+    def sales_on(self, day: date) -> "tuple[ObservedSale, ...]":
+        """The lines on the till that day."""
+        ...
+
+
+class BackOffice(Protocol):
+    """The owner's side of one store: buying, deliveries, prices and money.
+
+    It is given the day and what the owner can see, and nothing else.
+    """
+
+    def fresh(self) -> "BackOffice":
+        """The same back office on its first day, with nothing remembered.
+
+        A run asks for one when it starts, because a back office remembers its open orders and
+        its cash. Without this, running one scenario twice would carry the first run's books
+        into the second.
+        """
+        ...
+
+    def morning(self, day: "BusinessDay", visible: Visible) -> Morning:
+        """Asked before the store opens."""
+        ...
+
+    def evening(self, day: "BusinessDay", visible: Visible) -> Evening:
+        """Asked right after closing time, when the day's stock snapshots are taken."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -143,3 +269,6 @@ class StoreScenario:
     # The store's catalog. When given, it has to list exactly the variants in opening_units,
     # with the same prices and launch days, and it is written to the observed layer.
     variants: tuple[VariantInfo, ...] = ()
+    # The owner's side. Without one nothing is ever delivered or counted, and every sale is at
+    # the price in price_cents.
+    back_office: BackOffice | None = None

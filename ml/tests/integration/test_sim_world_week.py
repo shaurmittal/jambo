@@ -92,7 +92,7 @@ def test_the_guides_example_store_is_the_one_we_get() -> None:
 
 
 def test_the_manifest_says_how_the_store_was_generated() -> None:
-    options = WorldOptions(styles=5, stock_multiplier=2.0)
+    options = WorldOptions(styles=5, stock_multiplier=2.0, buying=False)
     result = run(world_store(SEED, 1, MONDAY, 1, options))
     (settings,) = result.manifest.scenario["stores"]
     assert settings["source"] == {
@@ -105,6 +105,9 @@ def test_the_manifest_says_how_the_store_was_generated() -> None:
             "seasonal": True,
             "hourly": True,
             "stock_multiplier": 2.0,
+            "buying": False,
+            "markdowns": True,
+            "campaigns": True,
         },
     }
     assert WorldOptions(**settings["source"]["options"]) == options
@@ -132,7 +135,8 @@ def test_every_request_in_a_week_has_exactly_one_outcome(index: int) -> None:
 
 @pytest.mark.parametrize("index", [0, 1])
 def test_every_sale_is_one_fulfilled_request_at_the_catalog_price(index: int) -> None:
-    result = week_of(index)
+    # An owner would put things on offer. Prices with one are tested over a whole quarter.
+    result = week_of(index, WorldOptions(buying=False))
     store = business(SEED, index)
     price = {v.variant_id: v.price_cents for v in catalog(SEED, store, MONDAY)}
     fulfilled = {
@@ -409,6 +413,9 @@ def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
         "seasonal": True,
         "hourly": True,
         "stock_multiplier": 1.0,
+        "buying": True,
+        "markdowns": True,
+        "campaigns": True,
     }
 
 

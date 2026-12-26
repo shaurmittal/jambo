@@ -1,11 +1,13 @@
 """One store's stock, kept as two separate counts for every variant.
 
 physical is what is really on the shelf. recorded is what the store's stock system says.
-They start equal. A sale lowers both. An adjustment (a recount, or a typing mistake) changes
-only the record, because writing a number down never creates or removes a pair of shoes.
+They start equal. A delivery raises both and a sale lowers both. An adjustment (a recount, or a
+typing mistake) changes only the record, because writing a number down never creates or removes
+a pair of shoes.
 """
 
 from collections.abc import Mapping
+from types import MappingProxyType
 
 
 class Inventory:
@@ -27,6 +29,23 @@ class Inventory:
 
     def recorded(self, variant_id: str) -> int:
         return self._recorded[self._known(variant_id)]
+
+    @property
+    def record(self) -> Mapping[str, int]:
+        """The recorded units by themselves, to look at only. It always shows the latest numbers.
+
+        This is what the owner's side is given: there is no way from here to the shelf.
+        """
+        return MappingProxyType(self._recorded)
+
+    def receive(self, event_id: str, variant_id: str, units: int) -> None:
+        """Put delivered units on the shelf and on the record."""
+        self._known(variant_id)
+        if units < 0:
+            raise ValueError(f"The delivery {event_id!r} cannot bring {units} units")
+        self._apply_once(event_id)
+        self._physical[variant_id] += units
+        self._recorded[variant_id] += units
 
     def sell(self, event_id: str, variant_id: str) -> None:
         """Take one unit off the shelf and off the record."""

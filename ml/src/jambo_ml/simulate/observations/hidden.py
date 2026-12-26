@@ -8,7 +8,7 @@ sequence is an event's place in its store's run, counting every event.
 
 from collections import Counter
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import date, datetime
 
 
@@ -87,20 +87,62 @@ class TrafficDay:
 
 
 @dataclass(frozen=True)
+class OpeningBalance:
+    """What was really on the shelf when the store first opened in the run.
+
+    It comes before every event, so its sequence is 0. Only a store with a catalog has these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime
+    day: date
+    variant_id: str
+    physical_units: int
+
+
+@dataclass(frozen=True)
+class DeliveryPlan:
+    """What a supplier will really do about an order: one row for each delivery to come.
+
+    It is written on the evening the order is placed, so it is about the future. The owner is
+    only told the promised day. The columns have other names than the owner's own records on
+    purpose, so that a test on names can catch one of them turning up there.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # when the order was placed
+    day: date  # when the order was placed
+    order_id: str
+    delivery_id: str
+    arrives_day: date
+    units_to_receive: int
+    units_to_cancel: int
+
+
+@dataclass(frozen=True)
 class HiddenLog:
     outcomes: tuple[RequestOutcome, ...] = ()
     balances: tuple[PhysicalBalance, ...] = ()
     adjustment_causes: tuple[AdjustmentCause, ...] = ()
     traffic: tuple[TrafficDay, ...] = ()
+    opening_balances: tuple[OpeningBalance, ...] = ()
+    delivery_plans: tuple[DeliveryPlan, ...] = ()
 
     def for_store(self, store_id: str) -> "HiddenLog":
+        # It goes over every table, so none is forgotten.
         return HiddenLog(
-            outcomes=tuple(row for row in self.outcomes if row.store_id == store_id),
-            balances=tuple(row for row in self.balances if row.store_id == store_id),
-            adjustment_causes=tuple(
-                row for row in self.adjustment_causes if row.store_id == store_id
-            ),
-            traffic=tuple(row for row in self.traffic if row.store_id == store_id),
+            **{
+                table.name: tuple(
+                    row for row in getattr(self, table.name) if row.store_id == store_id
+                )
+                for table in fields(self)
+            }
         )
 
 
