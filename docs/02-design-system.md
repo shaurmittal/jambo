@@ -120,7 +120,7 @@ Start from shadcn/ui and restyle to the tokens. Build these Jambo components in 
 - **Recommendation card:** described in `docs/04-phase-1.md`.
 - **Segmented control:** Today / Week / Month. The active segment is a `--surface` pill.
 - **List panel:** a card with a section label and rows whose first words are bold ("**Saturday** forecast traffic is 38% above normal.").
-- **Ask bar:** the bear mark, a single-line input and a black Ask button. Built in Phase 6 with Ask Jambo. Do not render it before it works.
+- **Ask bar:** the bear mark, a single-line input and a black Ask button. Built in Phase 7 with Ask Jambo. Do not render it before it works.
 - **Toast:** bottom center, with an Undo action where the change can be undone.
 - **Empty state:** the bear, one sentence, one action.
 
@@ -165,7 +165,7 @@ The Today image:
 - Spring stock arrives "in 5w" on one card and in "3 weeks" in Coming up. Use 5 weeks.
 - "Uses 6% of Jan budget" and "Under 30 hrs total" refer to data Phase 1 does not have. Leave out the budget, and show the employee's real weekly hours.
 - The macOS window dots, product photos of real shoes and a staff photo. This is a web app with no photos yet: no window dots, illustration tiles for products, initial circles for people.
-- The Ask bar at the bottom. It arrives with Ask Jambo in Phase 6.
+- The Ask bar at the bottom. It arrives with Ask Jambo in Phase 7.
 
 The Ask Jambo image:
 

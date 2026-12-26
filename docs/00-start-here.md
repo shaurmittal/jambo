@@ -12,7 +12,7 @@ This page is for Shaurya. It explains what is in this folder, how to set up, and
 | `docs/02-design-system.md` | Colors, type, components, the bear, and the mistakes in the mock-ups to avoid. | Claude, before any UI work |
 | `docs/03-architecture.md` | The stack, folders, database tables, security, and where the AI sits. | Claude, before data or structure work |
 | `docs/04-phase-1.md` | The full spec for Phase 1: Today and Schedule, with rules, acceptance criteria and milestones M0 to M8. | Claude, all through Phase 1 |
-| `docs/05-roadmap.md` | Phases 2 to 8, the store track, and notes for the YC application. | You, and Claude when planning |
+| `docs/05-roadmap.md` | Phases 2 to 9, the store track, and notes for the YC application. | You, and Claude when planning |
 | `docs/06-ml-plan.md` | How Jambo's own models get built, from practice data to production. | You, and Claude when working in `ml/` |
 | `docs/STATUS.md` | A running log: done, in progress, next. Claude updates it at the end of each session. | Both |
 | `docs/DECISIONS.md` | Choices made along the way, with reasons. | Both |

@@ -183,7 +183,7 @@ alter table shifts add constraint shifts_no_overlap
 | Table | Key columns | Notes |
 | --- | --- | --- |
 | `recommendations` | `id`, `store_id`, `kind` (`reorder`, `markdown`, `add_shift`, later more), `category` (`inventory`, `pricing`, `staffing`), `title`, `summary`, `metrics` (jsonb), `reasons_for` (jsonb array), `reasons_against` (jsonb array), `evidence` (jsonb), `payload` (jsonb), `impact_cents`, `confidence` (`early`, `medium`, `high`), `status` (`pending`, `approved`, `edited`, `skipped`, `expired`), `for_date`, `expires_at`, `dedupe_key`, `generated_by`, `generator_version` | `payload` is the exact action to carry out, validated by a zod schema per `kind`. |
-| `recommendation_decisions` | `id`, `recommendation_id`, `store_id`, `user_id`, `decision` (`approved`, `edited`, `skipped`, `undone`), `original_payload`, `final_payload`, `skip_reason`, `decided_at` | Append-only. This is training data. |
+| `recommendation_decisions` | `id`, `recommendation_id`, `store_id`, `user_id`, `decision` (`approved`, `edited`, `skipped`, `undone`), `original_payload`, `final_payload`, `skip_reason`, `decided_at` | Append-only. The record of what the owner decided, used to track what happened next. It does not train a model (decided Dec 27, 2026). |
 | `actions` | `id`, `recommendation_id`, `store_id`, `kind`, `status` (`pending`, `done`, `failed`, `needs_connection`, `undone`), `result` (jsonb), `executed_at` | What Jambo did, or could not yet do, after an approval. |
 | `activity_events` | `id`, `store_id`, `occurred_at`, `actor_name`, `verb`, `summary`, `kind` | Feeds "On the floor now". Seeded in Phase 1. |
 | `agenda_items` | `id`, `store_id`, `title`, `detail`, `due_on`, `kind` | Feeds "Coming up". Seeded in Phase 1. |
@@ -214,17 +214,17 @@ Three kinds of intelligence, with strict roles. The founders' position is that J
 
 | Layer | What it does | What it is |
 | --- | --- | --- |
-| **Jambo's own ML models** | Every number: demand forecasts, size curves, substitution, traffic, markdown response. | Models trained on Jambo's pooled data. Gradient-boosted trees first. See `docs/06-ml-plan.md`. |
+| **Jambo's own ML models** | Every number: demand forecasts, size curves, substitution, traffic, markdown response. | Simple baselines and open pretrained models first, then Jambo's own models trained on simulated data. Each reads a store's history at prediction time, and none is trained on it. The product reads forecasts from the database, so one model can replace another without a page changing. See `docs/06-ml-plan.md`. |
 | **Optimization** | Turns forecasts into decisions: how many to order, which sizes, which price step, how many staff per hour. | Rules first, then solvers (for example OR-Tools) with the store's constraints. |
-| **Language models** | The interface: explaining a recommendation in plain words, parsing a spoken stock intake, answering questions in Ask Jambo by calling tools. | A frontier model through an API at first. Fine-tuned open-weight models later, for the high-volume tasks, once there is data to tune on. |
+| **Language models** | The interface: explaining a recommendation in plain words, parsing a spoken stock intake, answering questions in Ask Jambo by calling tools. | A frontier model through an API. A tuned open-weight model only if a high-volume task needs one, trained on examples written for the purpose and never on store logs. |
 
 Rules for the language layer:
 
 - It never does arithmetic and never invents a number. It calls tools that query the database or the models, and it explains what came back.
 - All calls go through one module, `src/lib/llm/`, with a provider interface, so the model can be swapped without touching features.
-- Every prompt, tool call and response is logged with the store id (without customer personal data) so there is an evaluation set and, later, fine-tuning data.
+- Every prompt, tool call and response is logged with the store id (without customer personal data) so there is a record and an evaluation set. Logs are not used to fine-tune a model.
 - Nothing the language layer proposes is carried out without the owner's approval.
-- When this layer is first built (Phase 5 for explanations, Phase 6 for chat), read the provider's current documentation for model names and parameters, and build a small evaluation set before writing the feature.
+- When this layer is first built (Phase 5 for explanations, Phase 7 for chat), read the provider's current documentation for model names and parameters, and build a small evaluation set before writing the feature.
 
 No language model is needed in Phase 1.
 

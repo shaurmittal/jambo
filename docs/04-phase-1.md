@@ -196,7 +196,7 @@ The shell reads real data too. The store name, label and user come from the data
 - Subline: the weather in words and the number of pending recommendations: "Mostly sunny today, 42° · 3 decisions need your approval." With none pending: "You're all caught up."
 - Weather card: icon, current temperature, and "Mostly sunny · High 52°". Weather comes from `weather_daily` through the `WeatherProvider` interface in `src/lib/weather/`. The demo store uses its seeded row. A real provider adapter (Open-Meteo is a simple one to start with; check its terms for commercial use before launch) refreshes the cache for non-demo stores. If there is no weather, hide the chip and drop the weather words. Never block the page on a weather request.
 - Period control: Today, Week, Month. Stored in the URL (`?period=week`) so it survives a reload.
-- **Ask Jambo** button: links to `/ask`, which is a coming-soon page in this phase. The Ask bar at the bottom of the reference image is built in Phase 6. Do not render a text box that does nothing.
+- **Ask Jambo** button: links to `/ask`, which is a coming-soon page in this phase. The Ask bar at the bottom of the reference image is built in Phase 7. Do not render a text box that does nothing.
 
 ### KPI cards
 

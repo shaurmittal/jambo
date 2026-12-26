@@ -21,13 +21,20 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 
 1. M5: Today data and the recommendation engine.
 2. M6: Today page, then the "Jambo suggests" strip and Check coverage on the Schedule page.
+3. The audit path, for a first founder-run inventory audit in January 2027 (`docs/05-roadmap.md`, "The shortest path"): file readers, the arithmetic, forecasts from ML-1, the report. Not started. It needs ML-0 only up to the baselines, which are done.
+4. After Phase 1: Phase 2 (store files), then Phase 3 (predictions in the product). The order of the later phases changed on Dec 27.
 
 ## Waiting on the founders
 
 - **Read the Dec 26 entries in `docs/DECISIONS.md`.** The ones most worth an opinion: a week cannot be posted while a shift needs fixing; the printed week never shows cost; labor cost shows cents; a changed pay rate changes past weeks' cost too.
 - **Your idea for Today (same-day suggestions, and suggestions to reassign or remove a shift)** is recorded in `docs/DECISIONS.md`. It goes beyond the Phase 1 spec, so decide when M5 is planned whether it joins Phase 1 or a later phase.
 - **The two data folders for the forecasting model (looked at on Dec 26).** They are `~/Downloads/jambo-retail-simulator` and `~/Downloads/Jambo-Frontier`. Both are simulated: their own READMEs say every row is generated, and no real store's records are in them. Counted: 40.8 million "observed" rows in total (31.2 million and 9.6 million), of which 37.5 million are daily stock rows and about 660,000 are sales rows. Because the simulator also writes down the true demand, they are good for testing (does the pipeline run, can it recover demand hidden by empty shelves, does it catch duplicate invoices) but as they are they hold 10 and 12 businesses with fixed rules, which is too narrow to train on. On Dec 27 the founders decided to train on simulated data from a much wider generator, with real public data as the test (`docs/06-ml-plan.md`, "Training on simulated data"). Three public datasets were also checked: FreshRetailNet-50K (real stockout data, commercial use allowed, but Chinese grocery and only 90 days), Visuelle 2.0 (real fashion data with stock, research use only) and a Mendeley "Retail Transactions and Stocks" set (DOI 10.17632/27x8mjm8k4.1, CC BY 4.0, the zip is in `~/Downloads`). That last one was opened and checked: it is footwear and apparel, 40 stores of one business, 2,326 products, daily sales and on-hand stock from Jun 1, 2025 to Apr 24, 2026, with returns and markdown tiers, and the stock falls by one on the day of a sale in 97% of the cases checked. It is the closest public data to Jambo's problem. Its limits: 11 months only, no size column, no time of day, a sample of the products and not the whole store, names hidden, and one unnamed uploader with no paper, so where it came from cannot be confirmed. Practice only until that is known. A wider search on Dec 27 found a few more, listed with their licences in `docs/06-ml-plan.md` under "What a search on Dec 26 and 27, 2026 found". Shaurya also said Decathlon data might be available: that would need written permission to train a commercial model on it, and the country it comes from matters. The ML track now runs in its own session. Not needed for M5 or M6.
-- **The order of the phases (raised Dec 27).** Shaurya wants a trained model giving predictions before the first pilot store, because without predictions Jambo adds little to what a POS already shows. `docs/05-roadmap.md` still has the old order (pilot data first, model after). Claude proposed a new order in the session: finish Phase 1, build the wide generator and the first model, load a store's exported sales file, show forecasts in the product, then pilot, then missed demand. Three answers are needed before the roadmap is rewritten: what must be true before the first pilot, whether an exported file comes before the Shopify connector, and which predictions an owner sees first.
+- **The new order of the phases (decided Dec 27) needs five things from you.** The roadmap and the model plan are rewritten: store files and a founder-run audit, then predictions in the product, then POS connectors. A store's data makes that store's predictions and trains nothing. What only the founders can do:
+  1. **Find one to three owners willing to send exported files in January,** and have a lawyer look at a one-page agreement first. This decides the audit's date more than any code does.
+  2. **Write down the leakage and replay problems found in the first simulator.** The plan says to fix them before relying on it (ML-3), and Claude has only seen the one its README states: replay is not exact for price changes.
+  3. **Say whether the audit's code may start in `ml/` in Python** (Claude's proposal), with the same rules written again in `src/lib/domain/` in Phase 3.
+  4. **Tell the ML session what comes next:** ML-1 (the audit) before ML-0's steps 6 to 9, if January matters more than the LightGBM result.
+  5. **Ask a lawyer to confirm** which forecasting methods count as "predictions only" for data from each POS (the table under "Store data" in `docs/06-ml-plan.md`).
 - **Optional: install Node 26 on your Mac.** The project already uses its own Node 26 through pnpm, so nothing is blocked. Installing it only makes `npm` and `npx` work inside the folder too.
 - Final bear logo and mascot art (a placeholder SVG is in `public/brand/`).
 - The open questions at the end of `docs/04-phase-1.md`.
@@ -76,6 +83,16 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 ## Log
 
 _Add one entry per session: date, what changed, what was verified, what is next._
+
+### Dec 27, 2026: the roadmap and the model plan rewritten (documents only)
+
+**Changed.** `docs/05-roadmap.md` has the founders' new order: Phase 2 store files and the audit, 3 predictions in the product, 4 POS connectors, 5 purchasing and inventory money, 6 the shop floor app, 7 Ask Jambo, 8 Money, 9 Scale, with a table of old and new numbers, what now depends on what, the pilot gate, the shortest path to a January audit, and a "Done when" for every phase. `docs/06-ml-plan.md` has the new build order: ML-1 predictions from a store's own history, ML-2 nightly forecasts with no retraining, then the research steps ML-3 to ML-6. The pooled model, retraining on store data and fine-tuning on store logs are removed. ML-0 and its steps are unchanged. Lines that depended on the old plan were changed in `CLAUDE.md`, `.claude/rules/ml.md` and `docs/00` to `docs/04`: phase numbers for the shop floor app and Ask Jambo, and three places that called store data or the decision log training data. Nine rows were added to `docs/DECISIONS.md`.
+
+**Verified.** Prettier passes on every changed file. A search of the documents finds no remaining mention of the old phase numbers, pooling, retraining or fine-tuning outside the passages that say they were removed. The simulators' invoice and purchase-order counts in the plan were counted from the files.
+
+**Not verified.** No code was run or changed. The reading of the POS terms and the sorting of forecasting methods are Claude's and have not been seen by a lawyer. The simulators' code was not read, so whether the two share assumptions is unknown. One comment in the applied migration `20261226184152_today_and_recommendations.sql` still calls the decision log future training data.
+
+**Next.** The five items under "Waiting on the founders". Then a brief for the session that builds the audit path.
 
 ### Dec 27, 2026: ML-0, up to the baselines (ML track, its own session)
 

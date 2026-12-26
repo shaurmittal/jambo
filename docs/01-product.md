@@ -11,7 +11,7 @@ The closest comparison is Marble (joinmarble.ai), which does this for restaurant
 ## Who uses it
 
 - **The owner** (the buyer). Runs one to five stores, does the buying, the scheduling and the books personally, and is short on time. Not technical. Opens Jambo on a laptop at the back of the store and on a phone. In the demo data this is Maya Okonkwo of Northside Shoes.
-- **Floor staff.** Sell on the shop floor. They use a simple phone or tablet app to look up stock and log what customers asked for. They get credit for sales they saved. (Phase 3.)
+- **Floor staff.** Sell on the shop floor. They use a simple phone or tablet app to look up stock and log what customers asked for. They get credit for sales they saved. (Phase 6.)
 - **A manager**, in stores that have one. Same screens as the owner, with fewer permissions.
 
 Market: the United States and Canada first. Units are US dollars, Fahrenheit and US shoe sizes by default, with each store's currency and time zone stored on the store.
@@ -35,7 +35,7 @@ Many tools now offer AI forecasting, purchase orders, markdowns and a chat assis
 1. **It captures demand that never becomes a sale.** A POS records only completed sales. When a size 9 is sold out, the POS shows zero sales and every other tool concludes nobody wanted it. Jambo records what customers asked for from three sources: staff logging it in one tap, stock lookups that end with no sale, and sales patterns while an item is out. It also learns **demand transference**: when X is out and the customer buys Y instead.
 2. **It works across POS systems.** Lightspeed's and Shopify's own assistants only see their own POS. Jambo sits above the POS and the online store, and stays with the owner if they switch.
 
-Jambo's own forecasting models are trained on this "true demand" data, pooled across stores. That is the long-term moat: the data exists nowhere else, and the models improve with every store that joins.
+Jambo's own forecasting models are trained on simulated stores and tested on real data. They read each store's own history, including this "true demand" record, to make that store's predictions. A store's data does not train a model and is not pooled with other stores' data (decided Dec 27, 2026, see `docs/06-ml-plan.md`). What is hard to copy is the simulator, the tests that show what works on real stores, and each store's own record of demand that never became a sale.
 
 ## Principles
 
@@ -74,7 +74,7 @@ Agreed by the founders on Dec 20, 2026. The phase each one lands in is in `docs/
 The sidebar is fixed from Phase 1, even though most pages arrive later:
 
 - **Today** (Phase 1)
-- **Ask Jambo** (chat, Phase 6)
+- **Ask Jambo** (chat, Phase 7)
 - Inventory: **Stock and sizes**, **Missed demand**, **Purchasing**
 - Money: **Profit and loss**, **Suppliers**
 - Team: **Schedule** (Phase 1)

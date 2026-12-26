@@ -4,10 +4,12 @@ This is how Jambo builds its own forecasting models. It is written for someone n
 
 ## The short version
 
-- The founders want Jambo's moat to be its own AI, and the part that can truly be a moat is the **demand forecasting model**, because it is trained on data nobody else has: what customers wanted, including what they could not buy.
-- "Training a model" means showing a program many past examples (this item, this store, this week, these conditions, and what demand turned out to be) until it learns patterns it can apply to new cases. The program is ordinary and free. **The data and the know-how are the valuable part.**
-- Data made up carelessly is worthless. A model trained on a few invented stores learns the inventor's guesses, not how shoppers behave. The first plan was therefore: practice on public retail data, then switch to pilot-store data. On Dec 27, 2026 the founders added a second route and made it the main one: train on a wide, randomized simulation and test on real data (see "Training on simulated data" below).
-- Every model must beat simple baselines on a fair test before it goes anywhere near an owner. Retail forecasting is full of clever models that lose to "same as this week last year".
+- **What a model is.** "Training a model" means showing a program many past examples (this item, this store, this week, these conditions, and what demand turned out to be) until it learns patterns it can apply to new cases. The program is ordinary and free. The examples it learned from and the know-how are the valuable part.
+- **Where Jambo's examples come from (decided Dec 27, 2026).** From a simulator: a program that invents thousands of different stores and knows the true demand in each. A model trained that way is then given a real store's history and predicts from it, without being trained on it. This is Jambo's main research strategy. Its four names (synthetic pretraining, domain randomization, sim-to-real evaluation, zero-shot inference) are explained under "Training on simulated data".
+- **What a store's data is used for.** Making that store's predictions. By default it trains nothing: no nightly retraining, no model pooled across stores, no fine-tuning on logs.
+- **What this means for the moat.** The first plan said the moat was a model trained on every store's data pooled together. That is gone. What is hard to copy now is the simulator, the test bench that shows what works on real stores, the models that come out of both, and each store's own record of demand that never became a sale.
+- **Data made up carelessly is still worthless.** A model trained on a few invented stores learns the inventor's guesses, not how shoppers behave. The simulator has to be very wide, and real data is the judge.
+- **Every model must beat simple baselines on a fair test before it goes anywhere near an owner.** Retail forecasting is full of clever models that lose to "same as this week last year". Until Jambo's own model wins a task, the owner gets the best method Jambo is permitted to use, and the product is built so that one can replace the other without changing a page.
 
 ## What Jambo needs to predict
 
@@ -19,7 +21,7 @@ This is how Jambo builds its own forecasting models. It is written for someone n
 | If X is out, what do they buy instead? | Demand transference, what to stock | Pairs of similar items |
 | How much more sells at 15%, 25%, 40% off? | Markdowns | Style, by age and season |
 
-Start with the first three. They carry the reorder and staffing recommendations.
+Start with the first two. They carry the reorder recommendations, which matter most to an owner. Hourly traffic keeps a simple method until inventory and purchasing work (decided Dec 27, 2026).
 
 ## Four ideas that shape everything
 
@@ -30,7 +32,7 @@ A POS records what sold. If size 9 sold out on Tuesday, the POS shows zero sales
 Jambo's target is **true demand**: sales, plus the demand that was lost while the item was out. Jambo measures the lost part in ways others cannot (staff taps, stock lookups, substitution patterns, "text me" requests), and estimates the rest statistically. Two consequences:
 
 - Jambo must record **daily stock levels** from the day a store connects, because knowing when an item was out is what makes sales data usable.
-- Training rows from out-of-stock days must be corrected or excluded, never treated as "zero demand".
+- Out-of-stock days must be corrected or left out, never treated as "zero demand", in a simulated store's training rows and in a real store's history alike.
 
 ### 2. Most of the data is zeros
 
@@ -40,11 +42,13 @@ One size of one shoe in one small store sells zero on most days. This is called 
 - Use methods made for counts and zeros (a Tweedie or Poisson objective, and Croston-style baselines).
 - Forecast a **range**, not one number. "We'll probably sell 3, and there's a 1 in 10 chance of 7 or more" is what an order decision needs.
 
-### 3. One model for all stores, then tuned to each
+### 3. One model that reads each store's history
 
-A single small store does not have enough history to learn from on its own. A **global model** is trained on every store's data together, with features that describe the store and the item, so it learns patterns that hold across stores (how boots sell when it turns cold, how a new colorway takes off). It is then calibrated to each store. This is why every new store makes the model better for all stores, and why a competitor who starts later is behind.
+A single small store does not have enough history to learn from on its own. The first plan answered that by training one model on every store's data together. Since Dec 27, 2026 the answer is different: the model is trained on thousands of simulated stores, and what it learns there is how to read a history. It learns to tell a seasonal item from a steady one, an empty shelf from a slow week, a launch from a fad. At prediction time it is given the real store's recent sales and stock and works from them. The store's history supplies the facts, and nothing is trained on it.
 
-It also solves the **cold start**: a brand-new style has no history, but the model can forecast it from its attributes (brand, category, price, season) and from how similar styles behaved.
+It also helps with the **cold start**: a brand-new style has no history, but the model can forecast it from its attributes (brand, category, price, season) and from how similar styles in the same store behaved.
+
+What this gives up: a model tuned on a store's own data would probably fit that store better. That is possible only with the store's written consent, on a POS whose terms allow it, and it is not part of the plan.
 
 ### 4. Never cheat on the test
 
@@ -63,7 +67,7 @@ The only honest test of a forecasting model is a **backtest**: pretend it is som
 | **H&M Personalized Fashion Recommendations** (Kaggle) | Fashion transactions with article attributes | Fashion seasonality, new styles, attribute features | Online-heavy, no stock data. License not yet checked. |
 | **Visuelle 2.0** | A research dataset from a fast-fashion retailer: store-level sales with product images. Its authors describe it as including stock data, which is rare. Confirm when you download it. | New-product forecasting, and practice with stock data | License not yet checked. Many research datasets do not allow commercial use. |
 
-Nothing trained on public data ships to customers. Public data is for learning the craft and building the tooling, and each dataset gets a README with its source and license before it is used.
+Data whose terms forbid commercial use (M5, H&M, Visuelle) is for practice only, and nothing trained on it ships. Data under a licence that allows commercial use is first of all test data, and adding it to training is its own labelled experiment (see ML-5). Each dataset gets a README with its source and license before it is used.
 
 #### What a search on Dec 26 and 27, 2026 found
 
@@ -85,18 +89,38 @@ Not for a model that ships, as far as their pages and other people's notes say: 
 
 Skip: most Kaggle sets called "retail inventory" or "fashion retail sales". The ones checked were generated, often saying so only in the description.
 
-### Store data (from Phase 2)
+### Store data (from the first audit and Phase 2)
 
-What to collect from each pilot store, and why:
+What to ask each store for, most important first, and why:
 
-- **Sales lines** with timestamps, item, size, price paid, discount, and returns. As much history as the POS has (two or more years lets the model see each season twice).
-- **Catalog:** style, color, size, brand, category, cost, list price, first-received date.
-- **Daily stock snapshots** from day one.
+- **Sales lines** with date and time, item, size, price paid, discount, and returns. As much history as the POS has (two or more years shows each season twice).
+- **Stock on hand** by item and size.
+- **Products:** style, color, size, brand, category, list price, first-received date.
+- **What each item cost.**
+- **When items were available:** stock history, or the receipts and transfers it can be rebuilt from. Without it, a week with no sales cannot be told apart from an empty shelf.
+- **Supplier lead times** and **purchase orders not yet received.**
 - **Price history and promotions.**
-- **Missed-demand signals** from Phase 3. This is the proprietary part.
+- **Missed-demand signals** from the shop floor app (Phase 6).
 - **Context:** store hours, location, local weather, holidays, school calendars, local events.
 
-Rules: customer names and phone numbers never enter the ML data. Store data is confidential and stays out of shared notebooks and outside services. The pilot agreement must allow pooled, anonymized use for training.
+Most stores will have only some of this. Every finding says what it needed, and a missing piece switches off the findings that depend on it instead of being guessed.
+
+Rules:
+
+- A store's data is used to make that store's predictions and recommendations. It is not used to train or tune a model, it is not pooled with other stores' data, and it is not passed to anyone.
+- Customer names and phone numbers never enter the ML data.
+- Store data stays out of git, out of shared notebooks and out of prompts to outside services.
+- The store's agreement says all of this, and that the data is deleted when the store asks.
+
+**Which methods count as "not training".** This sorting is Claude's, and a lawyer should confirm it for each POS:
+
+| Kind of method | Examples | Does it learn from the store's data? | Use on store data |
+| --- | --- | --- | --- |
+| Fixed | Same week last year, averages, an open pretrained model used as it is, Jambo's simulation-trained models | No. It reads the history and predicts. | Yes |
+| Fitted on the spot | Exponential smoothing, Croston: a few numbers worked out from one item's history each time a forecast is made, then thrown away | Only for that item's own forecast. Nothing is kept. | Yes for files the owner exported. Confirm for data from a POS API. |
+| Trained and kept | A LightGBM model trained on the store's history | Yes | Not by default. Only with the store's written consent, and never on data from a POS whose terms forbid it. |
+
+Testing methods on a store's own history, to choose which one that store gets, is part of serving that store.
 
 ### Why not generate the data with an AI?
 
@@ -110,21 +134,38 @@ Synthetic data is still useful in three narrow places, and only there:
 
 ### Training on simulated data (decided by the founders on Dec 27, 2026)
 
-This changes the section above. The founders decided to train Jambo's models on simulated data and use them on real stores without retraining. The approach is called sim-to-real transfer, and published forecasting models (ForecastPFN, TempoPFN) were trained this way.
+This changes the section above. Jambo's own models are trained on simulated data and used on real stores without being trained on them. It is the main research strategy. Four terms describe it:
 
-Why: there are no pilot stores yet, public data that fits is small, and some POS companies' developer terms restrict training a model on data that comes through their API (see the note in `docs/05-roadmap.md`, Phase 2). A model whose training never touched a store's data avoids that.
+- **Synthetic pretraining:** the model's training examples come from a program, not from stores.
+- **Domain randomization:** the program invents thousands of different businesses, and the rules themselves are drawn at random: how seasonal, how price-sensitive, which hours are busy, and which of these effects exist at all. The aim is that a real store looks like one more variation.
+- **Zero-shot inference:** the trained model predicts for a store it has never seen, from that store's history, with no further training.
+- **Sim-to-real evaluation:** the model is judged on real data, because doing well on its own simulator proves nothing.
+
+Published forecasting models (ForecastPFN, TempoPFN) were trained this way.
+
+Why: there are no pilot stores yet, public data that fits is small, and some POS companies' developer terms restrict training a model on data that comes through their API (see the note in `docs/05-roadmap.md`, Phase 4). A model whose training never touched a store's data avoids that.
 
 How it differs from the warning above:
 
 - **A program makes the data, not a language model writing rows.** The simulator creates demand first, then stock, sales and money, so it also knows the true demand.
-- **Thousands of different businesses, with the rules themselves drawn at random** (how seasonal, how price-sensitive, which hours are busy). This is called domain randomization. The aim is that a real store looks like one more variation. A simulator with a few businesses and fixed rules teaches a model those rules, which is the failure the warning describes.
-- **The model learns how to read a store's history, and the store's own history supplies the facts.** At prediction time the model is given the store's recent sales and stock and works from them. It is not retrained on them.
+- **Thousands of different businesses, with the rules themselves drawn at random.** A simulator with a few businesses and fixed rules teaches a model those rules, which is the failure the warning describes.
+- **The model learns how to read a store's history, and the store's own history supplies the facts.**
+
+What Jambo already has (counted on Dec 26 and 27, 2026):
+
+| Simulator | What it holds | Use |
+| --- | --- | --- |
+| `jambo-retail-simulator` | 10 businesses with 21 locations over three years. Timestamped baskets, daily stock per item, 11,432 purchase orders, 11,375 supplier invoices, credit notes, supplier offers with tiers, minimum orders and case packs, transfers between stores. Its own tests, and a harness that replays a world under a different buying policy. About 29% of demand is lost to empty shelves. | A test bench first (ML-3). The wide generator grows from its engine (ML-4). |
+| `Jambo-Frontier` | 12 businesses in harsher conditions (about 42% of demand lost). Daily sales per item, with no baskets and no time of day. 20,828 purchase orders, 20,163 supplier invoices, credit notes, supplier offers. No transfers. | Evaluation only, kept separate, so a model is tested on data made a different way. |
+
+As they are, both are far too narrow to train on: 10 and 12 businesses with fixed rules.
 
 What does not change:
 
-- **Real data is still the judge.** A model trained on simulation reaches an owner only after it beats the baselines on real data it never saw, by the rules in "How a model earns its place". The real test sets are the public ones in the table above, and pilot stores' data where the store and its POS terms allow that use.
-- **Not every task needs a trained model.** Deadstock, slow movers, broken size runs and real margin are arithmetic. They stay pure functions, and the simulator is their test bench.
+- **Real data is still the judge.** A model trained on simulation reaches an owner only after it beats the baselines on real data it never saw, by the rules in "How a model earns its place". Until then the owner gets the best method Jambo is permitted to use (ML-1).
+- **Not every task needs a trained model.** Deadstock, slow movers, broken size runs, money tied up in stock, markdown break-even and real margin are arithmetic. They stay pure functions, and the simulator is their test bench.
 - **Where a number depends on something the simulator assumed** and the store's own history cannot show (for example how a store that has never marked anything down responds to a markdown), say so to the owner.
+- **Never call simulated data realistic or representative.** It is a wide range of possibilities, and the test on real data is the only evidence.
 - Files that hold simulated data keep `synthetic` in their name, and every result in the leaderboard says what the model was trained on.
 
 ## The build order
@@ -162,83 +203,153 @@ Goal: a working, tested forecasting pipeline and a founder who understands it.
 
 Done when: the LightGBM model clearly beats every baseline on the backtest, the result is in the leaderboard file with the settings that produced it, the leakage test passes, and Shaurya can explain each step to someone else.
 
-### ML-1. First models on store data (when 1 to 3 pilot stores are connected)
+**Changed on Dec 27, 2026.** ML-0 is also run on the Mendeley footwear set, as real data with stock levels, and it uses the simulators' answer keys to score stockout recovery (see `docs/DECISIONS.md`, "ML track"). Steps 1 to 5 are done. ML-1 needs only those, so steps 6 to 9 can follow ML-1 if the January audit comes first. Everything ML-0 built (the backtest harness, the scores, the baselines, the leaderboard) is kept and is what every later step is tested with.
 
-Goal: find out what real footwear and apparel data looks like, and beat the baselines on it.
+After ML-0 the work splits in two. **ML-1 and ML-2 serve the product**, and the first pilot depends on them. **ML-3 to ML-6 are research** into Jambo's own models. They run beside the product and can continue long after the first pilots. No phase of the roadmap waits for them.
 
-- A data audit for each store: how much history, how clean the catalog is, how many stockout days, how seasonal.
-- The same pipeline, pointed at store data, at **style and week** level first.
-- **Size curves:** the share of each size within a style family, per store, smoothed toward the average across similar styles so small numbers do not produce wild shares. Corrected for stockouts, since a sold-out size looks unpopular.
-- **Hourly traffic** per store: transactions by hour from history, weekday, season, weather, holidays. This replaces the seeded forecast behind the Schedule page.
-- Stockout handling for real, using stock snapshots once enough have accumulated, and the missed-demand signals as they arrive.
-- Compare against a pretrained time-series model (open models such as Chronos or TimesFM) used as-is. These need no training and are the bar a custom model must clear on Jambo's own data.
+### ML-1. Predictions from a store's own history (the January audit, then Phase 3)
 
-Done when: for each pilot store there is a backtest table, model against baselines, and the model wins at the level used for decisions.
+Goal: given one store's files, produce tested predictions with the best method Jambo is permitted to use, and say how far to trust them.
 
-### ML-2. Forecasts in the product (Phase 4)
+- **A model interface.** Every method, from "same week last year" to Jambo's own model, takes a history and a horizon and returns a range. Each has a name, a version, what it was trained on (nothing, simulated data, public data, or an open model's own pretraining) and its kind from the table under "Store data". The product and the audit only ever call the interface, so a better model can replace a baseline later without changing either.
+- **A data audit for each store:** how much history, how clean the catalog is, how many days out of stock, how seasonal, and what is missing.
+- **Per-store testing.** Hide the store's most recent weeks, predict them with every permitted method, and compare. The winner for each task is used for that store, and the result is saved with the forecasts.
+- **Style and week** level first, as a range.
+- **Size shares:** the share of each size within a style family, smoothed toward the average across similar styles in the same store so small numbers do not produce wild shares, and corrected for stockouts, since a sold-out size looks unpopular.
+- **Stockout handling:** days out of stock are left out or filled in, never read as "nobody wanted it". Lost sales are estimated from the item's usual rate and marked as estimates.
+- **An open pretrained time-series model used as it is** (for example Chronos or TimesFM) is one of the candidates. Check its licence and what it was pretrained on before using it.
+- **Knowing when not to answer.** Too little history, a pattern unlike anything in the tests, or a range too wide to act on: the output says so. "Nothing worth doing here" is a valid result.
+- **The audit command:** files in, report out (see "The shortest path" in `docs/05-roadmap.md`). The arithmetic it uses (deadstock, slow movers, money tied up, broken size runs, lost sales, reorder quantities, markdown break-even) is tested against the simulators' answer keys.
 
-Goal: the models run every night without help and the product uses them.
+Done when: on the Mendeley set and on a simulated store's Shopify-format export, the audit runs from files to report with no hand editing; its dead-stock and lost-sales figures are scored against the simulator's answer key; the per-store test picks a method for each task and records why; and one real store's audit has been read by a founder before it was sent.
 
-- A nightly job: pull new data, rebuild features, retrain weekly and score daily, write forecasts with a `model_version`.
+### ML-2. Forecasts in the product (Phase 3)
+
+Goal: forecasts are written every night without help, and the product uses them.
+
+- A nightly job: read new data, score with the method chosen for each store and task, write forecasts with a `model_version`. **Nothing is retrained on store data.** The per-store test is run again on a schedule (for example monthly), and a change of method is recorded.
 - **Checks before publishing:** if tonight's forecasts fail sanity checks (wild jumps, missing stores), keep yesterday's and alert the founders.
 - **Monitoring:** forecast against actual per store, every week. Accuracy that drifts triggers a look.
-- A **model registry:** every trained model is saved with its data version, code version and backtest results, so any forecast can be traced and any model rolled back.
-- Forecasts carry ranges, and the order and staffing logic uses them.
+- A **model registry:** every method and model is saved with what it was trained on, its code version and its test results, so any forecast can be traced and any model rolled back.
+- Forecasts carry ranges, and the order logic uses them.
+- **Swapping.** A new model replaces the one in use for a task only after it wins on the shared tests and in a shadow run (forecasting alongside the live one without being used). No page changes when it does.
 
-Done when: two weeks of nightly runs with no manual fixes, and live accuracy close to backtest accuracy.
+Done when: two weeks of nightly runs with no manual fixes; live accuracy close to the per-store test; and the method for one task has been swapped on a test store without touching the web app.
 
-### ML-3. The pooled model (around 20 to 50 stores)
+### ML-3. The simulators as test benches (research)
 
-Goal: one model across all stores that beats per-store models, especially for new stores and new styles.
+Goal: both simulators can be trusted as tests, and a recommendation can be judged in money.
 
-- Train globally across stores with store and item attributes. Check, store by store, that pooling helps and never hurts a store badly.
-- **Cold start:** forecast new styles from attributes, and new stores from similar stores, and measure how fast accuracy improves in a store's first weeks. This number is the proof of the data moat.
-- **Reconciliation:** make size, style, category and store forecasts add up to each other.
-- **Demand transference model:** from stockout periods and logged substitutions, estimate for each item which others pick up its demand and how much is lost entirely.
-- Decide with evidence whether deeper models (for example sequence models) earn their extra cost over gradient-boosted trees.
+- Bring both in under `ml/data/`, each with a README, with `synthetic` in every file name. Their answer layers (`ground_truth/` and `answers/`) never reach a model's input, and a test enforces that.
+- **Fix what is known to be wrong before relying on the first simulator.** Known so far, from its own README: its replay is exact for buying and stock decisions only. For a price change it draws the random sales again, so two prices cannot be compared exactly. The founders' review also found leakage and replay problems. Claude has not seen that list. Write each one down in `ml/` with a test that shows it, then fix it or record why it stays.
+- Read both generators and write down the assumptions they share. A test on the second simulator means less the more they share.
+- **Jambo-Frontier is for evaluation only.** Nothing is fitted or tuned on it.
+- **Decision quality.** Run a policy (Jambo's recommendations, or a simple rule such as "reorder what sold last month") through a replayed world in which customers, weather and suppliers behave identically, and report in dollars: sales lost to empty shelves, dead stock, gross margin, cash tied up in stock, what holding the stock cost, and what purchasing cost against what it returned.
 
-### ML-4. From forecasts to decisions
+Done when: every known problem has a test and either a fix or a written reason it stays; the leakage test passes on both simulators; and one table compares at least three policies on both, in dollars.
 
-Goal: the models recommend what to do, and are judged in dollars.
+### ML-4. The wide generator (research)
 
-- **Order quantities** from demand ranges, lead times, pack sizes and the cost of running out against the cost of overstock.
-- **Markdown response:** how sales react to price cuts by item age and season, learned from the price history and from approved markdowns.
-- **Staffing optimization:** a solver (for example OR-Tools) that builds shifts from the hourly forecast, availability and labor rules, in place of the Phase 1 rule.
-- **Learning from decisions:** every approve, edit and skip, with its outcome, becomes training signal for which recommendations to make and how to present them.
-- **Inventory simulation:** replay history with Jambo's policy against what the store did, and report lost sales avoided and stock reduced. This is the number owners and investors care about.
+Goal: training data wide enough that a real store looks like one more variation.
+
+- Thousands of businesses, each with its own rules drawn at random from wide ranges. Extend the first simulator's engine unless starting again is shown to be better.
+- **Randomize the mechanisms, not only their settings:** which effects exist at all, and the mathematical form each takes. For example seasonality that adds or that multiplies, different count distributions, different shapes of price response, different ways a product's life rises and falls.
+- Cover: weekly and yearly seasonality, holidays, weather, trend, price and promotions, size curves, hour-of-day and day-of-week shapes, substitution, returns, owner buying habits and record-keeping errors.
+- Counts with many zeros and bursts. Stock that runs out, with the truth in a separate layer. Levels that add up: size within style, style within store.
+- The supplier and money side in the same world: offers with tiers, minimum orders, cartons and fixed size packs, lead times, short and late deliveries, invoices that do and do not match, credit notes, payment terms, and a cash balance that limits what can be bought.
+- **Replay:** customers, weather and suppliers come from their own random streams, so the same world can be run again with different decisions and the money compared exactly, for price decisions too.
+- A data card that lists every randomized setting, its range, and its source or the word "assumption".
+- Measure the gap to real data: whether a classifier can tell simulated series from real ones, and whether the real sets' share of zeros, spread and seasonality fall inside the generated ranges.
+- Do not tune the generator by looking at the test sets. The Mendeley set is never used to choose a range.
+
+Done when: one seed writes at least a thousand businesses and the same seed writes the same files again; the data card is complete; the real test sets' share of zeros, spread and seasonality fall inside the generated ranges, or each gap is listed; and replaying one world under two policies is exact for buying, stock and price decisions.
+
+### ML-5. Models trained on simulation (research)
+
+Goal: find out, task by task, whether a model trained on simulation beats what the product already uses.
+
+Run these as separate, labelled experiments and never blend their results:
+
+| Experiment | Trained on |
+| --- | --- |
+| A | Simulated data only |
+| B | Simulated data plus public data whose licence allows commercial use |
+| C | An open pretrained model, with no further training |
+| D | An open pretrained model, further trained on simulated data |
+| E | The real test set's own earlier history, where its licence allows. This shows what real data buys. |
+
+Only A may be called "trained on simulation alone". D may not, because the open model's own pretraining probably used real data. A set used for training in B cannot be a test for B, and the Mendeley set is a test for every experiment and never trained on.
+
+- **Kinds of model, cheapest first:** a LightGBM model trained on simulated stores with features worked out from each series' own history (runs on a laptop); an open pretrained model further trained on simulated data; a model trained from scratch in the style of ForecastPFN. Move to the next only when the cheaper one has been tried.
+- **Tasks, in order:** weekly style demand together with recovering demand hidden by stockouts; size shares; markdown response; what customers buy instead; supplier lead times. Hourly traffic comes last.
+- **Stockout recovery needs its own check on real data,** because simulation knowing the truth does not prove the method works in a real store: hide sales a real store did make and see whether the model gets them back. The output is a range, and "not enough information" is an allowed answer.
+- **Markdown response has three levels.** Level 1 is arithmetic and needs no model: the break-even for a given discount. Level 2 estimates the response from the store's own past price changes, as a wide range. Level 3 separates the effect of the price from weather, holidays and season moving at the same time, which needs clean variation in the history or experiments the owner agrees to. Simulation knows the true effect, so use it to test whether a method finds it.
+- Test also on Jambo-Frontier, as a check across generators. It does not replace the real data.
+
+Done when: for the first task, all five experiments are in the leaderboard on the same real test data; the result says plainly which won; and if A or B beat the baselines, the winner has replaced the earlier method through ML-2's swap. A loss, written up, also finishes this step for that task.
+
+### ML-6. From forecasts to decisions (research, then product)
+
+Goal: the recommendations are judged in dollars.
+
+- **Order quantities** from demand ranges, lead times, pack sizes, the cash available, and the cost of running out against the cost of overstock.
+- **Supplier offers, cartons and buying with limited cash:** arithmetic and optimizers on top of the forecast (Phase 5), scored here by replay.
+- **Markdowns** at levels 2 and 3.
+- **A store's own replay:** run that store's history again with Jambo's policy against what the store did, and report lost sales avoided and stock reduced. It uses only that store's data, for that store's report.
+- **Outcomes** of approved and skipped recommendations are reported per store. They do not train a model.
+- **Staffing optimization:** a solver (for example OR-Tools) that builds shifts from the hourly forecast, availability and labor rules, in place of the Phase 1 rule. Last, after inventory and purchasing.
+
+Done when: each kind of recommendation has a replay score in dollars against a simple rule on both simulators, and each pilot store's report shows what happened after its approved and skipped recommendations.
+
+### Removed on Dec 27, 2026
+
+- **The pooled model** (the old ML-3): one model trained on every store's data.
+- **Weekly retraining on store data** (in the old ML-2).
+- **Learning from decisions:** using approvals and skips as training signal (in the old ML-4, which is now ML-6).
+- **Fine-tuning language models on store logs.**
+
+Any of these could return only with the store's written consent, POS terms that allow it, a lawyer's confirmation, and a founders' decision recorded in `docs/DECISIONS.md`.
 
 ## How a model earns its place
 
-1. It beats the baselines on the shared backtest, at the level decisions are made.
+Required:
+
+1. It beats the simple baselines (same week last year, averages, Croston-style methods) on real data it was not trained on, at the level decisions are made. If it does not, the owner gets the baseline, which is free and easier to explain.
 2. Its bias is near zero overall and for the main categories.
 3. It passes the leakage test.
-4. Its results are in the leaderboard with everything needed to reproduce them.
-5. For changes to a live model: it beats the current model on the backtest and in a shadow run (forecasting alongside the live model without being used) before it replaces it.
+4. Its results are in the leaderboard with everything needed to reproduce them, including what it was trained on and which experiment it belongs to.
+5. For a store: it wins that store's own hidden-weeks test among the methods Jambo is permitted to use there.
+6. For changes to a live model: it beats the current one on the shared tests and in a shadow run before it replaces it.
+
+Reported, not required:
+
+- How it compares with an open pretrained model used as it is, and with a model trained on the real test set's own history. These show where Jambo stands. Beating them is not a condition for shipping.
+- **Decision quality in dollars,** from the replays in ML-3: sales lost to empty shelves, dead stock, gross margin, cash tied up, holding cost and purchasing economics. A model with a slightly worse error score that leads to better decisions is the better model.
 
 Report results as they are. A new model that loses is a useful result and goes in the leaderboard too.
 
 ## Tools and cost
 
 - **Language:** Python. **Libraries:** pandas or polars, LightGBM, statsforecast, scikit-learn, pytest.
-- **Compute:** a laptop is enough for ML-0 and ML-1. Gradient-boosted trees train on a CPU. No GPU is needed until, and unless, deep models prove their worth.
+- **Compute:** a laptop is enough for ML-0 to ML-4 and for the LightGBM route in ML-5. Further training an open pretrained model, or training one from scratch, needs a GPU. Rent one for the experiment, and only after the cheaper route has been tried.
 - **Tracking:** a CSV leaderboard at first. Move to an experiment tracker (for example MLflow) when there are too many runs to follow by hand.
-- **Running in production:** scheduled batch jobs that read from and write to Postgres. No live prediction service is needed, because forecasts are made overnight.
+- **Running in production:** scheduled batch jobs that read from and write to Postgres. No live prediction service is needed, because forecasts are made overnight. No training happens in production.
 
 ## The language side
 
 Jambo's language features (explaining recommendations, parsing spoken stock intake, Ask Jambo) follow a different path from the forecasting models:
 
-1. **Evaluation sets first.** For each task, collect examples with known good answers before building the feature.
+1. **Evaluation sets first.** For each task, collect examples with known good answers before building the feature. The founders write them, or they come from logs only where the store's agreement and its POS terms allow that.
 2. **Start with a frontier model through an API.** It is the fastest way to a good product, and the language layer never produces numbers on its own, so the model behind it is replaceable.
-3. **Log everything** (without customer personal data): inputs, tool calls, outputs, and whether the owner accepted the result.
-4. **Fine-tune open-weight models later,** for narrow, high-volume tasks, once the logs hold thousands of good examples. Switch only when the fine-tuned model matches the frontier model on the evaluation set at lower cost.
+3. **Log everything** (without customer personal data): inputs, tool calls, outputs, and whether the owner accepted the result. The log is a record for the store and for finding faults.
+4. **No fine-tuning on store logs** (decided Dec 27, 2026). If a narrow, high-volume task ever needs a tuned open-weight model, its training examples are written or generated for that purpose, and it replaces the frontier model only when it matches it on the evaluation set at lower cost.
 
-This order was agreed in outline on Dec 22, 2026: proprietary models for retail decisions, frontier models for hard reasoning, open-weight models for language tasks that can be customized.
+The split was agreed in outline on Dec 22, 2026: proprietary models for retail decisions, frontier models for hard reasoning, open-weight models for language tasks that can be customized. The Dec 27 decision changed what the first and third are trained on, not the split.
 
 ## What to say about the models, honestly
 
-- Now: "We have a tested forecasting pipeline, results on public retail data, and a method for recovering demand hidden by stockouts."
-- With pilots: "On our pilot stores' data, our model beats these baselines by this much, and here is the missed demand it found."
-- With scale: "A new store gets accurate forecasts in this many weeks because of what the model learned from the others."
+- Now: "We have a tested forecasting pipeline, baseline results on public retail data, and two simulators that know the true demand."
+- With audits: "For these stores we found this much dead stock and this much lost to empty shelves, and our forecasts for their most recent weeks were this close."
+- With research results, and only when a test shows it: "A model trained only on simulated stores scores this on real footwear data it never saw, against this for the standard methods."
 
-Do not claim "best in the world" before there is a comparison that shows it.
+Say which experiment a result came from. A model built on an open pretrained model is not "trained only on simulation". Do not call the simulated data realistic. Do not claim "best in the world" before there is a comparison that shows it.

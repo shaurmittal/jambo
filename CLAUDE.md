@@ -10,6 +10,8 @@ Build the web app with two working pages, **Today** and **Schedule**, on a real 
 
 Do not build features from later phases early. If a later phase seems to need a hook now (a column, an interface), add the smallest hook and note it in `docs/DECISIONS.md`.
 
+The phases after this one were reordered on Dec 27, 2026 (`docs/05-roadmap.md`): store files and a founder-run inventory audit come next, then predictions in the product, then POS connectors. A store's data makes that store's predictions and does not train a model.
+
 ## Where the detail lives
 
 Read the doc that matches the task before starting. Do not read all of them every session.
@@ -138,7 +140,7 @@ public/brand/          bear logo and brand images
 - Jambo proposes, the owner decides. Every recommendation has Approve, Edit and Skip. Never carry out an action the owner has not approved.
 - Never show an action as done unless it happened. If Jambo cannot carry something out yet (for example the POS is not connected), say so in the UI in plain words.
 - Every recommendation shows its evidence and at least one reason against. If the data behind it is thin, say so.
-- Every Approve, Edit and Skip is written to an append-only decision log. That log is future training data, so never update or delete its rows.
+- Every Approve, Edit and Skip is written to an append-only decision log. That log is the record of what the owner decided and what happened next, so never update or delete its rows. It does not train a model (decided Dec 27, 2026).
 - Language models never do arithmetic or invent numbers. Numbers come from the database, the forecasting models or pure functions in `src/lib/domain/`. A language model may only explain numbers it was given.
 - Demo and seeded data is always labelled as demo data in the UI.
 
