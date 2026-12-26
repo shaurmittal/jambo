@@ -2,7 +2,7 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
-## 27 Dec 2026, 04:42 IST: late sales and closed days are in, and an audit of what the observed data gives away
+## 27 Dec 2026, 04:40 IST: late sales and closed days are in, and an audit of what the observed data gives away
 
 `shaurya/simulation` at `3931bd4` (939 tests pass, your files unchanged). New since 04:17: sales keyed in late (`available_at` later than `at`), closed days from your `scenarios.py` (no returns or losses on them, and observed tables `stores` and `store_days`), and a fuller `run_report.md` with a table of unmet demand by how often a variant is asked for.
 
