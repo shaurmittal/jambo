@@ -24,7 +24,6 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 
 ## Waiting on the founders
 
-- **M4 is committed on this Mac only (13 commits).** It is not pushed until Shaurya says so. The new CI job (database and browser tests, with Supabase started on the runner) has never run: the first push is its first test, and it may need a fix.
 - **Look at the Schedule header.** It became two lines after the checkpoint (title and status, then the week picker and four buttons), because the status chip no longer fitted beside the buttons. Say if you want it changed.
 - **Read the Dec 26 entries in `docs/DECISIONS.md`.** The ones most worth an opinion: a week cannot be posted while a shift needs fixing; the printed week never shows cost; labor cost shows cents; a changed pay rate changes past weeks' cost too.
 - **Your idea for Today (same-day suggestions, and suggestions to reassign or remove a shift)** is recorded in `docs/DECISIONS.md`. It goes beyond the Phase 1 spec, so decide when M5 is planned whether it joins Phase 1 or a later phase.
@@ -84,7 +83,9 @@ _Add one entry per session: date, what changed, what was verified, what is next.
 
 **Verified on this Mac.** After `pnpm db:reset` from scratch and `pnpm db:types` (no change to the committed types): `pnpm lint`, `pnpm typecheck`, `pnpm test` (1,296 tests), `pnpm format:check`, `pnpm test:db` (96 tests) and `pnpm test:e2e` (62 tests: the 39 from before and 23 new) pass, and `pnpm build` succeeds. The subagent that wrote the browser tests ran the suite ten times in a row with no failure, with the machine set to India and Los Angeles time, and showed ten of its tests failing when the thing they check was broken on purpose. The acceptance points M4 covers each have a browser test: the seeded week in the right cells with the browser in Asia/Kolkata; 146.5 hours, $2,623.50 and 6.8%; Saturday "Short 12–4"; add, edit, move by drag and by keyboard, and delete, with the totals following; an overlap refused in the dialog and on a drop (and by the database, in `tests/db/schedule-rls.test.ts`); a warning and the warnings list; "Copied 22 shifts. Skipped 2: Lena is off Thursday and Friday."; posting, then "Posted · 1 unposted change" after an edit; Theo's staff view with no pay on screen or in the page's data; the print view on one landscape page; the team sheet; the phone day view. The five warning rules and the daylight-saving cases are unit tests. The orchestrator walked the page at 390, 768, 1024 and 1440 pixels in headless Chromium with the browser set to Asia/Kolkata: no sideways scroll, no console errors, and one printed page from every width. Sign-in and the shell still pass their 39 tests.
 
-**Not verified.** The new CI job has never run, because nothing is pushed. Safari, Firefox, a real phone, a real printer and a real screen reader. The manager role in a browser. The database's own refusals reaching the screen (`23P01`, `42501`, `22023`): the app's checks always caught the problem first, so those sentences have unit tests only. A production build was built but not clicked through.
+**Not verified.** Safari, Firefox, a real phone, a real printer and a real screen reader. The manager role in a browser. The database's own refusals reaching the screen (`23P01`, `42501`, `22023`): the app's checks always caught the problem first, so those sentences have unit tests only. A production build was built but not clicked through.
+
+**Pushed.** M4 is on GitHub (branch `main`). CI passed there on the first try, both jobs: lint, typecheck and unit tests, and the new job that starts Supabase on the runner and runs `pnpm test:db` (96 tests) and `pnpm test:e2e` (62 tests).
 
 **Next.** M5, in a fresh conversation.
 
