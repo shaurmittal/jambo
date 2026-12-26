@@ -321,7 +321,8 @@ class Troubles(Protocol):
         """How the buyer behind this request brings the item back on this day.
 
         It is asked once for each sale to a shopper who plans to return the item, if the day
-        they come back is in the run. None means they keep it after all.
+        they come back is in the run or is the first open day after the sale. None means they
+        keep it after all.
         """
         ...
 
@@ -368,8 +369,9 @@ class StoreScenario:
     # the price in price_cents.
     back_office: BackOffice | None = None
     # The days on the store's calendar when it stays shut. Nobody comes in on those, so there is
-    # no request, no return and no loss. Days after the run can be listed too: a sale of the
-    # last day that is keyed in late has to wait for the next opening, inside the run or not.
+    # no request, no return and no loss. List the days after the run too, up to the first open
+    # one: a sale of the last day that is keyed in late waits for that opening, and only then
+    # does it get the time of entry it has in a longer run.
     closed_days: frozenset[date] = frozenset()
     # What goes wrong, written by hand. return_visits is by request id: a shopper who planned
     # to return the item and is not listed keeps it. typed_units is by delivery id: a delivery

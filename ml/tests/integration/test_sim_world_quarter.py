@@ -36,7 +36,7 @@ from jambo_ml.simulate.core.interfaces import (
 )
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.observations.hidden import demand_totals
-from jambo_ml.simulate.observations.observed import ObservedReturn, ObservedSale
+from jambo_ml.simulate.observations.observed import ObservedLog, ObservedReturn, ObservedSale
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.storage.parquet import (
     read_hidden,
@@ -647,11 +647,82 @@ def test_with_late_sales_the_stock_and_the_money_add_up_and_each_is_posted_once(
 
 
 @pytest.mark.parametrize("index", LATE_STORES)
-def test_no_moment_shows_a_refund_of_a_sale_that_is_not_in_the_records(index: int) -> None:
+def test_no_moment_shows_a_row_about_another_one_that_is_not_there_yet(index: int) -> None:
     observed = one_store(index, NORMAL).observed
     entered = {sale.event_id: sale.available_at for sale in observed.sales}
-    assert observed.returns
+    ordered = {order.order_id: order.available_at for order in observed.purchase_orders}
+    booked = [row for row in observed.postings if row.kind in ("sale", "refund")]
+    assert observed.returns and booked and observed.receipts
     assert all(entered[back.sale_id] <= back.available_at for back in observed.returns)
+    assert all(entered[row.reference] <= row.available_at for row in booked)
+    assert all(ordered[box.order_id] <= box.available_at for box in observed.receipts)
+    # An invoice names the delivery it is for, and a payment the invoice.
+    came = {f"receipt/{box.delivery_id}": box.available_at for box in observed.receipts}
+    bills = [row for row in observed.postings if row.kind in ("invoice", "payment")]
+    assert bills
+    assert all(came[b.reference.split("/", 1)[1]] <= b.available_at for b in bills)
+    billed = {row.reference: row.available_at for row in bills if row.kind == "invoice"}
+    assert all(billed[b.reference] <= b.available_at for b in bills)
+
+
+def one_second_after_each_opening(observed: ObservedLog) -> list[datetime]:
+    return [row.opens_at + timedelta(seconds=1) for row in observed.store_days]
+
+
+@pytest.mark.parametrize("index", LATE_STORES)
+def test_just_after_an_opening_the_numbers_of_the_records_have_no_gap(index: int) -> None:
+    observed = one_store(index, NORMAL).observed
+    numbered = [
+        (row.sequence, row.available_at)
+        for table in fields(observed)
+        if table.name not in ("stores", "store_days")  # these have numbers of their own
+        for row in getattr(observed, table.name)
+    ]
+    waiting = 0
+    for cutoff in one_second_after_each_opening(observed):
+        seen = {number for number, available_at in numbered if available_at < cutoff}
+        assert max(seen) == len(seen), cutoff
+        waiting += any(sale.at < cutoff <= sale.available_at for sale in observed.sales)
+    # On some of those mornings there were sales to give away.
+    assert waiting >= 3
+
+
+@pytest.mark.parametrize("index", [2, 6, 13, 26])
+def test_a_count_follows_from_the_shelf_and_the_rows_of_that_moment(index: int) -> None:
+    """The owner counts at the opening: the shelf of the night before and this morning's boxes,
+    against the closing record of the night before and what was typed in for the boxes."""
+    result = one_store(index, NORMAL)
+    observed, hidden = result.observed, result.hidden
+    record = {(s.day, s.variant_id): s.recorded_units for s in observed.snapshots}
+    shelf = {(b.day, b.variant_id): b.physical_units for b in hidden.balances}
+    came = units_that_came(result, f"store-{index}")
+    for box in observed.receipts:
+        # A box is there before anyone counts. Put it with the night before.
+        night = (box.day - DAY, box.variant_id)
+        if night in record:
+            record[night] += box.received_units
+            shelf[night] += came[box.delivery_id]
+    at_the_opening = Counter(
+        (local_day(sale.available_at, observed.stores[0].timezone) - DAY, sale.variant_id)
+        for sale in observed.sales
+        if sale.available_at in {day.opens_at for day in observed.store_days}
+    )
+    checked = 0
+    for count in observed.adjustments:
+        night = (count.day - DAY, count.variant_id)
+        if night in record:
+            known = record[night] - at_the_opening[night]
+            assert count.delta_units == shelf[night] - known, count
+            checked += 1
+    assert checked > 10
+    # Store 6 counts something on a morning on which a sale of it is not keyed in yet.
+    before_an_entry = [
+        count
+        for count in observed.adjustments
+        for sale in observed.sales
+        if sale.variant_id == count.variant_id and sale.at < count.at < sale.available_at
+    ]
+    assert before_an_entry or index != 6
 
 
 def test_a_late_sale_waits_while_the_store_is_shut() -> None:
@@ -681,13 +752,23 @@ def test_on_a_late_evening_the_record_is_exactly_the_late_sales_too_high() -> No
     assert too_high == late
 
 
-def test_a_run_that_ends_on_a_late_day_has_the_rows_of_a_longer_one() -> None:
-    # Store 2 has a late spell on February 7. Those sales are keyed in the day after the end.
-    last_day = date(2026, 2, 7)
-    short = one_store(2, NORMAL, (last_day - MONDAY).days + 1)
-    over = short.observed.cash[-1].at
-    assert any(sale.available_at > over for sale in short.observed.sales)
-    assert rows_of(one_store(2, NORMAL), "store-2", last_day) == rows_of(short, "store-2")
+# The day after the first of these the store is open, and after the second it is shut.
+@pytest.mark.parametrize(("index", "last_day"), [(2, date(2026, 2, 7)), (12, date(2026, 2, 4))])
+def test_a_run_that_ends_on_a_late_day_is_the_first_part_of_a_longer_one(
+    index: int, last_day: date
+) -> None:
+    whole = one_store(index, NORMAL).observed
+    short = one_store(index, NORMAL, (last_day - MONDAY).days + 1).observed
+    over = short.store_days[-1].closes_at + timedelta(seconds=1)
+    for cutoff in (*one_second_after_each_opening(short), over):
+        seen, expected = short.visible_before(cutoff), whole.visible_before(cutoff)
+        for table in fields(seen):
+            assert getattr(seen, table.name) == getattr(expected, table.name), (table.name, cutoff)
+    # The sales that wait at the end are keyed in when they are in the longer run.
+    entered = {sale.at: sale.available_at for sale in whole.sales}
+    waiting = [sale for sale in short.sales if sale.available_at > over]
+    assert waiting
+    assert all(entered[sale.at] == sale.available_at for sale in waiting)
 
 
 def test_without_late_entries_every_row_is_there_the_moment_it_happens() -> None:

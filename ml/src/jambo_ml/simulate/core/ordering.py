@@ -16,8 +16,9 @@ class EventKind(IntEnum):
     A delivery is on the shelf before a shopper who arrives at that moment asks for it, and
     the day's closing snapshot comes after everything else.
 
-    The late sales of an earlier day are keyed in before anything else is done that morning. So
-    whoever counts the shelf then finds a record that already knows about them.
+    A late sale is keyed in before anything else that happens at that moment. So a buyer who
+    brings the item back right then gets a refund of a sale the records have. Whatever happened
+    earlier that day, a count for example, was done on a record without it.
 
     A return goes before a request for the same reason as a delivery: the item is back on the
     shelf for a shopper who asks at that moment. A loss goes after a request, so an honest

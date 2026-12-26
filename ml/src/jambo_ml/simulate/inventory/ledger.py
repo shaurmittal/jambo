@@ -8,7 +8,8 @@ can be sold again raises both. Four things set them apart:
   number down never creates or removes a pair of shoes.
 - A loss (theft, or damage nobody wrote down) changes only the shelf.
 - A delivery booked in wrong raises the shelf by what came and the record by what was typed.
-- A sale that is keyed in late lowers the shelf at once and the record only then.
+- A sale that is keyed in late lowers the shelf at once and the record only then. If someone
+  counts in between, the record goes down twice, and the next count puts that right.
 """
 
 from collections.abc import Mapping

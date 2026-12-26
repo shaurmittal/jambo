@@ -3,12 +3,12 @@
 A store is run one business day at a time. The day's events are collected, put in one fixed
 order (see ordering.py) and processed once:
 
-- Before anything else, the sales of an earlier day that were late are keyed in.
 - Before opening, the back office (the owner's side, when there is one) says what arrives, what
   everything costs today and what gets counted.
 - During the day deliveries come first, then new prices, then the shoppers in the order they
   walk in. A count fixes the record. A request goes to the checkout. Between the shoppers,
-  buyers of earlier days bring items back, and now and then a unit goes missing.
+  buyers of earlier days bring items back, now and then a unit goes missing, and the late sales
+  of an earlier day are keyed in.
 - At the close the recorded units go to the observed layer and the true shelf to the hidden one.
 - After the close the back office does its evening: it orders, pays bills and closes the books.
 
@@ -16,7 +16,11 @@ On a day the store is closed nobody comes in, so nothing is sold, brought back o
 owner's side goes on as usual, and so do the closing rows.
 
 A late sale happens when it happens: the item leaves the shelf and the shopper's outcome is
-written. Its row, its number and its place on the record wait until it is keyed in.
+written. Its row, its number and its place on the record wait for the moment it is keyed in, which
+is an event of its own among the others of that day. Until then nothing in the records shows that
+it is missing: no gap in the numbers, and no record that is lower than its rows say. So someone
+who counts the shelf before that moment finds a unit too few, corrects the record, and the entry
+then takes the unit off once more.
 
 Going day by day matters. A day's shoppers are only made when the days before it are over, so
 they can react to a price the owner set the evening before, and the owner can only ever react
@@ -146,15 +150,6 @@ class _Recount:
 
 
 @dataclass(frozen=True)
-class _BroughtBack:
-    """The event of a buyer coming back with what they bought."""
-
-    request_id: str
-    sale: ObservedSale
-    visit: ReturnVisit
-
-
-@dataclass(frozen=True)
 class _Sold:
     """One item that was sold: everything its row will say once it is written."""
 
@@ -165,8 +160,16 @@ class _Sold:
     variant_id: str
     paid_cents: int
     discount_bps: int
-    # If the buyer brings it back during the run: how, and on which day.
+    # If the buyer brings it back: on which day, and how. See _return_of for the end of the run.
     comes_back: tuple[BusinessDay, ReturnVisit] | None
+
+
+@dataclass(frozen=True)
+class _BroughtBack:
+    """The event of a buyer coming back with what they bought."""
+
+    sold: _Sold
+    visit: ReturnVisit
 
 
 @dataclass(frozen=True)
@@ -213,16 +216,14 @@ class StoreRun:
             self._write_day(number, day)
             # An adjustment made after closing time belongs to the next day's events. The owner
             # finds it in the system in the morning, so it is processed before the day is planned.
-            # So are the late sales: whoever counts or books in a box today does it on a record
-            # that has them. They only show up in the records a little later, at their own time.
-            overnight = [event for event in adjustments if event.at < day.opens_at]
-            self._process([*overnight, *self.to_key_in.pop(day.day, ())])
+            self._process([event for event in adjustments if event.at < day.opens_at])
             self.late_spell = self._late_spell_of(day)
             due = [event for event in adjustments if day.opens_at <= event.at <= day.closes_at]
             adjustments = [event for event in adjustments if event.at > day.closes_at]
             self._process(
                 [
                     *due,
+                    *self.to_key_in.pop(day.day, ()),
                     *self._troubles_of(day),
                     *self._mornings_events(day),
                     *self._shoppers_and_close(day),
@@ -230,7 +231,9 @@ class StoreRun:
             )
             self._evening(day)
         # What is keyed in after the last day still has its rows. They say when it became
-        # available, which is after the run, so nothing in the run ever saw them.
+        # available, which is after the run, so nothing in the run ever saw them. That moment is
+        # the one it has in a longer run. The numbers of these rows are not: a longer run first
+        # numbers what else happens before that moment.
         still_to_come = [event for events in self.to_key_in.values() for event in events]
         self._process([*adjustments, *still_to_come])
         return self.rows.as_logs()
@@ -427,6 +430,16 @@ class StoreRun:
             discount_bps=self.discount_bps.get(variant_id, 0),
             comes_back=self._return_of(request, day),
         )
+        if sold.comes_back is not None:
+            back_on, visit = sold.comes_back
+            self.coming_back.setdefault(back_on.day, []).append(
+                Scheduled(
+                    back_on.opens_at + visit.after_opening,
+                    EventKind.RETURN,
+                    f"return/{request.request_id}",
+                    _BroughtBack(sold, visit),
+                )
+            )
         if late is None:
             self._write_sale(sold, available_at=event.at)
         else:
@@ -474,7 +487,7 @@ class StoreRun:
         )
 
     def _write_sale(self, sold: _Sold, *, available_at: datetime) -> ObservedSale:
-        """Write the sale's row, and tell everyone who waits for its number."""
+        """Write the sale's row, and put its number in the shopper's outcome."""
         sale = ObservedSale(
             **self._observed(sold.at, available_at),
             day=sold.day,
@@ -489,16 +502,6 @@ class StoreRun:
         self.rows.outcomes[sold.outcome] = replace(
             self.rows.outcomes[sold.outcome], sale_event_id=sale.event_id
         )
-        if sold.comes_back is not None:
-            day, visit = sold.comes_back
-            self.coming_back.setdefault(day.day, []).append(
-                Scheduled(
-                    day.opens_at + visit.after_opening,
-                    EventKind.RETURN,
-                    f"return/{sold.request_id}",
-                    _BroughtBack(sold.request_id, sale, visit),
-                )
-            )
         return sale
 
     def _return_of(self, request: Request, sold_on: date) -> tuple[BusinessDay, ReturnVisit] | None:
@@ -507,7 +510,10 @@ class StoreRun:
             return None
         # A buyer who finds the store shut comes again on the next day it is open.
         day = self._open_day_from(sold_on + timedelta(days=request.return_after_days))
-        if day.day not in self.day_of:  # the run is over by then
+        # Nobody comes back once the run is over. But a late sale of the last day is keyed in at
+        # the next opening, or earlier that day if its buyer is back. So for that one day it has
+        # to be known, or the time of the entry would depend on where the run ends.
+        if day.day not in self.day_of and day != self._open_day_from(sold_on + A_DAY):
             return None
         visit = self.scenario.return_visits.get(request.request_id)
         if visit is None and self.scenario.troubles is not None:
@@ -520,16 +526,16 @@ class StoreRun:
     def _take_back(self, event: Scheduled, back: _BroughtBack) -> None:
         """Refund the item, and put it back on the shelf if it can be sold again."""
         # The item and the money are those of the sale: what was really bought, at the price
-        # that was really paid.
-        sale, visit = back.sale, back.visit
+        # that was really paid. By now the sale has its row, also if it was late: see _put_off.
+        sold, visit = back.sold, back.visit
         if visit.sellable:
-            self.inventory.take_back(event.key, sale.variant_id)
+            self.inventory.take_back(event.key, sold.variant_id)
         seen = ObservedReturn(
             **self._observed(event.at),
             day=self._local_day(event.at),
-            sale_id=sale.event_id,
-            variant_id=sale.variant_id,
-            refund_cents=sale.paid_cents,
+            sale_id=self.rows.outcomes[sold.outcome].sale_event_id,
+            variant_id=sold.variant_id,
+            refund_cents=sold.paid_cents,
             restocked=visit.sellable,
         )
         self.rows.returns.append(seen)
@@ -537,8 +543,8 @@ class StoreRun:
         self.rows.return_reasons.append(
             ReturnReason(
                 **self._hidden(event.at, event.key),
-                variant_id=sale.variant_id,
-                request_id=back.request_id,
+                variant_id=sold.variant_id,
+                request_id=sold.request_id,
                 observed_event_id=seen.event_id,
                 reason=visit.reason,
             )

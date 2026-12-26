@@ -23,6 +23,7 @@ from jambo_ml.simulate.core.interfaces import (
     LateSpell,
     Loss,
     Morning,
+    PlacedOrder,
     Request,
     ReturnVisit,
     StoreScenario,
@@ -60,6 +61,7 @@ class Bookkeeper:
     """An owner who posts what was entered since the evening before, and notes what they saw."""
 
     recounts: Mapping[date, tuple[str, ...]] = field(default_factory=dict)
+    boxes: Mapping[date, tuple[Delivery, ...]] = field(default_factory=dict)
     cheap_days: tuple[date, ...] = ()
     seen: dict[tuple[str, date], dict[str, object]] = field(default_factory=dict)
     since: datetime = datetime(2026, 1, 1, tzinfo=UTC)
@@ -75,6 +77,7 @@ class Bookkeeper:
         return Morning(
             price_cents={**PRICES, SIZE_8: 9000} if cheap else PRICES,
             discount_bps={SIZE_8: 2500} if cheap else {},
+            deliveries=self.boxes.get(day.day, ()),
             recounts=self.recounts.get(day.day, ()),
         )
 
@@ -83,9 +86,16 @@ class Bookkeeper:
         sales, self.since = visible.sales_entered_since(self.since), day.closes_at
         returned = visible.returns_on(day.day)
         self.cash += sum(s.paid_cents for s in sales) - sum(r.refund_cents for r in returned)
+        tomorrow = day.day + DAY
         return Evening(
             cash_cents=self.cash,
             payable_cents=0,
+            orders=tuple(
+                PlacedOrder(
+                    box.order_id, box.variant_id, "supplier-1", box.received, 1, day.day, tomorrow
+                )
+                for box in self.boxes.get(tomorrow, ())
+            ),
             postings=(
                 *(BookPosting("sale", s.event_id, s.paid_cents) for s in sales),
                 *(BookPosting("refund", r.sale_id, r.refund_cents) for r in returned),
@@ -276,14 +286,112 @@ def test_another_reason_changes_nothing_the_store_can_see() -> None:
     assert run(plain).hidden != run(other).hidden
 
 
-def test_that_evening_nothing_in_the_records_shows_that_a_sale_is_missing() -> None:
-    # Until it is keyed in, the store's own rows are those of a day when nobody bought. Not even
-    # a gap in the numbers says otherwise.
-    before_opening = at(DAY_TWO, 9)
-    late = run(one_late_sale()).observed.visible_before(before_opening)
-    nobody = run(store_with()).observed.visible_before(before_opening)
-    assert late.sales == ()
-    assert late == nobody
+def test_until_it_is_keyed_in_nothing_in_the_records_shows_that_a_sale_is_missing() -> None:
+    # Until then the store's own rows are those of a store where nobody bought, also after the
+    # opening, when a box has come in and the prices are new.
+    def busy_morning() -> Bookkeeper:
+        box = Delivery("po-1/final", "po-1", SIZE_9, 4)
+        return Bookkeeper(cheap_days=(DAY_TWO,), boxes={DAY_TWO: (box,)})
+
+    late = run(one_late_sale(office=busy_morning())).observed
+    nobody = run(store_with(office=busy_morning())).observed
+    for cutoff in (at(DAY_TWO, 9), at(DAY_TWO, 10) + A_MOMENT, at(DAY_TWO, 10, 30)):
+        assert late.visible_before(cutoff) == nobody.visible_before(cutoff)
+    seen = late.visible_before(at(DAY_TWO, 10, 30))
+    assert seen.receipts and seen.price_changes and not seen.sales
+    assert late.visible_before(at(DAY_TWO, 10, 30) + A_MOMENT).sales
+
+
+def numbers_are_without_a_gap(observed: ObservedLog) -> bool:
+    """Whether the store's rows are numbered 1, 2, 3 and so on, with none left out."""
+    numbers = {
+        row.sequence
+        for table in fields(observed)
+        if table.name not in ("stores", "store_days")  # these have numbers of their own
+        for row in getattr(observed, table.name)
+    }
+    return max(numbers, default=0) == len(numbers)
+
+
+def a_store_with_much_going_on(days: int = 4) -> StoreScenario:
+    """Late sales on two days, a day shut in between, and an owner who is busy every morning."""
+    office = Bookkeeper(
+        recounts={DAY_TWO: (SIZE_8, SIZE_9), DAY_THREE: (SIZE_8,), DAY_FIVE: (SIZE_8,)},
+        boxes={DAY_TWO: (Delivery("po-1/final", "po-1", SIZE_8, 4),)},
+        cheap_days=(DAY_TWO, DAY_FOUR),
+    )
+    requests = [
+        buys_8("r1", DAY_ONE, 11),
+        buys_8("r2", DAY_ONE, 15, return_after_days=1),
+        buys_8("r3", DAY_ONE, 16),
+        Request("r4", at(DAY_TWO, 10, 10), SIZE_9),  # before the slips of yesterday
+        buys_8("r5", DAY_TWO, 12),
+        buys_8("r6", DAY_TWO, 17, return_after_days=1),
+    ]
+    late = {"r2": HALF_PAST_TEN, "r3": HALF_PAST_TEN, "r6": ON_PAPER}
+    visits = {
+        "r2": ReturnVisit(timedelta(minutes=20), sellable=True, reason="unworn"),
+        "r6": ReturnVisit(timedelta(minutes=5), sellable=True, reason="unworn"),
+    }
+    # A shorter run has only the shoppers of its own days.
+    came = [request for request in requests if request.at < at(DAY_ONE + days * DAY, 0)]
+    names = {request.request_id for request in came}
+    return store_with(
+        *came,
+        days=days,
+        office=office,
+        closed_days=frozenset({DAY_THREE}),
+        late_entries={name: entry for name, entry in late.items() if name in names},
+        return_visits={name: visit for name, visit in visits.items() if name in names},
+    )
+
+
+def test_no_moment_shows_a_gap_in_the_numbers_of_the_records() -> None:
+    result = run(a_store_with_much_going_on())
+    observed = result.observed
+    assert len(result.hidden.late_entries) == 3
+    moments = {row.available_at for t in fields(observed) for row in getattr(observed, t.name)}
+    assert len(moments) > 10
+    for moment in sorted(moments):
+        for cutoff in (moment, moment + A_MOMENT):
+            assert numbers_are_without_a_gap(observed.visible_before(cutoff)), cutoff
+    assert adds_up(result)
+
+
+def test_every_row_points_only_at_rows_that_are_there_already() -> None:
+    observed = run(a_store_with_much_going_on()).observed
+    entered = {sale.event_id: sale.available_at for sale in observed.sales}
+    pointers = [(row.sale_id, row.available_at) for row in observed.returns]
+    pointers += [(p.reference, p.available_at) for p in observed.postings]
+    assert len(observed.returns) == 2 and len(pointers) == 10
+    assert all(entered[sale] <= seen for sale, seen in pointers)
+    # At one moment, the sale has the lower number.
+    number = {sale.event_id: sale.sequence for sale in observed.sales}
+    assert all(number[back.sale_id] < back.sequence for back in observed.returns)
+
+
+def test_a_late_sale_takes_its_place_among_the_things_that_happen_that_morning() -> None:
+    scenario = store_with(
+        buys_8("r1"),
+        Request("r2", at(DAY_TWO, 10, 29), SIZE_9),
+        Request("r3", at(DAY_TWO, 10, 30), SIZE_9),
+        office=Bookkeeper(cheap_days=(DAY_TWO,), recounts={DAY_TWO: (SIZE_9,)}),
+        late_entries={"r1": HALF_PAST_TEN},
+    )
+    observed = run(scenario).observed
+    rows = (*observed.price_changes, *observed.adjustments, *observed.sales)
+    that_day = [row for row in rows if at(DAY_TWO, 9) < row.available_at < at(DAY_TWO, 18)]
+    assert [
+        (type(row).__name__, row.variant_id, row.at)
+        for row in sorted(that_day, key=lambda row: row.sequence)
+    ] == [
+        ("PriceChange", SIZE_8, at(DAY_TWO, 10)),
+        ("ObservedAdjustment", SIZE_9, at(DAY_TWO, 10)),
+        ("ObservedSale", SIZE_9, at(DAY_TWO, 10, 29)),
+        ("ObservedSale", SIZE_8, at(DAY_ONE, 15)),
+        # A shopper who pays at that very moment comes after it.
+        ("ObservedSale", SIZE_9, at(DAY_TWO, 10, 30)),
+    ]
 
 
 # --- What the owner sees, and the books ---
@@ -297,8 +405,8 @@ def test_the_owner_sees_the_sale_only_once_it_is_keyed_in() -> None:
     assert office.seen == {
         ("morning", DAY_ONE): {"record": 5, **unseen},
         ("evening", DAY_ONE): {"record": 5, **unseen},
-        # It is keyed in before the day is planned, and shows up half an hour after opening.
-        ("morning", DAY_TWO): {"record": 4, **unseen},
+        # Half an hour before it is keyed in, the record still has the pair.
+        ("morning", DAY_TWO): {"record": 5, **unseen},
         ("evening", DAY_TWO): {"record": 4, **seen},
         ("morning", DAY_THREE): {"record": 4, **seen},
         ("evening", DAY_THREE): {"record": 4, **seen},
@@ -343,9 +451,9 @@ def test_asking_every_evening_since_the_last_one_gives_every_sale_once() -> None
     # Also a sale that got in at the very moment of a close, or while the store was shut.
     noon, close, night = at(DAY_ONE, 12), at(DAY_ONE, 18), at(DAY_ONE, 23)
     records = OwnerRecords({SIZE_8: 5})
+    records.add(a_sale("on time", noon, noon))
     records.add(a_sale("at the close", noon, close))
     records.add(a_sale("at night", noon, night))
-    records.add(a_sale("on time", noon, noon))
     evenings = [at(DAY_ONE, 18), at(DAY_TWO, 18), at(DAY_THREE, 18)]
     since, got = at(DAY_ONE, 9), []
     for evening in evenings:
@@ -393,25 +501,55 @@ def test_a_late_sale_on_the_last_day_is_there_and_gets_in_after_the_run() -> Non
     assert adds_up(result)
 
 
-def test_a_longer_run_has_the_same_rows_in_its_first_days() -> None:
-    def rows(days: int) -> dict[str, list[object]]:
-        result = run(one_late_sale(days=days))
-        return {
-            table.name: [r for r in getattr(log, table.name) if r.at <= at(DAY_ONE, 18)]
-            for log in (result.observed, result.hidden)
-            for table in fields(log)
-        }
-
-    assert rows(1) == rows(3)
-    assert rows(1)["sales"] and rows(1)["late_entries"]
+@pytest.mark.parametrize("last_day", [DAY_ONE, DAY_TWO], ids=["next day open", "next day shut"])
+def test_a_run_that_ends_on_a_late_day_is_the_first_part_of_a_longer_one(last_day: date) -> None:
+    days = (last_day - DAY_ONE).days + 1
+    short, whole = (run(a_store_with_much_going_on(n)).observed for n in (days, 5))
+    over = at(last_day, 18) + A_MOMENT
+    openings = [at(DAY_ONE + n * DAY, 10) + timedelta(seconds=1) for n in range(days)]
+    for cutoff in (*openings, over):
+        assert short.visible_before(cutoff) == whole.visible_before(cutoff), cutoff
+    waiting = [sale for sale in short.sales if sale.available_at > over]
+    assert waiting
+    # What is keyed in after the end has the time it has in the longer run, also when that is
+    # the moment its buyer is back. Only its number is another: the longer run first writes the
+    # rows of the days in between.
+    entered = {sale.at: sale.available_at for sale in whole.sales}
+    assert {sale.at: entered[sale.at] for sale in short.sales} == {
+        sale.at: sale.available_at for sale in short.sales
+    }
+    if last_day == DAY_ONE:
+        assert sorted(s.available_at for s in waiting) == [at(DAY_TWO, 10, 20), at(DAY_TWO, 10, 30)]
+    else:
+        assert [sale.available_at for sale in waiting] == [at(DAY_FOUR, 10, 5)]
 
 
 # --- Late sales and the other things that happen in a morning ---
 
 
-def test_a_count_on_the_morning_of_the_entry_finds_nothing_wrong() -> None:
-    # Counted first, the pair would be taken off the record twice.
+def test_a_count_before_the_entry_corrects_the_record_and_the_entry_lowers_it_again() -> None:
+    # The owner counts at the opening. The slip of yesterday still lies on the desk, so the count
+    # finds one pair too few and says so. Half an hour later the slip takes the pair off again.
     result = run(one_late_sale(office=Bookkeeper(recounts={DAY_TWO: (SIZE_8,)})))
+    (count,) = result.observed.adjustments
+    (sale,) = result.observed.sales
+    assert count.available_at == at(DAY_TWO, 10) < sale.available_at
+    assert count.sequence < sale.sequence
+    # Worked out from what the store's own rows say at that moment, and the shelf: 4 - 5.
+    (known,) = [
+        row.recorded_units
+        for row in result.observed.visible_before(count.available_at).snapshots
+        if row.variant_id == SIZE_8
+    ]
+    assert (known, count.delta_units) == (5, -1)
+    assert closing(result) == [(4, 5), (4, 3), (4, 3)]
+    assert adds_up(result)
+
+
+def test_a_count_at_the_very_moment_of_the_entry_finds_nothing_wrong() -> None:
+    office = Bookkeeper(recounts={DAY_TWO: (SIZE_8,)})
+    at_opening = LateEntry(timedelta(0), "connection down")
+    result = run(replace(one_late_sale(office=office), late_entries={"r1": at_opening}))
     assert [row.delta_units for row in result.observed.adjustments] == [0]
     assert closing(result) == [(4, 5), (4, 4), (4, 4)]
     assert adds_up(result)
@@ -421,22 +559,23 @@ def test_a_pair_that_comes_back_before_its_sale_was_keyed_in_has_its_sale_looked
     # Back at five past ten, while the pile of paper slips is due at half past.
     visit = ReturnVisit(timedelta(minutes=5), sellable=True, reason="unworn")
     scenario = store_with(
+        buys_8("r0", hour=14),
         buys_8("r1", return_after_days=1),
-        buys_8("r2"),
+        buys_8("r2", hour=16),
         return_visits={"r1": visit},
-        late_entries={"r1": HALF_PAST_TEN, "r2": HALF_PAST_TEN},
+        late_entries=dict.fromkeys(("r0", "r1", "r2"), HALF_PAST_TEN),
     )
     result = run(scenario)
     (back,) = result.observed.returns
     entered = {sale.event_id: sale.available_at for sale in result.observed.sales}
     assert back.at == back.available_at == at(DAY_TWO, 10, 5)
-    # No moment shows a refund of a sale the store does not have. The other slip waits.
+    # No moment shows a refund of a sale the store does not have. The other two slips wait.
     assert entered[back.sale_id] == back.available_at
-    assert sorted(entered.values()) == [at(DAY_TWO, 10, 5), at(DAY_TWO, 10, 30)]
+    assert sorted(entered.values()) == [at(DAY_TWO, 10, 5), *[at(DAY_TWO, 10, 30)] * 2]
     assert {row.observed_event_id: row.entered_at for row in result.hidden.late_entries} == entered
-    # Two sold, one back.
-    assert closing(result) == [(3, 5), (4, 4), (4, 4)]
-    assert [day for day, _ in posted(result)] == [DAY_TWO, DAY_TWO]
+    # Three sold, one back.
+    assert closing(result) == [(2, 5), (3, 3), (3, 3)]
+    assert [day for day, _ in posted(result)] == [DAY_TWO] * 3
     assert posted(result, "refund") == [(DAY_TWO, back.sale_id)]
     assert adds_up(result)
 

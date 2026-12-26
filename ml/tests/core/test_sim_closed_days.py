@@ -235,8 +235,8 @@ def test_a_late_sale_of_the_last_open_day_waits_for_an_opening_after_the_run() -
     )
     (sale,) = run(scenario).observed.sales
     assert sale.available_at == at(DAY_FOUR, 10, 30)
-    # A longer run has the same sale. Only its number is another: it is taken on the day of the
-    # entry, and by then the longer run has written the rows of the closed days.
+    # A longer run has the same sale. Only its number is another: it is taken at the moment of
+    # the entry, and by then the longer run has written the rows of the closed days.
     (same,) = run(replace(scenario, days=5)).observed.sales
     assert replace(same, event_id=sale.event_id, sequence=sale.sequence) == sale
     assert same.sequence > sale.sequence

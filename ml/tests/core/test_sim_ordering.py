@@ -44,7 +44,7 @@ def test_a_return_goes_before_a_request_and_a_loss_between_a_request_and_a_count
     ]
 
 
-def test_yesterdays_late_sales_are_keyed_in_before_a_box_or_a_count_at_that_moment() -> None:
+def test_a_late_sale_is_keyed_in_before_a_box_or_a_count_at_that_very_moment() -> None:
     given = [
         Scheduled(NOON, EventKind.COUNT, "count"),
         Scheduled(NOON, EventKind.RECEIPT, "receipt"),

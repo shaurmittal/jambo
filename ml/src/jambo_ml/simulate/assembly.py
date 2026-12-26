@@ -68,7 +68,8 @@ def closed_days(
     """The days of the run on which this store stays shut.
 
     It goes on to the first open day after the run, because a sale of the last day that is keyed
-    in late waits for that one. So a longer run says the same about the days the two share.
+    in late waits for that one. So that sale has the same time of entry in a longer run. What
+    makes a day a closed one follows from the day itself, so nothing is guessed here.
     """
     closed = set()
     day, over = first_day, first_day + timedelta(days=days)

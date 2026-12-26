@@ -97,13 +97,12 @@ class OwnerRecords:
         )
 
     def add(self, row: ObservedSale | ObservedReturn) -> None:
+        """Add a row at the moment it becomes available, so that _entered stays in that order."""
         self._waiting.append(row)
 
     def view_at(self, now: datetime) -> OwnerView:
         """What the owner can see at this instant."""
-        # What is shown now became available after everything shown before. So with each batch in
-        # order, all of _entered is.
-        waiting, self._waiting = sorted(self._waiting, key=lambda row: row.available_at), []
+        waiting, self._waiting = self._waiting, []
         for row in waiting:
             if row.available_at >= now:
                 self._waiting.append(row)

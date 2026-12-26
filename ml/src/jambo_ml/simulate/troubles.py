@@ -185,7 +185,8 @@ class DrawnTroubles:
                 "rule": "from any moment of the opening hours until the close, every sale is "
                 "keyed in on the next open day, all at one time. One that is brought back "
                 "before that time is keyed in when it comes back. The stock record goes down "
-                "before that day's deliveries and counts",
+                "at that moment and not before, so a count made earlier that day takes the unit "
+                "off a first time",
             }
         return settings
 

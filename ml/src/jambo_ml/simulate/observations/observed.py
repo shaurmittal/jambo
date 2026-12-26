@@ -6,8 +6,10 @@ keyed in late.
 
 event_id and sequence count observed rows only. Numbering them together with the hidden
 events would leave gaps, and a gap would show that a shopper left with nothing. For the same
-reason a late sale gets its number when it is keyed in and not when it was made. So the sales
-are in the order they reached the records, which is not always the order they were made in.
+reason a late sale gets its number at the moment it is keyed in, its available_at, and not when
+it was made. So the numbers follow available_at: whatever the cutoff, the rows before it are
+numbered 1, 2, 3 and so on with none left out, and no gap tells how many sales still wait. The
+sales are in the order they reached the records, which is not always the order they were made in.
 
 The two tables about the store itself, stores and store_days, are not entries in its records.
 They have names and numbers of their own, and take none of the others.
