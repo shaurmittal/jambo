@@ -63,7 +63,8 @@ const markdown = {
   evidence: {
     daysWithoutSale: 41,
     unitsOnShelf: 31,
-    weeklyUnitsSold: [6, 4, 3, 1, 1, 0, 0, 0],
+    // 41 idle days: the last five whole weeks are empty.
+    weeklyUnitsSold: [6, 3, 1, 0, 0, 0, 0, 0],
     nextStockInWeeks: 5,
   },
 };
