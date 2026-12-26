@@ -190,6 +190,20 @@
 }
 
 /*
+  Thin diagonal stripes, for days on the schedule when nobody can work: the
+  store is closed or the person has time off. Text must not sit straight on the
+  stripes. Give it a plain background of its own.
+*/
+@utility bg-hatch {
+  background-color: var(--surface-inset);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 6px,
+    var(--border) 6px 7px
+  );
+}
+
+/*
   4. DEFAULTS FOR EVERY PAGE
   Classes on an element always win over the rules in this "base" layer.
 */

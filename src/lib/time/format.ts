@@ -82,6 +82,18 @@ export function formatTimeRange(
 }
 
 /**
+ * The same range as it is said out loud: "12 to 4 PM". For sentences and screen
+ * readers, because many of those skip the dash and read "12 4 PM".
+ */
+export function formatTimeRangeWords(
+  start: Date,
+  end: Date,
+  timeZone: string,
+): string {
+  return formatTimeRange(start, end, timeZone).replace(" – ", " to ");
+}
+
+/**
  * The shortest form, for the coverage chip: "12–4". It does not say AM or PM,
  * so only use it where the hours are plainly a store's opening hours, and give
  * screen readers `formatTimeRange` instead.

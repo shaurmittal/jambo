@@ -9,6 +9,7 @@ import {
   formatTime,
   formatTimeOfDay,
   formatTimeRange,
+  formatTimeRangeWords,
   formatWeekday,
   formatWeekdayShort,
   formatWeekRange,
@@ -141,6 +142,26 @@ describe("formatTimeRange", () => {
     const fine = newYork("10:00");
     expect(() => formatTimeRange(broken, fine, NEW_YORK)).toThrow();
     expect(() => formatTimeRange(fine, broken, NEW_YORK)).toThrow();
+  });
+});
+
+describe("formatTimeRangeWords", () => {
+  test.each([
+    ["12:00", "16:00", "12 to 4 PM"],
+    ["10:00", "18:00", "10 AM to 6 PM"],
+    ["09:30", "11:15", "9:30 to 11:15 AM"],
+  ])("%s to %s is %s", (start, end, expected) => {
+    expect(formatTimeRangeWords(newYork(start), newYork(end), NEW_YORK)).toBe(
+      expected,
+    );
+  });
+
+  test("uses the store's zone", () => {
+    const start = utc("2026-12-26T18:00:00Z");
+    const end = utc("2026-12-26T20:00:00Z");
+    expect(formatTimeRangeWords(start, end, LOS_ANGELES)).toBe(
+      "10 AM to 12 PM",
+    );
   });
 });
 

@@ -23,6 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { InfoPopover } from "@/components/ui/info-popover";
 import {
   Popover,
   PopoverContent,
@@ -128,6 +129,22 @@ export function PopoverDemo() {
         </Button>
       </PopoverContent>
     </Popover>
+  );
+}
+
+export function InfoPopoverDemo() {
+  return (
+    <InfoPopover
+      title="More detail"
+      content={
+        <p className="text-small text-ink-muted">
+          Opens on hover, on keyboard focus and on a tap.
+        </p>
+      }
+      trigger={<Button variant="secondary" />}
+    >
+      Info popover
+    </InfoPopover>
   );
 }
 

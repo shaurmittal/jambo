@@ -12,11 +12,13 @@ import {
 import {
   DialogDemo,
   DropdownMenuDemo,
+  InfoPopoverDemo,
   PopoverDemo,
   SegmentedControlDemo,
   SheetDemo,
   ToastDemo,
 } from "./demos";
+import { ScheduleSection } from "./schedule-section";
 import { Row, Section } from "./section";
 import { ColorSwatches, TextSpecimens } from "./tokens";
 
@@ -61,6 +63,7 @@ export default function ComponentsPage() {
           <SheetDemo side="right" />
           <SheetDemo side="left" />
           <PopoverDemo />
+          <InfoPopoverDemo />
           <DropdownMenuDemo />
         </Row>
       </Section>
@@ -83,6 +86,8 @@ export default function ComponentsPage() {
           />
         </div>
       </Section>
+
+      <ScheduleSection />
 
       <Section title="Colors">
         <ColorSwatches />
