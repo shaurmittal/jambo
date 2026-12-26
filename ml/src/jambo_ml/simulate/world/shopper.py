@@ -19,8 +19,7 @@ class Preferences:
     def __post_init__(self) -> None:
         if (
             not all(
-                0 <= v <= 1
-                for v in (self.conversion, self.substitution, self.return_probability)
+                0 <= v <= 1 for v in (self.conversion, self.substitution, self.return_probability)
             )
             or not 0 <= self.markdown_response <= 4
         ):
@@ -78,11 +77,7 @@ def shopper(
     others = ()
     if rng.random() < policy.substitution:
         options.sort(key=lambda v: v.style_id != first.style_id)
-        others = tuple(
-            v.variant_id for v in options[:3] if v.variant_id != first.variant_id
-        )
+        others = tuple(v.variant_id for v in options[:3] if v.variant_id != first.variant_id)
     returns = Random(key + "/returns")
-    delay = (
-        returns.randint(1, 30) if returns.random() < policy.return_probability else None
-    )
+    delay = returns.randint(1, 30) if returns.random() < policy.return_probability else None
     return Intent(first.variant_id, others, delay)

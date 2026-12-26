@@ -14,11 +14,7 @@ class Disruption:
     shutdown: bool = False
 
     def __post_init__(self) -> None:
-        if (
-            type(self.hold_days) is not int
-            or self.hold_days < 0
-            or type(self.shutdown) is not bool
-        ):
+        if type(self.hold_days) is not int or self.hold_days < 0 or type(self.shutdown) is not bool:
             raise ValueError("invalid disruption")
 
 
@@ -40,16 +36,8 @@ def deliveries(
     """Use instead of supply. Never expose the future schedule to the merchant."""
     if not supplier_id:
         raise ValueError("missing supplier")
-    shock = (
-        override
-        if override is not None
-        else disruption(seed, supplier_id, order.promised)
-    )
+    shock = override if override is not None else disruption(seed, supplier_id, order.promised)
     delta = timedelta(days=shock.hold_days)
     if shock.shutdown:
-        return (
-            Fulfillment(
-                order.order_id + "/final", order.promised + delta, 0, order.units
-            ),
-        )
+        return (Fulfillment(order.order_id + "/final", order.promised + delta, 0, order.units),)
     return tuple(replace(e, due=e.due + delta) for e in supply(seed, order))

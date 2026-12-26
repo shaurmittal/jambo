@@ -78,9 +78,7 @@ def plan(
     ):
         raise ValueError("invalid cash inputs")
     available = (
-        max(0, cash_cents - due_cents - reserved_cents)
-        * (10000 - policy.cash_buffer_bps)
-        // 10000
+        max(0, cash_cents - due_cents - reserved_cents) * (10000 - policy.cash_buffer_bps) // 10000
     )
     remaining = available
     candidates: list[tuple[int, int, str, int, Terms]] = []

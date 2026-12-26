@@ -25,9 +25,7 @@ class Variant:
         return f"{self.store_id}/{self.style_id}/{self.color}/{self.size}"
 
 
-def catalog(
-    seed: int, store: Store, start: date, styles: int = 24
-) -> tuple[Variant, ...]:
+def catalog(seed: int, store: Store, start: date, styles: int = 24) -> tuple[Variant, ...]:
     """Emit only ranged variants. Launch is first eligible sale date, not a receipt."""
     if styles < 1:
         raise ValueError("styles must be positive")
@@ -47,11 +45,7 @@ def catalog(
         price = round(cost * rng.uniform(1.35, 3.5))
         for color in ("black", "blue", "sand")[: rng.randint(1, 3)]:
             draw = Random(f"{key}/{color}")
-            offset = (
-                0
-                if i == 0
-                else draw.choice((0, draw.randint(-180, -1), draw.randint(1, 60)))
-            )
+            offset = 0 if i == 0 else draw.choice((0, draw.randint(-180, -1), draw.randint(1, 60)))
             launch = start + timedelta(days=offset)
             depth = draw.choice((2, 8, 20, 60))
             omit = draw.choice((0.0, 0.15, 0.4))

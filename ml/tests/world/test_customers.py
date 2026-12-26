@@ -18,9 +18,9 @@ def test_calendar() -> None:
     assert sum(sum(x.expected_visits) for x in week) == pytest.approx(S.weekly_visits)
     assert len({x.expected_visits for x in week}) > 2
     assert not any(environment(42, S, D, Conditions(closed=True)).expected_visits)
-    assert sum(
-        environment(42, S, D, Conditions(shock_factor=3)).expected_visits
-    ) == pytest.approx(3 * sum(environment(42, S, D).expected_visits))
+    assert sum(environment(42, S, D, Conditions(shock_factor=3)).expected_visits) == pytest.approx(
+        3 * sum(environment(42, S, D).expected_visits)
+    )
     with pytest.raises(ValueError):
         environment(42, S, D, Conditions(weather_factor=-1))
 

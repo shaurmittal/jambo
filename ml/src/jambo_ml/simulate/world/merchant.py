@@ -66,16 +66,10 @@ def decide(
     skip_probability: float = 0.1,
 ) -> Decision:
     """Single line. Caller reserves budget and increments on_order on acceptance."""
-    if (
-        type(review_days) is not int
-        or review_days < 1
-        or not 0 <= skip_probability <= 1
-    ):
+    if type(review_days) is not int or review_days < 1 or not 0 <= skip_probability <= 1:
         raise ValueError("invalid policy")
     key = f"merchant-v1/{seed}/{s.variant_id}"
-    review = (
-        s.as_of.toordinal() + Random(key).randrange(review_days)
-    ) % review_days == 0
+    review = (s.as_of.toordinal() + Random(key).randrange(review_days)) % review_days == 0
     recount = s.recorded < 0 or (s.recorded > 0 and s.days_since_sale >= 28)
     if not review or Random(f"{key}/{s.as_of}").random() < skip_probability:
         return Decision(0, 0, recount)
@@ -87,6 +81,4 @@ def decide(
     if gap <= 0 or s.recorded < 0 or markdown:
         return Decision(0, markdown, recount)
     units = ((max(gap, terms.minimum) + terms.pack - 1) // terms.pack) * terms.pack
-    return Decision(
-        units if units * terms.unit_cents <= s.budget_cents else 0, 0, recount
-    )
+    return Decision(units if units * terms.unit_cents <= s.budget_cents else 0, 0, recount)

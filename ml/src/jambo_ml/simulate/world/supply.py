@@ -40,9 +40,7 @@ def supply(
     split_probability: float = 0.2,
     cancel_probability: float = 0.05,
 ) -> tuple[Fulfillment, ...]:
-    if not all(
-        0 <= p <= 1 for p in (delay_probability, split_probability, cancel_probability)
-    ):
+    if not all(0 <= p <= 1 for p in (delay_probability, split_probability, cancel_probability)):
         raise ValueError("invalid probability")
     key = f"supply-v1/{seed}/{order.order_id}"
     delay = Random(key + "/delay")
@@ -58,7 +56,5 @@ def supply(
         units -= partial
         due += timedelta(days=split.randint(1, 14))
     cancelled = units if Random(key + "/cancel").random() < cancel_probability else 0
-    events.append(
-        Fulfillment(order.order_id + "/final", due, units - cancelled, cancelled)
-    )
+    events.append(Fulfillment(order.order_id + "/final", due, units - cancelled, cancelled))
     return tuple(events)

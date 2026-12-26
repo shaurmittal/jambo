@@ -23,11 +23,7 @@ class Ledger:
     """Append in posting order. Duplicate event IDs fail before any mutation."""
 
     def __init__(self, store_id: str, currency: str, opening_cents: int = 0) -> None:
-        if (
-            not store_id
-            or currency not in ("USD", "CAD")
-            or type(opening_cents) is not int
-        ):
+        if not store_id or currency not in ("USD", "CAD") or type(opening_cents) is not int:
             raise ValueError("invalid ledger")
         self.store_id = store_id
         self.currency = currency

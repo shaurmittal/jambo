@@ -2,9 +2,21 @@
 
 **Shaurya and Claude Code** — start with the [V2 integration checklist](V2.md) for mixed promotions, lifecycle weights, shared purchasing budgets, initial buys and supplier shocks. The V1 instructions below remain usable for comparison.
 
+## Verify the S1 checkout boundary
+
+In a checkout containing both S1 and world, run from ml/ with the shared pyproject.toml and uv.lock. The world-only branch uses the separate commands below. Its four S1 tests skip when the core package is absent. When testing both packages, verify that all four execute.
+
+```bash
+uv run ruff check src/jambo_ml/simulate tests/core tests/world
+uv run ruff format --check src/jambo_ml/simulate tests/core tests/world
+uv run pytest -q -rs tests/core tests/world
+```
+
+See [V2 checkout mapping](V2.md#s1-checkout-mapping) for the exact request, inventory and price fields.
+
 # Retail world v1 • integration guide and assumptions
 
-Branch `ishnoor/simulation` • Python 3.12 • standard library at runtime • pytest for tests
+Branch `ishnoor/simulation` • Python 3.13 • standard library at runtime • pytest for tests
 
 ## Start here on Shaurya's laptop
 
@@ -14,8 +26,8 @@ Fetch the branch from any Jambo checkout. To inspect this snapshot independently
 git fetch origin
 git worktree add --detach ../jambo-world-check origin/ishnoor/simulation
 cd ../jambo-world-check/ml
-PYTHONPATH=src uv run --no-project --python 3.12 --with pytest pytest -q tests/world
-PYTHONPATH=src uv run --no-project --python 3.12 python -m jambo_ml.simulate.world.audit
+PYTHONPATH=src uv run --no-project --python 3.13 --with pytest pytest -q tests/world
+PYTHONPATH=src uv run --no-project --python 3.13 python -m jambo_ml.simulate.world.audit
 ```
 
 For joint testing, bring these changes into a separate integration branch based on Shaurya's work. No shared runtime files, package initializers or lockfiles are required from this branch. Use the public functions below. The executable example in `tests/world/test_world_contract.py` injects a confirmed sale and a recorded snapshot. Replace those fixtures with the core's observed events. Never use the audit as the arrivals engine.
@@ -67,4 +79,4 @@ All ranges are deliberately chosen stress scenarios. No merchant, benchmark or h
 
 With seed 42, 32 stores and 365 days from 2026-01-01, the audit generated 8,340 variants, 2,226 already launched with zero opening stock, 2,716 future launches, 91 closures and 283 open days with shocks. One artificial probe per open day produced 4,221 requests from 11,589 probes. Of those requests 1,305 had alternatives and 687 had conditional return intent. These counts describe the software only. They are neither transaction totals nor real retail estimates.
 
-Shaurya owns realized demand, checkout, inventory reconciliation, time-aware observations, Parquet export and feature isolation. Keep latent profiles, future events, shopper intents and physical balances out of features. Model training and real-data evaluation have not run. The existing repository rule against synthetic training still needs alignment before that experiment.
+Shaurya owns realized demand, checkout, inventory reconciliation, time-aware observations, Parquet export and feature isolation. Keep latent profiles, future events, shopper intents and physical balances out of features. Model training and real-data evaluation have not run. The newer main branch documents the synthetic pretraining experiment. Confirm that the relevant rules and evaluation plan are present before any training.
