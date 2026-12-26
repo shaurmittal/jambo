@@ -1,0 +1,243 @@
+"""The command that makes a dataset, run the way a person would run it, into a temporary folder."""
+
+import io
+import json
+import shutil
+from collections.abc import Sequence
+from contextlib import redirect_stdout
+from dataclasses import dataclass, fields, replace
+from datetime import date
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+from jambo_ml.paths import DATA_DIR
+from jambo_ml.simulate import generate
+from jambo_ml.simulate.assembly import WorldOptions
+from jambo_ml.simulate.generate import (
+    Settings,
+    default_run_id,
+    main,
+    make_dataset,
+    parse,
+    peak_memory_bytes,
+    tables_that_differ,
+)
+from jambo_ml.simulate.measure import measure_run
+from jambo_ml.simulate.storage.parquet import read_manifest, run_fingerprint
+
+MONDAY = date(2026, 1, 5)
+WEEK = ["--seed", "42", "--stores", "2", "--days", "7", "--first-day", "2026-01-05"]
+SMALL = Settings(seed=42, stores=1, days=2, first_day=MONDAY, options=WorldOptions(styles=4))
+SMALL_ARGUMENTS = [
+    *["--seed", "42", "--stores", "1", "--days", "2"],
+    *["--first-day", "2026-01-05", "--styles", "4"],
+]
+SWITCHES = [field.name for field in fields(WorldOptions) if isinstance(field.default, bool)]
+
+
+@dataclass(frozen=True)
+class Finished:
+    exit_code: int
+    printed: str
+    run_dir: Path
+    report: dict[str, object]
+
+
+def run_command(arguments: Sequence[str], root: Path) -> tuple[int, str]:
+    printed = io.StringIO()
+    with redirect_stdout(printed):
+        exit_code = main([*arguments, "--out", str(root)])
+    return exit_code, printed.getvalue()
+
+
+@pytest.fixture(scope="module")
+def finished(tmp_path_factory: pytest.TempPathFactory) -> Finished:
+    """The guide's first step, two stores for seven days, made twice to compare."""
+    root = tmp_path_factory.mktemp("runs")
+    exit_code, printed = run_command([*WEEK, "--check-repeat"], root)
+    (run_dir,) = root.iterdir()
+    report = json.loads((run_dir / "run_report.json").read_text(encoding="utf-8"))
+    return Finished(exit_code, printed, run_dir, report)
+
+
+# --- One run ---
+
+
+def test_the_command_makes_a_finished_run_with_a_readable_name(finished: Finished) -> None:
+    assert finished.exit_code == 0
+    assert finished.run_dir.name == "synthetic-v1-seed42-2stores-7days-20260105"
+    manifest = read_manifest(finished.run_dir)
+    assert [store["store_id"] for store in manifest["scenario"]["stores"]] == ["store-0", "store-1"]
+    assert manifest["seed"] == 42
+
+
+def test_the_report_holds_what_the_guide_asks_for(finished: Finished) -> None:
+    report, run_dir = finished.report, finished.run_dir
+    assert report["settings"]["seed"] == 42
+    assert report["settings"]["first_day"] == "2026-01-05"
+    assert report["settings"]["options"]["styles"] == WorldOptions().styles
+    assert report["seconds"] > 0
+    # Python with polars loaded takes more than 20 MB, and this run needs nowhere near 20 GB.
+    assert 20e6 < report["peak_memory_bytes_while_generating"] < 20e9
+    assert report["peak_memory_bytes"] >= report["peak_memory_bytes_while_generating"]
+    assert report["rows"] == read_manifest(run_dir)["tables"]
+    assert report["fingerprint"] == run_fingerprint(run_dir)
+    assert report["measures"] == json.loads(measure_run(run_dir).to_json())
+
+
+def test_the_disk_space_is_that_of_the_data_and_is_scaled_to_a_store_year(
+    finished: Finished,
+) -> None:
+    files = [*finished.run_dir.glob("*/*.parquet"), finished.run_dir / "manifest.json"]
+    size = sum(file.stat().st_size for file in files)
+    assert finished.report["disk_bytes"] == size
+    # Two stores for seven days are 14 store-days.
+    assert finished.report["disk_bytes_per_store_year"] == pytest.approx(size * 365 / 14)
+
+
+def test_the_written_report_has_the_settings_the_cost_and_the_measures(finished: Finished) -> None:
+    text = (finished.run_dir / "run_report.md").read_text(encoding="utf-8")
+    for part in ("42", "2026-01-05", "seconds", "MB", finished.report["fingerprint"]):
+        assert part in text
+    assert "observed/synthetic_observed_sales.parquet" in text
+    assert measure_run(finished.run_dir).to_markdown() in text
+
+
+def test_the_summary_says_where_the_run_is_and_what_is_in_it(finished: Finished) -> None:
+    assert str(finished.run_dir) in finished.printed
+    units = finished.report["measures"]["observed"]["units_sold"]
+    assert f"{units:,} units sold" in finished.printed
+
+
+# --- The same settings again ---
+
+
+def test_a_repeated_run_is_the_same(finished: Finished) -> None:
+    assert finished.report["repeat"] == {"same": True, "tables_that_differ": []}
+    assert "same fingerprint" in finished.printed
+
+
+def test_the_same_settings_give_the_same_fingerprint_and_another_seed_does_not(
+    tmp_path: Path,
+) -> None:
+    first = make_dataset(SMALL, "run", tmp_path / "first")
+    again = make_dataset(SMALL, "run", tmp_path / "again")
+    other = make_dataset(replace(SMALL, seed=43), "run", tmp_path / "other")
+    assert run_fingerprint(first) == run_fingerprint(again) != run_fingerprint(other)
+    assert tables_that_differ(first, again) == []
+
+
+def test_a_repeat_that_differs_fails_and_names_the_tables(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def another_seed(settings: Settings, run_id: str, root: Path) -> Path:
+        return make_dataset(replace(settings, seed=43), run_id, root)
+
+    monkeypatch.setattr(generate, "make_in_a_fresh_process", another_seed)
+    exit_code, printed = run_command([*SMALL_ARGUMENTS, "--check-repeat"], tmp_path)
+    assert exit_code != 0
+    assert "NOT the same" in printed
+    assert "observed/synthetic_observed_catalog.parquet" in printed
+    # The run is kept, and its report says that it cannot be trusted.
+    (run_dir,) = tmp_path.iterdir()
+    report = json.loads((run_dir / "run_report.json").read_text(encoding="utf-8"))
+    assert report["repeat"]["same"] is False
+    assert "NOT the same" in (run_dir / "run_report.md").read_text(encoding="utf-8")
+
+
+def test_only_the_tables_that_differ_are_named(tmp_path: Path) -> None:
+    first = make_dataset(SMALL, "run", tmp_path / "first")
+    changed = tmp_path / "changed"
+    shutil.copytree(first, changed)
+    name = "hidden/synthetic_hidden_balances.parquet"
+    pl.read_parquet(changed / name).with_columns(pl.col("physical_units") + 1).write_parquet(
+        changed / name
+    )
+    assert tables_that_differ(first, changed) == [name]
+
+
+def test_without_the_check_the_report_says_no_repeat_was_made(tmp_path: Path) -> None:
+    assert run_command(SMALL_ARGUMENTS, tmp_path)[0] == 0
+    (run_dir,) = tmp_path.iterdir()
+    report = json.loads((run_dir / "run_report.json").read_text(encoding="utf-8"))
+    assert report["repeat"] is None
+
+
+# --- Never writing over a run ---
+
+
+def test_a_run_that_is_already_there_is_refused_with_the_way_out(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    taken = tmp_path / "mine"
+    taken.mkdir()
+    exit_code = main([*SMALL_ARGUMENTS, "--out", str(tmp_path), "--run-id", "mine"])
+    assert exit_code != 0
+    assert "--run-id" in capsys.readouterr().err
+    assert list(taken.iterdir()) == []
+
+
+def test_another_run_id_makes_a_second_run_next_to_the_first(tmp_path: Path) -> None:
+    for name in ("one", "two"):
+        assert run_command([*SMALL_ARGUMENTS, "--run-id", name], tmp_path)[0] == 0
+    assert sorted(folder.name for folder in tmp_path.iterdir()) == ["one", "two"]
+
+
+# --- The settings ---
+
+
+def test_every_effect_of_the_world_can_be_switched_off() -> None:
+    assert {"conditions", "seasonal", "hourly"} <= set(SWITCHES)
+    assert parse(WEEK).settings.options == WorldOptions()
+    for name in SWITCHES:
+        arguments = parse([*WEEK, f"--no-{name.replace('_', '-')}"])
+        assert arguments.settings.options == replace(WorldOptions(), **{name: False})
+
+
+def test_a_switched_off_effect_reaches_the_run(tmp_path: Path) -> None:
+    assert run_command([*SMALL_ARGUMENTS, "--no-hourly"], tmp_path)[0] == 0
+    (run_dir,) = tmp_path.iterdir()
+    (store,) = read_manifest(run_dir)["scenario"]["stores"]
+    assert store["source"]["options"]["hourly"] is False
+    assert store["source"]["options"]["styles"] == 4
+
+
+def test_runs_with_other_settings_get_other_names() -> None:
+    normal = parse(WEEK).settings
+    changes = [replace(normal.options, **{name: False}) for name in SWITCHES]
+    others = [
+        *(replace(normal, options=options) for options in changes),
+        replace(normal, options=replace(normal.options, styles=5)),
+        replace(normal, seed=43),
+        replace(normal, days=8),
+    ]
+    names = [default_run_id(settings) for settings in (normal, *others)]
+    assert len(set(names)) == len(names)
+    assert default_run_id(others[0]).startswith(default_run_id(normal))
+
+
+def test_runs_go_to_the_data_folder_that_git_ignores_unless_told_otherwise() -> None:
+    assert parse(WEEK).root == DATA_DIR / "synthetic_v1"
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [["--stores", "0"], ["--days", "-1"], ["--first-day", "tomorrow"], ["--styles", "0"]],
+    ids=lambda wrong: " ".join(wrong),
+)
+def test_settings_that_cannot_be_are_refused(wrong: list[str]) -> None:
+    with pytest.raises(SystemExit):
+        parse([*WEEK, *wrong])
+
+
+def test_memory_is_reported_in_bytes_on_a_mac_and_on_linux(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A Mac counts this number in bytes and Linux in kilobytes.
+    monkeypatch.setattr(generate, "_peak_memory_as_reported", lambda: 5000)
+    monkeypatch.setattr(generate.sys, "platform", "darwin")
+    assert peak_memory_bytes() == 5000
+    monkeypatch.setattr(generate.sys, "platform", "linux")
+    assert peak_memory_bytes() == 5000 * 1024

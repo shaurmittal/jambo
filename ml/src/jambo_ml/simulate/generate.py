@@ -1,0 +1,345 @@
+"""The command that makes a dataset: some generated stores over some days, saved to disk.
+
+    uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 \\
+        --first-day 2026-01-05
+
+The run is one folder in ml/data/synthetic_v1/, which git ignores. Next to the data it writes
+run_report.json and run_report.md: the settings, what the run cost in time, memory and disk
+space, and what is in it. The reports hold hidden numbers, so a model must never read them.
+
+With --check-repeat everything is made a second time and compared. The same settings have to
+give the same rows, or nobody could make a dataset again.
+"""
+
+import argparse
+import json
+import resource
+import sys
+from collections.abc import Sequence
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import asdict, dataclass, fields
+from datetime import date
+from multiprocessing import get_context
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import perf_counter
+from typing import Final
+
+import polars as pl
+
+from jambo_ml.paths import DATA_DIR
+from jambo_ml.simulate.assembly import WorldOptions, world_store
+from jambo_ml.simulate.measure import RunMeasures, measure_run
+from jambo_ml.simulate.storage.parquet import read_manifest, run_fingerprint, run_to_disk
+
+# The optional effects of the world, whichever there are today.
+_SWITCHES: Final = [field for field in fields(WorldOptions) if isinstance(field.default, bool)]
+
+
+@dataclass(frozen=True)
+class Settings:
+    """What a dataset is made from. The same settings and code always give the same rows."""
+
+    seed: int
+    stores: int
+    days: int
+    first_day: date
+    options: WorldOptions = WorldOptions()
+
+
+@dataclass(frozen=True)
+class Arguments:
+    settings: Settings
+    run_id: str
+    root: Path
+    check_repeat: bool
+
+
+@dataclass(frozen=True)
+class Cost:
+    """What it took to make the run."""
+
+    seconds: float
+    # The most memory the program held at any moment, Python and its libraries included.
+    peak_memory_bytes_while_generating: int
+    peak_memory_bytes: int  # measuring the run included
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Make one dataset and its reports. Returns 0 when all is well."""
+    arguments = parse(argv)
+    settings, run_id = arguments.settings, arguments.run_id
+    if (arguments.root / run_id).exists():
+        print(
+            f"There already is a run in {arguments.root / run_id}, and a run is never written "
+            "over. Pass another name with --run-id.",
+            file=sys.stderr,
+        )
+        return 2
+
+    started = perf_counter()
+    run_dir = make_dataset(settings, run_id, arguments.root)
+    seconds = perf_counter() - started
+    memory_while_generating = peak_memory_bytes()
+    measures = measure_run(run_dir)
+    fingerprint = run_fingerprint(run_dir)
+    cost = Cost(seconds, memory_while_generating, peak_memory_bytes())
+    differing = _repeat(settings, run_dir, fingerprint) if arguments.check_repeat else None
+
+    report = build_report(run_dir, settings, cost, fingerprint, measures, differing)
+    _write(run_dir / "run_report.json", json.dumps(report, indent=2) + "\n")
+    _write(run_dir / "run_report.md", report_markdown(report, measures))
+    print(summary(run_dir, report))
+    return 1 if differing else 0
+
+
+def parse(argv: Sequence[str] | None = None) -> Arguments:
+    parser = argparse.ArgumentParser(
+        prog="python -m jambo_ml.simulate.generate",
+        description="Make a dataset of generated stores. None of it describes a real store.",
+    )
+    whole = _whole_number_above_zero
+    parser.add_argument("--seed", type=int, required=True, help="the start of all chance")
+    parser.add_argument("--stores", type=whole, required=True, help="how many stores to make")
+    parser.add_argument("--days", type=whole, required=True, help="how many days each one runs")
+    parser.add_argument(
+        "--first-day",
+        type=date.fromisoformat,
+        required=True,
+        help="the first day, for example 2026-01-05. Start on a Monday to get whole weeks",
+    )
+    parser.add_argument("--styles", type=whole, default=WorldOptions().styles, help="per store")
+    for switch in _SWITCHES:
+        parser.add_argument(
+            f"--{switch.name.replace('_', '-')}",
+            dest=switch.name,
+            action=argparse.BooleanOptionalAction,
+            default=switch.default,
+            help=f"this effect is {'on' if switch.default else 'off'} unless you say otherwise",
+        )
+    parser.add_argument("--run-id", help="the folder's name (made from the settings if left out)")
+    parser.add_argument("--out", type=Path, default=DATA_DIR / "synthetic_v1", help="where to")
+    parser.add_argument(
+        "--check-repeat", action="store_true", help="make it twice and compare the two"
+    )
+    given = parser.parse_args(argv)
+    settings = Settings(
+        seed=given.seed,
+        stores=given.stores,
+        days=given.days,
+        first_day=given.first_day,
+        options=WorldOptions(
+            styles=given.styles,
+            **{switch.name: getattr(given, switch.name) for switch in _SWITCHES},
+        ),
+    )
+    return Arguments(
+        settings=settings,
+        run_id=given.run_id or default_run_id(settings),
+        root=given.out,
+        check_repeat=given.check_repeat,
+    )
+
+
+def default_run_id(settings: Settings) -> str:
+    """A name that says what is in the run. Only settings that are not the usual ones are added."""
+    normal, options = WorldOptions(), settings.options
+    parts = [
+        f"synthetic-v1-seed{settings.seed}-{settings.stores}stores-{settings.days}days"
+        f"-{settings.first_day:%Y%m%d}"
+    ]
+    if options.styles != normal.styles:
+        parts.append(f"{options.styles}styles")
+    for switch in _SWITCHES:
+        if (on := getattr(options, switch.name)) != switch.default:
+            parts.append(f"{'with' if on else 'no'}-{switch.name.replace('_', '-')}")
+    return "-".join(parts)
+
+
+def make_dataset(settings: Settings, run_id: str, root: Path) -> Path:
+    """Generate the stores and save them, one at a time. Returns the run's folder."""
+    return run_to_disk(
+        run_id=run_id,
+        seed=settings.seed,
+        scenarios=[
+            world_store(settings.seed, index, settings.first_day, settings.days, settings.options)
+            for index in range(settings.stores)
+        ],
+        root=root,
+    )
+
+
+def make_in_a_fresh_process(settings: Settings, run_id: str, root: Path) -> Path:
+    """The same as make_dataset, in a new Python that remembers nothing of this one.
+
+    Python orders the text in a set differently each time it starts. Code that depends on such
+    an order repeats perfectly within one process and gives another dataset tomorrow.
+    """
+    with ProcessPoolExecutor(max_workers=1, mp_context=get_context("spawn")) as pool:
+        return pool.submit(make_dataset, settings, run_id, root).result()
+
+
+def _repeat(settings: Settings, run_dir: Path, fingerprint: str) -> list[str]:
+    """Make the run again in a temporary folder. Returns the tables that came out different."""
+    with TemporaryDirectory(prefix="jambo-repeat-") as folder:
+        again = make_in_a_fresh_process(settings, run_dir.name, Path(folder))
+        if run_fingerprint(again) == fingerprint:
+            return []
+        return tables_that_differ(run_dir, again) or ["none by itself, only the fingerprint"]
+
+
+def tables_that_differ(run_dir: Path, other: Path) -> list[str]:
+    """The files of two runs that do not hold the same rows, leaving their run ids aside."""
+    names = {
+        path.relative_to(root).as_posix()
+        for root in (run_dir, other)
+        for path in root.glob("*/*.parquet")
+    }
+    return [name for name in sorted(names) if not _same_rows(run_dir / name, other / name)]
+
+
+def _same_rows(one: Path, other: Path) -> bool:
+    if not (one.is_file() and other.is_file()):
+        return False
+    left, right = (pl.read_parquet(path).drop("run_id") for path in (one, other))
+    return left.equals(right)
+
+
+def peak_memory_bytes() -> int:
+    """The most memory this process has held so far. A Mac counts bytes, Linux kilobytes."""
+    reported = _peak_memory_as_reported()
+    return reported if sys.platform == "darwin" else reported * 1024
+
+
+def _peak_memory_as_reported() -> int:
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+
+
+def build_report(
+    run_dir: Path,
+    settings: Settings,
+    cost: Cost,
+    fingerprint: str,
+    measures: RunMeasures,
+    differing: list[str] | None,
+) -> dict[str, object]:
+    """Everything the guide asks to record for a run. differing is None if it was not repeated."""
+    manifest = read_manifest(run_dir)
+    files = [*run_dir.glob("*/*.parquet"), run_dir / "manifest.json"]
+    disk = sum(file.stat().st_size for file in files)
+    return {
+        "run_id": run_dir.name,
+        "settings": asdict(settings) | {"first_day": settings.first_day.isoformat()},
+        "python_version": manifest["python_version"],
+        "code_revision": manifest["code_revision"],
+        **asdict(cost),
+        "disk_bytes": disk,
+        "disk_bytes_per_store_year": disk * 365 / (settings.stores * settings.days),
+        "rows": manifest["tables"],
+        "fingerprint": fingerprint,
+        "repeat": None
+        if differing is None
+        else {"same": not differing, "tables_that_differ": differing},
+        "measures": json.loads(measures.to_json()),
+    }
+
+
+def report_markdown(report: dict[str, object], measures: RunMeasures) -> str:
+    settings = report["settings"]
+    options = ", ".join(
+        f"{name.replace('_', ' ')}: {_on_off(value)}" for name, value in settings["options"].items()
+    )
+    lines = [
+        f"# Run report: {report['run_id']}",
+        "",
+        "Generated data. No number here describes a real store. This report holds hidden numbers, "
+        "so a model must never read it.",
+        "",
+        "## How it was made",
+        "",
+        "| Setting | Value |",
+        "|---|---|",
+        f"| Seed | {settings['seed']} |",
+        f"| Stores and days | {settings['stores']} stores, {settings['days']} days each |",
+        f"| First day | {settings['first_day']} |",
+        f"| Effects | {options} |",
+        f"| Code | {report['code_revision']}, Python {report['python_version']} |",
+        f"| Fingerprint | {report['fingerprint']} |",
+        f"| Repeat | {_repeat_in_words(report)} |",
+        "",
+        "## What it cost",
+        "",
+        "| Number | Value | What it means |",
+        "|---|---:|---|",
+        f"| Time | {report['seconds']:.1f} seconds | Making the stores and writing the files |",
+        f"| Peak memory, making it | {_megabytes(report['peak_memory_bytes_while_generating'])} "
+        "| The most memory held at any moment, Python itself included |",
+        f"| Peak memory, all of it | {_megabytes(report['peak_memory_bytes'])} "
+        "| The same with measuring the run included |",
+        f"| Disk space | {_megabytes(report['disk_bytes'])} | All tables of both layers |",
+        f"| Disk space per store-year | {_megabytes(report['disk_bytes_per_store_year'])} "
+        "| What one store for 365 days would take at this rate. A short run overstates it, "
+        "because every file has a fixed part |",
+        "",
+        "## Rows in each table",
+        "",
+        "| File | Rows |",
+        "|---|---:|",
+        *(f"| {name} | {count:,} |" for name, count in report["rows"].items()),
+        "",
+        measures.to_markdown(),
+    ]
+    return "\n".join(lines)
+
+
+def summary(run_dir: Path, report: dict[str, object]) -> str:
+    """The few lines the command prints."""
+    seen, true = report["measures"]["observed"], report["measures"]["hidden"]
+    settings = report["settings"]
+    return "\n".join(
+        [
+            f"Made {settings['stores']} generated stores over {settings['days']} days "
+            f"in {report['seconds']:.1f} seconds.",
+            f"  Folder: {run_dir}",
+            f"  Size: {sum(report['rows'].values()):,} rows, {_megabytes(report['disk_bytes'])} "
+            f"on disk, {_megabytes(report['peak_memory_bytes'])} of memory at the peak",
+            f"  In it: {true['requests']:,} requests, {seen['units_sold']:,} units sold, "
+            f"{true['walk_aways']:,} shoppers who left with nothing",
+            f"  Repeat: {_repeat_in_words(report)}",
+            f"  Fingerprint: {report['fingerprint']}",
+            "  Read run_report.md in that folder for the rest.",
+        ]
+    )
+
+
+def _repeat_in_words(report: dict[str, object]) -> str:
+    repeat = report["repeat"]
+    if repeat is None:
+        return "not checked (add --check-repeat to make the run twice)"
+    if repeat["same"]:
+        return "made twice, with the same fingerprint both times"
+    differing = ", ".join(repeat["tables_that_differ"])
+    return f"NOT the same the second time. Tables that differ: {differing}"
+
+
+def _on_off(value: object) -> str:
+    return {True: "on", False: "off"}[value] if isinstance(value, bool) else str(value)
+
+
+def _megabytes(size: float) -> str:
+    return f"{size / 1e6:,.1f} MB"
+
+
+def _whole_number_above_zero(text: str) -> int:
+    number = int(text)
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"{text} is not a whole number above zero")
+    return number
+
+
+def _write(path: Path, text: str) -> None:
+    path.write_text(text, encoding="utf-8")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
