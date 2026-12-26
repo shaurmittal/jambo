@@ -17,7 +17,8 @@ export type WeekParamResult =
   | { kind: "redirect"; weekStart: string | null };
 
 const FIRST_DAY = "2000-01-01";
-const LAST_DAY = "2100-12-31";
+/** The last day anything in the app can be about. */
+export const LAST_DAY = "2100-12-31";
 
 /**
  * `param` is the value exactly as Next gives it: a list when the address has

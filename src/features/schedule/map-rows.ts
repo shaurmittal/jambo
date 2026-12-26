@@ -12,6 +12,7 @@ import type { CurrentStore } from "@/lib/auth/current-store";
 import { canManageSchedule, type StoreRole } from "@/lib/domain/roles";
 import type { HourlyRates, PlannedShift } from "@/lib/domain/schedule-types";
 import type { WeekViewInput } from "@/lib/domain/schedule-view";
+import type { SavedTimeOff } from "@/lib/domain/time-off";
 import type { Tables } from "@/lib/supabase/database.types";
 
 /** Only the columns the page asks for, so nothing else can slip through. */
@@ -139,6 +140,22 @@ export function mapCheckRows(
       endsOn: row.ends_on,
     })),
   };
+}
+
+/** Time off as the team sheet lists it. */
+export function mapTeamTimeOff(
+  rows: Pick<
+    Tables<"time_off">,
+    "id" | "employee_id" | "starts_on" | "ends_on" | "reason"
+  >[],
+): SavedTimeOff[] {
+  return rows.map((row) => ({
+    id: row.id,
+    employeeId: row.employee_id,
+    startsOn: row.starts_on,
+    endsOn: row.ends_on,
+    reason: row.reason,
+  }));
 }
 
 export function mapShiftRow(row: ScheduleRows["shifts"][number]): PlannedShift {

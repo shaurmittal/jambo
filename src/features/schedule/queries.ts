@@ -2,10 +2,11 @@ import "server-only";
 import { requireViewer } from "@/lib/auth/current-store";
 import { canManageSchedule } from "@/lib/domain/roles";
 import type { WeekViewInput } from "@/lib/domain/schedule-view";
+import type { SavedTimeOff } from "@/lib/domain/time-off";
 import { resolveWeekParam } from "@/lib/domain/week-param";
 import { addDays, todayInTimeZone } from "@/lib/time/calendar-day";
 import { dayBounds, weekBounds } from "@/lib/time/zoned";
-import { mapScheduleRows } from "./map-rows";
+import { mapScheduleRows, mapTeamTimeOff } from "./map-rows";
 
 export type ScheduleWeek = {
   /** For example "USD". */
@@ -14,6 +15,12 @@ export type ScheduleWeek = {
   canManage: boolean;
   /** Everything `buildWeekView` needs to work out the page. */
   input: WeekViewInput;
+  /**
+   * Everybody's current and upcoming time off, whatever week is shown, for the
+   * team sheet. `null` for staff: they have no team sheet, and it holds the
+   * reasons.
+   */
+  teamTimeOff: SavedTimeOff[] | null;
 };
 
 export type ScheduleWeekResult =
@@ -67,6 +74,7 @@ export async function getScheduleWeek(
     shifts,
     forecast,
     posting,
+    teamTimeOff,
   ] = await Promise.all([
     supabase
       .from("store_hours")
@@ -95,7 +103,7 @@ export async function getScheduleWeek(
       .eq("store_id", store.id)
       .throwOnError(),
     // Any time off that touches these days, even if it began long before. The
-    // reason stays in the database: the page does not show it.
+    // reason is left out, because staff get these rows too.
     supabase
       .from("time_off")
       .select("employee_id, starts_on, ends_on")
@@ -128,12 +136,24 @@ export async function getScheduleWeek(
       .eq("week_start_date", weekStart)
       .maybeSingle()
       .throwOnError(),
+    // For the team sheet, with the reasons. Like pay, it is not even asked for
+    // when staff are looking.
+    canManage
+      ? supabase
+          .from("time_off")
+          .select("id, employee_id, starts_on, ends_on, reason")
+          .eq("store_id", store.id)
+          .gte("ends_on", today)
+          .order("starts_on")
+          .throwOnError()
+      : null,
   ]);
 
   return {
     kind: "week",
     currency: store.currency,
     canManage,
+    teamTimeOff: teamTimeOff && mapTeamTimeOff(teamTimeOff.data),
     input: mapScheduleRows(
       {
         storeHours: storeHours.data,

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import type { WeekViewInput } from "@/lib/domain/schedule-view";
 import { withShiftChange, type ShiftChange } from "@/lib/domain/shift-changes";
 import { createShift, deleteShift, updateShift } from "./actions/shifts";
+import { answerOf } from "./answer-of";
 import type { ShiftActionResult, ShiftFormOutput } from "./schema";
 import {
   savedFields,
@@ -106,22 +107,4 @@ export function useShiftEditor(serverInput: WeekViewInput) {
         run({ kind: "delete", shiftId }, () => deleteShift({ shiftId })),
     },
   };
-}
-
-/**
- * A request that got no answer is shown as a "no". It does not claim that
- * nothing was saved: only the answer may have been lost on the way back.
- */
-async function answerOf(
-  send: () => Promise<ShiftActionResult>,
-): Promise<ShiftActionResult> {
-  try {
-    return await send();
-  } catch {
-    return {
-      ok: false,
-      error:
-        "Jambo couldn't be reached. Check your connection, then try again.",
-    };
-  }
 }

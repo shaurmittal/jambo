@@ -205,6 +205,25 @@ export function formatWeekRangeLong(weekStart: string): string {
   return `${first.month} ${first.date}, ${first.year} – ${last.month} ${last.date}, ${last.year}`;
 }
 
+/**
+ * From one day to another, for days that can be far away, such as time off:
+ * "Dec 28 – 31, 2026" or "Dec 31, 2026 – Jan 1, 2027". One day alone says its
+ * weekday: "Thu, Dec 31, 2026".
+ */
+export function formatDayRange(firstDay: string, lastDay: string): string {
+  const first = dayPieces(firstDay, shortNames);
+  const last = dayPieces(lastDay, shortNames);
+  if (firstDay === lastDay)
+    return `${formatDayMedium(firstDay)}, ${first.year}`;
+
+  const start = `${first.month} ${first.date}`;
+  const end = `${last.month} ${last.date}, ${last.year}`;
+  if (first.year !== last.year) return `${start}, ${first.year} – ${end}`;
+  return first.month === last.month
+    ? `${start} – ${last.date}, ${last.year}`
+    : `${start} – ${end}`;
+}
+
 const hoursNumber = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
   signDisplay: "negative", // Never write "-0".

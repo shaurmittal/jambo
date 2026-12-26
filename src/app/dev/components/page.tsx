@@ -7,6 +7,7 @@ import {
   ButtonSection,
   CardSection,
   ChipSection,
+  FieldSection,
   FormErrorSection,
   InputSection,
   SelectSection,
@@ -18,6 +19,7 @@ import {
   PopoverDemo,
   SegmentedControlDemo,
   SheetDemo,
+  SwatchPickerDemo,
   ToastDemo,
 } from "./demos";
 import { ScheduleSection } from "./schedule-section";
@@ -44,6 +46,7 @@ export default function ComponentsPage() {
       <ButtonSection />
       <InputSection />
       <SelectSection />
+      <FieldSection />
       <FormErrorSection />
       <ChipSection />
 
@@ -59,6 +62,10 @@ export default function ComponentsPage() {
 
       <Section title="Segmented control">
         <SegmentedControlDemo />
+      </Section>
+
+      <Section title="Swatch picker">
+        <SwatchPickerDemo />
       </Section>
 
       <Section title="Dialog, sheet, popover and menu">

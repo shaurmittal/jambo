@@ -3,6 +3,7 @@ import { getViewer } from "@/lib/auth/current-store";
 import { demoEmployees } from "@/lib/demo/schedule";
 import type { PlannedShift } from "@/lib/domain/schedule-types";
 import { demoWeekInput } from "@/lib/domain/test-support/demo-week";
+import { fakeSupabase } from "../test-support/fake-supabase";
 import { loadCheckRows } from "./check-rows";
 import { createShift, deleteShift, updateShift } from "./shifts";
 
@@ -28,34 +29,6 @@ const input = {
   breakMinutes: 0,
   note: "",
 };
-
-type Answer = { data?: unknown; error?: { code: string; message: string } };
-
-/**
- * A stand-in for Supabase. Each request is a chain of calls, and it answers
- * with the next of `answers`. `calls` holds what was asked.
- */
-function fakeSupabase(...answers: Answer[]) {
-  const calls: { method: string; args: unknown[] }[] = [];
-  const chain: object = new Proxy(
-    {},
-    {
-      get: (_, method: string) => {
-        if (method === "then") {
-          const answer = { data: null, error: null, ...answers.shift() };
-          return (done: (value: unknown) => void) => done(answer);
-        }
-        return (...args: unknown[]) => {
-          calls.push({ method, args });
-          return chain;
-        };
-      },
-    },
-  );
-  const written = (method: string) =>
-    calls.find((call) => call.method === method)?.args[0];
-  return { client: chain, calls, written };
-}
 
 function signIn(role: "owner" | "staff", supabase: { client: object }) {
   const viewer = {

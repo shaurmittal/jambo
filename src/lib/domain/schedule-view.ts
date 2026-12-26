@@ -361,8 +361,11 @@ function buildRows(
   );
 }
 
-/** Active people first, then by role, then by name. */
-function byRoleThenName(a: TeamMember, b: TeamMember): number {
+/**
+ * The order of the grid's rows: active people first, then by role, then by
+ * name.
+ */
+export function byRoleThenName(a: TeamMember, b: TeamMember): number {
   return (
     Number(b.isActive) - Number(a.isActive) ||
     // The language is fixed, so the server and every browser sort alike.

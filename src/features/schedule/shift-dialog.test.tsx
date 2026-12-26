@@ -21,6 +21,7 @@ vi.mock("./actions/shifts", () => ({
   updateShift: vi.fn(),
   deleteShift: vi.fn(),
 }));
+vi.mock("./actions/team", () => ({}));
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
@@ -33,6 +34,7 @@ const board = (input: WeekViewInput, canManage = true) => (
     currency="USD"
     canManage={canManage}
     input={canManage ? input : { ...input, rates: null }}
+    teamTimeOff={canManage ? [] : null}
   />
 );
 const show = (input = demoWeekInput(SATURDAY), canManage = true) =>

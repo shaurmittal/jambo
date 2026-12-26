@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   formatDayLong,
   formatDayMedium,
+  formatDayRange,
   formatDayShort,
   formatDuration,
   formatHourLabel,
@@ -327,5 +328,22 @@ describe("the time zone of the machine", () => {
     expect(fresh.formatWeekRangeLong("2026-12-28")).toBe(
       "Dec 28, 2026 – Jan 3, 2027",
     );
+  });
+});
+
+describe("formatDayRange", () => {
+  test.each([
+    ["2026-12-31", "2026-12-31", "Thu, Dec 31, 2026"],
+    ["2026-12-28", "2026-12-31", "Dec 28 – 31, 2026"],
+    ["2026-11-30", "2026-12-01", "Nov 30 – Dec 1, 2026"],
+    ["2026-12-31", "2027-01-01", "Dec 31, 2026 – Jan 1, 2027"],
+    // The same month and day, a year apart.
+    ["2026-12-31", "2027-12-31", "Dec 31, 2026 – Dec 31, 2027"],
+  ])("%s to %s is %s", (first, last, expected) => {
+    expect(formatDayRange(first, last)).toBe(expected);
+  });
+
+  test("refuses a day that does not exist", () => {
+    expect(() => formatDayRange("2027-02-30", "2027-03-01")).toThrow();
   });
 });

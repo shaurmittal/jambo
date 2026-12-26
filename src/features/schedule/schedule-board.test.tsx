@@ -18,6 +18,7 @@ vi.mock("./actions/shifts", () => ({
   updateShift: vi.fn(),
   deleteShift: vi.fn(),
 }));
+vi.mock("./actions/team", () => ({}));
 
 // The demo Saturday, so that "today" is a day with a shortage.
 const SATURDAY = "2026-12-26";
@@ -30,6 +31,7 @@ function show(input: WeekViewInput, as: "owner" | "staff" = "owner") {
       currency="USD"
       canManage={canManage}
       input={canManage ? input : { ...input, rates: null }}
+      teamTimeOff={canManage ? [] : null}
     />,
   );
 }

@@ -13,12 +13,7 @@ export function WeekPicker({ weekStart }: { weekStart: string }) {
   // `cn` settles which of the button's two border colors wins.
   const arrow = cn(buttonVariants({ variant: "secondary", size: "icon" }));
   return (
-    <nav
-      aria-label="Week"
-      // On narrow screens the status chip stays beside the title and this goes
-      // on a line of its own.
-      className="flex flex-wrap items-center gap-2 max-lg:order-last max-lg:w-full"
-    >
+    <nav aria-label="Week" className="flex flex-wrap items-center gap-2">
       <Link
         href={`/schedule?week=${previousWeek(weekStart)}`}
         aria-label="Previous week"

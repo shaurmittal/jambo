@@ -5,10 +5,15 @@ import { buildWeekView } from "@/lib/domain/schedule-view";
 import { DayList } from "./day-list";
 import type { ScheduleWeek } from "./queries";
 import { ScheduleGrid } from "./schedule-grid";
-import { ScheduleHeader } from "./schedule-header";
+import {
+  ScheduleActions,
+  ScheduleHeader,
+  ScheduleToolbar,
+} from "./schedule-header";
 import { ShiftDialog } from "./shift-dialog";
 import { ShiftMover } from "./shift-mover";
 import { SummaryStrip } from "./summary-strip";
+import { TeamSheet } from "./team-sheet";
 import { useShiftEditor } from "./use-shift-editor";
 import { WeekPicker } from "./week-picker";
 import { WeekStatusChip } from "./week-status-chip";
@@ -28,6 +33,7 @@ export function ScheduleBoard({
   input: serverInput,
   currency,
   canManage,
+  teamTimeOff,
 }: ScheduleWeek) {
   const { input, editing, dialog } = useShiftEditor(serverInput);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -45,7 +51,20 @@ export function ScheduleBoard({
   return (
     <div ref={boardRef} className="flex flex-col gap-6">
       <ScheduleHeader>
-        <WeekPicker weekStart={input.weekStart} />
+        <ScheduleToolbar>
+          <WeekPicker weekStart={input.weekStart} />
+          {canManage && (
+            <ScheduleActions>
+              {teamTimeOff && (
+                <TeamSheet
+                  input={input}
+                  timeOff={teamTimeOff}
+                  currency={currency}
+                />
+              )}
+            </ScheduleActions>
+          )}
+        </ScheduleToolbar>
         <WeekStatusChip status={view.status} />
       </ScheduleHeader>
 

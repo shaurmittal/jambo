@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/card";
 import { CategoryTag } from "@/components/ui/category-tag";
 import { Chip } from "@/components/ui/chip";
+import { Field } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -188,6 +189,29 @@ export function InputSection() {
             disabled
           />
         </div>
+      </div>
+    </Section>
+  );
+}
+
+export function FieldSection() {
+  return (
+    <Section title="Field and date input">
+      <div className="grid items-start gap-4 rounded-card border bg-surface p-5 md:grid-cols-3">
+        <Field label="Hourly rate, with a hint" hint="$21.50 an hour">
+          {(field) => <Input {...field} defaultValue="21,50" />}
+        </Field>
+        <Field
+          label="Hourly rate, with an error"
+          error="Type the rate as an amount, such as 21.50."
+        >
+          {(field) => <Input {...field} defaultValue="lots" />}
+        </Field>
+        <Field label="First day off">
+          {(field) => (
+            <Input {...field} type="date" defaultValue="2026-12-31" />
+          )}
+        </Field>
       </div>
     </Section>
   );

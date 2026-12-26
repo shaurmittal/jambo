@@ -144,6 +144,11 @@ $$;
 -- clock, where weekday 0 is Sunday and "24:00" is the end of the day. An empty
 -- list means the person cannot work at all.
 --
+-- It never switches a person off or on. A new person starts active, and
+-- deactivating is its own plain update. If saving wrote that too, an edit form
+-- left open while somebody else deactivated the person would switch them back
+-- on without anyone meaning to.
+--
 -- It returns the employee's id.
 create function public.save_employee(
   target_store uuid,
@@ -151,7 +156,6 @@ create function public.save_employee(
   new_role_title text,
   new_max_weekly_hours numeric,
   new_color public.employee_color,
-  new_is_active boolean,
   new_hourly_rate_cents integer,
   new_availability jsonb,
   -- Last, because Postgres wants arguments that may be left out at the end.
@@ -165,17 +169,16 @@ declare
 begin
   if target_employee is null then
     insert into public.employees
-      (store_id, full_name, role_title, max_weekly_hours, color, is_active)
+      (store_id, full_name, role_title, max_weekly_hours, color)
     values
-      (target_store, new_full_name, new_role_title, new_max_weekly_hours, new_color, new_is_active)
+      (target_store, new_full_name, new_role_title, new_max_weekly_hours, new_color)
     returning id into saved_employee;
   else
     update public.employees e
     set full_name = new_full_name,
         role_title = new_role_title,
         max_weekly_hours = new_max_weekly_hours,
-        color = new_color,
-        is_active = new_is_active
+        color = new_color
     where e.id = target_employee and e.store_id = target_store
     returning e.id into saved_employee;
 
@@ -222,11 +225,11 @@ revoke execute on function public.count_removed_posted_shift()
 -- anything happens. Visitors who are not signed in may not call them at all.
 revoke execute on function public.post_schedule_week(uuid, date) from public, anon;
 revoke execute on function public.save_employee(
-  uuid, text, text, numeric, public.employee_color, boolean, integer, jsonb, uuid
+  uuid, text, text, numeric, public.employee_color, integer, jsonb, uuid
 ) from public, anon;
 
 grant execute on function public.post_schedule_week(uuid, date)
   to authenticated, service_role;
 grant execute on function public.save_employee(
-  uuid, text, text, numeric, public.employee_color, boolean, integer, jsonb, uuid
+  uuid, text, text, numeric, public.employee_color, integer, jsonb, uuid
 ) to authenticated, service_role;

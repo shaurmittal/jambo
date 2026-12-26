@@ -43,6 +43,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { SwatchPicker } from "@/components/ui/swatch-picker";
+import { InitialCircle } from "@/features/schedule/initial-circle";
 import { Row } from "./section";
 
 const ranges = [
@@ -64,6 +66,35 @@ export function SegmentedControlDemo() {
       />
       <span className="text-small text-ink-muted">Selected: {range}</span>
     </Row>
+  );
+}
+
+const colors = [
+  { value: "brand", label: "Brown" },
+  { value: "mustard", label: "Mustard" },
+  { value: "lilac", label: "Lilac" },
+  { value: "success", label: "Green" },
+] as const;
+
+export function SwatchPickerDemo() {
+  const [color, setColor] =
+    useState<(typeof colors)[number]["value"]>("mustard");
+
+  return (
+    <div className="flex max-w-md flex-col gap-1.5 rounded-card border bg-surface p-5">
+      <p id="demo-swatch-picker" className="text-small font-medium">
+        Color on the schedule
+      </p>
+      <SwatchPicker
+        aria-labelledby="demo-swatch-picker"
+        value={color}
+        onValueChange={setColor}
+        options={colors.map((option) => ({
+          ...option,
+          swatch: <InitialCircle name="Sam Carter" color={option.value} />,
+        }))}
+      />
+    </div>
   );
 }
 

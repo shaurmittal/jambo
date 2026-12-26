@@ -27,7 +27,7 @@ async function Week({ searchParams }: { searchParams: SearchParams }) {
     );
   }
 
-  const { currency, canManage, input } = result;
+  const { currency, canManage, input, teamTimeOff } = result;
   return (
     <ScheduleBoard
       // A new board for each week, so that nothing chosen in one week (such as
@@ -36,6 +36,7 @@ async function Week({ searchParams }: { searchParams: SearchParams }) {
       currency={currency}
       canManage={canManage}
       input={input}
+      teamTimeOff={teamTimeOff}
     />
   );
 }

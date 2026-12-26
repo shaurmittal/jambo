@@ -468,7 +468,6 @@ const rowan: Details = {
   new_role_title: "Sales associate",
   new_max_weekly_hours: 24,
   new_color: "mustard",
-  new_is_active: true,
   new_hourly_rate_cents: 1750,
   new_availability: [
     { weekday: 1, from: "10:00", to: "14:00" },
@@ -483,7 +482,6 @@ const rowanChanged: Details = {
   new_role_title: "Floor lead",
   new_max_weekly_hours: 37.5,
   new_color: "success",
-  new_is_active: false,
   new_hourly_rate_cents: 2200,
   new_availability: [{ weekday: 3, from: "09:00", to: "17:00" }],
 };
@@ -585,7 +583,7 @@ describe("saving an employee", () => {
         role_title: "Floor lead",
         max_weekly_hours: 37.5,
         color: "success",
-        is_active: false,
+        is_active: true,
         user_id: null,
       },
       pay: [{ store_id, hourly_rate_cents: 2200 }],
@@ -597,6 +595,27 @@ describe("saving an employee", () => {
           available_to: "17:00:00",
         },
       ],
+    });
+  });
+
+  // Somebody can leave an edit form open while another manager deactivates the
+  // person. Saving that form must not switch them back on.
+  test("leaves a deactivated person deactivated", async () => {
+    const id = await addRowan();
+    const off = await maya.db
+      .from("employees")
+      .update({ is_active: false })
+      .eq("id", id)
+      .select("id");
+    expect(off.error).toBeNull();
+    expect(off.data).toHaveLength(1);
+
+    const { error } = await save(maya, northside.id, id, rowanChanged);
+    expect(error).toBeNull();
+    const { employee } = await readEmployee(id);
+    expect(employee).toMatchObject({
+      full_name: "Rowan Ellis-Park",
+      is_active: false,
     });
   });
 
