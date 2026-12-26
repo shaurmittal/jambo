@@ -50,7 +50,27 @@ Every run has two layers, in two folders that never share a file:
 - **observed**: what the store's own systems would show. A forecast may read this folder and nothing else.
 - **hidden**: the truth, which only the simulator knows. It is for checking the simulator and for scoring. Whether a model may be trained to predict hidden numbers is a decision the founders have not made yet.
 
-`weekly.py` turns the observed layer into daily and weekly sales tables. `truth.py` turns the hidden layer into the answer key. Both are in `ml/src/jambo_ml/simulate/`.
+`weekly.py` turns the observed layer into daily and weekly sales tables. `truth.py` turns the hidden layer into the answer key. `export.py` copies out what a model may be given. All three are in `ml/src/jambo_ml/simulate/`.
+
+### The export: what a model is given
+
+**Give a model an export, and never the folder of a run.** In a run's folder the hidden layer, the seed and the run report lie right next to the observed tables. An export is another folder, with only what the stores' own systems had shown at one moment:
+
+```bash
+uv run python -m jambo_ml.simulate.export --run synthetic-v1-seed42-2stores-90days-20260105 --as-of 2026-03-01T00:00:00Z --out <a new folder>
+```
+
+- **What is in it:** all 13 observed tables, with the rows whose `available_at` is strictly before the moment. Without `--as-of` it is every row of the run, also sales that were keyed in after its last day. The columns are the ones named in `EXPORTED` in `export.py`. A new column stays out until someone adds it there on purpose.
+- **What is not in it:** the hidden layer, `manifest.json`, the run report, the seed, the settings and the code version. The column `run_id` is left out too, because the usual run id has the seed in it. The command prints which run the export came from, and the export does not say. A folder name with the run's name, seed or fingerprint in it is refused.
+- **`export.json`** has the moment (`as_of`, empty for a whole run), the rows and columns of every table, a fingerprint of the exported rows, and the warning below.
+- **What it says about later days** is only what a store would know: its planned launches, the days suppliers promised, the days bills are due, and that day's closing time. An export of one moment is the same however long the run went on after it.
+- `weekly.py` reads an export as it reads a run. `truth.py` cannot, because there is no hidden layer.
+- An export holds more than a model may learn from. The list under the next heading still decides that.
+
+**Warning: two runs made from one seed give each other away.** The same shoppers walk in at the same microsecond in both, so a sale that is in one and not in the other names a shopper who left with nothing.
+
+- Never give exports of two runs made from one seed to the same model, and never put them on both sides of a train and test split. `made_from_one_seed` in `export.py` tells you whether two exports are such a pair. Nothing calls it for you yet.
+- A seed used for testing must be large and random (128 random bits). A small seed can be found by trying seeds until the `stores` table matches.
 
 ### What a model may see
 
@@ -85,7 +105,7 @@ In the tables below, the last column uses these words:
 
 #### `sales`
 
-One line on the till. It says what was sold, never what was first asked for. A sale that was keyed in late has the day and time it was made, and a later `available_at`. Its number is taken when it is keyed in, so the rows are in the order they reached the records.
+One line on the till. It says what was sold, never what was first asked for. A sale that was keyed in late has the day and time it was made, and a later `available_at`. It takes its number at that later moment and not before, so the rows are in the order they reached the records, and at no moment do the numbers skip a sale that still has to be keyed in.
 
 | Column | What it means | May a model see it? |
 |---|---|---|
@@ -123,7 +143,7 @@ One row per variant the store carries, written at the first opening. Launches st
 | Column | What it means | May a model see it? |
 |---|---|---|
 | `variant_id` | One style in one colour and one size | To find rows |
-| `style_id` | The style. The same id in two stores is not the same product | To find rows |
+| `style_id` | The style. The same id in two stores is not the same product, but the generator gives the same style number the same trend in every store, so never use it as a feature across stores | To find rows |
 | `color` | The colour | To find rows |
 | `size` | The label on the box, for example 8 or M | Not on the list |
 | `size_index` | The size's place in the size run, smallest first. Sort by this, because labels do not sort: "10" comes before "8" | Not on the list |
@@ -450,7 +470,7 @@ Why a sale reached the records late. The observed row only shows that it did.
 | Units that vanish | Each unit on the shelf has a chance per day of 0.005%, 0.01% or 0.02%, one value per store. 70% theft, 30% damage. At most one unit of a variant a day | Interim assumption (runtime), `troubles.py` |
 | Deliveries typed in wrong | 3% of deliveries that bring goods, off by 1 or 2 units either way, never below 0 | Interim assumption (runtime), `troubles.py` |
 | Days with late sales | A chance per day of 0%, 1% or 3%, one value per store. From any moment of the opening hours until the close, every sale is late. The connection was down or the sales were written on paper, each as likely | Interim assumption (runtime), `troubles.py` |
-| When a late sale is keyed in | On the next open day, 0 to 120 minutes after opening, all at one time. If the buyer brings the item back before that, at that moment | Interim assumption (runtime), `troubles.py` |
+| When a late sale is keyed in | On the next open day, 0 to 120 minutes after opening, all at one time. If the buyer brings the item back before that, at that moment. The stock record goes down then, after the deliveries, new prices and counts of the opening | Interim assumption (runtime), `troubles.py` |
 | A return planned for a closed day | Made on the next open day, or never if the run is over by then | Interim assumption (runtime), `core/store_run.py` |
 
 ### How chance works
@@ -461,7 +481,7 @@ Everything random starts from the seed. Each use of chance has its own stream of
 
 - **One shopper asks for one unit.** There are no baskets, and nobody buys two sizes to try at home.
 - **Returns are simple.** A buyer who planned to return comes back once, on the planned day or the next open one, with the one item, and gets back exactly what they paid. Nobody exchanges, returns late or returns to another store.
-- **The record drifts from the shelf in three ways only:** a unit vanishes (theft or damage), a delivery is typed in one or two units off, or a sale is keyed in late. A count puts it right, except when it is made on a closed day while a late sale still waits: then that unit is taken off twice. The rates are placeholders, not measured in any store. A wrong delivery can be found from the observed layer alone: the supplier's bill is for what really came.
+- **The record drifts from the shelf in three ways only:** a unit vanishes (theft or damage), a delivery is typed in one or two units off, or a sale is keyed in late. A count puts it right, except when it is made while a late sale still waits, on a closed day or at the opening of the day it is keyed in. The count then takes that unit off, the entry takes it off again, and the record is one too low until the next count. The rates are placeholders, not measured in any store. A wrong delivery can be found from the observed layer alone: the supplier's bill is for what really came.
 - **Only sales can be late.** Returns, deliveries, counts and price changes are in the records at once. No sale is forgotten for good or keyed in twice.
 - **The evening of a late day looks finished and is not.** The closing stock is in, so `weekly.py` treats the day as over, with too few sales. A table made after the entry has them all. A real store's export looks the same, so this is left as it is.
 - **Stock never moves between stores**, and no store has a stockroom or a website.

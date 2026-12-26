@@ -12,6 +12,7 @@ import pytest
 
 from jambo_ml.paths import ML_ROOT
 from jambo_ml.simulate.assembly import WorldOptions
+from jambo_ml.simulate.export import EXPORTED, LEFT_OUT
 from jambo_ml.simulate.observations.features import FEATURE_ALLOWLIST
 from jambo_ml.simulate.observations.hidden import HiddenLog
 from jambo_ml.simulate.observations.observed import ObservedLog
@@ -92,6 +93,22 @@ def test_ids_and_the_run_itself_are_never_a_model_input() -> None:
 def test_every_setting_of_the_generator_is_in_the_card() -> None:
     settings = named_in_tables(section("### Settings you can change"))
     assert set(settings) == {field.name for field in fields(WorldOptions)}
+
+
+def test_the_card_says_what_an_export_has_and_leaves_out() -> None:
+    export = section("### The export: what a model is given")
+    assert "python -m jambo_ml.simulate.export --run" in export
+    assert f"all {len(EXPORTED)} observed tables" in export
+    for column in {column for columns in LEFT_OUT.values() for column in columns}:
+        assert f"`{column}`" in export, column
+
+
+def test_the_card_warns_about_seeds_and_about_style_numbers() -> None:
+    export = section("### The export: what a model is given")
+    for part in ("two runs made from one seed", "train and test split", "128 random bits"):
+        assert part in export, part
+    meaning, _ = explained(section("#### `catalog`", section("### The observed layer")), "style_id")
+    assert "never use it as a feature across stores" in meaning
 
 
 def test_the_card_never_calls_the_data_realistic() -> None:
