@@ -4,7 +4,8 @@ Two rules keep a model from seeing what a real store could not have known:
 
 - The only input is the observed log. The hidden layer cannot be passed in.
 - Only rows that were available before the cutoff count. A correction made tomorrow does not
-  change what was known yesterday.
+  change what was known yesterday. A sale that is keyed in tomorrow is not in today's table
+  either, and once it is in, it counts for the day it was made.
 
 The columns a model may learn from are named in FEATURE_ALLOWLIST. Adding one is a decision,
 so it is a change to that list and to its test.

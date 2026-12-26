@@ -39,8 +39,18 @@ def test_a_return_goes_before_a_request_and_a_loss_between_a_request_and_a_count
     order = ["receipt", "price", "return", "request", "loss", "count", "close"]
     assert keys(in_processing_order(given)) == order
     assert [kind.name for kind in sorted(EventKind)] == [
-        *("RECEIPT", "PRICE_CHANGE", "RETURN", "REQUEST", "LOSS", "COUNT", "CLOSE")
+        "LATE_ENTRY",
+        *("RECEIPT", "PRICE_CHANGE", "RETURN", "REQUEST", "LOSS", "COUNT", "CLOSE"),
     ]
+
+
+def test_yesterdays_late_sales_are_keyed_in_before_a_box_or_a_count_at_that_moment() -> None:
+    given = [
+        Scheduled(NOON, EventKind.COUNT, "count"),
+        Scheduled(NOON, EventKind.RECEIPT, "receipt"),
+        Scheduled(NOON, EventKind.LATE_ENTRY, "entry"),
+    ]
+    assert keys(in_processing_order(given)) == ["entry", "receipt", "count"]
 
 
 def test_an_earlier_instant_goes_first_whatever_its_kind() -> None:

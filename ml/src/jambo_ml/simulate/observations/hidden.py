@@ -174,6 +174,21 @@ class ReceiptError:
 
 
 @dataclass(frozen=True)
+class SaleEnteredLate:
+    """Why a sale reached the records late. The observed row only shows that it did."""
+
+    run_id: str
+    store_id: str
+    event_id: str  # the entry's id
+    sequence: int  # the entry's place, not that of the sale
+    at: datetime  # when the sale was made
+    entered_at: datetime  # when it was keyed in
+    variant_id: str
+    observed_event_id: str  # the observed row of the sale
+    cause: str
+
+
+@dataclass(frozen=True)
 class HiddenLog:
     outcomes: tuple[RequestOutcome, ...] = ()
     balances: tuple[PhysicalBalance, ...] = ()
@@ -184,6 +199,7 @@ class HiddenLog:
     return_reasons: tuple[ReturnReason, ...] = ()
     losses: tuple[StockLoss, ...] = ()
     receipt_errors: tuple[ReceiptError, ...] = ()
+    late_entries: tuple[SaleEnteredLate, ...] = ()
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.

@@ -27,6 +27,7 @@ from jambo_ml.simulate.core.interfaces import (
     DayDemand,
     Delivery,
     Evening,
+    LateEntry,
     Loss,
     Morning,
     PlacedOrder,
@@ -54,7 +55,7 @@ LIST_PRICES = {SIZE_8: LIST_PRICE, SIZE_9: LIST_PRICE}
 NEW_OBSERVED = {"receipts", "purchase_orders", "price_changes", "postings", "cash", "opening_stock"}
 NEW_HIDDEN = {"delivery_plans", "opening_balances"}
 # Tables only filled when something goes wrong. See test_sim_troubles.py.
-TROUBLES = {"returns", "return_reasons", "losses", "receipt_errors"}
+TROUBLES = {"returns", "return_reasons", "losses", "receipt_errors", "late_entries"}
 
 
 def normal_morning(**changes: object) -> Morning:
@@ -417,13 +418,14 @@ def test_the_owner_sees_the_sales_so_far_and_nothing_about_who_left_empty_handed
     }
 
 
-def test_the_view_offers_five_questions_and_no_way_to_the_shelf() -> None:
+def test_the_view_offers_six_questions_and_no_way_to_the_shelf() -> None:
     views: list[Visible] = []
     run(store_with(WrittenOffice(look=lambda name, day, visible: views.append(visible))))
     for view in views:
         public = {name for name in dir(view) if not name.startswith("_")}
         assert public == {
-            *("recorded_units", "units_sold", "last_sale_day", "sales_on", "returns_on")
+            *("recorded_units", "units_sold", "last_sale_day", "sales_on", "returns_on"),
+            "sales_entered_since",
         }
         with pytest.raises(KeyError, match="boot-black-13"):
             view.recorded_units("boot-black-13")
@@ -665,6 +667,7 @@ def a_run_that_fills_every_table() -> RunResult:
             return_visits={"r1": ReturnVisit(timedelta(hours=1), True, "unworn")},
             losses=(Loss("loss-1", at(DAY_ONE, 12), SIZE_9, 1, "theft"),),
             typed_units={"po-1/final": 6},
+            late_entries={"r1": LateEntry(timedelta(minutes=30), "connection down")},
         )
 
     return run(store("store-0"), store("store-1"))

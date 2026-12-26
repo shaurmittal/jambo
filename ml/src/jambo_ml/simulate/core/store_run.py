@@ -3,6 +3,7 @@
 A store is run one business day at a time. The day's events are collected, put in one fixed
 order (see ordering.py) and processed once:
 
+- Before anything else, the sales of an earlier day that were late are keyed in.
 - Before opening, the back office (the owner's side, when there is one) says what arrives, what
   everything costs today and what gets counted.
 - During the day deliveries come first, then new prices, then the shoppers in the order they
@@ -11,17 +12,26 @@ order (see ordering.py) and processed once:
 - At the close the recorded units go to the observed layer and the true shelf to the hidden one.
 - After the close the back office does its evening: it orders, pays bills and closes the books.
 
+On a day the store is closed nobody comes in, so nothing is sold, brought back or lost. The
+owner's side goes on as usual, and so do the closing rows.
+
+A late sale happens when it happens: the item leaves the shelf and the shopper's outcome is
+written. Its row, its number and its place on the record wait until it is keyed in.
+
 Going day by day matters. A day's shoppers are only made when the days before it are over, so
 they can react to a price the owner set the evening before, and the owner can only ever react
 to days that have already been.
 """
 
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import date, datetime, timedelta
 
 from jambo_ml.simulate.core.checks import (
+    check_closed_day,
     check_evening,
+    check_late_entry,
+    check_late_spell,
     check_loss,
     check_morning,
     check_request,
@@ -35,6 +45,8 @@ from jambo_ml.simulate.core.interfaces import (
     Adjustment,
     DayDemand,
     Delivery,
+    LateEntry,
+    LateSpell,
     Loss,
     Morning,
     Request,
@@ -54,6 +66,7 @@ from jambo_ml.simulate.observations.hidden import (
     ReceiptError,
     RequestOutcome,
     ReturnReason,
+    SaleEnteredLate,
     StockLoss,
     TrafficDay,
 )
@@ -70,10 +83,14 @@ from jambo_ml.simulate.observations.observed import (
     OpeningStock,
     PriceChange,
     StockSnapshot,
+    StoreDay,
+    StoreProfile,
 )
 
 # The hidden cause of a change to the record that came from counting the shelf.
 RECOUNT = "recount"
+
+A_DAY = timedelta(days=1)
 
 
 @dataclass
@@ -91,6 +108,8 @@ class _Rows:
     postings: list[ObservedPosting] = field(default_factory=list)
     cash: list[CashBalance] = field(default_factory=list)
     returns: list[ObservedReturn] = field(default_factory=list)
+    stores: list[StoreProfile] = field(default_factory=list)
+    store_days: list[StoreDay] = field(default_factory=list)
 
     outcomes: list[RequestOutcome] = field(default_factory=list)
     balances: list[PhysicalBalance] = field(default_factory=list)
@@ -101,6 +120,7 @@ class _Rows:
     return_reasons: list[ReturnReason] = field(default_factory=list)
     losses: list[StockLoss] = field(default_factory=list)
     receipt_errors: list[ReceiptError] = field(default_factory=list)
+    late_entries: list[SaleEnteredLate] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -134,6 +154,29 @@ class _BroughtBack:
     visit: ReturnVisit
 
 
+@dataclass(frozen=True)
+class _Sold:
+    """One item that was sold: everything its row will say once it is written."""
+
+    request_id: str
+    outcome: int  # the place of the request's row in the outcomes
+    at: datetime
+    day: date
+    variant_id: str
+    paid_cents: int
+    discount_bps: int
+    # If the buyer brings it back during the run: how, and on which day.
+    comes_back: tuple[BusinessDay, ReturnVisit] | None
+
+
+@dataclass(frozen=True)
+class _KeyedIn:
+    """The event of a late sale reaching the records."""
+
+    sold: _Sold
+    cause: str
+
+
 class StoreRun:
     """One store's run: its stock, and the numbers that carry on from one day to the next."""
 
@@ -154,6 +197,9 @@ class StoreRun:
         # Items that will come back, by the day they do. Known here from the moment of the
         # sale, and to nobody in the store before that day.
         self.coming_back: dict[date, list[Scheduled]] = {}
+        # Late sales that still have to be keyed in, by the day that happens.
+        self.to_key_in: dict[date, list[Scheduled]] = {}
+        self.late_spell: LateSpell | None = None  # today's, if there is one
         self.sequence = 0
         self.observed_count = 0
         self.used_ids: set[str] = set()
@@ -163,10 +209,15 @@ class StoreRun:
         adjustments = [
             Scheduled(a.at, EventKind.COUNT, a.adjustment_id, a) for a in self.scenario.adjustments
         ]
-        for day in self.days:
+        for number, day in enumerate(self.days, start=1):
+            self._write_day(number, day)
             # An adjustment made after closing time belongs to the next day's events. The owner
             # finds it in the system in the morning, so it is processed before the day is planned.
-            self._process(event for event in adjustments if event.at < day.opens_at)
+            # So are the late sales: whoever counts or books in a box today does it on a record
+            # that has them. They only show up in the records a little later, at their own time.
+            overnight = [event for event in adjustments if event.at < day.opens_at]
+            self._process([*overnight, *self.to_key_in.pop(day.day, ())])
+            self.late_spell = self._late_spell_of(day)
             due = [event for event in adjustments if day.opens_at <= event.at <= day.closes_at]
             adjustments = [event for event in adjustments if event.at > day.closes_at]
             self._process(
@@ -178,8 +229,22 @@ class StoreRun:
                 ]
             )
             self._evening(day)
-        self._process(adjustments)
+        # What is keyed in after the last day still has its rows. They say when it became
+        # available, which is after the run, so nothing in the run ever saw them.
+        still_to_come = [event for events in self.to_key_in.values() for event in events]
+        self._process([*adjustments, *still_to_come])
         return self.rows.as_logs()
+
+    # --- Which days the store is open ---
+
+    def _is_open(self, day: BusinessDay) -> bool:
+        return day.day not in self.scenario.closed_days
+
+    def _open_day_from(self, day: date) -> BusinessDay:
+        """This day if the store is open on it, or else the next one it is, in the run or after."""
+        while day in self.scenario.closed_days:
+            day += A_DAY
+        return self.day_of.get(day) or business_days(self.scenario.store, day, 1)[0]
 
     # --- Collecting the day's events ---
 
@@ -189,7 +254,7 @@ class StoreRun:
         This is asked before the day begins, so what goes missing was in the store overnight.
         """
         losses = [loss for loss in self.scenario.losses if day.opens_at <= loss.at < day.closes_at]
-        if self.scenario.troubles is not None:
+        if self.scenario.troubles is not None and self._is_open(day):
             drawn = self.scenario.troubles.losses_on(day, self.inventory.shelf)
             for loss in drawn:
                 check_loss(self.scenario, loss, [day])
@@ -198,6 +263,15 @@ class StoreRun:
             *self.coming_back.pop(day.day, ()),
             *(Scheduled(loss.at, EventKind.LOSS, loss.loss_id, loss) for loss in losses),
         ]
+
+    def _late_spell_of(self, day: BusinessDay) -> LateSpell | None:
+        """The part of today, if any, whose sales reach the records late."""
+        if self.scenario.troubles is None or not self._is_open(day):
+            return None
+        spell = self.scenario.troubles.late_spell(day)
+        if spell is not None:
+            check_late_spell(self.scenario, spell, day)
+        return spell
 
     def _mornings_events(self, day: BusinessDay) -> list[Scheduled]:
         """What the back office has settled for today: deliveries, new prices and counts."""
@@ -239,6 +313,8 @@ class StoreRun:
         events = [Scheduled(day.closes_at, EventKind.CLOSE, f"close/{day.day}", day)]
         if self.scenario.demand is not None:
             demand = self.scenario.demand.requests_for(day, dict(self.discount_bps))
+            if not self._is_open(day):
+                check_closed_day(self.scenario, demand, day)
             for request in demand.requests:
                 check_request(self.scenario, request, [day])
             requests.extend(demand.requests)
@@ -260,6 +336,8 @@ class StoreRun:
                     self._take_back(event, back)
                 case Request() as request:
                     self._serve(event, request)
+                case _KeyedIn() as entry:
+                    self._key_in(event, entry)
                 case Loss() as loss:
                     self._lose(event, loss)
                 case Adjustment(variant_id=variant_id, delta_units=units, cause=cause):
@@ -324,55 +402,120 @@ class StoreRun:
         )
 
     def _serve(self, event: Scheduled, request: Request) -> None:
-        sold = checkout(request, self.inventory)
-        sale_event_id = None
-        if sold is not None:
-            sale = ObservedSale(
-                **self._observed(event.at),
-                day=self._local_day(event.at),
-                variant_id=sold,
-                units=1,
-                paid_cents=self.price_cents[sold],
-                currency=self.scenario.store.currency,
-                discount_bps=self.discount_bps.get(sold, 0),
-            )
-            self.rows.sales.append(sale)
-            self.owner_records.add(sale)
-            sale_event_id = sale.event_id
-            self._plan_return(request, sale)
+        late = self._late_entry_of(event)
+        variant_id = checkout(request, self.inventory, on_record=late is None)
         self.rows.outcomes.append(
             RequestOutcome(
                 **self._hidden(event.at, event.key),
                 first_choice=request.first_choice,
                 alternatives=request.alternatives,
-                fulfilled_variant=sold,
-                sale_event_id=sale_event_id,
+                fulfilled_variant=variant_id,
+                sale_event_id=None,  # filled in when the sale has its row
                 return_after_days=request.return_after_days,
             )
         )
+        if variant_id is None:
+            return
+        day = self._local_day(event.at)
+        sold = _Sold(
+            request_id=request.request_id,
+            outcome=len(self.rows.outcomes) - 1,
+            at=event.at,
+            day=day,
+            variant_id=variant_id,
+            paid_cents=self.price_cents[variant_id],
+            discount_bps=self.discount_bps.get(variant_id, 0),
+            comes_back=self._return_of(request, day),
+        )
+        if late is None:
+            self._write_sale(sold, available_at=event.at)
+        else:
+            self._put_off(sold, late)
 
-    def _plan_return(self, request: Request, sale: ObservedSale) -> None:
-        """If this buyer means to bring the item back, put it down for the day they do."""
+    def _late_entry_of(self, event: Scheduled) -> LateEntry | None:
+        """How a sale to this shopper would reach the records late, or None if it would not."""
+        if event.key in self.scenario.late_entries:
+            return self.scenario.late_entries[event.key]
+        if self.late_spell is not None and event.at >= self.late_spell.begins_at:
+            return self.late_spell.entry
+        return None
+
+    def _put_off(self, sold: _Sold, late: LateEntry) -> None:
+        """Put a sale down to be keyed in on the next day the store is open."""
+        day = self._open_day_from(sold.day + A_DAY)
+        check_late_entry(self.scenario, sold.request_id, late, day)
+        entered_at = day.opens_at + late.after_opening
+        if sold.comes_back is not None and sold.comes_back[0] == day:
+            # Nobody can refund a sale the system does not have. If the buyer is back before the
+            # rest is keyed in, this one is keyed in while they stand there.
+            entered_at = min(entered_at, day.opens_at + sold.comes_back[1].after_opening)
+        self.to_key_in.setdefault(day.day, []).append(
+            Scheduled(
+                entered_at,
+                EventKind.LATE_ENTRY,
+                f"entry/{sold.request_id}",
+                _KeyedIn(sold, late.cause),
+            )
+        )
+
+    def _key_in(self, event: Scheduled, entry: _KeyedIn) -> None:
+        """A late sale reaches the records: it gets its row, and the record goes down."""
+        sold = entry.sold
+        self.inventory.enter_sale(event.key, sold.variant_id)
+        sale = self._write_sale(sold, available_at=event.at)
+        self.rows.late_entries.append(
+            SaleEnteredLate(
+                **self._hidden(sold.at, event.key),
+                entered_at=event.at,
+                variant_id=sold.variant_id,
+                observed_event_id=sale.event_id,
+                cause=entry.cause,
+            )
+        )
+
+    def _write_sale(self, sold: _Sold, *, available_at: datetime) -> ObservedSale:
+        """Write the sale's row, and tell everyone who waits for its number."""
+        sale = ObservedSale(
+            **self._observed(sold.at, available_at),
+            day=sold.day,
+            variant_id=sold.variant_id,
+            units=1,
+            paid_cents=sold.paid_cents,
+            currency=self.scenario.store.currency,
+            discount_bps=sold.discount_bps,
+        )
+        self.rows.sales.append(sale)
+        self.owner_records.add(sale)
+        self.rows.outcomes[sold.outcome] = replace(
+            self.rows.outcomes[sold.outcome], sale_event_id=sale.event_id
+        )
+        if sold.comes_back is not None:
+            day, visit = sold.comes_back
+            self.coming_back.setdefault(day.day, []).append(
+                Scheduled(
+                    day.opens_at + visit.after_opening,
+                    EventKind.RETURN,
+                    f"return/{sold.request_id}",
+                    _BroughtBack(sold.request_id, sale, visit),
+                )
+            )
+        return sale
+
+    def _return_of(self, request: Request, sold_on: date) -> tuple[BusinessDay, ReturnVisit] | None:
+        """If this buyer means to bring the item back: the day they do, and how it goes."""
         if request.return_after_days is None:
-            return
-        comes_back = sale.day + timedelta(days=request.return_after_days)
-        day = self.day_of.get(comes_back)
-        if day is None:  # the run is over by then
-            return
+            return None
+        # A buyer who finds the store shut comes again on the next day it is open.
+        day = self._open_day_from(sold_on + timedelta(days=request.return_after_days))
+        if day.day not in self.day_of:  # the run is over by then
+            return None
         visit = self.scenario.return_visits.get(request.request_id)
         if visit is None and self.scenario.troubles is not None:
             visit = self.scenario.troubles.return_visit(request.request_id, day)
         if visit is None:
-            return
+            return None
         check_return_visit(self.scenario, request.request_id, visit, day)
-        self.coming_back.setdefault(comes_back, []).append(
-            Scheduled(
-                day.opens_at + visit.after_opening,
-                EventKind.RETURN,
-                f"return/{request.request_id}",
-                _BroughtBack(request.request_id, sale, visit),
-            )
-        )
+        return day, visit
 
     def _take_back(self, event: Scheduled, back: _BroughtBack) -> None:
         """Refund the item, and put it back on the shelf if it can be sold again."""
@@ -470,8 +613,17 @@ class StoreRun:
     # --- Before the first opening and after each close ---
 
     def _write_opening(self) -> None:
-        """List the store's products and their opening stock, as of the first opening."""
-        day = self.days[0]
+        """Say what the store is, and list its products and opening stock at the first opening."""
+        day, store = self.days[0], self.scenario.store
+        self.rows.stores.append(
+            StoreProfile(
+                **self._about_the_store(day.opens_at, "store", 1),
+                timezone=store.timezone,
+                currency=store.currency,
+                open_hour=store.open_hour,
+                close_hour=store.close_hour,
+            )
+        )
         for variant in sorted(self.scenario.variants, key=lambda variant: variant.variant_id):
             # One line of the stock list, written to two tables, so both rows get one number.
             line = self._observed(day.opens_at)
@@ -492,6 +644,18 @@ class StoreRun:
                     physical_units=self.inventory.physical(variant.variant_id),
                 )
             )
+
+    def _write_day(self, number: int, day: BusinessDay) -> None:
+        """Write down whether the store is open today. Nobody is told before the day comes."""
+        self.rows.store_days.append(
+            StoreDay(
+                **self._about_the_store(day.opens_at, f"day/{day.day}", number),
+                day=day.day,
+                opens_at=day.opens_at,
+                closes_at=day.closes_at,
+                is_open=self._is_open(day),
+            )
+        )
 
     def _evening(self, day: BusinessDay) -> None:
         """Write down what the owner did after the close: orders, books and cash."""
@@ -561,14 +725,31 @@ class StoreRun:
         if counts:
             self.sequence += 1
 
-    def _observed(self, at: datetime) -> dict[str, object]:
-        """The first columns of the next observed row. Hidden events never use up a number."""
+    def _observed(self, at: datetime, available_at: datetime | None = None) -> dict[str, object]:
+        """The first columns of the next observed row. Hidden events never use up a number.
+
+        available_at is given only when the systems show the row later than it happened.
+        """
         self.observed_count += 1
         return {
             "run_id": self.run_id,
             "store_id": self.scenario.store.store_id,
             "event_id": f"obs-{self.observed_count:06d}",
             "sequence": self.observed_count,
+            "at": at,
+            "available_at": at if available_at is None else available_at,
+        }
+
+    def _about_the_store(self, at: datetime, name: str, number: int) -> dict[str, object]:
+        """The first columns of a row about the store itself, which has a name of its own.
+
+        It takes no number from the store's records.
+        """
+        return {
+            "run_id": self.run_id,
+            "store_id": self.scenario.store.store_id,
+            "event_id": name,
+            "sequence": number,
             "at": at,
             "available_at": at,
         }

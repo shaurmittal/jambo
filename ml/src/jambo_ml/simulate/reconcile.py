@@ -4,12 +4,13 @@ Units do not appear or vanish. So for every variant, on every day, the closing s
 follow from the closing stock before it and what happened in between:
 
     shelf  = shelf before  + units that came   + units put back - units sold - units lost
-    record = record before + units typed in    + units put back - units sold
+    record = record before + units typed in    + units put back - sales entered
              + changes made to the record
 
 "Units that came" are the units on the receipt, corrected by the hidden row of a delivery that
 was typed in wrong. "Units put back" are returns that could be sold again. A return that could
-not was written off on the spot, so it moves nothing.
+not was written off on the spot, so it moves nothing. "Units sold" goes by when a sale was made
+and "sales entered" by when it reached the records, which can be a day or more later.
 
 The shelf and the record are checked apart. Counting the shelf corrects the record and never
 creates a unit, so a count is a term of the second line only. A loss is one of the first line
@@ -52,6 +53,14 @@ class _Movement(Protocol):
     def variant_id(self) -> str: ...
 
 
+@dataclass(frozen=True)
+class _Entry:
+    """A sale reaching the records: a movement of the record at the moment it is keyed in."""
+
+    at: datetime
+    variant_id: str
+
+
 # The net change of each variant between two closes: by variant, then by the number of the close.
 type _Changes = dict[str, Counter[int]]
 
@@ -87,9 +96,10 @@ def reconcile(
     put_back = [(row, 1) for row in observed.returns if row.restocked]
     lost = [(row, -row.units) for row in hidden.losses]
     sold = [(row, -row.units) for row in observed.sales]
+    entered = [(_Entry(row.available_at, row.variant_id), -row.units) for row in observed.sales]
     corrected = [(row, row.delta_units) for row in observed.adjustments]
     shelf_changes = _by_close(instants, typed_in, not_typed_in, put_back, sold, lost)
-    record_changes = _by_close(instants, typed_in, put_back, sold, corrected)
+    record_changes = _by_close(instants, typed_in, put_back, entered, corrected)
 
     problems = [
         *_check_ledger(

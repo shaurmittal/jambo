@@ -1,11 +1,16 @@
 """The observed layer: what the store's own systems would show.
 
 This is all a forecast is allowed to read. Every row says when it happened (at) and when the
-store's systems first showed it (available_at). The two are equal for now. They will differ
-once sales can reach the records late.
+store's systems first showed it (available_at). The two are equal, except for a sale that was
+keyed in late.
 
 event_id and sequence count observed rows only. Numbering them together with the hidden
-events would leave gaps, and a gap would show that a shopper left with nothing.
+events would leave gaps, and a gap would show that a shopper left with nothing. For the same
+reason a late sale gets its number when it is keyed in and not when it was made. So the sales
+are in the order they reached the records, which is not always the order they were made in.
+
+The two tables about the store itself, stores and store_days, are not entries in its records.
+They have names and numbers of their own, and take none of the others.
 """
 
 from collections.abc import Callable
@@ -16,7 +21,11 @@ from typing import Protocol
 
 @dataclass(frozen=True)
 class ObservedSale:
-    """One line on the till: what was sold, never what was first asked for."""
+    """One line on the till: what was sold, never what was first asked for.
+
+    A sale keyed in late has the time it was made in at and the day it was made in day. Only
+    available_at is later. Nothing in the row says why.
+    """
 
     run_id: str
     store_id: str
@@ -222,6 +231,42 @@ class ObservedReturn:
     restocked: bool
 
 
+@dataclass(frozen=True)
+class StoreProfile:
+    """What the store says about itself. One row, written when it first opens in the run."""
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime
+    available_at: datetime
+    timezone: str
+    currency: str
+    open_hour: int  # on the store's own clock, the same every day
+    close_hour: int
+
+
+@dataclass(frozen=True)
+class StoreDay:
+    """One day of the store's calendar, written at its opening time.
+
+    A store knows its own opening days. On a day it stays shut, the row has the usual hours and
+    is_open is False. It does not say why: that is not something the simulator knows either.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int  # the day's place in the run, from 1
+    at: datetime
+    available_at: datetime
+    day: date
+    opens_at: datetime  # UTC
+    closes_at: datetime  # UTC
+    is_open: bool
+
+
 class _Row(Protocol):
     """What every observed row has, whichever table it is in."""
 
@@ -246,6 +291,8 @@ class ObservedLog:
     postings: tuple[ObservedPosting, ...] = ()
     cash: tuple[CashBalance, ...] = ()
     returns: tuple[ObservedReturn, ...] = ()
+    stores: tuple[StoreProfile, ...] = ()
+    store_days: tuple[StoreDay, ...] = ()
 
     def for_store(self, store_id: str) -> "ObservedLog":
         return self._where(lambda row: row.store_id == store_id)

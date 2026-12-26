@@ -2,9 +2,12 @@
 
 The evening review asks about every variant every day. So the sales are kept as running counts
 per variant and day, and no question goes through all the sales again.
+
+A sale that was keyed in late counts from that moment on, for the day it was made.
 """
 
-from collections.abc import Mapping
+from bisect import bisect_left
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 
 from jambo_ml.simulate.observations.observed import ObservedReturn, ObservedSale
@@ -25,12 +28,14 @@ class OwnerView:
         last_day: Mapping[str, date],
         by_day: Mapping[date, list[ObservedSale]],
         returned: Mapping[date, list[ObservedReturn]],
+        entered: Sequence[ObservedSale],
     ) -> None:
         self._record = record
         self._units = units
         self._last_day = last_day
         self._by_day = by_day
         self._returned = returned
+        self._entered = entered  # in the order they reached the records
 
     def recorded_units(self, variant_id: str) -> int:
         return self._record[self._known(variant_id)]
@@ -60,6 +65,10 @@ class OwnerView:
     def sales_on(self, day: date) -> tuple[ObservedSale, ...]:
         return tuple(self._by_day.get(day, ()))
 
+    def sales_entered_since(self, moment: datetime) -> tuple[ObservedSale, ...]:
+        first = bisect_left(self._entered, moment, key=lambda sale: sale.available_at)
+        return tuple(self._entered[first:])
+
     def returns_on(self, day: date) -> tuple[ObservedReturn, ...]:
         return tuple(self._returned.get(day, ()))
 
@@ -82,14 +91,19 @@ class OwnerRecords:
         self._last_day: dict[str, date] = {}
         self._by_day: dict[date, list[ObservedSale]] = {}
         self._returned: dict[date, list[ObservedReturn]] = {}
-        self._view = OwnerView(record, self._units, self._last_day, self._by_day, self._returned)
+        self._entered: list[ObservedSale] = []
+        self._view = OwnerView(
+            record, self._units, self._last_day, self._by_day, self._returned, self._entered
+        )
 
     def add(self, row: ObservedSale | ObservedReturn) -> None:
         self._waiting.append(row)
 
     def view_at(self, now: datetime) -> OwnerView:
         """What the owner can see at this instant."""
-        waiting, self._waiting = self._waiting, []
+        # What is shown now became available after everything shown before. So with each batch in
+        # order, all of _entered is.
+        waiting, self._waiting = sorted(self._waiting, key=lambda row: row.available_at), []
         for row in waiting:
             if row.available_at >= now:
                 self._waiting.append(row)
@@ -105,3 +119,4 @@ class OwnerRecords:
         sold[number] = sold.get(number, 0) + sale.units
         self._last_day[variant_id] = max(sale.day, self._last_day.get(variant_id, sale.day))
         self._by_day.setdefault(sale.day, []).append(sale)
+        self._entered.append(sale)

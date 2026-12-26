@@ -10,7 +10,7 @@ so a change on one side meets the other side here and nowhere else.
 import math
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from jambo_ml.simulate.assembly_back_office import (
     WorldBackOffice,
@@ -46,14 +46,37 @@ class WorldOptions:
     buying: bool = True
     markdowns: bool = True  # lower prices for stock that does not sell
     campaigns: bool = True  # offers for a few days, for the whole store or a part of it
-    # What goes wrong. None of the three needs an owner, but without one nothing is delivered.
+    # What goes wrong. None of the four needs an owner, but without one nothing is delivered.
     returns: bool = True  # shoppers bring items back and get their money back
     shrinkage: bool = True  # units vanish from the shelf without a record: theft and damage
     receipt_errors: bool = True  # now and then a delivery is typed into the stock system wrong
+    late_entries: bool = True  # now and then the last sales of a day are keyed in the next one
 
     def __post_init__(self) -> None:
         if not math.isfinite(self.stock_multiplier) or self.stock_multiplier < 0:
             raise ValueError(f"The stock multiplier cannot be {self.stock_multiplier}")
+
+
+def _conditions(seed: int, store: Store, day: date, options: WorldOptions) -> Conditions:
+    """What is special about this day. The shoppers and the runtime both ask here."""
+    return conditions(seed, store, day) if options.conditions else Conditions()
+
+
+def closed_days(
+    seed: int, store: Store, first_day: date, days: int, options: WorldOptions
+) -> frozenset[date]:
+    """The days of the run on which this store stays shut.
+
+    It goes on to the first open day after the run, because a sale of the last day that is keyed
+    in late waits for that one. So a longer run says the same about the days the two share.
+    """
+    closed = set()
+    day, over = first_day, first_day + timedelta(days=days)
+    while (shut := _conditions(seed, store, day, options).closed) or day < over:
+        if shut:
+            closed.add(day)
+        day += timedelta(days=1)
+    return frozenset(closed)
 
 
 @dataclass(frozen=True)
@@ -73,7 +96,7 @@ class WorldDemand:
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         seed, store, options = self.seed, self.store, self.options
-        calendar = conditions(seed, store, day.day) if options.conditions else Conditions()
+        calendar = _conditions(seed, store, day.day, options)
         # Every effect on traffic is already in these numbers. Do not multiply them again.
         traffic = environment(
             seed, store, day.day, calendar, seasonal=options.seasonal, hourly=options.hourly
@@ -120,6 +143,7 @@ def world_store(
         returns=options.returns,
         shrinkage=options.shrinkage,
         receipt_errors=options.receipt_errors,
+        late_entries=options.late_entries,
     )
     interim = troubles.settings()
     back_office = None
@@ -167,5 +191,6 @@ def world_store(
             for row in rows
         ),
         back_office=back_office,
+        closed_days=closed_days(seed, store, first_day, days, options),
         troubles=troubles,
     )

@@ -20,6 +20,7 @@ from jambo_ml.simulate.core.interfaces import (
     BookPosting,
     Delivery,
     Evening,
+    LateSpell,
     Loss,
     Morning,
     PlacedOrder,
@@ -474,6 +475,9 @@ class BadTroubles:
     def typed_units(self, delivery: Delivery) -> int:
         return delivery.received if self.typed is None else self.typed
 
+    def late_spell(self, day: BusinessDay) -> LateSpell | None:
+        return None
+
 
 @pytest.mark.parametrize(
     ("bad", "message"),
@@ -566,8 +570,10 @@ def test_hidden_troubles_have_no_table_no_column_and_no_number_in_the_observed_l
     secret = {"true_units", "typed_units", "request_id", "reason", "cause", "observed_event_id"}
     assert not secret & (columns | set(FEATURE_ALLOWLIST) | {f.name for f in fields(FeatureRow)})
 
-    # Every number is there. The catalog and the opening stock are one list with one numbering.
-    rows = [row for table in sorted(tables - {"opening_stock"}) for row in getattr(observed, table)]
+    # Every number is there. The catalog and the opening stock are one list with one numbering,
+    # and the rows about the store itself have names of their own.
+    numbered = sorted(tables - {"opening_stock", "stores", "store_days"})
+    rows = [row for table in numbered for row in getattr(observed, table)]
     assert sorted(row.sequence for row in rows) == list(range(1, len(rows) + 1))
     assert all(row.event_id == f"obs-{row.sequence:06d}" for row in rows)
 
@@ -782,15 +788,16 @@ def test_fewer_than_no_units_are_never_typed_and_no_goods_means_nothing_to_misty
 
 def test_the_settings_say_every_interim_value_and_only_for_what_is_on() -> None:
     settings = drawn().settings()
-    assert set(settings) == {"returns", "shrinkage", "receipt_errors"}
+    assert set(settings) == {"returns", "shrinkage", "receipt_errors", "late_entries"}
     assert settings["returns"]["sellable_share"] == SELLABLE_SHARE
     assert settings["shrinkage"]["daily_loss_chance_per_unit"] == daily_loss_chance(SEED, STORE)
     assert settings["shrinkage"]["chances_drawn_from"] == list(LOSS_CHANCES)
     assert settings["shrinkage"]["causes"] == LOSS_CAUSES
     assert settings["receipt_errors"]["chance_per_delivery"] == RECEIPT_ERROR_CHANCE
     assert settings["receipt_errors"]["typed_wrong_by"] == [-2, -1, 1, 2]
-    assert set(drawn(returns=False).settings()) == {"shrinkage", "receipt_errors"}
-    assert drawn(returns=False, shrinkage=False, receipt_errors=False).settings() == {}
+    assert set(drawn(returns=False).settings()) == {"shrinkage", "receipt_errors", "late_entries"}
+    everything_off = dict.fromkeys(settings, False)
+    assert drawn(**everything_off).settings() == {}
 
 
 def test_the_troubles_know_nothing_of_the_world() -> None:

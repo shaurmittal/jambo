@@ -1,14 +1,16 @@
 """What goes wrong in a generated store, drawn from the seed.
 
-Three things: some returned items cannot be sold again, some units vanish from the shelf
-without anyone writing it down, and some deliveries are typed into the stock system wrong.
+Four things: some returned items cannot be sold again, some units vanish from the shelf
+without anyone writing it down, some deliveries are typed into the stock system wrong, and on
+some days the last sales reach the records the next morning.
 
 simulate/world/ says which shoppers plan to return what they buy, and when. It leaves the rest
 to the runtime, so every number here is the runtime's own and marked INTERIM: chosen to give
 the stock something to go wrong with, and not measured in any real store.
 
 Every draw has its own named stream (see core/streams.py). A return follows from the store and
-the sale, a loss from the store and the day, a typing mistake from the store and the delivery.
+the sale, a loss from the store and the day, a typing mistake from the store and the delivery,
+a late spell from the store and the day.
 So nothing here changes with the batch, with other stores or with the length of the run.
 """
 
@@ -19,7 +21,13 @@ from random import Random
 from typing import Final
 
 from jambo_ml.simulate.core.clock import BusinessDay
-from jambo_ml.simulate.core.interfaces import Delivery, Loss, ReturnVisit
+from jambo_ml.simulate.core.interfaces import (
+    Delivery,
+    LateEntry,
+    LateSpell,
+    Loss,
+    ReturnVisit,
+)
 from jambo_ml.simulate.core.streams import stream
 
 # INTERIM: 9 in 10 returned items can be sold again.
@@ -40,6 +48,15 @@ LOSS_CAUSES: Final[Mapping[str, float]] = {"theft": 0.7, "damage": 0.3}
 RECEIPT_ERROR_CHANCE: Final = 0.03
 TYPED_WRONG_BY: Final = (-2, -1, 1, 2)
 
+# INTERIM: the chance that sales reach the records late on one day. Each store gets one of these
+# for good, so a third of the stores never has such a day and the worst have about 11 a year.
+LATE_DAY_CHANCES: Final = (0, 0.01, 0.03)
+# INTERIM: why, each as likely as the other.
+LATE_CAUSES: Final = ("connection down", "written on paper")
+# INTERIM: the sales are keyed in at the next opening or up to this many minutes after it, each
+# whole minute as likely. It has to be shorter than any store is open.
+MOST_MINUTES_AFTER_OPENING: Final = 120
+
 
 def daily_loss_chance(seed: int, store_id: str) -> float:
     """INTERIM: the store's chance that a unit on the shelf vanishes on any one day.
@@ -49,12 +66,17 @@ def daily_loss_chance(seed: int, store_id: str) -> float:
     return stream(seed, "loss-chance", store_id).choice(LOSS_CHANCES)
 
 
+def late_day_chance(seed: int, store_id: str) -> float:
+    """INTERIM: the store's chance that some sales of a day reach the records the next day."""
+    return stream(seed, "late-day-chance", store_id).choice(LATE_DAY_CHANCES)
+
+
 @dataclass(frozen=True)
 class DrawnTroubles:
     """One generated store's troubles. It fits the Troubles interface.
 
-    It remembers nothing, so one object can serve any number of runs. Each of the three can be
-    switched off, and leaves the other two as they were.
+    It remembers nothing, so one object can serve any number of runs. Each of the four can be
+    switched off, and leaves the draws of the others as they were.
     """
 
     seed: int
@@ -62,6 +84,7 @@ class DrawnTroubles:
     returns: bool = True
     shrinkage: bool = True  # stock lost without a record
     receipt_errors: bool = True
+    late_entries: bool = True  # sales keyed in the next morning
 
     def return_visit(self, request_id: str, day: BusinessDay) -> ReturnVisit | None:
         """When this buyer walks in with the item, and whether it can be sold again.
@@ -113,6 +136,20 @@ class DrawnTroubles:
             return came
         return max(0, came + rng.choice(TYPED_WRONG_BY))
 
+    def late_spell(self, day: BusinessDay) -> LateSpell | None:
+        """From when on this day's sales are late, if they are.
+
+        One pile of slips is keyed in at one go, so the whole spell has one time of entry.
+        """
+        if not self.late_entries:
+            return None
+        rng = stream(self.seed, "late-spell", self.store_id, day.day.isoformat())
+        if rng.random() >= late_day_chance(self.seed, self.store_id):
+            return None
+        begins_at = day.opens_at + _during(rng, day)
+        wait = timedelta(minutes=rng.randint(0, MOST_MINUTES_AFTER_OPENING))
+        return LateSpell(begins_at, LateEntry(wait, rng.choice(LATE_CAUSES)))
+
     def settings(self) -> dict[str, object]:
         """Every INTERIM value and rule behind the troubles that are on, for the manifest."""
         settings: dict[str, object] = {}
@@ -121,8 +158,9 @@ class DrawnTroubles:
                 "sellable_share": SELLABLE_SHARE,
                 "sellable_reason": SELLABLE_REASON,
                 "unsellable_reasons": list(UNSELLABLE_REASONS),
-                "rule": "on the day the shopper planned, at any moment of the opening hours, "
-                "for the price that was paid. Nothing if the run is over by then",
+                "rule": "on the day the shopper planned, or the next open day if the store is "
+                "closed, at any moment of the opening hours, for the price that was paid. "
+                "Nothing if the run is over by then",
             }
         if self.shrinkage:
             settings["shrinkage"] = {
@@ -130,13 +168,24 @@ class DrawnTroubles:
                 "chances_drawn_from": list(LOSS_CHANCES),
                 "causes": dict(LOSS_CAUSES),
                 "rule": "at most one unit of a variant a day, of what was on the shelf before "
-                "opening, at any moment of the opening hours",
+                "opening, at any moment of the opening hours. Nothing on a closed day",
             }
         if self.receipt_errors:
             settings["receipt_errors"] = {
                 "chance_per_delivery": RECEIPT_ERROR_CHANCE,
                 "typed_wrong_by": list(TYPED_WRONG_BY),
                 "rule": "never typed in below 0. The supplier's bill is for what came",
+            }
+        if self.late_entries:
+            settings["late_entries"] = {
+                "late_day_chance": late_day_chance(self.seed, self.store_id),
+                "chances_drawn_from": list(LATE_DAY_CHANCES),
+                "causes": list(LATE_CAUSES),
+                "most_minutes_after_opening": MOST_MINUTES_AFTER_OPENING,
+                "rule": "from any moment of the opening hours until the close, every sale is "
+                "keyed in on the next open day, all at one time. One that is brought back "
+                "before that time is keyed in when it comes back. The stock record goes down "
+                "before that day's deliveries and counts",
             }
         return settings
 

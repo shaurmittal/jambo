@@ -16,19 +16,23 @@ class EventKind(IntEnum):
     A delivery is on the shelf before a shopper who arrives at that moment asks for it, and
     the day's closing snapshot comes after everything else.
 
+    The late sales of an earlier day are keyed in before anything else is done that morning. So
+    whoever counts the shelf then finds a record that already knows about them.
+
     A return goes before a request for the same reason as a delivery: the item is back on the
     shelf for a shopper who asks at that moment. A loss goes after a request, so an honest
     shopper gets to the last pair before a thief does. And it goes before a count, so someone
     who counts at that moment finds the unit gone.
     """
 
-    RECEIPT = 0
-    PRICE_CHANGE = 1
-    RETURN = 2
-    REQUEST = 3
-    LOSS = 4
-    COUNT = 5
-    CLOSE = 6
+    LATE_ENTRY = 0
+    RECEIPT = 1
+    PRICE_CHANGE = 2
+    RETURN = 3
+    REQUEST = 4
+    LOSS = 5
+    COUNT = 6
+    CLOSE = 7
 
 
 @dataclass(frozen=True)

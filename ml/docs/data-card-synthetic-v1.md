@@ -41,6 +41,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 | `returns` | `--no-returns` | Shoppers bring items back and get their money back |
 | `shrinkage` | `--no-shrinkage` | Units vanish from the shelf without a record: theft and damage |
 | `receipt_errors` | `--no-receipt-errors` | Now and then a delivery is typed into the stock system wrong |
+| `late_entries` | `--no-late-entries` | Now and then the last sales of a day are keyed into the records on the next open day |
 
 ## The two layers
 
@@ -80,11 +81,11 @@ In the tables below, the last column uses these words:
 | `event_id` | The row's own number in the store's records | Never |
 | `sequence` | The row's place in the store's records. It counts observed rows only | Never |
 | `at` | When it happened, in UTC | Not on the list |
-| `available_at` | When the store's systems first showed it, in UTC. A forecast uses only rows from before its cutoff. For now it always equals `at` | To find rows |
+| `available_at` | When the store's systems first showed it, in UTC. A forecast uses only rows from before its cutoff. It equals `at`, except for a sale that was keyed in late | To find rows |
 
 #### `sales`
 
-One line on the till. It says what was sold, never what was first asked for.
+One line on the till. It says what was sold, never what was first asked for. A sale that was keyed in late has the day and time it was made, and a later `available_at`. Its number is taken when it is keyed in, so the rows are in the order they reached the records.
 
 | Column | What it means | May a model see it? |
 |---|---|---|
@@ -213,6 +214,28 @@ One item a shopper brought back.
 | `refund_cents` | What the shopper got back: exactly what they had paid | Not on the list |
 | `restocked` | Whether it went back on the shelf and on the record. If not, the store wrote it off on the spot | Not on the list |
 
+#### `stores`
+
+What the store says about itself: one row per store, written at the first opening. This table and `store_days` have names and numbers of their own (`event_id`, `sequence`), apart from the numbers of the other rows.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `timezone` | The store's time zone, for example America/Toronto | Not on the list |
+| `currency` | USD or CAD | Not on the list |
+| `open_hour` | The hour it opens, on its own clock, the same every day | Not on the list |
+| `close_hour` | The hour it closes | Not on the list |
+
+#### `store_days`
+
+One row per store and day, written at that day's opening time. It says whether the store was open, and not why it was closed.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `day` | The date on the store's own calendar | To find rows |
+| `opens_at` | The opening time, in UTC. On a closed day: when it would have opened | Not on the list |
+| `closes_at` | The closing time, in UTC. On a closed day: when it would have closed | Not on the list |
+| `is_open` | Whether the store was open that day | Not on the list |
+
 ### The hidden layer
 
 No column here may ever be an input of a model.
@@ -325,6 +348,17 @@ A delivery that was typed into the stock system wrong.
 | `true_units` | Units that came | Never |
 | `typed_units` | Units that were typed in | Never |
 
+#### `late_entries`
+
+Why a sale reached the records late. The observed row only shows that it did.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `entered_at` | When it was keyed in: the `available_at` of the sale. `at` is when the sale was made | Never |
+| `variant_id` | What was sold | Never |
+| `observed_event_id` | The row of the sales table this explains | Never |
+| `cause` | Connection down or written on paper | Never |
+
 ## Where every number comes from
 
 **Every row here is an assumption.** No measurement of a real store is behind any range. "Assumption (world)" means Ishnoor chose it: his register is in `ml/docs/world/README.md` and the code in `ml/src/jambo_ml/simulate/world/`. "Assumption (runtime)" means it was chosen in the rest of the simulator. "Interim" means it is a stand-in until `world/` has its own version.
@@ -415,6 +449,9 @@ A delivery that was typed into the stock system wrong.
 | Returned items that can be sold again | 9 in 10. The others are worn or damaged, each as likely | Interim assumption (runtime), `troubles.py` |
 | Units that vanish | Each unit on the shelf has a chance per day of 0.005%, 0.01% or 0.02%, one value per store. 70% theft, 30% damage. At most one unit of a variant a day | Interim assumption (runtime), `troubles.py` |
 | Deliveries typed in wrong | 3% of deliveries that bring goods, off by 1 or 2 units either way, never below 0 | Interim assumption (runtime), `troubles.py` |
+| Days with late sales | A chance per day of 0%, 1% or 3%, one value per store. From any moment of the opening hours until the close, every sale is late. The connection was down or the sales were written on paper, each as likely | Interim assumption (runtime), `troubles.py` |
+| When a late sale is keyed in | On the next open day, 0 to 120 minutes after opening, all at one time. If the buyer brings the item back before that, at that moment | Interim assumption (runtime), `troubles.py` |
+| A return planned for a closed day | Made on the next open day, or never if the run is over by then | Interim assumption (runtime), `core/store_run.py` |
 
 ### How chance works
 
@@ -423,11 +460,13 @@ Everything random starts from the seed. Each use of chance has its own stream of
 ## What it cannot do yet
 
 - **One shopper asks for one unit.** There are no baskets, and nobody buys two sizes to try at home.
-- **Returns are simple.** A buyer who planned to return comes back once, on the planned day, with the one item, and gets back exactly what they paid. Nobody exchanges, returns late or returns to another store. A return can fall on a day the store is closed.
-- **The record drifts from the shelf in three ways only:** a unit vanishes (theft or damage), a delivery is typed in one or two units off, or a count corrects the record. The rates are placeholders, not measured in any store. A wrong delivery can be found from the observed layer alone: the supplier's bill is for what really came.
-- **Every sale is in the records at once.** Late entries are planned and not there.
+- **Returns are simple.** A buyer who planned to return comes back once, on the planned day or the next open one, with the one item, and gets back exactly what they paid. Nobody exchanges, returns late or returns to another store.
+- **The record drifts from the shelf in three ways only:** a unit vanishes (theft or damage), a delivery is typed in one or two units off, or a sale is keyed in late. A count puts it right, except when it is made on a closed day while a late sale still waits: then that unit is taken off twice. The rates are placeholders, not measured in any store. A wrong delivery can be found from the observed layer alone: the supplier's bill is for what really came.
+- **Only sales can be late.** Returns, deliveries, counts and price changes are in the records at once. No sale is forgotten for good or keyed in twice.
+- **The evening of a late day looks finished and is not.** The closing stock is in, so `weekly.py` treats the day as over, with too few sales. A table made after the entry has them all. A real store's export looks the same, so this is left as it is.
 - **Stock never moves between stores**, and no store has a stockroom or a website.
-- **Holidays only change how many people come.** They never close a store. The 0.8% of closed days fall at random, and nothing in the observed layer says that a store was closed.
+- **Holidays only change how many people come.** They never close a store. The 0.8% of closed days fall at random. `store_days` says which days those were.
+- **Boxes still arrive on closed days**, and the owner still counts, orders and pays. Only the shoppers stay away.
 - **A shopper whose size the store does not carry looks like someone who only came to browse.** They are in the visits and not in the requests, so the hidden demand is too low for sizes left out of the range.
 - **Shoppers have no memory.** Someone who finds an empty shelf comes back no less often, and nobody tells a friend.
 - **A shopper who switches only switches within the same size.** Nobody takes half a size up.
@@ -452,5 +491,5 @@ The counts here come from one run: seed 42, 32 stores, 365 days from 2026-01-05,
 - **A wrong record can last for weeks.** The owner only counts a variant after 28 days without a sale, or when the record goes below zero. While the record says 1 and the shelf is empty, nothing is reordered either.
 - **Cash piles up in busy stores**, because nothing but stock costs money. The middle store ended the year with 258 thousand in the bank and the richest with 2.1 million. The poorest came down to 440.
 - **Four suppliers serve every store.** Trouble at one hits all its stores in the same two weeks.
-- **The observed layer does not say which time zone a store is in.** Use the `day` column for the store's own date. `weekly.py` treats a day as over once its closing stock count is in.
+- **`weekly.py` does not use the store's time zone yet.** The `stores` table has it. `weekly.py` treats a day as over once its closing stock count is in. Use the `day` column for the store's own date.
 - **The first week of a launch is usually short.** `days_on_offer` in the weekly table says how many days it had.

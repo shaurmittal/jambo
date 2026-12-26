@@ -41,7 +41,9 @@ MONDAY = date(2026, 3, 2)
 WEEK = 7
 NORMAL = WorldOptions()
 NEUTRAL = WorldOptions(conditions=False, seasonal=False, hourly=False)
-NOTHING_WRONG = WorldOptions(returns=False, shrinkage=False, receipt_errors=False)
+NOTHING_WRONG = WorldOptions(
+    returns=False, shrinkage=False, receipt_errors=False, late_entries=False
+)
 
 
 def run(*scenarios: StoreScenario) -> RunResult:
@@ -112,6 +114,7 @@ def test_the_manifest_says_how_the_store_was_generated() -> None:
             "returns": False,
             "shrinkage": False,
             "receipt_errors": False,
+            "late_entries": False,
         },
     }
     assert WorldOptions(**settings["source"]["options"]) == options
@@ -425,6 +428,7 @@ def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
         "returns": True,
         "shrinkage": True,
         "receipt_errors": True,
+        "late_entries": True,
     }
 
 

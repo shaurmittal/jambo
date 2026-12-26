@@ -44,6 +44,11 @@ def daily_sales_table(
     With a cutoff, the table is what the store knew at that instant. Only rows available
     strictly before it count, and only days that were over: the ones whose closing stock count
     was in. That leaves out the day the cutoff falls on, unless the store had already closed.
+
+    A day can be over while its last sales still have to be keyed in. It is in the table all the
+    same, with too few sales, and a table made after the entry has them all. A real store's
+    export looks just like that on the evening of a bad day, so nothing here hides it. Without
+    a cutoff every sale counts, also one that was keyed in after the run ended.
     """
     if level not in get_args(Level):
         raise ValueError(f"The level has to be one of {get_args(Level)}, not {level!r}")
@@ -58,6 +63,8 @@ def daily_sales_table(
 
 def weekly_sales_table(run_dir: Path, *, cutoff: datetime | None = None) -> pl.DataFrame:
     """Units sold per store, style, colour and week. The cutoff works as in the daily table.
+
+    So a week that has just ended can be short of the sales of its last day.
 
     Weeks start on Monday, and a week the run only partly covers is left out. The columns:
 

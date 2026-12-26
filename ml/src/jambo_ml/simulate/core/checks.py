@@ -5,13 +5,16 @@ mistake found here is cheap. The same mistake found in a million finished rows i
 """
 
 from collections.abc import Sequence
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import get_args
 
 from jambo_ml.simulate.core.clock import BusinessDay, is_utc
 from jambo_ml.simulate.core.interfaces import (
+    DayDemand,
     Delivery,
     Evening,
+    LateEntry,
+    LateSpell,
     Loss,
     Morning,
     PostingKind,
@@ -40,8 +43,13 @@ def check_scenario(scenario: StoreScenario, days: Sequence[BusinessDay]) -> None
     if scenario.variants:
         _check_catalog(scenario)
 
+    # A moment is never equal to a date, so the store would quietly stay open on it.
+    if wrong := [day for day in scenario.closed_days if isinstance(day, datetime)]:
+        raise ValueError(f"{store_id} has a closed day that is a moment and not a date: {wrong[0]}")
+    open_days = [day for day in days if day.day not in scenario.closed_days]
+
     for request in scenario.requests:
-        check_request(scenario, request, days)
+        check_request(scenario, request, open_days)
 
     for adjustment in scenario.adjustments:
         name = f"Adjustment {adjustment.adjustment_id!r}"
@@ -55,8 +63,11 @@ def check_scenario(scenario: StoreScenario, days: Sequence[BusinessDay]) -> None
             )
 
     for loss in scenario.losses:
-        check_loss(scenario, loss, days)
+        check_loss(scenario, loss, open_days)
     _check_return_visits(scenario)
+    asked = {request.request_id for request in scenario.requests}
+    if scenario.demand is None and (unknown := sorted(set(scenario.late_entries) - asked)):
+        raise ValueError(f"There is a late entry for {unknown[0]!r}, and no such request")
 
 
 def _check_return_visits(scenario: StoreScenario) -> None:
@@ -127,6 +138,38 @@ def check_return_visit(
         raise ValueError(
             f"The return of {request_id!r}, {visit.after_opening} after opening, comes while "
             f"{scenario.store.store_id} is closed"
+        )
+
+
+def check_late_entry(
+    scenario: StoreScenario, request_id: str, late: LateEntry, day: BusinessDay
+) -> None:
+    """Refuse a late sale that would be keyed in outside the opening hours of that day.
+
+    The owner's evening has to find it in the records, and so has that day's closing stock.
+    """
+    if not timedelta(0) <= late.after_opening < day.closes_at - day.opens_at:
+        raise ValueError(
+            f"The sale to {request_id!r} is keyed in {late.after_opening} after opening, while "
+            f"{scenario.store.store_id} is closed"
+        )
+
+
+def check_late_spell(scenario: StoreScenario, spell: LateSpell, day: BusinessDay) -> None:
+    """Refuse a late spell that does not begin while the store is open."""
+    if not day.opens_at <= spell.begins_at < day.closes_at:
+        raise ValueError(
+            f"The late spell of {day.day} begins at {spell.begins_at}, while "
+            f"{scenario.store.store_id} is closed"
+        )
+
+
+def check_closed_day(scenario: StoreScenario, demand: DayDemand, day: BusinessDay) -> None:
+    """Refuse shoppers in a store that is shut, also the ones who only look."""
+    if demand.visits:
+        raise ValueError(
+            f"{demand.visits} shoppers come in on {day.day}, when {scenario.store.store_id} is "
+            f"closed"
         )
 
 

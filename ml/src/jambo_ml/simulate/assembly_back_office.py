@@ -14,7 +14,7 @@ marked INTERIM.
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field, replace
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import (
@@ -141,6 +141,8 @@ class WorldBackOffice:
     _received: Counter[str] = field(init=False, default_factory=Counter)
     # The order that was the first buy of a variant launching during the run, by variant.
     _first_buy: dict[str, str] = field(init=False, default_factory=dict)
+    # When the books were last brought up to date. Sales entered from then on are not in them.
+    _booked_until: datetime = field(init=False, default=datetime.min.replace(tzinfo=UTC))
     # Bills as they were posted, oldest first.
     _unpaid: list[Posting] = field(init=False, default_factory=list)
     # What went into the books today. A bill is posted in the morning and handed over at night.
@@ -222,8 +224,10 @@ class WorldBackOffice:
 
     def evening(self, day: BusinessDay, visible: Visible) -> Evening:
         today = day.day
-        for sale in visible.sales_on(today):
+        # Not only today's sales: one keyed in late is posted on the evening it is in the records.
+        for sale in visible.sales_entered_since(self._booked_until):
             self._post(f"sale/{sale.event_id}", "sale", sale.event_id, sale.paid_cents, today)
+        self._booked_until = day.closes_at
         # The refund names the sale it undoes. The books refuse one for more than was paid. The
         # money is already with the shopper, so it leaves the bank even when that goes below 0.
         for back in visible.returns_on(today):

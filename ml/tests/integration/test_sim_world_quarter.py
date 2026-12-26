@@ -8,14 +8,14 @@ simulate/assembly_back_office.py.
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, fields, replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from functools import cache
 from pathlib import Path
 
 import pytest
 
 from jambo_ml.simulate import assembly_back_office
-from jambo_ml.simulate.assembly import WorldOptions, world_store
+from jambo_ml.simulate.assembly import WorldOptions, closed_days, world_store
 from jambo_ml.simulate.assembly_back_office import (
     CAMPAIGN_REVIEW_DAYS,
     NET_DAYS,
@@ -24,10 +24,11 @@ from jambo_ml.simulate.assembly_back_office import (
     opening_cash_cents,
     supplier_terms,
 )
-from jambo_ml.simulate.core.clock import BusinessDay, business_days
+from jambo_ml.simulate.core.clock import BusinessDay, business_days, local_day
 from jambo_ml.simulate.core.interfaces import (
     Adjustment,
     BackOffice,
+    DayDemand,
     Evening,
     Morning,
     StoreScenario,
@@ -49,12 +50,14 @@ from jambo_ml.simulate.troubles import (
     RECEIPT_ERROR_CHANCE,
     SELLABLE_SHARE,
     daily_loss_chance,
+    late_day_chance,
 )
 from jambo_ml.simulate.world.business import business
 from jambo_ml.simulate.world.buying import Buyer, Line, Plan, buyer, plan
 from jambo_ml.simulate.world.catalog import Variant, catalog
 from jambo_ml.simulate.world.network import Disruption, deliveries
 from jambo_ml.simulate.world.promotions import Campaign
+from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.shopper import preferences
 from jambo_ml.simulate.world.supply import Fulfillment, Order
 
@@ -68,8 +71,8 @@ STORES = ("store-0", "store-1")
 NORMAL = WorldOptions()
 NO_BUYING = WorldOptions(buying=False)
 NO_OFFERS = WorldOptions(markdowns=False, campaigns=False)
-NOTHING_WRONG = WorldOptions(returns=False, shrinkage=False, receipt_errors=False)
-TROUBLES = ("returns", "shrinkage", "receipt_errors")
+TROUBLES = ("returns", "shrinkage", "receipt_errors", "late_entries")
+NOTHING_WRONG = WorldOptions(**dict.fromkeys(TROUBLES, False))
 
 
 def run(*scenarios: StoreScenario, run_id: str = "run-1") -> RunResult:
@@ -233,17 +236,16 @@ def test_a_launch_gets_one_first_buy_unless_all_of_it_was_cancelled(store_id: st
 # --- The money ---
 
 
-@pytest.mark.parametrize("index", [0, 1])
-def test_the_money_adds_up_at_every_close(index: int) -> None:
-    result, _ = quarter()
-    observed = result.observed.for_store(f"store-{index}")
-    settings = result.manifest.scenario["stores"][index]
+def the_money_adds_up(result: RunResult, store_id: str) -> None:
+    observed = result.observed.for_store(store_id)
+    (settings,) = [s for s in result.manifest.scenario["stores"] if s["store_id"] == store_id]
     cash = settings["source"]["interim"]["opening_cash_cents"]
     assert cash > 0
 
+    # The money of a sale counts from the day the sale is in the records.
     sales, refunds, posted = Counter(), Counter(), defaultdict(Counter)
     for sale in observed.sales:
-        sales[sale.day] += sale.paid_cents
+        sales[local_day(sale.available_at, settings["timezone"])] += sale.paid_cents
     for back in observed.returns:
         refunds[back.day] += back.refund_cents
     assert sum(refunds.values()) > 0
@@ -251,7 +253,7 @@ def test_the_money_adds_up_at_every_close(index: int) -> None:
         posted[row.kind][row.day] += row.cents
     received = Counter()
     unit_cost = {row.order_id: row.unit_cost_cents for row in observed.purchase_orders}
-    came = units_that_came(result, f"store-{index}")
+    came = units_that_came(result, store_id)
     # The bill is for what came, whatever was typed into the stock system.
     assert any(came[row.delivery_id] != row.received_units for row in observed.receipts)
     for row in observed.receipts:
@@ -268,6 +270,11 @@ def test_the_money_adds_up_at_every_close(index: int) -> None:
         owed += received[row.day] - posted["payment"][row.day]
         assert (row.cash_cents, row.payable_cents) == (cash, owed)
         assert row.cash_cents >= 0
+
+
+@pytest.mark.parametrize("store_id", STORES)
+def test_the_money_adds_up_at_every_close(store_id: str) -> None:
+    the_money_adds_up(quarter()[0], store_id)
 
 
 def test_every_invoice_is_paid_at_most_once_in_full_and_not_before_it_is_due() -> None:
@@ -491,16 +498,17 @@ def test_with_everything_switched_off_the_rows_are_those_of_a_store_without_trou
         ("returns", {"returns", "return_reasons"}),
         ("shrinkage", {"losses"}),
         ("receipt_errors", {"receipt_errors"}),
+        ("late_entries", {"late_entries"}),
     ],
 )
 def test_each_trouble_can_be_switched_off_by_itself(switch: str, tables: set[str]) -> None:
     def filled(result: RunResult) -> set[str]:
-        names = {"returns", "return_reasons", "losses", "receipt_errors"}
+        names = {"returns", "return_reasons", "losses", "receipt_errors", "late_entries"}
         logs = (result.observed, result.hidden)
         return {name for name in names for log in logs if getattr(log, name, ())}
 
     on = one_store(13, NORMAL)
-    assert filled(on) == {"returns", "return_reasons", "losses", "receipt_errors"}
+    assert filled(on) == {"returns", "return_reasons", "losses", "receipt_errors", "late_entries"}
     off = one_store(13, replace(NORMAL, **{switch: False}))
     assert filled(on) - filled(off) == tables
     assert reconcile(off.observed, off.hidden) == ()
@@ -514,7 +522,7 @@ def test_each_trouble_can_be_switched_off_by_itself(switch: str, tables: set[str
     [(0, NORMAL), (1, NORMAL), (2, WorldOptions(markdowns=False)), (13, NO_OFFERS)],
 )
 def test_the_same_shoppers_come_whatever_goes_wrong(index: int, options: WorldOptions) -> None:
-    off = replace(options, returns=False, shrinkage=False, receipt_errors=False)
+    off = replace(options, **dict.fromkeys(TROUBLES, False))
     with_troubles, without = one_store(index, options), one_store(index, off)
     assert with_troubles.observed != without.observed
     assert asked(with_troubles) == asked(without)
@@ -576,6 +584,219 @@ def test_what_goes_wrong_in_the_first_month_does_not_depend_on_the_length_of_the
     assert month.hidden.losses and month.hidden.receipt_errors and month.observed.returns
     last_day = MONDAY + (MONTH - 1) * DAY
     assert rows_of(whole, "store-13", last_day) == rows_of(month, "store-13")
+
+
+# --- Sales that are keyed in late ---
+
+# Stores with several late days. Store 12 is shut on the day after one of them.
+LATE_STORES = (2, 12)
+
+
+@pytest.mark.parametrize("index", LATE_STORES)
+def test_exactly_the_sales_of_a_late_spell_are_late_and_get_in_at_the_next_opening(
+    index: int,
+) -> None:
+    result, scenario = one_store(index, NORMAL), world_store(SEED, index, MONDAY, QUARTER)
+    observed = result.observed
+    calendar = {row.day: row for row in observed.store_days}
+    back_at = {row.sale_id: row.at for row in observed.returns}
+    due: dict[str, object] = {}
+    spells = 0
+    for day in business_days(scenario.store, MONDAY, QUARTER):
+        spell = scenario.troubles.late_spell(day)
+        if spell is None or not calendar[day.day].is_open:
+            continue
+        spells += 1
+        opening = next(row for d, row in calendar.items() if d > day.day and row.is_open)
+        entry = opening.opens_at + spell.entry.after_opening
+        for sale in observed.sales:
+            if sale.day == day.day and sale.at >= spell.begins_at:
+                # Someone who brings the pair back earlier has it keyed in then.
+                due[sale.event_id] = min(entry, back_at.get(sale.event_id, entry))
+    assert spells >= 3 and len(due) > 10
+    late = {
+        sale.event_id: sale.available_at for sale in observed.sales if sale.available_at != sale.at
+    }
+    assert late == due
+    made = {sale.event_id: sale.at for sale in observed.sales}
+    hidden = result.hidden.late_entries
+    assert {row.observed_event_id: (row.at, row.entered_at) for row in hidden} == {
+        name: (made[name], entered) for name, entered in late.items()
+    }
+    assert len(hidden) == len(late)
+
+
+@pytest.mark.parametrize("index", LATE_STORES)
+def test_with_late_sales_the_stock_and_the_money_add_up_and_each_is_posted_once(
+    index: int,
+) -> None:
+    result = one_store(index, NORMAL)
+    observed = result.observed
+    assert result.hidden.late_entries
+    assert reconcile(observed, result.hidden) == ()
+    the_money_adds_up(result, f"store-{index}")
+
+    zone = observed.stores[0].timezone
+    booked = {row.reference: row.day for row in observed.postings if row.kind == "sale"}
+    assert len(booked) == sum(row.kind == "sale" for row in observed.postings)
+    last_day = MONDAY + (QUARTER - 1) * DAY
+    entered = {sale.event_id: local_day(sale.available_at, zone) for sale in observed.sales}
+    assert booked == {name: day for name, day in entered.items() if day <= last_day}
+    late = [sale for sale in observed.sales if booked.get(sale.event_id, sale.day) != sale.day]
+    assert len(late) == len(result.hidden.late_entries)
+
+
+@pytest.mark.parametrize("index", LATE_STORES)
+def test_no_moment_shows_a_refund_of_a_sale_that_is_not_in_the_records(index: int) -> None:
+    observed = one_store(index, NORMAL).observed
+    entered = {sale.event_id: sale.available_at for sale in observed.sales}
+    assert observed.returns
+    assert all(entered[back.sale_id] <= back.available_at for back in observed.returns)
+
+
+def test_a_late_sale_waits_while_the_store_is_shut() -> None:
+    observed = one_store(12, NORMAL).observed
+    shut = {row.day for row in observed.store_days if not row.is_open}
+    waited = {
+        (sale.day, local_day(sale.available_at, observed.stores[0].timezone))
+        for sale in observed.sales
+        if sale.day + DAY in shut and sale.available_at != sale.at
+    }
+    assert waited == {(date(2026, 2, 4), date(2026, 2, 6))}
+
+
+def test_on_a_late_evening_the_record_is_exactly_the_late_sales_too_high() -> None:
+    options = replace(NORMAL, shrinkage=False, receipt_errors=False)
+    result = one_store(2, options)
+    late = Counter()
+    for row in result.hidden.late_entries:
+        late[local_day(row.at, result.observed.stores[0].timezone), row.variant_id] += 1
+    shelf = {(b.day, b.variant_id): b.physical_units for b in result.hidden.balances}
+    too_high = {
+        (s.day, s.variant_id): s.recorded_units - shelf[s.day, s.variant_id]
+        for s in result.observed.snapshots
+        if s.recorded_units != shelf[s.day, s.variant_id]
+    }
+    assert sum(late.values()) > 10
+    assert too_high == late
+
+
+def test_a_run_that_ends_on_a_late_day_has_the_rows_of_a_longer_one() -> None:
+    # Store 2 has a late spell on February 7. Those sales are keyed in the day after the end.
+    last_day = date(2026, 2, 7)
+    short = one_store(2, NORMAL, (last_day - MONDAY).days + 1)
+    over = short.observed.cash[-1].at
+    assert any(sale.available_at > over for sale in short.observed.sales)
+    assert rows_of(one_store(2, NORMAL), "store-2", last_day) == rows_of(short, "store-2")
+
+
+def test_without_late_entries_every_row_is_there_the_moment_it_happens() -> None:
+    result = one_store(2, replace(NORMAL, late_entries=False))
+    for table in fields(result.observed):
+        assert all(row.available_at == row.at for row in getattr(result.observed, table.name))
+    assert result.hidden.late_entries == ()
+    assert late_day_chance(SEED, "store-2") > 0
+
+
+@pytest.mark.parametrize("index", LATE_STORES)
+def test_late_entries_alone_never_change_what_shoppers_ask_for(index: int) -> None:
+    # Without markdowns. With them, a record that is a day behind can move a price.
+    options = WorldOptions(markdowns=False)
+    late, on_time = (
+        one_store(index, options),
+        one_store(index, replace(options, late_entries=False)),
+    )
+    assert late.observed.cash != on_time.observed.cash
+    assert asked(late) == asked(on_time)
+
+
+# --- Closed days ---
+
+# Stores that are shut on at least one day of the quarter.
+SHUT_STORES = (2, 6, 13)
+
+
+@pytest.mark.parametrize("index", SHUT_STORES)
+def test_nobody_buys_returns_or_steals_on_a_closed_day(index: int) -> None:
+    result = one_store(index, NORMAL)
+    observed, hidden = result.observed, result.hidden
+    shut = {row.day for row in observed.store_days if not row.is_open}
+    assert shut
+    assert shut == {
+        day
+        for day in world_store(SEED, index, MONDAY, QUARTER).closed_days
+        if day in calendar_days()
+    }
+    for rows in (observed.sales, observed.returns, hidden.losses):
+        assert rows and not shut & {row.day for row in rows}
+    assert {row.visits for row in hidden.traffic if row.day in shut} == {0}
+
+
+def calendar_days() -> set[date]:
+    return {MONDAY + n * DAY for n in range(QUARTER)}
+
+
+def test_a_return_planned_for_a_closed_day_is_made_on_the_next_open_one() -> None:
+    moved = 0
+    for index in SHUT_STORES:
+        result = one_store(index, NORMAL)
+        open_days = [row.day for row in result.observed.store_days if row.is_open]
+        sold_on = {sale.event_id: sale.day for sale in result.observed.sales}
+        came_back = {back.sale_id: back.day for back in result.observed.returns}
+        expected = {}
+        for o in result.hidden.outcomes:
+            if o.sale_event_id is not None and o.return_after_days is not None:
+                planned = sold_on[o.sale_event_id] + o.return_after_days * DAY
+                day = next((day for day in open_days if day >= planned), None)
+                if day is not None:
+                    expected[o.sale_event_id] = day
+                    moved += day != planned
+        assert came_back == expected
+    assert moved > 0
+
+
+def test_the_runtime_and_the_shoppers_know_the_same_closed_days_for_a_year() -> None:
+    found = 0
+    for index in (0, 1, 2, 3, 7, 13):
+        scenario, store = world_store(SEED, index, MONDAY, 365), business(SEED, index)
+        for day in business_days(store, MONDAY, 365):
+            closed = day.day in scenario.closed_days
+            assert closed == conditions(SEED, store, day.day).closed
+            if closed:
+                assert scenario.demand.requests_for(day, {}) == DayDemand(visits=0)
+                found += 1
+    assert found > 5
+
+
+def test_a_busy_store_has_a_day_without_visitors_only_when_it_is_shut() -> None:
+    # The other way round: what the demand source shows, against what the runtime was told.
+    scenario = world_store(SEED, 2, MONDAY, 365)
+    assert scenario.store.weekly_visits > 1000
+    days = business_days(scenario.store, MONDAY, 365)
+    empty = {day.day for day in days if scenario.demand.requests_for(day, {}).visits == 0}
+    assert empty == scenario.closed_days & {day.day for day in days} != set()
+
+
+def test_a_store_never_closes_when_the_conditions_of_the_world_are_off() -> None:
+    options = WorldOptions(conditions=False)
+    for index in SHUT_STORES:
+        assert world_store(SEED, index, MONDAY, 365, options).closed_days == frozenset()
+
+
+def test_the_closed_days_reach_to_the_first_opening_after_the_run() -> None:
+    store = business(SEED, 30)  # shut twice in the quarter, with one day in between
+    whole = closed_days(SEED, store, MONDAY, 365, NORMAL)
+    # Run lengths that end just before a closed day, on it, and just after.
+    for last in sorted(whole)[:3]:
+        for shift in (-1, 0, 1):
+            days = (last - MONDAY).days + 1 + shift
+            end = MONDAY + days * DAY
+            while end in whole:
+                end += DAY
+            known = closed_days(SEED, store, MONDAY, days, NORMAL)
+            assert known == {day for day in whole if day < end}
+    # So a late sale on the last day of a short run gets the time it has in a longer one.
+    assert world_store(SEED, 30, MONDAY, 52).closed_days == {date(2026, 2, 26)}
 
 
 # --- Saved and read back ---
@@ -642,6 +863,7 @@ def test_the_source_records_every_interim_setting_and_only_of_what_is_on() -> No
     chance = daily_loss_chance(SEED, "store-0")
     assert interim["shrinkage"]["daily_loss_chance_per_unit"] == chance in LOSS_CHANCES
     assert interim["receipt_errors"]["chance_per_delivery"] == RECEIPT_ERROR_CHANCE
+    assert interim["late_entries"]["late_day_chance"] == late_day_chance(SEED, "store-0")
 
     # What goes wrong does not depend on the owner, and the owner's settings not on that.
     owner = {name: value for name, value in interim.items() if name not in TROUBLES}
@@ -678,6 +900,9 @@ class WrittenView:
         return max((day for variant, day in self.sold if variant == variant_id), default=None)
 
     def sales_on(self, day: date) -> tuple[ObservedSale, ...]:
+        return ()
+
+    def sales_entered_since(self, moment: datetime) -> tuple[ObservedSale, ...]:
         return ()
 
     def returns_on(self, day: date) -> tuple[ObservedReturn, ...]:

@@ -8,7 +8,8 @@ The owner's side (buying, deliveries, prices, money) is one more part, the BackO
 runtime asks it two questions a day and does not know how it decides.
 
 What goes wrong in a store (an item is worn when it comes back, a pair is stolen, a delivery is
-typed in wrong) can be written by hand too, or be drawn by the Troubles part.
+typed in wrong, a sale is keyed in a day late) can be written by hand too, or be drawn by the
+Troubles part.
 """
 
 from collections.abc import Mapping
@@ -100,6 +101,25 @@ class Loss:
     variant_id: str
     units: int
     cause: str
+
+
+@dataclass(frozen=True)
+class LateEntry:
+    """How a sale that did not reach the records at once gets there in the end.
+
+    The day is not in here: it is always the next one the store is open.
+    """
+
+    after_opening: timedelta  # how long after that day's opening the sale is keyed in
+    cause: str  # why it was late. Hidden output only.
+
+
+@dataclass(frozen=True)
+class LateSpell:
+    """The last part of a day, from some moment until the close, when every sale is late."""
+
+    begins_at: datetime  # UTC, while the store is open
+    entry: LateEntry
 
 
 @dataclass(frozen=True)
@@ -250,7 +270,15 @@ class Visible(Protocol):
         ...
 
     def sales_on(self, day: date) -> "tuple[ObservedSale, ...]":
-        """The lines on the till that day."""
+        """The sales made that day, as far as they are in the records by now."""
+        ...
+
+    def sales_entered_since(self, moment: datetime) -> "tuple[ObservedSale, ...]":
+        """The sales that reached the records at this moment or later, whenever they were made.
+
+        Someone who asks every evening, each time from the evening before, gets every sale
+        exactly once. Asking for the day's sales would miss the ones keyed in a day late.
+        """
         ...
 
     def returns_on(self, day: date) -> "tuple[ObservedReturn, ...]":
@@ -298,11 +326,18 @@ class Troubles(Protocol):
         ...
 
     def losses_on(self, day: "BusinessDay", shelf: Mapping[str, int]) -> tuple[Loss, ...]:
-        """What is lost during this day, given what is on the shelf before the store opens."""
+        """What is lost during this day, given what is on the shelf before the store opens.
+
+        It is only asked about days the store is open, and so is late_spell.
+        """
         ...
 
     def typed_units(self, delivery: Delivery) -> int:
         """The units someone types into the stock system for this delivery."""
+        ...
+
+    def late_spell(self, day: "BusinessDay") -> LateSpell | None:
+        """From when on this day's sales are late, or None on an ordinary day."""
         ...
 
 
@@ -332,11 +367,17 @@ class StoreScenario:
     # The owner's side. Without one nothing is ever delivered or counted, and every sale is at
     # the price in price_cents.
     back_office: BackOffice | None = None
+    # The days on the store's calendar when it stays shut. Nobody comes in on those, so there is
+    # no request, no return and no loss. Days after the run can be listed too: a sale of the
+    # last day that is keyed in late has to wait for the next opening, inside the run or not.
+    closed_days: frozenset[date] = frozenset()
     # What goes wrong, written by hand. return_visits is by request id: a shopper who planned
     # to return the item and is not listed keeps it. typed_units is by delivery id: a delivery
-    # that is not listed is typed in as it came.
+    # that is not listed is typed in as it came. late_entries is by request id: if that request
+    # ends in a sale, the sale reaches the records late.
     return_visits: Mapping[str, ReturnVisit] = field(default_factory=dict)
     losses: tuple[Loss, ...] = ()
     typed_units: Mapping[str, int] = field(default_factory=dict)
-    # Draws more of the three, on top of the ones written by hand.
+    late_entries: Mapping[str, LateEntry] = field(default_factory=dict)
+    # Draws more of the four, on top of the ones written by hand.
     troubles: Troubles | None = None

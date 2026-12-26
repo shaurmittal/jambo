@@ -2,12 +2,13 @@
 
 physical is what is really on the shelf. recorded is what the store's stock system says.
 They start equal. A delivery raises both, a sale lowers both, and an item that comes back and
-can be sold again raises both. Three things set them apart:
+can be sold again raises both. Four things set them apart:
 
 - An adjustment (a recount, or a typing mistake) changes only the record, because writing a
   number down never creates or removes a pair of shoes.
 - A loss (theft, or damage nobody wrote down) changes only the shelf.
 - A delivery booked in wrong raises the shelf by what came and the record by what was typed.
+- A sale that is keyed in late lowers the shelf at once and the record only then.
 """
 
 from collections.abc import Mapping
@@ -63,12 +64,22 @@ class Inventory:
         self._physical[variant_id] += units
         self._recorded[variant_id] += typed
 
-    def sell(self, event_id: str, variant_id: str) -> None:
-        """Take one unit off the shelf and off the record."""
+    def sell(self, event_id: str, variant_id: str, *, on_record: bool = True) -> None:
+        """Take one unit off the shelf and off the record.
+
+        With on_record=False the record stays as it is until enter_sale.
+        """
         if self.physical(variant_id) < 1:
             raise ValueError(f"Cannot sell {variant_id}: there are none on the shelf")
         self._apply_once(event_id)
         self._physical[variant_id] -= 1
+        if on_record:
+            self._recorded[variant_id] -= 1
+
+    def enter_sale(self, event_id: str, variant_id: str) -> None:
+        """Take a unit that was sold earlier off the record. It left the shelf back then."""
+        self._known(variant_id)
+        self._apply_once(event_id)
         self._recorded[variant_id] -= 1
 
     def take_back(self, event_id: str, variant_id: str) -> None:
