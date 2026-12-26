@@ -14,9 +14,10 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 | S2 | Arrivals and requests from Ishnoor's generators, one week end to end, replay | Done, pushed (524 tests) |
 | S4a | Parquet export of both layers with schema checks, stores written one at a time, the catalog as an observed table | Done, pushed |
 | S3a | Buying, deliveries, prices, cash, recounts, and the check that stock adds up over 2 stores and 90 days | Done, pushed (`7a9ef1d`, then `d824979`; 721 tests). 2 stores x 90 days reconcile for every variant and day |
-| S3b | Returns, stock lost without a record, receipts typed in wrong, sales recorded late | Not started |
-| S4b | The generate command, run reports (time, memory, disk, the guide's measurements), the weekly sales table for the test harness, the data card | In progress (agent) |
-| Data | 2 stores x 7 days, then 2 x 90, then 32 x 365, with the data card and distributions | Not started |
+| S3b | Returns, stock lost without a record, deliveries booked in wrong | In progress (agent, started 03:36) |
+| S3c | Sales that reach the records late | Not started. Split off from S3b: it changes what the owner sees and when money is posted, so it gets its own step |
+| S4b | The generate command, run reports (time, memory, disk, the guide's measurements), the weekly sales table for the test harness, the data card | Done, pushed (`b320b65`) |
+| Data | 2 stores x 7 days, then 2 x 90, then 32 x 365, with the data card and distributions | First round done at 03:45 from code `b320b65` (table below). To be made again after S3b, and again when Ishnoor changes the reorder rule |
 | PR | A draft pull request for the founders to review | Not started |
 
 ## The plan for the remaining steps
@@ -35,6 +36,28 @@ This is what the orchestrating session works from, so it can pick up again after
 
 **Benchmark adapter.** The observed layer as the weekly style-and-colour sales table the backtest harness reads (`check_sales_table`), so the ten baselines can run on generated stores.
 
+## The datasets made so far
+
+All from seed 42, first day 2026-01-05, code `b320b65`, in `ml/data/synthetic_v1/` (on this Mac only, never committed). Each folder has a `run_report.md` with the full measurements. **Not fit for training** (recommendation 7). They show that the pipeline works at full size and what the data looks like today.
+
+| Run | Seconds | Rows | On disk | Visits | Requests | Units sold | Left with nothing | First choice unmet |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 stores, 7 days | 0.3 | 5,390 | 0.1 MB | 361 | 116 | 70 | 39.7% | 42.2% |
+| 2 stores, 90 days | 1.1 | 67,027 | 0.7 MB | 5,049 | 1,622 | 997 | 38.5% | 52.8% |
+| the same, no buying | 0.6 | 62,579 | 0.5 MB | 5,049 | 1,622 | 449 | 72.3% | 82.6% |
+| the same, no campaigns | 1.1 | 66,364 | 0.7 MB | 5,049 | 1,622 | 998 | 38.5% | 52.8% |
+| the same, no markdowns | 1.1 | 66,986 | 0.7 MB | 5,049 | 1,622 | 1,002 | 38.2% | 52.5% |
+| the same, no store conditions | 1.1 | 66,977 | 0.7 MB | 5,113 | 1,630 | 982 | 39.8% | 54.0% |
+| the same, no seasons | 1.1 | 66,981 | 0.7 MB | 4,994 | 1,607 | 1,005 | 37.5% | 51.9% |
+| the same, no hourly pattern | 1.1 | 67,039 | 0.7 MB | 5,073 | 1,631 | 1,002 | 38.6% | 52.4% |
+| 32 stores, 365 days | 91.6 | 7,021,063 | 72.3 MB | 1,236,219 | 446,608 | 172,310 | 61.4% | 74.1% |
+
+- **Repeatable.** The 7-day and 90-day runs were each made a second time in a fresh Python process and came out identical.
+- **Cost of the full-size run.** 92 seconds to make, 148 seconds with measuring, 947 MB of memory at the peak (427 MB while making it), 2.3 MB on disk per store and year.
+- **Over a year the unmet share gets worse, not better** (74% against 53% over 90 days): sold-out items are never reordered, so more and more of the shop is empty. Half of all variant-days end with an empty shelf.
+- **Stores differ a lot.** Units sold in the year run from 192 to 15,902 per store, and visits from 2,091 to 112,705. A store selling one item every two days is hard to believe. Worth asking Ishnoor whether the low end is intended.
+- **Campaigns and markdowns change almost nothing in stores 0 and 1** because their shoppers' response to a discount is exactly 0 in Ishnoor's generator. Other stores do react.
+
 ## Decisions made without asking (for review)
 
 | # | Decision | Why | Easy to undo? |
@@ -50,6 +73,8 @@ This is what the orchestrating session works from, so it can pick up again after
 | 8 | Until Ishnoor's generators exist, supplier terms and opening cash are drawn by the runtime and marked INTERIM. Markdowns the owner's policy proposes are all accepted, and invoices are paid when due if cash allows. | S3 cannot run without them. Each is a placeholder for an assumption he should own. | Yes |
 | 9 | An owner thinks about an offer once every 28 days, first on a day of the store's own between 1 and 28 days into the run. INTERIM. | Ishnoor's notes leave this to the caller. Drawing an offer on every buying review day gave a store 71 campaigns in 90 days and 94% of its sales discounted. Now 26% and 14% in the two test stores. | Yes, one constant |
 | 10 | A variant that was counted is not counted again for 28 days, unless its record is below zero. INTERIM. | Ishnoor's rule asks for a count every evening for slow stock: 1,984 counts in one store in 90 days. That would also wipe out the stock errors of step S3b on slow items at once. Now 134. | Yes, one constant |
+| 12 | Datasets are generated from a second clean copy of the committed code (`../jambo-sim-datagen`, no branch of its own), and written into this folder's ignored `ml/data/synthetic_v1/`. | An agent is editing the runtime in this folder while data is being made. A run from half-edited code would be marked dirty and could not be made again. | Yes, delete the folder |
+| 13 | Sales that reach the records late became their own step (S3c) after returns, losses and wrong receipts. | It changes what the owner can see in the evening and when sales reach the books, so it is riskier than the other three and easier to check alone. | Yes |
 | 11 | The rule that leaves sold-out items sold out for good (recommendation 7) was **not** worked around. Data generated before Ishnoor changes it is for testing the pipeline and is labelled not fit for training. | The reorder rule is his to choose, and the guide says not to build a second business generator. | Yes |
 
 ## Recommendations for the morning
