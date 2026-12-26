@@ -1,0 +1,66 @@
+# Retail world v1 • integration guide and assumptions
+
+Branch `ishnoor/simulation` • Python 3.12 • standard library at runtime • pytest for tests
+
+## Start here on Shaurya's laptop
+
+Fetch the branch from any Jambo checkout. To inspect this snapshot independently of an active worktree, use an unused sibling directory.
+
+```bash
+git fetch origin
+git worktree add --detach ../jambo-world-check origin/ishnoor/simulation
+cd ../jambo-world-check/ml
+PYTHONPATH=src uv run --no-project --python 3.12 --with pytest pytest -q tests/world
+PYTHONPATH=src uv run --no-project --python 3.12 python -m jambo_ml.simulate.world.audit
+```
+
+For joint testing, bring these changes into a separate integration branch based on Shaurya's work. No shared runtime files, package initializers or lockfiles are required from this branch. Use the public functions below. The executable example in `tests/world/test_world_contract.py` injects a confirmed sale and a recorded snapshot. Replace those fixtures with the core's observed events. Never use the audit as the arrivals engine.
+
+## One store and one request
+
+```python
+from datetime import date
+from jambo_ml.simulate.world.business import business
+from jambo_ml.simulate.world.catalog import catalog
+from jambo_ml.simulate.world.environment import environment
+from jambo_ml.simulate.world.scenarios import conditions
+from jambo_ml.simulate.world.shopper import preferences, shopper
+
+seed, start = 42, date(2026, 1, 1)
+store = business(seed, 0)
+rows = catalog(seed, store, start)
+policy = preferences(seed, store)
+day = start
+traffic = environment(seed, store, day, conditions(seed, store, day))
+assert len(traffic.expected_visits) == store.close_hour - store.open_hour
+if any(traffic.expected_visits):
+    request = shopper(seed, store, day, "visit-001", rows, policy)
+```
+
+1. Build each catalog once. Initialize physical units once from opening_units. Missing rows mean sizes never offered. Zero units on a launched row mean an offered size with no opening inventory. Future launches have zero stock and need a scheduled receipt or initial buy from the runtime. A launch alone creates no units. Version 1 has no automatic retirement or launch buys.
+2. Namespace IDs by run. A variant ID already includes store, style, colour and size. Group by store, style_id and color for weekly forecasts. Use size_index for ordering. Never infer order from label sorting.
+3. Interpret expected_visits as the mean number of visits in each local hour starting at first_hour. The runtime samples actual arrivals. Apply no additional calendar multipliers. Use environment without conditions for neutral weather, event and holiday effects. Pass seasonal=False and hourly=False to disable annual and hourly variation. Set weekend_weight to 1 for neutral weekends.
+4. Call shopper once per arrival with a stable unique visit ID. Supply the full ranged selection including empty shelves. Never filter by availability. None means no request, including a desired size missing from the entire selection. Otherwise attempt first then alternatives in order, stopping after one sale. Record unmet first choice separately from store-level walk-away. A return delay only applies following a purchase. The runtime decides actual receipt condition and refund posting.
+5. In the merchant module, construct Snapshot from records available at decision time. Use 28 completed days for sold_28d, elapsed days since the last sale or launch if never sold, and unreserved budget. The caller excludes unlaunched products. Pass supplier Terms to decide. Recount is advisory. Markdown is a proposed absolute discount in basis points, with zero meaning no new proposal. Apply accepted prices once. The shopper discount input affects a whole supplied selection. It cannot estimate individual price effects in a mixed-price assortment.
+6. On acceptance, reserve budget and increment outstanding units before evaluating the next line. Call supply once per Order with a globally unique order_id per line. Only Order.promised is available at placement. Schedule returned events privately. On the due date decrement outstanding by received plus cancelled, add only received to stock, and release or settle the reservation. Deduplicate by event_id. A cancellation cannot create an invoice.
+7. Open one Ledger per store and currency. Use globally distinct event IDs within a ledger and positive integer cents. Sale and refund reference the same unique sale-line ID. Invoice, payment and credit reference a unique invoice ID including supplier. Convert confirmed sales, refunds and settled payments into postings in chronological order. The ledger rejects duplicates. Invoice amount and credits affect payables, payments affect both cash and payables. due_through includes arrears. Cash can be negative. No taxes, FX, accrual accounting or automatic payment policy are assumed.
+
+## Assumptions register
+
+All ranges are deliberately chosen stress scenarios. No merchant, benchmark or historical frequency estimates were used. Uniform draws and equal choices apply unless specified. Pin Python, seed, code revision, start date and arguments in each run manifest.
+
+| Module | Synthetic settings |
+|---|---|
+| business | Apparel XS–XL or footwear 6–12. Four currency/timezone pairs. Open 8–11, close 17–21 local. Expected weekly visits in three bands 30–149, 150–599, 600–2400. Weekend multiplier 1, 0.4–0.95 or 1.1–3.0. Flat, peaked or mirrored size weights with width 0.65–2.2 and center between positions 1 and count minus 2. |
+| catalog | Default 24 styles per store, 1–3 colours, four possible supplier IDs. Cost 500–12,000 cents, price 1.35–3.5 times cost. First style launches on day zero. Others launch 1–180 days earlier, on day zero or 1–60 days later. Keep one anchor size. Omit other sizes at 0%, 15% or 40%. Multiply depth 2, 8, 20 or 60 by size weight and 0.3–1.7, round and independently zero 12% of launched rows. |
+| environment and scenarios | Annual amplitude zero or 0.1–0.65. Weekday-specific hourly peaks with 15% flat probability. Peak at 10–90% of opening window and width 8–32%. Optional regional three-day weather index from −1 to 1 with exposure −0.35, 0, 0.5 or 0.9. Holiday multiplier 0.55, 1, 1.8 or 3.5 on Jan 1, Dec 25–26 and July 1 in Canada or July 4 in US. Closure probability 0.8% daily. Shock probability 2.5% with factors 0.1, 2 or 6. |
+| shopper | Conversion 5–65%. Response zero or 0.2–4 applied as conversion × (1 + response × discount fraction), capped at one. First choice uniform among eligible variants of one sampled size. Substitution disabled or 10–95%, up to three same-size alternatives, same style preferred. Return probability 0–40%, delay 1–30 days. |
+| merchant | Default seven-day reviews, 10% skipped. Target covers promised lead time and one review interval at recent sales pace. Deduct recorded and incoming units, round up for line minimum and pack. Skip unaffordable orders. Negative recorded units prompt recount. Stale positive stock prompts recount at 28 days and a 0%, 15%, 25% or 40% proposal at 60 days. |
+| supply | Default line minimum and pack one, promised lead time seven days. Late probability 25% with 1–28 extra days. Split probability 20% on lines larger than one, remainder 1–14 days later. Final cancellation probability 5%. Splits may break packs. |
+| finance | Posting rules are deterministic. Opening cash, settlement dates, payment amounts and invoice terms come from the caller. No trained cash forecast. |
+
+## Checkpoint and limitations
+
+With seed 42, 32 stores and 365 days from 2026-01-01, the audit generated 8,340 variants, 2,226 already launched with zero opening stock, 2,716 future launches, 91 closures and 283 open days with shocks. One artificial probe per open day produced 4,221 requests from 11,589 probes. Of those requests 1,305 had alternatives and 687 had conditional return intent. These counts describe the software only. They are neither transaction totals nor real retail estimates.
+
+Shaurya owns realized demand, checkout, inventory reconciliation, time-aware observations, Parquet export and feature isolation. Keep latent profiles, future events, shopper intents and physical balances out of features. Model training and real-data evaluation have not run. The existing repository rule against synthetic training still needs alignment before that experiment.
