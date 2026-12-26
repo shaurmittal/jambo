@@ -7,6 +7,7 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 - **Phase:** 1 (web app: Today and Schedule)
 - **Milestone:** M4, the Schedule page. Done. M5 (Today data and the recommendation engine) is next and not started.
 - **ML track:** ML-0 in progress. Done: the `ml/` project, the M5 Walmart data loaded and charted, the backtest harness, the scores, and ten baselines run on one store and one department, with the first leaderboard in `ml/results/leaderboard.csv`. Waiting for Shaurya's go-ahead at checkpoint 2. Next: the LightGBM model with its no-peeking test, then ranges, the stockout simulator and the scale-up to all of M5.
+- **Simulator track (new, Dec 27):** S1 done on the branch `shaurya/simulation`, in the folder `../jambo-shaurya-sim`. It is the runtime half of the store simulator the founders are building together (`ml/docs/parallel-build-guide.md`): one store, two sizes, requests written by hand, a checkout, and separate observed and hidden outputs. The guide's four acceptance tests pass. Not pushed and not merged. Next: join it with Ishnoor's store generator, then S2 (make the requests from a store's profile).
 
 ## Done
 
@@ -35,6 +36,11 @@ Claude Code updates this file at the end of every session. Keep it short: newest
   3. **Say whether the audit's code may start in `ml/` in Python** (Claude's proposal), with the same rules written again in `src/lib/domain/` in Phase 3.
   4. **Tell the ML session what comes next:** ML-1 (the audit) before ML-0's steps 6 to 9, if January matters more than the LightGBM result.
   5. **Ask a lawyer to confirm** which forecasting methods count as "predictions only" for data from each POS (the table under "Store data" in `docs/06-ml-plan.md`).
+- **The simulator (S1 is done) needs four things from you.**
+  1. **Push `main` to GitHub.** It is 21 commits ahead, and the simulator branch is built on them (the `uv` project begins at `9c6728b`). Until they are on GitHub, Ishnoor cannot use the branch, and the guide's merge commands start from `origin/shaurya/simulation`, which does not exist yet. Then push `shaurya/simulation`. Claude has pushed nothing.
+  2. **Send Ishnoor the S1 commit and the four test results** (the Log entry below has them), and agree the variant ids and the units with him before his catalog is connected. The tests use ids like `boot-black-8`: one style, colour and size.
+  3. **Decide what the plan says about the two older simulators.** The guide says not to revive them. `docs/06-ml-plan.md` (ML-3 and ML-4) and `.claude/rules/ml.md` still use them as test benches and grow the wide generator from the first one's engine. The guide gives you this documentation change, to be made before any training. Claude changed none of it.
+  4. **`docs/DECISIONS.md` in the main folder has 22 rows that are not committed.** They are not on the simulator branch. The four rows added there were placed so that the two should merge without a conflict.
 - **Optional: install Node 26 on your Mac.** The project already uses its own Node 26 through pnpm, so nothing is blocked. Installing it only makes `npm` and `npx` work inside the folder too.
 - Final bear logo and mascot art (a placeholder SVG is in `public/brand/`).
 - The open questions at the end of `docs/04-phase-1.md`.
@@ -83,6 +89,18 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 ## Log
 
 _Add one entry per session: date, what changed, what was verified, what is next._
+
+### Dec 27, 2026: the simulator's first step, S1 (its own branch and folder)
+
+**Changed.** On the branch `shaurya/simulation`, in the folder `../jambo-shaurya-sim` (a git worktree, so the main folder was not touched): the runtime half of the founders' store simulator, under `ml/src/jambo_ml/simulate/` in `core/`, `inventory/` and `observations/`, with its tests in `ml/tests/core/`. It runs one store with two sizes through time. Requests are handed in by the tests, the checkout sells the first choice or the best alternative on the shelf, and a run writes an observed layer (sales, recorded stock at close, adjustments) and a hidden layer (what each shopper wanted, what happened, the real shelf). `observations/features.py` builds the table a forecast may see. The guide is saved as `ml/docs/parallel-build-guide.md`. `ml/README.md`, `.claude/rules/ml.md` and `docs/DECISIONS.md` have the notes. No dependency was added: the code uses only Python's standard library, and one function from ML-0 (`current_commit` in `jambo_ml/leaderboard.py`, from commit `7444a9c`) to note which code ran.
+
+**The four acceptance tests.** A, shortage: first-choice demand for size 8 is 3, the till sells one of each size, one substitution, one lost sale, two unmet first choices, both balances zero (7 tests). B, the same shoppers with three size 8s: three size 8 sales, no substitution, nobody leaves, one size 9 left, and the first choices are identical to A's (2 tests). C, repeat: the same case twice gives the same rows apart from the run id, also with the requests handed in backwards and a second store in the batch that carries the same variants, and no stock moves between stores (3 tests). D, the information boundary: a correction made on day three, a changed hidden size preference and a changed shopper preference leave day one's features identical, a row available exactly at the cutoff is left out (checked for a sale, a snapshot and a correction), a snapshot that is not in yet is unknown and not 0, and the feature columns are exactly the written list with nothing hidden in it (9 tests).
+
+**Verified on this Mac, in the new folder.** `uv run ruff check`, `uv run ruff format --check` and `uv run pytest` pass: 348 tests, of which 61 are the simulator's, and 6 skipped because the new folder has no datasets. The code was then broken on purpose in 14 places, one at a time (the cutoff comparison, the checkout reading the record, stores sharing stock, and so on), and each time at least one test failed. A profile from a copy of Ishnoor's generator (`business(seed=42, index=0)`, read from `origin/ishnoor/simulation` without merging) ran through the two-size case unchanged and matches the example in the guide.
+
+**Not verified.** The real merge with `ishnoor/simulation`: it was not made, because the guide leaves merging to Shaurya. The ML CI file on GitHub: nothing is pushed. Nothing here is random yet, so the seed is only written down.
+
+**Next.** The four items under "Waiting on the founders". Then the smallest joining step: in a throwaway folder, merge the two branches, run the checks, and add one test that builds the seed-42 profile with the real generator and runs it through the two-size case. Then S2.
 
 ### Dec 27, 2026: the roadmap and the model plan rewritten (documents only)
 
