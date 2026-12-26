@@ -13,7 +13,7 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 | Docs | Plan, roadmap and rules aligned: simulated data only for training, the two older simulators retired | Done, pushed |
 | S2 | Arrivals and requests from Ishnoor's generators, one week end to end, replay | Done, pushed (524 tests) |
 | S4a | Parquet export of both layers with schema checks, stores written one at a time, the catalog as an observed table | Done, pushed |
-| S3a | Buying, deliveries, prices, cash, recounts, and the check that stock adds up over 2 stores and 90 days | In progress (agent) |
+| S3a | Buying, deliveries, prices, cash, recounts, and the check that stock adds up over 2 stores and 90 days | Done, pushed (`7a9ef1d`, then `d824979`; 721 tests). 2 stores x 90 days reconcile for every variant and day |
 | S3b | Returns, stock lost without a record, receipts typed in wrong, sales recorded late | Not started |
 | S4b | The generate command, run reports (time, memory, disk, the guide's measurements), the weekly sales table for the test harness, the data card | In progress (agent) |
 | Data | 2 stores x 7 days, then 2 x 90, then 32 x 365, with the data card and distributions | Not started |
@@ -48,6 +48,9 @@ This is what the orchestrating session works from, so it can pick up again after
 | 6 | A shopper's intent to return an item rides on the request as a hidden field. Ishnoor's note suggests keeping it outside. | It is the simplest way to carry it to the return step, and it never reaches an observed row. He has been asked. | Yes |
 | 7 | The store's catalog (style, colour, size, cost, list price, launch day) is an observed table, and planned launches are visible from the first day. | A store knows its own products and what it plans to launch. Weekly sales per style and colour need it. | Yes |
 | 8 | Until Ishnoor's generators exist, supplier terms and opening cash are drawn by the runtime and marked INTERIM. Markdowns the owner's policy proposes are all accepted, and invoices are paid when due if cash allows. | S3 cannot run without them. Each is a placeholder for an assumption he should own. | Yes |
+| 9 | An owner thinks about an offer once every 28 days, first on a day of the store's own between 1 and 28 days into the run. INTERIM. | Ishnoor's notes leave this to the caller. Drawing an offer on every buying review day gave a store 71 campaigns in 90 days and 94% of its sales discounted. Now 26% and 14% in the two test stores. | Yes, one constant |
+| 10 | A variant that was counted is not counted again for 28 days, unless its record is below zero. INTERIM. | Ishnoor's rule asks for a count every evening for slow stock: 1,984 counts in one store in 90 days. That would also wipe out the stock errors of step S3b on slow items at once. Now 134. | Yes, one constant |
+| 11 | The rule that leaves sold-out items sold out for good (recommendation 7) was **not** worked around. Data generated before Ishnoor changes it is for testing the pipeline and is labelled not fit for training. | The reorder rule is his to choose, and the guide says not to build a second business generator. | Yes |
 
 ## Recommendations for the morning
 
@@ -58,6 +61,7 @@ This is what the orchestrating session works from, so it can pick up again after
 3. **True demand as a training target.** The guide allows the simulator's hidden demand to be the thing a model learns to predict, once the policy is settled. The plan only says hidden data is never a model input. Settle this before any training (ML-5).
 4. **There is no second simulator to cross-check against** now that Jambo-Frontier is retired. Real data is the only outside check.
 6. **Five questions were put to Ishnoor about his generators** (handoff file, 03:10). The two that matter most for the product: 40% of launched variants open with zero stock, and a shopper whose size the store does not carry is recorded as a browser, so that lost demand is invisible even in the hidden layer.
+7. **The biggest problem found so far: an item that sells out is never ordered again.** Ishnoor's reorder rule buys from the last 28 days of sales, and an empty shelf sells nothing. After 90 days about 40% of each test store's items are empty with nothing on order, and more than half of all shoppers do not get their first choice (52% and 56%, against 85% and 77% with no buying at all). No real store runs like that, and a model trained on it would learn that stockouts are permanent. He has the numbers and a request to change the rule (handoff file, 03:35). **Until it changes, the generated data is good for testing the pipeline and not for training.** It is worth raising with him first thing.
 5. **The January audit's first file reader** is now "the POS the first store uses" instead of Shopify's export, because the Shopify choice came from a retired simulator. Change it back if you prefer.
 
 ## What Ishnoor pushed

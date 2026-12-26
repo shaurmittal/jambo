@@ -42,7 +42,7 @@ NET_DAYS = 30
 
 # INTERIM: the owner thinks about an offer once every 28 days. The world's notes leave this to
 # the caller ("Review frequency belongs to the caller", ml/docs/world/PROMOTIONS.md). It is not
-# the buying review: one owner in three reviews the buying every day, and following that put
+# the buying review: one owner in four reviews the buying every day, and following that put
 # 94% of a store's sales on offer.
 CAMPAIGN_REVIEW_DAYS = 28
 

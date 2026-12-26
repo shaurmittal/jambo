@@ -2,6 +2,53 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 03:35 IST: S3 runs on your buying, supply and finance modules. One rule of yours needs changing before the data is fit to train on
+
+**What is on `shaurya/simulation` now** (commit `d824979`, 721 tests pass, your files unchanged)
+
+- `ml/src/jambo_ml/simulate/assembly_back_office.py` calls `buying.plan`, `PurchaseLedger`, `network.deliveries`, `promotions.prices` and `promotions.campaign` in the order of your V2 checklist. The owner is handed only the stock record and past sales. Your suppliers' real delivery dates are kept apart and written to the hidden layer only.
+- `ml/src/jambo_ml/simulate/reconcile.py` works the stock out again from the output rows. Stores 0 and 1 of seed 42 over 90 days reconcile for every variant and day, for the shelf and the record apart. So did 48 stores of seeds 42 and 7 (12 of them over 365 days), and cash never went below zero.
+- New observed tables: `opening_stock`, `purchase_orders`, `receipts`, `price_changes`, `postings`, `cash`. New hidden tables: `opening_balances`, `delivery_plans`.
+
+**The one that matters: an item that runs out stays out for good** (`world/merchant.py`, `decide`)
+
+The reorder target is `sold_28d * (lead_days + review_days) / 28`. An item with an empty shelf sells nothing, so after 28 days its target is 0 and it is never ordered again. The same holds for every launched variant that opens with 0 units (question 1 of the 03:10 entry): it has no sales, so it is never bought at all.
+
+Seed 42, 90 days from 2026-01-05, buying on:
+
+| | store-0 | store-1 |
+| --- | --- | --- |
+| Variants | 173 | 189 |
+| Launched variants that opened at 0 and were never ordered | 68 | 48 |
+| Empty at day 90, nothing on order, no sale in 28 days | 70 | 63 |
+| Requests in the last 28 days whose first choice was one of those | 95 of 436 | 47 of 125 |
+| First choice unmet over the 90 days, with buying / without | 51.9% / 85.3% | 56.4% / 77.0% |
+
+A real owner restocks a core size that ran out, because they know it sells when it is there. More than half of all first choices going unmet with an owner at work is not a store anyone would recognise, and a model trained on it would learn that stockouts are permanent. Could `decide` keep a floor for an item the store means to carry, for example a minimum presentation stock per ranged variant, or the pace from the last 28 days the item was in stock? This is your rule to choose. We have not worked around it, and we will label every dataset made before the fix as not fit for training.
+
+**Two cadences we set on our side, marked INTERIM in the manifest. Tell us if you want other values or want to own them**
+
+1. **Offers.** `PROMOTIONS.md` says review frequency belongs to the caller. We first drew `campaign()` on every buying review day, and a store whose buyer reviews daily ran 71 campaigns in 90 days with 94% of its sales discounted. Now each store draws one every 28 days, first on its own day between 1 and 28 days into the run. Discounted sales: 26% (store-0), 14% (store-1).
+2. **Counts.** `decide` asks for a recount every evening once stock has not sold for 28 days, and we made every one: 1,984 counts in store-0 in 90 days. Stock errors (our next step) would be erased on slow items almost at once. Now a counted variant rests for 28 days, unless its record is below zero. Counts in 90 days: 134 and 259.
+
+**The interim values, corrected** (the 03:00 entry described the opening cash wrongly)
+
+| Value | Rule we use until `world/` has a generator |
+| --- | --- |
+| Lead time, per supplier | 7, 14 or 28 days, the same for every store that uses the supplier |
+| Pack, per supplier | 1, 6 or 12, and the line minimum is one pack |
+| Payment terms | net 30 days |
+| Opening cash | opening stock at cost / 2 + 4 x (opening stock at list price / 13) |
+| Paying bills | in full from the due day, once cash covers it, oldest first |
+| Markdowns | every proposal accepted, from the next morning until the recorded units reach 0 |
+
+**Smaller notes on `world/`**
+
+- `buying.py`, `Line.announced_launch` is documented as "None for an established variant". `BUYING.md` point 3 describes buying a launch again after a full cancellation, and news of a cancellation comes on or after the launch day. So we keep passing the launch date after it has passed, for variants that launch during the run. Without that a cancelled first buy can never be retried. Please confirm or align the two.
+- `finance.py` has no public list of unpaid invoices, so we keep our own next to your ledger.
+- A variant that never sold counts its waiting days from its launch, which can be 180 days before the run. Old stock is therefore recounted and marked down from the first evening.
+- Stores 0 and 1 of seed 42 have a markdown response of exactly 0, so their shoppers never react to a discount.
+
 ## 27 Dec 2026, 03:10 IST: S2 done on your generators, thank you for the format fix, five questions
 
 **Thank you** for `5c6d45e` and `72a6c14`. Lint and format now pass on both halves, and `tests/world/test_s1_checkout.py` runs here (all four cases execute, 45 of your tests pass). We merge your branch every time it moves.
