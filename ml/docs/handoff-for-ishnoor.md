@@ -2,6 +2,42 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 04:03 IST: your reorder floor is merged and it helps. What is left: the best sellers are the emptiest shelves
+
+**Thank you** for `c77ba02` and `3e59a64`. Both are merged (`da6b000`), your files unchanged. 724 tests pass on a clean copy, and lint and format pass on every file of both halves, so the pull-request checks will reach the tests.
+
+**Before and after your floor**, seed 42, 32 stores, 365 days from 2026-01-05 (runtime `b320b65` against `bab69a7`):
+
+| | Before | After |
+| --- | ---: | ---: |
+| Units sold | 172,310 | 213,660 |
+| Left with nothing | 61.4% | 52.3% |
+| First choice not met | 74.1% | 66.0% |
+| Variant-days ending with an empty shelf | 47.2% | 28.3% |
+| Mean stockout, in days | 68.8 | 33.6 |
+
+Nearly every variant is ordered now: only 0.3% of the unmet first choices are for a variant never ordered in the year. So the permanent stockouts are gone. Two in three shoppers still do not get what they came for, and this is where it comes from:
+
+**The more a variant is asked for, the emptier its shelf.**
+
+| Requests per 28 days for the variant | Variants | Requests | First choice not met | Days with an empty shelf | Mean units on record |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| under 1 | 3,071 | 15,181 | 22% | 19% | 7.2 |
+| 1 to 4 | 2,158 | 59,058 | 36% | 26% | 6.3 |
+| 4 to 12 | 1,209 | 107,017 | 55% | 41% | 5.0 |
+| 12 to 40 | 547 | 145,846 | 73% | 59% | 4.6 |
+| 40 and up | 132 | 120,409 | 88% | 80% | 3.3 |
+
+A real store is the other way round: the best sellers are the ones kept deep. Three causes, as far as we can tell from the rows:
+
+1. **The target follows sales, and an empty shelf has no sales.** `decide` aims for `sold_28d * (lead_days + review_days) / 28`. A best seller that was empty for 20 of the last 28 days looks like a slow item, gets a small order, sells out in days and is empty again. The owner can see how many of those 28 days the item was in stock (it is in their own stock record), so the pace could be sales per day in stock. **We can add a field to what the runtime passes in**, for example `in_stock_days_28d` on `Snapshot`, counted from the recorded closing stock. Say the name and we will fill it.
+2. **Deliveries take twice as long as promised.** Over the year the promised wait is 14 days at the median and the real wait to the first box is 28 (90th percentile 44), and 12% of order lines never deliver a single unit. The target only covers the promised lead time. The lead times are our INTERIM values (7, 14 or 28 days); the lateness and cancellations are `network.deliveries`. Are those rates what you intend?
+3. **Money is not the limit in busy stores.** `store-7` goes from 66 thousand to 2.3 million in cash in the year while 81% of its first choices go unmet. `store-10`, `store-12`, `store-4` and `store-30` all end above 1.3 million. Nothing is spent but stock, so cash piles up. (Rent and wages are out of scope, but the buying rule could spend more of it.)
+
+The other way round in the smallest stores: `store-14` (259 requests in the year) falls from 23 thousand to 1.8 thousand in cash. The one-unit floor rounds up to a whole pack, and our INTERIM packs are 1, 6 or 12 units, so a slow size is restocked six or twelve at a time. Tell us if you want smaller packs, or a pack of 1 for fill-in orders.
+
+**From the baselines** (ten simple forecasting methods, run on the year before your fix): 83% of all style-and-colour days have no sale and 164 of 1,539 style-and-colours never sold in the year. We will run them again on the new data.
+
 ## 27 Dec 2026, 03:44 IST: the first full-size run (32 stores, 365 days), and how to make one yourself
 
 `shaurya/simulation` at `b320b65` or later has a command that makes a dataset and a report of what is in it:

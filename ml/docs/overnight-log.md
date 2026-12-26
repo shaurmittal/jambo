@@ -18,7 +18,7 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 | S3c | Sales that reach the records late | Not started. Split off from S3b: it changes what the owner sees and when money is posted, so it gets its own step |
 | S4b | The generate command, run reports (time, memory, disk, the guide's measurements), the weekly sales table for the test harness, the data card | Done, pushed (`b320b65`) |
 | Data | 2 stores x 7 days, then 2 x 90, then 32 x 365, with the data card and distributions | First round done at about 03:40 from code `b320b65` (table below). To be made again after S3b, and again when Ishnoor changes the reorder rule |
-| Baselines | The ten simple forecasting methods from ML-0, run on the generated stores through the same test harness. A trial only: results go to an ignored folder, not the official leaderboard, because the data is not fit yet | In progress (agent, started about 03:43) |
+| Baselines | The ten simple forecasting methods from ML-0, run on the generated stores through the same test harness. A trial only: results go to an ignored folder, not the official leaderboard, because the data is not fit yet | Done, pushed (`8e6a619`). Trial numbers below |
 | PR | A draft pull request for the founders to review | At the end of the night (decision 15) |
 
 ## The plan for the remaining steps
@@ -53,11 +53,45 @@ All from seed 42, first day 2026-01-05, code `b320b65`, in `ml/data/synthetic_v1
 | the same, no hourly pattern | 1.1 | 67,039 | 0.7 MB | 5,073 | 1,631 | 1,002 | 38.6% | 52.4% |
 | 32 stores, 365 days | 91.6 | 7,021,063 | 72.3 MB | 1,236,219 | 446,608 | 172,310 | 61.4% | 74.1% |
 
+**After Ishnoor's reorder fix** (code `bab69a7`, made at about 04:00, in `ml/data/synthetic_v1/rev-bab69a7/`):
+
+| Run | Units sold | Left with nothing | First choice unmet | Variant-days with an empty shelf | Mean stockout |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2 stores, 90 days, before | 997 | 38.5% | 52.8% | 49.7% | 47 days |
+| 2 stores, 90 days, after | 1,104 | 31.9% | 45.9% | 39.6% | 34 days |
+| 32 stores, 365 days, before | 172,310 | 61.4% | 74.1% | 47.2% | 69 days |
+| 32 stores, 365 days, after | 213,660 | 52.3% | 66.0% | 28.3% | 34 days |
+
+Better, and still not a believable store: two in three shoppers miss their first choice. The reason has changed. Almost every item is ordered now, but **the best sellers are the emptiest shelves**: an item asked for 40 times a month is empty 80% of the time, and one asked for less than once a month only 19%. The owner's rule orders from recent sales, and an empty shelf has no sales, so the more something sells out the less of it is ordered. Deliveries also take twice as long as promised (28 days against 14), and busy stores sit on more than a million in unspent cash. All three went to Ishnoor with the numbers (handoff file, 04:03).
+
 - **Repeatable.** The 7-day and 90-day runs were each made a second time in a fresh Python process and came out identical.
 - **Cost of the full-size run.** 92 seconds to make, 148 seconds with measuring, 947 MB of memory at the peak (427 MB while making it), 2.3 MB on disk per store and year.
 - **Over a year the unmet share gets worse, not better** (74% against 53% over 90 days): sold-out items are never reordered, so more and more of the shop is empty. Half of all variant-days end with an empty shelf.
 - **Stores differ a lot.** Units sold in the year run from 192 to 15,902 per store, and visits from 2,091 to 112,705. A store selling one item every two days is hard to believe. Worth asking Ishnoor whether the low end is intended.
 - **Campaigns and markdowns change almost nothing in stores 0 and 1** because their shoppers' response to a discount is exactly 0 in Ishnoor's generator. Other stores do react.
+
+## The baselines on generated stores (a trial, not a result)
+
+Run at about 03:55 on the first 32-store, 365-day dataset (made before Ishnoor's reorder fix), per style and colour: 1,539 series, 28 days forecast from five dates (Aug 18, Sep 15, Oct 13, Nov 10, Dec 8). Written to `ml/data/synthetic_v1/_trial_results/`, not to the official leaderboard.
+
+| Method | WRMSSE (lower is better) | Bias |
+| --- | ---: | ---: |
+| auto_ets_7 | 0.842 | +0.043 |
+| tsb | 0.857 | +0.033 |
+| ses | 0.860 | +0.027 |
+| moving_average_28 | 0.879 | +0.008 |
+| croston | 0.913 | +0.120 |
+| weekday_average_4w | 0.923 | +0.008 |
+| naive | 1.059 | -0.028 |
+| seasonal_naive_7 | 1.090 | +0.018 |
+| seasonal_naive_364 | 1.090 | +0.018 |
+| zero | 2.421 | -1.000 |
+
+- **What it shows.** The whole path works: generate, save, build the sales table from the observed layer, forecast, score. Methods that average recent sales beat methods that copy one day or week, and nothing wins by a suspicious margin. All ten took 67 seconds together.
+- **83% of the days in the table have no sale**, and 164 of the 1,539 series never sold at all. That is the empty-shelf problem again.
+- **A one-year run is too short for the "same week last year" method** (it falls back to last week). A run of at least 504 days is needed for it to work in every fold. Worth generating two years once the data is fit.
+- **The newest fold (from Dec 8) is much harder** than the other four (about 1.22 against 0.69 to 0.85). Not looked into yet.
+- **Open choice:** the score weighs every unit as 1, not by revenue, because the daily table has no prices and one run mixes US and Canadian dollars.
 
 ## Decisions made without asking (for review)
 
@@ -76,7 +110,7 @@ All from seed 42, first day 2026-01-05, code `b320b65`, in `ml/data/synthetic_v1
 | 10 | A variant that was counted is not counted again for 28 days, unless its record is below zero. INTERIM. | Ishnoor's rule asks for a count every evening for slow stock: 1,984 counts in one store in 90 days. That would also wipe out the stock errors of step S3b on slow items at once. Now 134. | Yes, one constant |
 | 12 | Datasets are generated from a second clean copy of the committed code (`../jambo-sim-datagen`, no branch of its own), and written into this folder's ignored `ml/data/synthetic_v1/`. | An agent is editing the runtime in this folder while data is being made. A run from half-edited code would be marked dirty and could not be made again. | Yes, delete the folder |
 | 13 | Sales that reach the records late became their own step (S3c) after returns, losses and wrong receipts. | It changes what the owner can see in the evening and when sales reach the books, so it is riskier than the other three and easier to check alone. | Yes |
-| 14 | Four of Ishnoor's Markdown notes are left out of the format check (`ml/pyproject.toml`). | The checks on a pull request run the format step before the tests, and his notes fail it, so the tests would never run there. He was asked at 03:10 and has not pushed since. The line says when to remove it. | Yes, one line |
+| 14 | Four of Ishnoor's Markdown notes are left out of the format check (`ml/pyproject.toml`). | The checks on a pull request run the format step before the tests, and his notes fail it, so the tests would never run there. He was asked at 03:10 and has not pushed since. The line says when to remove it. | Undone at 03:57: he formatted them, so they are checked again |
 | 15 | The draft pull request is opened once, near the end of the night. | The web app's checks run on every push to a pull request, including the job that starts a database, and this branch is pushed many times a night. That would use up GitHub's free minutes for nothing. In the meantime the pushed code is checked on a clean copy on this Mac: at `9ef1599` the lockfile matches, lint passes and 721 tests pass. | Yes |
 | 11 | The rule that leaves sold-out items sold out for good (recommendation 7) was **not** worked around. Data generated before Ishnoor changes it is for testing the pipeline and is labelled not fit for training. | The reorder rule is his to choose, and the guide says not to build a second business generator. | Yes |
 
@@ -89,7 +123,7 @@ All from seed 42, first day 2026-01-05, code `b320b65`, in `ml/data/synthetic_v1
 3. **True demand as a training target.** The guide allows the simulator's hidden demand to be the thing a model learns to predict, once the policy is settled. The plan only says hidden data is never a model input. Settle this before any training (ML-5).
 4. **There is no second simulator to cross-check against** now that Jambo-Frontier is retired. Real data is the only outside check.
 6. **Five questions were put to Ishnoor about his generators** (handoff file, 03:10). The two that matter most for the product: 40% of launched variants open with zero stock, and a shopper whose size the store does not carry is recorded as a browser, so that lost demand is invisible even in the hidden layer.
-7. **The biggest problem found so far: an item that sells out is never ordered again.** Ishnoor's reorder rule buys from the last 28 days of sales, and an empty shelf sells nothing. After 90 days about 40% of each test store's items are empty with nothing on order, and more than half of all shoppers do not get their first choice (52% and 56%, against 85% and 77% with no buying at all). No real store runs like that, and a model trained on it would learn that stockouts are permanent. He has the numbers and a request to change the rule (handoff file, 03:35). **Until it changes, the generated data is good for testing the pipeline and not for training.** It is worth raising with him first thing.
+7. **The biggest problem found so far, half fixed overnight: an item that sells out was never ordered again.** Ishnoor's session fixed the permanent part at 03:46 (see "After Ishnoor's reorder fix" above). What is left is that best sellers are still mostly empty, so the verdict below stands. The original finding: Ishnoor's reorder rule buys from the last 28 days of sales, and an empty shelf sells nothing. After 90 days about 40% of each test store's items are empty with nothing on order, and more than half of all shoppers do not get their first choice (52% and 56%, against 85% and 77% with no buying at all). No real store runs like that, and a model trained on it would learn that stockouts are permanent. He has the numbers and a request to change the rule (handoff file, 03:35). **Until it changes, the generated data is good for testing the pipeline and not for training.** It is worth raising with him first thing.
 5. **The January audit's first file reader** is now "the POS the first store uses" instead of Shopify's export, because the Shopify choice came from a retired simulator. Change it back if you prefer.
 
 ## What Ishnoor pushed
@@ -98,3 +132,4 @@ All from seed 42, first day 2026-01-05, code `b320b65`, in `ml/data/synthetic_v1
 | --- | --- | --- |
 | 02:50 | `d557f81` | Merged. 389 tests pass together. |
 | 03:02 | `72a6c14` | Merged (`git merge`, his files unchanged). He formatted his files to the project's settings and renamed the two variables, so lint and format now pass on both halves. He also added `tests/world/test_s1_checkout.py`, which replays his shopper intents through our S1 checkout: 45 of his tests pass here. |
+| 03:46 | `c77ba02`, `3e59a64` | His session read the 03:35 handoff and answered within ten minutes. `c77ba02`: an established item now has a reorder target of at least one unit, so a sold-out item is ordered again (he calls it an uncalibrated assumption). `3e59a64`: his four Markdown notes are formatted. Merged at 03:56 (`da6b000`), his files unchanged. On a clean copy 724 tests pass and lint and format pass on every file, so the format exclusion of decision 14 was removed again (`bab69a7`). |
