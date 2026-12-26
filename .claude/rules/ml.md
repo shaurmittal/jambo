@@ -9,10 +9,13 @@ paths:
 - Every model is compared with the baselines on the same backtest before anyone calls it better. A result without a baseline next to it is not a result.
 - Never let information from the future reach a model. Features for a forecast made on date D use only data known before D. Splits are by time, never random. Write a test that fails if a feature uses future data.
 - Report results as they are, including when a new model loses. Append every experiment to `ml/results/leaderboard.csv` with the date, data version, model, settings and metrics.
-- Simulated data may train a model only as `docs/06-ml-plan.md` describes under "Training on simulated data": many randomized businesses from a program, never rows written by a language model. Such a model is tested on real data it never saw, against the baselines, before anyone calls it good. Files that hold simulated data have `synthetic` in their name, and every leaderboard row says what the model was trained on.
+- Jambo's own model is trained only on data from the simulator in `ml/src/jambo_ml/simulate/`, as `docs/06-ml-plan.md` describes under "Training on simulated data": many randomized businesses from a program, never rows written by a language model. Then it is frozen (no further training, tuning or fitting) and tested on real data it never saw, against the baselines, before anyone calls it good. Doing well on the simulator is not evidence about real stores.
+- Real public data only tests that model. It never trains it, tunes it or sets a range in the simulator. One real dataset stays closed until the simulator, the model and the scores are frozen (the founders choose which). Models trained on M5 in ML-0 are practice and never ship.
+- Check a dataset's licence and terms before using it. Test only on fields it really has: do not make up sizes or any other missing field.
+- Files that hold simulated data have `synthetic` in their name, and every leaderboard row says what the model was trained on.
 - A store's data is read to make that store's predictions. Do not train, tune or keep a fitted model on it, and do not combine stores' data. `docs/06-ml-plan.md` sorts methods into fixed, fitted on the spot, and trained and kept, under "Store data".
 - Every method is called through the model interface (ML-1), and its record says what it was trained on, so one can replace another without the product changing.
-- Jambo-Frontier is for evaluation only. Nothing is fitted or tuned on it.
+- The two older simulators in `~/Downloads` (`jambo-retail-simulator` and `Jambo-Frontier`) are retired (Dec 27, 2026). Do not build, train or test on them.
 - Raw data never goes into git. Datasets live in `ml/data/`, which is gitignored, and each one has a short README with its source and license.
 - Store data from pilot stores is confidential. It stays out of notebooks that get shared, out of prompts to outside services, and out of logs. Customer phone numbers and names are never used as features.
 - Use `uv` for the environment. Code is typed, formatted with `ruff`, and tested with `pytest`. Notebooks are for looking at data, and anything that matters moves into `ml/src/`.
@@ -34,8 +37,9 @@ paths:
 - Read `ml/docs/parallel-build-guide.md` before touching `ml/src/jambo_ml/simulate/`. It splits the work between two founders and says who owns which files.
 - **Ishnoor owns `simulate/world/`, `ml/tests/world/` and `ml/docs/world/`. Never edit them.** Shaurya's side is everything else under `simulate/`, `ml/tests/core/`, `ml/pyproject.toml`, the lockfile and CI. Nothing in the runtime is imported by `world/`.
 - Simulator work happens on the branch `shaurya/simulation`, in its own folder beside the repo (`../jambo-shaurya-sim`, a git worktree). Web work stays in the main folder. Never reset, stash, clean or force-push. Merging and pushing are Shaurya's to do.
-- A run writes an observed layer and a hidden layer (`simulate/observations/`). Nothing from the hidden layer, and no run id, event id, sequence number or seed, may become a model feature. The columns a model may see are the list `FEATURE_ALLOWLIST` in `observations/features.py`.
+- A run writes an observed layer and a hidden layer (`simulate/observations/`). Nothing from the hidden layer, no hidden rate or weight from a store's profile (such as `weekly_visits` or `size_weights`), and no run id, event id, sequence number or seed, may become a model feature. The columns a model may see are the list `FEATURE_ALLOWLIST` in `observations/features.py`.
 - A forecast made at a cutoff sees only rows with `available_at` before it. A row available exactly at the cutoff is left out. Rows are only ever added: a correction is a new row and never changes an old one.
 - Observed rows are numbered by themselves (`obs-000001`). Do not number them with the hidden events: a gap would show that a shopper left with nothing.
 - The order of events depends only on the events (time, then kind, then id), never on the order they were handed in. The same case must give the same rows in any batch.
+- Generated files go under `ml/data/synthetic_v1/` and are never committed.
 - The stand-in store and the two-size case are in `ml/tests/core/sim_fixture.py`, and stay in tests. Test files in `ml/tests/` need names that differ across folders (there is a `test_run.py` in `backtest/`), so the simulator's start with `test_sim_`.

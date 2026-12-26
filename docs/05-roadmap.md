@@ -30,7 +30,7 @@ Work already finished is untouched: Phase 1's milestones M0 to M4, and ML-0 up t
 - **The first pilot** no longer waits for a POS connector, for a model trained on store data, or for Jambo's own model to beat anyone. It waits for the pilot gate below.
 - **Predictions in the product (Phase 3)** depend on Phase 2's tables and on ML-1. They no longer depend on pilot data.
 - **The POS connector (Phase 4)** depends on a pilot store worth keeping up to date. Nothing before it depends on the connector.
-- **Jambo's own models** no longer depend on the number of stores. They depend on the generator and on public test data. That work is research, and no phase waits for it.
+- **Jambo's own models** no longer depend on the number of stores. They depend on the simulator and on public test data. That work is research, and no phase waits for it.
 - **The decision log** is no longer training data. It stays append-only, because it is the record of what the owner decided and what happened next.
 - **The shop floor app (Phase 6)** no longer comes before forecasts, and forecasts do not depend on it.
 - **Staffing** keeps the Phase 1 rule. A staffing solver is last in the model plan.
@@ -46,7 +46,7 @@ They run side by side, and none of them waits for another except at the two join
 ```
 Product:   [1 Today + Schedule] -> [2 Store files] -> [3 Predictions] -> [4 POS connectors] -> [5 Purchasing + inventory money] -> [6 Shop floor] -> [7 Ask Jambo] -> [8 Money] -> [9 Scale]
 Models:    [ML-0 pipeline] -> [ML-1 predictions from a store's history] -> [ML-2 nightly forecasts]
-Research:                     [ML-3 simulators as test benches] -> [ML-4 wide generator] -> [ML-5 models trained on simulation] -> [ML-6 decisions]
+Research:                     [ML-3 store simulator] -> [ML-4 larger, wider runs] -> [ML-5 frozen model on real stores] -> [ML-6 decisions]
 Stores:    [conversations] -> [audits, January 2027] -> [first pilots, after the gate] -> [more stores]
 ```
 
@@ -76,12 +76,12 @@ An audit is the smallest thing that is useful to an owner. The owner sends files
 
 1. **A store willing to send files, and a one-page agreement** (see the store track). This is the step most likely to decide the date, so start it now.
 2. **ML-0 up to the baselines.** Done.
-3. **File readers** for that store's POS export: sales, stock on hand, the product list with costs, and whatever else exists (see Phase 2 for the list). Build the first reader for the Shopify export format, because the simulator writes that format and knows the true answers. The audit can then be tested before a real owner sees one.
+3. **File readers** for that store's POS export: sales, stock on hand, the product list with costs, and whatever else exists (see Phase 2 for the list). Build the first reader for the POS that store uses. (The earlier plan started with the Shopify export format because an older simulator wrote it. That simulator is retired, and the new one does not write any POS's format.) Test the audit before a real owner sees one, on small files made by hand whose right answers were worked out by hand. Once the new simulator can export whole stores (S4, under ML-3 in `docs/06-ml-plan.md`), its observed layer is a larger test and its hidden layer holds the true answers. The audit does not wait for that.
 4. **The arithmetic,** with tests: deadstock, slow movers, capital tied up, broken size runs, days out of stock and the sales lost on them, reorder quantities, markdown break-even.
 5. **Forecasts** from the best method on that store's hidden weeks (ML-1).
 6. **The report,** read by a founder before it is sent.
 
-**What it does not need:** the wide generator, a model trained on simulation, a POS connector, new pages, or the rest of Phase 1. Phase 1 continues beside it, but one person is building both, so in January they compete for the same hours.
+**What it does not need:** the simulator, a model trained on simulation, a POS connector, new pages, or the rest of Phase 1. Phase 1 continues beside it, but one person is building both, so in January they compete for the same hours.
 
 **Where the code lives (Claude's proposal):** in `ml/`, in Python, as a command a founder runs. The same rules are written again as pure functions in `src/lib/domain/` in Phase 3, and both versions must give the same answers on a shared set of test cases, so there are never two meanings of "deadstock".
 

@@ -10,7 +10,7 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 | --- | --- | --- |
 | S1 | One store, two sizes, checkout, observed and hidden outputs | Done, pushed (`b7b5018`) |
 | Merge | Ishnoor's `world/` modules merged in at `d557f81` | Done (`4c2399b`) |
-| Docs | Plan, roadmap and rules aligned: simulated data only for training, the two older simulators retired | In progress |
+| Docs | Plan, roadmap and rules aligned: simulated data only for training, the two older simulators retired | Done, pushed |
 | S2 | Arrivals and requests from Ishnoor's generators, one week end to end, replay | In progress |
 | S4a | Parquet export of both layers with schema checks | In progress |
 | S3 | Buying, deliveries, returns, stock errors and recounts, 2 stores for 90 days, stock reconciles | Not started |
@@ -46,6 +46,12 @@ This is what the orchestrating session works from, so it can pick up again after
 ## Recommendations for the morning
 
 (Added as they come up.)
+
+1. **Choose the real dataset that stays closed for the final test.** The Mendeley and Zenodo sets have both been opened already, so a set nobody has looked at would be a cleaner final test. Not needed until a model is first tested on real data.
+2. **Experiments D and E in the model plan were kept as comparisons only** (an open pretrained model trained further on simulated data, and a method fitted on a real test set's own history). Your decision said "only simulated data" for Jambo's own model, which is experiment A. Say if D and E should go too.
+3. **True demand as a training target.** The guide allows the simulator's hidden demand to be the thing a model learns to predict, once the policy is settled. The plan only says hidden data is never a model input. Settle this before any training (ML-5).
+4. **There is no second simulator to cross-check against** now that Jambo-Frontier is retired. Real data is the only outside check.
+5. **The January audit's first file reader** is now "the POS the first store uses" instead of Shopify's export, because the Shopify choice came from a retired simulator. Change it back if you prefer.
 
 ## What Ishnoor pushed
 
