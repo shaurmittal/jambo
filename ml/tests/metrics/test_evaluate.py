@@ -68,11 +68,11 @@ PREDICTIONS = pl.DataFrame(
 def test_per_fold_by_hand() -> None:
     per_fold = evaluate(PREDICTIONS, DATA).per_fold
     assert per_fold.columns == [
-        "fold", "cutoff", "n_series", "n_unscored", "mase", "rmsse", "bias",
+        "fold", "cutoff", "n_series", "n_unscored", "mase", "rmsse", "wrmsse", "bias",
     ]  # fmt: skip
     assert per_fold.rows() == [
-        (0, FIRST_CUTOFF, 2, 1, 1.5, pytest.approx(sqrt(2)), 0.0),
-        (1, SECOND_CUTOFF, 2, 0, 0.25, 0.25, 0.5),
+        (0, FIRST_CUTOFF, 2, 1, 1.5, pytest.approx(sqrt(2)), None, 0.0),
+        (1, SECOND_CUTOFF, 2, 0, 0.25, 0.25, None, 0.5),
     ]
 
 
@@ -82,6 +82,7 @@ def test_overall_is_the_plain_average_of_the_folds() -> None:
     assert overall == {
         "mase": 0.875,
         "rmsse": pytest.approx((sqrt(2) + 0.25) / 2),
+        "wrmsse": None,
         "bias": 0.25,
     }
 
@@ -109,8 +110,50 @@ def test_a_score_that_cannot_be_worked_out_is_none() -> None:
     # Only clogs, only fold 0: no scale. The true sales are set to 0, so no bias either.
     clogs = PREDICTIONS.filter(pl.col("series_id") == "clog", pl.col("fold") == 0)
     scores = evaluate(clogs.with_columns(y=pl.lit(0.0)), DATA)
-    assert scores.per_fold.rows() == [(0, FIRST_CUTOFF, 1, 1, None, None, None)]
-    assert scores.overall == {"mase": None, "rmsse": None, "bias": None}
+    assert scores.per_fold.rows() == [(0, FIRST_CUTOFF, 1, 1, None, None, None, None)]
+    assert scores.overall == {"mase": None, "rmsse": None, "wrmsse": None, "bias": None}
+
+
+# WRMSSE needs a price and the columns to group by. Every price is 1, and the two levels are
+# everything together, and each item.
+PRICED = DATA.with_columns(sell_price=pl.lit(1.0), item_id=pl.col("series_id"))
+LEVELS = [(), ("item_id",)]
+
+# Fold 0. History is Jan 1 to 3.
+#   Together: sold 1, 2, 5 (the clog adds 0). Scale 5. Then sold 7 and 5, forecast 5 and 7.
+#         Errors 2 and 2: sqrt(4 / 5).
+#   Items: the clog cannot be scored, so the boot has all the weight: sqrt(2).
+FOLD_0 = (sqrt(4 / 5) + sqrt(2)) / 2
+# Fold 1. History is Jan 1 to 5.
+#   Together: sold 1, 2, 5, 7, 5. Changes 1, 3, 2, 2: (1 + 9 + 4 + 4) / 4 = 4.5.
+#         Then sold 1 and 3, forecast 2 and 4. Errors 1 and 1: sqrt(1 / 4.5).
+#   Items: boot 0, clog 0.5. Revenue 14 and 6, so the clog's weight is 0.3: 0.3 * 0.5 = 0.15.
+FOLD_1 = (sqrt(1 / 4.5) + 0.15) / 2
+
+
+def test_wrmsse_is_added_when_levels_are_given() -> None:
+    scores = evaluate(PREDICTIONS, PRICED, wrmsse_levels=LEVELS)
+    assert scores.per_fold["wrmsse"].to_list() == [pytest.approx(FOLD_0), pytest.approx(FOLD_1)]
+    assert scores.overall["wrmsse"] == pytest.approx((FOLD_0 + FOLD_1) / 2)
+    # Nothing else changes, and the table has the same shape as without levels.
+    without = evaluate(PREDICTIONS, PRICED)
+    assert scores.per_fold.schema == without.per_fold.schema
+    assert scores.per_fold.drop("wrmsse").equals(without.per_fold.drop("wrmsse"))
+
+
+def test_wrmsse_uses_only_sales_and_prices_before_the_cutoff() -> None:
+    late = pl.col("date") >= SECOND_CUTOFF
+    changed = PRICED.with_columns(
+        y=pl.when(late).then(999.0).otherwise(pl.col("y")),
+        sell_price=pl.when(late).then(50.0).otherwise(pl.col("sell_price")),
+    )
+    scores = evaluate(PREDICTIONS, changed, wrmsse_levels=LEVELS)
+    assert scores.per_fold["wrmsse"].to_list() == [pytest.approx(FOLD_0), pytest.approx(FOLD_1)]
+
+
+def test_wrmsse_levels_must_be_columns_of_the_data() -> None:
+    with pytest.raises(ValueError, match="'store_id'"):
+        evaluate(PREDICTIONS, PRICED, wrmsse_levels=[("store_id",)])
 
 
 def test_it_reads_what_run_backtest_returns() -> None:
