@@ -7,7 +7,7 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 - **Phase:** 1 (web app: Today and Schedule)
 - **Milestone:** M4, the Schedule page. Done. M5 (Today data and the recommendation engine) is next and not started.
 - **ML track:** ML-0 in progress. Done: the `ml/` project, the M5 Walmart data loaded and charted, the backtest harness, the scores, and ten baselines run on one store and one department, with the first leaderboard in `ml/results/leaderboard.csv`. Waiting for Shaurya's go-ahead at checkpoint 2. Next: the LightGBM model with its no-peeking test, then ranges, the stockout simulator and the scale-up to all of M5.
-- **Simulator track (new, Dec 27):** S1 done on the branch `shaurya/simulation`, in the folder `../jambo-shaurya-sim`. It is the runtime half of the store simulator the founders are building together (`ml/docs/parallel-build-guide.md`): one store, two sizes, requests written by hand, a checkout, and separate observed and hidden outputs. The guide's four acceptance tests pass. Not pushed and not merged. Next: join it with Ishnoor's store generator, then S2 (make the requests from a store's profile).
+- **Simulator track (new, Dec 27):** S1 done on the branch `shaurya/simulation`, in the folder `../jambo-shaurya-sim`. It is the runtime half of the store simulator the founders are building together (`ml/docs/parallel-build-guide.md`): one store, two sizes, requests written by hand, a checkout, and separate observed and hidden outputs. The guide's four acceptance tests pass. Pushed to GitHub on Dec 27, together with `main`. Not merged. A trial merge with `ishnoor/simulation` on this Mac is clean and every test passes, but the lint and format checks fail on Ishnoor's files (see the Log). Next: Ishnoor brings `main` into his branch and formats his files, then S2 (make the requests from his store profiles).
 
 ## Done
 
@@ -36,9 +36,9 @@ Claude Code updates this file at the end of every session. Keep it short: newest
   3. **Say whether the audit's code may start in `ml/` in Python** (Claude's proposal), with the same rules written again in `src/lib/domain/` in Phase 3.
   4. **Tell the ML session what comes next:** ML-1 (the audit) before ML-0's steps 6 to 9, if January matters more than the LightGBM result.
   5. **Ask a lawyer to confirm** which forecasting methods count as "predictions only" for data from each POS (the table under "Store data" in `docs/06-ml-plan.md`).
-- **The simulator (S1 is done) needs four things from you.**
-  1. **Push `main` to GitHub.** It is 21 commits ahead, and the simulator branch is built on them (the `uv` project begins at `9c6728b`). Until they are on GitHub, Ishnoor cannot use the branch, and the guide's merge commands start from `origin/shaurya/simulation`, which does not exist yet. Then push `shaurya/simulation`. Claude has pushed nothing.
-  2. **Send Ishnoor the S1 commit and the four test results** (the Log entry below has them), and agree the variant ids and the units with him before his catalog is connected. The tests use ids like `boot-black-8`: one style, colour and size.
+- **The simulator (S1 is done) needs three things from you.**
+  1. **Done Dec 27:** `main` and `shaurya/simulation` are on GitHub.
+  2. **Send Ishnoor the handoff** (the S1 commit, the four test results, and what his branch needs before it can merge: the Log entry below has them). His catalog already names a variant as store, style, colour and size, for example `store-0/style-0/black/8`, and the runtime takes any text as a variant id, so the ids fit as they are.
   3. **Decide what the plan says about the two older simulators.** The guide says not to revive them. `docs/06-ml-plan.md` (ML-3 and ML-4) and `.claude/rules/ml.md` still use them as test benches and grow the wide generator from the first one's engine. The guide gives you this documentation change, to be made before any training. Claude changed none of it.
   4. **`docs/DECISIONS.md` in the main folder has 22 rows that are not committed.** They are not on the simulator branch. The four rows added there were placed so that the two should merge without a conflict.
 - **Optional: install Node 26 on your Mac.** The project already uses its own Node 26 through pnpm, so nothing is blocked. Installing it only makes `npm` and `npx` work inside the folder too.
@@ -89,6 +89,18 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 ## Log
 
 _Add one entry per session: date, what changed, what was verified, what is next._
+
+### Dec 27, 2026: the simulator is on GitHub, and a trial merge with Ishnoor's half
+
+**Changed.** Pushed `main` (21 commits, `3fb76f5` to `b8bdf48`) and the new branch `shaurya/simulation`, both without force, after checking the 21 commits for secrets, datasets and large files (none). Nothing else changed in the code.
+
+**Verified.** The ML checks ran on GitHub for the first time and passed on `main`. A trial merge was made on this Mac only, in the throwaway folder `../jambo-sim-check` (branch `integration/sim-v1`, not pushed), following the guide's commands: `shaurya/simulation` plus `ishnoor/simulation` at `d557f81`, which now holds 24 modules and 12 test files, all inside his own folders. The merge has no conflicts and `uv run pytest` passes there: 389 tests, 6 skipped.
+
+**What does not pass yet in the trial merge.** `uv run ruff check` finds 2 errors and `uv run ruff format --check` would reformat 24 files. All of them are Ishnoor's: his files were laid out for lines of 88 characters and Python 3.12, and the project's settings in `ml/pyproject.toml` are 100 characters and Python 3.13. The two errors are a variable named `O` in `tests/world/test_commitments.py` and `tests/world/test_network.py`. A pull request would fail the ML checks until he brings `main` into his branch, runs `uv run ruff format` on his folders and renames the two variables. They are his files, so Claude did not change them.
+
+**How the halves meet.** His `shopper()` returns an `Intent` with `first` and `alternatives`, which is the runtime's `Request` under other names, so S2 needs one small adapter and no change on his side. His `business()` profile already ran through the runtime unchanged.
+
+**Next.** Send Ishnoor the handoff. Then S2.
 
 ### Dec 27, 2026: the simulator's first step, S1 (its own branch and folder)
 
