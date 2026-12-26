@@ -10,7 +10,7 @@
  */
 import type { CurrentStore } from "@/lib/auth/current-store";
 import { canManageSchedule, type StoreRole } from "@/lib/domain/roles";
-import type { HourlyRates } from "@/lib/domain/schedule-types";
+import type { HourlyRates, PlannedShift } from "@/lib/domain/schedule-types";
 import type { WeekViewInput } from "@/lib/domain/schedule-view";
 import type { Tables } from "@/lib/supabase/database.types";
 
@@ -86,6 +86,32 @@ export function mapScheduleRows(
       minRestHours: store.minRestHours,
       laborTargetPct: store.laborTargetPct,
     },
+    ...mapCheckRows(rows),
+    rates: ratesFor(role, rows.pay),
+    forecastHours: rows.forecast.map((row) => ({
+      hourStart: new Date(row.hour_start),
+      expectedTransactions: row.expected_transactions,
+      expectedSalesCents: row.expected_sales_cents,
+      baselineTransactions: row.baseline_transactions,
+    })),
+    posting: rows.posting && {
+      publishedAt: new Date(rows.posting.published_at),
+      removedSincePublished: rows.posting.removed_since_published,
+    },
+  };
+}
+
+/**
+ * The rows the shift checks need. The page has them for the whole team, and a
+ * Server Action only for the person whose shift is being saved.
+ */
+export function mapCheckRows(
+  rows: Pick<
+    ScheduleRows,
+    "storeHours" | "employees" | "shifts" | "availability" | "timeOff"
+  >,
+) {
+  return {
     openingHours: rows.storeHours.map((row) => ({
       weekday: row.weekday,
       opensAt: row.opens_at,
@@ -100,19 +126,7 @@ export function mapScheduleRows(
       color: row.color,
       isActive: row.is_active,
     })),
-    rates: ratesFor(role, rows.pay),
-    shifts: rows.shifts.map((row) => ({
-      id: row.id,
-      employeeId: row.employee_id,
-      startsAt: new Date(row.starts_at),
-      endsAt: new Date(row.ends_at),
-      breakMinutes: row.break_minutes,
-      note: row.note,
-      status: row.status,
-      source: row.source,
-      publishedAt:
-        row.published_at === null ? null : new Date(row.published_at),
-    })),
+    shifts: rows.shifts.map(mapShiftRow),
     availability: rows.availability.map((row) => ({
       employeeId: row.employee_id,
       weekday: row.weekday,
@@ -124,16 +138,20 @@ export function mapScheduleRows(
       startsOn: row.starts_on,
       endsOn: row.ends_on,
     })),
-    forecastHours: rows.forecast.map((row) => ({
-      hourStart: new Date(row.hour_start),
-      expectedTransactions: row.expected_transactions,
-      expectedSalesCents: row.expected_sales_cents,
-      baselineTransactions: row.baseline_transactions,
-    })),
-    posting: rows.posting && {
-      publishedAt: new Date(rows.posting.published_at),
-      removedSincePublished: rows.posting.removed_since_published,
-    },
+  };
+}
+
+export function mapShiftRow(row: ScheduleRows["shifts"][number]): PlannedShift {
+  return {
+    id: row.id,
+    employeeId: row.employee_id,
+    startsAt: new Date(row.starts_at),
+    endsAt: new Date(row.ends_at),
+    breakMinutes: row.break_minutes,
+    note: row.note,
+    status: row.status,
+    source: row.source,
+    publishedAt: row.published_at === null ? null : new Date(row.published_at),
   };
 }
 

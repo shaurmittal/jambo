@@ -3,6 +3,7 @@ import {
   formatDayLong,
   formatDayMedium,
   formatDayShort,
+  formatDuration,
   formatHourLabel,
   formatHours,
   formatHourSpan,
@@ -277,6 +278,22 @@ describe("formatHours", () => {
       expect(() => formatHours(minutes)).toThrow(/Not a whole number/);
     },
   );
+});
+
+describe("formatDuration", () => {
+  test.each([
+    [0, "0 min"],
+    [15, "15 min"],
+    [60, "1 h"],
+    [75, "1 h 15 min"],
+    [240, "4 h"],
+  ])("%d minutes is %s", (minutes, expected) => {
+    expect(formatDuration(minutes)).toBe(expected);
+  });
+
+  test.each([7.5, -15, Number.NaN])("refuses %d", (minutes) => {
+    expect(() => formatDuration(minutes)).toThrow(/Not a length of time/);
+  });
 });
 
 describe("the time zone of the machine", () => {

@@ -222,3 +222,18 @@ export function formatHours(minutes: number): string {
   }
   return hoursNumber.format(minutes / 60);
 }
+
+/**
+ * A short length of time the way people say it, for breaks: "45 min", "1 h",
+ * "1 h 15 min". Paid time uses `formatHours`, because payroll counts in
+ * decimal hours.
+ */
+export function formatDuration(minutes: number): string {
+  if (!Number.isInteger(minutes) || minutes < 0) {
+    throw new Error(`Not a length of time in minutes: ${minutes}`);
+  }
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest} min`;
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}

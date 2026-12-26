@@ -2,6 +2,7 @@ import { TriangleAlertIcon } from "lucide-react";
 import { BearMark } from "@/components/bear-mark";
 import { InfoPopover } from "@/components/ui/info-popover";
 import type {
+  PlannedShift,
   StoreScheduleSettings,
   TeamMember,
 } from "@/lib/domain/schedule-types";
@@ -19,6 +20,8 @@ type ShiftBlockProps = {
   settings: StoreScheduleSettings;
   /** Whether to point out what is wrong, for people who can put it right. */
   showProblems: boolean;
+  /** Opens the shift for editing. Left out for people who may not. */
+  onEdit?: (shift: PlannedShift, day: string) => void;
 };
 
 /**
@@ -30,9 +33,9 @@ type ShiftBlockProps = {
  *   Solid has.
  * - A triangle: something to look at. The sentences open from it.
  *
- * So no two kinds differ by color alone. The block is a plain box with the
- * triangle beside the text, not around it, so that the text can become a button
- * for editing later: a button cannot hold another button.
+ * So no two kinds differ by color alone. For somebody who may edit it, the
+ * whole block is a button. That button lies over the block and does not hold
+ * the triangle, which sits on top of it: a button cannot hold another button.
  */
 export function ShiftBlock({
   view,
@@ -40,6 +43,7 @@ export function ShiftBlock({
   day,
   settings,
   showProblems,
+  onEdit,
 }: ShiftBlockProps) {
   const { shift, paidMinutes } = view;
   const { timeZone } = settings;
@@ -49,22 +53,34 @@ export function ShiftBlock({
   const problems = showProblems ? shiftProblems(view, person, settings) : null;
   const hasErrors = problems !== null && problems.errors.length > 0;
   const hasWarnings = problems !== null && problems.warnings.length > 0;
+  const description = describeShift(view, person, day, timeZone);
 
   return (
     <div
       data-slot="shift-block"
       className={cn(
-        "flex flex-col gap-1 rounded-control border px-1.5 py-1.5 text-ink tabular-nums",
+        "relative flex flex-col gap-1 rounded-control border px-1.5 py-1.5 text-ink tabular-nums",
         isOpen ? "bg-surface" : isFromJambo ? "bg-mustard" : "bg-lilac",
         isOpen || isDraft
           ? "border-dashed border-ink-muted"
           : isFromJambo
             ? "border-mustard-ink/35"
             : "border-lilac-ink/35",
+        onEdit && "transition-colors duration-150 ease-out hover:border-ink",
       )}
     >
+      {onEdit && (
+        <button
+          type="button"
+          data-shift-id={shift.id}
+          onClick={() => onEdit(shift, day)}
+          className="absolute -inset-px rounded-control"
+        >
+          <span className="sr-only">Edit shift: {description}</span>
+        </button>
+      )}
       <div>
-        <p className="sr-only">{describeShift(view, person, day, timeZone)}</p>
+        {!onEdit && <p className="sr-only">{description}</p>}
         <div aria-hidden>
           {isOpen && <p className="text-caption font-semibold">Open</p>}
           <p className="text-chip">
@@ -104,7 +120,7 @@ function WarningButton({ problems }: { problems: string[] }) {
         <button
           type="button"
           aria-label={`${title}: ${problems.join(" ")}`}
-          className="-mr-1 -mb-1 flex size-6 shrink-0 items-center justify-center rounded-full bg-mustard-tint text-mustard-ink"
+          className="relative -mr-1 -mb-1 flex size-6 shrink-0 items-center justify-center rounded-full bg-mustard-tint text-mustard-ink"
         />
       }
     >
@@ -123,7 +139,7 @@ function ErrorButton({ problems }: { problems: string[] }) {
         <button
           type="button"
           aria-label={`Reassign or delete: ${problems.join(" ")}`}
-          className="flex min-h-6 items-center gap-1 rounded-md bg-danger-tint px-1.5 py-0.5 text-left text-caption font-medium text-danger-ink"
+          className="relative flex min-h-6 items-center gap-1 rounded-md bg-danger-tint px-1.5 py-0.5 text-left text-caption font-medium text-danger-ink"
         />
       }
     >

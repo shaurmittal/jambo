@@ -22,7 +22,10 @@ export function ScheduleSkeleton() {
         <Bar className="h-10 w-85 max-w-full" />
       </ScheduleHeader>
 
-      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-12 xl:grid-cols-[0.95fr_1.5fr_1.6fr_0.9fr_0.85fr]">
+      {/* On a phone the days come first and the cards last, as on the page. */}
+      <Bar className="h-23 bg-surface md:hidden" />
+
+      <div className="grid grid-cols-2 gap-3 max-md:order-last md:gap-4 lg:grid-cols-12 xl:grid-cols-[0.95fr_1.5fr_1.6fr_0.9fr_0.85fr]">
         {fiveCards.map((span, index) => (
           <Card
             key={index}

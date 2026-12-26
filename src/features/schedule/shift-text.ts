@@ -8,6 +8,7 @@ import type {
   TeamMember,
 } from "@/lib/domain/schedule-types";
 import type { ShiftView } from "@/lib/domain/schedule-view";
+import type { ShiftCheckResult } from "@/lib/domain/shift-checks";
 import {
   firstName,
   shiftErrorMessage,
@@ -40,7 +41,7 @@ export type ShiftProblems = { errors: string[]; warnings: string[] };
 
 /** What is wrong with the shift, as sentences and never as codes. */
 export function shiftProblems(
-  { errors, warnings }: ShiftView,
+  { errors, warnings }: ShiftCheckResult,
   person: TeamMember | null,
   settings: Pick<StoreScheduleSettings, "overtimeWeeklyHours" | "minRestHours">,
 ): ShiftProblems {

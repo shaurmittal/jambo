@@ -16,6 +16,9 @@ export function DayHeading({
       className={cn(
         "px-1.5 py-3 text-left font-medium whitespace-nowrap tabular-nums",
         (isToday || isClosed) && "bg-surface-inset",
+        // Where the grid starts out when it has to scroll sideways. See
+        // `useScrollToToday`, which does the same for older browsers.
+        isToday && "scroll-mr-6 [scroll-initial-target:nearest]",
       )}
     >
       <span className="sr-only">
@@ -42,26 +45,34 @@ export function DayHeading({
 export function DayCell({
   view,
   isPlain = false,
+  addTarget,
   className,
   children,
 }: {
   view: DayView;
   /** For cells with text in them: no stripes, even when the store is closed. */
   isPlain?: boolean;
+  /** The button that fills the cell, behind its shifts. */
+  addTarget?: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <td
       className={cn(
-        "px-1.5 py-1.5 align-top",
+        "relative px-1.5 py-1.5 align-top",
         view.isClosed && !isPlain
           ? "bg-hatch"
           : (view.isToday || view.isClosed) && "bg-surface-inset",
         className,
       )}
     >
-      <div className="flex flex-col gap-1.5">{children}</div>
+      {addTarget}
+      {/* This box lies over the button, so it lets clicks through. The shifts
+          in it take their own. */}
+      <div className="pointer-events-none relative flex flex-col gap-1.5 *:pointer-events-auto">
+        {children}
+      </div>
     </td>
   );
 }

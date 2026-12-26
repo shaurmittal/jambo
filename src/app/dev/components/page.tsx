@@ -8,6 +8,7 @@ import {
   CardSection,
   ChipSection,
   InputSection,
+  SelectSection,
 } from "./sections";
 import {
   DialogDemo,
@@ -41,6 +42,7 @@ export default function ComponentsPage() {
 
       <ButtonSection />
       <InputSection />
+      <SelectSection />
       <ChipSection />
 
       <Section title="Category tag">

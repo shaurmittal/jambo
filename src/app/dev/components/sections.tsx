@@ -19,6 +19,8 @@ import { CategoryTag } from "@/components/ui/category-tag";
 import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { Row, Section } from "./section";
 
 const buttonVariants = ["primary", "secondary", "ghost"] as const;
@@ -184,6 +186,49 @@ export function InputSection() {
             defaultValue="America/Toronto"
             disabled
           />
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+export function SelectSection() {
+  return (
+    <Section title="Select and textarea">
+      <div className="grid items-start gap-4 rounded-card border bg-surface p-5 md:grid-cols-3">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="demo-select">Start</Label>
+          <Select id="demo-select" defaultValue="10">
+            <option value="10">10 AM</option>
+            <option value="11">11 AM</option>
+          </Select>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="demo-select-invalid">Employee, with an error</Label>
+          <Select
+            id="demo-select-invalid"
+            defaultValue=""
+            aria-invalid
+            aria-describedby="demo-select-error"
+          >
+            <option value="" disabled>
+              Choose a person
+            </option>
+            <option value="sam">Sam Carter</option>
+          </Select>
+          <p id="demo-select-error" className="text-small text-danger">
+            Choose who works it, or Open shift.
+          </p>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="demo-select-disabled">Day, disabled</Label>
+          <Select id="demo-select-disabled" disabled>
+            <option>Saturday, December 26</option>
+          </Select>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="demo-textarea">Note</Label>
+          <Textarea id="demo-textarea" placeholder="Bring the keys" rows={2} />
         </div>
       </div>
     </Section>

@@ -1,3 +1,6 @@
+"use client";
+
+import { useRef } from "react";
 import { Card } from "@/components/ui/card";
 import type { TeamMember } from "@/lib/domain/schedule-types";
 import type {
@@ -8,18 +11,24 @@ import type {
 import { formatMoney } from "@/lib/money/format";
 import { formatHours, formatWeekRangeLong } from "@/lib/time/format";
 import { cn } from "@/lib/utils";
+import { AddShiftTarget } from "./add-shift-target";
 import { DayCell, DayHeading } from "./day-cells";
 import { DayForecast } from "./day-forecast";
 import { EmployeeHeading } from "./employee-heading";
 import { ShiftBlock } from "./shift-block";
+import type { ShiftEditing } from "./shift-editing";
 import { TimeOffBlock } from "./time-off-block";
+import { useScrollToToday } from "./use-scroll-to-today";
 
 export type ScheduleGridProps = {
   view: WeekView;
   weekStart: string;
   settings: WeekViewInput["settings"];
   currency: string;
+  /** Whether to point out problems. */
   canManage: boolean;
+  /** `null` for people who may only look. */
+  editing: ShiftEditing | null;
 };
 
 // The first column stays put while the days scroll sideways under it, so it
@@ -37,9 +46,12 @@ export function ScheduleGrid({
   settings,
   currency,
   canManage,
+  editing,
 }: ScheduleGridProps) {
   const { days, openShifts, rows } = view;
   const { timeZone } = settings;
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  useScrollToToday(scrollerRef);
 
   const blocks = (
     shifts: ShiftView[],
@@ -54,8 +66,23 @@ export function ScheduleGrid({
         day={day}
         settings={settings}
         showProblems={canManage}
+        onEdit={editing?.onEdit}
       />
     ));
+
+  const addTarget = (
+    shifts: ShiftView[],
+    person: TeamMember | null,
+    day: string,
+  ) =>
+    editing && (
+      <AddShiftTarget
+        day={day}
+        person={person}
+        isCellEmpty={shifts.length === 0}
+        onAdd={editing.onAdd}
+      />
+    );
 
   return (
     <Card className="gap-0 py-0">
@@ -63,6 +90,7 @@ export function ScheduleGrid({
           does not. A tab stop lets the arrow keys scroll it. "relative" keeps
           the hidden texts inside, or they would widen the page. */}
       <div
+        ref={scrollerRef}
         role="region"
         aria-label="Week schedule"
         tabIndex={0}
@@ -108,7 +136,11 @@ export function ScheduleGrid({
                 Open shifts
               </th>
               {openShifts.map(({ day, shifts }, index) => (
-                <DayCell key={day} view={days[index]}>
+                <DayCell
+                  key={day}
+                  view={days[index]}
+                  addTarget={addTarget(shifts, null, day)}
+                >
                   {blocks(shifts, null, day)}
                 </DayCell>
               ))}
@@ -119,7 +151,16 @@ export function ScheduleGrid({
                   <EmployeeHeading row={row} />
                 </th>
                 {row.cells.map(({ day, shifts, isTimeOff }, index) => (
-                  <DayCell key={day} view={days[index]}>
+                  <DayCell
+                    key={day}
+                    view={days[index]}
+                    // Nobody new is planned on a day off or after they left.
+                    addTarget={
+                      !isTimeOff &&
+                      !row.isDeactivated &&
+                      addTarget(shifts, row.employee, day)
+                    }
+                  >
                     {isTimeOff && <TimeOffBlock />}
                     {blocks(shifts, row.employee, day)}
                   </DayCell>

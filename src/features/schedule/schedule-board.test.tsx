@@ -6,11 +6,18 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { demoEmployees } from "@/lib/demo/schedule";
 import type { WeekViewInput } from "@/lib/domain/schedule-view";
 import { demoWeekInput, draftShift } from "@/lib/domain/test-support/demo-week";
 import { ScheduleBoard } from "./schedule-board";
+
+// The actions run on the server. shift-dialog.test.tsx covers what they answer.
+vi.mock("./actions/shifts", () => ({
+  createShift: vi.fn(),
+  updateShift: vi.fn(),
+  deleteShift: vi.fn(),
+}));
 
 // The demo Saturday, so that "today" is a day with a shortage.
 const SATURDAY = "2026-12-26";
@@ -116,7 +123,11 @@ describe("the seeded week, as staff", () => {
 describe("states the demo week does not have", () => {
   test("a week without shifts says so and keeps its rows", () => {
     show(demoWeekInput(SATURDAY, "empty"));
-    expect(screen.getByText("There are no shifts this week yet.")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "There are no shifts this week yet. Add the first one below.",
+      ),
+    ).toBeTruthy();
     expect(screen.getAllByText("Draft")).toHaveLength(1);
     const lena = cellsOf(/Lena Novak/).map((cell) => cell.textContent);
     expect(lena).toEqual(["", "", "", "Time off", "Time off", "", ""]);

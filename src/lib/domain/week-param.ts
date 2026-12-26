@@ -55,7 +55,10 @@ export function nextWeek(weekStart: string): string {
   return addDays(weekStart, 7);
 }
 
-/** Days written as "2026-12-26" sort in date order as plain text. */
-function isAllowedDay(text: string): boolean {
+/**
+ * Whether a text is a real day within the years the page can show. Days written
+ * as "2026-12-26" sort in date order as plain text.
+ */
+export function isAllowedDay(text: string): boolean {
   return isCalendarDay(text) && FIRST_DAY <= text && text <= LAST_DAY;
 }

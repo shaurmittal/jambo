@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { nextWeek, previousWeek, resolveWeekParam } from "./week-param";
+import {
+  isAllowedDay,
+  nextWeek,
+  previousWeek,
+  resolveWeekParam,
+} from "./week-param";
 
 const SUNDAY_START = 0;
 const MONDAY_START = 1;
@@ -109,5 +114,19 @@ describe("previousWeek and nextWeek", () => {
     expect(previousWeek("2027-01-04")).toBe("2026-12-28");
     expect(nextWeek("2027-03-08")).toBe("2027-03-15");
     expect(previousWeek("2027-11-08")).toBe("2027-11-01");
+  });
+});
+
+describe("isAllowedDay", () => {
+  test.each([
+    ["2026-12-26", true],
+    ["2000-01-01", true],
+    ["2100-12-31", true],
+    ["1999-12-31", false],
+    ["2101-01-01", false],
+    ["2027-02-30", false],
+    ["tomorrow", false],
+  ])("%s: %s", (day, isAllowed) => {
+    expect(isAllowedDay(day)).toBe(isAllowed);
   });
 });

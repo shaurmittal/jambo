@@ -1,6 +1,8 @@
 "use client";
 
+import { PlusIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import type { TeamMember } from "@/lib/domain/schedule-types";
@@ -20,6 +22,7 @@ export function DayList({
   settings,
   currency,
   canManage,
+  editing,
 }: Omit<ScheduleGridProps, "weekStart">) {
   const { days, rows, openShifts } = view;
   // It opens on today, or on the first day in a week without today.
@@ -42,6 +45,7 @@ export function DayList({
         day={selectedDay}
         settings={settings}
         showProblems={canManage}
+        onEdit={editing?.onEdit}
       />
     ));
 
@@ -64,6 +68,16 @@ export function DayList({
             timeZone={settings.timeZone}
             layout="row"
           />
+          {editing && (
+            <Button
+              data-add-shift
+              variant="secondary"
+              onClick={() => editing.onAdd(selectedDay)}
+            >
+              <PlusIcon aria-hidden />
+              Add shift
+            </Button>
+          )}
         </div>
         <ul>
           {open.length > 0 && (
