@@ -17,8 +17,8 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 | S3b | Returns, stock lost without a record, deliveries booked in wrong | In progress (agent, started 03:36) |
 | S3c | Sales that reach the records late | Not started. Split off from S3b: it changes what the owner sees and when money is posted, so it gets its own step |
 | S4b | The generate command, run reports (time, memory, disk, the guide's measurements), the weekly sales table for the test harness, the data card | Done, pushed (`b320b65`) |
-| Data | 2 stores x 7 days, then 2 x 90, then 32 x 365, with the data card and distributions | First round done at 03:45 from code `b320b65` (table below). To be made again after S3b, and again when Ishnoor changes the reorder rule |
-| Baselines | The ten simple forecasting methods from ML-0, run on the generated stores through the same test harness. A trial only: results go to an ignored folder, not the official leaderboard, because the data is not fit yet | In progress (agent, started 03:50) |
+| Data | 2 stores x 7 days, then 2 x 90, then 32 x 365, with the data card and distributions | First round done at about 03:40 from code `b320b65` (table below). To be made again after S3b, and again when Ishnoor changes the reorder rule |
+| Baselines | The ten simple forecasting methods from ML-0, run on the generated stores through the same test harness. A trial only: results go to an ignored folder, not the official leaderboard, because the data is not fit yet | In progress (agent, started about 03:43) |
 | PR | A draft pull request for the founders to review | At the end of the night (decision 15) |
 
 ## The plan for the remaining steps

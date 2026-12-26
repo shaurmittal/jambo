@@ -2,7 +2,7 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
-## 27 Dec 2026, 03:50 IST: the first full-size run (32 stores, 365 days), and how to make one yourself
+## 27 Dec 2026, 03:44 IST: the first full-size run (32 stores, 365 days), and how to make one yourself
 
 `shaurya/simulation` at `b320b65` or later has a command that makes a dataset and a report of what is in it:
 
