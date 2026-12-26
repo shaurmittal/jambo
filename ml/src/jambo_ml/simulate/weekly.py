@@ -117,9 +117,16 @@ def series_id(level: Level) -> pl.Expr:
 
 
 def _store_ids(run_dir: Path) -> list[str]:
-    """Every store in the run. Every store has closing stock counts."""
-    ids = observed_table(run_dir, "snapshots").select("store_id").unique().collect()
-    return sorted(ids["store_id"])
+    """Every store in the folder: the ones with closing stock counts or with a catalog.
+
+    The counts alone would not do. An export from before the first closing time has none, and
+    then there would be no store to make an empty table for. The catalog alone would not do
+    either: a run that lacks it has to be refused, and not come out as an empty table.
+    """
+    ids = pl.concat(
+        observed_table(run_dir, table).select("store_id") for table in ("snapshots", "catalog")
+    )
+    return sorted(ids.unique().collect()["store_id"])
 
 
 def _variant_days(run_dir: Path, store_id: str, cutoff: datetime | None) -> pl.DataFrame:

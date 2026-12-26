@@ -286,6 +286,19 @@ def test_a_row_that_was_available_exactly_at_the_moment_is_left_out(
     assert rows(closing, "snapshots").is_empty()
 
 
+def test_an_export_from_before_the_first_closing_time_gives_empty_sales_tables(
+    run_dir: Path, tmp_path: Path
+) -> None:
+    as_of = at(DAY_ONE, 18)
+    early = export_run(run_dir, tmp_path / "early", as_of=as_of)
+    assert not rows(early, "catalog").is_empty()
+    for level in ("variant", "style_color"):
+        table = daily_sales_table(early, level=level)
+        assert table.is_empty()
+        assert table.equals(daily_sales_table(run_dir, level=level, cutoff=as_of))
+    assert weekly_sales_table(early).equals(weekly_sales_table(run_dir, cutoff=as_of))
+
+
 @pytest.mark.parametrize(
     "as_of", [at(DAY_ONE, 19), KEYED_IN, at(DAY_THREE, 12, 30), at(DAY_THREE, 23)], ids=str
 )
