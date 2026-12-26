@@ -2,7 +2,7 @@
 
 This card is for someone deciding whether to trust a model trained on this data. It says what the data is, how it is made, what every column means, where every number comes from, and what the data cannot show.
 
-**Not fit for training yet.** Products that run out are never ordered again, so shelves stay empty far too often (see [Oddities worth knowing](#oddities-worth-knowing)). A model trained on this would learn that an empty shelf stays empty. Use the data to build and check the tools until the buying rule is changed.
+**Not fit for training yet.** Shelves are empty far too often, and the best sellers most of all: over a year about six in ten shoppers do not get their first choice (see [Oddities worth knowing](#oddities-worth-knowing)). A model trained on this would learn stores that no owner would run. Use the data to build and check the tools until the buying rule orders enough of what sells.
 
 ## What this data is, and what it is not
 
@@ -165,7 +165,7 @@ One delivery, booked in on the morning it came. An order can come in two parts.
 | `delivery_id` | The delivery | Never |
 | `order_id` | The order it belongs to | Never |
 | `variant_id` | What came | To find rows |
-| `received_units` | Units that arrived. It can be 0 when the supplier only cancels | Not on the list |
+| `received_units` | Units that were typed into the stock system for this delivery. Usually what arrived, now and then one or two off (the true number is hidden). It can be 0 when the supplier only cancels | Not on the list |
 | `cancelled_units` | Units of the order that will never come | Not on the list |
 
 #### `price_changes`
@@ -186,7 +186,7 @@ One line in the store's books.
 | Column | What it means | May a model see it? |
 |---|---|---|
 | `day` | The day it was booked | To find rows |
-| `kind` | A sale, invoice, payment, credit or refund. Credits and refunds do not happen yet | Not on the list |
+| `kind` | A sale, invoice, payment, credit or refund. A refund is posted on the evening an item comes back. Credits do not happen yet | Not on the list |
 | `reference` | The sale or the invoice it is about | Never |
 | `cents` | The amount | Not on the list |
 | `due_day` | The last day to pay. Only an invoice has one | Not on the list |
@@ -237,7 +237,7 @@ What one shopper asked for and how it ended. Every request has exactly one row.
 | `alternatives` | What else the shopper would have taken, best first | Never |
 | `fulfilled_variant` | What the shopper bought. Empty if they left with nothing | Never |
 | `sale_event_id` | The line on the till, if there was one | Never |
-| `return_after_days` | After how many days the shopper plans to bring it back. Returns are not carried out yet | Never |
+| `return_after_days` | After how many days the shopper plans to bring it back. If the run is still going on that day, they do | Never |
 
 #### `balances`
 
@@ -373,7 +373,7 @@ A delivery that was typed into the stock system wrong.
 | Visitors who ask for something | 5% to 65%, fixed per store | Assumption (world), `shopper.py` |
 | Extra pull of a discount | One of none, or 0.2 to 4 times the discount. At 2, a 25% discount makes a product 50% more wanted | Assumption (world), `shopper.py` and `choice.py` |
 | Shoppers who would take something else | One of none, or 10% to 95% per store. They accept up to three others in the same size | Assumption (world), `shopper.py` and `choice.py` |
-| Shoppers who plan to return | 0% to 40% per store, after 1 to 30 days. Not carried out yet | Assumption (world), `shopper.py` |
+| Shoppers who plan to return | 0% to 40% per store, after 1 to 30 days | Assumption (world), `shopper.py` |
 | How wanted a style and colour is | A lognormal draw (most are ordinary, a few are far more wanted), kept between 0.05 and 15 | Assumption (world), `lifecycle.py` |
 | How that changes over time | One of steady, a fad that halves every 7 to 90 days, slow growth over 7 to 90 days, or a yearly wave of 88% | Assumption (world), `lifecycle.py` |
 | Trends | Every 14 days one of eight groups of styles gets a factor from 1, 1, 1, 0.2, 5 or 12, shared by a region | Assumption (world), `lifecycle.py` |
@@ -408,6 +408,14 @@ A delivery that was typed into the stock system wrong.
 | Cancelled for good | 5% of last parts | Assumption (world), `supply.py` |
 | Trouble at a supplier | One of 0%, 8% or 25% chance per supplier and 14 days. It adds 3 to 35 days, and in 15% of cases the whole order is cancelled | Assumption (world), `network.py` |
 
+### What goes wrong
+
+| What | Range | Source |
+|---|---|---|
+| Returned items that can be sold again | 9 in 10. The others are worn or damaged, each as likely | Interim assumption (runtime), `troubles.py` |
+| Units that vanish | Each unit on the shelf has a chance per day of 0.005%, 0.01% or 0.02%, one value per store. 70% theft, 30% damage. At most one unit of a variant a day | Interim assumption (runtime), `troubles.py` |
+| Deliveries typed in wrong | 3% of deliveries that bring goods, off by 1 or 2 units either way, never below 0 | Interim assumption (runtime), `troubles.py` |
+
 ### How chance works
 
 Everything random starts from the seed. Each use of chance has its own stream of numbers, named after what it is for. The arrivals have one stream per store and day. So adding a store or a day does not change what happens anywhere else.
@@ -415,8 +423,8 @@ Everything random starts from the seed. Each use of chance has its own stream of
 ## What it cannot do yet
 
 - **One shopper asks for one unit.** There are no baskets, and nobody buys two sizes to try at home.
-- **Nobody brings anything back.** The plan to return is drawn, and nothing is done with it.
-- **Nothing gets lost.** There is no theft, damage or typing mistake, so the record always equals the shelf. In a real store it does not. A method that relies on `recorded_units` looks better here than it would in real life.
+- **Returns are simple.** A buyer who planned to return comes back once, on the planned day, with the one item, and gets back exactly what they paid. Nobody exchanges, returns late or returns to another store. A return can fall on a day the store is closed.
+- **The record drifts from the shelf in three ways only:** a unit vanishes (theft or damage), a delivery is typed in one or two units off, or a count corrects the record. The rates are placeholders, not measured in any store. A wrong delivery can be found from the observed layer alone: the supplier's bill is for what really came.
 - **Every sale is in the records at once.** Late entries are planned and not there.
 - **Stock never moves between stores**, and no store has a stockroom or a website.
 - **Holidays only change how many people come.** They never close a store. The 0.8% of closed days fall at random, and nothing in the observed layer says that a store was closed.
@@ -429,17 +437,20 @@ Everything random starts from the seed. Each use of chance has its own stream of
 
 ## Oddities worth knowing
 
-The counts here come from one run: seed 42, 8 stores, 364 days from 2026-01-05, with every effect on, made with the code at commit `d824979`. Other runs differ. `run_report.md` has the numbers of the run you are looking at.
+The counts here come from one run: seed 42, 32 stores, 365 days from 2026-01-05, with every effect on, made with the code at commit `483bb4b`. Other runs differ. `run_report.md` has the numbers of the run you are looking at.
 
-- **Shelves are empty very often.** 55% of variant-days ended with nothing on the shelf, and 68% of requests ended without a sale. Sales in this data are capped by stock far more than they follow demand. Look at `days_in_stock` in the weekly table before you score anything.
-- **Much of the range is never in stock at all.** Of the 1,343 variants on offer from day one, 578 opened with 0 units. The buying rule reorders what sold in the last 28 days and makes a first buy only for launches still to come. These variants are neither, so not one of them was ever ordered, and a quarter of all requests were for them.
-- **Why so many open with 0.** The generator sets 12% to 0 on purpose. The others get there by rounding: a depth of 2 times a size share of 0.1 is less than half a unit.
-- **What sells out and stays out is forgotten.** After 28 days without a sale the buying rule sees no demand and never orders it again.
-- **Some launches are never bought either.** In the run above 89 of 694, all in two quiet stores. We have not traced why. Too little cash is the likely reason.
+- **Shelves are empty too often.** 27% of variant-days ended with nothing on the shelf. 47% of requests ended without a sale, and 61% of shoppers did not get their first choice. Sales in this data are capped by stock far more than they follow demand. Look at `days_in_stock` in the weekly table before you score anything.
+- **The best sellers are the emptiest.** A variant asked for 40 times or more in 28 days was empty on 66% of days, and 82% of the requests for it were not met. One asked for less than once in 28 days was empty on 19% of days. The buying rule orders at the pace of the last 28 days of sales, and an empty shelf has no sales, so the more something sells out the less of it is ordered. A real store is the other way round.
+- **Until Dec 27 a sold-out item was never ordered again.** The rule now aims for at least one unit of everything the store carries, so nearly every variant gets ordered. Data made before commit `da6b000` has the old behaviour.
+- **Deliveries take about twice as long as promised.** The middle promised wait is 14 days and the middle real wait 28. About one order line in eight never delivers a unit.
+- **Many variants open with 0 units.** The generator sets 12% to 0 on purpose. Others get there by rounding: a depth of 2 times a size share of 0.1 is less than half a unit.
 - **Opening stock has nothing to do with how busy a store is.** With seed 42, a store that expects 40 visits a week opens with 866 units and one that expects 2,109 opens with 506.
+- **Stores differ about fifty times over in size.** The quietest store had 259 requests in the year and the busiest 48,311.
 - **Launch days are counted from the run's first day.** The same seed with another first day gives the same products with their launches moved along. Every run has its launches in its first 60 days, whatever the season.
-- **Every count agrees with the record**, because nothing is ever lost or typed in wrong. In the run above all 7,326 rows of the adjustments table say 0.
-- **Cash piles up in busy stores**, because nothing but stock costs money.
+- **About one sale in seven comes back** (14% of sales; the share per store runs from 0% to 40%), and nine in ten of those go back on the shelf.
+- **The record and the shelf disagree on 4% of variant-days.** On 0.7% the record says there is stock and the shelf is empty. Units lost without a record came to 0.9% of units sold, and 995 of 33,153 deliveries were typed in wrong. 2,329 of the 54,500 counts found a difference.
+- **A wrong record can last for weeks.** The owner only counts a variant after 28 days without a sale, or when the record goes below zero. While the record says 1 and the shelf is empty, nothing is reordered either.
+- **Cash piles up in busy stores**, because nothing but stock costs money. The middle store ended the year with 258 thousand in the bank and the richest with 2.1 million. The poorest came down to 440.
 - **Four suppliers serve every store.** Trouble at one hits all its stores in the same two weeks.
 - **The observed layer does not say which time zone a store is in.** Use the `day` column for the store's own date. `weekly.py` treats a day as over once its closing stock count is in.
 - **The first week of a launch is usually short.** `days_on_offer` in the weekly table says how many days it had.
