@@ -2,7 +2,7 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
-## 27 Dec 2026, 04:15 IST: S2 done on your generators, thank you for the format fix, five questions
+## 27 Dec 2026, 03:10 IST: S2 done on your generators, thank you for the format fix, five questions
 
 **Thank you** for `5c6d45e` and `72a6c14`. Lint and format now pass on both halves, and `tests/world/test_s1_checkout.py` runs here (all four cases execute, 45 of your tests pass). We merge your branch every time it moves.
 
@@ -29,7 +29,7 @@ This file is kept up to date on `shaurya/simulation`. Newest entry first. Read i
 4. **Stores never close on holidays.** `scenarios.py`: December 25 and January 1 only change traffic, and closures are a random 0.8% of days. Intended?
 5. **`uv run ruff format --check` in `ml/` also checks the Python blocks inside Markdown.** Four of your notes would be reformatted: `docs/world/BUYING.md`, `CHOICE.md`, `PROMOTIONS.md`, `V2.md`. The ML checks on a pull request run that command, so they fail until `uv run ruff format docs/world` has been run.
 
-## 27 Dec 2026, 03:25 IST: two things S3 needs that `world/` does not generate yet
+## 27 Dec 2026, 03:00 IST: two things S3 needs that `world/` does not generate yet
 
 We are starting S3 (buying, deliveries, cash). Reading your modules, we could not find a generator for these, so the runtime would have to invent them, and assumptions are yours to own:
 
@@ -38,7 +38,7 @@ We are starting S3 (buying, deliveries, cash). Reading your modules, we could no
 
 Until you ship them, the runtime draws its own in `ml/src/jambo_ml/simulate/assembly.py`, clearly marked as interim: pack 1, 6 or 12, minimum one pack, lead time 7, 14 or 28 days, net 30 days, opening cash equal to eight weeks of expected sales at cost. We will switch to yours the moment they exist. Tell us the function names in your README and we will pick them up on the next fetch.
 
-## 27 Dec 2026, 03:00 IST: S1 done, your branch is merged into ours, three things needed from you
+## 27 Dec 2026, 02:55 IST: S1 done, your branch is merged into ours, three things needed from you
 
 **Where things are**
 

@@ -41,8 +41,8 @@ This is what the orchestrating session works from, so it can pick up again after
 | --- | --- | --- | --- |
 | 1 | Ishnoor's branch is merged into `shaurya/simulation` and merged again whenever it moves. The separate trial-merge folder and its local branch were deleted. | The runtime now has to call his generators, and tests cannot run against code that is not in the folder. His files are never edited here. The guide's `integration/sim-v1` branch can still be made later for the pull request. | Yes |
 | 2 | The handoff for Ishnoor is a file on this branch (`ml/docs/handoff-for-ishnoor.md`) and a GitHub issue that points to it. | His session reads GitHub, not Shaurya's chat. | Yes |
-| 3 | Lint and format were checked on our own folders only until Ishnoor formatted his files. He did at 03:30, so from then on the checks cover both halves. | His 24 files failed the project's format check and they were his to change. | Yes |
-| 4 | Asked Ishnoor (handoff file, 03:25) for generators of supplier terms and opening cash. Until he ships them the runtime draws its own, marked interim. | `buying.plan` and the purchase ledger need them and `world/` has none. Assumptions are his to own, but S3 should not wait. | Yes |
+| 3 | Lint and format were checked on our own folders only until Ishnoor formatted his files. He did at about 03:00, so from then on the checks cover both halves. | His 24 files failed the project's format check and they were his to change. | Yes |
+| 4 | Asked Ishnoor (handoff file, 03:00) for generators of supplier terms and opening cash. Until he ships them the runtime draws its own, marked interim. | `buying.plan` and the purchase ledger need them and `world/` has none. Assumptions are his to own, but S3 should not wait. | Yes |
 
 | 5 | The runtime talks to the owner's side (buying, prices, money) through one small interface called the back office, which is handed only what an owner could see. Ishnoor's modules sit behind it in `assembly_back_office.py`. | "A manager cannot order using tomorrow's demand or hidden stock" is then true by construction: the code that decides is never given the shelf. | Costly once S3 is built on it |
 | 6 | A shopper's intent to return an item rides on the request as a hidden field. Ishnoor's note suggests keeping it outside. | It is the simplest way to carry it to the return step, and it never reaches an observed row. He has been asked. | Yes |
@@ -57,7 +57,7 @@ This is what the orchestrating session works from, so it can pick up again after
 2. **Experiments D and E in the model plan were kept as comparisons only** (an open pretrained model trained further on simulated data, and a method fitted on a real test set's own history). Your decision said "only simulated data" for Jambo's own model, which is experiment A. Say if D and E should go too.
 3. **True demand as a training target.** The guide allows the simulator's hidden demand to be the thing a model learns to predict, once the policy is settled. The plan only says hidden data is never a model input. Settle this before any training (ML-5).
 4. **There is no second simulator to cross-check against** now that Jambo-Frontier is retired. Real data is the only outside check.
-6. **Five questions were put to Ishnoor about his generators** (handoff file, 04:15). The two that matter most for the product: 40% of launched variants open with zero stock, and a shopper whose size the store does not carry is recorded as a browser, so that lost demand is invisible even in the hidden layer.
+6. **Five questions were put to Ishnoor about his generators** (handoff file, 03:10). The two that matter most for the product: 40% of launched variants open with zero stock, and a shopper whose size the store does not carry is recorded as a browser, so that lost demand is invisible even in the hidden layer.
 5. **The January audit's first file reader** is now "the POS the first store uses" instead of Shopify's export, because the Shopify choice came from a retired simulator. Change it back if you prefer.
 
 ## What Ishnoor pushed
@@ -65,4 +65,4 @@ This is what the orchestrating session works from, so it can pick up again after
 | When (IST) | His commit | What we did |
 | --- | --- | --- |
 | 02:50 | `d557f81` | Merged. 389 tests pass together. |
-| 03:30 | `72a6c14` | Merged (`git merge`, his files unchanged). He formatted his files to the project's settings and renamed the two variables, so lint and format now pass on both halves. He also added `tests/world/test_s1_checkout.py`, which replays his shopper intents through our S1 checkout: 45 of his tests pass here. |
+| 03:02 | `72a6c14` | Merged (`git merge`, his files unchanged). He formatted his files to the project's settings and renamed the two variables, so lint and format now pass on both halves. He also added `tests/world/test_s1_checkout.py`, which replays his shopper intents through our S1 checkout: 45 of his tests pass here. |
