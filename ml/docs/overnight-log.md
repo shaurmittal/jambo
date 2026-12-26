@@ -11,10 +11,11 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 | S1 | One store, two sizes, checkout, observed and hidden outputs | Done, pushed (`b7b5018`) |
 | Merge | Ishnoor's `world/` modules merged in at `d557f81` | Done (`4c2399b`) |
 | Docs | Plan, roadmap and rules aligned: simulated data only for training, the two older simulators retired | Done, pushed |
-| S2 | Arrivals and requests from Ishnoor's generators, one week end to end, replay | In progress |
-| S4a | Parquet export of both layers with schema checks | In progress |
-| S3 | Buying, deliveries, returns, stock errors and recounts, 2 stores for 90 days, stock reconciles | Not started |
-| S4b | Batches to disk one at a time, memory and time measurements, benchmark adapters | Not started |
+| S2 | Arrivals and requests from Ishnoor's generators, one week end to end, replay | Done, pushed (524 tests) |
+| S4a | Parquet export of both layers with schema checks, stores written one at a time, the catalog as an observed table | Done, pushed |
+| S3a | Buying, deliveries, prices, cash, recounts, and the check that stock adds up over 2 stores and 90 days | In progress (agent) |
+| S3b | Returns, stock lost without a record, receipts typed in wrong, sales recorded late | Not started |
+| S4b | The generate command, run reports (time, memory, disk, the guide's measurements), the weekly sales table for the test harness, the data card | In progress (agent) |
 | Data | 2 stores x 7 days, then 2 x 90, then 32 x 365, with the data card and distributions | Not started |
 | PR | A draft pull request for the founders to review | Not started |
 
@@ -43,6 +44,11 @@ This is what the orchestrating session works from, so it can pick up again after
 | 3 | Lint and format were checked on our own folders only until Ishnoor formatted his files. He did at 03:30, so from then on the checks cover both halves. | His 24 files failed the project's format check and they were his to change. | Yes |
 | 4 | Asked Ishnoor (handoff file, 03:25) for generators of supplier terms and opening cash. Until he ships them the runtime draws its own, marked interim. | `buying.plan` and the purchase ledger need them and `world/` has none. Assumptions are his to own, but S3 should not wait. | Yes |
 
+| 5 | The runtime talks to the owner's side (buying, prices, money) through one small interface called the back office, which is handed only what an owner could see. Ishnoor's modules sit behind it in `assembly_back_office.py`. | "A manager cannot order using tomorrow's demand or hidden stock" is then true by construction: the code that decides is never given the shelf. | Costly once S3 is built on it |
+| 6 | A shopper's intent to return an item rides on the request as a hidden field. Ishnoor's note suggests keeping it outside. | It is the simplest way to carry it to the return step, and it never reaches an observed row. He has been asked. | Yes |
+| 7 | The store's catalog (style, colour, size, cost, list price, launch day) is an observed table, and planned launches are visible from the first day. | A store knows its own products and what it plans to launch. Weekly sales per style and colour need it. | Yes |
+| 8 | Until Ishnoor's generators exist, supplier terms and opening cash are drawn by the runtime and marked INTERIM. Markdowns the owner's policy proposes are all accepted, and invoices are paid when due if cash allows. | S3 cannot run without them. Each is a placeholder for an assumption he should own. | Yes |
+
 ## Recommendations for the morning
 
 (Added as they come up.)
@@ -51,6 +57,7 @@ This is what the orchestrating session works from, so it can pick up again after
 2. **Experiments D and E in the model plan were kept as comparisons only** (an open pretrained model trained further on simulated data, and a method fitted on a real test set's own history). Your decision said "only simulated data" for Jambo's own model, which is experiment A. Say if D and E should go too.
 3. **True demand as a training target.** The guide allows the simulator's hidden demand to be the thing a model learns to predict, once the policy is settled. The plan only says hidden data is never a model input. Settle this before any training (ML-5).
 4. **There is no second simulator to cross-check against** now that Jambo-Frontier is retired. Real data is the only outside check.
+6. **Five questions were put to Ishnoor about his generators** (handoff file, 04:15). The two that matter most for the product: 40% of launched variants open with zero stock, and a shopper whose size the store does not carry is recorded as a browser, so that lost demand is invisible even in the hidden layer.
 5. **The January audit's first file reader** is now "the POS the first store uses" instead of Shopify's export, because the Shopify choice came from a retired simulator. Change it back if you prefer.
 
 ## What Ishnoor pushed
