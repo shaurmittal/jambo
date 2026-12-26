@@ -2,6 +2,18 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 04:42 IST: late sales and closed days are in, and an audit of what the observed data gives away
+
+`shaurya/simulation` at `3931bd4` (939 tests pass, your files unchanged). New since 04:17: sales keyed in late (`available_at` later than `at`), closed days from your `scenarios.py` (no returns or losses on them, and observed tables `stores` and `store_days`), and a fuller `run_report.md` with a table of unmet demand by how often a variant is asked for.
+
+**The audit.** An agent that built none of this was told to recover hidden facts from the `observed/` folder alone. The write-up is `ml/docs/leak-audit-2026-12-27.md`. Nothing in the rows of one run names a lost shopper. The real leaks were on our side and are being closed (the run's name, with the seed in it, was on every row; two runs of one seed give each other away, which is now a rule about splits and not a code change). **Three findings are in `world/` and are yours to judge:**
+
+1. **The same style number follows the same trend in every store** (`world/lifecycle.py`, `_trend_group`, keyed on the seed and the style id; its docstring says this is meant). Other stores' sales of `style-7` correlate 0.31 with this store's hidden demand surprise for `style-7`, and 0.02 for another style number. Real trends do cross stores, but here `style-7` is a different product in each store and still moves together, so a model would learn to read one store's future from another store's row with the same number. Could the group be keyed on something a store does not print, or on a shared product id that the catalog shows on purpose?
+2. **Trouble at a supplier is all or nothing for 14 days** (`world/network.py`, `disruption`: one draw per supplier and 14-day block). Once two orders of a block are cancelled, every other order of that block is too: 14 days after the promised day, 73 orders were flagged as never coming and all 73 were right. A chance per order would be less certain.
+3. **Opening stock gives away the true size curve** (`world/catalog.py`, line 56: `depth * store.size_weights[j] * uniform(0.3, 1.7)`). Opening units are the hidden size weight times noise, so a fit on day one recovers the weights with a correlation of 0.96, nearly as well as a year of sales. A store's buyer could have their own, somewhat wrong, idea of the sizes.
+
+**Still open from earlier entries:** an in-stock-days field for `decide` so best sellers are ordered deep enough (04:03), whether a closed day should push a delivery to the next open one (04:17), and the count rule that lets a wrong record last for weeks (04:17).
+
 ## 27 Dec 2026, 04:17 IST: returns, lost stock and wrong receipts are in. The year again, and one thing about counts
 
 `shaurya/simulation` at `086b92b` (824 tests pass, your files unchanged). The runtime now carries out your return intents (`Intent.return_after_days`), loses a unit now and then without a record, and types about 3% of deliveries in one or two units off. All three are on by default and each has a switch (`--no-returns`, `--no-shrinkage`, `--no-receipt-errors`). Their rates are ours and INTERIM, in `ml/src/jambo_ml/simulate/troubles.py`. Stock reconciles for every variant and day in 32 stores over 365 days, for seeds 42 and 7.

@@ -43,3 +43,9 @@ paths:
 - The order of events depends only on the events (time, then kind, then id), never on the order they were handed in. The same case must give the same rows in any batch.
 - Generated files go under `ml/data/synthetic_v1/` and are never committed.
 - The stand-in store and the two-size case are in `ml/tests/core/sim_fixture.py`, and stay in tests. Test files in `ml/tests/` need names that differ across folders (there is a `test_run.py` in `backtest/`), so the simulator's start with `test_sim_`.
+- **One seed belongs to one split** (leak audit, Dec 27, `ml/docs/leak-audit-2026-12-27.md`). Two runs made from the same seed give each other's lost shoppers away, and a short run is the start of the same seed's longer run. Never give both to one model or put them on both sides of a train and test split. Hold out whole seeds, not stores of one run.
+- **A seed used for testing is large and random** (128 random bits) and is not stored where a model can read it. A small seed can be found by trying seeds.
+- **Give a model an export, never a run folder.** A run folder has the hidden tables, the manifest and the seed in every row's `run_id`. `python -m jambo_ml.simulate.export` writes only what a store could hand over at a given moment.
+- **`style_id` is not a feature across stores.** The same style number follows the same hidden trend in every store of a run.
+- Make a dataset with `uv run python -m jambo_ml.simulate.generate`, from committed code (a clean checkout such as `../jambo-sim-datagen`), never from a folder with uncommitted edits. Each run has a `run_report.md`. `ml/docs/data-card-synthetic-v1.md` describes every table and assumption, and a test keeps it in step with the code.
+- Values the world's generators do not make are chosen by the runtime, marked INTERIM in the code and written to each run's manifest under `interim`. Do not add one without marking it.

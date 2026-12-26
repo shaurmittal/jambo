@@ -15,10 +15,12 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 | S4a | Parquet export of both layers with schema checks, stores written one at a time, the catalog as an observed table | Done, pushed |
 | S3a | Buying, deliveries, prices, cash, recounts, and the check that stock adds up over 2 stores and 90 days | Done, pushed (`7a9ef1d`, then `d824979`; 721 tests). 2 stores x 90 days reconcile for every variant and day |
 | S3b | Returns, stock lost without a record, deliveries booked in wrong | Done, pushed (`483bb4b`, 824 tests). 0 mismatches in 32 stores x 365 days for two seeds |
-| S3c | Sales that reach the records late, and closed days (no returns or losses on a closed day, and two new observed tables: the stores and their opening days) | In progress (agent, started 04:08) |
+| S3c | Sales that reach the records late, and closed days (no returns or losses on a closed day, and two new observed tables: the stores and their opening days) | Done, pushed (`eb409d9`, 939 tests). One fix in progress since 04:38: the leak audit found that a late sale took its row number before it became visible |
 | S4b | The generate command, run reports (time, memory, disk, the guide's measurements), the weekly sales table for the test harness, the data card | Done, pushed (`b320b65`) |
-| Data | 2 stores x 7 days, then 2 x 90, then 32 x 365, with the data card and distributions | Made three times so far: at `b320b65`, at `bab69a7` (Ishnoor's reorder fix) and at `483bb4b` (returns, losses, wrong receipts). Tables below. To be made again after S3c |
-| Report | More measurements in every run report: returns, counts, buying and delivery waits, stock errors, requests that failed on stock the record had and the shelf did not, and unmet demand by how often an item is asked for | In progress (agent, started 04:17) |
+| Data | 2 stores x 7 days, then 2 x 90, then 32 x 365, with the data card and distributions | Made four times so far: at `b320b65`, at `bab69a7` (Ishnoor's reorder fix), at `483bb4b` (returns, losses, wrong receipts) and at `a5a2144` (late sales, closed days, the fuller report). Tables below. To be made once more after the late-sale fix |
+| Report | More measurements in every run report: returns, counts, buying and delivery waits, stock errors, requests that failed on stock the record had and the shelf did not, and unmet demand by how often an item is asked for | Done, pushed (`a5a2144`) |
+| Leak audit | An outside agent attacked the observed data to find hidden facts through side doors | Done at 04:37. Three real leaks, all being closed. Written up in `ml/docs/leak-audit-2026-12-27.md` |
+| Export | The observed tables as of a moment, with nothing hidden and no run name, so a model is never pointed at a run folder | In progress (agent, started 04:30) |
 | Baselines | The ten simple forecasting methods from ML-0, run on the generated stores through the same test harness. A trial only: results go to an ignored folder, not the official leaderboard, because the data is not fit yet | Done, pushed (`8e6a619`). Trial numbers below |
 | PR | A draft pull request for the founders to review | At the end of the night (decision 15) |
 
@@ -82,6 +84,18 @@ All from seed 42, first day 2026-01-05, code `b320b65`, in `ml/data/synthetic_v1
 
 Unmet demand fell a little more (66% to 61%) because returned items go back on the shelf. The baselines were run again on this data (trial folder only): the best method scores a WRMSSE of 0.95 where it scored 0.84 before, so the newer data is harder to forecast, not easier. Sales now stop and start with the stock.
 
+**With late sales and closed days** (code `a5a2144`, made at 04:36, in `ml/data/synthetic_v1/rev-a5a2144/`, 13 runs: the 7-day and 90-day runs made twice and identical, ten 90-day runs with one effect off each, and the 32-store year). The year: 98 seconds, 974 MB at the peak, 83.5 MB on disk, 7.3 million rows. 236,735 units sold, 47.1% left with nothing, 61.2% first choice unmet, 1,708 sales keyed in late. Every run report now has the table that matters most:
+
+| How often a variant is asked for, per 28 days | Variants | Requests | First choice not met | Days with an empty shelf |
+| --- | ---: | ---: | ---: | ---: |
+| under 1 | 4,278 | 14,945 | 21% | 21% |
+| 1 to 4 | 2,178 | 59,610 | 33% | 24% |
+| 4 to 12 | 1,206 | 106,928 | 50% | 37% |
+| 12 to 40 | 547 | 146,244 | 68% | 53% |
+| 40 and up | 131 | 119,896 | 82% | 73% |
+
+The baselines on this run (trial folder): the best scores a WRMSSE of about 0.96, the same as on the run before.
+
 Better, and still not a believable store: two in three shoppers miss their first choice. The reason has changed. Almost every item is ordered now, but **the best sellers are the emptiest shelves**: an item asked for 40 times a month is empty 80% of the time, and one asked for less than once a month only 19%. The owner's rule orders from recent sales, and an empty shelf has no sales, so the more something sells out the less of it is ordered. Deliveries also take twice as long as promised (28 days against 14), and busy stores sit on more than a million in unspent cash. All three went to Ishnoor with the numbers (handoff file, 04:03).
 
 - **Repeatable.** The 7-day and 90-day runs were each made a second time in a fresh Python process and came out identical.
@@ -135,6 +149,9 @@ Run at about 03:55 on the first 32-store, 365-day dataset (made before Ishnoor's
 | 16 | Every rate behind returns, losses and wrong receipts is a placeholder chosen by the runtime (`troubles.py`): 9 in 10 returns can be sold again; a unit on the shelf has a daily chance of 0.005%, 0.01% or 0.02% of vanishing, per store; 3% of deliveries are typed in one or two units off. | Ishnoor's generators say who plans to return and when, and leave the rest to the runtime. The loss rate was set so that the middle store loses about 1% of the units it sells. None is measured in a real store. | Yes, constants in one file |
 | 17 | The owner's "units sold in the last 28 days" does not subtract returns. | A returned item that goes back on the shelf is already in the stock record the owner orders against, so subtracting it would count it twice. | Yes |
 | 18 | A wrongly booked delivery can be worked out from the observed layer (the supplier's bill is for what really came). That is left as it is. | A real owner can do the same by checking the bill against the receipt. It only means no model should be told these errors are invisible. | Yes |
+| 19 | A sale keyed in late keeps the time it was made and gets a later "available" time. The stock record goes down when it is entered, and the owner sees it and posts its money only then. | That is how a real export looks after a bad day, and it is the first thing that makes "what did the store know at this moment" a real question. | Costly: other tables follow from it |
+| 20 | On a closed day there are no returns (the buyer comes the next open day) and no losses. Deliveries still arrive. | Ishnoor's ledger settles a delivery on the day it is due and refuses any other day, so moving deliveries has to be done with him. He has been asked. | Yes |
+| 21 | An outside audit of the observed data was run, and its rules are now in the ML rules file: one seed belongs to one split, test seeds are large and random, a model gets an export and never a run folder, and the style number is not a feature across stores. | Two runs of one seed name each other's lost shoppers, and the run's name (with the seed in it) was on every observed row. | Yes |
 | 11 | The rule that leaves sold-out items sold out for good (recommendation 7) was **not** worked around. Data generated before Ishnoor changes it is for testing the pipeline and is labelled not fit for training. | The reorder rule is his to choose, and the guide says not to build a second business generator. | Yes |
 
 ## Recommendations for the morning
@@ -147,6 +164,8 @@ Run at about 03:55 on the first 32-store, 365-day dataset (made before Ishnoor's
 4. **There is no second simulator to cross-check against** now that Jambo-Frontier is retired. Real data is the only outside check.
 6. **Five questions were put to Ishnoor about his generators** (handoff file, 03:10). The two that matter most for the product: 40% of launched variants open with zero stock, and a shopper whose size the store does not carry is recorded as a browser, so that lost demand is invisible even in the hidden layer.
 7. **The biggest problem found so far, half fixed overnight: an item that sells out was never ordered again.** Ishnoor's session fixed the permanent part at 03:46 (see "After Ishnoor's reorder fix" above). What is left is that best sellers are still mostly empty, so the verdict below stands. The original finding: Ishnoor's reorder rule buys from the last 28 days of sales, and an empty shelf sells nothing. After 90 days about 40% of each test store's items are empty with nothing on order, and more than half of all shoppers do not get their first choice (52% and 56%, against 85% and 77% with no buying at all). No real store runs like that, and a model trained on it would learn that stockouts are permanent. He has the numbers and a request to change the rule (handoff file, 03:35). **Until it changes, the generated data is good for testing the pipeline and not for training.** It is worth raising with him first thing.
+8. **Read the leak audit** (`ml/docs/leak-audit-2026-12-27.md`, two pages). It decides how the data may be split for training and testing, which is yours and Ishnoor's to agree on. The short version: never use two runs of one seed together, and use large random seeds for anything a model is tested on.
+9. **Three habits of the generator would be learned by a model and are not true of real stores** (same audit, all three in Ishnoor's half): the same style number trends the same way in every store, a supplier's trouble cancels every order of a fortnight or none, and opening stock gives away the true size curve.
 5. **The January audit's first file reader** is now "the POS the first store uses" instead of Shopify's export, because the Shopify choice came from a retired simulator. Change it back if you prefer.
 
 ## What Ishnoor pushed
