@@ -476,10 +476,10 @@ Everything random starts from the seed. Each use of chance has its own stream of
 
 ## Oddities worth knowing
 
-The counts here come from one run: seed 42, 32 stores, 365 days from 2026-01-05, with every effect on, made with the code at commit `483bb4b`. Other runs differ. `run_report.md` has the numbers of the run you are looking at.
+The counts here come from one run: seed 42, 32 stores, 365 days from 2026-01-05, with every effect on, made with the code at commit `a5a2144`. Other runs differ. `run_report.md` has all of these numbers for the run you are looking at.
 
 - **Shelves are empty too often.** 27% of variant-days ended with nothing on the shelf. 47% of requests ended without a sale, and 61% of shoppers did not get their first choice. Sales in this data are capped by stock far more than they follow demand. Look at `days_in_stock` in the weekly table before you score anything.
-- **The best sellers are the emptiest.** A variant asked for 40 times or more in 28 days was empty on 66% of days, and 82% of the requests for it were not met. One asked for less than once in 28 days was empty on 19% of days. The buying rule orders at the pace of the last 28 days of sales, and an empty shelf has no sales, so the more something sells out the less of it is ordered. A real store is the other way round.
+- **The best sellers are the emptiest.** A variant asked for 40 times or more in 28 days had an empty shelf on 73% of days, and 82% of the requests for it were not met. One asked for less than once in 28 days was empty on 21% of days. The buying rule orders at the pace of the last 28 days of sales, and an empty shelf has no sales, so the more something sells out the less of it is ordered. A real store is the other way round.
 - **Until Dec 27 a sold-out item was never ordered again.** The rule now aims for at least one unit of everything the store carries, so nearly every variant gets ordered. Data made before commit `da6b000` has the old behaviour.
 - **Deliveries take about twice as long as promised.** The middle promised wait is 14 days and the middle real wait 28. About one order line in eight never delivers a unit.
 - **Many variants open with 0 units.** The generator sets 12% to 0 on purpose. Others get there by rounding: a depth of 2 times a size share of 0.1 is less than half a unit.
@@ -487,9 +487,10 @@ The counts here come from one run: seed 42, 32 stores, 365 days from 2026-01-05,
 - **Stores differ about fifty times over in size.** The quietest store had 259 requests in the year and the busiest 48,311.
 - **Launch days are counted from the run's first day.** The same seed with another first day gives the same products with their launches moved along. Every run has its launches in its first 60 days, whatever the season.
 - **About one sale in seven comes back** (14% of sales; the share per store runs from 0% to 40%), and nine in ten of those go back on the shelf.
-- **The record and the shelf disagree on 4% of variant-days.** On 0.7% the record says there is stock and the shelf is empty. Units lost without a record came to 0.9% of units sold, and 995 of 33,153 deliveries were typed in wrong. 2,329 of the 54,500 counts found a difference.
+- **The record and the shelf disagree on 4% of variant-days.** On 0.7% the record says there is stock and the shelf is empty, and 18,664 first choices (4.2% of all requests) failed on exactly that. Units lost without a record came to 0.9% of units sold, and 3.0% of deliveries that brought goods were typed in wrong. 2,298 of the 54,453 counts found a difference.
 - **A wrong record can last for weeks.** The owner only counts a variant after 28 days without a sale, or when the record goes below zero. While the record says 1 and the shelf is empty, nothing is reordered either.
-- **Cash piles up in busy stores**, because nothing but stock costs money. The middle store ended the year with 258 thousand in the bank and the richest with 2.1 million. The poorest came down to 440.
+- **Cash piles up in busy stores**, because nothing but stock costs money. The 32 stores together went from 1.4 million in the bank to 15.7 million in the year (US and Canadian dollars added as plain numbers, only to show the size). The poorest store came down to 440.
+- **Few sales are keyed in late:** 1,708 of 236,735 in the year.
 - **Four suppliers serve every store.** Trouble at one hits all its stores in the same two weeks.
 - **`weekly.py` does not use the store's time zone yet.** The `stores` table has it. `weekly.py` treats a day as over once its closing stock count is in. Use the `day` column for the store's own date.
 - **The first week of a launch is usually short.** `days_on_offer` in the weekly table says how many days it had.
