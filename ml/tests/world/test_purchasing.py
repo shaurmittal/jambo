@@ -1,0 +1,55 @@
+from dataclasses import replace
+from datetime import date
+
+import pytest
+
+from jambo_ml.simulate.world.merchant import Snapshot, Terms, decide
+from jambo_ml.simulate.world.supply import Order, supply
+
+S = Snapshot("store-0/a", date(2026, 1, 1), 2, 1, 28, 1, 12000)
+T = Terms(1000, 6, 8, 7)
+
+
+def test_budget_and_position() -> None:
+    for snapshot, expected in [
+        (S, 12),
+        (replace(S, budget_cents=11999), 0),
+        (replace(S, on_order=12), 0),
+        (replace(S, recorded=-1), 0),
+    ]:
+        action = decide(42, snapshot, T, review_days=1, skip_probability=0)
+        assert action.order_units == expected
+        assert action.recount == (snapshot.recorded < 0)
+    assert decide(42, S, T, review_days=1, skip_probability=1).order_units == 0
+
+
+def test_stale() -> None:
+    stale = replace(S, sold_28d=0, days_since_sale=80)
+    actions = [
+        decide(i, stale, T, review_days=1, skip_probability=0) for i in range(50)
+    ]
+    assert all(a.recount and not a.order_units for a in actions)
+    assert {a.markdown_bps for a in actions} == {0, 1500, 2500, 4000}
+
+
+def test_forced_supply_disruption() -> None:
+    order = Order("po1", S.variant_id, S.as_of, 12, T)
+    early, last = supply(
+        42, order, delay_probability=1, split_probability=1, cancel_probability=1
+    )
+    assert order.promised < early.due < last.due
+    assert early.received + last.cancelled == 12 and not last.received
+    assert early.event_id != last.event_id
+    with pytest.raises(ValueError):
+        replace(order, units=8)
+    with pytest.raises(ValueError):
+        replace(order, units=6)
+
+
+def test_order_conservation() -> None:
+    for i in range(300):
+        order = Order(str(i), S.variant_id, S.as_of, 12, T)
+        events = supply(42, order)
+        assert events == supply(42, order)
+        assert sum(e.received + e.cancelled for e in events) == order.units
+        assert all(e.due >= order.promised for e in events)
