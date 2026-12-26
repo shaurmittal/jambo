@@ -14,6 +14,10 @@ export default async function globalSetup() {
     );
   }
 
+  // The seed builds its weeks around the current day. The tests ask `weeks.ts`
+  // for the same ones, also when the day changes while they run.
+  process.env.E2E_SEEDED_AT = new Date().toISOString();
+
   // The same demo store every time, whatever was clicked since the last run.
   execFileSync("pnpm", ["db:seed"], { stdio: "inherit" });
 }

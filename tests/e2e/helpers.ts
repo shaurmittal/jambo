@@ -4,6 +4,9 @@ import { messageIdsFor, signInLinkIn, waitForNewMessage } from "./mailbox";
 /** Where the demo owner's saved session goes. Gitignored: it is a real key. */
 export const OWNER_SESSION = "tests/e2e/.auth/owner.json";
 
+/** The same for the owner of the second store. */
+export const LAKESHORE_OWNER_SESSION = "tests/e2e/.auth/lakeshore-owner.json";
+
 /** Presses the development-only button and waits until Today is open. */
 export async function signInAsDemoOwner(page: Page) {
   await page.goto("/login");

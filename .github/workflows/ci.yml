@@ -34,3 +34,49 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+
+  # The tests that need a real database: the Row Level Security tests and the
+  # browser tests. Supabase runs in Docker on the runner, exactly as it does on
+  # a laptop, so nothing here touches a hosted project.
+  database:
+    name: Database and browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Starts Postgres and Auth and applies every migration. The services the
+      # tests never call are left out to save a few minutes.
+      - name: Start Supabase
+        run: pnpm exec supabase start --exclude studio,realtime,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta
+
+      # The same three settings a laptop keeps in .env.local. These keys belong
+      # to the throwaway database on this runner and are the same on every
+      # machine, so they are not secrets.
+      - name: Write .env.local
+        run: |
+          pnpm exec supabase status --output env \
+            --override-name api.url=NEXT_PUBLIC_SUPABASE_URL \
+            --override-name auth.publishable_key=NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY \
+            --override-name auth.secret_key=SUPABASE_SECRET_KEY \
+            | grep -E '^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY|SUPABASE_SECRET_KEY)=' \
+            > .env.local
+          test "$(wc -l < .env.local)" -eq 3
+
+      - run: pnpm db:seed
+      - run: pnpm test:db
+
+      - name: Install the browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      # Seeds the demo data again itself and starts the app.
+      - run: pnpm test:e2e
