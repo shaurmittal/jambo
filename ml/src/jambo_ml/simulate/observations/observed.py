@@ -60,18 +60,45 @@ class ObservedAdjustment:
 
 
 @dataclass(frozen=True)
+class CatalogRow:
+    """One product the store carries. Written once, when the store first opens in the run.
+
+    Planned launches are listed from the start: a store knows what it has on order for the
+    coming weeks. launch_day says when each one can first be sold.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime
+    available_at: datetime
+    variant_id: str
+    style_id: str
+    color: str
+    size: str
+    size_index: int
+    supplier_id: str
+    launch_day: date
+    cost_cents: int
+    list_price_cents: int
+
+
+@dataclass(frozen=True)
 class ObservedLog:
     """Every observed row of a run. Rows are only ever added: a correction is a new row."""
 
     sales: tuple[ObservedSale, ...] = ()
     snapshots: tuple[StockSnapshot, ...] = ()
     adjustments: tuple[ObservedAdjustment, ...] = ()
+    catalog: tuple[CatalogRow, ...] = ()
 
     def for_store(self, store_id: str) -> "ObservedLog":
         return ObservedLog(
             sales=tuple(row for row in self.sales if row.store_id == store_id),
             snapshots=tuple(row for row in self.snapshots if row.store_id == store_id),
             adjustments=tuple(row for row in self.adjustments if row.store_id == store_id),
+            catalog=tuple(row for row in self.catalog if row.store_id == store_id),
         )
 
     def visible_before(self, cutoff: datetime) -> "ObservedLog":
@@ -84,4 +111,5 @@ class ObservedLog:
             sales=tuple(row for row in self.sales if row.available_at < cutoff),
             snapshots=tuple(row for row in self.snapshots if row.available_at < cutoff),
             adjustments=tuple(row for row in self.adjustments if row.available_at < cutoff),
+            catalog=tuple(row for row in self.catalog if row.available_at < cutoff),
         )

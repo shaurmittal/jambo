@@ -410,3 +410,27 @@ def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
         "hourly": True,
         "stock_multiplier": 1.0,
     }
+
+
+def test_a_generated_store_carries_the_worlds_catalog_in_its_observed_layer() -> None:
+    first_day = date(2026, 3, 2)
+    scenario = world_store(42, 0, first_day, 1)
+    rows = catalog(42, business(42, 0), first_day)
+    result = run_batch(run_id="run-1", seed=42, scenarios=[scenario], code_revision="test")
+
+    seen = {row.variant_id: row for row in result.observed.catalog}
+    assert set(seen) == {row.variant_id for row in rows}
+    for row in rows:
+        mine = seen[row.variant_id]
+        assert (mine.style_id, mine.color, mine.size, mine.size_index) == (
+            row.style_id,
+            row.color,
+            row.size,
+            row.size_index,
+        )
+        assert (mine.supplier_id, mine.launch_day, mine.cost_cents, mine.list_price_cents) == (
+            row.supplier_id,
+            row.launch,
+            row.cost_cents,
+            row.price_cents,
+        )

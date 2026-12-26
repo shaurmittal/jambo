@@ -102,6 +102,25 @@ class DemandSource(Protocol):
 
 
 @dataclass(frozen=True)
+class VariantInfo:
+    """One line of a store's catalog: what a variant is, as the store itself knows it.
+
+    None of this is hidden. A store knows its own products, what they cost it and when it
+    plans to launch them.
+    """
+
+    variant_id: str
+    style_id: str
+    color: str
+    size: str  # the label on the box, for example "8" or "M"
+    size_index: int  # the size's place in the size run, smallest first. Labels do not sort.
+    supplier_id: str
+    launch_day: date  # the first local day it is offered
+    cost_cents: int  # what the store pays for one unit
+    list_price_cents: int  # the price before any discount
+
+
+@dataclass(frozen=True)
 class StoreScenario:
     """One store over some days in a row: its opening stock, its prices and what happens."""
 
@@ -121,3 +140,6 @@ class StoreScenario:
     launch_day: Mapping[str, date] = field(default_factory=dict)
     # How a generated scenario was made, for the run manifest. Empty for one made by hand.
     source: Mapping[str, object] = field(default_factory=dict)
+    # The store's catalog. When given, it has to list exactly the variants in opening_units,
+    # with the same prices and launch days, and it is written to the observed layer.
+    variants: tuple[VariantInfo, ...] = ()

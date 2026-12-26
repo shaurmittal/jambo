@@ -12,7 +12,7 @@ days before it are over, so it can later react to a price the store set the even
 
 import platform
 from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields
 from datetime import date
 
 from jambo_ml.leaderboard import current_commit
@@ -30,6 +30,7 @@ from jambo_ml.simulate.observations.hidden import (
     TrafficDay,
 )
 from jambo_ml.simulate.observations.observed import (
+    CatalogRow,
     ObservedAdjustment,
     ObservedLog,
     ObservedSale,
@@ -91,6 +92,7 @@ def run_stores(
                 sales=tuple(rows.sales),
                 snapshots=tuple(rows.snapshots),
                 adjustments=tuple(rows.adjustments),
+                catalog=tuple(rows.catalog),
             ),
             HiddenLog(
                 outcomes=tuple(rows.outcomes),
@@ -136,6 +138,7 @@ class _Rows:
     sales: list[ObservedSale] = field(default_factory=list)
     snapshots: list[StockSnapshot] = field(default_factory=list)
     adjustments: list[ObservedAdjustment] = field(default_factory=list)
+    catalog: list[CatalogRow] = field(default_factory=list)
     outcomes: list[RequestOutcome] = field(default_factory=list)
     balances: list[PhysicalBalance] = field(default_factory=list)
     causes: list[AdjustmentCause] = field(default_factory=list)
@@ -158,6 +161,7 @@ class _StoreRun:
         self.used_ids: set[str] = set()
 
     def run(self) -> None:
+        self._write_catalog()
         adjustments = [
             Scheduled(a.at, EventKind.COUNT, a.adjustment_id, a) for a in self.scenario.adjustments
         ]
@@ -167,6 +171,23 @@ class _StoreRun:
             adjustments = [event for event in adjustments if event.at > day.closes_at]
             self._process([*due, *self._events_of(day)])
         self._process(adjustments)
+
+    def _write_catalog(self) -> None:
+        """List the store's products in the observed layer, as of the first opening."""
+        opens_at = self.days[0].opens_at
+        for variant in sorted(self.scenario.variants, key=lambda variant: variant.variant_id):
+            event_id, number = self._next_observed()
+            self.rows.catalog.append(
+                CatalogRow(
+                    run_id=self.run_id,
+                    store_id=self.scenario.store.store_id,
+                    event_id=event_id,
+                    sequence=number,
+                    at=opens_at,
+                    available_at=opens_at,
+                    **asdict(variant),
+                )
+            )
 
     def _events_of(self, day: BusinessDay) -> list[Scheduled]:
         """The day's requests, its close and, with a demand source, its line of traffic."""
@@ -303,6 +324,9 @@ def _check(scenario: StoreScenario, days: Sequence[BusinessDay]) -> None:
     if unknown:
         raise ValueError(f"{store_id} has a launch day for {unknown}, which it does not offer")
 
+    if scenario.variants:
+        _check_catalog(scenario)
+
     for request in scenario.requests:
         _check_request(scenario, request, days)
 
@@ -316,6 +340,29 @@ def _check(scenario: StoreScenario, days: Sequence[BusinessDay]) -> None:
             raise ValueError(
                 f"{name} names {adjustment.variant_id}, which {store_id} does not offer"
             )
+
+
+def _check_catalog(scenario: StoreScenario) -> None:
+    """Refuse a catalog that says something else than the rest of the scenario."""
+    store_id = scenario.store.store_id
+    listed = [variant.variant_id for variant in scenario.variants]
+    if sorted(listed) != sorted(scenario.opening_units):
+        raise ValueError(
+            f"{store_id}'s catalog has to list each variant it offers exactly once. Check: "
+            f"{sorted(set(listed) ^ set(scenario.opening_units)) or 'a variant listed twice'}"
+        )
+    for variant in scenario.variants:
+        name = f"{store_id}'s catalog entry {variant.variant_id}"
+        if variant.list_price_cents != scenario.price_cents[variant.variant_id]:
+            raise ValueError(f"{name} has another price than the scenario's price list")
+        # A variant with no launch day in the scenario is offered from the first day.
+        launch = scenario.launch_day.get(variant.variant_id)
+        if variant.launch_day != launch and (
+            launch is not None or variant.launch_day > scenario.first_day
+        ):
+            raise ValueError(f"{name} has another launch day than the scenario")
+        if type(variant.cost_cents) is not int or variant.cost_cents < 0:
+            raise ValueError(f"{name} needs a cost in whole cents, 0 or more")
 
 
 def _check_request(scenario: StoreScenario, request: Request, days: Sequence[BusinessDay]) -> None:

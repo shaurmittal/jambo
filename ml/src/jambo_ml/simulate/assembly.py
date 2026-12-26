@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass
 from datetime import date
 
 from jambo_ml.simulate.core.clock import BusinessDay
-from jambo_ml.simulate.core.interfaces import DayDemand, Request, StoreScenario
+from jambo_ml.simulate.core.interfaces import DayDemand, Request, StoreScenario, VariantInfo
 from jambo_ml.simulate.core.streams import stream
 from jambo_ml.simulate.demand.arrivals import arrival_times
 from jambo_ml.simulate.world.business import Store, business
@@ -109,4 +109,18 @@ def world_store(
         launch_day={row.variant_id: row.launch for row in rows},
         demand=WorldDemand(seed, store, rows, preferences(seed, store), options),
         source={"generator": "world", "seed": seed, "index": index, "options": asdict(options)},
+        variants=tuple(
+            VariantInfo(
+                variant_id=row.variant_id,
+                style_id=row.style_id,
+                color=row.color,
+                size=row.size,
+                size_index=row.size_index,
+                supplier_id=row.supplier_id,
+                launch_day=row.launch,
+                cost_cents=row.cost_cents,
+                list_price_cents=row.price_cents,
+            )
+            for row in rows
+        ),
     )
