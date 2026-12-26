@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import type { DayView } from "@/lib/domain/schedule-view";
 import { formatDayLong, formatDayShort } from "@/lib/time/format";
 import { cn } from "@/lib/utils";
@@ -38,32 +38,43 @@ export function DayHeading({
   );
 }
 
-/**
- * One cell of the grid. Today has a soft highlight, and stripes fill the days
- * the store is closed.
- */
-export function DayCell({
-  view,
-  isPlain = false,
-  addTarget,
-  className,
-  children,
-}: {
+export type DayCellProps = {
   view: DayView;
   /** For cells with text in them: no stripes, even when the store is closed. */
   isPlain?: boolean;
   /** The button that fills the cell, behind its shifts. */
   addTarget?: ReactNode;
+  /** A shift is held over it, and would land here. */
+  isTarget?: boolean;
+  ref?: Ref<HTMLTableCellElement>;
   className?: string;
   children: ReactNode;
-}) {
+};
+
+/**
+ * One cell of the grid. Today has a soft highlight, and stripes fill the days
+ * the store is closed. The cell a shift is held over gets a strong outline.
+ */
+export function DayCell({
+  view,
+  isPlain = false,
+  addTarget,
+  isTarget = false,
+  ref,
+  className,
+  children,
+}: DayCellProps) {
   return (
     <td
+      ref={ref}
+      data-drop-target={isTarget || undefined}
       className={cn(
         "relative px-1.5 py-1.5 align-top",
-        view.isClosed && !isPlain
-          ? "bg-hatch"
-          : (view.isToday || view.isClosed) && "bg-surface-inset",
+        isTarget
+          ? "bg-lilac-tint outline-2 -outline-offset-2 outline-ink"
+          : view.isClosed && !isPlain
+            ? "bg-hatch"
+            : (view.isToday || view.isClosed) && "bg-surface-inset",
         className,
       )}
     >

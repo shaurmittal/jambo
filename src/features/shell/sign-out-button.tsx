@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { FormError } from "@/features/auth/form-error";
+import { FormError } from "@/components/ui/form-error";
 import { SIGN_OUT_FAILED, useSignOut } from "./use-sign-out";
 
 export function SignOutButton() {

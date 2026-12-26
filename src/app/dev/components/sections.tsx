@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/card";
 import { CategoryTag } from "@/components/ui/category-tag";
 import { Chip } from "@/components/ui/chip";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -187,6 +188,16 @@ export function InputSection() {
             disabled
           />
         </div>
+      </div>
+    </Section>
+  );
+}
+
+export function FormErrorSection() {
+  return (
+    <Section title="Form error">
+      <div className="rounded-card border bg-surface p-5">
+        <FormError message="Jambo couldn't save that change. Try again in a minute." />
       </div>
     </Section>
   );

@@ -3,10 +3,10 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { requestSignInLink } from "./actions";
-import { FormError } from "./form-error";
 import { LinkSentMessage } from "./link-sent-message";
 import type { SignInLinkResult } from "./types";
 

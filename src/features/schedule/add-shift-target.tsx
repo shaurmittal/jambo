@@ -2,7 +2,7 @@ import { PlusIcon } from "lucide-react";
 import type { TeamMember } from "@/lib/domain/schedule-types";
 import { formatDayLong } from "@/lib/time/format";
 import { cn } from "@/lib/utils";
-import { addTargetKey } from "./shift-editing";
+import { cellKey } from "./shift-editing";
 
 type AddShiftTargetProps = {
   day: string;
@@ -28,7 +28,10 @@ export function AddShiftTarget({
     <button
       type="button"
       aria-label={`${what}, ${formatDayLong(day)}`}
-      data-add-target={addTargetKey(day, person && person.id)}
+      data-add-target={cellKey({
+        day,
+        employeeId: person && person.id,
+      })}
       onClick={() => onAdd(day, person && person.id)}
       // The ring goes inside, or the next cell would cover part of it.
       className="group absolute inset-0 flex items-center justify-center -outline-offset-2 transition-colors duration-150 ease-out hover:bg-surface-inset"

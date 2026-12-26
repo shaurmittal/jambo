@@ -6,6 +6,7 @@ import {
   newShift,
   type ShiftDetails,
 } from "@/lib/domain/shift-edit";
+import type { ShiftCell } from "@/lib/domain/shift-move";
 import {
   defaultShiftTimes,
   formFromShift,
@@ -30,6 +31,8 @@ export type ShiftTarget =
 export type ShiftEditing = {
   onAdd: (day: string, employeeId?: string | null) => void;
   onEdit: (shift: PlannedShift, day: string) => void;
+  /** Saves a shift that `dropShift` has put in another cell. */
+  onMove: (shift: PlannedShift) => void;
 };
 
 /** The dialog's fields. The person can still be missing in a new shift. */
@@ -43,12 +46,7 @@ export function initialFields(
   { openingHours, settings }: WeekViewInput,
 ): ShiftFormFields {
   if (target.kind === "edit") {
-    const { employeeId, day, start, end, breakMinutes } = formFromShift(
-      target.shift,
-      settings.timeZone,
-    );
-    const note = target.shift.note ?? "";
-    return { employeeId, day, start, end, breakMinutes, note };
+    return savedFields(target.shift, settings.timeZone);
   }
   const { day, employeeId } = target;
   const times = defaultShiftTimes(day, openingHours);
@@ -57,6 +55,16 @@ export function initialFields(
     ...fields,
     breakMinutes: usualBreak(fields, settings.timeZone),
   };
+}
+
+/** The fields of a shift as it is. */
+export function savedFields(shift: PlannedShift, timeZone: string) {
+  const { employeeId, day, start, end, breakMinutes } = formFromShift(
+    shift,
+    timeZone,
+  );
+  const note = shift.note ?? "";
+  return { employeeId, day, start, end, breakMinutes, note };
 }
 
 /** The break a new shift with these times starts out with. */
@@ -81,7 +89,7 @@ function withPerson(fields: ShiftFormFields): ShiftDetails {
   return { ...fields, employeeId: fields.employeeId ?? null };
 }
 
-/** Marks a cell's add button, so the keyboard can be put back on it. */
-export function addTargetKey(day: string, employeeId: string | null): string {
+/** A name for one cell of the grid, for marking it and finding it again. */
+export function cellKey({ day, employeeId }: ShiftCell): string {
   return `${employeeId ?? "open"} ${day}`;
 }

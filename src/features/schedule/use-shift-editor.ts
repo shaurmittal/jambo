@@ -7,6 +7,7 @@ import { withShiftChange, type ShiftChange } from "@/lib/domain/shift-changes";
 import { createShift, deleteShift, updateShift } from "./actions/shifts";
 import type { ShiftActionResult, ShiftFormOutput } from "./schema";
 import {
+  savedFields,
   typedShift,
   type ShiftEditing,
   type ShiftTarget,
@@ -21,7 +22,7 @@ type DialogState = {
 };
 
 /**
- * Adding, editing and deleting shifts.
+ * Adding, editing, moving and deleting shifts.
  *
  * `input` is the week with every change already in it, also the ones the
  * server has not answered yet. React's `useOptimistic` drops a change by itself
@@ -77,6 +78,15 @@ export function useShiftEditor(serverInput: WeekViewInput) {
       open({ kind: "add", shiftId: crypto.randomUUID(), day, employeeId }),
     onEdit: (shift, day) =>
       open({ kind: "edit", shiftId: shift.id, day, shift }),
+    // A move is an edit without the dialog. The checks were done at the drop,
+    // and the server does them again.
+    onMove: (shift) =>
+      void run({ kind: "save", shift }, () =>
+        updateShift({
+          shiftId: shift.id,
+          ...savedFields(shift, input.settings.timeZone),
+        }),
+      ),
   };
 
   return {

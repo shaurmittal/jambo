@@ -2,8 +2,8 @@
 
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { signInAsDemoOwner } from "./actions";
-import { FormError } from "./form-error";
 
 /** The shortcut for development. The login page decides whether it exists. */
 export function DemoSignInForm({ caption }: { caption: string }) {

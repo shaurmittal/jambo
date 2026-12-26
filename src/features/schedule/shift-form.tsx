@@ -5,7 +5,7 @@ import { useId, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
-import { FormError } from "@/features/auth/form-error";
+import { FormError } from "@/components/ui/form-error";
 import type { TeamMember } from "@/lib/domain/schedule-types";
 import type { WeekViewInput } from "@/lib/domain/schedule-view";
 import { checkShiftInWeek } from "@/lib/domain/shift-edit";

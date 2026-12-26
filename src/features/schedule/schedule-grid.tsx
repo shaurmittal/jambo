@@ -2,22 +2,15 @@
 
 import { useRef } from "react";
 import { Card } from "@/components/ui/card";
-import type { TeamMember } from "@/lib/domain/schedule-types";
-import type {
-  ShiftView,
-  WeekView,
-  WeekViewInput,
-} from "@/lib/domain/schedule-view";
+import type { WeekView, WeekViewInput } from "@/lib/domain/schedule-view";
 import { formatMoney } from "@/lib/money/format";
 import { formatHours, formatWeekRangeLong } from "@/lib/time/format";
 import { cn } from "@/lib/utils";
-import { AddShiftTarget } from "./add-shift-target";
 import { DayCell, DayHeading } from "./day-cells";
 import { DayForecast } from "./day-forecast";
 import { EmployeeHeading } from "./employee-heading";
-import { ShiftBlock } from "./shift-block";
+import { ShiftCell } from "./shift-cell";
 import type { ShiftEditing } from "./shift-editing";
-import { TimeOffBlock } from "./time-off-block";
 import { useScrollToToday } from "./use-scroll-to-today";
 
 export type ScheduleGridProps = {
@@ -53,48 +46,21 @@ export function ScheduleGrid({
   const scrollerRef = useRef<HTMLDivElement>(null);
   useScrollToToday(scrollerRef);
 
-  const blocks = (
-    shifts: ShiftView[],
-    person: TeamMember | null,
-    day: string,
-  ) =>
-    shifts.map((shift) => (
-      <ShiftBlock
-        key={shift.shift.id}
-        view={shift}
-        person={person}
-        day={day}
-        settings={settings}
-        showProblems={canManage}
-        onEdit={editing?.onEdit}
-      />
-    ));
-
-  const addTarget = (
-    shifts: ShiftView[],
-    person: TeamMember | null,
-    day: string,
-  ) =>
-    editing && (
-      <AddShiftTarget
-        day={day}
-        person={person}
-        isCellEmpty={shifts.length === 0}
-        onAdd={editing.onAdd}
-      />
-    );
+  const shared = { settings, showProblems: canManage, editing };
 
   return (
     <Card className="gap-0 py-0">
       {/* When the table is wider than the card, the card scrolls and the page
           does not. A tab stop lets the arrow keys scroll it. "relative" keeps
-          the hidden texts inside, or they would widen the page. */}
+          the hidden texts inside, or they would widen the page. The scroll
+          padding is as wide as the first column, so that a shift the keyboard
+          goes to never ends up underneath it. */}
       <div
         ref={scrollerRef}
         role="region"
         aria-label="Week schedule"
         tabIndex={0}
-        className="relative overflow-x-auto rounded-card"
+        className="relative scroll-pl-40 overflow-x-auto rounded-card min-[1400px]:scroll-pl-46"
       >
         <table className="w-full min-w-240 table-fixed border-separate border-spacing-0 text-small [&_tbody>tr>*]:border-b [&_thead>tr>*]:border-b">
           <caption className="sr-only">
@@ -136,13 +102,13 @@ export function ScheduleGrid({
                 Open shifts
               </th>
               {openShifts.map(({ day, shifts }, index) => (
-                <DayCell
+                <ShiftCell
                   key={day}
                   view={days[index]}
-                  addTarget={addTarget(shifts, null, day)}
-                >
-                  {blocks(shifts, null, day)}
-                </DayCell>
+                  person={null}
+                  shifts={shifts}
+                  {...shared}
+                />
               ))}
             </tr>
             {rows.map((row) => (
@@ -151,19 +117,16 @@ export function ScheduleGrid({
                   <EmployeeHeading row={row} />
                 </th>
                 {row.cells.map(({ day, shifts, isTimeOff }, index) => (
-                  <DayCell
+                  <ShiftCell
                     key={day}
                     view={days[index]}
+                    person={row.employee}
+                    shifts={shifts}
+                    isTimeOff={isTimeOff}
                     // Nobody new is planned on a day off or after they left.
-                    addTarget={
-                      !isTimeOff &&
-                      !row.isDeactivated &&
-                      addTarget(shifts, row.employee, day)
-                    }
-                  >
-                    {isTimeOff && <TimeOffBlock />}
-                    {blocks(shifts, row.employee, day)}
-                  </DayCell>
+                    canAdd={!isTimeOff && !row.isDeactivated}
+                    {...shared}
+                  />
                 ))}
               </tr>
             ))}

@@ -11,7 +11,7 @@ import {
 import type { TeamMember } from "@/lib/domain/schedule-types";
 import type { WeekViewInput } from "@/lib/domain/schedule-view";
 import type { ShiftActionResult, ShiftFormOutput } from "./schema";
-import { addTargetKey, type ShiftTarget } from "./shift-editing";
+import { cellKey, type ShiftTarget } from "./shift-editing";
 import { ShiftForm } from "./shift-form";
 
 type ShiftDialogProps = {
@@ -110,7 +110,7 @@ function placeToReturnTo(
     target.kind === "edit" ? target.shift.employeeId : target.employeeId;
   const places = [
     `[data-shift-id="${target.shiftId}"]`,
-    `[data-add-target="${addTargetKey(target.day, employeeId ?? null)}"]`,
+    `[data-add-target="${cellKey({ day: target.day, employeeId: employeeId ?? null })}"]`,
     "[data-add-shift]",
     '[role="region"][tabindex="0"]',
   ];

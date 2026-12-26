@@ -7,6 +7,7 @@ import type { ScheduleWeek } from "./queries";
 import { ScheduleGrid } from "./schedule-grid";
 import { ScheduleHeader } from "./schedule-header";
 import { ShiftDialog } from "./shift-dialog";
+import { ShiftMover } from "./shift-mover";
 import { SummaryStrip } from "./summary-strip";
 import { useShiftEditor } from "./use-shift-editor";
 import { WeekPicker } from "./week-picker";
@@ -39,6 +40,8 @@ export function ScheduleBoard({
     editing: canManage ? editing : null,
   };
 
+  const grid = <ScheduleGrid weekStart={input.weekStart} {...shared} />;
+
   return (
     <div ref={boardRef} className="flex flex-col gap-6">
       <ScheduleHeader>
@@ -65,7 +68,13 @@ export function ScheduleBoard({
         canManage={canManage}
       />
       <div className="max-md:hidden">
-        <ScheduleGrid weekStart={input.weekStart} {...shared} />
+        {canManage ? (
+          <ShiftMover view={view} input={input} onMove={editing.onMove}>
+            {grid}
+          </ShiftMover>
+        ) : (
+          grid
+        )}
       </div>
 
       {canManage && (

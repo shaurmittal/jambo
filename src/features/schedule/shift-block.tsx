@@ -1,4 +1,5 @@
 import { TriangleAlertIcon } from "lucide-react";
+import type { ComponentProps, Ref } from "react";
 import { BearMark } from "@/components/bear-mark";
 import { InfoPopover } from "@/components/ui/info-popover";
 import type {
@@ -11,7 +12,7 @@ import { formatHours, formatTimeRange } from "@/lib/time/format";
 import { cn } from "@/lib/utils";
 import { describeShift, shiftProblems } from "./shift-text";
 
-type ShiftBlockProps = {
+export type ShiftBlockProps = {
   view: ShiftView;
   /** `null` for an open shift. */
   person: TeamMember | null;
@@ -22,6 +23,14 @@ type ShiftBlockProps = {
   showProblems: boolean;
   /** Opens the shift for editing. Left out for people who may not. */
   onEdit?: (shift: PlannedShift, day: string) => void;
+  /**
+   * While a shift is being moved there are two of it: "moving" is the empty
+   * spot it came from, and "lifted" is the one that follows the pointer.
+   */
+  look?: "resting" | "moving" | "lifted";
+  /** What `MovableShift` adds so the block can be picked up. */
+  blockRef?: Ref<HTMLDivElement>;
+  buttonProps?: ComponentProps<"button">;
 };
 
 /**
@@ -31,6 +40,7 @@ type ShiftBlockProps = {
  *   no fill with the word "Open" has nobody in it.
  * - Edge: dashed (with the word "Draft") has not been posted to the team.
  *   Solid has.
+ * - Neither, with a dashed edge and the word "Moving": it was picked up here.
  * - A triangle: something to look at. The sentences open from it.
  *
  * So no two kinds differ by color alone. For somebody who may edit it, the
@@ -44,11 +54,15 @@ export function ShiftBlock({
   settings,
   showProblems,
   onEdit,
+  look = "resting",
+  blockRef,
+  buttonProps,
 }: ShiftBlockProps) {
   const { shift, paidMinutes } = view;
   const { timeZone } = settings;
   const isOpen = person === null;
   const isDraft = shift.status === "draft";
+  const isMoving = look === "moving";
   const isFromJambo = shift.source === "jambo";
   const problems = showProblems ? shiftProblems(view, person, settings) : null;
   const hasErrors = problems !== null && problems.errors.length > 0;
@@ -57,24 +71,37 @@ export function ShiftBlock({
 
   return (
     <div
+      ref={blockRef}
       data-slot="shift-block"
       className={cn(
-        "relative flex flex-col gap-1 rounded-control border px-1.5 py-1.5 text-ink tabular-nums",
-        isOpen ? "bg-surface" : isFromJambo ? "bg-mustard" : "bg-lilac",
-        isOpen || isDraft
+        "relative flex flex-col gap-1 rounded-control border px-1.5 py-1.5 tabular-nums",
+        isMoving ? "text-ink-muted" : "text-ink",
+        isMoving
+          ? "bg-surface-inset"
+          : isOpen
+            ? "bg-surface"
+            : isFromJambo
+              ? "bg-mustard"
+              : "bg-lilac",
+        isOpen || isDraft || isMoving
           ? "border-dashed border-ink-muted"
           : isFromJambo
             ? "border-mustard-ink/35"
             : "border-lilac-ink/35",
         onEdit && "transition-colors duration-150 ease-out hover:border-ink",
+        look === "lifted" && "border-ink shadow-popover",
       )}
     >
       {onEdit && (
         <button
           type="button"
+          {...buttonProps}
           data-shift-id={shift.id}
           onClick={() => onEdit(shift, day)}
-          className="absolute -inset-px rounded-control"
+          className={cn(
+            "absolute -inset-px rounded-control",
+            buttonProps?.className,
+          )}
         >
           <span className="sr-only">Edit shift: {description}</span>
         </button>
@@ -91,7 +118,9 @@ export function ShiftBlock({
             whole first one. */}
         <div className="flex flex-wrap items-center gap-1">
           <p aria-hidden className="text-caption whitespace-nowrap">
-            {formatHours(paidMinutes)} h{isDraft && " · Draft"}
+            {isMoving
+              ? "Moving"
+              : `${formatHours(paidMinutes)} h${isDraft ? " · Draft" : ""}`}
           </p>
           <div className="ml-auto flex items-center gap-1">
             {isFromJambo && <BearMark size={16} className="shrink-0" />}

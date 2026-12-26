@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { FormError } from "@/features/auth/form-error";
+import { FormError } from "@/components/ui/form-error";
 import type { ShellUser } from "./types";
 import { SIGN_OUT_FAILED, useSignOut } from "./use-sign-out";
 

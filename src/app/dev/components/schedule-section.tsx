@@ -138,6 +138,21 @@ export function ScheduleSection() {
             />
           </div>
         ))}
+        {(["moving", "lifted"] as const).map((look) => (
+          <div key={look} className="flex max-w-32 flex-col gap-1.5">
+            <p className="text-caption text-ink-muted">
+              {look === "moving" ? "Picked up from here" : "Being carried"}
+            </p>
+            <ShiftBlock
+              view={example({})}
+              person={sam}
+              day={DAY}
+              settings={settings}
+              showProblems
+              look={look}
+            />
+          </div>
+        ))}
         <div className="flex max-w-32 flex-col gap-1.5">
           <p className="text-caption text-ink-muted">Time off</p>
           <TimeOffBlock />

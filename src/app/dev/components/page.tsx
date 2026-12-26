@@ -7,6 +7,7 @@ import {
   ButtonSection,
   CardSection,
   ChipSection,
+  FormErrorSection,
   InputSection,
   SelectSection,
 } from "./sections";
@@ -43,6 +44,7 @@ export default function ComponentsPage() {
       <ButtonSection />
       <InputSection />
       <SelectSection />
+      <FormErrorSection />
       <ChipSection />
 
       <Section title="Category tag">
