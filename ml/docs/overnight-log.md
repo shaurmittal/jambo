@@ -18,13 +18,30 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 | Data | 2 stores x 7 days, then 2 x 90, then 32 x 365, with the data card and distributions | Not started |
 | PR | A draft pull request for the founders to review | Not started |
 
+## The plan for the remaining steps
+
+This is what the orchestrating session works from, so it can pick up again after a pause.
+
+**S3a, the buying loop** (after S2 is committed). Each store keeps a purchase ledger (`world/commitments.PurchaseLedger`). Each morning: deliveries that are due arrive (`network.deliveries` decided them when the order was accepted; the schedule stays private), stock goes up by what was received, and the ledger posts the invoice. Prices for the day come from `world/promotions.prices` and go both to `choice.prepare` and to the checkout. After each close the owner's review runs on visible records only (`buying.plan`): orders are accepted and reserved, recounts and markdowns it proposes are carried out the next morning. Invoices are paid when due if there is cash. New observed tables: purchase orders, receipts, price changes, ledger postings. New hidden tables: what really arrived, the delivery schedule.
+
+**S3b, what goes wrong** (after S3a). Returns (`return_after_days` from the shopper's intent, a refund, and back on the shelf only if sellable), stock lost without a record (theft, damage), receipts typed in wrong, sales that reach the records late, and recounts that correct the record. Each has a hidden cause.
+
+**S3c, does the stock add up.** A pure function checks, per variant and day, that physical closing units = opening + receipts + sellable returns - sales - losses, and that the record has its own ledger. Exit test from the guide: 2 stores, 90 days, reconciles.
+
+**S4b, runs on disk.** One store at a time to Parquet (the writer from S4a), time and memory per run, the run fingerprint to compare a repeated run, and the measurements the guide asks for: share of zero-sales periods, stockout duration, substitution rate, size concentration, variation by store.
+
+**Data.** `ml/data/synthetic_v1/` (never committed): 2 stores x 7 days, 2 x 90, then 32 x 365, each with a manifest. A data card lists every assumption and its source. Distributions are looked at before any larger run. No training tonight unless all of this is done and looks sane.
+
+**Benchmark adapter.** The observed layer as the weekly style-and-colour sales table the backtest harness reads (`check_sales_table`), so the ten baselines can run on generated stores.
+
 ## Decisions made without asking (for review)
 
 | # | Decision | Why | Easy to undo? |
 | --- | --- | --- | --- |
 | 1 | Ishnoor's branch is merged into `shaurya/simulation` and merged again whenever it moves. The separate trial-merge folder and its local branch were deleted. | The runtime now has to call his generators, and tests cannot run against code that is not in the folder. His files are never edited here. The guide's `integration/sim-v1` branch can still be made later for the pull request. | Yes |
 | 2 | The handoff for Ishnoor is a file on this branch (`ml/docs/handoff-for-ishnoor.md`) and a GitHub issue that points to it. | His session reads GitHub, not Shaurya's chat. | Yes |
-| 3 | Lint and format are checked on our own folders only until Ishnoor formats his files. | His 24 files fail the project's format check and they are his to change. | Yes |
+| 3 | Lint and format were checked on our own folders only until Ishnoor formatted his files. He did at 03:30, so from then on the checks cover both halves. | His 24 files failed the project's format check and they were his to change. | Yes |
+| 4 | Asked Ishnoor (handoff file, 03:25) for generators of supplier terms and opening cash. Until he ships them the runtime draws its own, marked interim. | `buying.plan` and the purchase ledger need them and `world/` has none. Assumptions are his to own, but S3 should not wait. | Yes |
 
 ## Recommendations for the morning
 
@@ -35,3 +52,4 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 | When (IST) | His commit | What we did |
 | --- | --- | --- |
 | 02:50 | `d557f81` | Merged. 389 tests pass together. |
+| 03:30 | `72a6c14` | Merged (`git merge`, his files unchanged). He formatted his files to the project's settings and renamed the two variables, so lint and format now pass on both halves. He also added `tests/world/test_s1_checkout.py`, which replays his shopper intents through our S1 checkout: 45 of his tests pass here. |
