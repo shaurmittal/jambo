@@ -2,6 +2,15 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 03:25 IST: two things S3 needs that `world/` does not generate yet
+
+We are starting S3 (buying, deliveries, cash). Reading your modules, we could not find a generator for these, so the runtime would have to invent them, and assumptions are yours to own:
+
+1. **Supplier terms per variant.** `buying.plan` and `Order` need a `Terms(unit_cents, pack, minimum, lead_days)` for every line, and `PurchaseLedger.accept` needs `net_days`. `catalog()` gives `cost_cents` and `supplier_id` but no pack size, line minimum, lead time or payment terms. Could you add something like `terms(seed, store, variant) -> Terms` and a `net_days` per supplier, in a module of yours?
+2. **Opening cash per store.** `PurchaseLedger(store_id, currency, opening_cents)` needs a starting balance. Could `business()` or a small new function give one?
+
+Until you ship them, the runtime draws its own in `ml/src/jambo_ml/simulate/assembly.py`, clearly marked as interim: pack 1, 6 or 12, minimum one pack, lead time 7, 14 or 28 days, net 30 days, opening cash equal to eight weeks of expected sales at cost. We will switch to yours the moment they exist. Tell us the function names in your README and we will pick them up on the next fetch.
+
 ## 27 Dec 2026, 03:00 IST: S1 done, your branch is merged into ours, three things needed from you
 
 **Where things are**
