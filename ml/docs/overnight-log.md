@@ -18,6 +18,7 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 | S3c | Sales that reach the records late, and closed days (no returns or losses on a closed day, and two new observed tables: the stores and their opening days) | In progress (agent, started 04:08) |
 | S4b | The generate command, run reports (time, memory, disk, the guide's measurements), the weekly sales table for the test harness, the data card | Done, pushed (`b320b65`) |
 | Data | 2 stores x 7 days, then 2 x 90, then 32 x 365, with the data card and distributions | Made three times so far: at `b320b65`, at `bab69a7` (Ishnoor's reorder fix) and at `483bb4b` (returns, losses, wrong receipts). Tables below. To be made again after S3c |
+| Report | More measurements in every run report: returns, counts, buying and delivery waits, stock errors, requests that failed on stock the record had and the shelf did not, and unmet demand by how often an item is asked for | In progress (agent, started 04:17) |
 | Baselines | The ten simple forecasting methods from ML-0, run on the generated stores through the same test harness. A trial only: results go to an ignored folder, not the official leaderboard, because the data is not fit yet | Done, pushed (`8e6a619`). Trial numbers below |
 | PR | A draft pull request for the founders to review | At the end of the night (decision 15) |
 
