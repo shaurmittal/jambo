@@ -736,20 +736,27 @@ def test_a_late_sale_waits_while_the_store_is_shut() -> None:
     assert waited == {(date(2026, 2, 4), date(2026, 2, 6))}
 
 
-def test_on_a_late_evening_the_record_is_exactly_the_late_sales_too_high() -> None:
+def test_only_late_sales_and_counts_move_the_record_away_from_the_shelf() -> None:
+    """With nothing lost and no delivery typed wrong, the record and the shelf part in two ways.
+
+    A sale that still has to be keyed in leaves the record one too high. A count writes the
+    difference it finds into the record. Counting while a sale waits takes that unit off, the
+    entry takes it off again, and the record stays too low until the next count.
+    """
     options = replace(NORMAL, shrinkage=False, receipt_errors=False)
     result = one_store(2, options)
-    late = Counter()
-    for row in result.hidden.late_entries:
-        late[local_day(row.at, result.observed.stores[0].timezone), row.variant_id] += 1
+    entries = result.hidden.late_entries
+    counts = result.observed.adjustments
     shelf = {(b.day, b.variant_id): b.physical_units for b in result.hidden.balances}
-    too_high = {
-        (s.day, s.variant_id): s.recorded_units - shelf[s.day, s.variant_id]
-        for s in result.observed.snapshots
-        if s.recorded_units != shelf[s.day, s.variant_id]
-    }
-    assert sum(late.values()) > 10
-    assert too_high == late
+    too_high = 0
+    for evening in result.observed.snapshots:
+        item = evening.variant_id
+        waiting = sum(e.variant_id == item and e.at <= evening.at < e.entered_at for e in entries)
+        counted = sum(c.delta_units for c in counts if c.variant_id == item and c.at <= evening.at)
+        assert evening.recorded_units - shelf[evening.day, item] == waiting + counted, evening
+        too_high += waiting
+    assert len(entries) > 10
+    assert too_high >= len(entries)
 
 
 # The day after the first of these the store is open, and after the second it is shut.
