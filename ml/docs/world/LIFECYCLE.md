@@ -14,7 +14,7 @@ Experimental assumptions, deliberately uncalibrated:
 
 The trend group is a pure function of seed and style ID. A bounded cache of 8,192 entries reuses that result across colours, sizes, stores and days. Do not add a store ID to its key unless changing the cross-store trend assumption. Market state and daily weights are still recomputed.
 
-From ml/ on Python 3.12, use the following before and after changes to the offer code. Pick a new temporary output file for each run.
+From ml/ on Python 3.13, use the following before and after changes to the offer code. Pick a new temporary output file for each run.
 
 ```bash
 snapshot=$(mktemp)
