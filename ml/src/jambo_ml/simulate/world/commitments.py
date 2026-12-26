@@ -38,16 +38,11 @@ class PurchaseLedger(Ledger):
         """Record one approved line. Budget selection belongs to buying.plan."""
         if not supplier_id or type(net_days) is not int or net_days < 0:
             raise ValueError("invalid supplier or payment terms")
-        if (
-            not order.variant_id.startswith(self.store_id + "/")
-            or order.placed < self._last
-        ):
+        if not order.variant_id.startswith(self.store_id + "/") or order.placed < self._last:
             raise ValueError("wrong store or backdated order")
         if order.order_id in self._accepted:
             raise ValueError("duplicate order")
-        self._lines[order.order_id] = _OpenLine(
-            order, supplier_id, net_days, order.units
-        )
+        self._lines[order.order_id] = _OpenLine(order, supplier_id, net_days, order.units)
         self._accepted.add(order.order_id)
         self._reserved += order.units * order.terms.unit_cents
         self._outstanding[order.variant_id] += order.units

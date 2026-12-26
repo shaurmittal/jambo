@@ -49,9 +49,7 @@ class Offers:
                 alternatives.append(next(v for v in menu.ids if v != first))
         returns = Random(key + "/returns")
         delay = (
-            returns.randint(1, 30)
-            if returns.random() < self.policy.return_probability
-            else None
+            returns.randint(1, 30) if returns.random() < self.policy.return_probability else None
         )
         return Intent(first, tuple(alternatives), delay)
 
@@ -98,9 +96,7 @@ def prepare(
     menus = []
     for options, scores, total in zip(ids, weights, base, strict=True):
         cumulative = tuple(accumulate(scores))
-        chance = (
-            min(1.0, policy.conversion * (cumulative[-1] / total)) if total else 0.0
-        )
+        chance = min(1.0, policy.conversion * (cumulative[-1] / total)) if total else 0.0
         menus.append(SizeMenu(tuple(options), cumulative, chance))
     return Offers(
         f"choices-v2/{seed}/{store.store_id}/{day}",

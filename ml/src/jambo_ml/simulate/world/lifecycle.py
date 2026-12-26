@@ -40,8 +40,7 @@ class Lifecycle:
             return self.appeal * (0.08 + 0.92 * (1 - exp(-age / self.scale_days)))
         if self.shape == "seasonal":
             return self.appeal * (
-                1
-                + 0.88 * cos(tau * (day.timetuple().tm_yday - self.peak_day) / 365.2425)
+                1 + 0.88 * cos(tau * (day.timetuple().tm_yday - self.peak_day) / 365.2425)
             )
         return self.appeal
 

@@ -22,9 +22,7 @@ DEAL = Campaign(S.store_id, D, D, D + 3 * DAY, 2500, A.style_id, A.color)
 def test_publication_expiry_and_future_products() -> None:
     late = replace(DEAL, published=D + DAY)
     future = replace(C, launch=D + DAY)
-    assert prices(S.store_id, D, [A, B, future], [late]) == prices(
-        S.store_id, D, [A, B]
-    )
+    assert prices(S.store_id, D, [A, B, future], [late]) == prices(S.store_id, D, [A, B])
     assert prices(S.store_id, D + DAY, R, [late]).discounts == {A.variant_id: 2500}
     assert not prices(S.store_id, D + 3 * DAY, R, [late]).discounts
     assert not prices(S.store_id, D, R, [replace(DEAL, store_id="foreign")]).discounts
@@ -45,9 +43,7 @@ def test_better_price_wins_without_stacking() -> None:
 def test_checkout_alternative() -> None:
     store = replace(
         S,
-        size_weights=tuple(
-            float(i == A.size_index) for i in range(len(S.size_weights))
-        ),
+        size_weights=tuple(float(i == A.size_index) for i in range(len(S.size_weights))),
     )
     p = prices(S.store_id, D, (A, B), [DEAL])
     menu = prepare(42, store, D, (A, B), Preferences(1, 2, 1, 0), discounts=p.discounts)

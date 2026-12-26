@@ -14,9 +14,7 @@ B = replace(A, visible=replace(S, variant_id="s/b"))
 
 
 def run(*lines: Line, cash: int = 2000) -> Plan:
-    return plan(
-        42, "s", D, lines, P, cash_cents=cash, due_cents=200, reserved_cents=300
-    )
+    return plan(42, "s", D, lines, P, cash_cents=cash, due_cents=200, reserved_cents=300)
 
 
 def test_shared_cap() -> None:

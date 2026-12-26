@@ -24,11 +24,7 @@ class Campaign:
             raise ValueError("campaign needs a store and a nonempty effective period")
         if type(self.bps) is not int or not 0 < self.bps < 10000:
             raise ValueError("campaign requires a positive discount below 100%")
-        if (
-            self.style == ""
-            or self.color == ""
-            or (self.style is None and self.color is not None)
-        ):
+        if self.style == "" or self.color == "" or (self.style is None and self.color is not None):
             raise ValueError("colour requires a style")
 
     def matches(self, v: Variant) -> bool:
@@ -94,9 +90,7 @@ def prices(
     return Prices(store_id, day, MappingProxyType(cuts), MappingProxyType(amounts))
 
 
-def campaign(
-    seed: int, store_id: str, start: date, rows: Sequence[Variant]
-) -> Campaign | None:
+def campaign(seed: int, store_id: str, start: date, rows: Sequence[Variant]) -> Campaign | None:
     """Sample one proposal at the start of a scenario window, without future launches."""
     if not store_id or any(v.store_id != store_id for v in rows):
         raise ValueError("wrong store")

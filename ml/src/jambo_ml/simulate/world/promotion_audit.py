@@ -11,9 +11,7 @@ from .promotions import Campaign, prices
 from .shopper import preferences
 
 
-def audit(
-    seed: int = 42, stores: int = 32, visits: int = 200
-) -> dict[str, dict[str, int]]:
+def audit(seed: int = 42, stores: int = 32, visits: int = 200) -> dict[str, dict[str, int]]:
     """Compare a style discount with no discount at fixed traffic and shopper seeds."""
     if stores <= 0 or visits <= 0:
         raise ValueError("positive store and probe counts required")
@@ -55,9 +53,7 @@ def audit(
                 else []
             )
             published = prices(store.store_id, day, rows, deals)
-            menus[level] = prepare(
-                seed, store, day, rows, policy, discounts=published.discounts
-            )
+            menus[level] = prepare(seed, store, day, rows, policy, discounts=published.discounts)
         for i in range(visits):
             probe = f"paired-{i}"
             base = menus["0"].choose(probe)

@@ -25,18 +25,14 @@ def test_budget_and_position() -> None:
 
 def test_stale() -> None:
     stale = replace(S, sold_28d=0, days_since_sale=80)
-    actions = [
-        decide(i, stale, T, review_days=1, skip_probability=0) for i in range(50)
-    ]
+    actions = [decide(i, stale, T, review_days=1, skip_probability=0) for i in range(50)]
     assert all(a.recount and not a.order_units for a in actions)
     assert {a.markdown_bps for a in actions} == {0, 1500, 2500, 4000}
 
 
 def test_forced_supply_disruption() -> None:
     order = Order("po1", S.variant_id, S.as_of, 12, T)
-    early, last = supply(
-        42, order, delay_probability=1, split_probability=1, cancel_probability=1
-    )
+    early, last = supply(42, order, delay_probability=1, split_probability=1, cancel_probability=1)
     assert order.promised < early.due < last.due
     assert early.received + last.cancelled == 12 and not last.received
     assert early.event_id != last.event_id

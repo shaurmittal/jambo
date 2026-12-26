@@ -43,9 +43,7 @@ def test_atomic_rejection() -> None:
 def test_refunds() -> None:
     ledger = Ledger("s", "CAD")
     ledger.post(replace(PAY, kind="sale"))
-    refund = replace(
-        PAY, event_id="r1", kind="refund", cents=3000, day=D + timedelta(days=2)
-    )
+    refund = replace(PAY, event_id="r1", kind="refund", cents=3000, day=D + timedelta(days=2))
     ledger.post(refund)
     with pytest.raises(ValueError):
         ledger.post(replace(refund, event_id="r2"))

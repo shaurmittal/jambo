@@ -46,9 +46,7 @@ def test_offer_math_and_returns() -> None:
     v = ROWS[0]
     s = replace(
         S,
-        size_weights=tuple(
-            float(i == v.size_index) for i in range(len(S.size_weights))
-        ),
+        size_weights=tuple(float(i == v.size_index) for i in range(len(S.size_weights))),
     )
     one = prepare(42, s, D, [v], P, discounts={v.variant_id: 2500})
     assert one.menus[v.size_index].conversion == pytest.approx(0.6)
@@ -66,18 +64,10 @@ def test_mixed_prices() -> None:
     second = replace(v, color="green")
     rows = [v, second]
     plain = prepare(42, S, D, rows, P).menus[v.size_index]
-    sale = prepare(42, S, D, rows, P, discounts={v.variant_id: 2500}).menus[
-        v.size_index
-    ]
+    sale = prepare(42, S, D, rows, P, discounts={v.variant_id: 2500}).menus[v.size_index]
     assert sale.conversion > plain.conversion
-    assert (
-        sale.cumulative[0] / sale.cumulative[-1]
-        > plain.cumulative[0] / plain.cumulative[-1]
-    )
-    assert (
-        prepare(42, S, D, [replace(v, launch=D + timedelta(days=1))], P).choose("x")
-        is None
-    )
+    assert sale.cumulative[0] / sale.cumulative[-1] > plain.cumulative[0] / plain.cumulative[-1]
+    assert prepare(42, S, D, [replace(v, launch=D + timedelta(days=1))], P).choose("x") is None
 
 
 def test_reject_bad_input() -> None:

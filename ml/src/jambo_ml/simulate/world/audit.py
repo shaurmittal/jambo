@@ -23,9 +23,7 @@ def audit(seed: int = 42, stores: int = 32, days: int = 365) -> dict[str, int]:
         totals[store.currency] += 1
         totals["variants"] += len(rows)
         totals["future_launch"] += sum(v.launch > start for v in rows)
-        totals["empty_at_start"] += sum(
-            v.launch <= start and not v.opening_units for v in rows
-        )
+        totals["empty_at_start"] += sum(v.launch <= start and not v.opening_units for v in rows)
         for offset in range(days):
             day = start + timedelta(days=offset)
             event = conditions(seed, store, day)
@@ -42,9 +40,7 @@ def audit(seed: int = 42, stores: int = 32, days: int = 365) -> dict[str, int]:
             if request:
                 totals["requests"] += 1
                 totals["willing_to_switch"] += int(bool(request.alternatives))
-                totals["conditional_return"] += int(
-                    request.return_after_days is not None
-                )
+                totals["conditional_return"] += int(request.return_after_days is not None)
     return dict(totals)
 
 

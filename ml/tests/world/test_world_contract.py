@@ -74,9 +74,7 @@ def test_handoff() -> None:
             )
             ledger.post(invoice)
             ledger.post(
-                replace(
-                    invoice, event_id=e.event_id + "/payment", kind="payment", due=None
-                )
+                replace(invoice, event_id=e.event_id + "/payment", kind="payment", due=None)
             )
         assert ledger.cash_cents == 1000000 + v.price_cents - order.units * v.cost_cents
         assert ledger.due_through(date.max) == 0

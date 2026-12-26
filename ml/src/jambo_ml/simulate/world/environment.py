@@ -51,9 +51,7 @@ def environment(
         rng = Random(key)
         amplitude = rng.choice((0.0, rng.uniform(0.1, 0.65)))
         phase = rng.random()
-        rate *= 1 + amplitude * math.cos(
-            math.tau * (day.toordinal() / 365.2425 + phase)
-        )
+        rate *= 1 + amplitude * math.cos(math.tau * (day.toordinal() / 365.2425 + phase))
     rate *= math.prod(factors)
     profile = Random(f"{key}/{day.weekday()}")
     peak = profile.uniform(0.1, 0.9)
@@ -61,8 +59,7 @@ def environment(
     weights = [1.0] * hours
     if hourly and profile.random() < 0.85:
         weights = [
-            0.12 + math.exp(-0.5 * (((h + 0.5) / hours - peak) / width) ** 2)
-            for h in range(hours)
+            0.12 + math.exp(-0.5 * (((h + 0.5) / hours - peak) / width) ** 2) for h in range(hours)
         ]
     total = sum(weights)
     return Day(day, store.open_hour, tuple(rate * x / total for x in weights))
