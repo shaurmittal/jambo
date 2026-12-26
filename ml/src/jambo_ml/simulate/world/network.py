@@ -1,0 +1,55 @@
+"""Hidden supply shocks shared by supplier and promised dispatch period."""
+
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
+from functools import lru_cache
+from random import Random
+
+from .supply import Fulfillment, Order, supply
+
+
+@dataclass(frozen=True, slots=True)
+class Disruption:
+    hold_days: int = 0
+    shutdown: bool = False
+
+    def __post_init__(self) -> None:
+        if (
+            type(self.hold_days) is not int
+            or self.hold_days < 0
+            or type(self.shutdown) is not bool
+        ):
+            raise ValueError("invalid disruption")
+
+
+@lru_cache(maxsize=4096)
+def disruption(seed: int, supplier_id: str, promised: date) -> Disruption:
+    if not supplier_id:
+        raise ValueError("missing supplier")
+    key = f"network-v2/{seed}/{supplier_id}"
+    risk = Random(key).choice((0.0, 0.08, 0.25))
+    rng = Random(f"{key}/{promised.toordinal() // 14}")
+    if rng.random() >= risk:
+        return Disruption()
+    return Disruption(rng.randint(3, 35), rng.random() < 0.15)
+
+
+def deliveries(
+    seed: int, supplier_id: str, order: Order, *, override: Disruption | None = None
+) -> tuple[Fulfillment, ...]:
+    """Use instead of supply. Never expose the future schedule to the merchant."""
+    if not supplier_id:
+        raise ValueError("missing supplier")
+    shock = (
+        override
+        if override is not None
+        else disruption(seed, supplier_id, order.promised)
+    )
+    delta = timedelta(days=shock.hold_days)
+    if shock.shutdown:
+        return (
+            Fulfillment(
+                order.order_id + "/final", order.promised + delta, 0, order.units
+            ),
+        )
+    return tuple(replace(e, due=e.due + delta) for e in supply(seed, order))

@@ -1,3 +1,7 @@
+# Current integration guide
+
+**Shaurya and Claude Code** — start with the [V2 integration checklist](V2.md) for mixed promotions, lifecycle weights, shared purchasing budgets, initial buys and supplier shocks. The V1 instructions below remain usable for comparison.
+
 # Retail world v1 • integration guide and assumptions
 
 Branch `ishnoor/simulation` • Python 3.12 • standard library at runtime • pytest for tests
