@@ -19,6 +19,9 @@ const eslintConfig = defineConfig([
     "playwright-report/**",
     "test-results/**",
     "src/lib/supabase/database.types.ts",
+    // The Python forecasting work. Its virtual environment holds other
+    // projects' JavaScript, and Python has its own linter.
+    "ml/**",
   ]),
 ]);
 
