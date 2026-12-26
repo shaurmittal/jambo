@@ -18,7 +18,8 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 | S3c | Sales that reach the records late | Not started. Split off from S3b: it changes what the owner sees and when money is posted, so it gets its own step |
 | S4b | The generate command, run reports (time, memory, disk, the guide's measurements), the weekly sales table for the test harness, the data card | Done, pushed (`b320b65`) |
 | Data | 2 stores x 7 days, then 2 x 90, then 32 x 365, with the data card and distributions | First round done at 03:45 from code `b320b65` (table below). To be made again after S3b, and again when Ishnoor changes the reorder rule |
-| PR | A draft pull request for the founders to review | Not started |
+| Baselines | The ten simple forecasting methods from ML-0, run on the generated stores through the same test harness. A trial only: results go to an ignored folder, not the official leaderboard, because the data is not fit yet | In progress (agent, started 03:50) |
+| PR | A draft pull request for the founders to review | At the end of the night (decision 15) |
 
 ## The plan for the remaining steps
 
@@ -75,6 +76,8 @@ All from seed 42, first day 2026-01-05, code `b320b65`, in `ml/data/synthetic_v1
 | 10 | A variant that was counted is not counted again for 28 days, unless its record is below zero. INTERIM. | Ishnoor's rule asks for a count every evening for slow stock: 1,984 counts in one store in 90 days. That would also wipe out the stock errors of step S3b on slow items at once. Now 134. | Yes, one constant |
 | 12 | Datasets are generated from a second clean copy of the committed code (`../jambo-sim-datagen`, no branch of its own), and written into this folder's ignored `ml/data/synthetic_v1/`. | An agent is editing the runtime in this folder while data is being made. A run from half-edited code would be marked dirty and could not be made again. | Yes, delete the folder |
 | 13 | Sales that reach the records late became their own step (S3c) after returns, losses and wrong receipts. | It changes what the owner can see in the evening and when sales reach the books, so it is riskier than the other three and easier to check alone. | Yes |
+| 14 | Four of Ishnoor's Markdown notes are left out of the format check (`ml/pyproject.toml`). | The checks on a pull request run the format step before the tests, and his notes fail it, so the tests would never run there. He was asked at 03:10 and has not pushed since. The line says when to remove it. | Yes, one line |
+| 15 | The draft pull request is opened once, near the end of the night. | The web app's checks run on every push to a pull request, including the job that starts a database, and this branch is pushed many times a night. That would use up GitHub's free minutes for nothing. In the meantime the pushed code is checked on a clean copy on this Mac: at `9ef1599` the lockfile matches, lint passes and 721 tests pass. | Yes |
 | 11 | The rule that leaves sold-out items sold out for good (recommendation 7) was **not** worked around. Data generated before Ishnoor changes it is for testing the pipeline and is labelled not fit for training. | The reorder rule is his to choose, and the guide says not to build a second business generator. | Yes |
 
 ## Recommendations for the morning

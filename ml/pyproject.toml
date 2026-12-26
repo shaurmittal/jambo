@@ -36,6 +36,13 @@ select = [
     "ANN", # every function says what types it takes and gives back
 ]
 
+[tool.ruff.format]
+# Ruff also formats the Python examples inside Markdown. Four of Ishnoor's notes in docs/world/
+# fail that check, and they are his to change (asked in docs/handoff-for-ishnoor.md on Dec 27).
+# Until he has, they are left out, so that the checks on a pull request get as far as the
+# tests. Remove this once `uv run ruff format --check docs/world` passes.
+exclude = ["docs/world/*.md"]
+
 [tool.pytest]
 testpaths = ["tests"]
 # A misspelled marker is an error, so a test cannot lose its "needs_data" by accident.
