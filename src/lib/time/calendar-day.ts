@@ -51,6 +51,20 @@ export function assertCalendarDay(day: string): void {
   }
 }
 
+/**
+ * Whether a text is a real calendar day written as "2026-12-26". This is for
+ * text that comes from outside, such as the address bar or a form, where a
+ * wrong value is normal and must not throw.
+ */
+export function isCalendarDay(text: string): boolean {
+  try {
+    assertCalendarDay(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The weekday of a calendar day: 0 is Sunday, 6 is Saturday. */
 export function weekdayOf(day: string): number {
   assertCalendarDay(day);

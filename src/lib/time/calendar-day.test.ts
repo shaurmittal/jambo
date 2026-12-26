@@ -3,6 +3,7 @@ import {
   addDays,
   assertCalendarDay,
   daysBetween,
+  isCalendarDay,
   startOfWeek,
   todayInTimeZone,
   weekDays,
@@ -67,6 +68,34 @@ describe("assertCalendarDay", () => {
     "",
   ])("refuses %j", (day) => {
     expect(() => assertCalendarDay(day)).toThrow(/Not a calendar day/);
+  });
+});
+
+describe("isCalendarDay", () => {
+  test.each(["2026-12-26", "2028-02-29", "2027-01-01", "2026-12-31"])(
+    "%j is a day",
+    (text) => {
+      expect(isCalendarDay(text)).toBe(true);
+    },
+  );
+
+  test.each([
+    "2027-02-29",
+    "2027-02-30",
+    "2027-13-01",
+    "2027-00-10",
+    "2026-1-5",
+    "26-12-26",
+    "2026-12-26T10:00",
+    "2026-12-26-01",
+    " 2026-12-26",
+    "2026-12-26\n",
+    "+002026-12-26",
+    "-2026-12-26",
+    "today",
+    "",
+  ])("%j is not a day, and does not throw", (text) => {
+    expect(isCalendarDay(text)).toBe(false);
   });
 });
 
