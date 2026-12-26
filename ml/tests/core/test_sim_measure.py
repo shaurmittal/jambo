@@ -1,20 +1,44 @@
 """What is in a run: worked out by hand for small runs, and checked on generated ones."""
 
 import json
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
-from datetime import date
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, fields, replace
+from datetime import date, timedelta
 from pathlib import Path
+from statistics import median
+from zoneinfo import ZoneInfo
 
 import pytest
 from sim_fixture import DAY_ONE, SIZE_8, SIZE_9, FixtureStore, at
-from test_sim_weekly import SIZE_10, boot_store, buy, in_days, save
+from test_sim_weekly import SIZE_10, boot_store, buy, in_days, run, save
 
 from jambo_ml.simulate.assembly import world_store
 from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import Adjustment, DayDemand, Request, StoreScenario
-from jambo_ml.simulate.measure import RunMeasures, SizeShare, Stockouts, Variation, measure_run
-from jambo_ml.simulate.storage.parquet import read_hidden, read_observed, run_to_disk
+from jambo_ml.simulate.core.run import RunResult
+from jambo_ml.simulate.measure import (
+    Buying,
+    Cash,
+    Counts,
+    DemandGroup,
+    Returns,
+    RunMeasures,
+    SizeShare,
+    StockErrors,
+    Stockouts,
+    Variation,
+    measure_run,
+)
+from jambo_ml.simulate.observations.hidden import ReceiptError, StockLoss
+from jambo_ml.simulate.observations.observed import (
+    CashBalance,
+    ObservedAdjustment,
+    ObservedLog,
+    ObservedOrder,
+    ObservedReceipt,
+    ObservedReturn,
+)
+from jambo_ml.simulate.storage.parquet import read_hidden, read_observed, run_to_disk, write_run
 
 
 def recount(name: str, day: date, delta: int, variant_id: str = SIZE_8) -> Adjustment:
@@ -29,6 +53,144 @@ def with_recounts(scenario: StoreScenario, *recounts: Adjustment) -> StoreScenar
 def variation(rows: Sequence[Variation], measure: str) -> Variation:
     (row,) = [row for row in rows if row.measure == measure]
     return row
+
+
+# --- Rows written by hand ---
+#
+# The tests below take the rows of a small run and put rows of their own next to them, or
+# change some. So the right answer can be worked out by reading the test, and it does not
+# depend on how the simulator makes returns, orders or mistakes.
+
+
+def add_rows(result: RunResult, *rows: object) -> RunResult:
+    """The run with more rows. Each one goes to the table that holds its kind."""
+    observed, hidden = result.observed, result.hidden
+    for number, row in enumerate(rows):
+        table = TABLE_OF[type(row)]
+        in_place = replace(row, event_id=row.event_id or f"{table}-{number}", sequence=number)
+        if table in {field.name for field in fields(ObservedLog)}:
+            observed = replace(observed, **{table: (*getattr(observed, table), in_place)})
+        else:
+            hidden = replace(hidden, **{table: (*getattr(hidden, table), in_place)})
+    return replace(result, observed=observed, hidden=hidden)
+
+
+TABLE_OF = {
+    ObservedReturn: "returns",
+    ObservedAdjustment: "adjustments",
+    ObservedOrder: "purchase_orders",
+    ObservedReceipt: "receipts",
+    CashBalance: "cash",
+    StockLoss: "losses",
+    ReceiptError: "receipt_errors",
+}
+
+
+def seen(kind: type, day: int, store_id: str = "store-0", **values: object) -> object:
+    """An observed row, written at noon on the day with this number (0 is the first)."""
+    noon = at(in_days(day), 12)
+    common = {"event_id": "", "sequence": 0, "at": noon, "available_at": noon, "day": in_days(day)}
+    return kind(run_id="run-1", store_id=store_id, **(common | values))
+
+
+def came_back(cents: int, restocked: bool, store_id: str = "store-0") -> object:
+    return seen(
+        ObservedReturn,
+        5,
+        store_id,
+        sale_id="a sale",
+        variant_id=SIZE_8,
+        refund_cents=cents,
+        restocked=restocked,
+    )
+
+
+def counted(delta: int) -> object:
+    return seen(ObservedAdjustment, 3, variant_id=SIZE_8, delta_units=delta)
+
+
+def ordered(name: str, day: int, promised: int, units: int, store_id: str = "store-0") -> object:
+    return seen(
+        ObservedOrder,
+        day,
+        store_id,
+        order_id=name,
+        variant_id=SIZE_8,
+        supplier_id="supplier-1",
+        units=units,
+        unit_cost_cents=5000,
+        promised_day=in_days(promised),
+    )
+
+
+def box(order: str, day: int, units: int, cancelled: int = 0, **changes: object) -> object:
+    return seen(
+        ObservedReceipt,
+        day,
+        delivery_id=f"{order}/{day}",
+        order_id=order,
+        variant_id=SIZE_8,
+        received_units=units,
+        cancelled_units=cancelled,
+        **changes,
+    )
+
+
+def in_the_bank(store_id: str, day: int, cents: int) -> object:
+    return seen(CashBalance, day, store_id, cash_cents=cents, payable_cents=77)
+
+
+def lost(units: int) -> object:
+    return StockLoss(
+        "run-1", "store-0", "", 0, at(DAY_ONE, 12), DAY_ONE, SIZE_8, units, cause="theft"
+    )
+
+
+def mistyped(receipt: str, true: int, typed: int) -> object:
+    return ReceiptError(
+        "run-1", "store-0", "", 0, at(DAY_ONE, 12), SIZE_8, receipt, true, typed_units=typed
+    )
+
+
+def with_closes(
+    result: RunResult, closes: Mapping[tuple[str, int], tuple[int, int]], store_id: str = "store-0"
+) -> RunResult:
+    """Other closing units, as (record, shelf), by variant and day. Day -1 is the opening."""
+
+    def change(rows: Sequence[object], column: str, place: int, opening: bool) -> tuple:
+        return tuple(
+            replace(row, **{column: closes[key][place]})
+            if row.store_id == store_id
+            and (key := (row.variant_id, -1 if opening else (row.day - DAY_ONE).days)) in closes
+            else row
+            for row in rows
+        )
+
+    observed, hidden = result.observed, result.hidden
+    return replace(
+        result,
+        observed=replace(
+            observed,
+            snapshots=change(observed.snapshots, "recorded_units", 0, opening=False),
+            opening_stock=change(observed.opening_stock, "recorded_units", 0, opening=True),
+        ),
+        hidden=replace(
+            hidden,
+            balances=change(hidden.balances, "physical_units", 1, opening=False),
+            opening_balances=change(hidden.opening_balances, "physical_units", 1, opening=True),
+        ),
+    )
+
+
+def four_sales_and_one_shopper_too_many(days: int = 7, **changes: object) -> StoreScenario:
+    """Five shoppers want size 8 on Monday and there are four."""
+    shoppers = [buy(f"r{n}", DAY_ONE, hour=11 + n) for n in range(5)]
+    return boot_store(days=days, units=(4, 5), requests=shoppers, **changes)
+
+
+def group(measures: RunMeasures, name: str) -> DemandGroup:
+    (found,) = [g for g in measures.hidden.demand_groups if g.requests_per_28_days == name]
+    return found
 
 
 @pytest.fixture
@@ -257,6 +419,382 @@ def test_sizes_are_not_added_up_across_stores(tmp_path: Path) -> None:
     assert variation(measures.observed_variation, "best_size_share").median == 0.5
 
 
+# --- What came back ---
+
+
+def test_returns_are_a_share_of_the_sales_and_not_of_the_requests(tmp_path: Path) -> None:
+    result = add_rows(
+        run(four_sales_and_one_shopper_too_many()),
+        came_back(12000, restocked=True),
+        came_back(9000, restocked=False),
+        came_back(500, restocked=True),
+    )
+    measures = measure_run(write_run(result, tmp_path))
+    assert measures.observed.units_sold == 4
+    assert measures.hidden.requests == 5
+    assert measures.observed.returns == Returns(
+        returns=3,
+        returned_share=0.75,
+        restocked=2,
+        restocked_share=pytest.approx(2 / 3),
+        refund_cents={"CAD": 21500},
+    )
+
+
+def test_refunds_in_different_currencies_are_never_added_up(tmp_path: Path) -> None:
+    american = FixtureStore("store-1", currency="USD")
+    result = add_rows(
+        run(boot_store(days=7), boot_store(days=7, store=american)),
+        came_back(12000, restocked=True),
+        came_back(700, restocked=True, store_id="store-1"),
+    )
+    measures = measure_run(write_run(result, tmp_path))
+    assert measures.observed.returns.refund_cents == {"CAD": 12000, "USD": 700}
+    assert "| Money refunded, CAD | 120.00 |" in measures.to_markdown()
+    assert "| Money refunded, USD | 7.00 |" in measures.to_markdown()
+
+
+# --- Counting the shelf ---
+
+
+def test_units_corrected_up_and_down_are_kept_apart(tmp_path: Path) -> None:
+    result = add_rows(run(boot_store(days=7)), *(counted(delta) for delta in (2, 0, -3, -1, 0)))
+    assert measure_run(write_run(result, tmp_path)).observed.counts == Counts(
+        counts=5, found_a_difference=3, units_added=2, units_taken_off=4
+    )
+
+
+# --- Buying ---
+
+
+def a_few_orders() -> list[object]:
+    return [
+        # In two boxes, the first after 9 days where 7 were promised, and the rest cancelled.
+        ordered("a", 0, promised=7, units=10),
+        box("a", 12, 2, cancelled=2),
+        box("a", 9, 6),
+        # Word that it will take longer, and then the goods: 4 days instead of 3.
+        ordered("b", 1, promised=4, units=5),
+        box("b", 3, 0),
+        box("b", 5, 5),
+        # Cancelled in full, and not here yet. Neither ever brought a unit.
+        ordered("c", 2, promised=16, units=6),
+        box("c", 8, 0, cancelled=6),
+        ordered("d", 3, promised=23, units=8),
+        # On time: 1 day.
+        ordered("e", 0, promised=1, units=1),
+        box("e", 1, 1),
+    ]
+
+
+def test_orders_are_followed_until_their_first_box(tmp_path: Path) -> None:
+    result = add_rows(run(boot_store(days=14)), *a_few_orders())
+    assert measure_run(write_run(result, tmp_path)).observed.buying == Buying(
+        order_lines=5,
+        units_ordered=30,
+        units_received=14,
+        units_cancelled=8,
+        never_received=2,
+        never_received_share=0.4,
+        # Over a, b and e only: 9, 4 and 1 days, where 7, 3 and 1 were promised.
+        median_wait_days=4.0,
+        median_promised_days=3.0,
+    )
+
+
+def test_the_median_wait_of_a_run_is_over_all_its_order_lines(tmp_path: Path) -> None:
+    other = FixtureStore("store-1")
+    result = add_rows(
+        run(boot_store(days=14), boot_store(days=14, store=other)),
+        *a_few_orders(),
+        ordered("a", 0, promised=13, units=1, store_id="store-1"),
+        box("a", 11, 1, store_id="store-1"),
+    )
+    measures = measure_run(write_run(result, tmp_path))
+    # 1, 4, 9 and 11 days. The two stores by themselves have medians of 4 and 11. Both have an
+    # order called a, and each one's boxes belong to its own.
+    assert measures.observed.buying.median_wait_days == 6.5
+    assert measures.observed.buying.median_promised_days == 5.0
+    assert [s.observed.buying.median_wait_days for s in measures.by_store] == [4.0, 11.0]
+
+
+# --- Discounts ---
+
+
+def test_the_discounted_share_is_of_units_sold(tmp_path: Path) -> None:
+    result = run(four_sales_and_one_shopper_too_many())
+    first, *others = result.observed.sales
+    sales = (replace(first, discount_bps=2500), *others)
+    result = replace(result, observed=replace(result.observed, sales=sales))
+    observed = measure_run(write_run(result, tmp_path)).observed
+    assert observed.units_sold_at_a_discount == 1
+    assert observed.discounted_share == 0.25
+
+
+# --- Money in the bank ---
+
+
+def test_cash_is_added_over_stores_but_never_over_currencies(tmp_path: Path) -> None:
+    stores = [
+        FixtureStore("store-0"),
+        FixtureStore("store-1"),
+        FixtureStore("store-2", currency="USD"),
+    ]
+    result = add_rows(
+        run(*(boot_store(days=7, store=store) for store in stores)),
+        # The rows of the first store are not in the order of their days.
+        *(in_the_bank("store-0", day, cents) for day, cents in ((2, 900), (1, -200), (0, 500))),
+        *(in_the_bank("store-1", day, cents) for day, cents in ((0, 1000), (1, 1100), (2, 1200))),
+        *(in_the_bank("store-2", day, cents) for day, cents in ((0, 60), (1, 50), (2, 70))),
+    )
+    measures = measure_run(write_run(result, tmp_path))
+    # The lowest is the worst evening of any one store. First and last are the stores together.
+    assert measures.observed.cash == {
+        "CAD": Cash(lowest_cents=-200, first_cents=1500, last_cents=2100),
+        "USD": Cash(lowest_cents=50, first_cents=60, last_cents=70),
+    }
+    assert measures.by_store[1].observed.cash == {"CAD": Cash(1000, 1000, 1200)}
+    assert "| Lowest cash, CAD | -2.00 |" in measures.to_markdown()
+
+
+# --- Where the record and the shelf come apart ---
+
+
+def test_losses_wrong_receipts_and_ghost_stock(tmp_path: Path) -> None:
+    result = with_closes(
+        run(four_sales_and_one_shopper_too_many()),
+        {
+            **{(SIZE_8, day): (0, 0) for day in range(7)},
+            **{(SIZE_9, day): (5, 5) for day in range(7)},
+            (SIZE_8, 0): (3, 2),
+            (SIZE_8, 1): (1, 0),  # the only ghost: something on the record, nothing there
+            (SIZE_8, 2): (0, 2),
+            (SIZE_8, 3): (-1, 0),
+        },
+    )
+    result = add_rows(
+        result,
+        lost(2),
+        lost(1),
+        # Four deliveries. The last one brought nothing. The third did, and nobody typed it in.
+        box("a", 1, 6, event_id="right"),
+        box("b", 1, 5, event_id="one-too-many"),
+        box("c", 1, 0, event_id="forgotten"),
+        box("d", 1, 0, cancelled=3, event_id="only-a-message"),
+        mistyped("one-too-many", true=4, typed=5),
+        mistyped("forgotten", true=1, typed=0),
+    )
+    assert measure_run(write_run(result, tmp_path)).hidden.stock_errors == StockErrors(
+        units_lost=3,
+        lost_share=0.75,  # of the four units sold
+        wrong_deliveries=2,
+        wrong_delivery_share=pytest.approx(2 / 3),
+        disagreeing_variant_days=4,
+        disagreeing_share=pytest.approx(4 / 14),
+        ghost_variant_days=1,
+        ghost_share=pytest.approx(1 / 14),
+    )
+
+
+# --- Shoppers who were let down by a wrong record ---
+
+
+def test_only_a_shelf_that_was_empty_the_evening_before_is_ghost_stock(tmp_path: Path) -> None:
+    # There is no size 8 on any day, and plenty of size 9.
+    shoppers = [buy(f"r{day}", in_days(day)) for day in (0, 2, 3, 4)]
+    shoppers.append(buy("r5", in_days(5), SIZE_9))
+    result = with_closes(
+        run(boot_store(days=7, units=(0, 5), requests=shoppers)),
+        {
+            (SIZE_8, -1): (1, 0),  # the opening, before day 0: ghost stock
+            (SIZE_8, 1): (1, 1),  # before day 2: a real unit, sold or stolen before noon
+            (SIZE_8, 2): (2, 0),  # before day 3: ghost stock
+            (SIZE_8, 3): (0, 0),  # before day 4: the record knew
+            (SIZE_9, 4): (3, 0),  # before day 5: ghost stock, but a box came and it was sold
+        },
+    )
+    hidden = measure_run(write_run(result, tmp_path)).hidden
+    assert (hidden.requests, hidden.unmet_first_choices) == (5, 4)
+    assert hidden.unmet_with_stock_on_record == 3
+    assert hidden.unmet_with_stock_on_record_share == 0.6
+    assert hidden.unmet_on_ghost_stock == 2
+    assert hidden.unmet_on_ghost_stock_share == 0.4
+
+
+def test_the_evening_before_goes_by_the_stores_own_calendar(tmp_path: Path) -> None:
+    zone = "America/Los_Angeles"
+    store = FixtureStore(timezone=zone, close_hour=21)
+    # 8 PM on day 1 in Los Angeles is already day 2 in UTC.
+    evening = Request("late", at(in_days(1), 20, timezone=zone), SIZE_8)
+    result = run(boot_store(days=7, units=(0, 1), requests=[evening], store=store))
+    before, after = {(SIZE_8, 0): (1, 0)}, {(SIZE_8, 1): (1, 0)}
+    for name, closes, expected in (("before", before, 1), ("after", after, 0)):
+        run_dir = write_run(with_closes(result, closes), tmp_path / name)
+        assert measure_run(run_dir).hidden.unmet_on_ghost_stock == expected
+
+
+def test_a_launch_has_no_evening_before_and_is_not_counted(tmp_path: Path) -> None:
+    launch = in_days(3)
+    shoppers = [buy("r1", launch, SIZE_10), buy("r2", launch, SIZE_10, hour=13)]
+    scenario = boot_store(days=7, requests=shoppers, size_10_launch=launch)
+    hidden = measure_run(save(tmp_path, scenario)).hidden
+    assert hidden.unmet_first_choices == 1
+    assert hidden.unmet_with_stock_on_record == hidden.unmet_on_ghost_stock == 0
+
+
+# --- Best sellers and slow sellers ---
+
+
+def wanted(times: Mapping[str, int]) -> list[Request]:
+    return [
+        buy(f"{variant_id}/{n}", DAY_ONE, variant_id)
+        for variant_id, count in times.items()
+        for n in range(count)
+    ]
+
+
+def test_each_group_starts_at_its_lower_number_and_stops_before_the_next(tmp_path: Path) -> None:
+    # Over 28 days, so the number of requests is the number per 28 days.
+    demand = [(0, 1, 3), (4, 11, 12), (39, 40, 41)]
+    scenarios = [
+        boot_store(
+            days=28,
+            store=FixtureStore(f"store-{n}"),
+            requests=wanted(dict(zip((SIZE_8, SIZE_9, SIZE_10), counts, strict=True))),
+            size_10_launch=DAY_ONE,
+        )
+        for n, counts in enumerate(demand)
+    ]
+    groups = measure_run(save(tmp_path, *scenarios)).hidden.demand_groups
+    assert [(g.requests_per_28_days, g.variants, g.requests) for g in groups] == [
+        ("under 1", 1, 0),
+        ("1 to 4", 2, 1 + 3),
+        ("4 to 12", 2, 4 + 11),
+        ("12 to 40", 2, 12 + 39),
+        ("40 and up", 2, 40 + 41),
+    ]
+
+
+def test_how_often_is_counted_over_the_days_on_offer(tmp_path: Path) -> None:
+    # In 56 days one request is half a request per 28 days. Size 10 was there for the last 14.
+    requests = [*wanted({SIZE_8: 1, SIZE_9: 2}), buy("a", in_days(43), SIZE_10)]
+    requests.append(buy("b", in_days(50), SIZE_10))
+    scenario = boot_store(days=56, requests=requests, size_10_launch=in_days(42))
+    measures = measure_run(save(tmp_path, scenario))
+    assert (group(measures, "under 1").variants, group(measures, "under 1").requests) == (1, 1)
+    assert (group(measures, "1 to 4").variants, group(measures, "1 to 4").requests) == (1, 2)
+    assert (group(measures, "4 to 12").variants, group(measures, "4 to 12").requests) == (1, 2)
+
+
+def test_what_a_group_shows_is_worked_out_over_all_its_days_and_requests(tmp_path: Path) -> None:
+    # All three sizes are asked for 4 times per 28 days: twice in 14 days, or once in 7.
+    requests = [
+        *(buy(f"8/{day}", in_days(day), SIZE_8) for day in (0, 3)),
+        *(buy(f"9/{day}", in_days(day), SIZE_9) for day in (0, 3)),
+        buy("10", in_days(8), SIZE_10),
+    ]
+    scenario = boot_store(days=14, units=(1, 9), requests=requests, size_10_launch=in_days(7))
+    result = with_closes(
+        run(scenario),
+        {
+            **{(SIZE_8, day): (4 if day < 7 else 0, 0) for day in range(14)},
+            **{(SIZE_9, day): (1, 1) for day in range(14)},
+            **{(SIZE_10, day): (1, 1) for day in range(7, 14)},
+        },
+    )
+    measures = measure_run(write_run(result, tmp_path))
+    assert group(measures, "4 to 12") == DemandGroup(
+        requests_per_28_days="4 to 12",
+        variants=3,
+        requests=5,
+        unmet_first_choices=1,  # the second shopper for size 8
+        unmet_share=0.2,
+        variant_days=35,
+        empty_variant_days=14,  # size 8, whatever its record says
+        empty_share=0.4,
+        mean_recorded_units=pytest.approx((28 + 14 + 7) / 35),
+    )
+    # Nothing is known about a group with no variant in it.
+    assert group(measures, "40 and up") == DemandGroup("40 and up", 0, 0, 0, None, 0, 0, None, None)
+    row = "| 4 to 12 | 3 | 5 | 20.0% | 40.0% | 1.4 |"
+    text = measures.to_markdown()
+    assert text.index("(hidden)") < text.index(row)
+    assert "| 40 and up | 0 | 0 | nothing to measure |" in text
+
+
+def test_records_below_zero_are_not_dropped_from_the_mean(tmp_path: Path) -> None:
+    result = run(*(boot_store(days=7, store=FixtureStore(f"store-{n}")) for n in range(2)))
+    below = {(variant_id, day): (-1, 0) for variant_id in (SIZE_8, SIZE_9) for day in range(7)}
+    above = {(variant_id, day): (3, 3) for variant_id in (SIZE_8, SIZE_9) for day in range(7)}
+    result = with_closes(with_closes(result, below), above, store_id="store-1")
+    measures = measure_run(write_run(result, tmp_path))
+    # Size 9, which nobody asked for first, in both stores.
+    assert group(measures, "under 1").mean_recorded_units == 1.0
+
+
+# --- A run without some of the tables ---
+
+NEWER_TABLES = {
+    "observed": ("returns", "adjustments", "purchase_orders", "receipts", "cash", "opening_stock"),
+    "hidden": ("losses", "receipt_errors", "opening_balances"),
+}
+
+
+def without(run_dir: Path, *tables: tuple[str, str]) -> Path:
+    for layer, table in tables:
+        (run_dir / layer / f"synthetic_{layer}_{table}.parquet").unlink()
+    return run_dir
+
+
+def test_empty_tables_give_zero_and_a_share_of_nothing_is_none(tmp_path: Path) -> None:
+    measures = measure_run(save(tmp_path, boot_store(days=7)))
+    observed, errors = measures.observed, measures.hidden.stock_errors
+    assert observed.returns == Returns(0, 0.0, 0, None, {})
+    assert observed.counts == Counts(0, 0, 0, 0)
+    assert observed.buying == Buying(0, 0, 0, 0, 0, None, None, None)
+    assert observed.cash == {}
+    assert (errors.units_lost, errors.lost_share) == (0, 0.0)
+    assert (errors.wrong_deliveries, errors.wrong_delivery_share) == (0, None)
+    assert "None" not in measures.to_markdown()
+
+
+def test_missing_tables_are_unknown_and_their_rows_are_left_out(tmp_path: Path) -> None:
+    every = [(layer, table) for layer, tables in NEWER_TABLES.items() for table in tables]
+    measures = measure_run(without(save(tmp_path, boot_store(days=7)), *every))
+    observed, hidden = measures.observed, measures.hidden
+    assert observed.returns is observed.counts is observed.buying is None
+    assert observed.cash == {}
+    assert hidden.stock_errors.units_lost is hidden.stock_errors.lost_share is None
+    assert hidden.stock_errors.wrong_deliveries is hidden.stock_errors.wrong_delivery_share is None
+    assert hidden.stock_errors.disagreeing_share == 0.0
+    text = measures.to_markdown()
+    assert "None" not in text
+    for name in (
+        "Sales that came back",
+        "Counts of the shelf",
+        "Order lines",
+        "cash",
+        "Units lost",
+    ):
+        assert name not in text.split("### How different")[0], name
+    assert json.loads(measures.to_json())["observed"]["returns"] is None
+
+
+@pytest.mark.parametrize(
+    ("layer", "table"),
+    [(layer, table) for layer, tables in NEWER_TABLES.items() for table in tables],
+)
+def test_any_one_table_can_be_missing(tmp_path: Path, layer: str, table: str) -> None:
+    run_dir = without(save(tmp_path, boot_store(days=7)), (layer, table))
+    assert measure_run(run_dir).observed.units_sold == 2
+
+
+def test_a_run_with_no_sales_has_no_shares_of_them(tmp_path: Path) -> None:
+    observed = measure_run(save(tmp_path, boot_store(days=7, requests=[]))).observed
+    assert observed.returns.returned_share is None
+    assert observed.discounted_share is None
+
+
 # --- Many stores ---
 
 
@@ -291,7 +829,106 @@ def test_the_whole_run_and_the_spread_across_stores(tmp_path: Path) -> None:
     )
 
 
+def test_the_stores_are_compared_on_returns_and_on_wrong_records(tmp_path: Path) -> None:
+    result = run(*(boot_store(days=7, store=FixtureStore(f"store-{n}")) for n in range(2)))
+    result = add_rows(result, came_back(12000, restocked=True, store_id="store-1"))
+    result = with_closes(result, {(SIZE_8, 6): (5, 0)}, store_id="store-1")
+    measures = measure_run(write_run(result, tmp_path))
+    assert variation(measures.observed_variation, "returns.returned_share") == Variation(
+        "returns.returned_share", stores=2, smallest=0.0, median=0.25, largest=0.5
+    )
+    assert variation(measures.hidden_variation, "stock_errors.disagreeing_share") == Variation(
+        "stock_errors.disagreeing_share", 2, 0.0, pytest.approx(1 / 28), pytest.approx(1 / 14)
+    )
+    text = measures.to_markdown()
+    assert "| observed | Sales that came back | 0.0% | 25.0% | 50.0% |" in text
+    assert "| hidden | Record and shelf disagree | 0.0% | 3.6% | 7.1% |" in text
+    assert "| hidden | First choice not met | 66.7% | 66.7% | 66.7% |" in text
+
+
 # --- The two reports ---
+
+
+def test_the_observed_part_stays_the_same_when_only_the_truth_changes(tmp_path: Path) -> None:
+    # This is what keeps the layers apart, whatever a number is called: the store sees the
+    # same rows in both runs, so its part of the report has to be the same too.
+    result = add_rows(
+        run(boot_store(days=7)), *a_few_orders(), came_back(12000, restocked=True), counted(-1)
+    )
+    truth = result.hidden
+    other = add_rows(
+        replace(
+            result,
+            hidden=replace(
+                truth,
+                outcomes=truth.outcomes[:1],
+                balances=tuple(replace(row, physical_units=9) for row in truth.balances),
+            ),
+        ),
+        lost(5),
+        mistyped(result.observed.receipts[1].event_id, true=9, typed=6),
+    )
+    assert other.observed == result.observed
+    one = measure_run(write_run(result, tmp_path / "one"))
+    two = measure_run(write_run(other, tmp_path / "two"))
+    assert one.hidden != two.hidden
+    assert one.observed == two.observed
+    assert one.observed_variation == two.observed_variation
+    assert [store.observed for store in one.by_store] == [store.observed for store in two.by_store]
+
+    def observed_text(measures: RunMeasures) -> list[str]:
+        above, below = measures.to_markdown().split("### What really happened (hidden)")
+        return [above, *(line for line in below.splitlines() if line.startswith("| observed |"))]
+
+    assert observed_text(one) == observed_text(two)
+
+
+def test_every_new_number_is_written_in_the_section_of_its_layer(tmp_path: Path) -> None:
+    result = add_rows(
+        run(boot_store(days=14)),
+        *a_few_orders(),
+        came_back(12000, restocked=True),
+        counted(-3),
+        counted(0),
+        in_the_bank("store-0", 0, 5000),
+        in_the_bank("store-0", 1, 4000),
+        lost(1),
+    )
+    text = measure_run(write_run(result, tmp_path)).to_markdown()
+    start, middle = text.index("(observed)"), text.index("### What really happened (hidden)")
+    observed, hidden = text[start:middle], text[middle : text.index("### How different")]
+    for row in (
+        "| Sales that came back | 1 (50.0%) |",
+        "| Put back on the shelf | 100.0% |",
+        "| Money refunded, CAD | 120.00 |",
+        "| Counts of the shelf | 2 |",
+        "| Counts that found a difference | 1 |",
+        "| Units added by counts | 0 |",
+        "| Units taken off by counts | 3 |",
+        "| Order lines | 5 |",
+        "| Units ordered | 30 |",
+        "| Units received | 14 |",
+        "| Units cancelled | 8 |",
+        "| Order lines that never brought a unit | 40.0% |",
+        "| Median wait for the first box, in days | 4 |",
+        "| Median promised wait, in days | 3 |",
+        "| Sold at a discount | 0.0% |",
+        "| Lowest cash, CAD | 40.00 |",
+        "| Cash after the first day, CAD | 50.00 |",
+        "| Cash after the last day, CAD | 40.00 |",
+    ):
+        assert row in observed, row
+        assert row not in hidden, row
+    for row in (
+        "| Units lost without a record | 1 (50.0%) |",
+        "| Deliveries typed in wrong | 0 (0.0%) |",
+        "| Record and shelf disagree | 0.0% |",
+        "| Ghost stock | 0.0% |",
+        "| Not met, with stock on the record | 2 (66.7%) |",  # the first one got the last pair
+        "| Not met because of ghost stock | 0 (0.0%) |",
+    ):
+        assert row in hidden, row
+        assert row not in observed, row
 
 
 def test_the_json_keeps_the_two_layers_apart(shortage: RunMeasures) -> None:
@@ -348,6 +985,77 @@ def test_the_numbers_of_a_generated_run_agree_with_its_rows(generated: Path) -> 
     assert sum(measures.observed.paid_cents.values()) == sum(s.paid_cents for s in observed.sales)
 
 
+def test_the_new_numbers_of_a_generated_run_agree_with_its_rows(generated: Path) -> None:
+    """Every number is worked out a second time, in plain Python and in another way."""
+    measures, observed, hidden = (
+        measure_run(generated),
+        read_observed(generated),
+        read_hidden(generated),
+    )
+    seen, true = measures.observed, measures.hidden
+    assert seen.returns.returns == len(observed.returns) > 0
+    assert seen.returns.restocked == sum(row.restocked for row in observed.returns)
+    assert sum(seen.returns.refund_cents.values()) == sum(r.refund_cents for r in observed.returns)
+    deltas = [row.delta_units for row in observed.adjustments]
+    assert seen.counts.counts == len(deltas)
+    assert seen.counts.units_added - seen.counts.units_taken_off == sum(deltas)
+    assert seen.units_sold_at_a_discount == sum(sale.discount_bps > 0 for sale in observed.sales)
+
+    first_box: dict[tuple[str, str], date] = {}
+    for row in observed.receipts:
+        if row.received_units > 0:
+            key = (row.store_id, row.order_id)
+            first_box[key] = min(first_box.get(key, row.day), row.day)
+    came = [o for o in observed.purchase_orders if (o.store_id, o.order_id) in first_box]
+    waits = [(first_box[o.store_id, o.order_id] - o.day).days for o in came]
+    assert seen.buying.order_lines == len(observed.purchase_orders) > len(came) > 0
+    assert seen.buying.never_received == len(observed.purchase_orders) - len(came)
+    assert seen.buying.median_wait_days == median(waits)
+    assert seen.buying.median_promised_days == median((o.promised_day - o.day).days for o in came)
+    assert min(cash.lowest_cents for cash in seen.cash.values()) == min(
+        row.cash_cents for row in observed.cash
+    )
+
+    record = {(s.store_id, s.variant_id, s.day): s.recorded_units for s in observed.snapshots}
+    shelf = {(b.store_id, b.variant_id, b.day): b.physical_units for b in hidden.balances}
+    assert true.stock_errors.units_lost == sum(row.units for row in hidden.losses)
+    assert true.stock_errors.wrong_deliveries == len(hidden.receipt_errors)
+    assert true.stock_errors.disagreeing_variant_days == sum(record[k] != shelf[k] for k in shelf)
+    assert true.stock_errors.ghost_variant_days == sum(
+        record[k] > 0 and shelf[k] == 0 for k in shelf
+    )
+
+    settings = json.loads((generated / "manifest.json").read_text())["scenario"]["stores"]
+    zone = {store["store_id"]: ZoneInfo(store["timezone"]) for store in settings}
+    for row in observed.opening_stock:
+        record[row.store_id, row.variant_id, row.day - timedelta(days=1)] = row.recorded_units
+    for row in hidden.opening_balances:
+        shelf[row.store_id, row.variant_id, row.day - timedelta(days=1)] = row.physical_units
+    on_record = on_ghosts = 0
+    for row in hidden.outcomes:
+        day = row.at.astimezone(zone[row.store_id]).date() - timedelta(days=1)
+        before = (row.store_id, row.first_choice, day)
+        if row.fulfilled_variant != row.first_choice and record.get(before, 0) > 0:
+            on_record += 1
+            on_ghosts += shelf[before] == 0
+    assert true.unmet_with_stock_on_record == on_record > 0
+    assert true.unmet_on_ghost_stock == on_ghosts
+
+
+def test_the_demand_groups_of_a_generated_run_hold_everything_once(generated: Path) -> None:
+    measures = measure_run(generated)
+
+    def total(count: Callable[[DemandGroup], int]) -> int:
+        return sum(count(group) for group in measures.hidden.demand_groups)
+
+    assert total(lambda g: g.variants) == measures.observed.variants_on_offer
+    assert total(lambda g: g.requests) == measures.hidden.requests
+    assert total(lambda g: g.unmet_first_choices) == measures.hidden.unmet_first_choices
+    assert total(lambda g: g.variant_days) == measures.observed.variant_days
+    empty = measures.hidden.stockouts.empty_variant_days
+    assert total(lambda g: g.empty_variant_days) == empty
+
+
 def test_every_share_of_a_generated_run_is_between_zero_and_one(generated: Path) -> None:
     measures = measure_run(generated)
     checked = 0
@@ -362,6 +1070,18 @@ def test_every_share_of_a_generated_run_is_between_zero_and_one(generated: Path)
             part.hidden.walk_away_rate,
             part.hidden.unmet_first_choice_share,
             part.hidden.conversion,
+            part.observed.returns.returned_share,
+            part.observed.returns.restocked_share,
+            part.observed.discounted_share,
+            part.observed.buying.never_received_share,
+            part.hidden.stock_errors.lost_share,
+            part.hidden.stock_errors.wrong_delivery_share,
+            part.hidden.stock_errors.disagreeing_share,
+            part.hidden.stock_errors.ghost_share,
+            part.hidden.unmet_with_stock_on_record_share,
+            part.hidden.unmet_on_ghost_stock_share,
+            *(group.unmet_share for group in part.hidden.demand_groups),
+            *(group.empty_share for group in part.hidden.demand_groups),
             *(size.share for size in part.observed.sizes),
         ]
         for share in shares:

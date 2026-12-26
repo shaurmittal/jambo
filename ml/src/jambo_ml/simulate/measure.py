@@ -16,7 +16,7 @@ there are.
 
 import json
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from statistics import mean, median
@@ -59,8 +59,61 @@ class SizeShare:
 
 
 @dataclass(frozen=True)
+class Returns:
+    """What shoppers brought back. One return is one item, and so is one sale."""
+
+    returns: int
+    returned_share: float | None  # of all sales
+    restocked: int
+    restocked_share: float | None  # of all returns
+    refund_cents: dict[str, int]  # per currency
+
+
+@dataclass(frozen=True)
+class Counts:
+    """How often someone counted a variant on the shelf, and what that did to the record.
+
+    A store writes the same kind of row for any change it makes to the record by hand, so a
+    correction made without counting would be in here too. The simulator makes none today.
+    """
+
+    counts: int
+    found_a_difference: int
+    units_added: int
+    units_taken_off: int  # above zero: 3 means that three units were taken off
+
+
+@dataclass(frozen=True)
+class Buying:
+    """What the owner ordered and what came of it, as far as the store's records say."""
+
+    order_lines: int
+    units_ordered: int
+    units_received: int  # as typed in
+    units_cancelled: int
+    never_received: int  # order lines without a single unit by the end of the run
+    never_received_share: float | None
+    # Both are over the order lines that did receive something.
+    median_wait_days: float | None  # from the order to the first box
+    median_promised_days: float | None
+
+
+@dataclass(frozen=True)
+class Cash:
+    """The money in the bank at closing time, for stores that use one currency."""
+
+    lowest_cents: int  # the lowest of any one store on any day
+    first_cents: int  # after the first day, all these stores together
+    last_cents: int  # after the last day, all these stores together
+
+
+@dataclass(frozen=True)
 class ObservedMeasures:
-    """What the store's own records show."""
+    """What the store's own records show.
+
+    returns, counts and buying are None when the run has no such table, as in a run made by
+    older code. Unknown is not 0.
+    """
 
     variants_listed: int  # in the catalog, with launches that are still to come
     variants_on_offer: int  # launched before the run ended
@@ -77,6 +130,45 @@ class ObservedMeasures:
     # store have nothing in common, so adding them up would mean nothing.
     best_size_share: float | None
     sizes: tuple[SizeShare, ...]
+    returns: Returns | None
+    counts: Counts | None
+    buying: Buying | None
+    units_sold_at_a_discount: int
+    discounted_share: float | None  # of the units sold
+    cash: dict[str, Cash]  # per currency. Empty when nobody kept the books
+
+
+@dataclass(frozen=True)
+class StockErrors:
+    """How far the record and the shelf come apart, and two of the reasons.
+
+    units_lost and wrong_deliveries are None when the run has no such table.
+    """
+
+    units_lost: int | None  # gone from the shelf without a record
+    lost_share: float | None  # compared with the units sold
+    wrong_deliveries: int | None
+    wrong_delivery_share: float | None  # of the deliveries that really brought something
+    disagreeing_variant_days: int
+    disagreeing_share: float | None
+    # Ghost stock: the record says there is some and the shelf is empty.
+    ghost_variant_days: int
+    ghost_share: float | None
+
+
+@dataclass(frozen=True)
+class DemandGroup:
+    """The variants that are asked for about equally often, best sellers apart from the rest."""
+
+    requests_per_28_days: str  # first choices, per 28 days on offer
+    variants: int
+    requests: int
+    unmet_first_choices: int
+    unmet_share: float | None
+    variant_days: int
+    empty_variant_days: int  # the shelf was really empty at closing
+    empty_share: float | None
+    mean_recorded_units: float | None  # at closing, over all variant-days
 
 
 @dataclass(frozen=True)
@@ -93,6 +185,15 @@ class HiddenMeasures:
     walk_away_rate: float | None
     unmet_first_choice_share: float | None
     stockouts: Stockouts
+    stock_errors: StockErrors
+    # First choices that were not met although the record had said "in stock" at the last close.
+    # Either the shelf was empty then already, or a real last unit went before this shopper came.
+    unmet_with_stock_on_record: int
+    unmet_with_stock_on_record_share: float | None  # of all requests, like the shares above
+    # Those of them where the shelf had been empty at that close already.
+    unmet_on_ghost_stock: int
+    unmet_on_ghost_stock_share: float | None
+    demand_groups: tuple[DemandGroup, ...]  # from the least wanted to the best sellers
 
 
 @dataclass(frozen=True)
@@ -140,6 +241,7 @@ _OBSERVED_COMPARED: Final = (
     "zero_sales_day_share",
     "zero_sales_week_share",
     "best_size_share",
+    "returns.returned_share",
     "stockouts.empty_share",
     "stockouts.median_days",
 )
@@ -150,8 +252,19 @@ _HIDDEN_COMPARED: Final = (
     "substitution_rate",
     "walk_away_rate",
     "unmet_first_choice_share",
+    "stock_errors.disagreeing_share",
     "stockouts.empty_share",
     "stockouts.median_days",
+)
+
+# How often a variant is asked for, in first choices per 28 days on offer. A group starts at its
+# own number and stops just before the next one.
+_GROUPS: Final = (
+    (0, "under 1"),
+    (1, "1 to 4"),
+    (4, "4 to 12"),
+    (12, "12 to 40"),
+    (40, "40 and up"),
 )
 
 
@@ -162,7 +275,7 @@ def measure_run(run_dir: Path) -> RunMeasures:
     weeks = weekly_sales_table(run_dir).with_columns(
         store_id=pl.col("series_id").str.split("|").list.first()
     )
-    parts = [_count_store(run_dir, store["store_id"], weeks) for store in settings]
+    parts = [_count_store(run_dir, store, weeks) for store in settings]
     by_store = tuple(
         StoreMeasures(
             store_id=store["store_id"],
@@ -205,9 +318,20 @@ class _StoreCounts:
     recorded: _Shelf
     physical: _Shelf
     sizes: tuple[SizeShare, ...]
+    refund_cents: Counter[str]
+    waits: tuple[int, ...]  # in days, one for each order line that received something
+    promised_waits: tuple[int, ...]  # for the same lines
+    cash: dict[str, Cash]
+    groups: tuple[Counter[str], ...]  # one for each of _GROUPS
+    missing: frozenset[str]  # tables this run does not have, because older code made it
 
 
-def _count_store(run_dir: Path, store_id: str, weeks: pl.DataFrame) -> _StoreCounts:
+def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame) -> _StoreCounts:
+    # The returns and cash tables have no currency column. A store has one currency and knows it,
+    # so taking it from the run's settings gives nothing hidden away.
+    store_id, currency = store["store_id"], store["currency"]
+    missing = set()
+
     def observed(table: str, *columns: str) -> pl.DataFrame:
         rows = observed_table(run_dir, table)
         return rows.filter(pl.col("store_id") == store_id).select(columns).collect()
@@ -216,31 +340,80 @@ def _count_store(run_dir: Path, store_id: str, weeks: pl.DataFrame) -> _StoreCou
         rows = hidden_table(run_dir, table)
         return rows.filter(pl.col("store_id") == store_id).select(columns).collect()
 
+    def if_there(
+        read: Callable[..., pl.DataFrame], table: str, *columns: str
+    ) -> pl.DataFrame | None:
+        try:
+            return read(table, *columns)
+        except FileNotFoundError:
+            missing.add(table)
+            return None
+
     catalog = observed("catalog", "variant_id", "size_index", "size")
     snapshots = observed("snapshots", "variant_id", "day", "recorded_units")
-    sales = observed("sales", "variant_id", "day", "units", "paid_cents", "currency")
+    sales = observed(
+        "sales", "variant_id", "day", "units", "paid_cents", "currency", "discount_bps"
+    )
     balances = hidden("balances", "variant_id", "day", "physical_units")
-    outcomes = hidden("outcomes", "first_choice", "fulfilled_variant")
+    outcomes = hidden("outcomes", "at", "first_choice", "fulfilled_variant").with_columns(
+        # Someone who left with nothing did not get their first choice either.
+        unmet=pl.col("fulfilled_variant").ne_missing(pl.col("first_choice"))
+    )
     traffic = hidden("traffic", "visits", "requests")
+    # What a run made by older code may not have.
+    returns = if_there(observed, "returns", "refund_cents", "restocked")
+    adjustments = if_there(observed, "adjustments", "delta_units")
+    orders = if_there(observed, "purchase_orders", "order_id", "day", "units", "promised_day")
+    receipts = if_there(
+        observed, "receipts", "event_id", "order_id", "day", "received_units", "cancelled_units"
+    )
+    cash = if_there(observed, "cash", "day", "cash_cents")
+    recorded_opening = if_there(observed, "opening_stock", "variant_id", "day", "recorded_units")
+    physical_opening = if_there(hidden, "opening_balances", "variant_id", "day", "physical_units")
+    losses = if_there(hidden, "losses", "units")
+    receipt_errors = if_there(hidden, "receipt_errors", "observed_event_id", "true_units")
+
+    closing = snapshots.join(balances, on=["variant_id", "day"])
+    opening = None
+    if recorded_opening is not None and physical_opening is not None:
+        opening = recorded_opening.join(physical_opening, on=["variant_id", "day"])
+    waits = _waits(orders, receipts)
 
     sold = sales.filter(pl.col("units") > 0).select("variant_id", "day").unique()
     store_weeks = weeks.filter(pl.col("store_id") == store_id)
     bought = outcomes["fulfilled_variant"]
     return _StoreCounts(
-        counts=Counter(
-            variants_listed=catalog.height,
-            variants_on_offer=snapshots["variant_id"].n_unique(),
-            units_sold=sales["units"].sum(),
-            variant_days=snapshots.height,
-            days_without_a_sale=snapshots.join(sold, on=["variant_id", "day"], how="anti").height,
-            weeks=store_weeks.height,
-            weeks_without_a_sale=store_weeks.filter(pl.col("y") <= 0).height,
-            days_with_traffic=traffic.height,
-            visits=traffic["visits"].sum(),
-            requests_of_visitors=traffic["requests"].sum(),
-            requests=outcomes.height,
-            substitutions=(bought != outcomes["first_choice"]).sum(),
-            walk_aways=bought.null_count(),
+        counts=_total(
+            [
+                Counter(
+                    variants_listed=catalog.height,
+                    variants_on_offer=snapshots["variant_id"].n_unique(),
+                    units_sold=sales["units"].sum(),
+                    variant_days=snapshots.height,
+                    days_without_a_sale=snapshots.join(
+                        sold, on=["variant_id", "day"], how="anti"
+                    ).height,
+                    weeks=store_weeks.height,
+                    weeks_without_a_sale=store_weeks.filter(pl.col("y") <= 0).height,
+                    days_with_traffic=traffic.height,
+                    visits=traffic["visits"].sum(),
+                    requests_of_visitors=traffic["requests"].sum(),
+                    requests=outcomes.height,
+                    substitutions=(bought != outcomes["first_choice"]).sum(),
+                    walk_aways=bought.null_count(),
+                    sales=sales.height,
+                    units_sold_at_a_discount=sales.filter(pl.col("discount_bps") > 0)[
+                        "units"
+                    ].sum(),
+                    units_lost=0 if losses is None else losses["units"].sum(),
+                ),
+                _count_returns(returns),
+                _count_adjustments(adjustments),
+                _count_buying(orders, receipts),
+                _count_deliveries(receipts, receipt_errors),
+                _count_disagreements(closing),
+                _count_failed_on_the_record(outcomes, closing, opening, store["timezone"]),
+            ]
         ),
         paid_cents=Counter(
             dict(sales.group_by("currency").agg(pl.col("paid_cents").sum()).sort("currency").rows())
@@ -248,7 +421,135 @@ def _count_store(run_dir: Path, store_id: str, weeks: pl.DataFrame) -> _StoreCou
         recorded=_shelf(snapshots, "recorded_units"),
         physical=_shelf(balances, "physical_units"),
         sizes=_sizes(catalog, sales),
+        refund_cents=Counter()
+        if returns is None
+        else Counter({currency: returns["refund_cents"].sum()}),
+        waits=tuple(waits["waited"]),
+        promised_waits=tuple(waits["promised"]),
+        cash=_cash(cash, currency),
+        groups=_demand_groups(outcomes, closing),
+        missing=frozenset(missing),
     )
+
+
+def _count_returns(returns: pl.DataFrame | None) -> Counter[str]:
+    if returns is None:
+        return Counter()
+    return Counter(returns=returns.height, restocked=returns["restocked"].sum())
+
+
+def _count_adjustments(adjustments: pl.DataFrame | None) -> Counter[str]:
+    if adjustments is None:
+        return Counter()
+    delta = adjustments["delta_units"]
+    return Counter(
+        counts=delta.len(),
+        found_a_difference=(delta != 0).sum(),
+        units_added=delta.filter(delta > 0).sum(),
+        units_taken_off=-delta.filter(delta < 0).sum(),
+    )
+
+
+def _count_buying(orders: pl.DataFrame | None, receipts: pl.DataFrame | None) -> Counter[str]:
+    if orders is None or receipts is None:
+        return Counter()
+    return Counter(
+        order_lines=orders.height,
+        units_ordered=orders["units"].sum(),
+        units_received=receipts["received_units"].sum(),
+        units_cancelled=receipts["cancelled_units"].sum(),
+    )
+
+
+def _waits(orders: pl.DataFrame | None, receipts: pl.DataFrame | None) -> pl.DataFrame:
+    """The days from order to first box, and the days promised, per line that got something."""
+    if orders is None or receipts is None:
+        return pl.DataFrame({"waited": [], "promised": []})
+    # A row with 0 units is only word from the supplier. No box came that day.
+    first_box = (
+        receipts.filter(pl.col("received_units") > 0)
+        .group_by("order_id")
+        .agg(came=pl.col("day").min())
+    )
+    return orders.join(first_box, on="order_id").select(
+        waited=(pl.col("came") - pl.col("day")).dt.total_days(),
+        promised=(pl.col("promised_day") - pl.col("day")).dt.total_days(),
+    )
+
+
+def _count_deliveries(receipts: pl.DataFrame | None, errors: pl.DataFrame | None) -> Counter[str]:
+    """How many deliveries really brought something, and how many were typed in wrong."""
+    if receipts is None or errors is None:
+        return Counter()
+    # A receipt without a hidden row was typed in as it came.
+    really_came = pl.coalesce("true_units", "received_units")
+    came = receipts.join(errors, left_on="event_id", right_on="observed_event_id", how="left")
+    return Counter(
+        deliveries_with_goods=came.filter(really_came > 0).height, wrong_deliveries=errors.height
+    )
+
+
+def _count_disagreements(closing: pl.DataFrame) -> Counter[str]:
+    record, shelf = closing["recorded_units"], closing["physical_units"]
+    return Counter(disagreeing=(record != shelf).sum(), ghosts=((record > 0) & (shelf <= 0)).sum())
+
+
+def _count_failed_on_the_record(
+    outcomes: pl.DataFrame, closing: pl.DataFrame, opening: pl.DataFrame | None, timezone: str
+) -> Counter[str]:
+    """First choices not met although the record said "in stock" at the close before.
+
+    That the shelf was empty at the moment of the request is certain: a first choice is always
+    sold when there is one. The record at that moment is in no row, so this looks at the close
+    before. The first day of the run has the opening stock before it. The day a variant
+    launches has nothing before it, so a request on that day is never counted.
+    """
+    before = [closing.with_columns(pl.col("day").dt.offset_by("1d"))]
+    if opening is not None:
+        before.append(opening)
+    unmet = outcomes.filter("unmet").select(
+        variant_id="first_choice", day=pl.col("at").dt.convert_time_zone(timezone).dt.date()
+    )
+    let_down = unmet.join(pl.concat(before), on=["variant_id", "day"]).filter(
+        pl.col("recorded_units") > 0
+    )
+    return Counter(
+        unmet_with_stock_on_record=let_down.height,
+        unmet_on_ghost_stock=let_down.filter(pl.col("physical_units") <= 0).height,
+    )
+
+
+def _cash(cash: pl.DataFrame | None, currency: str) -> dict[str, Cash]:
+    if cash is None or cash.is_empty():
+        return {}
+    cents = cash.sort("day")["cash_cents"]
+    return {currency: Cash(lowest_cents=cents.min(), first_cents=cents[0], last_cents=cents[-1])}
+
+
+def _demand_groups(outcomes: pl.DataFrame, closing: pl.DataFrame) -> tuple[Counter[str], ...]:
+    """Put every variant that was on offer in its group, also one that nobody asked for."""
+    asked = outcomes.group_by(variant_id="first_choice").agg(
+        requests=pl.len().cast(pl.Int64), unmet=pl.col("unmet").sum().cast(pl.Int64)
+    )
+    per_28_days = pl.col("requests") * 28 / pl.col("days")
+    groups = (
+        closing.group_by("variant_id")
+        .agg(
+            days=pl.len().cast(pl.Int64),
+            empty_days=(pl.col("physical_units") <= 0).sum().cast(pl.Int64),
+            recorded_units=pl.col("recorded_units").sum(),
+        )
+        .join(asked, on="variant_id", how="left")
+        .with_columns(pl.col("requests", "unmet").fill_null(0))
+        .with_columns(group=pl.sum_horizontal(per_28_days >= start for start, _ in _GROUPS) - 1)
+        .group_by("group")
+        .agg(
+            pl.col("requests", "unmet", "days", "empty_days", "recorded_units").sum(),
+            variants=pl.len(),
+        )
+    )
+    by_number = {row.pop("group"): Counter(row) for row in groups.to_dicts()}
+    return tuple(by_number.get(number, Counter()) for number in range(len(_GROUPS)))
 
 
 def _shelf(closing: pl.DataFrame, units: str) -> _Shelf:
@@ -292,12 +593,13 @@ def _observed_measures(
     parts: Sequence[_StoreCounts], sizes: tuple[SizeShare, ...]
 ) -> ObservedMeasures:
     n = _total([part.counts for part in parts])
+    missing = frozenset().union(*(part.missing for part in parts))
     shares = [size.share for size in sizes if size.share is not None]
     return ObservedMeasures(
         variants_listed=n["variants_listed"],
         variants_on_offer=n["variants_on_offer"],
         units_sold=n["units_sold"],
-        paid_cents=dict(sorted(_total([part.paid_cents for part in parts]).items())),
+        paid_cents=_money([part.paid_cents for part in parts]),
         variant_days=n["variant_days"],
         variant_days_without_a_sale=n["days_without_a_sale"],
         zero_sales_day_share=_share(n["days_without_a_sale"], n["variant_days"]),
@@ -307,7 +609,57 @@ def _observed_measures(
         stockouts=_stockouts([part.recorded for part in parts]),
         best_size_share=max(shares, default=None),
         sizes=sizes,
+        returns=None
+        if "returns" in missing
+        else Returns(
+            returns=n["returns"],
+            returned_share=_share(n["returns"], n["sales"]),
+            restocked=n["restocked"],
+            restocked_share=_share(n["restocked"], n["returns"]),
+            refund_cents=_money([part.refund_cents for part in parts]),
+        ),
+        counts=None
+        if "adjustments" in missing
+        else Counts(
+            counts=n["counts"],
+            found_a_difference=n["found_a_difference"],
+            units_added=n["units_added"],
+            units_taken_off=n["units_taken_off"],
+        ),
+        buying=None if missing & {"purchase_orders", "receipts"} else _buying(n, parts),
+        units_sold_at_a_discount=n["units_sold_at_a_discount"],
+        discounted_share=_share(n["units_sold_at_a_discount"], n["units_sold"]),
+        cash=_cash_together([part.cash for part in parts]),
     )
+
+
+def _buying(n: Counter[str], parts: Sequence[_StoreCounts]) -> Buying:
+    waits = [days for part in parts for days in part.waits]
+    promised = [days for part in parts for days in part.promised_waits]
+    never = n["order_lines"] - len(waits)
+    return Buying(
+        order_lines=n["order_lines"],
+        units_ordered=n["units_ordered"],
+        units_received=n["units_received"],
+        units_cancelled=n["units_cancelled"],
+        never_received=never,
+        never_received_share=_share(never, n["order_lines"]),
+        median_wait_days=float(median(waits)) if waits else None,
+        median_promised_days=float(median(promised)) if promised else None,
+    )
+
+
+def _cash_together(stores: Sequence[dict[str, Cash]]) -> dict[str, Cash]:
+    """Add up the stores of each currency. The lowest is not added up: it is one store's."""
+    together = {}
+    for currency in sorted({currency for store in stores for currency in store}):
+        same = [store[currency] for store in stores if currency in store]
+        together[currency] = Cash(
+            lowest_cents=min(cash.lowest_cents for cash in same),
+            first_cents=sum(cash.first_cents for cash in same),
+            last_cents=sum(cash.last_cents for cash in same),
+        )
+    return together
 
 
 def _hidden_measures(parts: Sequence[_StoreCounts]) -> HiddenMeasures:
@@ -324,6 +676,46 @@ def _hidden_measures(parts: Sequence[_StoreCounts]) -> HiddenMeasures:
         walk_away_rate=_share(n["walk_aways"], n["requests"]),
         unmet_first_choice_share=_share(unmet, n["requests"]),
         stockouts=_stockouts([part.physical for part in parts]),
+        stock_errors=_stock_errors(n, frozenset().union(*(part.missing for part in parts))),
+        unmet_with_stock_on_record=n["unmet_with_stock_on_record"],
+        unmet_with_stock_on_record_share=_share(n["unmet_with_stock_on_record"], n["requests"]),
+        unmet_on_ghost_stock=n["unmet_on_ghost_stock"],
+        unmet_on_ghost_stock_share=_share(n["unmet_on_ghost_stock"], n["requests"]),
+        demand_groups=tuple(
+            _demand_group(name, _total([part.groups[number] for part in parts]))
+            for number, (_, name) in enumerate(_GROUPS)
+        ),
+    )
+
+
+def _stock_errors(n: Counter[str], missing: frozenset[str]) -> StockErrors:
+    no_losses = "losses" in missing
+    no_errors = bool(missing & {"receipts", "receipt_errors"})
+    return StockErrors(
+        units_lost=None if no_losses else n["units_lost"],
+        lost_share=None if no_losses else _share(n["units_lost"], n["units_sold"]),
+        wrong_deliveries=None if no_errors else n["wrong_deliveries"],
+        wrong_delivery_share=None
+        if no_errors
+        else _share(n["wrong_deliveries"], n["deliveries_with_goods"]),
+        disagreeing_variant_days=n["disagreeing"],
+        disagreeing_share=_share(n["disagreeing"], n["variant_days"]),
+        ghost_variant_days=n["ghosts"],
+        ghost_share=_share(n["ghosts"], n["variant_days"]),
+    )
+
+
+def _demand_group(name: str, n: Counter[str]) -> DemandGroup:
+    return DemandGroup(
+        requests_per_28_days=name,
+        variants=n["variants"],
+        requests=n["requests"],
+        unmet_first_choices=n["unmet"],
+        unmet_share=_share(n["unmet"], n["requests"]),
+        variant_days=n["days"],
+        empty_variant_days=n["empty_days"],
+        empty_share=_share(n["empty_days"], n["days"]),
+        mean_recorded_units=_share(n["recorded_units"], n["days"]),
     )
 
 
@@ -361,12 +753,21 @@ def _variation(stores: Sequence[object], names: Sequence[str]) -> tuple[Variatio
 def _get(measures: object, name: str) -> float | None:
     """A number by its name. "stockouts.empty_share" is the empty_share inside stockouts."""
     for part in name.split("."):
-        measures = getattr(measures, part)
+        measures = None if measures is None else getattr(measures, part)
     return measures
 
 
 def _total(counters: Sequence[Counter[str]]) -> Counter[str]:
-    return sum(counters, Counter())
+    """Add counters up. Python's own + drops every total below zero, and a record can be."""
+    total = Counter()
+    for counter in counters:
+        total.update(counter)
+    return total
+
+
+def _money(counters: Sequence[Counter[str]]) -> dict[str, int]:
+    """Cents per currency, leaving out a currency without any."""
+    return {currency: cents for currency, cents in sorted(_total(counters).items()) if cents}
 
 
 def _share(part: int, whole: int) -> float | None:
@@ -388,6 +789,8 @@ _NAMES: Final = {
     "substitution_rate": "Took something else",
     "walk_away_rate": "Left with nothing",
     "unmet_first_choice_share": "First choice not met",
+    "returns.returned_share": "Sales that came back",
+    "stock_errors.disagreeing_share": "Record and shelf disagree",
     "stockouts.empty_share": "Empty shelves",
     "stockouts.median_days": "Median stockout, in days",
 }
@@ -412,7 +815,7 @@ def _markdown(run: RunMeasures) -> str:
         _row("Variants on offer", seen.variants_on_offer, "Launched before the run ended"),
         _row("Units sold", seen.units_sold, "One line on the till is one unit"),
         *(
-            _row(f"Money taken, {currency}", f"{cents / 100:,.2f}", "What shoppers paid")
+            _row(f"Money taken, {currency}", _dollars(cents), "What shoppers paid")
             for currency, cents in seen.paid_cents.items()
         ),
         _row(
@@ -427,6 +830,15 @@ def _markdown(run: RunMeasures) -> str:
             "together, the share in which none sold",
         ),
         *_stockout_rows(seen.stockouts, "the record said 0 units or fewer"),
+        *_return_rows(seen.returns),
+        *_count_rows(seen.counts),
+        *_buying_rows(seen.buying),
+        _row(
+            "Sold at a discount",
+            _percent(seen.discounted_share),
+            "The share of units sold for less than the list price",
+        ),
+        *_cash_rows(seen.cash),
         "",
         "### What really happened (hidden)",
         "",
@@ -453,6 +865,36 @@ def _markdown(run: RunMeasures) -> str:
             "The two above added together",
         ),
         *_stockout_rows(true.stockouts, "the shelf was really empty"),
+        *_stock_error_rows(true.stock_errors),
+        _row(
+            "Not met, with stock on the record",
+            _of(true.unmet_with_stock_on_record, true.unmet_with_stock_on_record_share),
+            "First choices that failed on an empty shelf although the record had said there was "
+            "stock at the close before, and their share of all requests. Some are ghost stock (the "
+            "next row). For the rest there was a real unit, which went before this shopper came",
+        ),
+        _row(
+            "Not met because of ghost stock",
+            _of(true.unmet_on_ghost_stock, true.unmet_on_ghost_stock_share),
+            "The part of the row above where the shelf was already empty at that close. Both sides "
+            "are from the close before, so a unit lost on the day itself is not in here",
+        ),
+        "",
+        "### Who finds an empty shelf: best sellers and slow sellers (hidden)",
+        "",
+        "Variants grouped by how often they are asked for first, per 28 days on offer. A group "
+        "starts at its first number and stops just before its second. If the best sellers were "
+        "kept in stock, the shares would not go up from the first row to the last.",
+        "",
+        "| Requests per 28 days | Variants | Requests | First choice not met | Days with an empty "
+        "shelf | Mean units on record at closing |",
+        "|---|---:|---:|---:|---:|---:|",
+        *(
+            f"| {group.requests_per_28_days} | {group.variants:,} | {group.requests:,} "
+            f"| {_percent(group.unmet_share)} | {_percent(group.empty_share)} "
+            f"| {_number(group.mean_recorded_units)} |"
+            for group in true.demand_groups
+        ),
         "",
         "### How different the stores are",
         "",
@@ -510,10 +952,143 @@ def _stockout_rows(stockouts: Stockouts, empty: str) -> list[str]:
     ]
 
 
+def _return_rows(returns: Returns | None) -> list[str]:
+    if returns is None:
+        return []
+    return [
+        _row(
+            "Sales that came back",
+            _of(returns.returns, returns.returned_share),
+            "Items shoppers brought back, and their share of all sales",
+        ),
+        _row(
+            "Put back on the shelf",
+            _percent(returns.restocked_share),
+            "The share of returns that could be sold again. The rest was written off",
+        ),
+        *(
+            _row(f"Money refunded, {currency}", _dollars(cents), "What those shoppers got back")
+            for currency, cents in returns.refund_cents.items()
+        ),
+    ]
+
+
+def _count_rows(counts: Counts | None) -> list[str]:
+    if counts is None:
+        return []
+    return [
+        _row("Counts of the shelf", counts.counts, "One variant, counted once"),
+        _row(
+            "Counts that found a difference",
+            counts.found_a_difference,
+            "The record was wrong and was corrected",
+        ),
+        _row("Units added by counts", counts.units_added, "There was more than the record said"),
+        _row(
+            "Units taken off by counts",
+            counts.units_taken_off,
+            "There was less than the record said",
+        ),
+    ]
+
+
+def _buying_rows(buying: Buying | None) -> list[str]:
+    if buying is None:
+        return []
+    return [
+        _row("Order lines", buying.order_lines, "One variant, ordered once"),
+        _row("Units ordered", buying.units_ordered, "All order lines together"),
+        _row("Units received", buying.units_received, "As typed in when the boxes came"),
+        _row("Units cancelled", buying.units_cancelled, "The supplier will never send these"),
+        _row(
+            "Order lines that never brought a unit",
+            _percent(buying.never_received_share),
+            "By the end of the run. Some were cancelled and some were still on their way",
+        ),
+        _row(
+            "Median wait for the first box, in days",
+            _number(buying.median_wait_days),
+            "From the order to the first units, over the order lines that brought any",
+        ),
+        _row(
+            "Median promised wait, in days",
+            _number(buying.median_promised_days),
+            "What the suppliers had said for the same order lines",
+        ),
+    ]
+
+
+def _cash_rows(cash: dict[str, Cash]) -> list[str]:
+    return [
+        row
+        for currency, money in cash.items()
+        for row in (
+            _row(
+                f"Lowest cash, {currency}",
+                _dollars(money.lowest_cents),
+                "The least any one store had in the bank at the end of a day",
+            ),
+            _row(
+                f"Cash after the first day, {currency}",
+                _dollars(money.first_cents),
+                "All stores with this currency together",
+            ),
+            _row(
+                f"Cash after the last day, {currency}",
+                _dollars(money.last_cents),
+                "The same stores at the end of the run",
+            ),
+        )
+    ]
+
+
+def _stock_error_rows(errors: StockErrors) -> list[str]:
+    rows = []
+    if errors.units_lost is not None:
+        rows.append(
+            _row(
+                "Units lost without a record",
+                _of(errors.units_lost, errors.lost_share),
+                "Stolen or broken, and how many that is compared with the units sold",
+            )
+        )
+    if errors.wrong_deliveries is not None:
+        rows.append(
+            _row(
+                "Deliveries typed in wrong",
+                _of(errors.wrong_deliveries, errors.wrong_delivery_share),
+                "And their share of the deliveries that brought goods",
+            )
+        )
+    return [
+        *rows,
+        _row(
+            "Record and shelf disagree",
+            _percent(errors.disagreeing_share),
+            "The share of variant-days on which the two were not the same at closing",
+        ),
+        _row(
+            "Ghost stock",
+            _percent(errors.ghost_share),
+            "The share of variant-days on which the record said there was stock at closing and "
+            "the shelf was empty",
+        ),
+    ]
+
+
 def _variation_row(layer: str, row: Variation) -> str:
     show = _percent if row.measure.endswith(("_share", "_rate", "conversion")) else _number
     values = " | ".join(show(value) for value in (row.smallest, row.median, row.largest))
     return f"| {layer} | {_NAMES[row.measure]} | {values} |"
+
+
+def _of(count: int, share: float | None) -> str:
+    """A count with its share behind it, as in "12 (3.4%)"."""
+    return f"{count:,}" if share is None else f"{count:,} ({share:.1%})"
+
+
+def _dollars(cents: int) -> str:
+    return f"{cents / 100:,.2f}"
 
 
 def _percent(share: float | None) -> str:
