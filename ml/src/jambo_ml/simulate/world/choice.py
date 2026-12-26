@@ -1,0 +1,110 @@
+"""Prepare V2 shopper choices once per offer change. Inputs exclude availability."""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+from itertools import accumulate
+from random import Random
+
+from .business import Store
+from .catalog import Variant
+from .lifecycle import Market, market, weight
+from .shopper import Intent, Preferences
+
+
+@dataclass(frozen=True, slots=True)
+class SizeMenu:
+    ids: tuple[str, ...]
+    cumulative: tuple[float, ...]
+    conversion: float
+
+
+@dataclass(frozen=True, slots=True)
+class Offers:
+    key: str
+    sizes: tuple[float, ...]
+    menus: tuple[SizeMenu, ...]
+    policy: Preferences
+
+    def choose(self, visit_id: str) -> Intent | None:
+        """Stable visit ID is unique within store-day, including across discount changes."""
+        if not visit_id:
+            raise ValueError("empty visit id")
+        key = f"{self.key}/{visit_id}"
+        rng = Random(key)
+        menu = rng.choices(self.menus, weights=self.sizes)[0]
+        if not menu.ids or rng.random() >= menu.conversion:
+            return None
+        first = rng.choices(menu.ids, cum_weights=menu.cumulative)[0]
+        alternatives: list[str] = []
+        if len(menu.ids) > 1 and rng.random() < self.policy.substitution:
+            ranks = Random(key + "/alternatives")
+            for _ in range(12):
+                item = ranks.choices(menu.ids, cum_weights=menu.cumulative)[0]
+                if item != first and item not in alternatives:
+                    alternatives.append(item)
+                    if len(alternatives) == min(3, len(menu.ids) - 1):
+                        break
+            if not alternatives:
+                alternatives.append(next(v for v in menu.ids if v != first))
+        returns = Random(key + "/returns")
+        delay = (
+            returns.randint(1, 30)
+            if returns.random() < self.policy.return_probability
+            else None
+        )
+        return Intent(first, tuple(alternatives), delay)
+
+
+def prepare(
+    seed: int,
+    store: Store,
+    day: date,
+    rows: Sequence[Variant],
+    policy: Preferences,
+    *,
+    discounts: Mapping[str, int] | None = None,
+    state: Market | None = None,
+) -> Offers:
+    """Build a hidden daily menu. Keep every offered SKU, even at zero stock."""
+    state = state if state is not None else market(seed, store.timezone, day)
+    deals = {} if discounts is None else discounts
+    ids: list[list[str]] = [[] for _ in store.size_weights]
+    weights: list[list[float]] = [[] for _ in store.size_weights]
+    base = [0.0] * len(ids)
+    seen: set[str] = set()
+    for v in sorted(rows, key=lambda v: v.variant_id):
+        vid = v.variant_id
+        if (
+            v.store_id != store.store_id
+            or vid in seen
+            or not 0 <= v.size_index < len(ids)
+            or v.price_cents <= 0
+        ):
+            raise ValueError("invalid variant")
+        seen.add(vid)
+        discount = deals.get(vid, 0)
+        if type(discount) is not int or not 0 <= discount <= 10000:
+            raise ValueError("discount requires integer basis points in 0..10000")
+        if v.launch > day:
+            continue
+        i = v.size_index
+        w = weight(seed, v, day, state)
+        ids[i].append(vid)
+        weights[i].append(w * (1 + policy.markdown_response * discount / 10000))
+        base[i] += w
+    if set(deals) - seen:
+        raise ValueError("discount on unknown variant")
+    menus = []
+    for options, scores, total in zip(ids, weights, base, strict=True):
+        cumulative = tuple(accumulate(scores))
+        chance = (
+            min(1.0, policy.conversion * (cumulative[-1] / total)) if total else 0.0
+        )
+        menus.append(SizeMenu(tuple(options), cumulative, chance))
+    return Offers(
+        f"choices-v2/{seed}/{store.store_id}/{day}",
+        store.size_weights,
+        tuple(menus),
+        policy,
+    )
