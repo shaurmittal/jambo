@@ -17,8 +17,10 @@ import pytest
 from jambo_ml.simulate import assembly_back_office
 from jambo_ml.simulate.assembly import WorldOptions, world_store
 from jambo_ml.simulate.assembly_back_office import (
+    CAMPAIGN_REVIEW_DAYS,
     NET_DAYS,
     WorldBackOffice,
+    first_campaign_day,
     opening_cash_cents,
     supplier_terms,
 )
@@ -318,7 +320,7 @@ def test_every_sale_is_at_the_last_published_price(store_id: str) -> None:
 
 def test_offers_can_be_turned_off_one_by_one() -> None:
     def discounts(options: WorldOptions) -> set[int]:
-        # Store 3 has stale stock on day one, and its first campaign comes a week later.
+        # Store 3 has stale stock on day one, and it first thinks about an offer on day 13.
         changes = one_store(3, options, 5).observed.price_changes
         return {row.discount_bps for row in changes}
 
@@ -327,10 +329,10 @@ def test_offers_can_be_turned_off_one_by_one() -> None:
     only_markdowns = discounts(WorldOptions(campaigns=False))
     assert only_markdowns
     assert discounts(NORMAL) == only_markdowns
-    assert one_store(3, WorldOptions(markdowns=False), 8).observed.price_changes
-    assert {
-        row.day for row in one_store(3, WorldOptions(markdowns=False), 8).observed.price_changes
-    } == {MONDAY + 7 * DAY}
+    first = first_campaign_day(SEED, "store-3")
+    only_campaigns = one_store(3, WorldOptions(markdowns=False), first + 1).observed.price_changes
+    assert only_campaigns
+    assert {row.day for row in only_campaigns} == {MONDAY + first * DAY}
 
 
 # --- Nothing in the past depends on the future, or on another store ---
@@ -374,8 +376,9 @@ def test_requests_only_change_once_a_discount_is_published() -> None:
     # pass this test without it meaning anything.
     assert preferences(SEED, business(SEED, 2)).markdown_response > 0
     options = WorldOptions(markdowns=False)
-    offers = one_store(2, options, 12)
-    plain = one_store(2, replace(options, campaigns=False), 12)
+    days = first_campaign_day(SEED, "store-2") + 5
+    offers = one_store(2, options, days)
+    plain = one_store(2, replace(options, campaigns=False), days)
     first_discount = min(row.day for row in offers.observed.price_changes)
     assert first_discount > MONDAY
     assert asked(offers, before=first_discount) == asked(plain, before=first_discount)
@@ -466,6 +469,9 @@ def test_the_source_records_every_interim_setting_and_only_when_the_owner_buys()
     rows = catalog(SEED, business(SEED, 0), MONDAY)
     assert interim["opening_cash_cents"] == opening_cash_cents(rows)
     assert interim["net_days"] == 30
+    assert interim["campaign_review_days"] == 28
+    assert interim["first_campaign_day"] == first_campaign_day(SEED, "store-0")
+    assert interim["recount_rest_days"] == 28
     assert interim["supplier_terms"] == {
         name: {"lead_days": terms.lead_days, "pack": terms.pack, "minimum": terms.pack}
         for name in sorted({row.supplier_id for row in rows})
@@ -660,7 +666,7 @@ def test_a_markdown_starts_the_next_morning_and_ends_when_the_record_reaches_zer
     assert counts == [(), (row.variant_id,), (), (), ()]
 
 
-def test_a_campaign_is_drawn_once_per_review_day_and_starts_that_morning(
+def test_an_offer_is_considered_every_28_days_whatever_the_buying_review(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     drawn = []
@@ -670,15 +676,45 @@ def test_a_campaign_is_drawn_once_per_review_day_and_starts_that_morning(
         return Campaign(store_id, start, start, start + DAY, 1500)
 
     monkeypatch.setattr(assembly_back_office, "campaign", one_day_offer)
-    monkeypatch.setattr(assembly_back_office, "buyer", lambda seed, store_id: Buyer(3, 0, 1, 0))
+    # This owner reviews the buying every day. Offers must not follow that.
+    monkeypatch.setattr(assembly_back_office, "buyer", lambda seed, store_id: Buyer(1, 0, 1, 0))
     office, row = small_office(launch=MONDAY - 10 * DAY, campaigns=True)
     on_offer = []
-    for day in days_from(MONDAY, 8):
+    for day in days_from(MONDAY, 70):
         if office.morning(day, WrittenView()).discount_bps == {row.variant_id: 1500}:
             on_offer.append(day.day)
         office.evening(day, WrittenView())
-    # The first review day comes one review interval after the first day.
-    assert drawn == on_offer == [MONDAY + 3 * DAY, MONDAY + 6 * DAY]
+    first = MONDAY + first_campaign_day(SEED, "store-1") * DAY
+    # It starts on the morning it is drawn, so a one-day offer is seen.
+    assert drawn == on_offer == [first + 28 * n * DAY for n in range(len(drawn))]
+    assert len(drawn) in (2, 3)
+
+
+def test_stores_do_not_all_consider_their_offers_on_the_same_day() -> None:
+    first_days = {first_campaign_day(SEED, f"store-{index}") for index in range(40)}
+    assert first_days <= set(range(1, CAMPAIGN_REVIEW_DAYS + 1))
+    assert len(first_days) > 10
+    assert first_campaign_day(SEED, "store-0") == first_campaign_day(SEED, "store-0")
+
+
+def test_a_variant_that_was_counted_rests_for_28_days_unless_its_record_is_below_zero(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    office, row = small_office(launch=MONDAY - 100 * DAY)
+
+    def always_asks(seed: int, store_id: str, day: date, *_: object, **__: int) -> Plan:
+        return Plan(0, 0, (), (), (row.variant_id,), ())
+
+    monkeypatch.setattr(assembly_back_office, "plan", always_asks)
+    counted = []
+    for number, day in enumerate(days_from(MONDAY, 70)):
+        # On the 40th evening the record is below zero, which cannot wait.
+        view = WrittenView({row.variant_id: -1 if number == 39 else 4})
+        if office.morning(day, view).recounts:
+            counted.append(number)
+        office.evening(day, view)
+    # A count is a count: the forced one starts the rest again.
+    assert counted == [1, 29, 40, 68]
 
 
 def test_the_back_office_fits_the_interface_the_runtime_asks_for() -> None:

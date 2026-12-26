@@ -112,7 +112,7 @@ def world_store(
     source = {"generator": "world", "seed": seed, "index": index, "options": asdict(options)}
     back_office = None
     if options.buying:
-        source["interim"] = interim_settings(seed, rows)
+        source["interim"] = interim_settings(seed, store.store_id, rows)
         back_office = WorldBackOffice(
             seed=seed,
             store_id=store.store_id,

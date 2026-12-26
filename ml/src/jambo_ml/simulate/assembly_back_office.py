@@ -40,6 +40,25 @@ from jambo_ml.simulate.world.supply import Fulfillment, Order
 # INTERIM: every supplier gives the store 30 days to pay.
 NET_DAYS = 30
 
+# INTERIM: the owner thinks about an offer once every 28 days. The world's notes leave this to
+# the caller ("Review frequency belongs to the caller", ml/docs/world/PROMOTIONS.md). It is not
+# the buying review: one owner in three reviews the buying every day, and following that put
+# 94% of a store's sales on offer.
+CAMPAIGN_REVIEW_DAYS = 28
+
+# INTERIM: once a variant is counted, it is not counted again for 28 days. The world asks for a
+# count every evening for stock that has not sold in 28 days, and nobody counts the same slow
+# shelf every morning. A record below zero cannot be right, so that is counted at once.
+RECOUNT_REST_DAYS = 28
+
+
+def first_campaign_day(seed: int, store_id: str) -> int:
+    """INTERIM: how many days into a run a store first thinks about an offer, from 1 to 28.
+
+    Each store has its own, so that the stores do not all start their offers on one day.
+    """
+    return stream(seed, "interim-campaign-day", store_id).randint(1, CAMPAIGN_REVIEW_DAYS)
+
 
 @dataclass(frozen=True)
 class SupplierTerms:
@@ -76,7 +95,7 @@ def opening_cash_cents(rows: Sequence[Variant]) -> int:
     return at_cost // 2 + 4 * at_list_price // 13
 
 
-def interim_settings(seed: int, rows: Sequence[Variant]) -> dict[str, object]:
+def interim_settings(seed: int, store_id: str, rows: Sequence[Variant]) -> dict[str, object]:
     """Every INTERIM value and rule behind a store, for the run manifest."""
     return {
         "note": "INTERIM: chosen by the runtime until simulate/world/ generates them",
@@ -89,6 +108,9 @@ def interim_settings(seed: int, rows: Sequence[Variant]) -> dict[str, object]:
         "payment_rule": "in full, from the due day on, once cash covers it, oldest first",
         "markdown_rule": "every proposal is accepted, from the next morning until the recorded "
         "units reach 0",
+        "campaign_review_days": CAMPAIGN_REVIEW_DAYS,
+        "first_campaign_day": first_campaign_day(seed, store_id),
+        "recount_rest_days": RECOUNT_REST_DAYS,
     }
 
 
@@ -126,11 +148,15 @@ class WorldBackOffice:
     _marked_down: dict[str, int] = field(init=False, default_factory=dict)
     _campaigns: list[Campaign] = field(init=False, default_factory=list)
     _to_count: tuple[str, ...] = field(init=False, default=())
+    # The evening each variant was last put down for a count.
+    _count_asked: dict[str, date] = field(init=False, default_factory=dict)
+    _first_campaign_day: int = field(init=False)
 
     def __post_init__(self) -> None:
         self.policy = buyer(self.seed, self.store_id)
         self.book = PurchaseLedger(self.store_id, self.currency, self.opening_cash)
         self._row = {row.variant_id: row for row in self.rows}
+        self._first_campaign_day = first_campaign_day(self.seed, self.store_id)
         self.terms = {}
         for row in self.rows:
             supplier = supplier_terms(self.seed, row.supplier_id)
@@ -180,14 +206,14 @@ class WorldBackOffice:
         return Delivery(event.event_id, order_id, variant_id, event.received, event.cancelled)
 
     def _maybe_start_a_campaign(self, today: date) -> None:
-        """On a review day the owner may put something on offer, from this morning on.
+        """INTERIM: every 28 days the owner may put something on offer, from this morning on.
 
         The day is drawn here and not the evening before, because a campaign starts on the day
         it is drawn for. Drawn after the close, a one-day campaign would never be seen.
         """
         self._campaigns = [offer for offer in self._campaigns if offer.stop > today]
-        days_in = (today - self.first_day).days
-        if self.campaigns and days_in > 0 and days_in % self.policy.review_days == 0:
+        days_in = (today - self.first_day).days - self._first_campaign_day
+        if self.campaigns and days_in >= 0 and days_in % CAMPAIGN_REVIEW_DAYS == 0:
             offer = campaign(self.seed, self.store_id, today, self.rows)
             if offer is not None:
                 self._campaigns.append(offer)
@@ -247,7 +273,8 @@ class WorldBackOffice:
             due_cents=self.book.due_through(date.max),
             reserved_cents=self.book.reserved_cents,
         )
-        self._to_count = decided.recounts
+        self._to_count = tuple(v for v in decided.recounts if self._count_is_due(v, today, visible))
+        self._count_asked |= dict.fromkeys(self._to_count, today)
         if self.markdowns:
             # INTERIM: the owner accepts every markdown the policy proposes.
             self._marked_down |= dict(decided.discounts)
@@ -257,6 +284,12 @@ class WorldBackOffice:
             orders.append(placed)
             planned.extend(schedule)
         return orders, planned
+
+    def _count_is_due(self, variant_id: str, today: date, visible: Visible) -> bool:
+        """INTERIM: whether a count the policy asks for is really made. See RECOUNT_REST_DAYS."""
+        asked = self._count_asked.get(variant_id)
+        rested = asked is None or (today - asked).days >= RECOUNT_REST_DAYS
+        return rested or visible.recorded_units(variant_id) < 0
 
     def _line(self, row: Variant, today: date, visible: Visible) -> Line:
         """What the owner knows about one variant tonight."""
