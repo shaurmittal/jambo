@@ -35,7 +35,7 @@ from jambo_ml.simulate.core.interfaces import (
 )
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.observations.hidden import demand_totals
-from jambo_ml.simulate.observations.observed import ObservedSale
+from jambo_ml.simulate.observations.observed import ObservedReturn, ObservedSale
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.storage.parquet import (
     read_hidden,
@@ -43,6 +43,12 @@ from jambo_ml.simulate.storage.parquet import (
     run_fingerprint,
     run_to_disk,
     write_run,
+)
+from jambo_ml.simulate.troubles import (
+    LOSS_CHANCES,
+    RECEIPT_ERROR_CHANCE,
+    SELLABLE_SHARE,
+    daily_loss_chance,
 )
 from jambo_ml.simulate.world.business import business
 from jambo_ml.simulate.world.buying import Buyer, Line, Plan, buyer, plan
@@ -62,6 +68,8 @@ STORES = ("store-0", "store-1")
 NORMAL = WorldOptions()
 NO_BUYING = WorldOptions(buying=False)
 NO_OFFERS = WorldOptions(markdowns=False, campaigns=False)
+NOTHING_WRONG = WorldOptions(returns=False, shrinkage=False, receipt_errors=False)
+TROUBLES = ("returns", "shrinkage", "receipt_errors")
 
 
 def run(*scenarios: StoreScenario, run_id: str = "run-1") -> RunResult:
@@ -123,6 +131,13 @@ def rows_of(result: RunResult, store_id: str, last_day: date | None = None) -> d
     }
 
 
+def units_that_came(result: RunResult, store_id: str) -> dict[str, int]:
+    """What each delivery really brought, by delivery id. A receipt can be typed in wrong."""
+    observed, hidden = result.observed.for_store(store_id), result.hidden.for_store(store_id)
+    came = {row.delivery_id: row.received_units for row in observed.receipts}
+    return came | {row.event_id: row.true_units for row in hidden.receipt_errors}
+
+
 def asked(result: RunResult, before: date = date.max) -> list[tuple[object, ...]]:
     """What every shopper wanted before this day, and nothing about what they got."""
     return [
@@ -154,7 +169,7 @@ def test_the_quarter_has_orders_deliveries_offers_and_counts(store_id: str) -> N
     assert any(row.discount_bps for row in observed.price_changes)
     assert any(row.discount_bps for row in observed.sales)
     assert observed.adjustments
-    assert {row.kind for row in observed.postings} == {"sale", "invoice", "payment"}
+    assert {row.kind for row in observed.postings} == {"sale", "invoice", "payment", "refund"}
 
 
 def test_suppliers_are_late_split_boxes_and_cancel() -> None:
@@ -226,23 +241,30 @@ def test_the_money_adds_up_at_every_close(index: int) -> None:
     cash = settings["source"]["interim"]["opening_cash_cents"]
     assert cash > 0
 
-    sales, posted = Counter(), defaultdict(Counter)
+    sales, refunds, posted = Counter(), Counter(), defaultdict(Counter)
     for sale in observed.sales:
         sales[sale.day] += sale.paid_cents
+    for back in observed.returns:
+        refunds[back.day] += back.refund_cents
+    assert sum(refunds.values()) > 0
     for row in observed.postings:
         posted[row.kind][row.day] += row.cents
     received = Counter()
     unit_cost = {row.order_id: row.unit_cost_cents for row in observed.purchase_orders}
+    came = units_that_came(result, f"store-{index}")
+    # The bill is for what came, whatever was typed into the stock system.
+    assert any(came[row.delivery_id] != row.received_units for row in observed.receipts)
     for row in observed.receipts:
-        received[row.day] += row.received_units * unit_cost[row.order_id]
+        received[row.day] += came[row.delivery_id] * unit_cost[row.order_id]
 
     owed = 0
     assert len(observed.cash) == QUARTER
     for row in observed.cash:
         assert posted["sale"][row.day] == sales[row.day]
+        assert posted["refund"][row.day] == refunds[row.day]
         # Only units that came are billed, never the cancelled ones.
         assert posted["invoice"][row.day] == received[row.day]
-        cash += sales[row.day] - posted["payment"][row.day]
+        cash += sales[row.day] - refunds[row.day] - posted["payment"][row.day]
         owed += received[row.day] - posted["payment"][row.day]
         assert (row.cash_cents, row.payable_cents) == (cash, owed)
         assert row.cash_cents >= 0
@@ -280,13 +302,14 @@ def test_what_is_on_order_is_what_was_ordered_and_has_not_come_or_been_cancelled
     for row in observed.receipts:
         settled[row.day].append(row)
 
+    came = units_that_came(result, store_id)
     variants = [row.variant_id for row in observed.catalog]
     for offset in range(QUARTER):
         day = MONDAY + offset * DAY
         for order in ordered[day]:
             open_units[order.variant_id] += order.units
         for row in settled[day]:
-            open_units[row.variant_id] -= row.received_units + row.cancelled_units
+            open_units[row.variant_id] -= came[row.delivery_id] + row.cancelled_units
         noted = {v: offices[store_id].on_order[day, v] for v in variants}
         assert noted == {v: open_units[v] for v in variants}
     assert any(units > 0 for units in open_units.values())
@@ -420,6 +443,141 @@ def test_orders_follow_the_record_and_not_the_shelf() -> None:
     assert orders(ghost_box) != orders(normal)
 
 
+# --- What goes wrong ---
+
+
+@pytest.mark.parametrize("store_id", STORES)
+def test_every_return_follows_a_sale_to_a_shopper_who_planned_it(store_id: str) -> None:
+    result, _ = quarter()
+    observed, hidden = result.observed.for_store(store_id), result.hidden.for_store(store_id)
+    sales = {sale.event_id: sale for sale in observed.sales}
+    last_day = MONDAY + (QUARTER - 1) * DAY
+    planned = {}
+    for outcome in hidden.outcomes:
+        if outcome.sale_event_id is not None and outcome.return_after_days is not None:
+            comes_back = sales[outcome.sale_event_id].day + outcome.return_after_days * DAY
+            if comes_back <= last_day:
+                planned[outcome.sale_event_id] = (outcome.event_id, comes_back)
+    reasons = {row.observed_event_id: row for row in hidden.return_reasons}
+    assert len(observed.returns) == len(reasons) == len(planned) > 20
+    for back in observed.returns:
+        sale, reason = sales[back.sale_id], reasons[back.event_id]
+        assert (reason.request_id, back.day) == planned[back.sale_id]
+        assert (back.variant_id, back.refund_cents) == (sale.variant_id, sale.paid_cents)
+        assert back.restocked == (reason.reason == "unworn")
+    assert {back.restocked for back in observed.returns} == {True, False}
+    refunded = [(row.day, row.reference) for row in observed.postings if row.kind == "refund"]
+    assert sorted(refunded) == sorted((back.day, back.sale_id) for back in observed.returns)
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_with_everything_switched_off_the_rows_are_those_of_a_store_without_troubles(
+    index: int,
+) -> None:
+    switched_off = one_store(index, NOTHING_WRONG)
+    without = run(replace(world_store(SEED, index, MONDAY, QUARTER), troubles=None))
+    assert switched_off.observed == without.observed
+    assert switched_off.hidden == without.hidden
+    observed, hidden = switched_off.observed, switched_off.hidden
+    assert observed.returns == hidden.return_reasons == hidden.losses == hidden.receipt_errors == ()
+    # The record is then always right, as it was before anything could go wrong.
+    assert {row.delta_units for row in observed.adjustments} == {0}
+    assert len(quarter()[0].observed.for_store(f"store-{index}").returns) > 0
+
+
+@pytest.mark.parametrize(
+    ("switch", "tables"),
+    [
+        ("returns", {"returns", "return_reasons"}),
+        ("shrinkage", {"losses"}),
+        ("receipt_errors", {"receipt_errors"}),
+    ],
+)
+def test_each_trouble_can_be_switched_off_by_itself(switch: str, tables: set[str]) -> None:
+    def filled(result: RunResult) -> set[str]:
+        names = {"returns", "return_reasons", "losses", "receipt_errors"}
+        logs = (result.observed, result.hidden)
+        return {name for name in names for log in logs if getattr(log, name, ())}
+
+    on = one_store(13, NORMAL)
+    assert filled(on) == {"returns", "return_reasons", "losses", "receipt_errors"}
+    off = one_store(13, replace(NORMAL, **{switch: False}))
+    assert filled(on) - filled(off) == tables
+    assert reconcile(off.observed, off.hidden) == ()
+
+
+# Store 2's shoppers react to a discount, those of stores 0 and 1 do not. A markdown follows
+# the stock record, so it is off here: with it on, a wrong record can change a price, and the
+# price can change what shoppers ask for.
+@pytest.mark.parametrize(
+    ("index", "options"),
+    [(0, NORMAL), (1, NORMAL), (2, WorldOptions(markdowns=False)), (13, NO_OFFERS)],
+)
+def test_the_same_shoppers_come_whatever_goes_wrong(index: int, options: WorldOptions) -> None:
+    off = replace(options, returns=False, shrinkage=False, receipt_errors=False)
+    with_troubles, without = one_store(index, options), one_store(index, off)
+    assert with_troubles.observed != without.observed
+    assert asked(with_troubles) == asked(without)
+    assert with_troubles.hidden.traffic != ()
+    assert [(t.day, t.visits, t.requests) for t in with_troubles.hidden.traffic] == [
+        (t.day, t.visits, t.requests) for t in without.hidden.traffic
+    ]
+
+
+@pytest.mark.parametrize("index", [2, 7, 10, 13, 30])
+def test_the_stock_adds_up_in_stores_where_much_goes_wrong(index: int) -> None:
+    result = one_store(index, NORMAL)
+    observed, hidden = result.observed, result.hidden
+    assert hidden.losses and hidden.receipt_errors
+    assert reconcile(observed, hidden) == ()
+    assert min(row.physical_units for row in hidden.balances) == 0
+    # Counting finds real differences now, and still finds nothing most of the time.
+    found = [row.delta_units for row in observed.adjustments]
+    assert any(units < 0 for units in found)
+    assert found.count(0) > len(found) / 2
+    assert {row.cause for row in hidden.adjustment_causes} == {"recount"}
+
+
+def test_a_shopper_can_find_an_empty_shelf_that_the_record_says_is_not_empty() -> None:
+    result = one_store(2, NORMAL)
+    empty = {(b.day, b.variant_id) for b in result.hidden.balances if b.physical_units == 0}
+    ghosts = {
+        (s.day, s.variant_id)
+        for s in result.observed.snapshots
+        if s.recorded_units > 0 and (s.day, s.variant_id) in empty
+    }
+    assert ghosts
+    # Empty at yesterday's close with something on the record, and nothing came in since.
+    came = {(row.day, row.variant_id) for row in result.observed.receipts}
+    came |= {(row.day, row.variant_id) for row in result.observed.returns}
+    disappointed = [
+        o
+        for o in result.hidden.outcomes
+        for day in [date.fromisoformat(o.event_id[:10])]
+        if (day - DAY, o.first_choice) in ghosts and (day, o.first_choice) not in came
+    ]
+    assert disappointed
+    assert all(o.fulfilled_variant != o.first_choice for o in disappointed)
+
+
+def test_a_record_below_zero_is_counted_the_next_morning() -> None:
+    observed = one_store(7, NORMAL).observed
+    below = [row for row in observed.snapshots if row.recorded_units < 0]
+    counts = {(row.day, row.variant_id): row.delta_units for row in observed.adjustments}
+    assert below
+    for row in below:
+        if row.day < MONDAY + (QUARTER - 1) * DAY:
+            # The shelf was empty or fuller than that, so the count can only raise the record.
+            assert counts[row.day + DAY, row.variant_id] >= -row.recorded_units > 0
+
+
+def test_what_goes_wrong_in_the_first_month_does_not_depend_on_the_length_of_the_run() -> None:
+    month, whole = one_store(13, NORMAL, MONTH), one_store(13, NORMAL)
+    assert month.hidden.losses and month.hidden.receipt_errors and month.observed.returns
+    last_day = MONDAY + (MONTH - 1) * DAY
+    assert rows_of(whole, "store-13", last_day) == rows_of(month, "store-13")
+
+
 # --- Saved and read back ---
 
 
@@ -464,8 +622,11 @@ def test_opening_cash_is_worked_out_from_the_catalogs_opening_stock() -> None:
     assert empty.back_office.book.cash_cents == normal.back_office.book.cash_cents == cash
 
 
-def test_the_source_records_every_interim_setting_and_only_when_the_owner_buys() -> None:
-    interim = world_store(SEED, 0, MONDAY, 1).source["interim"]
+def test_the_source_records_every_interim_setting_and_only_of_what_is_on() -> None:
+    def interim_of(options: WorldOptions) -> dict[str, object]:
+        return world_store(SEED, 0, MONDAY, 1, options).source["interim"]
+
+    interim = interim_of(NORMAL)
     rows = catalog(SEED, business(SEED, 0), MONDAY)
     assert interim["opening_cash_cents"] == opening_cash_cents(rows)
     assert interim["net_days"] == 30
@@ -477,8 +638,20 @@ def test_the_source_records_every_interim_setting_and_only_when_the_owner_buys()
         for name in sorted({row.supplier_id for row in rows})
         for terms in [supplier_terms(SEED, name)]
     }
-    assert "interim" not in world_store(SEED, 0, MONDAY, 1, NO_BUYING).source
-    assert world_store(SEED, 0, MONDAY, 1, NO_BUYING).back_office is None
+    assert interim["returns"]["sellable_share"] == SELLABLE_SHARE
+    chance = daily_loss_chance(SEED, "store-0")
+    assert interim["shrinkage"]["daily_loss_chance_per_unit"] == chance in LOSS_CHANCES
+    assert interim["receipt_errors"]["chance_per_delivery"] == RECEIPT_ERROR_CHANCE
+
+    # What goes wrong does not depend on the owner, and the owner's settings not on that.
+    owner = {name: value for name, value in interim.items() if name not in TROUBLES}
+    assert interim_of(NOTHING_WRONG) == owner
+    assert set(interim_of(NO_BUYING)) == {"note", *TROUBLES}
+    for name in TROUBLES:
+        assert set(interim) - set(interim_of(replace(NORMAL, **{name: False}))) == {name}
+    nothing = world_store(SEED, 0, MONDAY, 1, replace(NOTHING_WRONG, buying=False))
+    assert "interim" not in nothing.source
+    assert nothing.back_office is None
 
 
 # --- The owner's rules, one evening at a time ---
@@ -505,6 +678,9 @@ class WrittenView:
         return max((day for variant, day in self.sold if variant == variant_id), default=None)
 
     def sales_on(self, day: date) -> tuple[ObservedSale, ...]:
+        return ()
+
+    def returns_on(self, day: date) -> tuple[ObservedReturn, ...]:
         return ()
 
 

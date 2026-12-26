@@ -1,10 +1,10 @@
 """Joining the world to the runtime: a generated store, ready to run.
 
 simulate/world/ decides what a store is like: its profile, its assortment, its calendar and
-how its shoppers choose. The runtime decides what happens: who arrives when, and what the
-checkout can sell them. The owner's side (buying, prices, money) is joined in
-assembly_back_office.py. These two are the only runtime files that import the world, so a
-change on one side meets the other side here and nowhere else.
+how its shoppers choose. The runtime decides what happens: who arrives when, what the checkout
+can sell them and what goes wrong (troubles.py). The owner's side (buying, prices, money) is
+joined in assembly_back_office.py. These two are the only runtime files that import the world,
+so a change on one side meets the other side here and nowhere else.
 """
 
 import math
@@ -21,6 +21,7 @@ from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import DayDemand, Request, StoreScenario, VariantInfo
 from jambo_ml.simulate.core.streams import stream
 from jambo_ml.simulate.demand.arrivals import arrival_times
+from jambo_ml.simulate.troubles import DrawnTroubles
 from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.catalog import Variant, catalog
 from jambo_ml.simulate.world.choice import prepare
@@ -45,6 +46,10 @@ class WorldOptions:
     buying: bool = True
     markdowns: bool = True  # lower prices for stock that does not sell
     campaigns: bool = True  # offers for a few days, for the whole store or a part of it
+    # What goes wrong. None of the three needs an owner, but without one nothing is delivered.
+    returns: bool = True  # shoppers bring items back and get their money back
+    shrinkage: bool = True  # units vanish from the shelf without a record: theft and damage
+    receipt_errors: bool = True  # now and then a delivery is typed into the stock system wrong
 
     def __post_init__(self) -> None:
         if not math.isfinite(self.stock_multiplier) or self.stock_multiplier < 0:
@@ -109,10 +114,17 @@ def world_store(
     """
     store = business(seed, index)
     rows = catalog(seed, store, first_day, options.styles)
-    source = {"generator": "world", "seed": seed, "index": index, "options": asdict(options)}
+    troubles = DrawnTroubles(
+        seed=seed,
+        store_id=store.store_id,
+        returns=options.returns,
+        shrinkage=options.shrinkage,
+        receipt_errors=options.receipt_errors,
+    )
+    interim = troubles.settings()
     back_office = None
     if options.buying:
-        source["interim"] = interim_settings(seed, store.store_id, rows)
+        interim |= interim_settings(seed, store.store_id, rows)
         back_office = WorldBackOffice(
             seed=seed,
             store_id=store.store_id,
@@ -125,6 +137,10 @@ def world_store(
             markdowns=options.markdowns,
             campaigns=options.campaigns,
         )
+    source = {"generator": "world", "seed": seed, "index": index, "options": asdict(options)}
+    if interim:
+        note = "INTERIM: chosen by the runtime until simulate/world/ generates them"
+        source["interim"] = {"note": note, **interim}
     return StoreScenario(
         store=store,
         first_day=first_day,
@@ -151,4 +167,5 @@ def world_store(
             for row in rows
         ),
         back_office=back_office,
+        troubles=troubles,
     )

@@ -6,7 +6,8 @@ order (see ordering.py) and processed once:
 - Before opening, the back office (the owner's side, when there is one) says what arrives, what
   everything costs today and what gets counted.
 - During the day deliveries come first, then new prices, then the shoppers in the order they
-  walk in. A count fixes the record. A request goes to the checkout.
+  walk in. A count fixes the record. A request goes to the checkout. Between the shoppers,
+  buyers of earlier days bring items back, and now and then a unit goes missing.
 - At the close the recorded units go to the observed layer and the true shelf to the hidden one.
 - After the close the back office does its evening: it orders, pays bills and closes the books.
 
@@ -17,13 +18,16 @@ to days that have already been.
 
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field, fields
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from jambo_ml.simulate.core.checks import (
     check_evening,
+    check_loss,
     check_morning,
     check_request,
+    check_return_visit,
     check_scenario,
+    check_typed_units,
     offered_on,
 )
 from jambo_ml.simulate.core.clock import BusinessDay, business_days, local_day
@@ -31,8 +35,10 @@ from jambo_ml.simulate.core.interfaces import (
     Adjustment,
     DayDemand,
     Delivery,
+    Loss,
     Morning,
     Request,
+    ReturnVisit,
     StoreScenario,
 )
 from jambo_ml.simulate.core.ordering import EventKind, Scheduled, in_processing_order
@@ -45,7 +51,10 @@ from jambo_ml.simulate.observations.hidden import (
     HiddenLog,
     OpeningBalance,
     PhysicalBalance,
+    ReceiptError,
     RequestOutcome,
+    ReturnReason,
+    StockLoss,
     TrafficDay,
 )
 from jambo_ml.simulate.observations.observed import (
@@ -56,6 +65,7 @@ from jambo_ml.simulate.observations.observed import (
     ObservedOrder,
     ObservedPosting,
     ObservedReceipt,
+    ObservedReturn,
     ObservedSale,
     OpeningStock,
     PriceChange,
@@ -80,6 +90,7 @@ class _Rows:
     price_changes: list[PriceChange] = field(default_factory=list)
     postings: list[ObservedPosting] = field(default_factory=list)
     cash: list[CashBalance] = field(default_factory=list)
+    returns: list[ObservedReturn] = field(default_factory=list)
 
     outcomes: list[RequestOutcome] = field(default_factory=list)
     balances: list[PhysicalBalance] = field(default_factory=list)
@@ -87,6 +98,9 @@ class _Rows:
     traffic: list[TrafficDay] = field(default_factory=list)
     opening_balances: list[OpeningBalance] = field(default_factory=list)
     delivery_plans: list[DeliveryPlan] = field(default_factory=list)
+    return_reasons: list[ReturnReason] = field(default_factory=list)
+    losses: list[StockLoss] = field(default_factory=list)
+    receipt_errors: list[ReceiptError] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -111,6 +125,15 @@ class _Recount:
     variant_id: str
 
 
+@dataclass(frozen=True)
+class _BroughtBack:
+    """The event of a buyer coming back with what they bought."""
+
+    request_id: str
+    sale: ObservedSale
+    visit: ReturnVisit
+
+
 class StoreRun:
     """One store's run: its stock, and the numbers that carry on from one day to the next."""
 
@@ -119,6 +142,7 @@ class StoreRun:
         self.scenario = scenario
         self.rows = _Rows()
         self.days = business_days(scenario.store, scenario.first_day, scenario.days)
+        self.day_of = {day.day: day for day in self.days}
         check_scenario(scenario, self.days)
         # The stock is set up once, here. After this only events change it.
         self.inventory = Inventory(scenario.opening_units)
@@ -127,6 +151,9 @@ class StoreRun:
         # What the till charges today, and the discounts already in those prices.
         self.price_cents = dict(scenario.price_cents)
         self.discount_bps: dict[str, int] = {}
+        # Items that will come back, by the day they do. Known here from the moment of the
+        # sale, and to nobody in the store before that day.
+        self.coming_back: dict[date, list[Scheduled]] = {}
         self.sequence = 0
         self.observed_count = 0
         self.used_ids: set[str] = set()
@@ -142,12 +169,35 @@ class StoreRun:
             self._process(event for event in adjustments if event.at < day.opens_at)
             due = [event for event in adjustments if day.opens_at <= event.at <= day.closes_at]
             adjustments = [event for event in adjustments if event.at > day.closes_at]
-            self._process([*due, *self._mornings_events(day), *self._shoppers_and_close(day)])
+            self._process(
+                [
+                    *due,
+                    *self._troubles_of(day),
+                    *self._mornings_events(day),
+                    *self._shoppers_and_close(day),
+                ]
+            )
             self._evening(day)
         self._process(adjustments)
         return self.rows.as_logs()
 
     # --- Collecting the day's events ---
+
+    def _troubles_of(self, day: BusinessDay) -> list[Scheduled]:
+        """The items that come back today, and the units that go missing.
+
+        This is asked before the day begins, so what goes missing was in the store overnight.
+        """
+        losses = [loss for loss in self.scenario.losses if day.opens_at <= loss.at < day.closes_at]
+        if self.scenario.troubles is not None:
+            drawn = self.scenario.troubles.losses_on(day, self.inventory.shelf)
+            for loss in drawn:
+                check_loss(self.scenario, loss, [day])
+            losses.extend(drawn)
+        return [
+            *self.coming_back.pop(day.day, ()),
+            *(Scheduled(loss.at, EventKind.LOSS, loss.loss_id, loss) for loss in losses),
+        ]
 
     def _mornings_events(self, day: BusinessDay) -> list[Scheduled]:
         """What the back office has settled for today: deliveries, new prices and counts."""
@@ -206,8 +256,12 @@ class StoreRun:
                     self._receive(event, delivery)
                 case _NewPrice(variant_id):
                     self._change_price(event, variant_id)
+                case _BroughtBack() as back:
+                    self._take_back(event, back)
                 case Request() as request:
                     self._serve(event, request)
+                case Loss() as loss:
+                    self._lose(event, loss)
                 case Adjustment(variant_id=variant_id, delta_units=units, cause=cause):
                     self._adjust(event, variant_id, units, cause)
                 case _Recount(variant_id):
@@ -222,19 +276,41 @@ class StoreRun:
                     self._count_traffic(event, demand)
 
     def _receive(self, event: Scheduled, delivery: Delivery) -> None:
-        # Cancelled units never existed for the store. Only what arrived goes on the shelf.
-        self.inventory.receive(delivery.event_id, delivery.variant_id, delivery.received)
-        self.rows.receipts.append(
-            ObservedReceipt(
-                **self._observed(event.at),
-                day=self._local_day(event.at),
-                delivery_id=delivery.event_id,
-                order_id=delivery.order_id,
-                variant_id=delivery.variant_id,
-                received_units=delivery.received,
-                cancelled_units=delivery.cancelled,
-            )
+        # Cancelled units never existed for the store. What arrived goes on the shelf, and what
+        # someone typed in goes on the record. The store's own row can only show the second.
+        typed = self._typed_units(delivery)
+        self.inventory.receive(
+            delivery.event_id, delivery.variant_id, delivery.received, recorded_units=typed
         )
+        seen = ObservedReceipt(
+            **self._observed(event.at),
+            day=self._local_day(event.at),
+            delivery_id=delivery.event_id,
+            order_id=delivery.order_id,
+            variant_id=delivery.variant_id,
+            received_units=typed,
+            cancelled_units=delivery.cancelled,
+        )
+        self.rows.receipts.append(seen)
+        if typed != delivery.received:
+            self.rows.receipt_errors.append(
+                ReceiptError(
+                    **self._hidden(event.at, event.key),
+                    variant_id=delivery.variant_id,
+                    observed_event_id=seen.event_id,
+                    true_units=delivery.received,
+                    typed_units=typed,
+                )
+            )
+
+    def _typed_units(self, delivery: Delivery) -> int:
+        """What someone types into the stock system for this delivery. Usually what came."""
+        typed = self.scenario.typed_units.get(delivery.event_id)
+        if typed is None:
+            troubles = self.scenario.troubles
+            typed = delivery.received if troubles is None else troubles.typed_units(delivery)
+        check_typed_units(self.scenario, delivery, typed)
+        return typed
 
     def _change_price(self, event: Scheduled, variant_id: str) -> None:
         self.rows.price_changes.append(
@@ -263,6 +339,7 @@ class StoreRun:
             self.rows.sales.append(sale)
             self.owner_records.add(sale)
             sale_event_id = sale.event_id
+            self._plan_return(request, sale)
         self.rows.outcomes.append(
             RequestOutcome(
                 **self._hidden(event.at, event.key),
@@ -271,6 +348,73 @@ class StoreRun:
                 fulfilled_variant=sold,
                 sale_event_id=sale_event_id,
                 return_after_days=request.return_after_days,
+            )
+        )
+
+    def _plan_return(self, request: Request, sale: ObservedSale) -> None:
+        """If this buyer means to bring the item back, put it down for the day they do."""
+        if request.return_after_days is None:
+            return
+        comes_back = sale.day + timedelta(days=request.return_after_days)
+        day = self.day_of.get(comes_back)
+        if day is None:  # the run is over by then
+            return
+        visit = self.scenario.return_visits.get(request.request_id)
+        if visit is None and self.scenario.troubles is not None:
+            visit = self.scenario.troubles.return_visit(request.request_id, day)
+        if visit is None:
+            return
+        check_return_visit(self.scenario, request.request_id, visit, day)
+        self.coming_back.setdefault(comes_back, []).append(
+            Scheduled(
+                day.opens_at + visit.after_opening,
+                EventKind.RETURN,
+                f"return/{request.request_id}",
+                _BroughtBack(request.request_id, sale, visit),
+            )
+        )
+
+    def _take_back(self, event: Scheduled, back: _BroughtBack) -> None:
+        """Refund the item, and put it back on the shelf if it can be sold again."""
+        # The item and the money are those of the sale: what was really bought, at the price
+        # that was really paid.
+        sale, visit = back.sale, back.visit
+        if visit.sellable:
+            self.inventory.take_back(event.key, sale.variant_id)
+        seen = ObservedReturn(
+            **self._observed(event.at),
+            day=self._local_day(event.at),
+            sale_id=sale.event_id,
+            variant_id=sale.variant_id,
+            refund_cents=sale.paid_cents,
+            restocked=visit.sellable,
+        )
+        self.rows.returns.append(seen)
+        self.owner_records.add(seen)
+        self.rows.return_reasons.append(
+            ReturnReason(
+                **self._hidden(event.at, event.key),
+                variant_id=sale.variant_id,
+                request_id=back.request_id,
+                observed_event_id=seen.event_id,
+                reason=visit.reason,
+            )
+        )
+
+    def _lose(self, event: Scheduled, loss: Loss) -> None:
+        """Take units off the shelf. The hidden row is the only trace of it."""
+        # Shoppers may have bought some of them since the morning.
+        units = min(loss.units, self.inventory.physical(loss.variant_id))
+        if units == 0:
+            return
+        self.inventory.lose(event.key, loss.variant_id, units)
+        self.rows.losses.append(
+            StockLoss(
+                **self._hidden(event.at, event.key),
+                day=self._local_day(event.at),
+                variant_id=loss.variant_id,
+                units=units,
+                cause=loss.cause,
             )
         )
 

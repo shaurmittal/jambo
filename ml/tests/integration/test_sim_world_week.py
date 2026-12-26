@@ -41,6 +41,7 @@ MONDAY = date(2026, 3, 2)
 WEEK = 7
 NORMAL = WorldOptions()
 NEUTRAL = WorldOptions(conditions=False, seasonal=False, hourly=False)
+NOTHING_WRONG = WorldOptions(returns=False, shrinkage=False, receipt_errors=False)
 
 
 def run(*scenarios: StoreScenario) -> RunResult:
@@ -92,7 +93,7 @@ def test_the_guides_example_store_is_the_one_we_get() -> None:
 
 
 def test_the_manifest_says_how_the_store_was_generated() -> None:
-    options = WorldOptions(styles=5, stock_multiplier=2.0, buying=False)
+    options = replace(NOTHING_WRONG, styles=5, stock_multiplier=2.0, buying=False)
     result = run(world_store(SEED, 1, MONDAY, 1, options))
     (settings,) = result.manifest.scenario["stores"]
     assert settings["source"] == {
@@ -108,6 +109,9 @@ def test_the_manifest_says_how_the_store_was_generated() -> None:
             "buying": False,
             "markdowns": True,
             "campaigns": True,
+            "returns": False,
+            "shrinkage": False,
+            "receipt_errors": False,
         },
     }
     assert WorldOptions(**settings["source"]["options"]) == options
@@ -182,7 +186,9 @@ def test_the_week_has_every_kind_of_outcome() -> None:
 
 @pytest.mark.parametrize("index", [0, 1])
 def test_the_stock_adds_up_for_every_variant(index: int) -> None:
-    result = week_of(index)
+    # Only sales move stock here. A quarter with deliveries, returns and losses is checked by
+    # reconcile, in test_sim_world_quarter.py.
+    result = week_of(index, NOTHING_WRONG)
     opening = {v.variant_id: v.opening_units for v in catalog(SEED, business(SEED, index), MONDAY)}
     sold = Counter(sale.variant_id for sale in result.observed.sales)
     last_day = MONDAY + timedelta(days=WEEK - 1)
@@ -190,7 +196,7 @@ def test_the_stock_adds_up_for_every_variant(index: int) -> None:
     assert closing == {variant: opening[variant] - sold[variant] for variant in closing}
     assert set(sold) <= set(closing)
     assert all(b.physical_units >= 0 for b in result.hidden.balances)
-    # Nothing goes missing and nobody miscounts yet, so the record is always right.
+    # Nothing goes missing and nobody miscounts, so the record is always right.
     recorded = {(s.day, s.variant_id): s.recorded_units for s in result.observed.snapshots}
     shelf = {(b.day, b.variant_id): b.physical_units for b in result.hidden.balances}
     assert recorded == shelf
@@ -416,6 +422,9 @@ def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
         "buying": True,
         "markdowns": True,
         "campaigns": True,
+        "returns": True,
+        "shrinkage": True,
+        "receipt_errors": True,
     }
 
 

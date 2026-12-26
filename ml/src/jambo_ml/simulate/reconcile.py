@@ -3,11 +3,17 @@
 Units do not appear or vanish. So for every variant, on every day, the closing stock has to
 follow from the closing stock before it and what happened in between:
 
-    shelf  = shelf before  + units received - units sold
-    record = record before + units received - units sold + changes made to the record
+    shelf  = shelf before  + units that came   + units put back - units sold - units lost
+    record = record before + units typed in    + units put back - units sold
+             + changes made to the record
+
+"Units that came" are the units on the receipt, corrected by the hidden row of a delivery that
+was typed in wrong. "Units put back" are returns that could be sold again. A return that could
+not was written off on the spot, so it moves nothing.
 
 The shelf and the record are checked apart. Counting the shelf corrects the record and never
-creates a unit, so a count is a term of the second line only.
+creates a unit, so a count is a term of the second line only. A loss is one of the first line
+only: nobody wrote it down.
 
 The check uses nothing but the rows a run wrote. It is a second opinion on the simulator: it
 works the stock out again from the events, without looking at how the run did it.
@@ -74,13 +80,16 @@ def reconcile(
     days = sorted(closes)
     instants = [closes[day] for day in days]
 
-    # The terms of the two lines at the top of this file. A new kind of movement, such as a
-    # return or a loss, is one more line here.
-    received = [(row, row.received_units) for row in observed.receipts]
+    # The terms of the two lines at the top of this file. A new kind of movement is one more
+    # line here.
+    typed_in = [(row, row.received_units) for row in observed.receipts]
+    not_typed_in = [(row, row.true_units - row.typed_units) for row in hidden.receipt_errors]
+    put_back = [(row, 1) for row in observed.returns if row.restocked]
+    lost = [(row, -row.units) for row in hidden.losses]
     sold = [(row, -row.units) for row in observed.sales]
     corrected = [(row, row.delta_units) for row in observed.adjustments]
-    shelf_changes = _by_close(instants, received, sold)
-    record_changes = _by_close(instants, received, sold, corrected)
+    shelf_changes = _by_close(instants, typed_in, not_typed_in, put_back, sold, lost)
+    record_changes = _by_close(instants, typed_in, put_back, sold, corrected)
 
     problems = [
         *_check_ledger(
@@ -94,7 +103,7 @@ def reconcile(
             for (day, variant_id), units in shelf_found.items()
             if units < 0
         ),
-        *_check_orders(store_id, observed),
+        *_check_orders(store_id, observed, hidden),
     ]
     return tuple(sorted(problems, key=lambda p: (p.day, p.variant_id, p.ledger, p.problem)))
 
@@ -178,8 +187,15 @@ def _check_ledger(
             expected = units
 
 
-def _check_orders(store_id: str, observed: ObservedLog) -> Iterable[Mismatch]:
-    """Each delivery counts once, and an order never brings more than was ordered."""
+def _check_orders(store_id: str, observed: ObservedLog, hidden: HiddenLog) -> Iterable[Mismatch]:
+    """Each delivery counts once, and an order never brings more than was ordered.
+
+    This goes by what really came. A supplier who sent the 6 units that were ordered did
+    nothing wrong when someone typed in 7.
+    """
+    not_typed_in = {
+        row.observed_event_id: row.true_units - row.typed_units for row in hidden.receipt_errors
+    }
     ordered = {order.order_id: order.units for order in observed.purchase_orders}
     times: Counter[str] = Counter()
     settled: Counter[str] = Counter()  # units received or cancelled so far, by order
@@ -195,7 +211,8 @@ def _check_orders(store_id: str, observed: ObservedLog) -> Iterable[Mismatch]:
                 1,
                 times[row.delivery_id],
             )
-        settled[row.order_id] += row.received_units + row.cancelled_units
+        came = row.received_units + not_typed_in.get(row.event_id, 0)
+        settled[row.order_id] += came + row.cancelled_units
         limit = ordered.get(row.order_id, 0)
         if settled[row.order_id] > limit:
             yield Mismatch(

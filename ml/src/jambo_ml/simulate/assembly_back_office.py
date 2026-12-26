@@ -5,9 +5,10 @@ which bills there are. This file is the clerk in between. It looks up what the o
 asks the world's modules in the order their notes give (ml/docs/world/V2.md), remembers what
 they expect the caller to remember, and hands the answers to the runtime.
 
-The owner is only ever shown Visible: the stock record and the sales so far. The suppliers'
-private schedules are kept here, in _coming, and are read on the day a delivery comes and not
-before. What a rule needs that the world does not give yet is drawn here and marked INTERIM.
+The owner is only ever shown Visible: the stock record, and the sales and returns so far. The
+suppliers' private schedules are kept here, in _coming, and are read on the day a delivery
+comes and not before. What a rule needs that the world does not give yet is drawn here and
+marked INTERIM.
 """
 
 from collections import Counter
@@ -96,9 +97,8 @@ def opening_cash_cents(rows: Sequence[Variant]) -> int:
 
 
 def interim_settings(seed: int, store_id: str, rows: Sequence[Variant]) -> dict[str, object]:
-    """Every INTERIM value and rule behind a store, for the run manifest."""
+    """Every INTERIM value and rule behind a store's owner, for the run manifest."""
     return {
-        "note": "INTERIM: chosen by the runtime until simulate/world/ generates them",
         "supplier_terms": {
             name: asdict(supplier_terms(seed, name))
             for name in sorted({row.supplier_id for row in rows})
@@ -224,6 +224,10 @@ class WorldBackOffice:
         today = day.day
         for sale in visible.sales_on(today):
             self._post(f"sale/{sale.event_id}", "sale", sale.event_id, sale.paid_cents, today)
+        # The refund names the sale it undoes. The books refuse one for more than was paid. The
+        # money is already with the shopper, so it leaves the bank even when that goes below 0.
+        for back in visible.returns_on(today):
+            self._post(f"refund/{back.event_id}", "refund", back.sale_id, back.refund_cents, today)
         self._pay_bills(today)
         orders, planned = self._review(today, visible)
         posted, self._posted = self._posted, []

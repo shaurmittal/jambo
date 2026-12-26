@@ -5,15 +5,18 @@ mistake found here is cheap. The same mistake found in a million finished rows i
 """
 
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, timedelta
 from typing import get_args
 
 from jambo_ml.simulate.core.clock import BusinessDay, is_utc
 from jambo_ml.simulate.core.interfaces import (
+    Delivery,
     Evening,
+    Loss,
     Morning,
     PostingKind,
     Request,
+    ReturnVisit,
     StoreScenario,
 )
 
@@ -49,6 +52,23 @@ def check_scenario(scenario: StoreScenario, days: Sequence[BusinessDay]) -> None
         if adjustment.variant_id not in offered:
             raise ValueError(
                 f"{name} names {adjustment.variant_id}, which {store_id} does not offer"
+            )
+
+    for loss in scenario.losses:
+        check_loss(scenario, loss, days)
+    _check_return_visits(scenario)
+
+
+def _check_return_visits(scenario: StoreScenario) -> None:
+    """Refuse a hand-written return that no hand-written shopper plans to make."""
+    planned = {request.request_id: request.return_after_days for request in scenario.requests}
+    for request_id in scenario.return_visits:
+        # A demand source makes its shoppers later, so their ids are not known yet.
+        if request_id not in planned and scenario.demand is None:
+            raise ValueError(f"There is a return visit for {request_id!r}, and no such request")
+        if planned.get(request_id, 1) is None:
+            raise ValueError(
+                f"There is a return visit for {request_id!r}, whose request has no plan to return"
             )
 
 
@@ -92,6 +112,45 @@ def check_request(scenario: StoreScenario, request: Request, days: Sequence[Busi
                 f"{name} names {variant_id} on {day}, which {store_id} does not offer "
                 f"before {scenario.launch_day[variant_id]}"
             )
+    if request.return_after_days is not None and request.return_after_days < 1:
+        raise ValueError(
+            f"{name} plans to return the item after {request.return_after_days} days. It has to "
+            f"be at least a day"
+        )
+
+
+def check_return_visit(
+    scenario: StoreScenario, request_id: str, visit: ReturnVisit, day: BusinessDay
+) -> None:
+    """Refuse a return that is not made during opening hours."""
+    if not timedelta(0) <= visit.after_opening < day.closes_at - day.opens_at:
+        raise ValueError(
+            f"The return of {request_id!r}, {visit.after_opening} after opening, comes while "
+            f"{scenario.store.store_id} is closed"
+        )
+
+
+def check_loss(scenario: StoreScenario, loss: Loss, days: Sequence[BusinessDay]) -> None:
+    """Refuse a loss that is not made during one of these days, of something the store has."""
+    store_id = scenario.store.store_id
+    name = f"The loss {loss.loss_id!r}"
+    if not is_utc(loss.at):
+        raise ValueError(f"{name} needs a UTC time, not {loss.at!r}")
+    if not any(day.opens_at <= loss.at < day.closes_at for day in days):
+        raise ValueError(f"{name} at {loss.at} happens while {store_id} is closed")
+    if loss.variant_id not in scenario.opening_units:
+        raise ValueError(f"{name} names {loss.variant_id}, which {store_id} does not offer")
+    if type(loss.units) is not int or loss.units < 1:
+        raise ValueError(f"{name} needs at least one whole unit, not {loss.units}")
+
+
+def check_typed_units(scenario: StoreScenario, delivery: Delivery, typed: int) -> None:
+    """Refuse a number nobody could type in for a delivery."""
+    if type(typed) is not int or typed < 0:
+        raise ValueError(
+            f"{scenario.store.store_id}: the delivery {delivery.event_id!r} cannot be typed in "
+            f"as {typed} units"
+        )
 
 
 def check_morning(scenario: StoreScenario, day: date, morning: Morning) -> None:

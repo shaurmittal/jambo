@@ -6,18 +6,21 @@ them one day at a time. The checkout does not know the difference.
 
 The owner's side (buying, deliveries, prices, money) is one more part, the BackOffice. The
 runtime asks it two questions a day and does not know how it decides.
+
+What goes wrong in a store (an item is worn when it comes back, a pair is stolen, a delivery is
+typed in wrong) can be written by hand too, or be drawn by the Troubles part.
 """
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Literal, Protocol
 
 if TYPE_CHECKING:
     # Only for the type notes below. The clock imports this file, so a real import would go
     # round in a circle.
     from jambo_ml.simulate.core.clock import BusinessDay
-    from jambo_ml.simulate.observations.observed import ObservedSale
+    from jambo_ml.simulate.observations.observed import ObservedReturn, ObservedSale
 
 
 class StoreLike(Protocol):
@@ -54,7 +57,8 @@ class Request:
     first_choice: str
     alternatives: tuple[str, ...] = ()
     # The shopper's hidden plan to bring the item back this many days after buying it. None
-    # means they keep it. It means nothing if they buy nothing.
+    # means they keep it. It means nothing if they buy nothing. The day comes from here. How
+    # the visit goes is a ReturnVisit.
     return_after_days: int | None = None
 
 
@@ -70,6 +74,31 @@ class Adjustment:
     at: datetime  # UTC
     variant_id: str
     delta_units: int
+    cause: str
+
+
+@dataclass(frozen=True)
+class ReturnVisit:
+    """How it goes when a shopper brings an item back. The day is in their request."""
+
+    after_opening: timedelta  # how long after the store opens they walk in
+    # Whether the item goes back on the shelf. If not, the store writes it off there and then.
+    sellable: bool
+    reason: str  # why it can or cannot be sold again. Hidden output only.
+
+
+@dataclass(frozen=True)
+class Loss:
+    """Units that leave the shelf without anyone writing it down.
+
+    If fewer are there by then, only those are lost, and with none left nothing happens. cause
+    is the true reason. The whole event is written to the hidden output only.
+    """
+
+    loss_id: str
+    at: datetime  # UTC, while the store is open
+    variant_id: str
+    units: int
     cause: str
 
 
@@ -210,7 +239,10 @@ class Visible(Protocol):
         ...
 
     def units_sold(self, variant_id: str, first_day: date, last_day: date) -> int:
-        """Units sold on these days of the store's calendar, both ends included."""
+        """Units sold on these days of the store's calendar, both ends included.
+
+        Items that came back later still count: see OwnerView.units_sold for why.
+        """
         ...
 
     def last_sale_day(self, variant_id: str) -> date | None:
@@ -219,6 +251,10 @@ class Visible(Protocol):
 
     def sales_on(self, day: date) -> "tuple[ObservedSale, ...]":
         """The lines on the till that day."""
+        ...
+
+    def returns_on(self, day: date) -> "tuple[ObservedReturn, ...]":
+        """The items brought back that day."""
         ...
 
 
@@ -243,6 +279,30 @@ class BackOffice(Protocol):
 
     def evening(self, day: "BusinessDay", visible: Visible) -> Evening:
         """Asked right after closing time, when the day's stock snapshots are taken."""
+        ...
+
+
+class Troubles(Protocol):
+    """What goes wrong in one store, apart from what shoppers want and what the owner decides.
+
+    It is part of the simulated truth, so it may see the shelf. Its answers must not depend on
+    the batch, on how long the run is or on what was asked before.
+    """
+
+    def return_visit(self, request_id: str, day: "BusinessDay") -> ReturnVisit | None:
+        """How the buyer behind this request brings the item back on this day.
+
+        It is asked once for each sale to a shopper who plans to return the item, if the day
+        they come back is in the run. None means they keep it after all.
+        """
+        ...
+
+    def losses_on(self, day: "BusinessDay", shelf: Mapping[str, int]) -> tuple[Loss, ...]:
+        """What is lost during this day, given what is on the shelf before the store opens."""
+        ...
+
+    def typed_units(self, delivery: Delivery) -> int:
+        """The units someone types into the stock system for this delivery."""
         ...
 
 
@@ -272,3 +332,11 @@ class StoreScenario:
     # The owner's side. Without one nothing is ever delivered or counted, and every sale is at
     # the price in price_cents.
     back_office: BackOffice | None = None
+    # What goes wrong, written by hand. return_visits is by request id: a shopper who planned
+    # to return the item and is not listed keeps it. typed_units is by delivery id: a delivery
+    # that is not listed is typed in as it came.
+    return_visits: Mapping[str, ReturnVisit] = field(default_factory=dict)
+    losses: tuple[Loss, ...] = ()
+    typed_units: Mapping[str, int] = field(default_factory=dict)
+    # Draws more of the three, on top of the ones written by hand.
+    troubles: Troubles | None = None

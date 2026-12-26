@@ -38,6 +38,9 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 | `buying` | `--no-buying` | The owner at work. Without it nothing is ordered, delivered, counted or discounted |
 | `markdowns` | `--no-markdowns` | Lower prices for stock that does not sell |
 | `campaigns` | `--no-campaigns` | Offers that last a few days |
+| `returns` | `--no-returns` | Shoppers bring items back and get their money back |
+| `shrinkage` | `--no-shrinkage` | Units vanish from the shelf without a record: theft and damage |
+| `receipt_errors` | `--no-receipt-errors` | Now and then a delivery is typed into the stock system wrong |
 
 ## The two layers
 
@@ -198,6 +201,18 @@ The store's money at the end of each day.
 | `cash_cents` | Money in the bank | Not on the list |
 | `payable_cents` | All unpaid bills together, due or not | Not on the list |
 
+#### `returns`
+
+One item a shopper brought back.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `day` | The day it came back | To find rows |
+| `sale_id` | The sale it undoes: the `event_id` of a row in the sales table | Never |
+| `variant_id` | What came back, which is what was sold | To find rows |
+| `refund_cents` | What the shopper got back: exactly what they had paid | Not on the list |
+| `restocked` | Whether it went back on the shelf and on the record. If not, the store wrote it off on the spot | Not on the list |
+
 ### The hidden layer
 
 No column here may ever be an input of a model.
@@ -276,6 +291,39 @@ What a supplier will really do about an order. It is written when the order is p
 | `arrives_day` | When it will really come | Never |
 | `units_to_receive` | Units that will come | Never |
 | `units_to_cancel` | Units that never will | Never |
+
+#### `return_reasons`
+
+Why a returned item could or could not be sold again.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `variant_id` | What came back | Never |
+| `request_id` | The request behind the sale: the `event_id` of a row in the outcomes table | Never |
+| `observed_event_id` | The row of the returns table this explains | Never |
+| `reason` | Unworn, worn or damaged | Never |
+
+#### `losses`
+
+Units that left the shelf without a record. The store has no row for them. A later count can find that they are gone.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `day` | The day they went | Never |
+| `variant_id` | The variant | Never |
+| `units` | How many | Never |
+| `cause` | Theft or damage | Never |
+
+#### `receipt_errors`
+
+A delivery that was typed into the stock system wrong.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `variant_id` | What came | Never |
+| `observed_event_id` | The row of the receipts table with the wrong number | Never |
+| `true_units` | Units that came | Never |
+| `typed_units` | Units that were typed in | Never |
 
 ## Where every number comes from
 

@@ -1,4 +1,4 @@
-"""What the owner can look up: the stock record and the sales so far.
+"""What the owner can look up: the stock record, and the sales and returns so far.
 
 The evening review asks about every variant every day. So the sales are kept as running counts
 per variant and day, and no question goes through all the sales again.
@@ -7,14 +7,15 @@ per variant and day, and no question goes through all the sales again.
 from collections.abc import Mapping
 from datetime import date, datetime
 
-from jambo_ml.simulate.observations.observed import ObservedSale
+from jambo_ml.simulate.observations.observed import ObservedReturn, ObservedSale
 
 
 class OwnerView:
     """The read-only side, handed to the back office. It fits the Visible interface.
 
-    It is built from the stock record and the observed sales. It holds nothing that leads to
-    the shelf, the requests or any other hidden row, so it cannot give those away by mistake.
+    It is built from the stock record and the observed sales and returns. It holds nothing that
+    leads to the shelf, the requests or any other hidden row, so it cannot give those away by
+    mistake.
     """
 
     def __init__(
@@ -23,17 +24,30 @@ class OwnerView:
         units: Mapping[str, Mapping[int, int]],
         last_day: Mapping[str, date],
         by_day: Mapping[date, list[ObservedSale]],
+        returned: Mapping[date, list[ObservedReturn]],
     ) -> None:
         self._record = record
         self._units = units
         self._last_day = last_day
         self._by_day = by_day
+        self._returned = returned
 
     def recorded_units(self, variant_id: str) -> int:
         return self._record[self._known(variant_id)]
 
     def units_sold(self, variant_id: str, first_day: date, last_day: date) -> int:
-        """Units sold on these days, both ends included."""
+        """Units sold on these days, both ends included. Returns are not taken off.
+
+        This number is the pace of demand, and the owner's reorder rule sets it against the
+        stock record (decide in world/merchant.py):
+
+            to order = sales pace x days to cover - recorded units - units on order
+
+        An item that goes back on the shelf is in the recorded units again. Taking it off the
+        sales too would count it twice. An item that comes back does not show that fewer
+        people want it either. And a count without returns can never fall below zero, which
+        the rule refuses: an item sold a month ago can come back in a week with no sales.
+        """
         sold = self._units.get(self._known(variant_id))
         if not sold:
             return 0
@@ -46,6 +60,9 @@ class OwnerView:
     def sales_on(self, day: date) -> tuple[ObservedSale, ...]:
         return tuple(self._by_day.get(day, ()))
 
+    def returns_on(self, day: date) -> tuple[ObservedReturn, ...]:
+        return tuple(self._returned.get(day, ()))
+
     def _known(self, variant_id: str) -> str:
         if variant_id not in self._record:
             raise KeyError(f"The store does not carry {variant_id}")
@@ -53,32 +70,38 @@ class OwnerView:
 
 
 class OwnerRecords:
-    """The runtime's side: it adds the sales as they happen, and says what time it is.
+    """The runtime's side: it adds sales and returns as they happen, and says what time it is.
 
-    A sale is shown once it is available, under the same rule a forecast has: a row that
+    A row is shown once it is available, under the same rule a forecast has: a row that
     becomes available exactly now is not known yet.
     """
 
     def __init__(self, record: Mapping[str, int]) -> None:
-        self._waiting: list[ObservedSale] = []
+        self._waiting: list[ObservedSale | ObservedReturn] = []
         self._units: dict[str, dict[int, int]] = {}  # by variant, then by the day's number
         self._last_day: dict[str, date] = {}
         self._by_day: dict[date, list[ObservedSale]] = {}
-        self._view = OwnerView(record, self._units, self._last_day, self._by_day)
+        self._returned: dict[date, list[ObservedReturn]] = {}
+        self._view = OwnerView(record, self._units, self._last_day, self._by_day, self._returned)
 
-    def add(self, sale: ObservedSale) -> None:
-        self._waiting.append(sale)
+    def add(self, row: ObservedSale | ObservedReturn) -> None:
+        self._waiting.append(row)
 
     def view_at(self, now: datetime) -> OwnerView:
         """What the owner can see at this instant."""
         waiting, self._waiting = self._waiting, []
-        for sale in waiting:
-            if sale.available_at >= now:
-                self._waiting.append(sale)
-                continue
-            variant_id, number = sale.variant_id, sale.day.toordinal()
-            sold = self._units.setdefault(variant_id, {})
-            sold[number] = sold.get(number, 0) + sale.units
-            self._last_day[variant_id] = max(sale.day, self._last_day.get(variant_id, sale.day))
-            self._by_day.setdefault(sale.day, []).append(sale)
+        for row in waiting:
+            if row.available_at >= now:
+                self._waiting.append(row)
+            elif isinstance(row, ObservedReturn):
+                self._returned.setdefault(row.day, []).append(row)
+            else:
+                self._show_sale(row)
         return self._view
+
+    def _show_sale(self, sale: ObservedSale) -> None:
+        variant_id, number = sale.variant_id, sale.day.toordinal()
+        sold = self._units.setdefault(variant_id, {})
+        sold[number] = sold.get(number, 0) + sale.units
+        self._last_day[variant_id] = max(sale.day, self._last_day.get(variant_id, sale.day))
+        self._by_day.setdefault(sale.day, []).append(sale)

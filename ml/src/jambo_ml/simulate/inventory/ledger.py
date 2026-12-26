@@ -1,9 +1,13 @@
 """One store's stock, kept as two separate counts for every variant.
 
 physical is what is really on the shelf. recorded is what the store's stock system says.
-They start equal. A delivery raises both and a sale lowers both. An adjustment (a recount, or a
-typing mistake) changes only the record, because writing a number down never creates or removes
-a pair of shoes.
+They start equal. A delivery raises both, a sale lowers both, and an item that comes back and
+can be sold again raises both. Three things set them apart:
+
+- An adjustment (a recount, or a typing mistake) changes only the record, because writing a
+  number down never creates or removes a pair of shoes.
+- A loss (theft, or damage nobody wrote down) changes only the shelf.
+- A delivery booked in wrong raises the shelf by what came and the record by what was typed.
 """
 
 from collections.abc import Mapping
@@ -38,14 +42,26 @@ class Inventory:
         """
         return MappingProxyType(self._recorded)
 
-    def receive(self, event_id: str, variant_id: str, units: int) -> None:
-        """Put delivered units on the shelf and on the record."""
+    @property
+    def shelf(self) -> Mapping[str, int]:
+        """The units really there, to look at only. Never hand this to the owner's side."""
+        return MappingProxyType(self._physical)
+
+    def receive(
+        self, event_id: str, variant_id: str, units: int, recorded_units: int | None = None
+    ) -> None:
+        """Put delivered units on the shelf and on the record.
+
+        recorded_units is what was typed into the stock system, when that is not what came.
+        """
+        typed = units if recorded_units is None else recorded_units
         self._known(variant_id)
-        if units < 0:
-            raise ValueError(f"The delivery {event_id!r} cannot bring {units} units")
+        for count in (units, typed):
+            if count < 0:
+                raise ValueError(f"The delivery {event_id!r} cannot bring {count} units")
         self._apply_once(event_id)
         self._physical[variant_id] += units
-        self._recorded[variant_id] += units
+        self._recorded[variant_id] += typed
 
     def sell(self, event_id: str, variant_id: str) -> None:
         """Take one unit off the shelf and off the record."""
@@ -54,6 +70,23 @@ class Inventory:
         self._apply_once(event_id)
         self._physical[variant_id] -= 1
         self._recorded[variant_id] -= 1
+
+    def take_back(self, event_id: str, variant_id: str) -> None:
+        """Put one returned unit back on the shelf and on the record, to be sold again."""
+        self._known(variant_id)
+        self._apply_once(event_id)
+        self._physical[variant_id] += 1
+        self._recorded[variant_id] += 1
+
+    def lose(self, event_id: str, variant_id: str, units: int) -> None:
+        """Take units off the shelf that nobody knows are gone. The record does not move."""
+        there = self.physical(variant_id)
+        if units < 1:
+            raise ValueError(f"The loss {event_id!r} cannot be of {units} units")
+        if units > there:
+            raise ValueError(f"Cannot lose {units} of {variant_id}: there are only {there}")
+        self._apply_once(event_id)
+        self._physical[variant_id] -= units
 
     def adjust_record(self, event_id: str, variant_id: str, delta_units: int) -> None:
         """Change the recorded units only. The record may go below zero, as in a real system."""

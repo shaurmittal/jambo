@@ -15,13 +15,20 @@ class EventKind(IntEnum):
 
     A delivery is on the shelf before a shopper who arrives at that moment asks for it, and
     the day's closing snapshot comes after everything else.
+
+    A return goes before a request for the same reason as a delivery: the item is back on the
+    shelf for a shopper who asks at that moment. A loss goes after a request, so an honest
+    shopper gets to the last pair before a thief does. And it goes before a count, so someone
+    who counts at that moment finds the unit gone.
     """
 
     RECEIPT = 0
     PRICE_CHANGE = 1
-    REQUEST = 2
-    COUNT = 3
-    CLOSE = 4
+    RETURN = 2
+    REQUEST = 3
+    LOSS = 4
+    COUNT = 5
+    CLOSE = 6
 
 
 @dataclass(frozen=True)

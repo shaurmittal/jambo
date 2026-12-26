@@ -126,6 +126,54 @@ class DeliveryPlan:
 
 
 @dataclass(frozen=True)
+class ReturnReason:
+    """Why a returned item could or could not be sold again, and whose request it goes back to."""
+
+    run_id: str
+    store_id: str
+    event_id: str  # the return's id
+    sequence: int
+    at: datetime
+    variant_id: str
+    request_id: str
+    observed_event_id: str  # the observed row of the return
+    reason: str
+
+
+@dataclass(frozen=True)
+class StockLoss:
+    """Units that left the shelf while the record stayed as it was.
+
+    The store has no row for this. All it ever sees is a count that finds fewer units.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime
+    day: date
+    variant_id: str
+    units: int
+    cause: str
+
+
+@dataclass(frozen=True)
+class ReceiptError:
+    """A delivery that was typed in wrong: what came and what the stock system was told."""
+
+    run_id: str
+    store_id: str
+    event_id: str  # the delivery's id
+    sequence: int
+    at: datetime
+    variant_id: str
+    observed_event_id: str  # the observed row of the receipt
+    true_units: int
+    typed_units: int
+
+
+@dataclass(frozen=True)
 class HiddenLog:
     outcomes: tuple[RequestOutcome, ...] = ()
     balances: tuple[PhysicalBalance, ...] = ()
@@ -133,6 +181,9 @@ class HiddenLog:
     traffic: tuple[TrafficDay, ...] = ()
     opening_balances: tuple[OpeningBalance, ...] = ()
     delivery_plans: tuple[DeliveryPlan, ...] = ()
+    return_reasons: tuple[ReturnReason, ...] = ()
+    losses: tuple[StockLoss, ...] = ()
+    receipt_errors: tuple[ReceiptError, ...] = ()
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.

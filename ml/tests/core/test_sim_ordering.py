@@ -24,6 +24,25 @@ def test_at_the_same_instant_the_kinds_go_in_a_fixed_order() -> None:
     assert keys(in_processing_order(given)) == ["receipt", "price", "request", "count", "close"]
 
 
+def test_a_return_goes_before_a_request_and_a_loss_between_a_request_and_a_count() -> None:
+    # Back on the shelf in time for a shopper at that moment. Stolen only after that shopper
+    # had the chance to buy it, and before someone counts.
+    given = [
+        Scheduled(NOON, EventKind.CLOSE, "close"),
+        Scheduled(NOON, EventKind.COUNT, "count"),
+        Scheduled(NOON, EventKind.LOSS, "loss"),
+        Scheduled(NOON, EventKind.REQUEST, "request"),
+        Scheduled(NOON, EventKind.RETURN, "return"),
+        Scheduled(NOON, EventKind.PRICE_CHANGE, "price"),
+        Scheduled(NOON, EventKind.RECEIPT, "receipt"),
+    ]
+    order = ["receipt", "price", "return", "request", "loss", "count", "close"]
+    assert keys(in_processing_order(given)) == order
+    assert [kind.name for kind in sorted(EventKind)] == [
+        *("RECEIPT", "PRICE_CHANGE", "RETURN", "REQUEST", "LOSS", "COUNT", "CLOSE")
+    ]
+
+
 def test_an_earlier_instant_goes_first_whatever_its_kind() -> None:
     given = [
         Scheduled(NOON, EventKind.RECEIPT, "late-receipt"),

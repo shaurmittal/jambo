@@ -6,7 +6,7 @@ made from simulate/world/, is tested in tests/integration/.
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from sim_fixture import (
@@ -27,10 +27,12 @@ from jambo_ml.simulate.core.interfaces import (
     DayDemand,
     Delivery,
     Evening,
+    Loss,
     Morning,
     PlacedOrder,
     PlannedDelivery,
     Request,
+    ReturnVisit,
     StoreScenario,
     VariantInfo,
     Visible,
@@ -51,6 +53,8 @@ LIST_PRICE = 12000
 LIST_PRICES = {SIZE_8: LIST_PRICE, SIZE_9: LIST_PRICE}
 NEW_OBSERVED = {"receipts", "purchase_orders", "price_changes", "postings", "cash", "opening_stock"}
 NEW_HIDDEN = {"delivery_plans", "opening_balances"}
+# Tables only filled when something goes wrong. See test_sim_troubles.py.
+TROUBLES = {"returns", "return_reasons", "losses", "receipt_errors"}
 
 
 def normal_morning(**changes: object) -> Morning:
@@ -413,12 +417,14 @@ def test_the_owner_sees_the_sales_so_far_and_nothing_about_who_left_empty_handed
     }
 
 
-def test_the_view_offers_four_questions_and_no_way_to_the_shelf() -> None:
+def test_the_view_offers_five_questions_and_no_way_to_the_shelf() -> None:
     views: list[Visible] = []
     run(store_with(WrittenOffice(look=lambda name, day, visible: views.append(visible))))
     for view in views:
         public = {name for name in dir(view) if not name.startswith("_")}
-        assert public == {"recorded_units", "units_sold", "last_sale_day", "sales_on"}
+        assert public == {
+            *("recorded_units", "units_sold", "last_sale_day", "sales_on", "returns_on")
+        }
         with pytest.raises(KeyError, match="boot-black-13"):
             view.recorded_units("boot-black-13")
 
@@ -636,6 +642,8 @@ def test_a_scenario_without_a_back_office_or_a_catalog_writes_none_of_the_new_ta
     assert result.observed.sales
     assert {name for name in NEW_OBSERVED if getattr(result.observed, name)} == set()
     assert {name for name in NEW_HIDDEN if getattr(result.hidden, name)} == set()
+    logs = (result.observed, result.hidden)
+    assert {name for name in TROUBLES for log in logs if getattr(log, name, ())} == set()
     assert {sale.discount_bps for sale in result.observed.sales} == {0}
 
 
@@ -646,12 +654,18 @@ def a_run_that_fills_every_table() -> RunResult:
         deliveries=(boxes_of_8(5),),
         recounts=(SIZE_9,),
     )
-    request = Request("r1", at(DAY_ONE, 11), SIZE_8)
+    request = Request("r1", at(DAY_ONE, 11), SIZE_8, return_after_days=1)
 
     def store(store_id: str) -> StoreScenario:
         office = WrittenOffice({DAY_ONE: cheap}, {DAY_ONE: BUSY_EVENING})
-        scenario = with_catalog(store_with(office, days=2, requests=[request]))
-        return replace(scenario, store=FixtureStore(store_id=store_id), demand=AskedDemand())
+        return replace(
+            with_catalog(store_with(office, days=2, requests=[request])),
+            store=FixtureStore(store_id=store_id),
+            demand=AskedDemand(),
+            return_visits={"r1": ReturnVisit(timedelta(hours=1), True, "unworn")},
+            losses=(Loss("loss-1", at(DAY_ONE, 12), SIZE_9, 1, "theft"),),
+            typed_units={"po-1/final": 6},
+        )
 
     return run(store("store-0"), store("store-1"))
 

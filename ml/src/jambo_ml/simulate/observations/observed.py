@@ -131,7 +131,8 @@ class ObservedReceipt:
     """One delivery, as it was booked in on the morning it came.
 
     An order that comes in parts has one row for each part. received_units can be 0: the
-    supplier only sent word that the rest is cancelled.
+    supplier only sent word that the rest is cancelled. It is the number someone typed in, so
+    now and then it is not what came. Nothing in the row says so.
     """
 
     run_id: str
@@ -199,6 +200,28 @@ class CashBalance:
     payable_cents: int  # all unpaid bills together, due or not
 
 
+@dataclass(frozen=True)
+class ObservedReturn:
+    """One item a shopper brought back. The shopper got back exactly what they had paid.
+
+    A store knows which of its sales a return belongs to. It does not know who asked for what
+    before that sale, so there is no link to a request here.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime
+    available_at: datetime
+    day: date
+    sale_id: str  # the event_id of the sale
+    variant_id: str
+    refund_cents: int
+    # Whether it went back on the shelf. If not, the store wrote it off on the spot.
+    restocked: bool
+
+
 class _Row(Protocol):
     """What every observed row has, whichever table it is in."""
 
@@ -222,6 +245,7 @@ class ObservedLog:
     price_changes: tuple[PriceChange, ...] = ()
     postings: tuple[ObservedPosting, ...] = ()
     cash: tuple[CashBalance, ...] = ()
+    returns: tuple[ObservedReturn, ...] = ()
 
     def for_store(self, store_id: str) -> "ObservedLog":
         return self._where(lambda row: row.store_id == store_id)
