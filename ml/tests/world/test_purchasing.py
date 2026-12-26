@@ -49,3 +49,16 @@ def test_order_conservation() -> None:
         assert events == supply(42, order)
         assert sum(e.received + e.cancelled for e in events) == order.units
         assert all(e.due >= order.promised for e in events)
+
+
+@pytest.mark.parametrize(("days", "units"), [(None, 8), (28, 8), (14, 16), (8, 28), (0, 32)])
+def test_recorded_availability_adjusts_pace_with_a_cap(days: int | None, units: int) -> None:
+    snapshot = replace(S, recorded=0, on_order=0, in_stock_days_28d=days)
+    terms = Terms(100)
+    assert decide(42, snapshot, terms, review_days=1, skip_probability=0).order_units == units
+
+
+@pytest.mark.parametrize("days", [-1, 29, True, 3.5])
+def test_invalid_recorded_availability(days: int | float) -> None:
+    with pytest.raises(ValueError):
+        replace(S, in_stock_days_28d=days)

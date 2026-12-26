@@ -71,3 +71,19 @@ with fulfilled_variant in hidden outcomes for evaluation only.
 Both runs reconciled. All 23 remaining unpurchased opening zeros were deferred
 at least once during budget allocation. These two stores do not establish that
 the policy generalizes or that the generated data is fit for training.
+
+## Optional recorded availability for Shaurya’s back office
+
+In WorldBackOffice._line pass `in_stock_days_28d=days` to Snapshot.
+Count distinct local dates with positive recorded closing units in the same
+28 calendar days as sold_28d, including today at evening review. Count only
+records available by the decision. Never use hidden shelf balances or later
+corrections. For an incomplete history pass None, the default. Zero means a
+complete window with no positive closes. A sale can empty a shelf before close.
+
+With eight positive closes, 28 visible sales and eight days of cover, the
+target rises from 8 to 28 units. Divide by at least seven days to cap the
+pace adjustment at four times the old rate. This is a stress assumption.
+Incoming stock, pack sizes, cash limits and the zero-sales floor still apply.
+Use the same seed with None for a comparison. The runtime must supply this
+field before the new pacing changes generated orders.

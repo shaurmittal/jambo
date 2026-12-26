@@ -79,3 +79,11 @@ def test_floor_respects_skips_and_can_be_disabled() -> None:
     for policy in (replace(P, keep_stocked=False), replace(P, skip_probability=1)):
         result = plan(42, "s", D, [empty], policy, cash_cents=5000, due_cents=0, reserved_cents=0)
         assert not result.orders
+
+
+def test_adjusted_pace_still_respects_incoming_packs_and_shared_budget() -> None:
+    snapshot = replace(S, sold_28d=28, in_stock_days_28d=8, recorded=3, on_order=6)
+    line = Line(snapshot, A.terms)
+    # 28 units of cover less 9 in position rounds up to 4 packs of 6.
+    assert run(line).deferred == ("s/a",)
+    assert run(line, cash=4000).orders[0].units == 24
