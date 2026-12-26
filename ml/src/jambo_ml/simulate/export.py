@@ -67,8 +67,9 @@ _WARNING: Final = (
 # is due (postings.due_day). When a delivery really comes is hidden, and is not here.
 #
 # Being on this list does not make a column something to learn from. That is FEATURE_ALLOWLIST in
-# observations/features.py. style_id above all must never be a feature across stores: the same
-# style number follows the same hidden trend in every store of a run (world/lifecycle.py).
+# observations/features.py. style_id above all must never be a feature across stores: style-7 in
+# one store has nothing to do with style-7 in another. Runs made before the world's e9d8ea3 gave
+# one style number the same hidden trend in every store (world/lifecycle.py).
 EXPORTED: Final[Mapping[str, Sequence[str]]] = {
     "sales": (
         "store_id",

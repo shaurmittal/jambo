@@ -1,4 +1,4 @@
-"""The answer key: what shoppers really wanted each week, whatever the shelf held.
+"""The answer key: what shoppers really wanted each week or day, whatever the shelf held.
 
 This reads the hidden layer, which no real store has. It is for scoring only: a method makes
 its forecast from the observed layer, and this table then says how close it came to the
@@ -6,7 +6,7 @@ demand that empty shelves hid.
 
 Nothing here may become an input of a model. Whether a model may be trained to predict these
 numbers (use them as its "target") is a decision the founders have not made yet. Until they
-do, do not use this table for training either.
+do, do not use these tables for training either.
 """
 
 from pathlib import Path
@@ -15,9 +15,16 @@ from typing import Final
 import polars as pl
 
 from jambo_ml.simulate.storage.parquet import read_manifest
-from jambo_ml.simulate.weekly import observed_table, series_id, weekly_sales_table
+from jambo_ml.simulate.weekly import (
+    Level,
+    daily_sales_table,
+    observed_table,
+    series_id,
+    weekly_sales_table,
+)
 
 _KEYS: Final = ["series_id", "week_start"]
+_DAY_KEYS: Final = ["series_id", "date"]
 _COUNTS: Final = [
     "first_choice_requests",
     "got_first_choice",
@@ -39,20 +46,8 @@ def weekly_true_demand(run_dir: Path) -> pl.DataFrame:
     - left_with_nothing: those who bought nothing.
     """
     weeks = weekly_sales_table(run_dir).select(_KEYS)
-    catalog = observed_table(run_dir, "catalog").select(
-        "store_id", "style_id", "color", first_choice="variant_id"
-    )
-    wanted = hidden_table(run_dir, "outcomes").join(
-        catalog, on=["store_id", "first_choice"], how="left"
-    )
-    if unknown := wanted.filter(pl.col("style_id").is_null()).head(1).collect().rows(named=True):
-        raise ValueError(
-            f"A shopper asked for {unknown[0]['first_choice']}, which is not in the catalog of "
-            f"{unknown[0]['store_id']}. The answer key needs a run whose stores have a catalog"
-        )
-
     counts = (
-        wanted.with_columns(day=_local_day(run_dir))
+        _first_choices(run_dir)
         .group_by(series_id("style_color"), week_start=pl.col("day").dt.truncate("1w"))
         .agg(
             first_choice_requests=pl.len(),
@@ -69,9 +64,74 @@ def weekly_true_demand(run_dir: Path) -> pl.DataFrame:
     )
 
 
+def daily_true_demand(run_dir: Path, *, level: Level) -> pl.DataFrame:
+    """How many shoppers asked for each series first on each day, whether or not they got it.
+
+    It has exactly the rows of daily_sales_table (without a cutoff) at the same level, so the
+    two can be joined on series_id and date. The day is the one on the store's own calendar, and
+    a day on which nobody asked says 0. The count is in first_choice_requests.
+
+    A shopper who bought something else still counts for what they asked for first. A shopper
+    asks for one unit, so this can be put next to the units sold.
+
+    Like everything in this file it is for scoring only, and may never be an input of a model.
+    """
+    days = daily_sales_table(run_dir, level=level).select(_DAY_KEYS)
+    # Each request keeps its variant and launch day until it is known to have a place.
+    requests = _first_choices(run_dir).with_columns(series_id(level), date="day").collect()
+    # The simulator refuses a request for something that has not launched, so this finds none.
+    # If that ever changes, a request without a row would vanish from the total without a word.
+    # The launch day is looked at too, because a style can be on offer while one size is not.
+    lost = pl.concat(
+        [
+            requests.filter(pl.col("day") < pl.col("launch_day")),
+            requests.join(days, on=_DAY_KEYS, how="anti"),
+        ]
+    )
+    if not lost.is_empty():
+        store_id, variant_id, day = lost.select("store_id", "variant_id", "day").row(0)
+        raise ValueError(
+            f"A shopper asked for {variant_id} on {day}, which was not on offer in {store_id} "
+            "that day. The answer key has no row to count that request in"
+        )
+    counts = requests.group_by(_DAY_KEYS).agg(first_choice_requests=pl.len().cast(pl.Int64))
+    return (
+        days.join(counts, on=_DAY_KEYS, how="left")
+        .with_columns(pl.col("first_choice_requests").fill_null(0))
+        .sort(_DAY_KEYS)
+    )
+
+
+def has_answer_key(run_dir: Path) -> bool:
+    """Whether the run still has the hidden layer these tables are made from."""
+    return _hidden_file(run_dir, "outcomes").is_file()
+
+
+def _first_choices(run_dir: Path) -> pl.LazyFrame:
+    """Every request with what the catalog says about its first choice, and its local day."""
+    catalog = observed_table(run_dir, "catalog").select(
+        "store_id", "variant_id", "style_id", "color", "launch_day"
+    )
+    wanted = (
+        hidden_table(run_dir, "outcomes")
+        .with_columns(variant_id="first_choice")
+        .join(catalog, on=["store_id", "variant_id"], how="left")
+    )
+    if unknown := wanted.filter(pl.col("style_id").is_null()).head(1).collect().rows(named=True):
+        raise ValueError(
+            f"A shopper asked for {unknown[0]['first_choice']}, which is not in the catalog of "
+            f"{unknown[0]['store_id']}. The answer key needs a run whose stores have a catalog"
+        )
+    return wanted.with_columns(day=_local_day(run_dir))
+
+
 def hidden_table(run_dir: Path, table: str) -> pl.LazyFrame:
     """One hidden table of a saved run. For checking and scoring only."""
-    return pl.scan_parquet(run_dir / "hidden" / f"synthetic_hidden_{table}.parquet")
+    return pl.scan_parquet(_hidden_file(run_dir, table))
+
+
+def _hidden_file(run_dir: Path, table: str) -> Path:
+    return run_dir / "hidden" / f"synthetic_hidden_{table}.parquet"
 
 
 def _local_day(run_dir: Path) -> pl.Expr:

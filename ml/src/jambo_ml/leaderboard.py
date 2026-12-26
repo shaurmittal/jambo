@@ -12,7 +12,7 @@ import csv
 import io
 import json
 import subprocess
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import astuple, dataclass, fields
 from pathlib import Path
 from typing import Final
@@ -99,18 +99,23 @@ def append_row(row: LeaderboardRow, path: Path = RESULTS_DIR / "leaderboard.csv"
     Raises a ValueError, and writes nothing, if the file's header is not the expected one.
     Its cells would otherwise land under the wrong names.
     """
+    append_lines([astuple(row)], LEADERBOARD_COLUMNS, path)
+
+
+def append_lines(lines: Iterable[Sequence[object]], columns: Sequence[str], path: Path) -> None:
+    """Add lines to the end of a CSV file with these columns, as append_row describes."""
     text = io.StringIO()
     # The csv module puts quotes around cells that hold a comma, a quote or a line break.
     writer = csv.writer(text, lineterminator="\n")
     if not path.exists():
-        writer.writerow(LEADERBOARD_COLUMNS)
+        writer.writerow(columns)
     else:
-        _check_header(path)
+        check_header(path, columns)
         # An editor may have removed the last line break. Without one, this row would be
         # glued to the end of the row before it.
         if not path.read_bytes().endswith(b"\n"):
             text.write("\n")
-    writer.writerow(astuple(row))
+    writer.writerows(lines)
 
     # "a" is append mode: it can only add to the end, so earlier lines are safe.
     with path.open("a", encoding="utf-8", newline="") as file:
@@ -122,18 +127,19 @@ def read_leaderboard(path: Path = RESULTS_DIR / "leaderboard.csv") -> pl.DataFra
 
     An empty cell comes back as null. That includes empty notes.
     """
-    _check_header(path)
+    check_header(path, LEADERBOARD_COLUMNS)
     schema = {name: _NUMBER_TYPES.get(name, pl.String) for name in LEADERBOARD_COLUMNS}
     return pl.read_csv(path, schema=schema)
 
 
-def _check_header(path: Path) -> None:
+def check_header(path: Path, columns: Sequence[str]) -> None:
+    """Raise a ValueError if the file does not start with exactly these column names."""
     with path.open(encoding="utf-8", newline="") as file:
         header = next(csv.reader(file), [])
-    if header != list(LEADERBOARD_COLUMNS):
+    if header != list(columns):
         raise ValueError(
             f"The header of {path} is not the expected one.\n"
-            f"Expected: {','.join(LEADERBOARD_COLUMNS)}\nFound:    {','.join(header)}"
+            f"Expected: {','.join(columns)}\nFound:    {','.join(header)}"
         )
 
 

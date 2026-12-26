@@ -9,6 +9,10 @@ about real stores.
 A method sees only what a store's own systems would show. The sales come from the run's
 observed folder. From manifest.json and run_report.json, which hold hidden numbers too, only
 the run's name, seed and fingerprint are taken, to write down which data was scored.
+
+With --score-against-demand, the finished forecasts are scored a second time against what
+shoppers really wanted (see demand_scores.py). That is the only step that reads the hidden
+folder, and it starts when every method is done.
 """
 
 import argparse
@@ -22,12 +26,18 @@ import polars as pl
 
 from jambo_ml.backtest.folds import Fold, make_folds
 from jambo_ml.backtest.run import Forecaster
+from jambo_ml.experiments.demand_scores import (
+    FILE_NAME,
+    render_demand_scores,
+    score_against_demand,
+)
 from jambo_ml.experiments.m5_baselines import choose_baselines
 from jambo_ml.experiments.record import run_and_record
 from jambo_ml.experiments.show import render, select_runs
 from jambo_ml.leaderboard import current_commit, read_leaderboard
 from jambo_ml.paths import DATA_DIR, RESULTS_DIR
 from jambo_ml.simulate.storage.parquet import read_manifest, run_fingerprint
+from jambo_ml.simulate.truth import has_answer_key
 from jambo_ml.simulate.weekly import Level, daily_sales_table
 
 RUNS_DIR = DATA_DIR / "synthetic_v1"
@@ -103,8 +113,13 @@ def _fingerprint(run_dir: Path) -> str:
     return run_fingerprint(run_dir)
 
 
-def run_baselines(run: LoadedRun, methods: Sequence[Forecaster], *, results_dir: Path) -> None:
-    """Run the methods one after another, printing the time each took and a table at the end."""
+def run_baselines(
+    run: LoadedRun, methods: Sequence[Forecaster], *, results_dir: Path
+) -> pl.DataFrame:
+    """Run the methods one after another, printing the time each took and a table at the end.
+
+    Returns the lines this has added to the leaderboard.
+    """
     data = run.data
     print(
         f"{data['series_id'].n_unique()} series, {data.height:,} rows "
@@ -131,6 +146,7 @@ def run_baselines(run: LoadedRun, methods: Sequence[Forecaster], *, results_dir:
     # The lines this command has just added, read back from the file.
     added = read_leaderboard(board).tail(len(methods))
     print(f"\n{render(select_runs(added))}\n\nAdded to {board}")
+    return added
 
 
 def main(arguments: Sequence[str] | None = None) -> None:
@@ -146,10 +162,22 @@ def main(arguments: Sequence[str] | None = None) -> None:
     )
     parser.add_argument("--only", help="run only these, for example naive,ses")
     parser.add_argument("--results-dir", type=Path, default=RESULTS_DIR)
+    parser.add_argument(
+        "--score-against-demand",
+        action="store_true",
+        help=f"also score the forecasts against what shoppers wanted, in {FILE_NAME}",
+    )
     options = parser.parse_args(arguments)
     try:
         methods = choose_baselines(options.only)
-        run = load_run(find_run(options.run), options.level)
+        run_dir = find_run(options.run)
+        run = load_run(run_dir, options.level)
+        # Asked before anything runs. It only looks whether the file is there.
+        if options.score_against_demand and not has_answer_key(run_dir):
+            raise ValueError(
+                f"{run_dir.name} has no hidden folder, so nothing says what its shoppers wanted. "
+                "Leave out --score-against-demand, or use a run that still has the folder"
+            )
     except (ValueError, FileNotFoundError) as error:
         parser.error(str(error))
 
@@ -158,7 +186,19 @@ def main(arguments: Sequence[str] | None = None) -> None:
             "WARNING: something in ml/ is not committed. The commit written in the leaderboard "
             "will not be exactly the code that ran, so these runs cannot be repeated for sure."
         )
-    run_baselines(run, methods, results_dir=options.results_dir)
+    added = run_baselines(run, methods, results_dir=options.results_dir)
+    if options.score_against_demand:
+        # Every forecast is finished and saved by now, so nothing hidden can reach one.
+        rows = score_against_demand(
+            run_dir,
+            added,
+            run.data,
+            level=options.level,
+            wrmsse_levels=WRMSSE_LEVELS,
+            predictions_dir=run.predictions_dir,
+            results_dir=options.results_dir,
+        )
+        print(f"\n{render_demand_scores(rows)}\n\nAdded to {options.results_dir / FILE_NAME}")
 
 
 # The slow method starts helper processes, and each of them imports this file again. Without

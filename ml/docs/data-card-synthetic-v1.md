@@ -52,6 +52,8 @@ Every run has two layers, in two folders that never share a file:
 
 `weekly.py` turns the observed layer into daily and weekly sales tables. `truth.py` turns the hidden layer into the answer key. `export.py` copies out what a model may be given. All three are in `ml/src/jambo_ml/simulate/`.
 
+The baselines can be scored against the answer key as well as against sales: add `--score-against-demand` to `python -m jambo_ml.experiments.synthetic_baselines`. The hidden layer is read only after the last forecast is saved, and the scores go to `demand_scores.csv` next to the leaderboard. Both scores of a method use the scale and the weights of the sales before the cut-off, so the gap between them is the demand the sales do not show.
+
 ### The export: what a model is given
 
 **Give a model an export, and never the folder of a run.** In a run's folder the hidden layer, the seed and the run report lie right next to the observed tables. An export is another folder, with only what the stores' own systems had shown at one moment:
@@ -143,7 +145,7 @@ One row per variant the store carries, written at the first opening. Launches st
 | Column | What it means | May a model see it? |
 |---|---|---|
 | `variant_id` | One style in one colour and one size | To find rows |
-| `style_id` | The style. The same id in two stores is not the same product, but the generator gives the same style number the same trend in every store, so never use it as a feature across stores | To find rows |
+| `style_id` | The style. The same id in two stores is not the same product: `style-7` in one store has nothing to do with `style-7` in another, so never use it as a feature across stores. (Until Ishnoor's `e9d8ea3` the generator gave one style number the same trend in every store. Runs made before it still have that) | To find rows |
 | `color` | The colour | To find rows |
 | `size` | The label on the box, for example 8 or M | Not on the list |
 | `size_index` | The size's place in the size run, smallest first. Sort by this, because labels do not sort: "10" comes before "8" | Not on the list |
