@@ -8,7 +8,7 @@ import pytest
 from sim_fixture import DAY_ONE, DAY_TWO, SIZE_8, SIZE_9, FixtureStore, at, two_size_store
 
 from jambo_ml.simulate.core.interfaces import Adjustment, Request, StoreScenario
-from jambo_ml.simulate.core.run import RunResult, run_batch
+from jambo_ml.simulate.core.run import RunResult, run_batch, run_manifest, run_stores
 
 
 def run(*scenarios: StoreScenario) -> RunResult:
@@ -221,3 +221,29 @@ def test_times_in_the_output_are_utc() -> None:
     result = run(two_size_store())
     rows = [*result.observed.sales, *result.observed.snapshots, *result.hidden.outcomes]
     assert all(row.at.tzinfo is UTC for row in rows)
+
+
+# --- One store at a time ---
+
+
+def test_stores_can_be_run_one_at_a_time_and_give_the_same_rows_as_a_batch() -> None:
+    second = two_size_store(store=FixtureStore(store_id="store-1"))
+    whole = run(second, two_size_store())
+    pieces = list(run_stores(run_id="run-1", scenarios=[second, two_size_store()]))
+
+    assert [observed.sales[0].store_id for observed, _ in pieces] == ["store-0", "store-1"]
+    for observed, hidden in pieces:
+        store_id = observed.sales[0].store_id
+        assert observed == whole.observed.for_store(store_id)
+        assert hidden == whole.hidden.for_store(store_id)
+
+
+def test_running_one_at_a_time_still_refuses_the_same_store_twice() -> None:
+    with pytest.raises(ValueError, match="store-0 is in the batch twice"):
+        next(run_stores(run_id="run-1", scenarios=[two_size_store(), two_size_store()]))
+
+
+def test_the_manifest_can_be_made_without_running_anything() -> None:
+    scenarios = [two_size_store()]
+    manifest = run_manifest(run_id="run-1", seed=7, scenarios=scenarios, code_revision="abc1234")
+    assert manifest == run(*scenarios).manifest

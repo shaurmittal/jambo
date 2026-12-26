@@ -28,6 +28,7 @@ from jambo_ml.simulate.storage.parquet import (
     read_manifest,
     read_observed,
     run_fingerprint,
+    run_to_disk,
     write_run,
 )
 
@@ -455,3 +456,23 @@ def test_changing_any_one_value_in_either_layer_changes_the_fingerprint(tmp_path
                 seen[name] = run_fingerprint(write_batches(result, tmp_path / name, batch))
     assert "hidden.outcomes.fulfilled_variant" in seen
     assert len(set(seen.values())) == len(seen)
+
+
+# --- Straight to disk, one store at a time ---
+
+
+def test_a_run_written_store_by_store_equals_the_same_run_saved_whole(tmp_path: Path) -> None:
+    scenarios = [two_size_store(store=FixtureStore(store_id="store-1")), two_size_store()]
+    whole = run_batch(run_id="whole", seed=1, scenarios=scenarios, code_revision="test")
+    saved_whole = write_run(whole, tmp_path)
+
+    streamed = run_to_disk(
+        run_id="streamed", seed=1, scenarios=scenarios, root=tmp_path, code_revision="test"
+    )
+
+    assert streamed == tmp_path / "streamed"
+    assert run_fingerprint(streamed) == run_fingerprint(saved_whole)
+    assert read_observed(streamed).sales[0].run_id == "streamed"
+    whole_manifest, streamed_manifest = read_manifest(saved_whole), read_manifest(streamed)
+    assert streamed_manifest["tables"] == whole_manifest["tables"]
+    assert streamed_manifest["scenario"] == whole_manifest["scenario"]

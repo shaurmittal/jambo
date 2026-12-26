@@ -27,8 +27,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from jambo_ml.simulate.core.clock import is_utc
+from jambo_ml.simulate.core.interfaces import StoreScenario
 from jambo_ml.simulate.core.manifest import RunManifest
-from jambo_ml.simulate.core.run import RunResult
+from jambo_ml.simulate.core.run import RunResult, run_manifest, run_stores
 from jambo_ml.simulate.observations.hidden import HiddenLog
 from jambo_ml.simulate.observations.observed import ObservedLog
 
@@ -174,6 +175,26 @@ def write_run(result: RunResult, root: Path) -> Path:
                     f"{written} of them. Is the table missing from for_store?"
                 )
         return writer.finish(result.manifest)
+
+
+def run_to_disk(
+    *,
+    run_id: str,
+    seed: int,
+    scenarios: Sequence[StoreScenario],
+    root: Path,
+    code_revision: str | None = None,
+) -> Path:
+    """Run the stores one at a time and save each as soon as it ends. Returns the run's folder.
+
+    This is how a large run is made: only one store's rows are in memory at any moment.
+    """
+    with RunWriter(root, run_id) as writer:
+        for observed, hidden in run_stores(run_id=run_id, scenarios=scenarios):
+            writer.write_batch(observed, hidden)
+        return writer.finish(
+            run_manifest(run_id=run_id, seed=seed, scenarios=scenarios, code_revision=code_revision)
+        )
 
 
 def read_observed(run_dir: Path) -> ObservedLog:

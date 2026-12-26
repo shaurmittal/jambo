@@ -11,8 +11,8 @@ days before it are over, so it can later react to a price the store set the even
 """
 
 import platform
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass, field, fields
 from datetime import date
 
 from jambo_ml.leaderboard import current_commit
@@ -53,40 +53,80 @@ def run_batch(
 ) -> RunResult:
     """Run every store in the batch and return both output layers, stores in id order.
 
+    Everything is held in memory, which suits tests and small runs. For a large run use
+    run_stores, or run_to_disk in simulate/storage/, which keep one store at a time.
+
     code_revision is read from git when it is not given.
     """
-    by_store: dict[str, StoreScenario] = {}
-    for scenario in scenarios:
-        store_id = scenario.store.store_id
-        if store_id in by_store:
-            raise ValueError(f"{store_id} is in the batch twice")
-        by_store[store_id] = scenario
+    observed: dict[str, list] = {table.name: [] for table in fields(ObservedLog)}
+    hidden: dict[str, list] = {table.name: [] for table in fields(HiddenLog)}
+    for store_observed, store_hidden in run_stores(run_id=run_id, scenarios=scenarios):
+        for name, rows in observed.items():
+            rows.extend(getattr(store_observed, name))
+        for name, rows in hidden.items():
+            rows.extend(getattr(store_hidden, name))
+    return RunResult(
+        manifest=run_manifest(
+            run_id=run_id, seed=seed, scenarios=scenarios, code_revision=code_revision
+        ),
+        observed=ObservedLog(**{name: tuple(rows) for name, rows in observed.items()}),
+        hidden=HiddenLog(**{name: tuple(rows) for name, rows in hidden.items()}),
+    )
 
-    rows = _Rows()
+
+def run_stores(
+    *, run_id: str, scenarios: Sequence[StoreScenario]
+) -> Iterator[tuple[ObservedLog, HiddenLog]]:
+    """Run the stores one at a time, in id order, handing over each store's rows as it ends.
+
+    Nothing is kept from one store to the next, so the memory needed is that of the largest
+    store, however many stores there are.
+    """
+    by_store = _by_store(scenarios)
     for store_id in sorted(by_store):
+        rows = _Rows()
         _StoreRun(run_id, by_store[store_id], rows).run()
+        yield (
+            ObservedLog(
+                sales=tuple(rows.sales),
+                snapshots=tuple(rows.snapshots),
+                adjustments=tuple(rows.adjustments),
+            ),
+            HiddenLog(
+                outcomes=tuple(rows.outcomes),
+                balances=tuple(rows.balances),
+                adjustment_causes=tuple(rows.causes),
+                traffic=tuple(rows.traffic),
+            ),
+        )
 
-    manifest = RunManifest(
+
+def run_manifest(
+    *,
+    run_id: str,
+    seed: int,
+    scenarios: Sequence[StoreScenario],
+    code_revision: str | None = None,
+) -> RunManifest:
+    """What is needed to make the run again. It can be written before or after the run."""
+    by_store = _by_store(scenarios)
+    return RunManifest(
         run_id=run_id,
         seed=seed,
         python_version=platform.python_version(),
         code_revision=current_commit() if code_revision is None else code_revision,
         scenario={"stores": [_settings(by_store[store_id]) for store_id in sorted(by_store)]},
     )
-    return RunResult(
-        manifest=manifest,
-        observed=ObservedLog(
-            sales=tuple(rows.sales),
-            snapshots=tuple(rows.snapshots),
-            adjustments=tuple(rows.adjustments),
-        ),
-        hidden=HiddenLog(
-            outcomes=tuple(rows.outcomes),
-            balances=tuple(rows.balances),
-            adjustment_causes=tuple(rows.causes),
-            traffic=tuple(rows.traffic),
-        ),
-    )
+
+
+def _by_store(scenarios: Sequence[StoreScenario]) -> dict[str, StoreScenario]:
+    by_store: dict[str, StoreScenario] = {}
+    for scenario in scenarios:
+        store_id = scenario.store.store_id
+        if store_id in by_store:
+            raise ValueError(f"{store_id} is in the batch twice")
+        by_store[store_id] = scenario
+    return by_store
 
 
 @dataclass
