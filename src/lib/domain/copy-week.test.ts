@@ -8,7 +8,7 @@ import {
 } from "@/lib/demo/schedule";
 import { addDays } from "@/lib/time/calendar-day";
 import { utcToZoned, zonedTimeToUtc } from "@/lib/time/zoned";
-import { planWeekCopy } from "./copy-week";
+import { planWeekCopy, withoutBlockedShifts } from "./copy-week";
 import type { ScheduleEmployee, ScheduleShift } from "./schedule-types";
 import { shiftMinutes } from "./shifts";
 
@@ -224,6 +224,134 @@ describe("into a week where the clocks change", () => {
       expect(shiftMinutes(night)).toBe(nightHours * 60);
     },
   );
+});
+
+describe("withoutBlockedShifts", () => {
+  /** What the checks need besides the plan. Nothing here causes an error. */
+  const rows = {
+    settings: {
+      timeZone: NEW_YORK,
+      weekStartsOn: 1,
+      overtimeWeeklyHours: 40,
+      minRestHours: 10,
+    },
+    openingHours: [],
+    availability: [],
+    timeOff: [],
+    employees,
+    shifts: [] as ScheduleShift[],
+  };
+  const FORWARD = {
+    sourceWeekStart: "2027-03-01",
+    targetWeekStart: "2027-03-08",
+  };
+  const BACK = { sourceWeekStart: "2027-10-25", targetWeekStart: "2027-11-01" };
+
+  test("a plan without problems stays the same, warnings or not", () => {
+    // Closed all week and nobody available: warnings, which never stop a copy.
+    const planned = plan([
+      shift(SOURCE, "10:00", "18:00"),
+      shift(SOURCE, "12:00", "16:00", { employeeId: null }),
+      shift(SOURCE, "10:00", "18:00", { employeeId: "gone" }),
+    ]);
+    expect(withoutBlockedShifts(planned, rows)).toStrictEqual(planned);
+  });
+
+  test("a saved overnight shift can reach into the week's first morning", () => {
+    const planned = plan([
+      shift(SOURCE, "05:00", "09:00"),
+      shift(SOURCE, "05:00", "09:00", { employeeId: "ben" }),
+    ]);
+    const sundayNight = shift("2026-12-27", "22:00", "06:00", {
+      endDay: TARGET,
+    });
+    const { shifts, skipped } = withoutBlockedShifts(planned, {
+      ...rows,
+      shifts: [sundayNight],
+    });
+    expect(shifts.map(({ employeeId }) => employeeId)).toEqual(["ben"]);
+    expect(skipped).toEqual([
+      { employeeId: "ana", day: TARGET, reason: "overlap" },
+    ]);
+  });
+
+  test("a copied overnight shift can reach into the week after", () => {
+    const planned = plan([
+      shift("2026-12-27", "22:00", "06:00", { endDay: "2026-12-28" }),
+    ]);
+    const { shifts, skipped } = withoutBlockedShifts(planned, {
+      ...rows,
+      shifts: [shift("2027-01-04", "05:00", "09:00")],
+    });
+    expect(shifts).toEqual([]);
+    expect(skipped).toEqual([
+      { employeeId: "ana", day: "2027-01-03", reason: "overlap" },
+    ]);
+  });
+
+  test("a shift that would end before it starts, when an hour is skipped", () => {
+    // 2:30 never happens on March 14 and becomes 3:30, after the end at 3.
+    const planned = plan(
+      [
+        shift("2027-03-07", "02:30", "03:00"),
+        shift("2027-03-07", "02:30", "03:00", { employeeId: null }),
+        shift("2027-03-07", "10:00", "14:00"),
+      ],
+      FORWARD,
+    );
+    expect(planned.shifts).toHaveLength(3);
+    const { shifts, skipped } = withoutBlockedShifts(planned, rows);
+    expect(shifts).toHaveLength(1);
+    expect(skipped).toEqual([
+      { employeeId: "ana", day: "2027-03-14", reason: "invalid_range" },
+      { employeeId: null, day: "2027-03-14", reason: "invalid_range" },
+    ]);
+  });
+
+  test("two copied shifts that run into each other are both left out", () => {
+    // The first one's end, 2:30, becomes 3:30. Jambo does not pick a winner.
+    const planned = plan(
+      [
+        shift("2027-03-06", "22:00", "02:30", { endDay: "2027-03-07" }),
+        shift("2027-03-07", "03:00", "07:00"),
+      ],
+      FORWARD,
+    );
+    const { shifts, skipped } = withoutBlockedShifts(planned, rows);
+    expect(shifts).toEqual([]);
+    expect(skipped).toEqual([
+      { employeeId: "ana", day: "2027-03-13", reason: "overlap" },
+      { employeeId: "ana", day: "2027-03-14", reason: "overlap" },
+    ]);
+  });
+
+  test("a 16-hour night gets too long when the clocks go back", () => {
+    const planned = plan(
+      [shift("2027-10-30", "16:00", "08:00", { endDay: "2027-10-31" })],
+      BACK,
+    );
+    expect(withoutBlockedShifts(planned, rows)).toEqual({
+      shifts: [],
+      skipped: [
+        { employeeId: "ana", day: "2027-11-06", reason: "invalid_range" },
+      ],
+    });
+  });
+
+  test("keeps what was skipped before", () => {
+    const planned = plan(
+      [
+        shift("2027-03-07", "10:00", "14:00", { employeeId: "gone" }),
+        shift("2027-03-07", "02:30", "03:00"),
+      ],
+      FORWARD,
+    );
+    const { skipped } = withoutBlockedShifts(planned, rows);
+    expect(skipped.map(({ reason }) => reason)).toEqual([
+      "inactive",
+      "invalid_range",
+    ]);
+  });
 });
 
 describe.each([

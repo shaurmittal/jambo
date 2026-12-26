@@ -11,6 +11,7 @@ import {
 import type { TeamMember } from "@/lib/domain/schedule-types";
 import type { WeekViewInput } from "@/lib/domain/schedule-view";
 import type { ShiftActionResult, ShiftFormOutput } from "./schema";
+import { findOnScreen, shiftPlace } from "./find-shift";
 import { cellKey, type ShiftTarget } from "./shift-editing";
 import { ShiftForm } from "./shift-form";
 
@@ -98,9 +99,6 @@ function standing(target: ShiftTarget): string {
  * Where the keyboard goes when the dialog closes: the shift it was about. A
  * shift that is gone, or was never added, leaves its cell, and on a phone the
  * "Add shift" button. `true` lets the dialog go back to where it was opened.
- *
- * The page holds the grid and the phone view at once and hides one of them, so
- * only what is on screen counts.
  */
 function placeToReturnTo(
   board: HTMLElement | null,
@@ -109,15 +107,10 @@ function placeToReturnTo(
   const employeeId =
     target.kind === "edit" ? target.shift.employeeId : target.employeeId;
   const places = [
-    `[data-shift-id="${target.shiftId}"]`,
+    shiftPlace(target.shiftId),
     `[data-add-target="${cellKey({ day: target.day, employeeId: employeeId ?? null })}"]`,
     "[data-add-shift]",
     '[role="region"][tabindex="0"]',
   ];
-  for (const place of places) {
-    const found = [...(board?.querySelectorAll<HTMLElement>(place) ?? [])];
-    const visible = found.find((el) => el.getClientRects().length > 0);
-    if (visible) return visible;
-  }
-  return true;
+  return findOnScreen(board, places) ?? true;
 }

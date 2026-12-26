@@ -1,9 +1,9 @@
 "use client";
 
-import { startTransition, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
-import { answerOf } from "./answer-of";
 import type { TeamActionResult } from "./team-schema";
+import { useRequest } from "./use-request";
 
 /**
  * Sends one change to the team at a time, and says how it went.
@@ -18,46 +18,31 @@ import type { TeamActionResult } from "./team-schema";
  * buttons.
  */
 export function useTeamRequest() {
-  const [isBusy, setIsBusy] = useState(false);
+  const request = useRequest();
   const [error, setError] = useState<string | null>(null);
-  // State only changes with the next drawing of the page. This stops a second
-  // press before that, which would add the same person twice.
-  const isSending = useRef(false);
-  const isOnPage = useRef(false);
-  useEffect(() => {
-    isOnPage.current = true;
-    return () => {
-      isOnPage.current = false;
-    };
-  }, []);
 
   function send(
     action: () => Promise<TeamActionResult>,
     success: string,
     onSaved?: (id: string) => void,
   ) {
-    if (isSending.current) return;
-    isSending.current = true;
-    setIsBusy(true);
-    setError(null);
-    startTransition(async () => {
-      const result = await answerOf(action);
-      isSending.current = false;
-      // After an "await" React needs to be told again that this belongs to the
-      // same change as the new data.
-      startTransition(() => {
-        setIsBusy(false);
-        if (result.ok) {
-          toast.success(success);
-          if (isOnPage.current) onSaved?.(result.id);
-        } else if (isOnPage.current) {
-          setError(result.error);
-        } else {
-          toast.error(result.error);
-        }
-      });
+    const isSent = request.send(action, (result, isOnPage) => {
+      if (result.ok) {
+        toast.success(success);
+        if (isOnPage) onSaved?.(result.id);
+      } else if (isOnPage) {
+        setError(result.error);
+      } else {
+        toast.error(result.error);
+      }
     });
+    if (isSent) setError(null);
   }
 
-  return { isBusy, error, clearError: () => setError(null), send };
+  return {
+    isBusy: request.isBusy,
+    error,
+    clearError: () => setError(null),
+    send,
+  };
 }

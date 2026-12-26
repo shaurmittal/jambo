@@ -2,8 +2,8 @@
  * "Copy last week": the shifts to create in an empty week, worked out from the
  * week before it.
  *
- * This only makes the plan. It does not check that the target week is empty,
- * and it does not run the shift checks.
+ * `planWeekCopy` makes the plan and `withoutBlockedShifts` runs the shift
+ * checks on it. Neither checks that the target week is empty.
  */
 import { addDays, daysBetween } from "../time/calendar-day.ts";
 import type {
@@ -12,6 +12,8 @@ import type {
   StoreScheduleSettings,
   TimeOffRange,
 } from "./schedule-types.ts";
+import { checkAllShifts, type ShiftErrorCode } from "./shift-checks.ts";
+import type { ShiftCheckRows } from "./shift-edit.ts";
 import { moveShift } from "./shift-form.ts";
 import { shiftDay, shiftsInWeek } from "./shifts.ts";
 
@@ -79,6 +81,68 @@ export function planWeekCopy({
     plan.shifts.push({ employeeId, startsAt, endsAt, breakMinutes });
   }
   return plan;
+}
+
+/** Why "Copy last week" is off, and why the server refuses it too. */
+export const COPY_NEEDS_EMPTY_WEEK =
+  "This week already has shifts. Copy only fills an empty week.";
+
+/**
+ * A shift that is not copied, now also because of a conflict: it would overlap
+ * another one, or its times do not work on a night the clocks change. An open
+ * shift (`null`) can only have the second problem.
+ */
+export type WeekCopySkip = {
+  employeeId: string | null;
+  day: string;
+  reason: ShiftErrorCode;
+};
+
+export type CheckedWeekCopy = {
+  shifts: CopiedShift[];
+  skipped: WeekCopySkip[];
+};
+
+/**
+ * Runs the shift checks on the plan and moves every shift with a blocking error
+ * to `skipped`. Warnings do not stop a copy.
+ *
+ * A copy keeps clock times, so this matters when the clocks change: a time that
+ * does not exist that night moves an hour. It also matters at the week's edges,
+ * where an overnight shift can reach into the next week. For that, `shifts`
+ * must hold the saved shifts of the day before the week and the day after it.
+ *
+ * When two copied shifts run into each other, both are skipped. Which one is
+ * right is for the owner to decide.
+ */
+export function withoutBlockedShifts(
+  plan: WeekCopyPlan,
+  {
+    shifts: savedShifts,
+    ...rows
+  }: Omit<ShiftCheckRows, "shifts"> & { shifts: readonly ScheduleShift[] },
+): CheckedWeekCopy {
+  // The planned shifts are not saved yet, so they get ids for the checks only.
+  const planned = plan.shifts.map((shift, index) => ({
+    ...shift,
+    id: `planned ${index}`,
+  }));
+  const checks = checkAllShifts({
+    ...rows,
+    shifts: [...savedShifts, ...planned],
+  });
+
+  const checked: CheckedWeekCopy = { shifts: [], skipped: [...plan.skipped] };
+  planned.forEach(({ id, employeeId, startsAt }, index) => {
+    const [reason] = checks[id].errors;
+    if (reason) {
+      const day = shiftDay({ startsAt }, rows.settings.timeZone);
+      checked.skipped.push({ employeeId, day, reason });
+    } else {
+      checked.shifts.push(plan.shifts[index]);
+    }
+  });
+  return checked;
 }
 
 /** Calendar days written as "2026-12-26" sort in date order as plain text. */

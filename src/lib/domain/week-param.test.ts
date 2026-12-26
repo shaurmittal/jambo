@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   isAllowedDay,
+  isWeekStart,
   nextWeek,
   previousWeek,
   resolveWeekParam,
@@ -129,4 +130,20 @@ describe("isAllowedDay", () => {
   ])("%s: %s", (day, isAllowed) => {
     expect(isAllowedDay(day)).toBe(isAllowed);
   });
+});
+
+describe("isWeekStart", () => {
+  test("only the first day of the store's own week", () => {
+    expect(isWeekStart("2026-12-21", MONDAY_START)).toBe(true);
+    expect(isWeekStart("2026-12-21", SUNDAY_START)).toBe(false);
+    expect(isWeekStart("2026-12-20", SUNDAY_START)).toBe(true);
+    expect(isWeekStart(TODAY, MONDAY_START)).toBe(false);
+  });
+
+  test.each(["", "2027-02-30", "2026-12-21T00:00", "1999-12-27", "next week"])(
+    "%o is not a day at all, and does not throw",
+    (text) => {
+      expect(isWeekStart(text, MONDAY_START)).toBe(false);
+    },
+  );
 });

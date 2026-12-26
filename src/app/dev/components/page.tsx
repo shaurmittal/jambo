@@ -15,7 +15,9 @@ import {
 import {
   DialogDemo,
   DropdownMenuDemo,
+  ExplainedButtonDemo,
   InfoPopoverDemo,
+  NoticeDemo,
   PopoverDemo,
   SegmentedControlDemo,
   SheetDemo,
@@ -44,6 +46,9 @@ export default function ComponentsPage() {
       </header>
 
       <ButtonSection />
+      <Section title="Button that says why it is off">
+        <ExplainedButtonDemo />
+      </Section>
       <InputSection />
       <SelectSection />
       <FieldSection />
@@ -81,6 +86,10 @@ export default function ComponentsPage() {
 
       <Section title="Toast">
         <ToastDemo />
+      </Section>
+
+      <Section title="Notice">
+        <NoticeDemo />
       </Section>
 
       <Section title="Empty state">

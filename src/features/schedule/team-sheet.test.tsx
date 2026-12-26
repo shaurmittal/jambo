@@ -23,6 +23,7 @@ import { ScheduleBoard } from "./schedule-board";
 import type { TeamActionResult } from "./team-schema";
 
 vi.mock("./actions/shifts", () => ({}));
+vi.mock("./actions/week", () => ({}));
 vi.mock("./actions/team", () => ({
   saveEmployee: vi.fn(),
   setEmployeeActive: vi.fn(),

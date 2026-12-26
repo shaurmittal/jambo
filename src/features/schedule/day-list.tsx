@@ -1,7 +1,7 @@
 "use client";
 
 import { PlusIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
@@ -16,6 +16,11 @@ import type { ScheduleGridProps } from "./schedule-grid";
 import { ShiftBlock } from "./shift-block";
 import { TimeOffBlock } from "./time-off-block";
 
+type DayListProps = Omit<ScheduleGridProps, "weekStart"> & {
+  selectedDay: string;
+  onSelectDay: (day: string) => void;
+};
+
 /** One day at a time, for screens under 768px, where seven columns do not fit. */
 export function DayList({
   view,
@@ -23,12 +28,10 @@ export function DayList({
   currency,
   canManage,
   editing,
-}: Omit<ScheduleGridProps, "weekStart">) {
+  selectedDay,
+  onSelectDay,
+}: DayListProps) {
   const { days, rows, openShifts } = view;
-  // It opens on today, or on the first day in a week without today.
-  const [selectedDay, setSelectedDay] = useState(
-    () => (days.find(({ isToday }) => isToday) ?? days[0]).day,
-  );
   const index = days.findIndex(({ day }) => day === selectedDay);
   const day = days[index];
   const open = openShifts[index].shifts;
@@ -51,11 +54,7 @@ export function DayList({
 
   return (
     <div className="flex flex-col gap-4">
-      <DayPicker
-        days={days}
-        selectedDay={selectedDay}
-        onSelect={setSelectedDay}
-      />
+      <DayPicker days={days} selectedDay={selectedDay} onSelect={onSelectDay} />
       <Card className="gap-0 py-0">
         <div className="flex flex-col gap-3 border-b p-4">
           <div className="flex items-center gap-2">

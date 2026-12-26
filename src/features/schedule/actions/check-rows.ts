@@ -6,6 +6,8 @@ import { addDays } from "@/lib/time/calendar-day";
 import { dayBounds } from "@/lib/time/zoned";
 import { mapCheckRows } from "../map-rows";
 
+type CheckRows = ShiftCheckRows & { employees: readonly TeamMember[] };
+
 /**
  * What the checks need for one person's shift in one week, read as the person
  * who is signed in. Without a person (an open shift) only the store's opening
@@ -18,58 +20,88 @@ export async function loadCheckRows(
   store: CurrentStore,
   employeeId: string | null,
   weekStart: string,
-): Promise<ShiftCheckRows & { employees: TeamMember[] }> {
-  const hoursQuery = supabase
+): Promise<CheckRows> {
+  if (employeeId === null) {
+    const { data: storeHours } = await readStoreHours(supabase, store);
+    const nobody = { employees: [], shifts: [], availability: [], timeOff: [] };
+    return { settings: store, ...mapCheckRows({ storeHours, ...nobody }) };
+  }
+  // The same extra day on each side as the page, so a short rest across the
+  // week's edge is noticed.
+  return readRows(
+    supabase,
+    store,
+    { firstDay: addDays(weekStart, -1), lastDay: addDays(weekStart, 7) },
+    employeeId,
+  );
+}
+
+/**
+ * The same for everybody at once: all the shifts that start from `firstDay` to
+ * `lastDay`, both included. `employees` holds people who have left too, because
+ * their old shifts are still there.
+ */
+export async function loadTeamCheckRows(
+  supabase: Viewer["supabase"],
+  store: CurrentStore,
+  firstDay: string,
+  lastDay: string,
+): Promise<CheckRows> {
+  return readRows(supabase, store, { firstDay, lastDay });
+}
+
+function readStoreHours(supabase: Viewer["supabase"], store: CurrentStore) {
+  return supabase
     .from("store_hours")
     .select("weekday, opens_at, closes_at, is_closed")
     .eq("store_id", store.id)
     .throwOnError();
+}
 
-  if (employeeId === null) {
-    const storeHours = (await hoursQuery).data;
-    const nobody = { employees: [], shifts: [], availability: [], timeOff: [] };
-    return { settings: store, ...mapCheckRows({ storeHours, ...nobody }) };
-  }
+/**
+ * Supabase returns at most 1000 rows for one request and does not say when it
+ * leaves some out. Two weeks of a team of 30 are about 400 shifts.
+ */
+async function readRows(
+  supabase: Viewer["supabase"],
+  store: CurrentStore,
+  { firstDay, lastDay }: { firstDay: string; lastDay: string },
+  employeeId?: string,
+): Promise<CheckRows> {
+  const inStore = { store_id: store.id };
+  const theirs = employeeId ? { ...inStore, employee_id: employeeId } : inStore;
 
-  // The same extra day on each side as the page, so a short rest across the
-  // week's edge is noticed.
-  const dayBefore = addDays(weekStart, -1);
-  const dayAfter = addDays(weekStart, 7);
   const [storeHours, employees, shifts, availability, timeOff] =
     await Promise.all([
-      hoursQuery,
+      readStoreHours(supabase, store),
       supabase
         .from("employees")
         .select("id, full_name, role_title, max_weekly_hours, color, is_active")
-        .eq("store_id", store.id)
-        .eq("id", employeeId)
+        .match(employeeId ? { ...inStore, id: employeeId } : inStore)
         .throwOnError(),
       supabase
         .from("shifts")
         .select(
           "id, employee_id, starts_at, ends_at, break_minutes, note, status, source, published_at",
         )
-        .eq("store_id", store.id)
-        .eq("employee_id", employeeId)
+        .match(theirs)
         .gte(
           "starts_at",
-          dayBounds(dayBefore, store.timeZone).start.toISOString(),
+          dayBounds(firstDay, store.timeZone).start.toISOString(),
         )
-        .lt("starts_at", dayBounds(dayAfter, store.timeZone).end.toISOString())
+        .lt("starts_at", dayBounds(lastDay, store.timeZone).end.toISOString())
         .throwOnError(),
       supabase
         .from("employee_availability")
         .select("employee_id, weekday, available_from, available_to")
-        .eq("store_id", store.id)
-        .eq("employee_id", employeeId)
+        .match(theirs)
         .throwOnError(),
       supabase
         .from("time_off")
         .select("employee_id, starts_on, ends_on")
-        .eq("store_id", store.id)
-        .eq("employee_id", employeeId)
-        .lte("starts_on", dayAfter)
-        .gte("ends_on", dayBefore)
+        .match(theirs)
+        .lte("starts_on", lastDay)
+        .gte("ends_on", firstDay)
         .throwOnError(),
     ]);
 

@@ -10,7 +10,11 @@
  */
 import type { CurrentStore } from "@/lib/auth/current-store";
 import { canManageSchedule, type StoreRole } from "@/lib/domain/roles";
-import type { HourlyRates, PlannedShift } from "@/lib/domain/schedule-types";
+import type {
+  HourlyRates,
+  PlannedShift,
+  WeekPosting,
+} from "@/lib/domain/schedule-types";
 import type { WeekViewInput } from "@/lib/domain/schedule-view";
 import type { SavedTimeOff } from "@/lib/domain/time-off";
 import type { Tables } from "@/lib/supabase/database.types";
@@ -95,11 +99,18 @@ export function mapScheduleRows(
       expectedSalesCents: row.expected_sales_cents,
       baselineTransactions: row.baseline_transactions,
     })),
-    posting: rows.posting && {
-      publishedAt: new Date(rows.posting.published_at),
-      removedSincePublished: rows.posting.removed_since_published,
-    },
+    posting: mapPosting(rows.posting),
   };
+}
+
+/** The record of a week having been posted, or `null` if it never was. */
+export function mapPosting(row: ScheduleRows["posting"]): WeekPosting | null {
+  return (
+    row && {
+      publishedAt: new Date(row.published_at),
+      removedSincePublished: row.removed_since_published,
+    }
+  );
 }
 
 /**

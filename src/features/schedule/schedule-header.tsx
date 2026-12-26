@@ -14,23 +14,27 @@ export function ScheduleHeader({ children }: { children: ReactNode }) {
 }
 
 /**
- * The week picker with the buttons. On a wide screen the two are part of the
- * header's one line, with the status chip between them. On a narrower one they
- * are a line of their own under the title, and on a phone the buttons go below
- * the week.
+ * The week picker with the buttons, on a line of their own under the title and
+ * the status chip. All of it does not fit on one line next to the longest chip
+ * ("Posted · 1 unposted change"), and the page would jump whenever an edit
+ * makes the chip longer. Where the line is too narrow, the buttons go below the
+ * week.
  */
 export function ScheduleToolbar({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 max-lg:order-last max-lg:w-full lg:contents">
+    <div className="order-last flex w-full flex-wrap items-center gap-x-6 gap-y-3">
       {children}
     </div>
   );
 }
 
-/** The buttons for the whole week, on the right. */
+/**
+ * The buttons for the whole week, on the right where they fit next to the week
+ * picker. On a phone they fill the width.
+ */
 export function ScheduleActions({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 md:ml-auto lg:order-last">
+    <div className="flex flex-wrap items-center gap-2 max-md:w-full xl:ml-auto max-md:[&>button]:grow">
       {children}
     </div>
   );

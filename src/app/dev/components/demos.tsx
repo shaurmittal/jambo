@@ -23,7 +23,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ExplainedButton } from "@/components/ui/explained-button";
 import { InfoPopover } from "@/components/ui/info-popover";
+import { Notice } from "@/components/ui/notice";
 import {
   Popover,
   PopoverContent,
@@ -66,6 +68,60 @@ export function SegmentedControlDemo() {
       />
       <span className="text-small text-ink-muted">Selected: {range}</span>
     </Row>
+  );
+}
+
+export function ExplainedButtonDemo() {
+  const [isOff, setIsOff] = useState(true);
+  const whyOff = isOff
+    ? { title: "Nothing to post yet", reason: "This week has no shifts yet." }
+    : null;
+
+  return (
+    <Row label="Explained">
+      <ExplainedButton whyOff={whyOff}>Post</ExplainedButton>
+      <ExplainedButton variant="secondary" whyOff={whyOff}>
+        <CopyIcon />
+        Copy
+      </ExplainedButton>
+      <Button variant="ghost" onClick={() => setIsOff(!isOff)}>
+        Turn them {isOff ? "on" : "off"}
+      </Button>
+    </Row>
+  );
+}
+
+const notices = [
+  { kind: "success", text: "Copied 24 shifts." },
+  {
+    kind: "warning",
+    text: "No shifts were copied. Skipped 1: Sam is off Monday.",
+  },
+  {
+    kind: "danger",
+    text: "Nothing was copied. Look at the week, then try again.",
+  },
+] as const;
+
+export function NoticeDemo() {
+  const [shown, setShown] = useState<readonly string[]>(
+    notices.map(({ kind }) => kind),
+  );
+
+  return (
+    <div role="status" className="flex flex-col gap-3">
+      {notices
+        .filter(({ kind }) => shown.includes(kind))
+        .map(({ kind, text }) => (
+          <Notice
+            key={kind}
+            kind={kind}
+            onDismiss={() => setShown(shown.filter((other) => other !== kind))}
+          >
+            {text}
+          </Notice>
+        ))}
+    </div>
   );
 }
 

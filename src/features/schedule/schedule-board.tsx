@@ -1,8 +1,11 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { buildWeekView } from "@/lib/domain/schedule-view";
+import { CopyReport } from "./copy-report";
+import { CopyWeekButton } from "./copy-week-button";
 import { DayList } from "./day-list";
+import { PostWeekButton } from "./post-week-button";
 import type { ScheduleWeek } from "./queries";
 import { ScheduleGrid } from "./schedule-grid";
 import {
@@ -15,6 +18,8 @@ import { ShiftMover } from "./shift-mover";
 import { SummaryStrip } from "./summary-strip";
 import { TeamSheet } from "./team-sheet";
 import { useShiftEditor } from "./use-shift-editor";
+import { useWeekCopy } from "./use-week-copy";
+import { WarningsSheet } from "./warnings-sheet";
 import { WeekPicker } from "./week-picker";
 import { WeekStatusChip } from "./week-status-chip";
 
@@ -38,6 +43,12 @@ export function ScheduleBoard({
   const { input, editing, dialog } = useShiftEditor(serverInput);
   const boardRef = useRef<HTMLDivElement>(null);
   const view = useMemo(() => buildWeekView(input), [input]);
+  const { notice, ...copying } = useWeekCopy(input);
+  // For the phone view. It opens on today, or on the first day in a week
+  // without today.
+  const [selectedDay, setSelectedDay] = useState(
+    () => (view.days.find(({ isToday }) => isToday) ?? view.days[0]).day,
+  );
   const shared = {
     view,
     settings: input.settings,
@@ -62,16 +73,24 @@ export function ScheduleBoard({
                   currency={currency}
                 />
               )}
+              <CopyWeekButton
+                hasShifts={view.hasShifts}
+                isBusy={copying.isBusy}
+                onCopy={copying.copy}
+              />
+              <PostWeekButton input={input} view={view} currency={currency} />
             </ScheduleActions>
           )}
         </ScheduleToolbar>
         <WeekStatusChip status={view.status} />
       </ScheduleHeader>
 
+      <CopyReport notice={notice} onDismiss={copying.dismiss} />
+
       {!view.hasShifts && (
         <p className="text-body text-ink-muted">
           There are no shifts this week yet.
-          {canManage && " Add the first one below."}
+          {canManage && " Add the first one below, or copy last week."}
         </p>
       )}
 
@@ -79,12 +98,26 @@ export function ScheduleBoard({
           The server does not know the width, so choosing in code would make the
           page jump. On a phone the day comes before the totals. */}
       <div className="md:hidden">
-        <DayList {...shared} />
+        <DayList
+          {...shared}
+          selectedDay={selectedDay}
+          onSelectDay={setSelectedDay}
+        />
       </div>
       <SummaryStrip
         summary={view.summary}
         currency={currency}
         canManage={canManage}
+        warningsButton={
+          canManage && (
+            <WarningsSheet
+              view={view}
+              settings={input.settings}
+              onShowDay={setSelectedDay}
+              boardRef={boardRef}
+            />
+          )
+        }
       />
       <div className="max-md:hidden">
         {canManage ? (

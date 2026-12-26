@@ -1,6 +1,6 @@
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ScheduleHeader } from "./schedule-header";
+import { ScheduleHeader, ScheduleToolbar } from "./schedule-header";
 
 const fiveCards = [
   "lg:col-span-3",
@@ -19,7 +19,11 @@ export function ScheduleSkeleton() {
     <div role="status" className="flex flex-col gap-6">
       <ScheduleHeader>
         <span className="sr-only">Loading the schedule…</span>
-        <Bar className="h-10 w-85 max-w-full" />
+        <ScheduleToolbar>
+          <Bar className="h-10 w-85 max-w-full" />
+          {/* The buttons take two lines on a phone. */}
+          <Bar className="h-22 w-full md:h-10 md:w-101 xl:ml-auto" />
+        </ScheduleToolbar>
       </ScheduleHeader>
 
       {/* On a phone the days come first and the cards last, as on the page. */}

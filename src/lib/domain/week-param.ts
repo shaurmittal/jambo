@@ -63,3 +63,8 @@ export function nextWeek(weekStart: string): string {
 export function isAllowedDay(text: string): boolean {
   return isCalendarDay(text) && FIRST_DAY <= text && text <= LAST_DAY;
 }
+
+/** Whether a text is a day the page can show and the first of a store's week. */
+export function isWeekStart(text: string, weekStartsOn: number): boolean {
+  return isAllowedDay(text) && startOfWeek(text, weekStartsOn) === text;
+}

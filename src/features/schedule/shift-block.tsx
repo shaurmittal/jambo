@@ -100,6 +100,8 @@ export function ShiftBlock({
           onClick={() => onEdit(shift, day)}
           className={cn(
             "absolute -inset-px rounded-control",
+            // Somebody came here from the warnings list. See `pointOut`.
+            "data-pointed-out:outline-2 data-pointed-out:outline-offset-2 data-pointed-out:outline-ink",
             buttonProps?.className,
           )}
         >

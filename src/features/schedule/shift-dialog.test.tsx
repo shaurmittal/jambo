@@ -21,6 +21,7 @@ vi.mock("./actions/shifts", () => ({
   updateShift: vi.fn(),
   deleteShift: vi.fn(),
 }));
+vi.mock("./actions/week", () => ({}));
 vi.mock("./actions/team", () => ({}));
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: { error: toastError } }));

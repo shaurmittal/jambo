@@ -3,7 +3,7 @@ import { demoEmployees } from "@/lib/demo/schedule";
 import type { TeamMember } from "@/lib/domain/schedule-types";
 import type { ShiftView } from "@/lib/domain/schedule-view";
 import { draftShift, TIME_ZONE } from "@/lib/domain/test-support/demo-week";
-import { describeShift, shiftProblems } from "./shift-text";
+import { describeShift, issueSentence, shiftProblems } from "./shift-text";
 
 const SATURDAY = "2026-12-26";
 
@@ -73,5 +73,27 @@ describe("shiftProblems", () => {
       errors: [],
       warnings: [],
     });
+  });
+});
+
+describe("issueSentence", () => {
+  const settings = { overtimeWeeklyHours: 40, minRestHours: 10 };
+  const about = { shiftId: "s1", employeeId: sam.id, day: SATURDAY };
+
+  test("is the sentence the shift itself shows", () => {
+    expect(
+      issueSentence(
+        { ...about, severity: "error", code: "time_off" },
+        sam,
+        settings,
+      ),
+    ).toBe("Sam has time off that day.");
+    expect(
+      issueSentence(
+        { ...about, severity: "warning", code: "over_max_hours" },
+        sam,
+        settings,
+      ),
+    ).toBe("This puts Sam over their 24-hour week.");
   });
 });

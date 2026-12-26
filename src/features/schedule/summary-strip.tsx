@@ -6,12 +6,15 @@ import type { WeekSummary } from "@/lib/domain/schedule-view";
 import { formatMoney, formatPercent } from "@/lib/money/format";
 import { formatHours } from "@/lib/time/format";
 import { cn } from "@/lib/utils";
+import { shiftCountText, unpricedNote } from "./summary-text";
 
 type SummaryStripProps = {
   summary: WeekSummary;
   currency: string;
   /** Staff see only the hours and the open shifts. */
   canManage: boolean;
+  /** `WarningsSheet`, which lies over the card and makes it a button. */
+  warningsButton?: ReactNode;
 };
 
 /** The week in five numbers. */
@@ -19,6 +22,7 @@ export function SummaryStrip({
   summary,
   currency,
   canManage,
+  warningsButton,
 }: SummaryStripProps) {
   const { openShiftCount, issueCount, shiftCount } = summary;
   return (
@@ -37,7 +41,7 @@ export function SummaryStrip({
         value={formatHours(summary.paidMinutes)}
         className={cn(canManage && "lg:col-span-3 xl:col-span-1")}
       >
-        {shiftCount === 1 ? "1 shift" : `${shiftCount} shifts`}
+        {shiftCountText(shiftCount)}
       </SummaryCard>
       {canManage && (
         <>
@@ -63,9 +67,10 @@ export function SummaryStrip({
           ) : (
             <span className="inline-flex items-center gap-1">
               <TriangleAlertIcon aria-hidden className="size-3.5" />
-              See below
+              See the list
             </span>
           )}
+          {warningsButton}
         </SummaryCard>
       )}
     </section>
@@ -78,6 +83,7 @@ function LaborCostCard({
 }: Pick<SummaryStripProps, "summary" | "currency">) {
   // `null` means this person may not see pay. Never write "$0" for that.
   if (costCents === null) return null;
+  const unpriced = unpricedNote(unpricedShiftCount);
   return (
     <SummaryCard
       label="Labor cost"
@@ -85,12 +91,10 @@ function LaborCostCard({
       value={formatMoney(costCents, currency, { cents: "always" })}
       className="lg:col-span-4 xl:col-span-1"
     >
-      {unpricedShiftCount ? (
+      {unpriced ? (
         <span className="inline-flex items-start gap-1">
           <TriangleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-          {unpricedShiftCount === 1
-            ? "Leaves out 1 shift with no pay rate"
-            : `Leaves out ${unpricedShiftCount} shifts with no pay rate`}
+          {unpriced}
         </span>
       ) : (
         "Before overtime"
@@ -166,7 +170,7 @@ function SummaryCard({
   return (
     <Card
       size="sm"
-      className={cn("gap-0 px-4 py-3.5 lg:px-5 lg:py-5", className)}
+      className={cn("relative gap-0 px-4 py-3.5 lg:px-5 lg:py-5", className)}
     >
       <h2 className="section-label">{label}</h2>
       {/* The big number needs a wide card, so phones get a smaller one. */}

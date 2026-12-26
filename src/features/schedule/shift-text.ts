@@ -7,7 +7,7 @@ import type {
   StoreScheduleSettings,
   TeamMember,
 } from "@/lib/domain/schedule-types";
-import type { ShiftView } from "@/lib/domain/schedule-view";
+import type { ScheduleIssue, ShiftView } from "@/lib/domain/schedule-view";
 import type { ShiftCheckResult } from "@/lib/domain/shift-checks";
 import {
   firstName,
@@ -55,4 +55,20 @@ export function shiftProblems(
     errors: errors.map((code) => shiftErrorMessage(code, context)),
     warnings: warnings.map((code) => shiftWarningMessage(code, context)),
   };
+}
+
+/** One line of the warnings list, in the same words as on the shift itself. */
+export function issueSentence(
+  issue: ScheduleIssue,
+  person: TeamMember | null,
+  settings: Pick<StoreScheduleSettings, "overtimeWeeklyHours" | "minRestHours">,
+): string {
+  const { errors, warnings } = shiftProblems(
+    issue.severity === "error"
+      ? { errors: [issue.code], warnings: [] }
+      : { errors: [], warnings: [issue.code] },
+    person,
+    settings,
+  );
+  return [...errors, ...warnings].join(" ");
 }

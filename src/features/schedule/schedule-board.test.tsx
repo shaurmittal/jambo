@@ -18,6 +18,7 @@ vi.mock("./actions/shifts", () => ({
   updateShift: vi.fn(),
   deleteShift: vi.fn(),
 }));
+vi.mock("./actions/week", () => ({}));
 vi.mock("./actions/team", () => ({}));
 
 // The demo Saturday, so that "today" is a day with a shortage.
@@ -127,7 +128,7 @@ describe("states the demo week does not have", () => {
     show(demoWeekInput(SATURDAY, "empty"));
     expect(
       screen.getByText(
-        "There are no shifts this week yet. Add the first one below.",
+        "There are no shifts this week yet. Add the first one below, or copy last week.",
       ),
     ).toBeTruthy();
     expect(screen.getAllByText("Draft")).toHaveLength(1);
