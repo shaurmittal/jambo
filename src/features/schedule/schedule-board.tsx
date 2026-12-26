@@ -1,11 +1,14 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { printableWeek } from "@/lib/domain/print-week";
 import { buildWeekView } from "@/lib/domain/schedule-view";
 import { CopyReport } from "./copy-report";
 import { CopyWeekButton } from "./copy-week-button";
 import { DayList } from "./day-list";
 import { PostWeekButton } from "./post-week-button";
+import { PrintButton } from "./print-button";
+import { PrintWeek } from "./print-week";
 import type { ScheduleWeek } from "./queries";
 import { ScheduleGrid } from "./schedule-grid";
 import {
@@ -60,11 +63,11 @@ export function ScheduleBoard({
   const grid = <ScheduleGrid weekStart={input.weekStart} {...shared} />;
 
   return (
-    <div ref={boardRef} className="flex flex-col gap-6">
-      <ScheduleHeader>
-        <ScheduleToolbar>
-          <WeekPicker weekStart={input.weekStart} />
-          {canManage && (
+    <>
+      <div ref={boardRef} className="flex flex-col gap-6 print:hidden">
+        <ScheduleHeader>
+          <ScheduleToolbar>
+            <WeekPicker weekStart={input.weekStart} />
             <ScheduleActions>
               {teamTimeOff && (
                 <TeamSheet
@@ -73,70 +76,86 @@ export function ScheduleBoard({
                   currency={currency}
                 />
               )}
-              <CopyWeekButton
-                hasShifts={view.hasShifts}
-                isBusy={copying.isBusy}
-                onCopy={copying.copy}
-              />
-              <PostWeekButton input={input} view={view} currency={currency} />
+              <PrintButton />
+              {canManage && (
+                <>
+                  <CopyWeekButton
+                    hasShifts={view.hasShifts}
+                    isBusy={copying.isBusy}
+                    onCopy={copying.copy}
+                  />
+                  <PostWeekButton
+                    input={input}
+                    view={view}
+                    currency={currency}
+                  />
+                </>
+              )}
             </ScheduleActions>
-          )}
-        </ScheduleToolbar>
-        <WeekStatusChip status={view.status} />
-      </ScheduleHeader>
+          </ScheduleToolbar>
+          <WeekStatusChip status={view.status} />
+        </ScheduleHeader>
 
-      <CopyReport notice={notice} onDismiss={copying.dismiss} />
+        <CopyReport notice={notice} onDismiss={copying.dismiss} />
 
-      {!view.hasShifts && (
-        <p className="text-body text-ink-muted">
-          There are no shifts this week yet.
-          {canManage && " Add the first one below, or copy last week."}
-        </p>
-      )}
+        {!view.hasShifts && (
+          <p className="text-body text-ink-muted">
+            There are no shifts this week yet.
+            {canManage && " Add the first one below, or copy last week."}
+          </p>
+        )}
 
-      {/* Both layouts are always there and the width of the screen picks one.
-          The server does not know the width, so choosing in code would make the
-          page jump. On a phone the day comes before the totals. */}
-      <div className="md:hidden">
-        <DayList
-          {...shared}
-          selectedDay={selectedDay}
-          onSelectDay={setSelectedDay}
+        {/* Both layouts are always there and the width of the screen picks one.
+            The server does not know the width, so choosing in code would make the
+            page jump. On a phone the day comes before the totals. */}
+        <div className="md:hidden">
+          <DayList
+            {...shared}
+            selectedDay={selectedDay}
+            onSelectDay={setSelectedDay}
+          />
+        </div>
+        <SummaryStrip
+          summary={view.summary}
+          currency={currency}
+          canManage={canManage}
+          warningsButton={
+            canManage && (
+              <WarningsSheet
+                view={view}
+                settings={input.settings}
+                onShowDay={setSelectedDay}
+                boardRef={boardRef}
+              />
+            )
+          }
         />
-      </div>
-      <SummaryStrip
-        summary={view.summary}
-        currency={currency}
-        canManage={canManage}
-        warningsButton={
-          canManage && (
-            <WarningsSheet
-              view={view}
-              settings={input.settings}
-              onShowDay={setSelectedDay}
-              boardRef={boardRef}
-            />
-          )
-        }
-      />
-      <div className="max-md:hidden">
-        {canManage ? (
-          <ShiftMover view={view} input={input} onMove={editing.onMove}>
-            {grid}
-          </ShiftMover>
-        ) : (
-          grid
+        <div className="max-md:hidden">
+          {canManage ? (
+            <ShiftMover view={view} input={input} onMove={editing.onMove}>
+              {grid}
+            </ShiftMover>
+          ) : (
+            grid
+          )}
+        </div>
+
+        {canManage && (
+          <ShiftDialog
+            {...dialog}
+            input={input}
+            people={view.rows.map(({ employee }) => employee)}
+            boardRef={boardRef}
+          />
         )}
       </div>
 
-      {canManage && (
-        <ShiftDialog
-          {...dialog}
-          input={input}
-          people={view.rows.map(({ employee }) => employee)}
-          boardRef={boardRef}
-        />
-      )}
-    </div>
+      {/* What comes out on paper instead of everything above. */}
+      <PrintWeek
+        week={printableWeek(view)}
+        weekStart={input.weekStart}
+        timeZone={input.settings.timeZone}
+      />
+    </>
   );
 }

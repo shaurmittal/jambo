@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { NoStore } from "./no-store";
 import { PlaceholderBar } from "./placeholder-bar";
+import { PrintStoreLine } from "./print-store-line";
 import { getShellData } from "./queries";
 
 /**
@@ -23,7 +24,13 @@ export function StoreGate({ children }: { children: ReactNode }) {
 
 async function Gate({ children }: { children: ReactNode }) {
   const { store, user } = await getShellData();
-  return store ? children : <NoStore email={user.email} />;
+  if (!store) return <NoStore email={user.email} />;
+  return (
+    <>
+      <PrintStoreLine store={store} />
+      {children}
+    </>
+  );
 }
 
 /** Sits where every page has its heading and the line below it. */

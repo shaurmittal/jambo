@@ -18,7 +18,7 @@ type TopBarProps = {
  */
 export function TopBar({ menu }: TopBarProps) {
   return (
-    <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface px-4 md:gap-4 md:pl-6">
+    <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface px-4 md:gap-4 md:pl-6 print:hidden">
       {menu}
       <Link
         href="/today"

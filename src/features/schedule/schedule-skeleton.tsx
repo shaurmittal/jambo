@@ -22,7 +22,7 @@ export function ScheduleSkeleton() {
         <ScheduleToolbar>
           <Bar className="h-10 w-85 max-w-full" />
           {/* The buttons take two lines on a phone. */}
-          <Bar className="h-22 w-full md:h-10 md:w-101 xl:ml-auto" />
+          <Bar className="h-22 w-full md:h-10 md:w-113 lg:w-126 xl:ml-auto" />
         </ScheduleToolbar>
       </ScheduleHeader>
 

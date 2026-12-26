@@ -248,3 +248,42 @@
     scroll-behavior: auto !important;
   }
 }
+
+/*
+  6. PRINTING
+  Paper is landscape, because the week schedule is the page people print. Only
+  the direction is set, so the printer's own paper size (US Letter or A4)
+  stays. What to leave off the paper is mostly said next to each part, with
+  "print:hidden". These are the pieces no component of ours can reach.
+*/
+@page {
+  size: landscape;
+  margin: 8mm;
+}
+
+@media print {
+  /* An open dialog locks the page to the size of the window by writing styles
+     on these two, and only "!important" beats those. Without this, printing
+     with a dialog open would cut the page off. */
+  html,
+  body {
+    display: block !important;
+    position: static !important;
+    box-sizing: border-box !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    scrollbar-gutter: auto !important;
+    /* The paper's own white. */
+    background: transparent !important;
+  }
+
+  /* Everything that floats over the page: dialogs, sheets, menus and popovers,
+     toasts, and the Next.js badge of the development server. */
+  [data-base-ui-portal],
+  [data-sonner-toaster],
+  nextjs-portal {
+    display: none !important;
+  }
+}

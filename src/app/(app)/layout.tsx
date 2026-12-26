@@ -23,14 +23,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           </MobileDrawer>
         }
       />
-      <div className="flex flex-1">
+      <div className="flex flex-1 print:block">
         <Sidebar />
         {/* tabIndex lets the skip link move the keyboard here. The outline is
             off because this is a region to read, not a control. */}
         <main
           id="main"
           tabIndex={-1}
-          className="min-w-0 flex-1 scroll-mt-14 p-4 outline-none md:p-8"
+          className="min-w-0 flex-1 scroll-mt-14 p-4 outline-none md:p-8 print:p-px"
         >
           <div className="mx-auto max-w-7xl">
             <StoreGate>{children}</StoreGate>

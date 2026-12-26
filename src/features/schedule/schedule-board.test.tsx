@@ -123,6 +123,25 @@ describe("the seeded week, as staff", () => {
   });
 });
 
+describe("printing", () => {
+  const printed = () =>
+    within(screen.getByRole("table", { name: /^Printed schedule/ }));
+
+  test.each(["owner", "staff"] as const)(
+    "the %s can print the week, without any cost on the paper",
+    (as) => {
+      show(demoWeekInput(SATURDAY), as);
+      expect(screen.getByRole("button", { name: "Print" })).toBeTruthy();
+      expect(
+        printed().getByRole("rowheader", { name: /Priya Shah/ }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole("table", { name: /^Printed schedule/ }).textContent,
+      ).not.toMatch(/[$%]/);
+    },
+  );
+});
+
 describe("states the demo week does not have", () => {
   test("a week without shifts says so and keeps its rows", () => {
     show(demoWeekInput(SATURDAY, "empty"));

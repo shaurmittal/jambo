@@ -7,7 +7,7 @@ import { ShellNav } from "./shell-nav";
  */
 export function Sidebar() {
   return (
-    <div className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-62 shrink-0 flex-col gap-6 self-start overflow-y-auto border-r border-border bg-bg px-3 py-5 md:flex">
+    <div className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-62 shrink-0 flex-col gap-6 self-start overflow-y-auto border-r border-border bg-bg px-3 py-5 md:flex print:hidden">
       <ShellNav />
       <div className="mt-auto">
         <CurrentCalibration />
