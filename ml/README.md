@@ -50,6 +50,22 @@ Zeros before a product's first sale are ignored, because it was probably not on 
 
 Beware of products that sell on few days. For something that sells one pair every ten days, forecasting 0 every day gets a better MASE than forecasting the true average of 0.1. RMSSE puts those two the right way round, and bias shows the problem at once (-1.0, which is 100% too low). Never pick a method on MASE alone.
 
+**WRMSSE** (weighted RMSSE) gives one score to all the forecasts together. It is the score the M5 competition used, so it lets us check our results on the Walmart data against published ones. It adds products up in several ways, called **levels** (the whole business, each store, each department, down to each product in each store), and works out an RMSSE for every total. Within a level, a total counts by its share of the revenue in the last 28 days before the cut-off. The final score is the plain average of the levels. Adding up matters because misses can cancel: if we forecast one boot too many and one sandal too few, each product is wrong but the store's total is right. Lower is better and 0 is perfect.
+
+## The M5 data, and how to look at it
+
+M5 is daily sales of Walmart products from 2011 to 2016. We practise on it until we have data from real stores. The terms allow non-commercial use only, and the data may not be passed on (see `data/m5/README.md`).
+
+`load_m5("CA_1", "FOODS_3")` in `src/jambo_ml/data/m5.py` loads one store and one department as one table, with one row per product and day: the units sold, the price, and what the calendar says about that day. Rows from before a product's first sale are dropped, because it was most likely not on sale yet.
+
+To see what is in it, run this from inside `ml/`:
+
+```bash
+uv run python notebooks/look_at_m5.py --store CA_1 --dept FOODS_3
+```
+
+It takes a few seconds and writes six charts and a `summary.md`, which explains the numbers in words, into `reports/m5_CA_1_FOODS_3/`. That folder stays out of git, because the charts are made from M5 data. Start with `summary.md`.
+
 ## Good to know
 
 - **Datasets live in `ml/data/` and never go into git.** A fresh copy of the repo does not have them. Tests that need one are marked `needs_data` and are skipped when it is missing.
