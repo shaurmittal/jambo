@@ -305,7 +305,7 @@ isOneToOne: false
         isSetofReturn: false
       } },
 "save_employee":
-{ Args: { "new_availability": Json,"new_color": Database["public"]['Enums']["employee_color"],"new_full_name": string,"new_hourly_rate_cents": number,"new_is_active": boolean,"new_max_weekly_hours": number,"new_role_title": string,"target_employee": string,"target_store": string }; Returns: string
+{ Args: { "new_availability": Json,"new_color": Database["public"]['Enums']["employee_color"],"new_full_name": string,"new_hourly_rate_cents": number,"new_is_active": boolean,"new_max_weekly_hours": number,"new_role_title": string,"target_employee"?: string,"target_store": string }; Returns: string
                            }
           }
           Enums: {

@@ -135,7 +135,7 @@ $$;
 -- Saving an employee with their pay and availability
 -- ---------------------------------------------------------------------------
 
--- Adds a person (target_employee is null) or changes one, together with their
+-- Adds a person (target_employee left out) or changes one, together with their
 -- hourly pay and the weekly windows they can work. Pay is in its own table so
 -- staff cannot read it, which makes this three writes. Here they are one.
 --
@@ -147,14 +147,15 @@ $$;
 -- It returns the employee's id.
 create function public.save_employee(
   target_store uuid,
-  target_employee uuid,
   new_full_name text,
   new_role_title text,
   new_max_weekly_hours numeric,
   new_color public.employee_color,
   new_is_active boolean,
   new_hourly_rate_cents integer,
-  new_availability jsonb
+  new_availability jsonb,
+  -- Last, because Postgres wants arguments that may be left out at the end.
+  target_employee uuid default null
 )
 returns uuid
 language plpgsql security invoker set search_path = ''
@@ -221,11 +222,11 @@ revoke execute on function public.count_removed_posted_shift()
 -- anything happens. Visitors who are not signed in may not call them at all.
 revoke execute on function public.post_schedule_week(uuid, date) from public, anon;
 revoke execute on function public.save_employee(
-  uuid, uuid, text, text, numeric, public.employee_color, boolean, integer, jsonb
+  uuid, text, text, numeric, public.employee_color, boolean, integer, jsonb, uuid
 ) from public, anon;
 
 grant execute on function public.post_schedule_week(uuid, date)
   to authenticated, service_role;
 grant execute on function public.save_employee(
-  uuid, uuid, text, text, numeric, public.employee_color, boolean, integer, jsonb
+  uuid, text, text, numeric, public.employee_color, boolean, integer, jsonb, uuid
 ) to authenticated, service_role;
