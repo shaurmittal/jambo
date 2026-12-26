@@ -6,7 +6,7 @@ simulate/assembly_back_office.py.
 """
 
 from collections import Counter, defaultdict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from datetime import date, datetime, timedelta
 from functools import cache
@@ -19,6 +19,7 @@ from jambo_ml.simulate.assembly import WorldOptions, closed_days, world_store
 from jambo_ml.simulate.assembly_back_office import (
     CAMPAIGN_REVIEW_DAYS,
     NET_DAYS,
+    SupplierTerms,
     WorldBackOffice,
     first_campaign_day,
     opening_cash_cents,
@@ -30,7 +31,9 @@ from jambo_ml.simulate.core.interfaces import (
     BackOffice,
     DayDemand,
     Evening,
+    LateEntry,
     Morning,
+    Request,
     StoreScenario,
     Visible,
 )
@@ -224,13 +227,19 @@ def test_a_launch_gets_one_first_buy_unless_all_of_it_was_cancelled(store_id: st
     assert sum(len(orders) == 1 for orders in first_buys.values()) > 10
     for orders in first_buys.values():
         assert all(came[order.order_id] == 0 for order in orders[:-1])
-    # Bought in time, a launch opens with stock on the shelf.
+
+
+def test_a_launch_that_is_bought_in_time_opens_with_stock_on_the_shelf() -> None:
+    # Store 3 has many launches. Stores 0 and 1 have few, and refills of what sells out go
+    # first, so a launch there can wait for money until its day has passed.
+    observed = one_store(3, NORMAL).observed
+    launching = {r.variant_id: r.launch_day for r in observed.catalog if r.launch_day > MONDAY}
     opened_with = {
         s.variant_id: s.recorded_units
         for s in observed.snapshots
         if s.day == launching.get(s.variant_id)
     }
-    assert any(units > 0 for units in opened_with.values())
+    assert sum(units > 0 for units in opened_with.values()) > 10
 
 
 # --- The money ---
@@ -1211,3 +1220,243 @@ def test_the_back_office_fits_the_interface_the_runtime_asks_for() -> None:
     assert isinstance(office, WorldBackOffice)
     assert office.policy == buyer(SEED, "store-0")
     assert office.fresh() is not office
+
+
+# --- How many of the last 28 days a variant was in stock ---
+
+
+def note_in_stock_days(
+    monkeypatch: pytest.MonkeyPatch, *, orders: bool = False
+) -> dict[tuple[date, str], int | None]:
+    """The in-stock days the buying policy is told, by evening and variant.
+
+    It fills up while a store runs. Without orders the owner never does anything, so that a
+    test can write the whole stock record by hand.
+    """
+    told: dict[tuple[date, str], int | None] = {}
+
+    def watched(
+        seed: int, store_id: str, day: date, given: list[Line], policy: Buyer, **cents: int
+    ) -> Plan:
+        told.update(
+            {(day, line.visible.variant_id): line.visible.in_stock_days_28d for line in given}
+        )
+        if not orders:
+            return Plan(0, 0, (), (), (), ())
+        return plan(seed, store_id, day, given, policy, **cents)
+
+    monkeypatch.setattr(assembly_back_office, "plan", watched)
+    return told
+
+
+# The 40th evening of a run looks back on the evenings with the numbers 12 to 39.
+@pytest.mark.parametrize(
+    ("in_stock", "expected"),
+    [
+        (range(12, 20), 8),
+        (range(32, 40), 8),
+        (range(0, 40), 28),
+        (range(0, 0), 0),
+        (range(0, 12), 0),
+        ((12, 20, 39), 3),
+    ],
+    ids=["the first 8", "the last 8", "always", "never", "only before the 28 days", "now and then"],
+)
+def test_the_policy_is_told_on_how_many_of_the_last_28_evenings_there_was_stock(
+    monkeypatch: pytest.MonkeyPatch, in_stock: Sequence[int], expected: int
+) -> None:
+    told = note_in_stock_days(monkeypatch)
+    office, row = small_office(launch=MONDAY - 10 * DAY)
+    # A sale every day, also on days that end empty. Days with sales are not what is counted.
+    sold = {(row.variant_id, MONDAY + n * DAY): 1 for n in range(40)}
+    for number, day in enumerate(days_from(MONDAY, 40)):
+        # A record below zero is not stock either.
+        units = 1 + number if number in in_stock else -(number % 2)
+        office.evening(day, WrittenView({row.variant_id: units}, sold))
+    assert told[MONDAY + 39 * DAY, row.variant_id] == expected
+
+
+def test_the_first_27_evenings_have_no_28_days_to_look_back_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    told = note_in_stock_days(monkeypatch)
+    office, row = small_office(launch=MONDAY - 10 * DAY)
+    for day in days_from(MONDAY, 30):
+        office.evening(day, WrittenView({row.variant_id: 2}))
+    assert list(told.values()) == [None] * 27 + [28, 28, 28]
+
+
+def test_an_owner_who_missed_an_evening_does_not_guess(monkeypatch: pytest.MonkeyPatch) -> None:
+    told = note_in_stock_days(monkeypatch)
+    office, row = small_office(launch=MONDAY - 10 * DAY)
+    for number, day in enumerate(days_from(MONDAY, 60)):
+        if number != 30:
+            office.evening(day, WrittenView({row.variant_id: 2}))
+    without = {(day - MONDAY).days for (day, _), days in told.items() if days is None}
+    # The number is back once the missing evening is more than 28 days ago.
+    assert without == {*range(27), *range(31, 58)}
+
+
+def test_stock_that_waits_for_its_launch_is_not_stock_on_offer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The first buy is in the store five days before the launch. Nobody could buy it yet.
+    told = note_in_stock_days(monkeypatch)
+    office, row = small_office(launch=MONDAY + 20 * DAY)
+    for number, day in enumerate(days_from(MONDAY, 48)):
+        office.evening(day, WrittenView({row.variant_id: 6 if number >= 15 else 0}))
+    seen = [told[MONDAY + n * DAY, row.variant_id] for n in (27, 28, 46, 47)]
+    assert seen == [8, 9, 27, 28]
+
+
+def test_a_new_run_starts_with_no_memory_of_the_shelves(monkeypatch: pytest.MonkeyPatch) -> None:
+    told = note_in_stock_days(monkeypatch)
+    office, row = small_office(launch=MONDAY - 10 * DAY)
+    *evenings, next_evening = days_from(MONDAY, 41)
+    for day in evenings:
+        office.evening(day, WrittenView({row.variant_id: 2}))
+    # Asked about the very next evening, the old owner knows 28 days and the new one knows none.
+    view = WrittenView({row.variant_id: 2})
+    for owner, expected in ((office.fresh(), None), (office, 28)):
+        owner.evening(next_evening, view)
+        assert told[next_evening.day, row.variant_id] == expected
+
+
+def store_with_one_variant(
+    units: int, days: int, sold_on: Sequence[int] = (), **changes: object
+) -> tuple[StoreScenario, str]:
+    """Store 1 with one variant, a shopper at noon on some days, and an owner who watches."""
+    office, row = small_office(launch=MONDAY - 10 * DAY)
+    noon = {number: day.opens_at for number, day in enumerate(days_from(MONDAY, days))}
+    scenario = StoreScenario(
+        store=business(SEED, 1),
+        first_day=MONDAY,
+        days=days,
+        opening_units={row.variant_id: units},
+        price_cents={row.variant_id: row.price_cents},
+        requests=tuple(
+            Request(f"r{number}", noon[number] + timedelta(hours=2), row.variant_id)
+            for number in sold_on
+        ),
+        back_office=office,
+        **changes,
+    )
+    return scenario, row.variant_id
+
+
+def test_a_closed_day_counts_with_what_the_record_says_that_evening(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    told = note_in_stock_days(monkeypatch)
+    # In stock on days 0 to 9, day 5 being a closed one. Day 15 is closed too, and on that day
+    # someone puts a unit on the record. It is sold on day 17.
+    shut = frozenset(MONDAY + n * DAY for n in (5, 15))
+    opens = days_from(MONDAY, 28)[15].opens_at
+    scenario, variant = store_with_one_variant(
+        1,
+        28,
+        sold_on=(10, 17),
+        closed_days=shut,
+        adjustments=(Adjustment("found", opens + timedelta(hours=1), "", 1, "a box in the back"),),
+    )
+    found = tuple(replace(change, variant_id=variant) for change in scenario.adjustments)
+    result = run(replace(scenario, adjustments=found))
+    closing = [row.recorded_units for row in result.observed.snapshots]
+    assert closing == [1] * 10 + [0] * 5 + [1, 1] + [1] * 11
+    assert told[MONDAY + 27 * DAY, variant] == 23
+
+
+def test_a_late_sale_leaves_its_day_in_stock_as_the_record_showed_that_evening(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    told = note_in_stock_days(monkeypatch)
+    # The last unit goes on day 3 and is keyed in on day 4. On the evening of day 3 the record
+    # still said 1, and nobody changes that afterwards.
+    late = {"r3": LateEntry(timedelta(minutes=30), "written on paper")}
+    for entries, in_stock in ((late, 4), ({}, 3)):
+        scenario, variant = store_with_one_variant(1, 28, sold_on=(3,), late_entries=entries)
+        result = run(scenario)
+        assert [row.physical_units for row in result.hidden.balances] == [1] * 3 + [0] * 25
+        assert told[MONDAY + 27 * DAY, variant] == in_stock
+
+
+@pytest.mark.parametrize(
+    ("shelf", "record", "expected"), [(0, 5, 28), (5, 0, 0)], ids=["ghost stock", "a hidden box"]
+)
+def test_the_in_stock_days_follow_the_record_and_never_the_shelf(
+    monkeypatch: pytest.MonkeyPatch, shelf: int, record: int, expected: int
+) -> None:
+    told = note_in_stock_days(monkeypatch)
+    scenario, variant = store_with_one_variant(shelf, 28)
+    (opening,) = days_from(MONDAY, 1)
+    wrong = Adjustment("typo", opening.opens_at, variant, record - shelf, "typed in wrong")
+    result = run(replace(scenario, adjustments=(wrong,)))
+    assert {row.physical_units for row in result.hidden.balances} == {shelf}
+    assert {row.recorded_units for row in result.observed.snapshots} == {record}
+    assert told[MONDAY + 27 * DAY, variant] == expected
+
+
+def test_over_a_quarter_the_policy_is_told_what_the_closing_records_say(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Store 2 has closed days, late sales, launches and a record that is wrong now and then.
+    told = note_in_stock_days(monkeypatch, orders=True)
+    result = run(world_store(SEED, 2, MONDAY, QUARTER))
+    stocked = {(s.day, s.variant_id) for s in result.observed.snapshots if s.recorded_units > 0}
+    truly = {(b.day, b.variant_id) for b in result.hidden.balances if b.physical_units > 0}
+
+    def in_stock_days(rows: set[tuple[date, str]], last: date, variant: str) -> int | None:
+        if last < MONDAY + 27 * DAY:
+            return None
+        return sum((last - n * DAY, variant) in rows for n in range(28))
+
+    assert len(told) == QUARTER * len(result.observed.catalog)
+    assert told == {key: in_stock_days(stocked, *key) for key in told}
+    assert told != {key: in_stock_days(truly, *key) for key in told}
+    assert {0, 28} < set(told.values())
+
+
+@pytest.mark.parametrize(("stock_aware", "ordered"), [(True, 28), (False, 8)])
+def test_a_variant_that_was_empty_most_of_the_month_gets_a_bigger_order(
+    monkeypatch: pytest.MonkeyPatch, stock_aware: bool, ordered: int
+) -> None:
+    """The worked example in ml/docs/world/BUYING.md: in stock on 8 of 28 days, 28 units sold
+    and 8 days to cover. That is a target of 8 at 28 days' pace, and of 28 at 8 days' pace."""
+    monkeypatch.setattr(assembly_back_office, "supplier_terms", lambda *_: SupplierTerms(7, 1, 1))
+    monkeypatch.setattr(assembly_back_office, "buyer", lambda *_: Buyer(1, 0, 1, 0))
+    office, row = small_office(
+        launch=MONDAY - 10 * DAY, opening_cash=0, stock_aware_buying=stock_aware
+    )
+    sold = {(row.variant_id, MONDAY + n * DAY): 4 for n in range(20, 27)}
+    for number, day in enumerate(days_from(MONDAY, 28)):
+        if number == 27:
+            office.book.cash_cents = 1_000_000  # broke until tonight, so nothing is on order
+        view = WrittenView({row.variant_id: 3 if 19 <= number < 27 else 0}, sold)
+        orders = office.evening(day, view).orders
+        assert number == 27 or orders == ()
+    assert [order.units for order in orders] == [ordered]
+
+
+def test_without_stock_aware_buying_the_policy_is_told_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # None is what a Snapshot has when nobody fills the field, so every order is the old one.
+    told = note_in_stock_days(monkeypatch, orders=True)
+    without = run(world_store(SEED, 0, MONDAY, QUARTER, WorldOptions(stock_aware_buying=False)))
+    assert len(told) == QUARTER * len(without.observed.catalog)
+    assert set(told.values()) == {None}
+
+    # The switch is all about what the owner orders. The first evening that knows 28 days is
+    # the first one that can go another way.
+    normal = quarter()[0].observed.for_store("store-0").purchase_orders
+    before = MONDAY + 27 * DAY
+    assert [o.order_id for o in normal if o.day < before] == [
+        o.order_id for o in without.observed.purchase_orders if o.day < before
+    ]
+    assert sum(o.units for o in normal) > sum(o.units for o in without.observed.purchase_orders)
+
+
+def test_the_first_60_days_do_not_depend_on_the_length_of_the_run() -> None:
+    # By day 60 the count of in-stock days has been at work for a month.
+    whole, start = one_store(2, NORMAL), one_store(2, NORMAL, 60)
+    assert rows_of(whole, "store-2", MONDAY + 59 * DAY) == rows_of(start, "store-2")

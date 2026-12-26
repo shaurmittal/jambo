@@ -38,6 +38,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 | `buying` | `--no-buying` | The owner at work. Without it nothing is ordered, delivered, counted or discounted |
 | `markdowns` | `--no-markdowns` | Lower prices for stock that does not sell |
 | `campaigns` | `--no-campaigns` | Offers that last a few days |
+| `stock_aware_buying` | `--no-stock-aware-buying` | The owner works out how fast something sells from the days it was in stock, and not from all 28 days |
 | `returns` | `--no-returns` | Shoppers bring items back and get their money back |
 | `shrinkage` | `--no-shrinkage` | Units vanish from the shelf without a record: theft and damage |
 | `receipt_errors` | `--no-receipt-errors` | Now and then a delivery is typed into the stock system wrong |
@@ -442,6 +443,7 @@ Why a sale reached the records late. The observed row only shows that it did.
 | Days between reviews | One of 1, 3, 7 or 14 | Assumption (world), `buying.py` |
 | Reviews that are skipped | One of 0%, 10% or 35% | Assumption (world), `buying.py` |
 | How much to order | Enough for the delivery time and one review, at the pace of the last 28 days, less what is there or on order | Assumption (world), `merchant.py` |
+| The pace when a variant was out of stock | The sales of the last 28 days divided by the days it was in stock, and by 7 if there were fewer. So the pace is never more than 4 times what 28 days would give. In stock means the record was above zero at the close. In the first 27 days of a run the pace is over 28 days | Assumption (world), a stress assumption: see `docs/world/BUYING.md`. The runtime counts the days, in `assembly_back_office.py` |
 | First buy of a launch | One of 1, 2 or 4 packs, one delivery time before the launch | Assumption (world), `buying.py` |
 | Cash kept back | One of 0%, 10% or 30% | Assumption (world), `buying.py` |
 | Counting the shelf | When stock has not sold for 28 days, or the record is below zero | Assumption (world), `merchant.py` |
@@ -502,6 +504,7 @@ The counts here come from one run: seed 42, 32 stores, 365 days from 2026-01-05,
 
 - **Shelves are empty too often.** 27% of variant-days ended with nothing on the shelf. 47% of requests ended without a sale, and 61% of shoppers did not get their first choice. Sales in this data are capped by stock far more than they follow demand. Look at `days_in_stock` in the weekly table before you score anything.
 - **The best sellers are the emptiest.** A variant asked for 40 times or more in 28 days had an empty shelf on 73% of days, and 82% of the requests for it were not met. One asked for less than once in 28 days was empty on 21% of days. The buying rule orders at the pace of the last 28 days of sales, and an empty shelf has no sales, so the more something sells out the less of it is ordered. A real store is the other way round.
+- **With `stock_aware_buying` it is better and still not good.** The two points above are from before that switch existed. The same run with it on has 45% of shoppers without their first choice, against 62% with it off. For variants asked for 40 times or more in 28 days it is 55% against 82%, and their shelves were empty on 46% of days against 72%. This only shows what the rule does in this program, and not what it would do in a real store.
 - **Until Dec 27 a sold-out item was never ordered again.** The rule now aims for at least one unit of everything the store carries, so nearly every variant gets ordered. Data made before commit `da6b000` has the old behaviour.
 - **Deliveries take about twice as long as promised.** The middle promised wait is 14 days and the middle real wait 28. About one order line in eight never delivers a unit.
 - **Many variants open with 0 units.** The generator sets 12% to 0 on purpose. Others get there by rounding: a depth of 2 times a size share of 0.1 is less than half a unit.

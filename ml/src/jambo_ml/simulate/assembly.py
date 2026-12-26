@@ -42,10 +42,13 @@ class WorldOptions:
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
     # Whether the store has an owner at work. Without one nothing is ever ordered, delivered,
-    # counted or discounted, and the two settings below mean nothing.
+    # counted or discounted, and the three settings below mean nothing.
     buying: bool = True
     markdowns: bool = True  # lower prices for stock that does not sell
     campaigns: bool = True  # offers for a few days, for the whole store or a part of it
+    # The owner works out how fast something sells from the days it was in stock, and not from
+    # all 28 days. Otherwise what sells out looks slow, and too little of it is ordered.
+    stock_aware_buying: bool = True
     # What goes wrong. None of the four needs an owner, but without one nothing is delivered.
     returns: bool = True  # shoppers bring items back and get their money back
     shrinkage: bool = True  # units vanish from the shelf without a record: theft and damage
@@ -161,6 +164,7 @@ def world_store(
             opening_cash=opening_cash_cents(rows),
             markdowns=options.markdowns,
             campaigns=options.campaigns,
+            stock_aware_buying=options.stock_aware_buying,
         )
     source = {"generator": "world", "seed": seed, "index": index, "options": asdict(options)}
     if interim:

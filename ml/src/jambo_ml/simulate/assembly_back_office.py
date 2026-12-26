@@ -11,7 +11,7 @@ comes and not before. What a rule needs that the world does not give yet is draw
 marked INTERIM.
 """
 
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
@@ -51,6 +51,10 @@ CAMPAIGN_REVIEW_DAYS = 28
 # count every evening for stock that has not sold in 28 days, and nobody counts the same slow
 # shelf every morning. A record below zero cannot be right, so that is counted at once.
 RECOUNT_REST_DAYS = 28
+
+# How far back the buying policy looks: 28 calendar days, tonight included. The sales and the
+# days in stock are counted over the same days (ml/docs/world/BUYING.md).
+LOOK_BACK_DAYS = 28
 
 
 def first_campaign_day(seed: int, store_id: str) -> int:
@@ -130,6 +134,7 @@ class WorldBackOffice:
     opening_cash: int
     markdowns: bool = True
     campaigns: bool = True
+    stock_aware_buying: bool = True
 
     policy: Buyer = field(init=False)
     _row: dict[str, Variant] = field(init=False)
@@ -153,6 +158,11 @@ class WorldBackOffice:
     # The evening each variant was last put down for a count.
     _count_asked: dict[str, date] = field(init=False, default_factory=dict)
     _first_campaign_day: int = field(init=False)
+    # The last 28 evenings, each with the variants that had something on the record then. It is
+    # written down once and never changed, also when the record turns out to have been wrong.
+    _in_stock: deque[tuple[date, frozenset[str]]] = field(
+        init=False, default_factory=lambda: deque(maxlen=LOOK_BACK_DAYS)
+    )
 
     def __post_init__(self) -> None:
         self.policy = buyer(self.seed, self.store_id)
@@ -267,6 +277,7 @@ class WorldBackOffice:
         self, today: date, visible: Visible
     ) -> tuple[list[PlacedOrder], list[PlannedDelivery]]:
         """Ask the world's buying policy what to do, and do it."""
+        self._note_what_is_in_stock(today, visible)
         # INTERIM: a markdown ends when the system says the last unit is gone.
         self._marked_down = {
             v: bps for v, bps in self._marked_down.items() if visible.recorded_units(v) > 0
@@ -293,6 +304,31 @@ class WorldBackOffice:
             planned.extend(schedule)
         return orders, planned
 
+    def _note_what_is_in_stock(self, today: date, visible: Visible) -> None:
+        """Remember which variants have something on the record tonight.
+
+        This is asked every evening, also on a closed day. A variant that has not launched is
+        left out, even when its first buy is in the store already: nobody could buy it today.
+        """
+        in_stock = (
+            row.variant_id
+            for row in self.rows
+            if row.launch <= today and visible.recorded_units(row.variant_id) > 0
+        )
+        self._in_stock.append((today, frozenset(in_stock)))
+
+    def _in_stock_days(self, variant_id: str, today: date) -> int | None:
+        """On how many of the last 28 evenings the record said there was something to sell.
+
+        None if the owner has not seen all 28 of them, as in the first 27 days of a run. The
+        policy then takes the sales as if the variant had been there all the time.
+        """
+        first_evening = today - timedelta(days=LOOK_BACK_DAYS - 1)
+        all_seen = len(self._in_stock) == LOOK_BACK_DAYS and self._in_stock[0][0] == first_evening
+        if not (self.stock_aware_buying and all_seen):
+            return None
+        return sum(variant_id in in_stock for _, in_stock in self._in_stock)
+
     def _count_is_due(self, variant_id: str, today: date, visible: Visible) -> bool:
         """INTERIM: whether a count the policy asks for is really made. See RECOUNT_REST_DAYS."""
         asked = self._count_asked.get(variant_id)
@@ -304,16 +340,18 @@ class WorldBackOffice:
         variant_id = row.variant_id
         last_sale = visible.last_sale_day(variant_id)
         waiting_since = row.launch if last_sale is None else last_sale
+        first_day = today - timedelta(days=LOOK_BACK_DAYS - 1)
         return Line(
             Snapshot(
                 variant_id=variant_id,
                 as_of=today,
                 recorded=visible.recorded_units(variant_id),
                 on_order=self.book.on_order(variant_id),
-                sold_28d=visible.units_sold(variant_id, today - timedelta(days=27), today),
+                sold_28d=visible.units_sold(variant_id, first_day, today),
                 # Before the launch day this would be below zero.
                 days_since_sale=max(0, (today - waiting_since).days),
                 budget_cents=max(0, self.book.cash_cents),
+                in_stock_days_28d=self._in_stock_days(variant_id, today),
             ),
             self.terms[variant_id],
             # The launch day stays announced after it has passed. The policy ignores it once
