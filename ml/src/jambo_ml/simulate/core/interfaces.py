@@ -1,14 +1,19 @@
 """The shapes the simulator's parts hand to each other.
 
-Everything a run needs to know about one store is in a StoreScenario. In this first version
-the shoppers' requests are written out by hand and handed in ("injected"). Later the demand
-engine will make them from a store's profile, and the checkout will not know the difference.
+Everything a run needs to know about one store is in a StoreScenario. The shoppers' requests
+can be written out by hand and handed in ("injected"), or come from a DemandSource that makes
+them one day at a time. The checkout does not know the difference.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    # Only for the type notes below. The clock imports this file, so a real import would go
+    # round in a circle.
+    from jambo_ml.simulate.core.clock import BusinessDay
 
 
 class StoreLike(Protocol):
@@ -44,6 +49,9 @@ class Request:
     at: datetime  # UTC
     first_choice: str
     alternatives: tuple[str, ...] = ()
+    # The shopper's hidden plan to bring the item back this many days after buying it. None
+    # means they keep it. It means nothing if they buy nothing.
+    return_after_days: int | None = None
 
 
 @dataclass(frozen=True)
@@ -62,6 +70,38 @@ class Adjustment:
 
 
 @dataclass(frozen=True)
+class DayDemand:
+    """What a demand source made for one day: who came in, and who of them asked for something.
+
+    Most visitors only look. visits counts everyone, so it is never below the requests.
+    """
+
+    visits: int
+    requests: tuple[Request, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.visits < len(self.requests):
+            raise ValueError(f"{self.visits} visits cannot make {len(self.requests)} requests")
+
+
+class DemandSource(Protocol):
+    """Makes a store's shoppers, one business day at a time.
+
+    It is never given the stock, and it must not look for it. What people want does not depend
+    on what is on the shelf. That is what lets the same shoppers be replayed against another
+    opening stock.
+    """
+
+    def requests_for(self, day: "BusinessDay", discount_bps: Mapping[str, int]) -> DayDemand:
+        """Every request of this day.
+
+        discount_bps is the published discount of each variant on sale, in hundredths of a
+        percent (2500 is 25% off). Nothing is discounted yet, so for now it is always empty.
+        """
+        ...
+
+
+@dataclass(frozen=True)
 class StoreScenario:
     """One store over some days in a row: its opening stock, its prices and what happens."""
 
@@ -74,3 +114,10 @@ class StoreScenario:
     price_cents: Mapping[str, int]
     requests: tuple[Request, ...] = ()
     adjustments: tuple[Adjustment, ...] = ()
+    # Makes more requests as the run goes along, on top of the injected ones.
+    demand: DemandSource | None = None
+    # The first local day each variant is offered. One that is not listed is offered from the
+    # start. Before its launch day a variant has no stock rows and nobody can ask for it.
+    launch_day: Mapping[str, date] = field(default_factory=dict)
+    # How a generated scenario was made, for the run manifest. Empty for one made by hand.
+    source: Mapping[str, object] = field(default_factory=dict)

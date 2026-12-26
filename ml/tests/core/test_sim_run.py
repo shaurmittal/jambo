@@ -126,6 +126,30 @@ def test_the_manifest_records_what_is_needed_to_repeat_the_run() -> None:
     }
 
 
+def test_the_manifest_of_a_generated_store_records_its_source_and_only_counts_its_stock() -> None:
+    # A generated store has hundreds of variants. The source is enough to make them again.
+    source = {"generator": "world", "seed": 42, "index": 0, "options": {"styles": 24}}
+    scenario = replace(two_size_store(size_8_units=5), source=source)
+    assert run(scenario).manifest.scenario == {
+        "stores": [
+            {
+                "store_id": "store-0",
+                "currency": "CAD",
+                "timezone": "America/Toronto",
+                "open_hour": 10,
+                "close_hour": 18,
+                "first_day": "2026-03-02",
+                "days": 1,
+                "source": source,
+                "variants": 2,
+                "opening_units": 6,
+                "requests": 3,
+                "adjustments": 0,
+            }
+        ]
+    }
+
+
 def test_the_code_revision_comes_from_git_when_none_is_given() -> None:
     manifest = run_batch(run_id="run-1", seed=7, scenarios=[two_size_store()]).manifest
     assert manifest.code_revision

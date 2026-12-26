@@ -1,18 +1,23 @@
 """Running a batch of stores through time.
 
 Each store is run by itself, from its own scenario, so nothing one store does can reach
-another. For one store, every event is put in one fixed order (see ordering.py) and processed
-once. A request goes to the checkout. An adjustment changes the record. At each close the
-recorded units go to the observed layer and the true shelf count to the hidden layer.
+another. A store is run one business day at a time. The day's events are collected, put in one
+fixed order (see ordering.py) and processed once. A request goes to the checkout. An adjustment
+changes the record. At each close the recorded units go to the observed layer and the true
+shelf count to the hidden layer.
+
+Going day by day matters once shoppers are generated: a day's demand is only made when the
+days before it are over, so it can later react to a price the store set the evening before.
 """
 
 import platform
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from datetime import date
 
 from jambo_ml.leaderboard import current_commit
 from jambo_ml.simulate.core.clock import BusinessDay, business_days, is_utc, local_day
-from jambo_ml.simulate.core.interfaces import Adjustment, Request, StoreScenario
+from jambo_ml.simulate.core.interfaces import Adjustment, DayDemand, Request, StoreScenario
 from jambo_ml.simulate.core.manifest import RunManifest
 from jambo_ml.simulate.core.ordering import EventKind, Scheduled, in_processing_order
 from jambo_ml.simulate.inventory.checkout import checkout
@@ -22,6 +27,7 @@ from jambo_ml.simulate.observations.hidden import (
     HiddenLog,
     PhysicalBalance,
     RequestOutcome,
+    TrafficDay,
 )
 from jambo_ml.simulate.observations.observed import (
     ObservedAdjustment,
@@ -58,7 +64,7 @@ def run_batch(
 
     rows = _Rows()
     for store_id in sorted(by_store):
-        _run_store(run_id, by_store[store_id], rows)
+        _StoreRun(run_id, by_store[store_id], rows).run()
 
     manifest = RunManifest(
         run_id=run_id,
@@ -78,6 +84,7 @@ def run_batch(
             outcomes=tuple(rows.outcomes),
             balances=tuple(rows.balances),
             adjustment_causes=tuple(rows.causes),
+            traffic=tuple(rows.traffic),
         ),
     )
 
@@ -92,35 +99,67 @@ class _Rows:
     outcomes: list[RequestOutcome] = field(default_factory=list)
     balances: list[PhysicalBalance] = field(default_factory=list)
     causes: list[AdjustmentCause] = field(default_factory=list)
+    traffic: list[TrafficDay] = field(default_factory=list)
 
 
-def _run_store(run_id: str, scenario: StoreScenario, rows: _Rows) -> None:
-    store = scenario.store
-    days = business_days(store, scenario.first_day, scenario.days)
-    _check(scenario, days)
+class _StoreRun:
+    """One store's run: its stock, and the numbers that carry on from one day to the next."""
 
-    # The stock is set up once, here. After this only events change it.
-    inventory = Inventory(scenario.opening_units)
-    timeline = in_processing_order(
-        [
-            *(Scheduled(r.at, EventKind.REQUEST, r.request_id, r) for r in scenario.requests),
-            *(Scheduled(a.at, EventKind.COUNT, a.adjustment_id, a) for a in scenario.adjustments),
-            *(Scheduled(d.closes_at, EventKind.CLOSE, f"close/{d.day}", d) for d in days),
+    def __init__(self, run_id: str, scenario: StoreScenario, rows: _Rows) -> None:
+        self.run_id = run_id
+        self.scenario = scenario
+        self.rows = rows
+        self.days = business_days(scenario.store, scenario.first_day, scenario.days)
+        _check(scenario, self.days)
+        # The stock is set up once, here. After this only events change it.
+        self.inventory = Inventory(scenario.opening_units)
+        self.sequence = 0
+        self.observed_count = 0
+        self.used_ids: set[str] = set()
+
+    def run(self) -> None:
+        adjustments = [
+            Scheduled(a.at, EventKind.COUNT, a.adjustment_id, a) for a in self.scenario.adjustments
         ]
-    )
+        for day in self.days:
+            # An adjustment made after closing time belongs to the next day's events.
+            due = [event for event in adjustments if event.at <= day.closes_at]
+            adjustments = [event for event in adjustments if event.at > day.closes_at]
+            self._process([*due, *self._events_of(day)])
+        self._process(adjustments)
 
-    observed_count = 0
+    def _events_of(self, day: BusinessDay) -> list[Scheduled]:
+        """The day's requests, its close and, with a demand source, its line of traffic."""
+        requests = [r for r in self.scenario.requests if day.opens_at <= r.at < day.closes_at]
+        events = [Scheduled(day.closes_at, EventKind.CLOSE, f"close/{day.day}", day)]
+        if self.scenario.demand is not None:
+            demand = self.scenario.demand.requests_for(day, {})
+            for request in demand.requests:
+                _check_request(self.scenario, request, [day])
+            requests.extend(demand.requests)
+            events.append(Scheduled(day.closes_at, EventKind.CLOSE, f"traffic/{day.day}", demand))
+        events.extend(Scheduled(r.at, EventKind.REQUEST, r.request_id, r) for r in requests)
+        return events
 
-    def next_observed() -> tuple[str, int]:
+    def _process(self, events: Iterable[Scheduled]) -> None:
+        for event in in_processing_order(events):
+            # The ordering refuses an id used twice in one day. This covers the whole run.
+            if event.key in self.used_ids:
+                raise ValueError(f"The event id {event.key!r} is used twice")
+            self.used_ids.add(event.key)
+            self.sequence += 1
+            self._process_one(event)
+
+    def _next_observed(self) -> tuple[str, int]:
         """The id and number of the next observed row. Hidden events never use one up."""
-        nonlocal observed_count
-        observed_count += 1
-        return f"obs-{observed_count:06d}", observed_count
+        self.observed_count += 1
+        return f"obs-{self.observed_count:06d}", self.observed_count
 
-    for sequence, event in enumerate(timeline, start=1):
+    def _process_one(self, event: Scheduled) -> None:
+        store, inventory, rows = self.scenario.store, self.inventory, self.rows
         # What every row written for this event has in common.
-        common = {"run_id": run_id, "store_id": store.store_id, "at": event.at}
-        hidden = {**common, "event_id": event.key, "sequence": sequence}
+        common = {"run_id": self.run_id, "store_id": store.store_id, "at": event.at}
+        hidden = {**common, "event_id": event.key, "sequence": self.sequence}
         seen = {**common, "available_at": event.at}
 
         match event.payload:
@@ -128,7 +167,7 @@ def _run_store(run_id: str, scenario: StoreScenario, rows: _Rows) -> None:
                 sold = checkout(request, inventory)
                 sale_event_id = None
                 if sold is not None:
-                    sale_event_id, number = next_observed()
+                    sale_event_id, number = self._next_observed()
                     rows.sales.append(
                         ObservedSale(
                             **seen,
@@ -137,7 +176,7 @@ def _run_store(run_id: str, scenario: StoreScenario, rows: _Rows) -> None:
                             day=local_day(event.at, store.timezone),
                             variant_id=sold,
                             units=1,
-                            paid_cents=scenario.price_cents[sold],
+                            paid_cents=self.scenario.price_cents[sold],
                             currency=store.currency,
                         )
                     )
@@ -148,13 +187,14 @@ def _run_store(run_id: str, scenario: StoreScenario, rows: _Rows) -> None:
                         alternatives=request.alternatives,
                         fulfilled_variant=sold,
                         sale_event_id=sale_event_id,
+                        return_after_days=request.return_after_days,
                     )
                 )
             case Adjustment() as adjustment:
                 inventory.adjust_record(
                     adjustment.adjustment_id, adjustment.variant_id, adjustment.delta_units
                 )
-                observed_event_id, number = next_observed()
+                observed_event_id, number = self._next_observed()
                 rows.adjustments.append(
                     ObservedAdjustment(
                         **seen,
@@ -175,7 +215,9 @@ def _run_store(run_id: str, scenario: StoreScenario, rows: _Rows) -> None:
                 )
             case BusinessDay() as day:
                 for variant_id in inventory.variants:
-                    snapshot_event_id, number = next_observed()
+                    if not _offered_on(self.scenario, variant_id, day.day):
+                        continue
+                    snapshot_event_id, number = self._next_observed()
                     rows.snapshots.append(
                         StockSnapshot(
                             **seen,
@@ -194,6 +236,15 @@ def _run_store(run_id: str, scenario: StoreScenario, rows: _Rows) -> None:
                             physical_units=inventory.physical(variant_id),
                         )
                     )
+            case DayDemand() as demand:
+                rows.traffic.append(
+                    TrafficDay(
+                        **hidden,
+                        day=local_day(event.at, store.timezone),
+                        visits=demand.visits,
+                        requests=len(demand.requests),
+                    )
+                )
 
 
 def _check(scenario: StoreScenario, days: Sequence[BusinessDay]) -> None:
@@ -208,15 +259,12 @@ def _check(scenario: StoreScenario, days: Sequence[BusinessDay]) -> None:
             f"it offers. Check: {sorted(offered ^ set(scenario.price_cents)) or 'the amounts'}"
         )
 
+    unknown = sorted(set(scenario.launch_day) - offered)
+    if unknown:
+        raise ValueError(f"{store_id} has a launch day for {unknown}, which it does not offer")
+
     for request in scenario.requests:
-        name = f"Request {request.request_id!r}"
-        if not is_utc(request.at):
-            raise ValueError(f"{name} needs a UTC time, not {request.at!r}")
-        if not any(day.opens_at <= request.at < day.closes_at for day in days):
-            raise ValueError(f"{name} at {request.at} arrives while {store_id} is closed")
-        for variant_id in (request.first_choice, *request.alternatives):
-            if variant_id not in offered:
-                raise ValueError(f"{name} names {variant_id}, which {store_id} does not offer")
+        _check_request(scenario, request, days)
 
     for adjustment in scenario.adjustments:
         name = f"Adjustment {adjustment.adjustment_id!r}"
@@ -230,8 +278,47 @@ def _check(scenario: StoreScenario, days: Sequence[BusinessDay]) -> None:
             )
 
 
+def _check_request(scenario: StoreScenario, request: Request, days: Sequence[BusinessDay]) -> None:
+    """Refuse a request that is not made during one of these days, for something on offer."""
+    store_id = scenario.store.store_id
+    name = f"Request {request.request_id!r}"
+    if not is_utc(request.at):
+        raise ValueError(f"{name} needs a UTC time, not {request.at!r}")
+    day = next((day.day for day in days if day.opens_at <= request.at < day.closes_at), None)
+    if day is None:
+        raise ValueError(f"{name} at {request.at} arrives while {store_id} is closed")
+    for variant_id in (request.first_choice, *request.alternatives):
+        if variant_id not in scenario.opening_units:
+            raise ValueError(f"{name} names {variant_id}, which {store_id} does not offer")
+        if not _offered_on(scenario, variant_id, day):
+            raise ValueError(
+                f"{name} names {variant_id} on {day}, which {store_id} does not offer "
+                f"before {scenario.launch_day[variant_id]}"
+            )
+
+
+def _offered_on(scenario: StoreScenario, variant_id: str, day: date) -> bool:
+    """Whether a variant has launched by this day. One with no launch day always has."""
+    launch = scenario.launch_day.get(variant_id)
+    return launch is None or launch <= day
+
+
 def _settings(scenario: StoreScenario) -> dict[str, object]:
     store = scenario.store
+    # A generated store has hundreds of variants. Its source is enough to make them again, so
+    # only the counts are written next to it.
+    stock: dict[str, object] = (
+        {
+            "source": dict(scenario.source),
+            "variants": len(scenario.opening_units),
+            "opening_units": sum(scenario.opening_units.values()),
+        }
+        if scenario.source
+        else {
+            "opening_units": dict(sorted(scenario.opening_units.items())),
+            "price_cents": dict(sorted(scenario.price_cents.items())),
+        }
+    )
     return {
         "store_id": store.store_id,
         "currency": store.currency,
@@ -240,8 +327,7 @@ def _settings(scenario: StoreScenario) -> dict[str, object]:
         "close_hour": store.close_hour,
         "first_day": scenario.first_day.isoformat(),
         "days": scenario.days,
-        "opening_units": dict(sorted(scenario.opening_units.items())),
-        "price_cents": dict(sorted(scenario.price_cents.items())),
+        **stock,
         "requests": len(scenario.requests),
         "adjustments": len(scenario.adjustments),
     }

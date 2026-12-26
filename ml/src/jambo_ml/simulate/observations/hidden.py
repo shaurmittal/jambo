@@ -26,6 +26,8 @@ class RequestOutcome:
     fulfilled_variant: str | None  # None: the shopper left with nothing
     # The only link from a request to its line on the till.
     sale_event_id: str | None
+    # The shopper's plan to bring the item back. It can only happen if something was sold.
+    return_after_days: int | None = None
 
     @property
     def substituted(self) -> bool:
@@ -67,10 +69,29 @@ class AdjustmentCause:
 
 
 @dataclass(frozen=True)
+class TrafficDay:
+    """How many shoppers came in on one day, and how many of them asked for something.
+
+    Only days with a demand source have one, and requests handed in by hand are not counted.
+    Most stores have no door counter, so this is hidden.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    day: date
+    visits: int
+    requests: int
+
+
+@dataclass(frozen=True)
 class HiddenLog:
     outcomes: tuple[RequestOutcome, ...] = ()
     balances: tuple[PhysicalBalance, ...] = ()
     adjustment_causes: tuple[AdjustmentCause, ...] = ()
+    traffic: tuple[TrafficDay, ...] = ()
 
     def for_store(self, store_id: str) -> "HiddenLog":
         return HiddenLog(
@@ -79,6 +100,7 @@ class HiddenLog:
             adjustment_causes=tuple(
                 row for row in self.adjustment_causes if row.store_id == store_id
             ),
+            traffic=tuple(row for row in self.traffic if row.store_id == store_id),
         )
 
 

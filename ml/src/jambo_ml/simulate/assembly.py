@@ -1,0 +1,112 @@
+"""Joining the world to the runtime: a generated store, ready to run.
+
+simulate/world/ decides what a store is like: its profile, its assortment, its calendar and
+how its shoppers choose. The runtime decides what happens: who arrives when, and what the
+checkout can sell them. This is the only runtime file that imports the world, so a change on
+one side meets the other side here and nowhere else.
+"""
+
+import math
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass
+from datetime import date
+
+from jambo_ml.simulate.core.clock import BusinessDay
+from jambo_ml.simulate.core.interfaces import DayDemand, Request, StoreScenario
+from jambo_ml.simulate.core.streams import stream
+from jambo_ml.simulate.demand.arrivals import arrival_times
+from jambo_ml.simulate.world.business import Store, business
+from jambo_ml.simulate.world.catalog import Variant, catalog
+from jambo_ml.simulate.world.choice import prepare
+from jambo_ml.simulate.world.environment import Conditions, environment
+from jambo_ml.simulate.world.scenarios import conditions
+from jambo_ml.simulate.world.shopper import Preferences, preferences
+
+
+@dataclass(frozen=True)
+class WorldOptions:
+    """Which of the world's effects are on, and how much stock the store starts with."""
+
+    styles: int = 24
+    conditions: bool = True  # holidays, weather, sudden shocks and closed days
+    seasonal: bool = True  # busier and quieter times of the year
+    hourly: bool = True  # busier and quieter hours of the day
+    # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
+    # same shoppers had met another stock?", so it changes nothing but the opening units.
+    stock_multiplier: float = 1.0
+
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.stock_multiplier) or self.stock_multiplier < 0:
+            raise ValueError(f"The stock multiplier cannot be {self.stock_multiplier}")
+
+
+@dataclass(frozen=True)
+class WorldDemand:
+    """The shoppers of one generated store.
+
+    It holds the assortment but is never told what has sold, so it cannot react to an empty
+    shelf. Each day is worked out from the seed, the store and the date alone. It does not
+    matter which days were asked for before, or how long the run is.
+    """
+
+    seed: int
+    store: Store
+    rows: tuple[Variant, ...]
+    policy: Preferences
+    options: WorldOptions
+
+    def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
+        seed, store, options = self.seed, self.store, self.options
+        calendar = conditions(seed, store, day.day) if options.conditions else Conditions()
+        # Every effect on traffic is already in these numbers. Do not multiply them again.
+        traffic = environment(
+            seed, store, day.day, calendar, seasonal=options.seasonal, hourly=options.hourly
+        )
+        arrivals = arrival_times(
+            stream(seed, "arrivals", store.store_id, day.day.isoformat()),
+            day.opens_at,
+            traffic.expected_visits,
+        )
+        # Sizes that are out of stock stay on offer here. The checkout finds out they are gone.
+        offers = prepare(
+            seed, store, day.day, self.rows, self.policy, discounts=discount_bps or None
+        )
+        requests = []
+        for number, at in enumerate(arrivals, start=1):
+            visit_id = f"{day.day}/visit-{number:05d}"
+            intent = offers.choose(visit_id)
+            if intent is not None:  # None: this visitor only looked around
+                requests.append(
+                    Request(
+                        request_id=visit_id,
+                        at=at,
+                        first_choice=intent.first,
+                        alternatives=intent.alternatives,
+                        return_after_days=intent.return_after_days,
+                    )
+                )
+        return DayDemand(visits=len(arrivals), requests=tuple(requests))
+
+
+def world_store(
+    seed: int, index: int, first_day: date, days: int, options: WorldOptions = WorldOptions()
+) -> StoreScenario:
+    """Generate one store and everything a run needs to know about it.
+
+    The same seed and index always give the same store. first_day matters too: the world
+    builds the assortment, with its launch days, around the day the run starts.
+    """
+    store = business(seed, index)
+    rows = catalog(seed, store, first_day, options.styles)
+    return StoreScenario(
+        store=store,
+        first_day=first_day,
+        days=days,
+        opening_units={
+            row.variant_id: round(row.opening_units * options.stock_multiplier) for row in rows
+        },
+        price_cents={row.variant_id: row.price_cents for row in rows},
+        launch_day={row.variant_id: row.launch for row in rows},
+        demand=WorldDemand(seed, store, rows, preferences(seed, store), options),
+        source={"generator": "world", "seed": seed, "index": index, "options": asdict(options)},
+    )

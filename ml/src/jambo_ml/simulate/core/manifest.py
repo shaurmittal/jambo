@@ -11,7 +11,8 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class RunManifest:
     run_id: str
-    # The starting point for random choices. Nothing is random yet: requests are handed in.
+    # The starting point for the run's own random choices. The runtime makes none yet. A
+    # generated store has its own seed, in its settings under "source".
     seed: int
     python_version: str
     code_revision: str  # the git commit of the code that ran, with "-dirty" if it had changes
