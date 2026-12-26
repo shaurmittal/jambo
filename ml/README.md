@@ -101,6 +101,35 @@ uv run python -m jambo_ml.experiments.show
 
 It shows the newest run of each model and settings. Add `--all` for every run.
 
+## The store simulator (first step)
+
+A simulator is a program that plays out a made-up store, so that we know things a real store never records: what each shopper wanted before they saw the shelf. The founders are building one together. The working agreement is in [docs/parallel-build-guide.md](docs/parallel-build-guide.md): Ishnoor writes the made-up businesses in `src/jambo_ml/simulate/world/`, and everything else under `src/jambo_ml/simulate/` is the runtime that moves a store through time.
+
+The first step (called S1 in the guide) runs one store that sells one boot in two sizes. The shoppers' requests are written out by hand in the tests. Nothing is random yet.
+
+A run writes two layers, and keeping them apart is the point:
+
+| Layer | What it holds | Who may read it |
+| --- | --- | --- |
+| **Observed** (`observations/observed.py`) | What the store's own systems would show: each sale, the recorded stock at closing time, and changes made to the record. | A forecast, but only the rows that were available before the moment it is made. |
+| **Hidden** (`observations/hidden.py`) | The truth: what each shopper asked for first, whether they took something else or left, and what was really on the shelf. | Tests, and later the scoring of a model. Never a model's inputs. |
+
+An example. The store has one size 8 and one size 9. Three shoppers ask for a size 8, and only the second would also take a 9. The till shows two sales, one of each size. The hidden layer shows that three people wanted a size 8: one got it, one took the 9 instead (a **substitution**), and one left with nothing (a **lost sale**). A forecast trained on the till alone would learn that size 8 sells one pair.
+
+Where things are:
+
+| File | What it does |
+| --- | --- |
+| `core/interfaces.py` | The shapes handed in: a store, a shopper's request, an adjustment to the record, and a store's scenario. |
+| `core/clock.py` | When each business day opens and closes, from the store's time zone. |
+| `core/ordering.py` | The one order events are processed in: by time, then kind, then id. |
+| `core/run.py` | `run_batch`, which runs every store and returns both layers and the run manifest. |
+| `inventory/ledger.py` | The stock, as two counts: what is on the shelf and what the record says. |
+| `inventory/checkout.py` | A shopper gets the first choice, or the best alternative on the shelf, or nothing. |
+| `observations/features.py` | The table a forecast may be shown, built only from observed rows that were available in time. |
+
+The tests are in `tests/core/`. `test_sim_acceptance.py` holds the guide's four acceptance tests, A to D, and is the best place to start reading.
+
 ## Good to know
 
 - **Datasets live in `ml/data/` and never go into git.** A fresh copy of the repo does not have them. Tests that need one are marked `needs_data` and are skipped when it is missing.
