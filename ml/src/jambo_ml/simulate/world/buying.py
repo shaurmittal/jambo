@@ -1,0 +1,143 @@
+"""V2 visible-only purchasing. No private demand, weights, or supplier outcomes."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, timedelta
+from random import Random
+
+from .merchant import Snapshot, Terms, decide
+from .supply import Order
+
+
+@dataclass(frozen=True, slots=True)
+class Buyer:
+    review_days: int
+    skip_probability: float
+    launch_packs: int
+    cash_buffer_bps: int
+
+    def __post_init__(self) -> None:
+        if (
+            type(self.review_days) is not int
+            or self.review_days < 1
+            or type(self.launch_packs) is not int
+            or self.launch_packs < 0
+            or type(self.cash_buffer_bps) is not int
+            or not 0 <= self.cash_buffer_bps <= 10000
+            or not 0 <= self.skip_probability <= 1
+        ):
+            raise ValueError("invalid buyer policy")
+
+
+def buyer(seed: int, store_id: str) -> Buyer:
+    rng = Random(f"buyer-v2/{seed}/{store_id}")
+    return Buyer(
+        rng.choice((1, 3, 7, 14)),
+        rng.choice((0, 0.1, 0.35)),
+        rng.choice((1, 2, 4)),
+        rng.choice((0, 1000, 3000)),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Line:
+    visible: Snapshot
+    terms: Terms
+    # Supply only announced dates. None for an established variant.
+    announced_launch: date | None = None
+    # Carry across days, including after delivery, to prevent reordering a launch.
+    launch_ordered: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Plan:
+    available_cents: int
+    remaining_cents: int
+    orders: tuple[Order, ...]
+    deferred: tuple[str, ...]
+    recounts: tuple[str, ...]
+    discounts: tuple[tuple[str, int], ...]
+
+
+def plan(
+    seed: int,
+    store_id: str,
+    day: date,
+    lines: Sequence[Line],
+    policy: Buyer,
+    *,
+    cash_cents: int,
+    due_cents: int,
+    reserved_cents: int,
+) -> Plan:
+    """One daily review per store. Due and reservations must be disjoint."""
+    if (
+        not store_id
+        or any(type(v) is not int for v in (cash_cents, due_cents, reserved_cents))
+        or min(due_cents, reserved_cents) < 0
+    ):
+        raise ValueError("invalid cash inputs")
+    available = (
+        max(0, cash_cents - due_cents - reserved_cents)
+        * (10000 - policy.cash_buffer_bps)
+        // 10000
+    )
+    remaining = available
+    candidates: list[tuple[int, int, str, int, Terms]] = []
+    counts = []
+    discounts = []
+    seen: set[str] = set()
+    for line in lines:
+        s, t = line.visible, line.terms
+        vid = s.variant_id
+        if s.as_of != day or not vid.startswith(store_id + "/") or vid in seen:
+            raise ValueError("duplicate, wrong store or stale snapshot")
+        seen.add(vid)
+        launch = line.announced_launch
+        if s.recorded < 0:
+            counts.append(vid)
+            continue
+        if launch is not None and day < launch - timedelta(days=t.lead_days):
+            continue
+        if (
+            launch is not None
+            and not line.launch_ordered
+            and not (s.recorded or s.on_order or s.sold_28d)
+        ):
+            if policy.launch_packs:
+                lots = max(policy.launch_packs, (t.minimum + t.pack - 1) // t.pack)
+                candidates.append((1, 0, vid, lots * t.pack, t))
+            continue
+        if launch is not None and day < launch:
+            continue
+        proposal = decide(
+            seed,
+            s,
+            t,
+            review_days=policy.review_days,
+            skip_probability=policy.skip_probability,
+        )
+        if proposal.recount:
+            counts.append(vid)
+        if proposal.markdown_bps:
+            discounts.append((vid, proposal.markdown_bps))
+        if proposal.order_units:
+            candidates.append((0, -s.sold_28d, vid, proposal.order_units, t))
+    caps = {line.visible.variant_id: line.visible.budget_cents for line in lines}
+    orders = []
+    deferred = []
+    for _, _, vid, units, t in sorted(candidates):
+        cost = units * t.unit_cents
+        if cost > min(remaining, caps[vid]):
+            deferred.append(vid)
+            continue
+        orders.append(Order(f"{day}/{vid}", vid, day, units, t))
+        remaining -= cost
+    return Plan(
+        available,
+        remaining,
+        tuple(orders),
+        tuple(deferred),
+        tuple(sorted(counts)),
+        tuple(sorted(discounts)),
+    )

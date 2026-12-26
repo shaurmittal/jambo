@@ -1,0 +1,50 @@
+from dataclasses import replace
+from datetime import date, timedelta
+
+import pytest
+
+from jambo_ml.simulate.world.buying import Buyer, Line, Plan, plan
+from jambo_ml.simulate.world.merchant import Snapshot, Terms
+
+D = date(2026, 1, 1)
+P = Buyer(1, 0, 1, 1000)
+S = Snapshot("s/a", D, 0, 0, 0, 0, 100000)
+A = Line(S, Terms(100, 6, 8, 7), D + timedelta(days=7))
+B = replace(A, visible=replace(S, variant_id="s/b"))
+
+
+def run(*lines: Line, cash: int = 2000) -> Plan:
+    return plan(
+        42, "s", D, lines, P, cash_cents=cash, due_cents=200, reserved_cents=300
+    )
+
+
+def test_shared_cap() -> None:
+    p = run(A, B)
+    assert p == run(B, A)
+    assert p.available_cents == 1350 and p.remaining_cents == 150
+    assert len(p.orders) == 1 and p.orders[0].units == 12
+    assert p.orders[0].promised == A.announced_launch
+    assert p.deferred == ("s/b",)
+    assert run(A, cash=-100).orders == ()
+
+
+def test_launch_state() -> None:
+    assert not run(replace(A, launch_ordered=True)).orders
+    assert not run(replace(A, announced_launch=D + timedelta(days=8))).orders
+    assert not run(replace(A, visible=replace(S, on_order=12))).orders
+    assert not run(replace(A, visible=replace(S, budget_cents=100))).orders
+    assert run(replace(A, visible=replace(S, recorded=-1))).recounts == ("s/a",)
+
+
+def test_existing_seller_first() -> None:
+    seller = replace(B, announced_launch=None, visible=replace(B.visible, sold_28d=28))
+    assert run(A, seller).orders[0].variant_id == "s/b"
+    with pytest.raises(ValueError):
+        run(A, A)
+    for invalid in (
+        replace(S, as_of=D + timedelta(days=1)),
+        replace(S, variant_id="x/a"),
+    ):
+        with pytest.raises(ValueError):
+            run(replace(A, visible=invalid))
