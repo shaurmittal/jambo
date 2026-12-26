@@ -13,8 +13,7 @@ seed, day = 42, date(2026, 1, 1)
 store = business(seed, 0)
 rows = catalog(seed, store, day)
 policy = preferences(seed, store)
-offers = prepare(seed, store, day, rows, policy,
-                 discounts={rows[0].variant_id: 2500})
+offers = prepare(seed, store, day, rows, policy, discounts={rows[0].variant_id: 2500})
 request = offers.choose("arrival-1")
 ```
 

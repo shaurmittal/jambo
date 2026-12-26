@@ -9,10 +9,19 @@ from jambo_ml.simulate.world.merchant import Snapshot, Terms
 
 day = date(2026, 1, 1)
 row = Snapshot("store-0/style-1/black/M", day, 0, 0, 0, 0, 50000)
-line = Line(row, Terms(1000, pack=6, minimum=8, lead_days=7),
-            announced_launch=day + timedelta(days=7))
-proposal = plan(42, "store-0", day, [line], buyer(42, "store-0"),
-                cash_cents=100000, due_cents=10000, reserved_cents=5000)
+line = Line(
+    row, Terms(1000, pack=6, minimum=8, lead_days=7), announced_launch=day + timedelta(days=7)
+)
+proposal = plan(
+    42,
+    "store-0",
+    day,
+    [line],
+    buyer(42, "store-0"),
+    cash_cents=100000,
+    due_cents=10000,
+    reserved_cents=5000,
+)
 assert len(proposal.orders) == 1
 ```
 
