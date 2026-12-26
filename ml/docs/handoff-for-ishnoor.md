@@ -2,6 +2,34 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 03:50 IST: the first full-size run (32 stores, 365 days), and how to make one yourself
+
+`shaurya/simulation` at `b320b65` or later has a command that makes a dataset and a report of what is in it:
+
+```bash
+cd ml && uv sync
+uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 90 --first-day 2026-01-05 --check-repeat
+# every optional effect has a switch, for example --no-buying, --no-campaigns, --no-seasonal
+```
+
+It writes to `ml/data/synthetic_v1/<run id>/` (ignored by git): Parquet tables in `observed/` and `hidden/`, `manifest.json`, and `run_report.md` with time, memory, disk, zero-sales shares, stockout lengths, substitution, sizes and how stores differ. The tables and every assumption are described in `ml/docs/data-card-synthetic-v1.md`. Use it to see what a change in `world/` does to the data.
+
+**Seed 42, 32 stores, 365 days from 2026-01-05** (92 seconds, 7.0 million rows, 72 MB):
+
+| | All stores | Smallest store | Median store | Largest store |
+| --- | ---: | ---: | ---: | ---: |
+| Visits in the year | 1,236,219 | 2,091 | 22,886 | 112,705 |
+| Requests | 446,608 | 257 | 8,138 | 48,281 |
+| Units sold | 172,310 | 192 | 3,469 | 15,902 |
+| Left with nothing | 61.4% | 6.6% | 47.1% | 82.6% |
+| First choice not met | 74.1% | 32.4% | 62.2% | 91.5% |
+| Variant-days ending with an empty shelf | 47.2% | 23.9% | 46.2% | 74.5% |
+
+Two things for you:
+
+1. **The reorder rule, again, now over a year.** The unmet share grows with time (53% over 90 days, 74% over a year), because every stockout is permanent. This is the one change that decides whether the data can be used.
+2. **Is the smallest store intended?** `store-14` has 2,091 visits and sells 192 units in a year, about one every two days. The largest has 54 times its visits. Opening stock does not follow traffic either: in the 8-store run a store expecting 40 visits a week opened with 866 units and one expecting 2,109 opened with 506.
+
 ## 27 Dec 2026, 03:35 IST: S3 runs on your buying, supply and finance modules. One rule of yours needs changing before the data is fit to train on
 
 **What is on `shaurya/simulation` now** (commit `d824979`, 721 tests pass, your files unchanged)

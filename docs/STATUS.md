@@ -7,7 +7,7 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 - **Phase:** 1 (web app: Today and Schedule)
 - **Milestone:** M4, the Schedule page. Done. M5 (Today data and the recommendation engine) is next and not started.
 - **ML track:** ML-0 in progress. Done: the `ml/` project, the M5 Walmart data loaded and charted, the backtest harness, the scores, and ten baselines run on one store and one department, with the first leaderboard in `ml/results/leaderboard.csv`. Waiting for Shaurya's go-ahead at checkpoint 2. Next: the LightGBM model with its no-peeking test, then ranges, the stockout simulator and the scale-up to all of M5.
-- **Simulator track (new, Dec 27):** S1 done on the branch `shaurya/simulation`, in the folder `../jambo-shaurya-sim`. It is the runtime half of the store simulator the founders are building together (`ml/docs/parallel-build-guide.md`): one store, two sizes, requests written by hand, a checkout, and separate observed and hidden outputs. The guide's four acceptance tests pass. Pushed to GitHub on Dec 27, together with `main`. Not merged. A trial merge with `ishnoor/simulation` on this Mac is clean and every test passes, but the lint and format checks fail on Ishnoor's files (see the Log). Next: Ishnoor brings `main` into his branch and formats his files, then S2 (make the requests from his store profiles).
+- **Simulator track (new, Dec 27):** S1, S2, the first half of S3 and S4 are done on the branch `shaurya/simulation`, in the folder `../jambo-shaurya-sim`, built overnight on Dec 27 with Ishnoor's generators merged in. A generated store now has shoppers, an owner who buys, prices and pays bills, suppliers who are late or cancel, and separate observed and hidden outputs saved as Parquet. Stock adds up for every variant and day over 2 stores and 90 days. One command makes a dataset with a report: 32 stores over 365 days take 92 seconds and 72 MB. **The data is not fit for training yet:** in Ishnoor's reorder rule an item that sells out is never ordered again, so half the shelves are empty (he has been asked to change it). Pushed, not merged into `main`. The night's decisions and recommendations are in `ml/docs/overnight-log.md`. Next: returns, stock loss and wrong receipts (S3 part B, in progress), then late records, then the datasets again.
 
 ## Done
 
@@ -89,6 +89,18 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 ## Log
 
 _Add one entry per session: date, what changed, what was verified, what is next._
+
+### Dec 27, 2026 (overnight): the simulator runs whole stores and makes its first datasets
+
+**Changed.** On `shaurya/simulation` only, in `../jambo-shaurya-sim`. Ishnoor's branch was merged in twice (his files unchanged). S2: visits and requests come from his generators, one random stream per store and day. S4: both layers are saved as Parquet, one store at a time, with a fingerprint to compare two runs. S3 part A: the owner's side (buying, deliveries, prices, bills, cash, recounts) behind one interface that is handed only what an owner could see, and `reconcile.py`, which works the stock out again from the output rows. The generate command, run reports, daily and weekly sales tables for the test harness, the hidden answer key and a data card (`ml/docs/data-card-synthetic-v1.md`). The plan, roadmap and ML rules now say: one simulator, models trained on simulated data only, the two older simulators retired.
+
+**Verified on this Mac.** `uv run pytest`: 721 passed, 6 skipped (no M5 file in that folder). `uv run ruff check` and `uv run ruff format --check src tests` pass. Each step was also broken on purpose (14, 20, 20, 34, 32 and 3 breaks) and a test caught every one, after four tests were strengthened. Datasets made from the committed code `b320b65`: 2 stores x 7 days and x 90 days (each made twice, identical), six 90-day runs with one effect switched off each, and 32 stores x 365 days (7.0 million rows, 92 seconds, 947 MB of memory at the peak).
+
+**Not verified.** The ML checks on GitHub have not run on this branch (they run on a pull request, and none is open). They would stop at the format step: four of Ishnoor's Markdown notes fail it. Nothing was trained. The data has only been measured, not yet used by a forecasting method.
+
+**What the data shows.** Over a year 61% of shoppers who ask for something leave with nothing and 74% do not get their first choice, because sold-out items are never reordered. Until that rule changes the datasets only prove that the pipeline works.
+
+**Next.** S3 part B (returns, stock lost without a record, deliveries booked in wrong), then sales that reach the records late, then the datasets again, and a draft pull request for review.
 
 ### Dec 27, 2026: the simulator is on GitHub, and a trial merge with Ishnoor's half
 
