@@ -66,6 +66,41 @@ uv run python notebooks/look_at_m5.py --store CA_1 --dept FOODS_3
 
 It takes a few seconds and writes six charts and a `summary.md`, which explains the numbers in words, into `reports/m5_CA_1_FOODS_3/`. That folder stays out of git, because the charts are made from M5 data. Start with `summary.md`.
 
+## The baselines
+
+A baseline is a simple method that a real model has to beat. If a model cannot do better than "the same as last week", it is not worth running. They are in `src/jambo_ml/models/baselines.py`.
+
+Two words first. The **cut-off** is the date we pretend is today. **Smoothing** means keeping a running average that moves a little towards each new day's sales, so recent days count more than old ones.
+
+| Name | What it does | When it is a sensible guess, and when it fails |
+| --- | --- | --- |
+| `zero` | Forecasts 0 every day. | Never sensible. It shows what the scores look like for a useless forecast. |
+| `naive` | Repeats the last day before the cut-off. | Fine for tomorrow when sales are steady. If the last day was a busy Sunday, it expects a Sunday every day. |
+| `seasonal_naive_7` | Repeats the last week, weekday for weekday. | Good when Saturdays look like Saturdays. One odd week (a holiday, an empty shelf) is copied into every week of the forecast. |
+| `seasonal_naive_364` | Repeats the same week last year. 364 days is 52 whole weeks, so weekdays match. A product with less than 364 days of history uses `seasonal_naive_7`. | Good for things that follow the time of year, such as winter boots. It knows nothing about the last few months, so it misses a product that has grown or faded. |
+| `moving_average_28` | Uses the average of the last 28 days for every day. | Steady and hard to fool. It gives a quiet Tuesday and a busy Saturday the same number, and is slow to notice a change. |
+| `weekday_average_4w` | Uses the average of the last four Mondays for Mondays, and so on. | Keeps the weekly pattern, and one odd day counts for only a quarter. It is also slow to notice a change, and knows nothing about the time of year. |
+| `ses` | Simple exponential smoothing: one flat number, the smoothed average on the last day. The library picks how fast it moves for each product. | Like the moving average, but it adapts to each product. It has no weekly pattern either. |
+| `auto_ets_7` | Fits several kinds of smoothing, with and without a trend and a weekly pattern, and keeps the one that suits each product best. | The most flexible of these. It is by far the slowest, and it can take a short rise or fall for a trend and carry it on into the forecast. |
+| `croston` | For products that sell rarely. Smooths "how many when it sells" and "how many days between sales" separately, then divides the first by the second. | Sensible for something that sells a few times a month. It only learns on days with a sale, so when a product stops selling, the forecast never comes down. |
+| `tsb` | Like `croston`, but smooths the chance of a sale each day. | Better when products can die, because the forecast sinks with every day without a sale. A long quiet spell can make it give up on a product too early. |
+
+To run them all on one store and one department (about 3 to 4 minutes, nearly all of it `auto_ets_7`) and add the results to `results/leaderboard.csv`:
+
+```bash
+uv run python -m jambo_ml.experiments.m5_baselines --store CA_1 --dept FOODS_3
+```
+
+Add `--only naive,ses` to run some of them, and `--results-dir <folder>` to try something without touching the real leaderboard. Commit your code first. The leaderboard notes which commit ran, and the command warns you when there are changes it cannot name.
+
+To read the leaderboard, best run first:
+
+```bash
+uv run python -m jambo_ml.experiments.show
+```
+
+It shows the newest run of each model and settings. Add `--all` for every run.
+
 ## Good to know
 
 - **Datasets live in `ml/data/` and never go into git.** A fresh copy of the repo does not have them. Tests that need one are marked `needs_data` and are skipped when it is missing.
