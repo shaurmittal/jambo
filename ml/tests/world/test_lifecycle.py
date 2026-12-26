@@ -56,9 +56,27 @@ def test_cached_trends_match_seeded_reference() -> None:
     for seed in (4, 42, 7, 4):
         state = Market(0.6, seed % 8, 12)
         for v in reversed(rows):
-            group = Random(f"group-v2/{seed}/{v.style_id}").randrange(8)
+            group = Random(f"group-local-v2/{seed}/{v.store_id}/{v.style_id}").randrange(8)
             base = lifecycle(seed, v.store_id, v.style_id, v.color).weight(v.launch, day)
             expected = (
                 base * (12 if group == state.trend_group else 1) * (v.price_cents / 10000) ** (-0.6)
             )
             assert weight(seed, v, day, state) == expected
+
+
+def test_regional_shock_hits_local_groups_instead_of_matching_style_numbers() -> None:
+    from jambo_ml.simulate.world.lifecycle import _trend_group
+
+    matches = sum(
+        _trend_group(42, f"store-{i}", f"style-{j}")
+        == _trend_group(42, f"store-{i + 1}", f"style-{j}")
+        for i in range(0, 128, 2)
+        for j in range(24)
+    )
+    assert 0.08 < matches / (64 * 24) < 0.18
+    v = catalog(42, business(42, 0), D)[0]
+    group = _trend_group(42, v.store_id, v.style_id)
+    for row in (v, replace(v, color="other"), replace(v, size="other")):
+        assert weight(42, row, D, Market(0, group, 5)) == pytest.approx(
+            5 * weight(42, row, D, Market(0, group, 1))
+        )

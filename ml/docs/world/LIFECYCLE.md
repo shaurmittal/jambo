@@ -7,12 +7,12 @@ Use one size draw from store.size_weights. Each style-colour gets a shared appea
 Experimental assumptions, deliberately uncalibrated:
 
 * Equal choice of flat, fad, gradual adoption and annual profiles. Appeal is a lognormal draw with log mean 0 and log standard deviation 1.1, clipped to 0.05–15. Fads have a 7–90 day half-life and a 0.04 floor under a 3-unit launch boost. Gradual adoption uses a 7–90 day time constant rising from 0.08 to 1. Seasonal amplitude is 0.88 with peak day 1–365.
-* A timezone is a crude synthetic region. Shared 91-day blocks draw price pressure from 0, 0, −0.5, 0.6 or 1. Appeal scales by (list price in currency units / 100) to the negative pressure power. Fourteen-day blocks select one of eight style groups with a factor drawn from 1, 1, 1, 0.2, 5 or 12. Style numbers proxy trend groups across shops. These blocks do not model actual historical events.
+* A timezone is a crude synthetic region. Shared 91-day blocks draw price pressure from 0, 0, −0.5, 0.6 or 1. Appeal scales by (list price in currency units / 100) to the negative pressure power. Fourteen-day blocks select one of eight style groups with a factor drawn from 1, 1, 1, 0.2, 5 or 12. Each shop assigns its styles to hidden groups independently. Styles in the affected group share the regional shock even when their printed numbers differ. These blocks do not model actual historical events.
 * This does not estimate causal discounts, local demand or price sensitivity. Use matched seeds with effects disabled and compare held-out scenarios later.
 
 ## Bulk menu preparation check
 
-The trend group is a pure function of seed and style ID. A bounded cache of 8,192 entries reuses that result across colours, sizes, stores and days. Do not add a store ID to its key unless changing the cross-store trend assumption. Market state and daily weights are still recomputed.
+The trend group is a pure function of seed, store ID and style ID. A bounded cache of 8,192 entries reuses that result across colours, sizes and days within a store. Market state and daily weights are still recomputed.
 
 From ml/ on Python 3.13, use the following before and after changes to the offer code. Pick a new temporary output file for each run.
 
