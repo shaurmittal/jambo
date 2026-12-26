@@ -82,6 +82,12 @@ What Milestone 4 added (reasons are in `docs/DECISIONS.md`):
 - **Still not installed: `date-fns` and Recharts.** Drag and drop is `@dnd-kit/core` (the classic package). Forms are `react-hook-form` with zod.
 - **CI runs the database tests and the browser tests** in a second job that starts Supabase in Docker on the runner (`.github/workflows/ci.yml`).
 
+What the ML track added (ML-0, reasons are in `docs/DECISIONS.md` under "ML track"):
+
+- **"M5" means two things.** In `docs/06-ml-plan.md` and everything under `ml/` it is the Walmart forecasting dataset. In `docs/04-phase-1.md` and `docs/STATUS.md` it is Milestone 5 of the web app.
+- **`ml/` is its own `uv` project.** Run its commands from inside `ml/`: `uv sync`, `uv run ruff check`, `uv run ruff format --check`, `uv run pytest`. `ml/README.md` explains the rest. `pnpm lint` and `pnpm format` skip the folder.
+- **Every experiment goes through `run_and_record`** (`ml/src/jambo_ml/experiments/record.py`), which appends to `ml/results/leaderboard.csv`. Commit the code before an official run, or the row is marked `-dirty`.
+
 ## Commands
 
 Keep this list correct when you add or rename scripts.

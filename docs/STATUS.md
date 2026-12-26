@@ -6,7 +6,7 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 
 - **Phase:** 1 (web app: Today and Schedule)
 - **Milestone:** M4, the Schedule page. Done. M5 (Today data and the recommendation engine) is next and not started.
-- **ML track:** ML-0 not started.
+- **ML track:** ML-0 in progress. Done: the `ml/` project, the M5 Walmart data loaded and charted, the backtest harness, the scores, and ten baselines run on one store and one department, with the first leaderboard in `ml/results/leaderboard.csv`. Waiting for Shaurya's go-ahead at checkpoint 2. Next: the LightGBM model with its no-peeking test, then ranges, the stockout simulator and the scale-up to all of M5.
 
 ## Done
 
@@ -76,6 +76,18 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 ## Log
 
 _Add one entry per session: date, what changed, what was verified, what is next._
+
+### Dec 27, 2026: ML-0, up to the baselines (ML track, its own session)
+
+"M5" in this entry is the Walmart forecasting dataset, not Milestone 5 of the web app.
+
+**Changed.** `ml/` is a `uv` project (Python 3.13, ruff, pytest) with its own CI file, `.github/workflows/ml.yml`. It holds a loader for the M5 Walmart data, a script that charts one store and department, the backtest harness (five test dates, 28 days each, a method is handed only the rows before the date), the scores (MASE, RMSSE, WRMSSE, bias), the leaderboard writer, ten baselines and the command that runs them. The data is in `ml/data/m5/`, out of git, with a README giving its source and terms. The choices are in `docs/DECISIONS.md` under "ML track".
+
+**Result.** On store CA_1, department FOODS_3 (823 products), the best baseline is `auto_ets_7` with WRMSSE 0.618, then `weekday_average_4w` with 0.679. The methods that ignore the day of the week score about 0.91, `naive` 1.37 and `zero` 2.99. Lower is better. This is the bar the LightGBM model has to clear on the same test dates.
+
+**Verified on this Mac.** `uv run ruff check`, `uv run ruff format --check` and `uv run pytest` (293 tests) pass. Eight of the ten baselines and the scores of four were recomputed from the raw files with separate code and match. The official run was made from a clean commit. Not verified: the CI file on GitHub, because nothing is pushed, and WRMSSE against a published M5 score, which needs the whole dataset.
+
+**Next.** After Shaurya's go-ahead: the LightGBM model, with the test that fails if a feature uses a later day.
 
 ### Dec 26, 2026: M4, the Schedule page
 
