@@ -286,6 +286,26 @@ isOneToOne: false
                            },
 "is_store_member":
 { Args: { "target_store": string }; Returns: boolean
+                           },
+"post_schedule_week":
+{ Args: { "target_store": string,"week_start": string }; Returns: {
+              "created_at": string,
+"id": string,
+"published_at": string,
+"published_by": string | null,
+"removed_since_published": number,
+"store_id": string,
+"updated_at": string,
+"week_start_date": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "schedule_weeks"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"save_employee":
+{ Args: { "new_availability": Json,"new_color": Database["public"]['Enums']["employee_color"],"new_full_name": string,"new_hourly_rate_cents": number,"new_is_active": boolean,"new_max_weekly_hours": number,"new_role_title": string,"target_employee": string,"target_store": string }; Returns: string
                            }
           }
           Enums: {
