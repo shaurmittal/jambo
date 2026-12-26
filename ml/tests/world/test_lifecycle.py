@@ -43,3 +43,26 @@ def test_market_and_appeal() -> None:
     assert weight(
         42, replace(v, price_cents=v.price_cents * 2), D, downturn
     ) == pytest.approx(weight(42, v, D, downturn) / 2)
+
+
+def test_cached_trends_match_seeded_reference() -> None:
+    from random import Random
+
+    from jambo_ml.simulate.world.lifecycle import lifecycle
+
+    store = business(42, 0)
+    rows = catalog(42, store, D, styles=10)
+    day = D + timedelta(days=90)
+    for seed in (4, 42, 7, 4):
+        state = Market(0.6, seed % 8, 12)
+        for v in reversed(rows):
+            group = Random(f"group-v2/{seed}/{v.style_id}").randrange(8)
+            base = lifecycle(seed, v.store_id, v.style_id, v.color).weight(
+                v.launch, day
+            )
+            expected = (
+                base
+                * (12 if group == state.trend_group else 1)
+                * (v.price_cents / 10000) ** (-0.6)
+            )
+            assert weight(seed, v, day, state) == expected
