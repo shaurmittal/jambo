@@ -1,4 +1,4 @@
-"""Version 1 synthetic assortment. All draws are stress-test assumptions."""
+"""Synthetic assortment. All draws are stress-test assumptions."""
 
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -25,6 +25,21 @@ class Variant:
         return f"{self.store_id}/{self.style_id}/{self.color}/{self.size}"
 
 
+def _buying_weights(seed: int, store: Store) -> tuple[float, ...]:
+    """A persistent store-level sizing error cannot average away across many styles."""
+    rng = Random(f"opening-mix-v2/{seed}/{store.store_id}")
+    count = len(store.size_weights)
+    center = rng.uniform(0.5, count - 1.5)
+    width = rng.uniform(0.9, 2.2)
+    prior = [2 ** (-(((i - center) / width) ** 2)) for i in range(count)]
+    total = sum(prior)
+    confidence = rng.choice((0.25, 0.5, 0.75))
+    return tuple(
+        confidence * actual + (1 - confidence) * guess / total
+        for actual, guess in zip(store.size_weights, prior, strict=True)
+    )
+
+
 def catalog(seed: int, store: Store, start: date, styles: int = 24) -> tuple[Variant, ...]:
     """Emit only ranged variants. Launch is first eligible sale date, not a receipt."""
     if styles < 1:
@@ -36,6 +51,7 @@ def catalog(seed: int, store: Store, start: date, styles: int = 24) -> tuple[Var
     )
     if len(labels) != len(store.size_weights):
         raise ValueError("size count mismatch")
+    mix = _buying_weights(seed, store)
     result = []
     for i in range(styles):
         key = f"catalog-v1/{seed}/{store.store_id}/{i}"
@@ -53,7 +69,7 @@ def catalog(seed: int, store: Store, start: date, styles: int = 24) -> tuple[Var
             for j, label in enumerate(labels):
                 if j != anchor and draw.random() < omit:
                     continue
-                units = round(depth * store.size_weights[j] * draw.uniform(0.3, 1.7))
+                units = round(depth * mix[j] * draw.uniform(0.3, 1.7))
                 if launch > start or draw.random() < 0.12:
                     units = 0
                 result.append(

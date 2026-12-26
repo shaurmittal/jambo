@@ -32,10 +32,17 @@ class Snapshot:
     sold_28d: int
     days_since_sale: int
     budget_cents: int
+    in_stock_days_28d: int | None = None
 
     def __post_init__(self) -> None:
         if (
             not self.variant_id
+            or (
+                self.in_stock_days_28d is not None
+                and (
+                    type(self.in_stock_days_28d) is not int or not 0 <= self.in_stock_days_28d <= 28
+                )
+            )
             or type(self.recorded) is not int
             or any(
                 type(x) is not int or x < 0
@@ -82,7 +89,9 @@ def decide(
     markdown = 0
     if s.recorded > 0 and s.days_since_sale >= 60:
         markdown = Random(key + "/markdown").choice((0, 1500, 2500, 4000))
-    target = (s.sold_28d * (terms.lead_days + review_days) + 27) // 28
+    # Closing records can miss sell-through during the day. Bound the uplift at 4x.
+    exposure = 28 if s.in_stock_days_28d is None else max(7, s.in_stock_days_28d)
+    target = (s.sold_28d * (terms.lead_days + review_days) + exposure - 1) // exposure
     # Zero recorded sales may reflect an empty shelf throughout the window.
     if keep_stocked:
         target = max(1, target)

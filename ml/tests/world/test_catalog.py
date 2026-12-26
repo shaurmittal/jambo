@@ -27,3 +27,20 @@ def test_missing_vs_empty() -> None:
     assert len(rows) < len({(v.style_id, v.color) for v in rows}) * len(s.size_weights)
     with pytest.raises(ValueError):
         catalog(42, s, start, 0)
+
+
+def test_opening_mix_is_informative_but_imperfect_across_stores() -> None:
+    from statistics import correlation
+
+    start = date(2026, 1, 5)
+    demand = []
+    opening = []
+    for index in range(128):
+        store = business(42, index)
+        totals = [0] * len(store.size_weights)
+        for row in catalog(42, store, start):
+            totals[row.size_index] += row.opening_units
+        demand.extend(store.size_weights)
+        opening.extend(qty / sum(totals) for qty in totals)
+    # A stress-test guard, not a target estimated from real buyers.
+    assert 0.3 < correlation(demand, opening) < 0.9

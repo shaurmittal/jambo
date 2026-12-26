@@ -39,5 +39,19 @@ def test_network_stress() -> None:
         events = deliveries(42, supplier, order)
         assert events == deliveries(42, supplier, order, override=shock)
         assert sum(e.received + e.cancelled for e in events) == order.units
-        seen.add((shock.hold_days > 0, shock.shutdown))
-    assert seen == {(False, False), (True, False), (True, True)}
+        seen.add((shock.hold_days > 0, shock.cancellation_risk))
+        assert not shock.shutdown
+    assert seen == {(False, 0), (True, 0.15)}
+
+
+def test_shared_delay_with_independent_line_outcomes() -> None:
+    shock = Disruption(12, cancellation_risk=0.15)
+    orders = [replace(ORDER, order_id=f"line-{i}") for i in range(256)]
+    runs = [deliveries(42, "x", order, override=shock) for order in orders]
+    assert runs[::-1] == [deliveries(42, "x", o, override=shock) for o in reversed(orders)]
+    assert all(e.due >= ORDER.promised + timedelta(days=12) for run in runs for e in run)
+    assert all(sum(e.received + e.cancelled for e in run) == ORDER.units for run in runs)
+    cancellations = sum(not any(e.received for e in run) for run in runs)
+    assert 25 < cancellations < 90
+    with pytest.raises(ValueError):
+        Disruption(1, cancellation_risk=1.1)

@@ -86,13 +86,13 @@ def market(seed: int, region: str, day: date) -> Market:
 
 
 @lru_cache(maxsize=8192)
-def _trend_group(seed: int, style_id: str) -> int:
-    """The same style participates in one trend group across sizes, stores and days."""
-    return Random(f"group-v2/{seed}/{style_id}").randrange(8)
+def _trend_group(seed: int, store_id: str, style_id: str) -> int:
+    """Style numbers are local. Only the regional shock is shared across stores."""
+    return Random(f"group-local-v2/{seed}/{store_id}/{style_id}").randrange(8)
 
 
 def weight(seed: int, v: Variant, day: date, state: Market) -> float:
     base = lifecycle(seed, v.store_id, v.style_id, v.color).weight(v.launch, day)
-    group = _trend_group(seed, v.style_id)
+    group = _trend_group(seed, v.store_id, v.style_id)
     factor = state.trend_factor if group == state.trend_group else 1.0
     return base * factor * (v.price_cents / 10000) ** (-state.price_pressure)

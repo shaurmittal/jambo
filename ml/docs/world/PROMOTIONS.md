@@ -30,9 +30,9 @@ From ml/ run `PYTHONPATH=src python -m jambo_ml.simulate.world.promotion_audit`.
 
 | Discount | Requests | Promoted style | Other styles | Additional requests vs control |
 | --- | ---: | ---: | ---: | ---: |
-| 0% | 2261 | 82 | 2179 | 0 |
-| 15% | 2272 | 95 | 2177 | 11 |
-| 25% | 2278 | 104 | 2174 | 17 |
-| 40% | 2294 | 118 | 2176 | 33 |
+| 0% | 2261 | 165 | 2096 | 0 |
+| 15% | 2286 | 198 | 2088 | 25 |
+| 25% | 2310 | 216 | 2094 | 49 |
+| 40% | 2341 | 251 | 2090 | 80 |
 
 The audit also compares simulated first-choice IDs for identical visits. Switching counts depend on how the random draws are paired. The V2 choice rule can change which item is chosen as selection weights move. An increase in promoted requests alone does not measure incremental store demand. Neutral-response stores must have identical intents in every arm.
