@@ -1,0 +1,102 @@
+"""Store-level reservations and receipt invoices for the synthetic runtime."""
+
+from collections import Counter
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+from .finance import Ledger, Posting
+from .supply import Fulfillment, Order
+
+
+@dataclass(frozen=True, slots=True)
+class _OpenLine:
+    order: Order
+    supplier_id: str
+    net_days: int
+    remaining: int
+
+
+class PurchaseLedger(Ledger):
+    """A Ledger that also tracks accepted orders. Only the runtime moves stock."""
+
+    def __init__(self, store_id: str, currency: str, opening_cents: int = 0) -> None:
+        super().__init__(store_id, currency, opening_cents)
+        self._lines: dict[str, _OpenLine] = {}
+        self._accepted: set[str] = set()
+        self._processed: set[str] = set()
+        self._outstanding: Counter[str] = Counter()
+        self._reserved = 0
+
+    @property
+    def reserved_cents(self) -> int:
+        return self._reserved
+
+    def on_order(self, variant_id: str) -> int:
+        return self._outstanding[variant_id]
+
+    def accept(self, order: Order, supplier_id: str, *, net_days: int) -> None:
+        """Record one approved line. Budget selection belongs to buying.plan."""
+        if not supplier_id or type(net_days) is not int or net_days < 0:
+            raise ValueError("invalid supplier or payment terms")
+        if (
+            not order.variant_id.startswith(self.store_id + "/")
+            or order.placed < self._last
+        ):
+            raise ValueError("wrong store or backdated order")
+        if order.order_id in self._accepted:
+            raise ValueError("duplicate order")
+        self._lines[order.order_id] = _OpenLine(
+            order, supplier_id, net_days, order.units
+        )
+        self._accepted.add(order.order_id)
+        self._reserved += order.units * order.terms.unit_cents
+        self._outstanding[order.variant_id] += order.units
+        self._last = order.placed
+
+    def settle(self, order_id: str, event: Fulfillment, *, day: date) -> Posting | None:
+        """Apply one due supplier event and return the already posted invoice if any."""
+        if day != event.due or day < self._last:
+            raise ValueError("event outside current day or posted out of order")
+        if event.event_id in self._processed or order_id not in self._lines:
+            raise ValueError("duplicate event or unknown open order")
+        line = self._lines[order_id]
+        order = line.order
+        if day < order.placed or any(
+            type(x) is not int or x < 0 for x in (event.received, event.cancelled)
+        ):
+            raise ValueError("invalid fulfillment")
+        units = event.received + event.cancelled
+        if units == 0 or units > line.remaining:
+            raise ValueError("invalid quantity")
+        if event.event_id == order_id + "/partial":
+            if units == line.remaining or event.cancelled:
+                raise ValueError("partial receipt must leave units outstanding")
+        elif event.event_id != order_id + "/final" or units != line.remaining:
+            raise ValueError("wrong order or incomplete final event")
+
+        invoice = None
+        if event.received:
+            key = f"receipt/{event.event_id}"
+            invoice = Posting(
+                key,
+                self.store_id,
+                self.currency,
+                day,
+                "invoice",
+                f"{line.supplier_id}/{key}",
+                event.received * order.terms.unit_cents,
+                day + timedelta(days=line.net_days),
+            )
+            # Ledger may reject an existing invoice. Release funds only after success.
+            self.post(invoice)
+        self._processed.add(event.event_id)
+        self._reserved -= units * order.terms.unit_cents
+        self._outstanding[order.variant_id] -= units
+        self._last = day
+        if units == line.remaining:
+            del self._lines[order_id]
+        else:
+            self._lines[order_id] = _OpenLine(
+                order, line.supplier_id, line.net_days, line.remaining - units
+            )
+        return invoice
