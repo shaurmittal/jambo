@@ -1,0 +1,45 @@
+from dataclasses import replace
+from datetime import date, timedelta
+
+import pytest
+
+from jambo_ml.simulate.world.business import business
+from jambo_ml.simulate.world.catalog import catalog
+from jambo_ml.simulate.world.lifecycle import Lifecycle, Market, market, weight
+
+D = date(2026, 1, 1)
+
+
+def test_shapes() -> None:
+    profile = Lifecycle("basic", 1, 15, 1)
+    for p in (
+        profile,
+        replace(profile, shape="fad"),
+        replace(profile, shape="slow_start"),
+        replace(profile, shape="seasonal"),
+    ):
+        assert p.weight(D, D - timedelta(days=1)) == 0
+        start = p.weight(D, D)
+        later = p.weight(D, D + timedelta(days=180))
+        if p.shape == "basic":
+            assert start == later
+        elif p.shape == "slow_start":
+            assert start < later
+        else:
+            assert start > later > 0
+    with pytest.raises(ValueError):
+        replace(profile, scale_days=0)
+
+
+def test_market_and_appeal() -> None:
+    s = business(42, 0)
+    v = catalog(42, s, D)[0]
+    state = market(42, s.timezone, D)
+    assert weight(42, v, D, state) == weight(
+        42, replace(v, size="other", opening_units=245), D, state
+    )
+    assert market(42, s.timezone, D) == state
+    downturn = Market(1, 0, 1)
+    assert weight(
+        42, replace(v, price_cents=v.price_cents * 2), D, downturn
+    ) == pytest.approx(weight(42, v, D, downturn) / 2)
