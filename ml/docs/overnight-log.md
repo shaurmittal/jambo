@@ -17,10 +17,12 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 | S3b | Returns, stock lost without a record, deliveries booked in wrong | Done, pushed (`483bb4b`, 824 tests). 0 mismatches in 32 stores x 365 days for two seeds |
 | S3c | Sales that reach the records late, and closed days (no returns or losses on a closed day, and two new observed tables: the stores and their opening days) | Done, pushed (`eb409d9`). The leak audit found that a late sale took its row number before it became visible. Fixed and pushed at 04:54 (`623a084`, 951 tests on a clean copy) |
 | S4b | The generate command, run reports (time, memory, disk, the guide's measurements), the weekly sales table for the test harness, the data card | Done, pushed (`b320b65`) |
-| Data | 2 stores x 7 days, then 2 x 90, then 32 x 365, with the data card and distributions | Made four times so far: at `b320b65`, at `bab69a7` (Ishnoor's reorder fix), at `483bb4b` (returns, losses, wrong receipts) and at `a5a2144` (late sales, closed days, the fuller report). Tables below. To be made once more after the late-sale fix |
+| Data | 2 stores x 7 days, then 2 x 90, then 32 x 365, with the data card and distributions | Made four times so far: at `b320b65`, at `bab69a7` (Ishnoor's reorder fix), at `483bb4b` (returns, losses, wrong receipts) at `a5a2144` (late sales, closed days, the fuller report) and at `623a084` (the late-sale fix). Tables below. A sixth round, with Ishnoor's 04:48 changes, is being made |
 | Report | More measurements in every run report: returns, counts, buying and delivery waits, stock errors, requests that failed on stock the record had and the shelf did not, and unmet demand by how often an item is asked for | Done, pushed (`a5a2144`) |
-| Leak audit | An outside agent attacked the observed data to find hidden facts through side doors | Done at 04:37. Three real leaks: one fixed in the runtime, one closed by the export (in progress), one is now a rule about splits. Written up in `ml/docs/leak-audit-2026-12-27.md` |
-| Export | The observed tables as of a moment, with nothing hidden and no run name, so a model is never pointed at a run folder | In progress (agent, started 04:30) |
+| Leak audit | An outside agent attacked the observed data to find hidden facts through side doors | Done at 04:37. Three real leaks: one fixed in the runtime (`623a084`), one closed by the export (`915813b`), one is now a rule about splits. Written up in `ml/docs/leak-audit-2026-12-27.md` |
+| Export | The observed tables as of a moment, with nothing hidden and no run name, so a model is never pointed at a run folder | Done, pushed at 04:58 (`915813b`, 1,049 tests on a clean copy). `python -m jambo_ml.simulate.export --run <run> --as-of <moment> --out <new folder>` |
+| Buying that knows about empty shelves | Ishnoor added a "days in stock" input to his reorder rule at 04:48 (our 04:03 request). The owner's side has to count those days from its own records and pass them in | In progress (agent, started 05:06) |
+| Scores against what was wanted | The ten baselines scored a second time, against what shoppers asked for and not what was sold. The number every later model has to beat | Done, pushed at 05:15 (`a13b40d`, 1,088 tests on a clean copy). Numbers below |
 | Baselines | The ten simple forecasting methods from ML-0, run on the generated stores through the same test harness. A trial only: results go to an ignored folder, not the official leaderboard, because the data is not fit yet | Done, pushed (`8e6a619`). Trial numbers below |
 | PR | A draft pull request for the founders to review | At the end of the night (decision 15) |
 
@@ -96,6 +98,10 @@ Unmet demand fell a little more (66% to 61%) because returned items go back on t
 
 The baselines on this run (trial folder): the best scores a WRMSSE of about 0.96, the same as on the run before.
 
+**After the late-sale fix** (code `623a084`, made at 04:57, in `ml/data/synthetic_v1/rev-623a084/`, 13 runs). The same picture as the round before: 96 seconds, 7,342,887 rows, 83.5 MB, 1,012 MB of memory at the peak, 236,745 units sold, 47.1% of shoppers left with nothing. New: **the 32-store year was made twice in two fresh processes and came out identical**, the first time the repeat check was run at full size.
+
+**With Ishnoor's 04:48 changes** (code `e369a88`, made at 05:09, in `ml/data/synthetic_v1/rev-e369a88/`, 13 runs; the 7-day and 90-day runs repeat identically). A store's first buy is now the buyer's own guess of the sizes and no longer the true size curve, so a little more goes wrong: 233,691 units sold, 47.8% left with nothing, 61.8% of first choices not met (61.2% before). His "days in stock" input is not used yet in this round, so the best sellers are still the emptiest shelves. That is the next round.
+
 Better, and still not a believable store: two in three shoppers miss their first choice. The reason has changed. Almost every item is ordered now, but **the best sellers are the emptiest shelves**: an item asked for 40 times a month is empty 80% of the time, and one asked for less than once a month only 19%. The owner's rule orders from recent sales, and an empty shelf has no sales, so the more something sells out the less of it is ordered. Deliveries also take twice as long as promised (28 days against 14), and busy stores sit on more than a million in unspent cash. All three went to Ishnoor with the numbers (handoff file, 04:03).
 
 - **Repeatable.** The 7-day and 90-day runs were each made a second time in a fresh Python process and came out identical.
@@ -127,6 +133,29 @@ Run at about 03:55 on the first 32-store, 365-day dataset (made before Ishnoor's
 - **The newest fold (from Dec 8) is much harder** than the other four (about 1.22 against 0.69 to 0.85). Not looked into yet.
 - **Open choice:** the score weighs every unit as 1, not by revenue, because the daily table has no prices and one run mixes US and Canadian dollars.
 
+### The same forecasts, scored against what shoppers wanted (05:10)
+
+This is the number Jambo is about. The forecasts are made as before, from what a store can see. They are then scored a second time against the hidden answer key: how many shoppers asked for each style and colour first, whether or not they got it. Add `--score-against-demand` to the baselines command. Code `a13b40d`, run on the 32-store year made from `623a084`, trial folder only.
+
+In the five test windows the stores sold **100,300** units and shoppers wanted **163,852**.
+
+| Method | WRMSSE against sales | WRMSSE against what was wanted | Units forecast |
+| --- | ---: | ---: | ---: |
+| croston | 0.967 | 2.355 | 104,254 |
+| auto_ets_7 | 0.950 | 2.370 | 102,680 |
+| tsb | 0.964 | 2.411 | 101,423 |
+| ses | 0.966 | 2.424 | 101,150 |
+| moving_average_28 | 0.980 | 2.444 | 99,314 |
+| weekday_average_4w | 1.022 | 2.462 | 99,314 |
+| seasonal_naive_7 | 1.176 | 2.558 | 100,892 |
+| naive | 1.135 | 2.678 | 94,612 |
+| zero | 2.812 | 4.649 | 0 |
+
+- **Every method that learns from sales forecasts sales.** The best one forecasts 63% of the units shoppers wanted, and about half when matched product by product. That gap is what a model that sees stock, deliveries and prices has to close. These rows are the bar.
+- **Careful with this score: it can be gamed.** Multiplying every forecast of `auto_ets_7` by 1.6 cuts its score against demand from 2.37 to 1.70 with nothing learned. So a later model has to beat "the best baseline times one number" too, not only the baselines as they are.
+- **"In stock all week" does not mean "nothing was missed".** 143,438 of the wanted units fall in weeks where the style and colour had stock at every closing time, and only 97,342 were sold in them. One size on the shelf counts as in stock while the size asked for is gone. So scoring only on in-stock weeks, which the model plan leans on for real data, does not give clean demand. Worth a founders' talk (recommendation 10).
+- The hidden folder is read only after every method's forecasts are saved. Tests prove the forecast files are identical with scoring on, off, and with the hidden folder deleted.
+
 ## Decisions made without asking (for review)
 
 | # | Decision | Why | Easy to undo? |
@@ -152,6 +181,10 @@ Run at about 03:55 on the first 32-store, 365-day dataset (made before Ishnoor's
 | 19 | A sale keyed in late keeps the time it was made and gets a later "available" time. The stock record goes down when it is entered, and the owner sees it and posts its money only then. | That is how a real export looks after a bad day, and it is the first thing that makes "what did the store know at this moment" a real question. | Costly: other tables follow from it |
 | 20 | On a closed day there are no returns (the buyer comes the next open day) and no losses. Deliveries still arrive. | Ishnoor's ledger settles a delivery on the day it is due and refuses any other day, so moving deliveries has to be done with him. He has been asked. | Yes |
 | 21 | An outside audit of the observed data was run, and its rules are now in the ML rules file: one seed belongs to one split, test seeds are large and random, a model gets an export and never a run folder, and the style number is not a feature across stores. | Two runs of one seed name each other's lost shoppers, and the run's name (with the seed in it) was on every observed row. | Yes |
+| 22 | An export keeps each row's own number (`event_id`, `sequence`), because returns and postings point at sales by it. It drops `run_id`, so whoever puts two exports together has to label them. Runs made by older code are refused. | The numbers are what a store's own export has. The run's name has the seed in it. | Yes |
+| 23 | One of our tests was rewritten when Ishnoor's 04:48 change made it fail. It had said the record is too high by exactly the day's late sales, which held only as long as no count fell on a morning with a sale still waiting. It now checks the full rule on every evening. | His change is right. The test had leaned on what one store's data happened to look like. The effect it ran into is the one the data card already describes. | Yes |
+| 24 | The owner now counts the days each item was in stock, from the store's own records, and gives that to Ishnoor's reorder rule (in progress at 05:20). It has its own switch, `--no-stock-aware-buying`. | He built the rule for it at our request. Without the count his rule changes nothing. | Yes: the switch |
+| 25 | Scores against what was wanted go to their own file, `demand_scores.csv`, and never into the leaderboard. The switch is off by default. | The leaderboard's columns are fixed, and nothing that reads the hidden layer should run unless asked. | Yes |
 | 11 | The rule that leaves sold-out items sold out for good (recommendation 7) was **not** worked around. Data generated before Ishnoor changes it is for testing the pipeline and is labelled not fit for training. | The reorder rule is his to choose, and the guide says not to build a second business generator. | Yes |
 
 ## Recommendations for the morning
@@ -166,6 +199,8 @@ Run at about 03:55 on the first 32-store, 365-day dataset (made before Ishnoor's
 7. **The biggest problem found so far, half fixed overnight: an item that sells out was never ordered again.** Ishnoor's session fixed the permanent part at 03:46 (see "After Ishnoor's reorder fix" above). What is left is that best sellers are still mostly empty, so the verdict below stands. The original finding: Ishnoor's reorder rule buys from the last 28 days of sales, and an empty shelf sells nothing. After 90 days about 40% of each test store's items are empty with nothing on order, and more than half of all shoppers do not get their first choice (52% and 56%, against 85% and 77% with no buying at all). No real store runs like that, and a model trained on it would learn that stockouts are permanent. He has the numbers and a request to change the rule (handoff file, 03:35). **Until it changes, the generated data is good for testing the pipeline and not for training.** It is worth raising with him first thing.
 8. **Read the leak audit** (`ml/docs/leak-audit-2026-12-27.md`, two pages). It decides how the data may be split for training and testing, which is yours and Ishnoor's to agree on. The short version: never use two runs of one seed together, and use large random seeds for anything a model is tested on.
 9. **Three habits of the generator would be learned by a model and are not true of real stores** (same audit, all three in Ishnoor's half): the same style number trends the same way in every store, a supplier's trouble cancels every order of a fortnight or none, and opening stock gives away the true size curve.
+10. **"In stock all week" is not "no demand was missed"** (see the scores against what was wanted, above). The model plan scores real data on in-stock periods to get around lost sales. In the generated stores three in four missed units are in weeks that look fully stocked, because another size was there. Decide whether in-stock should mean every size.
+11. **Scores against true demand need a second bar**, "the best baseline times one number", or a model can look good by forecasting more of everything.
 5. **The January audit's first file reader** is now "the POS the first store uses" instead of Shopify's export, because the Shopify choice came from a retired simulator. Change it back if you prefer.
 
 ## What Ishnoor pushed
@@ -175,3 +210,4 @@ Run at about 03:55 on the first 32-store, 365-day dataset (made before Ishnoor's
 | 02:50 | `d557f81` | Merged. 389 tests pass together. |
 | 03:02 | `72a6c14` | Merged (`git merge`, his files unchanged). He formatted his files to the project's settings and renamed the two variables, so lint and format now pass on both halves. He also added `tests/world/test_s1_checkout.py`, which replays his shopper intents through our S1 checkout: 45 of his tests pass here. |
 | 03:46 | `c77ba02`, `3e59a64` | His session read the 03:35 handoff and answered within ten minutes. `c77ba02`: an established item now has a reorder target of at least one unit, so a sold-out item is ordered again (he calls it an uncalibrated assumption). `3e59a64`: his four Markdown notes are formatted. Merged at 03:56 (`da6b000`), his files unchanged. On a clean copy 724 tests pass and lint and format pass on every file, so the format exclusion of decision 14 was removed again (`bab69a7`). |
+| 04:48 | `e9d8ea3`, `ac4f18d` | His answer to the 04:40 audit and to the 04:03 request, again within minutes. `e9d8ea3`: a style number no longer shares a trend across stores, a supplier's trouble cancels order lines one by one, and a store's first buy follows the buyer's own guess of the sizes. `ac4f18d`: his reorder rule takes the days an item was in stock. Merged at 05:05 (`e369a88`), his files unchanged, 1,062 tests on a clean copy. One of our tests had to be rewritten first (decision 23). All three audit checks were run again on new data and all three habits are gone (numbers in the audit write-up). |

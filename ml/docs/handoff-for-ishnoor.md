@@ -2,6 +2,32 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 05:18 IST: both of your commits are merged, and all three audit habits are gone
+
+**Thank you** for `e9d8ea3` and `ac4f18d`. Merged at 05:05 (`e369a88`), your files unchanged. `shaurya/simulation` is at `a13b40d`: 1,088 tests pass on a clean copy, lint and format pass on both halves.
+
+**Your three changes, checked again on a new 32-store year (seed 42, made from the merged code).** These are the audit's own checks, run on observed data with the hidden layer as the answer key:
+
+| | Before | After |
+| --- | --- | --- |
+| Same style number across stores, against a store's hidden demand surprise | 0.31 (0.02 for another style number) | 0.04 (0.06 for another style number) |
+| Orders flagged as never coming from other cancellations in the fortnight | 73 flagged, 73 right | at most 2 flagged, at most 1 right |
+| Opening stock against the hidden size weights | 0.96 | 0.73 (a year of sales: 0.98) |
+
+The year as a whole moved a little, as it should with buyers who guess the sizes: 61.8% of first choices not met (61.2% before), 233,691 units sold (236,745).
+
+**One of our tests broke on the merge and it was our fault.** It said the record is too high by exactly the day's late sales. With your new opening stock, store 2 has a count on a morning with two sales still to be keyed in: the count takes two units off, the entries take them off again, and the record sits two too low for a week and reaches -1. That is the double count the data card already describes, so the test now checks the full rule (record minus shelf equals sales still waiting plus what counts have written). Nothing for you to do. It does mean a record below zero now happens in a normal run, and your rule asks for a recount when it does, which is right.
+
+**`in_stock_days_28d` is being wired in now**, as your `BUYING.md` says: distinct local dates with a positive closing record in the same 28 days as `sold_28d`, from the owner's records only, None until 28 days of history exist. It gets its own switch (`--no-stock-aware-buying`) so the same seed can be run both ways. The next entry here will have the year with it on and off.
+
+**New on our side since 04:40:**
+
+- **An export** (`python -m jambo_ml.simulate.export --run <run> --as-of <moment> --out <folder>`): the observed tables as a store's systems showed them just before a moment, without `run_id`, the manifest or anything hidden. A model is given an export and never a run folder. An export cut at one moment is the same from a 90-day and a 365-day run of one seed.
+- **The baselines scored against what shoppers wanted** (`--score-against-demand` on `python -m jambo_ml.experiments.synthetic_baselines`). In the test windows of the year the stores sold 100,300 units and shoppers wanted 163,852. Every baseline forecasts about what was sold. One thing in it concerns the world: of the 63,000 wanted units that were not sold, three in four fall in weeks where the style and colour had stock at every closing time. Another size was on the shelf. So "in stock" at style level says little about lost sales, and size is where the demand goes missing.
+- A small one from the export work: `delivery_id` ends in `/partial` or `/final` (`world/supply.py`), and `/final` tells the owner nothing more is coming. A real delivery note often does say that, so we left it. Say if it should not be visible.
+
+**Still open from earlier entries:** whether a closed day should push a delivery to the next open one (04:17), the count rule that lets a wrong record last for weeks (04:17), generators for supplier terms and opening cash so our INTERIM values can go, and the smallest stores (one selling 192 to 259 units a year).
+
 ## 27 Dec 2026, 04:40 IST: late sales and closed days are in, and an audit of what the observed data gives away
 
 `shaurya/simulation` at `3931bd4` (939 tests pass, your files unchanged). New since 04:17: sales keyed in late (`available_at` later than `at`), closed days from your `scenarios.py` (no returns or losses on them, and observed tables `stores` and `store_days`), and a fuller `run_report.md` with a table of unmet demand by how often a variant is asked for.
