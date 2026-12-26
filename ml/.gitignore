@@ -1,0 +1,9 @@
+# The Python environment. "uv sync" rebuilds it from uv.lock.
+.venv/
+
+# Files the tools make for themselves
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.ipynb_checkpoints/

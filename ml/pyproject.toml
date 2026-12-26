@@ -1,0 +1,45 @@
+[project]
+name = "jambo-ml"
+version = "0.1.0"
+description = "Demand forecasting for Jambo"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "lightgbm>=4.7.0",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "polars>=2.2.0",
+    "pyarrow>=27.0.0",
+    "scikit-learn>=1.10.0",
+    "statsforecast>=2.1.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.15,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E",   # style mistakes
+    "F",   # real errors, such as a name that does not exist or an unused import
+    "I",   # imports in a steady order
+    "UP",  # old ways of writing Python that have a newer form
+    "B",   # patterns that are often bugs
+    "ANN", # every function says what types it takes and gives back
+]
+
+[tool.pytest]
+testpaths = ["tests"]
+# A misspelled marker is an error, so a test cannot lose its "needs_data" by accident.
+strict_markers = true
+markers = [
+    "needs_data: needs a dataset in ml/data/ (skipped when it is missing, for example on CI)",
+]

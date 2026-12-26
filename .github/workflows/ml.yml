@@ -1,0 +1,54 @@
+name: ML
+
+# Runs only when the forecasting code, or this file, changes. The web app has
+# its own checks in ci.yml.
+on:
+  pull_request:
+    paths:
+      - "ml/**"
+      - ".github/workflows/ml.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ml/**"
+      - ".github/workflows/ml.yml"
+
+# The checks only need to read the code.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the run it replaces.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint and tests (Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Every command below runs inside ml/.
+    defaults:
+      run:
+        working-directory: ml
+    steps:
+      - uses: actions/checkout@v7
+
+      # Installs uv, which then gets the Python version named in
+      # ml/.python-version. This action has no "v10" shorthand, so the full
+      # version is written out. Downloaded packages are kept between runs
+      # until ml/uv.lock changes.
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.12.15"
+          working-directory: ml
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      # "--locked" fails if uv.lock does not match pyproject.toml.
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+
+      # There are no datasets here, so tests marked "needs_data" are skipped.
+      - run: uv run pytest
