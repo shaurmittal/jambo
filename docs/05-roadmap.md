@@ -38,6 +38,14 @@ The order follows one idea: get real data flowing as early as possible, capture 
 
 Decisions to make first: whether to use a unified-API vendor for the long tail of POS systems (it speeds up coverage, costs money and adds a dependency), and how each POS's app review process works, since approval can take weeks. Start those applications early.
 
+**Check before building a connector: may data from this POS train Jambo's models?** The store's permission is not enough on its own, because each POS company's developer terms also apply to data that comes through its API. Read on Dec 27, 2026, and to be confirmed by a lawyer:
+
+- **Shopify** (API License and Terms of Use, section 2.3.24, in force since Feb 27, 2026): data from the API, including anonymized, aggregated or derived data, may not be used to train a machine learning model without Shopify's written consent or, for one merchant's own data, that merchant's consent. Shopify's FAQ says the consent must be explicit and written. Whether consent from every merchant covers one model pooled across them is not answered, and a developer who asked Shopify got no reply on that point. Other sections limit use to serving that merchant (6.2.1) and require deleting a merchant's data within 30 days of uninstall (6.2.3).
+- **Square** (Developer Terms of Service, section 2(d)): data received from Square, "anonymized or not", may not be used to train or enhance any AI system, which the terms define to include machine learning. No consent route is given.
+- **Lightspeed and Clover:** their terms could not be read (the pages refused an automated request). Read them in a browser before relying on either.
+
+What follows from this: put explicit written consent to train, including a pooled model, in the pilot agreement; ask Shopify in writing about pooled training before the forecasting model depends on Shopify data; and treat a file the owner exports and hands over, and everything Jambo records itself (stock snapshots, missed demand, decisions), as the data whose use rests on the store's agreement alone.
+
 ## Phase 3. Shop floor app and missed demand
 
 **Goal:** staff log what customers asked for in one tap, and the owner sees demand that the POS never recorded. This is the heart of what makes Jambo different.
