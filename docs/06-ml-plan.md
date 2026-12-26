@@ -65,6 +65,26 @@ The only honest test of a forecasting model is a **backtest**: pretend it is som
 
 Nothing trained on public data ships to customers. Public data is for learning the craft and building the tooling, and each dataset gets a README with its source and license before it is used.
 
+#### What a search on Dec 26 and 27, 2026 found
+
+The search looked for data like Jambo's own: real shoe or apparel stores, with stock levels, under a licence that allows commercial use. Very little exists. "Opened" means the files were downloaded and queried. Everything else was read from its page only, so check it again when you download it.
+
+| Dataset | What it is | Licence | Use it for | Caution |
+| --- | --- | --- | --- | --- |
+| **Retail Transactions and Stocks Data** (Mendeley, DOI 10.17632/27x8mjm8k4.1). Opened. | Footwear and apparel. 40 stores of one business, 2,326 products, 125,751 daily sales rows and 284,755 stock rows (date ranges with the quantity on hand), Jun 1, 2025 to Apr 24, 2026. Returns, promo and markdown levels, cost. | CC BY 4.0 | Stockouts in footwear, markdowns, forecasting by style. The stock fell by one on the day of a sale in 97% of about 70,000 cases checked. | 11 months only. No size column. No time of day. A sample of the products. About half the product-store-days have no stock row. One unnamed uploader, no paper, so the source cannot be confirmed. |
+| **Retail Transactions and Stocks Data** (Zenodo, DOI 10.5281/zenodo.19784493), same uploader, different stores. Opened. | "Apparel & Footwear". 29 stores, 338 products, 491,857 rows (one per store, product and day, including days with no sale), Dec 31, 2023 to Apr 20, 2026. Discounts, last receipt date. | CC BY 4.0 | The only one here with two full years, so seasons can be compared year on year. | About 33,000 units in all, so it is thin. Its stock column does not follow sales (it matched in about 4% of cases checked), so do not use it to find stockouts without working out what it measures. Same unknown source. |
+| **VN2 Inventory Planning Challenge** (Zenodo, DOI 10.5281/zenodo.23265416) | Weekly sales with in-stock flags for 599 store-product pairs (297 products, 67 stores) of an anonymous retailer, Apr 2021 to Jun 2024. | CC BY 4.0 | Hidden demand at week level, on real data. | Product type not stated. Small. |
+| **FreshRetailNet-50K** (Hugging Face, `Dingdong-Inc/FreshRetailNet-50K`) | Chinese fresh grocery delivery. 898 stores, 863 products, 90 days, hourly sales with every out-of-stock hour marked, discounts, weather. | CC BY 4.0 | Recovering demand hidden by stockouts, hour by hour. | Not apparel. 90 days, so no seasons. Product names hidden, sales rescaled. |
+| **UCI Online Retail II** | A UK online gift retailer. 1,067,371 invoice lines with the time of day, Dec 2009 to Dec 2011. | CC BY 4.0 | Hour-of-day patterns and pipeline practice. | Online, partly wholesale, not a shop floor. No stock. |
+| **Iowa Liquor Sales** (data.iowa.gov) | Every order by every licensed store in Iowa since 2012, by product and day. | Listed as CC BY 4.0 on some catalog pages and CC0 on others | Testing one model across thousands of real stores. | Not opened. Orders by stores, not sales to shoppers. Not apparel. |
+| **US Census Monthly Retail Trade**, shoe stores (FRED series `MRTSSM4482USN`) | Monthly sales of all US shoe stores since 1992, not seasonally adjusted. | US government data | A check on the yearly shape of shoe sales. | One national number a month. Confirm the reuse terms on census.gov. |
+
+A Hugging Face bundle, `LemeBase/hackathon-retail-sets` (CC BY 4.0), repackages the two "Retail Transactions and Stocks" sets and VN2 with renamed columns, and adds one real shop's weekly history. Go to the originals first.
+
+Not for a model that ships, as far as their pages and other people's notes say: M5, Favorita, Rossmann and H&M (competition rules; H&M's mirrors say non-commercial and research only), VN1 (the host site's terms say personal, non-commercial use), dunnhumby (academic), Olist (CC BY-NC-SA), Visuelle 2.0 (research). Read each one's own terms before relying on this line.
+
+Skip: most Kaggle sets called "retail inventory" or "fashion retail sales". The ones checked were generated, often saying so only in the description.
+
 ### Store data (from Phase 2)
 
 What to collect from each pilot store, and why:
