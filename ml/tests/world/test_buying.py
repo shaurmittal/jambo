@@ -46,3 +46,36 @@ def test_existing_seller_first() -> None:
     ):
         with pytest.raises(ValueError):
             run(replace(A, visible=invalid))
+
+
+def test_empty_range_competes_after_sales_and_launches() -> None:
+    empty = replace(A, announced_launch=None)
+    seller = Line(replace(S, variant_id="s/c", sold_28d=1), A.terms)
+    p = run(empty, B, seller, cash=3200)
+    assert p == run(seller, empty, B, cash=3200)
+    assert [o.variant_id for o in p.orders] == ["s/c", "s/b"]
+    assert p.deferred == ("s/a",)
+    assert p.remaining_cents == 30
+    (order,) = run(empty).orders
+    assert order.units == 12
+    assert not run(replace(empty, visible=replace(S, on_order=1))).orders
+    assert not run(replace(empty, visible=replace(S, recorded=1))).orders
+    assert not run(replace(empty, visible=replace(S, budget_cents=1199))).orders
+
+
+def test_expired_sales_recover_without_repeating_unexplained_launch_losses() -> None:
+    launch = D - timedelta(days=90)
+    first = replace(
+        A, announced_launch=launch, launch_ordered=True, visible=replace(S, days_since_sale=90)
+    )
+    assert not run(first).orders
+    sold = replace(first, visible=replace(S, days_since_sale=45))
+    assert run(sold).orders[0].units == 12
+    assert run(replace(first, launch_ordered=False)).orders[0].units == 12
+
+
+def test_floor_respects_skips_and_can_be_disabled() -> None:
+    empty = replace(A, announced_launch=None)
+    for policy in (replace(P, keep_stocked=False), replace(P, skip_probability=1)):
+        result = plan(42, "s", D, [empty], policy, cash_cents=5000, due_cents=0, reserved_cents=0)
+        assert not result.orders

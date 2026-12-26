@@ -64,9 +64,15 @@ def decide(
     *,
     review_days: int = 7,
     skip_probability: float = 0.1,
+    keep_stocked: bool = True,
 ) -> Decision:
     """Single line. Caller reserves budget and increments on_order on acceptance."""
-    if type(review_days) is not int or review_days < 1 or not 0 <= skip_probability <= 1:
+    if (
+        type(keep_stocked) is not bool
+        or type(review_days) is not int
+        or review_days < 1
+        or not 0 <= skip_probability <= 1
+    ):
         raise ValueError("invalid policy")
     key = f"merchant-v1/{seed}/{s.variant_id}"
     review = (s.as_of.toordinal() + Random(key).randrange(review_days)) % review_days == 0
@@ -77,6 +83,9 @@ def decide(
     if s.recorded > 0 and s.days_since_sale >= 60:
         markdown = Random(key + "/markdown").choice((0, 1500, 2500, 4000))
     target = (s.sold_28d * (terms.lead_days + review_days) + 27) // 28
+    # Zero recorded sales may reflect an empty shelf throughout the window.
+    if keep_stocked:
+        target = max(1, target)
     gap = target - max(0, s.recorded) - s.on_order
     if gap <= 0 or s.recorded < 0 or markdown:
         return Decision(0, markdown, recount)
