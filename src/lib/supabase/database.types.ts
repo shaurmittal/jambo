@@ -23,7 +23,119 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "demand_forecast_hourly": {
+            "actions": {
+                  Row: {
+                    "created_at": string,"decision_id": string,"executed_at": string | null,"id": string,"kind": Database["public"]['Enums']["recommendation_kind"],"recommendation_id": string,"result": NonNullable<Json>,"status": Database["public"]['Enums']["action_status"],"store_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"decision_id": string,"executed_at"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["recommendation_kind"],"recommendation_id": string,"result"?: NonNullable<Json>,"status": Database["public"]['Enums']["action_status"],"store_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"decision_id"?: string,"executed_at"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["recommendation_kind"],"recommendation_id"?: string,"result"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["action_status"],"store_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "actions_decision_id_recommendation_id_fkey"
+      columns: ["decision_id","recommendation_id"]
+isOneToOne: false
+      referencedRelation: "recommendation_decisions"
+      referencedColumns: ["id","recommendation_id"]
+    },{
+      foreignKeyName: "actions_recommendation_id_store_id_fkey"
+      columns: ["recommendation_id","store_id"]
+isOneToOne: false
+      referencedRelation: "recommendations"
+      referencedColumns: ["id","store_id"]
+    },{
+      foreignKeyName: "actions_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"activity_events": {
+                  Row: {
+                    "actor_name": string,"created_at": string,"id": string,"kind": string,"occurred_at": string,"store_id": string,"summary": string | null,"verb": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_name": string,"created_at"?: string,"id"?: string,"kind": string,"occurred_at": string,"store_id": string,"summary"?: string | null,"verb": string
+                  }
+                  Update: {
+                    "actor_name"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"occurred_at"?: string,"store_id"?: string,"summary"?: string | null,"verb"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "activity_events_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"agenda_items": {
+                  Row: {
+                    "created_at": string,"detail": string | null,"due_on": string,"id": string,"kind": string,"store_id": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"detail"?: string | null,"due_on": string,"id"?: string,"kind": string,"store_id": string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"detail"?: string | null,"due_on"?: string,"id"?: string,"kind"?: string,"store_id"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "agenda_items_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"cash_outlook": {
+                  Row: {
+                    "as_of_date": string,"cash_after_bills_cents": number,"created_at": string,"daily_points": NonNullable<Json>,"horizon_days": number,"id": string,"store_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "as_of_date": string,"cash_after_bills_cents": number,"created_at"?: string,"daily_points"?: NonNullable<Json>,"horizon_days": number,"id"?: string,"store_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "as_of_date"?: string,"cash_after_bills_cents"?: number,"created_at"?: string,"daily_points"?: NonNullable<Json>,"horizon_days"?: number,"id"?: string,"store_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cash_outlook_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"daily_store_metrics": {
+                  Row: {
+                    "business_date": string,"cogs_cents": number,"created_at": string,"id": string,"labor_cost_cents": number | null,"missed_demand_cents": number,"missed_demand_requests": number,"sales_cents": number,"store_id": string,"transactions": number,"units": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "business_date": string,"cogs_cents": number,"created_at"?: string,"id"?: string,"labor_cost_cents"?: number | null,"missed_demand_cents": number,"missed_demand_requests": number,"sales_cents": number,"store_id": string,"transactions": number,"units": number,"updated_at"?: string
+                  }
+                  Update: {
+                    "business_date"?: string,"cogs_cents"?: number,"created_at"?: string,"id"?: string,"labor_cost_cents"?: number | null,"missed_demand_cents"?: number,"missed_demand_requests"?: number,"sales_cents"?: number,"store_id"?: string,"transactions"?: number,"units"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "daily_store_metrics_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"demand_forecast_hourly": {
                   Row: {
                     "baseline_transactions": number,"created_at": string,"expected_sales_cents": number,"expected_transactions": number,"hour_start": string,"id": string,"model_version": string | null,"source": Database["public"]['Enums']["forecast_source"],"store_id": string,"updated_at": string
                   }
@@ -163,6 +275,52 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"recommendation_decisions": {
+                  Row: {
+                    "created_at": string,"decided_at": string,"decision": Database["public"]['Enums']["decision_kind"],"final_payload": Json | null,"id": string,"original_payload": NonNullable<Json>,"recommendation_id": string,"skip_note": string | null,"skip_reason": Database["public"]['Enums']["skip_reason"] | null,"store_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"decided_at"?: string,"decision": Database["public"]['Enums']["decision_kind"],"final_payload"?: Json | null,"id"?: string,"original_payload": NonNullable<Json>,"recommendation_id": string,"skip_note"?: string | null,"skip_reason"?: Database["public"]['Enums']["skip_reason"] | null,"store_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"decided_at"?: string,"decision"?: Database["public"]['Enums']["decision_kind"],"final_payload"?: Json | null,"id"?: string,"original_payload"?: NonNullable<Json>,"recommendation_id"?: string,"skip_note"?: string | null,"skip_reason"?: Database["public"]['Enums']["skip_reason"] | null,"store_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "recommendation_decisions_recommendation_id_store_id_fkey"
+      columns: ["recommendation_id","store_id"]
+isOneToOne: false
+      referencedRelation: "recommendations"
+      referencedColumns: ["id","store_id"]
+    },{
+      foreignKeyName: "recommendation_decisions_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"recommendations": {
+                  Row: {
+                    "category": Database["public"]['Enums']["recommendation_category"],"confidence": Database["public"]['Enums']["recommendation_confidence"],"created_at": string,"dedupe_key": string,"evidence": NonNullable<Json>,"expires_at": string | null,"for_date": string,"generated_by": Database["public"]['Enums']["recommendation_generator"],"generator_version": string | null,"id": string,"impact_cents": number,"kind": Database["public"]['Enums']["recommendation_kind"],"metrics": NonNullable<Json>,"payload": NonNullable<Json>,"reasons_against": NonNullable<Json>,"reasons_for": NonNullable<Json>,"status": Database["public"]['Enums']["recommendation_status"],"store_id": string,"summary": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category": Database["public"]['Enums']["recommendation_category"],"confidence": Database["public"]['Enums']["recommendation_confidence"],"created_at"?: string,"dedupe_key": string,"evidence": NonNullable<Json>,"expires_at"?: string | null,"for_date": string,"generated_by": Database["public"]['Enums']["recommendation_generator"],"generator_version"?: string | null,"id"?: string,"impact_cents": number,"kind": Database["public"]['Enums']["recommendation_kind"],"metrics": NonNullable<Json>,"payload": NonNullable<Json>,"reasons_against": NonNullable<Json>,"reasons_for": NonNullable<Json>,"status"?: Database["public"]['Enums']["recommendation_status"],"store_id": string,"summary": string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "category"?: Database["public"]['Enums']["recommendation_category"],"confidence"?: Database["public"]['Enums']["recommendation_confidence"],"created_at"?: string,"dedupe_key"?: string,"evidence"?: NonNullable<Json>,"expires_at"?: string | null,"for_date"?: string,"generated_by"?: Database["public"]['Enums']["recommendation_generator"],"generator_version"?: string | null,"id"?: string,"impact_cents"?: number,"kind"?: Database["public"]['Enums']["recommendation_kind"],"metrics"?: NonNullable<Json>,"payload"?: NonNullable<Json>,"reasons_against"?: NonNullable<Json>,"reasons_for"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["recommendation_status"],"store_id"?: string,"summary"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "recommendations_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"schedule_weeks": {
                   Row: {
                     "created_at": string,"id": string,"published_at": string,"published_by": string | null,"removed_since_published": number,"store_id": string,"updated_at": string,"week_start_date": string
@@ -185,14 +343,14 @@ isOneToOne: false
                   ]
                 },"shifts": {
                   Row: {
-                    "break_minutes": number,"created_at": string,"employee_id": string | null,"ends_at": string,"id": string,"note": string | null,"published_at": string | null,"source": Database["public"]['Enums']["shift_source"],"starts_at": string,"status": Database["public"]['Enums']["shift_status"],"store_id": string,"updated_at": string
+                    "break_minutes": number,"created_at": string,"employee_id": string | null,"ends_at": string,"id": string,"note": string | null,"published_at": string | null,"recommendation_id": string | null,"source": Database["public"]['Enums']["shift_source"],"starts_at": string,"status": Database["public"]['Enums']["shift_status"],"store_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "break_minutes"?: number,"created_at"?: string,"employee_id"?: string | null,"ends_at": string,"id"?: string,"note"?: string | null,"published_at"?: string | null,"source"?: Database["public"]['Enums']["shift_source"],"starts_at": string,"status"?: Database["public"]['Enums']["shift_status"],"store_id": string,"updated_at"?: string
+                    "break_minutes"?: number,"created_at"?: string,"employee_id"?: string | null,"ends_at": string,"id"?: string,"note"?: string | null,"published_at"?: string | null,"recommendation_id"?: string | null,"source"?: Database["public"]['Enums']["shift_source"],"starts_at": string,"status"?: Database["public"]['Enums']["shift_status"],"store_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "break_minutes"?: number,"created_at"?: string,"employee_id"?: string | null,"ends_at"?: string,"id"?: string,"note"?: string | null,"published_at"?: string | null,"source"?: Database["public"]['Enums']["shift_source"],"starts_at"?: string,"status"?: Database["public"]['Enums']["shift_status"],"store_id"?: string,"updated_at"?: string
+                    "break_minutes"?: number,"created_at"?: string,"employee_id"?: string | null,"ends_at"?: string,"id"?: string,"note"?: string | null,"published_at"?: string | null,"recommendation_id"?: string | null,"source"?: Database["public"]['Enums']["shift_source"],"starts_at"?: string,"status"?: Database["public"]['Enums']["shift_status"],"store_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -200,6 +358,12 @@ isOneToOne: false
       columns: ["employee_id","store_id"]
 isOneToOne: false
       referencedRelation: "employees"
+      referencedColumns: ["id","store_id"]
+    },{
+      foreignKeyName: "shifts_recommendation_fkey"
+      columns: ["recommendation_id","store_id"]
+isOneToOne: false
+      referencedRelation: "recommendations"
       referencedColumns: ["id","store_id"]
     },{
       foreignKeyName: "shifts_store_id_fkey"
@@ -275,13 +439,52 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"weather_daily": {
+                  Row: {
+                    "condition": Database["public"]['Enums']["weather_condition"],"created_at": string,"fetched_at": string,"forecast_date": string,"id": string,"store_id": string,"temp_high_f": number,"temp_low_f": number,"temp_now_f": number | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "condition": Database["public"]['Enums']["weather_condition"],"created_at"?: string,"fetched_at"?: string,"forecast_date": string,"id"?: string,"store_id": string,"temp_high_f": number,"temp_low_f": number,"temp_now_f"?: number | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "condition"?: Database["public"]['Enums']["weather_condition"],"created_at"?: string,"fetched_at"?: string,"forecast_date"?: string,"id"?: string,"store_id"?: string,"temp_high_f"?: number,"temp_low_f"?: number,"temp_now_f"?: number | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "weather_daily_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
-            "has_store_role":
+            "approve_recommendation":
+{ Args: { "edited_payload"?: Json,"outcome": Database["public"]['Enums']["action_status"],"target_recommendation": string }; Returns: {
+              "created_at": string,
+"decision_id": string,
+"executed_at": string | null,
+"id": string,
+"kind": Database["public"]['Enums']["recommendation_kind"],
+"recommendation_id": string,
+"result": NonNullable<Json>,
+"status": Database["public"]['Enums']["action_status"],
+"store_id": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "actions"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"has_store_role":
 { Args: { "allowed_roles": (Database["public"]['Enums']["store_role"])[],"target_store": string }; Returns: boolean
                            },
 "is_store_member":
@@ -306,10 +509,80 @@ isOneToOne: false
       } },
 "save_employee":
 { Args: { "new_availability": Json,"new_color": Database["public"]['Enums']["employee_color"],"new_full_name": string,"new_hourly_rate_cents": number,"new_max_weekly_hours": number,"new_role_title": string,"target_employee"?: string,"target_store": string }; Returns: string
-                           }
+                           },
+"save_staffing_suggestions":
+{ Args: { "filled_suggestions": (string)[],"new_suggestions": Json,"target_store": string }; Returns: {
+              "category": Database["public"]['Enums']["recommendation_category"],
+"confidence": Database["public"]['Enums']["recommendation_confidence"],
+"created_at": string,
+"dedupe_key": string,
+"evidence": NonNullable<Json>,
+"expires_at": string | null,
+"for_date": string,
+"generated_by": Database["public"]['Enums']["recommendation_generator"],
+"generator_version": string | null,
+"id": string,
+"impact_cents": number,
+"kind": Database["public"]['Enums']["recommendation_kind"],
+"metrics": NonNullable<Json>,
+"payload": NonNullable<Json>,
+"reasons_against": NonNullable<Json>,
+"reasons_for": NonNullable<Json>,
+"status": Database["public"]['Enums']["recommendation_status"],
+"store_id": string,
+"summary": string,
+"title": string,
+"updated_at": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "recommendations"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"skip_recommendation":
+{ Args: { "note"?: string,"reason"?: Database["public"]['Enums']["skip_reason"],"target_recommendation": string }; Returns: {
+              "created_at": string,
+"decided_at": string,
+"decision": Database["public"]['Enums']["decision_kind"],
+"final_payload": Json | null,
+"id": string,
+"original_payload": NonNullable<Json>,
+"recommendation_id": string,
+"skip_note": string | null,
+"skip_reason": Database["public"]['Enums']["skip_reason"] | null,
+"store_id": string,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "recommendation_decisions"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"undo_recommendation":
+{ Args: { "target_recommendation": string }; Returns: {
+              "created_at": string,
+"decided_at": string,
+"decision": Database["public"]['Enums']["decision_kind"],
+"final_payload": Json | null,
+"id": string,
+"original_payload": NonNullable<Json>,
+"recommendation_id": string,
+"skip_note": string | null,
+"skip_reason": Database["public"]['Enums']["skip_reason"] | null,
+"store_id": string,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "recommendation_decisions"
+        isOneToOne: true
+        isSetofReturn: false
+      } }
           }
           Enums: {
-            "employee_color": "brand"|"mustard"|"lilac"|"success","forecast_source": "seed"|"rules"|"model","shift_source": "manual"|"jambo"|"copied","shift_status": "draft"|"published","store_role": "owner"|"manager"|"staff"
+            "action_status": "pending"|"done"|"failed"|"needs_connection"|"undone","decision_kind": "approved"|"edited"|"skipped"|"undone","employee_color": "brand"|"mustard"|"lilac"|"success","forecast_source": "seed"|"rules"|"model","recommendation_category": "inventory"|"pricing"|"staffing","recommendation_confidence": "early"|"medium"|"high","recommendation_generator": "seed"|"rules"|"model","recommendation_kind": "reorder"|"markdown"|"add_shift","recommendation_status": "pending"|"approved"|"edited"|"skipped"|"expired","shift_source": "manual"|"jambo"|"copied","shift_status": "draft"|"published","skip_reason": "not_now"|"disagree_with_numbers"|"already_handled"|"other","store_role": "owner"|"manager"|"staff","weather_condition": "sunny"|"mostly_sunny"|"partly_cloudy"|"cloudy"|"fog"|"rain"|"snow"|"thunderstorm"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -429,7 +702,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "employee_color": ["brand", "mustard", "lilac", "success"],"forecast_source": ["seed", "rules", "model"],"shift_source": ["manual", "jambo", "copied"],"shift_status": ["draft", "published"],"store_role": ["owner", "manager", "staff"]
+            "action_status": ["pending", "done", "failed", "needs_connection", "undone"],"decision_kind": ["approved", "edited", "skipped", "undone"],"employee_color": ["brand", "mustard", "lilac", "success"],"forecast_source": ["seed", "rules", "model"],"recommendation_category": ["inventory", "pricing", "staffing"],"recommendation_confidence": ["early", "medium", "high"],"recommendation_generator": ["seed", "rules", "model"],"recommendation_kind": ["reorder", "markdown", "add_shift"],"recommendation_status": ["pending", "approved", "edited", "skipped", "expired"],"shift_source": ["manual", "jambo", "copied"],"shift_status": ["draft", "published"],"skip_reason": ["not_now", "disagree_with_numbers", "already_handled", "other"],"store_role": ["owner", "manager", "staff"],"weather_condition": ["sunny", "mostly_sunny", "partly_cloudy", "cloudy", "fog", "rain", "snow", "thunderstorm"]
           }
         }
 } as const

@@ -822,7 +822,12 @@ test("what Maya reads is exactly what the demo builders say", async () => {
     comparable(built.timeOff, "starts_on"),
   );
   expect(comparable(seen.shifts, "starts_at", "employee_id")).toEqual(
-    comparable(built.shifts, "starts_at", "employee_id"),
+    comparable(
+      // A seeded shift was typed in by a person, not suggested by Jambo.
+      built.shifts.map((row) => ({ ...row, recommendation_id: null })),
+      "starts_at",
+      "employee_id",
+    ),
   );
   expect(comparable(seen.schedule_weeks, "week_start_date")).toEqual(
     comparable(
