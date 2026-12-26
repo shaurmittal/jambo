@@ -14,6 +14,7 @@ import {
 // "The demo store" in docs/04-phase-1.md, not worked out by the code under test.
 const MONDAY = "2026-12-21";
 const WEDNESDAY = "2026-12-23";
+const FRIDAY = "2026-12-25";
 const SATURDAY = "2026-12-26";
 const SUNDAY = "2026-12-27";
 // The clocks change on the Sunday of these two weeks.
@@ -22,6 +23,7 @@ const CLOCKS_BACK = "2027-11-03";
 const SEED_DAYS = [
   MONDAY,
   WEDNESDAY,
+  FRIDAY,
   SATURDAY,
   SUNDAY,
   CLOCKS_FORWARD,
@@ -105,23 +107,39 @@ describe("demoWeeks", () => {
     forecastTo: "2027-01-11",
   };
 
-  test.each([MONDAY, WEDNESDAY, SATURDAY])(
+  test.each([MONDAY, WEDNESDAY, FRIDAY])(
     "seeding on %s uses the calendar's current week",
     (seedDay) => {
       expect(demoWeeks(seedDay, 1)).toEqual(weekOfDecember21);
     },
   );
 
-  test("seeding on a Sunday uses the week that starts the next day", () => {
-    expect(demoWeeks(SUNDAY, 1)).toEqual({
-      storySaturday: "2027-01-02",
-      lastWeekStart: "2026-12-21",
-      thisWeekStart: "2026-12-28",
-      emptyWeekStart: "2027-01-04",
-      forecastFrom: "2026-11-02",
-      forecastTo: "2027-01-18",
-    });
-  });
+  // On the Saturday itself the shortage begins at noon, and Jambo does not
+  // suggest a shift for a time that has begun. So the story moves on a day
+  // early, and is always at least a day ahead.
+  test.each([SATURDAY, SUNDAY])(
+    "seeding on %s uses the week that starts the next Monday",
+    (seedDay) => {
+      expect(demoWeeks(seedDay, 1)).toEqual({
+        storySaturday: "2027-01-02",
+        lastWeekStart: "2026-12-21",
+        thisWeekStart: "2026-12-28",
+        emptyWeekStart: "2027-01-04",
+        forecastFrom: "2026-11-02",
+        forecastTo: "2027-01-18",
+      });
+    },
+  );
+
+  test.each(SEED_DAYS)(
+    "the story Saturday is after the seed day when seeding on %s",
+    (seedDay) => {
+      const { storySaturday } = demoWeeks(seedDay, 1);
+      expect(weekdayOf(storySaturday)).toBe(6);
+      expect(storySaturday > seedDay).toBe(true);
+      expect(storySaturday <= addDays(seedDay, 7)).toBe(true);
+    },
+  );
 
   test("the weeks where the clocks change", () => {
     expect(demoWeeks(CLOCKS_FORWARD, 1)).toEqual({
@@ -143,7 +161,7 @@ describe("demoWeeks", () => {
   });
 
   test("weeks that start on Sunday", () => {
-    for (const seedDay of [MONDAY, WEDNESDAY, SATURDAY]) {
+    for (const seedDay of [MONDAY, WEDNESDAY, FRIDAY]) {
       expect(demoWeeks(seedDay, 0)).toEqual({
         storySaturday: "2026-12-26",
         lastWeekStart: "2026-12-13",
@@ -154,14 +172,16 @@ describe("demoWeeks", () => {
       });
     }
     // Here the Sunday is already the first day of the story week.
-    expect(demoWeeks(SUNDAY, 0)).toEqual({
-      storySaturday: "2027-01-02",
-      lastWeekStart: "2026-12-20",
-      thisWeekStart: "2026-12-27",
-      emptyWeekStart: "2027-01-03",
-      forecastFrom: "2026-11-01",
-      forecastTo: "2027-01-17",
-    });
+    for (const seedDay of [SATURDAY, SUNDAY]) {
+      expect(demoWeeks(seedDay, 0)).toEqual({
+        storySaturday: "2027-01-02",
+        lastWeekStart: "2026-12-20",
+        thisWeekStart: "2026-12-27",
+        emptyWeekStart: "2027-01-03",
+        forecastFrom: "2026-11-01",
+        forecastTo: "2027-01-17",
+      });
+    }
   });
 });
 
@@ -712,50 +732,54 @@ describe("running it again", () => {
     expect(buildLakeshore(WEDNESDAY)).toEqual(buildLakeshore(WEDNESDAY));
   });
 
-  test("every day from Monday to Saturday gives the same rows", () => {
+  test("every day from Monday to Friday gives the same rows", () => {
     expect(buildNorthside(MONDAY)).toEqual(buildNorthside(WEDNESDAY));
-    expect(buildNorthside(SATURDAY)).toEqual(buildNorthside(WEDNESDAY));
+    expect(buildNorthside(FRIDAY)).toEqual(buildNorthside(WEDNESDAY));
   });
 
-  test("Sunday moves everything one week later than Saturday", () => {
+  test("Saturday and Sunday give the same rows as each other", () => {
+    expect(buildNorthside(SUNDAY)).toEqual(buildNorthside(SATURDAY));
+  });
+
+  test("Saturday moves everything one week later than Friday", () => {
     const WEEK_MS = 7 * 24 * 60 * 60_000;
     // No clock change between these weeks' shifts, so a week is 7 x 24 hours.
     const later = (instant: string) =>
       new Date(Date.parse(instant) + WEEK_MS).toISOString();
+    const friday = buildNorthside(FRIDAY);
     const saturday = buildNorthside(SATURDAY);
-    const sunday = buildNorthside(SUNDAY);
 
-    expect(sunday.shifts).toEqual(
-      saturday.shifts.map((row) => ({
+    expect(saturday.shifts).toEqual(
+      friday.shifts.map((row) => ({
         ...row,
         starts_at: later(row.starts_at),
         ends_at: later(row.ends_at),
         published_at: later(row.published_at),
       })),
     );
-    expect(sunday.scheduleWeeks).toEqual(
-      saturday.scheduleWeeks.map((row) => ({
+    expect(saturday.scheduleWeeks).toEqual(
+      friday.scheduleWeeks.map((row) => ({
         ...row,
         week_start_date: addDays(row.week_start_date, 7),
         published_at: later(row.published_at),
       })),
     );
-    expect(sunday.timeOff).toEqual(
-      saturday.timeOff.map((row) => ({
+    expect(saturday.timeOff).toEqual(
+      friday.timeOff.map((row) => ({
         ...row,
         starts_on: addDays(row.starts_on, 7),
         ends_on: addDays(row.ends_on, 7),
       })),
     );
     // The forecast reaches back over a clock change, so compare store time.
-    expect(readForecast(sunday, "America/New_York")).toEqual(
-      readForecast(saturday, "America/New_York").map((row) => ({
+    expect(readForecast(saturday, "America/New_York")).toEqual(
+      readForecast(friday, "America/New_York").map((row) => ({
         ...row,
         day: addDays(row.day, 7),
       })),
     );
-    expect(sunday.employees).toEqual(saturday.employees);
-    expect(sunday.pay).toEqual(saturday.pay);
-    expect(sunday.availability).toEqual(saturday.availability);
+    expect(saturday.employees).toEqual(friday.employees);
+    expect(saturday.pay).toEqual(friday.pay);
+    expect(saturday.availability).toEqual(friday.availability);
   });
 });

@@ -211,8 +211,9 @@ const OPEN_HOURS_A_WEEK = 67;
 describe.each([
   ["a Monday", "2026-12-21"],
   ["a Wednesday", "2026-12-23"],
+  ["a Friday", "2026-12-25"],
+  // "This week" is the one that starts the next Monday.
   ["a Saturday", "2026-12-26"],
-  // "This week" is the one that starts the next day.
   ["a Sunday", "2026-12-27"],
   // The clocks change on the Sunday of "this week".
   ["the week the clocks go forward", "2027-03-10"],

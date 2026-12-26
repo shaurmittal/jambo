@@ -14,7 +14,7 @@ import {
   type DemoSchedule,
   type DemoStoreFacts,
 } from "../../demo/schedule.ts";
-import { addDays } from "../../time/calendar-day.ts";
+import { addDays, weekdayOf } from "../../time/calendar-day.ts";
 import { zonedTimeToUtc } from "../../time/zoned.ts";
 import type { PlannedShift, WeekPosting } from "../schedule-types.ts";
 import type { WeekViewInput } from "../schedule-view.ts";
@@ -36,9 +36,22 @@ const northside: DemoStoreFacts = {
 
 export type DemoWeekName = "last" | "this" | "empty";
 
-/** The first day of one of the demo's three weeks. */
-export function demoWeekStart(seedDay: string, week: DemoWeekName): string {
-  const weeks = demoWeeks(seedDay, northside.weekStartsOn);
+const SATURDAY = 6;
+
+/**
+ * The day the demo was seeded, for a test that looks at it on `today`.
+ *
+ * Usually the same day. But many tests look at the week on its busy Saturday,
+ * and a seed run on a Saturday builds the week after (see `demoWeeks`). For
+ * them the demo was seeded the day before, on the Friday.
+ */
+function seedDayFor(today: string): string {
+  return weekdayOf(today) === SATURDAY ? addDays(today, -1) : today;
+}
+
+/** The first day of one of the demo's three weeks, as seen on `today`. */
+export function demoWeekStart(today: string, week: DemoWeekName): string {
+  const weeks = demoWeeks(seedDayFor(today), northside.weekStartsOn);
   return {
     last: weeks.lastWeekStart,
     this: weeks.thisWeekStart,
@@ -73,16 +86,19 @@ const toPosting = (
   };
 };
 
-/** What the owner's Schedule page would load for one of the demo weeks. */
+/**
+ * What the owner's Schedule page would load for one of the demo weeks, on
+ * `today`.
+ */
 export function demoWeekInput(
-  seedDay: string,
+  today: string,
   week: DemoWeekName = "this",
 ): WeekViewInput {
-  const weekStart = demoWeekStart(seedDay, week);
-  const built = buildDemoSchedule("northside", seedDay, northside);
+  const weekStart = demoWeekStart(today, week);
+  const built = buildDemoSchedule("northside", seedDayFor(today), northside);
   return {
     weekStart,
-    today: seedDay,
+    today,
     settings: {
       timeZone: TIME_ZONE,
       weekStartsOn: northside.weekStartsOn,

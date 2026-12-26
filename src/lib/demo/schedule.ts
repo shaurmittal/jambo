@@ -39,15 +39,16 @@ function firstOnOrAfter(day: string, weekday: number): string {
  * The weeks the demo data is built around, for the day the seed runs.
  *
  * Everything hangs off the "story Saturday", the busy Saturday that is one
- * person short. It is the first Saturday on or after the seed day, so it is
- * never in the past. "This week" is the week that contains it. When weeks start
- * on Monday and the seed runs on a Sunday, that is the week starting the next
- * day.
+ * person short. It is the first Saturday after the seed day, so it is always
+ * at least a day ahead: Jambo does not suggest a shift for a time that has
+ * already begun, and on the Saturday itself the shortage starts at noon. "This
+ * week" is the week that contains it. When weeks start on Monday and the seed
+ * runs on a Saturday or a Sunday, that is the week starting the next Monday.
  *
  * `forecastTo` is the first day without a forecast.
  */
 export function demoWeeks(seedDay: string, weekStartsOn: number) {
-  const storySaturday = firstOnOrAfter(seedDay, SAT);
+  const storySaturday = firstOnOrAfter(addDays(seedDay, 1), SAT);
   const thisWeekStart = startOfWeek(storySaturday, weekStartsOn);
   return {
     storySaturday,
