@@ -6,7 +6,7 @@ This is how Jambo builds its own forecasting models. It is written for someone n
 
 - The founders want Jambo's moat to be its own AI, and the part that can truly be a moat is the **demand forecasting model**, because it is trained on data nobody else has: what customers wanted, including what they could not buy.
 - "Training a model" means showing a program many past examples (this item, this store, this week, these conditions, and what demand turned out to be) until it learns patterns it can apply to new cases. The program is ordinary and free. **The data and the know-how are the valuable part.**
-- You cannot make this data up. A model trained on invented sales learns the inventor's guesses, not how shoppers behave. So the plan is: practice on public retail data now, switch to pilot-store data as soon as it exists, and pool data across stores as Jambo grows.
+- Data made up carelessly is worthless. A model trained on a few invented stores learns the inventor's guesses, not how shoppers behave. The first plan was therefore: practice on public retail data, then switch to pilot-store data. On Dec 27, 2026 the founders added a second route and made it the main one: train on a wide, randomized simulation and test on real data (see "Training on simulated data" below).
 - Every model must beat simple baselines on a fair test before it goes anywhere near an owner. Retail forecasting is full of clever models that lose to "same as this week last year".
 
 ## What Jambo needs to predict
@@ -107,6 +107,25 @@ Synthetic data is still useful in three narrow places, and only there:
 1. **Testing code:** small fake datasets to check that the pipeline runs.
 2. **The stockout simulator** (below): hiding real sales on purpose to test whether Jambo can recover them.
 3. **Language tasks:** example sentences for parsing spoken stock intake, where a language model is a fair source of varied phrasing.
+
+### Training on simulated data (decided by the founders on Dec 27, 2026)
+
+This changes the section above. The founders decided to train Jambo's models on simulated data and use them on real stores without retraining. The approach is called sim-to-real transfer, and published forecasting models (ForecastPFN, TempoPFN) were trained this way.
+
+Why: there are no pilot stores yet, public data that fits is small, and some POS companies' developer terms restrict training a model on data that comes through their API (see the note in `docs/05-roadmap.md`, Phase 2). A model whose training never touched a store's data avoids that.
+
+How it differs from the warning above:
+
+- **A program makes the data, not a language model writing rows.** The simulator creates demand first, then stock, sales and money, so it also knows the true demand.
+- **Thousands of different businesses, with the rules themselves drawn at random** (how seasonal, how price-sensitive, which hours are busy). This is called domain randomization. The aim is that a real store looks like one more variation. A simulator with a few businesses and fixed rules teaches a model those rules, which is the failure the warning describes.
+- **The model learns how to read a store's history, and the store's own history supplies the facts.** At prediction time the model is given the store's recent sales and stock and works from them. It is not retrained on them.
+
+What does not change:
+
+- **Real data is still the judge.** A model trained on simulation reaches an owner only after it beats the baselines on real data it never saw, by the rules in "How a model earns its place". The real test sets are the public ones in the table above, and pilot stores' data where the store and its POS terms allow that use.
+- **Not every task needs a trained model.** Deadstock, slow movers, broken size runs and real margin are arithmetic. They stay pure functions, and the simulator is their test bench.
+- **Where a number depends on something the simulator assumed** and the store's own history cannot show (for example how a store that has never marked anything down responds to a markdown), say so to the owner.
+- Files that hold simulated data keep `synthetic` in their name, and every result in the leaderboard says what the model was trained on.
 
 ## The build order
 
