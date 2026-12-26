@@ -70,6 +70,18 @@ What Milestone 3 added (reasons are in `docs/DECISIONS.md`):
 - **`pnpm db:seed` resets the two demo stores' schedules** (it deletes and rewrites their rows). Do not run it while `pnpm test:db` is running.
 - **No `date-fns` yet.** `src/lib/time/` is built on `Intl`.
 
+What Milestone 4 added (reasons are in `docs/DECISIONS.md`):
+
+- **"Who is signed in and which store" comes from `src/lib/auth/current-store.ts`.** A page's query calls `requireViewer()`. A Server Action calls `getViewer()`, which answers `null` instead of redirecting.
+- **Every schedule Server Action goes through `asScheduler` in `src/features/schedule/actions/as-scheduler.ts`:** who is asking, owner or manager only, zod, the work, a plain-word answer, then `refresh()`. Copy that for new actions. Each action writes with one database call: a single statement, or a Postgres function called with `rpc` when several tables change together.
+- **The Schedule page works everything out with `buildWeekView(input)` in `src/lib/domain/schedule-view.ts`**, in the browser, from the rows the query sends. Changes are shown at once with React's `useOptimistic` (`use-shift-editor.ts`), and every total follows because it comes from that one function. Do not add anything up in a component.
+- **Pay is left out by role, before any number is worked out.** `queries.ts` does not ask for `employee_pay` or the team's time off unless `canManageSchedule(role)`, and `buildWeekView` answers `null` for every cost when it is given no rates. The printed week never shows cost to anyone.
+- **Display formatting lives in `src/lib/time/format.ts` and `src/lib/money/format.ts`**, with the time zone or currency passed in. Typed money becomes cents in `src/lib/money/parse.ts`.
+- **An edit to a posted shift sets `status` to draft and keeps `published_at`.** A database trigger counts a deleted shift only when `published_at` is set. A shift never moves to another week.
+- **`save_employee` does not write `is_active`.** Switching a person off or on is its own update (`setEmployeeActive`).
+- **Still not installed: `date-fns` and Recharts.** Drag and drop is `@dnd-kit/core` (the classic package). Forms are `react-hook-form` with zod.
+- **CI runs the database tests and the browser tests** in a second job that starts Supabase in Docker on the runner (`.github/workflows/ci.yml`).
+
 ## Commands
 
 Keep this list correct when you add or rename scripts.
@@ -81,7 +93,7 @@ pnpm typecheck      # next typegen, then tsc --noEmit
 pnpm test           # vitest (unit tests)
 pnpm test:watch     # vitest, re-running on save
 pnpm test:db        # vitest against local Supabase: the RLS tests in tests/db/ (database must be running and seeded)
-pnpm test:e2e       # playwright (starts the dev server itself; needs local Supabase running; re-seeds the demo data first)
+pnpm test:e2e       # playwright (starts the dev server itself; needs local Supabase running; re-seeds the demo data before and after)
 pnpm format         # prettier --write (pnpm format:check only checks)
 pnpm build          # production build
 pnpm db:start       # supabase start (local Postgres and Auth in Docker)
@@ -102,7 +114,9 @@ src/app/               routes: (marketing), (auth), (app)/today, (app)/schedule,
 src/features/          one folder per feature: today, schedule, recommendations, shell
 src/components/ui/     shadcn/ui primitives, restyled (see them all at /dev/components while pnpm dev runs)
 src/lib/domain/        pure business logic with unit tests (labor cost, coverage, shift rules)
-src/lib/time/          store-time-zone helpers: every conversion between store time and UTC
+src/lib/time/          store-time-zone helpers: every conversion between store time and UTC, and how days and times are shown
+src/lib/money/         showing money, and reading money a person typed
+src/lib/auth/          who is signed in and which store (for pages and Server Actions)
 src/lib/demo/          the demo accounts and the pure builders of the demo schedule rows
 src/lib/supabase/      client.ts, server.ts, proxy.ts, database.types.ts
 supabase/              migrations/, config.jsonc

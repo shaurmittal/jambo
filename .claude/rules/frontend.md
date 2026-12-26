@@ -24,4 +24,10 @@ paths:
 - Every Server Action starts with `supabase.auth.getClaims()` and returns a typed error when nobody is signed in. The proxy does not stop forms.
 - A component that reads cookies, the database or the clock sits inside `<Suspense>`, with a placeholder the same size as what replaces it. Never `await` in `src/app/(app)/layout.tsx`.
 - In browser tests, never sign out with the shared saved session (`tests/e2e/.auth/owner.json`): every other test uses it. A test that signs in or out makes its own session with `signInAsDemoOwner(page)` from `tests/e2e/helpers.ts`, starting from an empty storage state. Take screenshots only after the page has loaded fully: Playwright hides the text cursor with an inline style, which React reports as a hydration error if it lands first.
+- A link styled as a button needs `className={cn(buttonVariants({ variant }))}`. Without `cn` around it, the secondary button loses its border.
+- A button that is switched off for a reason uses `ExplainedButton` (`aria-disabled` plus a popover on hover, focus and tap), not the `disabled` attribute: a disabled button cannot be focused, so a keyboard or touch user would never learn why. In Playwright it needs `click({ force: true })`.
+- New Select, Textarea, Field, FormError, SwatchPicker, Notice and InfoPopover primitives exist in `src/components/ui/`. Look there before making another.
+- Give dnd-kit's `DndContext` a stable `id` from React's `useId`, or its screen-reader ids differ between server and browser and React reports a hydration error.
+- The Schedule page renders a print-only table (`print-week.tsx`) that is hidden on screen. jsdom ignores CSS, so a component test of the board sees its text twice: query inside the grid, or expect two matches.
+- A Server Action's answer can get lost on the way back. Let the browser choose the id of a new row (as shifts and time off do), so a second press cannot save it twice, and never show "saved" before the answer.
 - `shadcn add` can change `package.json`. Use `pnpm dlx shadcn@latest add <name> --view` to read the file first, and copy in only the parts we use.
