@@ -13,11 +13,9 @@ from jambo_ml.simulate.world.promotions import Campaign, prices
 day = date(2026, 1, 1)
 store = business(42, 0)
 rows = catalog(42, store, day)
-offer = Campaign(store.store_id, day, day, day + timedelta(days=3),
-                 2500, rows[0].style_id)
+offer = Campaign(store.store_id, day, day, day + timedelta(days=3), 2500, rows[0].style_id)
 published = prices(store.store_id, day, rows, [offer], accepted={})
-menu = prepare(42, store, day, rows, preferences(42, store),
-               discounts=published.discounts)
+menu = prepare(42, store, day, rows, preferences(42, store), discounts=published.discounts)
 request = menu.choose("arrival-37")
 assert published.discounts[rows[0].variant_id] == 2500
 ```

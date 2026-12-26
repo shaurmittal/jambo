@@ -15,10 +15,12 @@ class Buyer:
     skip_probability: float
     launch_packs: int
     cash_buffer_bps: int
+    keep_stocked: bool = True
 
     def __post_init__(self) -> None:
         if (
-            type(self.review_days) is not int
+            type(self.keep_stocked) is not bool
+            or type(self.review_days) is not int
             or self.review_days < 1
             or type(self.launch_packs) is not int
             or self.launch_packs < 0
@@ -108,19 +110,25 @@ def plan(
             continue
         if launch is not None and day < launch:
             continue
+        # For a launch, the runtime counts from launch until the first sale.
+        # A vanished initial shipment alone is not evidence of sell-through.
+        established = launch is None or s.days_since_sale < (day - launch).days
         proposal = decide(
             seed,
             s,
             t,
             review_days=policy.review_days,
             skip_probability=policy.skip_probability,
+            keep_stocked=policy.keep_stocked and established,
         )
         if proposal.recount:
             counts.append(vid)
         if proposal.markdown_bps:
             discounts.append((vid, proposal.markdown_bps))
         if proposal.order_units:
-            candidates.append((0, -s.sold_28d, vid, proposal.order_units, t))
+            # Protect sellers and first buys before speculative shelf refills.
+            priority = 0 if s.sold_28d else 2
+            candidates.append((priority, -s.sold_28d, vid, proposal.order_units, t))
     caps = {line.visible.variant_id: line.visible.budget_cents for line in lines}
     orders = []
     deferred = []
