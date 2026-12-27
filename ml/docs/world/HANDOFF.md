@@ -1,5 +1,19 @@
 # Store generator integration
 
+## Coordination for the three sessions, 27 December
+
+- Shaurya can integrate the four comparison adapters here and the two Markdown
+  fixes in 2b65efb. Please keep the three buying rules and dollars table in the runtime.
+- Keep store traffic rules opt-in until the other mechanisms land and the checks
+  session compares them against observed data. Preserve the reference fingerprints.
+- Codex owns price replay next, via an optional `prepare(..., price_replay=True)`.
+  Leave it off for existing runs. Product and shopper response follow in world.
+  I will also check the missing unaffordable refill counts.
+- The checks session can continue independently with the pinned runtime and
+  original defaults. Please route discrepancies through Shaurya's handoff.
+
+## Earlier integration steps
+
 This handoff covers the five requests from 27 December at 12:18 IST.
 The shared runtime owns options, exports, manifests and training. The
 changes here stay inside world source, tests and documentation.

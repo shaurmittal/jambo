@@ -13,7 +13,6 @@ from collections.abc import Iterator, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, replace
 from datetime import date, timedelta
-from functools import partial
 from importlib.util import find_spec
 from typing import TYPE_CHECKING
 from unittest.mock import patch
@@ -25,6 +24,7 @@ from jambo_ml.simulate.world.choice import Offers, prepare
 from jambo_ml.simulate.world.lifecycle import market
 from jambo_ml.simulate.world.shopper import Preferences
 from jambo_ml.simulate.world.suppliers import (
+    SupplierTerms,
     opening_cash_cents,
     opening_pack_limit,
     supplier_terms,
@@ -87,14 +87,29 @@ def simulate(case: Case) -> "RunResult":
     seed, index = case.seed, case.index
     store = business(seed, index)
     styles = None if settings.traffic_range else 24
-    draw = partial(catalog, informed_opening=settings.informed)
+
+    # Accept the runtime defaults, but the experiment owns all four controls.
+    # partial() would let the runtime silently override our trial.
+    def draw(
+        seed: int,
+        store: Store,
+        start: date,
+        styles: int | None,
+        *,
+        informed_opening: bool | None = None,
+    ) -> tuple[Variant, ...]:
+        return catalog(seed, store, start, styles, informed_opening=settings.informed)
+
     rows = draw(seed, store, FIRST, styles)
     limit = None
     if settings.split_packs:
         cash = opening_cash_cents(rows)
         limit = opening_pack_limit(rows, FIRST, cash_cents=cash)
 
-    def owner(seed: int, store_id: str) -> Buyer:
+    def terms(seed: int, supplier_id: str, *, pack_limit: int | None = None) -> SupplierTerms:
+        return supplier_terms(seed, supplier_id, pack_limit=limit)
+
+    def owner(seed: int, store_id: str, *, allowance_floor: bool = False) -> Buyer:
         return replace(
             buyer(seed, store_id), allowance_floor=settings.floor, flexible_launch=settings.flexible
         )
@@ -106,6 +121,7 @@ def simulate(case: Case) -> "RunResult":
         rows: Sequence[Variant],
         policy: Preferences,
         *,
+        trends: bool | None = None,
         discounts: Mapping[str, int] | None = None,
     ) -> Offers:
         state = market(
@@ -117,9 +133,7 @@ def simulate(case: Case) -> "RunResult":
     with (
         patch.object(assembly, "catalog", draw),
         patch.object(assembly_back_office, "buyer", owner),
-        patch.object(
-            assembly_back_office, "supplier_terms", partial(supplier_terms, pack_limit=limit)
-        ),
+        patch.object(assembly_back_office, "supplier_terms", terms),
         patch.object(assembly, "prepare", offers),
     ):
         options = assembly.WorldOptions(styles=styles)
