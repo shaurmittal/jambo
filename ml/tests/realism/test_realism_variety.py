@@ -112,6 +112,11 @@ def test_a_repeated_catalog_is_found(tmp_path: Path) -> None:
     assert same_catalogs(run) == 0
 
 
+def test_a_catalog_repeated_in_another_run_is_found(tmp_path: Path) -> None:
+    one, other = write_run(tmp_path / "one"), write_run(tmp_path / "other")
+    assert (same_catalogs(one), same_catalogs(other), same_catalogs(one, other)) == (0, 0, 1)
+
+
 def test_the_season_size_is_what_the_store_drew() -> None:
     sizes = [season_size(42, business(seed=42, index=n)) for n in range(40)]
     flat = [size for size in sizes if size < 1e-9]

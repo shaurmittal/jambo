@@ -419,3 +419,80 @@ def test_rules_have_to_be_the_ones_drawn_for_the_store() -> None:
     recorded_but_off = ruled(0, 0)
     recorded_but_off["source"]["options"]["store_operation_rules"] = False
     assert not own_rules(recorded_but_off)
+
+
+def test_many_small_runs_need_fifty_different_seeds() -> None:
+    runs = [manifest(seed) for seed in range(100, 150)]
+    assert not_comparable(runs, together=True) == []
+    assert not_comparable(runs)  # judged one by one, it is the four development seeds
+    assert len(not_comparable(runs[1:], together=True)) == 1
+    assert not_comparable([*runs, runs[0]], together=True) == ["a seed is in the set twice"]
+    assert not_comparable([*runs[1:], manifest(100, code="other")], together=True)
+
+
+def test_stores_of_two_runs_with_one_name_stay_apart(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every run has a store-0. Nothing of one run may be counted for the other."""
+    stores = {
+        "a": [manifest_store(index) | {"days": 365} for index in range(400)],
+        "b": [manifest_store(index) | {"days": 365} for index in range(400, 1000)],
+    }
+    for made in stores.values():
+        for place, store in enumerate(made):
+            store["store_id"] = f"store-{place}"
+
+    def traits(run: Path) -> pl.DataFrame:
+        first = 0 if run.name == "a" else 400
+        rows = range(first, first + len(stores[run.name]))
+        table = pl.DataFrame({"store_id": [f"store-{n - first}" for n in rows]})
+        # Every store has its own places, so that no two are close on all traits.
+        values = {
+            trait: [(n * (2 * k + 3) * 7 + k) % 1009 for n in rows]
+            for k, trait in enumerate(gate.TRAITS)
+        }
+        drawn = drawn_stores([manifest_store(n) for n in rows])
+        table = table.with_columns(**{k: pl.Series(v) for k, v in values.items()})
+        return table.with_columns(units=pl.Series([int(d.requests * 100) for d in drawn])).sort(
+            "store_id"
+        )
+
+    def missed(run: Path) -> pl.DataFrame:
+        worst = 0.9 if run.name == "b" else 0.1
+        names = [store["store_id"] for store in stores[run.name]]
+        return pl.DataFrame({"store_id": names, "missed": [worst] + [0.1] * (len(names) - 1)})
+
+    monkeypatch.setattr(gate, "same_run", lambda *_: None)
+    monkeypatch.setattr(gate, "store_traits", traits)
+    monkeypatch.setattr(
+        gate, "carried_styles", lambda _, made: [s["source"]["resolved"]["styles"] for s in made]
+    )
+    monkeypatch.setattr(gate, "same_catalogs", lambda *runs: len(runs) - 2)
+    monkeypatch.setattr(gate, "troubles", lambda run: missed(run).with_columns(short=pl.lit(0.0)))
+    runs = [(Path(name), {"scenario": {"stores": made}}) for name, made in stores.items()]
+    judged = gate.judge_together(runs)
+    assert judged["6"].passed is False
+    assert "1 missing over half" in judged["6"].found
+    assert "of 1000 stores" in judged["2"].found
+    assert judged["3"].passed is not None  # the sales were joined to the right stores
+    assert judged["5"].found.startswith("0 repeated catalogs")
+    # One of the two alone is too small.
+    with pytest.raises(ValueError, match="1,000 stores"):
+        gate.judge_together(runs[:1])
+
+
+def test_the_command_judges_runs_together(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folders = []
+    for seed in range(100, 150):
+        folder = tmp_path / str(seed)
+        folder.mkdir()
+        (folder / "manifest.json").write_text(json.dumps(manifest(seed)))
+        folders.append(str(folder))
+    asked = []
+
+    def judged(runs: list) -> dict[str, Verdict]:
+        asked.append(len(runs))
+        return dict.fromkeys(gate.ROWS, Verdict(True, "fine"))
+
+    monkeypatch.setattr(gate, "judge_together", judged)
+    gate.main(["--together", "--runs", *folders, "--out", str(tmp_path / "out")])
+    assert asked == [50]
+    assert "50 runs together" in (tmp_path / "out" / "gate.md").read_text()
