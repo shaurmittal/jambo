@@ -1,9 +1,11 @@
 """The variety gate: are the stores of a generated run different enough to train on?
 
     uv run python -m jambo_ml.simulate.realism.gate --runs <run folder> ... --out <new folder>
+    uv run python -m jambo_ml.simulate.realism.gate --together --runs ... --out <new folder>
 
 It judges every run on every row, writes gate.md and ends with an error unless every row passes
-on every run, and the runs are the four development seeds made in the same way. A row that the
+on every run, and the runs are the four development seeds made in the same way. With --together
+it judges many small runs of different seeds as one set of stores. A row that the
 run's records cannot answer is "not judged", which is no pass. The thresholds are the builders'
 own assumptions and come from no real store. docs/realism/GATE.md says why each row is the way
 it is.
@@ -43,6 +45,8 @@ from jambo_ml.simulate.world.traffic import traffic_rules
 SMALLEST_RUN: Final = 1000
 SHORTEST_RUN: Final = 364
 SEEDS: Final = (42, 7, 11, 23)
+# A run has four suppliers and one weather for each of four regions, whatever its size.
+FEWEST_SEEDS: Final = 50
 
 MOST_ON_ONE_COUNT: Final = 0.10
 MOST_LIMITED: Final = 0.05
@@ -80,6 +84,9 @@ KNOWN_OPTIONS: Final = frozenset(
         "partial_refills sold_is_established flat_weekends_27"
     ).split()
 )
+# Options that are being built. The builder may merge them, and a run that uses one is not judged
+# until this lane has read its code and moved the name to the list above.
+ANNOUNCED_OPTIONS: Final = frozenset(("collections", "range_drops"))
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",
@@ -313,11 +320,16 @@ def none_broken(stores: pl.DataFrame, expected: int) -> Verdict:
     return Verdict(poor == 0 and missing == 0, found)
 
 
-def not_comparable(manifests: list[dict]) -> list[str]:
-    """What keeps these runs from being one test of the generator on all four seeds."""
+def not_comparable(manifests: list[dict], together: bool = False) -> list[str]:
+    """What keeps these runs from being one test of the generator."""
     problems = []
     seeds = sorted(manifest["seed"] for manifest in manifests)
-    if seeds != sorted(SEEDS):
+    if together:
+        if len(set(seeds)) < len(seeds):
+            problems.append("a seed is in the set twice")
+        if len(set(seeds)) < FEWEST_SEEDS:
+            problems.append(f"{len(set(seeds))} seeds, and the gate asks for {FEWEST_SEEDS}")
+    elif seeds != sorted(SEEDS):
         problems.append(f"the seeds are {seeds}, and the gate asks for {sorted(SEEDS)} once each")
     versions = {manifest.get("code_revision") for manifest in manifests}
     if len(versions) > 1:
@@ -394,33 +406,64 @@ def own_rules(store: dict) -> bool:
 
 def judge(run_dir: Path, manifest: dict) -> dict[str, Verdict]:
     """Every row for one run."""
-    stores = manifest["scenario"]["stores"]
+    return judge_together([(run_dir, manifest)])
+
+
+def judge_together(runs: Sequence[tuple[Path, dict]]) -> dict[str, Verdict]:
+    """Every row for the stores of all these runs, taken as one set."""
+    stores = [store for _, manifest in runs for store in manifest["scenario"]["stores"]]
     if len(stores) < SMALLEST_RUN or min(store["days"] for store in stores) < SHORTEST_RUN:
-        raise ValueError(f"{run_dir}: the gate needs 1,000 stores and a year")
-    same_run(run_dir, manifest)
+        raise ValueError(f"{runs[0][0]}: the gate needs 1,000 stores and a year")
+    for run_dir, manifest in runs:
+        same_run(run_dir, manifest)
     resolved = [store["source"]["resolved"] for store in stores]
     forms = Verdict(None, "some stores have other rules than the world's code draws for them")
     if all(own_rules(store) for store in stores):
         forms = forms_found(resolved)
-    styles = carried_styles(run_dir, stores)
+    styles = [n for run, made in runs for n in carried_styles(run, made["scenario"]["stores"])]
     drawn = drawn_stores(stores)
-    # The tables sort stores by name, and the manifest has them by number.
-    names = pl.DataFrame({"store_id": [store["store_id"] for store in stores]})
-    traits = names.join(store_traits(run_dir), on="store_id", how="left", maintain_order="left")
+    # The tables sort stores by name, and the manifest has them by number. Every run has a
+    # store-0, so the place of the run goes in front of the name.
+    names = pl.DataFrame(
+        {
+            "store_id": [
+                f"{place}/{store['store_id']}"
+                for place, (_, manifest) in enumerate(runs)
+                for store in manifest["scenario"]["stores"]
+            ]
+        }
+    )
+    traits = names.join(
+        _of_all(runs, store_traits), on="store_id", how="left", maintain_order="left"
+    )
     requests = None if drawn is None else [store.requests for store in drawn]
     if requests is not None and not follow_sales(
         requests, traits["units"].fill_null(0).cast(pl.Float64).to_list()
     ):
         requests = None
+    repeated = same_catalogs(*(run_dir for run_dir, _ in runs))
     return {
         "1": one_count(pl.Series(styles)),
         "2": few_limited(None if drawn is None else [store.limits for store in drawn]),
         "3": range_not_size(styles, requests, 3),
         "3b": range_not_size(styles, requests, SIZE_BANDS),
         "4": forms,
-        "5": no_copies(traits.select("store_id", *TRAITS), same_catalogs(run_dir), len(stores)),
-        "6": none_broken(troubles(run_dir), len(stores)),
+        "5": no_copies(traits.select("store_id", *TRAITS), repeated, len(stores)),
+        "6": none_broken(_of_all(runs, troubles), len(stores)),
     }
+
+
+def _of_all(
+    runs: Sequence[tuple[Path, dict]], table: Callable[[Path], pl.DataFrame]
+) -> pl.DataFrame:
+    """One table of all runs, with the place of the run in front of every store's name."""
+    return pl.concat(
+        [
+            table(run_dir).with_columns(store_id=pl.format(f"{place}/{{}}", "store_id"))
+            for place, (run_dir, _) in enumerate(runs)
+        ],
+        how="vertical_relaxed",
+    )
 
 
 def markdown(verdicts: dict[str, dict[str, Verdict]], problems: list[str]) -> str:
@@ -440,18 +483,22 @@ def main(arguments: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=Path, nargs="+", required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument(
+        "--together", action="store_true", help="judge the runs as one set of stores"
+    )
     chosen = parser.parse_args(arguments)
     # Before the work and not after it: an earlier verdict is never overwritten.
     chosen.out.mkdir(parents=True)
     manifests = [
         json.loads((run / "manifest.json").read_text(encoding="utf-8")) for run in chosen.runs
     ]
-    verdicts = {
+    runs = list(zip(chosen.runs, manifests, strict=True))
+    if chosen.together:
+        verdicts = {f"{len(runs)} runs together": judge_together(runs)}
+    else:
         # Two folders can have one name, so the whole path tells the runs apart.
-        f"seed {manifest['seed']}, {run}": judge(run, manifest)
-        for run, manifest in zip(chosen.runs, manifests, strict=True)
-    }
-    problems = not_comparable(manifests)
+        verdicts = {f"seed {made['seed']}, {run}": judge(run, made) for run, made in runs}
+    problems = not_comparable(manifests, chosen.together)
     text = markdown(verdicts, problems)
     (chosen.out / "gate.md").write_text(text, encoding="utf-8")
     print(text)

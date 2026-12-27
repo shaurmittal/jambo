@@ -175,3 +175,13 @@ A separate agent recomputed the numbers of seeds 42 and 7 with its own code, and
 - **Fourth reading:** a manifest of another run with the same stores still passed, and so did rules exchanged between stores. Both are closed, each with a test, and the verdict is again the same. The same reader tried again: both are closed. One hole was left, a manifest that lists no tables, and it is closed too, with a test.
 
 **Three limits that remain.** The gate cannot see a manifest whose other options were changed by hand, such as the buying rule. A store that wanted to order on only a few evenings can count as short of money by bad luck (the fewest today is 101 evenings). And a rule that is either "none" or a number from a range would not count as a form in row 4. No rule is like that today.
+
+## Many small runs judged together
+
+```
+uv run python -m jambo_ml.simulate.realism.gate --together --runs <folder> <folder> ... --out <new folder>
+```
+
+Built on 28 Dec 2026 for a set such as 50 seeds of 80 stores ([`SUPPLIERS.md`](SUPPLIERS.md)). All stores count as one set, and the rows and thresholds are the same. It is no full gate with fewer than 50 different seeds, with one seed twice, or with other code or settings in one of the runs. The 50 is our own assumption: about 200 suppliers.
+
+**Not tried on a real set yet.** The normal way, one verdict for each of the four development seeds, has not changed.

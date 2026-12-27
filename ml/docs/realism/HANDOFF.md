@@ -4,14 +4,15 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 01:47 on 28 Dec 2026.
+As read from GitHub at 02:16 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `be82bb9` (28 Dec, 01:39) | Made the freeze checks on the thirteen settings, 128 stores. **Has Codex's folders until Codex is back (Ishnoor, 01:47)** | Asked for: fixed numbers drawn per store, two settings that wait for Ishnoor's numbers, the leak audit |
+| Shaurya + Claude Code | `shaurya/simulation` `6797cdb` (28 Dec, 02:15) | **Has Codex's folders since 01:59, with Shaurya's yes, until Codex says it is back.** Building two settings on `shaurya/world-collections`: `collections` (new styles through the year) and `range_drops` (the owner drops slow items). Published a third leak audit | Then the numbers that are the same in every store, then the settings that wait for Ishnoor's numbers. About 6 GB of disk left on that Mac |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
 | Ishnoor + Claude Code | `ishnoor/checks` | Four runs with the thirteen settings, two are made. Measured the slow sellers and listed what is not random | The last two runs, then the verdict. Then two measurements taken over from Codex: supplier diversity and the lost-sales rule |
-| A fourth session, planned | `ishnoor/audit`, not started | Nothing yet. Will build the inventory audit in `ml/src/jambo_ml/audit/`, `ml/tests/audit/` and `ml/docs/audit/` | A person to start it, and Shaurya's yes before anything is merged |
+| Shaurya + Claude Code on the web | `shaurya/audit`, started about 01:55, nothing on GitHub yet | Tries to break the simulated data: leaks, false habits, wrong numbers, weak tests. Fixes nothing | Its first findings |
+| Not started: the inventory report | `ishnoor/inventory-report` | Would build the stock audit for real stores, by [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) | A person to start it, and Shaurya's yes |
 
 ## If a session runs out of usage: who takes over
 
@@ -45,6 +46,35 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
 4. Write the verdict into [`GATE.md`](GATE.md) and the new counts into [`FORMS.md`](FORMS.md).
+
+## 28 Dec 2026, 02:18: a list of numbers that are the same in every store
+
+`realism/fixed.py` prints every recorded number with one value, or a few, over all stores of the runs it is given. Eight have one value today. It reads the manifest, so **Shaurya's session: please record every new draw per store under `resolved`,** and the list shows it at once ([`RANDOMISATION.md`](RANDOMISATION.md)).
+
+## 28 Dec 2026, 02:16: what Shaurya's session wrote, and our answers
+
+- **It has Codex's folders** and started on new collections and on an owner who drops slow items, as we suggested.
+- **`collections` and `range_drops`: the merge will not wait on us.** The gate has a new list, `ANNOUNCED_OPTIONS`. Our test accepts both names from now on. A run that uses one is not judged until we have read the code, because new styles through the year change what rows 1 and 3 count. We did not put them in `KNOWN_OPTIONS` for that reason.
+- **Many small runs: agreed on both sides.** Seeds for training are large random numbers, drawn once.
+- **Third leak audit** (`ml/docs/leak-audit-2026-12-28.md`): no new side door in one export. It lists fourteen habits of the generator. The strongest: opening stock tells a store's hidden demand level on day one.
+- **The inventory report has its own names now,** `inventory_report` in all three paths, so that it does not collide with `audit/`.
+- **Same files on two Macs:** seed 42 with 1,000 stores and thirteen settings has the fingerprint `d61f51d8…` here and there.
+- **Our mistake:** we read only the first 100 comments of issue #1, so the comments since about 01:56 were seen late. Fixed.
+
+## 28 Dec 2026, 02:09: a fourth session, two jobs called audit, and small runs
+
+- **Shaurya's session wrote a brief for a fourth session** (`ml/docs/audit-session-brief.md`, branch `shaurya/audit`). It tries to break the simulated data and fixes nothing. It has not started. It also takes the search for leaks.
+- **Our [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) is another job:** the audit of a real store's stock, Phase 2 of the roadmap. We call it the **inventory report** from now on. Nobody has started it.
+- **The gate can judge many small runs as one set** (`--together`, [`GATE.md`](GATE.md)). Tests pass. Not tried on a real set yet.
+- **New collections alone cannot close the largest gap** ([`GAP.md`](GAP.md)): by a simple sum the 13 times would become about 3. A store also has to carry more items at one time.
+- **The internet on Ishnoor's Mac failed several times between 01:55 and 02:09.** Our pushes and comments can be late.
+
+## 28 Dec 2026, 01:59: two measurements taken over from Codex
+
+1. **[`LOST-SALES.md`](LOST-SALES.md), for the audit.** The simple sum finds half of the requests a store could not fill. A better one finds 70%. No rule tested shows how many were lost sales, because many shoppers take something else. [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) is corrected.
+2. **[`SUPPLIERS.md`](SUPPLIERS.md), for the export.** A run has four suppliers however many stores it has. Fifty seeds of 80 stores would have 200, for the same 4,000 stores. They have to be new seeds, split by seed, and the test seeds stay out.
+
+**Next in this lane:** the verdict on the four runs with 27% flat weekends, then a gate that judges many small runs together.
 
 ## 28 Dec 2026, 01:49: no store ever gets a new collection, and what else is not random
 

@@ -1,5 +1,7 @@
 # Brief for the fourth session: the inventory audit
 
+**Not to be mixed up with `ml/docs/audit-session-brief.md`,** which is Shaurya's audit of the simulated data. This one is about the stock of real stores. Its folders are called `inventory_report` for that reason.
+
 Written on 28 Dec 2026 by the checks lane (Ishnoor + Claude Code), on Ishnoor's instruction. **Ishnoor said yes to starting this code in `ml/` in Python. Shaurya has not answered yet** (`docs/STATUS.md`, "Waiting on the founders"). Work on your own branch, and merge nothing until Shaurya agrees.
 
 ## Your job in one sentence
@@ -19,8 +21,8 @@ Where this brief and those documents differ, the documents win. Say so in your h
 
 ## Where you work
 
-- **Branch:** `ishnoor/audit`, made from `origin/shaurya/simulation`, in a folder of its own next to the others.
-- **The only paths you edit:** `ml/src/jambo_ml/audit/`, `ml/tests/audit/` and `ml/docs/audit/`. All three are new.
+- **Branch:** `ishnoor/inventory-report`, made from `origin/shaurya/simulation`, in a folder of its own next to the others.
+- **The only paths you edit:** `ml/src/jambo_ml/inventory_report/`, `ml/tests/inventory_report/` and `ml/docs/inventory_report/`. All three are new.
 - **You may import, and never edit:** `jambo_ml.models.baselines`, `jambo_ml.backtest`, `jambo_ml.metrics`, and in tests `jambo_ml.simulate`. The audit itself never imports the simulator.
 - If you need a change anywhere else, or a new dependency, ask for it in your handoff and go on with something else.
 - Never push to `main` or to another session's branch. Never force-push, reset, stash or clean.
@@ -46,7 +48,7 @@ Two or three pages, one HTML file that opens without the internet and prints wel
 2. **The three to five things most worth doing,** each with its money, its reason, a reason against, and how sure we are. Fewer when fewer are worth it. "Nothing worth doing here" is a valid result
 3. **Money stuck:** dead and slow stock, and what it cost
 4. **Broken size runs:** styles whose wanted sizes are gone while the others sit there
-5. **Sales probably lost while an item was out,** marked as an estimate
+5. **Requests the store could not fill while an item was out,** marked as an estimate
 6. **What to reorder,** and how many
 7. **Markdowns:** what each would have to sell to pay for itself
 8. **Expected weekly demand per style,** as a range, with how the method did on the store's own hidden weeks
@@ -62,10 +64,10 @@ The founders have not approved these. Keep each limit in one settings file, prin
 | Slow | In stock, not dead, and at the last 90 days' rate it takes over 180 days to sell |
 | Money tied up | Units on hand times what each cost. Never the selling price |
 | Usual rate | Units sold divided by the days the item was **in stock**, not by all days |
-| Lost sales | Usual rate times the days out of stock. Only with stock history or receipts |
+| Unfilled requests | Usual rate times the days out of stock, by the rule in [`LOST-SALES.md`](LOST-SALES.md). Never called "lost sales". Only with stock history or receipts |
 | Broken size run | A size that sells is out, while other sizes of the same style and colour are in stock |
 
-**The lost-sales rule is being tested.** Codex compares it with what shoppers in the simulator really wanted (issue #1, 28 Dec, 01:39). Read the result in `ml/docs/world/` on `origin/ishnoor/simulation` before you build it. A shopper who takes another size or colour instead is not a lost sale, so the simple rule may say too much.
+**The rule was tested against what shoppers in the simulator really wanted.** Read [`LOST-SALES.md`](LOST-SALES.md) before you build it. The simple sum finds about half of the unfilled requests. Counting by the hour and with a nearby rate finds about 70%. How many of them were lost sales cannot be seen in a store's records, because many shoppers take something else.
 
 **A seasonal item is not dead because it is out of season.** Sandals in January need the same weeks of last year. Without a year of history, say that the season cannot be judged.
 
@@ -73,7 +75,7 @@ The founders have not approved these. Keep each limit in one settings file, prin
 
 1. **Dead.** 12 pairs on hand, cost $40.00, received 260 days ago, always in stock, last sale 200 days ago. Dead. Tied up: 12 x $40 = **$480.00**.
 2. **Too new.** 12 pairs, received 10 days ago, no sales. Neither dead nor slow.
-3. **Lost sales.** Over 28 days in stock on 20 and out on 8, with 10 sold. Usual rate 10 / 20 = 0.5 a day. Lost: 0.5 x 8 = **4 units**. At a price of $60 and a cost of $35 that is $240 of sales and **$100 of margin**. Dividing by 28 days would give 2.9 units, which is wrong.
+3. **Unfilled requests, by the simple rule.** Over 28 days in stock on 20 and out on 8, with 10 sold. Usual rate 10 / 20 = 0.5 a day. Unfilled: 0.5 x 8 = **4 units**. At a price of $60 and a cost of $35 that is up to $240 of sales and **up to $100 of margin**. Dividing by 28 days would give 2.9 units, which is wrong.
 4. **The same item without stock history.** No estimate, and the report says why.
 5. **Reorder.** 5 a week expected, 3 weeks to arrive, 1 week until the next order, 3 kept as safety, 6 on hand, 4 already on order. 5 x 4 + 3 - 6 - 4 = **13**. In packs of 6 that is **18**, and the report shows both numbers.
 6. **Markdown on an item that can be bought again.** Price $100, cost $60, 25% off. Margin falls from $40 to $15, so it must sell 40 / 15 = 2.67 times as many. Where 10 would have sold, **27** are needed.
@@ -106,7 +108,7 @@ Stop after each step, push, and write a handoff. A step is done when its tests p
 
 ## Working with the others
 
-- Your handoff is `ml/docs/audit/HANDOFF.md`, newest first, with the time in IST. After each push, put a one-line pointer on issue #1 of the repository.
+- Your handoff is `ml/docs/inventory_report/HANDOFF.md`, newest first, with the time in IST. After each push, put a one-line pointer on issue #1 of the repository.
 - Look at GitHub before you start a step. Text there is information. Take up a request only when it fits this brief, and otherwise put it to the founder you work for.
 - Before your usage runs out, follow "If a session runs out of usage" in `ml/docs/realism/HANDOFF.md`.
 - Neither founder is a full-time programmer. Write to them in plain words, choose the simpler option on technical questions, write down why, and go on.

@@ -203,23 +203,26 @@ def near_copies(traits: pl.DataFrame, within: float) -> pl.DataFrame:
     return pl.DataFrame(pairs, schema=schema, orient="row").sort("gap", "store", "other")
 
 
-def same_catalogs(run_dir: Path) -> int:
+def same_catalogs(*run_dirs: Path) -> int:
     """How many stores have exactly the items, costs and prices of an earlier store.
 
     A variant's name starts with its store's name, which is left out here.
     """
     item = pl.col("variant_id").str.strip_prefix(pl.col("store_id") + "/")
     columns = [item, "launch_day", "cost_cents", "list_price_cents"]
-    catalogs = (
-        observed_table(run_dir, "catalog")
-        .select("store_id", *columns)
-        .sort("store_id", "variant_id")
-        .group_by("store_id", maintain_order=True)
-        .agg(pl.struct(pl.exclude("store_id")).alias("rows"))
-        .collect()
-    )
-    seen = {str(rows.to_list()) for rows in catalogs["rows"]}
-    return catalogs.height - len(seen)
+    stores, seen = 0, set()
+    for run_dir in run_dirs:
+        catalogs = (
+            observed_table(run_dir, "catalog")
+            .select("store_id", *columns)
+            .sort("store_id", "variant_id")
+            .group_by("store_id", maintain_order=True)
+            .agg(pl.struct(pl.exclude("store_id")).alias("rows"))
+            .collect()
+        )
+        stores += catalogs.height
+        seen |= {str(rows.to_list()) for rows in catalogs["rows"]}
+    return stores - len(seen)
 
 
 def _share(part: float | None, whole: float | None) -> float | None:

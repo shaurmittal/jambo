@@ -53,4 +53,12 @@ Visits, how many visitors ask for something, the range per store, sizes and retu
 
 **What this cannot show:** whether more randomness makes a model better on a real store. Only a trained model on real data can show that. Too much of it has a price as well: stores that nobody would recognise.
 
-This lane judges the result: a new row in the gate that fails when an important number is the same in all stores.
+## How we follow it
+
+```
+uv run python -m jambo_ml.simulate.realism.fixed --runs <run folder> ...
+```
+
+It lists every number that a run records and that has one value, or only a few, over all stores. In the first three runs with 27% flat weekends, eight recorded numbers have one value. **It reads the manifest only.** Most numbers of the table above are in the code and not in the manifest, so it cannot see them yet. When one of them is drawn per store, please record the draw under `resolved`. Then this list shows it, and the gate can get a row for it.
+
+The third leak audit (`ml/docs/leak-audit-2026-12-28.md`) lists fourteen habits, found by attacking an export. Five are not in our lists above: the opening stock tells a store's demand level on day one, a supplier's credits always take the same number of days, a delivery in parts always has exactly two, trouble moves a supplier's whole fortnight by one number of days, and prices do not end in .99.
