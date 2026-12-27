@@ -78,6 +78,12 @@ class WorldOptions:
     # In about two of three stores days differ by more than the luck of who walks in: every day
     # is a bit busier or quieter, or now and then nobody comes at all.
     traffic_counts: bool = True
+    # Fewer stores whose weekends are like their weekdays: the world gives 8.75% of stores a
+    # weekend factor of exactly 1, where it gives a third. With store_traffic_rules, which take
+    # the weekly pattern away from a fifth, that is 27% of stores where it was 47%. The 27% is
+    # Ishnoor's judgement of Dec 28, 2026, and comes from no real store. Without
+    # store_traffic_rules only the 8.75% are flat.
+    flat_weekends_27: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -167,7 +173,13 @@ LOW_FLOOR_REQUESTS = (4, 6)
 
 def _profile(seed: int, index: int, options: WorldOptions) -> Store:
     floor = {"floor_requests": LOW_FLOOR_REQUESTS} if options.low_traffic_floor else {}
-    return business(seed, index, traffic_floor=options.traffic_floor, **floor)
+    return business(
+        seed,
+        index,
+        traffic_floor=options.traffic_floor,
+        flat_weekends_27=options.flat_weekends_27,
+        **floor,
+    )
 
 
 def _range_settings(
