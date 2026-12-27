@@ -107,6 +107,11 @@ class WorldOptions:
     # Suppliers split their packs for a small shop, so it never has to buy more of one size at a
     # time than suits its opening stock and its cash. Off, packs are 1, 6 or 12 for everyone.
     split_packs: bool = True
+    # INTERIM: no store opens with less money than two units of every size in its catalog cost:
+    # one for the shelf and one on the way. The world's opening cash is a share of the opening
+    # stock, and a very small shop opens with so little stock that it could never afford to fill
+    # its range. Off, the world's rule alone.
+    cash_for_range: bool = False
     # The owner may buy all sizes of a style and colour in the supplier's mixed-size cartons
     # (ml/docs/world/SUPPLIERS.md), when that costs no more than the orders for two or more of
     # the sizes that they replace. Off, every order is for one size.
@@ -138,6 +143,10 @@ class WorldOptions:
                 f"{self.styles} styles for every store. Leave one of the two out"
             )
 
+
+# INTERIM, an assumption from no real store: with cash_for_range a store can pay for this many
+# units of every size it carries on the day it opens.
+CASH_UNITS_OF_EACH_SIZE = 2
 
 # The expected requests a week that low_traffic_floor lifts a store to, drawn per store. An
 # assumption that comes from no real store.
@@ -334,6 +343,10 @@ def world_store(
         # Both are worked out from the catalog, before stock_multiplier, so that asking about
         # another opening stock does not change what is in the bank or what suppliers agreed to.
         opening_cash = opening_cash_cents(rows)
+        if options.cash_for_range:
+            floor = CASH_UNITS_OF_EACH_SIZE * sum(row.cost_cents for row in rows)
+            opening_cash = max(opening_cash, floor)
+            resolved["opening_cash_floor_cents"] = floor
         pack_limit = None
         if options.split_packs:
             pack_limit = opening_pack_limit(rows, first_day, cash_cents=opening_cash)

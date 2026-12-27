@@ -41,6 +41,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 | `store_product_rules` | `--store-product-rules` | Off unless asked for. Each store gets rules of its own for its products: whether it has trends at all, which kind of style it has most of, and how its shoppers react to a discount. Off, all stores share one way of working these out. `--no-trends` still takes trends away from every store |
 | `traffic_floor` | `--no-traffic-floor` | No store gets fewer shoppers than a small real shop: at least 30 to 40 requests in a usual week. Off, a store keeps its first draw, which can be as low as five requests a week over 260 items |
 | `low_traffic_floor` | `--low-traffic-floor` | Off unless asked for. The floor of the row above is 4 to 6 requests in a usual week and not 30 to 40, so that the quietest stores differ from each other. With `--no-traffic-floor` it does nothing |
+| `cash_for_range` | `--cash-for-range` | Off unless asked for. No store opens with less money than two units of every size in its catalog cost. Without it the opening cash is a share of the opening stock alone, and a very small shop opens with too little to ever fill its range. A store without an owner has no cash |
 | `store_traffic_rules` | `--store-traffic-rules` | Off unless asked for. Each store gets rules of its own for its traffic: which kind of yearly wave, whether weekends and hours differ, and how uneven its days are. Off, all stores share one way of working it out, only with other numbers |
 | `traffic_yearly` | `--no-traffic-yearly` | Only with `store_traffic_rules`: no store has a yearly wave. `--no-seasonal` then does the same |
 | `traffic_weekends` | `--no-traffic-weekends` | Only with `store_traffic_rules`: in every store a weekend day expects as many visits as a weekday |
@@ -433,6 +434,7 @@ Why a sale reached the records late. The observed row only shows that it did.
 | Opening hours | Opens at 8 to 11, closes at 17 to 21, every day the same | Assumption (world), `business.py` |
 | Expected visits per week | One of three bands: 30 to 149, 150 to 599, 600 to 2,400. Then raised where needed, so that a usual week has at least 30 to 40 requests (a number drawn per store, see `traffic_floor`) | Assumption (world), `business.py` |
 | The floor under the requests, with `low_traffic_floor` | 4 to 6 requests in a usual week instead of 30 to 40, drawn per store | Assumption (runtime), `assembly.py` |
+| The least a store opens with, with `cash_for_range` | The cost of 2 units of every size in its catalog (one for the shelf, one on the way). The manifest has it under `resolved` as `opening_cash_floor_cents` | Assumption (runtime, INTERIM until the world sets opening cash from the range), `assembly.py` |
 | A weekend day compared with a weekday | One of the same, 0.4 to 0.95 times, or 1.1 to 3 times as busy | Assumption (world), `business.py` |
 | Which sizes people want | One of flat, one peak, or two mirrored peaks. Width 0.65 to 2.2 places | Assumption (world), `business.py` |
 

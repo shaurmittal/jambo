@@ -24,8 +24,9 @@ from jambo_ml.simulate.observations.observed import ObservedLog
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.storage.parquet import run_fingerprint
 from jambo_ml.simulate.world.business import business
-from jambo_ml.simulate.world.catalog import RangeDraw, drawn_range
+from jambo_ml.simulate.world.catalog import RangeDraw, catalog, drawn_range
 from jambo_ml.simulate.world.shopper import preferences
+from jambo_ml.simulate.world.suppliers import opening_cash_cents
 
 SEED = 42
 MONDAY = date(2026, 1, 5)
@@ -35,7 +36,8 @@ COMMON = WorldOptions()
 RANGE = WorldOptions(store_range=True)
 FLOOR = WorldOptions(low_traffic_floor=True)
 BOTH = WorldOptions(store_range=True, low_traffic_floor=True)
-NAMES = ("store_range", "low_traffic_floor")
+CASH = WorldOptions(store_range=True, low_traffic_floor=True, cash_for_range=True)
+NAMES = ("store_range", "low_traffic_floor", "cash_for_range")
 
 # With seed 42: store 0 is above both floors and between the usual limits. Store 14 was drawn 59
 # visits a week, under both floors. Store 26 was drawn 8 requests a week, under the usual floor
@@ -78,9 +80,9 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
     before = []
     for index in range(16):
         now = dict(source(index, COMMON))
-        # The options are all listed, so these two are there now, as off.
+        # The options are all listed, so these three are there now, as off.
         options = dict(now["options"])
-        assert [options.pop(name) for name in NAMES] == [False, False]
+        assert [options.pop(name) for name in NAMES] == [False, False, False]
         before.append(now | {"options": options})
     assert sha256(json.dumps(before, sort_keys=True).encode()).hexdigest() == SOURCES
 
@@ -205,6 +207,41 @@ def test_a_drawn_range_and_a_given_number_of_styles_do_not_go_together(
     assert "Traceback" not in message
 
 
+# --- Cash for the range ---
+
+
+def test_cash_for_range_opens_a_store_with_enough_for_two_of_every_size() -> None:
+    raised = set()
+    for index in (*range(32), TOO_NARROW):
+        store = business(SEED, index, floor_requests=(4, 6))
+        rows = catalog(SEED, store, MONDAY, None, own_range=True)
+        usual, two_of_each = opening_cash_cents(rows), 2 * sum(row.cost_cents for row in rows)
+        says = resolved(index, CASH)
+        assert says["opening_cash_cents"] == max(usual, two_of_each)
+        assert says["opening_cash_floor_cents"] == two_of_each
+        assert resolved(index, BOTH)["opening_cash_cents"] == usual
+        assert "opening_cash_floor_cents" not in resolved(index, BOTH)
+        raised.add(two_of_each > usual)
+    # It lifts the stores that open with little and leaves the others alone.
+    assert raised == {True, False}
+
+
+def test_cash_for_range_changes_nothing_else_a_store_starts_with() -> None:
+    for index in range(8):
+        with_it, without = dict(resolved(index, CASH)), dict(resolved(index, BOTH))
+        for name in ("opening_cash_cents", "opening_cash_floor_cents", "opening_pack_limit"):
+            with_it.pop(name, None), without.pop(name, None)
+        # The pack limit follows the cash, as the world's rule for it says.
+        assert with_it == without
+        assert lived(index, CASH, 1).observed.catalog == lived(index, BOTH, 1).observed.catalog
+
+
+def test_a_store_without_an_owner_has_no_cash_to_raise() -> None:
+    says = resolved(0, WorldOptions(buying=False, cash_for_range=True))
+    assert "opening_cash_cents" not in says
+    assert "opening_cash_floor_cents" not in says
+
+
 # --- The command ---
 
 SMALL_RUN = ["--seed", "42", "--stores", "2", "--days", "60", "--first-day", "2026-01-05"]
@@ -212,6 +249,11 @@ FLAGS = [
     (["--store-range"], RANGE, "-with-store-range"),
     (["--low-traffic-floor"], FLOOR, "-with-low-traffic-floor"),
     (["--store-range", "--low-traffic-floor"], BOTH, "-with-store-range-with-low-traffic-floor"),
+    (
+        ["--store-range", "--low-traffic-floor", "--cash-for-range"],
+        CASH,
+        "-with-store-range-with-low-traffic-floor-with-cash-for-range",
+    ),
 ]
 
 
