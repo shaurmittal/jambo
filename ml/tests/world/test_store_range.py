@@ -126,3 +126,45 @@ def test_a_range_of_its_own_cannot_go_with_a_given_number(styles: int) -> None:
 def test_only_a_yes_or_a_no_asks_for_a_range(own_range: object) -> None:
     with pytest.raises(ValueError, match="own_range must be a boolean"):
         catalog(42, business(42, 0), START, None, own_range=own_range)
+
+
+def test_a_lower_floor_lifts_only_the_stores_under_it() -> None:
+    lifted = 0
+    for seed in (7, 42):
+        for index in range(128):
+            drawn = business(seed, index, traffic_floor=False)
+            store = business(seed, index, floor_requests=(4, 6))
+            conversion = preferences(seed, drawn).conversion
+            minimum = Random(f"traffic-floor-v2/{seed}/store-{index}").uniform(4, 6)
+            assert replace(store, weekly_visits=drawn.weekly_visits) == drawn
+            if drawn.weekly_visits * conversion < minimum:
+                lifted += 1
+                assert minimum <= store.weekly_visits * conversion < minimum + conversion
+            else:
+                assert store == drawn
+    assert 0 < lifted < 26
+
+
+def test_the_usual_floor_is_the_one_it_was() -> None:
+    stores = [business(seed, i) for seed in (42, 7) for i in range(12)] + [business(42, 14)]
+    named = [business(seed, i, floor_requests=(30, 40)) for seed in (42, 7) for i in range(12)]
+    assert stores[:-1] == named
+    # Written down before the floor could be chosen.
+    assert digest(stores) == "356de2dae8625bc8286868a40b35e120908a58a8ca83fb3438e59e06c47e2345"
+
+
+def test_a_lower_floor_means_nothing_without_the_floor() -> None:
+    sparse = business(42, 14, traffic_floor=False)
+    assert business(42, 14, traffic_floor=False, floor_requests=(4, 6)) == sparse
+    assert sparse.weekly_visits == 59
+
+
+@pytest.mark.parametrize(
+    "floor",
+    [(0, 6), (-1, 6), (6, 4), (4,), (4, 5, 6), 4, None, ("4", "6"), (True, 6)]
+    + [(float("nan"), 6), (4, float("inf"))],
+)
+@pytest.mark.parametrize("on", [True, False])
+def test_an_impossible_floor_is_refused(floor: object, on: bool) -> None:
+    with pytest.raises(ValueError, match="floor_requests"):
+        business(42, 0, traffic_floor=on, floor_requests=floor)
