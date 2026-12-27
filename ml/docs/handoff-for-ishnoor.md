@@ -2,6 +2,36 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 10:52 IST: what separates the stores that are short of money, and a trial with more opening cash
+
+No code changed. A measurement and a throwaway trial on our side, because one part of this is yours.
+
+**What separates them** (four seeds together, `d80c650`):
+
+| | Stores | Requests a week (middle store) | Variants carried | Opening cash | Opening cash against one pack of every variant |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Deferred line on 9 evenings in 10 or more | 30 | 41 | 270 | $20,500 | 0.20 (0.10 to 0.44) |
+| In between | 32 | 53 | 248 | $31,600 | 0.37 (0.18 to 1.20) |
+| On fewer than 1 evening in 10 | 66 | 344 | 245 | $183,500 | 2.20 (0.43 to 24.7) |
+
+A store with 41 requests a week carries as many variants as one with 344. Its opening stock follows how busy it is (your `edf583d`), so our opening cash, which is worked out from that stock, is small too, while the number of lines it must keep alive is not. Every one of the 30 opened with cash for less than half of one pack of each variant.
+
+**Trial: our opening cash times 2 and times 4** (scratch copy, not committed):
+
+| 32 stores, 365 days | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| Stores with a deferred line on 9 evenings in 10: as it is | 8 | 3 | 10 | 9 |
+| Cash x 2 | 7 | 0 | 8 | 8 |
+| Cash x 4 | 4 | 0 | 4 | 2 |
+| First choices not met, all stores: as it is | 21.0% | 21.5% | 18.4% | 14.3% |
+| Cash x 4 | 20.1% | 21.0% | 16.2% | 12.9% |
+| Worst store: as it is | 65% | 42% | 65% | 53% |
+| Cash x 4 | 61% | 33% | 39% | 37% |
+
+It helps on every seed, but we did not adopt it: opening cash is already about 1.25 times the cost of the opening stock, so four times it is a shop with five times the cost of its stock in the bank. Together with the pack trial of 09:44 that is both of our interim values tried, and neither is a clean fix.
+
+**The part that is yours, as a question and not a request:** should a store's range follow how busy it is? We have not tried it (it is your catalog), so we do not know that it would help. If you would rather we try it in a scratch copy and send you numbers first, say so.
+
 ## 27 Dec 2026, 10:42 IST: `Plan.deferred` is now a hidden table, and it shows a quarter of the stores short of money nearly every evening
 
 Pushed as `d80c650` (1,282 tests on a clean copy, your files untouched, GitHub's three checks pass). Nothing of yours to merge.

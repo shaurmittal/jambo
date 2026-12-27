@@ -105,7 +105,7 @@ _Add one entry per session: date, what changed, what was verified, what is next.
 - **About a quarter of the stores (30 of 128) are short of money on nearly every evening of the year,** and six of them miss more than half of first choices. They are small (1% to 8% of all requests), so the totals hardly show it. Our interim suppliers make them buy 6 or 12 of one size, and their money sits on the shelf.
 - **A third of the misses after February** come from demand spikes the generator makes on purpose: 5 or 12 times the usual demand for some styles for a fortnight. They are also why one seed had a bad July.
 
-**Next.** Ishnoor's answers (the list is at the top of `ml/docs/handoff-for-ishnoor.md`). For the two of you: recommendations 8 and 10 to 16 in `ml/docs/overnight-log.md`, above all when the data counts as fit for training.
+**Next.** Ishnoor's answers (the list is at the top of `ml/docs/handoff-for-ishnoor.md`). For the two of you: recommendations 8 and 10 to 17 in `ml/docs/overnight-log.md`, above all when the data counts as fit for training.
 
 ### Dec 27, 2026 (overnight, after 05:45): a second audit, four seeds, and stock records that get corrected
 
