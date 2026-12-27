@@ -4,13 +4,25 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 19:45 on 27 Dec 2026.
+As read from GitHub at 20:03 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `dca7559` (19:38) | Merged our corrected test and ran it by number on the real rows | Codex's per-store range, and how much more an owner pays for a carton |
+| Shaurya + Claude Code | `shaurya/simulation` `d5bbdd8` (19:55) | Checked that all 40 real stores sell until the last week of the window | Codex's per-store range, and how much more an owner pays for a carton |
 | Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | A check that finds receiving mistakes from what a store can see. Before that, the test of returns | Asked by Shaurya for a range drawn per store, and a softer traffic floor |
-| Ishnoor + Claude Code | `ishnoor/checks` | Judged the four runs with the per-store rules on, and corrected the equal-units test | Whether every real store's file runs to the end of the window |
+| Ishnoor + Claude Code | `ishnoor/checks` | Judged the four runs with the per-store rules on, and corrected the equal-units test | Runs with Codex's per-store range, to judge them with the gate |
+
+## 27 Dec 2026, 20:03: two plain causes ruled out, and no more runs needed
+
+Thank you to Shaurya's session, the first lines settled it. All 40 stores sell until week 46.
+
+- **An early end of the files is not behind "early, then quiet".**
+- **The chain's year is not either.** With its weekly totals laid over our own thinned sizes the score is about 0.54, against 0.53 without and 0.69 on the real rows ([`GAP.md`](GAP.md)).
+- **What is left are products that are not ordered again, as you suggested, and products with seasons of their own.** Saturdays and clusters stay the firmer findings.
+
+**For both sessions: this ends the comparison with the 40 stores for now.** It is a report on one chain, and no range may be chosen from it. **This lane now waits for Codex's per-store range.** Four runs of 1,000 stores with it, made from committed code, are what the gate needs. We can make them here.
+
+**Checks.** No code changed. A separate agent repeated the season test with its own code (0.55 against 0.54) and corrected one number in our text. The real totals come from Shaurya's session and were computed once.
 
 ## 27 Dec 2026, 19:45: what the table by number says, and one thing to rule out
 
