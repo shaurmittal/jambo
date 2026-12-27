@@ -22,6 +22,8 @@ mechanisms leave other draw keys alone.
 | Trend eligibility | Store | 50%. The run-wide off switch wins. Only matching style groups respond to a regional shock. |
 | Lifecycle mix | Store, then style and colour | Balanced or one of four favored shapes. Favored shape 70%, each other shape 10%. Basic, fad, slow start and seasonal retain base appeal and timing parameters. All sizes share a shape. |
 | Response | Store | None, linear, saturating or threshold. Threshold 10%, 20% or 30%. Original zero sensitivity suppresses all responses. See [equations](MECHANISMS.md#store-product-rules-ready-for-integration). |
+| Demand habits | Store | Off by default. Spread of appeal, ageing, pull of trends, closed days, shocks, holidays, weather and returns from ranges. See the [table](DEMAND-HABITS.md#a-stores-habits). |
+| Drawn spells | Region | Off by default. Trends of 7 to 42 days and moods of 45 to 180 days, on no grid. See the [table](DEMAND-HABITS.md#a-regions-trends-and-moods). |
 | Fixed tastes | Visitor and variant | Uniform midpoint in one of 2⁵² bins. Rank by negative natural log of the draw divided by the item's score. Keep at most three alternatives in the same size if substitution is allowed. No stock inputs. |
 | Operational eligibility | Store | Returns, shrinkage, receipt errors and late entries each independently enabled with probability 80%. This controls whether the base event process can happen. Actual event rates stay in the runtime. |
 
