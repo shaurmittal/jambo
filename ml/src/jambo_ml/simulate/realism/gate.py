@@ -74,7 +74,8 @@ KNOWN_OPTIONS: Final = frozenset(
         "buying markdowns campaigns split_packs stock_aware_buying adaptive_buying "
         "seen_wait_buying wait_floor buying_rule returns shrinkage receipt_errors late_entries "
         "informed_opening price_replay store_product_rules store_operation_rules cartons "
-        "supplier_bills store_range low_traffic_floor cash_for_range"
+        "supplier_bills store_range low_traffic_floor cash_for_range flexible_launch "
+        "partial_refills sold_is_established"
     ).split()
 )
 
