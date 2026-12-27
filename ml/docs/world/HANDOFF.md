@@ -1,5 +1,13 @@
 # Store generator integration
 
+## 28 December • First-buy carton decision
+
+[Matched trial](CARTON-TRIAL.md) on 406f9d5 with the original weekend draw.
+Keep the existing buying rule. Allowing 10% extra affected only 17 of 128
+stores. Accepting a different size mix lowered commitments but added 1,681
+walkaways across four seeds. No runtime edits or new training settings.
+The checks lane independently reproduced the new flat weekend counts.
+
 ## 28 December • Weekend target ready for wiring
 
 Codex owns world again from 406f9d5. Pass `flat_weekends_27=True` to
