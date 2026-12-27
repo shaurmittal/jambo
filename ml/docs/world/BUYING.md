@@ -1,5 +1,8 @@
 # V2 buying for the shared runtime
 
+The numbers in this guide are those of the usual owner. A store can draw its own with
+`buyer(..., own_habits=True)`, see [owner habits](OWNER-HABITS.md). That is off by default.
+
 Use once per store per local decision day instead of running the single-line policy separately. Snapshot contains only recorded data available at that decision. The caller chooses announced launch dates from a visible catalog. Never reveal hidden preferences, future sales or unannounced products.
 
 ```python

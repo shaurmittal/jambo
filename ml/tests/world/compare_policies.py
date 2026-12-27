@@ -123,9 +123,13 @@ def simulate(case: Case) -> "RunResult":
     def terms(seed: int, supplier_id: str, *, pack_limit: int | None = None) -> SupplierTerms:
         return supplier_terms(seed, supplier_id, pack_limit=limit)
 
-    def owner(seed: int, store_id: str, *, allowance_floor: bool = False) -> Buyer:
+    def owner(
+        seed: int, store_id: str, *, allowance_floor: bool = False, own_habits: bool = False
+    ) -> Buyer:
         return replace(
-            buyer(seed, store_id), allowance_floor=settings.floor, flexible_launch=settings.flexible
+            buyer(seed, store_id, own_habits=own_habits),
+            allowance_floor=settings.floor,
+            flexible_launch=settings.flexible,
         )
 
     def offers(

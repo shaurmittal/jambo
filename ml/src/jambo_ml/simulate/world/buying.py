@@ -8,7 +8,8 @@ from itertools import groupby
 from operator import itemgetter
 from random import Random
 
-from .merchant import Snapshot, Terms, decide
+from .habits import USUAL, HabitDraws, OwnerHabits, owner_habits
+from .merchant import Snapshot, Terms, by_hand, decide
 from .supply import Order
 
 
@@ -25,10 +26,13 @@ class Buyer:
     flexible_launch: bool = False
     # Order the part of a refill that the money covers. Off, a refill is bought whole or not at all.
     partial_refills: bool = False
+    # What is this owner's own in the rules of merchant.py.
+    habits: OwnerHabits = USUAL
 
     def __post_init__(self) -> None:
         if (
-            type(self.adaptive) is not bool
+            type(self.habits) is not OwnerHabits
+            or type(self.adaptive) is not bool
             or type(self.flexible_launch) is not bool
             or type(self.partial_refills) is not bool
             or type(self.allowance_floor) is not bool
@@ -46,8 +50,27 @@ class Buyer:
             raise ValueError("invalid buyer policy")
 
 
-def buyer(seed: int, store_id: str, *, allowance_floor: bool = False) -> Buyer:
-    """Pass allowance_floor=True for the buffered run, omit for the previous runtime."""
+def buyer(
+    seed: int, store_id: str, *, allowance_floor: bool = False, own_habits: bool = False
+) -> Buyer:
+    """Pass allowance_floor=True for the buffered run, omit for the previous runtime.
+
+    With own_habits=True the owner has habits of their own (habits.py), and the four numbers of
+    the buying routine are drawn from ranges and not from short lists. Every Snapshot must then
+    look back over habits.look_back_days.
+    """
+    if own_habits:
+        draws = HabitDraws(seed, store_id)
+        return Buyer(
+            draws.by_ratio("review_days"),
+            draws.share("skip_probability"),
+            draws.by_ratio("launch_packs"),
+            draws.evenly("cash_buffer_bps"),
+            launch_buffer_days=14,
+            adaptive=True,
+            allowance_floor=allowance_floor,
+            habits=owner_habits(seed, store_id),
+        )
     rng = Random(f"buyer-v2/{seed}/{store_id}")
     return Buyer(
         rng.choice((1, 3, 7, 14)),
@@ -136,7 +159,10 @@ def plan(
                 lots = max(policy.launch_packs, (t.minimum + t.pack - 1) // t.pack)
                 # Protect launches still reachable by their announced date.
                 slack = (launch - day).days - t.lead_days
-                candidates.append((1 if slack >= 0 else 2, abs(slack), vid, lots * t.pack, t))
+                # A first buy is never called off by hand, or the launch would have nothing.
+                first = lots * t.pack
+                first = by_hand(seed, vid, day, first, t, policy.habits) or first
+                candidates.append((1 if slack >= 0 else 2, abs(slack), vid, first, t))
             continue
         if launch is not None and day < launch:
             continue
@@ -152,6 +178,7 @@ def plan(
             keep_stocked=policy.keep_stocked and established,
             adaptive=policy.adaptive,
             allowance_floor=policy.allowance_floor,
+            habits=policy.habits,
         )
         if proposal.over_budget:
             capped.append(vid)
