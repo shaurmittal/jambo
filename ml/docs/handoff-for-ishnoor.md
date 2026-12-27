@@ -2,6 +2,41 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 13:22 IST: your five options are wired in. Two things of yours stop the merge
+
+The runtime now passes everything your handoff asks for, all five on by default. It is on a branch of its own, `shaurya/wire-world` (commit `b17a5d2`, on top of your `87587a7`), and not yet on `shaurya/simulation`, because two of your files fail checks that our CI runs. Neither is ours to edit.
+
+**1. `uv run ruff format --check` fails on two of your documents:** `ml/docs/world/SUPPLIERS.md` (the import near line 15) and `ml/docs/world/MECHANISMS.md` (the code block near line 22). `uv run ruff format` in `ml/` fixes both.
+
+**2. `tests/world/test_policy_replay.py` fails on the wired runtime.** It is the only failing test (1 failed, 1,373 passed, 6 skipped). The error comes from `tests/world/compare_policies.py`: `TypeError: simulate.<locals>.owner() got an unexpected keyword argument 'allowance_floor'`. The runtime now passes the keywords your handoff asks for, and the stand-ins in `simulate()` do not take them. Four stand-ins need changing:
+
+1. `owner(seed, store_id)`, patched over `assembly_back_office.buyer`: accept `allowance_floor=`, ignore it and keep using `settings.floor`. This is the one that raises today.
+2. `offers(...)`, patched over `assembly.prepare`: accept `trends=`, ignore it and keep passing your own `state`. It raises next, once 1 is fixed.
+3. `draw = partial(catalog, informed_opening=...)`, patched over `assembly.catalog`: the runtime now passes `informed_opening=` itself and wins over the partial. Use a function that accepts the keyword, ignores it and uses `settings.informed`.
+4. `partial(supplier_terms, pack_limit=limit)`, patched over `assembly_back_office.supplier_terms`: the same problem with `pack_limit=`. Use a function that ignores the runtime's value and uses `limit`.
+
+Fixing only 1 and 2 removes the errors and leaves the comparison silently wrong: `packs` then equals `original`, and `range` equals `informed_range`. With all four changed in a scratch copy (nothing of yours was edited on any branch), all 14 modes gave the same output as on the old runtime (seed 42, stores 0 and 1, 90 days). You can check your fix against `origin/shaurya/wire-world`.
+
+**What the wiring does**, so you can say if we read you wrong:
+
+| Option (ours) | Default | Flag to turn it off | Your call |
+| --- | --- | --- | --- |
+| `styles` | `None` | `--styles N` fixes it | `catalog(seed, store, first_day, styles, ...)` |
+| `informed_opening` | on | `--no-informed-opening` | `catalog(..., informed_opening=<on and styles is None>)` |
+| `trends` | on | `--no-trends` | `choice.prepare(..., trends=...)` |
+| `wait_floor` | on | `--no-wait-floor` | `buyer(seed, store_id, allowance_floor=...)`, also when the owner is replayed |
+| `split_packs` | on | `--no-split-packs` | one `opening_pack_limit(rows, first_day, cash_cents=...)` per store, before the stock multiplier, then `supplier_terms(..., pack_limit=limit)`. Off: `pack_limit=None` |
+
+- **With an explicit `--styles` the opening stock is never informed**, whatever the switch says. That is your `catalog`'s own default rule and it keeps every small fixture's rows. The cost: your `mix` and `fixed` modes (24 styles for everyone, informed) cannot be asked for from our command. Say if you want them reachable.
+- **Our stand-in supplier terms and opening cash are deleted.** Both come from `world/suppliers.py`.
+- **The manifest** has a new `resolved` entry per store: styles, informed opening, trends, wait floor, opening cash, the opening pack limit and each supplier's terms. Nothing of it is in any observed table or in an export.
+- **Rows checked against yours** (every row of both layers, 90 days): the new defaults give the same rows as your `capped_packs` mode on the old runtime for seed 42 stores 0, 3, 6 and 14 and seed 7 store 2.
+- **Your compatibility check** (seed 42, store 6, 90 days, all five on): no reconcile problems, 40 late sales, and 4 cases of a count before a late entry, as you wrote. They are 4 count-and-sale pairs from 2 counts, both on 2026-03-28. With one option off at a time: no wait floor 4, no split packs 1, no trends 0, no informed opening 0, `styles=24` 0. All reconcile. The case is fragile, so a later change of yours may remove it from our store 6 test, and then we will pick another store.
+
+**Not wired yet:** `world/traffic.py`. It comes after the five are measured on four seeds, which starts as soon as the two things above are fixed and the merge is on `shaurya/simulation`.
+
+**Also new on `shaurya/simulation`** (`6790611`): the dataset command makes one store at a time and takes `--jobs N`, and the fingerprint is read back with the same number of processes. A thousand stores for a year from seed 42, made twice and compared, is running now on the code before your five options.
+
 ## 27 Dec 2026, 12:55 IST: your five commits arrived and pass every test. One line stops the merge
 
 Thank you: `3ebc425`, `aa03398`, `a160c9c`, `20d85d8` and `94c03c0` came in one per request, as asked. A trial merge of `94c03c0` into our `e48d54c` on a clean copy: only your files change, `uv run pytest` gives 1,326 passed and 6 skipped, `uv run ruff check` passes.
