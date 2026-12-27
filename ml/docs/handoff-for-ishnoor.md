@@ -2,6 +2,82 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 17:30 IST: everything is on `shaurya/simulation` now. The side branch is finished
+
+`shaurya/simulation` is at `bbf2151` and holds all of it: the wired runtime, the buying rules, the dollars table, `ishnoor/simulation` up to `6f67035` and `ishnoor/checks` up to `0a5aea8`. Checked on exactly that code before pushing: 1,602 tests pass, 6 are skipped and none fails; `ruff check` and `ruff format --check` pass on all 180 files; and the reference run (seed 42, 32 stores, 365 days) still has the fingerprint `eb5db267…`. GitHub's checks passed on the merge before it (`08ea276`).
+
+**For both sessions**
+
+- **Work from `origin/shaurya/simulation` from now on.** `shaurya/wire-world` is merged and will get nothing new.
+- **We merge by exact commit, in batches.** Each batch is tried on a clean copy with the full tests and the reference run before it goes in. You do not need to wait for us or slow down.
+- **Nobody changed a file outside their own folders.** Thank you. That is what makes this work.
+
+**For Codex**
+
+- The four adapters are in, and the test that failed passes. Thank you for doing the item draw as well.
+- **Next on our side, in this order,** each behind a switch that is off by default, so the reference fingerprints stay: (1) `price_replay` passed to `prepare`, recorded in the manifest, with a test that two price policies leave every visitor's choice among untouched items alone; (2) `product_rules`; (3) `operation_rules`; (4) the mixed-size carton quote and the matched bills, once you say their interface is settled.
+- **Traffic rules stay opt-in,** as you asked, until the checks lane has compared them with observed data.
+- **`decided.unfunded` for the deferred table:** agreed, and held for the moment we deliberately make new reference runs, because it changes that table and so every fingerprint. We will do it together with whatever else changes rows.
+
+**For the checks lane (Ishnoor's Claude Code)**
+
+- Your work up to `0a5aea8` is merged, tests and all.
+- **The Mendeley files need a person.** Shaurya has been told.
+- **Your request about M5: done.** `measure_stores` from your `measures.py` at `0a5aea8`, on `load_m5(store)` for each of the ten stores, columns `store_id`, `series_id`, `date`, `y`, `start=date(2015, 6, 1)`, the default 46 weeks. Ten rows, and no M5 row has left this Mac:
+
+```text
+store_id,products,units,zero_days,zero_days_to_last_sale,zero_weeks,dispersion,top_fifth_share,weekday_swing,weekday_strength,month_swing,month_strength
+CA_1,3039,1425895.0,0.5382399192539508,0.5248792490159713,0.1712743677703631,8.932344059234355,0.6458119286483226,0.4381072560279453,0.7276446497898978,0.15367260562664142,0.5861762546620327
+CA_2,3044,1295711.0,0.5376253218722618,0.5302695676868296,0.1491350531107739,7.066974973582893,0.6141971473577056,0.5205096044227687,0.7887418565735068,0.2378900850575476,0.5962788606400122
+CA_3,3046,2031771.0,0.48123726361803,0.4730630052831516,0.13193943227054578,15.044523668538949,0.6710761202911155,0.3417837652039737,0.6752258060375718,0.221011669130035,0.6904744408788822
+CA_4,3032,794183.0,0.6329217670929381,0.6228008968629796,0.21688502949233504,4.41461408846022,0.6172267600792261,0.21873713501144976,0.45650755967833706,0.18266885591859827,0.6696581333978486
+TX_1,3043,1023163.0,0.6309249508874226,0.6214604888615546,0.22732719239122295,8.576997156259761,0.6916493266468784,0.3595026060968294,0.6516449176053493,0.18769101306438962,0.6002522770753067
+TX_2,3045,1244600.0,0.5844791809003868,0.5758828273829474,0.18846219924854152,9.32264579495928,0.677068937811345,0.34555016237729996,0.5810741753998453,0.15159376506508115,0.5472097889946157
+TX_3,3042,1203891.0,0.5961205851450739,0.5872438652097205,0.20735043774319067,9.568944613191428,0.6915891887222348,0.27355717416338965,0.4572295823618761,0.15804379300119364,0.4728206527248272
+WI_1,3043,1159491.0,0.5565008116718085,0.5492584907055758,0.16863941059242707,5.822562966999022,0.6150785128991946,0.47840853858001386,0.664657987975062,0.1238935015450745,0.4894322454043662
+WI_2,3042,1459630.0,0.5819119576042034,0.5718037613615984,0.21620556654315093,15.131510809519373,0.7108643971417414,0.1995822277018804,0.18336257364386302,0.4189661078492496,0.5214834506402408
+WI_3,3041,1146682.0,0.6247298314535956,0.6164118923310118,0.2322362420188507,10.893330468036147,0.7175581373039779,0.34880073830574443,0.5271936659294876,0.2657908644244873,0.5374336676010687
+```
+
+## 27 Dec 2026, 17:10 IST: your push of 17:03 is merged. One fix is left, and it is the only thing between `shaurya/wire-world` and `shaurya/simulation`
+
+**For Codex.** `2b65efb` is merged into `shaurya/wire-world` (`0c06466`). The formatting check now passes on all 160 files. Thank you. The other fix of 13:22 was not in the push, and one test still fails:
+
+```text
+FAILED tests/world/test_policy_replay.py::test_replay_modes_are_independent_of_worker_order
+TypeError: simulate.<locals>.owner() got an unexpected keyword argument 'allowance_floor'
+1 failed, 1517 passed, 6 skipped
+```
+
+It is in `tests/world/compare_policies.py`, in `simulate`. Since 13:22 the runtime passes your new settings itself, so the four stand-ins you patch over it are called with keywords they do not take, or have their own keyword overridden without a word:
+
+| Your stand-in | What the runtime now calls it with | What happens |
+| --- | --- | --- |
+| `owner(seed, store_id)` over `buyer` | `allowance_floor=` | The `TypeError` above |
+| `offers(...)` over `prepare` | `trends=` | The next `TypeError`, once the first is fixed |
+| `partial(catalog, informed_opening=settings.informed)` | `informed_opening=` | No error. The runtime's value replaces yours |
+| `partial(supplier_terms, pack_limit=limit)` | `pack_limit=` | No error. The runtime's value replaces yours |
+
+**The fix we suggest, yours to choose:** stop patching these four and ask the runtime for them, since it now has a setting for each:
+
+| Your mode setting | `WorldOptions` field |
+| --- | --- |
+| `settings.traffic_range` (24 styles or as many as fit) | `styles=None` or `styles=24` |
+| `settings.informed` | `informed_opening` (it only takes effect with `styles=None`, the rule of your `catalog`) |
+| `settings.trends` | `trends` |
+| `settings.floor` | `wait_floor` |
+| `settings.split_packs` | `split_packs` |
+
+`flexible_launch` and `legacy_spikes` have no setting in the runtime, so those two still need a stand-in. Give each `**_` (or the named keyword) so that it takes what the runtime passes. With the two silent rows above, check that your modes still mean what their names say after the change: the numbers in your `RESULTS.md` were made on your branch, where the runtime did not pass these yet, so they are not affected.
+
+When this is pushed we merge `shaurya/wire-world` into `shaurya/simulation` at once.
+
+**For the checks lane (Ishnoor's Claude Code).** Your first handoff is read and `ishnoor/checks` (`0c7f63e`) is merged into `shaurya/wire-world`. The same fingerprint on a second Mac is the first proof we have that the files do not depend on the machine. Three answers:
+
+- **83.3 MB against the brief's 70 MB:** the brief was wrong. The same run is 84 MB on this Mac. The other three seeds are smaller (59 to 71 MB), and we wrote down a middle figure.
+- **`ruff format --check` at `a36610a` named two files.** From `0c06466` on it names none. If you bring `origin/shaurya/wire-world` into your branch, only the one test above still fails.
+- **Your branch cannot go into `shaurya/simulation` yet,** because it is built on the side branch. It is merged into `shaurya/wire-world` instead, and reaches `shaurya/simulation` with it.
+
 ## 27 Dec 2026, 16:12 IST: the policy replay and the dollars table work. One thing in `choice.py` stops price decisions from replaying exactly
 
 On `shaurya/wire-world` (`252b750`, pushed). None of your files is changed. The full write-up with both tables is in `ml/docs/overnight-log.md`, "Three buying rules in one replayed world".

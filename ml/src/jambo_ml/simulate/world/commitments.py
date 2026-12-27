@@ -4,6 +4,8 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from .billing import BillLine, InvoiceMatch, match_invoice
+from .cartons import CartonQuote
 from .finance import Ledger, Posting
 from .supply import Fulfillment, Order
 
@@ -26,6 +28,33 @@ class PurchaseLedger(Ledger):
         self._processed: set[str] = set()
         self._outstanding: Counter[str] = Counter()
         self._reserved = 0
+        self._bill_ids: set[tuple[str, str]] = set()
+        self._matches: dict[str, InvoiceMatch] = {}
+        self._held: dict[str, int] = {}
+
+    def invoice_match(self, reference: str) -> InvoiceMatch:
+        """Original three-way match for a receipt with an explicit supplier bill."""
+        return self._matches[reference]
+
+    def held_cents(self, reference: str) -> int:
+        """Overcharge still awaiting supplier credit, included in gross payables."""
+        return self._held.get(reference, 0)
+
+    def payable_cents(self, reference: str) -> int:
+        return self.balance(reference) - self.held_cents(reference)
+
+    def post(self, p: Posting) -> None:
+        held = self.held_cents(p.reference)
+        if (
+            p.kind == "payment"
+            and held
+            and type(p.cents) is int
+            and p.cents > self.payable_cents(p.reference)
+        ):
+            raise ValueError("payment includes disputed amount")
+        super().post(p)
+        if p.kind == "credit" and held:
+            self._held[p.reference] = max(0, held - p.cents)
 
     @property
     def reserved_cents(self) -> int:
@@ -48,7 +77,24 @@ class PurchaseLedger(Ledger):
         self._outstanding[order.variant_id] += order.units
         self._last = order.placed
 
-    def settle(self, order_id: str, event: Fulfillment, *, day: date) -> Posting | None:
+    def accept_cartons(
+        self, quote: CartonQuote, placed: date, *, free_cents: int
+    ) -> tuple[Order, ...]:
+        """Validate the entire quote before reserving any line. Supply the buyer's free budget."""
+        if type(free_cents) is not int or free_cents < quote.total_cents:
+            raise ValueError("insufficient free budget")
+        if quote.offer.store_id != self.store_id or placed < self._last:
+            raise ValueError("wrong store or backdated quote")
+        lines = quote.orders(placed)
+        if any(line.order_id in self._accepted for line in lines):
+            raise ValueError("duplicate order")
+        for line in lines:
+            self.accept(line, quote.offer.supplier_id, net_days=quote.offer.net_days)
+        return lines
+
+    def settle(
+        self, order_id: str, event: Fulfillment, *, day: date, bill: BillLine | None = None
+    ) -> Posting | None:
         """Apply one due supplier event and return the already posted invoice if any."""
         if day != event.due or day < self._last:
             raise ValueError("event outside current day or posted out of order")
@@ -69,6 +115,11 @@ class PurchaseLedger(Ledger):
         elif event.event_id != order_id + "/final" or units != line.remaining:
             raise ValueError("wrong order or incomplete final event")
 
+        matched = None
+        if bill is not None:
+            matched = match_invoice(order, line.supplier_id, event, bill)
+            if (bill.supplier_id, bill.reference) in self._bill_ids:
+                raise ValueError("duplicate supplier bill line")
         invoice = None
         if event.received:
             key = f"receipt/{event.event_id}"
@@ -79,11 +130,16 @@ class PurchaseLedger(Ledger):
                 day,
                 "invoice",
                 f"{line.supplier_id}/{key}",
-                event.received * order.terms.unit_cents,
+                matched.billed_cents if matched else event.received * order.terms.unit_cents,
                 day + timedelta(days=line.net_days),
             )
             # Ledger may reject an existing invoice. Release funds only after success.
             self.post(invoice)
+            if matched is not None:
+                self._bill_ids.add((matched.bill.supplier_id, matched.bill.reference))
+                self._matches[invoice.reference] = matched
+                if matched.difference_cents > 0:
+                    self._held[invoice.reference] = matched.difference_cents
         self._processed.add(event.event_id)
         self._reserved -= units * order.terms.unit_cents
         self._outstanding[order.variant_id] -= units

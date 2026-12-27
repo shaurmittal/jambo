@@ -19,8 +19,13 @@ if not mixed_counts:
     rules = replace(rules, counts="poisson")
 manifest_rules = asdict(rules)
 traffic = traffic_day(
-    seed, store, day.day, rules, calendar,
-    seasonal=options.seasonal, hourly=options.hourly,
+    seed,
+    store,
+    day.day,
+    rules,
+    calendar,
+    seasonal=options.seasonal,
+    hourly=options.hourly,
 )
 ```
 
@@ -97,3 +102,78 @@ does not establish diversity of observed sales.
    same seed, document every range and failure, and measure coverage
    against permitted real evaluation data. Keep the founders' final
    holdout closed. Do not use evaluation data to choose synthetic ranges.
+
+## Store product rules, ready for integration
+
+Use `product_rules(seed, store.store_id)` from `world.product` once per
+store. Pass the result as `products=rules` to `choice.prepare`. Leave
+it at None for historical runs. Store the resolved dataclass in the
+private manifest and use `price_replay=True` for comparisons. Keep
+passing the global trends flag. If the runtime records the hidden trend
+factor, use the same effective flag, `options.trends and rules.trends`.
+Either switch can turn trends off. Regional price pressure stays fixed.
+
+All four draws use independent streams. These ranges are synthetic.
+
+- Half the stores allow trends. This controls eligibility for a shock.
+- The mix is balanced or favors one of basic, fad, slow-start or seasonal,
+  each of these five profiles equally likely. A favored shape gets 70%
+  of probability and the others 10% each. Draw once per style and colour
+  across all its sizes. Keep appeal, scale and peak day unchanged.
+  Set mix to None to replay the original shape draws.
+- Response is none, linear, saturating or threshold with equal probabilities.
+  For markdown fraction d and original sensitivity s, the weight multipliers
+  are 1, 1 + sd, 1 + sd/(1 + 4d), or the linear rule starting at a cutoff
+  of 10%, 20% or 30% (equal chances). Below the cutoff the multiplier is 1.
+  Zero original sensitivity suppresses every response. Set response to
+  linear to recover the previous formula.
+
+### Development checks
+
+With seed 42 across 1,000 store IDs, 515 allow trends. Lifecycle mixes
+are balanced for 184, basic-heavy for 194, fad-heavy for 216,
+slow-start-heavy for 190 and seasonal-heavy for 216. The 270 stores
+assigned no response become **663 effectively insensitive stores** when
+the existing zero sensitivities are included. Of the rest, 105 respond
+linearly, 92 saturate and 140 have thresholds. This is a consequence of
+two independent switches worth checking against observed behavior.
+
+An in-process adapter on the wired runtime enabled product rules, traffic
+rules and price replay for stores 0 through 31, 30 days starting
+2026-01-05, seed 42. All 32 reconciled, covering 37,232 request outcomes
+and all four assigned response shapes. No shared runtime files changed.
+
+## Optional operating rules
+
+Draw once per store. With the feature off use the four existing runtime
+flags unchanged. With it on, use the following just before constructing
+the runtime troubles object.
+
+```python
+from dataclasses import asdict
+
+from jambo_ml.simulate.troubles import DrawnTroubles
+from jambo_ml.simulate.world.operations import OperationRules, operation_rules
+
+controls = OperationRules(
+    returns=options.returns,
+    shrinkage=options.shrinkage,
+    receipt_errors=options.receipt_errors,
+    late_entries=options.late_entries,
+)
+rules = operation_rules(seed, store.store_id).allowed_by(controls)
+troubles = DrawnTroubles(seed, store.store_id, **asdict(rules))
+```
+
+Keep the effective rules in the private manifest. A disabled run switch
+always wins. Keep the existing shopper intent, conditional rates, timing
+and accounting in the runtime. Each event independently has an 80%
+chance of being enabled in a store. That is a synthetic coverage choice,
+not the probability of an event on any particular day.
+
+Seed 42 gives all 16 combinations across the first 1,000 stores. Returns
+are enabled in 788, shrinkage in 803, receipt errors in 808 and late
+entries in 813. Two have all four off and 414 have all four on. Adding
+these controls to the 32-store product trial above reconciled 37,222
+requests. Later requests may change as returns and recorded quantities
+feed into the owner's decisions.
