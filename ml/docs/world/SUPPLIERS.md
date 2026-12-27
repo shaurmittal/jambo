@@ -59,3 +59,58 @@ the first buy and refills. In particular a policy ordering two launch
 packs now buys fewer units. Recheck availability and stock cost together.
 No demand, visits, realized receipts, private appeal or future sales enter
 the limit.
+
+## Optional mixed-size orders
+
+This experiment replaces single-size ordering for a selected style and
+colour. Leave it out of reference runs. Each quote covers one style,
+colour, supplier and store in that store's currency. There is no pooling
+across styles. Supply the entire run including sizes with zero stock.
+
+1. Call `carton_offer(seed, rows)` from `world.cartons` before ordering.
+   The same supplier within the store has one minimum of 1, 2 or 3 cartons,
+   net terms of 0, 15, 30 or 60 days and one discount schedule. Draw those
+   independently with equal probabilities. The schedules are no breaks,
+   5% from four and 10% from eight, or 10% from six and 15% from twelve.
+   Each size contributes 1, 2 or 3 units with probabilities 50%, 25%, 25%.
+   All assumptions are synthetic. The existing lead time still applies.
+2. Call `compare_tiers(offer, needs, free_cents=remaining)` with visible
+   required units per variant and the remaining buying budget. Zero needs
+   give no recommendations. The first quote is the smallest legal count
+   covering the needs. Later quotes show the next breaks, their full cost,
+   additional cash versus the first quote, affordability and excess by size.
+   Excess is valued at discounted cost. It may sell later. A lower unit price
+   alone is insufficient to recommend the larger order.
+3. Approve one quote explicitly. Call
+   `book.accept_cartons(quote, day, free_cents=remaining)` **once**.
+   This checks the whole order before accepting the lines. Deduct the quote
+   from the remaining buying budget once. Cash moves on payment. Do not
+   call accept again for the returned lines. The existing order IDs permit
+   only one order per variant on a local day.
+4. Schedule `carton_deliveries(seed, quote, day)` once. It draws delays,
+   splits and cancellations in whole cartons. Supplier disruptions from
+   network.deliveries apply once to the shipment before splitting by size. Each event expands into
+   (order ID, fulfillment) pairs for the existing per-size stock and
+   invoice paths. Apply each through settle on its due day. Keep future
+   events hidden. The agreed tier survives shortages. Round discounted
+   cost once per unit, half up, minimum one cent.
+
+### Worked example
+
+A 1–2–1 pack costs 1,005 cents per unit. The owner needs five middle sizes.
+Three cartons cost 12,060 cents and include seven excess units. A 5%
+discount at four cartons reduces unit cost to 955 cents but raises the
+bill to 15,280 cents. The extra 3,220 cents buys four more units and
+takes the surplus to eleven. With 12,060 cents free the first order fits.
+
+### Development trial
+
+Seed 42, stores 0–999, automatic range starting 2026-01-05. Use each
+catalog's first style and colour. Set needs to exactly three cartons.
+For every quoted quantity use a fresh book with the quote funded and
+settle every event. All 2,346 quotes ended with zero reservations and
+zero units on order. Invoices plus cancelled units at the quoted price
+equalled the reserved amount each time. All 673 offers with breaks
+needed more cash for the next tier. Median extra cash was 80.0% and
+median extra quantity was 14 units. Those numbers follow from the
+chosen sizes and breaks. They are not estimates from stores.

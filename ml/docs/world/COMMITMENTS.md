@@ -33,3 +33,35 @@ assert book.cash_cents == 10000
 4. Call accept once for each approved order, then enqueue network.deliveries privately. The book records decisions, it does not enforce a cash ceiling. Use the existing buying policy before acceptance. Record accepted launch orders separately as described in BUYING.md. A fully cancelled initial order may be retried with a fresh ID.
 
 Example in cents: accepting 12 × 500 reserves 6,000. Receiving four moves 2,000 to payables and leaves 4,000 reserved. Cancelling eight releases 4,000. A payment of 2,000 clears the payable and reduces cash by exactly 2,000. See tests/world/test_commitments.py for these checks and a 500-order replay.
+
+## Optional supplier bill matching
+
+The standard call still invoices the accepted unit cost times the units
+received. Use the optional path only with a supplied bill at receipt.
+It requires a payment process that can handle disputed balances.
+
+- Pass `bill=BillLine(supplier_id, reference, receipt_id, units, unit_cents)`
+  from `world.billing` to settle. Reference identifies a **bill line**
+  uniquely for its supplier, for example a bill number plus line number.
+  Receipt ID is the fulfillment event ID. A cancellation alone cannot
+  take a bill. Wrong suppliers, wrong receipts and reused bill lines
+  fail before stock commitments change.
+- The posting records the supplier's gross claim. Approved order cost and
+  actual quantities control reservation release, including cancellations.
+  Use the returned posting's reference for all book operations. The original
+  bill line is available through `book.invoice_match(reference).bill`.
+- Inspect `needs_review` even when the net difference is zero. Five units
+  at 400 cents and four units at 500 cents have equal totals. They differ
+  in both quantity and price. A negative difference does not create an
+  invented debt. A positive difference goes on hold until credited.
+- `due_through` includes disputed amounts. Limit payments to
+  `payable_cents(reference)` and cash available. Credits reduce the hold
+  first and do not move cash. Overpayments and duplicate credits fail.
+  The runtime must schedule actual credits, retain unpaid balances and
+  expose exceptions before enabling explicit bills. There is no automatic
+  dispute resolution or bill generation in this path.
+
+For four units received at 500 cents and five billed at 520 cents,
+the gross liability is 2,600 cents. Up to 2,000 can be paid and 600
+is held. A 250-cent credit leaves 350 disputed. A second credit of
+350 clears it. Original match details remain available for audit.
