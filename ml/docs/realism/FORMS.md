@@ -1,6 +1,6 @@
 # How often each optional form is in the data
 
-Asked by Shaurya's session at 00:36 on 28 Dec 2026, for the data card. Generated data, no real store. The four runs of 1,000 stores with the settings proposed for training (code `61af02f`). Each cell: stores, and in brackets their share of the requests the run expects.
+Asked by Shaurya's session at 00:36 on 28 Dec 2026, for the data card. Generated data, no real store. The four runs of 1,000 stores with the settings proposed for training (code `4a1cfc9`, thirteen settings, brought up to date at 02:25 for the flat weekends). Each cell: stores, and in brackets their share of the requests the run expects.
 
 **A form is counted here only where it acts.** Row 4 of the [gate](GATE.md) counts what was drawn, and a rule can be drawn and do nothing.
 
@@ -33,17 +33,17 @@ Asked by Shaurya's session at 00:36 on 28 Dec 2026, for the data card. Generated
 | styles | mostly slow starts | 190 (19%) | 199 (24%) | 215 (21%) | 206 (24%) |
 | trends | off | 485 (49%) | 475 (49%) | 493 (52%) | 506 (50%) |
 | trends | on | 515 (51%) | 525 (51%) | 507 (48%) | 494 (50%) |
-| weekends | busier | 262 (28%) | 255 (24%) | 248 (25%) | 261 (27%) |
-| weekends | like weekdays, drawn so | 286 (27%) | 273 (29%) | 304 (30%) | 259 (26%) |
+| weekends | busier | 364 (38%) | 346 (33%) | 364 (38%) | 364 (38%) |
+| weekends | like weekdays, drawn so | 77 (7%) | 81 (9%) | 81 (8%) | 73 (8%) |
 | weekends | like weekdays, switched off | 203 (21%) | 209 (23%) | 185 (19%) | 212 (19%) |
-| weekends | quieter | 249 (24%) | 263 (24%) | 263 (27%) | 268 (27%) |
+| weekends | quieter | 356 (34%) | 364 (34%) | 370 (35%) | 351 (35%) |
 | year | additive | 342 (34%) | 359 (33%) | 307 (33%) | 319 (32%) |
 | year | multiplicative | 297 (30%) | 328 (35%) | 353 (33%) | 340 (34%) |
 | year | none | 361 (37%) | 313 (32%) | 340 (34%) | 341 (34%) |
 
 ## What to know
 
-- **About half of the stores have weekends like weekdays: 471 to 489 of 1,000, not a fifth.** Two draws cause it, and some stores have both. The world gives a third of all stores a weekend factor of exactly 1 (`business.py`), and the traffic rules switch the weekend off in a fifth of all stores. We and Shaurya's session had counted only the second. It shows in the visits too: in these stores a weekend day has 0.98 to 1.01 times the visits of a weekday in the middle store, against about 2 in the busier ones and 0.7 in the quieter ones. Another 19 to 25 stores of a run have a factor within 10% of 1.
+- **266 to 290 of 1,000 stores have weekends like weekdays, about the 27% that Ishnoor chose.** Most of them because the traffic rules switch the weekend off, the rest because the world draws a factor of exactly 1. It shows in the visits too: in these stores a weekend day has 0.98 to 1.01 times the visits of a weekday in the middle store, against about 2 in the busier ones and 0.7 in the quieter ones. Without `flat_weekends_27` it was 471 to 489. Only the three rows on weekends changed with that setting.
 - **Shoppers never react to a markdown in about half of the stores,** and in another 117 to 155 the store's own rule says no reaction. So 596 to 663 of 1,000 stores teach a model that a markdown sells nothing more. Each of the three thresholds is in only 33 to 55 stores.
 - **Suppliers are the rarest thing of all.** The same four suppliers serve a whole run, and seven stores in ten buy from all four. Each has one lead time, one billing habit and one risk of bad spells, however many stores there are, so four seeds hold 16 of them. Carton terms and pack sizes do vary by store. Hold out whole seeds, and make more seeds rather than more stores if a model has to learn from suppliers.
 - **Nothing else is rare.** Every other form is in at least 92 stores of each run.
