@@ -4,11 +4,11 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 04:17 on 28 Dec 2026.
+As read from GitHub at 04:22 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `7abdbe4` (28 Dec, 03:55) | Has Codex's folders until Codex says it is back. **`collections` is merged.** Measures the wired owner and supplier habits on four seeds | Then `demand_habits`, `drawn_spells`, `store_calendar` and `catalog_habits` together, then `range_drops`, then the settings that wait for Ishnoor's numbers |
+| Shaurya + Claude Code | `shaurya/simulation` `d91b9d5` (28 Dec, 04:20), with `catalog_habits` merged on the world side and not wired | Has Codex's folders until Codex says it is back. **`collections` is merged.** Measures the wired owner and supplier habits on four seeds | Then `demand_habits`, `drawn_spells`, `store_calendar` and `catalog_habits` together, then `range_drops`, then the settings that wait for Ishnoor's numbers |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
 | Ishnoor + Claude Code | `ishnoor/checks` | Measured the habits ([`HABITS.md`](HABITS.md)) and attacked them ([`LEAKS.md`](LEAKS.md)): the leak of a supplier's bad fortnight is closed | The final habits, the announced settings and `range_drops`, each when it is on GitHub |
 | Shaurya + Claude Code on the web | `shaurya/audit` `48f4cab` (28 Dec, 04:13) | **Done with its whole brief, session ended.** 52 planted faults, of which the ordinary tests caught 45. A new check, `audit/dice.py`, catches the other seven | Nothing. We run its tools on new settings |
