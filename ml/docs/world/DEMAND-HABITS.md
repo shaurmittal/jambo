@@ -58,6 +58,29 @@ Two things stay as they were on purpose:
   with a spread of 1.8 that becomes 0.0074 and 84. A fixed limit would have made ties of exactly the
   hits that such a store is about.
 
+## Sizes, and what the range does
+
+These two came later (28 December, after the audit's rows H1 and H7). They are fields of the same
+`DemandHabits`, with 0 as today's value.
+
+| What (field) | Today, in every store | Range | Drawn | Why this range |
+| --- | --- | --- | --- | --- |
+| Styles that run small or large (`size_lean`) | 0: every style sells in the store's one mix of sizes | 0 to 0.6 | Evenly | At 0.6, a style with a usual lean is wanted 3.3 times as much at one end of the sizes as at the other, next to the store's mix. At 0.1 it is 1.2 times |
+| Pull of the range (`range_pull`) | 0: the range does not change how many ask | 0 to 0.6 | Evenly | At 0.6, twice the opening range wins 1.4 times the requests, and no range wins more than 2.5 times |
+
+- **The lean moves which style a shopper wants, not how many shoppers a size has.** A shopper still
+  draws a size from the store's curve first. Each style and colour has a slope along the sizes, mostly
+  shared by the colours of the style, and a little noise per size. As many styles run small as large.
+- **The pull compares today's range with the range of the first day,** size by size. What counts is the
+  appeal of all that has launched. Age and trends are not in it. For a range that is `times` as good as
+  the opening one, the chance to ask is `times / (pull + (1 - pull) * times)` as high. It is 1 on
+  the first day, so today's level is kept there. It needs `opening=` in `prepare`, and without that
+  there is no pull.
+- **The pull looks at the range and never at the shelf,** so two buying rules still meet the same
+  shoppers. `catalog.py` sizes a range from the store's traffic and its chance to buy, and neither
+  changes. If a later rule lets an *owner* drop a style, the rows differ per owner and so will the
+  number of requests. Then a comparison of buying rules needs `range_pull` at 0.
+
 ## A region's trends and moods
 
 The trend and the mood for cheap or dear goods belong to the region and are the same for all its
@@ -78,7 +101,8 @@ asked before. The stretches fit end to end without a spell that is too short or 
 
 ## One trial in the real runtime
 
-The real runtime ran 32 stores of seed 42 and 32 of seed 7 for a year from 5 January 2026, once as
+This trial was made before `size_lean` and `range_pull` existed. [CALENDAR.md](CALENDAR.md) has the one
+with everything on. The real runtime ran 32 stores of seed 42 and 32 of seed 7 for a year from 5 January 2026, once as
 today and once with changes 1 to 5 below patched in memory. Both had the thirteen settings proposed
 for training. This was a scratch script and nothing of it is kept.
 
@@ -122,7 +146,9 @@ Nothing here is wired. The names are those of `assembly.py` and `troubles.py` at
    on, and `USUAL` with it off. Give them to `WorldDemand` as a new field.
 3. **The menu.** In `WorldDemand.requests_for`, call
    `prepare(..., habits=self.habits, drawn_spells=options.drawn_spells)`. That covers appeal, ageing,
-   trends and the time of a return.
+   trends, the time of a return and `size_lean`. For `range_pull`, also work out
+   `opening = range_appeal(seed, store, rows, first_day, habits)` once in `world_store`, give it to
+   `WorldDemand` and pass `opening=` here. Without it that habit does nothing and says nothing.
 4. **Special days.** `_conditions` calls `conditions(seed, store, day, habits=habits)`. It has two
    callers, `requests_for` and `closed_days`, and **both need the same habits**. Otherwise shoppers
    arrive on a day on which the store is shut.
@@ -151,8 +177,8 @@ mattered: 13.51% of first choices were not met where it was 13.39%, and 14.85% w
 - No store is cheap or expensive as a whole. These three are separate work.
 - Every fad of one store starts at the same multiple and falls to the same floor. Only their speed
   differs.
-- A store reacts to all four holidays in the same way, and it is open on all of them. There are no
-  sales weeks and no long weekends.
+- A store reacts to all four holidays in the same way, and it is open on all of them. The
+  [calendar](CALENDAR.md) changes that.
 - A shock lasts one day. A store never closes for a week.
 - The short lists in `traffic.py` and `product.py` stay: three ways for days to differ, five mixes of
   shapes, three thresholds for a markdown.

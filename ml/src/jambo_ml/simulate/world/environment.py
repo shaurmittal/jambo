@@ -14,6 +14,7 @@ class Conditions:
     holiday_factor: float = 1.0
     weather_factor: float = 1.0
     shock_factor: float = 1.0
+    calendar_factor: float = 1.0  # the store's own seasons, week and momentum
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,7 @@ def environment(
         conditions.holiday_factor,
         conditions.weather_factor,
         conditions.shock_factor,
+        conditions.calendar_factor,
     )
     if any(not math.isfinite(x) or x < 0 for x in factors):
         raise ValueError("traffic factors must be finite and nonnegative")
