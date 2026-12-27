@@ -52,6 +52,13 @@ class WorldOptions:
     # The owner works out how fast something sells from the days it was in stock, and not from
     # all 28 days. Otherwise what sells out looks slow, and too little of it is ordered.
     stock_aware_buying: bool = True
+    # The owner keeps more of what sells: a longer wait to plan for, a few units extra and a
+    # review at least once a week (ml/docs/world/BUYING.md). Off, the older and leaner rule.
+    adaptive_buying: bool = True
+    # The owner plans for the wait it has seen from a supplier so far, and not for the promised
+    # wait with a fixed allowance on top. Only the adaptive rule looks at this. With
+    # adaptive_buying off it changes nothing.
+    seen_wait_buying: bool = True
     # What goes wrong. None of the four needs an owner, but without one nothing is delivered.
     returns: bool = True  # shoppers bring items back and get their money back
     shrinkage: bool = True  # units vanish from the shelf without a record: theft and damage
@@ -168,6 +175,8 @@ def world_store(
             markdowns=options.markdowns,
             campaigns=options.campaigns,
             stock_aware_buying=options.stock_aware_buying,
+            adaptive_buying=options.adaptive_buying,
+            seen_wait_buying=options.seen_wait_buying,
         )
     source = {"generator": "world", "seed": seed, "index": index, "options": asdict(options)}
     if interim:

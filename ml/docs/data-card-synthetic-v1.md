@@ -40,6 +40,8 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 | `markdowns` | `--no-markdowns` | Lower prices for stock that does not sell |
 | `campaigns` | `--no-campaigns` | Offers that last a few days |
 | `stock_aware_buying` | `--no-stock-aware-buying` | The owner works out how fast something sells from the days it was in stock, and not from all 28 days |
+| `adaptive_buying` | `--no-adaptive-buying` | The owner keeps more of what sells: a longer wait to plan for, a few units extra, and a review at least once a week for the fastest items. Off, the older and leaner rule is used for everything |
+| `seen_wait_buying` | `--no-seen-wait-buying` | The owner plans for the wait it has seen from a supplier so far, and not for 1.3 times the promised wait. It only matters while `adaptive_buying` is on, because the older rule never looks at it |
 | `returns` | `--no-returns` | Shoppers bring items back and get their money back |
 | `shrinkage` | `--no-shrinkage` | Units vanish from the shelf without a record: theft and damage |
 | `receipt_errors` | `--no-receipt-errors` | Now and then a delivery is typed into the stock system wrong |
@@ -450,7 +452,7 @@ Why a sale reached the records late. The observed row only shows that it did.
 |---|---|---|
 | Days between reviews | One of 1, 3, 7 or 14 | Assumption (world), `buying.py` |
 | Reviews that are skipped | One of 0%, 10% or 35% | Assumption (world), `buying.py` |
-| How much to order | Enough for the promised delivery time and the days between two reviews, at the pace of the last 28 days, less what is there or on order. Nothing extra is kept for a late delivery or a busy week | Assumption (world), `merchant.py` |
+| How much to order | Enough for the delivery time and the days between two reviews, at the pace of the last 28 days, less what is there or on order. For an item with fewer than 3 sales in 28 days the delivery time is the promised one, and nothing extra is kept. With 3 sales or more it is the wait the owner has seen from that supplier: the mean days from an order to its first box, rounded up, and never less than the promise. Until a first box has come it is 1.3 times the promise, rounded up. Those items also get safety units: 1.3 times the square root of the units planned so far, rounded up. An item with at least 7 sales in 28 days, and at least one for every two days in stock, is reviewed at least once a week, and at most 10% of its reviews are skipped | Assumption (world), `merchant.py`. The runtime works out the wait seen, in `assembly_back_office.py` |
 | The pace when a variant was out of stock | The sales of the last 28 days divided by the days it was in stock, and by 7 if there were fewer. So the pace is never more than 4 times what 28 days would give. In stock means the record was above zero at the close. In the first 27 days of a run the pace is over 28 days | Assumption (world), a stress assumption: see `docs/world/BUYING.md`. The runtime counts the days, in `assembly_back_office.py` |
 | First buy of a launch | One of 1, 2 or 4 packs. The owner may order from 14 days before the last day on which the promised delivery time still fits | Assumption (world), `buying.py` |
 | Cash kept back | One of 0%, 10% or 30% | Assumption (world), `buying.py` |

@@ -135,6 +135,8 @@ class WorldBackOffice:
     markdowns: bool = True
     campaigns: bool = True
     stock_aware_buying: bool = True
+    adaptive_buying: bool = True
+    seen_wait_buying: bool = True
 
     policy: Buyer = field(init=False)
     _row: dict[str, Variant] = field(init=False)
@@ -144,6 +146,10 @@ class WorldBackOffice:
     _coming: dict[date, list[tuple[Order, Fulfillment]]] = field(init=False, default_factory=dict)
     # Units that have come in so far, by order.
     _received: Counter[str] = field(init=False, default_factory=Counter)
+    # By supplier: how many orders something has come of so far, and the days all of those
+    # waited for their first box, added up.
+    _orders_seen: Counter[str] = field(init=False, default_factory=Counter)
+    _days_waited: Counter[str] = field(init=False, default_factory=Counter)
     # The order that was the first buy of a variant launching during the run, by variant.
     _first_buy: dict[str, str] = field(init=False, default_factory=dict)
     # When the books were last brought up to date. Sales entered from then on are not in them.
@@ -166,6 +172,9 @@ class WorldBackOffice:
 
     def __post_init__(self) -> None:
         self.policy = buyer(self.seed, self.store_id)
+        if not self.adaptive_buying:
+            # The same owner with the same habits, who orders by the older rule.
+            self.policy = replace(self.policy, adaptive=False)
         self.book = PurchaseLedger(self.store_id, self.currency, self.opening_cash)
         self._row = {row.variant_id: row for row in self.rows}
         self._first_campaign_day = first_campaign_day(self.seed, self.store_id)
@@ -209,6 +218,11 @@ class WorldBackOffice:
         if invoice is not None:
             self._posted.append(invoice)
             self._unpaid.append(invoice)
+        if event.received > 0 and self._received[order_id] == 0:
+            # The first box of this order. A later one says nothing new about the wait.
+            supplier_id = self._row[variant_id].supplier_id
+            self._orders_seen[supplier_id] += 1
+            self._days_waited[supplier_id] += (today - order.placed).days
         self._received[order_id] += event.received
         if self._first_buy.get(variant_id) == order_id and event.cancelled:
             # The supplier's last word on this order. If nothing of it ever came, the launch
@@ -329,6 +343,23 @@ class WorldBackOffice:
             return None
         return sum(variant_id in in_stock for _, in_stock in self._in_stock)
 
+    def _observed_lead_days(self, supplier_id: str) -> int | None:
+        """How long this store's orders from a supplier have really taken, on average.
+
+        The mean wait in calendar days, rounded up, from the evening an order was placed to the
+        morning its first box was booked in. None until something has come from this supplier.
+        It knows only what _settle has booked. That happens in the morning, before the store
+        opens, and the review is after the close, so a box of today counts tonight. Orders that
+        are still open are left out, because when they come is the supplier's secret (_coming).
+        """
+        orders = self._orders_seen[supplier_id]
+        if not (self.seen_wait_buying and orders):
+            return None
+        rounded_up = -(-self._days_waited[supplier_id] // orders)
+        # A box always comes at least a morning after its order. The policy takes no wait of 0,
+        # so one booked in on the day of its order would count as one day.
+        return max(1, rounded_up)
+
     def _count_is_due(self, variant_id: str, today: date, visible: Visible) -> bool:
         """INTERIM: whether a count the policy asks for is really made. See RECOUNT_REST_DAYS."""
         asked = self._count_asked.get(variant_id)
@@ -352,6 +383,7 @@ class WorldBackOffice:
                 days_since_sale=max(0, (today - waiting_since).days),
                 budget_cents=max(0, self.book.cash_cents),
                 in_stock_days_28d=self._in_stock_days(variant_id, today),
+                observed_lead_days=self._observed_lead_days(row.supplier_id),
             ),
             self.terms[variant_id],
             # The launch day stays announced after it has passed. The policy ignores it once

@@ -5,10 +5,12 @@ adds up for every variant on every day. The owner's rules come from simulate/wor
 simulate/assembly_back_office.py.
 """
 
+import math
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from datetime import date, datetime, timedelta
+from fractions import Fraction
 from functools import cache
 from pathlib import Path
 
@@ -1460,3 +1462,318 @@ def test_the_first_60_days_do_not_depend_on_the_length_of_the_run() -> None:
     # By day 60 the count of in-stock days has been at work for a month.
     whole, start = one_store(2, NORMAL), one_store(2, NORMAL, 60)
     assert rows_of(whole, "store-2", MONDAY + 59 * DAY) == rows_of(start, "store-2")
+
+
+# --- The adaptive buying rule, and the old one ---
+
+
+def test_the_owner_buys_adaptively_unless_it_is_switched_off() -> None:
+    normal = world_store(SEED, 0, MONDAY, 1).back_office
+    old = world_store(SEED, 0, MONDAY, 1, WorldOptions(adaptive_buying=False)).back_office
+    assert normal.policy == buyer(SEED, "store-0")
+    assert (normal.policy.adaptive, old.policy.adaptive) == (True, False)
+    # The switch picks the rule. The owner's own habits (how often, how careful) stay.
+    assert replace(old.policy, adaptive=True) == normal.policy
+    # And it leaves the other buying switch alone.
+    assert old.stock_aware_buying
+
+
+@pytest.mark.parametrize("adaptive", [True, False])
+def test_a_new_run_keeps_the_choice_of_buying_rule(adaptive: bool) -> None:
+    options = WorldOptions(adaptive_buying=adaptive)
+    office = world_store(SEED, 0, MONDAY, 1, options).back_office
+    assert office.fresh().policy == office.fresh().fresh().policy == office.policy
+    assert office.fresh().policy.adaptive == adaptive
+
+
+def test_without_adaptive_buying_a_quarter_is_the_one_of_an_owner_with_the_old_rule(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Both of these are kept for other tests, so they are made before the owner is swapped.
+    adaptive = quarter()[0].observed.for_store("store-0").purchase_orders
+    switched_off = one_store(0, WorldOptions(adaptive_buying=False))
+    # The same store with every setting on, and an owner who was drawn with the old rule.
+    monkeypatch.setattr(
+        assembly_back_office, "buyer", lambda *who: replace(buyer(*who), adaptive=False)
+    )
+    old_owner = run(world_store(SEED, 0, MONDAY, QUARTER))
+    assert switched_off.observed == old_owner.observed
+    assert switched_off.hidden == old_owner.hidden
+    # The switch does something: with it on, the same store orders otherwise.
+    without = switched_off.observed.purchase_orders
+    assert without
+    assert [(o.order_id, o.units) for o in adaptive] != [(o.order_id, o.units) for o in without]
+
+
+# --- The wait the owner has seen from each supplier ---
+
+
+@dataclass(frozen=True)
+class Buy:
+    """One order line, and what the supplier will do with it. The owner cannot see the boxes."""
+
+    evening: int  # the number of the evening it is placed on, from 0
+    boxes: tuple[tuple[int, int, int], ...]  # days after the order, units that come, cancelled
+    item: int = 0
+
+
+def told_waits(monkeypatch: pytest.MonkeyPatch) -> dict[tuple[date, str], int | None]:
+    """The wait the buying policy is told, by evening and variant. The policy does its work."""
+    told: dict[tuple[date, str], int | None] = {}
+
+    def watched(
+        seed: int, store_id: str, day: date, given: list[Line], policy: Buyer, **cents: int
+    ) -> Plan:
+        told.update({(day, s.variant_id): s.observed_lead_days for s in (g.visible for g in given)})
+        return plan(seed, store_id, day, given, policy, **cents)
+
+    monkeypatch.setattr(assembly_back_office, "plan", watched)
+    return told
+
+
+class WaitingOffice:
+    """An owner with one item per supplier named, who is promised 7 days and orders by a script.
+
+    The orders are placed and the boxes booked in by the office itself. Only the choice of what
+    to order and what the supplier does with it are written by hand.
+    """
+
+    def __init__(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        buys: Sequence[Buy],
+        suppliers: Sequence[str] = ("ann",),
+        store: int = 1,
+        **changes: object,
+    ) -> None:
+        profile = business(SEED, store)
+        old = replace(catalog(SEED, profile, MONDAY)[0], launch=MONDAY - 10 * DAY, cost_cents=1000)
+        rows = tuple(
+            replace(old, style_id=f"item-{n}", supplier_id=name) for n, name in enumerate(suppliers)
+        )
+        monkeypatch.setattr(
+            assembly_back_office, "supplier_terms", lambda *_: SupplierTerms(7, 1, 1)
+        )
+        self.monkeypatch = monkeypatch
+        self.buys = {(MONDAY + b.evening * DAY, rows[b.item].variant_id): b for b in buys}
+        self.told: dict[str, int | None] = {}
+        self.office = WorldBackOffice(
+            seed=SEED,
+            store_id=profile.store_id,
+            currency=profile.currency,
+            first_day=MONDAY,
+            rows=rows,
+            opening_cash=1_000_000,
+            markdowns=False,
+            campaigns=False,
+            **changes,
+        )
+
+    def _plan(
+        self, seed: int, store_id: str, day: date, given: list[Line], *_: object, **__: int
+    ) -> Plan:
+        self.told = {g.visible.variant_id: g.visible.observed_lead_days for g in given}
+        orders = tuple(
+            Order(f"{day}/{g.visible.variant_id}", g.visible.variant_id, day, units, g.terms)
+            for g in given
+            if (buy := self.buys.get((day, g.visible.variant_id))) is not None
+            for units in [sum(came + cancelled for _, came, cancelled in buy.boxes)]
+        )
+        return Plan(0, 0, orders, (), (), ())
+
+    def _deliveries(self, seed: int, supplier_id: str, order: Order) -> tuple[Fulfillment, ...]:
+        boxes = self.buys[order.placed, order.variant_id].boxes
+        names = ("partial", "final")[-len(boxes) :]
+        return tuple(
+            Fulfillment(f"{order.order_id}/{name}", order.placed + after * DAY, came, cancelled)
+            for name, (after, came, cancelled) in zip(names, boxes, strict=True)
+        )
+
+    def live(self, number: int) -> list[int | None]:
+        """One whole day, morning and evening. The wait the owner goes by for each item."""
+        self.monkeypatch.setattr(assembly_back_office, "plan", self._plan)
+        self.monkeypatch.setattr(assembly_back_office, "deliveries", self._deliveries)
+        (day,) = days_from(MONDAY + number * DAY, 1)
+        self.office.morning(day, WrittenView())
+        self.office.evening(day, WrittenView())
+        return list(self.told.values())
+
+    def waits(self, days: int) -> list[int | None]:
+        """What the owner goes by for its first item, on each evening."""
+        return [self.live(number)[0] for number in range(days)]
+
+
+ON_TIME = ((7, 5, 0),)
+
+
+def test_the_owner_knows_no_wait_until_something_of_an_order_has_come(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Ordered on evening 0 and promised for day 7. It is booked in before the store opens, so
+    # the review of that same evening knows about it.
+    assert WaitingOffice(monkeypatch, [Buy(0, ON_TIME)]).waits(9) == [None] * 7 + [7, 7]
+
+
+def test_after_one_late_delivery_the_owner_goes_by_the_late_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert WaitingOffice(monkeypatch, [Buy(0, ((19, 5, 0),))]).waits(20) == [None] * 19 + [19]
+
+
+def test_the_mean_wait_of_several_orders_is_rounded_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Waits of 7, 8 and 8 days: 7, then 7.5, then 7.67.
+    buys = [Buy(0, ON_TIME), Buy(1, ((8, 5, 0),)), Buy(2, ((8, 5, 0),))]
+    assert WaitingOffice(monkeypatch, buys).waits(11)[7:] == [7, 7, 8, 8]
+    # A mean that is a whole number stays as it is: 7 and 9 give 8.
+    buys = [Buy(0, ON_TIME), Buy(1, ((9, 5, 0),))]
+    assert WaitingOffice(monkeypatch, buys).waits(11)[10] == 8
+
+
+def test_an_order_counts_once_whatever_its_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    # 7 days for one unit and 9 for 50 units are two orders, so the mean is 8 and not 9.
+    buys = [Buy(0, ((7, 1, 0),)), Buy(0, ((9, 50, 0),), item=1)]
+    office = WaitingOffice(monkeypatch, buys, suppliers=("ann", "ann"))
+    assert office.waits(10)[7:] == [7, 7, 8]
+
+
+def test_a_split_delivery_counts_once_at_its_first_box(monkeypatch: pytest.MonkeyPatch) -> None:
+    split = Buy(0, ((7, 2, 0), (20, 3, 0)))
+    assert WaitingOffice(monkeypatch, [split]).waits(22) == [None] * 7 + [7] * 15
+    # Also when the rest of it is cancelled in the end.
+    dropped = Buy(0, ((7, 2, 0), (20, 0, 3)))
+    assert WaitingOffice(monkeypatch, [dropped]).waits(22) == [None] * 7 + [7] * 15
+
+
+def test_an_order_that_is_cancelled_whole_never_counts(monkeypatch: pytest.MonkeyPatch) -> None:
+    cancelled = Buy(0, ((7, 0, 5),))
+    assert WaitingOffice(monkeypatch, [cancelled]).waits(12) == [None] * 12
+    both = [cancelled, Buy(1, ((9, 5, 0),))]
+    assert WaitingOffice(monkeypatch, both).waits(12)[9:] == [None, 9, 9]
+
+
+def test_word_that_nothing_came_is_not_a_receipt_and_a_later_box_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The world's books refuse this today: a part cannot be cancelled first. So they look away.
+    waiting = WaitingOffice(monkeypatch, [Buy(0, ((7, 0, 2), (12, 3, 0)))])
+    monkeypatch.setattr(waiting.office.book, "settle", lambda *_, **__: None)
+    assert waiting.waits(14) == [None] * 12 + [12, 12]
+
+
+def test_each_supplier_has_its_own_wait_and_all_its_items_share_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    buys = [Buy(0, ON_TIME, item=0), Buy(0, ((10, 5, 0),), item=1)]
+    waiting = WaitingOffice(monkeypatch, buys, suppliers=("ann", "bob", "ann", "eve"))
+    evenings = [waiting.live(number) for number in range(11)]
+    assert evenings[6] == [None, None, None, None]
+    assert evenings[7] == [7, None, 7, None]
+    assert evenings[10] == [7, 10, 7, None]
+
+
+def test_a_store_does_not_know_what_another_store_waited(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Two stores buy from one supplier and live through the same days, side by side.
+    first = WaitingOffice(monkeypatch, [Buy(0, ON_TIME)], store=1)
+    second = WaitingOffice(monkeypatch, [Buy(0, ((11, 5, 0),))], store=2)
+    lived = [(first.live(number)[0], second.live(number)[0]) for number in range(12)]
+    assert lived == [(None, None)] * 7 + [(7, None)] * 4 + [(7, 11)]
+
+
+def test_a_box_on_the_day_of_the_order_is_a_wait_of_one_day(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # No day of a run has this: boxes are booked in before opening and orders placed after the
+    # close. The rule takes no wait below one day, so it is one.
+    waiting = WaitingOffice(monkeypatch, [Buy(0, ((0, 5, 0),))])
+    waiting.live(0)
+    ((order, box),) = waiting.office._coming[MONDAY]
+    waiting.office._settle(order, box, MONDAY)
+    assert waiting.live(1) == [1]
+
+
+def test_boxes_still_on_their_way_change_nothing_the_owner_goes_by(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The supplier's plan for the second order is written down the evening it is placed. Two
+    owners whose plans differ must not differ in what they know before a box is there."""
+    soon = WaitingOffice(monkeypatch, [Buy(0, ON_TIME), Buy(2, ((9, 5, 0),))])
+    late = WaitingOffice(monkeypatch, [Buy(0, ON_TIME), Buy(2, ((40, 5, 0),))])
+    assert soon.waits(11) == late.waits(11) == [None] * 7 + [7] * 4
+    assert set(soon.office._coming) != set(late.office._coming)
+    # The morning it is booked in makes the difference.
+    assert (soon.live(11), late.live(11)) == ([8], [7])
+
+
+def test_a_new_run_starts_with_no_memory_of_the_waits(monkeypatch: pytest.MonkeyPatch) -> None:
+    waiting = WaitingOffice(monkeypatch, [Buy(0, ON_TIME)])
+    assert waiting.waits(9)[-1] == 7
+    lived, waiting.office = waiting.office, waiting.office.fresh()
+    assert waiting.live(9) == [None]
+    waiting.office = lived
+    assert waiting.live(9) == [7]
+
+
+def test_without_seen_wait_buying_the_policy_is_told_no_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    off = WaitingOffice(monkeypatch, [Buy(0, ON_TIME)], seen_wait_buying=False)
+    assert off.waits(12) == [None] * 12
+    assert off.office._received  # it did come
+
+
+def test_a_quarter_without_seen_wait_buying_is_told_nothing_and_orders_otherwise(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    normal = quarter()[0].observed.for_store("store-0")
+    told = told_waits(monkeypatch)
+    without = run(world_store(SEED, 0, MONDAY, QUARTER, WorldOptions(seen_wait_buying=False)))
+    assert len(told) == QUARTER * len(without.observed.catalog)
+    assert set(told.values()) == {None}
+    # Until the first box is there, the two owners know the same.
+    first_box = min(row.day for row in normal.receipts)
+
+    def orders(observed: ObservedLog, before: date = date.max) -> list[tuple[str, int]]:
+        return [(o.order_id, o.units) for o in observed.purchase_orders if o.day < before]
+
+    assert orders(normal, first_box) == orders(without.observed, first_box) != []
+    assert orders(normal) != orders(without.observed)
+
+
+def test_the_old_rule_does_not_look_at_the_seen_wait() -> None:
+    old = WorldOptions(adaptive_buying=False)
+    told, not_told = one_store(0, old), one_store(0, replace(old, seen_wait_buying=False))
+    assert told.observed == not_told.observed
+    assert told.hidden == not_told.hidden
+
+
+@pytest.mark.parametrize("index", [2, 7])
+def test_over_a_quarter_the_seen_wait_follows_from_the_stores_own_orders_and_receipts(
+    monkeypatch: pytest.MonkeyPatch, index: int
+) -> None:
+    """Someone with only the store's own tables, and none of the hidden ones, gets the same."""
+    told = told_waits(monkeypatch)
+    observed = run(world_store(SEED, index, MONDAY, QUARTER)).observed
+    orders = {order.order_id: order for order in observed.purchase_orders}
+    first_box: dict[str, date] = {}
+    for box in sorted(observed.receipts, key=lambda row: row.at):
+        # A box can be typed in as 0 units by mistake. The row then has no cancelled units
+        # either, and that is how anyone can tell it from word of a cancellation.
+        if box.received_units > 0 or box.cancelled_units == 0:
+            first_box.setdefault(box.order_id, box.day)
+
+    waits: dict[str, list[tuple[date, int]]] = defaultdict(list)
+    for order_id, day in first_box.items():
+        waits[orders[order_id].supplier_id].append((day, (day - orders[order_id].day).days))
+
+    def seen_by(evening: date, supplier_id: str) -> int | None:
+        days = [wait for day, wait in waits[supplier_id] if day <= evening]
+        return math.ceil(Fraction(sum(days), len(days))) if days else None
+
+    supplier = {row.variant_id: row.supplier_id for row in observed.catalog}
+    assert len(told) == QUARTER * len(supplier)
+    assert told == {(day, item): seen_by(day, supplier[item]) for day, item in told}
+    assert all(wait is None or (type(wait) is int and wait >= 1) for wait in told.values())
+    # Some suppliers are known by the end, and not all of them by what they promised.
+    promised = {o.supplier_id: (o.promised_day - o.day).days for o in orders.values()}
+    last = {supplier[item]: wait for (_, item), wait in told.items() if wait is not None}
+    assert any(wait != promised[name] for name, wait in last.items())
