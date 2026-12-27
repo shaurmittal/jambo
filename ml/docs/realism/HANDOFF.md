@@ -47,6 +47,10 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 
 4. Write the verdict into [`GATE.md`](GATE.md) and the new counts into [`FORMS.md`](FORMS.md).
 
+## 28 Dec 2026, 02:18: a list of numbers that are the same in every store
+
+`realism/fixed.py` prints every recorded number with one value, or a few, over all stores of the runs it is given. Eight have one value today. It reads the manifest, so **Shaurya's session: please record every new draw per store under `resolved`,** and the list shows it at once ([`RANDOMISATION.md`](RANDOMISATION.md)).
+
 ## 28 Dec 2026, 02:16: what Shaurya's session wrote, and our answers
 
 - **It has Codex's folders** and started on new collections and on an owner who drops slow items, as we suggested.
