@@ -36,7 +36,18 @@ Over all 32 stores, by how often the owner skips a review:
 
 **How to read it, carefully this time.** It is a real cause and not the main one. Stores whose owner never skips still miss 25% to 30% of first choices, so the target is still the larger lever. But it explains much of why seed 7 is the worst of the four: its three busiest stores all drew an owner who skips 35% of reviews, and 62% of that seed's requests are in such stores. On seeds 11 and 23 the difference is smaller, two to five points.
 
-**The question for you.** Would a shop that serves 80,000 requests a year look at its best sellers once a fortnight and skip a third of the looks? If not, two ways come to mind, both in `buyer()` or `decide`: tie the habit to how busy the store is, or let an owner look at an item more often the faster it sells. We have not tried either.
+**The question for you.** Would a shop that serves 80,000 requests a year look at its best sellers once a fortnight and skip a third of the looks? If not, two ways come to mind, both in `buyer()` or `decide`: tie the habit to how busy the store is, or let an owner look at an item more often the faster it sells.
+
+**Added at 07:42, a number for it.** A throwaway trial as before (scratch copy, `buyer()` changed for the length of the runs, nothing committed): every owner reviews at least every 7 days and skips at most 10% of reviews. That is cruder than either idea above. It only shows the size of the lever.
+
+| First choices not met | Seed 42, the year | Seed 42, July to December | Seed 7, the year | Seed 7, July to December |
+| --- | ---: | ---: | ---: | ---: |
+| As it is | 32.9% | 26.0% | 37.8% | 35.5% |
+| Keen owners | 30.6% | 23.4% | 34.0% | 31.2% |
+| 1.3 times the wait and the margin (07:35) | 23.8% | 14.9% | 27.1% | 22.3% |
+| Keen owners, 1.3 times the wait and the margin | 21.2% | 12.2% | 23.2% | 18.3% |
+
+Keen owners are worth two to four points, and they cost nothing: the stores hold no more stock than now (10.8 and 9.2 units per item, against 10.9 and 9.2). The gain adds to the target's. With all three, the worst store of seed 7 goes from 52% to 38%.
 
 ## 27 Dec 2026, 07:35 IST: the fairer reorder trial. A realistic wait and a margin are each worth four to seven points, and together about ten
 
