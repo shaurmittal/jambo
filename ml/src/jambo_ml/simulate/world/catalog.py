@@ -63,11 +63,16 @@ def _weekly_requests(seed: int, store: Store) -> float:
 class RangeDraw:
     """How a store came to its number of styles. Hidden truth, never a merchant input."""
 
-    weekly_requests: float  # what the range was set from
+    weekly_requests: float  # what will really be asked for, whatever the owner expects
     factor: float  # the store's own breadth. A specialist is under 1, a generalist over 1
     wanted: int  # before the limits
     styles: int  # after them
     moved: bool  # a limit changed it
+
+
+def _expected_requests(weekly: float, habits: CatalogHabits) -> float:
+    """What the owner reckons with. Only without habits is it what will come."""
+    return weekly * habits.traffic_guess
 
 
 def _limited(weekly: float, factor: float, wanted: int, low: int, high: int) -> RangeDraw:
@@ -75,17 +80,23 @@ def _limited(weekly: float, factor: float, wanted: int, low: int, high: int) -> 
     return RangeDraw(weekly, factor, wanted, styles, styles != wanted)
 
 
-def usual_range(seed: int, store: Store) -> RangeDraw:
-    """The range that follows traffic alone, so stores with the same shoppers share it."""
+def usual_range(seed: int, store: Store, *, habits: CatalogHabits = USUAL) -> RangeDraw:
+    """The range that follows traffic alone, so stores with the same shoppers share it.
+
+    With habits it is the traffic that the owner expects.
+    """
     weekly = _weekly_requests(seed, store)
-    return _limited(weekly, 1.0, round(24 * weekly / 200), 6, 24)
+    return _limited(weekly, 1.0, round(24 * _expected_requests(weekly, habits) / 200), 6, 24)
 
 
-def drawn_range(seed: int, store: Store) -> RangeDraw:
-    """A range of the store's own, around a base that grows more slowly than its traffic."""
+def drawn_range(seed: int, store: Store, *, habits: CatalogHabits = USUAL) -> RangeDraw:
+    """A range of the store's own, around a base that grows more slowly than its traffic.
+
+    With habits it is the traffic that the owner expects.
+    """
     weekly = _weekly_requests(seed, store)
     factor = Random(f"range-v1/{seed}/{store.store_id}").lognormvariate(0, RANGE_SPREAD)
-    wanted = round(RANGE_BASE * sqrt(weekly) * factor)
+    wanted = round(RANGE_BASE * sqrt(_expected_requests(weekly, habits)) * factor)
     return _limited(weekly, factor, wanted, FEWEST_STYLES, MOST_STYLES)
 
 
@@ -96,8 +107,7 @@ def _opening_depth(
     weeks = habits.cover_weeks
     if weeks is None:
         weeks = Random(f"opening-cover-v2/{seed}/{store.store_id}").uniform(6, 10)
-    # What the owner reckons with, which only without habits is what will come.
-    weekly *= habits.traffic_guess
+    weekly = _expected_requests(weekly, habits)
     # Style zero always launches, each remaining colour launches by opening with probability 2/3.
     # Two colours on average, without habits. Approximate the anchor's protection using mean size
     # share.
@@ -230,7 +240,8 @@ def catalog(
     range stay as they are without it.
 
     habits are the store's own (catalog_habits.py): how dear it is, how it prices, whom it buys
-    from, and how deep and how well it buys. They hold for the styles of collections too.
+    from, how many shoppers it expects, and how deep and how well it buys. They hold for the
+    styles of collections too.
     """
     if type(own_range) is not bool:
         raise ValueError("own_range must be a boolean")
@@ -251,7 +262,7 @@ def catalog(
     weekly = _weekly_requests(seed, store)
     adaptive = styles is None
     if styles is None:
-        styles = (drawn_range if own_range else usual_range)(seed, store).styles
+        styles = (drawn_range if own_range else usual_range)(seed, store, habits=habits).styles
     if type(styles) is not int or styles < 1:
         raise ValueError("styles must be a positive integer or None")
     labels = (

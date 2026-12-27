@@ -14,7 +14,7 @@ manifest and never among a model's features.
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from math import exp, isfinite, log, sqrt
+from math import exp, inf, isfinite, log, sqrt
 from random import Random
 from types import MappingProxyType
 from typing import Final
@@ -57,6 +57,10 @@ WHOLE_PCT: Final = 50
 # those stores still share one now and then. The first four are the only ones without habits.
 SUPPLIER_POOL: Final = 40
 
+# No store opens with more weeks of what will really be asked for than this: the weeks it wants,
+# times the guess of the traffic. An assumption. The luck of single styles comes on top.
+MOST_WEEKS: Final = 52
+
 COLORS: Final = (
     *("black", "blue", "sand", "white", "grey", "brown"),
     *("navy", "green", "red", "pink", "olive", "cream"),
@@ -78,7 +82,8 @@ class CatalogHabits:
     whole_step_cents: int = 500
     # The weeks of stock it opens with. None: today's draw from 6 to 10.
     cover_weeks: float | None = None
-    # The shoppers the owner expected when buying it, as a multiple of those that come.
+    # The shoppers the owner expected when buying it, as a multiple of those that come. The
+    # number of styles follows it too.
     traffic_guess: float = 1.0
     # How well the owner judges a style before it has sold: the correlation of what the owner
     # believes with the truth. An opening moves this share of its units towards what the owner
@@ -183,7 +188,7 @@ def catalog_habits(
     def rng(name: str) -> Random:
         return Random(f"catalog-habits-v1/{seed}/{store_id}/{name}")
 
-    def evenly(name: str, most: float = float("inf")) -> float:
+    def evenly(name: str, most: float = inf) -> float:
         low, high = RANGES[name]
         return rng(name).uniform(low, min(high, most))
 
@@ -191,9 +196,10 @@ def catalog_habits(
         low, high = RANGES[name]
         return rng(name).randint(int(low), int(high))
 
-    def by_ratio(name: str) -> float:
+    def by_ratio(name: str, most: float = inf) -> float:
         """Half as much is as likely as twice as much."""
         low, high = RANGES[name]
+        high = min(high, most)
         return min(high, max(low, exp(rng(name).uniform(log(low), log(high)))))
 
     def ends(name: str, middle: float, limits: tuple[float, float]) -> tuple[float, float]:
@@ -204,6 +210,7 @@ def catalog_habits(
         width = evenly(name, min(1 - limits[0] / middle, limits[1] / middle - 1))
         return middle * (1 - width), middle * (1 + width)
 
+    cover_weeks = by_ratio("cover_weeks")
     cost = ends("cost_width", by_ratio("cost_middle_cents"), COST_LIMITS)
     pricing = rng("pricing").random() * 100
     endings: tuple[int, ...] = ()
@@ -225,8 +232,9 @@ def catalog_habits(
         main_ending_share=evenly("main_ending_share") if len(endings) > 1 else 1.0,
         whole_from_cents=round(by_ratio("whole_from_cents")) if whole_prices else None,
         whole_step_cents=rng("whole-step").choice((500, 1000)) if whole_prices else 500,
-        cover_weeks=by_ratio("cover_weeks"),
-        traffic_guess=by_ratio("traffic_guess"),
+        cover_weeks=cover_weeks,
+        # Bounded like the widths: who buys very deep does not expect twice the shoppers too.
+        traffic_guess=by_ratio("traffic_guess", MOST_WEEKS / cover_weeks),
         eye=evenly("eye"),
         appeal_spread=appeal_spread,
         suppliers=tuple(

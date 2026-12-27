@@ -19,11 +19,13 @@ from jambo_ml.simulate.world.catalog import (
     _weekly_requests,
     catalog,
     drawn_range,
+    usual_range,
 )
 from jambo_ml.simulate.world.catalog_habits import (
     COLORS,
     COST_LIMITS,
     MARKUP_LIMITS,
+    MOST_WEEKS,
     RANGES,
     SUPPLIER_POOL,
     USUAL,
@@ -111,6 +113,19 @@ def test_a_habit_is_in_its_range_and_takes_many_values(name: str) -> None:
         assert low < today < high
         for side in (sum(v <= today for v in drawn), sum(v >= today for v in drawn)):
             assert side > least * len(drawn)
+
+
+def test_nobody_buys_much_more_than_a_year_of_stock() -> None:
+    """Weeks of what will really be asked for: the cover, times the guess of the traffic."""
+    drawn = [catalog_habits(seed, f"store-{i}") for seed in range(10) for i in range(400)]
+    weeks = [habits.cover_weeks * habits.traffic_guess for habits in drawn]
+    assert max(weeks) <= MOST_WEEKS * 1.001
+    assert 0.02 < sum(n > 40 for n in weeks) / len(weeks) < 0.06
+    # No heap of stores at the cap: the guess is drawn below it, and not cut off at it.
+    assert sum(n > MOST_WEEKS * 0.98 for n in weeks) / len(weeks) < 0.005
+    # The deepest buyers can still be wrong both ways.
+    deep = [habits.traffic_guess for habits in drawn if habits.cover_weeks > 35]
+    assert min(deep) < 0.6 and max(deep) > 1.3
 
 
 def test_every_range_is_drawn() -> None:
@@ -312,12 +327,58 @@ def test_a_store_opens_with_the_weeks_it_wants_of_the_shoppers_it_expects() -> N
     for i, habits in enumerate(HABITS):
         weekly = _weekly_requests(42, shop(42, i))
         expected = weekly * habits.traffic_guess * habits.cover_weeks
-        if drawn_range(42, shop(42, i)).styles >= 12:
+        if len(styles_of(rows_of(42, i))) >= 12:
             ratios.append(sum(row.opening_units for row in rows_of(42, i)) / expected)
     assert len(ratios) > 100
     # The same luck as today: a few deep and shallow styles, and sizes that are empty.
     assert 0.85 < median(ratios) < 1.15
     assert sum(0.5 < ratio < 1.7 for ratio in ratios) > 0.9 * len(ratios)
+
+
+def test_the_number_of_styles_follows_what_the_owner_expects() -> None:
+    from dataclasses import astuple
+
+    for rule in (drawn_range, usual_range):
+        for i, habits in enumerate(HABITS):
+            store = shop(42, i)
+            usual, own = rule(42, store), rule(42, store, habits=habits)
+            assert usual == rule(42, store, habits=USUAL)
+            # What will really come is what the manifest has under this name.
+            assert own.weekly_requests == usual.weekly_requests and own.factor == usual.factor
+            expected = replace(store, weekly_visits=store.weekly_visits * habits.traffic_guess)
+            assert astuple(own)[1:] == astuple(rule(42, expected))[1:]
+            if habits.traffic_guess > 1:
+                assert own.styles >= usual.styles
+            else:
+                assert own.styles <= usual.styles
+
+
+def test_the_catalog_and_the_two_rules_agree_on_the_number_of_styles() -> None:
+    differs = 0
+    for i, habits in enumerate(HABITS):
+        store = shop(42, i)
+        rows = catalog(42, store, MONDAY, None, habits=habits)
+        assert len(styles_of(rows)) == usual_range(42, store, habits=habits).styles
+        drawn = drawn_range(42, store, habits=habits).styles
+        assert len(styles_of(rows_of(42, i))) == drawn
+        differs += drawn != drawn_range(42, store).styles
+    assert differs > 300
+    # A number of styles that the caller gives is not the owner's to guess.
+    assert len(styles_of(catalog(42, shop(42, 0), MONDAY, 24, habits=HABITS[0]))) == 24
+
+
+def styles_and_demand(habits: CatalogHabits | None) -> float:
+    styles, demand = [], []
+    for seed in (42, 7):
+        for i in range(200):
+            styles.append(log(len(styles_of(rows_of(seed, i, habits)))))
+            demand.append(log(_weekly_requests(seed, shop(seed, i))))
+    return correlation(styles, demand)
+
+
+def test_the_number_of_styles_gives_a_little_less_of_the_hidden_demand_away() -> None:
+    # Only a little: the range grows with the square root of the traffic, and the guess with it.
+    assert styles_and_demand(None) < styles_and_demand(USUAL) - 0.01
 
 
 def within_store(habits: CatalogHabits) -> float:
@@ -464,10 +525,13 @@ def test_a_store_has_its_own_number_of_colours_from_a_longer_list() -> None:
 
 
 def test_everything_else_about_a_style_is_as_it_was() -> None:
-    """The same luck: how many styles, their sizes and their launches do not move."""
+    """The same luck: the sizes of a style and its launch do not move."""
     for i in range(60):
         usual, own = rows_of(42, i, USUAL), rows_of(42, i, replace(HABITS[i], colors_most=None))
-        for a, b in zip(usual, own, strict=True):
+        # The same styles, and then more or fewer of them by what the owner expects.
+        both = min(len(usual), len(own))
+        assert both > 0 and (len(usual) != len(own)) <= (HABITS[i].traffic_guess != 1)
+        for a, b in zip(usual[:both], own[:both], strict=True):
             changed = {
                 "supplier_id": a.supplier_id,
                 "cost_cents": a.cost_cents,
@@ -489,7 +553,7 @@ def test_the_rules_of_a_catalog_hold_whatever_a_store_draws() -> None:
             assert rows[: len(opening)] == opening
             names = list(styles_of(rows))
             assert names == [f"style-{n}" for n in range(len(names))]
-            assert len(styles_of(opening)) == drawn_range(seed, store).styles
+            assert len(styles_of(opening)) == drawn_range(seed, store, habits=habits).styles
             assert len({row.variant_id for row in rows}) == len(rows)
             for row in rows:
                 assert type(row.cost_cents) is int and type(row.price_cents) is int
