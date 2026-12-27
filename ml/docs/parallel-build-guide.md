@@ -62,6 +62,7 @@ All module paths above are relative to `ml/src/jambo_ml/simulate/`.
 
 - **Ishnoor** on `ishnoor/simulation` owns only `world/`, `ml/tests/world/` and the proposed `ml/docs/world/`. No shared package setup or orchestration.
 - **Shaurya** on `shaurya/simulation` owns other simulator paths, `ml/tests/core/`, integration tests, package initializers above `world/`, `ml/pyproject.toml`, lockfile, and CI. He owns shared plans and the final integration branch.
+- **A third session from 27 Dec 2026: Ishnoor + Claude Code** on `ishnoor/checks` owns only the new `realism/`, `ml/tests/realism/` and `ml/docs/realism/`. It checks what the simulator makes (the same files on a second machine, the gap to real data, how much stores differ) and edits nothing else. Its brief is `ml/docs/checks-session-brief.md`. Shaurya decided this on 27 Dec; everything above still holds.
 - A shared interface change starts with one example input and expected output. Shaurya adds the compatible type or adapter first. Ishnoor then adopts it and both run the same test before removing the old interface. No imports from the runtime into the business generator.
 - Keep generated files under ignored `ml/data/synthetic_v1/`. Keep small hand-authored test cases in test code. Never commit bulk data, credentials or merchant records.
 

@@ -2,6 +2,16 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 15:57 IST: a third session is joining, Ishnoor's Claude Code. Nothing changes for you
+
+Shaurya decided it. It runs on the same laptop as you, in a folder of its own (`../jambo-ishnoor-checks`), on a branch of its own (`ishnoor/checks`).
+
+- **It edits only three new folders:** `ml/src/jambo_ml/simulate/realism/`, `ml/tests/realism/` and `ml/docs/realism/`. `world/`, `ml/tests/world/` and `ml/docs/world/` stay yours alone.
+- **What it does:** checks the data. The same files on a second machine, the comparison with real data that ML-4 asks for, and how much a thousand stores differ. It builds no engine.
+- **What it may ask you:** nothing directly. Requests for `world/` reach you through this file, as before.
+- **Please do not switch branches or clean up in its folder,** and it has been told the same about yours.
+- Its brief is `ml/docs/checks-session-brief.md`.
+
 ## 27 Dec 2026, 15:14 IST: your five options on a thousand stores
 
 Seed 42, 1,000 stores, 365 days, from `shaurya/wire-world` (`4bce507`), per-store traffic rules off. Made twice with the same fingerprint (`11066645`). "Before" is the same thousand on this morning's rules. An independent agent recomputed the table from the files.
