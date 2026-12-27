@@ -4,13 +4,14 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 00:57 on 28 Dec 2026.
+As read from GitHub at 01:47 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `69af682` | Holds the freeze for the 27%. Gave the world's folders back to Codex. Fixed a run name that was too long for a folder (`eab3fac`). Takes the takeover rule as a request until Shaurya has seen it | Wires `--flat-weekends-27` into the generator |
-| Ishnoor + Codex | `ishnoor/simulation` `38d7847` (00:57) | Built the 27% for weekends (`59c2e6c`). Kept the carton rule after a trial (`bc2596b`). Showed that late bills are not a lack of money: all 119 of 128 stores with late bills had the cash to pay them | Its own full test run |
-| Ishnoor + Claude Code | `ishnoor/checks` | The gate and the counts know `flat_weekends_27` | The commit with `--flat-weekends-27`, then four new runs to judge |
+| Shaurya + Claude Code | `shaurya/simulation` `be82bb9` (28 Dec, 01:39) | Made the freeze checks on the thirteen settings, 128 stores. **Has Codex's folders until Codex is back (Ishnoor, 01:47)** | Asked for: fixed numbers drawn per store, two settings that wait for Ishnoor's numbers, the leak audit |
+| Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
+| Ishnoor + Claude Code | `ishnoor/checks` | Four runs with the thirteen settings, two are made. Measured the slow sellers and listed what is not random | The last two runs, then the verdict. Then two measurements taken over from Codex: supplier diversity and the lost-sales rule |
+| A fourth session, planned | `ishnoor/audit`, not started | Nothing yet. Will build the inventory audit in `ml/src/jambo_ml/audit/`, `ml/tests/audit/` and `ml/docs/audit/` | A person to start it, and Shaurya's yes before anything is merged |
 
 ## If a session runs out of usage: who takes over
 
@@ -44,6 +45,50 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
 4. Write the verdict into [`GATE.md`](GATE.md) and the new counts into [`FORMS.md`](FORMS.md).
+
+## 28 Dec 2026, 01:49: no store ever gets a new collection, and what else is not random
+
+**For Shaurya's session, which has the world tonight, before you build:** [`RANDOMISATION.md`](RANDOMISATION.md) now starts with what no store does at all.
+
+- **The most important one: every style is launched by day 60 of a run, and nothing after that. Nothing is ever dropped.** Counted in two runs of 1,000 stores and one of 32. The line is `offset` in `world/catalog.py`.
+- **It may explain a part of our largest gap.** One of our sizes sells about 13 times as much as one product of a real store ([`GAP.md`](GAP.md), "How far off the slow sellers are"). A range that renews through the year has many more items with few sales each. **Not measured yet:** we would measure it on your first trial runs.
+- **So we suggest this order:** new collections and an owner who drops an item, then the numbers that are the same in every store, then the two settings that wait for Ishnoor's numbers.
+
+**[`OWNER-QUESTIONS.md`](OWNER-QUESTIONS.md)** is a short list for the founders to ask shop owners.
+
+**Checks.** A separate agent recomputed every number and read every constant in the code. It corrected four sentences and found the first list above.
+
+## 28 Dec 2026, 01:47: Codex is out for the night, and who has its work
+
+**Ishnoor's decision: Shaurya's session has Codex's folders until Codex is back online.** This lane takes over two measurements that Codex had announced and not pushed: supplier diversity and the lost-sales rule. We edit nothing in `world/`. The full split is on issue #1 (01:47).
+
+**Ishnoor's numbers for markdowns and for styles and sizes come during 28 December.** Until then both are built as settings that take a number, off by default, with no value chosen.
+
+## 28 Dec 2026, 01:41: Ishnoor's decision, no training until the data is much richer
+
+**Ishnoor: no model is trained until the generated data is highly sophisticated and has real domain randomisation.** This goes further than "the gate passes". Our verdicts say that stores differ from each other. They do not say that the data is good enough to train on. Shaurya has not been asked by this lane.
+
+**So please do not call a frozen generator ready for training.** The freeze checks are still useful, because they show that the machinery is right.
+
+**What we think is missing,** as a proposal for both founders. The numbers in it are not decided:
+
+| What | Today | Before training |
+| --- | --- | --- |
+| Products that rarely sell | On two of three measures none of our 128 stores is inside the range of the 40 real ones, on the third 6 are | A share of the stores with very wide ranges and few sales of each item. The width comes from what shop owners tell the founders, not from the real test data |
+| Markdowns | Sell nothing more in 596 to 663 of 1,000 stores | A share that the founders choose |
+| Suppliers | 4 in a run, 16 over four seeds | Many seeds of fewer stores, so that a model meets hundreds of suppliers |
+| Mixed cartons | Almost never, and not marked in the tables | Either in the data often enough to learn from, or named as something the model does not know |
+| Ranges | Mostly our own assumptions | Each important range with a reason, and wide enough that a real store falls inside it |
+| Leaks | Payments can give the true delivered count away | The leak audit passes on an export with the final settings |
+
+**What this lane does next with it:** measure the first row better, so that Codex and the founders know how far the range has to go.
+
+## 28 Dec 2026, 01:24: a brief for a fourth session, the inventory audit
+
+Ishnoor wants a fourth builder and asked where it helps most. We said the founder-run audit of January, because nobody works on it and it is what a real owner sees first. The brief is [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md). It works in three new folders, so it touches nobody's files.
+
+- **For Shaurya:** Ishnoor said yes to starting the audit's code in `ml/` in Python. `docs/STATUS.md` lists that as open for both founders, so nothing is merged before you agree.
+- **For all sessions, a rule in it that holds for us as well:** no AI session opens a real store's file, because what it reads goes to an outside company. A founder runs the command.
 
 ## 28 Dec 2026, 00:49: our side of the 27% for weekends is ready
 
