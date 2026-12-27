@@ -22,7 +22,8 @@ from jambo_ml.simulate.world.buying import Buyer, buyer
 from jambo_ml.simulate.world.catalog import Variant, catalog
 from jambo_ml.simulate.world.choice import Offers, prepare
 from jambo_ml.simulate.world.lifecycle import market
-from jambo_ml.simulate.world.product import ProductRules
+from jambo_ml.simulate.world.operations import operation_rules
+from jambo_ml.simulate.world.product import ProductRules, product_rules
 from jambo_ml.simulate.world.shopper import Preferences
 from jambo_ml.simulate.world.suppliers import (
     SupplierTerms,
@@ -47,10 +48,21 @@ class Settings:
     trends: bool = True
     flexible: bool = False
     legacy_spikes: bool = True
+    traffic_rules: bool = False
+    replay: bool = False
+    product_rules: bool = False
+    operation_rules: bool = False
 
 
 COMBINED = Settings(traffic_range=True, floor=True, informed=True)
+TRAFFIC = replace(COMBINED, legacy_spikes=False, split_packs=True, traffic_rules=True)
+FIXED_TASTES = replace(TRAFFIC, replay=True)
+PRODUCTS = replace(FIXED_TASTES, product_rules=True)
 MODES = {
+    "traffic": TRAFFIC,
+    "fixed_tastes": FIXED_TASTES,
+    "products": PRODUCTS,
+    "operations": replace(PRODUCTS, operation_rules=True),
     "original": Settings(),
     "informed_range": Settings(traffic_range=True, informed=True),
     "capped": replace(COMBINED, legacy_spikes=False),
@@ -88,6 +100,7 @@ def simulate(case: Case) -> "RunResult":
     seed, index = case.seed, case.index
     store = business(seed, index)
     styles = None if settings.traffic_range else 24
+    profile = product_rules(seed, store.store_id) if settings.product_rules else None
 
     # Accept the runtime defaults, but the experiment owns all four controls.
     # partial() would let the runtime silently override our trial.
@@ -130,7 +143,17 @@ def simulate(case: Case) -> "RunResult":
         state = market(
             seed, store.timezone, day, trends=settings.trends, legacy_spikes=settings.legacy_spikes
         )
-        return prepare(seed, store, day, rows, policy, discounts=discounts, state=state)
+        return prepare(
+            seed,
+            store,
+            day,
+            rows,
+            policy,
+            discounts=discounts,
+            state=state,
+            price_replay=settings.replay,
+            products=profile,
+        )
 
     # Keep the same settings when the runtime makes a fresh office for replay.
     with (
@@ -140,6 +163,10 @@ def simulate(case: Case) -> "RunResult":
         patch.object(assembly, "prepare", offers),
     ):
         options = assembly.WorldOptions(styles=styles)
+        if settings.traffic_rules:
+            options = replace(options, store_traffic_rules=True)
+        if settings.operation_rules:
+            options = replace(options, **asdict(operation_rules(seed, store.store_id)))
         scene = assembly.world_store(seed, index, FIRST, case.days, options)
         result = run_batch(
             run_id="comparison", seed=seed, scenarios=[scene], code_revision=case.mode
@@ -175,6 +202,7 @@ def measure(case: Case) -> list[dict[str, object]]:
                 "start": start.isoformat(),
                 "window_days": (stop - start).days,
                 "variants": len(costs),
+                "visits": sum(r.visits for r in hidden.traffic if start <= r.day < stop),
                 "requests": len(demand),
                 "misses": sum(o.first_choice != o.fulfilled_variant for o in demand),
                 "walks": sum(o.walked_away for o in demand),

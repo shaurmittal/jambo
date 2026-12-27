@@ -1,5 +1,13 @@
 # Store generator integration
 
+## Paired annual results, 27 December
+
+[Four cumulative configurations](MECHANISMS.md#paired-year-with-all-four-settings)
+on 32 stores reconciled across 128 store-years. Daily visitor counts
+matched exactly. The range of store effects supports keeping the
+switches explicit. Use fixed tastes on both sides of every price trial.
+For the short price test, run `PYTHONPATH=src python tests/world/price_audit.py`.
+
 ## Optional supplier invoice checks, 27 December
 
 Explicit bills can now be [matched to orders and receipts](COMMITMENTS.md#optional-supplier-bill-matching).

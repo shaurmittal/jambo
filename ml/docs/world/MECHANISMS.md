@@ -177,3 +177,50 @@ entries in 813. Two have all four off and 414 have all four on. Adding
 these controls to the 32-store product trial above reconciled 37,222
 requests. Later requests may change as returns and recorded quantities
 feed into the owner's decisions.
+
+## Paired year with all four settings
+
+On the shared runtime merged at 08ea276, with the world changes through
+6f67035, use the following command from ml/ to reproduce the comparison.
+
+```bash
+PYTHONPATH=src python tests/world/compare_policies.py --workers 4 \
+  --stores 32 --days 365 --seeds 42 --modes traffic fixed_tastes products operations
+```
+
+The first mode uses the five earlier changes and per-store traffic rules.
+Each following mode keeps the preceding changes. Fixed tastes turns on
+price replay. Products adds store-specific style mix, trend eligibility
+and response. Operations applies each store's four event switches.
+The experiment uses an in-process adapter while the runtime switches
+are being connected. No new defaults or exported columns are required.
+
+All 128 store-years reconciled. Each mode had 1,285,729 visits, with
+identical counts across modes on all 11,680 store-days. Rates divide
+total missed first choices or walkaways by total requests. A substituted
+purchase is a miss but does not count as a walkaway.
+
+| Mode | Requests | First choice missed | Miss rate | Walkaways | Walkaway rate |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| traffic | 458,376 | 76,687 | 16.73% | 49,699 | 10.84% |
+| fixed_tastes | 458,695 | 77,679 | 16.93% | 49,984 | 10.90% |
+| products | 451,515 | 74,004 | 16.39% | 47,901 | 10.61% |
+| operations | 451,482 | 75,053 | 16.62% | 49,192 | 10.90% |
+
+| Change from preceding mode | Stores with lower miss rate | Higher | Same | Range of changes in percentage points |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed tastes | 10 | 22 | 0 | −2.64 to +5.48 |
+| Product rules | 21 | 11 | 0 | −4.88 to +5.46 |
+| Operations | 12 | 5 | 15 | −0.93 to +3.46 |
+
+Changing the sampling method changes the realized item sequence. For
+example, store 3 has zero markdown sensitivity and 1,607 requests in
+both first modes, yet misses 283 versus 371. Compare price policies
+with fixed tastes on **both** sides. For store 2 the only operating
+change was disabling returns. This removed units that could otherwise
+come back to the shelf. Misses rose from 7,468 to 8,933. Returns, stock
+and subsequent owner decisions can affect later prices and conversion.
+
+These are development sensitivity checks. The single seed and the
+assumed prevalence of operating rules do not establish retail accuracy.
+Keep the reference run fixed while the checks lane evaluates coverage.

@@ -57,3 +57,25 @@ def test_replay_modes_are_independent_of_worker_order() -> None:
     assert first == records(2, modes[::-1])
     assert first["fixed"]["variants"] == first["original"]["variants"]
     assert int(first["range"]["variants"]) < int(first["original"]["variants"])
+
+
+@pytest.mark.skipif(
+    find_spec("jambo_ml.simulate.assembly") is None, reason="needs shared simulator"
+)
+def test_profile_comparisons_preserve_visitor_counts() -> None:
+    from jambo_ml.simulate.assembly import WorldOptions
+
+    if not hasattr(WorldOptions(), "store_traffic_rules"):
+        pytest.skip("needs per-store traffic support")
+    script = Path(__file__).with_name("compare_policies.py")
+    modes = ["traffic", "fixed_tastes", "products", "operations"]
+    output = subprocess.check_output(
+        [sys.executable, str(script), "--stores", "2", "--days", "7", "--modes", *modes],
+        text=True,
+    )
+    records = list(csv.DictReader(output.splitlines()))
+    for index in ("0", "1"):
+        rows = [r for r in records if r["index"] == index]
+        assert [r["mode"] for r in rows] == modes
+        assert len({r["visits"] for r in rows}) == 1
+        assert all(0 < int(r["requests"]) <= int(r["visits"]) for r in rows)
