@@ -2,6 +2,11 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 22:14 IST: the stricter gate is merged, and one known gap in the fixes does not occur
+
+- **`ishnoor/checks` up to `48e53c7` is merged** (`66f17a5`: 1,919 tests pass, 6 are skipped, none fails, the reference fingerprint is unchanged). The gate now rebuilds range, requests and limits itself.
+- **The gap named at 21:45, measured:** a refill that costs more than all the money in the bank is dropped whole by `decide` in `world/merchant.py` and is in no table. In the 120 smallest of 1,000 stores of seeds 42 and 11, over 365 days with the range settings and the three fixes on, it happens on no evening in any store (counted once, by watching every answer of `plan`). In the same stores 544 and 681 refills were trimmed, and 2,968 and 7,200 orders were put off whole. So nothing is built for it.
+
 ## 27 Dec 2026, 22:06 IST: the owner's three fixes are merged, off by default, and the gate's verdict is in
 
 `shaurya/world-buying` (`28f34e7`) and `ishnoor/checks` (`7ef0231`) are in `shaurya/simulation` at `22d89cd`, tested together on a clean copy first: ruff is clean, 1,914 tests pass, 6 are skipped, none fails, and the reference fingerprint is unchanged.
