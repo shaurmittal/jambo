@@ -136,8 +136,8 @@ in memory by a scratch script, and nothing of it is kept. All store-years reconc
 - **Knowing "one size curve per store" won 5.4 and 3.8 points before. Now it wins 1.0 and loses 0.8.**
   A real shop has a curve too, so a small gain is as it should be. The rule is the audit's own code
   (`audit/habits.py` on `origin/shaurya/audit`).
-- The size mix is measured on colours with 300 requests or more. The 3.8% without the habit is chance
-  alone. The weekday and week rows are for stores that sold 2,500 units or more.
+- The size mix is measured on colours with 300 requests or more. The 3.8% without the habit is
+  mostly chance, and partly offers, which are made size by size. The weekday and week rows are for stores that sold 2,500 units or more.
 - **There are 13% to 15% more requests.** Without `range_pull` it is 4% to 6%, so most of it is that
   habit: a third of the colours launch after the first day, and each launch now brings requests. Of
   the rest, 2% to 4% is what the seasons bring on top of the year.
