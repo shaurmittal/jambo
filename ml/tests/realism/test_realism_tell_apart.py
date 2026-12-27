@@ -10,11 +10,13 @@ import pytest
 from jambo_ml.simulate.realism.tell_apart import (
     LEVEL,
     SHAPE,
+    by_number,
     describe_products,
     main,
     pair_up,
     report,
     tell_apart,
+    tell_pairs_apart,
 )
 
 MONDAY = date(2026, 6, 1)
@@ -116,7 +118,7 @@ def test_pairing_takes_away_a_difference_in_level() -> None:
 
     one, other = side(1, 9), side(5, 13)
     assert tell_apart(one, other, SHAPE, seed=0).mean > 0.7
-    paired = tell_apart(*pair_up(one, other, seed=0), SHAPE, seed=0, by_store=False)
+    paired = tell_pairs_apart(one, other, SHAPE, seed=0)
     assert 0.4 < paired.mean < 0.6
 
 
@@ -129,12 +131,18 @@ def test_the_command_reads_a_run_and_a_real_file(
     first = MONDAY - timedelta(days=2)
     calendar = [first + timedelta(days=n) for n in range(2 + 46 * 7)]
     items = pl.DataFrame(
-        [(f"store-{s}", f"store-{s}/boot-{b}/8", f"boot-{b}") for s in range(6) for b in range(4)],
+        [
+            (f"store-{s}", f"store-{s}/boot-{b}/8", f"boot-{b}")
+            for s in range(10)
+            for b in range(20)
+        ],
         schema=["store_id", "variant_id", "style_id"],
         orient="row",
     )
     sold = items.join(pl.DataFrame({"day": calendar}), how="cross")
-    sold = sold.with_columns(units=pl.Series(rng.poisson(0.3, size=sold.height)))
+    # One unit on the first Monday, so that every history is as long, and a few more later on.
+    few = pl.Series(rng.poisson(0.01, size=sold.height))
+    sold = sold.with_columns(units=few + (pl.col("day") == MONDAY).cast(pl.Int64))
     tables = {
         "store_days": sold.select("store_id", "day").unique(),
         "catalog": items.with_columns(color=pl.lit("black")),
@@ -145,11 +153,17 @@ def test_the_command_reads_a_run_and_a_real_file(
     real = sold.select("store_id", series_id="variant_id", date="day", y=pl.col("units") * 1.0)
     real.filter(pl.col("y") > 0).write_parquet(tmp_path / "real.parquet")
     files = ["--runs", str(tmp_path / "run"), "--real", str(tmp_path / "real.parquet")]
-    main([*files, "--start", "2026-06-01", "--one-size", "--seeds", "42"])
+    main([*files, "--start", "2026-06-01", "--one-size", "--seeds", "42", "--by-number"])
     printed = capsys.readouterr().out
     assert "| all | SHAPE |" in printed
-    # The same rows on both sides, so every product has a partner.
-    assert "| pairs with equal units | SHAPE |" in printed and "24 and 24" in printed
+    assert "200 and 200" in printed
+    assert "| pairs with equal units | SHAPE | 0." in printed
+    assert "All of SHAPE: 0." in printed
+
+    few_stores = pl.read_parquet(tmp_path / "real.parquet").filter(pl.col("store_id") < "store-3")
+    few_stores.write_parquet(tmp_path / "real.parquet")
+    main([*files, "--start", "2026-06-01", "--one-size", "--seeds", "42", "--by-number"])
+    assert "No table by number: 5 folds need" in capsys.readouterr().out
 
 
 def test_pairing_keeps_a_true_difference_in_shape() -> None:
@@ -164,12 +178,47 @@ def test_pairing_keeps_a_true_difference_in_shape() -> None:
         columns = ["store_id", "series_id", "date", "y"]
         return describe_products(pl.DataFrame(rows, schema=columns, orient="row"), MONDAY, weeks=8)
 
-    pairs = pair_up(side("a", [0, 7, 14, 21, 28, 35]), side("b", [0, 1, 2, 3, 4, 5]), seed=0)
-    assert pairs[0].height == 200
-    assert tell_apart(*pairs, SHAPE, seed=0, by_store=False).mean > 0.99
+    steady, sudden = side("a", [0, 7, 14, 21, 28, 35]), side("b", [0, 1, 2, 3, 4, 5])
+    score = tell_pairs_apart(steady, sudden, SHAPE, seed=0)
+    assert score.products == (200, 200)
+    assert score.mean > 0.99
+    with pytest.raises(ValueError, match="no pairs"):
+        tell_pairs_apart(steady, sudden, SHAPE, seed=0, least_units=7)
+
+
+def test_two_equal_sets_of_pairs_score_a_half_and_not_less() -> None:
+    # The number follows from the units but for a few cases, as dispersion does for products that
+    # sell little. Pairs made before the split score well under a half here.
+    rng = np.random.default_rng(4)
+
+    def side() -> pl.DataFrame:
+        units = rng.integers(1, 200, size=2000)
+        rows = {"store_id": [f"s{n % 20}" for n in range(2000)], "units": units}
+        table = pl.DataFrame(rows).with_columns(whole_weeks=pl.lit(40), dispersion=1 / units)
+        return table.with_columns(series_id=pl.int_range(pl.len()).cast(pl.String))
+
+    sets = [(side(), side()) for _ in range(4)]
+    means = [tell_pairs_apart(*pair, ["dispersion"], seed=0).mean for pair in sets]
+    assert np.mean(means) == pytest.approx(0.5, abs=0.02)
 
 
 def test_too_few_stores_are_said_and_do_not_stop_the_report() -> None:
     few = products(np.random.default_rng(0), 0).head(60)
     described = few.with_columns(series_id=pl.lit("x"), units=pl.lit(4.0), whole_weeks=pl.lit(40))
-    assert report(described, described, seeds=[42]).count("too few stores") == 4
+    assert report(described, described, seeds=[42]).count("5 folds need") == 4
+
+
+def test_the_number_that_differs_comes_first() -> None:
+    rng = np.random.default_rng(2)
+
+    def side() -> pl.DataFrame:
+        table = products(rng, 0).with_columns(units=pl.lit(4.0), whole_weeks=pl.lit(40))
+        noise = {name: rng.normal(size=table.height) for name in SHAPE}
+        return table.with_columns(series_id=pl.int_range(pl.len()).cast(pl.String), **noise)
+
+    other = side().with_columns(pl.col("saturday_share") + 3)
+    lines = by_number(side(), other, seeds=[42]).splitlines()
+    name, alone, without, made, real = (cell.strip() for cell in lines[4].split("|")[1:-1])
+    assert name == "saturday_share"
+    assert float(alone) > 0.95 and float(without) < 0.6
+    assert float(real) - float(made) == pytest.approx(3, abs=0.3)
