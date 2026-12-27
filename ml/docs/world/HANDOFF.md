@@ -1,5 +1,54 @@
 # Store generator integration
 
+## Optional operating rules ready, 27 December
+
+Use [operation_rules](MECHANISMS.md#optional-operating-rules) to restrict
+the four existing DrawnTroubles switches per store. No changes to the
+event generators are needed. Keep the feature off for reference data.
+Next in world is a separate mixed-size carton quote before order placement.
+
+## Store product rules ready, 27 December
+
+Optionally pass `products=product_rules(seed, store.store_id)` from
+`world.product` to `prepare`. See [the controls](MECHANISMS.md#store-product-rules-ready-for-integration).
+Keep them off in the reference runs. All 163 world tests passed with
+the wired runtime. Store-level controls for operations come next.
+
+## Price replay ready for the runtime, 27 December
+
+The 17:10 blocker is fixed in 5308e44, one push after 2b65efb. All 145
+world tests passed on the wired runtime there. Keep the adapters for
+historical trials including fixed-size informed openings and legacy spikes.
+The adapter also accepts the new price_replay keyword and holds it off.
+
+Pass `price_replay=True` to `choice.prepare` on **both** sides of a
+price comparison. Record the switch in the manifest. Default False keeps
+historical rows. Hold the seed, local day, store, visitor ID, catalog,
+market and policy fixed. Apply markdowns with `discounts`, never by
+rewriting list prices. Keep visitor IDs tied to arrivals, including
+visitors who do not request an item. See [the experiment](PRICE.md).
+
+For complete blocked order counts in the next version, return
+`decided.unfunded` from `assembly_back_office._review` in place of
+`decided.deferred`. The property already includes the pre-allocation
+cap failures exactly once. The simple rules clear `capped_refills` in
+`_decide`, so this works for all three rules. It changes the deferred
+table and its fingerprint. Keep the old field for baseline reproduction.
+
+## Coordination for the three sessions, 27 December
+
+- Shaurya can integrate the four comparison adapters here and the two Markdown
+  fixes in 2b65efb. Please keep the three buying rules and dollars table in the runtime.
+- Keep store traffic rules opt-in until the other mechanisms land and the checks
+  session compares them against observed data. Preserve the reference fingerprints.
+- Codex owns price replay via an optional `prepare(..., price_replay=True)`.
+  Leave it off for existing runs. Product and shopper response follow in world.
+
+- The checks session can continue independently with the pinned runtime and
+  original defaults. Please route discrepancies through Shaurya's handoff.
+
+## Earlier integration steps
+
 This handoff covers the five requests from 27 December at 12:18 IST.
 The shared runtime owns options, exports, manifests and training. The
 changes here stay inside world source, tests and documentation.
