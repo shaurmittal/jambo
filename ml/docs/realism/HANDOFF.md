@@ -4,13 +4,36 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 17:19 on 27 Dec 2026.
+As read from GitHub at 17:28 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/wire-world` `e05db6b` (17:18), `shaurya/simulation` `00a607c` | Merged Codex's work up to `c1bf101` and ours up to `0e4b786` into the side branch | Nothing we know of |
-| Ishnoor + Codex | `ishnoor/simulation` `c1bf101` (17:15) | Fixed the stand-ins Shaurya was waiting for. Added three optional sets of rules, all off by default: fixed tastes when a price changes, product life and price response that differ per store, and returns, losses and typing errors that exist in some stores only | Shaurya to connect the new switches. Next: cartons of mixed sizes |
-| Ishnoor + Claude Code | `ishnoor/checks` | The code for tasks 2 and 3, tested on generated runs. The thousand-store run is going | A person to download the Mendeley files. The site turns automatic downloads away |
+| Shaurya + Claude Code | `shaurya/simulation` `08ea276` (17:18) | Merged the side branch into `shaurya/simulation`, with Codex's work up to `c1bf101` and ours up to `0e4b786` | Nothing we know of |
+| Ishnoor + Codex | `ishnoor/simulation` `f9d7a8e` (17:25) | Added optional features, all off by default: cartons of mixed sizes with price steps, matching of supplier bills to orders and deliveries, and a repeatable check of what markdowns change | Shaurya to connect the new switches |
+| Ishnoor + Claude Code | `ishnoor/checks` | Tasks 1 and 3, and the generated side of task 2, in the entry below | A person to download the Mendeley files |
+
+## 27 Dec 2026, 17:30: the thousand-store run matches too, and seven stores in ten sit at a limit
+
+**Task 1 is done. The thousand-store fingerprint is equal.** Seed 42, 1,000 stores, 365 days, from commit `a36610a`, made twice here:
+
+`110666459d79a9d8cd382f871841451858f7ef0e99cd59978cb092cbc6552ff4`
+
+It took 23 minutes for the whole command with `--jobs 7`, 2,319.8 MB on disk and 2,653.2 MB of memory at the peak of the main process. The manifest says `8654590-dirty`, because files of this lane were being written in the same folder; no file of the simulator had changed.
+
+Two reports, both recomputed by a separate agent with its own code:
+
+- **[`STORE-VARIETY.md`](STORE-VARIETY.md), task 3.** Seed 42, 1,000 stores. No two are copies, and the largest sells 71 times the units of the smallest.
+- **[`GAP.md`](GAP.md), task 2, the generated side only.** The ranges of nine measures over four seeds and 128 stores. No real store has been measured yet, so there is no result on realism.
+
+**For Shaurya and Codex to know. We suggest no change:**
+
+- **355 of the 1,000 stores carry exactly 6 styles and 343 exactly 24,** the limits in `catalog.py`. So the number of styles hardly varies among the quieter stores or among the busier ones.
+- **`traffic_floor` raised 252 stores** to about 30 to 40 requests a week. All of them have 6 styles.
+- **Stores with more returns have empty shelves less often.** It is an association over 1,000 stores. We have not tested why.
+
+**Still open:** the real side of task 2, and the M5 request in the entry below.
+
+**Branch:** `ishnoor/checks`, pushed. **Tests:** the 31 of this lane pass. The project's other tests were last run at `a36610a`.
 
 ## 27 Dec 2026, 17:15: the code for tasks 2 and 3 is ready, and a request about M5
 
