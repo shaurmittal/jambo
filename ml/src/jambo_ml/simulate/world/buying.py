@@ -18,10 +18,12 @@ class Buyer:
     cash_buffer_bps: int
     keep_stocked: bool = True
     launch_buffer_days: int = 0
+    adaptive: bool = False
 
     def __post_init__(self) -> None:
         if (
-            type(self.launch_buffer_days) is not int
+            type(self.adaptive) is not bool
+            or type(self.launch_buffer_days) is not int
             or self.launch_buffer_days < 0
             or type(self.keep_stocked) is not bool
             or type(self.review_days) is not int
@@ -43,6 +45,7 @@ def buyer(seed: int, store_id: str) -> Buyer:
         rng.choice((1, 2, 4)),
         rng.choice((0, 1000, 3000)),
         launch_buffer_days=14,
+        adaptive=True,
     )
 
 
@@ -127,6 +130,7 @@ def plan(
             review_days=policy.review_days,
             skip_probability=policy.skip_probability,
             keep_stocked=policy.keep_stocked and established,
+            adaptive=policy.adaptive,
         )
         if proposal.recount:
             counts.append(vid)

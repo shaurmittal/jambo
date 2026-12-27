@@ -88,3 +88,56 @@ def test_recount_uses_visible_pace_even_when_buying_is_skipped(
     assert action.order_units == action.markdown_bps == 0
     assert not decide(42, replace(snapshot, recorded=0), T).recount
     assert decide(42, replace(snapshot, recorded=-1), T).recount
+
+
+@pytest.mark.parametrize(("observed", "units"), [(None, 16), (5, 12), (15, 22)])
+def test_adaptive_cover_uses_visible_receipts_or_planning_allowance(
+    observed: int | None, units: int
+) -> None:
+    row = replace(S, recorded=0, on_order=0, observed_lead_days=observed)
+    terms = Terms(100)
+    # One unit per day. A promised week plus a daily review gives 8 without buffers.
+    assert decide(42, row, terms, review_days=1, skip_probability=0).order_units == 8
+    result = decide(42, row, terms, review_days=1, skip_probability=0, adaptive=True)
+    assert result.order_units == units
+
+
+@pytest.mark.parametrize("invalid", [True, 0, -1, 2.5])
+def test_invalid_observed_wait(invalid: float) -> None:
+    with pytest.raises(ValueError):
+        replace(S, observed_lead_days=invalid)
+
+
+def test_adaptive_reviews_preserve_original_days_and_forced_skips() -> None:
+    from datetime import timedelta
+
+    def days(sales: int, adaptive: bool, skip: float = 0) -> set[int]:
+        result = set()
+        for i in range(28):
+            row = replace(
+                S,
+                as_of=S.as_of + timedelta(days=i),
+                recorded=0,
+                on_order=0,
+                sold_28d=sales,
+                days_since_sale=0,
+            )
+            if decide(
+                42, row, Terms(100), review_days=14, skip_probability=skip, adaptive=adaptive
+            ).order_units:
+                result.add(i)
+        return result
+
+    assert days(14, False) < days(14, True)
+    assert len(days(14, True)) == 4
+    assert days(13, False) == days(13, True)
+    assert days(14, True, 0.35) == days(14, True, 0.1)
+    assert days(14, True, 1) == set()
+
+
+@pytest.mark.parametrize("sales", [0, 1, 2])
+def test_sparse_history_keeps_the_prior_target(sales: int) -> None:
+    row = replace(S, sold_28d=sales, recorded=0, on_order=0, observed_lead_days=45)
+    assert decide(42, row, Terms(100), review_days=1, skip_probability=0, adaptive=True) == decide(
+        42, row, Terms(100), review_days=1, skip_probability=0
+    )

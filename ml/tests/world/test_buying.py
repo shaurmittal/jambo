@@ -111,3 +111,18 @@ def test_corrected_sales_pace_ranks_competing_refills() -> None:
     assert run(steady, fast).orders[0].variant_id == "s/b"
     control = replace(fast, visible=replace(fast.visible, in_stock_days_28d=None))
     assert run(control, steady).orders[0].variant_id == "s/a"
+
+
+def test_buffered_refill_preserves_promise_and_cash_limits() -> None:
+    from jambo_ml.simulate.world.buying import buyer
+
+    policy = replace(buyer(42, "s"), review_days=1, skip_probability=0, cash_buffer_bps=0)
+    row = replace(S, sold_28d=28, recorded=1, on_order=2, observed_lead_days=15)
+    line = Line(row, A.terms)
+    # 16 + 6 safety - 3 in position = 19, rounded to four packs.
+    result = plan(42, "s", D, [line], policy, cash_cents=2700, due_cents=100, reserved_cents=200)
+    (order,) = result.orders
+    assert order.units == 24 and order.promised == D + timedelta(days=7)
+    assert result.remaining_cents == 0
+    short = plan(42, "s", D, [line], policy, cash_cents=2699, due_cents=100, reserved_cents=200)
+    assert not short.orders and short.deferred == ("s/a",)
