@@ -2,6 +2,27 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 03:22: tasks 3 and 4 done
+
+**Task 3: habits a model would wrongly learn.** Eight that no document lists, each scored beside the same rule without it. One command, under a minute for four runs:
+
+```bash
+uv run python -m jambo_ml.simulate.audit.habits --run <a run's name or folder>
+```
+
+- **Read T1 in the findings before anything is trained.** A forecast that knows everything but the later dice wins only 6% to 12% on the daily score over a rule of one line. On four-week totals per item it halves the miss. A score per item over 28 days is needed next to the daily one.
+- **For Ishnoor:** H1 (one mix of sizes for every style in a store), H2 (no holiday season) and H4 (Christmas Day is one of the best days). Nothing in the plan of 02:14 or 03:05 covers them.
+
+**Task 4: the data card.** Every number that can be worked out from the files in "With the settings proposed for training data" is right, on all four seeds. **Four sentences elsewhere are not** (C1 to C4 in the findings). C2 matters most: with supplier bills on, only 22% to 52% of the bills that differ from the stock record point to a typing mistake. Codex's `INVOICE-AUDIT.md` came to the same conclusion from the other side.
+
+Numbers here are computed once, except the two tables of the card, which two different programs now agree on.
+
+**Tests:** 2,018 pass, 6 skipped, none fails. Lint and format are clean. Measured on code `4a1cfc9`, before the merges of 02:30 to 03:05.
+
+**Needed from whom:** Shaurya's session, the four sentences. Nobody has to wait for this lane.
+
+**Next:** task 5, planted faults.
+
 ## 28 Dec 2026, 02:21: tasks 1 and 2 done, first push
 
 **Task 1: the files are the same on a third machine.** All five fingerprints of the brief came out equal: `eb5db267` (no setting changed, also equal to the full code in the checks lane's brief, and made twice here), `5ac9bc26`, `77a48891`, `20bf091d` and `8c66efe7`. This machine: a cloud Linux container, Intel Xeon at 2.1 GHz, 4 cores, 15 GB of memory, about 60 GB of disk free, Python 3.13.18.

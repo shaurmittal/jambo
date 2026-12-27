@@ -65,3 +65,30 @@ The first three matter most.
 
 - **The yearly wave is one perfect curve.** A rule that knows the curve gains 0.8, 0.7 and 2.5 points of four-week miss on three seeds and loses 1.1 on the fourth. With a wrong year of 250 days it does about as well on two of them.
 - **Styles age along four exact curves.** Fitted to the sales of each item, they helped on two seeds and hurt on two. A trained model may still find them. (Tried in a scratch script, not in the command.)
+
+## The data card, number by number
+
+Worked out again with code that shares nothing with `measure.py`:
+
+```bash
+uv run python -m jambo_ml.simulate.audit.card --run <a run's name or folder>
+```
+
+**Both tables of "With the settings proposed for training data" are right.** All 31 rows that can be worked out from the files are equal in all four columns, and so are the fingerprints and the rows in millions. The space on disk is the same to within 1 MB (seed 11 has 59.5 MB of tables here, and the card says 60). Time and memory depend on the computer and were not checked. The sentences under the tables are right too: best sellers, the first two months, 13, 9, 12 and 13 stores with flat weekends, 37 of them because the weekly pattern is off, and 280, 290, 266 and 285 in the first 1,000 stores.
+
+**Four sentences elsewhere in the card are not right:**
+
+| # | The sentence | What we found | How |
+|---|---|---|---|
+| C1 | Under `traffic_floor`: without it a store "can be as low as five requests a week" | It can be lower: 2.1, 1.7, 2.3 and 2.8 requests a week in the quietest of 1,000 stores. The comment on `traffic_floor` in `assembly.py` says five too | Each store made without the floor, its visits times its chance to buy |
+| C2 | "A wrong delivery can be found from the observed layer alone: the supplier's bill is for what really came" | Not with `supplier_bills`, which is one of the settings for training. A bill differs from what was typed in 1,725, 5,195, 3,344 and 4,093 deliveries, and only 52%, 31%, 23% and 22% of those are typing mistakes. The rest are wrong bills | Bill divided by the unit cost, against `received_units`, marked with `receipt_errors` |
+| C3 | Cartons, in two places: "no table says which orders came in one", and "15 times in a year (...) against 35,974 order lines" | No table has a column for it, but a price under the catalog's or a bill not due in 30 days gives most of them away: 13 of the 15. The 15 and the 35,974 are from a run with only `--cartons`. With the thirteen settings seed 42 has 37,146 order lines and at least 14 cartons, and seeds 7, 11 and 23 have at least 19, 14 and 18 | One run made again with only `--cartons`, which has exactly 35,974 lines |
+| C4 | `received_units` "can be 0 when the supplier only cancels" | Also when one unit came and 0 was typed: 98, 199, 61 and 91 deliveries. A model could take that for a cancelled order | Receipts with 0 units and nothing cancelled, all of them in `receipt_errors` |
+
+**Every setting in "Settings you can change" does what its row says,** as far as a run can show it. We made 73 small runs. Every setting on the command line changes the data, apart from the two below. The claims that something "does nothing" or "then does the same" were tried as fourteen pairs of runs, and each pair came out equal, table by table.
+
+- **`traffic_floor`** changes nothing on top of the other settings for training in the 12 stores we tried, because the low floor only lifts 9 to 16 stores in 1,000. The usual floor lifts 237 to 252.
+- **`sold_is_established`** changes nothing at all in the full runs of seeds 42, 11 and 23. On seed 7 it adds 89 order lines in 3 stores. It is a correction and does no harm, but nobody should expect to see it work.
+- **`stock_multiplier`** can only be set in code and was not tried.
+
+**"What a model may see" agrees with the export.** All 13 tables have exactly the columns that the card lists, and the four allowed numbers are the four in `features.py`. About twenty further statements were checked on every row of the four exports, for example that a till price is always the last price change or the list price, that a refund is what was paid, that only sales are ever late, and that no box comes before the promised day. All hold but C4.
