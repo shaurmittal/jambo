@@ -90,7 +90,8 @@ class TrafficDay:
 class OpeningBalance:
     """What was really on the shelf when the store first opened in the run.
 
-    It comes before every event, so its sequence is 0. Only a store with a catalog has these.
+    It comes before every event, so its sequence is 0. Only a store with a catalog has these,
+    and only for the variants that have a row in opening_stock.
     """
 
     run_id: str

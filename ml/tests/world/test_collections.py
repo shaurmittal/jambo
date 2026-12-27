@@ -1,0 +1,280 @@
+"""New styles through the year: a store's habit, its collection days and what they bring."""
+
+from collections import Counter
+from dataclasses import asdict, replace
+from datetime import date, timedelta
+
+import pytest
+
+from jambo_ml.simulate.world.business import business
+from jambo_ml.simulate.world.catalog import catalog
+from jambo_ml.simulate.world.collections import (
+    Collection,
+    CollectionRule,
+    arrival_days,
+    collection_rule,
+    collections_in_run,
+)
+
+SEED = 42
+MONDAY = date(2026, 1, 5)
+YEAR = 365
+A_DAY = timedelta(days=1)
+RULE = CollectionRule(a_year=4, renewed_share=0.5, first_day_of_year=40, notice_days=30)
+
+
+def rule_of(index: int, seed: int = SEED) -> CollectionRule:
+    return collection_rule(seed, f"store-{index}")
+
+
+# --- The habit of a store ---
+
+
+def test_every_draw_is_inside_its_range_and_differs_from_store_to_store() -> None:
+    rules = [rule_of(index) for index in range(500)]
+    assert all(0.10 <= rule.renewed_share <= 0.80 for rule in rules)
+    assert all(1 <= rule.first_day_of_year <= 365 for rule in rules)
+    assert all(type(rule.notice_days) is int and 30 <= rule.notice_days <= 120 for rule in rules)
+    assert len({rule.renewed_share for rule in rules}) == 500
+    assert len({rule.first_day_of_year for rule in rules}) > 200
+    assert len({rule.notice_days for rule in rules}) > 80
+
+
+def test_every_number_of_collections_a_year_is_there_and_none_is_rare() -> None:
+    counts = Counter(rule_of(index).a_year for index in range(500))
+    assert set(counts) == {0, 1, 2, 4, 6}
+    assert 0.15 * 500 <= counts[0] <= 0.25 * 500
+    assert min(counts.values()) >= 0.10 * 500
+
+
+def test_a_rule_follows_from_the_seed_and_the_store_alone() -> None:
+    assert rule_of(3) == rule_of(3)
+    assert rule_of(3) != rule_of(4)
+    assert rule_of(3) != rule_of(3, seed=7)
+    with pytest.raises(ValueError, match="store"):
+        collection_rule(SEED, " ")
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"a_year": 3},
+        {"a_year": True},
+        {"renewed_share": 1.2},
+        {"first_day_of_year": 0},
+        {"first_day_of_year": 366},
+        {"notice_days": 0},
+        {"notice_days": 30.0},
+    ],
+)
+def test_an_impossible_rule_is_refused(change: dict[str, object]) -> None:
+    with pytest.raises(ValueError, match="collection rule"):
+        replace(RULE, **change)
+
+
+# --- The days ---
+
+
+def test_the_days_follow_the_calendar_at_even_steps() -> None:
+    # Day 40 is February 9. Steps of 91.25 days, rounded down, give days 131, 222 and 313.
+    days = arrival_days(RULE, date(2026, 1, 1) - 60 * A_DAY, 60 + YEAR)
+    assert days == (date(2026, 2, 9), date(2026, 5, 11), date(2026, 8, 10), date(2026, 11, 9))
+
+
+def test_no_collection_comes_in_the_first_60_days_or_after_the_run() -> None:
+    first = date(2026, 5, 11)
+    # Day 60 still belongs to the launches of the opening range. The day after does not.
+    assert first not in arrival_days(RULE, first - 60 * A_DAY, YEAR)
+    assert first in arrival_days(RULE, first - 61 * A_DAY, YEAR)
+    # A run of 62 days that starts 61 days before has it as its last day.
+    assert arrival_days(RULE, first - 61 * A_DAY, 62) == (first,)
+    assert arrival_days(RULE, first - 61 * A_DAY, 61) == ()
+
+
+def test_a_run_of_two_years_has_its_collections_on_the_same_days_of_both_years() -> None:
+    for index in range(60):
+        rule = rule_of(index)
+        days = arrival_days(rule, MONDAY, 730)
+        late = {(day.month, day.day) for day in days if day.year == 2026}
+        again = {(day.month, day.day) for day in days if day.year == 2027}
+        assert late <= again
+        assert len(again) == rule.a_year  # all of 2027 is in the run
+        # Of the days of 2027, only those of the first 60 days are missing in 2026.
+        assert all(date(2026, *day) <= MONDAY + 60 * A_DAY for day in again - late)
+
+
+def test_a_leap_year_moves_no_collection_to_another_date() -> None:
+    days = arrival_days(RULE, date(2026, 10, 1), 3 * YEAR)
+    by_year = {year: [(d.month, d.day) for d in days if d.year == year] for year in (2027, 2028)}
+    assert by_year[2027] == by_year[2028] != []
+
+
+def test_a_store_that_never_renews_has_no_days() -> None:
+    assert arrival_days(replace(RULE, a_year=0), MONDAY, 730) == ()
+
+
+# --- How many styles ---
+
+
+def test_a_whole_year_brings_the_renewed_share_spread_evenly() -> None:
+    # From July on, a run of 60 + 365 days has every collection of a year exactly once.
+    for index in range(200):
+        rule = rule_of(index)
+        for styles in (2, 7, 24, 120):
+            made = collections_in_run(SEED, f"store-{index}", rule, styles, MONDAY, 61 + YEAR)
+            wanted = round(styles * rule.renewed_share) if rule.a_year else 0
+            assert sum(c.styles for c in made) == wanted
+            counts = [c.styles for c in made]
+            assert all(count > 0 for count in counts)
+            if wanted >= rule.a_year > 0:
+                assert len(made) == rule.a_year
+                assert max(counts) - min(counts) <= 1
+
+
+def test_the_left_over_styles_do_not_always_go_to_the_first_collection() -> None:
+    larger = Counter()
+    for index in range(200):
+        made = collections_in_run(SEED, f"store-{index}", RULE, 10, MONDAY, 61 + YEAR)
+        larger.update(c.day for c in made if c.styles == 2)  # 5 styles over 4 collections
+    assert len(larger) == 4
+    assert min(larger.values()) > 25
+
+
+def test_a_shorter_run_has_the_first_collections_of_the_longer_one() -> None:
+    whole = collections_in_run(SEED, "store-1", RULE, 24, MONDAY, 730)
+    assert len(whole) == 7
+    for days in (100, 200, 365, 500):
+        last = MONDAY + (days - 1) * A_DAY
+        part = collections_in_run(SEED, "store-1", RULE, 24, MONDAY, days)
+        assert part == tuple(c for c in whole if c.day <= last)
+    assert all(isinstance(c, Collection) for c in whole)
+
+
+# --- The catalog ---
+
+
+def both(
+    index: int, days: int = YEAR, styles: int | None = None, seed: int = SEED, **more: bool
+) -> tuple[tuple, tuple]:
+    store = business(seed, index)
+    usual = catalog(seed, store, MONDAY, styles, **more)
+    return usual, catalog(seed, store, MONDAY, styles, days=days, collections=True, **more)
+
+
+def test_switched_off_the_catalog_is_the_one_it_was() -> None:
+    for index in range(12):
+        store = business(SEED, index)
+        for styles in (None, 24):
+            usual = catalog(SEED, store, MONDAY, styles)
+            assert catalog(SEED, store, MONDAY, styles, days=YEAR, collections=False) == usual
+            assert all(row.announced is None for row in usual)
+
+
+@pytest.mark.parametrize("own_range", [False, True])
+@pytest.mark.parametrize("informed", [False, True])
+def test_the_opening_range_stays_row_for_row(own_range: bool, informed: bool) -> None:
+    longer = 0
+    for index in range(24):
+        usual, on = both(index, own_range=own_range, informed_opening=informed)
+        assert on[: len(usual)] == usual
+        longer += len(on) > len(usual)
+    assert longer > 12
+
+
+def test_the_added_styles_go_on_counting_and_launch_on_the_stores_collection_days() -> None:
+    for index in range(40):
+        usual, on = both(index)
+        opening = len({row.style_id for row in usual})
+        added = on[len(usual) :]
+        store_id = f"store-{index}"
+        made = collections_in_run(SEED, store_id, rule_of(index), opening, MONDAY, YEAR)
+        # The styles in order, each with the day of its collection.
+        expected = [c.day for c in made for _ in range(c.styles)]
+        numbers = list(dict.fromkeys(row.style_id for row in added))
+        assert numbers == [f"style-{opening + n}" for n in range(len(expected))]
+        launches = {row.style_id: row.launch for row in added}
+        assert [launches[style] for style in numbers] == expected
+        for row in added:
+            assert row.launch == launches[row.style_id]  # all its colours on one day
+            assert MONDAY + 60 * A_DAY < row.launch < MONDAY + YEAR * A_DAY
+            assert row.opening_units == 0
+        assert len({row.variant_id for row in on}) == len(on)
+
+
+def test_an_added_style_is_drawn_like_any_other() -> None:
+    styles: dict[tuple[str, str], list] = {}
+    for index in range(80):
+        usual, on = both(index)
+        labels = {row.size_index: row.size for row in usual}
+        for row in on[len(usual) :]:
+            styles.setdefault((row.store_id, row.style_id), []).append(row)
+            assert labels.get(row.size_index, row.size) == row.size
+    assert len(styles) > 200
+    colours, sizes = Counter(), Counter()
+    for rows in styles.values():
+        assert len({(row.supplier_id, row.cost_cents, row.price_cents) for row in rows}) == 1
+        assert 500 <= rows[0].cost_cents <= 12000
+        assert 1.34 < rows[0].price_cents / rows[0].cost_cents < 3.51
+        names = list(dict.fromkeys(row.color for row in rows))
+        assert names == ["black", "blue", "sand"][: len(names)]
+        colours[len(names)] += 1
+        sizes.update(Counter(row.color for row in rows).values())
+    assert set(colours) == {1, 2, 3} and min(colours.values()) > len(styles) / 5
+    assert len(sizes) > 3  # some leave sizes out
+    assert {rows[0].supplier_id for rows in styles.values()} == {f"supplier-{n}" for n in range(4)}
+    assert len({rows[0].cost_cents for rows in styles.values()}) > 0.9 * len(styles)
+
+
+def test_the_store_hears_of_a_style_its_notice_ahead() -> None:
+    from_the_start = later = 0
+    for index in range(40):
+        usual, on = both(index)
+        for row in on[len(usual) :]:
+            heard = row.launch - rule_of(index).notice_days * A_DAY
+            if heard <= MONDAY:
+                assert row.announced is None
+                from_the_start += 1
+            else:
+                assert row.announced == heard
+                later += 1
+    assert from_the_start and later
+
+
+def test_a_store_that_never_renews_keeps_its_catalog() -> None:
+    never = [index for index in range(40) if rule_of(index).a_year == 0]
+    assert never
+    for index in never:
+        usual, on = both(index, days=730)
+        assert on == usual
+
+
+def test_a_shorter_run_has_the_first_rows_of_the_longer_one() -> None:
+    for index in range(16):
+        _, short = both(index, days=200)
+        _, long = both(index, days=YEAR)
+        assert long[: len(short)] == short
+        assert all(row.launch >= MONDAY + 200 * A_DAY for row in long[len(short) :])
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"collections": True},
+        {"collections": 1, "days": YEAR},
+        {"collections": True, "days": 0},
+        {"collections": True, "days": 30.0},
+        {"collections": False, "days": True},
+    ],
+)
+def test_the_two_arguments_are_checked(wrong: dict[str, object]) -> None:
+    with pytest.raises(ValueError, match="days|collections"):
+        catalog(SEED, business(SEED, 0), MONDAY, None, **wrong)
+
+
+def test_the_rule_can_be_written_down() -> None:
+    assert asdict(RULE) == {
+        "a_year": 4,
+        "renewed_share": 0.5,
+        "first_day_of_year": 40,
+        "notice_days": 30,
+    }

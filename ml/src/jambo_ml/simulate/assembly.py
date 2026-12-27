@@ -16,13 +16,20 @@ from datetime import date, timedelta
 from jambo_ml.simulate.assembly_back_office import WorldBackOffice, interim_settings
 from jambo_ml.simulate.assembly_buying_rules import BUYING_RULES
 from jambo_ml.simulate.core.clock import BusinessDay
-from jambo_ml.simulate.core.interfaces import DayDemand, Request, StoreScenario, VariantInfo
+from jambo_ml.simulate.core.interfaces import (
+    DayDemand,
+    Request,
+    StoreScenario,
+    VariantInfo,
+    listed_later,
+)
 from jambo_ml.simulate.core.streams import stream
 from jambo_ml.simulate.demand.arrivals import arrival_times
 from jambo_ml.simulate.troubles import DrawnTroubles
 from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.catalog import Variant, catalog, drawn_range, usual_range
 from jambo_ml.simulate.world.choice import prepare
+from jambo_ml.simulate.world.collections import collection_rule, collections_in_run
 from jambo_ml.simulate.world.environment import Conditions, environment
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.product import ProductRules, product_rules
@@ -84,6 +91,11 @@ class WorldOptions:
     # Ishnoor's judgement of Dec 28, 2026, and comes from no real store. Without
     # store_traffic_rules only the 8.75% are flat.
     flat_weekends_27: bool = False
+    # New styles arrive through the year (ml/docs/world/COLLECTIONS.md). Each store draws how many
+    # collections a year it brings in, from none to 6, and how much of its range they renew. Its
+    # records list such a style from the day the store hears of it. All of it is an assumption and
+    # comes from no real store. Off, every style is on sale by day 60 of a run and none comes later.
+    collections: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -205,6 +217,19 @@ def _range_settings(
     if options.store_range:
         settings["range"] = {"factor": draw.factor, "wanted": draw.wanted}
     return settings
+
+
+def _collections_settings(
+    seed: int, store: Store, opening_styles: int, first_day: date, days: int
+) -> dict[str, object]:
+    """The store's habit and what it brought in during the run. Hidden truth, manifest only."""
+    rule = collection_rule(seed, store.store_id)
+    made = collections_in_run(seed, store.store_id, rule, opening_styles, first_day, days)
+    return {
+        "rule": asdict(rule),
+        "arrival_days": [collection.day.isoformat() for collection in made],
+        "styles_added": sum(collection.styles for collection in made),
+    }
 
 
 def _conditions(seed: int, store: Store, day: date, options: WorldOptions) -> Conditions:
@@ -330,7 +355,13 @@ def world_store(
     range_rule = {"informed_opening": informed_opening}
     if options.store_range:
         range_rule["own_range"] = True
-    rows = catalog(seed, store, first_day, options.styles, **range_rule)
+    opening = catalog(seed, store, first_day, options.styles, **range_rule)
+    rows = opening
+    if options.collections:
+        # The same rows, and after them the styles that arrive during the run.
+        rows = catalog(
+            seed, store, first_day, options.styles, **range_rule, days=days, collections=True
+        )
     # What may go wrong in this store: what the run allows, less what its own rules take away.
     operations = OperationRules(
         returns=options.returns,
@@ -344,11 +375,16 @@ def world_store(
     interim = troubles.settings()
     # What the store really got, where the options alone do not say it.
     resolved: dict[str, object] = {
-        "styles": len({row.style_id for row in rows}),
+        # Of the opening range. What collections add is counted apart.
+        "styles": len({row.style_id for row in opening}),
         "informed_opening": informed_opening,
         "trends": options.trends,
         "price_replay": options.price_replay,
     } | _range_settings(seed, index, store, options)
+    if options.collections:
+        resolved["collections"] = _collections_settings(
+            seed, store, resolved["styles"], first_day, days
+        )
     rules = _traffic_rules(seed, store, options)
     if rules is not None:
         resolved["traffic_rules"] = asdict(rules)
@@ -359,21 +395,38 @@ def world_store(
         resolved["trends"] = options.trends and products.trends
     if options.store_operation_rules:
         resolved["operation_rules"] = asdict(operations)
+    variants = tuple(
+        VariantInfo(
+            variant_id=row.variant_id,
+            style_id=row.style_id,
+            color=row.color,
+            size=row.size,
+            size_index=row.size_index,
+            supplier_id=row.supplier_id,
+            launch_day=row.launch,
+            cost_cents=row.cost_cents,
+            list_price_cents=row.price_cents,
+            announced_day=row.announced,
+        )
+        for row in rows
+    )
+    closed = closed_days(seed, store, first_day, days, options)
     back_office = None
     if options.buying:
         interim |= interim_settings(
             seed, store.store_id, cartons=options.cartons, supplier_bills=options.supplier_bills
         )
-        # Both are worked out from the catalog, before stock_multiplier, so that asking about
+        # Both are worked out from the opening range, before stock_multiplier, so that asking about
         # another opening stock does not change what is in the bank or what suppliers agreed to.
-        opening_cash = opening_cash_cents(rows)
+        # A style that arrives later is not there yet when the store opens its account.
+        opening_cash = opening_cash_cents(opening)
         if options.cash_for_range:
-            floor = CASH_UNITS_OF_EACH_SIZE * sum(row.cost_cents for row in rows)
+            floor = CASH_UNITS_OF_EACH_SIZE * sum(row.cost_cents for row in opening)
             opening_cash = max(opening_cash, floor)
             resolved["opening_cash_floor_cents"] = floor
         pack_limit = None
         if options.split_packs:
-            pack_limit = opening_pack_limit(rows, first_day, cash_cents=opening_cash)
+            pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
         back_office = WorldBackOffice(
             seed=seed,
             store_id=store.store_id,
@@ -394,6 +447,7 @@ def world_store(
             sold_is_established=options.sold_is_established,
             cartons=options.cartons,
             supplier_bills=options.supplier_bills,
+            listed_later=listed_later(variants, first_day, closed),
         )
         resolved |= back_office.settings()
     source = {
@@ -417,21 +471,8 @@ def world_store(
         launch_day={row.variant_id: row.launch for row in rows},
         demand=WorldDemand(seed, store, rows, preferences(seed, store), options, rules, products),
         source=source,
-        variants=tuple(
-            VariantInfo(
-                variant_id=row.variant_id,
-                style_id=row.style_id,
-                color=row.color,
-                size=row.size,
-                size_index=row.size_index,
-                supplier_id=row.supplier_id,
-                launch_day=row.launch,
-                cost_cents=row.cost_cents,
-                list_price_cents=row.price_cents,
-            )
-            for row in rows
-        ),
+        variants=variants,
         back_office=back_office,
-        closed_days=closed_days(seed, store, first_day, days, options),
+        closed_days=closed,
         troubles=troubles,
     )

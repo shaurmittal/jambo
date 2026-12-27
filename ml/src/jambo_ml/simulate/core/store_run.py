@@ -3,6 +3,7 @@
 A store is run one business day at a time. The day's events are collected, put in one fixed
 order (see ordering.py) and processed once:
 
+- At the opening, products the store hears of today are added to its list.
 - Before opening, the back office (the owner's side, when there is one) says what arrives, what
   everything costs today and what gets counted.
 - During the day deliveries come first, then new prices, then the shoppers in the order they
@@ -27,7 +28,7 @@ they can react to a price the owner set the evening before, and the owner can on
 to days that have already been.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import date, datetime, timedelta
 
@@ -56,6 +57,8 @@ from jambo_ml.simulate.core.interfaces import (
     Request,
     ReturnVisit,
     StoreScenario,
+    VariantInfo,
+    first_open_day,
 )
 from jambo_ml.simulate.core.ordering import EventKind, Scheduled, in_processing_order
 from jambo_ml.simulate.core.owner_view import OwnerRecords
@@ -205,6 +208,12 @@ class StoreRun:
         # Late sales that still have to be keyed in, by the day that happens.
         self.to_key_in: dict[date, list[Scheduled]] = {}
         self.late_spell: LateSpell | None = None  # today's, if there is one
+        # Items the store has not heard of yet, by the day they are listed. One whose day is
+        # after the run is never listed, and nothing in the store's records mentions it.
+        self.to_list: dict[date, list[VariantInfo]] = {}
+        for variant in scenario.variants:
+            if (listed := scenario.listed_later.get(variant.variant_id)) is not None:
+                self.to_list.setdefault(listed, []).append(variant)
         self.sequence = 0
         self.observed_count = 0
         self.used_ids: set[str] = set()
@@ -219,6 +228,7 @@ class StoreRun:
             # An adjustment made after closing time belongs to the next day's events. The owner
             # finds it in the system in the morning, so it is processed before the day is planned.
             self._process([event for event in adjustments if event.at < day.opens_at])
+            self._write_catalog(self.to_list.pop(day.day, ()), day)
             self.late_spell = self._late_spell_of(day)
             due = [event for event in adjustments if day.opens_at <= event.at <= day.closes_at]
             adjustments = [event for event in adjustments if event.at > day.closes_at]
@@ -247,8 +257,7 @@ class StoreRun:
 
     def _open_day_from(self, day: date) -> BusinessDay:
         """This day if the store is open on it, or else the next one it is, in the run or after."""
-        while day in self.scenario.closed_days:
-            day += A_DAY
+        day = first_open_day(day, self.scenario.closed_days)
         return self.day_of.get(day) or business_days(self.scenario.store, day, 1)[0]
 
     # --- Collecting the day's events ---
@@ -260,7 +269,7 @@ class StoreRun:
         """
         losses = [loss for loss in self.scenario.losses if day.opens_at <= loss.at < day.closes_at]
         if self.scenario.troubles is not None and self._is_open(day):
-            drawn = self.scenario.troubles.losses_on(day, self.inventory.shelf)
+            drawn = self.scenario.troubles.losses_on(day, self._shelf_of_listed())
             for loss in drawn:
                 check_loss(self.scenario, loss, [day])
             losses.extend(drawn)
@@ -268,6 +277,12 @@ class StoreRun:
             *self.coming_back.pop(day.day, ()),
             *(Scheduled(loss.at, EventKind.LOSS, loss.loss_id, loss) for loss in losses),
         ]
+
+    def _shelf_of_listed(self) -> Mapping[str, int]:
+        """What is on the shelf of the items the store has heard of. The others have nothing."""
+        shelf = self.inventory.shelf
+        unheard = {v.variant_id for variants in self.to_list.values() for v in variants}
+        return {v: units for v, units in shelf.items() if v not in unheard} if unheard else shelf
 
     def _late_spell_of(self, day: BusinessDay) -> LateSpell | None:
         """The part of today, if any, whose sales reach the records late."""
@@ -621,7 +636,7 @@ class StoreRun:
     # --- Before the first opening and after each close ---
 
     def _write_opening(self) -> None:
-        """Say what the store is, and list its products and opening stock at the first opening."""
+        """Say what the store is, and list the products it knows and their stock."""
         day, store = self.days[0], self.scenario.store
         self.rows.stores.append(
             StoreProfile(
@@ -632,26 +647,44 @@ class StoreRun:
                 close_hour=store.close_hour,
             )
         )
-        for variant in sorted(self.scenario.variants, key=lambda variant: variant.variant_id):
-            # One line of the stock list, written to two tables, so both rows get one number.
-            line = self._observed(day.opens_at)
-            self.rows.catalog.append(CatalogRow(**line, **asdict(variant)))
+        known = [
+            v for v in self.scenario.variants if v.variant_id not in self.scenario.listed_later
+        ]
+        # One line of the stock list, written to two tables, so both rows get one number. An item
+        # the store hears of later was not there to be counted, so it has no opening stock.
+        for row in self._write_catalog(known, day):
             self.rows.opening_stock.append(
                 OpeningStock(
-                    **line,
+                    run_id=row.run_id,
+                    store_id=row.store_id,
+                    event_id=row.event_id,
+                    sequence=row.sequence,
+                    at=row.at,
+                    available_at=row.available_at,
                     day=day.day,
-                    variant_id=variant.variant_id,
-                    recorded_units=self.inventory.recorded(variant.variant_id),
+                    variant_id=row.variant_id,
+                    recorded_units=self.inventory.recorded(row.variant_id),
                 )
             )
             self.rows.opening_balances.append(
                 OpeningBalance(
                     **self._hidden(day.opens_at, "opening"),
                     day=day.day,
-                    variant_id=variant.variant_id,
-                    physical_units=self.inventory.physical(variant.variant_id),
+                    variant_id=row.variant_id,
+                    physical_units=self.inventory.physical(row.variant_id),
                 )
             )
+
+    def _write_catalog(self, variants: Iterable[VariantInfo], day: BusinessDay) -> list[CatalogRow]:
+        """List these products in the store's records at this day's opening."""
+        rows = []
+        for variant in sorted(variants, key=lambda variant: variant.variant_id):
+            about = asdict(variant)
+            # The time of the row says when the store heard of it. There is no column for it.
+            del about["announced_day"]
+            rows.append(CatalogRow(**self._observed(day.opens_at), **about))
+        self.rows.catalog.extend(rows)
+        return rows
 
     def _write_day(self, number: int, day: BusinessDay) -> None:
         """Write down whether the store is open today. Nobody is told before the day comes."""
