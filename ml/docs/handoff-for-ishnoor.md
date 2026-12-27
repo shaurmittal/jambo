@@ -2,6 +2,28 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 11:15 IST: two years on four seeds, and whether the stores short of money get out
+
+No code changed, nothing of yours to merge. For your information, no question in it.
+
+Four runs of 32 stores and 728 days from `d80c650` (your rules as they are on `b20c9e4`):
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| First choices not met, calendar year 2026 | 21.0% | 21.5% | 18.5% | 14.2% |
+| Calendar year 2027 | 11.3% | 13.6% | 9.2% | 9.4% |
+| July to December 2026 | 12.3% | 16.0% | 12.5% | 10.7% |
+| July to December 2027 | 13.5% | 14.0% | 9.3% | 9.7% |
+| Stores with a deferred line on 9 evenings in 10, in 2026 | 8 | 3 | 10 | 9 |
+| Of those, still so in 2027 | 5 | 0 | 4 | 5 |
+| Newly so in 2027 | 0 | 0 | 0 | 0 |
+| What the 2026 group misses in 2026 | 40.3% | 33.3% | 39.2% | 27.0% |
+| What the same stores miss in 2027 | 20.7% | 6.8% | 17.2% | 8.2% |
+
+- Your adaptive buying holds for a second year on all four seeds. A store is about as settled after six months as it gets.
+- About half of the stores that are short of money stay short in year two, but they miss far less, so a deferred line is a milder thing by then.
+- Seed 42 has 21% in September 2027, the only month of that year above 17%. We have not traced it.
+
 ## 27 Dec 2026, 11:05 IST: the three open suggestions tried together, to help you choose
 
 No code changed, nothing of yours to merge. One throwaway trial in a scratch copy, so you can see what the three things waiting for you are worth together before you spend time on any of them.

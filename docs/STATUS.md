@@ -99,7 +99,7 @@ _Add one entry per session: date, what changed, what was verified, what is next.
 
 **Not verified.** Nothing was trained. The baseline numbers are trials in ignored folders. Nobody has compared the generated stores with a real one.
 
-**What the data shows (round 14, four seeds).** Over a year 21%, 22%, 18% and 14% of first choices are not met, 11% to 16% from July to December, and 11% and 14% in a second year (two seeds). Three things that looked unexplained were measured, and none is fixed by us because each is a choice for Ishnoor or for both of you:
+**What the data shows (round 14, four seeds).** Over a year 21%, 22%, 18% and 14% of first choices are not met, 11% to 16% from July to December, and 9% to 14% in a second year (four seeds). Three things that looked unexplained were measured, and none is fixed by us because each is a choice for Ishnoor or for both of you:
 
 - **The first two months of a run are bad (28% to 47%)** because a store opens with enough stock in total, spread evenly over items that sell very unevenly. The tenth of items that get nearly half the requests start with two or three weeks of stock.
 - **About a quarter of the stores (30 of 128) are short of money on nearly every evening of the year,** and six of them miss more than half of first choices. They are small (1% to 8% of all requests), so the totals hardly show it. Our interim suppliers make them buy 6 or 12 of one size, and their money sits on the shelf. Three things were tried in a scratch copy and none adopted: smaller packs, four times the opening cash, and a smaller range for a small shop. The last is the cleanest (3 stores short instead of 30) and is Ishnoor's to build.
