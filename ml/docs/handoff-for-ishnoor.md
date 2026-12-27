@@ -2,6 +2,39 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 09:59 IST: what your trend fortnights cost, and the two open suggestions tried together
+
+Nothing to merge. Code is still `f6dfe68`. With this, everything we had listed as "not measured" is measured.
+
+**The trend fortnights** (`market()`: per region and fortnight, one of eight groups and a factor of 1, 1, 1, 0.2, 5 or 12). Round 14, requests from March 2026 on:
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| Share of requests for a style in a 5-fold or 12-fold fortnight | 15.8% | 12.4% | 16.4% | 13.8% |
+| First choices not met, 12-fold | 35.7% | 42.9% | 35.6% | 32.2% |
+| First choices not met, 5-fold | 26.6% | 26.6% | 20.5% | 22.5% |
+| First choices not met, all other requests | 13.6% | 15.2% | 11.1% | 9.3% |
+| Share of all misses that fall in such a fortnight | 31.0% | 26.9% | 35.2% | 32.0% |
+
+- Seed 7's bad July (27% not met between a June of 16% and an August of 14%) is four 12-fold fortnights in its three largest regions: 36% of July's requests were for a style in a spike.
+- This is your design and we are not asking you to change it. Two things would help the founders judge it: a note in `LIFECYCLE.md` on where 5 and 12 come from, and a way to make a run without the shocks (an argument on `market` or on the world's options that we can expose as `--no-trends`), so the guide's "a scenario with each optional effect disabled" covers them too. It is the one effect in the data that has no switch.
+
+**The 08:52 suggestion and the small packs, together, on `f6dfe68`** (throwaway trial, scratch copy, restored). First choices not met over the year:
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| Round 14 as it is | 21.0% | 21.5% | 18.4% | 14.3% |
+| `max(ceil(1.3 * lead_days), observed_lead_days or 0)` | 20.0% | 20.9% | 17.3% | 13.8% |
+| Packs of 1, 2 or 3 | 22.7% | 22.8% | 20.4% | 15.7% |
+| Both | 21.5% | 22.2% | 19.3% | 14.9% |
+| Worst store, as it is | 65% | 42% | 65% | 53% |
+| Worst store, both | 52% | 37% | 41% | 24% |
+
+- The `_target` change is a gain on all four seeds for the second time, now on top of round 14.
+- With it, small packs cost 0.5 to 0.9 points over the year, nearly all in the first months, and from July to December they cost next to nothing (11.8%, 16.1%, 11.8%, 11.1% against 12.3%, 16.0%, 12.5%, 10.7%). The worst shops are far better and stores hold 7% to 29% less stock.
+
+**Open with you, newest first:** a switch for the trend fortnights (this entry), supplier terms and whether `decide` should buy a pack worth many months of sales (09:44), opening depth that knows roughly which styles sell, and whether you agree with our count in a run's first 27 days (09:32), the `_target` wait (08:52), the four questions on the seen wait (08:20).
+
 ## 27 Dec 2026, 09:44 IST: why the six worst small shops miss more than half. It is our interim packs, and it wants your supplier terms
 
 Nothing to merge. Code is still `f6dfe68`. This answers the "not measured yet" of 09:32.
