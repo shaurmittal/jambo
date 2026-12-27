@@ -16,9 +16,11 @@ simulate/observations/, so a new table or column is saved without any change her
 
 import json
 from collections.abc import Iterator, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, fields
 from datetime import UTC, date, datetime
 from hashlib import sha256
+from multiprocessing import get_context
 from pathlib import Path
 from types import NoneType, TracebackType, UnionType
 from typing import Self, Union, get_args, get_origin, get_type_hints
@@ -231,28 +233,76 @@ def read_manifest(run_dir: Path) -> dict[str, object]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def run_fingerprint(run_dir: Path) -> str:
+def run_fingerprint(run_dir: Path, jobs: int = 1) -> str:
     """A short code for everything in both layers of a run, except its run id.
 
     Two runs of the same case have the same fingerprint. One changed value anywhere gives a
     different one. It is worked out from the values, because the bytes of a Parquet file can
     change with the version of the library that wrote it.
+
+    With more than one job the files are read by that many processes at the same time. The
+    fingerprint is the same whatever jobs is.
     """
     read_manifest(run_dir)
+    tables = [(layer, table) for layer, log_type in _LAYERS.items() for table in _tables(log_type)]
+    if jobs == 1:
+        codes = {key: _store_codes(run_dir, *key) for key in tables}
+    else:
+        codes = _store_codes_with_workers(run_dir, tables, jobs)
     whole = sha256()
-    for layer, log_type in _LAYERS.items():
-        for table, row_type in _tables(log_type).items():
-            columns = [field.name for field in fields(row_type) if field.name != "run_id"]
-            # One code per store, put together in store id order, so that the order the stores
-            # were written in does not matter. The order of rows within a store does.
-            stores = {}
-            for row in _read_rows(run_dir, layer, table, row_type):
-                values = [getattr(row, column) for column in columns]
-                line = json.dumps(values, default=_date_as_text) + "\n"
-                stores.setdefault(row.store_id, sha256()).update(line.encode())
-            codes = [(store_id, stores[store_id].hexdigest()) for store_id in sorted(stores)]
-            whole.update((json.dumps([layer, table, columns, codes]) + "\n").encode())
+    for layer, table in tables:
+        row_type = _tables(_LAYERS[layer])[table]
+        columns = [field.name for field in fields(row_type) if field.name != "run_id"]
+        # One code per store, put together in store id order, so that the order the stores
+        # were written in does not matter. The order of rows within a store does.
+        in_id_order = sorted(codes[layer, table].items())
+        whole.update((json.dumps([layer, table, columns, in_id_order]) + "\n").encode())
     return whole.hexdigest()
+
+
+def _store_codes(
+    run_dir: Path, layer: str, table: str, groups: Sequence[int] | None = None
+) -> dict[str, str]:
+    """A code for each store's rows in one table, or in some of its row groups, in file order."""
+    row_type = _tables(_LAYERS[layer])[table]
+    names = list(_kinds(row_type))
+    store_id_at = names.index("store_id")
+    hashed = [at for at, name in enumerate(names) if name != "run_id"]
+    stores = {}
+    for columns in _read_groups(run_dir, layer, table, row_type, groups):
+        rows = zip(*(columns[at] for at in hashed), strict=True)
+        for store_id, values in zip(columns[store_id_at], rows, strict=True):
+            line = json.dumps(values, default=_date_as_text) + "\n"
+            stores.setdefault(store_id, sha256()).update(line.encode())
+    return {store_id: code.hexdigest() for store_id, code in stores.items()}
+
+
+def _store_codes_with_workers(
+    run_dir: Path, tables: Sequence[tuple[str, str]], jobs: int
+) -> dict[tuple[str, str], dict[str, str]]:
+    """The same codes as _store_codes gives for each table, with several processes reading."""
+    with ProcessPoolExecutor(max_workers=jobs, mp_context=get_context("spawn")) as pool:
+        parts = {}
+        for layer, table in tables:
+            count = _row_group_count(run_dir, layer, table)
+            size = max(1, -(-count // (4 * jobs)))  # a few pieces for each worker
+            parts[layer, table] = [
+                pool.submit(_store_codes, run_dir, layer, table, range(start, start + size))
+                for start in range(0, count, size)
+            ]
+        codes = {}
+        for key, pieces in parts.items():
+            together: dict[str, str] = {}
+            in_one_piece = True
+            for piece in pieces:
+                found = piece.result()
+                in_one_piece = in_one_piece and together.keys().isdisjoint(found)
+                together |= found
+            # A store's code needs all its rows in order. The writer puts a store in one row
+            # group, so that is the usual case. If two pieces held rows of one store, the
+            # table is read again in one go.
+            codes[key] = together if in_one_piece else _store_codes(run_dir, *key)
+        return codes
 
 
 def _date_as_text(value: object) -> str:
@@ -320,17 +370,43 @@ def _read_layer(run_dir: Path, layer: str) -> dict[str, tuple[object, ...]]:
 
 def _read_rows(run_dir: Path, layer: str, table: str, row_type: type) -> Iterator[object]:
     """The rows of one table in the order they were written, with one group in memory at a time."""
+    names = list(_kinds(row_type))
+    for columns in _read_groups(run_dir, layer, table, row_type):
+        for values in zip(*columns, strict=True):
+            yield row_type(**dict(zip(names, values, strict=True)))
+
+
+def _read_groups(
+    run_dir: Path, layer: str, table: str, row_type: type, groups: Sequence[int] | None = None
+) -> Iterator[list[list[object]]]:
+    """One row group of a table at a time, as the values of each column in the order of the fields.
+
+    All the groups in the order they were written, or only the ones asked for.
+    """
+    kinds = _kinds(row_type)
+    with _open_table(run_dir, layer, table, row_type) as file:
+        for group in range(file.num_row_groups) if groups is None else groups:
+            rows = file.read_row_group(group)
+            yield [_to_python(rows.column(name), kind) for name, (kind, _) in kinds.items()]
+
+
+def _row_group_count(run_dir: Path, layer: str, table: str) -> int:
+    with _open_table(run_dir, layer, table, _tables(_LAYERS[layer])[table]) as file:
+        return file.num_row_groups
+
+
+def _open_table(run_dir: Path, layer: str, table: str, row_type: type) -> pq.ParquetFile:
+    """The file of one table, refused if it is missing or has other columns than the row class."""
     path = _table_path(run_dir, layer, table)
     if not path.is_file():
         raise FileNotFoundError(f"The {layer} table {table} is missing: there is no {path}")
-    kinds = _kinds(row_type)
-    with pq.ParquetFile(path) as file:
+    file = pq.ParquetFile(path)
+    try:
         _check_schema(path, file.schema_arrow, arrow_schema(row_type))
-        for group in range(file.num_row_groups):
-            rows = file.read_row_group(group)
-            columns = [_to_python(rows.column(name), kind) for name, (kind, _) in kinds.items()]
-            for values in zip(*columns, strict=True):
-                yield row_type(**dict(zip(kinds, values, strict=True)))
+    except ValueError:
+        file.close()
+        raise
+    return file
 
 
 def _to_python(column: pa.ChunkedArray, kind: object) -> list[object]:

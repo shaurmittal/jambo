@@ -442,6 +442,38 @@ def test_the_order_stores_were_written_in_does_not_change_the_fingerprint(tmp_pa
     assert run_fingerprint(forward) == run_fingerprint(backward) == run_fingerprint(together)
 
 
+def test_several_workers_give_the_same_fingerprint_as_one(tmp_path: Path) -> None:
+    # A run of a thousand stores is too long to read in one process. Each worker reads a part.
+    result = two_stores()
+    batches = [
+        (result.observed.for_store(store_id), result.hidden.for_store(store_id))
+        for store_id in ("store-0", "store-1")
+    ]
+    run_dir = write_batches(result, tmp_path, *batches)
+    assert run_fingerprint(run_dir, jobs=2) == run_fingerprint(run_dir)
+
+
+def test_a_store_written_in_two_pieces_has_the_same_fingerprint_with_several_workers(
+    tmp_path: Path,
+) -> None:
+    # Two workers that each read half of a store's rows cannot give the code of the whole store.
+    result = two_stores()
+    halves = []
+    for half in (slice(None, 1), slice(1, None)):
+        for store_id in ("store-0", "store-1"):
+            logs = (result.observed.for_store(store_id), result.hidden.for_store(store_id))
+            halves.append(
+                tuple(
+                    replace(log, **{f.name: getattr(log, f.name)[half] for f in fields(log)})
+                    for log in logs
+                )
+            )
+    in_pieces = write_batches(result, tmp_path / "pieces", *halves)
+    whole = write_run(result, tmp_path / "whole")
+    assert read_observed(in_pieces) != read_observed(whole)
+    assert run_fingerprint(in_pieces, jobs=2) == run_fingerprint(whole)
+
+
 A_VALUE = {str: "", int: 0, bool: False, float: 0.0, datetime: at(DAY_ONE, 11), date: DAY_ONE}
 
 

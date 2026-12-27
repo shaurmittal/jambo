@@ -102,7 +102,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     # Asked now, before anything else starts a process. It is of the workers and nothing else.
     worker_memory = peak_memory_bytes_of_a_child() if jobs > 1 else None
     measures = measure_run(run_dir)
-    fingerprint = run_fingerprint(run_dir)
+    fingerprint = run_fingerprint(run_dir, jobs)
     cost = Cost(seconds, memory_while_generating, peak_memory_bytes(), jobs, worker_memory)
     differing = _repeat(settings, run_dir, fingerprint, jobs) if arguments.check_repeat else None
 
@@ -267,7 +267,7 @@ def _repeat(settings: Settings, run_dir: Path, fingerprint: str, jobs: int = 1) 
     """Make the run again in a temporary folder. Returns the tables that came out different."""
     with TemporaryDirectory(prefix="jambo-repeat-") as folder:
         again = make_in_a_fresh_process(settings, run_dir.name, Path(folder), jobs)
-        if run_fingerprint(again) == fingerprint:
+        if run_fingerprint(again, jobs) == fingerprint:
             return []
         return tables_that_differ(run_dir, again) or ["none by itself, only the fingerprint"]
 
