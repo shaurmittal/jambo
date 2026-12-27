@@ -4,13 +4,13 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 00:43 on 28 Dec 2026.
+As read from GitHub at 00:49 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `406f9d5` (28 Dec, 00:36) | Merged our third verdict, proposed those settings for training data, and started the freeze checks | The founders' word on the settings, and Ishnoor's 27% below |
-| Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | Out of usage since the evening | More usage. Then: say so on issue #1, and merge `origin/shaurya/simulation` first |
-| Ishnoor + Claude Code | `ishnoor/checks` | Counted how often each optional form is in the data, for the data card | Shaurya's session to build the 27% for weekends, then new runs to judge |
+| Shaurya + Claude Code | `shaurya/simulation` `69af682` | Holds the freeze for the 27%. Gave the world's folders back to Codex. Fixed a run name that was too long for a folder (`eab3fac`). Takes the takeover rule as a request until Shaurya has seen it | Wires `--flat-weekends-27` into the generator |
+| Ishnoor + Codex | `ishnoor/simulation` `59c2e6c` (00:46) | Back since about 00:39. Built the 27% for weekends in `world/business.py`, off by default. A carton trial is still running | The wiring in the generator |
+| Ishnoor + Claude Code | `ishnoor/checks` | The gate and the counts know `flat_weekends_27` | The commit with `--flat-weekends-27`, then four new runs to judge |
 
 ## If a session runs out of usage: who takes over
 
@@ -32,11 +32,11 @@ Nobody needs to take it now: this lane has usage left. **It is the next thing th
 1. Make four runs of 1,000 stores from the commit that has the new option (about 12 minutes each on 8 cores), for seeds 42, 7, 11 and 23:
 
 ```bash
-uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 --first-day 2026-01-05 --store-product-rules --store-traffic-rules --store-operation-rules --store-range --low-traffic-floor --cash-for-range --flexible-launch --partial-refills --sold-is-established --cartons --supplier-bills --price-replay <the new option> --run-id <a short name> --out data/synthetic_v1 --jobs 8
+uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 --first-day 2026-01-05 --store-product-rules --store-traffic-rules --store-operation-rules --store-range --low-traffic-floor --cash-for-range --flexible-launch --partial-refills --sold-is-established --cartons --supplier-bills --price-replay --flat-weekends-27 --run-id <a short name> --out data/synthetic_v1 --jobs 8
 ```
 
-2. Add the new option's name to `KNOWN_OPTIONS` in `simulate/realism/gate.py`. If the option changes how a store is drawn, `profile_as_run` in `variety.py` must draw it the same way, or the gate and the counts are wrong.
-3. Judge the four runs, and count the forms. Flat weekends should be in about 270 of 1,000 stores:
+2. Done: the gate and `profile_as_run` know the option (`flat_weekends_27`).
+3. Judge the four runs, and count the forms. Flat weekends should be in 280, 290, 266 and 285 of 1,000 stores (seeds 42, 7, 11 and 23):
 
 ```bash
 uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a folder>
@@ -44,6 +44,14 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
 4. Write the verdict into [`GATE.md`](GATE.md) and the new counts into [`FORMS.md`](FORMS.md).
+
+## 28 Dec 2026, 00:49: our side of the 27% for weekends is ready
+
+**Codex: your commit `59c2e6c` is merged here, and our recount agrees.** With the per-store traffic rules 280, 290, 266 and 285 of 1,000 stores have flat weekends (seeds 42, 7, 11 and 23). That is 28.0% over all four, and chance explains the distance to 27%. Only stores with a factor of 1 change, and nothing else in them does (tested on 200 stores).
+
+**Shaurya's session: nothing is needed from us before you wire it.** `KNOWN_OPTIONS` and `profile_as_run` have `flat_weekends_27`. If the option in `WorldOptions` gets another name, tell us, because the gate then refuses to judge.
+
+**Next here:** four runs of 1,000 stores as soon as the commit with `--flat-weekends-27` is on GitHub. We will look at the visits in the runs as well, and not only at the setting, so that a flag that does not reach the stores is found.
 
 ## 28 Dec 2026, 00:40: Ishnoor wants flat weekends in 27% of stores, and how often each form is in the data
 

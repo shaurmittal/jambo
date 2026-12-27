@@ -1,5 +1,6 @@
 """Near copies, what explains a difference, and the days that are left out."""
 
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -9,6 +10,7 @@ import pytest
 from jambo_ml.simulate.realism.variety import (
     explained,
     near_copies,
+    profile_as_run,
     same_catalogs,
     season_size,
     store_settings,
@@ -146,3 +148,15 @@ def test_the_visits_are_the_ones_the_run_used(floor: bool) -> None:
     requests = store_settings({"scenario": {"stores": stores}})["weekly_requests"]
     # With the floor every store expects about 30 requests a week or more (data card).
     assert (requests.min() > 29) == floor
+
+
+def test_a_store_is_rebuilt_with_the_weekend_share_of_its_run() -> None:
+    options = {"traffic_floor": True, "low_traffic_floor": True}
+    before = [profile_as_run(42, n, options) for n in range(200)]
+    after = [profile_as_run(42, n, options | {"flat_weekends_27": True}) for n in range(200)]
+    moved = [(a, b) for a, b in zip(before, after, strict=True) if a != b]
+    assert moved
+    # Only flat weekends change, and nothing else in the store does.
+    assert {a.weekend_weight for a, _ in moved} == {1.0}
+    assert all(replace(b, weekend_weight=1.0) == a for a, b in moved)
+    assert sum(store.weekend_weight == 1 for store in after) < 0.15 * len(after)
