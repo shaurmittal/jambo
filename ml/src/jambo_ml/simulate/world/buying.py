@@ -5,12 +5,17 @@ from dataclasses import dataclass, replace
 from datetime import date
 from fractions import Fraction
 from itertools import groupby
+from math import inf
 from operator import itemgetter
 from random import Random
 
 from .habits import USUAL, HabitDraws, OwnerHabits, owner_habits
 from .merchant import Snapshot, Terms, by_hand, decide
 from .supply import Order
+
+# No owner buys more than this many times the usual first buy of a style they believe in. A guard
+# rail and an assumption, like every number of an owner here.
+MOST_TIMES_USUAL = 6
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +33,8 @@ class Buyer:
     partial_refills: bool = False
     # What is this owner's own in the rules of merchant.py.
     habits: OwnerHabits = USUAL
+    # How far a first buy follows Line.belief: 0 not at all, 1 in full.
+    belief_pull: float = 0.0
 
     def __post_init__(self) -> None:
         if (
@@ -46,8 +53,20 @@ class Buyer:
             or type(self.cash_buffer_bps) is not int
             or not 0 <= self.cash_buffer_bps <= 10000
             or not 0 <= self.skip_probability <= 1
+            or type(self.belief_pull) not in (int, float)
+            or not 0 <= self.belief_pull <= 1
         ):
             raise ValueError("invalid buyer policy")
+
+    def first_packs(self, belief: float | None, terms: Terms) -> int:
+        """The packs of each size in the first buy of a launch, and never fewer than are sold.
+
+        The usual number, and more or fewer of them by what the owner believes of the style.
+        """
+        packs = self.launch_packs
+        if belief is not None and self.belief_pull:
+            packs = round(packs * min(MOST_TIMES_USUAL, belief**self.belief_pull))
+        return max(packs, (terms.minimum + terms.pack - 1) // terms.pack)
 
 
 def buyer(
@@ -91,6 +110,15 @@ class Line:
     announced_launch: date | None = None
     # Carry across days, including after delivery, to prevent reordering a launch.
     launch_ordered: bool = False
+    # How wanted the owner thinks this style and colour will be before it sells, 1 being usual
+    # (believed_appeal in catalog_habits.py). It only sizes a first buy, for an owner with a
+    # belief_pull. The owner's private judgement: never in a store's records. None: no opinion.
+    belief: float | None = None
+
+    def __post_init__(self) -> None:
+        belief = self.belief
+        if belief is not None and (type(belief) not in (int, float) or not 0 < belief < inf):
+            raise ValueError("a belief must be a number above 0")
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,7 +184,7 @@ def plan(
             and not (s.recorded or s.on_order or s.sold_28d)
         ):
             if policy.launch_packs:
-                lots = max(policy.launch_packs, (t.minimum + t.pack - 1) // t.pack)
+                lots = policy.first_packs(line.belief, t)
                 # Protect launches still reachable by their announced date.
                 slack = (launch - day).days - t.lead_days
                 # A first buy is never called off by hand, or the launch would have nothing.
