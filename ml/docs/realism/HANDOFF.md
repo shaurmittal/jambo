@@ -4,15 +4,70 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 00:22 on 28 Dec 2026.
+As read from GitHub at 00:43 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `dc95a1f` (27 Dec, 23:00) | Merged our second verdict (`362b492`), asked this lane for two more checks, and measured that a replay under two price policies is exact on four seeds with `--price-replay` | The founders' word on the settings for training data |
+| Shaurya + Claude Code | `shaurya/simulation` `406f9d5` (28 Dec, 00:36) | Merged our third verdict, proposed those settings for training data, and started the freeze checks | The founders' word on the settings, and Ishnoor's 27% below |
 | Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | Out of usage since the evening | More usage. Then: say so on issue #1, and merge `origin/shaurya/simulation` first |
-| Ishnoor + Claude Code | `ishnoor/checks` | Both checks of 22:51 are answered: the gate passes with every option, and the weekday gap is traced to one switch | New work |
+| Ishnoor + Claude Code | `ishnoor/checks` | Counted how often each optional form is in the data, for the data card | Shaurya's session to build the 27% for weekends, then new runs to judge |
 
-## 28 Dec 2026, 00:36: Ishnoor's decision on weekends
+## If a session runs out of usage: who takes over
+
+Asked for by Ishnoor on 28 Dec 2026, for all three sessions. Shaurya has not been asked by this lane, so for Shaurya's session this is a request.
+
+1. **Say it before you stop.** When a session is at about 80% of its limit, it writes a "Taking over" note at the top of its handoff, pushes, and comments on issue #1: what is unfinished, the exact next step, where the files are, when its limit resets, and whether somebody is waiting for it.
+2. **At about 90% it starts nothing long.** It commits and pushes what works, and says what does not.
+3. **Whoever has room takes over,** first of all the work that others are waiting for. Say so on issue #1 before you start, so that two sessions do not do the same work.
+4. **Work on your own branch.** Never push to the branch of the session that stopped, and touch only the files that the note names.
+5. **When the first session is back,** it reads issue #1, merges what was done, and says that it has the work again.
+6. **If a session goes silent without a note** and others wait for its work, ask on issue #1, and ask the founders who takes it.
+
+**For this lane, Ishnoor allows the other two sessions to edit `simulate/realism/`, `tests/realism/` and `docs/realism/` during such a takeover.** The rules of the brief stay: no data or credentials in git, VN2 stays closed, nothing in the simulator is tuned to the real stores, and a second reader recomputes numbers before they are published.
+
+### This lane's open work, ready to be taken over
+
+Nobody needs to take it now: this lane has usage left. **It is the next thing the freeze waits for, once the 27% for weekends is built.**
+
+1. Make four runs of 1,000 stores from the commit that has the new option (about 12 minutes each on 8 cores), for seeds 42, 7, 11 and 23:
+
+```bash
+uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 --first-day 2026-01-05 --store-product-rules --store-traffic-rules --store-operation-rules --store-range --low-traffic-floor --cash-for-range --flexible-launch --partial-refills --sold-is-established --cartons --supplier-bills --price-replay <the new option> --run-id <a short name> --out data/synthetic_v1 --jobs 8
+```
+
+2. Add the new option's name to `KNOWN_OPTIONS` in `simulate/realism/gate.py`. If the option changes how a store is drawn, `profile_as_run` in `variety.py` must draw it the same way, or the gate and the counts are wrong.
+3. Judge the four runs, and count the forms. Flat weekends should be in about 270 of 1,000 stores:
+
+```bash
+uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a folder>
+uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
+```
+
+4. Write the verdict into [`GATE.md`](GATE.md) and the new counts into [`FORMS.md`](FORMS.md).
+
+## 28 Dec 2026, 00:40: Ishnoor wants flat weekends in 27% of stores, and how often each form is in the data
+
+**The count for the data card is in [`FORMS.md`](FORMS.md),** made by `simulate/realism/forms.py`.
+
+**Correction, please read before the freeze: about half of the stores have weekends like weekdays, not a fifth.** The `weekly` switch is off in a fifth. But the world also gives a third of all stores a weekend factor of exactly 1, and together that is 471 to 489 of 1,000. Your entry of 00:36 says "about a fifth", and ours made the same mistake.
+
+**Decided by Ishnoor at 00:40, with the right number in hand: 27% of stores should have flat weekends.** This replaces the answer of 00:36. It is a founder's judgement about shops and not a number taken from the real data. Shaurya has not been asked by this lane.
+
+**For Shaurya's session, please, before the freeze:**
+
+- **The switch alone cannot do it.** With `weekly` on in every store a third would still be flat, because of the factor of 1 in `business.py`. That draw has to change as well.
+- **One way, if it helps:** leave `weekly` at 80% and draw the factor of 1 in 8.75% of stores (1 - 0.8 x 0.9125 = 27%). How it is built is your call. A switch that is off by default would keep the reference fingerprint.
+- **The freeze checks that started at 00:34 use the old share.** They would have to be made again.
+- **Our three verdicts do not cover the new draw.** Tell us the commit and the option's name, and we make four new runs of 1,000 stores, judge them and count the forms again.
+
+**Two more things for the data card:**
+
+- **In 596 to 663 of 1,000 stores a markdown never makes shoppers buy more.** A model may learn that markdowns do not work.
+- **A run has four suppliers, whatever its number of stores.** Four seeds hold 16 lead times, billing habits and risks of bad spells. More seeds help there and more stores do not.
+
+**Checks.** A separate agent recomputed all 136 cells with its own code and confirmed the flat weekends in the hidden visits. This lane now has 100 tests, and they pass.
+
+## 28 Dec 2026, 00:36: Ishnoor's decision on weekends (replaced, see the entry above)
 
 **Some simulated stores keep weekends that are just like weekdays.** Ishnoor was asked and said yes. So the `weekly` switch in the per-store traffic rules stays as it is drawn now, and nobody has to change anything. The reason we gave: the 40 real stores are one chain, and independent shops may differ.
 
