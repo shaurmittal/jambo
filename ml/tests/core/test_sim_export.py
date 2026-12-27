@@ -43,7 +43,15 @@ from jambo_ml.simulate.core.interfaces import (
     StoreScenario,
 )
 from jambo_ml.simulate.core.run import run_batch
-from jambo_ml.simulate.export import EXPORTED, LEFT_OUT, export_fingerprint, export_run, main
+from jambo_ml.simulate.export import (
+    EXPORTED,
+    LEFT_OUT,
+    export_fingerprint,
+    export_run,
+    exports_that_share_a_seed,
+    made_from_one_seed,
+    main,
+)
 from jambo_ml.simulate.measure import measure_run
 from jambo_ml.simulate.observations.hidden import HiddenLog
 from jambo_ml.simulate.observations.observed import ObservedLog
@@ -57,6 +65,8 @@ KEYED_IN = at(DAY_TWO, 10, 30)
 
 # Values that turn up nowhere by accident, so finding one in an export means that it leaked.
 RUN_ID, SEED, REVISION = "synthetic-v1-seed271828", 271828, "c0ffee99"
+# As large as a seed for testing has to be: 128 bits.
+LARGE_SEED = 271828182845904523536028747135266249775
 
 
 def columns_of(log_type: type) -> dict[str, list[str]]:
@@ -238,7 +248,7 @@ def test_nothing_in_the_folder_says_how_the_store_was_made(run_dir: Path, whole:
 def test_the_note_says_what_the_export_is(run_dir: Path, tmp_path: Path) -> None:
     exported = export_run(run_dir, tmp_path / "export", as_of=at(DAY_TWO, 9))
     said = note(exported)
-    assert set(said) == {"about", "warning", "as_of", "fingerprint", "tables"}
+    assert set(said) == {"about", "warning", "made_from", "as_of", "fingerprint", "tables"}
     assert "generated data" in said["about"]
     assert "No row describes a real store" in said["about"]
     assert said["as_of"] == "2026-03-03T14:00:00Z"
@@ -259,6 +269,192 @@ def test_the_note_warns_about_two_runs_made_from_one_starting_number(whole: Path
 
 def test_without_a_moment_the_note_says_so(whole: Path) -> None:
     assert note(whole)["as_of"] is None
+
+
+# --- The code for the seed ---
+
+
+def test_the_code_is_short_and_stays_the_same_for_ever(whole: Path) -> None:
+    # Exports are compared by this code, also with exports made long ago. If this test fails,
+    # the code is worked out in another way, and old and new exports of one seed look different.
+    assert note(whole)["made_from"] == "bfdcdcbef4c5e4c0"
+
+
+@pytest.mark.parametrize("seed", [SEED, LARGE_SEED])
+def test_the_seed_cannot_be_read_from_the_export(tmp_path: Path, seed: int) -> None:
+    exported = export_run(save(tmp_path, the_store(), run_id="blue", seed=seed), tmp_path / "x")
+    assert len(note(exported)["made_from"]) == 16
+    forms = {str(seed), f"{seed:x}", str(seed)[:16], f"{seed:x}"[:16], f"{seed:x}"[-16:]}
+    for path in exported.rglob("*"):
+        if path.is_file():
+            text = path.read_bytes().decode("latin-1").lower()
+            if path.suffix == ".parquet":
+                text += str(pl.read_parquet(path).rows())
+            assert not [form for form in forms if form in text], path.name
+
+
+def test_the_code_depends_on_the_seed_and_on_nothing_else(whole: Path, tmp_path: Path) -> None:
+    def code(name: str, seed: int, store: StoreScenario, as_of: datetime | None = None) -> str:
+        run_dir = save(tmp_path / name, store, run_id=f"run-{name}", seed=seed)
+        return note(export_run(run_dir, tmp_path / name / "x", as_of=as_of))["made_from"]
+
+    same = note(whole)["made_from"]
+    assert code("one", SEED, two_size_store(days=1), at(DAY_ONE, 12)) == same
+    # Two seeds with the same last 32 or 64 bits are two seeds.
+    seeds = {"zero": 0, "next": SEED + 1, "large": LARGE_SEED}
+    seeds |= {f"plus-{bits}-bits": SEED + 2**bits for bits in (32, 64, 127)}
+    others = [code(name, seed, the_store()) for name, seed in seeds.items()]
+    assert len({same, *others}) == 7
+
+
+def test_a_run_with_stores_of_more_than_one_seed_is_refused(tmp_path: Path) -> None:
+    # Its code would be that of one seed, and the stores of the other would go unnoticed.
+    def store(index: int, seed: int) -> StoreScenario:
+        source = {"generator": "world", "seed": seed, "index": index}
+        return replace(the_store(), store=FixtureStore(f"store-{index}"), source=source)
+
+    good = save(tmp_path, store(0, SEED), store(1, SEED), run_id="good")
+    assert export_run(good, tmp_path / "x")
+    mixed = save(tmp_path, store(0, SEED), store(1, SEED + 1), run_id="mixed")
+    refused(mixed, tmp_path / "y", "more than one seed")
+    wrong = save(tmp_path, store(0, SEED + 1), run_id="wrong")
+    refused(wrong, tmp_path / "y", "more than one seed")
+
+
+# --- Whether two exports were made from one seed ---
+
+
+def with_note(source: Path, out: Path, **changes: object) -> Path:
+    """A copy of an export with something else in its note. None takes the entry out."""
+    shutil.copytree(source, out)
+    said = {key: value for key, value in (note(source) | changes).items() if value is not None}
+    (out / "export.json").write_text(json.dumps(said), encoding="utf-8")
+    return out
+
+
+def by_old_code(source: Path, out: Path) -> Path:
+    """The export as it was before exports had a code for the seed."""
+    return with_note(source, out, made_from=None)
+
+
+def with_catalog(source: Path, out: Path, catalog: pl.DataFrame) -> Path:
+    shutil.copytree(source, out)
+    catalog.write_parquet(path_of(out, "catalog"))
+    return out
+
+
+def cannot_tell(one: Path, other: Path, why: str) -> None:
+    for left, right in ((one, other), (other, one)):
+        with pytest.raises(ValueError, match=f"cannot tell.*{why}"):
+            made_from_one_seed(left, right)
+
+
+def test_the_codes_decide_when_both_exports_have_one(whole: Path, tmp_path: Path) -> None:
+    # The stores are written by hand, so their products say nothing about the seed.
+    other_store = replace(the_store(), store=FixtureStore("store-9"))
+    same = export_run(save(tmp_path, other_store, run_id="same"), tmp_path / "x")
+    other = export_run(save(tmp_path, the_store(), run_id="other", seed=5), tmp_path / "y")
+    assert made_from_one_seed(whole, same)
+    assert made_from_one_seed(same, whole)
+    assert not made_from_one_seed(whole, other)
+    assert not made_from_one_seed(other, whole)
+
+
+def test_without_both_codes_the_products_are_compared(whole: Path, tmp_path: Path) -> None:
+    old = by_old_code(whole, tmp_path / "old")
+    dearer = rows(old, "catalog").with_columns(pl.col("cost_cents") + 1)
+    other = with_catalog(old, tmp_path / "other", dearer)
+    for also in (whole, by_old_code(whole, tmp_path / "old-too")):
+        assert made_from_one_seed(also, old)
+        assert made_from_one_seed(old, also)
+        assert not made_from_one_seed(also, other)
+        assert not made_from_one_seed(other, also)
+
+
+@pytest.mark.parametrize("empty", ["", None])
+def test_an_empty_code_is_no_code(whole: Path, tmp_path: Path, empty: str | None) -> None:
+    # Two empty codes are the same text, and that says nothing about the seeds.
+    dearer = rows(whole, "catalog").with_columns(pl.col("cost_cents") + 1)
+    folders = [whole, with_catalog(whole, tmp_path / "dearer", dearer)]
+    for number, folder in enumerate(folders):
+        folders[number] = with_note(folder, tmp_path / f"{number}", made_from="x")
+        text = json.dumps(note(folder) | {"made_from": empty})
+        (folders[number] / "export.json").write_text(text, encoding="utf-8")
+    assert not made_from_one_seed(*folders)
+
+
+def test_a_folder_without_a_note_has_no_code(whole: Path, tmp_path: Path) -> None:
+    bare = tmp_path / "bare"
+    shutil.copytree(whole, bare)
+    (bare / "export.json").unlink()
+    assert made_from_one_seed(bare, whole)
+
+
+def test_it_does_not_answer_when_it_cannot_tell(whole: Path, tmp_path: Path) -> None:
+    old = by_old_code(whole, tmp_path / "old")
+    catalog = rows(old, "catalog")
+    empty = with_catalog(old, tmp_path / "empty", catalog.head(0))
+    cannot_tell(old, empty, "no products")
+    cannot_tell(whole, empty, "no products")
+    cannot_tell(empty, by_old_code(empty, tmp_path / "empty-too"), "no products")
+    renamed = with_catalog(
+        old, tmp_path / "renamed", catalog.with_columns(store_id=pl.lit("shop-0"))
+    )
+    cannot_tell(old, renamed, "no store")
+    # The same store with other style numbers: nothing to hold next to each other.
+    renumbered = with_catalog(
+        old, tmp_path / "renumbered", catalog.with_columns(style_id=pl.lit("style-99"))
+    )
+    cannot_tell(old, renumbered, "no style")
+
+
+def test_exports_that_share_a_seed_are_found_in_a_whole_list(tmp_path: Path) -> None:
+    def exported(name: str, seed: int, as_of: datetime | None = None) -> Path:
+        run_dir = save(tmp_path / name, the_store(), run_id=f"run-{name}", seed=seed)
+        return export_run(run_dir, tmp_path / name / "x", as_of=as_of)
+
+    a, b, c = exported("a", 1), exported("b", 2), exported("c", 3)
+    a_too, b_too = exported("a-too", 1, at(DAY_TWO, 9)), exported("b-too", 2)
+    a_three = exported("a-three", 1)
+    assert exports_that_share_a_seed([a, b, a_too, c, b_too, a_three]) == [
+        [a, a_too, a_three],
+        [b, b_too],
+    ]
+    assert exports_that_share_a_seed([a, b, c]) == []
+    assert exports_that_share_a_seed([]) == []
+
+
+def test_a_list_with_a_pair_it_cannot_tell_about_gets_no_answer(
+    whole: Path, tmp_path: Path
+) -> None:
+    old = by_old_code(whole, tmp_path / "old")
+    empty = with_catalog(old, tmp_path / "empty", rows(old, "catalog").head(0))
+    for exports in ([whole, old, empty], [empty, old, whole], [old, empty, whole]):
+        with pytest.raises(ValueError, match="cannot tell"):
+            exports_that_share_a_seed(exports)
+    # Also when the export does go with another one of the list, and whatever the order.
+    other_store = replace(the_store(), store=FixtureStore("store-9"))
+    other = export_run(save(tmp_path, other_store), tmp_path / "other")
+    assert made_from_one_seed(whole, other)
+    assert made_from_one_seed(whole, old)
+    for exports in ([whole, other, old], [other, whole, old], [old, whole, other]):
+        with pytest.raises(ValueError, match="cannot tell"):
+            exports_that_share_a_seed(exports)
+
+
+def test_an_old_export_can_join_two_that_look_different(tmp_path: Path) -> None:
+    # The two parts of a run that was split by store have nothing in common without a code. An
+    # old export of both stores has, so the three belong together, whatever the order.
+    def exported(name: str, seed: int, *stores: str) -> Path:
+        scenarios = [replace(the_store(), store=FixtureStore(store)) for store in stores]
+        run_dir = save(tmp_path / name, *scenarios, run_id=f"run-{name}", seed=seed)
+        return export_run(run_dir, tmp_path / name / "x")
+
+    left, right = exported("left", 1, "store-0"), exported("right", 2, "store-1")
+    both = by_old_code(exported("both", 3, "store-0", "store-1"), tmp_path / "old")
+    assert not made_from_one_seed(left, right)
+    for order in ([left, right, both], [both, left, right], [left, both, right]):
+        assert exports_that_share_a_seed(order) == [order]
 
 
 # --- What was known at that moment ---
@@ -593,6 +789,61 @@ def test_a_renamed_run_still_keeps_its_own_id_out_of_the_folders_name(
     refused(renamed, tmp_path / "other-june", "name of the folder")
     # A longer number that happens to have the digits in it is fine.
     assert export_run(renamed, tmp_path / f"9{SEED}")
+
+
+def named_run(folder: Path, run_id: str = RUN_ID, seed: int = SEED) -> tuple[Path, str]:
+    """A run with a report next to it, and the run's fingerprint."""
+    run_dir = save(folder, the_store(), run_id=run_id, seed=seed)
+    fingerprint = run_fingerprint(run_dir)
+    (run_dir / "run_report.json").write_text(json.dumps({"fingerprint": fingerprint}))
+    return run_dir, fingerprint
+
+
+@pytest.mark.parametrize(
+    "folder",
+    [RUN_ID, f"exports-of-{RUN_ID.upper()}", "blue-one", "old", f"SEED-{SEED}", f"seed/{SEED}"],
+)
+def test_no_folder_above_the_export_can_say_which_run_it_is(tmp_path: Path, folder: str) -> None:
+    run_id = folder if folder in ("blue-one", "old") else RUN_ID
+    run_dir, _ = named_run(tmp_path / "runs", run_id)
+    refused(run_dir, tmp_path / folder / "ok", "name of the folder")
+    refused(run_dir, tmp_path / folder / "deeper" / "ok", "name of the folder")
+    assert not (tmp_path / folder).exists()
+
+
+@pytest.mark.parametrize("length", [8, 12, 64])
+def test_the_first_characters_of_the_fingerprint_are_refused_too(
+    tmp_path: Path, length: int
+) -> None:
+    run_dir, fingerprint = named_run(tmp_path / "runs")
+    start = fingerprint[:length]
+    refused(run_dir, tmp_path / start, "name of the folder")
+    refused(run_dir, tmp_path / f"june_{start.upper()}", "name of the folder")
+    refused(run_dir, tmp_path / start / "ok", "name of the folder")
+    assert export_run(run_dir, tmp_path / fingerprint[:7] / "ok")
+
+
+def test_a_large_seed_is_refused_in_every_folder(tmp_path: Path) -> None:
+    run_dir, _ = named_run(tmp_path / "runs", "blue-one", LARGE_SEED)
+    refused(run_dir, tmp_path / f"x{LARGE_SEED}", "name of the folder")
+    refused(run_dir, tmp_path / f"x{LARGE_SEED}" / "ok", "name of the folder")
+
+
+def test_a_link_to_a_folder_does_not_hide_the_name_of_that_folder(tmp_path: Path) -> None:
+    run_dir, _ = named_run(tmp_path / "runs")
+    (tmp_path / RUN_ID).mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / RUN_ID)
+    refused(run_dir, tmp_path / "link" / "ok", "name of the folder")
+
+
+def test_a_harmless_path_is_accepted(tmp_path: Path) -> None:
+    # Above the export, a small number, the word seed and a piece of a longer word are there
+    # by accident. Nobody can rename their home folder for an export.
+    run_dir, _ = named_run(tmp_path / "runs", "old", 42)
+    for number, folder in enumerate(("home-42", "seeds", "folders", "seed420", "seed-1-of-42")):
+        out = tmp_path / folder / "deeper" / f"ok-{number}"
+        assert export_run(run_dir, out) == out
+    refused(run_dir, tmp_path / "june-42", "name of the folder")
 
 
 def test_an_export_that_breaks_off_leaves_nothing_behind(

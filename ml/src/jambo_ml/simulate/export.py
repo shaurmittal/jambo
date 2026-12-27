@@ -14,9 +14,11 @@ at the wrong file there learns the answers. So a model is given an export and ne
 - It has no hidden table, no manifest and no run report. Nothing in it says how the stores were
   made or which run they come from. The usual name of a run has the seed in it, and with the
   seed anybody who has this code can make the hidden layer again. So the name is printed on the
-  screen and not written down, and the export's folder may not be named after it either.
-- Two exports can still give each other away, when their runs were made from one seed. See
-  made_from_one_seed. ml/docs/leak-audit-2026-12-27.md has the rules for seeds.
+  screen and not written down, and neither the export's folder nor one above it may be named
+  after it.
+- Two exports can still give each other away, when their runs were made from one seed. So each
+  one has a code for its seed, and made_from_one_seed compares them.
+  ml/docs/leak-audit-2026-12-27.md has the rules for seeds.
 
 The files have the names and the place they have in a run, so weekly.py reads an export as it
 reads a run. An export and a cutoff in weekly.py follow one rule, observed_table.
@@ -28,7 +30,7 @@ import re
 import sys
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
-from hashlib import sha256
+from hashlib import pbkdf2_hmac, sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Final
@@ -54,9 +56,27 @@ _WARNING: Final = (
     "starting number must never be given to the same model, or be on both sides of a split "
     "between training and testing. The same shoppers walk in at the same microsecond in both "
     "runs, so a sale that is in one and not in the other shows a shopper who left with nothing. "
+    "made_from is a code for that number: exports with the same code have the same number. "
     "A run for testing needs a large random starting number (128 random bits), because a small "
     "one can be found by trying numbers until the stores table matches."
 )
+
+# How the code for the seed is worked out. Never change these: exports are compared by the code,
+# so an old and a new export of one seed would then look like two seeds.
+#
+# Anybody who has this code can try seeds until the export's code comes out. That gives nothing
+# new. Every export shows at least one open store, and its row in the stores table and its
+# products confirm a guessed seed as well, in about 20 microseconds a guess. One round of SHA-256
+# would be some 45 times faster than that, so there are 10,000 rounds, which take a hundred
+# times longer. Trying seeds on the tables stays the easier way, and a seed of 128 random bits
+# is safe from both. So there is no secret salt: everybody who compares exports would need the
+# same one, and the tables would still confirm a guess without it.
+_CODE_FOR: Final = b"jambo synthetic v1, the code for a seed"
+_CODE_ROUNDS: Final = 10_000
+_CODE_BYTES: Final = 8  # 3,000 seeds have a chance of 1 in 4 trillion that two codes are equal
+
+# A name or a number of this many characters is not in a path by accident.
+_LONG: Final = 8
 
 # Every column an export may hold. A column that is not here does not get in, and a test fails
 # until somebody has put it here or in LEFT_OUT. Before adding one, ask two things: could a real
@@ -257,7 +277,9 @@ def export_run(run_dir: Path, out: Path, *, as_of: datetime | None = None) -> Pa
         raise ValueError(f"{out} already exists. An export is never written over anything")
     if out.resolve().is_relative_to(run_dir.resolve()):
         raise ValueError(f"{out} is inside the run {run_dir}, next to what an export leaves out")
-    _check_name(run_dir, out.name)
+    # Where the folder really ends up, whatever links are on the way.
+    _check_path(run_dir, out.parent.resolve() / out.name)
+    seed = _seed_of(run_dir)
     _check_columns(run_dir)
     if as_of is not None:
         _check_moment(run_dir, as_of)
@@ -271,6 +293,7 @@ def export_run(run_dir: Path, out: Path, *, as_of: datetime | None = None) -> Pa
         note = {
             "about": _ABOUT,
             "warning": _WARNING,
+            "made_from": code_for_seed(seed),
             "as_of": None if as_of is None else _in_words(as_of),
             "fingerprint": export_fingerprint(work),
             "tables": {
@@ -308,35 +331,132 @@ def export_fingerprint(export_dir: Path) -> str:
 def made_from_one_seed(one: Path, other: Path) -> bool:
     """Whether two exports hold stores that were generated from the same seed.
 
-    Call it before two exports go to one model, or to the two sides of a split. An export does
-    not know its seed, but one seed gives a store the same products every time, whatever the
-    first day, the length and the settings of the run. Two seeds agreeing on the supplier, the
-    cost and the price of even one style by accident is next to impossible. Two exports of one
-    run, made at two moments, have one seed too. Only stores with a catalog can be compared.
+    Call it before two exports go to one model, or to the two sides of a split. Two exports of
+    one run, made at two moments, have one seed too.
+
+    Every export has a code for its seed in export.json, and two of those settle it. That works
+    for any stores, products, settings and moments, also after somebody split an export by store
+    or renamed the stores, as long as export.json came along unchanged.
+
+    Exports made before there was a code are compared by their products: one seed gives a store
+    the same ones every time. True then means that at least one style has the same store, number,
+    supplier, cost and price in both. Two seeds agree on that by accident for about 1 pair of
+    32-store exports in 500,000. Among hundreds of seeds that does happen, and the answer is then
+    wrong on the safe side. False is only as good as the store ids, and holds for runs whose
+    products were generated by the same code.
+
+    Without two codes and without a style to compare it raises a ValueError. That is not a no:
+    treat the two as one seed.
     """
+    codes = [_code_in(folder) for folder in (one, other)]
+    if all(codes):  # an empty code is no code either
+        return codes[0] == codes[1]
+
     product = ["store_id", "style_id", "supplier_id", "cost_cents", "list_price_cents"]
-    left, right = (observed_table(folder, "catalog").select(product) for folder in (one, other))
-    return not left.join(right, on=product, how="semi").head(1).collect().is_empty()
+    left, right = (
+        observed_table(folder, "catalog").select(product).unique().collect()
+        for folder in (one, other)
+    )
+    if left.is_empty() or right.is_empty():
+        why = "one of them has no products"
+    elif left.join(right, on="store_id", how="semi").is_empty():
+        why = "they have no store in common"
+    elif left.join(right, on=["store_id", "style_id"], how="semi").is_empty():
+        why = "they have no style of the same store in common"
+    else:
+        return not left.join(right, on=product, how="semi").is_empty()
+    raise ValueError(
+        f"This cannot tell whether {one} and {other} were made from one seed: {why}, and not "
+        "both have a code for their seed. Treat them as one seed, or export both runs again"
+    )
+
+
+def exports_that_share_a_seed(exports: Sequence[Path]) -> list[list[Path]]:
+    """The groups of two or more exports that were made from one seed. No groups is good news.
+
+    Give it everything one model will see, for training and for testing. Every pair is compared,
+    and one pair that made_from_one_seed cannot tell about stops it with a ValueError.
+    """
+    groups: list[list[Path]] = []
+    for export in exports:
+        # One export can bring together groups that had nothing to compare before.
+        same, others = [], []
+        for group in groups:
+            answers = [made_from_one_seed(export, member) for member in group]
+            (same if any(answers) else others).append(group)
+        groups = [*others, [*(member for group in same for member in group), export]]
+    order = {export: number for number, export in enumerate(exports)}
+    found = [sorted(group, key=order.__getitem__) for group in groups if len(group) > 1]
+    return sorted(found, key=lambda group: order[group[0]])
+
+
+def code_for_seed(seed: int) -> str:
+    """A short code that is the same for every run of a seed. The seed cannot be read from it."""
+    return pbkdf2_hmac("sha256", str(seed).encode(), _CODE_FOR, _CODE_ROUNDS, _CODE_BYTES).hex()
+
+
+def _code_in(export_dir: Path) -> str | None:
+    """The code for the seed in an export's note, or None in an export of older code."""
+    note = export_dir / _NOTE
+    if not note.is_file():
+        return None
+    return json.loads(note.read_text(encoding="utf-8")).get("made_from")
+
+
+def _seed_of(run_dir: Path) -> int:
+    """The seed of a run. Generated stores have their own in the manifest, and all must agree."""
+    manifest = read_manifest(run_dir)
+    sources = [store.get("source", {}) for store in manifest["scenario"]["stores"]]
+    seeds = {manifest["seed"], *(source["seed"] for source in sources if "seed" in source)}
+    if len(seeds) > 1:
+        raise ValueError(
+            f"{run_dir} was made from more than one seed, and an export has the code for one"
+        )
+    return manifest["seed"]
 
 
 def _path(folder: Path, table: str) -> Path:
     return folder / "observed" / f"synthetic_observed_{table}.parquet"
 
 
-def _check_name(run_dir: Path, name: str) -> None:
-    """Refuse a folder name that says which run this is, or a run that was not finished."""
+def _check_path(run_dir: Path, place: Path) -> None:
+    """Refuse a folder whose path says which run this is, or a run that was not finished.
+
+    A model that is given an export can see the whole path. The folders above the export are
+    checked with more care not to refuse a harmless one: a home folder can have the number 42 in
+    it, and a folder called "seeds" says nothing. There a small seed only counts right after the
+    word seed, and a short name only when it is a word by itself.
+    """
     manifest = read_manifest(run_dir)
     report = run_dir / "run_report.json"
     # The fingerprint is only looked up. Working it out takes a minute for a large run, and who
     # has it without the report has done that already.
     made = json.loads(report.read_text(encoding="utf-8")) if report.is_file() else {}
-    names = [run_dir.name, manifest["run_id"], made.get("fingerprint"), "seed"]
-    seed_in_name = re.search(rf"(?<!\d){manifest['seed']}(?!\d)", name)
-    if seed_in_name or any(text and text.lower() in name.lower() for text in names):
+    seed = str(manifest["seed"])
+    names = {run_dir.name, run_dir.resolve().name, manifest["run_id"]}
+    names.add(made.get("fingerprint", "")[:_LONG])  # people shorten a fingerprint to its start
+    if len(seed) >= _LONG:
+        names.add(seed)
+    names = {name.lower() for name in names if name}
+    path, last = str(place).lower(), place.name.lower()
+    if (
+        any(name in last or _stands_in(name, path) for name in names)
+        or re.search(rf"seed[^a-z0-9]*{seed}(?!\d)", path)
+        or "seed" in last
+        or re.search(rf"(?<!\d){seed}(?!\d)", last)
+    ):
         raise ValueError(
-            f"{name!r} cannot be the name of the folder: it has the name, the seed or the "
-            "fingerprint of the run in it. With those anybody can make the hidden layer again"
+            f"{str(place)!r} would give the run away: the name of the folder, or of one above "
+            "it, has the name, the seed or the fingerprint of the run in it. With those anybody "
+            "can make the hidden layer again"
         )
+
+
+def _stands_in(name: str, path: str) -> bool:
+    """Whether a path has this name in it. A short one can be a piece of a longer word."""
+    if len(name) >= _LONG:
+        return name in path
+    return re.search(rf"(?<![a-z0-9]){re.escape(name)}(?![a-z0-9])", path) is not None
 
 
 def _check_columns(run_dir: Path) -> None:
@@ -402,7 +522,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--out",
         type=Path,
         required=True,
-        help="the new folder. Its name may not have the name or the seed of the run in it",
+        help="the new folder. Its path may not have the name or the seed of the run in it",
     )
     given = parser.parse_args(argv)
     try:

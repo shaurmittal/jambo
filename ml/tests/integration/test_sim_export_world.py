@@ -4,6 +4,8 @@ The main question: is an export of a moment the same however long the run went o
 If it is, nothing that happened after the moment can be in it.
 """
 
+import json
+import shutil
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -13,7 +15,13 @@ import pytest
 
 from jambo_ml.simulate.assembly import WorldOptions, world_store
 from jambo_ml.simulate.assembly_back_office import first_campaign_day
-from jambo_ml.simulate.export import EXPORTED, export_fingerprint, export_run, made_from_one_seed
+from jambo_ml.simulate.export import (
+    EXPORTED,
+    export_fingerprint,
+    export_run,
+    exports_that_share_a_seed,
+    made_from_one_seed,
+)
 from jambo_ml.simulate.storage.parquet import run_to_disk
 from jambo_ml.simulate.weekly import daily_sales_table, weekly_sales_table
 
@@ -219,24 +227,161 @@ def test_the_run_of_the_test_above_has_sales_waiting_just_after_an_opening(
 # --- Two runs made from one seed ---
 
 
-def test_two_runs_from_one_seed_are_recognised_from_their_exports(
-    runs: dict[int, Path], tmp_path: Path
-) -> None:
-    def exported(name: str, seed: int, first_day: date, options: WorldOptions) -> Path:
-        store = world_store(seed, 0, first_day, 3, options)
-        made = run_to_disk(
-            run_id=f"run-{name}", seed=seed, scenarios=[store], root=tmp_path, code_revision="test"
-        )
-        return export_run(made, tmp_path / name)
+def pair_maker(root: Path) -> Callable[..., Path]:
+    """Makes exports of small runs: three days, and one store unless told otherwise."""
 
-    one = export_run(runs[SHORT], tmp_path / "one")
-    # Other days, other settings and fewer products do not hide it.
-    same = exported("same", SEED, date(2027, 6, 7), WorldOptions(styles=5, returns=False))
-    other = exported("other", SEED + 1, MONDAY, WorldOptions())
-    assert made_from_one_seed(one, same)
-    assert made_from_one_seed(same, one)
-    assert not made_from_one_seed(one, other)
-    assert not made_from_one_seed(same, other)
+    def exported(
+        name: str,
+        *,
+        seed: int = SEED,
+        stores: tuple[int, ...] = (0,),
+        first_day: date = MONDAY,
+        as_of: datetime | None = None,
+        **options: object,
+    ) -> Path:
+        settings = WorldOptions(**options)
+        run_dir = run_to_disk(
+            run_id=f"run-{name}",
+            seed=seed,
+            scenarios=[world_store(seed, index, first_day, 3, settings) for index in stores],
+            root=root,
+            code_revision="test",
+        )
+        return export_run(run_dir, root / name, as_of=as_of)
+
+    return exported
+
+
+def changed(source: Path, out: Path, table: str, rows_now: pl.DataFrame) -> Path:
+    """A copy of an export in which one table has other rows."""
+    if not out.exists():
+        shutil.copytree(source, out)
+    rows_now.write_parquet(out / "observed" / f"synthetic_observed_{table}.parquet")
+    return out
+
+
+def by_old_code(source: Path) -> Path:
+    """The export as it was before exports had a code for the seed."""
+    old = source.with_name(f"{source.name}-old")
+    shutil.copytree(source, old)
+    note = json.loads((old / "export.json").read_text(encoding="utf-8"))
+    del note["made_from"]
+    (old / "export.json").write_text(json.dumps(note), encoding="utf-8")
+    return old
+
+
+def renamed_stores(source: Path, out: Path) -> Path:
+    for table in EXPORTED:
+        new_name = pl.col("store_id").str.replace("store-", "shop-")
+        changed(source, out, table, rows(source, table).with_columns(new_name))
+    return out
+
+
+def one_second_in(root: Path) -> tuple[Path, Path]:
+    """Six stores just after the first one opened, and a store of theirs that is still closed."""
+    make_export = pair_maker(root)
+    stores = tuple(range(6))
+    opens = rows(make_export("all", stores=stores), "stores").sort("available_at")
+    first, last = opens["available_at"][0], opens["store_id"][-1]
+    early = make_export("early", stores=stores, as_of=first + timedelta(seconds=1))
+    assert last not in rows(early, "stores")["store_id"].to_list()
+    return early, make_export("other", stores=(int(last.removeprefix("store-")),))
+
+
+Pair = tuple[Path, Path]
+
+# How each pair of exports from one seed is made. The second value says whether the products
+# are enough to see it. If not, two exports without a code get no answer at all.
+ONE_SEED: dict[str, tuple[Callable[[Path, Callable[..., Path]], Pair], bool]] = {
+    "two moments of one run": (
+        lambda _, make_export: (
+            make_export("one", as_of=datetime(2026, 1, 6, tzinfo=UTC)),
+            make_export("other"),
+        ),
+        True,
+    ),
+    "a setting off": (
+        lambda _, make_export: (make_export("one"), make_export("other", campaigns=False)),
+        True,
+    ),
+    "fewer styles": (
+        lambda _, make_export: (make_export("one"), make_export("other", styles=10)),
+        True,
+    ),
+    "a single style": (
+        lambda _, make_export: (make_export("one"), make_export("other", styles=1)),
+        True,
+    ),
+    "another first day": (
+        lambda _, make_export: (
+            make_export("one"),
+            make_export("other", first_day=date(2027, 6, 7)),
+        ),
+        True,
+    ),
+    "more stores": (
+        lambda _, make_export: (make_export("one"), make_export("other", stores=(0, 1, 2))),
+        True,
+    ),
+    "ten times the stock": (
+        lambda _, make_export: (make_export("one"), make_export("other", stock_multiplier=10.0)),
+        True,
+    ),
+    "split by store": (
+        lambda _, make_export: (
+            make_export("one", stores=(0, 1)),
+            make_export("other", stores=(2, 3)),
+        ),
+        False,
+    ),
+    "stores renamed": (
+        lambda root, make_export: (
+            whole := make_export("one"),
+            renamed_stores(whole, root / "other"),
+        ),
+        False,
+    ),
+    "a second after the first opening": (lambda root, _: one_second_in(root), False),
+    "an empty catalog": (
+        lambda root, make_export: (
+            whole := make_export("one"),
+            changed(whole, root / "other", "catalog", rows(whole, "catalog").head(0)),
+        ),
+        False,
+    ),
+}
+
+
+@pytest.mark.parametrize("case", ONE_SEED)
+def test_two_exports_from_one_seed_are_recognised(tmp_path: Path, case: str) -> None:
+    build, products_show_it = ONE_SEED[case]
+    one, other = build(tmp_path, pair_maker(tmp_path))
+    assert made_from_one_seed(one, other)
+    assert made_from_one_seed(other, one)
+    assert exports_that_share_a_seed([one, other]) == [[one, other]]
+    # The same when one or both were made before exports had a code.
+    old_one, old_other = by_old_code(one), by_old_code(other)
+    for left, right in ((old_one, old_other), (old_other, one), (one, old_other)):
+        if products_show_it:
+            assert made_from_one_seed(left, right)
+        else:
+            with pytest.raises(ValueError, match="cannot tell"):
+                made_from_one_seed(left, right)
+
+
+def test_two_seeds_are_told_apart(tmp_path: Path) -> None:
+    make_export = pair_maker(tmp_path)
+    seeds = {"one": SEED, "next": SEED + 1, "large": 2**127 + 11}
+    exports = [make_export(name, seed=seed) for name, seed in seeds.items()]
+    old = [by_old_code(exported) for exported in exports]
+    for number, one in enumerate(exports):
+        for other in range(number + 1, len(exports)):
+            assert not made_from_one_seed(one, exports[other])
+            assert not made_from_one_seed(old[number], old[other])
+    assert exports_that_share_a_seed(exports) == []
+    assert exports_that_share_a_seed([*exports, *old]) == [
+        [one, one_old] for one, one_old in zip(exports, old, strict=True)
+    ]
 
 
 def test_an_offer_that_is_still_to_come_changes_nothing(
