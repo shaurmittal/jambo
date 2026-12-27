@@ -2,7 +2,7 @@
 
 This card is for someone deciding whether to trust a model trained on this data. It says what the data is, how it is made, what every column means, where every number comes from, and what the data cannot show.
 
-**Not fit for training yet.** Shelves are still empty often, and the best sellers are the most likely to be sold out when someone asks: over a year between 15% and 22% of shoppers do not get their first choice, depending on the seed, and in the first two months between 34% and 50% (see [The newest runs in numbers](#the-newest-runs-in-numbers)). The founders have not yet agreed on what a believable shop looks like. Use the data to build and check the tools until they have.
+**Not fit for training yet.** Shelves are still empty often, and the best sellers are the most likely to be sold out when someone asks: over a year between 14% and 21% of shoppers do not get their first choice, depending on the seed, and in the first two months between 28% and 47% (see [The newest runs in numbers](#the-newest-runs-in-numbers)). The founders have not yet agreed on what a believable shop looks like. Use the data to build and check the tools until they have.
 
 ## What this data is, and what it is not
 
@@ -510,27 +510,27 @@ Everything random starts from the seed. Each use of chance has its own stream of
 
 ## The newest runs in numbers
 
-These are four runs of 32 stores and 365 days from 2026-01-05, with every effect on, made with the code at commit `378d022` (round 13). Only the seed differs. The run of seed 42 was made twice and came out identical.
+These are four runs of 32 stores and 365 days from 2026-01-05, with every effect on, made with the code at commit `f6dfe68` (round 14). Only the seed differs. A small run of the same code (seed 42, 2 stores, 90 days) was made twice and came out identical. The large run of seed 42 was made a second time in a separate process, into a scratch folder, and has the same fingerprint (`b433ec15`). The other three large runs were made once.
 
 **One seed is not the data.** The same code gives quite different stores from another seed, so a statement about "the data" needs all four. Seeds 42, 7, 11 and 23 are development seeds. We look at their hidden numbers while we build and tune the generator, so none of them may ever be used as a test seed.
 
 | Number | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
 |---|---:|---:|---:|---:|
 | Visits | 1,278,127 | 1,329,886 | 756,677 | 1,010,559 |
-| Requests (shoppers who asked for something) | 455,110 | 612,104 | 274,428 | 359,613 |
-| Units sold | 388,536 | 518,845 | 236,194 | 323,032 |
-| **First choice not met**, share of requests | **21.7%** | **22.2%** | **19.0%** | **15.2%** |
-| of which took something else | 7.1% | 7.0% | 5.0% | 5.0% |
-| of which left with nothing | 14.6% | 15.2% | 13.9% | 10.2% |
-| First choice not met, July to December 2026 | 12.3% | 16.0% | 12.6% | 10.6% |
-| Empty shelf at closing, share of variant-days | 15.8% | 10.9% | 17.1% | 11.9% |
+| Requests (shoppers who asked for something) | 455,172 | 612,207 | 274,503 | 359,545 |
+| Units sold | 390,654 | 522,688 | 237,339 | 325,180 |
+| **First choice not met**, share of requests | **21.0%** | **21.5%** | **18.4%** | **14.3%** |
+| of which took something else | 6.9% | 6.9% | 4.8% | 4.7% |
+| of which left with nothing | 14.2% | 14.6% | 13.5% | 9.6% |
+| First choice not met, July to December 2026 | 12.3% | 16.0% | 12.5% | 10.7% |
+| Empty shelf at closing, share of variant-days | 15.7% | 11.0% | 17.1% | 11.9% |
 | Days a shelf stays empty, the middle case | 14 | 9 | 14 | 9 |
-| Days a shelf stays empty, the average | 35.1 | 18.1 | 47.5 | 28.6 |
-| Days without a sale, share of variant-days | 91.9% | 90.5% | 94.0% | 92.6% |
-| Weeks without a sale, per style and colour | 42.3% | 42.3% | 49.5% | 44.8% |
+| Days a shelf stays empty, the average | 35.8 | 18.7 | 48.2 | 29.3 |
+| Days without a sale, share of variant-days | 91.9% | 90.5% | 93.9% | 92.6% |
+| Weeks without a sale, per style and colour | 42.4% | 42.4% | 49.5% | 44.9% |
 | Rows, in millions | 7.8 | 8.4 | 6.8 | 7.1 |
-| Time to make, in seconds | 114 | 117 | 100 | 104 |
-| Most memory used, in MB | 898 | 1,129 | 806 | 964 |
+| Time to make, in seconds | 117 | 128 | 102 | 110 |
+| Most memory used, in MB | 973 | 1,122 | 904 | 964 |
 | Space on disk, in MB | 97 | 114 | 76 | 87 |
 
 A variant-day is one variant on one day it was on offer. The middle case is the median: half of the empty spells are shorter and half are longer.
@@ -539,44 +539,48 @@ First choices not met, month by month, as a share of that month's requests:
 
 | Month | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
 |---|---:|---:|---:|---:|
-| 2026-01 (27 of 31 days) | 50.6% | 43.4% | 52.4% | 41.5% |
-| 2026-02 | 49.0% | 45.0% | 41.0% | 27.5% |
-| 2026-03 | 29.4% | 28.0% | 22.3% | 15.3% |
-| 2026-04 | 22.7% | 25.4% | 14.0% | 12.4% |
-| 2026-05 | 24.2% | 16.5% | 18.4% | 11.7% |
-| 2026-06 | 15.7% | 16.0% | 14.3% | 13.2% |
-| 2026-07 | 17.3% | 27.0% | 17.3% | 11.0% |
-| 2026-08 | 15.0% | 14.4% | 16.9% | 9.1% |
-| 2026-09 | 10.0% | 12.6% | 11.7% | 8.6% |
-| 2026-10 | 8.8% | 11.2% | 7.1% | 11.2% |
-| 2026-11 | 9.8% | 15.6% | 10.9% | 9.7% |
-| 2026-12 | 11.9% | 15.8% | 11.1% | 13.4% |
-| 2027-01 (4 of 31 days) | 19.1% | 18.4% | 9.3% | 17.2% |
+| 2026-01 (27 of 31 days) | 49.5% | 40.9% | 51.1% | 34.9% |
+| 2026-02 | 44.4% | 39.0% | 35.1% | 22.1% |
+| 2026-03 | 27.3% | 27.2% | 21.8% | 15.0% |
+| 2026-04 | 22.8% | 25.0% | 14.3% | 11.9% |
+| 2026-05 | 24.0% | 16.7% | 18.2% | 11.8% |
+| 2026-06 | 15.5% | 16.1% | 14.6% | 13.2% |
+| 2026-07 | 17.3% | 26.8% | 17.3% | 11.8% |
+| 2026-08 | 15.0% | 14.1% | 16.3% | 8.6% |
+| 2026-09 | 9.7% | 12.3% | 11.8% | 9.0% |
+| 2026-10 | 8.3% | 10.9% | 7.4% | 10.8% |
+| 2026-11 | 9.8% | 15.6% | 10.2% | 9.8% |
+| 2026-12 | 12.1% | 16.5% | 11.4% | 13.8% |
+| 2027-01 (4 of 31 days) | 20.1% | 19.4% | 9.0% | 18.8% |
 
-- **What changed since round 10** (code `6378d09`, the same four seeds). There 32.9%, 37.8%, 28.0% and 26.2% of first choices were not met. Two things are new. First, the owner keeps more of what sells (`adaptive_buying`). With only that, in round 12 (code `c80a602`), it was 21.7%, 23.9%, 17.9% and 15.0%. Second, the owner plans for the wait it has seen from a supplier (`seen_wait_buying`), which gives the numbers above. That second change is not a gain everywhere: seed 7 got better, seed 11 got worse, and the other two moved by 0.2 points or less. Item by item, 159 of the 259 best sellers of seed 7 miss less than in round 12 and 89 miss more. On seed 11, 37 of the 44 miss more. The stores now hold 17% to 31% more units per variant than in round 10.
-- **Two years** (728 days, seeds 42 and 7) were only made with the older buying rule (code `0d1ead5`), and not again since. In the calendar year 2027, 26.1% and 34.3% of first choices were not met, against 32.9% and 37.9% in 2026. So with that rule the stores did not fall apart in a second year. With the present rule a second year is not measured.
-- **What the simple forecasting methods score** (all four seeds, each on an export, five test windows of 28 days, the first from August 18 and the last from December 8, 2026). In those windows the stores sold 154,646, 224,927, 95,833 and 125,538 units, and shoppers wanted 166,516, 246,011, 104,698 and 134,355. So sales show 91% to 93% of what was wanted. The lowest scaled scores against demand are 1.146 and 1.419 for seeds 42 and 7, both from the method called croston, and 0.884 and 1.003 for seeds 11 and 23, both from auto_ets_7. Those are the numbers a model has to beat, each on its own run. On seeds 11 and 23 the same method scores a hair better without the scaling (0.883 and 1.000), so there a model should beat that too. It is a trial on data that is not fit for training, and not a result.
+- **What changed since round 10** (code `6378d09`, the same four seeds). There 32.9%, 37.8%, 28.0% and 26.2% of first choices were not met. Three things are new, one each in rounds 12, 13 and 14:
+  - **Round 12** (code `c80a602`): the owner keeps more of what sells (`adaptive_buying`). It was then 21.7%, 23.9%, 17.9% and 15.0%.
+  - **Round 13** (code `378d022`): the owner also plans for the wait it has seen from a supplier (`seen_wait_buying`). It was then 21.7%, 22.2%, 19.0% and 15.2%. That was not a gain everywhere: seed 7 got better, seed 11 got worse, and the other two moved by 0.2 points or less. Item by item, 159 of the 259 best sellers of seed 7 missed less than in round 12 and 89 missed more. On seed 11, 37 of the 44 missed more.
+  - **Round 14** (code `f6dfe68`, the numbers above): in a run's first 27 days the owner divides an item's sales by the evenings it has seen so far, and no longer by 28 days. So a run's first weeks order more: 31%, 45%, 22% and 18% more units in January 2026 than in round 13. Over the year it is now 21.0%, 21.5%, 18.4% and 14.3%. In January and February 2026 together it went from 49.8%, 44.2%, 46.4% and 34.3% in round 13 to 46.8%, 39.9%, 42.7% and 28.3%. Nearly all of the gain is in the first three months. From July to December no seed moved by more than 0.2 points, and seed 23 got slightly worse (10.6% to 10.7%). Not every store gained: 93 of the 128 miss less than in round 13 and 33 miss more. The worst store of seeds 42, 11 and 23 misses more than the worst store did in round 13.
+  - The stores now hold 19% to 35% more units per variant than in round 10.
+- **Two years** (728 days, seeds 42 and 7) were made with the round 13 code (`378d022`), one code change before round 14. With the round 14 code a second year is not measured. In the calendar year 2027, 11.2% and 13.6% of first choices were not met, against 21.7% and 22.3% in 2026. That is not only because 2026 has the bad first months: from March to December it was 11.0% and 13.8% in 2027, against 16.8% and 18.2% in 2026. So with that code the stores did not fall apart in a second year. With the older buying rule (code `0d1ead5`, the same two seeds) it was 26.1% and 34.3% in 2027, against 32.9% and 37.9% in 2026.
+- **What the simple forecasting methods score.** These scores are from round 13 (code `378d022`) and were not made again on round 14 (all four seeds, each on an export, five test windows of 28 days, the first from August 18 and the last from December 8, 2026). In those windows of round 13 the stores sold 154,646, 224,927, 95,833 and 125,538 units, and shoppers wanted 166,516, 246,011, 104,698 and 134,355. So sales show 91% to 93% of what was wanted. The lowest scaled scores against demand are 1.146 and 1.419 for seeds 42 and 7, both from the method called croston, and 0.884 and 1.003 for seeds 11 and 23, both from auto_ets_7. Those are the numbers a model has to beat, each on its own run. On seeds 11 and 23 the same method scores a hair better without the scaling (0.883 and 1.000), so there a model should beat that too. It is a trial on data that is not fit for training, and not a result.
 
 ## Oddities worth knowing
 
-Where nothing else is said, the counts here come from the four runs above, in the order seed 42, 7, 11 and 23. Other runs differ. `run_report.md` has most of these numbers for the run you are looking at.
+Where nothing else is said, the counts here come from the four runs above (round 14), in the order seed 42, 7, 11 and 23. Other runs differ. `run_report.md` has most of these numbers for the run you are looking at.
 
-- **The largest known problem: best sellers still run out more than slow items do.** Items asked for 40 times or more in 28 days miss 27%, 29%, 30% and 19% of first choices, and their shelf is empty on 13% to 19% of days. Items asked for 1 to 4 times miss 12% to 17% and are empty on 10% to 13% of days. We would expect a careful owner to do the opposite. It is not only that busy stores differ from quiet ones: in 37 of the 38 stores that have both kinds, the best sellers miss more. These few items (129, 259, 44 and 98 of them) are 18% to 51% of all first choices not met. More than nine in ten of them are in the eight busiest stores of their run. The reorder rule now plans for the wait the owner has seen and keeps safety units for anything with 3 sales or more in 28 days. That helped: nearly every best seller misses less than in round 10, by 12 to 19 points on average. It is not enough. Of the first choices these items missed, 38% to 44% came while a delivery was late. Another 30% to 46% came while one was on its way and not late, and only 0% to 7% with nothing on its way. For nearly all the rest the record still showed stock the evening before.
+- **The largest known problem: best sellers still run out more than slow items do.** Items asked for 40 times or more in 28 days miss 26%, 28%, 29% and 18% of first choices, and their shelf is empty on 12% to 18% of days. Items asked for 1 to 4 times miss 12% to 16% and are empty on 10% to 13% of days. We would expect a careful owner to do the opposite. It is not only that busy stores differ from quiet ones: in all 38 stores that have both kinds, the best sellers miss more. These few items (129, 259, 44 and 98 of them) are 19% to 50% of all first choices not met. More than nine in ten of them are in the eight busiest stores of their run. The reorder rule now plans for the wait the owner has seen and keeps safety units for anything with 3 sales or more in 28 days. Nearly every best seller misses less than in round 10, by 12 to 20 points on average. It is not enough. Of the first choices these items missed, 39% to 44% came while a delivery was late. Another 27% to 46% came while one was on its way and not late, and only 0% to 7% with nothing on its way. For nearly all the rest the record still showed stock the evening before.
 - **An owner who corrects for empty shelves is not enough.** The buying rule orders at the pace of recent sales, and an empty shelf has no sales. Since commit `9864826` the owner divides those sales by the days the item was in stock (`stock_aware_buying`). That helped a lot. It was last measured on an older round (code `761deb5`, seed 42), before the owner kept more of what sells. There the best sellers missed 48% of first choices with the switch on and 74% with it off, and all items together 36% and 52%. What it is worth with the present rule is not measured.
-- **The slowest items did not get better.** Items asked for less than once in 28 days miss 19%, 16%, 20% and 15% of first choices, and in round 10 it was 19%, 15%, 19% and 15%. The longer wait and the safety units only start at 3 sales in 28 days, and these items reach that on fewer than 2% of the days they are on offer.
-- **Shelves are empty too often.** Sales in this data are held down by missing stock, and by a different amount for each seed. There are 27% to 39% fewer empty spells than in round 10. Look at `days_in_stock` in the weekly table before you score anything, and know that a week with stock in some size still misses the shoppers who wanted another.
-- **The first two months of a run are much worse than the rest.** In January and February 2026 together, 50%, 44%, 46% and 34% of first choices are not met. From March to December 2026 it is 17%, 18%, 14% and 12%. March is still in between, with 15% to 29%. In 125 of the 128 stores the first two months are the worse ones. Seed 7 had another bad month in July, with 27%, and why was not measured. A store starts with 4 to 14 weeks of stock in the sizes its buyer guessed, and a first box often takes four weeks or more (55%, 36%, 58% and 11% of the order lines that brought anything). Treat the first 90 days of a run as a store finding its feet, and do not test a forecast on them: they miss 27% to 42%, and the days after them 11% to 17%. `run_report.md` has the table by month for every run. (Before Ishnoor's `edf583d` opening stock did not follow how busy a store was, and the bad start lasted half a year. On seed 42 it was 83% in January 2026, 53% in April and 36% in June.)
+- **The slowest items did not get better.** Items asked for less than once in 28 days miss 19%, 15%, 20% and 16% of first choices, and in round 10 it was 19%, 15%, 19% and 15%. The longer wait and the safety units only start at 3 sales in 28 days, and these items reach that on fewer than 2% of the days they are on offer.
+- **Shelves are empty too often.** Sales in this data are held down by missing stock, and by a different amount for each seed. There are 29% to 41% fewer empty spells than in round 10. Look at `days_in_stock` in the weekly table before you score anything, and know that a week with stock in some size still misses the shoppers who wanted another.
+- **The first two months of a run are much worse than the rest.** In January and February 2026 together, 47%, 40%, 43% and 28% of first choices are not met. From March to December 2026 it is 16%, 18%, 14% and 12%. March is still in between, with 15% to 27%. In 123 of the 128 stores the first two months are the worse ones. Seed 7 had another bad month in July, with 27%, and why was not measured. A store starts with 4 to 14 weeks of stock in the sizes its buyer guessed, and a first box often takes four weeks or more (55%, 35%, 58% and 11% of the order lines that brought anything). Treat the first 90 days of a run as a store finding its feet, and do not test a forecast on them: they miss 23% to 39%, and the days after them 11% to 17%. `run_report.md` has the table by month for every run. (Before Ishnoor's `edf583d` opening stock did not follow how busy a store was, and the bad start lasted half a year. On seed 42 it was 83% in January 2026, 53% in April and 36% in June.)
 - **Until Dec 27 a sold-out item was never ordered again.** The rule now aims for at least one unit of everything the store carries, except a launch that never sold. Between 82% and 87% of variants were ordered at least once in the year. Data made before commit `da6b000` has the old behaviour.
-- **Between a quarter and a third of order lines come late.** The first box came after the promised day for 33%, 33%, 29% and 25% of the order lines that brought anything, and never before it. A late one was about two weeks late in the middle case (14 to 17 days). Between 9% and 12% of order lines had brought nothing by the end of the run. Between 40% and 54% of those were cancelled whole, and nearly all the others were still on their way.
+- **Between a quarter and a third of order lines come late.** The first box came after the promised day for 34%, 33%, 29% and 25% of the order lines that brought anything, and never before it. A late one was about two weeks late in the middle case (14 to 17 days). Between 8% and 12% of order lines had brought nothing by the end of the run. Between 39% and 53% of those were cancelled whole, and nearly all the others were still on their way.
 - **Many variants open with 0 units.** That is 21% to 23% of the variants already launched on the first day. The generator sets 12% to 0 on purpose. Others get there by rounding: a quiet store expects to need less than one unit of many sizes, and chance decides whether it gets one or none.
-- **The smallest stores are small, and some do badly.** The quietest store of each run had 1,656, 1,590, 1,589 and 1,909 requests in the year, which is 30 to 37 a week. Before the traffic floor (`traffic_floor`) the quietest store of seed 42 had 248 in the year, for a range of 267 variants, and 89% of its shoppers missed their first choice. Six stores of the 128 still miss more than half of first choices: two of seed 42, none of seed 7, three of seed 11 and one of seed 23. All six have fewer than 45 requests a week. The buying rule that helped the best sellers did not help them: each is within about 3 points of what it missed in round 10. Why was not measured on this round.
-- **Stores of one run differ 22 to 51 times over in size.** For seed 42 that is 1,656 requests in the year against 48,430, and for seed 7 it is 1,590 against 80,710. The store that sold the least sold 709, 1,198, 731 and 1,025 units in the year, so 14 to 23 a week. The worst store misses 62%, 42%, 61% and 52% of first choices, and the best 11%, 6%, 7% and 8%.
+- **The smallest stores are small, and some do badly.** The quietest store of each run had 1,656, 1,590, 1,589 and 1,909 requests in the year, which is 30 to 37 a week. Before the traffic floor (`traffic_floor`) the quietest store of seed 42 had 248 in the year, for a range of 267 variants, and 89% of its shoppers missed their first choice. Six stores of the 128 still miss more than half of first choices: two of seed 42, none of seed 7, three of seed 11 and one of seed 23. All six have fewer than 45 requests a week. The buying rule that helped the best sellers did not help them: each is within about 4 points of what it missed in round 10. Five of the six miss more than in round 13, by 0.4 to 4.2 points. Why was not measured.
+- **Stores of one run differ 22 to 51 times over in size.** For seed 42 that is 1,656 requests in the year against 48,458, and for seed 7 it is 1,590 against 80,710. The store that sold the least sold 648, 1,208, 724 and 998 units in the year, so 12 to 23 a week. The worst store misses 65%, 42%, 65% and 53% of first choices, and the best 10%, 6%, 8% and 7%.
 - **Launch days are counted from the run's first day.** The same seed with another first day gives the same products with their launches moved along. Every run has its launches in its first 60 days, whatever the season.
-- **Between one sale in eight and one in five comes back** (15%, 17%, 13% and 18% of sales). The share per store runs from under 1% to 40%. Nine in ten of those go back on the shelf.
-- **The record and the shelf disagree on 4% to 5% of variant-days.** On 0.1% to 0.2% the record says there is stock and the shelf is empty. First choices that failed on exactly that were 3,406, 7,644, 1,396 and 2,351, or 3% to 6% of those not met. Before the owner counted items that suddenly go quiet (code `817ba49`) it was 18% to 27%. Such a spell now lasts 3 or 4 days in the middle case. Units lost without a record came to 0.7% to 1.5% of units sold, and 3% of deliveries that brought goods were typed in wrong. Of the 60,825 to 69,639 counts in a run, 6% to 7% found a difference.
+- **Between one sale in eight and one in five comes back** (14%, 17%, 13% and 18% of sales). The share per store runs from under 1% to 40%. Nine in ten of those go back on the shelf.
+- **The record and the shelf disagree on 4% to 5% of variant-days.** On 0.1% to 0.2% the record says there is stock and the shelf is empty. First choices that failed on exactly that were 3,728, 8,033, 1,424 and 2,483, or 3% to 6% of those not met. Before the owner counted items that suddenly go quiet (code `817ba49`) it was 18% to 27%. Such a spell now lasts 3 or 4 days in the middle case. Units lost without a record came to 0.7% to 1.5% of units sold, and 3% of deliveries that brought goods were typed in wrong. Of the 60,808 to 69,528 counts in a run, 6% to 7% found a difference.
 - **A wrong record can still last for weeks.** It stays wrong for 12 to 17 days in the middle case, and the longest took 261 to 332 days. An item that sells often is now counted soon after it goes quiet. One that sells rarely is only counted after 28 days without a sale, and nothing is counted twice within 28 days unless the record goes below zero.
-- **Cash piles up**, because a store's only cost is its stock. There is no rent and no wage. Over one year the 32 stores together went from 5.3 to 28.4 million in the bank for seed 42, 7.1 to 41.0 for seed 7, 2.9 to 16.2 for seed 11 and 3.5 to 19.4 for seed 23. Over two years it grew about tenfold, measured with the older buying rule (code `0d1ead5`): from 5.3 to 53.1 million for seed 42 and from 7.1 to 67.7 for seed 7. (US and Canadian dollars are added as plain numbers, only to show the size.) No store ever went below zero. The lowest any store came to in the four one-year runs was 3,911.
-- **Few sales are keyed in late:** fewer than one in a hundred. For seed 42 it was 2,851 of 388,536 in the year.
+- **Cash piles up**, because a store's only cost is its stock. There is no rent and no wage. Over one year the 32 stores together went from 5.3 to 28.5 million in the bank for seed 42, 7.1 to 41.1 for seed 7, 2.9 to 16.2 for seed 11 and 3.5 to 19.4 for seed 23. Over two years it grew about tenfold, measured with the round 13 code (`378d022`): from 5.3 to 55.8 million for seed 42 and from 7.1 to 75.2 for seed 7. (US and Canadian dollars are added as plain numbers, only to show the size.) No store ever went below zero. The lowest any store came to in the four one-year runs was 3,205.
+- **Few sales are keyed in late:** fewer than one in a hundred. For seed 42 it was 2,865 of 390,654 in the year.
 - **Four suppliers serve every store.** Trouble at one delays the orders of all its stores in the same two weeks. Whether an order line is cancelled is drawn line by line.
 - **`weekly.py` does not use the store's time zone yet.** The `stores` table has it. `weekly.py` treats a day as over once its closing stock count is in. Use the `day` column for the store's own date.
 - **The first week of a launch is usually short.** `days_on_offer` in the weekly table says how many days it had.
