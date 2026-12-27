@@ -7,7 +7,7 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 - **Phase:** 1 (web app: Today and Schedule)
 - **Milestone:** M4, the Schedule page. Done. M5 (Today data and the recommendation engine) is next and not started.
 - **ML track:** ML-0 in progress. Done: the `ml/` project, the M5 Walmart data loaded and charted, the backtest harness, the scores, and ten baselines run on one store and one department, with the first leaderboard in `ml/results/leaderboard.csv`. Waiting for Shaurya's go-ahead at checkpoint 2. Next: the LightGBM model with its no-peeking test, then ranges, the stockout simulator and the scale-up to all of M5.
-- **Simulator track (new, Dec 27):** S1, S2, the first half of S3 and S4 are done on the branch `shaurya/simulation`, in the folder `../jambo-shaurya-sim`, built overnight on Dec 27 with Ishnoor's generators merged in. A generated store now has shoppers, an owner who buys, prices and pays bills, suppliers who are late or cancel, and separate observed and hidden outputs saved as Parquet. Stock adds up for every variant and day over 2 stores and 90 days. One command makes a dataset with a report: 32 stores over 365 days take 92 seconds and 72 MB. **The data is not fit for training yet:** in Ishnoor's reorder rule an item that sells out is never ordered again, so half the shelves are empty (he has been asked to change it). Pushed, not merged into `main`. The night's decisions and recommendations are in `ml/docs/overnight-log.md`. Next: returns, stock loss and wrong receipts (S3 part B, in progress), then late records, then the datasets again.
+- **Simulator track (new, Dec 27):** S1 to S4 of the parallel build guide are done on the branch `shaurya/simulation`, in the folder `../jambo-shaurya-sim`, built overnight on Dec 27 with Ishnoor's generators merged in as he pushed them. A generated store has shoppers, an owner who buys, prices and pays bills, suppliers who are late or cancel, returns, lost stock, deliveries and sales typed in wrong or late, closed days, and separate observed and hidden outputs saved as Parquet. Stock adds up for every variant and day. One command makes a dataset with a report (32 stores over 365 days: about 100 seconds, 89 MB), another exports only what a store could see at one moment, and the ten baselines are scored against what sold and against what shoppers wanted. **The data is much better than at the start of the night and still labelled not fit for training:** 45% of shoppers miss their first choice over a year, about 30% in its second half (it was 74%). Whether that is believable is a founders' decision. Pushed, not merged into `main`. The night's decisions (25) and recommendations (12) are in `ml/docs/overnight-log.md`. Read that first.
 
 ## Done
 
@@ -41,6 +41,7 @@ Claude Code updates this file at the end of every session. Keep it short: newest
   2. **Send Ishnoor the handoff** (the S1 commit, the four test results, and what his branch needs before it can merge: the Log entry below has them). His catalog already names a variant as store, style, colour and size, for example `store-0/style-0/black/8`, and the runtime takes any text as a variant id, so the ids fit as they are.
   3. **Decided Dec 27:** the two older simulators are retired, and the plan and the ML rules now say so.
   4. **`docs/DECISIONS.md` in the main folder has 22 rows that are not committed.** They are not on the simulator branch. The four rows added there were placed so that the two should merge without a conflict.
+  5. **Read `ml/docs/overnight-log.md`** (the decisions made without asking, and twelve recommendations). The three that need you and Ishnoor: when the generated data counts as fit for training (12), whether "in stock" should mean every size (10), and how runs are split between training and testing (8).
 - **Optional: install Node 26 on your Mac.** The project already uses its own Node 26 through pnpm, so nothing is blocked. Installing it only makes `npm` and `npx` work inside the folder too.
 - Final bear logo and mascot art (a placeholder SVG is in `public/brand/`).
 - The open questions at the end of `docs/04-phase-1.md`.
@@ -89,6 +90,18 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 ## Log
 
 _Add one entry per session: date, what changed, what was verified, what is next._
+
+### Dec 27, 2026 (overnight, after 03:45): what goes wrong in a store, an audit, an export, and buying that works
+
+**Changed.** On `shaurya/simulation` only. Ishnoor's branch was merged twice more (his files unchanged each time). Returns, stock lost without a record, deliveries typed in wrong, sales keyed in late and closed days, each with a switch and a hidden cause. Two new observed tables (the stores and their opening days). A fuller run report. An outside audit of what the observed data gives away (`ml/docs/leak-audit-2026-12-27.md`) and the fixes it led to: a late sale takes its row number when it is entered, and `export.py` writes what a store could see at one moment with no run name, seed or hidden table. The baselines run on generated stores (`synthetic_baselines.py`) and can be scored against true demand (`--score-against-demand`, into `demand_scores.csv`). The owner counts the days an item was in stock and Ishnoor's rule buys at that pace (`stock_aware_buying`).
+
+**Verified on this Mac.** On a clean copy of the last code commit (`9864826`): `uv run pytest` 1,109 passed, 6 skipped; `uv run ruff check` and `uv run ruff format --check` pass. Every step was broken on purpose (between 19 and 65 breaks each) and a test caught each break. Datasets were made seven times from committed code as it grew. The last round (`ml/data/synthetic_v1/rev-9864826/`, on this Mac only): the 7-day, 90-day and 365-day runs were each made twice and came out identical, and every switch gives a different run.
+
+**Not verified.** The ML checks on GitHub have not run on this branch (no pull request is open yet). Nothing was trained. The baseline numbers are a trial in an ignored folder, not in `ml/results/leaderboard.csv`. Nobody has compared the generated stores with a real one.
+
+**What the data shows.** Over the last year made, 45% of shoppers did not get their first choice (62% without the new buying, 74% at the start of the night). Month by month it falls from 74% in January to about 30% from September on, because stores open with stock that does not fit them. In the test windows the stores sold 132,357 units and shoppers wanted 164,124. Every baseline forecasts about what was sold.
+
+**Next.** A second audit on exports is running. Then a two-year run, Ishnoor's answers on opening stock and delivery times, and a draft pull request for the founders.
 
 ### Dec 27, 2026 (overnight): the simulator runs whole stores and makes its first datasets
 
