@@ -12,10 +12,11 @@ marked INTERIM.
 """
 
 from collections import Counter, deque
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 
-from jambo_ml.simulate.assembly_buying_rules import refills
+from jambo_ml.simulate.assembly_buying_rules import CARTON_RULE, cartons_instead, refills
 from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import (
     BookPosting,
@@ -27,7 +28,19 @@ from jambo_ml.simulate.core.interfaces import (
     Visible,
 )
 from jambo_ml.simulate.core.streams import stream
+from jambo_ml.simulate.world.billing import (
+    BillingRules,
+    bill_for_receipt,
+    billing_rules,
+    scheduled_credit,
+)
 from jambo_ml.simulate.world.buying import Buyer, Line, Plan, buyer, plan
+from jambo_ml.simulate.world.cartons import (
+    CartonOffer,
+    CartonQuote,
+    carton_deliveries,
+    carton_offer,
+)
 from jambo_ml.simulate.world.catalog import Variant
 from jambo_ml.simulate.world.commitments import PurchaseLedger
 from jambo_ml.simulate.world.finance import Kind, Posting
@@ -39,7 +52,7 @@ from jambo_ml.simulate.world.supply import Fulfillment, Order
 
 # --- INTERIM values: the world has no generator for these yet (see handoff-for-ishnoor.md) ---
 
-# INTERIM: every supplier gives the store 30 days to pay.
+# INTERIM: every supplier gives the store 30 days to pay. Orders in cartons have terms of their own.
 NET_DAYS = 30
 
 # INTERIM: the owner thinks about an offer once every 28 days. The world's notes leave this to
@@ -66,17 +79,23 @@ def first_campaign_day(seed: int, store_id: str) -> int:
     return stream(seed, "interim-campaign-day", store_id).randint(1, CAMPAIGN_REVIEW_DAYS)
 
 
-def interim_settings(seed: int, store_id: str) -> dict[str, object]:
+def interim_settings(
+    seed: int, store_id: str, *, cartons: bool = False, supplier_bills: bool = False
+) -> dict[str, object]:
     """Every INTERIM value and rule behind a store's owner, for the run manifest."""
-    return {
+    settings: dict[str, object] = {
         "net_days": NET_DAYS,
-        "payment_rule": "in full, from the due day on, once cash covers it, oldest first",
+        "payment_rule": ("the undisputed part " if supplier_bills else "")
+        + "in full, from the due day on, once cash covers it, oldest first",
         "markdown_rule": "every proposal is accepted, from the next morning until the recorded "
         "units reach 0",
         "campaign_review_days": CAMPAIGN_REVIEW_DAYS,
         "first_campaign_day": first_campaign_day(seed, store_id),
         "recount_rest_days": RECOUNT_REST_DAYS,
     }
+    if cartons:
+        settings["carton_rule"] = CARTON_RULE
+    return settings
 
 
 # --- The owner ---
@@ -103,14 +122,23 @@ class WorldBackOffice:
     seen_wait_buying: bool = True
     wait_floor: bool = True
     buying_rule: str = "owner"
+    cartons: bool = False
+    supplier_bills: bool = False
 
     policy: Buyer = field(init=False)
     _row: dict[str, Variant] = field(init=False)
     suppliers: dict[str, SupplierTerms] = field(init=False)  # what each one agreed to, by id
     terms: dict[str, Terms] = field(init=False)  # by variant
+    # By variant: the supplier's carton for its style and colour. Empty when there are no cartons.
+    carton_offers: dict[str, CartonOffer] = field(init=False)
     book: PurchaseLedger = field(init=False)
+    # How each supplier makes out its bills, by id. Empty when every bill is right. The owner may
+    # not know this.
+    billing: dict[str, BillingRules] = field(init=False)
     # Deliveries on their way, by the day they really come. Nothing may read ahead in this.
     _coming: dict[date, list[tuple[Order, Fulfillment]]] = field(init=False, default_factory=dict)
+    # Credits the suppliers will give, by the day they come. As private as _coming.
+    _credits: dict[date, list[Posting]] = field(init=False, default_factory=dict)
     # Units that have come in so far, by order.
     _received: Counter[str] = field(init=False, default_factory=Counter)
     # By supplier: how many orders something has come of so far, and the days all of those
@@ -153,6 +181,20 @@ class WorldBackOffice:
             row.variant_id: self.suppliers[row.supplier_id].at_cost(row.cost_cents)
             for row in self.rows
         }
+        self.carton_offers = self._ask_for_cartons() if self.cartons else {}
+        self.billing = (
+            {name: billing_rules(self.seed, name) for name in self.suppliers}
+            if self.supplier_bills
+            else {}
+        )
+
+    def _ask_for_cartons(self) -> dict[str, CartonOffer]:
+        """What the suppliers sell in cartons: one for each style and colour, with all its sizes."""
+        runs: dict[tuple[str, str], list[Variant]] = {}
+        for row in self.rows:
+            runs.setdefault((row.style_id, row.color), []).append(row)
+        offers = [carton_offer(self.seed, run) for run in runs.values()]
+        return {variant_id: offer for offer in offers for variant_id, _ in offer.contents}
 
     def fresh(self) -> "WorldBackOffice":
         """The same owner on the first day: opening cash in the bank and empty books."""
@@ -160,12 +202,26 @@ class WorldBackOffice:
 
     def settings(self) -> dict[str, object]:
         """What the world gave this owner to start with, for the run manifest."""
-        return {
+        settings: dict[str, object] = {
             "wait_floor": self.policy.allowance_floor,
             "opening_cash_cents": self.opening_cash,
             "opening_pack_limit": self.pack_limit,
             "supplier_terms": {name: asdict(terms) for name, terms in self.suppliers.items()},
         }
+        if self.cartons:
+            # A supplier has the same terms for all its cartons in one store.
+            by_supplier = {offer.supplier_id: offer for offer in self.carton_offers.values()}
+            settings["carton_terms"] = {
+                name: {
+                    "minimum_cartons": offer.minimum_cartons,
+                    "tiers": [list(tier) for tier in offer.tiers],
+                    "net_days": offer.net_days,
+                }
+                for name, offer in sorted(by_supplier.items())
+            }
+        if self.supplier_bills:
+            settings["billing_rules"] = {name: asdict(r) for name, r in self.billing.items()}
+        return settings
 
     # --- Before opening ---
 
@@ -189,13 +245,16 @@ class WorldBackOffice:
     def _settle(self, order: Order, event: Fulfillment, today: date) -> Delivery:
         """Book one delivery in. Settling posts the bill for what came, so nothing else may."""
         order_id, variant_id = order.order_id, order.variant_id
-        invoice = self.book.settle(order_id, event, day=today)
+        supplier_id = self._row[variant_id].supplier_id
+        if self.supplier_bills:
+            invoice = self._settle_with_a_bill(supplier_id, order, event, today)
+        else:
+            invoice = self.book.settle(order_id, event, day=today)
         if invoice is not None:
             self._posted.append(invoice)
             self._unpaid.append(invoice)
         if event.received > 0 and self._received[order_id] == 0:
             # The first box of this order. A later one says nothing new about the wait.
-            supplier_id = self._row[variant_id].supplier_id
             self._orders_seen[supplier_id] += 1
             self._days_waited[supplier_id] += (today - order.placed).days
         self._received[order_id] += event.received
@@ -205,6 +264,24 @@ class WorldBackOffice:
             if self._received[order_id] == 0:
                 del self._first_buy[variant_id]
         return Delivery(event.event_id, order_id, variant_id, event.received, event.cancelled)
+
+    def _settle_with_a_bill(
+        self, supplier_id: str, order: Order, event: Fulfillment, today: date
+    ) -> Posting | None:
+        """Book a delivery in with the bill its supplier sent, which can be too high.
+
+        The books hold back what is too much. Whether and when the supplier gives a credit for it
+        is settled here and kept in _credits until that day.
+        """
+        rules = self.billing[supplier_id]
+        bill = bill_for_receipt(self.seed, supplier_id, order, event, rules=rules)
+        invoice = self.book.settle(order.order_id, event, day=today, bill=bill)
+        if invoice is not None:
+            match = self.book.invoice_match(invoice.reference)
+            credit = scheduled_credit(self.seed, invoice, match, rules=rules)
+            if credit is not None:
+                self._credits.setdefault(credit.day, []).append(credit)
+        return invoice
 
     def _maybe_start_a_campaign(self, today: date) -> None:
         """INTERIM: every 28 days the owner may put something on offer, from this morning on.
@@ -231,6 +308,9 @@ class WorldBackOffice:
         # money is already with the shopper, so it leaves the bank even when that goes below 0.
         for back in visible.returns_on(today):
             self._post(f"refund/{back.event_id}", "refund", back.sale_id, back.refund_cents, today)
+        for credit in self._credits.pop(today, ()):
+            self.book.post(credit)
+            self._posted.append(credit)
         self._pay_bills(today)
         orders, planned, deferred = self._review(today, visible)
         posted, self._posted = self._posted, []
@@ -251,14 +331,16 @@ class WorldBackOffice:
     def _pay_bills(self, today: date) -> None:
         """INTERIM: pay each bill in full from its due day on, once the cash covers it.
 
+        What the store disputes is not paid. It stays owed until the supplier gives a credit.
         The oldest bill goes first. One the store cannot pay tonight waits, and a smaller one
         after it may still be paid.
         """
         waiting = []
         for bill in self._unpaid:
-            if bill.due <= today and bill.cents <= self.book.cash_cents:
+            cents = self.book.payable_cents(bill.reference)
+            if bill.due <= today and cents <= self.book.cash_cents:
                 key = f"payment/{bill.reference}"
-                self._post(key, "payment", bill.reference, bill.cents, today)
+                self._post(key, "payment", bill.reference, cents, today)
             else:
                 waiting.append(bill)
         self._unpaid = waiting
@@ -282,12 +364,20 @@ class WorldBackOffice:
         if self.markdowns:
             # INTERIM: the owner accepts every markdown the policy proposes.
             self._marked_down |= dict(decided.discounts)
-        orders, planned = [], []
-        for order in decided.orders:
-            placed, schedule = self._place(order)
-            orders.append(placed)
-            planned.extend(schedule)
-        return orders, planned, decided.deferred
+        if not self.cartons:
+            placed = [self._place(order) for order in decided.orders]
+            deferred = decided.deferred
+        else:
+            choice = cartons_instead(decided, self.carton_offers)
+            placed = [self._place(order) for order in choice.orders]
+            free_cents = choice.free_cents
+            for quote in choice.quotes:
+                placed.extend(self._place_cartons(quote, today, free_cents))
+                free_cents -= quote.total_cents
+            deferred = choice.deferred
+        orders = [order for order, _ in placed]
+        planned = [event for _, schedule in placed for event in schedule]
+        return orders, planned, deferred
 
     def _decide(self, today: date, lines: list[Line]) -> Plan:
         """What to order, count and mark down tonight.
@@ -440,11 +530,27 @@ class WorldBackOffice:
 
     def _place(self, order: Order) -> tuple[PlacedOrder, list[PlannedDelivery]]:
         """Accept one order, and let the supplier make its private plan for it."""
+        supplier_id = self._row[order.variant_id].supplier_id
+        self.book.accept(order, supplier_id, net_days=NET_DAYS)
+        return self._expect(order, deliveries(self.seed, supplier_id, order))
+
+    def _place_cartons(
+        self, quote: CartonQuote, today: date, free_cents: int
+    ) -> list[tuple[PlacedOrder, list[PlannedDelivery]]]:
+        """Accept one carton quote: an order line for every size in it, which come together."""
+        lines = self.book.accept_cartons(quote, today, free_cents=free_cents)
+        schedule: dict[str, list[Fulfillment]] = {line.order_id: [] for line in lines}
+        for order_id, event in carton_deliveries(self.seed, quote, today):
+            schedule[order_id].append(event)
+        return [self._expect(line, schedule[line.order_id]) for line in lines]
+
+    def _expect(
+        self, order: Order, schedule: Sequence[Fulfillment]
+    ) -> tuple[PlacedOrder, list[PlannedDelivery]]:
+        """Write down an accepted order, and put the supplier's plan for it away until it comes."""
         row = self._row[order.variant_id]
-        self.book.accept(order, row.supplier_id, net_days=NET_DAYS)
         if row.launch > self.first_day:
             self._first_buy.setdefault(order.variant_id, order.order_id)
-        schedule = deliveries(self.seed, row.supplier_id, order)
         for event in schedule:
             self._coming.setdefault(event.due, []).append((order, event))
         placed = PlacedOrder(

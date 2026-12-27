@@ -1,4 +1,6 @@
-"""Two simple ways to reorder what already sells, to set beside the world's owner.
+"""Buying rules of the runtime: two simple ways to reorder, and when to buy in cartons.
+
+The two ways to reorder what already sells are there to set beside the world's owner.
 
 A comparison of owners is about one question here: how much of an item that sells to order
 again. Everything else an owner decides (the first buy of a launch, what to count, what to mark
@@ -7,6 +9,9 @@ assembly_back_office.py puts the two together.
 
 The rules see what the owner sees and nothing else: the lines of tonight's review and the money
 that is free. They are pure functions, so the same evening always gets the same answer.
+
+Whether to take a supplier's mixed-size carton (cartons_instead) is asked after that, whichever rule
+decided on the orders.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -14,7 +19,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Final
 
-from jambo_ml.simulate.world.buying import Line
+from jambo_ml.simulate.world.buying import Line, Plan
+from jambo_ml.simulate.world.cartons import CartonOffer, CartonQuote, compare_tiers
 from jambo_ml.simulate.world.merchant import Terms
 from jambo_ml.simulate.world.supply import Order
 
@@ -114,3 +120,59 @@ def _whole_packs(units: int, terms: Terms) -> int:
     """The least a supplier will sell that is not less than this."""
     packs = -(-max(units, terms.minimum) // terms.pack)
     return packs * terms.pack
+
+
+# --- Cartons ---
+
+CARTON_RULE: Final = (
+    "the cheapest affordable quote, when it costs no more than the ordinary orders for two or "
+    "more sizes of one style and colour that it replaces"
+)
+
+
+@dataclass(frozen=True)
+class CartonChoice:
+    """An evening's buying once the supplier's cartons have been looked at."""
+
+    quotes: tuple[CartonQuote, ...]  # the ones the owner takes
+    orders: tuple[Order, ...]  # the ordinary orders that stay
+    deferred: tuple[str, ...]  # what is still put off: a carton can bring some of it after all
+    free_cents: int  # the money there is for the quotes, after the orders that stay
+
+
+def cartons_instead(decided: Plan, offers: Mapping[str, CartonOffer]) -> CartonChoice:
+    """Swap ordinary orders for cartons where that costs the owner nothing extra.
+
+    An owner who is about to order two or more sizes of one style and colour takes the cheapest
+    affordable carton quote that covers those units, and only when it costs no more than the
+    ordinary orders it replaces.
+
+    So a carton never brings fewer units of a size than the owner asked for, and an evening with
+    cartons never costs more than the same evening without them. The price is all it compares.
+    That a carton can have to be paid sooner, or brings sizes nobody asked for, does not count.
+    offers has the supplier's carton for each variant, by the variant's id.
+    """
+    runs: dict[CartonOffer, list[Order]] = {}
+    for order in decided.orders:
+        runs.setdefault(offers[order.variant_id], []).append(order)
+    free_cents, quotes = decided.remaining_cents, []
+    in_cartons: set[str] = set()
+    for offer, lines in runs.items():
+        if len(lines) < 2:
+            continue
+        usual_cents = sum(line.units * line.terms.unit_cents for line in lines)
+        needs = {line.variant_id: line.units for line in lines}
+        tiers = compare_tiers(offer, needs, free_cents=free_cents + usual_cents)
+        affordable = [tier.quote for tier in tiers if tier.affordable]
+        quote = min(affordable, key=lambda quote: quote.total_cents, default=None)
+        if quote is None or quote.total_cents > usual_cents:
+            continue
+        quotes.append(quote)
+        in_cartons |= quote.quantities.keys()
+        free_cents += usual_cents
+    return CartonChoice(
+        quotes=tuple(quotes),
+        orders=tuple(order for order in decided.orders if order.variant_id not in in_cartons),
+        deferred=tuple(variant for variant in decided.deferred if variant not in in_cartons),
+        free_cents=free_cents,
+    )
