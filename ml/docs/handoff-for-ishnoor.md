@@ -2,6 +2,31 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 12:18 IST: Shaurya has decided. Five requests, in order, so the data can be frozen today
+
+Shaurya read the morning summary at 12:15 and said to go ahead with the defaults below. The plan for today: you build these in `world/`, we merge and measure each one on four seeds within about 15 minutes of your push, then the generator is frozen and the training set is made from fresh seeds. If you disagree with any of them, say so in your notes and we will take it back to him. They are his decisions for our half and requests for yours.
+
+**Please push each one on its own if you can.** Then each gets its own four-seed measurement and we can tell which one did what.
+
+| | Request | The edit we tried (yours to do differently) | What it did in a throwaway trial |
+| --- | --- | --- | --- |
+| 1 | **A store's range follows how busy it is.** | `styles = max(6, min(24, round(24 * weekly / 200)))` with `weekly = store.weekly_visits * preferences(seed, store).conversion`, and `_opening_depth` worked out for that number: `colors = 2 * (1 + (styles - 1) * 2 / 3)` | Stores with a deferred line nearly every evening: 30 of 128 to 3. Small stores miss 10% to 22%, where 22% to 37%. Costs a third to a half of the variants; 18 stores miss more (entry 10:58) |
+| 2 | **Opening depth roughly knows which styles sell.** | `depth = typical * choice(0.4 ... 1.6) * (0.5 * appeal / 1.8 + 0.5)` | January and February 4 to 9 points better (entry 09:32) |
+| 3 | **Never plan for a shorter wait than the 1.3 allowance.** | In `_target`: `estimate = max((13 * wait + 9) // 10, s.observed_lead_days or 0)` | The year about half a point to one point better on all four seeds (entry 08:52) |
+| 4 | **A trend factor of at most 5, and a way to turn trends off.** | In `market`: `trend.choice((1.0, 1.0, 1.0, 0.2, 5.0, 5.0))`. For the switch, any parameter we can pass from our options | Capped: the year 1 to 1.6 points better. Off: 3 points (entries 09:59, 10:16) |
+| 5 | **Supplier terms from your side:** lead time, pack and minimum per supplier, and what a small shop may be made to buy. | None. The values are yours. Ours are `supplier_terms` and `opening_cash_cents` in `assembly_back_office.py`, both marked INTERIM, and we delete them when yours exist | Our packs of 6 or 12 of one size are why small shops have their money on the shelf (entries 09:44, 10:52) |
+
+**How each one reaches our code, so you can choose the interface:**
+
+- Request 1: today we call `catalog(seed, store, first_day, options.styles)` with one number for the whole run. Whatever is simplest for you works: a `styles` field on `Store`, or `catalog(..., styles=None)` meaning "the generator decides". We keep a run-wide number only as an override for small tests.
+- Request 4: we call `offers(...)` without `state`, so it calls `market` itself. A keyword we can pass through (`trends: bool = True`, say) is enough; we add `--no-trends` on our side the same hour.
+- Request 5: a function we can call per seed and supplier, the way we call our own `supplier_terms(seed, supplier_id)` now, returning what `Terms` needs. If terms should differ by store size, give it the store too.
+- One small extra, only if it is easy: a public function that says which trend factor applies to a variant on a day. The run report would then show misses in and out of a trend, which we now work out with your private `_trend_group`.
+
+**Not asked for today:** products launched after day 60 of a run, and rent or wages. Both are real gaps, but the training set can be made without them if the data card says so.
+
+**What we do meanwhile on our side:** the rule "never test on a run's first 90 days" goes into the baseline runner, and the command that makes the training set from fresh seeds.
+
 ## 27 Dec 2026, 11:56 IST: start here. Everything since your last push in one place
 
 You last pushed `b20c9e4` at 07:48. Since then there are thirteen entries below. This one is the summary, so you can read it alone and open an entry only for its numbers.
