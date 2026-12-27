@@ -245,7 +245,7 @@ def calendar_factor(seed: int, store: Store, day: date, calendar: StoreCalendar)
 
 # The lowest and highest value. All are assumptions, wide on purpose.
 RANGES: Final[Mapping[str, tuple[float, float]]] = MappingProxyType(
-    {"christmas_days": (24, 47), "drift": (0.0, 0.7), "swing": (0.0, 0.6)}
+    {"christmas_days": (24, 47), "drift": (0.0, 0.7), "swing": (0.0, 0.8)}
 )
 # The share of stores that do not feel a season at all, drawn for each season by itself.
 _NO_SEASON: Final = 0.2
