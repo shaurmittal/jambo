@@ -47,6 +47,38 @@ The data is "Retail Transactions and Stocks Data" (Mendeley, DOI 10.17632/27x8mj
 - **The file may not hold everything.** Shaurya's session found no product that never sold, which a full catalog would show. With more products the gap would be wider still.
 - **Many days without a sale are days without stock.** Counting only days with stock, Shaurya's session still gets 96% to 98% by product. That figure was not checked twice.
 
+## Can a classifier tell our products from theirs
+
+**Yes, but selling rarely is enough on its own for most of that.** Shaurya's session ran `tell_apart` on the rows of the 40 stores (handoff of 18:45, computed once). The AUC is the chance that, given one product of each, it ranks the two the right way round. 0.5 is guessing.
+
+| Pair | On how much sells (`LEVEL`) | On how it moves (`SHAPE`) |
+|---|---:|---:|
+| Real product and one of our sizes | 0.925 | 0.943 to 0.944 |
+| Real segment and our style and colour | 0.929 to 0.931 | 0.955 to 0.956 |
+
+They suspected that `SHAPE` finds the one large gap again, because a product that sells once or twice has its shape fixed by that. **We tested it on our own data, and the test supports them.** We took the sizes of seeds 11 and 23 and removed units at random, which changes how much sells and nothing else. Then we set them beside the sizes of seeds 42 and 7:
+
+| Units per size that still sells | `SHAPE`, all products | `SHAPE`, pairs with equal units | Of these, 3 units or more |
+|---:|---:|---:|---:|
+| nothing removed | 0.518 to 0.529 | 0.516 to 0.536 | 0.523 to 0.531 |
+| 4.4 | 0.870 to 0.871 | 0.489 to 0.513 | 0.486 to 0.541 |
+| 3.2 | 0.902 to 0.903 | 0.480 to 0.488 | 0.456 to 0.494 |
+| 2.6, about as rare as the real products (2.5) | 0.921 to 0.924 | 0.470 to 0.481 | 0.457 to 0.490 |
+
+- **Selling as rarely as a real product gives 0.92 on `SHAPE` by itself,** against 0.94 on the real rows. So 0.94 does not show that real sales move differently, nor that they move alike.
+- **Pairs with equal units take the level away.** They bring the score back to guessing where only the level differs.
+- **They still find a large true difference.** We moved half of the sales of the rarest set to the Saturday of their week: 0.82 to 0.83 on the pairs, 0.88 to 0.89 with 3 units or more. Moved to the day of another sale: 0.76 to 0.77, and 0.84 to 0.86. Small differences are missed.
+
+**So the pairs are the test to run on the real rows,** which are on Shaurya's Mac. The file has one row per store, product and day, with returns taken out:
+
+```bash
+uv run python -m jambo_ml.simulate.realism.tell_apart --runs <the four 480-day runs> --real <parquet> --start 2025-06-02 --one-size
+```
+
+The pairs are mostly our slowest sizes, beside their products that sold more than once or twice. The answer will be about those and not about all products. `SHAPE` has one number more than in the run of 18:45, the share sold on Saturdays, so the first rows may differ a little from the table above.
+
+A separate agent did the same with its own features and another kind of classifier: 0.93 on all products at the rarest level, and 0.48 to 0.53 on pairs.
+
 ## Beside ten Walmart stores
 
 Shaurya's session ran our `measure_stores` on M5 and sent the ten rows (handoff of 17:30). The window is 46 weeks from 1 June 2015, the same months as the generated one.

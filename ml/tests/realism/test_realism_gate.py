@@ -230,13 +230,17 @@ def test_a_store_that_is_not_in_the_tables_is_noticed() -> None:
 
 
 def test_a_broken_store_fails() -> None:
-    fine = pl.DataFrame({"missed": [0.5, 0.1], "short": [0.89, 0.0]})
-    assert none_broken(fine, 2).passed is True
-    assert none_broken(fine.with_columns(short=pl.lit(0.9)), 2).passed is False
-    assert none_broken(fine.with_columns(missed=pl.Series([0.51, 0.1])), 2).passed is False
-    # Nobody came in all year, or nothing was ever ordered.
-    assert none_broken(fine.with_columns(missed=pl.Series([None, 0.1])), 2).passed is False
-    assert none_broken(fine.with_columns(short=pl.Series([None, 0.1])), 2).passed is False
+    def judged(missed: float | None, short: float | None) -> bool | None:
+        return none_broken(pl.DataFrame({"missed": [missed, 0.1], "short": [short, 0.0]}), 2).passed
+
+    assert judged(missed=0.5, short=0.89) is True
+    assert judged(missed=0.51, short=0.0) is False
+    # Often short of money, and shoppers served or not.
+    assert judged(missed=0.3, short=1.0) is True
+    assert judged(missed=0.31, short=0.9) is False
+    # Nobody came in all year, or nothing was ever ordered and much was missed.
+    assert judged(missed=None, short=0.0) is False
+    assert judged(missed=0.31, short=None) is False
 
 
 def test_troubles_from_a_run(tmp_path: Path) -> None:
