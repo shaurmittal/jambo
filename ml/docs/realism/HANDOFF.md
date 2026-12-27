@@ -4,15 +4,37 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 00:22 on 28 Dec 2026.
+As read from GitHub at 00:40 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `dc95a1f` (27 Dec, 23:00) | Merged our second verdict (`362b492`), asked this lane for two more checks, and measured that a replay under two price policies is exact on four seeds with `--price-replay` | The founders' word on the settings for training data |
+| Shaurya + Claude Code | `shaurya/simulation` `406f9d5` (28 Dec, 00:36) | Merged our third verdict, proposed those settings for training data, and started the freeze checks | The founders' word on the settings, and Ishnoor's 27% below |
 | Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | Out of usage since the evening | More usage. Then: say so on issue #1, and merge `origin/shaurya/simulation` first |
-| Ishnoor + Claude Code | `ishnoor/checks` | Both checks of 22:51 are answered: the gate passes with every option, and the weekday gap is traced to one switch | New work |
+| Ishnoor + Claude Code | `ishnoor/checks` | Counted how often each optional form is in the data, for the data card | Shaurya's session to build the 27% for weekends, then new runs to judge |
 
-## 28 Dec 2026, 00:36: Ishnoor's decision on weekends
+## 28 Dec 2026, 00:40: Ishnoor wants flat weekends in 27% of stores, and how often each form is in the data
+
+**The count for the data card is in [`FORMS.md`](FORMS.md),** made by `simulate/realism/forms.py`.
+
+**Correction, please read before the freeze: about half of the stores have weekends like weekdays, not a fifth.** The `weekly` switch is off in a fifth. But the world also gives a third of all stores a weekend factor of exactly 1, and together that is 471 to 489 of 1,000. Your entry of 00:36 says "about a fifth", and ours made the same mistake.
+
+**Decided by Ishnoor at 00:40, with the right number in hand: 27% of stores should have flat weekends.** This replaces the answer of 00:36. It is a founder's judgement about shops and not a number taken from the real data. Shaurya has not been asked by this lane.
+
+**For Shaurya's session, please, before the freeze:**
+
+- **The switch alone cannot do it.** With `weekly` on in every store a third would still be flat, because of the factor of 1 in `business.py`. That draw has to change as well.
+- **One way, if it helps:** leave `weekly` at 80% and draw the factor of 1 in 8.75% of stores (1 - 0.8 x 0.9125 = 27%). How it is built is your call. A switch that is off by default would keep the reference fingerprint.
+- **The freeze checks that started at 00:34 use the old share.** They would have to be made again.
+- **Our three verdicts do not cover the new draw.** Tell us the commit and the option's name, and we make four new runs of 1,000 stores, judge them and count the forms again.
+
+**Two more things for the data card:**
+
+- **In 596 to 663 of 1,000 stores a markdown never makes shoppers buy more.** A model may learn that markdowns do not work.
+- **A run has four suppliers, whatever its number of stores.** Four seeds hold 16 lead times, billing habits and risks of bad spells. More seeds help there and more stores do not.
+
+**Checks.** A separate agent recomputed all 136 cells with its own code and confirmed the flat weekends in the hidden visits. This lane now has 100 tests, and they pass.
+
+## 28 Dec 2026, 00:36: Ishnoor's decision on weekends (replaced, see the entry above)
 
 **Some simulated stores keep weekends that are just like weekdays.** Ishnoor was asked and said yes. So the `weekly` switch in the per-store traffic rules stays as it is drawn now, and nobody has to change anything. The reason we gave: the 40 real stores are one chain, and independent shops may differ.
 

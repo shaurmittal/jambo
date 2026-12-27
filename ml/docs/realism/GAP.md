@@ -97,7 +97,7 @@ Asked by Shaurya's session at 22:51. The same 128 stores (four seeds, 32 stores,
 Days and weeks without a sale are left out of the table. There the count is 0 of 128 in every row, so **no setting touches the large gap.**
 
 - **The per-store traffic rules alone move the weekday patterns away, and they alone bring the month swing closer.** Switching them on alone and leaving them out agree.
-- **The weekday swing is one switch in those rules.** `weekly` is off in 37 of these 128 stores (it is drawn on in 80%), and then a weekend is like any other day. With only the traffic rules on, none of the 37 is inside the real range. Without the rules 9 of them were for the swing and 13 for the strength.
+- **The weekday swing is one switch in those rules.** `weekly` is off in 37 of these 128 stores (it is drawn on in 80%), and then a weekend is like any other day. Another 41 keep the switch and were drawn with a weekend factor of 1, so 78 of the 128 have flat weekends ([`FORMS.md`](FORMS.md)). With only the traffic rules on, none of the 37 is inside the real range. Without the rules 9 of them were for the swing and 13 for the strength.
 - **Tested directly,** by making the traffic runs again with one rule fixed for every store:
 
 | Only the traffic rules, and | Weekday swing | Weekday strength | Month swing | Month strength |
