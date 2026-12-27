@@ -106,8 +106,8 @@ memory, and nothing of that script is kept. All 64 store-years reconciled in eac
 | Today's catalog, and every eye at 0.9 for first buys | 47.7% | 16.3% | 12.4% |
 
 - **Sizing first buys by the owner's own eye helps a little:** 3.4 points of the first 28 days. Of the 63
-  stores with at least 20 such requests, 25 missed fewer, 14 missed more and 24 the same. Most owners
-  have a middling eye, and that is the point of the habit.
+  stores with at least 20 such requests, 25 missed fewer, 14 missed more and 24 the same. Eyes are drawn
+  evenly from none to good, so many owners judge badly.
 - **Even a good eye leaves nearly half unmet, and what we see behind it is how busy the store is.** All
   numbers here are from the third row. The busiest 21 stores have 79% of the requests for new launches.
   Their first buys are no larger than in the 22 stores in the middle (10 units of a size against 12),
