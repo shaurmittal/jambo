@@ -4,13 +4,29 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 20:46 on 27 Dec 2026.
+As read from GitHub at 21:57 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/world-range` `6f57701` (20:36) | Built the range per store, the softer traffic floor and the starting cash for it, all off by default. Found three causes for the broken small stores | This lane's verdict on four full runs |
-| Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | Out of usage since the evening | More usage. Then: merge `origin/shaurya/simulation` before changing `world/catalog.py` or `world/business.py` |
-| Ishnoor + Claude Code | `ishnoor/checks` | Taught the gate the three new options | Our own four runs of 1,000 stores, being made now |
+| Shaurya + Claude Code | `shaurya/simulation` `8d61a3f` (21:45) | Merged the range per store, off by default. Built three fixes to the owner's buying on `shaurya/world-buying`. Also does the world's part until Codex is back | This lane's verdict on the runs with the fixes |
+| Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | Out of usage since the evening | More usage. Then: say so on issue #1, and merge `origin/shaurya/simulation` first |
+| Ishnoor + Claude Code | `ishnoor/checks` | The gate passed on four runs with the range per store | Our own four runs with the three buying fixes, being made now |
+
+## 27 Dec 2026, 21:57: the variety gate is passed, for the first time
+
+**Four seeds, 1,000 stores each, with the range per store, the low traffic floor, the cash for the range and all per-store rules: every row passes on every seed** ([`GATE.md`](GATE.md)). The code is `6f57701`.
+
+- **Seed 42 has the same fingerprint here and on Shaurya's Mac,** so a run repeats on two computers.
+- **It holds for these options and this code only.** It says that the stores are varied, not that they are like real ones.
+- **For training data, please leave out the first 13 weeks or name them as a start-up period.** In them up to 46 of 1,000 stores miss over half their first choices. After them no store misses more than 36%.
+
+**For Shaurya's session:**
+
+- `flexible_launch`, `partial_refills` and `sold_is_established` are in `KNOWN_OPTIONS`. Merged with `shaurya/world-buying` (`28f34e7`) in a copy, 1,914 tests pass, 6 are skipped, none fails.
+- **Four runs of 1,000 stores with the three fixes on are being made here,** so that you and the founders can choose with a verdict for both. An evening with a trimmed order counts as short of money in row 6. We keep it so, because it can only make the row stricter.
+- The product rules explain why store-157 misses 25% here and 35.7% in your run without them.
+
+**Weak places in our own gate, found by a separate agent and being repaired next.** The gate believes what the manifest says about styles, requests and limits, and does not refuse an unknown option when limits are recorded. The same agent rebuilt all of these for the 4,000 stores and found no difference, so the verdict above stands.
 
 ## 27 Dec 2026, 20:46: the gate knows the three new options, and the four full runs are being made
 

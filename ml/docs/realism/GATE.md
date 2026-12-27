@@ -39,7 +39,32 @@ The same stores made again with `--store-traffic-rules --store-product-rules --s
 - **Row 4:** the rarest form is in 17.4% of the stores and the most common in 82.6%, well inside 5% to 95%.
 - **Row 6 is close on seed 23,** where one store misses 49% and the limit is 50%. The next one there misses 27%. A wider range could push such a store over.
 
-## The design of 20:02 for a range per store, tried before it is built
+## With a range for each store: the gate is passed
+
+Four seeds, 1,000 stores, 365 days, from the committed code `6f57701`, with `--store-range --low-traffic-floor --cash-for-range` and the three per-store rules.
+
+| Row | Allowed | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---|---:|---:|---:|---:|
+| 1, most stores on one number of styles | 100 | 63 | 64 | 60 | 76 |
+| 2, stores moved by a limit | 50 | 16 | 13 | 10 | 14 |
+| 3, lowest ratio in a third | at least 2 | 5.31 | 5.07 | 5.22 | 4.80 |
+| 3b, lowest ratio in a band of 50 | at least 2 | 2.88 | 3.18 | 3.10 | 3.10 |
+| 4, forms found | 35 of 35 | 35 | 35 | 35 | 35 |
+| 5, pairs within 2% | 0 | 0 | 0 | 0 | 0 |
+| 6, broken stores | 0 | 0 | 0 | 0 | 0 |
+| The most a store misses | 50% | 42% | 37% | 39% | 29% |
+
+- **The verdict is for these options and this code only.** Any change to the owner's buying, the range or the traffic needs four new runs.
+- **It was recomputed.** A separate agent rebuilt all 4,000 stores from the world's code and recomputed every row with its own code. All numbers agree.
+- **It is about variety.** It does not say that the stores are like real ones. That is [`GAP.md`](GAP.md), where products still sell far more often than in the 40 real stores.
+- **The first 13 weeks are a start-up period, and row 6 averages them away.** In them 46, 19, 10 and 0 stores (seeds 42, 7, 11, 23) miss over half their first choices. After week 13 the most any store misses is 36%. It was so before the range too: 38 stores of seed 42 had such a quarter with today's range. **For training data we suggest leaving out the first 13 weeks,** or saying plainly that they are a start-up period.
+- **Closest to failing:** for the money test store-112 of seed 11, which misses 30.2% and is short of money on 82% of its ordering evenings, where 90% would make it broken. For the 50% test store-83 of seed 42, at 42.3%.
+- **Store-157 of seed 11 passes, but its fault is not fixed.** Its owner still puts orders off on 96% of the ordering evenings with money in the bank. With the per-store rules on its shoppers miss 25%, not the 35.7% of the run without them.
+- **The cash for the range is not counted in row 2,** because it follows the catalog and moves neither range nor traffic. It lifts 68, 57, 70 and 54 stores. If it counted, row 2 would fail on all four seeds, with 73, 61, 75 and 59 stores where 50 are allowed.
+- **Other faults, looked for and not found:** no negative cash or stock, no store that stops ordering before October, and none that sells fewer than 175 units in the year. A few sizes have no stock all year: 5, 68, 5 and 13. We do not know why seed 7 has more.
+- **The same data on two computers:** seed 42 has the same fingerprint here and on Shaurya's Mac (`ed1f941c…`).
+
+## The design of 20:02 for a range per store, as tried before it was built
 
 `1.2 * sqrt(weekly requests)` times a factor drawn for the store, limited to 2 to 120 styles, with a traffic floor of 4 to 6 requests. We drew ranges by that rule for the 1,000 stores of all four seeds, 200 times each. **It is a preview and not a verdict:** the gate judges real runs.
 
@@ -51,7 +76,7 @@ The same stores made again with `--store-traffic-rules --store-product-rules --s
 | 3b, lowest ratio in a band of 50 | 2.18 (typical 2.9 to 3.0) | at least 2 |
 
 - **Row 1 has the thinnest margin.** The crowded numbers are the low ones, because of rounding.
-- **Row 6 is likely to fail.** Nine small runs of 365 days, with the design patched in memory and the per-store rules on, each had the 120 stores with the fewest requests. Six had at least one broken store, and one is enough:
+- **Row 6 looked likely to fail,** and the cash for the range was added because of it. Nine small runs of 365 days, with the design patched in memory and the per-store rules on, each had the 120 stores with the fewest requests. Six had at least one broken store, and one is enough:
 
 | Run | Store | Requests a week | Styles | Misses | Short of money |
 |---|---|---:|---:|---:|---:|
