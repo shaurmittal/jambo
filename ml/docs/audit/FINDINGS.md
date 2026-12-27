@@ -92,3 +92,39 @@ uv run python -m jambo_ml.simulate.audit.card --run <a run's name or folder>
 - **`stock_multiplier`** can only be set in code and was not tried.
 
 **"What a model may see" agrees with the export.** All 13 tables have exactly the columns that the card lists, and the four allowed numbers are the four in `features.py`. About twenty further statements were checked on every row of the four exports, for example that a till price is always the last price change or the list price, that a refund is what was paid, that only sales are ever late, and that no box comes before the promised day. All hold but C4.
+
+## Planted faults: would the tests notice?
+
+We planted 52 faults, one at a time, in throwaway copies of `8c2dfb4`, and ran the tests on each. The first 35 were the ones we thought most likely. The other 17 went after the settings for training and one weak spot that had shown up.
+
+**The tables are guarded well.** A request id in a visible column, the UTC day, a sale written twice, a late sale known too early, the true shelf in the stock record, the real delivery day as the promise, a hidden table in `observed/`, and nine settings that were ignored or lost: each made an ordinary test fail. So did 45 of the 52 in all. (Each run stopped at the first test that failed. We did not check in every case that it is the test you would expect.)
+
+**The weak spot is chance itself.** Every random draw starts from a name, such as `traffic-day-v1/42/store-3/2026-03-02`. Leave the store out of the name, and all stores have their good and bad days on the same dates. Give two effects one name, and they move together. Every table still looks right. This was a real fault here once (one style number had the same trend in every store, fixed in `e9d8ea3`), and it could come back unnoticed:
+
+| # | Planted fault | File | What noticed it |
+|---|---|---|---|
+| **P1** | **A store's busy and quiet days fall on the same dates in every store.** On seed 42, nine stores have days on which nobody comes. With the fault there is a date on which that happens to all nine, and without it to at most five. A model would learn the dates | `world/traffic.py`, `_daily_multiplier` | **Nothing. All 2,172 tests that ran let it through** |
+| P2 | The same shoppers walk into every store | `world/choice.py`, `prepare` | Only stored fingerprints |
+| P3 | Every store has the same offers | `world/promotions.py`, `campaign` | Only stored fingerprints |
+| P4 | A style number has the same life in every store | `world/lifecycle.py`, `lifecycle` | Fingerprints, and one test that needs a certain store to have old stock |
+| P5 | Every store is shut, or has a strange day, on the same dates | `world/scenarios.py`, `conditions` | Fingerprints, and four tests that need a certain draw |
+| P6 | Theft and late sales use the same dice | `troubles.py`, `late_spell` | Fingerprints, and tests that need a late sale on a certain day |
+| P7 | A store that loses more also enters more sales late | `troubles.py`, `late_day_chance` | Fingerprints, and tests that need a late sale on a certain day |
+
+- **A stored fingerprint is a weak guard for this.** It says that something changed, not that it is wrong. After any wanted change somebody stores a new one, and the fault goes in with it.
+- **The stored fingerprints in the tests are all of runs without the settings for training.** P1 sits behind `--store-traffic-rules`, so they could not see it.
+
+**There is a check for all seven now,** in this lane's folders. It writes down the name of every draw while 16 stores are made, and fails when two stores or two places in the code use the same one. What stores share on purpose (weather, trends, suppliers) is a short list with reasons. It takes six seconds, runs with the tests, and passes on today's code with seeds 42, 7, 11 and 23:
+
+```bash
+uv run python -m jambo_ml.simulate.audit.dice
+```
+
+**What is still open:**
+
+| # | Gap | Whose |
+|---|---|---|
+| P8 | No stored fingerprint of a small run **with** the thirteen settings. Two stores and 60 days would do, as in `test_sim_world_cartons.py` | Shaurya's session |
+| P9 | A new setting that throws dice has to be added to `FOR_TRAINING` in `audit/dice.py`, or the check does not see it. Next: collections, owner habits, supplier habits, demand habits | Whoever merges it |
+
+*Limits of the check.* It does not see one place in the code that uses a name for two things. We planted three of those (P1 is not one of them), and the tests of `world/` caught all three.
