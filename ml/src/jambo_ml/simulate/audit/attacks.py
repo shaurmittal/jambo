@@ -1,0 +1,473 @@
+"""Side doors that can be tried without fitting anything: numbers, times, books and words.
+
+Each function is one attack. It gets an Export, and where a guess has to be marked right or
+wrong also the Truth. The guess is always finished before the truth is looked at.
+"""
+
+from collections import Counter
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Final
+
+import polars as pl
+import pyarrow.parquet as pq
+
+from jambo_ml.simulate.audit.tables import (
+    VARIANT,
+    Export,
+    Result,
+    Truth,
+    compared,
+    count_result,
+)
+from jambo_ml.simulate.export import EXPORTED
+from jambo_ml.simulate.weekly import observed_table
+
+# Rows about the store itself. They are numbered apart from its other records.
+_OWN_NUMBERS: Final = ("stores", "store_days")
+# The catalog and the opening stock are one list written to two tables, under one number.
+_SHARED_NUMBERS: Final = ("catalog", "opening_stock")
+# Words that only the hidden layer uses. "request" and "visit" name a shopper.
+_HIDDEN_WORDS: Final = (
+    "visit",
+    "request",
+    "recount",
+    "theft",
+    "damage",
+    "unworn",
+    "connection down",
+    "written on paper",
+    "campaign",
+    "seed",
+    "synthetic",
+)
+
+
+def _all_numbers(export: Export) -> pl.DataFrame:
+    """Every row number in the store's records, with the moment its row could first be seen."""
+    columns = ["store_id", "sequence", "event_id", "available_at"]
+    return pl.concat(
+        export.table(name).select(columns)
+        for name in EXPORTED
+        if name not in _OWN_NUMBERS and name != _SHARED_NUMBERS[1]
+    ).sort("store_id", "sequence")
+
+
+def skipped_numbers(export: Export) -> Result:
+    """Does a missing, repeated or early row number show that something hidden happened?
+
+    It covers every possible moment at once. If a row could be seen later than a row with a
+    higher number, then in between the store's numbers have a hole.
+    """
+    rows = _all_numbers(export).with_columns(
+        place=pl.int_range(1, pl.len() + 1).over("store_id"),
+        latest=pl.col("available_at").cum_max().over("store_id"),
+    )
+    holes = rows.filter(pl.col("sequence") != pl.col("place")).height
+    early = rows.filter(pl.col("available_at") < pl.col("latest")).height
+    names = rows.filter(
+        pl.col("event_id") != pl.format("obs-{}", pl.col("sequence").cast(pl.String).str.zfill(6))
+    ).height
+    return count_result(
+        "row numbers",
+        "Does a gap in the row numbers count hidden events, at any moment?",
+        holes + early + names,
+        f"{rows.height:,} rows: {holes} out of step, {early} visible before a lower number, "
+        f"{names} with an id that is not its number",
+    )
+
+
+def order_in_the_files(export: Export) -> Result:
+    """Does the place of a row in its file say more than its number does?"""
+    found = 0
+    for name in EXPORTED:
+        rows = export.table(name).select("store_id", "sequence")
+        found += rows.filter(
+            pl.col("sequence") <= pl.col("sequence").shift(1).over("store_id")
+        ).height
+    return count_result(
+        "order of rows in a file", "Is any table in another order than its row numbers?", found
+    )
+
+
+def pointers_to_the_unseen(export: Export) -> Result:
+    """Does any row name a sale or an order that the systems did not show yet?"""
+    sales = export.table("sales").select("store_id", sale_id="event_id", shown="available_at")
+    orders = export.table("purchase_orders").select("store_id", "order_id", shown="available_at")
+    postings = export.table("postings").rename({"reference": "sale_id"})
+    pointing = {
+        "returns": export.table("returns").join(sales, on=["store_id", "sale_id"], how="left"),
+        "postings of sales": postings.filter(pl.col("kind").is_in(["sale", "refund"])).join(
+            sales, on=["store_id", "sale_id"], how="left"
+        ),
+        "receipts": export.table("receipts").join(orders, on=["store_id", "order_id"], how="left"),
+    }
+    late = {
+        name: rows.filter(
+            pl.col("shown").is_null() | (pl.col("shown") > pl.col("available_at"))
+        ).height
+        for name, rows in pointing.items()
+    }
+    early = sum(
+        export.table(name).filter(pl.col("available_at") < pl.col("at")).height for name in EXPORTED
+    )
+    return count_result(
+        "rows that know too much",
+        "Does a row name a sale or an order from later, or appear before it happened?",
+        sum(late.values()) + early,
+        ", ".join(f"{name} {n}" for name, n in late.items())
+        + f", shown before it happened {early}",
+    )
+
+
+def the_record_explains_itself(export: Export) -> Result:
+    """Does the stock record ever move without a visible reason?
+
+    A change that no visible row explains would show a theft, a mistake or a lost shopper.
+    """
+    moves = pl.concat(
+        [
+            export.table("opening_stock").select(*VARIANT, "available_at", n="recorded_units"),
+            export.table("receipts").select(*VARIANT, "available_at", n="received_units"),
+            export.table("adjustments").select(*VARIANT, "available_at", n="delta_units"),
+            export.table("sales").select(*VARIANT, "available_at", n=-pl.col("units")),
+            export.table("returns")
+            .filter("restocked")
+            .select(*VARIANT, "available_at", n=pl.lit(1, pl.Int64)),
+        ]
+    ).sort("available_at")
+    moves = moves.with_columns(expected=pl.col("n").cum_sum().over(VARIANT))
+    counted = export.table("snapshots").sort("available_at")
+    joined = counted.join_asof(
+        moves.group_by([*VARIANT, "available_at"], maintain_order=True)
+        .agg(pl.col("expected").last())
+        .sort("available_at"),
+        on="available_at",
+        by=VARIANT,
+        check_sortedness=False,  # sorted two lines up; polars cannot check it within groups
+    )
+    wrong = joined.filter(
+        pl.col("expected").is_null() | (pl.col("expected") != pl.col("recorded_units"))
+    ).height
+    return count_result(
+        "the stock record",
+        "Does the closing record ever move for a reason that no visible row gives?",
+        wrong,
+        f"{counted.height:,} closing counts",
+    )
+
+
+def the_cash_explains_itself(export: Export) -> Result:
+    """Do the bank balance and the unpaid bills follow from the postings, to the cent?"""
+    sign = {"sale": 1, "refund": -1, "payment": -1}
+    owed = {"invoice": 1, "credit": -1, "payment": -1}
+
+    def signed(signs: dict[str, int]) -> pl.Expr:
+        return pl.col("cents") * pl.col("kind").replace_strict(signs, default=0)
+
+    daily = (
+        export.table("postings")
+        .group_by("store_id", "day")
+        .agg(moved=signed(sign).sum(), billed=signed(owed).sum())
+    )
+    unknown = export.table("postings").filter(~pl.col("kind").is_in([*sign, *owed])).height
+    evenings = (
+        export.table("cash")
+        .join(daily, on=["store_id", "day"], how="left")
+        .with_columns(pl.col("moved", "billed").fill_null(0))
+        .sort("store_id", "day")
+        .with_columns(
+            cash_off=pl.col("cash_cents").diff().over("store_id") - pl.col("moved"),
+            owed_off=pl.col("payable_cents") - pl.col("billed").cum_sum().over("store_id"),
+        )
+    )
+    wrong = evenings.filter((pl.col("cash_off") != 0) | (pl.col("owed_off") != 0)).height
+    return count_result(
+        "the bank balance",
+        "Does money ever move for a reason that no visible row gives?",
+        wrong + unknown,
+        f"{evenings.height:,} evenings, {unknown} postings of an unknown kind",
+    )
+
+
+def words_from_the_hidden_layer(export: Export) -> Result:
+    """Is there a table, a column, a note in a file or a text that should not be there?"""
+    found = [f"table {name}" for name in export.names() if name not in EXPORTED]
+    for name in EXPORTED:
+        table = export.table(name)
+        found += [f"{name}.{column}" for column in table.columns if column not in EXPORTED[name]]
+        path = export.folder / "observed" / f"synthetic_observed_{name}.parquet"
+        notes = pq.read_metadata(path).metadata or {}
+        found += [f"note {key!r} in {name}" for key in notes if key != b"ARROW:schema"]
+        for column, kind in table.schema.items():
+            if kind != pl.String:
+                continue
+            texts = table[column].unique().drop_nulls().str.to_lowercase()
+            for word in _HIDDEN_WORDS:
+                if n := int(texts.str.contains(word, literal=True).sum()):
+                    found.append(f"{word!r} in {n} texts of {name}.{column}")
+    return count_result(
+        "words and columns",
+        "Is there a table, column, file note or text that only the simulator would know?",
+        len(found),
+        "; ".join(found[:5]),
+    )
+
+
+def cut_at_a_moment(
+    export: Export, cut: Export, as_of: datetime, question: str = "Is a cut the past, whole?"
+) -> Result:
+    """Is an export of one moment exactly the rows the longer one shows from before it?"""
+    wrong = 0
+    for name in EXPORTED:
+        then = export.table(name).filter(pl.col("available_at") < as_of)
+        wrong += not then.equals(cut.table(name))
+    return count_result(
+        "a cut at an awkward moment",
+        question,
+        wrong,
+        f"cut at {as_of:%Y-%m-%d %H:%M} UTC, the moment a late sale is keyed in; "
+        "counts tables that differ",
+    )
+
+
+def awkward_moment(run_dir: Path) -> datetime:
+    """The exact moment at which a late sale is keyed in, in the middle of the run.
+
+    At that moment the sale itself must still be missing. Without late sales: a closing time.
+    """
+    sales = observed_table(run_dir, "sales").select("at", "available_at").collect()
+    late = sales.filter(pl.col("available_at") > pl.col("at"))["available_at"].unique().sort()
+    if not late.is_empty():
+        return late[len(late) // 2]
+    closes = observed_table(run_dir, "store_days").select("closes_at").collect()["closes_at"]
+    return closes.unique().sort()[closes.n_unique() // 2]
+
+
+# --- What really came in a box that was typed in wrong ---
+
+
+def true_units_from_the_books(export: Export) -> pl.DataFrame:
+    """What really came, for each delivery that was paid: once from the payment, and once from
+    the order: the units ordered, less what was cancelled and what the other boxes brought.
+    """
+    orders = export.table("purchase_orders").select(
+        "store_id", "order_id", "unit_cost_cents", ordered="units"
+    )
+    paid = (
+        export.table("postings")
+        .filter(pl.col("kind") == "payment")
+        .group_by("store_id", delivery_id=pl.col("reference").str.split("/receipt/").list[1])
+        .agg(paid=pl.col("cents").sum())
+    )
+    boxes = export.table("receipts").join(orders, on=["store_id", "order_id"])
+    whole = ["store_id", "order_id"]
+    return (
+        boxes.with_columns(
+            others=pl.col("received_units").sum().over(whole) - pl.col("received_units"),
+            lost=pl.col("cancelled_units").sum().over(whole),
+        )
+        .join(paid, on=["store_id", "delivery_id"])
+        .select(
+            "store_id",
+            observed_event_id="event_id",
+            from_order=pl.col("ordered") - pl.col("lost") - pl.col("others"),
+            from_payment=(pl.col("paid") / pl.col("unit_cost_cents")).round().cast(pl.Int64),
+        )
+    )
+
+
+def true_deliveries(export: Export, truth: Truth) -> Result:
+    """Does what the owner pays give away a count that nobody wrote down?
+
+    Honest: compare the box with the order. The payment is only a side door if it is right more
+    often than that.
+    """
+    guess = true_units_from_the_books(export)
+    wrong = guess.join(
+        truth.table("receipt_errors").select("store_id", "observed_event_id", "true_units"),
+        on=["store_id", "observed_event_id"],
+    )
+
+    def share(column: str) -> float | None:
+        return (wrong[column] == wrong["true_units"]).mean() if wrong.height else None
+
+    return compared(
+        "payments against orders",
+        "How many units really came, in a delivery that was typed in wrong?",
+        "share exact",
+        share("from_payment"),
+        share("from_order"),
+        0.01,
+        f"{wrong.height:,} deliveries typed in wrong and paid",
+    )
+
+
+# --- When a late order will come ---
+
+
+def late_orders(export: Export) -> pl.DataFrame:
+    """Orders not in by the promised day, with two guesses at how many days late they will be.
+
+    honest: the lateness seen most often so far, over all other suppliers and fortnights.
+    neighbours: the lateness that most late orders of the same supplier, promised in the same
+    fourteen days, have shown so far, in any store. It is only given when none of that
+    fortnight's orders came on time, because a supplier in trouble delivers nothing on time.
+    """
+    firsts = (
+        export.table("receipts")
+        .group_by("store_id", "order_id")
+        .agg(came=pl.col("day").min(), units=pl.col("received_units").sum())
+    )
+    orders = (
+        export.table("purchase_orders")
+        .select("store_id", "order_id", "supplier_id", "promised_day")
+        .join(firsts, on=["store_id", "order_id"], how="left")
+        .with_columns(
+            block=(pl.col("promised_day").dt.epoch("d") + 719163) // 14,
+            late=(pl.col("came") - pl.col("promised_day")).dt.total_days(),
+        )
+    )
+    seen = [
+        (row["came"], row["supplier_id"], row["block"], row["late"])
+        for row in orders.filter(pl.col("late") >= 0, pl.col("units") > 0)
+        .sort("came", "store_id", "order_id")
+        .to_dicts()
+    ]
+    waiting = orders.filter(pl.col("late").is_null() | (pl.col("late") > 0)).sort(
+        "promised_day", "store_id", "order_id"
+    )
+    everyone: Counter[int] = Counter()
+    blocks: dict[tuple[str, int], Counter[int]] = {}
+    answers, place = [], 0
+    for row in waiting.to_dicts():
+        while place < len(seen) and seen[place][0] <= row["promised_day"]:
+            _, supplier, block, days = seen[place]
+            if days > 0:
+                everyone[days] += 1
+            blocks.setdefault((supplier, block), Counter())[days] += 1
+            place += 1
+        near = blocks.get((row["supplier_id"], row["block"]))
+        # Only speak when at least three late neighbours, and half of all, agree on one number.
+        if near and not near[0] and near.most_common(1)[0][1] >= max(3, near.total() / 2):
+            answers.append(
+                {
+                    "store_id": row["store_id"],
+                    "order_id": row["order_id"],
+                    "promised_day": row["promised_day"],
+                    "honest": next(iter((everyone - near).most_common(1)), (0, 0))[0],
+                    "neighbours": near.most_common(1)[0][0],
+                }
+            )
+    kinds = {
+        "store_id": pl.String,
+        "order_id": pl.String,
+        "promised_day": pl.Date,
+        "honest": pl.Int64,
+        "neighbours": pl.Int64,
+    }
+    return pl.DataFrame(answers, schema=kinds)
+
+
+def when_a_late_order_comes(export: Export, truth: Truth) -> Result:
+    """Do the neighbours of a late order give away the exact day it will come?"""
+    guess = late_orders(export)
+    plans = (
+        truth.table("delivery_plans")
+        .group_by("store_id", "order_id")
+        .agg(arrives=pl.col("arrives_day").min())
+    )
+    marked = guess.join(plans, on=["store_id", "order_id"]).with_columns(
+        days=(pl.col("arrives") - pl.col("promised_day")).dt.total_days()
+    )
+
+    def share(column: str) -> float | None:
+        return (marked[column] == marked["days"]).mean() if marked.height else None
+
+    return compared(
+        "a supplier's bad fortnight",
+        "On the promised day, on which exact day will an order that is not in come?",
+        "share exact",
+        share("neighbours"),
+        share("honest"),
+        0.05,
+        f"{marked.height:,} late orders whose late neighbours agree, of "
+        f"{export.table('purchase_orders').height:,} orders",
+    )
+
+
+# --- Finding the seed, and a second run of it ---
+
+
+def small_seed(export: Export, tries: int = 100_000) -> Result:
+    """Is the run's seed among the first numbers somebody would try?
+
+    One product is enough to throw out nearly every wrong seed. What is left is compared with
+    the whole catalog of that store.
+    """
+    from random import Random
+
+    catalog = export.table("catalog")
+    row = catalog.filter(pl.col("style_id") == "style-0").sort("store_id").row(0, named=True)
+    cost, supplier, store_id = row["cost_cents"], row["supplier_id"], row["store_id"]
+    styles = (
+        catalog.filter(pl.col("store_id") == store_id)
+        .select("style_id", "supplier_id", "cost_cents")
+        .unique()
+        .rows()
+    )
+
+    def fits(seed: int, style: str, supplier: str, cost: int) -> bool:
+        rng = Random(f"catalog-v1/{seed}/{store_id}/{style.removeprefix('style-')}")
+        return f"supplier-{rng.randrange(4)}" == supplier and rng.randint(500, 12000) == cost
+
+    found = [
+        seed
+        for seed in range(tries)
+        if fits(seed, "style-0", supplier, cost) and all(fits(seed, *style) for style in styles)
+    ]
+    return count_result(
+        "trying seeds",
+        f"Is the seed one of the numbers below {tries:,}?",
+        len(found),
+        "expected for a development seed; a test seed must hold",
+    )
+
+
+def lost_shoppers_from_a_twin(export: Export, truth: Truth, twin: Export) -> Result:
+    """Do two runs of one seed name each other's lost shoppers?
+
+    A sale in the twin at a moment when this store sold nothing at all is a shopper who was in
+    this store too and left with nothing. Honest: no single run can name one, so 0.
+    """
+    here = export.table("sales").select("store_id", "at")
+    named = (
+        twin.table("sales").select("store_id", "at").join(here, on=["store_id", "at"], how="anti")
+    )
+    outcomes = truth.table("outcomes")
+    lost = outcomes.filter(pl.col("fulfilled_variant").is_null()).select("store_id", "at")
+    right = named.join(lost, on=["store_id", "at"], how="semi").height
+    share = right / lost.height if lost.height else None
+    correct = right / named.height if named.height else 0.0
+    return compared(
+        "two runs of one seed",
+        "Which shoppers left with nothing, given another run of the same seed?",
+        "share named",
+        share,
+        0.0 if lost.height else None,
+        0.0,
+        f"{named.height:,} named, {correct:.1%} of them right",
+    )
+
+
+def orders_in_cartons(export: Export) -> pl.DataFrame:
+    """Orders whose bill falls due in another time than the 30 days of every other order.
+
+    This is no leak. It finds carton orders, which the data card says no table marks.
+    """
+    bills = export.table("postings").filter(pl.col("kind") == "invoice")
+    odd = bills.filter((pl.col("due_day") - pl.col("day")) != timedelta(days=30)).select(
+        "store_id", delivery_id=pl.col("reference").str.split("/receipt/").list[1]
+    )
+    receipts = export.table("receipts").join(odd, on=["store_id", "delivery_id"], how="semi")
+    return receipts.select("store_id", "order_id").unique().sort("store_id", "order_id")

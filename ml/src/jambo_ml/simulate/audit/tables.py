@@ -1,0 +1,96 @@
+"""What an attack may read (an export) and what its guess is scored with (the hidden layer).
+
+The two are different classes on purpose. The first half of an attack is handed an Export and
+nothing else, so a good score can only come from what a store's own systems show.
+"""
+
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+from typing import Final, Literal
+
+import polars as pl
+
+from jambo_ml.simulate.truth import hidden_table
+from jambo_ml.simulate.weekly import observed_table
+
+VARIANT: Final = ["store_id", "variant_id"]
+VARIANT_DAY: Final = ["store_id", "variant_id", "day"]
+
+
+class Export:
+    """The tables of one export, read once each."""
+
+    def __init__(self, folder: Path) -> None:
+        for forbidden in ("hidden", "manifest.json", "run_report.json", "run_report.md"):
+            if (folder / forbidden).exists():
+                raise ValueError(f"{folder} has {forbidden}, so it is a run and not an export")
+        self.folder = folder
+        self.table = cache(self._read)
+
+    def _read(self, name: str) -> pl.DataFrame:
+        return observed_table(self.folder, name).collect()
+
+    def names(self) -> list[str]:
+        """Every table in the folder, also one that nobody expected."""
+        files = sorted((self.folder / "observed").iterdir())
+        return [file.stem.removeprefix("synthetic_observed_") for file in files]
+
+
+class Truth:
+    """The hidden layer of the run that the export was made from. For scoring only."""
+
+    def __init__(self, run_dir: Path) -> None:
+        self.run_dir = run_dir
+        self.table = cache(self._read)
+
+    def _read(self, name: str) -> pl.DataFrame:
+        return hidden_table(self.run_dir, name).collect()
+
+
+def with_local_day(rows: pl.DataFrame, stores: pl.DataFrame) -> pl.DataFrame:
+    """Add the store's own day of `at`. An evening in Vancouver is already tomorrow in UTC."""
+    zones = stores.select("store_id", "timezone")
+    parts = [
+        part.with_columns(day=pl.col("at").dt.convert_time_zone(zone).dt.date())
+        for (zone,), part in rows.join(zones, on="store_id").group_by("timezone")
+    ]
+    empty = rows.clear().with_columns(timezone=pl.lit("", pl.String), day=pl.lit(None, pl.Date))
+    return (pl.concat(parts) if parts else empty).drop("timezone")
+
+
+Verdict = Literal["leaks", "holds", "nothing to test"]
+
+
+@dataclass(frozen=True)
+class Result:
+    """How one attack did."""
+
+    attack: str
+    question: str
+    unit: str  # what the two numbers count
+    score: float | None
+    honest: float | None  # what a method without the side door reaches on the same question
+    verdict: Verdict
+    detail: str = ""
+
+
+def count_result(attack: str, question: str, found: int, detail: str = "") -> Result:
+    """An attack that looks for something that must never be there. One case is a leak."""
+    return Result(attack, question, "cases", found, 0, "leaks" if found else "holds", detail)
+
+
+def compared(
+    attack: str,
+    question: str,
+    unit: str,
+    score: float | None,
+    honest: float | None,
+    margin: float,
+    detail: str = "",
+) -> Result:
+    """An attack that has to beat an honest method by more than the margin to be a leak."""
+    if score is None or honest is None:
+        return Result(attack, question, unit, score, honest, "nothing to test", detail)
+    verdict: Verdict = "leaks" if score > honest + margin else "holds"
+    return Result(attack, question, unit, score, honest, verdict, detail)
