@@ -1,6 +1,6 @@
 """V2 hidden style demand weights, never POS fields. Experimental scenarios only."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from functools import lru_cache
@@ -8,6 +8,7 @@ from math import cos, exp, isfinite, log, tau
 from random import Random
 from typing import Final, Literal
 
+from .business import Store
 from .catalog import Variant
 from .demand_habits import USUAL, DemandHabits
 from .product import Mix
@@ -197,6 +198,46 @@ def product_lifecycle(
     rng = Random(f"product-shape-v1/{seed}/{store_id}/{style_id}/{color}")
     shapes: tuple[Shape, ...] = ("basic", "fad", "slow_start", "seasonal")
     return replace(initial, shape=rng.choices(shapes, weights=mix)[0])
+
+
+@lru_cache(maxsize=8192)
+def _leans(seed: int, store_id: str, style_id: str, color: str, sizes: int) -> tuple[float, ...]:
+    """How much better each size of a style and colour sells than the store's sizes do."""
+    key = f"size-lean-v1/{seed}/{store_id}/{style_id}"
+    own = Random(f"{key}/{color}")
+    # Mostly the cut of the style, which all its colours share. The two add up to a spread of 1.
+    shift = 0.8 * Random(key).gauss(0, 1) + 0.6 * own.gauss(0, 1)
+    middle = (sizes - 1) / 2 or 1.0
+    return tuple(shift * (i / middle - 1) + 0.3 * own.gauss(0, 1) for i in range(sizes))
+
+
+def size_lean(seed: int, v: Variant, sizes: int) -> float:
+    """On a log scale. Above 0, shoppers of this size want this style more than others do.
+
+    A style that runs small sells its large sizes. sizes is how many sizes the store has.
+    """
+    return _leans(seed, v.store_id, v.style_id, v.color, sizes)[v.size_index]
+
+
+def range_appeal(
+    seed: int, store: Store, rows: Sequence[Variant], day: date, habits: DemandHabits = USUAL
+) -> tuple[float, ...]:
+    """How much there is to want in each size on this day: the appeal of all that has launched.
+
+    It knows the range and never the stock. How far a style has aged is not in it.
+    """
+    found = [0.0] * len(store.size_weights)
+    for v in rows:
+        if v.launch <= day:
+            found[v.size_index] += lifecycle(
+                seed,
+                v.store_id,
+                v.style_id,
+                v.color,
+                spread=habits.appeal_spread,
+                pace=habits.ageing_pace,
+            ).appeal
+    return tuple(found)
 
 
 def weight(
