@@ -88,7 +88,8 @@ across styles. Supply the entire run including sizes with zero stock.
    call accept again for the returned lines. The existing order IDs permit
    only one order per variant on a local day.
 4. Schedule `carton_deliveries(seed, quote, day)` once. It draws delays,
-   splits and cancellations in whole cartons. Each event expands into
+   splits and cancellations in whole cartons. Supplier disruptions from
+   network.deliveries apply once to the shipment before splitting by size. Each event expands into
    (order ID, fulfillment) pairs for the existing per-size stock and
    invoice paths. Apply each through settle on its due day. Keep future
    events hidden. The agreed tier survives shortages. Round discounted

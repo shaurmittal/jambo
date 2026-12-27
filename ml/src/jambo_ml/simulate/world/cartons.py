@@ -7,8 +7,9 @@ from random import Random
 
 from .catalog import Variant
 from .merchant import Terms
+from .network import Disruption, deliveries
 from .suppliers import supplier_terms
-from .supply import Fulfillment, Order, supply
+from .supply import Fulfillment, Order
 
 
 def _positive(n: int) -> bool:
@@ -188,6 +189,7 @@ def carton_deliveries(
     quote: CartonQuote,
     placed: date,
     *,
+    override: Disruption | None = None,
     delay_probability: float = 0.25,
     split_probability: float = 0.2,
     cancel_probability: float = 0.05,
@@ -203,9 +205,11 @@ def carton_deliveries(
         quote.cartons,
         Terms(quote.total_cents // quote.cartons, 1, offer.minimum_cartons, offer.lead_days),
     )
-    events = supply(
+    events = deliveries(
         seed,
+        offer.supplier_id,
         carton,
+        override=override,
         delay_probability=delay_probability,
         split_probability=split_probability,
         cancel_probability=cancel_probability,

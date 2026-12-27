@@ -13,6 +13,7 @@ from jambo_ml.simulate.world.cartons import (
 from jambo_ml.simulate.world.catalog import catalog
 from jambo_ml.simulate.world.commitments import PurchaseLedger
 from jambo_ml.simulate.world.finance import Posting
+from jambo_ml.simulate.world.network import Disruption
 from jambo_ml.simulate.world.supply import supply
 
 DAY = date(2026, 1, 5)
@@ -152,7 +153,13 @@ def test_deeper_discount_can_lower_the_whole_bill() -> None:
 def test_whole_cartons_travel_together(cancel: int) -> None:
     q = OFFER.quote(4)
     events = carton_deliveries(
-        7, q, DAY, delay_probability=0, split_probability=1, cancel_probability=cancel
+        7,
+        q,
+        DAY,
+        override=Disruption(),
+        delay_probability=0,
+        split_probability=1,
+        cancel_probability=cancel,
     )
     assert len(events) == 6
     book = PurchaseLedger("s", "USD", q.total_cents)
@@ -167,3 +174,17 @@ def test_whole_cartons_travel_together(cancel: int) -> None:
             book.settle(oid, event, day=event.due)
     assert book.reserved_cents == 0
     assert book.due_through(date.max) == q.total_cents - events[-1][1].cancelled * 4 * q.unit_cents
+
+
+def test_shutdown_holds_and_cancels_the_entire_size_run() -> None:
+    q = OFFER.quote(8)
+    events = carton_deliveries(42, q, DAY, override=Disruption(hold_days=11, shutdown=True))
+    assert len(events) == 3
+    book = PurchaseLedger("s", "USD", q.total_cents)
+    book.accept_cartons(q, DAY, free_cents=q.total_cents)
+    for oid, e in events:
+        assert e.due == DAY + timedelta(days=18)
+        assert e.received == 0
+        assert book.settle(oid, e, day=e.due) is None
+    assert book.reserved_cents == 0 and book.cash_cents == q.total_cents
+    assert book.due_through(date.max) == 0
