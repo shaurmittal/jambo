@@ -6,7 +6,7 @@ from functools import lru_cache
 from random import Random
 
 from .supplier_habits import SupplierHabits
-from .supply import Fulfillment, Order, supply
+from .supply import LONGEST_DELAY_DAYS, Fulfillment, Order, supply
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,4 +85,9 @@ def deliveries(
         < shock.cancellation_risk
     ):
         return (Fulfillment(order.order_id + "/final", order.promised + delta, 0, order.units),)
-    return tuple(replace(e, due=e.due + delta) for e in events)
+    held = tuple(replace(e, due=e.due + delta) for e in events)
+    if habits is None:
+        return held
+    # The order's own delay, the wait for its rest and the trouble add up, but only so far.
+    latest = order.promised + timedelta(days=LONGEST_DELAY_DAYS)
+    return tuple(replace(e, due=min(e.due, latest)) for e in held)

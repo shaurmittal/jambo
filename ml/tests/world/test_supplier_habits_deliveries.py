@@ -14,7 +14,7 @@ from jambo_ml.simulate.world.merchant import Terms
 from jambo_ml.simulate.world.network import Disruption, deliveries, disruption
 from jambo_ml.simulate.world.supplier_habits import SupplierHabits, supplier_habits
 from jambo_ml.simulate.world.suppliers import SupplierTerms, supplier_terms
-from jambo_ml.simulate.world.supply import Fulfillment, Order, supply
+from jambo_ml.simulate.world.supply import LONGEST_DELAY_DAYS, Fulfillment, Order, supply
 
 MONDAY = date(2026, 1, 5)
 DAY = timedelta(days=1)
@@ -162,6 +162,44 @@ def test_a_bad_fortnight_cancels_as_often_as_the_supplier_does() -> None:
     habits = replace(PLAIN, trouble_probability=1, trouble_cancel_probability=0.3)
     runs = [deliveries(3, "x", o, habits=habits) for o in map(order, range(3000))]
     assert fmean(not any(e.received for e in run) for run in runs) == pytest.approx(0.3, abs=0.03)
+
+
+def test_nothing_comes_later_than_the_longest_delay_also_in_a_bad_fortnight() -> None:
+    """A supplier's own delay, the trouble and the wait for the rest add up, but only so far."""
+    # The latest supplier there can be, and every fortnight is a bad one.
+    worst = replace(
+        PLAIN,
+        late_probability=0.5,
+        late_days=25.0,
+        split_probability=0.5,
+        rest_days=25.0,
+        trouble_probability=1.0,
+        trouble_cancel_probability=0.1,
+    )
+    of_the_worst = [(o, deliveries(3, "x", o, habits=worst)) for o in map(order, range(40_000))]
+    as_drawn = [(o, events) for _, _, o, _, events in drawn()]
+    reached = []
+    for runs in (of_the_worst, as_drawn):
+        latest = []
+        for o, events in runs:
+            days = [(event.due - o.promised).days for event in events]
+            assert days == sorted(days) and days[-1] <= LONGEST_DELAY_DAYS
+            latest.append(days[-1] == LONGEST_DELAY_DAYS)
+        reached.append(fmean(latest))
+    # Some boxes of the worst supplier would have been later still. For suppliers as they are
+    # drawn the limit is hardly ever reached, so it leaves no heap of orders on one day.
+    assert reached[0] > 0
+    assert reached[1] < 0.002
+
+
+def test_the_limit_leaves_every_other_order_as_it_was() -> None:
+    habits = replace(PLAIN, late_probability=1, late_days=25.0, split_probability=0.5)
+    for o in map(order, range(5000)):
+        held = deliveries(3, "x", o, override=Disruption(20), habits=habits)
+        own = supply(3, o, habits=habits)
+        waits = {(after.due - before.due).days for after, before in zip(held, own, strict=True)}
+        if (held[-1].due - o.promised).days < LONGEST_DELAY_DAYS:
+            assert len(waits) == 1  # both boxes of an order sit out the same trouble
 
 
 def test_a_shutdown_still_cancels_everything() -> None:

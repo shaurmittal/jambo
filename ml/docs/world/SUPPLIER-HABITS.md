@@ -52,6 +52,9 @@ delivery time, which is drawn evenly on a log scale so that short ones are commo
 - **Lateness in a bad fortnight.** The trouble is still shared by all of a supplier's orders
   promised in that fortnight. Each order now sits it out for a time of its own, from a quarter of
   the shared delay to one and three quarters of it.
+- **The longest possible lateness.** No box comes more than 120 days after its promised day
+  (`LONGEST_DELAY_DAYS`). The order's own delay, the wait for its second box and a bad fortnight add
+  up to that and no further, so two boxes that would both be later come on the same day.
 - **The size and direction of a wrong bill.** A bill always has at least one unit at one cent or
   more. A box of one unit cannot be billed too few units, so there the price is wrong instead.
 - **The wait and the size of a credit.** A bill that is too low gets no credit. A credit is never
