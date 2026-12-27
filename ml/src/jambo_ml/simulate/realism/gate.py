@@ -17,7 +17,7 @@ import sys
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from functools import cache
-from math import isfinite
+from math import isclose
 from pathlib import Path
 from typing import Final
 
@@ -33,6 +33,7 @@ from jambo_ml.simulate.realism.variety import (
 )
 from jambo_ml.simulate.weekly import observed_table
 from jambo_ml.simulate.world.business import business
+from jambo_ml.simulate.world.catalog import drawn_range, usual_range
 from jambo_ml.simulate.world.operations import operation_rules
 from jambo_ml.simulate.world.product import product_rules
 from jambo_ml.simulate.world.shopper import preferences
@@ -55,7 +56,6 @@ MOST_EVENINGS_SHORT: Final = 0.90
 MOST_MISSED: Final = 0.50
 MOST_MISSED_WHEN_SHORT: Final = 0.30
 
-LIMITS: Final = ("styles", "traffic_floor")
 RULE_SETS: Final[dict[str, Callable]] = {
     "traffic_rules": traffic_rules,
     "product_rules": product_rules,
@@ -114,56 +114,45 @@ class Drawn:
 
 
 def drawn_stores(stores: list[dict]) -> list[Drawn] | None:
-    """For a run that does not record its limits. None when this file cannot work them out.
+    """What the world's code gives for every store of the run. None when that is not known.
 
-    It can while every option that is switched on is one it knows, and the rule for the range
-    as it stands here gives every store the range it really has.
+    A manifest that is wrong must not pass, so nothing in it is taken on trust. It is None when
+    an option is switched on that this file does not know, when the range comes out as another
+    number of styles than the store has, or when the manifest records other limits or requests
+    than the ones worked out here.
     """
-    worked_out = []
+    drawn = []
     for store in stores:
         source = store["source"]
-        options, styles = source["options"], source["resolved"]["styles"]
+        options, resolved = source["options"], source["resolved"]
         if any(v not in (None, False) and k not in KNOWN_OPTIONS for k, v in options.items()):
-            return None
-        if options.get("store_range"):
             return None
         seed, index = source["seed"], source["index"]
         profile = profile_as_run(seed, index, options)
-        requests = profile.weekly_visits * preferences(seed, profile).conversion
-        wanted = round(24 * requests / 200) if options["styles"] is None else options["styles"]
-        given = max(6, min(24, wanted)) if options["styles"] is None else wanted
-        if given != styles:
-            return None
+        ranged = (drawn_range if options.get("store_range") else usual_range)(seed, profile)
+        given = ranged.styles if options["styles"] is None else options["styles"]
         unraised = business(seed, index, traffic_floor=False).weekly_visits
-        moved = {"styles": wanted != styles, "traffic_floor": profile.weekly_visits != unraised}
-        worked_out.append(Drawn(requests, moved))
-    return worked_out
-
-
-def limits_moved(stores: list[dict]) -> list[dict[str, bool]] | None:
-    """For each store, whether each limit moved it. None when that is not known.
-
-    A run may say so itself, in resolved["limits"]. Then every store has to name every limit,
-    and each has to be a yes or a no.
-    """
-    recorded = [store["source"]["resolved"].get("limits") for store in stores]
-    if all(limits is None for limits in recorded):
-        drawn = drawn_stores(stores)
-        return None if drawn is None else [store.limits for store in drawn]
-    names = set(LIMITS).union(*(limits or {} for limits in recorded))
-    whole = all(
-        limits is not None
-        and set(limits) == names
-        and all(type(moved) is bool for moved in limits.values())
-        for limits in recorded
-    )
-    return recorded if whole else None
+        limits = {
+            "styles": options["styles"] is None and ranged.moved,
+            "traffic_floor": profile.weekly_visits != unraised,
+        }
+        requests = profile.weekly_visits * preferences(seed, profile).conversion
+        recorded = resolved.get("weekly_requests", requests)
+        if (
+            given != resolved["styles"]
+            or resolved.get("limits", limits) != limits
+            or type(recorded) not in (int, float)
+            or not isclose(recorded, requests)
+        ):
+            return None
+        drawn.append(Drawn(requests, limits))
+    return drawn
 
 
 def few_limited(moved: list[dict[str, bool]] | None) -> Verdict:
     """Row 2. A store moved by two limits counts once."""
     if moved is None:
-        return Verdict(None, "the manifest does not say for every store which limits moved it")
+        return Verdict(None, "the manifest and the world's code do not give the same stores")
     together = sum(any(store.values()) for store in moved)
     parts = ", ".join(f"{name} {sum(store[name] for store in moved)}" for name in moved[0])
     return Verdict(
@@ -171,14 +160,23 @@ def few_limited(moved: list[dict[str, bool]] | None) -> Verdict:
     )
 
 
-def expected_requests(stores: list[dict]) -> list[float] | None:
-    """The weekly requests each range was set from, as recorded or worked out."""
-    recorded = [store["source"]["resolved"].get("weekly_requests") for store in stores]
-    if all(requests is None for requests in recorded):
-        drawn = drawn_stores(stores)
-        return None if drawn is None else [store.requests for store in drawn]
-    whole = all(type(n) in (int, float) and isfinite(n) and n > 0 for n in recorded)
-    return recorded if whole else None
+def carried_styles(run_dir: Path, stores: list[dict]) -> list[int]:
+    """How many styles each store has in its catalog. An error when the manifest says otherwise."""
+    counted = dict(
+        observed_table(run_dir, "catalog")
+        .group_by("store_id")
+        .agg(pl.col("style_id").n_unique())
+        .collect()
+        .iter_rows()
+    )
+    wrong = [
+        store["store_id"]
+        for store in stores
+        if counted.get(store["store_id"]) != store["source"]["resolved"]["styles"]
+    ]
+    if wrong:
+        raise ValueError(f"{len(wrong)} stores have another catalog than recorded: {wrong[:3]}")
+    return [counted[store["store_id"]] for store in stores]
 
 
 def follow_sales(requests: list[float], units: list[float]) -> bool:
@@ -344,20 +342,21 @@ def judge(run_dir: Path, manifest: dict) -> dict[str, Verdict]:
     if len(stores) < SMALLEST_RUN or min(store["days"] for store in stores) < SHORTEST_RUN:
         raise ValueError(f"{run_dir}: the gate needs 1,000 stores and a year")
     resolved = [store["source"]["resolved"] for store in stores]
-    styles = pl.Series([row["styles"] for row in resolved])
+    styles = carried_styles(run_dir, stores)
+    drawn = drawn_stores(stores)
     # The tables sort stores by name, and the manifest has them by number.
     names = pl.DataFrame({"store_id": [store["store_id"] for store in stores]})
     traits = names.join(store_traits(run_dir), on="store_id", how="left", maintain_order="left")
-    requests = expected_requests(stores)
+    requests = None if drawn is None else [store.requests for store in drawn]
     if requests is not None and not follow_sales(
         requests, traits["units"].fill_null(0).cast(pl.Float64).to_list()
     ):
         requests = None
     return {
-        "1": one_count(styles),
-        "2": few_limited(limits_moved(stores)),
-        "3": range_not_size(styles.to_list(), requests, 3),
-        "3b": range_not_size(styles.to_list(), requests, SIZE_BANDS),
+        "1": one_count(pl.Series(styles)),
+        "2": few_limited(None if drawn is None else [store.limits for store in drawn]),
+        "3": range_not_size(styles, requests, 3),
+        "3b": range_not_size(styles, requests, SIZE_BANDS),
         "4": forms_found(resolved),
         "5": no_copies(traits.select("store_id", *TRAITS), same_catalogs(run_dir), len(stores)),
         "6": none_broken(troubles(run_dir), len(stores)),

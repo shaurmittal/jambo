@@ -13,11 +13,11 @@ from jambo_ml.simulate.realism import gate, variety
 from jambo_ml.simulate.realism.gate import (
     KNOWN_OPTIONS,
     Verdict,
-    expected_requests,
+    carried_styles,
+    drawn_stores,
     few_limited,
     follow_sales,
     forms_found,
-    limits_moved,
     no_copies,
     none_broken,
     not_comparable,
@@ -27,8 +27,7 @@ from jambo_ml.simulate.realism.gate import (
     range_ratios,
     troubles,
 )
-from jambo_ml.simulate.world.business import business
-from jambo_ml.simulate.world.shopper import preferences
+from jambo_ml.simulate.world.catalog import drawn_range, usual_range
 
 
 def test_one_count_may_hold_a_tenth_of_the_stores() -> None:
@@ -38,85 +37,92 @@ def test_one_count_may_hold_a_tenth_of_the_stores() -> None:
 
 
 def manifest_store(index: int, **options: object) -> dict:
-    """A store as today's manifest has it, with the range that today's rule gives."""
-    profile = business(42, index)
-    wanted = round(24 * profile.weekly_visits * preferences(42, profile).conversion / 200)
+    """A store as a manifest has it that records neither limits nor requests."""
     chosen = {"styles": None, "traffic_floor": True} | options
+    profile = variety.profile_as_run(42, index, chosen)
+    ranged = (drawn_range if options.get("store_range") else usual_range)(42, profile)
     source = {"seed": 42, "index": index, "options": chosen}
     return {
         "store_id": f"store-{index}",
-        "source": source | {"resolved": {"styles": max(6, min(24, wanted))}},
+        "source": source | {"resolved": {"styles": ranged.styles}},
     }
 
 
 def test_limits_are_worked_out_for_a_run_that_does_not_record_them() -> None:
-    moved = limits_moved([manifest_store(index) for index in range(1000)])
-    assert moved is not None
+    drawn = drawn_stores([manifest_store(index) for index in range(1000)])
+    assert drawn is not None
     # Both counts were made before this file, by this lane and by Codex on its own.
-    assert sum(store["styles"] for store in moved) == 658
-    assert sum(store["traffic_floor"] for store in moved) == 252
+    assert sum(store.limits["styles"] for store in drawn) == 658
+    assert sum(store.limits["traffic_floor"] for store in drawn) == 252
 
 
-def test_limits_and_requests_are_not_guessed() -> None:
-    unseen = [manifest_store(0, own_range=True)]  # an option this lane has never seen
-    other = manifest_store(0)  # a range that the known rule does not give
+def test_limits_of_a_range_per_store_with_the_low_floor() -> None:
+    options = {"store_range": True, "low_traffic_floor": True}
+    drawn = drawn_stores([manifest_store(index, **options) for index in range(1000)])
+    # As counted by a separate agent with its own code.
+    assert sum(store.limits["styles"] for store in drawn) == 1
+    assert sum(store.limits["traffic_floor"] for store in drawn) == 16
+
+
+def test_what_is_not_known_is_not_guessed() -> None:
+    assert drawn_stores([manifest_store(0, own_range=True)]) is None  # an option never seen here
+    assert drawn_stores([manifest_store(0, own_range=False)]) is not None
+    other = manifest_store(0)  # a range that the rule does not give
     other["source"]["resolved"]["styles"] += 1
-    for stores in (unseen, [other]):
-        assert limits_moved(stores) is None
-        assert expected_requests(stores) is None
-    switched_off = [manifest_store(0, own_range=False)]
-    assert limits_moved(switched_off) is not None
-    assert expected_requests(switched_off) is not None
+    assert drawn_stores([manifest_store(1), other]) is None
     assert few_limited(None).passed is None
 
 
-def recording(*limits: object) -> list[dict]:
-    stores = [manifest_store(index, own_range=True) for index in range(len(limits))]
-    for store, recorded in zip(stores, limits, strict=True):
-        store["source"]["resolved"]["limits"] = recorded
-    return stores
+def right_record(index: int) -> dict:
+    store = manifest_store(index, store_range=True)
+    drawn = drawn_stores([store])[0]
+    store["source"]["resolved"] |= {"limits": drawn.limits, "weekly_requests": drawn.requests}
+    return store
 
 
-def test_a_recorded_limit_is_believed() -> None:
-    free = {"styles": False, "traffic_floor": False, "packs": False}
-    moved = limits_moved(recording(free | {"styles": True, "packs": True}, *[free] * 19))
-    # The one store that two limits moved is one store of twenty.
-    found = "1 of 20 stores (packs 1, styles 1, traffic_floor 0)"
-    assert few_limited(moved).passed is True
-    assert sorted(few_limited(moved).found) == sorted(found)
-    assert few_limited(moved[:19]).passed is False
+def test_a_record_that_agrees_is_judged() -> None:
+    assert drawn_stores([right_record(index) for index in range(3)]) is not None
 
 
 @pytest.mark.parametrize(
     "limits",
-    [
-        {},
-        None,
-        {"styles": False},
-        {"styles": None, "traffic_floor": False},
-        {"styles": False, "traffic_floor": False, "packs": False},
-    ],
+    [{}, None, {"styles": False}, {"styles": True, "traffic_floor": True}, {"packs": False}],
 )
-def test_a_half_kept_record_of_limits_is_not_judged(limits: object) -> None:
-    whole = {"styles": False, "traffic_floor": False}
-    assert limits_moved(recording(whole, whole)) is not None
-    assert limits_moved(recording(whole, limits)) is None
+def test_other_limits_than_the_worked_out_ones_are_not_judged(limits: object) -> None:
+    wrong = right_record(1)
+    wrong["source"]["resolved"]["limits"] = limits
+    assert drawn_stores([right_record(0), wrong]) is None
 
 
-def test_recorded_requests_need_every_store() -> None:
-    stores = [manifest_store(0), manifest_store(1)]
-    stores[0]["source"]["resolved"]["weekly_requests"] = 70.5
-    assert expected_requests(stores) is None
-    stores[1]["source"]["resolved"]["weekly_requests"] = 30.0
-    assert expected_requests(stores) == [70.5, 30.0]
+@pytest.mark.parametrize("factor", [1.3, 0.0, -1.0, float("nan"), float("inf")])
+def test_other_requests_than_the_worked_out_ones_are_not_judged(factor: float) -> None:
+    wrong = right_record(1)
+    wrong["source"]["resolved"]["weekly_requests"] *= factor
+    assert drawn_stores([right_record(0), wrong]) is None
 
 
-@pytest.mark.parametrize("wrong", [0.0, -3.0, float("nan"), float("inf"), True, "30"])
-def test_requests_that_are_no_positive_number_are_not_used(wrong: object) -> None:
-    stores = [manifest_store(0), manifest_store(1)]
-    stores[0]["source"]["resolved"]["weekly_requests"] = 70.5
-    stores[1]["source"]["resolved"]["weekly_requests"] = wrong
-    assert expected_requests(stores) is None
+@pytest.mark.parametrize("requests", [None, True, "30"])
+def test_requests_that_are_no_number_are_not_judged(requests: object) -> None:
+    wrong = right_record(1)
+    wrong["source"]["resolved"]["weekly_requests"] = requests
+    assert drawn_stores([wrong]) is None
+
+
+def test_styles_are_counted_in_the_catalog(tmp_path: Path) -> None:
+    (tmp_path / "observed").mkdir()
+    rows = {"store_id": ["store-0"] * 3 + ["store-1"], "style_id": ["a", "a", "b", "a"]}
+    pl.DataFrame(rows).write_parquet(tmp_path / "observed" / "synthetic_observed_catalog.parquet")
+
+    def recorded(*styles: int) -> list[dict]:
+        return [
+            {"store_id": f"store-{n}", "source": {"resolved": {"styles": count}}}
+            for n, count in enumerate(styles)
+        ]
+
+    assert carried_styles(tmp_path, recorded(2, 1)) == [2, 1]
+    for wrong in (recorded(1, 2), recorded(2, 1, 1)):  # exchanged, and one without a catalog
+        with pytest.raises(ValueError, match="another catalog"):
+            carried_styles(tmp_path, wrong)
 
 
 def test_requests_have_to_put_the_stores_in_the_order_of_their_sales() -> None:
@@ -340,14 +346,6 @@ def test_an_earlier_verdict_is_not_overwritten(tmp_path: Path) -> None:
         gate.main(["--runs", str(tmp_path / "nowhere"), "--out", str(tmp_path)])
 
 
-def test_a_range_drawn_for_each_store_is_not_worked_out_here() -> None:
-    # The manifest says what it was set from. Without that the gate must not guess.
-    stores = [manifest_store(index) for index in range(3)]
-    assert limits_moved(stores) is not None
-    assert limits_moved([manifest_store(index, store_range=True) for index in range(3)]) is None
-    assert expected_requests([manifest_store(n, store_range=True) for n in range(3)]) is None
-
-
 def test_the_low_floor_is_used_for_a_run_that_had_it(monkeypatch: pytest.MonkeyPatch) -> None:
     asked = []
     monkeypatch.setattr(variety, "business", lambda *a, **settings: asked.append(settings))
@@ -357,3 +355,12 @@ def test_the_low_floor_is_used_for_a_run_that_had_it(monkeypatch: pytest.MonkeyP
         {"traffic_floor": True},
         {"traffic_floor": True, "floor_requests": (4, 6)},
     ]
+
+
+def test_a_twentieth_of_the_stores_may_be_moved_and_two_limits_count_once() -> None:
+    free = {"styles": False, "traffic_floor": False}
+    both = {"styles": True, "traffic_floor": True}
+    assert few_limited([both, *[free] * 19]) == Verdict(
+        True, "1 of 20 stores (styles 1, traffic_floor 1)"
+    )
+    assert few_limited([both, *[free] * 18]).passed is False
