@@ -23,7 +23,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 
 - The run is one folder in `ml/data/synthetic_v1/`. Git ignores that folder, and generated data is never committed.
 - The same settings and the same code give the same rows. `--check-repeat` makes everything twice and compares the two fingerprints (a fingerprint is a short code worked out from every value in the run).
-- `manifest.json` in the run's folder holds the settings, the seed and the code version. For each store the manifest also says what it really got, under `resolved`: its number of styles, whether its opening stock was informed, whether `trends` and `price_replay` were on, its opening cash, what each supplier agreed to and, with `store_traffic_rules` or `store_product_rules`, its own rules for traffic or for products. A store whose own rule has no trends says that `trends` are off. `run_report.md` says what the run cost and what is in it. From the hidden layer it also shows first choices not met for each calendar month (a month the run only partly covers is marked), why they were not met (shelf and record both empty, stock the record had and the shelf did not, ran out during the day, or no evening before to look at), how many weeks of demand each store's opening stock holds, and how many order lines each store put off for lack of money and on how many evenings. Both hold things a model must never read.
+- `manifest.json` in the run's folder holds the settings, the seed and the code version. For each store the manifest also says what it really got, under `resolved`: its number of styles, whether its opening stock was informed, whether `trends` and `price_replay` were on, its opening cash, what each supplier agreed to and, with `store_traffic_rules`, `store_product_rules` or `store_operation_rules`, its own rules for traffic, for products or for what goes wrong. A store whose own rule has no trends says that `trends` are off. `run_report.md` says what the run cost and what is in it. From the hidden layer it also shows first choices not met for each calendar month (a month the run only partly covers is marked), why they were not met (shelf and record both empty, stock the record had and the shelf did not, ran out during the day, or no evening before to look at), how many weeks of demand each store's opening stock holds, and how many order lines each store put off for lack of money and on how many evenings. Both hold things a model must never read.
 - Start on a Monday if you want whole weeks.
 
 ### Settings you can change
@@ -58,6 +58,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 | `shrinkage` | `--no-shrinkage` | Units vanish from the shelf without a record: theft and damage |
 | `receipt_errors` | `--no-receipt-errors` | Now and then a delivery is typed into the stock system wrong |
 | `late_entries` | `--no-late-entries` | Now and then the last sales of a day are keyed into the records on the next open day |
+| `store_operation_rules` | `--store-operation-rules` | Off unless asked for. Not every store has all of the four rows above: each store gets a rule of its own for each of them. An effect that is switched off for the run is off in every store, whatever its own rule says |
 
 ## The two layers
 
@@ -517,6 +518,7 @@ Why a sale reached the records late. The observed row only shows that it did.
 | Days with late sales | A chance per day of 0%, 1% or 3%, one value per store. From any moment of the opening hours until the close, every sale is late. The connection was down or the sales were written on paper, each as likely | Interim assumption (runtime), `troubles.py` |
 | When a late sale is keyed in | On the next open day, 0 to 120 minutes after opening, all at one time. If the buyer brings the item back before that, at that moment. The stock record goes down then, after the deliveries, new prices and counts of the opening | Interim assumption (runtime), `troubles.py` |
 | A return planned for a closed day | Made on the next open day, or never if the run is over by then | Interim assumption (runtime), `core/store_run.py` |
+| Which of the four a store has, with `store_operation_rules` | Returns, units that vanish, deliveries typed in wrong and late sales: each is on in 80% of stores, apart from the other three. A store that has one has it as often as the rows above say | Assumption (world), `operations.py` |
 
 ### How chance works
 

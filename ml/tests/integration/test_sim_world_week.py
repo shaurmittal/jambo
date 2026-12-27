@@ -133,6 +133,7 @@ def test_the_manifest_says_how_the_store_was_generated() -> None:
             "shrinkage": False,
             "receipt_errors": False,
             "late_entries": False,
+            "store_operation_rules": False,
         },
         # An explicit number of styles goes with an opening stock that is not informed.
         "resolved": {
@@ -498,6 +499,7 @@ def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
         "shrinkage": True,
         "receipt_errors": True,
         "late_entries": True,
+        "store_operation_rules": False,
     }
 
 

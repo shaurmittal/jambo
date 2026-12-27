@@ -24,6 +24,7 @@ from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.catalog import Variant, catalog
 from jambo_ml.simulate.world.choice import prepare
 from jambo_ml.simulate.world.environment import Conditions, environment
+from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.product import ProductRules, product_rules
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.shopper import Preferences, preferences
@@ -103,6 +104,9 @@ class WorldOptions:
     shrinkage: bool = True  # units vanish from the shelf without a record: theft and damage
     receipt_errors: bool = True  # now and then a delivery is typed into the stock system wrong
     late_entries: bool = True  # now and then the last sales of a day are keyed in the next one
+    # Each store gets a rule of its own for each of the four (ml/docs/world/MECHANISMS.md), so
+    # that not every store has all of them. One that is off above stays off in every store.
+    store_operation_rules: bool = False
 
     def __post_init__(self) -> None:
         if not math.isfinite(self.stock_multiplier) or self.stock_multiplier < 0:
@@ -235,14 +239,16 @@ def world_store(
     store = business(seed, index, traffic_floor=options.traffic_floor)
     informed_opening = options.informed_opening and options.styles is None
     rows = catalog(seed, store, first_day, options.styles, informed_opening=informed_opening)
-    troubles = DrawnTroubles(
-        seed=seed,
-        store_id=store.store_id,
+    # What may go wrong in this store: what the run allows, less what its own rules take away.
+    operations = OperationRules(
         returns=options.returns,
         shrinkage=options.shrinkage,
         receipt_errors=options.receipt_errors,
         late_entries=options.late_entries,
     )
+    if options.store_operation_rules:
+        operations = operation_rules(seed, store.store_id).allowed_by(operations)
+    troubles = DrawnTroubles(seed=seed, store_id=store.store_id, **asdict(operations))
     interim = troubles.settings()
     # What the store really got, where the options alone do not say it.
     resolved: dict[str, object] = {
@@ -259,6 +265,8 @@ def world_store(
         resolved["product_rules"] = asdict(products) | {"mix": list(products.mix)}
         # Either of the two can take trends away, and this says what the store really got.
         resolved["trends"] = options.trends and products.trends
+    if options.store_operation_rules:
+        resolved["operation_rules"] = asdict(operations)
     back_office = None
     if options.buying:
         interim |= interim_settings(seed, store.store_id)
