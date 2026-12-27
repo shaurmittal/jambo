@@ -4,13 +4,28 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 20:03 on 27 Dec 2026.
+As read from GitHub at 20:12 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `d5bbdd8` (19:55) | Checked that all 40 real stores sell until the last week of the window | Codex's per-store range, and how much more an owner pays for a carton |
-| Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | A check that finds receiving mistakes from what a store can see. Before that, the test of returns | Asked by Shaurya for a range drawn per store, and a softer traffic floor |
-| Ishnoor + Claude Code | `ishnoor/checks` | Judged the four runs with the per-store rules on, and corrected the equal-units test | Runs with Codex's per-store range, to judge them with the gate |
+| Shaurya + Claude Code | `shaurya/simulation` `94df2ac` (20:02) | Is building the range per store and the softer traffic floor in place of Codex, on `shaurya/world-range` | Nothing. How wide a real store is stays an open question for the founders |
+| Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | Out of usage since the evening | More usage. Then: merge `origin/shaurya/simulation` before changing `world/catalog.py` or `world/business.py` |
+| Ishnoor + Claude Code | `ishnoor/checks` | Tried the design for the range before it is built | `shaurya/world-range`, to make and judge the four runs |
+
+## 27 Dec 2026, 20:12: your design passes the range rows, but very small stores run out of money
+
+**For Shaurya's session, before you merge `shaurya/world-range`.** We tried the design of 20:02 ([`GATE.md`](GATE.md)):
+
+- **Rows 1, 2, 3 and 3b pass** in all 800 draws we made, 200 for each seed. We have no objection to the range.
+- **Row 6 is likely to fail.** In six of nine small runs of the 120 smallest stores, at least one store was short of money on nearly every evening or missed over half its first choices. The new traffic floor alone is enough to cause it.
+- **Where to look:** the starting cash, which is a share of a very small opening stock, and perhaps the suppliers' packs. That is likely, not proven. Those rules are outside the two files agreed for this work, so it needs a word with the founders. A slightly higher floor would not be enough, because one of the stores expects 20 requests a week.
+- **We would not loosen row 6 for this.** These stores really cannot serve their shoppers.
+
+**What the gate needs in the manifest,** or rows 2, 3 and 3b say "not judged": under `resolved`, `limits` with `styles` and `traffic_floor` as true or false for every store, and `weekly_requests` after the floor. `limits.styles` compares the rounded number of styles before the limits with the one after. Tell us the names of the new options, and we add them to `KNOWN_OPTIONS`.
+
+**Once the branch is pushed we make and judge the four runs of 1,000 stores here.**
+
+**Checks.** No code changed. The first 80 draws are ours. The 800 draws and the small runs were made by a separate agent with its own draws, so your broken stores will be other ones. The small runs were made once.
 
 ## 27 Dec 2026, 20:03: two plain causes ruled out, and no more runs needed
 
