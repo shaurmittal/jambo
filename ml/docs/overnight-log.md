@@ -294,7 +294,7 @@ Better, and still not a believable store: two in three shoppers miss their first
 - Overstated: "a deferred line is much milder in year two", "it is the ones that never get out that suffer", "from July to December the two years are close". Each now says what the numbers say.
 - "Opening cash" in the 10:52 table was the cash at the close of the first day. It is now the opening balance (about $400 to $1,800 less; no conclusion changes).
 - Rounding: seed 7's year is 21.48%, so "14% to 22%" is 14% to 21% and "21%, 22%, 18%, 14%" is 21%, 21%, 18%, 14%. Tables with one decimal (21.5%) were right.
-- **Not traced:** the recheck joined requests to trend fortnights by the store's local day and I used the UTC day. Its share of misses in a spike is 31.5%, 27.1%, 35.4% and 32.8%, where the 09:55 table says 31.0%, 26.9%, 35.2% and 32.0%. The difference is under one point and changes no conclusion; which day the generator itself uses I have not checked.
+- **The 09:55 spike table was joined by the wrong day, and is corrected** (traced at 11:40, scratch script `trend_local.py`). I had taken a request's day from its UTC time. The generator is called with the store's own day (`choice.py`), and 8% to 14% of requests fall on another UTC day, because a North American evening is already tomorrow in UTC. Joined by the store's day, every cell of that table moves by under one point (the share of misses in a spike is 31.5%, 27.1%, 35.4% and 32.8%, where it said 31.0%, 26.9%, 35.2% and 32.0%). The table now holds the corrected figures; no conclusion changes. The other by-hand spike figures of 09:55 to 10:16 (seed 7's July, best sellers in and out of a spike, September 2027) were joined the same way and are off by a similar small amount; they are not redone. The run report itself always used the store's day.
 
 **How many stores are short of money** (10:38, the four seeds made again from `d80c650` into `rev-d80c650/`; the data is round 14's, the same 21.0%, 21.5%, 18.4% and 14.3% of first choices not met, with the new hidden table and so new fingerprints; a 2 x 90 run was made twice and came out identical; scratch script `deferred_read.py`).
 
@@ -426,11 +426,11 @@ The trial:
 
 | Requests from March 2026 on | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
 | --- | ---: | ---: | ---: | ---: |
-| Share for a style in a 5-fold or 12-fold fortnight | 15.8% | 12.4% | 16.4% | 13.8% |
-| First choices not met, those requests, 12-fold | 35.7% | 42.9% | 35.6% | 32.2% |
-| First choices not met, those requests, 5-fold | 26.6% | 26.6% | 20.5% | 22.5% |
-| First choices not met, all other requests | 13.6% | 15.2% | 11.1% | 9.3% |
-| Share of all misses that fall in such a fortnight | 31.0% | 26.9% | 35.2% | 32.0% |
+| Share for a style in a 5-fold or 12-fold fortnight | 15.9% | 12.4% | 16.4% | 13.9% |
+| First choices not met, those requests, 12-fold | 36.0% | 43.0% | 35.6% | 32.6% |
+| First choices not met, those requests, 5-fold | 26.8% | 26.6% | 20.7% | 22.7% |
+| First choices not met, all other requests | 13.5% | 15.1% | 11.0% | 9.1% |
+| Share of all misses that fall in such a fortnight | 31.5% | 27.1% | 35.4% | 32.8% |
 
 - **July of seed 7:** four 12-fold fortnights fell in that month in the three regions that hold most of its shoppers. 36% of July's requests were for a style in a spike (2% to 17% in the other months from March on), and those missed 45%. The rest of July missed 17%.
 - **A third of what is left after February is the spikes.** No owner could stock for a fortnight of twelve times the demand that comes without warning, and no forecast could see it coming from the store's own records. They have no switch (they are inside Ishnoor's generator), so a year without them was made as a throwaway trial (10:13, second scratch copy, restored, nothing committed; scratch folder `trend_trial/`):

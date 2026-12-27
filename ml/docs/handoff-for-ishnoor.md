@@ -13,7 +13,7 @@ No code changed, nothing of yours to merge. An agent that did not write them re-
 - **11:15, too strong:** "about as settled after six months as it gets". From July to December three seeds still improve by 1 to 3 points in the second year.
 - **11:05, loose:** "the range does the most for the worst stores" meant the count of stores short of money.
 - **10:52, small:** the "opening cash" column was the cash at the close of the first day. It now shows the opening balance ($20,100, $30,100, $181,700; ratios 0.19, 0.36, 2.17), and opening cash is 1.24 times the cost of the opening stock, not 1.25. No conclusion changes.
-- **Not traced, about the 09:59 spike table:** we joined requests to your trend fortnights by the UTC day. Joined by the store's local day, the share of misses in a spike is 31.5%, 27.1%, 35.4% and 32.8%, where we wrote 31.0%, 26.9%, 35.2% and 32.0%. If you can say which day `market` is meant to be called with, we will use that.
+- **09:59, small, traced:** the spike table was joined by a request's UTC day. Your `choice.py` calls `market` with the store's own day, and 8% to 14% of requests fall on another UTC day. Joined by the store's day every cell moves by under one point (share of misses in a spike 31.5%, 27.1%, 35.4%, 32.8%, where we wrote 31.0%, 26.9%, 35.2%, 32.0%). The table in the 09:59 entry now holds the corrected figures. No question for you in this.
 
 ## 27 Dec 2026, 11:15 IST: two years on four seeds, and whether the stores short of money get out
 
@@ -176,11 +176,11 @@ Nothing to merge. Code is still `f6dfe68`. With this, everything we had listed a
 
 | | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
 | --- | ---: | ---: | ---: | ---: |
-| Share of requests for a style in a 5-fold or 12-fold fortnight | 15.8% | 12.4% | 16.4% | 13.8% |
-| First choices not met, 12-fold | 35.7% | 42.9% | 35.6% | 32.2% |
-| First choices not met, 5-fold | 26.6% | 26.6% | 20.5% | 22.5% |
-| First choices not met, all other requests | 13.6% | 15.2% | 11.1% | 9.3% |
-| Share of all misses that fall in such a fortnight | 31.0% | 26.9% | 35.2% | 32.0% |
+| Share of requests for a style in a 5-fold or 12-fold fortnight | 15.9% | 12.4% | 16.4% | 13.9% |
+| First choices not met, 12-fold | 36.0% | 43.0% | 35.6% | 32.6% |
+| First choices not met, 5-fold | 26.8% | 26.6% | 20.7% | 22.7% |
+| First choices not met, all other requests | 13.5% | 15.1% | 11.0% | 9.1% |
+| Share of all misses that fall in such a fortnight | 31.5% | 27.1% | 35.4% | 32.8% |
 
 - Seed 7's bad July (27% not met between a June of 16% and an August of 14%) is four 12-fold fortnights in its three largest regions: 36% of July's requests were for a style in a spike.
 - This is your design and we are not asking you to change it. Two things would help the founders judge it: a note in `LIFECYCLE.md` on where 5 and 12 come from, and a way to make a run without the shocks (an argument on `market` or on the world's options that we can expose as `--no-trends`), so the guide's "a scenario with each optional effect disabled" covers them too. It is the one effect in the data that has no switch.
