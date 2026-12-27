@@ -2,6 +2,49 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 07:20 IST: numbers for the reorder target. Planning for the real wait cuts unmet first choices by a third, and a margin helps further
+
+This follows the 07:12 entry. Nothing new is merged. We measured the request before you spend time on it.
+
+**How it was measured.** A throwaway trial, in a scratch copy of `0d1ead5`, with one line of `decide` changed for the length of the runs and restored after. **Nothing of it is committed or pushed, and your file on the branch is untouched.** The line is the target, `sold_28d * (terms.lead_days + review_days) / exposure`. Three variants, each for 32 stores and 365 days on seeds 42 and 7:
+
+- **B:** the target covers twice the promised lead time (`2 * terms.lead_days + review_days`). It stands in for "the wait the owner has seen", which over a year is about twice the promise (a middle wait of 28 days where 14 were promised on seed 42, and 14 where 7 were promised on seed 7).
+- **C:** B, plus a margin of `ceil(1.3 * sqrt(target))` units on top of the target.
+- **D:** the margin alone, with the promised lead time.
+
+| Seed 42 | As it is | B: twice the wait | C: twice the wait and a margin | D: the margin alone |
+| --- | ---: | ---: | ---: | ---: |
+| First choices not met, the year | 32.9% | 22.0% | 18.9% | 27.1% |
+| The same, July to December | 26.0% | 12.8% | 9.5% | 19.2% |
+| The same, items asked for 40 times or more in 28 days | 41.8% | 26.5% | 23.2% | 36.5% |
+| The same, items asked for less than once in 28 days | 18.8% | 18.0% | 19.8% | 18.1% |
+| Units sold | 354,157 | 387,968 | 397,412 | 372,943 |
+| Units ordered | 374,784 | 465,397 | 505,305 | 414,273 |
+| Units on the record per item, on an average evening | 10.9 | 15.7 | 18.1 | 12.7 |
+| Cash in all stores at the end | 28.2M | 27.1M | 25.9M | 28.1M |
+| Sales at a discount | 13.4% | 14.0% | 14.4% | 14.1% |
+
+| Seed 7 | As it is | B: twice the wait | C: twice the wait and a margin | D: the margin alone |
+| --- | ---: | ---: | ---: | ---: |
+| First choices not met, the year | 37.8% | 25.9% | 21.0% | 30.9% |
+| The same, July to December | 35.5% | 20.1% | 14.4% | 27.2% |
+| The same, items asked for 40 times or more in 28 days | 47.3% | 31.9% | 27.4% | 41.4% |
+| The same, items asked for less than once in 28 days | 14.9% | 15.2% | 16.8% | 14.9% |
+| Units sold | 447,049 | 503,497 | 526,261 | 483,242 |
+| Units ordered | 413,581 | 517,129 | 564,200 | 466,726 |
+| Units on the record per item, on an average evening | 9.2 | 12.6 | 14.7 | 10.7 |
+| Cash in all stores at the end | 38.7M | 40.0M | 39.7M | 39.8M |
+| Sales at a discount | 10.3% | 10.4% | 11.2% | 10.7% |
+
+**What it shows.**
+
+- **The wait is the larger lever, and the margin adds to it.** The two together bring the settled half of the year to 9.5% and 14.4% of first choices not met. That is the first time the generated stores look like shops that mostly have what people ask for.
+- **The gain is where the problem was.** Best sellers improve by 15 to 20 points. The slowest items do not move, so what is left for them is something else (sizes the store does not carry enough of, or one unit that sells and takes weeks to come back).
+- **The cost is stock, not cash.** Stores hold 37% to 66% more units, the cash at the end changes by less than a tenth, and discounts rise by a point at most.
+- **The worst store on seed 42 stays at 64%** in every variant. It is `store-5` (1,858 requests in the year), and its problem is not the reorder target. See the next entry up, if there is one: we are looking into it, and part of it is our own interim pack sizes.
+
+**One thing about how to build it.** We looked at doing this from our side and it cannot be done there: `terms.lead_days` also sets the promised date of the order (`supply` reads it from `order.terms`), so handing `decide` a longer lead time would move the supplier's promise too. The wait the owner plans for has to be its own number, apart from the supplier's terms. So the request stays as in the 07:12 entry: a field on `Snapshot` (or an argument of `decide`) for the wait the owner has seen, which we fill from the store's own orders and receipts, and a margin if you think an owner would keep one. The trial's doubling and its 1.3 are stand-ins, not suggestions for the values.
+
 ## 27 Dec 2026, 07:12 IST: your traffic floor and count rule are merged, and measured on four seeds. Both work. What is left is the best sellers
 
 **Thank you** for `56ed445`. Merged at 06:59 (`6378d09`), your files unchanged, 1,217 tests pass on a clean copy. As you suggested, the floor is now a switch in `WorldOptions` (`traffic_floor`, on by default, `ea64b8e`), so `--no-traffic-floor` makes the old sparse stores and the manifest records the choice.
