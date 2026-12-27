@@ -9,14 +9,19 @@ space, and what is in it. The reports hold hidden numbers, so a model must never
 
 With --check-repeat everything is made a second time and compared. The same settings have to
 give the same rows, or nobody could make a dataset again.
+
+With --jobs 8 eight stores are made at the same time, each in a Python of its own. That is for a
+run of a thousand stores, which one at a time takes about an hour. The files are the same
+whatever the number is.
 """
 
 import argparse
 import json
 import resource
 import sys
-from collections.abc import Sequence
-from concurrent.futures import ProcessPoolExecutor
+from collections import deque
+from collections.abc import Iterator, Mapping, Sequence
+from concurrent.futures import Future, ProcessPoolExecutor
 from dataclasses import asdict, dataclass, fields
 from datetime import date
 from multiprocessing import get_context
@@ -28,9 +33,16 @@ from typing import Final
 import polars as pl
 
 from jambo_ml.paths import DATA_DIR
-from jambo_ml.simulate.assembly import WorldOptions, world_store
+from jambo_ml.simulate.assembly import WorldOptions, world_store, world_store_id
+from jambo_ml.simulate.core.run import manifest_of_stores, run_stores, store_settings
 from jambo_ml.simulate.measure import RunMeasures, measure_run
-from jambo_ml.simulate.storage.parquet import read_manifest, run_fingerprint, run_to_disk
+from jambo_ml.simulate.storage.parquet import (
+    BatchTables,
+    RunWriter,
+    batch_tables,
+    read_manifest,
+    run_fingerprint,
+)
 
 # The optional effects of the world, whichever there are today.
 _SWITCHES: Final = [field for field in fields(WorldOptions) if isinstance(field.default, bool)]
@@ -53,6 +65,7 @@ class Arguments:
     run_id: str
     root: Path
     check_repeat: bool
+    jobs: int = 1  # how many stores are made at the same time. It changes no row
 
 
 @dataclass(frozen=True)
@@ -63,6 +76,10 @@ class Cost:
     # The most memory the program held at any moment, Python and its libraries included.
     peak_memory_bytes_while_generating: int
     peak_memory_bytes: int  # measuring the run included
+    jobs: int = 1
+    # With several jobs the stores are made in other processes, which the two numbers above do
+    # not count. This is the most that one of them held. None when there was only this process.
+    peak_memory_bytes_of_the_largest_worker: int | None = None
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -78,13 +95,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     started = perf_counter()
-    run_dir = make_dataset(settings, run_id, arguments.root)
+    jobs = arguments.jobs
+    run_dir = make_dataset(settings, run_id, arguments.root, jobs)
     seconds = perf_counter() - started
     memory_while_generating = peak_memory_bytes()
+    # Asked now, before anything else starts a process. It is of the workers and nothing else.
+    worker_memory = peak_memory_bytes_of_a_child() if jobs > 1 else None
     measures = measure_run(run_dir)
     fingerprint = run_fingerprint(run_dir)
-    cost = Cost(seconds, memory_while_generating, peak_memory_bytes())
-    differing = _repeat(settings, run_dir, fingerprint) if arguments.check_repeat else None
+    cost = Cost(seconds, memory_while_generating, peak_memory_bytes(), jobs, worker_memory)
+    differing = _repeat(settings, run_dir, fingerprint, jobs) if arguments.check_repeat else None
 
     report = build_report(run_dir, settings, cost, fingerprint, measures, differing)
     _write(run_dir / "run_report.json", json.dumps(report, indent=2) + "\n")
@@ -122,6 +142,9 @@ def parse(argv: Sequence[str] | None = None) -> Arguments:
     parser.add_argument(
         "--check-repeat", action="store_true", help="make it twice and compare the two"
     )
+    parser.add_argument(
+        "--jobs", type=whole, default=1, help="how many stores to make at the same time"
+    )
     given = parser.parse_args(argv)
     settings = Settings(
         seed=given.seed,
@@ -138,6 +161,7 @@ def parse(argv: Sequence[str] | None = None) -> Arguments:
         run_id=given.run_id or default_run_id(settings),
         root=given.out,
         check_repeat=given.check_repeat,
+        jobs=given.jobs,
     )
 
 
@@ -156,33 +180,93 @@ def default_run_id(settings: Settings) -> str:
     return "-".join(parts)
 
 
-def make_dataset(settings: Settings, run_id: str, root: Path) -> Path:
-    """Generate the stores and save them, one at a time. Returns the run's folder."""
-    return run_to_disk(
-        run_id=run_id,
-        seed=settings.seed,
-        scenarios=[
-            world_store(settings.seed, index, settings.first_day, settings.days, settings.options)
-            for index in range(settings.stores)
-        ],
-        root=root,
+def make_dataset(settings: Settings, run_id: str, root: Path, jobs: int = 1) -> Path:
+    """Generate the stores and save them, one at a time. Returns the run's folder.
+
+    No store is made before the one ahead of it is in the files, so a run of a thousand stores
+    needs the memory of its largest store and not of all of them. With more than one job that
+    many stores are made at the same time, each in a process of its own. They are still written
+    one after the other in the order of their ids, so the files do not depend on jobs.
+    """
+    stores = []
+    with RunWriter(root, run_id) as writer:
+        for made in _made_stores(settings, run_id, _in_id_order(settings), jobs):
+            writer.write_tables(made.tables)
+            stores.append(made.settings)
+        manifest = manifest_of_stores(run_id=run_id, seed=settings.seed, stores=stores)
+        return writer.finish(manifest)
+
+
+@dataclass(frozen=True)
+class _MadeStore:
+    """One finished store: what the manifest says about it, and its rows as the files hold them."""
+
+    settings: Mapping[str, object]
+    tables: BatchTables
+
+
+def _make_store(settings: Settings, run_id: str, index: int) -> _MadeStore:
+    scenario = world_store(
+        settings.seed, index, settings.first_day, settings.days, settings.options
     )
+    ((observed, hidden),) = run_stores(run_id=run_id, scenarios=[scenario])
+    return _MadeStore(store_settings(scenario), batch_tables(observed, hidden))
 
 
-def make_in_a_fresh_process(settings: Settings, run_id: str, root: Path) -> Path:
+def _in_id_order(settings: Settings) -> list[int]:
+    """The number of each store, in the order of the stores' ids: store-10 comes before store-2.
+
+    A run has always been written in that order. Keeping it means the same settings still give
+    the same files, row for row.
+    """
+    ids = {
+        index: world_store_id(settings.seed, index, settings.options)
+        for index in range(settings.stores)
+    }
+    if len(set(ids.values())) < len(ids):
+        raise ValueError("Two of the stores have the same id")
+    return sorted(ids, key=ids.__getitem__)
+
+
+def _made_stores(
+    settings: Settings, run_id: str, order: Sequence[int], jobs: int
+) -> Iterator[_MadeStore]:
+    """The stores in the order given, each handed over as soon as it and all before it are done."""
+    if jobs == 1:
+        for index in order:
+            yield _make_store(settings, run_id, index)
+        return
+    # "spawn" starts each worker as a new Python that has nothing of this one in memory.
+    with ProcessPoolExecutor(max_workers=jobs, mp_context=get_context("spawn")) as pool:
+        ahead: deque[Future[_MadeStore]] = deque()
+        try:
+            for index in order:
+                ahead.append(pool.submit(_make_store, settings, run_id, index))
+                # A slow store holds up the writing of those after it. Without this limit they
+                # would all be made meanwhile and wait in memory.
+                if len(ahead) == 2 * jobs:
+                    yield ahead.popleft().result()
+            while ahead:
+                yield ahead.popleft().result()
+        finally:
+            for store in ahead:  # only when something went wrong: do not make the rest
+                store.cancel()
+
+
+def make_in_a_fresh_process(settings: Settings, run_id: str, root: Path, jobs: int = 1) -> Path:
     """The same as make_dataset, in a new Python that remembers nothing of this one.
 
     Python orders the text in a set differently each time it starts. Code that depends on such
     an order repeats perfectly within one process and gives another dataset tomorrow.
     """
     with ProcessPoolExecutor(max_workers=1, mp_context=get_context("spawn")) as pool:
-        return pool.submit(make_dataset, settings, run_id, root).result()
+        return pool.submit(make_dataset, settings, run_id, root, jobs).result()
 
 
-def _repeat(settings: Settings, run_dir: Path, fingerprint: str) -> list[str]:
+def _repeat(settings: Settings, run_dir: Path, fingerprint: str, jobs: int = 1) -> list[str]:
     """Make the run again in a temporary folder. Returns the tables that came out different."""
     with TemporaryDirectory(prefix="jambo-repeat-") as folder:
-        again = make_in_a_fresh_process(settings, run_dir.name, Path(folder))
+        again = make_in_a_fresh_process(settings, run_dir.name, Path(folder), jobs)
         if run_fingerprint(again) == fingerprint:
             return []
         return tables_that_differ(run_dir, again) or ["none by itself, only the fingerprint"]
@@ -207,12 +291,20 @@ def _same_rows(one: Path, other: Path) -> bool:
 
 def peak_memory_bytes() -> int:
     """The most memory this process has held so far. A Mac counts bytes, Linux kilobytes."""
-    reported = _peak_memory_as_reported()
-    return reported if sys.platform == "darwin" else reported * 1024
+    return _in_bytes(_peak_memory_as_reported())
+
+
+def peak_memory_bytes_of_a_child() -> int:
+    """The most memory any one process started by this one has held, among those that ended."""
+    return _in_bytes(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)
 
 
 def _peak_memory_as_reported() -> int:
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+
+
+def _in_bytes(reported: int) -> int:
+    return reported if sys.platform == "darwin" else reported * 1024
 
 
 def build_report(
@@ -272,6 +364,7 @@ def report_markdown(report: dict[str, object], measures: RunMeasures) -> str:
         "| Number | Value | What it means |",
         "|---|---:|---|",
         f"| Time | {report['seconds']:.1f} seconds | Making the stores and writing the files |",
+        *_worker_rows(report),
         f"| Peak memory, making it | {_megabytes(report['peak_memory_bytes_while_generating'])} "
         "| The most memory held at any moment, Python itself included |",
         f"| Peak memory, all of it | {_megabytes(report['peak_memory_bytes'])} "
@@ -290,6 +383,20 @@ def report_markdown(report: dict[str, object], measures: RunMeasures) -> str:
         measures.to_markdown(),
     ]
     return "\n".join(lines)
+
+
+def _worker_rows(report: dict[str, object]) -> list[str]:
+    """Two more rows for a run whose stores were made several at a time."""
+    if report["jobs"] == 1:
+        return []
+    return [
+        f"| Stores made | {report['jobs']} at a time | Each in a process of its own. The two "
+        "memory rows below count this process only, which wrote the files |",
+        "| Peak memory, one worker "
+        f"| {_megabytes(report['peak_memory_bytes_of_the_largest_worker'])} "
+        "| The most that one of those processes held. Together they held at most that many "
+        "times this |",
+    ]
 
 
 def summary(run_dir: Path, report: dict[str, object]) -> str:

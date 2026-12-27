@@ -25,7 +25,7 @@ from jambo_ml.simulate.generate import (
     tables_that_differ,
 )
 from jambo_ml.simulate.measure import measure_run
-from jambo_ml.simulate.storage.parquet import read_manifest, run_fingerprint
+from jambo_ml.simulate.storage.parquet import RunWriter, read_manifest, run_fingerprint
 
 MONDAY = date(2026, 1, 5)
 WEEK = ["--seed", "42", "--stores", "2", "--days", "7", "--first-day", "2026-01-05"]
@@ -132,8 +132,8 @@ def test_the_same_settings_give_the_same_fingerprint_and_another_seed_does_not(
 def test_a_repeat_that_differs_fails_and_names_the_tables(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def another_seed(settings: Settings, run_id: str, root: Path) -> Path:
-        return make_dataset(replace(settings, seed=43), run_id, root)
+    def another_seed(settings: Settings, run_id: str, root: Path, jobs: int) -> Path:
+        return make_dataset(replace(settings, seed=43), run_id, root, jobs)
 
     monkeypatch.setattr(generate, "make_in_a_fresh_process", another_seed)
     exit_code, printed = run_command([*SMALL_ARGUMENTS, "--check-repeat"], tmp_path)
@@ -145,6 +145,78 @@ def test_a_repeat_that_differs_fails_and_names_the_tables(
     report = json.loads((run_dir / "run_report.json").read_text(encoding="utf-8"))
     assert report["repeat"]["same"] is False
     assert "NOT the same" in (run_dir / "run_report.md").read_text(encoding="utf-8")
+
+
+# --- Many stores ---
+
+
+def test_each_store_is_written_before_the_next_one_is_made(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A thousand stores never fit in memory together, so none may wait for the others.
+    happened = []
+    make_store, write = generate.world_store, RunWriter.write_tables
+
+    def made(*arguments: object) -> object:
+        happened.append("made")
+        return make_store(*arguments)
+
+    def written(writer: RunWriter, tables: object) -> None:
+        happened.append("written")
+        write(writer, tables)
+
+    monkeypatch.setattr(generate, "world_store", made)
+    monkeypatch.setattr(RunWriter, "write_tables", written)
+    make_dataset(replace(SMALL, stores=3), "run", tmp_path)
+    assert happened == ["made", "written"] * 3
+
+
+def test_several_workers_write_the_same_files_as_one(tmp_path: Path) -> None:
+    # Eleven stores, because store-10 is written between store-1 and store-2.
+    eleven = replace(SMALL, stores=11, days=1)
+    alone = make_dataset(eleven, "run", tmp_path / "alone")
+    together = make_dataset(eleven, "run", tmp_path / "together", jobs=3)
+    assert tables_that_differ(alone, together) == []
+    assert run_fingerprint(alone) == run_fingerprint(together)
+    assert read_manifest(alone)["scenario"] == read_manifest(together)["scenario"]
+    assert read_manifest(alone)["tables"] == read_manifest(together)["tables"]
+
+
+def test_stores_are_written_in_the_order_of_their_ids(tmp_path: Path) -> None:
+    run_dir = make_dataset(replace(SMALL, stores=11, days=1), "run", tmp_path)
+    ids = sorted(f"store-{index}" for index in range(11))
+    assert ids[2] == "store-10"
+    assert [store["store_id"] for store in read_manifest(run_dir)["scenario"]["stores"]] == ids
+    catalog = pl.read_parquet(run_dir / "observed/synthetic_observed_catalog.parquet")
+    assert catalog["store_id"].unique(maintain_order=True).to_list() == ids
+
+
+def test_the_command_takes_a_number_of_workers_and_reports_it(tmp_path: Path) -> None:
+    assert parse(SMALL_ARGUMENTS).jobs == 1
+    assert run_command([*SMALL_ARGUMENTS, "--stores", "2", "--jobs", "2"], tmp_path)[0] == 0
+    (run_dir,) = tmp_path.iterdir()
+    report = json.loads((run_dir / "run_report.json").read_text(encoding="utf-8"))
+    assert report["jobs"] == 2
+    # A worker is a whole Python of its own, so it holds more than 20 MB.
+    assert report["peak_memory_bytes_of_the_largest_worker"] > 20e6
+    assert "2 at a time" in (run_dir / "run_report.md").read_text(encoding="utf-8")
+    # The number of workers is not a setting: it changes how fast the rows come, not the rows.
+    assert "jobs" not in report["settings"]
+    assert "jobs" not in run_dir.name
+
+
+def test_one_worker_reports_no_other_process(tmp_path: Path) -> None:
+    assert run_command(SMALL_ARGUMENTS, tmp_path)[0] == 0
+    (run_dir,) = tmp_path.iterdir()
+    report = json.loads((run_dir / "run_report.json").read_text(encoding="utf-8"))
+    assert report["jobs"] == 1
+    assert report["peak_memory_bytes_of_the_largest_worker"] is None
+
+
+def test_no_workers_is_refused(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        parse([*SMALL_ARGUMENTS, "--jobs", "0"])
+    assert "not a whole number above zero" in capsys.readouterr().err
 
 
 def test_only_the_tables_that_differ_are_named(tmp_path: Path) -> None:

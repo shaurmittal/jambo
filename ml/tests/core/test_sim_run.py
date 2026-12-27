@@ -8,7 +8,14 @@ import pytest
 from sim_fixture import DAY_ONE, DAY_TWO, SIZE_8, SIZE_9, FixtureStore, at, two_size_store
 
 from jambo_ml.simulate.core.interfaces import Adjustment, Request, StoreScenario
-from jambo_ml.simulate.core.run import RunResult, run_batch, run_manifest, run_stores
+from jambo_ml.simulate.core.run import (
+    RunResult,
+    manifest_of_stores,
+    run_batch,
+    run_manifest,
+    run_stores,
+    store_settings,
+)
 
 
 def run(*scenarios: StoreScenario) -> RunResult:
@@ -247,3 +254,22 @@ def test_the_manifest_can_be_made_without_running_anything() -> None:
     scenarios = [two_size_store()]
     manifest = run_manifest(run_id="run-1", seed=7, scenarios=scenarios, code_revision="abc1234")
     assert manifest == run(*scenarios).manifest
+
+
+def test_a_manifest_made_store_by_store_is_the_same_manifest() -> None:
+    # A large run keeps what the manifest says about each store, and lets the store itself go.
+    scenarios = [two_size_store(store=FixtureStore(store_id="store-1")), two_size_store()]
+    kept = [store_settings(scenario) for scenario in reversed(scenarios)]
+    assert [store["store_id"] for store in kept] == ["store-0", "store-1"]
+    one_by_one = manifest_of_stores(run_id="run-1", seed=7, stores=kept, code_revision="abc1234")
+    assert one_by_one == run_manifest(
+        run_id="run-1", seed=7, scenarios=scenarios, code_revision="abc1234"
+    )
+
+
+def test_a_manifest_made_store_by_store_refuses_a_store_twice_or_out_of_order() -> None:
+    first = store_settings(two_size_store())
+    second = store_settings(two_size_store(store=FixtureStore(store_id="store-1")))
+    for stores in ([first, first], [second, first]):
+        with pytest.raises(ValueError, match="in id order, each of them once"):
+            manifest_of_stores(run_id="run-1", seed=7, stores=stores, code_revision="abc1234")

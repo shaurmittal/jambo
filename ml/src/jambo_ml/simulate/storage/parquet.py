@@ -76,6 +76,23 @@ def _kinds(row_type: type) -> dict[str, tuple[object, bool]]:
     return kinds
 
 
+# One batch as it goes into the files: the rows of each table that has any, by layer and table.
+type BatchTables = dict[tuple[str, str], pa.Table]
+
+
+def batch_tables(observed: ObservedLog, hidden: HiddenLog) -> BatchTables:
+    """One batch, usually one store, as the columns its files hold. Every value is checked here.
+
+    The tables are small to hand from one process to another, which the rows are not.
+    """
+    batch = {}
+    for layer, log in (("observed", observed), ("hidden", hidden)):
+        for table, row_type in _tables(_LAYERS[layer]).items():
+            if rows := getattr(log, table):
+                batch[layer, table] = _to_arrow(row_type, rows)
+    return batch
+
+
 class RunWriter:
     """Writes one run, a batch at a time, so only one batch has to fit in memory.
 
@@ -123,11 +140,10 @@ class RunWriter:
     def write_batch(self, observed: ObservedLog, hidden: HiddenLog) -> None:
         """Add one batch, usually one store, to the files of every table it has rows for."""
         # Every table is converted before any is written, so a refused row leaves nothing behind.
-        batch = {}
-        for layer, log in (("observed", observed), ("hidden", hidden)):
-            for table, row_type in _tables(_LAYERS[layer]).items():
-                if rows := getattr(log, table):
-                    batch[layer, table] = _to_arrow(row_type, rows)
+        self.write_tables(batch_tables(observed, hidden))
+
+    def write_tables(self, batch: BatchTables) -> None:
+        """Add one batch that batch_tables has already converted, perhaps in another process."""
         for key, rows in batch.items():
             # Parquet stores rows in groups that can be read one at a time. A batch is one group.
             self._writers[key].write_table(rows, row_group_size=rows.num_rows)

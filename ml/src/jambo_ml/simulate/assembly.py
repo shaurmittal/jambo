@@ -141,6 +141,11 @@ class WorldDemand:
         return DayDemand(visits=len(arrivals), requests=tuple(requests))
 
 
+def world_store_id(seed: int, index: int, options: WorldOptions = WorldOptions()) -> str:
+    """The id world_store gives this store, without making the rest of it."""
+    return business(seed, index, traffic_floor=options.traffic_floor).store_id
+
+
 def world_store(
     seed: int, index: int, first_day: date, days: int, options: WorldOptions = WorldOptions()
 ) -> StoreScenario:

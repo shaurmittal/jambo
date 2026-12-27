@@ -6,7 +6,7 @@ writes down what is needed to make the run again.
 """
 
 import platform
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, fields
 
 from jambo_ml.leaderboard import current_commit
@@ -76,12 +76,35 @@ def run_manifest(
 ) -> RunManifest:
     """What is needed to make the run again. It can be written before or after the run."""
     by_store = _by_store(scenarios)
+    return manifest_of_stores(
+        run_id=run_id,
+        seed=seed,
+        stores=[store_settings(by_store[store_id]) for store_id in sorted(by_store)],
+        code_revision=code_revision,
+    )
+
+
+def manifest_of_stores(
+    *,
+    run_id: str,
+    seed: int,
+    stores: Sequence[Mapping[str, object]],
+    code_revision: str | None = None,
+) -> RunManifest:
+    """The manifest of a run whose stores were made one at a time and are no longer in memory.
+
+    stores holds what store_settings gave for each of them. They must be in id order and no
+    store may be there twice, as in every other manifest.
+    """
+    ids = [store["store_id"] for store in stores]
+    if ids != sorted(set(ids)):
+        raise ValueError("The stores of a manifest are in id order, each of them once")
     return RunManifest(
         run_id=run_id,
         seed=seed,
         python_version=platform.python_version(),
         code_revision=current_commit() if code_revision is None else code_revision,
-        scenario={"stores": [_settings(by_store[store_id]) for store_id in sorted(by_store)]},
+        scenario={"stores": [dict(store) for store in stores]},
     )
 
 
@@ -95,7 +118,8 @@ def _by_store(scenarios: Sequence[StoreScenario]) -> dict[str, StoreScenario]:
     return by_store
 
 
-def _settings(scenario: StoreScenario) -> dict[str, object]:
+def store_settings(scenario: StoreScenario) -> dict[str, object]:
+    """What the manifest says about one store."""
     store = scenario.store
     # A generated store has hundreds of variants. Its source is enough to make them again, so
     # only the counts are written next to it.
