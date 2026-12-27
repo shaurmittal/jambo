@@ -18,22 +18,38 @@ The other two sessions build the simulator. You find out whether what it makes i
 
 ## Setup
 
-Codex works on the same laptop, in its own folder. You get a folder of your own, so that neither session ever changes the files under the other.
+Codex works in its own copy of the repository (a cloud session started from the browser, or a folder on Ishnoor's laptop). You work in a copy of your own, so that neither session ever changes the files under the other.
+
+**If you are a cloud session** (started from the browser, with the repository cloned for you): you already have a copy to yourself. Make your branch from the side branch and set up:
 
 ```bash
 git fetch origin
-git worktree add ../jambo-ishnoor-checks -b ishnoor/checks origin/shaurya/wire-world
-cd ../jambo-ishnoor-checks/ml
+git checkout -b ishnoor/checks origin/shaurya/wire-world
+cd ml
 uv sync
 uv run pytest -q
 uv run ruff check
 uv run ruff format --check
 ```
 
-- **Before the first command, look at what is there.** Run `git status` and `git worktree list` in the existing clone. Do not switch its branch, and never reset, stash, clean or force-push anything. Uncommitted work in that folder is Codex's.
+- **The branch name.** Use `ishnoor/checks` if you can push it. If your environment only lets you push a branch it named itself (for example one that starts with `claude/`), keep that branch, bring `origin/shaurya/wire-world` into it with `git merge origin/shaurya/wire-world`, and say the branch's name in your first handoff. Never push to any other branch.
+- **What a cloud machine may not have.** Say in your handoff how many processor cores, how much memory and how much disk you have. If the thousand-store run does not fit, make 100 stores and say so. If you cannot download a real dataset because the network is closed, report it and go on to the next task: Shaurya's session can run that part.
+- **Nothing you generate survives the session.** That is fine: make it again from the seed.
+
+**If you are on Ishnoor's laptop** and a clone already exists there: look first (`git status`, `git worktree list`), do not switch its branch, never reset, stash, clean or force-push anything, and make a folder of your own next to it:
+
+```bash
+git fetch origin
+git worktree add ../jambo-ishnoor-checks -b ishnoor/checks origin/shaurya/wire-world
+cd ../jambo-ishnoor-checks/ml
+uv sync
+```
+
+**In both cases:**
+
 - **Why `shaurya/wire-world` and not `shaurya/simulation`:** everything since 13:22 on Dec 27 is on that side branch (Ishnoor's five options, traffic rules, the buying rules, the dollars table) until two small fixes on Codex's side land. It will be merged into `shaurya/simulation` as it is, so a branch made from it stays valid.
 - **What the checks print today.** `pytest` reports one failure, `tests/world/test_policy_replay.py::test_replay_modes_are_independent_of_worker_order`. `ruff format --check` reports two files, `docs/world/SUPPLIERS.md` and `docs/world/MECHANISMS.md`. Both are known and are Codex's to fix (handoff entry 13:22). Anything else that fails is news: report it.
-- **Work only inside `../jambo-ishnoor-checks`.** Run every `uv` command from its `ml/` folder.
+- **Run every `uv` command from the `ml/` folder of your own copy.** If `uv` is missing, install it.
 
 ## The data: you make it, nobody sends it
 
@@ -49,7 +65,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
 | Seed 42, 1,000 stores, 365 days (`--stores 1000 --jobs 8`) | `110666459d79a9d8cd382f871841451858f7ef0e99cd59978cb092cbc6552ff4` | 2.3 GB, 30 minutes for the whole command, 3.6 GB of memory at the peak |
 
 - Each run folder has `manifest.json`, `run_report.md`, an `observed/` folder (what a store's systems would hold) and a `hidden/` folder (the truth, which a store never sees). `ml/docs/data-card-synthetic-v1.md` explains every table and setting.
-- Codex is using the same laptop. Make the thousand-store run when the laptop is otherwise quiet, or with fewer `--jobs`. The fingerprint does not depend on the number of jobs.
+- Use as many `--jobs` as your machine has cores to spare. The fingerprint does not depend on the number of jobs.
 - Check the free disk space before a large run.
 
 ## Tasks, in this order
@@ -91,5 +107,5 @@ From the thousand-store run: how much stores differ in size, range, sell-through
 - **Your handoff:** `ml/docs/realism/HANDOFF.md`, newest entry first, with the time. End each session with branch, commit, pushed or local, files changed, tests run and any failure, and what you need from whom.
 - **Push `ishnoor/checks` often.** Shaurya's session watches GitHub for it and merges your branch into `shaurya/simulation`. You never merge into or push to another branch.
 - **Read after every `git fetch origin`:** `ml/docs/handoff-for-ishnoor.md` and `ml/docs/overnight-log.md` on `origin/shaurya/simulation`, and `ml/docs/world/` on `origin/ishnoor/simulation`.
-- **A pointer for each handoff** goes as a comment on issue #1 of the repository.
+- **A pointer for each handoff** goes as a comment on issue #1 of the repository, if you are able to comment there. If not, the handoff file is enough.
 - **Ishnoor is not a programmer.** Explain what you found in plain words, say what you checked and how, and never ask him to choose between technical options: choose the simpler one, record it in your handoff, and go on.

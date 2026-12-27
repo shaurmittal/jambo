@@ -6,6 +6,7 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 
 ## Read this first (written at 07:15, kept current)
 
+- **16:12, Dec 27: three buying rules compared in dollars in one replayed world. Two more items of ML-4's list work.** The replay is exact for buying and stock decisions: the same 1,653,167 requests under all three rules. Ishnoor's owner and a plain "keep six weeks of stock" come out about level (the owner 0.3% ahead in Canadian dollars, the simple rule 1.5% ahead in US dollars, and it earns more in 80 of 128 stores). Both earn about a fifth more than "reorder what sold last month". **A first version of the table said the owner was clearly ahead. It was wrong:** our simple rules never reordered an item that had been empty for four weeks. The independent recheck found it before anything was published. Price decisions do not replay exactly yet, because of how Ishnoor's `choice.py` draws the item. Also: a third session, Ishnoor's Claude Code, is joining on `ishnoor/checks` (`ml/docs/checks-session-brief.md`).
 - **15:13, Dec 27: a thousand stores again, with the five options on. They hold at that size.** Same fingerprint twice (`11066645`), in 30 minutes for the whole command. First choices missed over the year: 15.2% where 20.0%. No store misses more than half (33 did) and 8 miss more than 30% (247 did). No store is short of money on nine evenings in ten (288 were). 961 of the 1,000 stores miss less than before; 39 miss more, none by more than five points. A third fewer rows (156 million), because stores carry fewer variants. Table under "A thousand stores with the five options on". Shaurya also approved the policy comparison at about 15:08 (three buying rules replayed against the same shoppers, and a table in dollars); two Opus subagents are building its two halves.
 - **14:42, Dec 27: Ishnoor's first per-store rules (traffic) are wired behind a switch, off by default, and measured.** This is the start of ML-4's "each business has its own rules": a store draws whether its year has a wave and of which kind, whether weekends differ, whether hours peak, and how its daily counts scatter (three laws, one with days on which nobody comes). With the switch off, seed 42's 32-store year keeps its fingerprint. With it on, on four seeds: total visits within 0.7%, the daily variance higher in 21 to 28 of 32 stores, store-days with no visitors up from about 100 a run to 440 to 690, and first choices missed changed by -0.1 to +1.4 points. Each of the four controls moves the measure it should. It stays off until Ishnoor says whether a wide run should have it on now or after his other mechanisms (handoff 14:42, which has the tables). An independent recheck of my first draft found one cell rounded wrong, one sentence that claimed too much, and three rows that compared middle stores, which our own rule forbids. All were replaced before anything was sent. On the branch `shaurya/wire-world` (`4bce507`), built by an Opus subagent: 1,409 tests pass and 1 fails, the same test of Ishnoor's as before.
 - **14:26, Dec 27: Ishnoor's five options measured on four seeds. They do what was hoped.** Over a year the share of first choices missed goes from 21.0 / 21.5 / 18.4 / 14.3% to 16.3 / 17.8 / 13.0 / 11.1% (seeds 42, 7, 11, 23). The worst store goes from 65 / 42 / 65 / 53% to 29 / 32 / 19 / 44%, and the stores short of money on nine evenings in ten from 30 of 128 to none. 120 of the 128 stores miss less and 8 miss more, the largest by 4.6 points. In a second year it is 9.5 / 11.8 / 6.6 / 8.3%, where it was 11.3 / 13.6 / 9.2 / 9.4%. The cost is the one known from the trials: a third to a half fewer variants. These runs are from the branch `shaurya/wire-world`, which is not merged yet (the bullet of 13:22). Tables under "The five options, measured" below. An independent agent recomputed all 136 cells and found none wrong. It did find that my reason for a small fall in requests was wrong (I had guessed the smaller range; it is less discounting), and that was corrected before anything was sent.
@@ -21,8 +22,8 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
   | Thousands of businesses, each with its own rules drawn from wide ranges | Ishnoor | Partly: settings vary by store, the rules do not |
   | The mechanisms themselves drawn at random (which effects exist, and their form) | Ishnoor | Not started. Our 14 switches are for a whole run, not per store |
   | The supplier and money side in full (tiers, cartons and fixed size packs, invoices that do not match, credit notes, payment terms) | Ishnoor, with our runtime | Partly: lead times, late and cancelled deliveries, bills and a cash limit exist |
-  | Replay under two policies, exact for buying, stock and price decisions | Ours, with his policies | Partly: the same shoppers can be replayed against another opening stock |
-  | One table comparing at least three policies in dollars | Ours | Not started |
+  | Replay under two policies, exact for buying, stock and price decisions | Ours, with his policies | **Done for buying and stock decisions (16:12)**, on four seeds and three rules. Price decisions wait for a change in his `choice.py`: which item a visitor asks for moves when another item's price changes |
+  | One table comparing at least three policies in dollars | Ours | **Done as a tool and on four seeds (16:12)**, rechecked. To be made again on the frozen generator, and with Jambo's own advice as the fourth rule once there is a model |
   | Real test sets' share of zeros, spread and seasonality inside the generated ranges, or each gap listed | Ours, after the founders name the dataset that stays closed | Not started |
   | A complete data card | Ours | Exists, to be redone at the freeze |
 
@@ -523,6 +524,78 @@ The trial:
 
 - Twelve 90-day runs each have one effect off, and eleven of them differ from the normal run. **The twelfth, `--no-traffic-floor`, is the same as the normal run** for these two stores, because stores 0 and 1 already have more shoppers than the floor asks for. The switch shows in the 32-store year: without the floor it has 448,389 requests and 349,627 units sold (454,306 and 354,157 with it), and the five sparse stores are back.
 - So a two-store run cannot show every switch. To see the traffic floor, a run needs a store that falls under it, such as store 14 of seed 42.
+
+### Three buying rules in one replayed world (16:12, `252b750` on `shaurya/wire-world`)
+
+ML-4 asks for a replay that is exact, and for one table that compares at least three policies in dollars. Both exist now, on the side branch. Shaurya approved the plan at about 15:08.
+
+**The three rules.** They differ in one thing only: how much to reorder of an item that is already on offer. First buys of a launch, stock counts and markdowns are Ishnoor's owner under all three.
+
+| Rule | What it does |
+| --- | --- |
+| `owner` | Ishnoor's owner, unchanged: enough for the delivery time and the days to the next review, with safety units, reviewed every 1 to 14 days |
+| `last_month` | On every 28th evening, order what sold in the last 28 days, whatever is on the shelf or on its way |
+| `weeks_of_stock` | Every evening, order what is missing up to six weeks of the last 28 days' sales. The six weeks are our assumption |
+
+All three buy whole packs, respect the supplier's minimum, spend from the same free money, and keep at least one unit of every item on offer.
+
+**Two faults of ours, found and fixed before this was published.**
+
+- **A simple rule could spend a little past the owner's limit:** on 6 of 1,260 evenings (stores 0 to 13 of seed 42). After `1b94253` it is 0 of 2,520, and a test asks for it to the cent.
+- **A simple rule never reordered an item that had no sale in 28 days,** even when the only reason was an empty shelf. Ishnoor's owner keeps one unit of such an item. The first comparison (`846c331`; its runs are deleted and can be made again from that commit) therefore said that the owner was clearly ahead of `weeks_of_stock`: 6.0% and 3.5% more margin after holding cost, and more in 104 of 128 stores. The independent recheck confirmed every number of that table and then found the cause: on the last 28 days of the year, 2,041 items were empty at every close under `weeks_of_stock` and 2,613 under `last_month`, against 48 under the owner, and about half of the simple rules' missed first choices were for those items. After `2bc95d5` both rules fill an empty shelf again: 22 and 325 items. **The table below is the second one. The first is withdrawn.**
+
+**The runs.** Seeds 42, 7, 11 and 23, 32 stores each, 365 days from 2026-01-05, once under each rule: 12 runs with markdowns and campaigns off and 12 with them on, in `rev-2bc95d5-rules/` (1.8 GB). The owner's eight runs are the same files as in the first comparison, to the fingerprint.
+
+**Is the replay exact?**
+
+- **Buying and stock decisions: yes.** With markdowns and campaigns off, all 128 stores have the same visits and the same requests on every one of 46,720 store-days under the three rules: 827,827 requests in the Canadian stores and 825,340 in the US ones, three times. Tests also hold the request ids, times, first choices and alternatives equal, and check that a supplier treats the same order the same way whichever rule placed it.
+- **Price decisions: partly.** With offers on, visits stay identical, and the number of requests differs on 1,097, 1,457, 1,092 and 1,308 of 11,680 store-days (seeds 42, 7, 11, 23), because different stock leads to different markdowns. That is wanted. What is not yet right is in Ishnoor's `choice.py`: whether a visitor buys reuses one hidden draw, so a lower price only adds buyers (tested). But which item they ask for is one draw along all items laid end to end by weight, so one markdown can move a visitor between two items whose prices did not change. He has been told (handoff 16:12).
+
+**The table, markdowns and campaigns off, four seeds added up.** Canadian and US dollars are never added together. Holding cost is 20% a year of the stock at cost, an assumption Shaurya approved, and no store in a run pays it.
+
+| Canadian stores (72), CAD | `owner` | `last_month` | `weeks_of_stock` |
+| --- | ---: | ---: | ---: |
+| First choices missed | 14.4% | 34.5% | 14.2% |
+| Sales lost to empty shelves, at list price | 10,203,509 | 25,238,978 | 9,835,658 |
+| Gross margin | 50,408,016 | 43,477,894 | 50,361,536 |
+| Cash tied up in stock, on average | 7,965,882 | 13,171,904 | 8,556,341 |
+| Holding cost | 1,593,176 | 2,634,381 | 1,711,268 |
+| Gross margin after holding cost | 48,814,840 | 40,843,514 | 48,650,267 |
+| Cost of the stock delivered | 38,703,904 | 46,809,711 | 39,668,163 |
+| Dead stock at the end | 1,228,235 | 2,376,895 | 1,161,708 |
+| Stock left at the end | 7,690,833 | 21,151,714 | 8,617,767 |
+
+| US stores (56), USD | `owner` | `last_month` | `weeks_of_stock` |
+| --- | ---: | ---: | ---: |
+| First choices missed | 15.6% | 33.8% | 14.9% |
+| Sales lost to empty shelves, at list price | 10,983,901 | 25,874,413 | 10,089,465 |
+| Gross margin | 47,160,629 | 40,409,363 | 47,756,974 |
+| Cash tied up in stock, on average | 8,913,297 | 13,637,687 | 8,505,106 |
+| Holding cost | 1,782,659 | 2,727,537 | 1,701,021 |
+| Gross margin after holding cost | 45,377,969 | 37,681,825 | 46,055,953 |
+| Cost of the stock delivered | 37,383,226 | 46,494,618 | 37,929,435 |
+| Dead stock at the end | 1,257,344 | 2,286,694 | 1,155,631 |
+| Stock left at the end | 8,280,740 | 22,214,534 | 8,101,646 |
+
+What it says:
+
+- **Ishnoor's owner and a plain "six weeks of stock" are about level, and neither lead is firm.** After holding cost the owner is 0.3% ahead in Canadian dollars and `weeks_of_stock` is 1.5% ahead in US dollars. Of the eight seed-and-currency groups the owner earns the most in five and `weeks_of_stock` in three. The Canadian lead rests on one store: without `store-18` of seed 7 the owner is 180,743 behind.
+- **Store by store** (128 stores, each against itself) `weeks_of_stock` earns more than the owner in 80 and less in 48. The owner does better where it is busy: it earns more in 33 of the 64 busier stores (the busier half of each currency, by requests) and in 15 of the 64 quieter ones.
+- **The owner does better when it looks often.** Each of Ishnoor's owners reviews an item every 1, 3, 7 or 14 days and skips some reviews. `weeks_of_stock` looks at every item every evening. In the 49 stores whose owner reviews every 1 or 3 days, the owner earns more in 25, and more in total (357,215 in Canadian dollars, 215,201 in US dollars). In the 79 that review every 7 or 14 days it earns more in 23 and less in total (192,643 and 893,184). This is a pattern across stores and not a controlled test, so the table mixes two questions: which formula is better, and who looks more often.
+- **`last_month` is far behind both, in all eight groups.** The owner earns about a fifth more (19.5% and 20.4%), and more in 124 of 128 stores. `last_month` holds 1.65 and 1.53 times the owner's stock on average over the year, 2.7 times on the last day, and the pile is still growing. It still misses more than twice as many first choices: it reorders what sold without looking at the shelf, so it piles up what sells steadily and is late for everything else.
+- **It is not an effect of the first weeks.** In a run's first 90 days the three miss 26.6%, 42.0% and 26.4% of first choices. After them: 11.2%, 31.6% and 10.6%.
+- **With markdowns and campaigns on it is the same picture:** the owner earns more than `last_month` in 126 of 128 stores, and `weeks_of_stock` earns more than the owner in 72.
+
+What it does not say:
+
+- **Nothing about real stores.** All three rules live in a generated world. The six weeks and the 20% are assumptions, and six weeks was not tuned.
+- **That the owner is a poor buyer.** It has habits a real owner has, and `weeks_of_stock` looks at every item every evening, which no owner does. A clean test would run `weeks_of_stock` on the owner's review days. It has not been made.
+- **Which of the two is ahead.** The sign of the Canadian difference changes with one store and with the day the year is cut. Only the gap to `last_month` holds at every cut.
+- **Gross margin is not profit.** Stock that was bought and did not sell is not taken off, and neither are units that were lost or stolen. Read it next to the stock left at the end. That flatters `last_month`, which is last all the same.
+- **Jambo's own advice is not in the table yet.** It joins as the fourth rule once there is a model. The table now says what it has to beat: a rule that looks at every item every evening and keeps six weeks of it.
+- **Lines put off for lack of money** are counted differently by the simple rules and by the world's owner, so those counts are not compared here.
+
+The tool is `python -m jambo_ml.simulate.decision_table --runs <run> <run> <run> --labels ... --out <new folder>`. It refuses runs that are not the same world. An independent agent recomputed both versions of the table from the files with its own code, more than 300 cells, and found none wrong. Its findings are what changed the rules and the wording above.
 
 ### A thousand stores with the five options on (15:13, `4bce507` on `shaurya/wire-world`)
 
