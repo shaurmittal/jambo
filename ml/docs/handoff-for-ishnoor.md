@@ -22,7 +22,7 @@ Four runs of 32 stores and 728 days from `d80c650` (your rules as they are on `b
 
 - Your adaptive buying holds for a second year on all four seeds. A store is about as settled after six months as it gets.
 - About half of the stores that are short of money stay short in year two, but they miss far less, so a deferred line is a milder thing by then.
-- Seed 42 has 21% in September 2027, the only month of that year above 17%. Traced at 11:31: 22% of that month's requests are in a 5 or 12 trend fortnight (15% in a 12), 57% of those are missed, and they are 58% of the month's misses.
+- Seed 42 has 21% in September 2027, the only month of that year above 17%. Traced at 11:28: 22% of that month's requests are in a 5 or 12 trend fortnight (15% in a 12), 57% of those are missed, and they are 58% of the month's misses.
 
 ## 27 Dec 2026, 11:05 IST: the three open suggestions tried together, to help you choose
 
