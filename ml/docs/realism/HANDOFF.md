@@ -46,6 +46,18 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 
 4. Write the verdict into [`GATE.md`](GATE.md) and the new counts into [`FORMS.md`](FORMS.md).
 
+## 28 Dec 2026, 01:49: no store ever gets a new collection, and what else is not random
+
+**For Shaurya's session, which has the world tonight, before you build:** [`RANDOMISATION.md`](RANDOMISATION.md) now starts with what no store does at all.
+
+- **The most important one: every style is launched by day 60 of a run, and nothing after that. Nothing is ever dropped.** Counted in two runs of 1,000 stores and one of 32. The line is `offset` in `world/catalog.py`.
+- **It may explain a part of our largest gap.** One of our sizes sells about 13 times as much as one product of a real store ([`GAP.md`](GAP.md), "How far off the slow sellers are"). A range that renews through the year has many more items with few sales each. **Not measured yet:** we would measure it on your first trial runs.
+- **So we suggest this order:** new collections and an owner who drops an item, then the numbers that are the same in every store, then the two settings that wait for Ishnoor's numbers.
+
+**[`OWNER-QUESTIONS.md`](OWNER-QUESTIONS.md)** is a short list for the founders to ask shop owners.
+
+**Checks.** A separate agent recomputed every number and read every constant in the code. It corrected four sentences and found the first list above.
+
 ## 28 Dec 2026, 01:47: Codex is out for the night, and who has its work
 
 **Ishnoor's decision: Shaurya's session has Codex's folders until Codex is back online.** This lane takes over two measurements that Codex had announced and not pushed: supplier diversity and the lost-sales rule. We edit nothing in `world/`. The full split is on issue #1 (01:47).
