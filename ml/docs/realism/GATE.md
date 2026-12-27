@@ -20,7 +20,7 @@ The thousand stores of each seed, with the per-store rules off.
 | 3b, new | The same in each of twenty bands of 50 stores of nearly one size | **failed:** 0 of 20 | **failed:** 0 of 20 | **failed:** 0 of 20 | **failed:** 0 of 20 |
 | 4 | Every optional form of a mechanism is in 5% to 95% of the stores | not judged, rules off | not judged | not judged | not judged |
 | 5, changed | No two stores with one catalog, or within 2% of each other on all seven traits | passed | passed | passed | passed |
-| 6, changed | No store short of money on 90% of its ordering evenings, or missing over half its first choices | **failed:** 1 store | passed | **failed:** 2 stores | passed |
+| 6, changed | No store misses over half its first choices, or over 30% while it is short of money on 90% of its ordering evenings | **failed:** store-838 (misses 33%, short on 298 of 329) | passed | passed | passed |
 
 The counts of rows 1 and 2 are the same that Codex worked out on its own for all four seeds (`ml/docs/world/RESULTS.md`). These runs would be refused as one set even if every row passed: they come from different versions of the code, with uncommitted changes. The changes were files of this lane.
 
@@ -38,13 +38,13 @@ The counts of rows 1 and 2 are the same that Codex worked out on its own for all
 
 **Row 6 now counts ordering evenings.** These are the evenings on which an owner ordered something or put an order off for lack of money. About a quarter of the owners look at an item only once in two weeks, so a small shop that never has money could stay under 90% of all evenings. Counted over all evenings, store-838 is short on 82%. It is just over the line (90.6%), and the next store is at 82% of its ordering evenings. Short does not mean penniless: it could not afford everything it wanted, but it did order something on 201 of the 329 evenings. A refill that costs more than all the money in the bank still leaves no record, so a store with next to nothing can look better than it is.
 
-- **A store can fail this row and still trade well.** In seed 11, store-780 put an order off on every evening of the year, and store-457 on 348 of 365. Both also fail when all evenings are counted. But they miss only 15% and 7% of first choices, where the average of seed 42 is 13%, and they ordered on 175 and 220 evenings. In both the same few expensive sizes are put off night after night (in store-780 two sizes of a shoe that costs the store $90, on all 365 evenings), and that is enough. **We suggest that a store counts as short of money only when it also misses many first choices, and leave the number to the builders.** The gate still uses the row as it was proposed.
+- **Money alone does not make a store broken** (decided by Shaurya's session at 18:45, on our suggestion). In seed 11, store-780 put an order off on every evening of the year and store-457 on 348 of 365, because the same few expensive sizes are put off night after night. But they miss only 15% and 7% of first choices. So being short of money now counts only for a store that also misses more than 30%. That number is an assumption, about twice what a typical store misses, and store-838 fails by a small margin.
 
 **Row 4 counts what was drawn, not what can be seen.** It asks the generator itself which forms a rule can take, so a form that no store drew is noticed. A rule may be drawn and still change little.
 
-## A question for the builders
+## The limit on the opening packs does not count in row 2
 
-**Should the limit on the opening packs count in row 2?** The row says "any setting moved by a floor or a ceiling". We count the range and the traffic floor. `opening_pack_limit` also cuts a supplier's pack in 656 stores of seed 42, and with it 949 of the 1,000 are moved. It exists so that a small shop never has to buy more of one size at a time than suits its stock and its cash, so we left it out. If it should count, record it in `limits` below and the gate counts it.
+`opening_pack_limit` cuts a supplier's pack in 656 stores of seed 42, and with it 949 of the 1,000 would be moved by some limit. Shaurya's session decided at 18:45 to leave it out: it is a rule of the trade, and it does not move anything that was drawn for the store. Codex may say otherwise.
 
 ## What we need in the manifest, under `resolved` of each store
 
@@ -60,7 +60,7 @@ For runs like today's the gate works out the first two by itself. It does so onl
 
 A separate agent recomputed the numbers of seeds 42 and 7 with its own code, and they match. It also tried to break the gate, twice.
 
-- **First reading:** about ten faults, among them that copied catalogs were never noticed, that one of two runs with the same folder name was dropped, and that our reason for the close pairs was wrong. The faults are corrected, and the opening pack limit became the question above.
+- **First reading:** about ten faults, among them that copied catalogs were never noticed, that one of two runs with the same folder name was dropped, and that our reason for the close pairs was wrong. The faults are corrected, and the opening pack limit was put to the builders.
 - **Second reading:** five more ways a bad run could pass, the worst being a wrong `weekly_requests` that made rows 3 and 3b pass. They are closed, each with a test. Nobody has read the code a third time.
 
-**Two limits that remain.** A store that wanted to order on only a few evenings can fail row 6 by bad luck (the fewest today is 101 evenings). And a rule that is either "none" or a number from a range would not count as a form in row 4. No rule is like that today.
+**Two limits that remain.** A store that wanted to order on only a few evenings can count as short of money by bad luck (the fewest today is 101 evenings). And a rule that is either "none" or a number from a range would not count as a form in row 4. No rule is like that today.

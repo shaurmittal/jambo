@@ -52,6 +52,7 @@ COPY: Final = 0.02
 CLOSE: Final = 0.10
 MOST_EVENINGS_SHORT: Final = 0.90
 MOST_MISSED: Final = 0.50
+MOST_MISSED_WHEN_SHORT: Final = 0.30
 
 LIMITS: Final = ("styles", "traffic_floor")
 RULE_SETS: Final[dict[str, Callable]] = {
@@ -71,7 +72,8 @@ KNOWN_OPTIONS: Final = frozenset(
         "store_traffic_rules traffic_yearly traffic_weekends traffic_hours traffic_counts "
         "buying markdowns campaigns split_packs stock_aware_buying adaptive_buying "
         "seen_wait_buying wait_floor buying_rule returns shrinkage receipt_errors late_entries "
-        "informed_opening price_replay store_product_rules store_operation_rules"
+        "informed_opening price_replay store_product_rules store_operation_rules cartons "
+        "supplier_bills"
     ).split()
 )
 
@@ -82,7 +84,7 @@ ROWS: Final[dict[str, str]] = {
     "3b": "The same in each of twenty bands of stores of nearly one size",
     "4": "Every optional form of a mechanism is in 5% to 95% of the stores",
     "5": "No two stores with one catalog, or within 2% of each other on every trait",
-    "6": "No store short of money on 90% of its ordering evenings, or missing over half",
+    "6": "No store misses over half, or over 30% while short of money on 90% of order evenings",
 }
 
 
@@ -286,14 +288,20 @@ def troubles(run_dir: Path) -> pl.DataFrame:
 
 
 def none_broken(stores: pl.DataFrame, expected: int) -> Verdict:
-    """Row 6. A store nobody asked anything of, or that never wanted to order, is broken too."""
+    """Row 6. A store nobody asked anything of is broken too.
+
+    One that never wanted to order counts as short of money, so what it misses decides.
+    """
     if stores.height != expected:
         return Verdict(None, f"{stores.height} of {expected} stores are in the tables")
     short, missed = stores["short"].fill_null(1), stores["missed"].fill_null(1)
-    poor, missing = (short >= MOST_EVENINGS_SHORT).sum(), (missed > MOST_MISSED).sum()
+    often_short = short >= MOST_EVENINGS_SHORT
+    poor = (often_short & (missed > MOST_MISSED_WHEN_SHORT)).sum()
+    missing = (missed > MOST_MISSED).sum()
     found = (
-        f"{poor} short of money, {missing} missing over half; the worst store is short on "
-        f"{short.max():.0%} of its ordering evenings, and one misses {missed.max():.0%}"
+        f"{poor} short of money and missing over 30%, {missing} missing over half; "
+        f"{often_short.sum()} short of money in all, and the most any store misses is "
+        f"{missed.max():.0%}"
     )
     return Verdict(poor == 0 and missing == 0, found)
 

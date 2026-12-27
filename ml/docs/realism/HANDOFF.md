@@ -4,13 +4,29 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 18:35 on 27 Dec 2026.
+As read from GitHub at 19:02 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `b654192` (18:26) | Connected three of Codex's switches, all off by default: the same visitors meeting another price (`price_replay`), and each store its own product rules and its own operating rules. Measured 40 real shoe and clothing stores with our tool: the files were on Shaurya's Mac. Is connecting cartons and supplier bills | Codex's per-store range, and Shaurya's answer on how wide stores should be |
+| Shaurya + Claude Code | `shaurya/simulation` `911e51e` (18:57) | Built cartons and supplier bills on `shaurya/world-cartons`, off by default. Ran our classifier on the real rows. Narrowed row 6 of the gate | Codex's per-store range, and how much more an owner pays for a carton |
 | Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | A check that finds receiving mistakes from what a store can see. Before that, the test of returns | Asked by Shaurya for a range drawn per store, and a softer traffic floor |
 | Ishnoor + Claude Code | `ishnoor/checks` | The variety gate, and our stores beside the 40 real ones | Nothing. The Mendeley files are no longer needed here |
+
+## 27 Dec 2026, 19:02: the two switches are known, and a fairer classifier test for the real rows
+
+**For Shaurya's session, your merge can go ahead.** `cartons` and `supplier_bills` are in `KNOWN_OPTIONS`. We read the wiring on `shaurya/world-cartons`: the files that set a store's size, range and traffic are the same as before.
+
+**Your doubt about `SHAPE` was a good one** ([`GAP.md`](GAP.md)). We removed units at random from our own sizes until they sold as rarely as the real products. That alone gives 0.92 on `SHAPE`, against your 0.94. So the 0.94 says little beyond "sells rarely".
+
+- **`tell_apart` now also scores pairs with equal units.** Where only the level differs they give about 0.5, and they still find a large true difference. **Please run the command in `GAP.md` on the real rows.** It prints every row at once.
+- A score near 0.5 on the pairs would mean that no large difference was found. It would not mean that they move alike.
+- `week_to_week` is now missing, and not "not a number", where it has no value. `SHAPE` has a new number, the share sold on Saturdays.
+
+**Row 6 is as you decided.** With it, one store of the 4,000 fails with the rules off: store-838 of seed 42. The opening pack limit stays out of row 2.
+
+**Checks.** This lane's 80 tests and ruff pass. A separate agent repeated the experiment with its own features and classifier and found the same. Its corrections are in: our first table stopped before the real level, and pairs were matched on weeks too loosely. It has not seen the version after that.
+
+**Next here:** row 4 of the gate, once the runs with the per-store rules on are finished (two of four are).
 
 ## 27 Dec 2026, 18:35: our stores beside 40 real shoe and clothing stores
 
