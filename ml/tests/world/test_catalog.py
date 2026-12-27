@@ -78,3 +78,43 @@ def test_default_assortment_spans_weeks_of_expected_requests() -> None:
             cover.append(units / weekly)
     assert 6 < median(cover) < 10
     assert sum(3 < weeks < 15 for weeks in cover) >= 120
+
+
+def test_traffic_range_scales_depth_but_keeps_product_attributes() -> None:
+    from dataclasses import replace
+
+    from jambo_ml.simulate.world.shopper import preferences
+
+    start = date(2026, 1, 5)
+    base = business(42, 0)
+    conversion = preferences(42, base).conversion
+    for weekly, styles in [(40, 6), (100, 12), (200, 24), (350, 24)]:
+        store = replace(base, weekly_visits=round(weekly / conversion))
+        fixed = catalog(42, store, start, styles)
+        rows = catalog(42, store, start, None)
+        assert len({v.style_id for v in rows}) == styles
+        for new, old in zip(rows, fixed, strict=True):
+            assert replace(new, opening_units=old.opening_units) == old
+            assert new.opening_units >= old.opening_units
+            if new.launch > start:
+                assert new.opening_units == 0
+        if styles == 24:
+            assert rows == catalog(42, store, start)
+        else:
+            assert sum(v.opening_units for v in rows) > sum(v.opening_units for v in fixed)
+
+
+def test_narrow_ranges_retain_weeks_of_stock_in_quieter_stores() -> None:
+    from statistics import median
+
+    from jambo_ml.simulate.world.shopper import preferences
+
+    cover = []
+    for seed in (7, 42):
+        for index in range(64):
+            store = business(seed, index)
+            weekly = store.weekly_visits * preferences(seed, store).conversion
+            if weekly < 100:
+                rows = catalog(seed, store, date(2026, 1, 5), styles=None)
+                cover.append(sum(v.opening_units for v in rows) / weekly)
+    assert 6 < median(cover) < 10

@@ -40,22 +40,29 @@ def _buying_weights(seed: int, store: Store) -> tuple[float, ...]:
     )
 
 
-def _opening_depth(seed: int, store: Store) -> float:
-    """Expected units per style-colour for the default 24-style range."""
+def _weekly_requests(seed: int, store: Store) -> float:
     # Import here because shopper uses Variant in its public signature.
     from .shopper import preferences
 
+    return store.weekly_visits * preferences(seed, store).conversion
+
+
+def _opening_depth(seed: int, store: Store, weekly: float, styles: int) -> float:
+    """Expected units per style-colour at the chosen reference breadth."""
     weeks = Random(f"opening-cover-v2/{seed}/{store.store_id}").uniform(6, 10)
-    weekly = store.weekly_visits * preferences(seed, store).conversion
-    # Style zero always launches, the other 23 launch by opening with probability 2/3.
+    # Style zero always launches, each remaining colour launches by opening with probability 2/3.
     # Two colours on average. Approximate the anchor's protection using mean size share.
-    colors = 2 * (1 + 23 * 2 / 3)
+    colors = 2 * (1 + (styles - 1) * 2 / 3)
     ranged = 1 - (0.15 + 0.4) / 3 * (1 - 1 / len(store.size_weights))
     return weekly * weeks / (colors * ranged * 0.88)
 
 
-def catalog(seed: int, store: Store, start: date, styles: int = 24) -> tuple[Variant, ...]:
-    """Emit only ranged variants. Launch is first eligible sale date, not a receipt."""
+def catalog(seed: int, store: Store, start: date, styles: int | None = 24) -> tuple[Variant, ...]:
+    """Use None to size the range to traffic. Fixed counts keep the original stock prefix."""
+    weekly = _weekly_requests(seed, store)
+    adaptive = styles is None
+    if styles is None:
+        styles = max(6, min(24, round(24 * weekly / 200)))
     if styles < 1:
         raise ValueError("styles must be positive")
     labels = (
@@ -66,7 +73,7 @@ def catalog(seed: int, store: Store, start: date, styles: int = 24) -> tuple[Var
     if len(labels) != len(store.size_weights):
         raise ValueError("size count mismatch")
     mix = _buying_weights(seed, store)
-    typical = _opening_depth(seed, store)
+    typical = _opening_depth(seed, store, weekly, styles if adaptive else 24)
     result = []
     for i in range(styles):
         key = f"catalog-v1/{seed}/{store.store_id}/{i}"
