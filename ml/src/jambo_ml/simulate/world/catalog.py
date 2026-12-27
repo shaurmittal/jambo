@@ -7,6 +7,7 @@ from math import sqrt
 from random import Random
 
 from .business import Store
+from .collections import collection_rule, collections_in_run
 
 # A range drawn for the store. All four are assumptions and come from no real store.
 RANGE_BASE = 1.2  # times the root of the weekly requests: 12 styles at 100, as the usual rule gives
@@ -27,6 +28,8 @@ class Variant:
     cost_cents: int
     price_cents: int
     opening_units: int
+    # The day the store hears of the item. None: it has known since before the run.
+    announced: date | None = None
 
     @property
     def variant_id(self) -> str:
@@ -127,6 +130,60 @@ def _informed_opening(seed: int, rows: list[Variant]) -> tuple[Variant, ...]:
     return tuple(result)
 
 
+def _style_rows(
+    key: str,
+    store: Store,
+    start: date,
+    number: int,
+    labels: tuple[str, ...],
+    typical: float,
+    mix: tuple[float, ...],
+    arrives: date | None = None,
+    announced: date | None = None,
+) -> list[Variant]:
+    """Every row of one style, drawn from its key.
+
+    With arrives, all its colours launch on that day, after the opening, so it opens with nothing.
+    The draws stay in one order for both, because a draw more or less would move every run.
+    """
+    rng = Random(key)
+    supplier = f"supplier-{rng.randrange(4)}"
+    cost = rng.randint(500, 12000)
+    price = round(cost * rng.uniform(1.35, 3.5))
+    rows = []
+    for color in ("black", "blue", "sand")[: rng.randint(1, 3)]:
+        draw = Random(f"{key}/{color}")
+        offset = 0 if number == 0 else draw.choice((0, draw.randint(-180, -1), draw.randint(1, 60)))
+        launch = start + timedelta(days=offset) if arrives is None else arrives
+        depth = typical * draw.choice((0.4, 0.8, 1.2, 1.6))
+        omit = draw.choice((0.0, 0.15, 0.4))
+        anchor = draw.randrange(len(labels))
+        # Independent rounding avoids wiping out tiny stores or shifting assortment draws.
+        rounding = Random(f"opening-round-v2/{key}/{color}")
+        for j, label in enumerate(labels):
+            if j != anchor and draw.random() < omit:
+                continue
+            units = int(depth * mix[j] * draw.uniform(0.3, 1.7) + rounding.random())
+            if launch > start or draw.random() < 0.12:
+                units = 0
+            rows.append(
+                Variant(
+                    store.store_id,
+                    f"style-{number}",
+                    color,
+                    j,
+                    label,
+                    supplier,
+                    launch,
+                    cost,
+                    price,
+                    units,
+                    announced,
+                )
+            )
+    return rows
+
+
 def catalog(
     seed: int,
     store: Store,
@@ -135,15 +192,27 @@ def catalog(
     *,
     informed_opening: bool | None = None,
     own_range: bool = False,
+    days: int | None = None,
+    collections: bool = False,
 ) -> tuple[Variant, ...]:
     """None sizes the range to traffic, and own_range draws it for the store instead.
 
     Informed opening redistributes units across styles.
+
+    With collections, the styles that the store hears of in a run of this many days come after
+    the opening range (collections.py), also those that launch after it. The rows of the opening
+    range stay as they are without it.
     """
     if type(own_range) is not bool:
         raise ValueError("own_range must be a boolean")
     if own_range and styles is not None:
         raise ValueError("own_range draws the number of styles, so styles must be None")
+    if type(collections) is not bool:
+        raise ValueError("collections must be a boolean")
+    if days is not None and (type(days) is not int or days < 1):
+        raise ValueError("days must be a positive integer or None")
+    if collections and days is None:
+        raise ValueError("collections needs the days of the run")
     if informed_opening is None:
         informed_opening = styles is None
     if type(informed_opening) is not bool:
@@ -166,37 +235,29 @@ def catalog(
     result = []
     for i in range(styles):
         key = f"catalog-v1/{seed}/{store.store_id}/{i}"
-        rng = Random(key)
-        supplier = f"supplier-{rng.randrange(4)}"
-        cost = rng.randint(500, 12000)
-        price = round(cost * rng.uniform(1.35, 3.5))
-        for color in ("black", "blue", "sand")[: rng.randint(1, 3)]:
-            draw = Random(f"{key}/{color}")
-            offset = 0 if i == 0 else draw.choice((0, draw.randint(-180, -1), draw.randint(1, 60)))
-            launch = start + timedelta(days=offset)
-            depth = typical * draw.choice((0.4, 0.8, 1.2, 1.6))
-            omit = draw.choice((0.0, 0.15, 0.4))
-            anchor = draw.randrange(len(labels))
-            # Independent rounding avoids wiping out tiny stores or shifting assortment draws.
-            rounding = Random(f"opening-round-v2/{key}/{color}")
-            for j, label in enumerate(labels):
-                if j != anchor and draw.random() < omit:
-                    continue
-                units = int(depth * mix[j] * draw.uniform(0.3, 1.7) + rounding.random())
-                if launch > start or draw.random() < 0.12:
-                    units = 0
-                result.append(
-                    Variant(
-                        store.store_id,
-                        f"style-{i}",
-                        color,
-                        j,
-                        label,
-                        supplier,
-                        launch,
-                        cost,
-                        price,
-                        units,
-                    )
+        result.extend(_style_rows(key, store, start, i, labels, typical, mix))
+    opening = _informed_opening(seed, result) if informed_opening else tuple(result)
+    if not collections:
+        return opening
+    rule = collection_rule(seed, store.store_id)
+    added = []
+    number = styles
+    for arriving in collections_in_run(seed, store.store_id, rule, styles, start, days):
+        announced = arriving.day - timedelta(days=rule.notice_days)
+        for _ in range(arriving.styles):
+            key = f"collections-v1/{seed}/{store.store_id}/style/{number}"
+            added.extend(
+                _style_rows(
+                    key,
+                    store,
+                    start,
+                    number,
+                    labels,
+                    typical,
+                    mix,
+                    arrives=arriving.day,
+                    announced=announced if announced > start else None,
                 )
-    return _informed_opening(seed, result) if informed_opening else tuple(result)
+            )
+            number += 1
+    return opening + tuple(added)
