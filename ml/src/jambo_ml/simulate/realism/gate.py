@@ -81,14 +81,12 @@ KNOWN_OPTIONS: Final = frozenset(
         "seen_wait_buying wait_floor buying_rule returns shrinkage receipt_errors late_entries "
         "informed_opening price_replay store_product_rules store_operation_rules cartons "
         "supplier_bills store_range low_traffic_floor cash_for_range flexible_launch "
-        "partial_refills sold_is_established flat_weekends_27"
+        "partial_refills sold_is_established flat_weekends_27 collections"
     ).split()
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
-ANNOUNCED_OPTIONS: Final = frozenset(
-    ("collections", "range_drops", "owner_habits", "supplier_habits")
-)
+ANNOUNCED_OPTIONS: Final = frozenset(("range_drops", "owner_habits", "supplier_habits"))
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",

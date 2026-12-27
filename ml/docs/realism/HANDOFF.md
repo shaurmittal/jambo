@@ -31,7 +31,7 @@ Asked for by Ishnoor on 28 Dec 2026, for all three sessions. Shaurya has not bee
 
 Nobody needs to take it now: this lane has usage left. The four runs with 27% flat weekends are judged and published.
 
-1. **Read `collections`, `range_drops`, `owner_habits` and `supplier_habits`** as each comes to GitHub. Then move its name from `ANNOUNCED_OPTIONS` to `KNOWN_OPTIONS` in `realism/gate.py`, and decide what rows 1 and 3 count when styles arrive through the year.
+1. **Read `range_drops`, `owner_habits` and `supplier_habits`** as each comes to GitHub. (`collections` is read and known to the gate: it does not change a store's requests, opening range or limits.) Then move its name from `ANNOUNCED_OPTIONS` to `KNOWN_OPTIONS` in `realism/gate.py`, and decide what rows 1 and 3 count when styles arrive through the year.
 2. **Measure what the new options do to the largest gap:** four runs of 32 stores for 480 days, seeds 42, 7, 11 and 23, with and without them, by size, over 46 weeks from the first Monday of June ([`GAP.md`](GAP.md)).
 3. Done: `--together` works on 13 runs of 80 stores.
 
