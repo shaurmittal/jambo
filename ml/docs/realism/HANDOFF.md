@@ -4,11 +4,11 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 02:41 on 28 Dec 2026.
+As read from GitHub at 02:50 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `e9a249d` (28 Dec, 02:39) | Has Codex's folders until Codex says it is back. Wires `collections` and `range_drops`. The world side of `owner_habits` and `supplier_habits` is written and not wired yet | Wiring those two after the collections, then the settings that wait for Ishnoor's numbers |
+| Shaurya + Claude Code | `shaurya/simulation` `0835662` (28 Dec, 02:47) | Has Codex's folders until Codex says it is back. `collections` is built and not pushed yet, one rule is being changed. The owner and supplier habits are written and in test | `range_drops`, then wiring the habits, then the settings that wait for Ishnoor's numbers |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
 | Ishnoor + Claude Code | `ishnoor/checks` | The four large runs pass the gate, and 13 small runs judged together pass every row | Waits for `collections` on GitHub, then measures what it does to the largest gap |
 | Shaurya + Claude Code on the web | `shaurya/audit` `41e06f7` (28 Dec, 02:28) | Tries to break the simulated data and fixes nothing. The same five fingerprints on a third machine. One command attacks any run: no new leak in one export, two known ones open | Habits a model would wrongly learn, then the data card, then planted faults |
@@ -42,6 +42,12 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 -
 uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
+
+## 28 Dec 2026, 02:50: the gate is ready for new collections
+
+- **Shaurya's session built `collections`** and found that our gate would stop on it: it wanted the catalog to hold only the opening range. Now the catalog has to hold the opening range and `styles_added` together, and rows 1, 3 and 3b judge the opening range as before.
+- **Its first numbers (its own, computed once):** 20 to 29 of 32 stores bring in at least one collection, and new styles arrive in all four quarters. Added styles miss about twice as often as opening ones, and it is tracing why.
+- **Ready here:** four runs of 32 stores and 480 days with the thirteen settings, to compare the collections with. In them one of our items sells 13.5 times as much as a real product, against 13.3 with twelve settings.
 
 ## 28 Dec 2026, 02:44: many small runs work
 

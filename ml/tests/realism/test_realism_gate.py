@@ -130,6 +130,26 @@ def test_styles_are_counted_in_the_catalog(tmp_path: Path) -> None:
             carried_styles(tmp_path, wrong)
 
 
+def test_styles_of_later_collections_are_counted_apart(tmp_path: Path) -> None:
+    """The catalog holds all of them, and the rows judge the range that a store opened with."""
+    (tmp_path / "observed").mkdir()
+    rows = [("store-0", f"style-{n}") for n in range(5)]
+    pl.DataFrame(rows, schema=["store_id", "style_id"], orient="row").write_parquet(
+        tmp_path / "observed" / "synthetic_observed_catalog.parquet"
+    )
+
+    def store(opening: int, collections: dict | None) -> list[dict]:
+        resolved = {"styles": opening, "collections": collections}
+        return [{"store_id": "store-0", "source": {"resolved": resolved}}]
+
+    assert carried_styles(tmp_path, store(3, {"styles_added": 2})) == [3]
+    assert carried_styles(tmp_path, store(5, {"styles_added": 0})) == [5]
+    assert carried_styles(tmp_path, store(5, None)) == [5]
+    for wrong in (store(3, {"styles_added": 1}), store(3, None), store(5, {"styles_added": 2})):
+        with pytest.raises(ValueError, match="another catalog"):
+            carried_styles(tmp_path, wrong)
+
+
 def test_requests_have_to_put_the_stores_in_the_order_of_their_sales() -> None:
     units = [10.0, 400.0, 30.0, 200.0, 90.0]
     assert follow_sales([1.0, 40.0, 3.0, 20.0, 9.0], units)
