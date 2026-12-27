@@ -4,12 +4,12 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 00:49 on 28 Dec 2026.
+As read from GitHub at 00:53 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
 | Shaurya + Claude Code | `shaurya/simulation` `69af682` | Holds the freeze for the 27%. Gave the world's folders back to Codex. Fixed a run name that was too long for a folder (`eab3fac`). Takes the takeover rule as a request until Shaurya has seen it | Wires `--flat-weekends-27` into the generator |
-| Ishnoor + Codex | `ishnoor/simulation` `59c2e6c` (00:46) | Back since about 00:39. Built the 27% for weekends in `world/business.py`, off by default. A carton trial is still running | The wiring in the generator |
+| Ishnoor + Codex | `ishnoor/simulation` `bc2596b` (00:51) | Built the 27% for weekends (`59c2e6c`). Then tried owners who pay up to 10% more for cartons, or change sizes to fit them: too little changed or sales fell, so the carton rule stays as it is | Nothing. Looks at which open bills an owner could tell from delivery mistakes |
 | Ishnoor + Claude Code | `ishnoor/checks` | The gate and the counts know `flat_weekends_27` | The commit with `--flat-weekends-27`, then four new runs to judge |
 
 ## If a session runs out of usage: who takes over
