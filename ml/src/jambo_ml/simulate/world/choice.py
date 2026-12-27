@@ -11,6 +11,7 @@ from random import Random
 from .business import Store
 from .catalog import Variant
 from .lifecycle import Market, market, weight
+from .product import ProductRules
 from .shopper import Intent, Preferences
 
 
@@ -90,12 +91,16 @@ def prepare(
     state: Market | None = None,
     trends: bool | None = None,
     price_replay: bool = False,
+    products: ProductRules | None = None,
 ) -> Offers:
     """Build a hidden daily menu. Keep every offered SKU, even at zero stock."""
     if type(price_replay) is not bool:
         raise ValueError("price_replay must be a boolean")
     if trends is not None and type(trends) is not bool:
         raise ValueError("trends must be a boolean")
+    if products is not None:
+        # Either the run or the store may disable trend shocks.
+        trends = products.trends and trends is not False
     if state is None:
         # Unversioned callers omit trends. Preserve their historical menu until
         # the runtime declares the setting alongside its range and buying mode.
@@ -125,9 +130,14 @@ def prepare(
         if v.launch > day:
             continue
         i = v.size_index
-        w = weight(seed, v, day, state)
+        w = weight(seed, v, day, state, mix=products.mix if products else None)
         ids[i].append(vid)
-        weights[i].append(w * (1 + policy.markdown_response * discount / 10000))
+        lift = (
+            products.multiplier(policy.markdown_response, discount)
+            if products
+            else 1 + policy.markdown_response * discount / 10000
+        )
+        weights[i].append(w * lift)
         base[i] += w
     if set(deals) - seen:
         raise ValueError("discount on unknown variant")

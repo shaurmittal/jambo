@@ -22,6 +22,7 @@ from jambo_ml.simulate.world.buying import Buyer, buyer
 from jambo_ml.simulate.world.catalog import Variant, catalog
 from jambo_ml.simulate.world.choice import Offers, prepare
 from jambo_ml.simulate.world.lifecycle import market
+from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.shopper import Preferences
 from jambo_ml.simulate.world.suppliers import (
     SupplierTerms,
@@ -123,6 +124,7 @@ def simulate(case: Case) -> "RunResult":
         *,
         trends: bool | None = None,
         price_replay: bool = False,
+        products: ProductRules | None = None,
         discounts: Mapping[str, int] | None = None,
     ) -> Offers:
         state = market(

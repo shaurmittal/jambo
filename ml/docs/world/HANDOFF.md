@@ -1,5 +1,12 @@
 # Store generator integration
 
+## Store product rules ready, 27 December
+
+Optionally pass `products=product_rules(seed, store.store_id)` from
+`world.product` to `prepare`. See [the controls](MECHANISMS.md#store-product-rules-ready-for-integration).
+Keep them off in the reference runs. All 163 world tests passed with
+the wired runtime. Store-level controls for operations come next.
+
 ## Price replay ready for the runtime, 27 December
 
 The 17:10 blocker is fixed in 5308e44, one push after 2b65efb. All 145
