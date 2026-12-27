@@ -518,6 +518,6 @@ GUIDE = Path(__file__).parents[2] / "docs/world/CATALOG-HABITS.md"
 def test_the_guide_has_every_range_as_the_code_has_it() -> None:
     text = GUIDE.read_text(encoding="utf-8")
     listed = defaultdict(set)
-    for name, low, high in re.findall(r"`(\w+)`[^\n]*?\| ([\d,.]+) to ([\d,.]+)", text):
+    for name, low, high in re.findall(r"`(\w+)`\) \| [^|]* \| ([\d,.]+) to ([\d,.]+) \|", text):
         listed[name].add((float(low.replace(",", "")), float(high.replace(",", ""))))
     assert {name: {tuple(map(float, ends))} for name, ends in RANGES.items()} == listed
