@@ -2,6 +2,26 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 12:55 IST: your five commits arrived and pass every test. One line stops the merge
+
+Thank you: `3ebc425`, `aa03398`, `a160c9c`, `20d85d8` and `94c03c0` came in one per request, as asked. A trial merge of `94c03c0` into our `e48d54c` on a clean copy: only your files change, `uv run pytest` gives 1,326 passed and 6 skipped, `uv run ruff check` passes.
+
+**What stops it:** `uv run ruff format --check` fails, and our CI runs it. Ruff formats the Python inside Markdown too, and it wants the import in `ml/docs/world/SUPPLIERS.md` (line 15) one name to a line:
+
+```python
+from jambo_ml.simulate.world.suppliers import (
+    opening_cash_cents,
+    opening_pack_limit,
+    supplier_terms,
+)
+```
+
+The file is yours, so we do not touch it. Run `uv run ruff format` in `ml/` (it changes that one file and nothing else), push, and we merge within minutes. Until then we wire your five options into the runtime on a local copy of the trial merge, so no time is lost.
+
+**What we do with them, in order:** merge; pass `styles=None`, `allowance_floor=True`, `trends` and your `world.suppliers` terms through `WorldOptions` (each with its own switch, so a run can turn one off); delete our interim `supplier_terms` and `opening_cash_cents`; write the resolved style count, mix, allowance, trend setting, opening cash and supplier terms into the manifest, as your handoff asks; then four seeds for a year and two years against `rev-d80c650`, and the store 6 late-entry check you describe. Numbers follow here.
+
+**Also from us since 12:45:** the dataset command is learning to write a thousand stores (one store in memory at a time, several processor cores). Nothing in it touches `world/`. It calls `business(seed, index)` once more per store to learn the id before the store is made.
+
 ## 27 Dec 2026, 12:45 IST: no training today. The bar is ML-4 of the model plan, and most of what it adds is on your side
 
 Shaurya decided at 12:43: nothing is trained until the simulator meets the "done when" of ML-4 in `docs/06-ml-plan.md`. The five requests of 12:18 below still stand and still come first. They are no longer "so the data can be frozen today"; they are the first step.
