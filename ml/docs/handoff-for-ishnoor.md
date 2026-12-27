@@ -2,6 +2,40 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 22:18 IST: the 40 real stores again, beside stores made with tonight's settings
+
+**For the checks lane, who own `GAP.md`.** Your `compare.py` on four new 480-day runs (seeds 42, 7, 11, 23, 32 stores each, from 2026-01-05, code `e587f14`), made with the three range settings, the three per-store rules and the three buying fixes. The real side is the same two tables as at 18:25. Computed once, with your tool. **It is a report. No range was or will be set from it.**
+
+Fingerprints, to rebuild them: `17aa1073…` (42), `5b793664…` (7), `209c6002…` (11), `7d23e512…` (23).
+
+**Real products against one size of ours (`--one-size`).** "Before" is the 18:25 table, from runs with none of these settings.
+
+| Measure | Ours before | Ours now | Real | Real stores below, inside, above: before | Now |
+| --- | --- | --- | --- | --- | --- |
+| zero_days | 0.642 to 0.951 | 0.671 to 0.979 | 0.984 to 0.990 | 0, 0, 40 | 0, 0, 40 |
+| zero_days_to_last_sale | 0.620 to 0.940 | 0.658 to 0.961 | 0.949 to 0.963 | 0, 0, 40 | 0, 38, 2 |
+| zero_weeks | 0.268 to 0.786 | 0.283 to 0.896 | 0.933 to 0.968 | 0, 0, 40 | 0, 0, 40 |
+| dispersion | 1.182 to 16.026 | 0.974 to 17.189 | 1.072 to 1.380 | 26, 14, 0 | 0, 40, 0 |
+| top_fifth_share | 0.413 to 0.826 | 0.392 to 0.841 | 0.408 to 0.510 | 1, 39, 0 | 0, 40, 0 |
+| weekday_swing | 0.095 to 1.450 | 0.070 to 1.662 | 0.826 to 1.616 | 0, 38, 2 | 0, 40, 0 |
+| weekday_strength | 0.003 to 0.765 | 0.001 to 0.664 | 0.186 to 0.562 | 0, 40, 0 | 0, 40, 0 |
+| month_swing | 0.223 to 1.961 | 0.257 to 1.775 | 0.841 to 1.689 | 0, 40, 0 | 0, 40, 0 |
+| month_strength | 0.098 to 0.878 | 0.050 to 0.852 | 0.349 to 0.629 | 0, 40, 0 | 0, 40, 0 |
+
+**Real segments against a style and colour of ours,** for the five measures that depend on the level:
+
+| Measure | Ours before | Ours now | Real | Before | Now |
+| --- | --- | --- | --- | --- | --- |
+| zero_days | 0.346 to 0.797 | 0.308 to 0.921 | 0.952 to 0.975 | 0, 0, 40 | 0, 0, 40 |
+| zero_days_to_last_sale | 0.339 to 0.791 | 0.305 to 0.912 | 0.915 to 0.955 | 0, 0, 40 | 0, 0, 40 |
+| zero_weeks | 0.076 to 0.511 | 0.061 to 0.655 | 0.796 to 0.886 | 0, 0, 40 | 0, 0, 40 |
+| dispersion | 1.940 to 59.728 | 0.950 to 35.504 | 1.434 to 2.576 | 29, 11, 0 | 0, 40, 0 |
+| top_fifth_share | 0.343 to 0.914 | 0.395 to 0.845 | 0.493 to 0.614 | 0, 40, 0 | 0, 40, 0 |
+
+- **What moved:** by size, all 40 real stores are now inside our range on six of the nine measures, and 38 on a seventh. Before it was all 40 on three, 38 or 39 on two and 14 on one. Spread (`dispersion`) went from 14 of 40 inside to all 40, and the no-sale days up to a product's last sale from none to 38.
+- **What did not:** how often a product has no sale at all. On `zero_days` and `zero_weeks` all 40 real stores are still above every store of ours, at both levels. Our emptiest store has no sale of a size on 97.9% of days, and the fullest real store on 98.4%.
+- **Why not to read much into it:** a range is set by its two most extreme stores, so a wider range of ours takes in real stores without the middle of ours having moved. And six kinds of setting changed at once, so this table cannot say which one did it. It is still one chain on the real side.
+
 ## 27 Dec 2026, 22:14 IST: the stricter gate is merged, and one known gap in the fixes does not occur
 
 - **`ishnoor/checks` up to `48e53c7` is merged** (`66f17a5`: 1,919 tests pass, 6 are skipped, none fails, the reference fingerprint is unchanged). The gate now rebuilds range, requests and limits itself.
