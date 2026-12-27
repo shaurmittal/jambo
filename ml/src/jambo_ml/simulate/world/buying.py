@@ -19,10 +19,12 @@ class Buyer:
     keep_stocked: bool = True
     launch_buffer_days: int = 0
     adaptive: bool = False
+    allowance_floor: bool = False
 
     def __post_init__(self) -> None:
         if (
             type(self.adaptive) is not bool
+            or type(self.allowance_floor) is not bool
             or type(self.launch_buffer_days) is not int
             or self.launch_buffer_days < 0
             or type(self.keep_stocked) is not bool
@@ -37,7 +39,8 @@ class Buyer:
             raise ValueError("invalid buyer policy")
 
 
-def buyer(seed: int, store_id: str) -> Buyer:
+def buyer(seed: int, store_id: str, *, allowance_floor: bool = False) -> Buyer:
+    """Pass allowance_floor=True for the buffered run, omit for the previous runtime."""
     rng = Random(f"buyer-v2/{seed}/{store_id}")
     return Buyer(
         rng.choice((1, 3, 7, 14)),
@@ -46,6 +49,7 @@ def buyer(seed: int, store_id: str) -> Buyer:
         rng.choice((0, 1000, 3000)),
         launch_buffer_days=14,
         adaptive=True,
+        allowance_floor=allowance_floor,
     )
 
 
@@ -67,6 +71,12 @@ class Plan:
     deferred: tuple[str, ...]
     recounts: tuple[str, ...]
     discounts: tuple[tuple[str, int], ...]
+    capped_refills: tuple[str, ...] = ()
+
+    @property
+    def unfunded(self) -> tuple[str, ...]:
+        """Orders rejected at allocation, then refills blocked before allocation."""
+        return self.deferred + self.capped_refills
 
 
 def plan(
@@ -92,6 +102,7 @@ def plan(
     )
     remaining = available
     candidates: list[tuple[int, int | Fraction, str, int, Terms]] = []
+    capped = []
     counts = []
     discounts = []
     seen: set[str] = set()
@@ -131,7 +142,10 @@ def plan(
             skip_probability=policy.skip_probability,
             keep_stocked=policy.keep_stocked and established,
             adaptive=policy.adaptive,
+            allowance_floor=policy.allowance_floor,
         )
+        if proposal.over_budget:
+            capped.append(vid)
         if proposal.recount:
             counts.append(vid)
         if proposal.markdown_bps:
@@ -158,4 +172,5 @@ def plan(
         tuple(deferred),
         tuple(sorted(counts)),
         tuple(sorted(discounts)),
+        tuple(sorted(capped)),
     )

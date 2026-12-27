@@ -78,8 +78,12 @@ In WorldBackOffice._line pass `in_stock_days_28d=days` to Snapshot.
 Count distinct local dates with positive recorded closing units in the same
 28 calendar days as sold_28d, including today at evening review. Count only
 records available by the decision. Never use hidden shelf balances or later
-corrections. For an incomplete history pass None, the default. Zero means a
-complete window with no positive closes. A sale can empty a shelf before close.
+corrections. During the first 27 days, count the evenings seen since the
+start if they are consecutive and all sales in the window come from those
+days. This agrees with the runtime at f6dfe68. Use None when an evening
+is missing, earlier sales lack matching history, or observation is off.
+Zero means no positive closes over the observed period. A sale can empty
+a shelf before close.
 
 Before safety stock, with eight positive closes, 28 visible sales and eight days of cover, the
 target rises from 8 to 28 units. Divide by at least seven days to cap the
@@ -106,7 +110,7 @@ Check both launch-day balances and outstanding cash commitments.
 ## Adaptive replenishment
 
 Shaurya’s WorldBackOffice at e091be8 already calls buyer() and plan().
-Generated buyers enable adaptive=True. Direct Buyer constructors and
+Generated buyers enable adaptive=True. Pass allowance_floor=True for the new scenario. Direct Buyer constructors and
 merchant.decide retain adaptive=False for reproducible controls. To compare
 policies, use `replace(buyer(seed, store_id), adaptive=False)` from dataclasses
 when constructing each office, including fresh replays. Keep stock-aware
@@ -118,7 +122,7 @@ Only recorded sales and stock history determine which rules apply.
   review at least weekly and cap routine skips at 10%. Keep the original
   review dates, adding interim reviews where needed. A forced 100% skip
   still suppresses orders. Use the shorter interval when sizing orders.
-- With at least three units sold, plan for 1.3 times the promised wait,
+- With at least three units sold and no history, use 1.3 times the promised wait,
   rounded up to whole days. This is a synthetic allowance based on the
   line-level comparison in the 07:30 handoff. Keep supplier terms unchanged.
 - Multiply the visible pace by planning days plus the review interval and
@@ -130,22 +134,33 @@ Only recorded sales and stock history determine which rules apply.
   still erase a prior best seller’s pace. The one-unit floor still applies
   to established items when enabled.
 
-Optional follow-up for assembly_back_office._line: pass
-`observed_lead_days=days` to Snapshot. Use the rounded-up mean calendar
-days from placement to first positive receipt across distinct lines for
-that store and supplier. Include only receipts visible at decision time.
-Never use scheduled deliveries or count a split twice. Supply None if
-unknown. A positive integer replaces the 1.3 multiplier, bounded below by
-the promised wait. The current runtime supplies no history, so the replay
-below uses the multiplier. This field affects neither contractual promises
-nor launch timing.
+### Receipt history and the planning allowance
+
+Keep the runtime's existing observation rule. Pass the rounded-up mean
+calendar days from placement to first booked box for that store and supplier
+as `observed_lead_days`. Use None before the first box or with observations off.
+
+1. Count each order line once. Exclude open lines until their first box
+   and exclude full cancellations. This can bias early observations toward
+   quick deliveries. Never consult the private delivery schedule.
+2. For adaptive refills with at least three sales, the earlier rule used
+   the observed mean once available, bounded below by the promised wait.
+   With `allowance_floor=True`, the lower bound is ceil(1.3 × promised days).
+   This keeps one punctual box from removing the allowance.
+3. Keep the cumulative mean for this scenario. A past disruption can
+   influence many later reviews. A rolling window is a separate experiment.
+4. A booked box with an invoice counts even when its unit entry is zero.
+   A cancellation or a missing record alone supplies no delivery evidence.
+
+The allowance affects the reorder quantity only. Supplier promises, launch
+dates, payment terms and the receipt schedule retain their own rules.
 
 ### Paired checks
 
 Run `uv run pytest -q tests/world tests/integration/test_sim_world_quarter.py`
 with the shared runtime. For each row, use world_store(seed, index,
 date(2026, 1, 5), 365) with defaults, then run_batch and reconcile.
-Compare world 56ed445 with this revision against the same e091be8 runtime.
+Compare world 56ed445 with b20c9e4 against the same e091be8 runtime.
 Count hidden outcomes whose first and fulfilled variants differ for
 evaluation only. Average recorded units across all closing snapshots.
 
@@ -161,3 +176,27 @@ stores held substantially more inventory. Store 14 saw little improvement.
 Different ordering can change subsequent offers and therefore requests.
 These selected stores cannot establish a population-wide gain or a
 financially optimal safety margin.
+
+### Comparing delivery rules
+
+Use `buyer(seed, store_id, allowance_floor=True)` for the new scenario.
+The original two-argument call, direct Buyer construction and decide
+default to False to preserve historic runs. The switch has no effect
+without receipt history, with fewer than three sales, or when adaptive
+buying is disabled. Keep this separate from seen_wait_buying, which
+hides the history altogether.
+
+### Funding gaps before allocation
+
+A refill that passes review but exceeds the snapshot's line budget returns
+`order_units=0` and `over_budget=True` from decide. The buyer reports its
+variant ID once in `Plan.capped_refills`. This does not reserve money.
+An item the buyer skipped, counted instead of ordering, or already covered
+does not qualify.
+
+`Plan.deferred` retains the original shared allocation report, including
+first buys that failed the line cap in allocation. `Plan.unfunded` appends
+the separately blocked refill IDs. For the full hidden count, the runtime
+can use `unfunded` in place of `deferred` when the schema notes, data
+card, and test for the earlier omission are updated together. Do not add
+both lists to the same report. Neither list belongs in forecast features.

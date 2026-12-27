@@ -73,6 +73,7 @@ class Decision:
     order_units: int
     markdown_bps: int
     recount: bool
+    over_budget: bool = False
 
 
 def _needs_count(s: Snapshot) -> bool:
@@ -90,15 +91,21 @@ def _needs_count(s: Snapshot) -> bool:
     )
 
 
-def _target(s: Snapshot, terms: Terms, review_days: int, adaptive: bool) -> int:
+def _target(
+    s: Snapshot, terms: Terms, review_days: int, adaptive: bool, allowance_floor: bool
+) -> int:
     """Base demand over the wait and review period, plus optional safety stock."""
     # Keep isolated sales from triggering both a longer wait and a safety margin.
     buffered = adaptive and s.sold_28d >= 3
     wait = terms.lead_days
     if buffered:
-        # A visible supplier history replaces the cold-start assumption.
-        estimate = s.observed_lead_days or (13 * wait + 9) // 10
-        wait = max(wait, estimate)
+        # The first boxes to arrive can understate the wait on outstanding orders.
+        allowance = (13 * wait + 9) // 10
+        observed = s.observed_lead_days
+        if observed is None:
+            wait = allowance
+        else:
+            wait = max(allowance if allowance_floor else wait, observed)
     exposure = s.exposure_days
     target = (s.sold_28d * (wait + review_days) + exposure - 1) // exposure
     if buffered:
@@ -116,10 +123,12 @@ def decide(
     skip_probability: float = 0.1,
     keep_stocked: bool = True,
     adaptive: bool = False,
+    allowance_floor: bool = False,
 ) -> Decision:
     """Single line. Caller reserves budget and increments on_order on acceptance."""
     if (
         type(adaptive) is not bool
+        or type(allowance_floor) is not bool
         or type(keep_stocked) is not bool
         or type(review_days) is not int
         or review_days < 1
@@ -141,7 +150,7 @@ def decide(
     markdown = 0
     if s.recorded > 0 and s.days_since_sale >= 60:
         markdown = Random(key + "/markdown").choice((0, 1500, 2500, 4000))
-    target = _target(s, terms, review_days, adaptive)
+    target = _target(s, terms, review_days, adaptive, allowance_floor)
     # Zero recorded sales may reflect an empty shelf throughout the window.
     if keep_stocked:
         target = max(1, target)
@@ -149,4 +158,6 @@ def decide(
     if gap <= 0 or s.recorded < 0 or markdown:
         return Decision(0, markdown, recount)
     units = ((max(gap, terms.minimum) + terms.pack - 1) // terms.pack) * terms.pack
-    return Decision(units if units * terms.unit_cents <= s.budget_cents else 0, 0, recount)
+    if units * terms.unit_cents > s.budget_cents:
+        return Decision(0, 0, recount, over_budget=True)
+    return Decision(units, 0, recount)

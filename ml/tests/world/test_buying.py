@@ -126,3 +126,60 @@ def test_buffered_refill_preserves_promise_and_cash_limits() -> None:
     assert result.remaining_cents == 0
     short = plan(42, "s", D, [line], policy, cash_cents=2699, due_cents=100, reserved_cents=200)
     assert not short.orders and short.deferred == ("s/a",)
+
+
+def test_allowance_floor_replays_earlier_first_box_policy() -> None:
+    row = Line(replace(S, sold_28d=28, observed_lead_days=7), Terms(100))
+    policy = replace(P, adaptive=True, allowance_floor=True)
+
+    def units(b: Buyer, line: Line = row) -> int:
+        result = plan(42, "s", D, [line], b, cash_cents=5000, due_cents=0, reserved_cents=0)
+        (order,) = result.orders
+        assert order.promised == D + timedelta(days=7)
+        return order.units
+
+    old = replace(P, adaptive=True)
+    assert units(old) == 12
+    assert units(policy) == 16
+    for observed in (None, 10, 16):
+        known = replace(row, visible=replace(row.visible, observed_lead_days=observed))
+        assert units(policy, known) == units(old, known)
+    assert units(P) == units(replace(P, allowance_floor=True)) == 8
+    with pytest.raises(ValueError):
+        replace(policy, allowance_floor=0)
+
+
+def test_refill_cap_is_visible_separately_from_shared_cash_deferrals() -> None:
+    # The minimum forces two packs, or 1,200 cents. The line cap falls one cent short.
+    limited = Line(replace(S, budget_cents=1199), A.terms)
+    launch = replace(B, visible=replace(B.visible, budget_cents=0))
+    p = run(limited, launch)
+    assert not p.orders
+    assert p.capped_refills == ("s/a",)
+    assert p.deferred == ("s/b",)
+    assert p.unfunded == ("s/b", "s/a")
+    assert p == run(launch, limited)
+    assert p.remaining_cents == p.available_cents
+    exact = replace(limited, visible=replace(S, budget_cents=1200))
+    assert run(exact).orders[0].units == 12
+    assert run(exact).unfunded == ()
+    assert run(exact, cash=0).deferred == ("s/a",)
+    assert run(exact, cash=0).capped_refills == ()
+
+
+def test_no_cap_report_for_an_item_the_buyer_would_skip() -> None:
+    row = Line(replace(S, budget_cents=0), A.terms)
+    for field in ({"recorded": 1}, {"on_order": 1}, {"recorded": -1}):
+        assert run(replace(row, visible=replace(row.visible, **field))).unfunded == ()
+    skipped = replace(P, skip_probability=1)
+    assert not plan(
+        42, "s", D, [row], skipped, cash_cents=0, due_cents=0, reserved_cents=0
+    ).unfunded
+
+
+def test_generated_buyer_retains_delivery_allowance() -> None:
+    from jambo_ml.simulate.world.buying import buyer
+
+    old = buyer(42, "store-0")
+    assert old.allowance_floor is False
+    assert buyer(42, "store-0", allowance_floor=True) == replace(old, allowance_floor=True)
