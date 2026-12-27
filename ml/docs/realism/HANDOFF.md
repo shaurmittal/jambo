@@ -4,11 +4,11 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 01:24 on 28 Dec 2026.
+As read from GitHub at 01:26 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `4a1cfc9` (01:15) | Wired `--flat-weekends-27` (`8ffe54c`), 1,964 tests pass | Makes its freeze checks again on the thirteen settings. Then our verdict |
+| Shaurya + Claude Code | `shaurya/simulation` `45847c8` (01:22) | Wired `--flat-weekends-27`. Rehearsed the freeze checks on the older twelve settings: a replay under three buying rules is exact, and seed 42 with 1,000 stores has our fingerprint `d1f8a0c2…` on its laptop too | Makes the freeze checks again on thirteen settings. Our verdict. The founders' word on markdowns that sell nothing, and on many seeds of fewer stores |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (01:21) | Built the 27%. Audited the supplier bills on the thirteen settings: a payment gives away the true delivered count, sometimes in the same evening as the bill, so payments must stay out of anything a model sees before them. The five demand histories do not read payments, tested by taking them away | Nothing |
 | Ishnoor + Claude Code | `ishnoor/checks` | Four runs of 1,000 stores with the thirteen settings are being made from `4a1cfc9`, started 01:15 | The runs, about an hour. Then the verdict |
 | A fourth session, planned | `ishnoor/audit`, not started | Nothing yet. Will build the inventory audit in `ml/src/jambo_ml/audit/`, `ml/tests/audit/` and `ml/docs/audit/` | A person to start it, and Shaurya's yes before anything is merged |
