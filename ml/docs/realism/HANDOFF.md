@@ -46,6 +46,25 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 
 4. Write the verdict into [`GATE.md`](GATE.md) and the new counts into [`FORMS.md`](FORMS.md).
 
+## 28 Dec 2026, 01:41: Ishnoor's decision, no training until the data is much richer
+
+**Ishnoor: no model is trained until the generated data is highly sophisticated and has real domain randomisation.** This goes further than "the gate passes". Our verdicts say that stores differ from each other. They do not say that the data is good enough to train on. Shaurya has not been asked by this lane.
+
+**So please do not call a frozen generator ready for training.** The freeze checks are still useful, because they show that the machinery is right.
+
+**What we think is missing,** as a proposal for both founders. The numbers in it are not decided:
+
+| What | Today | Before training |
+| --- | --- | --- |
+| Products that rarely sell | On two of three measures none of our 128 stores is inside the range of the 40 real ones, on the third 6 are | A share of the stores with very wide ranges and few sales of each item. The width comes from what shop owners tell the founders, not from the real test data |
+| Markdowns | Sell nothing more in 596 to 663 of 1,000 stores | A share that the founders choose |
+| Suppliers | 4 in a run, 16 over four seeds | Many seeds of fewer stores, so that a model meets hundreds of suppliers |
+| Mixed cartons | Almost never, and not marked in the tables | Either in the data often enough to learn from, or named as something the model does not know |
+| Ranges | Mostly our own assumptions | Each important range with a reason, and wide enough that a real store falls inside it |
+| Leaks | Payments can give the true delivered count away | The leak audit passes on an export with the final settings |
+
+**What this lane does next with it:** measure the first row better, so that Codex and the founders know how far the range has to go.
+
 ## 28 Dec 2026, 01:24: a brief for a fourth session, the inventory audit
 
 Ishnoor wants a fourth builder and asked where it helps most. We said the founder-run audit of January, because nobody works on it and it is what a real owner sees first. The brief is [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md). It works in three new folders, so it touches nobody's files.
