@@ -1,0 +1,336 @@
+"""Every row of the variety gate on small tables worked out by hand."""
+
+import json
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import pytest
+
+from jambo_ml.simulate.assembly import WorldOptions
+from jambo_ml.simulate.realism import gate
+from jambo_ml.simulate.realism.gate import (
+    KNOWN_OPTIONS,
+    Verdict,
+    expected_requests,
+    few_limited,
+    follow_sales,
+    forms_found,
+    limits_moved,
+    no_copies,
+    none_broken,
+    not_comparable,
+    one_count,
+    possible_forms,
+    range_not_size,
+    range_ratios,
+    troubles,
+)
+from jambo_ml.simulate.world.business import business
+from jambo_ml.simulate.world.shopper import preferences
+
+
+def test_one_count_may_hold_a_tenth_of_the_stores() -> None:
+    varied = pl.Series([6, 6, *range(7, 25)])
+    assert one_count(varied) == Verdict(True, "2 of 20 stores carry 6")
+    assert one_count(pl.Series([6, 6, 6, *range(7, 24)])).passed is False
+
+
+def manifest_store(index: int, **options: object) -> dict:
+    """A store as today's manifest has it, with the range that today's rule gives."""
+    profile = business(42, index)
+    wanted = round(24 * profile.weekly_visits * preferences(42, profile).conversion / 200)
+    chosen = {"styles": None, "traffic_floor": True} | options
+    source = {"seed": 42, "index": index, "options": chosen}
+    return {
+        "store_id": f"store-{index}",
+        "source": source | {"resolved": {"styles": max(6, min(24, wanted))}},
+    }
+
+
+def test_limits_are_worked_out_for_a_run_that_does_not_record_them() -> None:
+    moved = limits_moved([manifest_store(index) for index in range(1000)])
+    assert moved is not None
+    # Both counts were made before this file, by this lane and by Codex on its own.
+    assert sum(store["styles"] for store in moved) == 658
+    assert sum(store["traffic_floor"] for store in moved) == 252
+
+
+def test_limits_and_requests_are_not_guessed() -> None:
+    unseen = [manifest_store(0, own_range=True)]  # an option this lane has never seen
+    other = manifest_store(0)  # a range that the known rule does not give
+    other["source"]["resolved"]["styles"] += 1
+    for stores in (unseen, [other]):
+        assert limits_moved(stores) is None
+        assert expected_requests(stores) is None
+    switched_off = [manifest_store(0, own_range=False)]
+    assert limits_moved(switched_off) is not None
+    assert expected_requests(switched_off) is not None
+    assert few_limited(None).passed is None
+
+
+def recording(*limits: object) -> list[dict]:
+    stores = [manifest_store(index, own_range=True) for index in range(len(limits))]
+    for store, recorded in zip(stores, limits, strict=True):
+        store["source"]["resolved"]["limits"] = recorded
+    return stores
+
+
+def test_a_recorded_limit_is_believed() -> None:
+    free = {"styles": False, "traffic_floor": False, "packs": False}
+    moved = limits_moved(recording(free | {"styles": True, "packs": True}, *[free] * 19))
+    # The one store that two limits moved is one store of twenty.
+    found = "1 of 20 stores (packs 1, styles 1, traffic_floor 0)"
+    assert few_limited(moved).passed is True
+    assert sorted(few_limited(moved).found) == sorted(found)
+    assert few_limited(moved[:19]).passed is False
+
+
+@pytest.mark.parametrize(
+    "limits",
+    [
+        {},
+        None,
+        {"styles": False},
+        {"styles": None, "traffic_floor": False},
+        {"styles": False, "traffic_floor": False, "packs": False},
+    ],
+)
+def test_a_half_kept_record_of_limits_is_not_judged(limits: object) -> None:
+    whole = {"styles": False, "traffic_floor": False}
+    assert limits_moved(recording(whole, whole)) is not None
+    assert limits_moved(recording(whole, limits)) is None
+
+
+def test_recorded_requests_need_every_store() -> None:
+    stores = [manifest_store(0), manifest_store(1)]
+    stores[0]["source"]["resolved"]["weekly_requests"] = 70.5
+    assert expected_requests(stores) is None
+    stores[1]["source"]["resolved"]["weekly_requests"] = 30.0
+    assert expected_requests(stores) == [70.5, 30.0]
+
+
+@pytest.mark.parametrize("wrong", [0.0, -3.0, float("nan"), float("inf"), True, "30"])
+def test_requests_that_are_no_positive_number_are_not_used(wrong: object) -> None:
+    stores = [manifest_store(0), manifest_store(1)]
+    stores[0]["source"]["resolved"]["weekly_requests"] = 70.5
+    stores[1]["source"]["resolved"]["weekly_requests"] = wrong
+    assert expected_requests(stores) is None
+
+
+def test_requests_have_to_put_the_stores_in_the_order_of_their_sales() -> None:
+    units = [10.0, 400.0, 30.0, 200.0, 90.0]
+    assert follow_sales([1.0, 40.0, 3.0, 9.0, 20.0], units)  # one pair of neighbours swapped
+    assert not follow_sales([1.0, 2.0, 3.0, 4.0, 5.0], units)  # the number of the store
+    assert not follow_sales([30.0] * 5, units)
+
+
+def test_every_option_of_today_is_known() -> None:
+    # A new option has to be looked at before the gate works out limits by itself.
+    today = {name for name, value in vars(WorldOptions()).items() if value not in (None, False)}
+    assert today <= KNOWN_OPTIONS
+
+
+def test_the_widest_tenth_is_set_against_the_narrowest() -> None:
+    # Two bands of ten stores: styles 1 to 10, then ten stores with 5 styles each.
+    styles = [*range(1, 11), *[5] * 10]
+    assert range_ratios(styles, list(range(20)), bands=2) == [10, 1]
+    # The order of the rows does not matter, only the requests.
+    assert range_ratios(styles[::-1], list(range(20))[::-1], bands=2) == [10, 1]
+    assert range_not_size(styles, list(range(20)), 2).passed is False
+    assert range_not_size(styles, None, 2).passed is None
+
+
+def test_narrow_bands_catch_a_range_that_follows_size_alone() -> None:
+    # Requests from 1 to 1,000 and a range that is nothing but size.
+    requests = np.geomspace(1, 1000, 1000)
+    by_size = requests.tolist()
+    assert range_not_size(by_size, requests.tolist(), 3).passed is True
+    assert range_not_size(by_size, requests.tolist(), 20).passed is False
+    # Half the stores are specialists with a third of that range.
+    mixed = [r / 3 if n % 2 else r for n, r in enumerate(by_size)]
+    assert range_not_size(mixed, requests.tolist(), 20).passed is True
+
+
+def every_form() -> list[dict]:
+    """Sixty stores that share out the forms of every rule evenly."""
+    return [
+        {
+            rule_set: {
+                rule: json.loads(sorted(forms)[n % len(forms)])
+                for rule, forms in possible_forms(rule_set).items()
+            }
+            for rule_set in gate.RULE_SETS
+        }
+        for n in range(60)
+    ]
+
+
+def test_choices_from_a_list_are_forms_and_ranges_are_not() -> None:
+    traffic = possible_forms("traffic_rules")
+    assert traffic["annual"] == {'"none"', '"additive"', '"multiplicative"'}
+    assert traffic["shape"] == {"1.0", "4.0", "16.0"}
+    assert "amplitude" not in traffic
+    assert possible_forms("product_rules")["threshold_bps"] == {"1000", "2000", "3000"}
+
+
+def test_every_form_has_to_be_found() -> None:
+    assert forms_found(every_form()).passed is True
+    stores = every_form()
+    for store in stores:
+        store["operation_rules"]["returns"] = True
+        # The threshold response is never drawn.
+        if store["product_rules"]["response"] == "threshold":
+            store["product_rules"]["response"] = "linear"
+    found = forms_found(stores)
+    assert found.passed is False
+    assert "operation_rules.returns false 0.0%" in found.found
+    assert "operation_rules.returns true 100.0%" in found.found
+    assert 'product_rules.response "threshold" 0.0%' in found.found
+
+
+@pytest.mark.parametrize("rules", [None, {}, {"returns": True}])
+def test_forms_are_not_judged_without_all_the_rules(rules: dict | None) -> None:
+    stores = every_form()
+    stores[7]["operation_rules"] = rules
+    assert forms_found(stores) == Verdict(
+        None, "not in the manifest of every store: operation_rules"
+    )
+
+
+def unrelated(stores: int) -> pl.DataFrame:
+    random = np.random.default_rng(5)
+    traits = {name: random.normal(size=stores) for name in ("units", "returns", "misses", "swing")}
+    return pl.DataFrame({"store_id": [f"store-{n}" for n in range(stores)]} | traits)
+
+
+def test_a_single_copy_fails() -> None:
+    stores = unrelated(100)
+    assert no_copies(stores, 0, 100).passed is True
+    assert no_copies(stores, 1, 100).passed is False
+    again = stores.head(1).with_columns(store_id=pl.lit("again"))
+    assert no_copies(pl.concat([stores, again]), 0, 101).passed is False
+
+
+def test_a_store_without_a_trait_is_not_passed_over() -> None:
+    stores = unrelated(100).with_columns(
+        swing=pl.when(pl.col("store_id") != "store-3").then("swing")
+    )
+    assert no_copies(stores, 0, 100) == Verdict(None, "1 of 100 stores lack a trait")
+
+
+def test_a_store_that_is_not_in_the_tables_is_noticed() -> None:
+    assert no_copies(unrelated(99), 0, 100).passed is None
+    odd = unrelated(100).with_columns(
+        swing=pl.when(pl.col("store_id") == "store-3").then(float("nan")).otherwise("swing")
+    )
+    assert no_copies(odd, 0, 100).passed is None
+    assert none_broken(pl.DataFrame({"missed": [0.1], "short": [0.0]}), 2).passed is None
+
+
+def test_a_broken_store_fails() -> None:
+    fine = pl.DataFrame({"missed": [0.5, 0.1], "short": [0.89, 0.0]})
+    assert none_broken(fine, 2).passed is True
+    assert none_broken(fine.with_columns(short=pl.lit(0.9)), 2).passed is False
+    assert none_broken(fine.with_columns(missed=pl.Series([0.51, 0.1])), 2).passed is False
+    # Nobody came in all year, or nothing was ever ordered.
+    assert none_broken(fine.with_columns(missed=pl.Series([None, 0.1])), 2).passed is False
+    assert none_broken(fine.with_columns(short=pl.Series([None, 0.1])), 2).passed is False
+
+
+def test_troubles_from_a_run(tmp_path: Path) -> None:
+    (tmp_path / "observed").mkdir()
+    (tmp_path / "hidden").mkdir()
+    days = [date(2026, 1, 5 + n) for n in range(4)]
+    pl.DataFrame({"store_id": ["a", "b"] * 4, "day": sorted(days * 2)}).write_parquet(
+        tmp_path / "observed" / "synthetic_observed_store_days.parquet"
+    )
+    # On the first evening a puts two lines off and orders a third. On the second it only orders.
+    # On the last two it wants nothing. b never orders.
+    pl.DataFrame({"store_id": ["a", "a"], "day": [days[0]] * 2}).write_parquet(
+        tmp_path / "hidden" / "synthetic_hidden_deferred_orders.parquet"
+    )
+    pl.DataFrame({"store_id": ["a", "a"], "day": days[:2]}).write_parquet(
+        tmp_path / "observed" / "synthetic_observed_purchase_orders.parquet"
+    )
+    # Met, another item instead, nothing at all, met.
+    pl.DataFrame(
+        {
+            "store_id": ["a"] * 4,
+            "first_choice": ["x", "x", "x", "y"],
+            "fulfilled_variant": ["x", "y", None, "y"],
+        }
+    ).write_parquet(tmp_path / "hidden" / "synthetic_hidden_outcomes.parquet")
+    assert troubles(tmp_path).rows(named=True) == [
+        {"store_id": "a", "missed": 0.5, "short": 0.5},
+        {"store_id": "b", "missed": None, "short": None},
+    ]
+
+
+@pytest.mark.parametrize(("stores", "days"), [(32, 365), (1000, 90)])
+def test_a_small_or_short_run_is_refused(stores: int, days: int) -> None:
+    manifest = {"scenario": {"stores": [{"days": days}] * stores}}
+    with pytest.raises(ValueError, match="1,000 stores and a year"):
+        gate.judge(Path("some-run"), manifest)
+
+
+def manifest(seed: int, code: str | None = "abc", **options: object) -> dict:
+    source = {"options": options, "seed": seed}
+    store = {"first_day": "2026-01-05", "days": 365, "source": source}
+    return {"seed": seed, "code_revision": code, "scenario": {"stores": [store]}}
+
+
+def test_the_four_seeds_have_to_be_made_in_the_same_way() -> None:
+    four = [manifest(seed) for seed in (7, 11, 23, 42)]
+    assert not_comparable(four) == []
+    assert "seeds" in not_comparable(four[:3])[0]
+    assert "seeds" in not_comparable([*four, four[0]])[0]
+    assert "code" in not_comparable([*four[:3], manifest(42, code="def")])[0]
+    for unnamed in ("abc-dirty", None):
+        uncommitted = [manifest(seed, code=unnamed) for seed in gate.SEEDS]
+        assert "committed" in not_comparable(uncommitted)[0]
+    mislabelled = manifest(42)
+    mislabelled["scenario"]["stores"][0]["source"]["seed"] = 7
+    assert "another seed" in not_comparable([*four[:3], mislabelled])[0]
+    assert "options" in not_comparable([*four[:3], manifest(42, returns=False)])[0]
+
+
+def run_gate(folder: Path, monkeypatch: pytest.MonkeyPatch, first: bool | None) -> str:
+    """Four runs whose folders share one name. The first run gets the verdict on row 2."""
+    runs = []
+    for seed in gate.SEEDS:
+        run = folder / str(seed) / "run"
+        run.mkdir(parents=True)
+        (run / "manifest.json").write_text(json.dumps(manifest(seed)))
+        runs.append(run)
+    fine = {row: Verdict(True, "fine") for row in gate.ROWS}
+    changed = fine | {"2": Verdict(first, "seen")}
+    monkeypatch.setattr(gate, "judge", lambda run, _: changed if run == runs[0] else fine)
+    gate.main(["--runs", *map(str, runs), "--out", str(folder / "out")])
+    return (folder / "out" / "gate.md").read_text(encoding="utf-8")
+
+
+def test_the_command_passes_when_every_row_does(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = run_gate(tmp_path, monkeypatch, first=True)
+    assert "FAILED" not in text and "NOT JUDGED" not in text
+    assert text.count("| passed |") == 4 * len(gate.ROWS)
+
+
+@pytest.mark.parametrize("verdict", [False, None])
+def test_one_row_of_one_run_is_enough_to_end_with_an_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, verdict: bool | None
+) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        run_gate(tmp_path, monkeypatch, first=verdict)
+    assert stopped.value.code
+    text = (tmp_path / "out" / "gate.md").read_text(encoding="utf-8")
+    assert ("FAILED" if verdict is False else "NOT JUDGED") in text
+
+
+def test_an_earlier_verdict_is_not_overwritten(tmp_path: Path) -> None:
+    # It stops before it opens the run, which is not there.
+    with pytest.raises(FileExistsError):
+        gate.main(["--runs", str(tmp_path / "nowhere"), "--out", str(tmp_path)])

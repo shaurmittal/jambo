@@ -99,8 +99,15 @@ def test_a_repeated_catalog_is_found(tmp_path: Path) -> None:
     assert same_catalogs(run) == 0
     path = run / "observed" / "synthetic_observed_catalog.parquet"
     one = pl.read_parquet(path)
-    pl.concat([one, one.with_columns(store_id=pl.lit("store-1"))]).write_parquet(path)
+    # As in a real run, every name of an item starts with the name of its store.
+    named = [
+        one.with_columns(store_id=pl.lit(store), variant_id=pl.lit(f"{store}/boot/8"))
+        for store in ("store-1", "store-10")
+    ]
+    pl.concat(named).write_parquet(path)
     assert same_catalogs(run) == 1
+    pl.concat([named[0], named[1].with_columns(pl.col("cost_cents") + 1)]).write_parquet(path)
+    assert same_catalogs(run) == 0
 
 
 def test_the_season_size_is_what_the_store_drew() -> None:

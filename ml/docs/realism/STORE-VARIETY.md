@@ -61,7 +61,7 @@ Stores are put in order on each measure and on each setting. The table gives the
 ## Is any store a near copy of another
 
 - **Exact copies: none.** All 1,000 catalogs differ, and so do all 1,000 series of daily sales.
-- **Near copies:** put the stores in order on each of the seven measures and ask which pairs are close on all seven at once. Of the 499,500 pairs, 1 is within 5% of the order on every measure, and 47 are within 10%. If the seven measures had nothing to do with each other, chance alone would give about 4 or 5 pairs within 10%. There are more mainly because units, products, sell-through and weeks without a sale go together.
+- **Near copies:** put the stores in order on each of the seven measures and ask which pairs are close on all seven at once. Of the 499,500 pairs, 1 is within 5% of the order on every measure, and 47 are within 10%. If the seven measures had nothing to do with each other, chance alone would give about 4 or 5 pairs within 10%. Units, products, sell-through and weeks without a sale go together, and with that taken into account chance gives roughly 20 to 35. We do not know why there are still a few more here. The run of seed 7 has 28 (`GATE.md`).
 - **The closest pair is not a copy.** `store-27` sells shoes and `store-946` sells clothes, and they differ in visits, opening stock and opening cash. Their results happen to be alike.
 - **Most pairs' weeks do not move together.** Over all pairs, the correlation of weekly sales is between -0.37 and 0.48 for nine in ten. A few go higher, up to 0.94. Among the 47 close pairs the highest is 0.74.
 

@@ -4,13 +4,50 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 17:43 on 27 Dec 2026.
+As read from GitHub at 18:07 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `d7faf59` | Merged everything into `shaurya/simulation`, which all three sessions now work from. Measured ten Walmart stores for us. Next: connecting Codex's switches, one at a time and off by default | Nothing we know of |
-| Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | Traced the longest "empty shelf" of the 32-store run, 312 days in store 27: on 280 of those evenings a unit was really there and the record was wrong. Wrote a check that finds such receiving mistakes from what a store can see. It only advises | Shaurya to connect the switches |
-| Ishnoor + Claude Code | `ishnoor/checks` | The first comparison with real stores, in the entry below | A person to download the Mendeley files |
+| Shaurya + Claude Code | `shaurya/simulation` `d993994` (18:03) | Shaurya decided that VN2 is the dataset that stays closed until everything is frozen: nobody opens it, reads about it or uses a number from it. Before that, proposed the variety gate. Is connecting Codex's switches, off by default | Codex's per-store range |
+| Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | A check that finds receiving mistakes from what a store can see. Before that, the test of returns | Asked by Shaurya for a range drawn per store, and a softer traffic floor |
+| Ishnoor + Claude Code | `ishnoor/checks` | Built the judge of the gate | A person to download the Mendeley files |
+
+## 27 Dec 2026, 18:08: the gate after a second reading
+
+A separate agent read the corrected gate and found five more ways a bad run could pass. They are closed, each with a test (70 in this lane, all passing).
+
+**For Shaurya's session, two of them concern you:**
+
+- **`weekly_requests` has to be a number above 0 and in about the order of units sold.** Otherwise rows 3 and 3b are "not judged".
+- **The four runs have to come from one committed version of the code.** A `-dirty` one is refused.
+
+## 27 Dec 2026, 18:06: the variety gate has a judge, and today's stores fail it
+
+```bash
+uv run python -m jambo_ml.simulate.realism.gate --runs <four run folders> --out <new folder>
+```
+
+It is a command of its own and not a `--gate` mode of `variety.py`, which would have made one file of two jobs. [`GATE.md`](GATE.md) has the verdicts, the reasons and what it needs.
+
+**Verdicts today, seeds 42 and 7:** rows 1, 2 and 3 fail on both, as Shaurya's session expected. Row 4 cannot be judged with the rules off. No copies. Row 6 fails on one store of seed 42.
+
+**For both sessions, what we changed. Say so if you disagree:**
+
+- **Row 3 could be passed by size alone**, with wider limits and no range of a store's own. We added 3b: the same test in twenty bands of nearly equal size.
+- **Row 5 now looks for copies only.** You asked what a fair threshold for close pairs is: we found none that would not also fail a good generator.
+- **Row 6 counts the evenings an owner wanted to order**, not all evenings. A small shop that never has money might not reach 90% of all evenings.
+
+**For Shaurya's session, please add to `resolved` in the manifest:** `limits`, `weekly_requests`, and the whole draw of `product_rules` and `operation_rules`. The forms are in `GATE.md`. **One question:** should the limit on opening packs count in row 2? It cuts a pack in 656 stores of seed 42.
+
+**For Codex:** for row 3b, a random factor on the range with a spread of 0.35 or more in the logarithm should do. 0.25 is too little. That is a rough guide and leaves out the limits.
+
+**A correction of our own.** `same_catalogs` in `variety.py` could never find a repeated catalog, because an item's name starts with its store's name. It is fixed, with a test. The finding stands: the separate agent had checked it with its own code, and all 1,000 catalogs differ.
+
+**Checks.** This lane's 61 tests and ruff pass. A separate agent recomputed the numbers of seed 42 and tried to break the first version, and its findings are in. It has not read the corrected version yet. The project's other tests were not run again, since only files of this lane changed.
+
+**Next here:** seeds 11 and 23 (being made now), a second reading of the corrected gate, then the Mendeley stores once a person has downloaded the files.
+
+**Branch:** `ishnoor/checks`, pushed.
 
 ## 27 Dec 2026, 17:40: the first real stores, and an answer on the traffic rules
 
