@@ -10,17 +10,19 @@ It writes `gate.md` and ends with an error unless every row passes on every run,
 
 ## Today
 
-| Row | Must hold | Seed 42 | Seed 7 |
-|---|---|---|---|
-| 1 | No number of styles is carried by more than 10% of the stores | **failed:** 355 carry 6 | **failed:** 359 carry 6 |
-| 2 | At most 5% of the stores have their range or their traffic moved by a floor or a ceiling | **failed:** 658 (range 658, traffic 252 of the same) | **failed:** 668 (range 668, traffic 237 of the same) |
-| 3 | In each third by size, the widest tenth carries twice the styles of the narrowest | **failed:** one third of three | **failed:** one third of three |
-| 3b, new | The same in each of twenty bands of 50 stores of nearly one size | **failed:** none of 20 | **failed:** none of 20 |
-| 4 | Every optional form of a mechanism is in 5% to 95% of the stores | not judged, the rules are off | not judged, the rules are off |
-| 5, changed | No two stores with one catalog, or within 2% of each other on all seven traits | passed | passed |
-| 6, changed | No store short of money on 90% of its ordering evenings, or missing over half its first choices | **failed:** store-838, on 298 of 329 evenings | passed, the worst is 47% |
+The thousand stores of each seed, with the per-store rules off.
 
-Seeds 11 and 23 follow. These two runs would be refused as one set even if every row passed: they come from different versions of the code, with uncommitted changes (`8654590-dirty` and `e132cf6-dirty`; the changes were files of this lane).
+| Row | Must hold | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---|---|---|---|---|
+| 1 | No number of styles is carried by more than 10% of the stores | **failed:** 355 carry 6 | **failed:** 359 carry 6 | **failed:** 357 carry 24 | **failed:** 356 carry 24 |
+| 2 | At most 5% of the stores have their range or their traffic moved by a floor or a ceiling | **failed:** 658 (range 658, traffic 252) | **failed:** 668 (668, 237) | **failed:** 663 (663, 241) | **failed:** 657 (657, 239) |
+| 3 | In each third by size, the widest tenth carries twice the styles of the narrowest | **failed:** 1 of 3 | **failed:** 1 of 3 | **failed:** 1 of 3 | **failed:** 1 of 3 |
+| 3b, new | The same in each of twenty bands of 50 stores of nearly one size | **failed:** 0 of 20 | **failed:** 0 of 20 | **failed:** 0 of 20 | **failed:** 0 of 20 |
+| 4 | Every optional form of a mechanism is in 5% to 95% of the stores | not judged, rules off | not judged | not judged | not judged |
+| 5, changed | No two stores with one catalog, or within 2% of each other on all seven traits | passed | passed | passed | passed |
+| 6, changed | No store short of money on 90% of its ordering evenings, or missing over half its first choices | **failed:** 1 store | passed | **failed:** 2 stores | passed |
+
+The counts of rows 1 and 2 are the same that Codex worked out on its own for all four seeds (`ml/docs/world/RESULTS.md`). These runs would be refused as one set even if every row passed: they come from different versions of the code, with uncommitted changes. The changes were files of this lane.
 
 ## What we changed, and why
 
@@ -36,6 +38,8 @@ Seeds 11 and 23 follow. These two runs would be refused as one set even if every
 
 **Row 6 now counts ordering evenings.** These are the evenings on which an owner ordered something or put an order off for lack of money. About a quarter of the owners look at an item only once in two weeks, so a small shop that never has money could stay under 90% of all evenings. Counted over all evenings, store-838 is short on 82%. It is just over the line (90.6%), and the next store is at 82% of its ordering evenings. Short does not mean penniless: it could not afford everything it wanted, but it did order something on 201 of the 329 evenings. A refill that costs more than all the money in the bank still leaves no record, so a store with next to nothing can look better than it is.
 
+- **A store can fail this row and still trade well.** In seed 11, store-780 put an order off on every evening of the year, and store-457 on 348 of 365. Both also fail when all evenings are counted. But they miss only 15% and 7% of first choices, where the average of seed 42 is 13%, and they ordered on 175 and 220 evenings. In both the same few expensive sizes are put off night after night (in store-780 two sizes of a shoe that costs the store $90, on all 365 evenings), and that is enough. **We suggest that a store counts as short of money only when it also misses many first choices, and leave the number to the builders.** The gate still uses the row as it was proposed.
+
 **Row 4 counts what was drawn, not what can be seen.** It asks the generator itself which forms a rule can take, so a form that no store drew is noticed. A rule may be drawn and still change little.
 
 ## A question for the builders
@@ -47,14 +51,14 @@ Seeds 11 and 23 follow. These two runs would be refused as one set even if every
 | Name | What it holds | Needed for |
 |---|---|---|
 | `limits` | a yes or no for every floor and ceiling, with at least these two: `{"styles": true, "traffic_floor": false}`. Yes when the store's value would have been another without it. Every store has to name the same limits | row 2 |
-| `weekly_requests` | the expected weekly requests that the range was set from, a number above 0. If they put the stores in quite another order than units sold do (a rank correlation under 0.7), the gate does not use them | rows 3 and 3b |
+| `weekly_requests` | the expected weekly requests that the range was set from, a number above 0. If they put the stores in quite another order than units sold do (a rank correlation under 0.9; it is 0.98 today), the gate does not use them. Visits instead of requests are refused this way | rows 3 and 3b |
 | `traffic_rules`, `product_rules`, `operation_rules` | the whole draw, as `traffic_rules` is written today | row 4 |
 
 For runs like today's the gate works out the first two by itself. It does so only while every option that is switched on is one it knows, and the present rule for the range gives every store the range it has. Otherwise it says "not judged" and does not guess.
 
 ## How it was checked
 
-A separate agent recomputed the numbers of both seeds with its own code, and they match. It also tried to break the gate, twice.
+A separate agent recomputed the numbers of seeds 42 and 7 with its own code, and they match. It also tried to break the gate, twice.
 
 - **First reading:** about ten faults, among them that copied catalogs were never noticed, that one of two runs with the same folder name was dropped, and that our reason for the close pairs was wrong. The faults are corrected, and the opening pack limit became the question above.
 - **Second reading:** five more ways a bad run could pass, the worst being a wrong `weekly_requests` that made rows 3 and 3b pass. They are closed, each with a test. Nobody has read the code a third time.

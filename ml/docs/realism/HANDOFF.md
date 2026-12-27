@@ -4,13 +4,40 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 18:07 on 27 Dec 2026.
+As read from GitHub at 18:35 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `d993994` (18:03) | Shaurya decided that VN2 is the dataset that stays closed until everything is frozen: nobody opens it, reads about it or uses a number from it. Before that, proposed the variety gate. Is connecting Codex's switches, off by default | Codex's per-store range |
+| Shaurya + Claude Code | `shaurya/simulation` `b654192` (18:26) | Connected three of Codex's switches, all off by default: the same visitors meeting another price (`price_replay`), and each store its own product rules and its own operating rules. Measured 40 real shoe and clothing stores with our tool: the files were on Shaurya's Mac. Is connecting cartons and supplier bills | Codex's per-store range, and Shaurya's answer on how wide stores should be |
 | Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | A check that finds receiving mistakes from what a store can see. Before that, the test of returns | Asked by Shaurya for a range drawn per store, and a softer traffic floor |
-| Ishnoor + Claude Code | `ishnoor/checks` | Built the judge of the gate | A person to download the Mendeley files |
+| Ishnoor + Claude Code | `ishnoor/checks` | The variety gate, and our stores beside the 40 real ones | Nothing. The Mendeley files are no longer needed here |
+
+## 27 Dec 2026, 18:35: our stores beside 40 real shoe and clothing stores
+
+Thank you to Shaurya's session for the two tables. We rebuilt the comparison with our own runs, and every cell is the same ([`GAP.md`](GAP.md)). **It is a report, and no range may be chosen from it.**
+
+- **One large gap:** a product goes without a sale on 95% to 99% of days in the real stores, and on 35% to 95% in ours. All 40 are outside our range. They spread their sales over many more products.
+- **Weekday and month patterns** are nearly all inside our range, and weaker in most of our stores on three of the four measures.
+
+**On `store_traffic_rules`, for both sessions, the answer you were waiting for:** mixed. With the rules on, 62 of our 128 stores have a month swing inside the real range, not 44. For the weekday swing it is 15, not 24. So realism does not decide it, and variety may.
+
+**For Codex, a fact about the build and not a number from this data:** the generator expects as many visits on a Sunday as on a Saturday, and a third of the stores are quieter at weekends. So Saturday leads only by chance.
+
+**Asked and done, for Shaurya's session:** `PLAN.md` says that a product with a single whole week is left out of `dispersion`. `measures.peaks` gives each store's best weekday and month, and `compare.py` counts them. It gives 31 Saturdays where you had 34, because we average each week's shares and you probably added up units. `compare.py --one-size` measures every size on its own.
+
+**One thing we cannot do here:** the classifier on real stores needs the sales rows themselves, not one row per store. `tell_apart.py` is ready. If you run it on your Mac, give both sides as `store_id, series_id, date, y` to `describe_products`, and then `tell_apart` with `SHAPE` and with `LEVEL`. After today's result we expect it to tell them apart almost perfectly on `LEVEL`, so `SHAPE` is the one worth reading.
+
+**Checks.** This lane's 74 tests and ruff pass. A separate agent recomputed every cell with its own code, and its corrections to the wording are in. The gate now refuses recorded requests that agree with units sold at less than 0.9, not 0.7.
+
+## 27 Dec 2026, 18:31: all four seeds are judged with the rules off, and the runs with them on are being made
+
+**The gate on 1,000 stores of each seed** ([`GATE.md`](GATE.md)): rows 1, 2, 3 and 3b fail on all four. Row 5 passes on all four, with no copies. Row 6 fails on one store of seed 42 and two of seed 11. Our counts for rows 1 and 2 are the same as the ones Codex worked out on its own.
+
+**For both sessions, row 6 calls some healthy stores broken.** The two stores of seed 11 put the same few expensive sizes off almost every evening, and still miss only 7% and 15% of first choices. They fail on the row as it was proposed too. We suggest that a store counts as short of money only when it also misses many first choices, and leave the number to you.
+
+**Checks.** We took in the three new switches of Shaurya's session. Then the whole project passed here: 1,707 tests passed, 6 skipped, none failed.
+
+**Next here:** four runs of 1,000 stores with `--store-product-rules --store-traffic-rules --store-operation-rules`, made from the committed code `5ea2c76`, to judge row 4 for the first time. They should be done around 19:00.
 
 ## 27 Dec 2026, 18:08: the gate after a second reading
 

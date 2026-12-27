@@ -121,7 +121,8 @@ def test_requests_that_are_no_positive_number_are_not_used(wrong: object) -> Non
 
 def test_requests_have_to_put_the_stores_in_the_order_of_their_sales() -> None:
     units = [10.0, 400.0, 30.0, 200.0, 90.0]
-    assert follow_sales([1.0, 40.0, 3.0, 9.0, 20.0], units)  # one pair of neighbours swapped
+    assert follow_sales([1.0, 40.0, 3.0, 20.0, 9.0], units)
+    assert not follow_sales([1.0, 20.0, 3.0, 40.0, 9.0][::-1], units)
     assert not follow_sales([1.0, 2.0, 3.0, 4.0, 5.0], units)  # the number of the store
     assert not follow_sales([30.0] * 5, units)
 
