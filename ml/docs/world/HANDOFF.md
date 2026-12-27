@@ -1,5 +1,36 @@
 # Store generator integration
 
+## 28 December • Weekend target ready for wiring
+
+Codex owns world again from 406f9d5. Pass `flat_weekends_27=True` to
+`business` in the runtime and in any reconstruction of the store.
+Use `--flat-weekends-27` with `--store-traffic-rules` and weekend
+effects enabled. False is the historical default. No change to the
+traffic rule itself. This is the founder's target, not a fit to retail data.
+
+The new draw retains 21/80 of the original flat third, yielding 7/80
+(8.75%) raw flat factors. It changes only formerly flat factors, using
+an independent stream to choose the slower or faster band equally.
+The weekly-off switch then gives 20% + 80% × 8.75% = 27% in expectation.
+Without per-store rules only 8.75% are expected flat. Forcing weekends
+off makes every store flat. This describes neutral weekend intensity,
+not identical observed sales.
+
+First 1,000 profiles per seed with the low floor and per-store rules.
+The right column counts the union, with no overlap counted twice.
+
+| Seed | Previously flat | Weekly off | Raw flat now | Raw flat with weekly on | Effective flat now |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 42 | 489 | 203 | 94 | 77 | 280 |
+| 7 | 482 | 209 | 104 | 81 | 290 |
+| 11 | 489 | 185 | 92 | 81 | 266 |
+| 23 | 471 | 212 | 83 | 73 | 285 |
+
+These are profile counts, not a new variety verdict. Shaurya wires
+the runtime option and the checks session reruns the four seeds.
+The first-buy carton experiments are independent and do not block this.
+
+
 ## A visible receipt check for both sessions
 
 [Store 27's 312-day stockout](COMMITMENTS.md#a-recount-signal-from-visible-records-only)
