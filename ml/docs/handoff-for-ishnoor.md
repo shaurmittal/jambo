@@ -2,6 +2,15 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 18:03 IST: the dataset that stays closed is VN2, for now
+
+Shaurya decided it at about 18:05. For all three sessions:
+
+- **Nobody downloads, opens, reads or summarises the VN2 Inventory Planning Challenge,** or the Hugging Face bundle `LemeBase/hackathon-retail-sets` that contains it, and nobody uses a number derived from it. It is opened once, after the simulator, the model and the scores are frozen.
+- **It is not final.** If the founders find a better real dataset, such as a pilot store's files, it can take VN2's place by a recorded decision made before either is opened.
+- **Everything else real is development data:** M5 and the Mendeley footwear set. Results on them are reported as development results and never tune the generator.
+- It is written into `docs/06-ml-plan.md`, `docs/DECISIONS.md`, `.claude/rules/ml.md` and the checks lane's brief.
+
 ## 27 Dec 2026, 17:49 IST: Shaurya asks that the stores be varied properly before any dataset is made. A gate for it, and one request each
 
 Shaurya read the checks lane's finding (698 of 1,000 stores at one of two style counts, 252 raised by the traffic floor) and asked at about 17:50 that we make sure the stores are properly varied: "we need to get the best data made". Nothing made so far is training data. The training set is made once, at the freeze, and only from a generator that passes the gate below on all four development seeds.

@@ -83,7 +83,7 @@ The search looked for data like Jambo's own: real shoe or apparel stores, with s
 | **Iowa Liquor Sales** (data.iowa.gov) | Every order by every licensed store in Iowa since 2012, by product and day. | Listed as CC BY 4.0 on some catalog pages and CC0 on others | Testing one model across thousands of real stores. | Not opened. Orders by stores, not sales to shoppers. Not apparel. |
 | **US Census Monthly Retail Trade**, shoe stores (FRED series `MRTSSM4482USN`) | Monthly sales of all US shoe stores since 1992, not seasonally adjusted. | US government data | A check on the yearly shape of shoe sales. | One national number a month. Confirm the reuse terms on census.gov. |
 
-A Hugging Face bundle, `LemeBase/hackathon-retail-sets` (CC BY 4.0), repackages the two "Retail Transactions and Stocks" sets and VN2 with renamed columns, and adds one real shop's weekly history. Go to the originals first.
+A Hugging Face bundle, `LemeBase/hackathon-retail-sets` (CC BY 4.0), repackages the two "Retail Transactions and Stocks" sets and VN2 with renamed columns, and adds one real shop's weekly history. Go to the originals first. **Do not download the bundle:** VN2 is the dataset that stays closed for now (see "Training on simulated data").
 
 Not for a model that ships, as far as their pages and other people's notes say: M5, Favorita, Rossmann and H&M (competition rules; H&M's mirrors say non-commercial and research only), VN1 (the host site's terms say personal, non-commercial use), dunnhumby (academic), Olist (CC BY-NC-SA), Visuelle 2.0 (research). Read each one's own terms before relying on this line.
 
@@ -158,7 +158,7 @@ There is one simulator. The two founders are building it together in `ml/src/jam
 - **Jambo's own model is trained only on data from this simulator.** No public data and no store's data goes into its training.
 - **Then it is frozen:** no further training, tuning or fitting. It is used as it is on stores it has never seen.
 - **Real public data only tests.** The Mendeley footwear set and other eligible retail data never train or tune the model, and never set a range in the simulator.
-- **One real dataset stays closed for a final test.** It is opened only after the simulator, the model and the scores are frozen. Results on the other real sets are development results and are reported separately. The founders have not chosen the closed set yet.
+- **One real dataset stays closed for a final test.** It is opened only after the simulator, the model and the scores are frozen. Results on the other real sets are development results and are reported separately. **For now it is the VN2 Inventory Planning Challenge** (Shaurya, Dec 27, 2026). Nobody downloads, opens or reads it, or the Hugging Face bundle that contains it, until then. The choice is not final: if the founders find a better real dataset, such as a pilot store's files, that one can take its place, and the change is recorded in `docs/DECISIONS.md` before anyone opens either.
 - **Other people's models are comparisons.** An open pretrained forecasting model may appear next to Jambo's, labelled as such. A method fitted on a real store's own history may be reported only where that is allowed, labelled as a research comparison.
 - **The experiment is unproven.** Doing well on its own simulator shows that the simulator and the pipeline work, and nothing more. Only a test on real data is evidence, and none has been run yet.
 
