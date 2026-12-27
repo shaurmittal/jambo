@@ -15,6 +15,7 @@ from collections import Counter, deque
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 
+from jambo_ml.simulate.assembly_buying_rules import refills
 from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import (
     BookPosting,
@@ -26,7 +27,7 @@ from jambo_ml.simulate.core.interfaces import (
     Visible,
 )
 from jambo_ml.simulate.core.streams import stream
-from jambo_ml.simulate.world.buying import Buyer, Line, buyer, plan
+from jambo_ml.simulate.world.buying import Buyer, Line, Plan, buyer, plan
 from jambo_ml.simulate.world.catalog import Variant
 from jambo_ml.simulate.world.commitments import PurchaseLedger
 from jambo_ml.simulate.world.finance import Kind, Posting
@@ -101,6 +102,7 @@ class WorldBackOffice:
     adaptive_buying: bool = True
     seen_wait_buying: bool = True
     wait_floor: bool = True
+    buying_rule: str = "owner"
 
     policy: Buyer = field(init=False)
     _row: dict[str, Variant] = field(init=False)
@@ -264,7 +266,7 @@ class WorldBackOffice:
     def _review(
         self, today: date, visible: Visible
     ) -> tuple[list[PlacedOrder], list[PlannedDelivery], tuple[str, ...]]:
-        """Ask the world's buying policy what to do, and do it.
+        """Ask the buying policy what to do, and do it.
 
         The last of the three answers is what the policy wanted to order and the free money did
         not cover. Nothing is done about it: a variant still wanted tomorrow is asked for again.
@@ -274,16 +276,7 @@ class WorldBackOffice:
         self._marked_down = {
             v: bps for v, bps in self._marked_down.items() if visible.recorded_units(v) > 0
         }
-        decided = plan(
-            self.seed,
-            self.store_id,
-            today,
-            [self._line(row, today, visible) for row in self.rows],
-            self.policy,
-            cash_cents=self.book.cash_cents,
-            due_cents=self.book.due_through(date.max),
-            reserved_cents=self.book.reserved_cents,
-        )
+        decided = self._decide(today, [self._line(row, today, visible) for row in self.rows])
         self._to_count = tuple(v for v in decided.recounts if self._count_is_due(v, today, visible))
         self._count_asked |= dict.fromkeys(self._to_count, today)
         if self.markdowns:
@@ -295,6 +288,51 @@ class WorldBackOffice:
             orders.append(placed)
             planned.extend(schedule)
         return orders, planned, decided.deferred
+
+    def _decide(self, today: date, lines: list[Line]) -> Plan:
+        """What to order, count and mark down tonight.
+
+        Under a simple rule the world's policy still decides what to count, what to mark down
+        and the first buy of every launch. Only the refills are the rule's. They are paid first,
+        as the world's policy does with what sells, and the first buys get what is left.
+        """
+        whole = self._ask_the_world(today, lines, self.book.reserved_cents)
+        if self.buying_rule == "owner":
+            return whole
+        waiting = [
+            line for line in lines if line.announced_launch is not None and not line.launch_ordered
+        ]
+        waiting_ids = {line.visible.variant_id for line in waiting}
+        refilled = refills(
+            self.buying_rule,
+            [line for line in lines if line.visible.variant_id not in waiting_ids],
+            day=today,
+            first_day=self.first_day,
+            # The money that is free by the world's own sum: after what is owed and promised, and
+            # after what this owner always keeps back.
+            free_cents=whole.available_cents,
+        )
+        reserved = self.book.reserved_cents + refilled.cost_cents
+        launches = self._ask_the_world(today, waiting, reserved)
+        return replace(
+            whole,
+            remaining_cents=launches.remaining_cents,
+            orders=refilled.orders + launches.orders,
+            deferred=refilled.deferred + launches.deferred,
+            capped_refills=(),  # these were the owner's refills, and nobody asked for them
+        )
+
+    def _ask_the_world(self, today: date, lines: list[Line], reserved_cents: int) -> Plan:
+        return plan(
+            self.seed,
+            self.store_id,
+            today,
+            lines,
+            self.policy,
+            cash_cents=self.book.cash_cents,
+            due_cents=self.book.due_through(date.max),
+            reserved_cents=reserved_cents,
+        )
 
     def _note_what_is_in_stock(self, today: date, visible: Visible) -> None:
         """Remember which variants have something on the record tonight.

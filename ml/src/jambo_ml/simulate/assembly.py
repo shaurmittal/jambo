@@ -3,8 +3,9 @@
 simulate/world/ decides what a store is like: its profile, its assortment, its calendar and
 how its shoppers choose. The runtime decides what happens: who arrives when, what the checkout
 can sell them and what goes wrong (troubles.py). The owner's side (buying, prices, money) is
-joined in assembly_back_office.py. These two are the only runtime files that import the world,
-so a change on one side meets the other side here and nowhere else.
+joined in assembly_back_office.py, with the simple rules for refills in assembly_buying_rules.py.
+These three are the only runtime files that import the world, so a change on one side meets the
+other side here and nowhere else.
 """
 
 import math
@@ -13,6 +14,7 @@ from dataclasses import asdict, dataclass, replace
 from datetime import date, timedelta
 
 from jambo_ml.simulate.assembly_back_office import WorldBackOffice, interim_settings
+from jambo_ml.simulate.assembly_buying_rules import BUYING_RULES
 from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import DayDemand, Request, StoreScenario, VariantInfo
 from jambo_ml.simulate.core.streams import stream
@@ -64,6 +66,10 @@ class WorldOptions:
     # Whether the store has an owner at work. Without one nothing is ever ordered, delivered,
     # counted or discounted, and the settings from here to split_packs mean nothing.
     buying: bool = True
+    # Who decides how much to reorder of what already sells. "owner": the world's own policy.
+    # "last_month" and "weeks_of_stock": a simple rule (assembly_buying_rules.py). First buys,
+    # counts and markdowns stay the world's under all three.
+    buying_rule: str = "owner"
     markdowns: bool = True  # lower prices for stock that does not sell
     campaigns: bool = True  # offers for a few days, for the whole store or a part of it
     # The owner works out how fast something sells from the days it was in stock, and not from
@@ -92,6 +98,11 @@ class WorldOptions:
     def __post_init__(self) -> None:
         if not math.isfinite(self.stock_multiplier) or self.stock_multiplier < 0:
             raise ValueError(f"The stock multiplier cannot be {self.stock_multiplier}")
+        if self.buying_rule not in BUYING_RULES:
+            raise ValueError(
+                f"There is no buying rule called {self.buying_rule!r}. "
+                f"There are: {', '.join(BUYING_RULES)}"
+            )
 
 
 def _conditions(seed: int, store: Store, day: date, options: WorldOptions) -> Conditions:
@@ -253,6 +264,7 @@ def world_store(
             adaptive_buying=options.adaptive_buying,
             seen_wait_buying=options.seen_wait_buying,
             wait_floor=options.wait_floor,
+            buying_rule=options.buying_rule,
         )
         resolved |= back_office.settings()
     source = {
