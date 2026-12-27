@@ -312,8 +312,8 @@ class WorldBackOffice:
             # after what this owner always keeps back.
             free_cents=whole.available_cents,
         )
-        reserved = self.book.reserved_cents + refilled.cost_cents
-        launches = self._ask_the_world(today, waiting, reserved)
+        left = whole.available_cents - refilled.cost_cents
+        launches = self._ask_the_world(today, waiting, self.book.reserved_cents, free_cents=left)
         return replace(
             whole,
             remaining_cents=launches.remaining_cents,
@@ -322,15 +322,28 @@ class WorldBackOffice:
             capped_refills=(),  # these were the owner's refills, and nobody asked for them
         )
 
-    def _ask_the_world(self, today: date, lines: list[Line], reserved_cents: int) -> Plan:
+    def _ask_the_world(
+        self, today: date, lines: list[Line], reserved_cents: int, free_cents: int | None = None
+    ) -> Plan:
+        """The world's plan for these lines. With free_cents, it has exactly that much to spend.
+
+        The world keeps a share of the free money back. Asked a second time in one evening, it
+        would keep that share back again, of less, and the two answers together could spend more
+        than the owner may. So the second time it is told the sum, and to keep nothing back.
+        """
+        cash_cents, due_cents = self.book.cash_cents, self.book.due_through(date.max)
+        policy = self.policy
+        if free_cents is not None:
+            policy = replace(policy, cash_buffer_bps=0)
+            reserved_cents = max(reserved_cents, cash_cents - due_cents - free_cents)
         return plan(
             self.seed,
             self.store_id,
             today,
             lines,
-            self.policy,
-            cash_cents=self.book.cash_cents,
-            due_cents=self.book.due_through(date.max),
+            policy,
+            cash_cents=cash_cents,
+            due_cents=due_cents,
             reserved_cents=reserved_cents,
         )
 

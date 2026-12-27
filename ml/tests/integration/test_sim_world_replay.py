@@ -228,16 +228,19 @@ def test_first_buys_counts_and_markdowns_stay_the_worlds(
         put_off[row.day].append(row.variant_id)
 
     first_buys = refilled = 0
-    for day, ((everything, before, _), (waiting, after, launches)) in evenings.items():
+    for day, ((everything, _, owner), (waiting, _, launches)) in evenings.items():
         assert len(everything) == len(result.observed.catalog)
         assert [item for item in everything if item in waiting] == waiting
         assert all(item.announced_launch and not item.launch_ordered for item in waiting)
         names = {item.visible.variant_id for item in waiting}
         bought = {order.variant_id: order.units for order in launches.orders}
         assert {v: row.units for v, row in placed[day].items() if v in names} == bought
-        # What the refills cost is no longer free when the first buys are chosen.
+        # The first buys are chosen from what the refills left of the owner's free money, to
+        # the cent. So a rule never spends more in an evening than the owner may.
         cost = sum(r.units * r.unit_cost_cents for v, r in placed[day].items() if v not in names)
-        assert after == {**before, "reserved_cents": before["reserved_cents"] + cost}
+        assert launches.available_cents == owner.available_cents - cost
+        spent = sum(row.units * row.unit_cost_cents for row in placed[day].values())
+        assert spent <= owner.available_cents
         assert [variant for variant in put_off[day] if variant in names] == list(launches.deferred)
         first_buys += len(bought)
         refilled += len(placed[day]) - len(bought)
