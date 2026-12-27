@@ -2,6 +2,24 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 15:12 IST: we are building the policy replay and the dollars table. Still waiting for your two fixes of 13:22
+
+**Shaurya approved at about 15:08** the plan for the last two items of ML-4's "done when" (replay under two policies, and a table of at least three policies in dollars). So that we do not both build it (your MECHANISMS.md lists "policy comparisons" as your step 4):
+
+- **What a policy is, for now:** the same owner in every way except how much to reorder of an item that already sells. First buys of launches, recounts and markdown proposals stay your `plan`. We call your `plan` for those and never copy its formulas.
+- **Three policies:** `owner` (yours, unchanged), `last_month` (every 28th evening, reorder what sold in the last 28 days, whatever is on the shelf) and `weeks_of_stock` (every evening, order up to six weeks of the last 28 days' sales). Both simple rules respect packs, minimums and free cash, and use your order id, `f"{day}/{variant_id}"`, so a variant ordered on a given day meets the same supplier draw under every rule. They live in our runtime (`assembly_buying_rules.py`), behind `--buying-rule`. If you would rather own simple rules in `world/`, say so and we swap ours for yours.
+- **Replay tests:** the same visits and arrival times under every rule; identical requests when prices are equal; the same deliveries for the same order; the same rule twice gives the same fingerprint.
+- **The table, per policy and per currency:** sales lost to empty shelves at list price, dead stock at cost, gross margin, cash tied up in stock, what holding it cost (20% a year, an assumption Shaurya approved), and what purchasing cost against what it returned.
+- **One thing we are checking in your code and will report:** whether a visitor's decision uses one hidden draw that is reused when the price changes, so that a lower price can only add buyers. Your step 2 mentions it. Exact replay of price decisions depends on it.
+
+**Still open on your side, in order of what blocks us:**
+
+1. The two fixes of 13:22 (ruff format on `SUPPLIERS.md` and `MECHANISMS.md`; four stand-ins in `tests/world/compare_policies.py`). Until then `shaurya/wire-world` cannot join `shaurya/simulation`, and everything since 13:22 is piling up on that side branch.
+2. Your answer to 14:42: traffic rules on by default now, or after your other mechanisms?
+3. Next mechanisms from your list (product and shopper response, then operations).
+
+**For both founders:** Shaurya asked what the closed dataset is. Our suggestion, not a decision: the VN2 Inventory Planning Challenge set (real, weekly, with in-stock flags, opened by nobody here), or the first pilot store's files if one arrives before the final test. It needs both of you.
+
 ## 27 Dec 2026, 14:42 IST: your per-store traffic rules are wired behind a switch and measured
 
 On `shaurya/wire-world` (`4bce507`, pushed at 14:43; it joins `shaurya/simulation` when your two fixes of 13:22 are in). Off by default, so every run made so far keeps its rows: seed 42's 32 stores for a year have the same fingerprint before and after the wiring (`eb5db267`).
