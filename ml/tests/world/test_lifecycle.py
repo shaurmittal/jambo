@@ -80,3 +80,49 @@ def test_regional_shock_hits_local_groups_instead_of_matching_style_numbers() ->
         assert weight(42, row, D, Market(0, group, 5)) == pytest.approx(
             5 * weight(42, row, D, Market(0, group, 1))
         )
+
+
+def test_no_trends_preserves_pressure_and_group_across_blocks() -> None:
+    factors = set()
+    for block in range(64):
+        args = (42, "America/Los_Angeles", D + timedelta(days=14 * block))
+        normal = market(*args)
+        reference = market(*args, legacy_spikes=True)
+        factors.add(reference.trend_factor)
+        assert normal == replace(reference, trend_factor=min(5, reference.trend_factor))
+        assert market(*args, trends=False) == replace(normal, trend_factor=1.0)
+        assert market(*args, trends=True) == normal
+    assert factors == {0.2, 1.0, 5.0, 12.0}
+    with pytest.raises(ValueError):
+        market(42, "UTC", D, trends="false")
+
+
+def test_public_factor_matches_actual_local_day_weight() -> None:
+    from jambo_ml.simulate.world.lifecycle import trend_factor
+
+    store = business(42, 1)
+    rows = catalog(42, store, D)
+    factors = set()
+    for block in range(36):
+        day = D + timedelta(days=90 + 14 * block)
+        state = market(42, store.timezone, day)
+        neutral = market(42, store.timezone, day, trends=False)
+        for row in rows:
+            factor = trend_factor(42, row, state)
+            factors.add(factor)
+            assert weight(42, row, day, state) == pytest.approx(
+                factor * weight(42, row, day, neutral)
+            )
+    assert factors == {0.2, 1.0, 5.0}
+    with pytest.raises(ValueError):
+        market(42, store.timezone, D, legacy_spikes=1)
+
+
+def test_trend_switches_stay_boolean_even_after_a_cache_hit() -> None:
+    args = (42, "UTC", D)
+    market(*args, trends=True)
+    market(*args, legacy_spikes=False)
+    with pytest.raises(ValueError):
+        market(*args, trends=1)
+    with pytest.raises(ValueError):
+        market(*args, legacy_spikes=0)

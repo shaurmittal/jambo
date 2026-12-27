@@ -78,3 +78,24 @@ def test_reject_bad_input() -> None:
     for deal in [{"no": 500}, {v.variant_id: 10001}]:
         with pytest.raises(ValueError):
             prepare(42, S, D, [v], P, discounts=deal)
+
+
+def test_trend_switch_preserves_market_pressure_and_explicit_state() -> None:
+    from jambo_ml.simulate.world.lifecycle import Market, market
+
+    for block in range(12):
+        day = D + timedelta(days=14 * block)
+        state = market(42, S.timezone, day, trends=False)
+        expected = prepare(42, S, day, ROWS, P, state=state)
+        assert prepare(42, S, day, ROWS, P, trends=False) == expected
+        capped = market(42, S.timezone, day)
+        assert prepare(42, S, day, ROWS, P, trends=True) == prepare(
+            42, S, day, ROWS, P, state=capped
+        )
+        old = market(42, S.timezone, day, legacy_spikes=True)
+        assert prepare(42, S, day, ROWS, P) == prepare(42, S, day, ROWS, P, state=old)
+    override = Market(0.6, 1, 5)
+    actual = prepare(42, S, D, ROWS, P, state=override, trends=False)
+    assert actual == prepare(42, S, D, ROWS, P, state=replace(override, trend_factor=1.0))
+    with pytest.raises(ValueError):
+        prepare(42, S, D, ROWS, P, trends=0)

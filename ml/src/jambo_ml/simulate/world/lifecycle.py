@@ -74,14 +74,19 @@ class Market:
             raise ValueError("invalid market")
 
 
-@lru_cache(maxsize=4096)
-def market(seed: int, region: str, day: date) -> Market:
+@lru_cache(maxsize=4096, typed=True)
+def market(
+    seed: int, region: str, day: date, *, trends: bool = True, legacy_spikes: bool = False
+) -> Market:
+    """Disable only fortnightly shifts in style mix, preserving regional price pressure."""
+    if type(trends) is not bool or type(legacy_spikes) is not bool:
+        raise ValueError("trend switches must be boolean")
     economy = Random(f"economy-v2/{seed}/{region}/{day.toordinal() // 91}")
     trend = Random(f"trend-v2/{seed}/{region}/{day.toordinal() // 14}")
     return Market(
         economy.choice((0.0, 0.0, -0.5, 0.6, 1.0)),
         trend.randrange(8),
-        trend.choice((1.0, 1.0, 1.0, 0.2, 5.0, 12.0)),
+        trend.choice((1.0, 1.0, 1.0, 0.2, 5.0, 12.0 if legacy_spikes else 5.0)) if trends else 1.0,
     )
 
 
@@ -91,8 +96,13 @@ def _trend_group(seed: int, store_id: str, style_id: str) -> int:
     return Random(f"group-local-v2/{seed}/{store_id}/{style_id}").randrange(8)
 
 
+def trend_factor(seed: int, v: Variant, state: Market) -> float:
+    """Return the variant's multiplier given the market for its store's local day."""
+    group = _trend_group(seed, v.store_id, v.style_id)
+    return state.trend_factor if group == state.trend_group else 1.0
+
+
 def weight(seed: int, v: Variant, day: date, state: Market) -> float:
     base = lifecycle(seed, v.store_id, v.style_id, v.color).weight(v.launch, day)
-    group = _trend_group(seed, v.store_id, v.style_id)
-    factor = state.trend_factor if group == state.trend_group else 1.0
+    factor = trend_factor(seed, v, state)
     return base * factor * (v.price_cents / 10000) ** (-state.price_pressure)

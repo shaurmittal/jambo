@@ -63,9 +63,19 @@ def prepare(
     *,
     discounts: Mapping[str, int] | None = None,
     state: Market | None = None,
+    trends: bool | None = None,
 ) -> Offers:
     """Build a hidden daily menu. Keep every offered SKU, even at zero stock."""
-    state = state if state is not None else market(seed, store.timezone, day)
+    if trends is not None and type(trends) is not bool:
+        raise ValueError("trends must be a boolean")
+    if state is None:
+        # Unversioned callers omit trends. Preserve their historical menu until
+        # the runtime declares the setting alongside its range and buying mode.
+        state = market(
+            seed, store.timezone, day, trends=trends is not False, legacy_spikes=trends is None
+        )
+    elif trends is False:
+        state = Market(state.price_pressure, state.trend_group, 1.0)
     deals = {} if discounts is None else discounts
     ids: list[list[str]] = [[] for _ in store.size_weights]
     weights: list[list[float]] = [[] for _ in store.size_weights]
