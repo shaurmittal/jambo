@@ -110,6 +110,7 @@ def test_the_manifest_says_how_the_store_was_generated() -> None:
             "seasonal": True,
             "hourly": True,
             "trends": True,
+            "price_replay": False,
             "traffic_floor": True,
             "store_traffic_rules": False,
             "traffic_yearly": True,
@@ -132,7 +133,12 @@ def test_the_manifest_says_how_the_store_was_generated() -> None:
             "late_entries": False,
         },
         # An explicit number of styles goes with an opening stock that is not informed.
-        "resolved": {"styles": 5, "informed_opening": False, "trends": True},
+        "resolved": {
+            "styles": 5,
+            "informed_opening": False,
+            "trends": True,
+            "price_replay": False,
+        },
     }
     assert WorldOptions(**settings["source"]["options"]) == options
     assert settings["variants"] == len(catalog(SEED, business(SEED, 1), MONDAY, 5))
@@ -467,6 +473,7 @@ def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
         "seasonal": True,
         "hourly": True,
         "trends": True,
+        "price_replay": False,
         "traffic_floor": True,
         "store_traffic_rules": False,
         "traffic_yearly": True,

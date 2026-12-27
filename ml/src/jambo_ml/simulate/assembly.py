@@ -46,6 +46,10 @@ class WorldOptions:
     hourly: bool = True  # busier and quieter hours of the day
     # For a fortnight a group of styles is wanted up to 5 times as much, or a fifth as much.
     trends: bool = True
+    # Every visitor has a fixed taste for each item, so an offer only wins visitors for what is on
+    # offer (ml/docs/world/PRICE.md). Off, a discount on one item can move a visitor from one
+    # full-price item to another. Use it on both sides of a comparison of prices.
+    price_replay: bool = False
     # No store gets fewer shoppers than a small real shop would (the world's floor of 30 to 40
     # requests a week). Off, a store keeps its first draw, which can be five requests a week.
     traffic_floor: bool = True
@@ -189,6 +193,7 @@ class WorldDemand:
             self.policy,
             discounts=discount_bps or None,
             trends=options.trends,
+            price_replay=options.price_replay,
         )
         requests = []
         for number, at in enumerate(arrivals, start=1):
@@ -237,6 +242,7 @@ def world_store(
         "styles": len({row.style_id for row in rows}),
         "informed_opening": informed_opening,
         "trends": options.trends,
+        "price_replay": options.price_replay,
     }
     rules = _traffic_rules(seed, store, options)
     if rules is not None:
