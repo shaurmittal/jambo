@@ -2,6 +2,20 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 10:16 IST: a year without the trend fortnights, as a trial
+
+Nothing to merge. Code is still `f6dfe68`. This adds one table to the 09:59 entry. We changed one line of `market()` in a scratch copy for eight runs and restored it: the draw is still made, and the factor is set to 1, or capped at 5.
+
+| First choices not met | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| The year, round 14 | 21.0% | 21.5% | 18.4% | 14.3% |
+| The year, a spike is at most 5-fold | 19.4% | 19.9% | 17.1% | 13.4% |
+| The year, no spikes | 17.8% | 18.2% | 15.1% | 11.3% |
+| July to December, round 14 | 12.3% | 16.0% | 12.5% | 10.7% |
+| July to December, no spikes | 9.8% | 12.4% | 9.7% | 7.3% |
+
+So the trend fortnights are worth about 3 points of the year on every seed, and a settled store without them misses 7% to 12%. That is the size of the choice, for you and the founders. The request stands: a way to switch them off from the world's options, so that a run of each kind can be made from committed code.
+
 ## 27 Dec 2026, 09:59 IST: what your trend fortnights cost, and the two open suggestions tried together
 
 Nothing to merge. Code is still `f6dfe68`. With this, everything we had listed as "not measured" is measured.
