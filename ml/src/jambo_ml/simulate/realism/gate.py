@@ -16,6 +16,7 @@ import json
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
+from datetime import date, timedelta
 from functools import cache
 from math import isclose
 from pathlib import Path
@@ -34,7 +35,7 @@ from jambo_ml.simulate.realism.variety import (
 from jambo_ml.simulate.weekly import observed_table
 from jambo_ml.simulate.world.business import business
 from jambo_ml.simulate.world.catalog import drawn_range, usual_range
-from jambo_ml.simulate.world.operations import operation_rules
+from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.product import product_rules
 from jambo_ml.simulate.world.shopper import preferences
 from jambo_ml.simulate.world.traffic import traffic_rules
@@ -61,12 +62,13 @@ RULE_SETS: Final[dict[str, Callable]] = {
     "product_rules": product_rules,
     "operation_rules": operation_rules,
 }
+EVENTS: Final = ("returns", "shrinkage", "receipt_errors", "late_entries")
 # A number that so many made-up stores draw with this few values is a choice from a list.
 MADE_UP_STORES: Final = 2000
 FEW_VALUES: Final = 10
 
-# The options of the generator whose limits this file can work out by itself. A run made with
-# any other option switched on has to say in its manifest which stores a limit moved.
+# The options of the generator that this lane has looked at. A run made with any other option
+# switched on is not judged, because the option may change the range, the traffic or a limit.
 KNOWN_OPTIONS: Final = frozenset(
     (
         "styles trends stock_multiplier conditions seasonal hourly traffic_floor "
@@ -125,7 +127,10 @@ def drawn_stores(stores: list[dict]) -> list[Drawn] | None:
     for store in stores:
         source = store["source"]
         options, resolved = source["options"], source["resolved"]
-        if any(v not in (None, False) and k not in KNOWN_OPTIONS for k, v in options.items()):
+        if any(
+            value is not None and value is not False and name not in KNOWN_OPTIONS
+            for name, value in options.items()
+        ):
             return None
         seed, index = source["seed"], source["index"]
         profile = profile_as_run(seed, index, options)
@@ -336,12 +341,64 @@ def not_comparable(manifests: list[dict]) -> list[str]:
     return problems
 
 
+def same_run(run_dir: Path, manifest: dict) -> None:
+    """An error when the tables are not the ones that this manifest was written for.
+
+    Runs of one seed have the same stores, so tables of one run with the manifest of another
+    look right until the rows are counted.
+    """
+    for name, rows in manifest["tables"].items():
+        table = pl.scan_parquet(run_dir / name)
+        found, first, last = (
+            table.select(pl.len(), first=pl.col("run_id").min(), last=pl.col("run_id").max())
+            .collect()
+            .row(0)
+        )
+        if found != rows:
+            raise ValueError(f"{run_dir}: {name} has {found} rows, and the manifest says {rows}")
+        if found and {first, last} != {manifest["run_id"]}:
+            raise ValueError(f"{run_dir}: {name} is from another run than {manifest['run_id']}")
+    covered = (
+        observed_table(run_dir, "store_days")
+        .group_by("store_id")
+        .agg(first=pl.col("day").min(), last=pl.col("day").max(), days=pl.col("day").n_unique())
+        .collect()
+    )
+    found = {store: (str(first), str(last), days) for store, first, last, days in covered.rows()}
+    said = {}
+    for store in manifest["scenario"]["stores"]:
+        last = date.fromisoformat(store["first_day"]) + timedelta(days=store["days"] - 1)
+        said[store["store_id"]] = (store["first_day"], str(last), store["days"])
+    if found != said:
+        raise ValueError(f"{run_dir}: the stores have other days than the manifest says")
+
+
+def own_rules(store: dict) -> bool:
+    """Whether the recorded rules are the ones that the world's code draws for this store."""
+    source, seed, name = store["source"], store["source"]["seed"], store["store_id"]
+    options = source["options"]
+    for rule_set, draw in RULE_SETS.items():
+        drawn = None
+        if options.get(f"store_{rule_set}"):
+            rules = draw(seed, name)
+            if rule_set == "operation_rules":
+                rules = rules.allowed_by(OperationRules(*(options[e] for e in EVENTS)))
+            drawn = json.loads(json.dumps(asdict(rules)))
+        if source["resolved"].get(rule_set) != drawn:
+            return False
+    return True
+
+
 def judge(run_dir: Path, manifest: dict) -> dict[str, Verdict]:
     """Every row for one run."""
     stores = manifest["scenario"]["stores"]
     if len(stores) < SMALLEST_RUN or min(store["days"] for store in stores) < SHORTEST_RUN:
         raise ValueError(f"{run_dir}: the gate needs 1,000 stores and a year")
+    same_run(run_dir, manifest)
     resolved = [store["source"]["resolved"] for store in stores]
+    forms = Verdict(None, "some stores have other rules than the world's code draws for them")
+    if all(own_rules(store) for store in stores):
+        forms = forms_found(resolved)
     styles = carried_styles(run_dir, stores)
     drawn = drawn_stores(stores)
     # The tables sort stores by name, and the manifest has them by number.
@@ -357,7 +414,7 @@ def judge(run_dir: Path, manifest: dict) -> dict[str, Verdict]:
         "2": few_limited(None if drawn is None else [store.limits for store in drawn]),
         "3": range_not_size(styles, requests, 3),
         "3b": range_not_size(styles, requests, SIZE_BANDS),
-        "4": forms_found(resolved),
+        "4": forms,
         "5": no_copies(traits.select("store_id", *TRAITS), same_catalogs(run_dir), len(stores)),
         "6": none_broken(troubles(run_dir), len(stores)),
     }

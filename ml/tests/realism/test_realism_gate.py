@@ -1,7 +1,8 @@
 """Every row of the variety gate on small tables worked out by hand."""
 
 import json
-from datetime import date
+from dataclasses import asdict
+from datetime import date, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -22,9 +23,11 @@ from jambo_ml.simulate.realism.gate import (
     none_broken,
     not_comparable,
     one_count,
+    own_rules,
     possible_forms,
     range_not_size,
     range_ratios,
+    same_run,
     troubles,
 )
 from jambo_ml.simulate.world.catalog import drawn_range, usual_range
@@ -66,6 +69,7 @@ def test_limits_of_a_range_per_store_with_the_low_floor() -> None:
 
 def test_what_is_not_known_is_not_guessed() -> None:
     assert drawn_stores([manifest_store(0, own_range=True)]) is None  # an option never seen here
+    assert drawn_stores([manifest_store(0, own_range=0)]) is None
     assert drawn_stores([manifest_store(0, own_range=False)]) is not None
     other = manifest_store(0)  # a range that the rule does not give
     other["source"]["resolved"]["styles"] += 1
@@ -364,3 +368,53 @@ def test_a_twentieth_of_the_stores_may_be_moved_and_two_limits_count_once() -> N
         True, "1 of 20 stores (styles 1, traffic_floor 1)"
     )
     assert few_limited([both, *[free] * 18]).passed is False
+
+
+def small_run(folder: Path, run_id: str = "one", days: int = 3) -> dict:
+    """A run of one table, and its manifest."""
+    (folder / "observed").mkdir(exist_ok=True)
+    name = "observed/synthetic_observed_store_days.parquet"
+    rows = [(run_id, "store-0", date(2026, 1, 5) + timedelta(days=n)) for n in range(days)]
+    pl.DataFrame(rows, schema=["run_id", "store_id", "day"], orient="row").write_parquet(
+        folder / name
+    )
+    store = {"store_id": "store-0", "first_day": "2026-01-05", "days": days}
+    return {"run_id": run_id, "tables": {name: days}, "scenario": {"stores": [store]}}
+
+
+def test_tables_of_another_run_are_refused(tmp_path: Path) -> None:
+    right = small_run(tmp_path)
+    same_run(tmp_path, right)
+    store = right["scenario"]["stores"][0]
+    name = next(iter(right["tables"]))
+    for wrong, said in (
+        (right | {"run_id": "other"}, "another run"),
+        (right | {"tables": {name: 4}}, "3 rows"),
+        (right | {"scenario": {"stores": [store | {"days": 730}]}}, "other days"),
+        (right | {"scenario": {"stores": [store | {"first_day": "2020-01-06"}]}}, "other days"),
+        (right | {"scenario": {"stores": [store, store | {"store_id": "b"}]}}, "other days"),
+    ):
+        with pytest.raises(ValueError, match=said):
+            same_run(tmp_path, wrong)
+
+
+def test_rules_have_to_be_the_ones_drawn_for_the_store() -> None:
+    def ruled(n: int, rules_of: int, returns: bool = True) -> dict:
+        options = {f"store_{rule_set}": True for rule_set in gate.RULE_SETS}
+        options |= dict.fromkeys(gate.EVENTS, True) | {"returns": returns}
+        drawn = {
+            name: asdict(draw(42, f"store-{rules_of}")) for name, draw in gate.RULE_SETS.items()
+        }
+        source = {"seed": 42, "options": options, "resolved": json.loads(json.dumps(drawn))}
+        return {"store_id": f"store-{n}", "source": source}
+
+    assert all(own_rules(ruled(n, n)) for n in range(20))
+    assert not own_rules(ruled(0, 1))
+    # Returns are switched off for the whole run, so no store may say that it has them.
+    some = next(
+        n for n in range(20) if ruled(n, n)["source"]["resolved"]["operation_rules"]["returns"]
+    )
+    assert not own_rules(ruled(some, some, returns=False))
+    recorded_but_off = ruled(0, 0)
+    recorded_but_off["source"]["options"]["store_operation_rules"] = False
+    assert not own_rules(recorded_but_off)
