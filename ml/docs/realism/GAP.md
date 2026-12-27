@@ -71,6 +71,49 @@ Shaurya's session made four new 480-day runs (code `e587f14`, 32 stores each) wi
 - **Closer:** the unevenness of the weeks and the month swing. Month strength is mixed. **Further away:** both weekday patterns. The share of the best fifth is about the same: fewer of our stores are inside by size, and a few more by style and colour (45 to 48). The weekday patterns went the same way when the traffic rules alone were tried, further down.
 - **Many settings changed at once,** so this does not say which one did what. It is one chain, and no range may be chosen from it.
 
+## Which setting does what
+
+Asked by Shaurya's session at 22:51. The same 128 stores (four seeds, 32 stores, 480 days; the rows with one setting on or left out are from code `61af02f`, "all" from `e587f14`, "none" from earlier code), first with one setting switched on, then with all of them but one. Each cell counts our stores inside the range of the 40 real ones, by size. The three buying fixes count as one setting.
+
+| Runs | Up to the last sale | Unevenness | Best fifth | Weekday swing | Weekday strength | Month swing | Month strength |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **None of them** | 0 | 10 | 11 | 24 | 35 | 44 | 41 |
+| Only the traffic rules | 0 | 11 | 11 | **15** | **17** | **62** | 47 |
+| Only the low floor | 3 | 17 | 11 | 25 | 35 | 45 | 43 |
+| Only the range per store | 1 | 12 | 4 | 24 | 35 | 42 | 35 |
+| Only the product rules | 0 | 18 | 8 | 24 | 35 | 44 | 40 |
+| Only the cash for the range | 0 | 11 | 11 | 24 | 35 | 44 | 41 |
+| Only the operation rules | 0 | 9 | 11 | 24 | 35 | 44 | 42 |
+| Only the buying fixes | 0 | 11 | 11 | 24 | 35 | 43 | 39 |
+| **All of them** | 6 | 25 | 4 | 17 | 17 | 64 | 48 |
+| All but the traffic rules | 7 | 21 | 5 | **26** | **35** | **44** | 42 |
+| All but the low floor | 1 | 24 | 4 | 15 | 17 | 60 | 47 |
+| All but the range per store | 4 | 21 | 6 | 17 | 17 | 60 | 50 |
+| All but the product rules | 5 | 22 | 8 | 17 | 17 | 63 | 49 |
+| All but the cash for the range | 5 | 25 | 4 | 16 | 17 | 63 | 49 |
+| All but the operation rules | 4 | 25 | 4 | 17 | 17 | 64 | 49 |
+| All but the buying fixes | 6 | 25 | 4 | 16 | 17 | 64 | 49 |
+
+Days and weeks without a sale are left out of the table. There the count is 0 of 128 in every row, so **no setting touches the large gap.**
+
+- **The per-store traffic rules alone move the weekday patterns away, and they alone bring the month swing closer.** Switching them on alone and leaving them out agree.
+- **The weekday swing is one switch in those rules.** `weekly` is off in 37 of these 128 stores (it is drawn on in 80%), and then a weekend is like any other day. With only the traffic rules on, none of the 37 is inside the real range. Without the rules 9 of them were for the swing and 13 for the strength.
+- **Tested directly,** by making the traffic runs again with one rule fixed for every store:
+
+| Only the traffic rules, and | Weekday swing | Weekday strength | Month swing | Month strength |
+|---|---:|---:|---:|---:|
+| as drawn | 15 | 17 | 62 | 47 |
+| a weekly pattern in every store | **26** | **30** | 64 | 47 |
+| plain random counts in every store | 14 | 23 | 55 | 50 |
+| both | 24 | 36 | 55 | 50 |
+| no yearly wave in any store | 16 | 16 | **16** | **10** |
+
+- **So the weekly switch explains all of the swing and most of the strength** (24 and 35 without the rules). The random busy and quiet days (`counts`) are the rest. The month patterns come from the yearly wave.
+- **The low floor and the product rules** bring the unevenness of the weeks closer when switched on alone. **The range per store** takes the share of the best fifth further away when switched on alone, and the product rules add to it.
+- **Differences of one or two stores mean nothing.** The cash, the operation rules and the buying fixes move no count by more than two.
+
+**What this does not say.** The real stores are one chain, where Saturday leads everywhere. Independents may well have weekends like other days, and a store without a weekly pattern is a useful test of a model. No setting should be changed to fit this table: a weekly pattern in every store would be tuning to one chain.
+
 ## Can a classifier tell our products from theirs
 
 **Yes, but selling rarely is enough on its own for most of that.** Shaurya's session ran `tell_apart` on the rows of the 40 stores (handoff of 18:45, computed once). The AUC is the chance that, given one product of each, it ranks the two the right way round. 0.5 is guessing.

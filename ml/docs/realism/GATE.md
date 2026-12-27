@@ -83,6 +83,27 @@ The same 4,000 stores made again from the committed code `28f34e7`, with `--flex
 - **Short of money means something else here.** With the fixes an evening with a trimmed order counts too, which makes the row stricter.
 - **Seed 42 has the same fingerprint on both computers** (`e746f087…`).
 
+## With cartons, supplier bills and price replay as well: passed
+
+Asked at 22:51 and 22:53. The same four seeds made again from the committed code `61af02f` with `--cartons --supplier-bills --price-replay` on top of the settings above. **Every row passes on every seed.** Rows 1 to 4 have the same numbers again. No two stores are within 2% of each other.
+
+| Row 6 | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| The most a store misses, before and now | 34.8% and 31.9% | 37.3% and 37.8% | 33.3% and 33.5% | 28.5% and 28.0% |
+| Stores missing over 30% | 4 and 4 | 4 and 5 | 3 and 3 | 0 and 0 |
+| Stores short of money on 90% of ordering evenings | 0 and 0 | 0 and 0 | 0 and 0 | 0 and 0 |
+| What the middle store misses | 13.2% and 13.1% | 13.1% and 13.1% | 10.6% and 10.7% | 8.4% and 8.3% |
+| Stores that miss fewer, the same, more | 502, 7, 491 | 498, 4, 498 | 496, 10, 494 | 509, 5, 486 |
+| Credits from suppliers (none before) | 20,243 | 64,893 | 73,484 | 102,180 |
+
+- **On average nothing changes** (at most 0.05 points in a seed), so we see no effect of the three options together. Nearly every store moves, as many up as down. Price replay draws every first choice again: about 89% come out different, while the visits stay the same. Single stores move by up to 12 points, mostly because their shoppers want other things.
+- **The start-up period stays:** 68 of the 4,000 stores miss over half in the first 13 weeks (72 before).
+- **Disputed bills stay open, by design.** The owner does not pay the wrong part of a bill, and some suppliers never give a credit. On the last day 866 to 992 stores of a run have a bill past due with something open, together 0.7% to 5.3% of all that is owed. It harms no store, but **"past due" must not be read as "short of money"** in this data.
+- **The three options were judged together.** What cartons or bills do alone at this size is not measured here.
+- **Cartons are hardly tested by this.** Shaurya's session found 15 carton orders in 32 stores in a year (18:57), and the tables do not say which orders came in cartons, so we cannot count them. The gate says that the option does no harm. It does not say that the data shows how stores buy in cartons.
+
+Fingerprints: 42 `d1f8a0c2…`, 7 `70e26349…`, 11 `65181a14…`, 23 `321f7b51…`.
+
 ## The design of 20:02 for a range per store, as tried before it was built
 
 `1.2 * sqrt(weekly requests)` times a factor drawn for the store, limited to 2 to 120 styles, with a traffic floor of 4 to 6 requests. We drew ranges by that rule for the 1,000 stores of all four seeds, 200 times each. **It is a preview and not a verdict:** the gate judges real runs.
