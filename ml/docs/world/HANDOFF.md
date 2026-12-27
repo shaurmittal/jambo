@@ -1,5 +1,13 @@
 # Store generator integration
 
+## 28 December • Supplier balances at a cutoff
+
+[Open bill audit](COMMITMENTS.md#which-supplier-balances-need-review)
+matched 384 closing balances on the same twelve options as the carton trial.
+All 119 stores with past-due invoices could cover them at year-end. Avoid
+labeling late bills as cash shortages. The new helper reads observed records
+only and changes no buying, payment, generation or model behavior.
+
 ## 28 December • First-buy carton decision
 
 [Matched trial](CARTON-TRIAL.md) on 406f9d5 with the original weekend draw.
