@@ -1,0 +1,100 @@
+# Store generator integration
+
+This handoff covers the five requests from 27 December at 12:18 IST.
+The shared runtime owns options, exports, manifests and training. The
+changes here stay inside world source, tests and documentation.
+
+## Calls in the shared runtime
+
+| Step | Runtime change | Comparison key |
+| --- | --- | --- |
+| 1 | Allow WorldOptions.styles to be an integer or None and default to None. Pass None to catalog for automatic breadth. Explicit integers remain fixed. | range |
+| 2 | With styles=None the catalog now also redistributes opening units. Set informed_opening=False to test step 1 alone. | informed_range |
+| 3 | Use the longer of the observed wait and ceil(1.3 × promise) on adaptive refills with at least three sales. Call `buyer(seed, store_id, allowance_floor=True)` when creating and replaying the owner. | combined |
+| 4 | Pass `trends=True` to choice.prepare or False for the no-trends control. Upward shocks now stop at 5×. Use lifecycle.trend_factor for each requested variant given the local day's market. | capped |
+| 5 | Replace the temporary supplier and cash functions with world.suppliers. Set one opening pack limit per store, then draw each supplier's terms with that limit. | capped_packs |
+
+The runtime at 6e5529c passes an explicit 24 and supplies its own
+contracts. Existing calls to buyer and prepare retain the old behaviour
+until the runtime passes the new keywords. Keep small explicit catalog
+sizes for fixtures. Set all five options together for the new run. To reproduce the first three comparisons after the trend
+change, select the historical spikes in the development script.
+
+### Compatibility check
+
+Seed 42, store 6, 90 days from 2026-01-05 has two counts before a delayed
+sale is entered in the original scenario. Applying only the cap and wait
+floor to the original 24-style store removes this coincidence. Using all
+five changes restores it with four such counts. Keep the existing
+late-entry check, and run it again on the complete configuration. Shelf
+and ledger reconciliation must also pass independently of how many such
+counts occur.
+
+### Contracts and records
+
+- The [opening mix](V2.md#an-established-shops-opening-mix) moves stock
+  only among already stocked rows of the same size. Opening value can
+  change even though every size keeps its total unit count.
+- Keep the existing first-27-day exposure count and the cumulative
+  first-box mean. A billed first box counts even with zero typed units.
+  Exclude unreceived orders and full cancellations. The
+  [receipt rules](BUYING.md#receipt-history-and-the-planning-allowance)
+  explain each decision.
+- Compute the [pack limit](SUPPLIERS.md) before the stock multiplier.
+  A 12-pack can split into lots of four, for example, with the same
+  unit price, supplier identity and promised lead time. This is an
+  assumption to test with merchants. A split pack is still one size.
+- Preserve the current deferred table for comparison. To count all
+  blocked purchases in a later schema, use Plan.unfunded. Keep that
+  field and [trend attribution](LIFECYCLE.md#isolating-fortnightly-trends)
+  in the hidden audit only. Leave the optional flexible_launch experiment
+  off when reproducing the five steps.
+- Include resolved style count, mix, allowance, trend setting, opening
+  cash and per-supplier terms in the run manifest. Never expose seed,
+  latent appeal, trend group or private supplier events to the forecaster.
+
+## Reproduce the comparisons
+
+Run from ml/ with Python 3.13 and the shared simulator at 6e5529c plus
+these world files. The script uses scoped, process-local adapters so the
+runtime's files stay unchanged. It checks reconciliation before writing a
+store's summary. Results go to standard output and contain evaluation
+aggregates only. Use an unused output path.
+
+```bash
+PYTHONPATH=src python tests/world/compare_policies.py \
+  --seeds 42 7 11 23 --stores 32 --days 365 --workers 4 \
+  --modes original range informed_range combined capped capped_packs \
+  > /tmp/jambo-development-steps.csv
+```
+
+| Extra comparison | Change against original unless specified |
+| --- | --- |
+| floor | Keep a floor on the observed lead time. |
+| mix | Redistribute stock with the same 24 styles. |
+| packs | Change only supplier pack sizes. |
+| fixed | Hold 24 styles, enable informed stock, the delivery floor and split packs. |
+| negotiated | Add split packs to combined. |
+| flexible | Add minimum-first launch ordering to combined. |
+| both | Add minimum-first launch ordering and split packs to combined. |
+| calm | Disable trends in combined while retaining price pressure. |
+
+Only capped and capped_packs use the new 5× cap in this comparison
+script. The other development modes retain the old shock draws for
+attribution, except calm which removes them. Use --days 728 with modes
+original, combined, negotiated and calm to reproduce the two 52-week
+windows. Each store runs continuously without a reset between windows.
+The second starts on 2027-01-04. The opening columns count requests
+before 2026-03-01 in store time and are zero in the second window.
+
+These four development seeds have been inspected. Keep them out of
+unseen evaluation. The initial days measure startup behaviour and are
+not forecast test windows. This work does not validate a real retailer's
+catalog, cash balance, gross margins or lost demand.
+
+## Next research step
+
+See [per-store traffic mechanisms](MECHANISMS.md) for the first optional
+ML-4 rules, their reproducibility checks, and the proposed sequence for
+the remaining mechanisms. These are separate from the five-step comparison.
+Training remains on hold.

@@ -1,5 +1,7 @@
 # Current integration guide
 
+Start with the [five generator changes](HANDOFF.md) for the 27 December runtime, including opening stock, trend limits and supplier contracts.
+
 **Shaurya and Claude Code** — start with the [V2 integration checklist](V2.md) for mixed promotions, lifecycle weights, shared purchasing budgets, initial buys and supplier shocks. The V1 instructions below remain usable for comparison.
 
 ## Verify the S1 checkout boundary
