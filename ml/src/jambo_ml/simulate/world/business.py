@@ -23,15 +23,19 @@ def business(
     index: int,
     *,
     traffic_floor: bool = True,
+    flat_weekends_27: bool = False,
     floor_requests: tuple[float, float] = (30, 40),
 ) -> Store:
     """Generate one store independently of batch order. Hours are local, end exclusive.
 
     With traffic_floor a store expects at least a number of weekly requests that is drawn for
-    it from floor_requests.
+    it from floor_requests. With flat_weekends_27, the raw flat share is 8.75%.
+    The 27% target includes the independent 20% weekly-off traffic rule.
     """
     from .shopper import preferences
 
+    if type(flat_weekends_27) is not bool:
+        raise ValueError("flat_weekends_27 must be a boolean")
     if type(traffic_floor) is not bool:
         raise ValueError("traffic_floor must be a boolean")
     if (
@@ -57,7 +61,15 @@ def business(
     # Equal sampling across traffic bands stresses both sparse and busy stores.
     low, high = rng.choice(((30, 149), (150, 599), (600, 2400)))
     visits = rng.randint(low, high)
-    weekend = rng.choice((1.0, rng.uniform(0.4, 0.95), rng.uniform(1.1, 3.0)))
+    slower, faster = rng.uniform(0.4, 0.95), rng.uniform(1.1, 3.0)
+    weekend = rng.choice((1.0, slower, faster))
+    if flat_weekends_27 and weekend == 1.0:
+        # Retain 21/80 of the original flat third. This leaves 7/80 flat,
+        # so 1/5 + (4/5)*(7/80) = 27/100 with per-store traffic enabled.
+        # The separate draw preserves hours, traffic, and all nonflat stores.
+        adjust = Random(f"weekend-flat-v1/{seed}/{index}")
+        if adjust.randrange(80) >= 21:
+            weekend = adjust.choice((slower, faster))
     count = 7 if segment == "footwear" else 5
     sizes = Random(f"{key}/sizes")
     center = sizes.uniform(1, count - 2)
