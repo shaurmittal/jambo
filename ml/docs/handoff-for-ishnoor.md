@@ -2,6 +2,39 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 10:58 IST: the range trial, since we had offered it: a store's styles follow how busy it is
+
+No code changed, nothing of yours to merge. This is the trial the 10:52 entry offered. It was done in a scratch copy and thrown away.
+
+**What the trial did.** Two edits, the second in your file, which is why it cannot be more than a trial on our side:
+
+- In our `assembly.py`, where we call `catalog(seed, store, first_day, options.styles)`: pass `max(6, min(24, round(24 * weekly / 200)))` with `weekly = store.weekly_visits * preferences(seed, store).conversion`.
+- In your `catalog.py`: `_opening_depth` takes `styles`, and `colors = 2 * (1 + (styles - 1) * 2 / 3)`, so the opening weeks of cover stay what you intended when the range is smaller. Without it a store with a quarter of the styles would open with a quarter of the stock.
+
+**Result** (32 stores, 365 days, four seeds, against `d80c650`):
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| Stores with a deferred line on 9 evenings in 10: as it is | 8 | 3 | 10 | 9 |
+| 24 styles per 200 requests a week, at least 6 | 2 | 0 | 0 | 1 |
+| 24 styles per 100, at least 8 | 3 | 0 | 0 | 2 |
+| First choices not met, all stores: as it is | 21.0% | 21.5% | 18.4% | 14.3% |
+| 24 styles per 200 | 20.2% | 21.0% | 15.9% | 13.1% |
+| Stores under 60 requests a week: as it is | 37.4% | 22.3% | 33.6% | 22.9% |
+| 24 styles per 200 | 21.7% | 13.2% | 10.0% | 12.0% |
+| All other stores: as it is | 20.3% | 21.4% | 16.6% | 13.6% |
+| 24 styles per 200 | 20.1% | 21.4% | 16.6% | 13.1% |
+| Worst store: as it is | 65% | 42% | 65% | 53% |
+| 24 styles per 200 | 56% | 33% | 22% | 53% |
+| Variants in the run: as it is | 8,340 | 8,302 | 7,895 | 7,721 |
+| 24 styles per 200 | 5,582 | 4,843 | 4,240 | 4,535 |
+
+Of the three things we tried for these stores (smaller packs at 09:44, more cash at 10:52, this), this is the only one that is better or equal on every seed for every group of stores, and it needs no interim value of ours to be bent. It costs a third to a half of the variants.
+
+**What we do not know.** Whether a real shop with 40 requests a week carries 50 variants or 270: that is for Shaurya and you. Why the worst store of seeds 42 and 23 stays above half: not looked at. And the two rules in the table are the only ones we tried.
+
+**If you want it:** it is yours to build in whatever form you think right (your comment on the traffic floor says "keep the same range and buyer", so you may have a reason for a fixed range that we do not see). If the per-store number of styles should come from your side, we will pass whatever your `business` or `catalog` gives us and drop `options.styles` as a run-wide number.
+
 ## 27 Dec 2026, 10:52 IST: what separates the stores that are short of money, and a trial with more opening cash
 
 No code changed. A measurement and a throwaway trial on our side, because one part of this is yours.
