@@ -182,6 +182,17 @@ def test_several_workers_write_the_same_files_as_one(tmp_path: Path) -> None:
     assert read_manifest(alone)["tables"] == read_manifest(together)["tables"]
 
 
+@pytest.mark.parametrize("stores", [9, 11])
+@pytest.mark.parametrize("jobs", [2, 3])
+def test_the_fingerprint_does_not_depend_on_how_the_stores_divide_among_workers(
+    tmp_path: Path, stores: int, jobs: int
+) -> None:
+    # Each worker reads a few stores at a time. The last piece is short when the number of
+    # stores is not a multiple of the piece: a thousand stores and eight workers are like that.
+    run_dir = make_dataset(replace(SMALL, stores=stores, days=1), "run", tmp_path)
+    assert run_fingerprint(run_dir, jobs) == run_fingerprint(run_dir)
+
+
 def test_stores_are_written_in_the_order_of_their_ids(tmp_path: Path) -> None:
     run_dir = make_dataset(replace(SMALL, stores=11, days=1), "run", tmp_path)
     ids = sorted(f"store-{index}" for index in range(11))

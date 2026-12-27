@@ -287,7 +287,9 @@ def _store_codes_with_workers(
             count = _row_group_count(run_dir, layer, table)
             size = max(1, -(-count // (4 * jobs)))  # a few pieces for each worker
             parts[layer, table] = [
-                pool.submit(_store_codes, run_dir, layer, table, range(start, start + size))
+                pool.submit(
+                    _store_codes, run_dir, layer, table, range(start, min(start + size, count))
+                )
                 for start in range(0, count, size)
             ]
         codes = {}
