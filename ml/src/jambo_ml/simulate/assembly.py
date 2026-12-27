@@ -21,7 +21,7 @@ from jambo_ml.simulate.core.streams import stream
 from jambo_ml.simulate.demand.arrivals import arrival_times
 from jambo_ml.simulate.troubles import DrawnTroubles
 from jambo_ml.simulate.world.business import Store, business
-from jambo_ml.simulate.world.catalog import Variant, catalog
+from jambo_ml.simulate.world.catalog import Variant, catalog, drawn_range, usual_range
 from jambo_ml.simulate.world.choice import prepare
 from jambo_ml.simulate.world.environment import Conditions, environment
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
@@ -43,6 +43,10 @@ class WorldOptions:
     # range that follows the traffic. With an explicit number of styles it changes nothing, and
     # the opening stock is spread without looking at the styles (ml/docs/world/V2.md).
     informed_opening: bool = True
+    # Each store draws how broad its range is: a specialist carries few styles and a generalist
+    # many, at the same traffic. Off, stores with the same shoppers carry the same number, from
+    # 6 to 24. It cannot go with a number in styles, which is the same for every store.
+    store_range: bool = False
     conditions: bool = True  # holidays, weather, sudden shocks and closed days
     seasonal: bool = True  # busier and quieter times of the year
     hourly: bool = True  # busier and quieter hours of the day
@@ -59,6 +63,10 @@ class WorldOptions:
     # No store gets fewer shoppers than a small real shop would (the world's floor of 30 to 40
     # requests a week). Off, a store keeps its first draw, which can be five requests a week.
     traffic_floor: bool = True
+    # That floor is 4 to 6 requests a week, so that quiet stores differ from each other. Off, it
+    # is 30 to 40, which lifts a quarter of all stores to about the same traffic. It means nothing
+    # when traffic_floor is off.
+    low_traffic_floor: bool = False
     # Each store gets rules of its own for how its traffic moves (ml/docs/world/MECHANISMS.md).
     # Off, all stores share one way of working it out, only with other numbers.
     store_traffic_rules: bool = False
@@ -124,6 +132,46 @@ class WorldOptions:
                 f"There is no buying rule called {self.buying_rule!r}. "
                 f"There are: {', '.join(BUYING_RULES)}"
             )
+        if self.store_range and self.styles is not None:
+            raise ValueError(
+                "store_range draws a number of styles for each store, so it cannot go with "
+                f"{self.styles} styles for every store. Leave one of the two out"
+            )
+
+
+# The expected requests a week that low_traffic_floor lifts a store to, drawn per store. An
+# assumption that comes from no real store.
+LOW_FLOOR_REQUESTS = (4, 6)
+
+
+def _profile(seed: int, index: int, options: WorldOptions) -> Store:
+    floor = {"floor_requests": LOW_FLOOR_REQUESTS} if options.low_traffic_floor else {}
+    return business(seed, index, traffic_floor=options.traffic_floor, **floor)
+
+
+def _range_settings(
+    seed: int, index: int, store: Store, options: WorldOptions
+) -> dict[str, object]:
+    """What the store's range was set from, and which limits moved the store.
+
+    The variety gate asks for it (ml/docs/realism/GATE.md). It is hidden truth, for the manifest
+    only. Nothing when both settings are off, so that the manifest is the one it always was.
+    """
+    if not (options.store_range or options.low_traffic_floor):
+        return {}
+    draw = (drawn_range if options.store_range else usual_range)(seed, store)
+    drawn_visits = business(seed, index, traffic_floor=False).weekly_visits
+    settings: dict[str, object] = {
+        "limits": {
+            # A number of styles given for every store has no limits.
+            "styles": options.styles is None and draw.moved,
+            "traffic_floor": store.weekly_visits != drawn_visits,
+        },
+        "weekly_requests": draw.weekly_requests,
+    }
+    if options.store_range:
+        settings["range"] = {"factor": draw.factor, "wanted": draw.wanted}
+    return settings
 
 
 def _conditions(seed: int, store: Store, day: date, options: WorldOptions) -> Conditions:
@@ -233,7 +281,7 @@ class WorldDemand:
 
 def world_store_id(seed: int, index: int, options: WorldOptions = WorldOptions()) -> str:
     """The id world_store gives this store, without making the rest of it."""
-    return business(seed, index, traffic_floor=options.traffic_floor).store_id
+    return _profile(seed, index, options).store_id
 
 
 def world_store(
@@ -244,9 +292,12 @@ def world_store(
     The same seed and index always give the same store. first_day matters too: the world
     builds the assortment, with its launch days, around the day the run starts.
     """
-    store = business(seed, index, traffic_floor=options.traffic_floor)
+    store = _profile(seed, index, options)
     informed_opening = options.informed_opening and options.styles is None
-    rows = catalog(seed, store, first_day, options.styles, informed_opening=informed_opening)
+    range_rule = {"informed_opening": informed_opening}
+    if options.store_range:
+        range_rule["own_range"] = True
+    rows = catalog(seed, store, first_day, options.styles, **range_rule)
     # What may go wrong in this store: what the run allows, less what its own rules take away.
     operations = OperationRules(
         returns=options.returns,
@@ -264,7 +315,7 @@ def world_store(
         "informed_opening": informed_opening,
         "trends": options.trends,
         "price_replay": options.price_replay,
-    }
+    } | _range_settings(seed, index, store, options)
     rules = _traffic_rules(seed, store, options)
     if rules is not None:
         resolved["traffic_rules"] = asdict(rules)
