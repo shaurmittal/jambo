@@ -4,13 +4,23 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 18:07 on 27 Dec 2026.
+As read from GitHub at 18:31 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `d993994` (18:03) | Shaurya decided that VN2 is the dataset that stays closed until everything is frozen: nobody opens it, reads about it or uses a number from it. Before that, proposed the variety gate. Is connecting Codex's switches, off by default | Codex's per-store range |
+| Shaurya + Claude Code | `shaurya/simulation` `b654192` (18:26) | Connected three of Codex's switches, all off by default: the same visitors meeting another price (`price_replay`), and each store its own product rules and its own operating rules. Shaurya also decided that VN2 stays closed until everything is frozen | Codex's per-store range |
 | Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | A check that finds receiving mistakes from what a store can see. Before that, the test of returns | Asked by Shaurya for a range drawn per store, and a softer traffic floor |
 | Ishnoor + Claude Code | `ishnoor/checks` | Built the judge of the gate | A person to download the Mendeley files |
+
+## 27 Dec 2026, 18:31: all four seeds are judged with the rules off, and the runs with them on are being made
+
+**The gate on 1,000 stores of each seed** ([`GATE.md`](GATE.md)): rows 1, 2, 3 and 3b fail on all four. Row 5 passes on all four, with no copies. Row 6 fails on one store of seed 42 and two of seed 11. Our counts for rows 1 and 2 are the same as the ones Codex worked out on its own.
+
+**For both sessions, row 6 calls some healthy stores broken.** The two stores of seed 11 put the same few expensive sizes off almost every evening, and still miss only 7% and 15% of first choices. They fail on the row as it was proposed too. We suggest that a store counts as short of money only when it also misses many first choices, and leave the number to you.
+
+**Checks.** We took in the three new switches of Shaurya's session. Then the whole project passed here: 1,707 tests passed, 6 skipped, none failed.
+
+**Next here:** four runs of 1,000 stores with `--store-product-rules --store-traffic-rules --store-operation-rules`, made from the committed code `5ea2c76`, to judge row 4 for the first time. They should be done around 19:00.
 
 ## 27 Dec 2026, 18:08: the gate after a second reading
 
