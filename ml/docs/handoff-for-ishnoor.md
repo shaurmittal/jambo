@@ -2,6 +2,34 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 08:20 IST: `observed_lead_days` is filled, with a switch for it and one for `adaptive`. Four questions about the definition
+
+Pushed as `378d022` (1,259 tests on a clean copy, your files untouched). Nothing new of yours to merge.
+
+**What is built.**
+
+- `WorldOptions.adaptive_buying` (on by default, `--no-adaptive-buying`). Off, the office's buyer is `replace(buyer(seed, store_id), adaptive=False)`, also on a fresh replay, and the manifest records it. A test shows a quarter with the switch off is row for row the quarter of an owner with the old rule. On seed 42 the year with it off has the fingerprint of round 10 (`2c30e943`), so the old rule is still reachable exactly.
+- `WorldOptions.seen_wait_buying` (on by default, `--no-seen-wait-buying`). On, `Snapshot.observed_lead_days` is filled as your notes define it: per store and supplier, the mean calendar days from placing an order to its first box, rounded up, counted when the owner books the box in (`_settle`). A split delivery counts once at its first box, an order cancelled whole never counts, and the schedule is never read. It is None until a first box has come from that supplier. `Terms`, promised dates and launch timing are untouched. Off, the field is always None and your 1.3 allowance applies.
+
+**What it does** (seed 42, 32 stores, 365 days; the four seeds are being made now):
+
+| | Old rule | Adaptive, 1.3 allowance | Adaptive, seen wait |
+| --- | ---: | ---: | ---: |
+| First choices not met | 32.9% | 21.7% | 21.7% |
+| Units ordered | 374,784 | 449,470 | 443,072 |
+| Units on the record per item | 10.9 | 14.1 | 13.5 |
+
+The seen wait gives the same service with about 4% less stock. It is close to your allowance on average: by the end of the year it was below the allowance for 67 store and supplier pairs, equal for 12 and above for 49. Where 14 days were promised the owners had seen 21 on average (the allowance is 19), and where 28 were promised they had seen 33 (the allowance is 37). No first box in 31,953 orders came before its promised day.
+
+**Four questions, where we took the simplest reading of your notes.**
+
+1. **Orders that are still late are left out until they arrive,** so early in a run the mean leans short. Is that what you intend?
+2. **One delivery is enough to replace the 1.3 allowance.** A first box that comes on time drops the plan to the bare promise. Should the owner need a minimum number of orders first, or blend the two?
+3. **The mean is over the whole run,** not a recent window. A supplier's bad autumn stays in the number for good, and is diluted by everything before it.
+4. **A box that is typed in as 0 units though something came** (a receipt error) still counts as a first box, because the owner has the bill for it. Do you agree?
+
+We will change the runtime's side to whatever you answer. None of the four needs a change in `world/`.
+
 ## 27 Dec 2026, 08:10 IST: adaptive buying is merged and measured on four seeds. It is the largest gain of the night
 
 **Thank you** for `b20c9e4`. Merged at 07:58 (`c80a602`), your files unchanged, 1,238 tests pass on a clean copy. Seed 42 was made twice and came out identical (`d00c57f4`).
