@@ -74,7 +74,7 @@ class WorldOptions:
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
     # Whether the store has an owner at work. Without one nothing is ever ordered, delivered,
-    # counted or discounted, and the settings from here to cartons mean nothing.
+    # counted, billed or discounted, and the settings from here to supplier_bills mean nothing.
     buying: bool = True
     # Who decides how much to reorder of what already sells. "owner": the world's own policy.
     # "last_month" and "weeks_of_stock": a simple rule (assembly_buying_rules.py). First buys,
@@ -103,6 +103,10 @@ class WorldOptions:
     # (ml/docs/world/SUPPLIERS.md), when that costs no more than the orders for two or more of
     # the sizes that they replace. Off, every order is for one size.
     cartons: bool = False
+    # Suppliers send a bill of their own with each delivery, and now and then it is too high
+    # (ml/docs/world/COMMITMENTS.md). The owner pays the part that is right, and the supplier may
+    # give a credit for the rest. Off, every bill is for what came at the price agreed.
+    supplier_bills: bool = False
     # What goes wrong. None of the four needs an owner, but without one nothing is delivered.
     returns: bool = True  # shoppers bring items back and get their money back
     shrinkage: bool = True  # units vanish from the shelf without a record: theft and damage
@@ -273,7 +277,9 @@ def world_store(
         resolved["operation_rules"] = asdict(operations)
     back_office = None
     if options.buying:
-        interim |= interim_settings(seed, store.store_id, cartons=options.cartons)
+        interim |= interim_settings(
+            seed, store.store_id, cartons=options.cartons, supplier_bills=options.supplier_bills
+        )
         # Both are worked out from the catalog, before stock_multiplier, so that asking about
         # another opening stock does not change what is in the bank or what suppliers agreed to.
         opening_cash = opening_cash_cents(rows)
@@ -296,6 +302,7 @@ def world_store(
             wait_floor=options.wait_floor,
             buying_rule=options.buying_rule,
             cartons=options.cartons,
+            supplier_bills=options.supplier_bills,
         )
         resolved |= back_office.settings()
     source = {
