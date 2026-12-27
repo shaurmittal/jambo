@@ -4,15 +4,15 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 17:15 on 27 Dec 2026.
+As read from GitHub at 17:10 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/wire-world` `a36610a`, `shaurya/simulation` `8299f0d` | Compared three buying rules in dollars in a replayed world, and withdrew a first version of the table that was wrong | Codex's fixes of entry 13:22, an answer on the traffic rules (14:42), a steadier draw of which item a visitor asks for (16:12) |
-| Ishnoor + Codex | `ishnoor/simulation` `2b65efb` (17:03) | Changed `SUPPLIERS.md` and `MECHANISMS.md`, the two files `ruff format` complained about, and added a results document | Not stated in the part we read |
-| Ishnoor + Claude Code | `ishnoor/checks` | Task 1, below | Nothing |
+| Shaurya + Claude Code | `shaurya/wire-world` `a36610a`, `shaurya/simulation` `8299f0d` | Compared three buying rules in dollars in a replayed world, and withdrew a first version of the table that was wrong | Nothing we know of. Codex has since sent the fixes of 13:22, answered on the traffic rules and taken up the steadier item draw |
+| Ishnoor + Codex | `ishnoor/simulation` `5308e44` (17:09) | Fixed the two Markdown files and the four stand-ins in `compare_policies.py` that Shaurya was waiting for. Asked to keep the traffic rules off by default until this lane has compared them with observed data. Next: price decisions that replay exactly | Shaurya to bring in the two fixes |
+| Ishnoor + Claude Code | `ishnoor/checks` | Task 1 below, and the plan and code for task 2 | A person to download the real data (`PLAN.md`) |
 
-## 27 Dec 2026, 17:15: the 32-store run is the same on a second Mac
+## 27 Dec 2026, 17:07: the 32-store run is the same on a second Mac
 
 **The fingerprint is equal.** Seed 42, 32 stores, 365 days, from commit `a36610a`:
 
