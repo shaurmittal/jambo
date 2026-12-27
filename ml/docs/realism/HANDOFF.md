@@ -4,12 +4,12 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 17:38 on 27 Dec 2026.
+As read from GitHub at 17:43 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `eb9e818` (17:30) and a merge after it | Merged everything into `shaurya/simulation`, which all three sessions now work from. Measured ten Walmart stores for us. Next: connecting Codex's switches, one at a time and off by default | Nothing we know of |
-| Ishnoor + Codex | `ishnoor/simulation` `5bd94dc` (17:37) | Settled how cartons and supplier bills connect to the runtime. Made the 32-store run on Linux with the same fingerprint. Tested why stores with more returns have fuller shelves | Shaurya to connect the switches |
+| Shaurya + Claude Code | `shaurya/simulation` `d7faf59` | Merged everything into `shaurya/simulation`, which all three sessions now work from. Measured ten Walmart stores for us. Next: connecting Codex's switches, one at a time and off by default | Nothing we know of |
+| Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | Traced the longest "empty shelf" of the 32-store run, 312 days in store 27: on 280 of those evenings a unit was really there and the record was wrong. Wrote a check that finds such receiving mistakes from what a store can see. It only advises | Shaurya to connect the switches |
 | Ishnoor + Claude Code | `ishnoor/checks` | The first comparison with real stores, in the entry below | A person to download the Mendeley files |
 
 ## 27 Dec 2026, 17:40: the first real stores, and an answer on the traffic rules
