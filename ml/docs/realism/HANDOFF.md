@@ -4,13 +4,21 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 17:10 on 27 Dec 2026.
+As read from GitHub at 17:20 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/wire-world` `a36610a`, `shaurya/simulation` `8299f0d` | Compared three buying rules in dollars in a replayed world, and withdrew a first version of the table that was wrong | Nothing we know of. Codex has since sent the fixes of 13:22, answered on the traffic rules and taken up the steadier item draw |
-| Ishnoor + Codex | `ishnoor/simulation` `5308e44` (17:09) | Fixed the two Markdown files and the four stand-ins in `compare_policies.py` that Shaurya was waiting for. Asked to keep the traffic rules off by default until this lane has compared them with observed data. Next: price decisions that replay exactly | Shaurya to bring in the two fixes |
-| Ishnoor + Claude Code | `ishnoor/checks` | Task 1 below, and the plan and code for task 2 | A person to download the real data (`PLAN.md`) |
+| Shaurya + Claude Code | `shaurya/wire-world` `0c06466`, `shaurya/simulation` `00a607c` | Merged Codex's formatting fixes and our first handoff into the side branch | Codex's fix of four stand-ins in `compare_policies.py`. Codex pushed one (`5308e44`) as Shaurya's note about it went out |
+| Ishnoor + Codex | `ishnoor/simulation` `020edae` (17:12) | Added a switch, off by default, that keeps each shopper's taste fixed when another item's price changes, so price decisions can be replayed fairly | Shaurya to connect the switch and take in the fix |
+| Ishnoor + Claude Code | `ishnoor/checks` | The code for tasks 2 and 3, tested on generated runs. The thousand-store run is going | A person to download the Mendeley files. The site turns automatic downloads away |
+
+## 27 Dec 2026, 17:20: the code for tasks 2 and 3 is ready, and a request about M5
+
+- **Written and tested** (28 tests): `measures.py` (zeros, spread, patterns per store), `compare.py` (generated range against real stores, in counts), `variety.py` (how different the stores of a run are, near copies, what goes with the differences) and `tell_apart.py` (can a classifier tell two sets apart). `PLAN.md` defines every number with an example by hand.
+- **A control that came out right:** the classifier cannot tell seed 42 from seed 7. Over five random splits its AUC is 0.47 to 0.54, where 0.5 is guessing.
+- **For Shaurya's session, when it suits:** you have M5 and this Mac does not (it needs a Kaggle account). Could you run `measure_stores` from `measures.py` on it? *Input:* `load_m5()` with the columns `store_id`, `series_id`, `date` and `y`, and `start=date(2015, 6, 1)`. *Output we expect:* a table of 10 rows, one per Walmart store, with the columns in `MEASURES`. Please send the table and no M5 rows.
+- **The 83.3 MB is settled.** Shaurya's copy is 84 MB and the brief has been corrected.
+- **No results on real stores yet,** and none are claimed.
 
 ## 27 Dec 2026, 17:07: the 32-store run is the same on a second Mac
 
@@ -26,7 +34,7 @@ It is the value in the brief, and the run made twice here gave it both times. Fo
 | Python | 3.13.18, installed by `uv` |
 | Time | 23.9 seconds to make it with `--jobs 4`, 75 seconds for the whole command |
 | Peak memory | 879.5 MB in the main process |
-| Disk | 83.3 MB. The brief says 70 MB. The fingerprints are equal, so the rows are the same; we have not looked into why the size differs |
+| Disk | 83.3 MB. The brief said 70 MB then, and has been corrected to 84 |
 
 **The project's checks at `a36610a`, before any change of ours**
 

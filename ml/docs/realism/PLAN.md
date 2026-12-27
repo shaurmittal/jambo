@@ -56,6 +56,14 @@ A real store inside the range on every measure is not proof that the data is rea
 
 VN2 and the LemeBase bundle stay closed. The loader for the Mendeley set is written when its columns can be read.
 
-## After that
+## After that: can a classifier tell them apart
 
-Whether a classifier can tell generated series from real ones, with whole stores held out. It measures the gap and trains nothing for the product.
+`tell_apart.py` describes every product with ten numbers and lets a LightGBM classifier guess which set it came from. The score is the AUC: take one product from each set, and it is the chance that the two are ranked the right way round. 0.5 is guessing, 1 is always right.
+
+- **Two groups of numbers, scored apart and together.** `LEVEL` says how much a product sells. `SHAPE` says how its sales move. A gap in level alone can simply mean that the real stores are larger or smaller.
+- **Whole stores are held out,** in five folds. Products of one store are alike, and a classifier that knew the store would look better than it is.
+- **Every store counts the same,** and so does each set.
+- **A control first.** Two generated runs with different seeds should score about 0.5. If they do not, the test is broken.
+- **It trains nothing for the product.** The classifier is thrown away after it is scored.
+
+*By hand.* A product sells 4 units every other Monday for eight weeks. It averages 2 a week, half its weeks are empty, its best week holds a quarter of its units, and the last of its eight weeks is empty, so its quiet end is 1/8.

@@ -42,7 +42,7 @@ def measure_stores(sales: pl.DataFrame, start: date, weeks: int = WEEKS) -> pl.D
     """
     if start.weekday() != 0:
         raise ValueError(f"The window has to start on a Monday, not on {start:%A} {start}")
-    days = _filled_days(sales, start, weeks)
+    days = filled_days(sales, start, weeks)
     parts = [_zero_days(days), _weekly_measures(days, start), _top_fifth(days)]
     parts += [_weekday_pattern(days, start, weeks), _month_pattern(days, start, weeks)]
     table = parts[0]
@@ -51,7 +51,7 @@ def measure_stores(sales: pl.DataFrame, start: date, weeks: int = WEEKS) -> pl.D
     return table.select("store_id", "products", "units", *MEASURES).sort("store_id")
 
 
-def _filled_days(sales: pl.DataFrame, start: date, weeks: int) -> pl.DataFrame:
+def filled_days(sales: pl.DataFrame, start: date, weeks: int) -> pl.DataFrame:
     """Every day of each product from its first sale in the window on, with 0 where none sold."""
     end = start + timedelta(days=7 * weeks - 1)
     sold = (
@@ -85,7 +85,7 @@ def _zero_days(days: pl.DataFrame) -> pl.DataFrame:
 def _weekly_measures(days: pl.DataFrame, start: date) -> pl.DataFrame:
     """Weeks count from the first one the product was on sale for in full."""
     weeks = (
-        days.group_by(*_SERIES, week=_week(start))
+        days.group_by(*_SERIES, week=week_of(start))
         .agg(pl.col("y").sum(), days=pl.len())
         .filter(pl.col("days") == 7)
     )
@@ -98,7 +98,7 @@ def _weekly_measures(days: pl.DataFrame, start: date) -> pl.DataFrame:
     enough = pl.col("weeks") > 1
     return products.group_by("store_id").agg(
         zero_weeks=pl.col("zeros").sum() / pl.col("weeks").sum(),
-        dispersion=_ratio(
+        dispersion=ratio(
             pl.col("variance").filter(enough).sum(), pl.col("mean").filter(enough).sum()
         ),
     )
@@ -139,7 +139,7 @@ def _pattern(ratios: pl.DataFrame, name: str) -> pl.DataFrame:
     in_group = ratios.with_columns(index=pl.col("ratio").mean().over("store_id", "group"))
     return in_group.group_by("store_id").agg(
         (pl.col("index").max() - pl.col("index").min()).alias(f"{name}_swing"),
-        _ratio(pl.col("index").var(), pl.col("ratio").var()).alias(f"{name}_strength"),
+        ratio(pl.col("index").var(), pl.col("ratio").var()).alias(f"{name}_strength"),
     )
 
 
@@ -151,14 +151,14 @@ def _store_days(days: pl.DataFrame, start: date, weeks: int) -> pl.DataFrame:
         days.select(pl.col("store_id").unique())
         .join(calendar, how="cross")
         .join(totals, on=["store_id", "date"], how="left", validate="1:1")
-        .with_columns(pl.col("y").fill_null(0), week=_week(start))
+        .with_columns(pl.col("y").fill_null(0), week=week_of(start))
     )
 
 
-def _week(start: date) -> pl.Expr:
+def week_of(start: date) -> pl.Expr:
     return (pl.col("date") - pl.lit(start)).dt.total_days() // 7
 
 
-def _ratio(part: pl.Expr, whole: pl.Expr) -> pl.Expr:
+def ratio(part: pl.Expr, whole: pl.Expr) -> pl.Expr:
     """None where there is nothing to divide by, for example when every day is the same."""
     return pl.when(whole > 1e-12).then(part / whole)
