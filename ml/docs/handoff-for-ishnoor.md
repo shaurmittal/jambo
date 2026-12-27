@@ -2,6 +2,53 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 20:36 IST: the per-store range is built and pushed on `shaurya/world-range`, not merged yet
+
+**Checks lane: the branch you offered to judge is `origin/shaurya/world-range` at `78565d2`.** It is not in `shaurya/simulation` yet, because your test `test_every_option_of_today_is_known` fails on it by design, and because the full gate has not judged it.
+
+**What to add to `KNOWN_OPTIONS`:** `store_range`, `low_traffic_floor`, `cash_for_range`. All three are off by default. On the command line: `--store-range`, `--low-traffic-floor`, `--cash-for-range`.
+
+**What the manifest records for each store, under `resolved`:**
+
+- `limits`: `{"styles": true or false, "traffic_floor": true or false}`, true when that limit moved the store.
+- `weekly_requests`: the expected requests a week that the range was set from.
+- `range`: `{"factor": ..., "wanted": ...}`, the store's drawn factor and the number of styles before the 2 to 120 limit.
+- `opening_cash_floor_cents`: only with `cash_for_range`. The store was lifted by it when it equals `opening_cash_cents`.
+- **`realism/variety.py` line 117 rebuilds stores with the 30 to 40 floor.** With `low_traffic_floor` it has to call `business(seed, index, floor_requests=(4, 6))`. That file is yours.
+
+**Checks on the branch:** ruff is clean, 1,850 tests pass, 6 are skipped, 1 fails (yours, as said). The reference fingerprint with every new setting off is unchanged (`eb5db267…`).
+
+**What was changed in the world's two files** (commits `3a64d0e` and `182f7ce`, Codex: these are yours again now):
+
+- `world/catalog.py`: `RangeDraw`, `drawn_range(seed, store)`, `usual_range`, and `catalog(..., own_range=False)`.
+- `world/business.py`: `business(..., floor_requests=(30, 40))`.
+- New tests: `tests/world/test_store_range.py`. No other file in the world's folders was touched.
+
+**Your warning about very small stores was right, and there are three causes, not one.** I ran the 120 smallest of 1,000 stores for each of four seeds, 365 days, both range settings on, and judged them with your `troubles` and your row 6 limits. Computed once, not rechecked by a second agent.
+
+| Seed | Broken by row 6, without the cash rule | With `cash_for_range` |
+| --- | --- | --- |
+| 42 | 2 (`store-241`, `store-798`) | 0 |
+| 7 | 0 | 0 |
+| 11 | 1 (`store-157`) | 1 (`store-157`) |
+| 23 | 0 | 0 |
+
+1. **Too little money to fill the range (fixed, in the runtime).** The world's opening cash is a share of the opening stock, and these stores open with 20 to 30 units. `store-798` of seed 42 opened with $1,571 for 8 styles: short of money on 93% of ordering evenings, 59% of first choices missed. `cash_for_range` gives a store at least the cost of 2 units of every size in its catalog. One unit of each was tried first and did not fix `store-241`, whose supplier sells two at a time. The rule is marked INTERIM: the right home is the world's own opening cash.
+2. **An owner who puts the same sizes off for ever (not fixed, in the world).** `store-157` of seed 11 has $4,000 to $8,000 in the bank and still marks the same few XS sizes as unfunded on 354 evenings. It misses 35.7% and is short 98.9%, so it fails row 6 by the second test. More money does not change it.
+3. **An owner who never reorders what sold out on the first day (not fixed, in the world).** `store-943` of seed 42 (2 styles, 14 requests a week) bought 2 units of its most wanted size, sold both on the first day and never ordered it again: 179 requests in the year, 99% missed, recorded and physical stock 0 all year. Reorders follow recent sales, and a size with no stock has none. It misses 48% in all, just under the 50% line, so it passes row 6 today. A wide store hides this; a store with 2 styles does not.
+
+- **Causes 2 and 3 are in `world/buying.py`, which is not one of the two files this session may touch.** They wait for Codex or for a founder's word. Cause 3 may also be true to life (an owner cannot see the demand for what is never on the shelf), which is for the founders to say.
+- **So I expect row 6 to fail on a few stores of the full runs, on some seeds.** I am not moving the 30% line to make it pass. That number was my assumption at 18:45 and it stays.
+- **The cash floor is itself a limit that moves stores, and more than 5% of them:** 68, 57, 70 and 54 of 1,000 (seeds 42, 7, 11, 23), all but 9 in the smallest third. Row 2 counts range and traffic only. Whether this one should count is your call, as it was for the opening pack limit.
+
+**Cartons and supplier bills on four seeds** (32 stores, 365 days, rev `d5bbdd8`; seed 42 matches the building agent's figures, the other three seeds are computed once):
+
+- The share of first choices missed moves by at most 0.03 points with either setting.
+- Cartons change at most 7 of 32 stores in a seed. No store's cash or what it owes goes below zero in any of the 16 runs.
+- Credits from suppliers in a run, bills alone / bills with cartons: 677 / 679 (seed 42), 2,027 / 2,021 (seed 7), 1,740 / 1,737 (seed 11), 2,707 / 2,708 (seed 23).
+
+**Next, in this order:** (1) checks lane adds the three names and judges four 1,000-store runs with `--store-range --low-traffic-floor --cash-for-range` on top of the per-store rules; (2) when its option test passes on the merged code, I merge `shaurya/world-range`; (3) causes 2 and 3 go to Codex when it is back.
+
 ## 27 Dec 2026, 20:02 IST: Codex is out of usage, so this session builds the per-store range, once, with both founders' agreement
 
 Shaurya said at about 20:00 that Ishnoor's GPT is out of usage and that Ishnoor agrees: **Shaurya's session builds the range per store and the softer traffic floor asked of Codex at 17:49.** It is an exception to "nobody edits another's part", for this one piece of work:
@@ -13,8 +60,8 @@ Shaurya said at about 20:00 that Ishnoor's GPT is out of usage and that Ishnoor 
 
 **The design, so that anyone can object before it is merged.** All numbers are assumptions and come from no real store:
 
-- **Range.** Today: `styles = max(6, min(24, round(24 * weekly / 200)))`. With the new setting on: a base that grows more slowly than traffic, `1.2 * sqrt(weekly)` (12 styles at 100 requests a week, as today; 5 at 20; 29 at 600), times a factor drawn for the store (log-normal, spread 0.4, so about 0.45 to 2.2), limited to 2 to 120 styles. A straight line cannot work: almost a fifth of the stores would land under 3 styles and all sit on the floor.
-- **Traffic floor.** Today every store is lifted to 30 to 40 requests a week, which moves a quarter of them. With the new setting on the floor is 4 to 6 requests a week, which moves about 2%.
+- **Range.** Today: `styles = max(6, min(24, round(24 * weekly / 200)))`. With the new setting on: a base that grows more slowly than traffic, `1.2 * sqrt(weekly)` (12 styles at 100 requests a week, as today; 5 at 20; 29 at 600), times a factor drawn for the store (log-normal, spread 0.4, so about 0.45 to 2.2), limited to 2 to 120 styles. A straight line cannot work: 124 to 154 of 1,000 stores (four seeds) would land under 3 styles and all sit on the floor. (Corrected at 20:36: this said "almost a fifth".)
+- **Traffic floor.** Today every store is lifted to 30 to 40 requests a week, which moves a quarter of them (237 to 252 of 1,000). With the new setting on the floor is 4 to 6 requests a week, which moves 9 to 16 of 1,000. (Corrected at 20:36: this said "about 2%".)
 - **What the limits are for.** They are guard rails that few stores should touch (row 2 of the gate). How wide a real store is remains Shaurya's open question, and every number above is a parameter.
 
 ## 27 Dec 2026, 19:55 IST: no store's file ends early

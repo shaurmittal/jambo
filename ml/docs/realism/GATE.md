@@ -39,6 +39,34 @@ The same stores made again with `--store-traffic-rules --store-product-rules --s
 - **Row 4:** the rarest form is in 17.4% of the stores and the most common in 82.6%, well inside 5% to 95%.
 - **Row 6 is close on seed 23,** where one store misses 49% and the limit is 50%. The next one there misses 27%. A wider range could push such a store over.
 
+## The design of 20:02 for a range per store, tried before it is built
+
+`1.2 * sqrt(weekly requests)` times a factor drawn for the store, limited to 2 to 120 styles, with a traffic floor of 4 to 6 requests. We drew ranges by that rule for the 1,000 stores of all four seeds, 200 times each. **It is a preview and not a verdict:** the gate judges real runs.
+
+| Row | Worst of 800 draws | Allowed |
+|---|---|---|
+| 1, most stores on one number of styles | 94 (typical 65) | 100 |
+| 2, stores moved by a limit | 22 | 50 |
+| 3, lowest ratio in a third | 3.97 | at least 2 |
+| 3b, lowest ratio in a band of 50 | 2.18 (typical 2.9 to 3.0) | at least 2 |
+
+- **Row 1 has the thinnest margin.** The crowded numbers are the low ones, because of rounding.
+- **Row 6 is likely to fail.** Nine small runs of 365 days, with the design patched in memory and the per-store rules on, each had the 120 stores with the fewest requests. Six had at least one broken store, and one is enough:
+
+| Run | Store | Requests a week | Styles | Misses | Short of money |
+|---|---|---:|---:|---:|---:|
+| seed 42, two draws | store-655 | 4.9 | 5 | 33% | 97% |
+| seed 42, another draw | store-415 | 9.8 | 3 | 52% | 47% |
+| seed 7 | store-288 | 20.2 | 2 | 74% | 99% |
+| seed 7, same run | store-952 | 11.5 | 2 | 59% | 97% |
+| seed 11 | store-476 | 5.6 | 7 | 47% | 98% |
+| seed 23 | store-385 | 16.4 | 18 | 49.5% | 100% |
+
+- **The low traffic floor is enough to cause it.** With the new floor and today's range, store-798 of seed 42 misses 61%.
+- **The likely reason is the starting cash.** It is a share of the opening stock, and these stores open with very little: store-288 has 26 units and about 198 in cash. We did not trace single orders.
+- **Larger stores look fine.** Among 72 unusually narrow and 20 unusually wide ones, none missed more than 30%.
+- **Rows 4 and 5:** row 4 is not touched by the design, and nothing points to a failure of row 5.
+
 ## What we changed, and why
 
 **Row 3 can be passed by size alone, so we added 3b.** The stores of one third differ a lot in size: the upper third of seed 42 runs from 202 to 1,451 requests a week. If today's rule only had wider limits (3 and 80 styles), its middle third would reach 3.5 and its upper third 3.1 (4.0 and 2.8 in seed 7), with no store having a range of its own. In a band of 50 stores size alone reaches about 1.5 at most, even without limits. Row 3 stays as it was proposed.
