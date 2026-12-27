@@ -8,6 +8,7 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | Replay markdowns for fixed visitors | [Price replay and repeatable audit](PRICE.md) |
 | Change traffic, style mix and store operations | [Store rules](MECHANISMS.md) |
 | Give each store demand habits of its own, and each region trends without a grid | [Demand habits](DEMAND-HABITS.md) |
+| Give each store seasons, closed holidays, a week and good and bad months | [Calendar](CALENDAR.md) |
 | Evaluate supplier discounts, size surplus and cash | [Carton quotes](SUPPLIERS.md#optional-mixed-size-orders) |
 | Compare first-buy carton policies | [Matched annual trials](CARTON-TRIAL.md) |
 | Match a bill and hold an overcharge | [Purchase commitments](COMMITMENTS.md#optional-supplier-bill-matching) |
