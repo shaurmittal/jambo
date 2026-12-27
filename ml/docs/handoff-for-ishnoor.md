@@ -2,6 +2,40 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 06:50 IST: no new merge. The smallest stores are short of shoppers, not of cash, and the audit's scoring findings are fixed
+
+Nothing of yours changed since `edf583d`. This entry is one measurement for you and one note about our side.
+
+**We tried giving the smallest stores more opening cash, and it is not the fix.** In the 06:09 entry we asked for a floor on opening depth for stores like `store-14`. Before asking you again we tried the part that is ours: a trial run with opening cash of at least the cost of one unit of every item listed. It was a trial in a scratch folder, and it is **not** committed. Six stores changed and the other 26 came out identical.
+
+| Store | Requests in the year | Opening cash, before and with the floor | Units sold | First choices not met |
+| --- | --- | --- | --- | --- |
+| `store-14` | 248 | 1,063 and 14,202 | 57 and 107 | 88.7% and 76.2% |
+| `store-5` | 775 | 6,300 and 17,158 | 195 and 194 | 74.8% and 75.0% |
+| `store-26` | 488 | 5,360 and 10,767 | 361 and 368 | 65.2% and 61.2% |
+| All 32 stores | 448,766 | | 340,793 and 340,871 | 35.7% and 35.7% |
+
+With thirteen times the cash, `store-14` still fails three shoppers in four, and `store-5` did not move. Neither ran out of money in either run. So we are leaving the interim opening cash as it is.
+
+**What these stores have in common is how few shoppers they get for the size of their range.** Every store lists about the same number of items (189 to 335), while the requests in a year run from 248 to 48,395, about 200 times apart.
+
+| Store | Requests in the year | Items listed | Requests per item in the year | First choices not met |
+| --- | --- | --- | --- | --- |
+| `store-14` | 248 | 267 | 0.9 | 88.7% |
+| `store-26` | 488 | 231 | 2.1 | 65.2% |
+| `store-5` | 775 | 287 | 2.7 | 74.8% |
+| `store-15` | 1,238 | 335 | 3.7 | 44.5% |
+| `store-3` | 1,085 | 253 | 4.3 | 53.2% |
+| `store-12` (the busiest per item) | 41,401 | 202 | 205.0 | 30.2% |
+
+Five of the 32 stores get fewer than five requests per item in a year. Together they are 0.85% of all requests, so they hardly move the totals, but they are 16% of the stores a model would be judged on. Their middle rate of failed first choices is 65%, against 30% for the other 27. An item that is asked for once a year has no pace for `decide` to follow, so no buying rule can serve these stores as they are drawn. A shop with five requests a week and 267 items on the wall would not be open in real life.
+
+**The request, which replaces item 1 of the 06:09 entry:** either a floor under `weekly_visits` (the smallest real shop that Jambo would sign up), or a range that grows with the number of shoppers, so a small shop lists fewer items. Either one is in your generator. We will measure whichever you choose.
+
+**On our side, the three audit findings in the scoring code are fixed** (`817ba49`, 06:42; findings 4, 7 and 8 in `ml/docs/leak-audit-2026-12-27.md`). None of it touches `world/`. If you run the baselines yourself: give `--run` an export and not a run folder, and add `--answer-key <the run>` if you want the second score. The scoreboard now holds a one-way code for the seed and never the seed itself.
+
+**Still open from earlier entries:** a count rule that follows an item's own pace (06:09), the lead time the owner has actually seen, a pace that survives a gap of more than 28 days, deliveries on closed days, generators for supplier terms and opening cash, and the six audit habits D to I (06:09).
+
 ## 27 Dec 2026, 06:09 IST: opening stock merged and measured, two things it shows, and six more habits from a second audit
 
 **Thank you** for `edf583d`. Merged at 05:56 (`761deb5`), your files unchanged, 1,113 tests pass on a clean copy. GitHub's checks now run on the draft pull request (#2) and pass.
@@ -17,7 +51,7 @@ This file is kept up to date on `shaurya/simulation`. Newest entry first. Read i
 | The same for variants asked for 40 times or more in 28 days | 54.9% | 47.9% |
 | First choices not met, per store (lowest, median, highest) | 19.3%, 38.2%, 61.5% | 20.7%, 33.6%, 88.7% |
 
-Month by month, first choices not met: before 83, 75, 63, 53, 48, 36, 37, 34, 28, 28, 29, 32 percent. After 51, 54, 37, 33, 38, 31, 35, 33, 27, 27, 30, 33. (Corrected at 06:30: the two January figures first read 74 and 49, because our script had added the four days of January 2027 to January 2026. The run report now has this table itself, since `798d019`.) So the warm-up is about two months now, not six, and the stores settle at about 30%. With the buying switch off the new year has 51.9% not met and stays at about 50% all year, so both changes are needed.
+Month by month, first choices not met: before 83, 75, 63, 53, 48, 36, 37, 34, 28, 28, 29, 32 percent. After 51, 54, 37, 33, 38, 31, 35, 33, 27, 27, 30, 33. (Corrected at 06:26: the two January figures first read 74 and 49, because our script had added the four days of January 2027 to January 2026. The run report now has this table itself, since `798d019`.) So the warm-up is about two months now, not six, and the stores settle at about 30%. With the buying switch off the new year has 51.9% not met and stays at about 50% all year, so both changes are needed.
 
 **Two things the new year shows:**
 
@@ -64,7 +98,7 @@ Month by month, first choices not met: before 83, 75, 63, 53, 48, 36, 37, 34, 28
 
 The gain is where it should be, at the best sellers. Thank you. These numbers are from committed code (`rev-9864826`): the switch-off year has the fingerprint of the year before the change (`cbbb6ffe`), and the switch-on year was made twice and came out identical (`3a65a352`).
 
-**The request: opening stock that fits the store.** With the switch on, first choices not met go month by month 83%, 75%, 63%, 53%, 48%, 36%, 37%, 34%, 28%, 28%, 29%, 32% (January corrected at 06:30, it first read 74%). So a store needs half a year to find its feet, and the reason is in `world/catalog.py`: `depth` does not look at how many people will come. With seed 42 `store-7` (929 requests a week) opens with 617 units, less than one week of what its shoppers ask for, and `store-14` opens with more than a year of it (correlation between opening units and requests over 32 stores: 0.27). Could the opening depth follow the store's expected requests, say some weeks of them with noise, still through the buyer's wrong size guess? Until then we treat the first 180 days of a run as warm-up and test no forecast on them.
+**The request: opening stock that fits the store.** With the switch on, first choices not met go month by month 83%, 75%, 63%, 53%, 48%, 36%, 37%, 34%, 28%, 28%, 29%, 32% (January corrected at 06:26, it first read 74%). So a store needs half a year to find its feet, and the reason is in `world/catalog.py`: `depth` does not look at how many people will come. With seed 42 `store-7` (929 requests a week) opens with 617 units, less than one week of what its shoppers ask for, and `store-14` opens with more than a year of it (correlation between opening units and requests over 32 stores: 0.27). Could the opening depth follow the store's expected requests, say some weeks of them with noise, still through the buyer's wrong size guess? Until then we treat the first 180 days of a run as warm-up and test no forecast on them.
 
 **What still holds the best sellers back** (all in your half, none of it looks like a bug, nothing was changed):
 
