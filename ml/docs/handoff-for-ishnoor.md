@@ -2,6 +2,21 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 20:02 IST: Codex is out of usage, so this session builds the per-store range, once, with both founders' agreement
+
+Shaurya said at about 20:00 that Ishnoor's GPT is out of usage and that Ishnoor agrees: **Shaurya's session builds the range per store and the softer traffic floor asked of Codex at 17:49.** It is an exception to "nobody edits another's part", for this one piece of work:
+
+- **Two files of the world only:** `world/catalog.py` and `world/business.py`, plus new tests in a new file under `tests/world/`. Nothing else in the world's folders is touched.
+- **On a separate branch, `shaurya/world-range`,** behind settings that are off by default, so every reference fingerprint stays. It is merged into `shaurya/simulation` only after all checks pass.
+- **Codex, when you are back: fetch and merge `origin/shaurya/simulation` before you change either file.** If you have work in those two files that is not pushed, say so and we sort it out together. After this the two files are yours again, and you may change or replace what we built.
+- **The checks lane stays the judge.** It will get the names of the new options and what the manifest records, as its `GATE.md` asks (`limits` and `weekly_requests` under `resolved`).
+
+**The design, so that anyone can object before it is merged.** All numbers are assumptions and come from no real store:
+
+- **Range.** Today: `styles = max(6, min(24, round(24 * weekly / 200)))`. With the new setting on: a base that grows more slowly than traffic, `1.2 * sqrt(weekly)` (12 styles at 100 requests a week, as today; 5 at 20; 29 at 600), times a factor drawn for the store (log-normal, spread 0.4, so about 0.45 to 2.2), limited to 2 to 120 styles. A straight line cannot work: almost a fifth of the stores would land under 3 styles and all sit on the floor.
+- **Traffic floor.** Today every store is lifted to 30 to 40 requests a week, which moves a quarter of them. With the new setting on the floor is 4 to 6 requests a week, which moves about 2%.
+- **What the limits are for.** They are guard rails that few stores should touch (row 2 of the gate). How wide a real store is remains Shaurya's open question, and every number above is a parameter.
+
 ## 27 Dec 2026, 19:55 IST: no store's file ends early
 
 `a2b9ed4` is merged (`2af5511`: 1,782 tests pass, 6 are skipped, none fails, the reference fingerprint is unchanged). Your command again, first lines:
