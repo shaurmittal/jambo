@@ -87,8 +87,30 @@ RULES = pytest.mark.parametrize("rule", ["last_month", "weeks_of_stock"])
 
 
 @RULES
-def test_nothing_is_ordered_of_what_did_not_sell(rule: str) -> None:
-    assert ordered(rule, line(sold=0), line("b", sold=0, recorded=-2)) == {}
+def test_nothing_is_ordered_of_what_did_not_sell_and_is_there_or_on_its_way(rule: str) -> None:
+    assert ordered(rule, line(sold=0, recorded=3), line("b", sold=0, on_order=2)) == {}
+
+
+@RULES
+def test_an_empty_shelf_with_nothing_on_its_way_gets_the_smallest_order(rule: str) -> None:
+    # No sales may only mean that there was nothing to sell. Without this an item that was
+    # empty for four weeks would never be ordered again.
+    packs = Terms(1000, pack=6, minimum=6)
+    empty = line(sold=0)
+    below_zero = line("b", sold=0, recorded=-2, terms=packs)
+    assert ordered(rule, empty, below_zero) == {"a": 1, "b": 6}
+
+
+def test_last_month_fills_an_empty_shelf_only_when_four_weeks_are_over() -> None:
+    assert ordered("last_month", line(sold=0), day=BLOCK_ENDS - DAY) == {}
+    assert ordered("weeks_of_stock", line(sold=0), day=BLOCK_ENDS - DAY) == {"a": 1}
+
+
+@RULES
+def test_what_sells_is_bought_before_an_empty_shelf_is_filled(rule: str) -> None:
+    empty, selling = line("a", sold=0), line("b", sold=1)
+    (units,) = ordered(rule, selling).values()
+    assert ordered(rule, empty, selling, cash=units * 1000) == {"b": units}
 
 
 @pytest.mark.parametrize(

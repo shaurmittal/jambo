@@ -39,15 +39,28 @@ class Refills:
 def _last_month(line: Line, evening: int) -> int:
     """Reorder what sold last month: every 28 evenings, the units sold in the last 28 days.
 
-    It does not look at the shelf or at what is on its way.
+    For what sold it does not look at the shelf or at what is on its way. What did not sell gets
+    one unit when there is none and none is coming.
     """
-    return line.visible.sold_28d if evening % (7 * _WEEKS_SEEN) == 0 else 0
+    if evening % (7 * _WEEKS_SEEN) != 0:
+        return 0
+    return line.visible.sold_28d or _missing(line, 1)
 
 
 def _weeks_of_stock(line: Line, evening: int) -> int:
     """Keep six weeks of stock: every evening, what is missing up to six weeks of sales."""
+    target = -(-line.visible.sold_28d * WEEKS_OF_STOCK // _WEEKS_SEEN)  # rounded up
+    return _missing(line, max(1, target))
+
+
+def _missing(line: Line, target: int) -> int:
+    """What is missing up to this many units. A record below zero is an empty shelf.
+
+    Both rules keep at least one unit of everything on offer, as the world's owner does. No sales
+    in four weeks may only mean that there was nothing to sell, and a rule that ordered nothing
+    then would never order that item again.
+    """
     seen = line.visible
-    target = -(-seen.sold_28d * WEEKS_OF_STOCK // _WEEKS_SEEN)  # rounded up
     return max(0, target - max(0, seen.recorded) - seen.on_order)
 
 
@@ -63,18 +76,21 @@ BUYING_RULES: Final = ("owner", *_SIMPLE_RULES)
 def refills(
     rule: str, lines: Sequence[Line], *, day: date, first_day: date, free_cents: int
 ) -> Refills:
-    """What a simple rule orders on this evening of items that sold in the last 28 days.
+    """What a simple rule orders on this evening of the items on offer.
 
-    The best sellers come first. A line that costs more than what is left is put off, and one
-    after it that does fit is still bought. first_day is the first day of the run.
+    The best sellers come first, and what did not sell last. A line that costs more than what is
+    left is put off, and one after it that does fit is still bought. first_day is the first day
+    of the run.
     """
     if rule not in _SIMPLE_RULES:
         raise ValueError(f"{rule!r} is not one of the simple rules: {', '.join(_SIMPLE_RULES)}")
     wanted = _SIMPLE_RULES[rule]
     evening = (day - first_day).days + 1
-    selling = [line for line in lines if line.visible.sold_28d > 0 and _on_offer(line, day)]
+    on_offer = [line for line in lines if _on_offer(line, day)]
     orders, deferred = [], []
-    for line in sorted(selling, key=lambda item: (-item.visible.sold_28d, item.visible.variant_id)):
+    for line in sorted(
+        on_offer, key=lambda item: (-item.visible.sold_28d, item.visible.variant_id)
+    ):
         variant_id, terms = line.visible.variant_id, line.terms
         units = wanted(line, evening)
         if units == 0:
