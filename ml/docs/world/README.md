@@ -7,6 +7,7 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | Inspect optional assumptions and limitations | [Data card supplement](OPTIONAL-RULES.md) |
 | Replay markdowns for fixed visitors | [Price replay and repeatable audit](PRICE.md) |
 | Change traffic, style mix and store operations | [Store rules](MECHANISMS.md) |
+| Bring in new styles through the year | [Collections](COLLECTIONS.md) |
 | Evaluate supplier discounts, size surplus and cash | [Carton quotes](SUPPLIERS.md#optional-mixed-size-orders) |
 | Compare first-buy carton policies | [Matched annual trials](CARTON-TRIAL.md) |
 | Match a bill and hold an overcharge | [Purchase commitments](COMMITMENTS.md#optional-supplier-bill-matching) |
