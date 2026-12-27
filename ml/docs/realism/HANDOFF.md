@@ -46,6 +46,13 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 
 4. Write the verdict into [`GATE.md`](GATE.md) and the new counts into [`FORMS.md`](FORMS.md).
 
+## 28 Dec 2026, 01:59: two measurements taken over from Codex
+
+1. **[`LOST-SALES.md`](LOST-SALES.md), for the audit.** The simple sum finds half of the requests a store could not fill. A better one finds 70%. No rule tested shows how many were lost sales, because many shoppers take something else. [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) is corrected.
+2. **[`SUPPLIERS.md`](SUPPLIERS.md), for the export.** A run has four suppliers however many stores it has. Fifty seeds of 80 stores would have 200, for the same 4,000 stores. They have to be new seeds, split by seed, and the test seeds stay out.
+
+**Next in this lane:** the verdict on the four runs with 27% flat weekends, then a gate that judges many small runs together.
+
 ## 28 Dec 2026, 01:49: no store ever gets a new collection, and what else is not random
 
 **For Shaurya's session, which has the world tonight, before you build:** [`RANDOMISATION.md`](RANDOMISATION.md) now starts with what no store does at all.
