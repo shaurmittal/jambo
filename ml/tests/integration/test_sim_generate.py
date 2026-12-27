@@ -205,6 +205,22 @@ def test_the_command_takes_a_number_of_workers_and_reports_it(tmp_path: Path) ->
     assert "jobs" not in run_dir.name
 
 
+def test_the_files_are_checked_with_as_many_workers_as_made_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Reading a thousand stores back with one process takes longer than making them with eight.
+    asked = []
+
+    def fingerprint(run_dir: Path, jobs: int = 1) -> str:
+        asked.append(jobs)
+        return run_fingerprint(run_dir, jobs)
+
+    monkeypatch.setattr(generate, "run_fingerprint", fingerprint)
+    arguments = [*SMALL_ARGUMENTS, "--stores", "2", "--jobs", "2", "--check-repeat"]
+    assert run_command(arguments, tmp_path)[0] == 0
+    assert asked == [2, 2]  # the run, and the one made to compare it with
+
+
 def test_one_worker_reports_no_other_process(tmp_path: Path) -> None:
     assert run_command(SMALL_ARGUMENTS, tmp_path)[0] == 0
     (run_dir,) = tmp_path.iterdir()
