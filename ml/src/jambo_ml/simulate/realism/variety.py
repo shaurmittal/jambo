@@ -111,8 +111,10 @@ def season_size(seed: int, profile: Store) -> float:
 
 def profile_as_run(seed: int, index: int, options: dict) -> Store:
     """The store as the run had it. The floor raises the visits of the quietest stores."""
-    low = {"floor_requests": LOW_FLOOR_REQUESTS} if options.get("low_traffic_floor") else {}
-    return business(seed, index, traffic_floor=options["traffic_floor"], **low)
+    changed = {"floor_requests": LOW_FLOOR_REQUESTS} if options.get("low_traffic_floor") else {}
+    if options.get("flat_weekends_27"):
+        changed["flat_weekends_27"] = True
+    return business(seed, index, traffic_floor=options["traffic_floor"], **changed)
 
 
 def store_settings(manifest: dict) -> pl.DataFrame:
