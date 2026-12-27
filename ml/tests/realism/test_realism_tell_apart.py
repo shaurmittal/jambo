@@ -12,6 +12,7 @@ from jambo_ml.simulate.realism.tell_apart import (
     SHAPE,
     by_number,
     describe_products,
+    file_ends,
     main,
     pair_up,
     report,
@@ -162,7 +163,19 @@ def test_the_command_reads_a_run_and_a_real_file(
 
     few_stores = pl.read_parquet(tmp_path / "real.parquet").filter(pl.col("store_id") < "store-3")
     few_stores.write_parquet(tmp_path / "real.parquet")
-    main([*files, "--start", "2026-06-01", "--one-size", "--seeds", "42", "--by-number"])
+    main(
+        [
+            *files,
+            "--start",
+            "2026-06-01",
+            "--one-size",
+            "--seeds",
+            "42",
+            "--by-number",
+            "--weeks",
+            "40",
+        ]
+    )
     assert "No table by number: 5 folds need" in capsys.readouterr().out
 
 
@@ -222,3 +235,13 @@ def test_the_number_that_differs_comes_first() -> None:
     assert name == "saturday_share"
     assert float(alone) > 0.95 and float(without) < 0.6
     assert float(real) - float(made) == pytest.approx(3, abs=0.3)
+
+
+def test_a_store_whose_file_ends_early_is_counted_in_its_last_week() -> None:
+    days = {"a": [0, 6, 20], "b": [7], "c": [8, 21]}
+    rows = [(s, "x", MONDAY + timedelta(days=n), 2.0) for s, ns in days.items() for n in ns]
+    sales = pl.DataFrame(rows, schema=["store_id", "series_id", "date", "y"], orient="row")
+    ends, units = file_ends(sales, MONDAY, weeks=3).splitlines()
+    # The last sale of c is after the window, so its last week in the window is the second.
+    assert ends == "Stores by the week of their last sale, of 3: week 2: 2, week 3: 1"
+    assert units == "Units each week: 4, 4, 2"

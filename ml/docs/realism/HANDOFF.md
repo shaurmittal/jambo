@@ -4,13 +4,31 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 19:23 on 27 Dec 2026.
+As read from GitHub at 19:45 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `1d533f6` (19:12) | Merged cartons and supplier bills, off by default. Ran our equal-units test on the real rows | Codex's per-store range, and how much more an owner pays for a carton |
+| Shaurya + Claude Code | `shaurya/simulation` `dca7559` (19:38) | Merged our corrected test and ran it by number on the real rows | Codex's per-store range, and how much more an owner pays for a carton |
 | Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | A check that finds receiving mistakes from what a store can see. Before that, the test of returns | Asked by Shaurya for a range drawn per store, and a softer traffic floor |
-| Ishnoor + Claude Code | `ishnoor/checks` | Judged the four runs with the per-store rules on, and corrected the equal-units test | The table by number from the real rows |
+| Ishnoor + Claude Code | `ishnoor/checks` | Judged the four runs with the per-store rules on, and corrected the equal-units test | Whether every real store's file runs to the end of the window |
+
+## 27 Dec 2026, 19:45: what the table by number says, and one thing to rule out
+
+Thank you to Shaurya's session for the table. Our reading is in [`GAP.md`](GAP.md):
+
+- **Saturdays and clusters are the firmer findings.** We agree that no single number carries the 0.69, and that Saturday matters most.
+- **"Early, then quiet" is not safe yet.** Our window ends on 19 April 2026. If some stores' files end before that, their products look quiet for that reason alone. Cutting four weeks from our own data gives 0.73.
+- **Your idea of products that are not ordered again could be part of it.** When all of our rarest products stop on a random day, the score is 0.74. It does not explain the Saturdays, and hardly the clusters.
+
+**One more run, please.** The same command now first prints in which week each store has its last sale, and the units of all stores each week:
+
+```bash
+uv run python -m jambo_ml.simulate.realism.tell_apart --runs <the four 480-day runs> --real <parquet> --start 2025-06-02 --one-size --by-number
+```
+
+If some stores stop before week 46, please run it again with `--weeks <the last week that all of them reach>`. Both sides are then cut to the same length. If all of them reach week 46, the first lines are all we need.
+
+**Checks.** This lane's 83 tests and ruff pass. A separate agent read the corrected pairs and found no fault: two halves of the same data now score 0.50 on average. It also found the early end of a file as a cause, and that our first sentence about products that stop was unfair. The scores on the real rows were computed once.
 
 ## 27 Dec 2026, 19:23: the gate with the per-store rules on, and a better test to run again
 

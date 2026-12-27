@@ -17,7 +17,7 @@ It scores all products, and then only pairs of products that sold equally many u
 import argparse
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Final
 
@@ -282,6 +282,20 @@ def by_number(one: pl.DataFrame, other: pl.DataFrame, seeds: Sequence[int]) -> s
     return "\n".join(lines + [row for _, row in sorted(rows, reverse=True)])
 
 
+def file_ends(sales: pl.DataFrame, start: date, weeks: int = WEEKS) -> str:
+    """How many stores have their last sale in which week, and what all stores sold each week.
+
+    A store whose file ends before the window does looks like a store whose products went quiet.
+    """
+    days = pl.col("date").is_between(start, start + timedelta(days=7 * weeks - 1))
+    sold = sales.filter(days, pl.col("y") > 0).with_columns(week=week_of(start) + 1)
+    last = sold.group_by("store_id").agg(pl.col("week").max())["week"].value_counts().sort("week")
+    units = dict(sold.group_by("week").agg(pl.col("y").sum()).iter_rows())
+    ends = ", ".join(f"week {week}: {count}" for week, count in last.iter_rows())
+    each = ", ".join(f"{units.get(week, 0):,.0f}" for week in range(1, weeks + 1))
+    return f"Stores by the week of their last sale, of {weeks}: {ends}\nUnits each week: {each}"
+
+
 def main(arguments: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=Path, nargs="+", required=True)
@@ -289,15 +303,18 @@ def main(arguments: Sequence[str] | None = None) -> None:
     parser.add_argument("--start", type=date.fromisoformat, required=True)
     parser.add_argument("--one-size", action="store_true")
     parser.add_argument("--by-number", action="store_true", help="also say which number differs")
+    parser.add_argument("--weeks", type=int, default=WEEKS, help="a shorter window, both sides")
     parser.add_argument("--seeds", type=int, nargs="+", default=[42, 7, 11, 23])
     chosen = parser.parse_args(arguments)
     made = pl.concat(
-        describe_products(generated_sales(run, chosen.one_size), run_window(run)).with_columns(
-            pl.format("{}/{}", pl.lit(run.name), "store_id").alias("store_id")
-        )
+        describe_products(
+            generated_sales(run, chosen.one_size), run_window(run, chosen.weeks), chosen.weeks
+        ).with_columns(pl.format("{}/{}", pl.lit(run.name), "store_id").alias("store_id"))
         for run in chosen.runs
     )
-    real = describe_products(pl.read_parquet(chosen.real), chosen.start)
+    sales = pl.read_parquet(chosen.real)
+    real = describe_products(sales, chosen.start, chosen.weeks)
+    print(file_ends(sales, chosen.start, chosen.weeks) + "\n")
     print(report(made, real, chosen.seeds))
     if chosen.by_number:
         try:
