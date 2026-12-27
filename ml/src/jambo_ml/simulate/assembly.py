@@ -104,6 +104,18 @@ class WorldOptions:
     # top, also when the boxes seen so far came on time. Off, the promise itself is the least.
     # It only matters together with the two settings above.
     wait_floor: bool = True
+    # The first buy of a launch starts with the least the supplier sells of each size, and more
+    # packs follow with the money that is left. Off, each size is bought in full or not at all,
+    # so an owner with too little for the full amount never starts. An assumption about owners.
+    flexible_launch: bool = False
+    # When the free money does not cover a whole refill, the owner orders the part it does cover,
+    # in whole packs. Off, nothing of that refill is ordered. An assumption about owners. The
+    # simple rules in buying_rule decide about refills themselves, and theirs stay as they are.
+    partial_refills: bool = False
+    # An item that has a recorded sale counts as one that sells. This is a correction. Off, an
+    # item whose last sale was on its launch day counts as never sold, and four weeks later it
+    # is not ordered again.
+    sold_is_established: bool = False
     # Suppliers split their packs for a small shop, so it never has to buy more of one size at a
     # time than suits its opening stock and its cash. Off, packs are 1, 6 or 12 for everyone.
     split_packs: bool = True
@@ -365,6 +377,9 @@ def world_store(
             seen_wait_buying=options.seen_wait_buying,
             wait_floor=options.wait_floor,
             buying_rule=options.buying_rule,
+            flexible_launch=options.flexible_launch,
+            partial_refills=options.partial_refills,
+            sold_is_established=options.sold_is_established,
             cartons=options.cartons,
             supplier_bills=options.supplier_bills,
         )

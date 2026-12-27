@@ -247,7 +247,8 @@ class Evening:
     # Not the owner's: the suppliers' private plans for today's orders. Hidden layer only.
     planned: tuple[PlannedDelivery, ...] = ()
     # The variants the owner wanted to order tonight and could not pay for with the money that
-    # is free. No order was placed, so the store's records do not show it. Hidden layer only.
+    # is free. No order was placed, so the store's records do not show it. An owner who may
+    # order a part of a refill is here too, for what was ordered in part. Hidden layer only.
     deferred: tuple[str, ...] = ()
 
 

@@ -23,11 +23,14 @@ class Buyer:
     adaptive: bool = False
     allowance_floor: bool = False
     flexible_launch: bool = False
+    # Order the part of a refill that the money covers. Off, a refill is bought whole or not at all.
+    partial_refills: bool = False
 
     def __post_init__(self) -> None:
         if (
             type(self.adaptive) is not bool
             or type(self.flexible_launch) is not bool
+            or type(self.partial_refills) is not bool
             or type(self.allowance_floor) is not bool
             or type(self.launch_buffer_days) is not int
             or self.launch_buffer_days < 0
@@ -76,11 +79,13 @@ class Plan:
     recounts: tuple[str, ...]
     discounts: tuple[tuple[str, int], ...]
     capped_refills: tuple[str, ...] = ()
+    # Ordered tonight for fewer units than wanted, because the money did not cover all of them.
+    trimmed: tuple[str, ...] = ()
 
     @property
     def unfunded(self) -> tuple[str, ...]:
-        """Orders rejected at allocation, then refills blocked before allocation."""
-        return self.deferred + self.capped_refills
+        """Orders rejected at allocation, refills blocked before it, then refills cut short."""
+        return self.deferred + self.capped_refills + self.trimmed
 
 
 def plan(
@@ -162,18 +167,28 @@ def plan(
     caps = {line.visible.variant_id: line.visible.budget_cents for line in lines}
     orders = []
     deferred = []
+    trimmed = []
     for priority, group in groupby(sorted(candidates), key=itemgetter(0)):
         # Give each first buy in this priority group a chance at one legal lot
         # before buying extra packs. Merge extras into the same PO line.
         split = policy.flexible_launch and priority in (1, 2)
+        # Refills are what is not a first buy: sellers, then empty shelves.
+        partial = policy.partial_refills and priority in (0, 3)
         extras = []
         for _, _, vid, target, t in group:
             units = ((t.minimum + t.pack - 1) // t.pack) * t.pack if split else target
             cost = units * t.unit_cents
-            if cost > min(remaining, caps[vid]):
+            money = min(remaining, caps[vid])
+            if partial and cost > money:
+                packs = money // t.unit_cents // t.pack
+                if t.valid(packs * t.pack):
+                    units = packs * t.pack
+                    cost = units * t.unit_cents
+                    trimmed.append(vid)
+            if cost > money:
                 deferred.append(vid)
                 continue
-            if units < target:
+            if split and units < target:
                 extras.append((len(orders), target - units, caps[vid] - cost))
             orders.append(Order(f"{day}/{vid}", vid, day, units, t))
             remaining -= cost
@@ -193,4 +208,5 @@ def plan(
         tuple(sorted(counts)),
         tuple(sorted(discounts)),
         tuple(sorted(capped)),
+        tuple(trimmed),
     )

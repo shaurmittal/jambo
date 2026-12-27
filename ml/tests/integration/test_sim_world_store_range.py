@@ -38,6 +38,7 @@ FLOOR = WorldOptions(low_traffic_floor=True)
 BOTH = WorldOptions(store_range=True, low_traffic_floor=True)
 CASH = WorldOptions(store_range=True, low_traffic_floor=True, cash_for_range=True)
 NAMES = ("store_range", "low_traffic_floor", "cash_for_range")
+LATER = ("flexible_launch", "partial_refills", "sold_is_established")  # options that came after
 
 # With seed 42: store 0 is above both floors and between the usual limits. Store 14 was drawn 59
 # visits a week, under both floors. Store 26 was drawn 8 requests a week, under the usual floor
@@ -80,9 +81,9 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
     before = []
     for index in range(16):
         now = dict(source(index, COMMON))
-        # The options are all listed, so these three are there now, as off.
+        # The options are all listed, so these are there now, as off.
         options = dict(now["options"])
-        assert [options.pop(name) for name in NAMES] == [False, False, False]
+        assert [options.pop(name) for name in (*NAMES, *LATER)] == [False] * 6
         before.append(now | {"options": options})
     assert sha256(json.dumps(before, sort_keys=True).encode()).hexdigest() == SOURCES
 
