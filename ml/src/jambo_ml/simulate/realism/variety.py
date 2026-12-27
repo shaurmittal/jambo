@@ -29,7 +29,7 @@ SETTLING_DAYS: Final = 90
 TRAITS: Final[dict[str, str]] = {
     "units": "units sold",
     "products": "products that sold, one style in one colour each",
-    "sell_through": "units sold, as a share of the starting record plus units received and returns put back",
+    "sell_through": "units sold, as a share of starting stock, units received and returns put back",
     "empty_share": "share of item-days with 0 or fewer units on the record at closing",
     "zero_weeks": "share of product-weeks without a sale",
     "weekday_swing": "busiest minus quietest weekday, as a multiple of the average day",
