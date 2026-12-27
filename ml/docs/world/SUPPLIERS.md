@@ -13,7 +13,9 @@ contract under different opening stock shocks.
 
 ```python
 from jambo_ml.simulate.world.suppliers import (
-    opening_cash_cents, opening_pack_limit, supplier_terms,
+    opening_cash_cents,
+    opening_pack_limit,
+    supplier_terms,
 )
 
 opening_cash = opening_cash_cents(rows)
