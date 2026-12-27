@@ -70,7 +70,7 @@ KNOWN_OPTIONS: Final = frozenset(
         "store_traffic_rules traffic_yearly traffic_weekends traffic_hours traffic_counts "
         "buying markdowns campaigns split_packs stock_aware_buying adaptive_buying "
         "seen_wait_buying wait_floor buying_rule returns shrinkage receipt_errors late_entries "
-        "informed_opening"
+        "informed_opening price_replay store_product_rules store_operation_rules"
     ).split()
 )
 
