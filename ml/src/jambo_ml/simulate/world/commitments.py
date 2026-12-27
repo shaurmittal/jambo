@@ -4,6 +4,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from .cartons import CartonQuote
 from .finance import Ledger, Posting
 from .supply import Fulfillment, Order
 
@@ -47,6 +48,21 @@ class PurchaseLedger(Ledger):
         self._reserved += order.units * order.terms.unit_cents
         self._outstanding[order.variant_id] += order.units
         self._last = order.placed
+
+    def accept_cartons(
+        self, quote: CartonQuote, placed: date, *, free_cents: int
+    ) -> tuple[Order, ...]:
+        """Validate the entire quote before reserving any line. Supply the buyer's free budget."""
+        if type(free_cents) is not int or free_cents < quote.total_cents:
+            raise ValueError("insufficient free budget")
+        if quote.offer.store_id != self.store_id or placed < self._last:
+            raise ValueError("wrong store or backdated quote")
+        lines = quote.orders(placed)
+        if any(line.order_id in self._accepted for line in lines):
+            raise ValueError("duplicate order")
+        for line in lines:
+            self.accept(line, quote.offer.supplier_id, net_days=quote.offer.net_days)
+        return lines
 
     def settle(self, order_id: str, event: Fulfillment, *, day: date) -> Posting | None:
         """Apply one due supplier event and return the already posted invoice if any."""

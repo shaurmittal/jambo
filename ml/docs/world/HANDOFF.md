@@ -1,18 +1,25 @@
 # Store generator integration
 
+## Mixed-size cartons available for experiments, 27 December
+
+See [supplier quotes](SUPPLIERS.md#optional-mixed-size-orders) for
+minimums, all-unit price breaks, excess sizes, reservations and whole
+carton deliveries. This path requires an explicit decision to accept
+one quote. Keep it out of the default owner and comparison rules.
+The ledger still posts invoices by size and receipt.
+
 ## Optional operating rules ready, 27 December
 
 Use [operation_rules](MECHANISMS.md#optional-operating-rules) to restrict
 the four existing DrawnTroubles switches per store. No changes to the
 event generators are needed. Keep the feature off for reference data.
-Next in world is a separate mixed-size carton quote before order placement.
 
 ## Store product rules ready, 27 December
 
 Optionally pass `products=product_rules(seed, store.store_id)` from
 `world.product` to `prepare`. See [the controls](MECHANISMS.md#store-product-rules-ready-for-integration).
 Keep them off in the reference runs. All 163 world tests passed with
-the wired runtime. Store-level controls for operations come next.
+the wired runtime.
 
 ## Price replay ready for the runtime, 27 December
 
