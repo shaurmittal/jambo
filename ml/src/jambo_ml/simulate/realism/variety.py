@@ -11,7 +11,7 @@ import argparse
 import json
 from collections.abc import Sequence
 from datetime import date, timedelta
-from math import log
+from math import isclose, log
 from pathlib import Path
 from typing import Final
 
@@ -37,6 +37,9 @@ TRAITS: Final[dict[str, str]] = {
     "weekday_swing": "busiest minus quietest weekday, as a multiple of the average day",
     "month_swing": "busiest minus quietest month, as a multiple of the average week",
 }
+
+# The requests a week that low_traffic_floor lifts a store to, as in simulate/assembly.py.
+LOW_FLOOR_REQUESTS: Final = (4, 6)
 
 
 def window(first: date, last: date) -> tuple[date, int]:
@@ -106,6 +109,12 @@ def season_size(seed: int, profile: Store) -> float:
     return (max(visits) - min(visits)) / (sum(visits) / len(visits))
 
 
+def profile_as_run(seed: int, index: int, options: dict) -> Store:
+    """The store as the run had it. The floor raises the visits of the quietest stores."""
+    low = {"floor_requests": LOW_FLOOR_REQUESTS} if options.get("low_traffic_floor") else {}
+    return business(seed, index, traffic_floor=options["traffic_floor"], **low)
+
+
 def store_settings(manifest: dict) -> pl.DataFrame:
     """What was drawn for each store: from the manifest, and its profile from the seed."""
     rows = []
@@ -113,12 +122,11 @@ def store_settings(manifest: dict) -> pl.DataFrame:
         source = store["source"]
         resolved, interim = source["resolved"], source["interim"]
         terms = list(resolved["supplier_terms"].values())
-        # The floor raises the visits of the quietest stores, so it has to match the run's.
-        profile = business(
-            source["seed"], source["index"], traffic_floor=source["options"]["traffic_floor"]
-        )
+        profile = profile_as_run(source["seed"], source["index"], source["options"])
         shoppers = preferences(source["seed"], profile)
         requests = profile.weekly_visits * shoppers.conversion
+        if not isclose(requests, resolved.get("weekly_requests", requests)):
+            raise ValueError(f"{store['store_id']} was not made with the traffic worked out here")
         rows.append(
             {
                 "store_id": store["store_id"],
