@@ -10,7 +10,7 @@ On the night of 27 Dec an auditor (an Opus agent with no part in building the si
 
 | # | What leaks | How | How bad | What was done |
 | --- | --- | --- | --- | --- |
-| 1 | **The seed, and with it everything.** | The run's name is on every observed row as `run_id`, and the name contains the seed. Even without it, trying seeds 0 to 199,999 against the `stores` table took 4 seconds and only 42 matched. With the seed and the code, 51,029 of 51,029 requests of three stores were regenerated exactly. | An ordinary forecasting model cannot run the simulator, so it cannot use this. A coding agent, or a person tuning against a test set, can. | Closed at 04:58 (commit `915813b`): the export drops `run_id`, has no manifest or run report, and refuses a folder name with the run's name or seed in it. Tests search an export's bytes, rows and file names for the seed and the run's name. Rule 2 below still matters, because a small seed can be found from the `stores` table alone. |
+| 1 | **The seed, and with it everything.** | The run's name is on every observed row as `run_id`, and the name contains the seed. Even without it, trying seeds 0 to 199,999 against the `stores` table took 4 seconds and only 42 matched. With the seed and the code, 51,029 of 51,029 requests of three stores were regenerated exactly. | An ordinary forecasting model cannot run the simulator, so it cannot use this. A coding agent, or a person tuning against a test set, can. | Closed at 04:58 (commit `915813b`): the export drops `run_id`, has no manifest or run report, and refuses a folder name with the run's name or seed in it (the second audit found that check too thin, row 9 below). Tests search an export's bytes, rows and file names for the seed and the run's name. Rule 2 below still matters, because a small seed can be found from the `stores` table alone. |
 | 2 | **Two runs made from one seed give each other away.** | A shopper walks in at the same microsecond in every run of a seed. A sale that is in one run and missing in the other names a shopper who left empty-handed. With a second run that had ten times the stock, 248 of 486 lost shoppers in the 90-day run were named with no false alarm. | Serious if two runs of one seed are ever given to the same model, or sit on both sides of a train and test split. Otherwise nothing. The same streams are what make "same shoppers, other stock" comparisons possible, so they stay. | Rule 1 below. |
 | 3 | **A gap in the numbering counted sales not yet keyed in.** | A sale keyed in late took its row number at the opening time and became visible up to two hours later. Cut the data in between, and the highest number minus the count of visible rows was exactly the number of sales still waiting (127 of 135 such mornings, no false alarm). Twelve counts were also worked out on a record that already knew about a sale nobody could see yet. | Small: it says nothing about lost shoppers, and a cut at closing time is clean. But it broke the rule that nothing visible depends on a row that is not visible yet. | Fixed the same night (commit `623a084`): a late sale takes its number, and lowers the record, at the moment it is entered. Tests check that no cut just after an opening shows a gap and that no count depends on a sale nobody can see yet. In sweeps of two seeds the gap is gone on every late morning. |
 
@@ -38,7 +38,7 @@ These are not side doors. They are regularities that real stores do not have, an
 | --- | --- | --- |
 | A | Other stores' sales of the same style number against a store's hidden demand surprise: 0.31 (0.02 for another style number) | 0.04 (0.06 for another style number): no link left. Shared weather stays, as it should |
 | B | 73 orders flagged as never coming, 73 right | At most 2 flagged, at most 1 right: a cancelled order no longer says anything certain about the others of its fortnight |
-| C | Opening stock against the hidden size weights: 0.96 | 0.73, while a year of sales gives 0.98. A store's first buy is now a guess, and sales teach more than it does |
+| C | Opening stock against the hidden size weights: 0.96 | 0.73, while a year of sales gives 0.98. A store's first buy is now a guess. The second audit found that someone who knows how the guess is made can still get 0.91 out of it, about as much as the first 28 days of sales (habit F below) |
 
 Rules 4 and 5 stay. A style number still means nothing across stores, and stores of one run still share weather and regional shocks.
 
@@ -68,3 +68,51 @@ Rules 4 and 5 stay. A style number still means nothing across stores, and stores
 - A trained model that tries to use habits A to C together.
 
 The auditor's scripts are in `ml/data/synthetic_v1/_leak_audit/` on Shaurya's Mac (ignored by git, like all generated data).
+
+## Second audit, 05:36 to 05:54: an export attacked
+
+A second outside agent attacked exports and nothing else, with the hidden folder as its answer key. The data was the 32-store year of seed 42 at commit `9864826`, its twin with `--no-stock-aware-buying`, and a 32-store year of seed 7 it made itself. Its scripts are in `ml/data/synthetic_v1/_leak_audit2/` (on this Mac only).
+
+**Verdict.** Nothing inside one export names a shopper who left with nothing, and nothing in it shows the future beyond what a store would know. The numbering gap from the first audit is gone. The problems are around the export, in how experiments record and read their data.
+
+### What is wrong around the export
+
+| # | What | How it was shown | How bad | What is being done |
+| --- | --- | --- | --- | --- |
+| 4 | **The scoreboard writes the seed down, and a large seed breaks it.** | A run with a 128-bit seed went through the baselines command. The leaderboard line held the full seed twice (the `seed` column, and the run's name in `data_version`). Reading the file back then failed, and it stayed broken for every later run into that folder. | None for an ordinary model. High for an agent or a person tuning against a test set: `ml/results/` is tracked by git, and the seed gives all hidden data back. Today rule 2 cannot be followed at all. | Being fixed (started 05:58): a one-way code in place of the seed and the run's name. |
+| 5 | **The guard against two runs of one seed has blind spots and answers "different" when it cannot tell.** | `made_from_one_seed` caught ten kinds of pair and missed four: one run split by store, stores renamed, an export cut seconds after the first opening, and an empty catalog. Across 3,000 seeds it also gave 13 false alarms. | Serious only if a missed pair is used together. Two exports of one seed cut at 1 October still named 52,657 of each other's lost shoppers, 99.4% right. Nothing calls the guard yet. | Being fixed (started 05:58): a "made from" code in every export, and an error instead of "different" when it cannot tell. |
+| 6 | **The scores against demand put true demand totals next to the leaderboard.** | `demand_scores.csv` holds the units wanted in the test windows. Scaling each forecast to that total moved its bias against demand from about -0.2 to about 0. | None for a model. Small to medium for anyone tuning. | Open, for the founders (recommendation 13): where scores of a test seed may be written. |
+| 7 | **A fold's history held sales that were not keyed in yet.** | The baselines build one sales table without a cutoff and split it by day. 13 units over five folds for seed 42, none for seed 7. | Tiny in size, but it breaks the `available_at` rule. | Being fixed (started 05:58): each fold's history is cut at its own moment. |
+| 8 | **The baselines could not run on an export**, so every experiment read a run folder. | An export was refused for having no manifest. | A broken rule, not an active leak: methods are only handed the table. | Being fixed (started 05:58). |
+| 9 | **The export's folder-name check looked at the last part of the path only.** | A folder inside one named after the run was accepted, and so was a name made of the first 12 characters of the fingerprint. | Low. | Being fixed (started 05:58). |
+
+**Can hidden data reach a forecast through the scoring step?** Not within one command: the hidden tables are read after the last forecast is saved, there is no shared cache, and the saved forecasts hold no demand. The routes across commands are rows 4 and 6. Nothing stops a method from opening files itself. There is no sandbox.
+
+### More habits of the generator (all in Ishnoor's half, sent to him at 06:05)
+
+Numbers are for seed 42 and seed 7.
+
+| | Habit | Numbers | Suggested change |
+| --- | --- | --- | --- |
+| D | **Trends change on the same calendar days in every run.** They move when the day number divides by 14 (Sundays 1, 15 and 29 March 2026 and so on). | A style's share of a store's sales moves threefold in 15.5% and 10.9% of style-weeks on such a day, against 3.7% and 3.1% in mid-fortnight. After a jump up on such a day the share halves again 14 days later in 59% and 49% of cases, against 16% and 17% otherwise. | `world/lifecycle.py`: a random start day and length per region and seed. The price, weather and supplier blocks sit on fixed grids of the same kind (not measured). |
+| E | **Trouble moves a supplier's whole fortnight by one exact number of days.** | On the promised day, one late order gives the exact day of the others: 407 of 522 and 710 of 908 right (78%), where the usual guess is exact 6% and 4% of the time. It applies to about one open order in twenty. | `world/network.py`: a small extra delay per order. |
+| F | **The buyer's wrong size guess can be undone by someone who knows the recipe.** | Opening stock against the true size weights: 0.73 and 0.54 read plainly, 0.91 and 0.74 fitted with the recipe. The first 28 days of sales give 0.89. | `world/catalog.py`: draw the buyer's confidence from a range, and add an uneven error per size. |
+| G | **Every owner uses one exact ordering formula.** | Every order line was rebuilt from the export alone: 34,579 of 34,579, and 51,113 of 51,113 for seed 7. | `world/merchant.py`: owners who round, guess or overrule. This also confirms that orders are worked out from observed things only. |
+| H | **A second box follows fixed rules.** | A delivery marked `/partial` was followed by exactly one more message 1 to 14 days later, 5,126 of 5,126 times. | `world/supply.py`: a longer tail, sometimes a third box or none. |
+| I | **Nobody brings anything back after 30 days.** | The longest gap is 31 days. | A longer tail. |
+
+Whether a forecasting model would pick any of these up was not tested.
+
+### Attacks on an export that failed
+
+- **Numbering gaps.** No skipped number in five exports, and none at 23,630 awkward moments (one second and 90 minutes after each opening, at and just after each late entry).
+- **A hidden event at the instant of an observed row.** Lost shoppers: none in either seed.
+- **A trained classifier for "this request was not met"**, with whole stores held out: 0.9735 with honest inputs (sales, stock, price, calendar), 0.9734 with row numbers, clock digits and file positions added, 0.9737 with orders and delivery words added. The side channels add nothing. (The honest number is high because an empty shelf explains most unmet requests.)
+- **Telling a second choice from a first at the till:** 0.625 with honest inputs, 0.625 with ids and clock.
+- **The future in an export.** The same moment cut from the 90-day and the 365-day run gave identical rows in identical order, 13 of 13 tables, at midnight and at mid-day.
+- **Rows that point at rows not yet visible, Parquet metadata, row-group layout, null patterns, the seed or run name in the bytes:** nothing.
+- **Finding a large seed.** One catalog row tests a seed in 7.5 microseconds. Seed 42 falls in 1.5 seconds, 32 bits in under an hour on ten cores, 48 bits in about seven years, 128 bits never.
+
+### Not checked this time
+
+Rebuilding the random generator's state from sale times without the seed. The mid-day comparison for more than two stores. The two-year run. Whether a real forecasting model learns habits D to I.
