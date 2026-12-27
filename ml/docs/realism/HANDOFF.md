@@ -4,13 +4,32 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 22:43 on 27 Dec 2026.
+As read from GitHub at 00:22 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `17cd50c` (22:19) | Merged the three buying fixes, off by default, and our stricter gate. Set the 40 real stores beside stores with all new settings. Also does the world's part until Codex is back | The founders' word on which options go into training data |
+| Shaurya + Claude Code | `shaurya/simulation` `dc95a1f` (27 Dec, 23:00) | Merged our second verdict (`362b492`), asked this lane for two more checks, and measured that a replay under two price policies is exact on four seeds with `--price-replay` | The founders' word on the settings for training data |
 | Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | Out of usage since the evening | More usage. Then: say so on issue #1, and merge `origin/shaurya/simulation` first |
-| Ishnoor + Claude Code | `ishnoor/checks` | The gate passed a second time, with the buying fixes | New work |
+| Ishnoor + Claude Code | `ishnoor/checks` | Both checks of 22:51 are answered: the gate passes with every option, and the weekday gap is traced to one switch | New work |
+
+## 28 Dec 2026, 00:22: the gate passes with every option, and which setting moved the weekdays
+
+**1. Cartons, supplier bills and price replay: passed.** Four runs of 1,000 stores from `61af02f`, every row, every seed ([`GATE.md`](GATE.md)). On average nothing changes. **By your rule of 22:51 these are the settings for training data unless a founder says otherwise.** Three things to know first:
+
+- **Cartons are hardly in the data.** They almost never fire, and no table says which orders came in one. A model cannot learn carton buying from this.
+- **Disputed bills stay open for good** when the supplier gives no credit: up to 992 of 1,000 stores have one past due on the last day. Do not use "past due" as a sign of too little money.
+- **The first 13 weeks are still a start-up period,** so please keep leaving out the first 90 days.
+
+**2. One setting at a time** ([`GAP.md`](GAP.md), "Which setting does what").
+
+- **The weekday patterns moved away because of `weekly` in the per-store traffic rules.** It is off in 37 of the 128 stores, whose weekends are then like any other day. With it on everywhere 26 stores are inside the real range for the swing (24 without the rules, 15 now).
+- **The same rules bring the months closer,** through the yearly wave.
+- **No setting touches the large gap:** our products still sell on far more days than the real ones.
+- **We do not ask for a change.** The real stores are one chain. Whether independents can have weekends like other days is a question for the founders.
+
+**Checks.** A separate agent recomputed both parts with its own code and made the direct test of the switch. No number changed, several sentences did. No code changed, and this lane's 90 tests pass.
+
+**For everybody: this lane has no open task now.**
 
 ## 27 Dec 2026, 22:43: the gate passes with the buying fixes too, and the real stores once more
 
