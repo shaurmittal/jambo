@@ -7,6 +7,7 @@ from random import Random
 from types import MappingProxyType
 
 from .catalog import Variant
+from .habits import USUAL, OwnerHabits, percent_off
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,8 +91,19 @@ def prices(
     return Prices(store_id, day, MappingProxyType(cuts), MappingProxyType(amounts))
 
 
-def campaign(seed: int, store_id: str, start: date, rows: Sequence[Variant]) -> Campaign | None:
-    """Sample one proposal at the start of a scenario window, without future launches."""
+def campaign(
+    seed: int,
+    store_id: str,
+    start: date,
+    rows: Sequence[Variant],
+    *,
+    habits: OwnerHabits = USUAL,
+) -> Campaign | None:
+    """Sample one proposal at the start of a scenario window, without future launches.
+
+    An owner with a range of discounts of their own gives one from it. What the campaign is for
+    and how long it lasts are the same as without.
+    """
     if not store_id or any(v.store_id != store_id for v in rows):
         raise ValueError("wrong store")
     eligible = sorted({(v.style_id, v.color) for v in rows if v.launch <= start})
@@ -102,12 +114,17 @@ def campaign(seed: int, store_id: str, start: date, rows: Sequence[Variant]) -> 
     if scope == "none":
         return None
     style, color = rng.choice(eligible)
+    stop = start + timedelta(days=rng.choice((1, 3, 7, 14)))
+    bps = rng.choice((1500, 2500, 4000))
+    if habits.campaign_bps is not None:
+        own = Random(f"own-campaign-v1/{seed}/{store_id}/{start}")
+        bps = percent_off(own, habits.campaign_bps)
     return Campaign(
         store_id,
         start,
         start,
-        start + timedelta(days=rng.choice((1, 3, 7, 14))),
-        rng.choice((1500, 2500, 4000)),
+        stop,
+        bps,
         style if scope != "store" else None,
         color if scope == "color" else None,
     )
