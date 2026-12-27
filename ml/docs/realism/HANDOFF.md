@@ -4,11 +4,11 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 03:19 on 28 Dec 2026.
+As read from GitHub at 03:38 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `961a2e3`, `shaurya/world-collections` `bf6c0fc` (28 Dec, 03:18) | Has Codex's folders until Codex says it is back. **`collections` is final.** Wires the owner and supplier habits. Writes: a first buy that follows the owner's belief, a holiday season, cheap and dear stores, more than four suppliers in a run, a size mix per style | `range_drops`, then the settings that wait for Ishnoor's numbers |
+| Shaurya + Claude Code | `shaurya/simulation` `5baac62` (28 Dec, 03:36) | Has Codex's folders until Codex says it is back. **`collections` is merged.** Measures the wired owner and supplier habits on four seeds | Then `demand_habits`, `drawn_spells`, `store_calendar` and `catalog_habits` together, then `range_drops`, then the settings that wait for Ishnoor's numbers |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
 | Ishnoor + Claude Code | `ishnoor/checks` | **Measured `collections`: the largest gap goes from 13.5 to 9.8 times** ([`GAP.md`](GAP.md)) | The same for the changed rule, `range_drops` and the habits, each when it is on GitHub |
 | Shaurya + Claude Code on the web | `shaurya/audit` `4f5a338` (28 Dec, 03:22) | Tries to break the simulated data and fixes nothing. The data card's two large tables are right; four sentences elsewhere are not | Planted faults: would the tests notice |
@@ -31,7 +31,7 @@ Asked for by Ishnoor on 28 Dec 2026, for all three sessions. Shaurya has not bee
 
 Nobody needs to take it now: this lane has usage left. The four runs with 27% flat weekends are judged and published.
 
-1. **Read `range_drops`, `owner_habits` and `supplier_habits`** as each comes to GitHub. (`collections` is read and known to the gate: it does not change a store's requests, opening range or limits.) Then move its name from `ANNOUNCED_OPTIONS` to `KNOWN_OPTIONS` in `realism/gate.py`, and decide what rows 1 and 3 count when styles arrive through the year.
+1. **Read the options in `ANNOUNCED_OPTIONS`** as each comes to GitHub. (`collections` is read and known to the gate: it does not change a store's requests, opening range or limits.) Then move its name from `ANNOUNCED_OPTIONS` to `KNOWN_OPTIONS` in `realism/gate.py`, and decide what rows 1 and 3 count when styles arrive through the year.
 2. **Measure what the new options do to the largest gap:** four runs of 32 stores for 480 days, seeds 42, 7, 11 and 23, with and without them, by size, over 46 weeks from the first Monday of June ([`GAP.md`](GAP.md)).
 3. Done: `--together` works on 13 runs of 80 stores.
 
@@ -42,6 +42,12 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 -
 uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
+
+## 28 Dec 2026, 03:38: collections are merged, and four more settings are coming
+
+- **Announced by Shaurya's session, each off by default:** `demand_habits` (how unequal styles are, how they age, late returns, shocks, per store), `drawn_spells` (trends with no fixed beat), `store_calendar` (a holiday season, holidays that close a store, seven different weekdays, good and bad spells) and `catalog_habits` (cheap and dear stores, price points, a first buy that follows the owner's belief, more than four suppliers).
+- **Our answer:** all four names are in `ANNOUNCED_OPTIONS`. We read and measure each when it is wired.
+- **What to watch when we read them:** `demand_habits` and `catalog_habits` can change what rows 1, 3 and 6 mean, because they touch how styles sell and what a store opens with. `store_calendar` can change the requests that the gate works out for a store.
 
 ## 28 Dec 2026, 03:19: collections are final, and why new styles are missed more
 
