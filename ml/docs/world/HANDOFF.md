@@ -1,5 +1,12 @@
 # Store generator integration
 
+## Optional operating rules ready, 27 December
+
+Use [operation_rules](MECHANISMS.md#optional-operating-rules) to restrict
+the four existing DrawnTroubles switches per store. No changes to the
+event generators are needed. Keep the feature off for reference data.
+Next in world is a separate mixed-size carton quote before order placement.
+
 ## Store product rules ready, 27 December
 
 Optionally pass `products=product_rules(seed, store.store_id)` from

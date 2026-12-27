@@ -142,3 +142,38 @@ An in-process adapter on the wired runtime enabled product rules, traffic
 rules and price replay for stores 0 through 31, 30 days starting
 2026-01-05, seed 42. All 32 reconciled, covering 37,232 request outcomes
 and all four assigned response shapes. No shared runtime files changed.
+
+## Optional operating rules
+
+Draw once per store. With the feature off use the four existing runtime
+flags unchanged. With it on, use the following just before constructing
+the runtime troubles object.
+
+```python
+from dataclasses import asdict
+
+from jambo_ml.simulate.troubles import DrawnTroubles
+from jambo_ml.simulate.world.operations import OperationRules, operation_rules
+
+controls = OperationRules(
+    returns=options.returns,
+    shrinkage=options.shrinkage,
+    receipt_errors=options.receipt_errors,
+    late_entries=options.late_entries,
+)
+rules = operation_rules(seed, store.store_id).allowed_by(controls)
+troubles = DrawnTroubles(seed, store.store_id, **asdict(rules))
+```
+
+Keep the effective rules in the private manifest. A disabled run switch
+always wins. Keep the existing shopper intent, conditional rates, timing
+and accounting in the runtime. Each event independently has an 80%
+chance of being enabled in a store. That is a synthetic coverage choice,
+not the probability of an event on any particular day.
+
+Seed 42 gives all 16 combinations across the first 1,000 stores. Returns
+are enabled in 788, shrinkage in 803, receipt errors in 808 and late
+entries in 813. Two have all four off and 414 have all four on. Adding
+these controls to the 32-store product trial above reconciled 37,222
+requests. Later requests may change as returns and recorded quantities
+feed into the owner's decisions.
