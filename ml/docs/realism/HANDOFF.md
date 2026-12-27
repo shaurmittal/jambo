@@ -4,14 +4,14 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 02:26 on 28 Dec 2026.
+As read from GitHub at 02:32 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
 | Shaurya + Claude Code | `shaurya/simulation` `6797cdb` (28 Dec, 02:15) | **Has Codex's folders since 01:59, with Shaurya's yes, until Codex says it is back.** Building two settings on `shaurya/world-collections`: `collections` (new styles through the year) and `range_drops` (the owner drops slow items). Published a third leak audit | Then the numbers that are the same in every store, then the settings that wait for Ishnoor's numbers. About 6 GB of disk left on that Mac |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
 | Ishnoor + Claude Code | `ishnoor/checks` | **The four runs with thirteen settings pass the gate, 27% flat weekends are in.** Making 13 small runs to try `--together` | Then reading `collections` as soon as the branch is on GitHub, and measuring what it does to the largest gap |
-| Shaurya + Claude Code on the web | `shaurya/audit`, started about 01:55, nothing on GitHub yet | Tries to break the simulated data: leaks, false habits, wrong numbers, weak tests. Fixes nothing | Its first findings |
+| Shaurya + Claude Code on the web | `shaurya/audit` `41e06f7` (28 Dec, 02:28) | Tries to break the simulated data and fixes nothing. The same five fingerprints on a third machine. One command attacks any run: no new leak in one export, two known ones open | Habits a model would wrongly learn, then the data card, then planted faults |
 | Not started: the inventory report | `ishnoor/inventory-report` | Would build the stock audit for real stores, by [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) | A person to start it, and Shaurya's yes |
 
 ## If a session runs out of usage: who takes over
@@ -42,6 +42,13 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 -
 uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
+
+## 28 Dec 2026, 02:32: the audit lane's first results
+
+- **Same files on a third machine,** a Linux computer. So a seed gives the same data on every machine tried.
+- **One command attacks a run:** `uv run python -m jambo_ml.simulate.audit.check --run <run>`, on `shaurya/audit`.
+- **Two known leaks are open.** A small seed can be guessed, so seeds for training have to be large random numbers. And one late box from a supplier in trouble gives the exact day for about 80% of the other late orders it speaks about.
+- **For [`RANDOMISATION.md`](RANDOMISATION.md):** the second leak goes away when trouble delays each order by its own number of days.
 
 ## 28 Dec 2026, 02:26: the four runs with 27% flat weekends pass the gate
 
