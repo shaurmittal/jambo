@@ -90,15 +90,24 @@ def test_recount_uses_visible_pace_even_when_buying_is_skipped(
     assert decide(42, replace(snapshot, recorded=-1), T).recount
 
 
-@pytest.mark.parametrize(("observed", "units"), [(None, 16), (5, 12), (15, 22)])
-def test_adaptive_cover_uses_visible_receipts_or_planning_allowance(
+@pytest.mark.parametrize(
+    ("observed", "units"), [(None, 16), (5, 16), (7, 16), (10, 16), (11, 17), (15, 22)]
+)
+def test_adaptive_cover_uses_the_longer_of_seen_wait_and_allowance(
     observed: int | None, units: int
 ) -> None:
     row = replace(S, recorded=0, on_order=0, observed_lead_days=observed)
     terms = Terms(100)
     # One unit per day. A promised week plus a daily review gives 8 without buffers.
     assert decide(42, row, terms, review_days=1, skip_probability=0).order_units == 8
-    result = decide(42, row, terms, review_days=1, skip_probability=0, adaptive=True)
+    result = decide(
+        42, row, terms, review_days=1, skip_probability=0, adaptive=True, allowance_floor=True
+    )
+    if observed in (5, 7):
+        assert (
+            decide(42, row, terms, review_days=1, skip_probability=0, adaptive=True).order_units
+            == 12
+        )
     assert result.order_units == units
 
 

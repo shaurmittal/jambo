@@ -1,0 +1,682 @@
+"""Buying policies side by side, in dollars: one table from several saved runs of the same stores.
+
+    uv run python -m jambo_ml.simulate.decision_table --runs <run> <run> <run> \\
+        --labels a b c --holding-rate 0.20 --out <a new folder>
+
+Each run is one policy: the same stores and the same people walking in, with another way of
+buying stock. It writes policy_table.json and policy_table.md. Both hold hidden numbers, so a
+model must never read them, and no number in them describes a real store.
+
+Runs are compared only when they are the same world. They need the same seed, the same stores
+(id, currency, time zone, first day and number of days), and in every store the same number of
+visits on every day: who walks in must not depend on what the owner decided. Anything else is
+refused. What shoppers ask for may differ, because a discount wins some of them over. So the
+store-days with another number of requests are counted and reported.
+
+US and Canadian dollars are never added together. All money is in whole cents until it is
+written down. A share and a rate are not money.
+
+What each number is
+-------------------
+
+- **Sales lost to empty shelves.** For every request in which the shopper left with nothing, the
+  catalog's list price of what they asked for first. It is not what the store would have earned:
+  the cost is not taken off, some of these shoppers would have paid less in a markdown, and some
+  would have brought the item back. Shoppers who took a substitute are not in it.
+- **Requests that ended with nothing.** How many requests that was.
+- **Requests that ended in a substitute.** Shoppers who bought another variant than they asked
+  for first. It is a count only. No money is put on their second choice.
+- **First choices missed.** The two counts above together, as a share of all requests.
+- **Dead stock.** The units really on the shelf at the last close, at cost, of the variants that
+  had been on offer for at least 90 days by then and had no sale in the last 90 days of the run,
+  the last day included. A run of less than 90 days cannot say, and then it is not known. It uses
+  the real shelf, which a store cannot see. It is not a loss that was taken: the units may still
+  sell. A variant that was sold out all that time and came back in on the last day counts too.
+- **Gross margin.** What was paid for sales, minus refunds, minus the cost of the units sold, plus
+  the cost of the returned units that went back on the shelf. It is not profit: wages, rent,
+  holding cost and units that were stolen or broken are not taken off, and neither is stock that
+  was bought and did not sell. A return after the last day is not in it.
+- **Cash tied up in stock.** The units really on the shelf at closing time, at cost, on average
+  over all days of the run, for all stores together. Boxes that came before their variant was
+  launched count from the launch day on, because the run has no shelf count before it. Bills that
+  were not paid yet are not taken off, so it is the value of the stock and not a bank balance.
+- **Holding cost.** Cash tied up in stock x the holding rate x days / 365. The rate is an
+  assumption (20% a year unless another one is given) and not something the simulator or a real
+  store told us. It stands for the money, space, insurance and ageing that stock costs. No store
+  in the run ever paid it.
+- **Gross margin after holding cost.** The one minus the other. It is still not profit.
+- **Cost of the stock delivered.** The units that really came in during the run x the unit cost on
+  their order. Where somebody typed in a wrong number, it is the true one, because the supplier's
+  bill is for what came. The opening stock and orders still on their way are not in it.
+- **Gross margin per dollar delivered.** Gross margin divided by the cost of the stock delivered.
+  It is not a return on that stock alone: part of the margin came from the opening stock, which
+  is not in the cost, and part of what was delivered is still on the shelf. So it flatters an
+  owner who buys little. Without a delivery there is nothing to divide by.
+- **Revenue.** What was paid for sales, with discounts taken off and before refunds.
+- **Refunds.** What was given back for returns during the run.
+- **Units sold.** Lines on the till. Units that were brought back later are still in it.
+- **Stock left at the end.** The units really on the shelf at the last close, at cost.
+- **Requests.** Shoppers who asked for a product.
+
+Memory and time
+---------------
+
+One store of one run is read at a time, so memory depends on the largest store and not on how
+many there are. Only the visits, the catalog and the settings are read for all stores at once,
+which is one small row for each store and day. Every store is looked up in eight files, and that
+takes longer when a file has more stores in it. Measured on a laptop on Dec 27, 2026, with two
+runs of 365 days: 32 stores took 1 second and 0.3 GB. 1,024 stores (the same 32 copied 32 times)
+took 79 seconds and 0.4 GB. So a thousand stores need nothing more than patience.
+"""
+
+import argparse
+import json
+import sys
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass, fields
+from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
+from pathlib import Path
+from typing import Final
+
+import polars as pl
+
+from jambo_ml.simulate.assembly import WorldOptions
+from jambo_ml.simulate.storage.parquet import read_manifest
+from jambo_ml.simulate.truth import hidden_table
+from jambo_ml.simulate.weekly import observed_table
+
+HOLDING_RATE: Final = Decimal("0.20")  # a year. An assumption of the founders, not a measurement
+DEAD_AFTER_DAYS: Final = 90
+
+_WARNING: Final = (
+    "Generated data. No number here describes a real store. This file holds hidden numbers, so a "
+    "model must never read it."
+)
+_NOT_RECORDED: Final = "not recorded"  # an option that did not exist when a run was made
+
+
+@dataclass(frozen=True)
+class PolicyMoney:
+    """What one policy came to in all stores with one currency. The words are at the top."""
+
+    policy: str
+    currency: str
+    stores: int
+    lost_sales_cents: int
+    lost_requests: int
+    substitutes: int
+    first_choices_missed_share: float | None
+    dead_stock_cents: int | None  # None: the run is too short to know
+    gross_margin_cents: int
+    average_stock_cents: int
+    holding_cost_cents: int
+    margin_after_holding_cents: int
+    delivered_cents: int
+    margin_per_delivered_dollar: float | None  # None: nothing was delivered
+    revenue_cents: int
+    refund_cents: int
+    units_sold: int
+    end_stock_cents: int
+    requests: int
+
+
+@dataclass(frozen=True)
+class Policy:
+    label: str
+    run_id: str
+    code_revision: str | None
+    options: dict[str, object]  # only those that are not the same in every run
+
+
+@dataclass(frozen=True)
+class PolicyTable:
+    seed: int
+    stores: int
+    holding_rate: Decimal
+    policies: tuple[Policy, ...]
+    store_days: int  # of one run
+    store_days_with_other_requests: int  # not the same number of requests in every run
+    stores_with_other_products: int  # not the same variants, costs, prices and launch days
+    currencies: dict[str, tuple[PolicyMoney, ...]]  # each in the order of the policies
+
+    def to_json(self) -> str:
+        about = {"about": _WARNING, "holding_rate_is": "an assumption, as a share of cost a year"}
+        numbers = asdict(self) | {"holding_rate": float(self.holding_rate)}
+        return json.dumps(about | numbers, indent=2)
+
+
+def compare_policies(
+    runs: Sequence[Path],
+    labels: Sequence[str] | None = None,
+    holding_rate: Decimal = HOLDING_RATE,
+) -> PolicyTable:
+    """Work out the table. Runs that are not the same world are refused with a ValueError."""
+    if len(runs) < 2:
+        raise ValueError("Comparing policies needs at least two runs of the same stores")
+    if not (holding_rate.is_finite() and 0 <= holding_rate <= 1):
+        raise ValueError(
+            f"The holding rate cannot be {holding_rate}. It is a share of the cost: 0.20 is 20% "
+            "a year"
+        )
+    manifests = [read_manifest(run) for run in runs]
+    policies = _policies(manifests, labels)
+    _check_settings(runs, manifests)
+    stores = manifests[0]["scenario"]["stores"]
+    traffic = [_traffic(run) for run in runs]
+    _check_visits(runs, stores, traffic)
+    counts = {
+        policy.label: _count_run(run, stores) for policy, run in zip(policies, runs, strict=True)
+    }
+    return PolicyTable(
+        seed=manifests[0]["seed"],
+        stores=len(stores),
+        holding_rate=holding_rate,
+        policies=policies,
+        store_days=traffic[0].height,
+        store_days_with_other_requests=_differing_rows(
+            [rows.drop("visits") for rows in traffic], ["store_id", "day"]
+        ),
+        stores_with_other_products=_differing_rows([_products(run) for run in runs], ["store_id"]),
+        currencies={
+            currency: tuple(
+                _money(label, currency, by_currency[currency], Fraction(holding_rate))
+                for label, by_currency in counts.items()
+            )
+            for currency in sorted({store["currency"] for store in stores})
+        },
+    )
+
+
+# --- The names of the policies ---
+
+
+def _policies(
+    manifests: Sequence[Mapping[str, object]], labels: Sequence[str] | None
+) -> tuple[Policy, ...]:
+    """Each run with its label and the options in which the runs differ."""
+    options = [_options(manifest) for manifest in manifests]
+    # The names in the order of the first run, with any that only a later run has at the end.
+    names = list(dict.fromkeys(name for given in options for name in given))
+    differing = [
+        name
+        for name in names
+        if any(
+            given.get(name, _NOT_RECORDED) != options[0].get(name, _NOT_RECORDED)
+            for given in options
+        )
+    ]
+    chosen = [{name: given.get(name, _NOT_RECORDED) for name in differing} for given in options]
+    if labels is None:
+        labels = [_label(given) for given in chosen]
+        labels = [
+            f"{label} (run {number})" if labels.count(label) > 1 else label
+            for number, label in enumerate(labels, start=1)
+        ]
+    if len(labels) != len(manifests) or len(set(labels)) < len(labels):
+        raise ValueError(
+            f"Every run needs a label of its own: there are {len(manifests)} runs and the labels "
+            f"are {', '.join(labels)}"
+        )
+    return tuple(
+        Policy(label, manifest["run_id"], manifest["code_revision"], given)
+        for label, manifest, given in zip(labels, manifests, chosen, strict=True)
+    )
+
+
+def _options(manifest: Mapping[str, object]) -> dict[str, object]:
+    """The options of a run. All its stores have the same ones, so the first store is enough."""
+    stores = manifest["scenario"]["stores"]
+    return stores[0].get("source", {}).get("options", {}) if stores else {}
+
+
+def _label(options: Mapping[str, object]) -> str:
+    """A policy's name: the options that are not at their usual value."""
+    usual = {field.name: field.default for field in fields(WorldOptions)}
+    parts = []
+    for name, value in options.items():
+        words = name.replace("_", " ")
+        if name in usual and value == usual[name]:
+            continue
+        if isinstance(value, bool):
+            parts.append(words if value else f"no {words}")
+        else:
+            parts.append(f"{words} {value}")
+    return ", ".join(parts) or "usual settings"
+
+
+# --- Whether the runs are the same world ---
+
+
+def _check_settings(runs: Sequence[Path], manifests: Sequence[Mapping[str, object]]) -> None:
+    """Refuse runs with another seed, other stores or other days. It names the first difference."""
+    first_run, first = runs[0], manifests[0]
+    ours = {store["store_id"]: store for store in first["scenario"]["stores"]}
+    for run, manifest in zip(runs[1:], manifests[1:], strict=True):
+        if manifest["seed"] != first["seed"]:
+            raise _not_the_same_world(
+                f"the seed is {first['seed']} in {first_run} and {manifest['seed']} in {run}"
+            )
+        theirs = {store["store_id"]: store for store in manifest["scenario"]["stores"]}
+        for store_id in [*ours, *theirs]:
+            for there, folder in ((ours, first_run), (theirs, run)):
+                if store_id not in there:
+                    raise _not_the_same_world(f"{store_id} is not in {folder}")
+        for store_id, store in ours.items():
+            for name, words in (
+                ("currency", "currency"),
+                ("timezone", "time zone"),
+                ("first_day", "first day"),
+                ("days", "number of days"),
+            ):
+                if store[name] != theirs[store_id][name]:
+                    raise _not_the_same_world(
+                        f"{store_id} has another {words}: {store[name]} in {first_run} and "
+                        f"{theirs[store_id][name]} in {run}"
+                    )
+
+
+def _check_visits(
+    runs: Sequence[Path],
+    stores: Sequence[Mapping[str, object]],
+    traffic: Sequence[pl.DataFrame],
+) -> None:
+    """Refuse runs in which other numbers of people walked in. It names the first difference."""
+    days = pl.concat(
+        [pl.DataFrame({"store_id": store["store_id"], "day": _days_of(store)}) for store in stores]
+    )
+    keys = ["store_id", "day"]
+    counted = [
+        days.join(rows, on=keys, how="left", maintain_order="left")["visits"] for rows in traffic
+    ]
+    for run, visits in zip(runs, counted, strict=True):
+        if visits.null_count():
+            store_id, day = days.row(visits.is_null().arg_max())
+            raise ValueError(
+                f"{run} has no count of visits for {store_id} on {day}, so nobody can check that "
+                "the runs are the same world"
+            )
+        if (other := visits != counted[0]).any():
+            at = other.arg_max()
+            store_id, day = days.row(at)
+            raise _not_the_same_world(
+                f"{store_id} had {counted[0][at]} visits on {day} in {runs[0]} and {visits[at]} "
+                f"in {run}. Who walks in must not depend on what the owner decides"
+            )
+
+
+def _not_the_same_world(difference: str) -> ValueError:
+    return ValueError(
+        "These runs are not the same world, so their dollars cannot be compared: " + difference
+    )
+
+
+def _days_of(store: Mapping[str, object]) -> list[date]:
+    first_day = date.fromisoformat(store["first_day"])
+    return [first_day + timedelta(days=number) for number in range(store["days"])]
+
+
+def _traffic(run: Path) -> pl.DataFrame:
+    return hidden_table(run, "traffic").select("store_id", "day", "visits", "requests").collect()
+
+
+def _products(run: Path) -> pl.DataFrame:
+    return (
+        observed_table(run, "catalog")
+        .select("store_id", "variant_id", "launch_day", "cost_cents", "list_price_cents")
+        .collect()
+    )
+
+
+def _differing_rows(tables: Sequence[pl.DataFrame], keys: Sequence[str]) -> int:
+    """For how many values of the keys the tables do not all have the same rows."""
+    first = tables[0]
+    differing = [
+        rows.join(others, on=first.columns, how="anti").select(keys)
+        for table in tables[1:]
+        for rows, others in ((first, table), (table, first))
+    ]
+    return pl.concat(differing).n_unique()
+
+
+# --- Counting one run ---
+
+
+@dataclass
+class _Counts:
+    """What the stores with one currency add up to. Nothing is rounded yet."""
+
+    whole: Counter[str]  # cents, units and requests
+    average_stock_cents: Fraction
+    stock_cent_days: int  # the value of the shelf at each close, added up over the days
+    knows_dead_stock: bool
+
+
+def _count_run(run: Path, stores: Sequence[Mapping[str, object]]) -> dict[str, _Counts]:
+    """Every currency's counts, read one store at a time."""
+    together: dict[str, _Counts] = {}
+    for store in stores:
+        added = together.setdefault(store["currency"], _Counts(Counter(), Fraction(0), 0, True))
+        counts, stock_cent_days = _count_store(run, store)
+        added.whole.update(counts)
+        added.average_stock_cents += Fraction(stock_cent_days, store["days"])
+        added.stock_cent_days += stock_cent_days
+        added.knows_dead_stock &= store["days"] >= DEAD_AFTER_DAYS
+    return together
+
+
+def _count_store(run: Path, store: Mapping[str, object]) -> tuple[Counter[str], int]:
+    """One store's counts, and the value of its shelf at each close added up over the days."""
+
+    def of_store(rows: pl.LazyFrame, *columns: str) -> pl.DataFrame:
+        return rows.filter(pl.col("store_id") == store["store_id"]).select(columns).collect()
+
+    catalog = of_store(
+        observed_table(run, "catalog"),
+        *("variant_id", "launch_day", "cost_cents", "list_price_cents"),
+    )
+
+    def with_product(rows: pl.DataFrame) -> pl.DataFrame:
+        # A row without a cost would be left out of a sum without a word.
+        return _joined(rows, catalog, "variant_id", f"the catalog of {store['store_id']}")
+
+    sales = with_product(
+        of_store(observed_table(run, "sales"), "variant_id", "day", "units", "paid_cents")
+    )
+    returns = with_product(
+        of_store(observed_table(run, "returns"), "variant_id", "refund_cents", "restocked")
+    )
+    shelf = with_product(
+        of_store(hidden_table(run, "balances"), "variant_id", "day", "physical_units")
+    ).with_columns(cents=pl.col("physical_units") * pl.col("cost_cents"))
+    asked = with_product(
+        of_store(hidden_table(run, "outcomes"), "first_choice", "fulfilled_variant").rename(
+            {"first_choice": "variant_id"}
+        )
+    )
+    orders = of_store(observed_table(run, "purchase_orders"), "order_id", "unit_cost_cents")
+    boxes = _joined(
+        of_store(observed_table(run, "receipts"), "event_id", "order_id", "received_units"),
+        orders,
+        "order_id",
+        f"the orders of {store['store_id']}",
+    )
+    typed_wrong = of_store(
+        hidden_table(run, "receipt_errors"), "observed_event_id", "true_units"
+    ).rename({"observed_event_id": "event_id"})
+    came = boxes.join(typed_wrong, on="event_id", how="left").with_columns(
+        units=pl.coalesce("true_units", "received_units")
+    )
+
+    last_day = _days_of(store)[-1]
+    # The last 90 days with the last day itself. A variant that launched on the first of them
+    # was on offer for all 90.
+    since = last_day - timedelta(days=DEAD_AFTER_DAYS - 1)
+    sold_lately = sales.filter(pl.col("day") >= since, pl.col("units") > 0)
+    at_the_end = shelf.filter(pl.col("day") == last_day)
+    dead = at_the_end.filter(pl.col("launch_day") <= since).join(
+        sold_lately, on="variant_id", how="anti"
+    )
+    left = asked.filter(pl.col("fulfilled_variant").is_null())
+    counts = Counter(
+        stores=1,
+        requests=asked.height,
+        lost_requests=left.height,
+        lost_sales_cents=left["list_price_cents"].sum(),
+        # Someone who left with nothing has no variant here, and is not counted.
+        substitutes=(asked["fulfilled_variant"] != asked["variant_id"]).sum(),
+        units_sold=sales["units"].sum(),
+        revenue_cents=sales["paid_cents"].sum(),
+        refund_cents=returns["refund_cents"].sum(),
+        cost_of_sales_cents=(sales["units"] * sales["cost_cents"]).sum(),
+        # One return is one item.
+        restocked_cents=returns.filter("restocked")["cost_cents"].sum(),
+        dead_stock_cents=dead["cents"].sum(),
+        end_stock_cents=at_the_end["cents"].sum(),
+        delivered_cents=(came["units"] * came["unit_cost_cents"]).sum(),
+    )
+    return counts, shelf["cents"].sum()
+
+
+def _joined(rows: pl.DataFrame, others: pl.DataFrame, key: str, name: str) -> pl.DataFrame:
+    """The rows with the columns of the others. A row that finds nothing there is refused."""
+    if not (lost := rows.join(others, on=key, how="anti")).is_empty():
+        raise ValueError(f"{lost[key][0]} is not in {name}, so it cannot be put in dollars")
+    return rows.join(others, on=key, how="left")
+
+
+def _money(label: str, currency: str, counts: _Counts, holding_rate: Fraction) -> PolicyMoney:
+    """The numbers of the table. Only here is anything rounded, to the nearest cent."""
+    n = counts.whole
+    margin = (
+        n["revenue_cents"] - n["refund_cents"] - n["cost_of_sales_cents"] + n["restocked_cents"]
+    )
+    # The average x the days is what all the closes add up to.
+    holding = round(counts.stock_cent_days * holding_rate / 365)
+    return PolicyMoney(
+        policy=label,
+        currency=currency,
+        stores=n["stores"],
+        lost_sales_cents=n["lost_sales_cents"],
+        lost_requests=n["lost_requests"],
+        substitutes=n["substitutes"],
+        first_choices_missed_share=_share(n["lost_requests"] + n["substitutes"], n["requests"]),
+        dead_stock_cents=n["dead_stock_cents"] if counts.knows_dead_stock else None,
+        gross_margin_cents=margin,
+        average_stock_cents=round(counts.average_stock_cents),
+        holding_cost_cents=holding,
+        margin_after_holding_cents=margin - holding,
+        delivered_cents=n["delivered_cents"],
+        margin_per_delivered_dollar=_share(margin, n["delivered_cents"]),
+        revenue_cents=n["revenue_cents"],
+        refund_cents=n["refund_cents"],
+        units_sold=n["units_sold"],
+        end_stock_cents=n["end_stock_cents"],
+        requests=n["requests"],
+    )
+
+
+def _share(part: int, whole: int) -> float | None:
+    """A share of nothing is unknown. Writing 0 would say something was measured."""
+    return part / whole if whole else None
+
+
+# --- The written table ---
+
+
+def _dollars(cents: int | None) -> str:
+    if cents is None:
+        return "not known"
+    dollars, rest = divmod(abs(cents), 100)
+    return f"{'-' if cents < 0 else ''}{dollars:,}.{rest:02}"
+
+
+def _count(number: int) -> str:
+    return f"{number:,}"
+
+
+def _percent(share: float | None) -> str:
+    return "nothing to measure" if share is None else f"{share:.1%}"
+
+
+def _per_dollar(share: float | None) -> str:
+    return "nothing delivered" if share is None else f"{share:.2f}"
+
+
+# The rows of the table: the name, where the number is, and how it is written.
+_ROWS: Final = (
+    ("Sales lost to empty shelves", "lost_sales_cents", _dollars),
+    ("Requests that ended with nothing", "lost_requests", _count),
+    ("Requests that ended in a substitute", "substitutes", _count),
+    ("First choices missed", "first_choices_missed_share", _percent),
+    ("Dead stock", "dead_stock_cents", _dollars),
+    ("Gross margin", "gross_margin_cents", _dollars),
+    ("Cash tied up in stock", "average_stock_cents", _dollars),
+    ("Holding cost", "holding_cost_cents", _dollars),
+    ("Gross margin after holding cost", "margin_after_holding_cents", _dollars),
+    ("Cost of the stock delivered", "delivered_cents", _dollars),
+    ("Gross margin per dollar delivered", "margin_per_delivered_dollar", _per_dollar),
+    ("Revenue", "revenue_cents", _dollars),
+    ("Refunds", "refund_cents", _dollars),
+    ("Units sold", "units_sold", _count),
+    ("Stock left at the end", "end_stock_cents", _dollars),
+    ("Requests", "requests", _count),
+)
+ROW_NAMES: Final = tuple(name for name, _, _ in _ROWS)
+
+
+def table_markdown(table: PolicyTable) -> str:
+    """The table for people, with what was checked above it and what each number is below it."""
+    lines = [
+        "# Buying policies compared in dollars",
+        "",
+        _WARNING,
+        "",
+        f"Generated stores: {table.stores}, seed {table.seed}. Every policy had the same stores "
+        "and the same number of people walking in every day.",
+        "",
+        "## The policies",
+        "",
+        *(
+            f"- **{policy.label}**: {_in_words(policy.options)}. Run `{policy.run_id}`, code "
+            f"{policy.code_revision or _NOT_RECORDED}."
+            for policy in table.policies
+        ),
+    ]
+    for currency, rows in table.currencies.items():
+        labels = [money.policy.replace("|", "\\|") for money in rows]
+        lines += [
+            "",
+            f"## {currency}, stores: {rows[0].stores}",
+            "",
+            f"Money is in {currency}, in dollars and cents.",
+            "",
+            f"| Number | {' | '.join(labels)} |",
+            f"|---|{'---:|' * len(rows)}",
+            *(
+                f"| {name} | {' | '.join(write(getattr(money, field)) for money in rows)} |"
+                for name, field, write in _ROWS
+            ),
+        ]
+    lines += [
+        "",
+        "## What was checked first",
+        "",
+        "- The seed, the stores, their currencies and time zones, the first day and the number of "
+        "days are the same in every run.",
+        f"- The number of visits is the same in every run on all {table.store_days:,} store-days.",
+        "- The number of requests is not the same in every run on "
+        f"{table.store_days_with_other_requests:,} of {table.store_days:,} store-days. That is "
+        "allowed: a discount wins shoppers over, and policies lead to other discounts.",
+        f"- The runs differ in {table.stores_with_other_products:,} of {table.stores:,} stores in "
+        "the products, their costs, list prices or launch days. Above 0, this compares more than "
+        "how stock was bought.",
+        "",
+        "## What each number is, and what it is not",
+        "",
+        f"Holding stock is taken to cost {_rate(table.holding_rate)} of its cost a year. That "
+        "rate is an assumption, and nothing in the runs supports or contradicts it.",
+        "",
+        _definitions(),
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def _in_words(options: Mapping[str, object]) -> str:
+    if not options:
+        return "the same options as the others"
+    return ", ".join(
+        f"{name.replace('_', ' ')}: "
+        + (("on" if value else "off") if isinstance(value, bool) else str(value))
+        for name, value in options.items()
+    )
+
+
+def _rate(rate: Decimal) -> str:
+    return f"{(rate * 100).normalize():f}%"
+
+
+def _definitions() -> str:
+    """The list at the top of this file, so that the table and the code cannot say two things."""
+    after = __doc__.split("What each number is\n", 1)[1]
+    return after[after.index("- **") :].split("\n\n", 1)[0]
+
+
+# --- The command ---
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Compare the runs and write the table. Returns 0 when all is well."""
+    parser = argparse.ArgumentParser(
+        prog="python -m jambo_ml.simulate.decision_table",
+        description="Compare buying policies in dollars, from saved runs of the same generated "
+        "stores. None of it describes a real store.",
+    )
+    parser.add_argument(
+        "--runs", type=Path, nargs="+", required=True, help="the folders of the runs, one a policy"
+    )
+    parser.add_argument(
+        "--labels",
+        nargs="+",
+        help="a name for each run, in the same order. Left out, they are made from the options "
+        "in which the runs differ",
+    )
+    parser.add_argument(
+        "--holding-rate",
+        type=_decimal,
+        default=HOLDING_RATE,
+        help="what holding stock costs in a year, as a share of its cost. An assumption: 0.20 "
+        "unless you say otherwise",
+    )
+    parser.add_argument("--out", type=Path, required=True, help="the new folder for the table")
+    given = parser.parse_args(argv)
+    if given.out.exists():
+        print(
+            f"There already is something at {given.out}, and a table is never written over. Pass "
+            "another folder with --out.",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        table = compare_policies(given.runs, given.labels, given.holding_rate)
+    except (ValueError, FileNotFoundError) as error:
+        print(error, file=sys.stderr)
+        return 2
+    given.out.mkdir(parents=True)
+    (given.out / "policy_table.json").write_text(table.to_json() + "\n", encoding="utf-8")
+    (given.out / "policy_table.md").write_text(table_markdown(table), encoding="utf-8")
+    print(summary(table, given.out))
+    return 0
+
+
+def _decimal(text: str) -> Decimal:
+    try:
+        return Decimal(text)
+    except InvalidOperation:
+        raise argparse.ArgumentTypeError(f"{text} is not a number") from None
+
+
+def summary(table: PolicyTable, out: Path) -> str:
+    """The few lines the command prints."""
+    return "\n".join(
+        [
+            f"Compared {len(table.policies)} policies over the same {table.stores} generated "
+            "stores.",
+            *(
+                f"  {currency}, {money.policy}: gross margin {_dollars(money.gross_margin_cents)}, "
+                f"sales lost to empty shelves {_dollars(money.lost_sales_cents)}, cash tied up "
+                f"{_dollars(money.average_stock_cents)}"
+                for currency, rows in table.currencies.items()
+                for money in rows
+            ),
+            f"  Requests differ on {table.store_days_with_other_requests:,} of "
+            f"{table.store_days:,} store-days. Visits are the same on all of them.",
+            f"  Folder: {out}. It holds hidden numbers, so a model must never read it.",
+        ]
+    )
+
+
+if __name__ == "__main__":
+    sys.exit(main())

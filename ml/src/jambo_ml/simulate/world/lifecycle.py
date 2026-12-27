@@ -1,6 +1,6 @@
 """V2 hidden style demand weights, never POS fields. Experimental scenarios only."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from functools import lru_cache
 from math import cos, exp, isfinite, tau
@@ -8,6 +8,7 @@ from random import Random
 from typing import Literal
 
 from .catalog import Variant
+from .product import Mix
 
 Shape = Literal["basic", "fad", "slow_start", "seasonal"]
 
@@ -74,14 +75,19 @@ class Market:
             raise ValueError("invalid market")
 
 
-@lru_cache(maxsize=4096)
-def market(seed: int, region: str, day: date) -> Market:
+@lru_cache(maxsize=4096, typed=True)
+def market(
+    seed: int, region: str, day: date, *, trends: bool = True, legacy_spikes: bool = False
+) -> Market:
+    """Disable only fortnightly shifts in style mix, preserving regional price pressure."""
+    if type(trends) is not bool or type(legacy_spikes) is not bool:
+        raise ValueError("trend switches must be boolean")
     economy = Random(f"economy-v2/{seed}/{region}/{day.toordinal() // 91}")
     trend = Random(f"trend-v2/{seed}/{region}/{day.toordinal() // 14}")
     return Market(
         economy.choice((0.0, 0.0, -0.5, 0.6, 1.0)),
         trend.randrange(8),
-        trend.choice((1.0, 1.0, 1.0, 0.2, 5.0, 12.0)),
+        trend.choice((1.0, 1.0, 1.0, 0.2, 5.0, 12.0 if legacy_spikes else 5.0)) if trends else 1.0,
     )
 
 
@@ -91,8 +97,26 @@ def _trend_group(seed: int, store_id: str, style_id: str) -> int:
     return Random(f"group-local-v2/{seed}/{store_id}/{style_id}").randrange(8)
 
 
-def weight(seed: int, v: Variant, day: date, state: Market) -> float:
-    base = lifecycle(seed, v.store_id, v.style_id, v.color).weight(v.launch, day)
+def trend_factor(seed: int, v: Variant, state: Market) -> float:
+    """Return the variant's multiplier given the market for its store's local day."""
     group = _trend_group(seed, v.store_id, v.style_id)
-    factor = state.trend_factor if group == state.trend_group else 1.0
+    return state.trend_factor if group == state.trend_group else 1.0
+
+
+@lru_cache(maxsize=8192)
+def product_lifecycle(
+    seed: int, store_id: str, style_id: str, color: str, mix: Mix | None
+) -> Lifecycle:
+    """Change shape only. Sizes within a colour keep a common profile."""
+    initial = lifecycle(seed, store_id, style_id, color)
+    if mix is None:
+        return initial
+    rng = Random(f"product-shape-v1/{seed}/{store_id}/{style_id}/{color}")
+    shapes: tuple[Shape, ...] = ("basic", "fad", "slow_start", "seasonal")
+    return replace(initial, shape=rng.choices(shapes, weights=mix)[0])
+
+
+def weight(seed: int, v: Variant, day: date, state: Market, *, mix: Mix | None = None) -> float:
+    base = product_lifecycle(seed, v.store_id, v.style_id, v.color, mix).weight(v.launch, day)
+    factor = trend_factor(seed, v, state)
     return base * factor * (v.price_cents / 10000) ** (-state.price_pressure)

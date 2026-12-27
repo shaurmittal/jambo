@@ -35,6 +35,7 @@ from jambo_ml.simulate.world.choice import prepare
 from jambo_ml.simulate.world.environment import environment
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.shopper import Intent, preferences
+from jambo_ml.simulate.world.traffic import TrafficRules
 
 SEED = 42
 MONDAY = date(2026, 3, 2)
@@ -104,22 +105,34 @@ def test_the_manifest_says_how_the_store_was_generated() -> None:
         "index": 1,
         "options": {
             "styles": 5,
+            "informed_opening": True,
             "conditions": True,
             "seasonal": True,
             "hourly": True,
+            "trends": True,
             "traffic_floor": True,
+            "store_traffic_rules": False,
+            "traffic_yearly": True,
+            "traffic_weekends": True,
+            "traffic_hours": True,
+            "traffic_counts": True,
             "stock_multiplier": 2.0,
             "buying": False,
+            "buying_rule": "owner",
             "markdowns": True,
             "campaigns": True,
             "stock_aware_buying": True,
             "adaptive_buying": True,
             "seen_wait_buying": True,
+            "wait_floor": True,
+            "split_packs": True,
             "returns": False,
             "shrinkage": False,
             "receipt_errors": False,
             "late_entries": False,
         },
+        # An explicit number of styles goes with an opening stock that is not informed.
+        "resolved": {"styles": 5, "informed_opening": False, "trends": True},
     }
     assert WorldOptions(**settings["source"]["options"]) == options
     assert settings["variants"] == len(catalog(SEED, business(SEED, 1), MONDAY, 5))
@@ -149,7 +162,7 @@ def test_every_sale_is_one_fulfilled_request_at_the_catalog_price(index: int) ->
     # An owner would put things on offer. Prices with one are tested over a whole quarter.
     result = week_of(index, WorldOptions(buying=False))
     store = business(SEED, index)
-    price = {v.variant_id: v.price_cents for v in catalog(SEED, store, MONDAY)}
+    price = {v.variant_id: v.price_cents for v in catalog(SEED, store, MONDAY, None)}
     fulfilled = {
         o.sale_event_id: o.fulfilled_variant
         for o in result.hidden.outcomes
@@ -165,7 +178,9 @@ def test_every_sale_is_one_fulfilled_request_at_the_catalog_price(index: int) ->
 
 def test_the_requests_are_exactly_what_the_worlds_shoppers_say() -> None:
     store, day = business(SEED, 0), MONDAY + timedelta(days=5)
-    offers = prepare(SEED, store, day, catalog(SEED, store, MONDAY), preferences(SEED, store))
+    offers = prepare(
+        SEED, store, day, catalog(SEED, store, MONDAY, None), preferences(SEED, store), trends=True
+    )
     demand = demand_on(world_store(SEED, 0, MONDAY, WEEK), day)
 
     # Visits are numbered in the order they come in, and the ones who only look keep theirs.
@@ -196,7 +211,9 @@ def test_the_stock_adds_up_for_every_variant(index: int) -> None:
     # Only sales move stock here. A quarter with deliveries, returns and losses is checked by
     # reconcile, in test_sim_world_quarter.py.
     result = week_of(index, NOTHING_WRONG)
-    opening = {v.variant_id: v.opening_units for v in catalog(SEED, business(SEED, index), MONDAY)}
+    opening = {
+        v.variant_id: v.opening_units for v in catalog(SEED, business(SEED, index), MONDAY, None)
+    }
     sold = Counter(sale.variant_id for sale in result.observed.sales)
     last_day = MONDAY + timedelta(days=WEEK - 1)
     closing = {b.variant_id: b.physical_units for b in result.hidden.balances if b.day == last_day}
@@ -315,7 +332,7 @@ def test_a_closed_day_has_no_visits_but_still_has_closing_stock() -> None:
     assert traffic[first_day].visits > 0
     assert closed_day not in {sale.day for sale in result.observed.sales}
     snapshots = [s for s in result.observed.snapshots if s.day == closed_day]
-    launched = [v for v in catalog(SEED, store, first_day) if v.launch <= closed_day]
+    launched = [v for v in catalog(SEED, store, first_day, None) if v.launch <= closed_day]
     assert len(snapshots) == len(launched) > 0
 
 
@@ -406,7 +423,7 @@ def test_the_traffic_floor_changes_nothing_for_a_store_above_it() -> None:
 
 
 def test_nothing_is_asked_for_or_counted_before_its_launch_day() -> None:
-    launch = {v.variant_id: v.launch for v in catalog(SEED, business(SEED, 0), MONDAY)}
+    launch = {v.variant_id: v.launch for v in catalog(SEED, business(SEED, 0), MONDAY, None)}
     days = [MONDAY + timedelta(days=n) for n in range(2 * WEEK)]
     launching = {variant for variant, day in launch.items() if days[0] < day <= days[-1]}
     assert launching, "this store needs a launch inside the run for the test to mean anything"
@@ -432,7 +449,8 @@ def test_nothing_hidden_has_a_name_in_the_observed_layer_or_the_features() -> No
     observed = names(ObservedSale, StockSnapshot, ObservedAdjustment)
     # What every row has, whichever layer it is in: which row it is and when it happened.
     shared = {"run_id", "store_id", "event_id", "sequence", "at", "day", "variant_id"}
-    hidden = names(RequestOutcome, PhysicalBalance, TrafficDay, Store, WorldOptions) - shared
+    kinds = (RequestOutcome, PhysicalBalance, TrafficDay, Store, WorldOptions, TrafficRules)
+    hidden = names(*kinds) - shared
     # The currency is on the store's profile and on every receipt. It is no secret.
     hidden -= {"currency"}
 
@@ -443,18 +461,28 @@ def test_nothing_hidden_has_a_name_in_the_observed_layer_or_the_features() -> No
 
 def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
     assert asdict(WorldOptions()) == {
-        "styles": 24,
+        "styles": None,
+        "informed_opening": True,
         "conditions": True,
         "seasonal": True,
         "hourly": True,
+        "trends": True,
         "traffic_floor": True,
+        "store_traffic_rules": False,
+        "traffic_yearly": True,
+        "traffic_weekends": True,
+        "traffic_hours": True,
+        "traffic_counts": True,
         "stock_multiplier": 1.0,
         "buying": True,
+        "buying_rule": "owner",
         "markdowns": True,
         "campaigns": True,
         "stock_aware_buying": True,
         "adaptive_buying": True,
         "seen_wait_buying": True,
+        "wait_floor": True,
+        "split_packs": True,
         "returns": True,
         "shrinkage": True,
         "receipt_errors": True,
@@ -465,7 +493,7 @@ def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
 def test_a_generated_store_carries_the_worlds_catalog_in_its_observed_layer() -> None:
     first_day = date(2026, 3, 2)
     scenario = world_store(42, 0, first_day, 1)
-    rows = catalog(42, business(42, 0), first_day)
+    rows = catalog(42, business(42, 0), first_day, None)
     result = run_batch(run_id="run-1", seed=42, scenarios=[scenario], code_revision="test")
 
     seen = {row.variant_id: row for row in result.observed.catalog}

@@ -34,6 +34,7 @@ import polars as pl
 
 from jambo_ml.paths import DATA_DIR
 from jambo_ml.simulate.assembly import WorldOptions, world_store, world_store_id
+from jambo_ml.simulate.assembly_buying_rules import BUYING_RULES
 from jambo_ml.simulate.core.run import manifest_of_stores, run_stores, store_settings
 from jambo_ml.simulate.measure import RunMeasures, measure_run
 from jambo_ml.simulate.storage.parquet import (
@@ -128,7 +129,18 @@ def parse(argv: Sequence[str] | None = None) -> Arguments:
         required=True,
         help="the first day, for example 2026-01-05. Start on a Monday to get whole weeks",
     )
-    parser.add_argument("--styles", type=whole, default=WorldOptions().styles, help="per store")
+    parser.add_argument(
+        "--styles",
+        type=whole,
+        default=WorldOptions().styles,
+        help="how many styles every store carries. Left out, a busier store carries more",
+    )
+    parser.add_argument(
+        "--buying-rule",
+        choices=BUYING_RULES,
+        default=WorldOptions().buying_rule,
+        help="who decides how much to reorder of what already sells",
+    )
     for switch in _SWITCHES:
         parser.add_argument(
             f"--{switch.name.replace('_', '-')}",
@@ -153,6 +165,7 @@ def parse(argv: Sequence[str] | None = None) -> Arguments:
         first_day=given.first_day,
         options=WorldOptions(
             styles=given.styles,
+            buying_rule=given.buying_rule,
             **{switch.name: getattr(given, switch.name) for switch in _SWITCHES},
         ),
     )
@@ -174,6 +187,8 @@ def default_run_id(settings: Settings) -> str:
     ]
     if options.styles != normal.styles:
         parts.append(f"{options.styles}styles")
+    if options.buying_rule != normal.buying_rule:
+        parts.append(f"buying-{options.buying_rule.replace('_', '-')}")
     for switch in _SWITCHES:
         if (on := getattr(options, switch.name)) != switch.default:
             parts.append(f"{'with' if on else 'no'}-{switch.name.replace('_', '-')}")
@@ -339,7 +354,8 @@ def build_report(
 def report_markdown(report: dict[str, object], measures: RunMeasures) -> str:
     settings = report["settings"]
     options = ", ".join(
-        f"{name.replace('_', ' ')}: {_on_off(value)}" for name, value in settings["options"].items()
+        f"{name.replace('_', ' ')}: {_in_words(name, value)}"
+        for name, value in settings["options"].items()
     )
     lines = [
         f"# Run report: {report['run_id']}",
@@ -429,7 +445,10 @@ def _repeat_in_words(report: dict[str, object]) -> str:
     return f"NOT the same the second time. Tables that differ: {differing}"
 
 
-def _on_off(value: object) -> str:
+def _in_words(name: str, value: object) -> str:
+    """The value of a setting for someone who does not read Python."""
+    if name == "styles" and value is None:
+        return "as many as fit how busy each store is"
     return {True: "on", False: "off"}[value] if isinstance(value, bool) else str(value)
 
 

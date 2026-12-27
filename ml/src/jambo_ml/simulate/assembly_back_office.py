@@ -12,10 +12,10 @@ marked INTERIM.
 """
 
 from collections import Counter, deque
-from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 
+from jambo_ml.simulate.assembly_buying_rules import refills
 from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import (
     BookPosting,
@@ -27,13 +27,14 @@ from jambo_ml.simulate.core.interfaces import (
     Visible,
 )
 from jambo_ml.simulate.core.streams import stream
-from jambo_ml.simulate.world.buying import Buyer, Line, buyer, plan
+from jambo_ml.simulate.world.buying import Buyer, Line, Plan, buyer, plan
 from jambo_ml.simulate.world.catalog import Variant
 from jambo_ml.simulate.world.commitments import PurchaseLedger
 from jambo_ml.simulate.world.finance import Kind, Posting
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.promotions import Campaign, campaign, prices
+from jambo_ml.simulate.world.suppliers import SupplierTerms, supplier_terms
 from jambo_ml.simulate.world.supply import Fulfillment, Order
 
 # --- INTERIM values: the world has no generator for these yet (see handoff-for-ishnoor.md) ---
@@ -65,50 +66,10 @@ def first_campaign_day(seed: int, store_id: str) -> int:
     return stream(seed, "interim-campaign-day", store_id).randint(1, CAMPAIGN_REVIEW_DAYS)
 
 
-@dataclass(frozen=True)
-class SupplierTerms:
-    """How a supplier sells: how long it takes, and in what quantities."""
-
-    lead_days: int  # days between the order and the promised delivery
-    pack: int  # orders are a whole number of packs
-    minimum: int  # the fewest units one order line can have
-
-
-def supplier_terms(seed: int, supplier_id: str) -> SupplierTerms:
-    """INTERIM: a supplier's lead time and pack size, drawn once per supplier.
-
-    They belong to the supplier and not to the store, so two stores that buy from the same one
-    get the same terms.
-    """
-    rng = stream(seed, "interim-supplier-terms", supplier_id)
-    lead_days, pack = rng.choice((7, 14, 28)), rng.choice((1, 6, 12))
-    return SupplierTerms(lead_days=lead_days, pack=pack, minimum=pack)
-
-
-def opening_cash_cents(rows: Sequence[Variant]) -> int:
-    """INTERIM: the money in the bank on the first morning.
-
-    Half of what the opening stock cost, plus four weeks of sales if that stock sold at its
-    list price over a quarter (13 weeks):
-
-        stock at cost / 2 + 4 x (stock at list price / 13)
-
-    It uses only what the store itself knows, never its hidden number of visitors.
-    """
-    at_cost = sum(row.opening_units * row.cost_cents for row in rows)
-    at_list_price = sum(row.opening_units * row.price_cents for row in rows)
-    return at_cost // 2 + 4 * at_list_price // 13
-
-
-def interim_settings(seed: int, store_id: str, rows: Sequence[Variant]) -> dict[str, object]:
+def interim_settings(seed: int, store_id: str) -> dict[str, object]:
     """Every INTERIM value and rule behind a store's owner, for the run manifest."""
     return {
-        "supplier_terms": {
-            name: asdict(supplier_terms(seed, name))
-            for name in sorted({row.supplier_id for row in rows})
-        },
         "net_days": NET_DAYS,
-        "opening_cash_cents": opening_cash_cents(rows),
         "payment_rule": "in full, from the due day on, once cash covers it, oldest first",
         "markdown_rule": "every proposal is accepted, from the next morning until the recorded "
         "units reach 0",
@@ -132,14 +93,20 @@ class WorldBackOffice:
     first_day: date
     rows: tuple[Variant, ...]
     opening_cash: int
+    # The most units of one size this store can be made to buy at a time. Suppliers split their
+    # packs to stay under it. None: every supplier sells its usual pack.
+    pack_limit: int | None = None
     markdowns: bool = True
     campaigns: bool = True
     stock_aware_buying: bool = True
     adaptive_buying: bool = True
     seen_wait_buying: bool = True
+    wait_floor: bool = True
+    buying_rule: str = "owner"
 
     policy: Buyer = field(init=False)
     _row: dict[str, Variant] = field(init=False)
+    suppliers: dict[str, SupplierTerms] = field(init=False)  # what each one agreed to, by id
     terms: dict[str, Terms] = field(init=False)  # by variant
     book: PurchaseLedger = field(init=False)
     # Deliveries on their way, by the day they really come. Nothing may read ahead in this.
@@ -171,26 +138,34 @@ class WorldBackOffice:
     )
 
     def __post_init__(self) -> None:
-        self.policy = buyer(self.seed, self.store_id)
+        self.policy = buyer(self.seed, self.store_id, allowance_floor=self.wait_floor)
         if not self.adaptive_buying:
             # The same owner with the same habits, who orders by the older rule.
             self.policy = replace(self.policy, adaptive=False)
         self.book = PurchaseLedger(self.store_id, self.currency, self.opening_cash)
         self._row = {row.variant_id: row for row in self.rows}
         self._first_campaign_day = first_campaign_day(self.seed, self.store_id)
-        self.terms = {}
-        for row in self.rows:
-            supplier = supplier_terms(self.seed, row.supplier_id)
-            self.terms[row.variant_id] = Terms(
-                unit_cents=row.cost_cents,
-                pack=supplier.pack,
-                minimum=supplier.minimum,
-                lead_days=supplier.lead_days,
-            )
+        self.suppliers = {
+            name: supplier_terms(self.seed, name, pack_limit=self.pack_limit)
+            for name in sorted({row.supplier_id for row in self.rows})
+        }
+        self.terms = {
+            row.variant_id: self.suppliers[row.supplier_id].at_cost(row.cost_cents)
+            for row in self.rows
+        }
 
     def fresh(self) -> "WorldBackOffice":
         """The same owner on the first day: opening cash in the bank and empty books."""
         return replace(self)
+
+    def settings(self) -> dict[str, object]:
+        """What the world gave this owner to start with, for the run manifest."""
+        return {
+            "wait_floor": self.policy.allowance_floor,
+            "opening_cash_cents": self.opening_cash,
+            "opening_pack_limit": self.pack_limit,
+            "supplier_terms": {name: asdict(terms) for name, terms in self.suppliers.items()},
+        }
 
     # --- Before opening ---
 
@@ -291,7 +266,7 @@ class WorldBackOffice:
     def _review(
         self, today: date, visible: Visible
     ) -> tuple[list[PlacedOrder], list[PlannedDelivery], tuple[str, ...]]:
-        """Ask the world's buying policy what to do, and do it.
+        """Ask the buying policy what to do, and do it.
 
         The last of the three answers is what the policy wanted to order and the free money did
         not cover. Nothing is done about it: a variant still wanted tomorrow is asked for again.
@@ -301,16 +276,7 @@ class WorldBackOffice:
         self._marked_down = {
             v: bps for v, bps in self._marked_down.items() if visible.recorded_units(v) > 0
         }
-        decided = plan(
-            self.seed,
-            self.store_id,
-            today,
-            [self._line(row, today, visible) for row in self.rows],
-            self.policy,
-            cash_cents=self.book.cash_cents,
-            due_cents=self.book.due_through(date.max),
-            reserved_cents=self.book.reserved_cents,
-        )
+        decided = self._decide(today, [self._line(row, today, visible) for row in self.rows])
         self._to_count = tuple(v for v in decided.recounts if self._count_is_due(v, today, visible))
         self._count_asked |= dict.fromkeys(self._to_count, today)
         if self.markdowns:
@@ -322,6 +288,64 @@ class WorldBackOffice:
             orders.append(placed)
             planned.extend(schedule)
         return orders, planned, decided.deferred
+
+    def _decide(self, today: date, lines: list[Line]) -> Plan:
+        """What to order, count and mark down tonight.
+
+        Under a simple rule the world's policy still decides what to count, what to mark down
+        and the first buy of every launch. Only the refills are the rule's. They are paid first,
+        as the world's policy does with what sells, and the first buys get what is left.
+        """
+        whole = self._ask_the_world(today, lines, self.book.reserved_cents)
+        if self.buying_rule == "owner":
+            return whole
+        waiting = [
+            line for line in lines if line.announced_launch is not None and not line.launch_ordered
+        ]
+        waiting_ids = {line.visible.variant_id for line in waiting}
+        refilled = refills(
+            self.buying_rule,
+            [line for line in lines if line.visible.variant_id not in waiting_ids],
+            day=today,
+            first_day=self.first_day,
+            # The money that is free by the world's own sum: after what is owed and promised, and
+            # after what this owner always keeps back.
+            free_cents=whole.available_cents,
+        )
+        left = whole.available_cents - refilled.cost_cents
+        launches = self._ask_the_world(today, waiting, self.book.reserved_cents, free_cents=left)
+        return replace(
+            whole,
+            remaining_cents=launches.remaining_cents,
+            orders=refilled.orders + launches.orders,
+            deferred=refilled.deferred + launches.deferred,
+            capped_refills=(),  # these were the owner's refills, and nobody asked for them
+        )
+
+    def _ask_the_world(
+        self, today: date, lines: list[Line], reserved_cents: int, free_cents: int | None = None
+    ) -> Plan:
+        """The world's plan for these lines. With free_cents, it has exactly that much to spend.
+
+        The world keeps a share of the free money back. Asked a second time in one evening, it
+        would keep that share back again, of less, and the two answers together could spend more
+        than the owner may. So the second time it is told the sum, and to keep nothing back.
+        """
+        cash_cents, due_cents = self.book.cash_cents, self.book.due_through(date.max)
+        policy = self.policy
+        if free_cents is not None:
+            policy = replace(policy, cash_buffer_bps=0)
+            reserved_cents = max(reserved_cents, cash_cents - due_cents - free_cents)
+        return plan(
+            self.seed,
+            self.store_id,
+            today,
+            lines,
+            policy,
+            cash_cents=cash_cents,
+            due_cents=due_cents,
+            reserved_cents=reserved_cents,
+        )
 
     def _note_what_is_in_stock(self, today: date, visible: Visible) -> None:
         """Remember which variants have something on the record tonight.

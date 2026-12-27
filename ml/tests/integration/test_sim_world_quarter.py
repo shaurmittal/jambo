@@ -21,11 +21,8 @@ from jambo_ml.simulate.assembly import WorldOptions, closed_days, world_store
 from jambo_ml.simulate.assembly_back_office import (
     CAMPAIGN_REVIEW_DAYS,
     NET_DAYS,
-    SupplierTerms,
     WorldBackOffice,
     first_campaign_day,
-    opening_cash_cents,
-    supplier_terms,
 )
 from jambo_ml.simulate.core.clock import BusinessDay, business_days, local_day
 from jambo_ml.simulate.core.interfaces import (
@@ -64,6 +61,7 @@ from jambo_ml.simulate.world.network import Disruption, deliveries
 from jambo_ml.simulate.world.promotions import Campaign
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.shopper import preferences
+from jambo_ml.simulate.world.suppliers import SupplierTerms, opening_cash_cents, supplier_terms
 from jambo_ml.simulate.world.supply import Fulfillment, Order
 
 SEED = 42
@@ -211,9 +209,10 @@ def test_buying_leaves_far_fewer_shoppers_without_their_first_choice(index: int)
     assert unmet_share(quarter()[0]) < 0.75 * unmet_share(without)
 
 
-@pytest.mark.parametrize("store_id", STORES)
-def test_a_launch_gets_one_first_buy_unless_all_of_it_was_cancelled(store_id: str) -> None:
-    observed = quarter()[0].observed.for_store(store_id)
+# Store 1 carries too few styles to launch any during the quarter. Store 2 launches many.
+@pytest.mark.parametrize("index", [0, 2])
+def test_a_launch_gets_one_first_buy_unless_all_of_it_was_cancelled(index: int) -> None:
+    observed = one_store(index, NORMAL).observed
     launching = {r.variant_id: r.launch_day for r in observed.catalog if r.launch_day > MONDAY}
     came = Counter()
     for row in observed.receipts:
@@ -250,7 +249,7 @@ def test_a_launch_that_is_bought_in_time_opens_with_stock_on_the_shelf() -> None
 def the_money_adds_up(result: RunResult, store_id: str) -> None:
     observed = result.observed.for_store(store_id)
     (settings,) = [s for s in result.manifest.scenario["stores"] if s["store_id"] == store_id]
-    cash = settings["source"]["interim"]["opening_cash_cents"]
+    cash = settings["source"]["resolved"]["opening_cash_cents"]
     assert cash > 0
 
     # The money of a sale counts from the day the sale is in the records.
@@ -902,8 +901,9 @@ def test_the_closed_days_reach_to_the_first_opening_after_the_run() -> None:
 
 
 def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
-    result, _ = quarter()
-    scenarios = [world_store(SEED, index, MONDAY, QUARTER) for index in (0, 1)]
+    # Between them these two have a row for every table: store 3 puts orders off, 2 has the rest.
+    scenarios = [world_store(SEED, index, MONDAY, QUARTER) for index in (2, 3)]
+    result = run(*scenarios)
     streamed = run_to_disk(
         run_id="run-1", seed=SEED, scenarios=scenarios, root=tmp_path / "a", code_revision="test"
     )
@@ -937,8 +937,8 @@ def test_opening_cash_is_worked_out_from_the_catalogs_opening_stock() -> None:
     # Asking "what if the shelves had been empty?" changes the shelves and not the bank.
     empty = world_store(SEED, 0, MONDAY, 1, WorldOptions(stock_multiplier=0))
     normal = world_store(SEED, 0, MONDAY, 1)
-    assert empty.source["interim"] == normal.source["interim"]
-    cash = normal.source["interim"]["opening_cash_cents"]
+    assert empty.source["resolved"] == normal.source["resolved"]
+    cash = normal.source["resolved"]["opening_cash_cents"]
     assert empty.back_office.book.cash_cents == normal.back_office.book.cash_cents == cash
 
 
@@ -947,17 +947,12 @@ def test_the_source_records_every_interim_setting_and_only_of_what_is_on() -> No
         return world_store(SEED, 0, MONDAY, 1, options).source["interim"]
 
     interim = interim_of(NORMAL)
-    rows = catalog(SEED, business(SEED, 0), MONDAY)
-    assert interim["opening_cash_cents"] == opening_cash_cents(rows)
     assert interim["net_days"] == 30
     assert interim["campaign_review_days"] == 28
     assert interim["first_campaign_day"] == first_campaign_day(SEED, "store-0")
     assert interim["recount_rest_days"] == 28
-    assert interim["supplier_terms"] == {
-        name: {"lead_days": terms.lead_days, "pack": terms.pack, "minimum": terms.pack}
-        for name in sorted({row.supplier_id for row in rows})
-        for terms in [supplier_terms(SEED, name)]
-    }
+    # The world draws these two now, so they are not the runtime's stand-ins any more.
+    assert not {"opening_cash_cents", "supplier_terms"} & set(interim)
     assert interim["returns"]["sellable_share"] == SELLABLE_SHARE
     chance = daily_loss_chance(SEED, "store-0")
     assert interim["shrinkage"]["daily_loss_chance_per_unit"] == chance in LOSS_CHANCES
@@ -1122,7 +1117,7 @@ def test_a_bill_waits_until_the_cash_covers_it_and_is_then_paid_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(assembly_back_office, "deliveries", sends_everything)
-    monkeypatch.setattr(assembly_back_office, "buyer", lambda seed, store_id: Buyer(1, 0, 1, 0))
+    monkeypatch.setattr(assembly_back_office, "buyer", lambda *_, **__: Buyer(1, 0, 1, 0))
     office, row = small_office(launch=MONDAY + 5 * DAY)
     terms = supplier_terms(SEED, row.supplier_id)
     bill = terms.pack * 1000
@@ -1177,7 +1172,7 @@ def test_an_offer_is_considered_every_28_days_whatever_the_buying_review(
 
     monkeypatch.setattr(assembly_back_office, "campaign", one_day_offer)
     # This owner reviews the buying every day. Offers must not follow that.
-    monkeypatch.setattr(assembly_back_office, "buyer", lambda seed, store_id: Buyer(1, 0, 1, 0))
+    monkeypatch.setattr(assembly_back_office, "buyer", lambda *_, **__: Buyer(1, 0, 1, 0))
     office, row = small_office(launch=MONDAY - 10 * DAY, campaigns=True)
     on_offer = []
     for day in days_from(MONDAY, 70):
@@ -1220,7 +1215,7 @@ def test_a_variant_that_was_counted_rests_for_28_days_unless_its_record_is_below
 def test_the_back_office_fits_the_interface_the_runtime_asks_for() -> None:
     office: BackOffice | None = world_store(SEED, 0, MONDAY, 1).back_office
     assert isinstance(office, WorldBackOffice)
-    assert office.policy == buyer(SEED, "store-0")
+    assert office.policy == buyer(SEED, "store-0", allowance_floor=True)
     assert office.fresh() is not office
 
 
@@ -1449,8 +1444,10 @@ def test_a_variant_that_was_empty_most_of_the_month_gets_a_bigger_order(
 ) -> None:
     """The worked example in ml/docs/world/BUYING.md: in stock on 8 of 28 days, 28 units sold
     and 8 days to cover. That is a target of 8 at 28 days' pace, and of 28 at 8 days' pace."""
-    monkeypatch.setattr(assembly_back_office, "supplier_terms", lambda *_: SupplierTerms(7, 1, 1))
-    monkeypatch.setattr(assembly_back_office, "buyer", lambda *_: Buyer(1, 0, 1, 0))
+    monkeypatch.setattr(
+        assembly_back_office, "supplier_terms", lambda *_, **__: SupplierTerms(7, 1, 1)
+    )
+    monkeypatch.setattr(assembly_back_office, "buyer", lambda *_, **__: Buyer(1, 0, 1, 0))
     office, row = small_office(
         launch=MONDAY - 10 * DAY, opening_cash=0, stock_aware_buying=stock_aware
     )
@@ -1470,8 +1467,10 @@ def test_a_variant_that_was_empty_most_of_the_month_gets_a_bigger_order(
 @pytest.fixture
 def daily_buyer(monkeypatch: pytest.MonkeyPatch) -> None:
     """An owner who reviews every evening and keeps no money back. Goods take 7 days."""
-    monkeypatch.setattr(assembly_back_office, "supplier_terms", lambda *_: SupplierTerms(7, 1, 1))
-    monkeypatch.setattr(assembly_back_office, "buyer", lambda *_: Buyer(1, 0, 1, 0))
+    monkeypatch.setattr(
+        assembly_back_office, "supplier_terms", lambda *_, **__: SupplierTerms(7, 1, 1)
+    )
+    monkeypatch.setattr(assembly_back_office, "buyer", lambda *_, **__: Buyer(1, 0, 1, 0))
 
 
 @pytest.mark.usefixtures("daily_buyer")
@@ -1536,10 +1535,11 @@ def test_the_hidden_table_has_every_order_the_buying_policy_put_off(
         return decided
 
     monkeypatch.setattr(assembly_back_office, "plan", watched)
-    result = run(*(world_store(SEED, index, MONDAY, MONTH) for index in (0, 1)))
+    # Two quiet stores that are short of money.
+    result = run(*(world_store(SEED, index, MONDAY, MONTH) for index in (3, 5)))
     rows = result.hidden.deferred_orders
     assert [(row.store_id, row.day, row.variant_id) for row in rows] == put_off
-    assert {row.store_id for row in rows} == set(STORES)
+    assert {row.store_id for row in rows} == {"store-3", "store-5"}
     closes = {(row.store_id, row.day): row.closes_at for row in result.observed.store_days}
     for row in rows:
         assert row.at == closes[row.store_id, row.day]
@@ -1549,13 +1549,13 @@ def test_the_hidden_table_has_every_order_the_buying_policy_put_off(
 def test_writing_down_what_was_put_off_changes_nothing_else(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    normal = one_store(0, NORMAL, MONTH)
+    normal = one_store(3, NORMAL, MONTH)
 
     def forgets(*given: object, **cents: int) -> Plan:
         return replace(plan(*given, **cents), deferred=())
 
     monkeypatch.setattr(assembly_back_office, "plan", forgets)
-    silent = run(world_store(SEED, 0, MONDAY, MONTH))
+    silent = run(world_store(SEED, 3, MONDAY, MONTH))
     assert normal.hidden.deferred_orders
     assert silent.observed == normal.observed
     assert silent.hidden == replace(normal.hidden, deferred_orders=())
@@ -1587,7 +1587,7 @@ def test_the_first_60_days_do_not_depend_on_the_length_of_the_run() -> None:
 def test_the_owner_buys_adaptively_unless_it_is_switched_off() -> None:
     normal = world_store(SEED, 0, MONDAY, 1).back_office
     old = world_store(SEED, 0, MONDAY, 1, WorldOptions(adaptive_buying=False)).back_office
-    assert normal.policy == buyer(SEED, "store-0")
+    assert normal.policy == buyer(SEED, "store-0", allowance_floor=True)
     assert (normal.policy.adaptive, old.policy.adaptive) == (True, False)
     # The switch picks the rule. The owner's own habits (how often, how careful) stay.
     assert replace(old.policy, adaptive=True) == normal.policy
@@ -1611,7 +1611,9 @@ def test_without_adaptive_buying_a_quarter_is_the_one_of_an_owner_with_the_old_r
     switched_off = one_store(0, WorldOptions(adaptive_buying=False))
     # The same store with every setting on, and an owner who was drawn with the old rule.
     monkeypatch.setattr(
-        assembly_back_office, "buyer", lambda *who: replace(buyer(*who), adaptive=False)
+        assembly_back_office,
+        "buyer",
+        lambda *who, **how: replace(buyer(*who, **how), adaptive=False),
     )
     old_owner = run(world_store(SEED, 0, MONDAY, QUARTER))
     assert switched_off.observed == old_owner.observed
@@ -1669,7 +1671,7 @@ class WaitingOffice:
             replace(old, style_id=f"item-{n}", supplier_id=name) for n, name in enumerate(suppliers)
         )
         monkeypatch.setattr(
-            assembly_back_office, "supplier_terms", lambda *_: SupplierTerms(7, 1, 1)
+            assembly_back_office, "supplier_terms", lambda *_, **__: SupplierTerms(7, 1, 1)
         )
         self.monkeypatch = monkeypatch
         self.buys = {(MONDAY + b.evening * DAY, rows[b.item].variant_id): b for b in buys}
@@ -1841,9 +1843,11 @@ def test_without_seen_wait_buying_the_policy_is_told_no_wait(
 def test_a_quarter_without_seen_wait_buying_is_told_nothing_and_orders_otherwise(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    normal = quarter()[0].observed.for_store("store-0")
+    # Store 2, which sees waits longer than the allowance. An owner who only saw shorter ones
+    # orders the same either way, because of wait_floor.
+    normal = one_store(2, NORMAL).observed
     told = told_waits(monkeypatch)
-    without = run(world_store(SEED, 0, MONDAY, QUARTER, WorldOptions(seen_wait_buying=False)))
+    without = run(world_store(SEED, 2, MONDAY, QUARTER, WorldOptions(seen_wait_buying=False)))
     assert len(told) == QUARTER * len(without.observed.catalog)
     assert set(told.values()) == {None}
     # Until the first box is there, the two owners know the same.

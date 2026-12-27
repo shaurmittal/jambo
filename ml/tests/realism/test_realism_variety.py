@@ -1,0 +1,100 @@
+"""Near copies, what explains a difference, and the days that are left out."""
+
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+from jambo_ml.simulate.realism.variety import (
+    explained,
+    near_copies,
+    same_catalogs,
+    store_traits,
+    window,
+)
+
+
+def test_the_window_leaves_out_the_first_90_days() -> None:
+    # 5 January plus 90 days is Sunday 5 April. 39 weeks from the 6th end on 3 January.
+    assert window(date(2026, 1, 5), date(2027, 1, 4)) == (date(2026, 4, 6), 39)
+    with pytest.raises(ValueError, match="no whole week"):
+        window(date(2026, 1, 5), date(2026, 4, 11))
+
+
+def test_near_copies_have_to_be_close_on_every_trait() -> None:
+    # Five stores, so one place is a quarter. a and b are one place apart on both traits.
+    # c and d are neighbours on size and four places apart on swing.
+    table = pl.DataFrame(
+        {
+            "store_id": ["a", "b", "c", "d", "e"],
+            "size": [1, 2, 3, 4, 5],
+            "swing": [30, 20, 50, 10, 40],
+        }
+    )
+    assert near_copies(table, within=0.25).rows() == [("a", "b", 0.25)]
+    assert near_copies(table, within=0.2).is_empty()
+
+
+def test_a_setting_that_orders_the_stores_explains_everything() -> None:
+    stores = ["a", "b", "c", "d"]
+    traits = pl.DataFrame({"store_id": stores, "units": [1.0, 10.0, 100.0, 1000.0]})
+    settings = pl.DataFrame(
+        {
+            "store_id": stores,
+            "visits": [4, 3, 2, 1],  # exactly the other way round
+            "zone": ["x", "x", "y", "y"],
+            "same": [7, 7, 7, 7],
+        }
+    )
+    row = explained(traits, settings).row(0, named=True)
+    assert row["visits"] == pytest.approx(1)
+    # Places 1, 2, 3, 4 in groups of 1.5 and 3.5: 4 of the sum of squares of 5.
+    assert row["zone"] == pytest.approx(0.8)
+    assert row["same"] is None
+
+
+def write_run(folder: Path) -> Path:
+    """One store and one boot for 98 days from Monday 5 January, one unit sold every day.
+
+    It holds 10 units until the window starts on 6 April. That day it receives 5 and puts back one
+    of two returns. The record says 0 on the last two of the window's seven days.
+    """
+    observed = folder / "observed"
+    observed.mkdir(parents=True)
+    calendar = [date(2026, 1, 5) + timedelta(days=n) for n in range(98)]
+    item = {"store_id": "store-0", "variant_id": "boot/8"}
+
+    def save(table: str, rows: pl.DataFrame) -> None:
+        rows.write_parquet(observed / f"synthetic_observed_{table}.parquet")
+
+    days = pl.DataFrame({"day": calendar}).with_columns(
+        **{name: pl.lit(value) for name, value in item.items()}
+    )
+    save("store_days", days)
+    save("sales", days.with_columns(units=pl.lit(1)))
+    last_two = pl.col("day") >= calendar[-2]
+    save("snapshots", days.with_columns(recorded_units=pl.when(last_two).then(0).otherwise(10)))
+    receipts = days.filter(pl.col("day") == datetime(2026, 4, 6).date())
+    save("receipts", receipts.with_columns(received_units=pl.lit(5)))
+    returns = pl.concat([receipts, receipts]).with_columns(restocked=pl.Series([True, False]))
+    save("returns", returns)
+    catalog = item | {"style_id": "boot", "color": "black", "launch_day": calendar[0]}
+    save("catalog", pl.DataFrame([catalog | {"cost_cents": 1, "list_price_cents": 2}]))
+    return folder
+
+
+def test_traits_from_a_run(tmp_path: Path) -> None:
+    row = store_traits(write_run(tmp_path / "run")).row(0, named=True)
+    assert (row["units"], row["products"]) == (7, 1)
+    assert row["sell_through"] == pytest.approx(7 / 16)
+    assert row["empty_share"] == pytest.approx(2 / 7)
+
+
+def test_a_repeated_catalog_is_found(tmp_path: Path) -> None:
+    run = write_run(tmp_path / "run")
+    assert same_catalogs(run) == 0
+    path = run / "observed" / "synthetic_observed_catalog.parquet"
+    one = pl.read_parquet(path)
+    pl.concat([one, one.with_columns(store_id=pl.lit("store-1"))]).write_parquet(path)
+    assert same_catalogs(run) == 1

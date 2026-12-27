@@ -287,12 +287,14 @@ def test_another_run_id_makes_a_second_run_next_to_the_first(tmp_path: Path) -> 
 # --- The settings ---
 
 
-def test_every_effect_of_the_world_can_be_switched_off() -> None:
+def test_every_effect_of_the_world_can_be_switched_on_and_off() -> None:
     assert {"conditions", "seasonal", "hourly"} <= set(SWITCHES)
     assert parse(WEEK).settings.options == WorldOptions()
     for name in SWITCHES:
-        arguments = parse([*WEEK, f"--no-{name.replace('_', '-')}"])
-        assert arguments.settings.options == replace(WorldOptions(), **{name: False})
+        flag = name.replace("_", "-")
+        for argument, value in ((f"--{flag}", True), (f"--no-{flag}", False)):
+            arguments = parse([*WEEK, argument])
+            assert arguments.settings.options == replace(WorldOptions(), **{name: value})
 
 
 def test_a_switched_off_effect_reaches_the_run(tmp_path: Path) -> None:
@@ -305,7 +307,10 @@ def test_a_switched_off_effect_reaches_the_run(tmp_path: Path) -> None:
 
 def test_runs_with_other_settings_get_other_names() -> None:
     normal = parse(WEEK).settings
-    changes = [replace(normal.options, **{name: False}) for name in SWITCHES]
+    # The other way round from what is usual: most effects are on, and one is off.
+    changes = [
+        replace(normal.options, **{name: not getattr(normal.options, name)}) for name in SWITCHES
+    ]
     others = [
         *(replace(normal, options=options) for options in changes),
         replace(normal, options=replace(normal.options, styles=5)),
@@ -315,6 +320,13 @@ def test_runs_with_other_settings_get_other_names() -> None:
     names = [default_run_id(settings) for settings in (normal, *others)]
     assert len(set(names)) == len(names)
     assert default_run_id(others[0]).startswith(default_run_id(normal))
+
+
+def test_the_range_follows_the_traffic_unless_a_number_of_styles_is_given() -> None:
+    usual, fixed = parse(WEEK).settings, parse([*WEEK, "--styles", "24"]).settings
+    assert (usual.options.styles, fixed.options.styles) == (None, 24)
+    assert default_run_id(usual) == "synthetic-v1-seed42-2stores-7days-20260105"
+    assert default_run_id(fixed) == f"{default_run_id(usual)}-24styles"
 
 
 def test_runs_go_to_the_data_folder_that_git_ignores_unless_told_otherwise() -> None:

@@ -3,20 +3,18 @@
 simulate/world/ decides what a store is like: its profile, its assortment, its calendar and
 how its shoppers choose. The runtime decides what happens: who arrives when, what the checkout
 can sell them and what goes wrong (troubles.py). The owner's side (buying, prices, money) is
-joined in assembly_back_office.py. These two are the only runtime files that import the world,
-so a change on one side meets the other side here and nowhere else.
+joined in assembly_back_office.py, with the simple rules for refills in assembly_buying_rules.py.
+These three are the only runtime files that import the world, so a change on one side meets the
+other side here and nowhere else.
 """
 
 import math
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date, timedelta
 
-from jambo_ml.simulate.assembly_back_office import (
-    WorldBackOffice,
-    interim_settings,
-    opening_cash_cents,
-)
+from jambo_ml.simulate.assembly_back_office import WorldBackOffice, interim_settings
+from jambo_ml.simulate.assembly_buying_rules import BUYING_RULES
 from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import DayDemand, Request, StoreScenario, VariantInfo
 from jambo_ml.simulate.core.streams import stream
@@ -28,25 +26,50 @@ from jambo_ml.simulate.world.choice import prepare
 from jambo_ml.simulate.world.environment import Conditions, environment
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.shopper import Preferences, preferences
+from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
+from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
 
 
 @dataclass(frozen=True)
 class WorldOptions:
     """Which of the world's effects are on, and how much stock the store starts with."""
 
-    styles: int = 24
+    # How many styles the store carries. None: as many as fit how busy it is. A number is the same
+    # number for every store.
+    styles: int | None = None
+    # The buyer roughly knew which styles sell when the opening stock was bought. It goes with a
+    # range that follows the traffic. With an explicit number of styles it changes nothing, and
+    # the opening stock is spread without looking at the styles (ml/docs/world/V2.md).
+    informed_opening: bool = True
     conditions: bool = True  # holidays, weather, sudden shocks and closed days
     seasonal: bool = True  # busier and quieter times of the year
     hourly: bool = True  # busier and quieter hours of the day
+    # For a fortnight a group of styles is wanted up to 5 times as much, or a fifth as much.
+    trends: bool = True
     # No store gets fewer shoppers than a small real shop would (the world's floor of 30 to 40
     # requests a week). Off, a store keeps its first draw, which can be five requests a week.
     traffic_floor: bool = True
+    # Each store gets rules of its own for how its traffic moves (ml/docs/world/MECHANISMS.md).
+    # Off, all stores share one way of working it out, only with other numbers.
+    store_traffic_rules: bool = False
+    # Each of these four takes one effect away from every store. They mean nothing without
+    # store_traffic_rules.
+    traffic_yearly: bool = True  # a yearly wave, in the stores that drew one
+    traffic_weekends: bool = True  # weekends busier or quieter than weekdays, in most stores
+    traffic_hours: bool = True  # busier and quieter hours of the day, in most stores
+    # In about two of three stores days differ by more than the luck of who walks in: every day
+    # is a bit busier or quieter, or now and then nobody comes at all.
+    traffic_counts: bool = True
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
     # Whether the store has an owner at work. Without one nothing is ever ordered, delivered,
-    # counted or discounted, and the three settings below mean nothing.
+    # counted or discounted, and the settings from here to split_packs mean nothing.
     buying: bool = True
+    # Who decides how much to reorder of what already sells. "owner": the world's own policy.
+    # "last_month" and "weeks_of_stock": a simple rule (assembly_buying_rules.py). First buys,
+    # counts and markdowns stay the world's under all three.
+    buying_rule: str = "owner"
     markdowns: bool = True  # lower prices for stock that does not sell
     campaigns: bool = True  # offers for a few days, for the whole store or a part of it
     # The owner works out how fast something sells from the days it was in stock, and not from
@@ -59,6 +82,13 @@ class WorldOptions:
     # wait with a fixed allowance on top. Only the adaptive rule looks at this. With
     # adaptive_buying off it changes nothing.
     seen_wait_buying: bool = True
+    # The wait the owner plans for is never shorter than the promise with the fixed allowance on
+    # top, also when the boxes seen so far came on time. Off, the promise itself is the least.
+    # It only matters together with the two settings above.
+    wait_floor: bool = True
+    # Suppliers split their packs for a small shop, so it never has to buy more of one size at a
+    # time than suits its opening stock and its cash. Off, packs are 1, 6 or 12 for everyone.
+    split_packs: bool = True
     # What goes wrong. None of the four needs an owner, but without one nothing is delivered.
     returns: bool = True  # shoppers bring items back and get their money back
     shrinkage: bool = True  # units vanish from the shelf without a record: theft and damage
@@ -68,11 +98,38 @@ class WorldOptions:
     def __post_init__(self) -> None:
         if not math.isfinite(self.stock_multiplier) or self.stock_multiplier < 0:
             raise ValueError(f"The stock multiplier cannot be {self.stock_multiplier}")
+        if self.buying_rule not in BUYING_RULES:
+            raise ValueError(
+                f"There is no buying rule called {self.buying_rule!r}. "
+                f"There are: {', '.join(BUYING_RULES)}"
+            )
 
 
 def _conditions(seed: int, store: Store, day: date, options: WorldOptions) -> Conditions:
     """What is special about this day. The shoppers and the runtime both ask here."""
     return conditions(seed, store, day) if options.conditions else Conditions()
+
+
+def _traffic_rules(seed: int, store: Store, options: WorldOptions) -> TrafficRules | None:
+    """The store's own traffic rules, less what this run takes away from every store.
+
+    None when stores do not have rules of their own. A store that never had an effect does not
+    notice that it is taken away.
+    """
+    if not options.store_traffic_rules:
+        return None
+    rules = traffic_rules(seed, store.store_id)
+    # The older switches for the year and the hours count here too, so that the manifest never
+    # names an effect that the run did not have.
+    if not (options.traffic_yearly and options.seasonal):
+        rules = replace(rules, annual="none")
+    if not (options.traffic_hours and options.hourly):
+        rules = replace(rules, hourly=False)
+    if not options.traffic_weekends:
+        rules = replace(rules, weekly=False)
+    if not options.traffic_counts:
+        rules = replace(rules, counts="poisson")
+    return rules
 
 
 def closed_days(
@@ -107,14 +164,17 @@ class WorldDemand:
     rows: tuple[Variant, ...]
     policy: Preferences
     options: WorldOptions
+    rules: TrafficRules | None = None  # None: traffic is worked out as for every other store
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         seed, store, options = self.seed, self.store, self.options
         calendar = _conditions(seed, store, day.day, options)
         # Every effect on traffic is already in these numbers. Do not multiply them again.
-        traffic = environment(
-            seed, store, day.day, calendar, seasonal=options.seasonal, hourly=options.hourly
-        )
+        effects = {"seasonal": options.seasonal, "hourly": options.hourly}
+        if self.rules is None:
+            traffic = environment(seed, store, day.day, calendar, **effects)
+        else:
+            traffic = traffic_day(seed, store, day.day, self.rules, calendar, **effects)
         arrivals = arrival_times(
             stream(seed, "arrivals", store.store_id, day.day.isoformat()),
             day.opens_at,
@@ -122,7 +182,13 @@ class WorldDemand:
         )
         # Sizes that are out of stock stay on offer here. The checkout finds out they are gone.
         offers = prepare(
-            seed, store, day.day, self.rows, self.policy, discounts=discount_bps or None
+            seed,
+            store,
+            day.day,
+            self.rows,
+            self.policy,
+            discounts=discount_bps or None,
+            trends=options.trends,
         )
         requests = []
         for number, at in enumerate(arrivals, start=1):
@@ -155,7 +221,8 @@ def world_store(
     builds the assortment, with its launch days, around the day the run starts.
     """
     store = business(seed, index, traffic_floor=options.traffic_floor)
-    rows = catalog(seed, store, first_day, options.styles)
+    informed_opening = options.informed_opening and options.styles is None
+    rows = catalog(seed, store, first_day, options.styles, informed_opening=informed_opening)
     troubles = DrawnTroubles(
         seed=seed,
         store_id=store.store_id,
@@ -165,25 +232,48 @@ def world_store(
         late_entries=options.late_entries,
     )
     interim = troubles.settings()
+    # What the store really got, where the options alone do not say it.
+    resolved: dict[str, object] = {
+        "styles": len({row.style_id for row in rows}),
+        "informed_opening": informed_opening,
+        "trends": options.trends,
+    }
+    rules = _traffic_rules(seed, store, options)
+    if rules is not None:
+        resolved["traffic_rules"] = asdict(rules)
     back_office = None
     if options.buying:
-        interim |= interim_settings(seed, store.store_id, rows)
+        interim |= interim_settings(seed, store.store_id)
+        # Both are worked out from the catalog, before stock_multiplier, so that asking about
+        # another opening stock does not change what is in the bank or what suppliers agreed to.
+        opening_cash = opening_cash_cents(rows)
+        pack_limit = None
+        if options.split_packs:
+            pack_limit = opening_pack_limit(rows, first_day, cash_cents=opening_cash)
         back_office = WorldBackOffice(
             seed=seed,
             store_id=store.store_id,
             currency=store.currency,
             first_day=first_day,
             rows=rows,
-            # Worked out from the catalog, before stock_multiplier, so that asking about
-            # another opening stock does not change what is in the bank.
-            opening_cash=opening_cash_cents(rows),
+            opening_cash=opening_cash,
+            pack_limit=pack_limit,
             markdowns=options.markdowns,
             campaigns=options.campaigns,
             stock_aware_buying=options.stock_aware_buying,
             adaptive_buying=options.adaptive_buying,
             seen_wait_buying=options.seen_wait_buying,
+            wait_floor=options.wait_floor,
+            buying_rule=options.buying_rule,
         )
-    source = {"generator": "world", "seed": seed, "index": index, "options": asdict(options)}
+        resolved |= back_office.settings()
+    source = {
+        "generator": "world",
+        "seed": seed,
+        "index": index,
+        "options": asdict(options),
+        "resolved": resolved,
+    }
     if interim:
         note = "INTERIM: chosen by the runtime until simulate/world/ generates them"
         source["interim"] = {"note": note, **interim}
@@ -196,7 +286,7 @@ def world_store(
         },
         price_cents={row.variant_id: row.price_cents for row in rows},
         launch_day={row.variant_id: row.launch for row in rows},
-        demand=WorldDemand(seed, store, rows, preferences(seed, store), options),
+        demand=WorldDemand(seed, store, rows, preferences(seed, store), options, rules),
         source=source,
         variants=tuple(
             VariantInfo(

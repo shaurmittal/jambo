@@ -23,25 +23,35 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 
 - The run is one folder in `ml/data/synthetic_v1/`. Git ignores that folder, and generated data is never committed.
 - The same settings and the same code give the same rows. `--check-repeat` makes everything twice and compares the two fingerprints (a fingerprint is a short code worked out from every value in the run).
-- `manifest.json` in the run's folder holds the settings, the seed and the code version. `run_report.md` says what the run cost and what is in it. From the hidden layer it also shows first choices not met for each calendar month (a month the run only partly covers is marked), why they were not met (shelf and record both empty, stock the record had and the shelf did not, ran out during the day, or no evening before to look at), how many weeks of demand each store's opening stock holds, and how many order lines each store put off for lack of money and on how many evenings. Both hold things a model must never read.
+- `manifest.json` in the run's folder holds the settings, the seed and the code version. For each store the manifest also says what it really got, under `resolved`: its number of styles, whether its opening stock was informed, its opening cash, what each supplier agreed to and, with `store_traffic_rules`, its traffic rules. `run_report.md` says what the run cost and what is in it. From the hidden layer it also shows first choices not met for each calendar month (a month the run only partly covers is marked), why they were not met (shelf and record both empty, stock the record had and the shelf did not, ran out during the day, or no evening before to look at), how many weeks of demand each store's opening stock holds, and how many order lines each store put off for lack of money and on how many evenings. Both hold things a model must never read.
 - Start on a Monday if you want whole weeks.
 
 ### Settings you can change
 
 | Setting | On the command line | What it does |
 |---|---|---|
-| `styles` | `--styles 24` | How many styles each store lists. Each comes in one to three colours |
+| `styles` | `--styles 24` | How many styles each store lists. Each comes in one to three colours. Left out, the number follows how busy the store is, from 6 to 24. A number given here is the same for every store |
+| `informed_opening` | `--no-informed-opening` | The buyer roughly knew which styles sell when the opening stock was bought. It works only while the number of styles is left out. With `--styles` it changes nothing, and the opening stock is spread without looking at which styles sell |
 | `conditions` | `--no-conditions` | Holidays, weather, sudden shocks and closed days |
 | `seasonal` | `--no-seasonal` | Busier and quieter times of the year |
 | `hourly` | `--no-hourly` | Busier and quieter hours of the day |
+| `trends` | `--no-trends` | For a fortnight at a time, one group of styles is wanted up to 5 times as much or a fifth as much. That it is never more than 5 times has no switch |
 | `traffic_floor` | `--no-traffic-floor` | No store gets fewer shoppers than a small real shop: at least 30 to 40 requests in a usual week. Off, a store keeps its first draw, which can be as low as five requests a week over 260 items |
+| `store_traffic_rules` | `--store-traffic-rules` | Off unless asked for. Each store gets rules of its own for its traffic: which kind of yearly wave, whether weekends and hours differ, and how uneven its days are. Off, all stores share one way of working it out, only with other numbers |
+| `traffic_yearly` | `--no-traffic-yearly` | Only with `store_traffic_rules`: no store has a yearly wave. `--no-seasonal` then does the same |
+| `traffic_weekends` | `--no-traffic-weekends` | Only with `store_traffic_rules`: in every store a weekend day expects as many visits as a weekday |
+| `traffic_hours` | `--no-traffic-hours` | Only with `store_traffic_rules`: in every store all hours of a day expect the same. `--no-hourly` then does the same |
+| `traffic_counts` | `--no-traffic-counts` | Only with `store_traffic_rules`: no store has days that are more uneven than plain chance makes them |
 | `stock_multiplier` | Only in code | Multiplies the opening stock, to ask how the same shoppers would have met another shelf |
 | `buying` | `--no-buying` | The owner at work. Without it nothing is ordered, delivered, counted or discounted |
+| `buying_rule` | `--buying-rule last_month` or `weeks_of_stock` | Who decides how much to reorder of what already sells. `owner` unless asked otherwise: the rules under [The owner](#the-owner). The other two are simple rules to compare it with. First buys of a launch, counts and markdowns are the owner's under all three |
 | `markdowns` | `--no-markdowns` | Lower prices for stock that does not sell |
 | `campaigns` | `--no-campaigns` | Offers that last a few days |
 | `stock_aware_buying` | `--no-stock-aware-buying` | The owner works out how fast something sells from the days it was in stock, and not from all 28 days |
 | `adaptive_buying` | `--no-adaptive-buying` | The owner keeps more of what sells: a longer wait to plan for, a few units extra, and a review at least once a week for the fastest items. Off, the older and leaner rule is used for everything |
 | `seen_wait_buying` | `--no-seen-wait-buying` | The owner plans for the wait it has seen from a supplier so far, and not for 1.3 times the promised wait. It only matters while `adaptive_buying` is on, because the older rule never looks at it |
+| `wait_floor` | `--no-wait-floor` | The owner never plans for a wait shorter than 1.3 times the promise, also when the boxes so far came on time. Off, the promise itself is the least. It only matters while `adaptive_buying` and `seen_wait_buying` are on |
+| `split_packs` | `--no-split-packs` | Suppliers split their packs for a small shop, so that one pack is never more than suits its opening stock and its cash. Off, a pack is 1, 6 or 12 for every store |
 | `returns` | `--no-returns` | Shoppers bring items back and get their money back |
 | `shrinkage` | `--no-shrinkage` | Units vanish from the shelf without a record: theft and damage |
 | `receipt_errors` | `--no-receipt-errors` | Now and then a delivery is typed into the stock system wrong |
@@ -422,12 +432,13 @@ Why a sale reached the records late. The observed row only shows that it did.
 
 | What | Range | Source |
 |---|---|---|
-| Styles and colours | 24 styles unless changed, 1 to 3 colours each | Assumption (world), `catalog.py` |
+| Styles and colours | 24 styles for a store that expects 200 requests a week or more, fewer for a quieter one, never under 6. 1 to 3 colours each. `--styles` sets one number for every store | Assumption (world), `catalog.py` |
 | Cost of a unit | 5 to 120 dollars | Assumption (world), `catalog.py` |
 | List price | 1.35 to 3.5 times the cost | Assumption (world), `catalog.py` |
 | Launch day | One of the run's first day, 1 to 180 days before it, or 1 to 60 days after it. The first style is always there on day one | Assumption (world), `catalog.py` |
 | Sizes left out | One of 0%, 15% or 40% of the sizes. One size is always kept | Assumption (world), `catalog.py` |
 | Opening units | Enough for 6 to 10 weeks of the requests the store expects, drawn per store and spread over its styles and colours. Each style and colour gets 0.4, 0.8, 1.2 or 1.6 times the usual amount. That is split by the buyer's own guess of the sizes, times 0.3 to 1.7, and rounded up or down by chance. 12% of launched variants are then set to 0. Launches still to come start at 0 | Assumption (world), `catalog.py` |
+| Which styles get the opening units | In each size, half of every item's units (rounded up) stay where they are. The rest is shared out again by how wanted each style and colour is, so the opening stock tells a model something about later demand. No size gets more or fewer units, and an item with none still has none. With `--styles` this step is left out | Assumption (world), `catalog.py` |
 | Supplier | One of four | Assumption (world), `catalog.py` |
 
 ### Who walks in
@@ -437,6 +448,9 @@ Why a sale reached the records late. The observed row only shows that it did.
 | Moments of arrival | A Poisson process: each person comes on their own, around the expected number of visits for that hour | The method is a choice of the runtime, `demand/arrivals.py`. The expected numbers are an assumption (world) |
 | Time of the year | One of no effect, or a yearly wave of 10% to 65% up and down | Assumption (world), `environment.py` |
 | Time of the day | No effect with 15% chance. Otherwise one peak, 10% to 90% through the day, its width 8% to 32% of the day. Drawn per weekday | Assumption (world), `environment.py` |
+| The year, with `store_traffic_rules` | Instead of the row above. One of no wave, a wave that adds the same number of visits to every day, or one that multiplies each day's own number. 10% to 65% up and down, its top on any day of the year. Never below 0 | Assumption (world), `traffic.py` |
+| Weekends and hours, with `store_traffic_rules` | 80% of stores keep their weekends as they are, and the rest have seven equal days. Apart from that, 80% keep their hours, and in the rest all hours are equal | Assumption (world), `traffic.py` |
+| Uneven days, with `store_traffic_rules` | One of three. Plain chance. Every day busier or quieter by one draw for the whole day, around 1, with a spread of 100%, 50% or 25% (one value per store). Or now and then an open day without a single visitor, 2% to 20% of days, with the other days that much busier | Assumption (world), `traffic.py` |
 | Weather | An index from -1 to 1, shared by a region for 3 days. It moves a store's visits by one of -35%, 0%, 50% or 90% of that index | Assumption (world), `scenarios.py` |
 | Holidays | January 1, December 25 and 26, and July 1 (Canada) or July 4 (US). A store then has one of 0.55, 1, 1.8 or 3.5 times its visits | Assumption (world), `scenarios.py` |
 | A closed day | 0.8% of days | Assumption (world), `scenarios.py` |
@@ -452,7 +466,7 @@ Why a sale reached the records late. The observed row only shows that it did.
 | Shoppers who plan to return | 0% to 40% per store, after 1 to 30 days | Assumption (world), `shopper.py` |
 | How wanted a style and colour is | A lognormal draw (most are ordinary, a few are far more wanted), kept between 0.05 and 15 | Assumption (world), `lifecycle.py` |
 | How that changes over time | One of steady, a fad that halves every 7 to 90 days, slow growth over 7 to 90 days, or a yearly wave of 88% | Assumption (world), `lifecycle.py` |
-| Trends | Every 14 days one of eight groups of styles gets a factor from 1, 1, 1, 0.2, 5 or 12, shared by a region | Assumption (world), `lifecycle.py` |
+| Trends | Every 14 days one of eight groups of styles gets a factor from 1, 1, 1, 0.2, 5 or 5, shared by a region | Assumption (world), `lifecycle.py` |
 | Feeling for price | Every 91 days a region leans to cheap or dear products, from 0, 0, -0.5, 0.6 or 1 | Assumption (world), `lifecycle.py` |
 
 ### The owner
@@ -461,7 +475,9 @@ Why a sale reached the records late. The observed row only shows that it did.
 |---|---|---|
 | Days between reviews | One of 1, 3, 7 or 14 | Assumption (world), `buying.py` |
 | Reviews that are skipped | One of 0%, 10% or 35% | Assumption (world), `buying.py` |
-| How much to order | Enough for the delivery time and the days between two reviews, at the pace of the last 28 days, less what is there or on order. For an item with fewer than 3 sales in 28 days the delivery time is the promised one, and nothing extra is kept. With 3 sales or more it is the wait the owner has seen from that supplier: the mean days from an order to its first box, rounded up, and never less than the promise. Until a first box has come it is 1.3 times the promise, rounded up. Those items also get safety units: 1.3 times the square root of the units planned so far, rounded up. An item with at least 7 sales in 28 days, and at least one for every two days in stock, is reviewed at least once a week, and at most 10% of its reviews are skipped | Assumption (world), `merchant.py`. The runtime works out the wait seen, in `assembly_back_office.py` |
+| How much to order | Enough for the delivery time and the days between two reviews, at the pace of the last 28 days, less what is there or on order. For an item with fewer than 3 sales in 28 days the delivery time is the promised one, and nothing extra is kept. With 3 sales or more it is the wait the owner has seen from that supplier: the mean days from an order to its first box, rounded up, and never less than 1.3 times the promise (or than the promise itself, with `--no-wait-floor`). Until a first box has come it is 1.3 times the promise, rounded up. Those items also get safety units: 1.3 times the square root of the units planned so far, rounded up. An item with at least 7 sales in 28 days, and at least one for every two days in stock, is reviewed at least once a week, and at most 10% of its reviews are skipped | Assumption (world), `merchant.py`. The runtime works out the wait seen, in `assembly_back_office.py` |
+| Refills with `last_month` | On every 28th evening of the run: the units sold in the last 28 days, whatever is there or on order. An item that sold nothing gets one unit then, if the record is empty and nothing is on order. Nothing on other evenings. Whole packs, at least the smallest order. Best sellers first, from the money that is free after bills, open orders and the cash kept back | A simple rule for comparison (runtime), `assembly_buying_rules.py` |
+| Refills with `weeks_of_stock` | Every evening: 1.5 times the units sold in the last 28 days, rounded up and at least one unit, less what is on the record and on order. A record below zero counts as zero. Packs and money as above | The six weeks are an assumption (runtime), `assembly_buying_rules.py` |
 | The pace when a variant was out of stock | The sales of the last 28 days divided by the days it was in stock, and by 7 if there were fewer. So the pace is never more than 4 times what 28 days would give. In stock means the record was above zero at the close. In the first 27 days of a run the owner counts the evenings it has seen so far (since round 14 of Dec 27; before that the pace was over 28 days, which made every item look slow in a run's first month) | Assumption (world), a stress assumption: see `docs/world/BUYING.md`. The runtime counts the days, in `assembly_back_office.py` |
 | First buy of a launch | One of 1, 2 or 4 packs. The owner may order from 14 days before the last day on which the promised delivery time still fits | Assumption (world), `buying.py` |
 | Cash kept back | One of 0%, 10% or 30% | Assumption (world), `buying.py` |
@@ -476,10 +492,10 @@ Why a sale reached the records late. The observed row only shows that it did.
 
 | What | Range | Source |
 |---|---|---|
-| Promised delivery time | One of 7, 14 or 28 days per supplier | Interim assumption (runtime), `assembly_back_office.py` |
-| Pack size | One of 1, 6 or 12 per supplier. The smallest order is one pack | Interim assumption (runtime), `assembly_back_office.py` |
+| Promised delivery time | One of 7, 14 or 28 days per supplier | Assumption (world), `suppliers.py` |
+| Pack size | One of 1, 6 or 12 per supplier. The smallest order is one pack. Each store has a limit: its opening units per item on offer, or the number of times its opening cash buys one of everything on offer, whichever is less, and at least 1. A supplier whose pack is larger splits it into equal parts that fit | Assumption (world), `suppliers.py` |
 | Time to pay a bill | 30 days. It is paid in full from the due day on, once there is cash, oldest first | Interim assumption (runtime), `assembly_back_office.py` |
-| Opening cash | Half the cost of the opening stock, plus four weeks of sales if that stock sold at list price in 13 weeks | Interim assumption (runtime), `assembly_back_office.py` |
+| Opening cash | Half the cost of the opening stock, plus four weeks of sales if that stock sold at list price in 13 weeks | Assumption (world), `suppliers.py` |
 | Late deliveries | 25% of orders, by 1 to 28 days | Assumption (world), `supply.py` |
 | Orders in two parts | 20% of orders of more than one unit, the rest 1 to 14 days later | Assumption (world), `supply.py` |
 | Cancelled for good | 5% of last parts | Assumption (world), `supply.py` |
@@ -520,6 +536,8 @@ Everything random starts from the seed. Each use of chance has its own stream of
 ## The newest runs in numbers
 
 These are four runs of 32 stores and 365 days from 2026-01-05, with every effect on, made with the code at commit `f6dfe68` (round 14). Only the seed differs. A small run of the same code (seed 42, 2 stores, 90 days) was made twice and came out identical. The large run of seed 42 was made a second time in a separate process, into a scratch folder, and has the same fingerprint (`b433ec15`). The other three large runs were made once. All four were then made again from `d80c650`, which adds the hidden table `deferred_orders`: on each seed the 23 older tables are equal row for row, and only the fingerprints differ, because a fingerprint covers every table (seed 42 `55fb2c1d`, seed 7 `73937c6b`, seed 11 `c74aeec5`, seed 23 `99f091dd`).
+
+**These numbers are older than five of today's defaults.** Every run in this section and the next was made before `informed_opening`, `wait_floor`, `split_packs` and a number of styles that follows the traffic existed, and when a trend could be 12 times. Nothing here has been measured again with them. `--styles 24 --no-wait-floor --no-split-packs` sets them back to what they were, apart from the trends of 12 times.
 
 **One seed is not the data.** The same code gives quite different stores from another seed, so a statement about "the data" needs all four. Seeds 42, 7, 11 and 23 are development seeds. We look at their hidden numbers while we build and tune the generator, so none of them may ever be used as a test seed.
 
