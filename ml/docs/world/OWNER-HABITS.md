@@ -65,18 +65,31 @@ One owner in four orders exactly what the rule says. The others change some orde
 - Half of these owners also have doubts. An item with fewer than three sales in the
   days they look at is then left off the order for `doubt_days`. Each item starts
   its doubts on days of its own. What sells is never doubted.
-- A first buy can be a pack more or less. It is never called off and never doubted.
+- A first buy is changed in the same way, but never called off and never doubted.
 
 The hand uses the seed, the item, the day and the order itself. It sees nothing
 hidden. An order always respects the pack and the minimum. When the owner's own
 number does not fit the line's budget, it is what the rule says. The shared money
 of the evening is handed out after that, by the same rules as before.
 
+## One trial
+
+A scratch copy of the runtime's owner with changes 1 to 5 below ran stores 10 to 25
+of seed 42 for a year from 5 January 2026. The settings `flexible_launch`,
+`partial_refills`, `sold_is_established`, `store_traffic_rules` and
+`store_product_rules` were on. This is one seed and 16 stores, so it shows that the
+habits work and not how large their effect is in general.
+
+- All 16 store-years reconciled.
+- 9.1% of 16,497 order lines were not what the store's own rule says. It was none in
+  the 6 stores that follow the rule, and 3.6% to 29.6% in the other 10.
+- 17.3% of first choices were not met, against 15.9% for the usual owners in the same
+  stores. There were 16,497 order lines against 18,541.
+
 ## What the runtime has to change to switch it on
 
 Nothing here is wired. The runtime files belong to the runtime. The names are those
-of `assembly_back_office.py` at `6797cdb`. A scratch subclass with changes 1 to 5
-ran 16 stores for a year (seed 42, stores 10 to 25), and all of them reconciled.
+of `assembly_back_office.py` at `6797cdb`.
 
 1. **The buyer.** Call `buyer(seed, store_id, allowance_floor=..., own_habits=True)`,
    behind a new setting in `WorldOptions` that is off by default. `plan` needs no
