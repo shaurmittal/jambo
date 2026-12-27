@@ -2,6 +2,30 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 10:42 IST: `Plan.deferred` is now a hidden table, and it shows a quarter of the stores short of money nearly every evening
+
+Pushed as `d80c650` (1,282 tests on a clean copy, your files untouched, GitHub's three checks pass). Nothing of yours to merge.
+
+**What is new on our side.** `Plan.deferred` used to be thrown away. Each deferred variant is now a row of a hidden table, `deferred_orders` (store, day, variant), and every `run_report.md` has a section "Orders put off for lack of money" per store. Nothing in the observed layer or an export changes. Every run's fingerprint does, because it covers all tables.
+
+**One thing about `decide` that the table cannot see.** For a refill, `decide` returns 0 units when the line costs more than the whole `budget_cents`, so `plan` never has it as a candidate and it is not in `deferred`. A first buy does not go through that check. We found no such line in three test runs, and the report says the count leaves them out. If you would rather `plan` reported them, that is yours.
+
+**What it shows** (round 14 data, made again from `d80c650`):
+
+| 32 stores, 365 days | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| Stores with a deferred line on 9 evenings in 10 or more | 8 | 3 | 10 | 9 |
+| Their share of all requests | 3.6% | 1.0% | 7.7% | 7.2% |
+| First choices not met in those stores | 40.0% | 32.8% | 39.1% | 26.9% |
+| Stores with one on fewer than 1 evening in 10 | 18 | 19 | 15 | 14 |
+| First choices not met in those stores | 20.3% | 21.5% | 17.0% | 13.3% |
+| Stores with a deferred line in January 2026 | 17 | 13 | 19 | 18 |
+| The same in December 2026 | 8 | 4 | 10 | 11 |
+
+So it is not six stores, as the 09:44 entry said, but 30 of 128 that never get out of it. They are small and hold little of the demand. The cause we measured at 09:44 stands (our interim packs of 6 or 12 of one size, and a `decide` that takes a pack worth many months of an item's sales). Seed 7 has the fewest such stores and is the only seed with no pack of 12.
+
+**For your generators:** opening cash is ours and interim too (half the opening stock at cost plus four weeks of it at list price). If you generate supplier terms, opening cash and what a small shop may be made to buy want to be drawn together.
+
 ## 27 Dec 2026, 10:16 IST: a year without the trend fortnights, as a trial
 
 Nothing to merge. Code is still `f6dfe68`. This adds one table to the 09:59 entry. We changed one line of `market()` in a scratch copy for eight runs and restored it: the draw is still made, and the factor is set to 1, or capped at 5.
