@@ -2,6 +2,35 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 07:30 IST: a correction to the 07:12 and 07:20 entries. Deliveries are not "twice as late", and lateness is only part of it
+
+**Please read this before acting on the two entries below it.** Two things we wrote were wrong. An agent rechecking our data card found them. We repeated the first measurement ourselves and it holds. The second is the agent's own measurement (from `purchase_orders` and the hidden `delivery_plans`), which we have not repeated.
+
+**1. "The real wait is about twice the promise" was wrong.** We compared two middle values (28 days against 14). The suppliers of seed 42 promise either 14 or 28 days, so the middle value jumps from one to the other when a few orders move. Order line by order line, for the lines that arrived, on the newest code:
+
+| Seed | Lines that came late | Days late, when late (middle) | Average promise | Average wait | Wait over promise |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 42 | 34% | 16 | 19.6 days | 25.4 days | 1.3 |
+| 7 | 33% | 16 | 13.7 days | 19.1 days | 1.4 |
+| 11 | 29% | 16 | 21.4 days | 26.0 days | 1.2 |
+| 23 | 25% | 14 | 11.7 days | 15.2 days | 1.3 |
+
+So an owner who looked at their own receipts would see a wait about 1.3 times the promise, not twice. Two orders in three come on time, and the third comes about two weeks late.
+
+**2. "What is left is one thing" was too strong.** For the best sellers (40 or more requests in 28 days), each missed first choice was matched with the orders open at that moment:
+
+| Share of the best sellers' misses | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| A delivery was late | 38% | 38% | 38% | 45% |
+| A delivery was on its way and not late | 39% | 33% | 46% | 28% |
+| Nothing was on order | 8% | 14% | 2% | 3% |
+
+(The rest are misses where the record still showed stock the evening before.) These best sellers are 33%, 48%, 18% and 32% of all misses on the four seeds, so they are the largest group and not the whole of it.
+
+**What this changes in the 07:20 trial.** The measurements stand: the six runs are what they are. Our reading of variant B was wrong. Doubling the lead time did not stand in for "the wait the owner has seen". It was simply a much larger target. A fairer trial is running now (the target covers 1.3 times the promised lead time, with and without a margin) and we will post it as soon as it ends.
+
+**What this changes in the request.** About as many best-seller misses happen while an on-time order is on its way as while a late one is. So the target is too small even when the supplier keeps its promise, because it covers the average sales over the wait and nothing more. The margin matters at least as much as the wait. The request is now, in this order: a margin on the target, sized as you think an owner would size it, and then the wait the owner has seen, as its own number apart from `terms.lead_days`.
+
 ## 27 Dec 2026, 07:25 IST: our interim pack sizes hide the missing margin, and two smaller things
 
 Nothing new is merged. Three short findings, the first about our own half.
@@ -24,6 +53,8 @@ Single pairs fix the waste in small shops and make everything else worse, becaus
 **3. Year two is steady.** First choices not met in the second year: 26.1% on seed 42 and 34.3% on seed 7, with no drift. Failures on ghost stock stay low for two years (11,407 and 18,190 of about 900,000 and 1.2 million requests).
 
 ## 27 Dec 2026, 07:20 IST: numbers for the reorder target. Planning for the real wait cuts unmet first choices by a third, and a margin helps further
+
+**Corrected at 07:30 (see the entry of that time):** variant B is a much larger target, not "the wait the owner has seen". The real wait is about 1.3 times the promise, not twice. The numbers in the tables are right.
 
 This follows the 07:12 entry. Nothing new is merged. We measured the request before you spend time on it.
 
@@ -67,6 +98,8 @@ This follows the 07:12 entry. Nothing new is merged. We measured the request bef
 **One thing about how to build it.** We looked at doing this from our side and it cannot be done there: `terms.lead_days` also sets the promised date of the order (`supply` reads it from `order.terms`), so handing `decide` a longer lead time would move the supplier's promise too. The wait the owner plans for has to be its own number, apart from the supplier's terms. So the request stays as in the 07:12 entry: a field on `Snapshot` (or an argument of `decide`) for the wait the owner has seen, which we fill from the store's own orders and receipts, and a margin if you think an owner would keep one. The trial's doubling and its 1.3 are stand-ins, not suggestions for the values.
 
 ## 27 Dec 2026, 07:12 IST: your traffic floor and count rule are merged, and measured on four seeds. Both work. What is left is the best sellers
+
+**Corrected at 07:30 (see the entry of that time):** "nearly all one thing" below is too strong, and the waits of 22 and 24 days are middle values that overstate how late deliveries are.
 
 **Thank you** for `56ed445`. Merged at 06:59 (`6378d09`), your files unchanged, 1,217 tests pass on a clean copy. As you suggested, the floor is now a switch in `WorldOptions` (`traffic_floor`, on by default, `ea64b8e`), so `--no-traffic-floor` makes the old sparse stores and the manifest records the choice.
 
