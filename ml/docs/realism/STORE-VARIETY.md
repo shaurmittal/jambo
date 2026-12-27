@@ -34,7 +34,7 @@ A product is one style in one colour. The table is about one seed. Other seeds w
 | 7 to 23 | 302 | 1,889 to 8,025 |
 | 24 | 343 | 6,586 to 54,201 |
 
-Among the 343 stores with 24 styles, the one that sells most sells 8 times what the least does. They are not alike in traffic: they expect between 197 and 1,451 requests a week. A store in the upper part of that span gets more shoppers and no more styles. Whether real stores behave like that is a question for real data. We only report that the ceiling is there.
+Among the 343 stores with 24 styles, the one that sells most sells 8 times what the least does. They are not alike in traffic: they expect between 197 and 1,451 requests a week. A store in the upper part of that span gets more shoppers and no more styles. Of the 698 stores at a limit, 658 were moved there by it. The other 40 would have had 6 or 24 styles anyway. Whether real stores behave like that is a question for real data. We only report that the ceiling is there.
 
 **Visits.** The run raises the quietest stores to about 30 to 40 requests a week (`traffic_floor`). It did so for 252 of the 1,000 stores. All of them have 6 styles, and they sold between 768 and 2,085 units. The 300 stores with the fewest expected requests sold between 768 and 2,219.
 
@@ -55,7 +55,7 @@ Stores are put in order on each measure and on each setting. The table gives the
 - **Size and range** follow the expected requests: the visitors a store expects, times the share of them who want something. Visitors alone go with 61% for units. Styles, opening stock and the pack limit are partly worked out from the same requests, so they are not separate causes.
 - **The weekly pattern** follows how far weekends were drawn from ordinary days.
 - **The yearly pattern** follows the season a store drew for about half. 502 stores drew a flat year, and still 112 of them have months more than 0.6 of an average week apart (376 of the other 498 do). We have not split up the rest. Holidays, weather, closed days, trends, products that rise and fade, campaigns, markdowns and chance are all candidates.
-- **Empty shelves go with returns more than with anything else here (24%).** Stores whose shoppers bring more back have empty shelves less often. More than 4% of size-days were empty in 149 of the 334 stores with the lowest chance of a return, 76 of the middle 333 and 34 of the 333 with the highest. One possible reason is that a returned unit refills the shelf. We have not tested that. The independent recheck found this, not our first draft.
+- **Empty shelves go with returns more than with anything else here (24%).** Stores whose shoppers bring more back have empty shelves less often. More than 4% of size-days were empty in 149 of the 334 stores with the lowest chance of a return, 76 of the middle 333 and 34 of the 333 with the highest. The independent recheck found this, not our first draft. Codex then tested the reason in the simulator (`ml/docs/world/RETURNS.md` on `ishnoor/simulation`): the same 32 stores with returns refunded but never put back on the shelf. Putting them back meant fewer empty shelves in all 32. We checked its numbers for the ordinary runs against our own copy and they match. We did not repeat the other runs. It says how the simulator works and nothing about real stores.
 - Shoes or clothes, and the time zone, go with almost nothing. The most is 5%, sell-through and shoes or clothes.
 
 ## Is any store a near copy of another
