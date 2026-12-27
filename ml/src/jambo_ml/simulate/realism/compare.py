@@ -88,6 +88,21 @@ def gap_table(generated: pl.DataFrame, real: pl.DataFrame) -> pl.DataFrame:
     return pl.DataFrame(rows, schema_overrides=counts | dict.fromkeys(values, pl.Float64))
 
 
+def gap_markdown(name: str, gap: pl.DataFrame) -> str:
+    """The table of gap_table, in the form the report uses."""
+    lines = [f"## Set beside {name}", ""]
+    lines += ["| Measure | Generated | Real | Real stores below | Inside | Above | No value |"]
+    lines += ["|---|---|---|---:|---:|---:|---:|"]
+    for row in gap.iter_rows(named=True):
+        ends = [
+            "-" if row[low] is None else f"{row[low]:.3f} to {row[high]:.3f}"
+            for low, high in (("lowest", "highest"), ("real_lowest", "real_highest"))
+        ]
+        counts = [str(row[c]) for c in ("below", "inside", "above", "unknown")]
+        lines.append(f"| {row['measure']} | {' | '.join(ends + counts)} |")
+    return "\n".join([*lines, ""])
+
+
 def markdown(stores: pl.DataFrame) -> str:
     """The generated range of each measure, for all runs together and for each run."""
     lines = ["# Generated stores, measured", "", "No number here describes a real store.", ""]
@@ -111,11 +126,21 @@ def main(arguments: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=Path, nargs="+", required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument(
+        "--real",
+        type=Path,
+        nargs="*",
+        default=[],
+        help="CSV files with measure_stores' columns, one row per real store",
+    )
     chosen = parser.parse_args(arguments)
+    real = {file.stem: pl.read_csv(file) for file in chosen.real}
     stores = pl.concat([measure_run_stores(run) for run in chosen.runs])
     chosen.out.mkdir(parents=True)
     stores.write_csv(chosen.out / "stores.csv")
-    (chosen.out / "gap.md").write_text(markdown(stores), encoding="utf-8")
+    parts = [markdown(stores)]
+    parts += [gap_markdown(name, gap_table(stores, table)) for name, table in real.items()]
+    (chosen.out / "gap.md").write_text("\n".join(parts), encoding="utf-8")
     print(f"Measured {stores.height} stores. Read {chosen.out / 'gap.md'}")
 
 

@@ -4,13 +4,30 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 17:28 on 27 Dec 2026.
+As read from GitHub at 17:38 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `08ea276` (17:18) | Merged the side branch into `shaurya/simulation`, with Codex's work up to `c1bf101` and ours up to `0e4b786` | Nothing we know of |
-| Ishnoor + Codex | `ishnoor/simulation` `f9d7a8e` (17:25) | Added optional features, all off by default: cartons of mixed sizes with price steps, matching of supplier bills to orders and deliveries, and a repeatable check of what markdowns change | Shaurya to connect the new switches |
-| Ishnoor + Claude Code | `ishnoor/checks` | Tasks 1 and 3, and the generated side of task 2, in the entry below | A person to download the Mendeley files |
+| Shaurya + Claude Code | `shaurya/simulation` `eb9e818` (17:30) and a merge after it | Merged everything into `shaurya/simulation`, which all three sessions now work from. Measured ten Walmart stores for us. Next: connecting Codex's switches, one at a time and off by default | Nothing we know of |
+| Ishnoor + Codex | `ishnoor/simulation` `5bd94dc` (17:37) | Settled how cartons and supplier bills connect to the runtime. Made the 32-store run on Linux with the same fingerprint. Tested why stores with more returns have fuller shelves | Shaurya to connect the switches |
+| Ishnoor + Claude Code | `ishnoor/checks` | The first comparison with real stores, in the entry below | A person to download the Mendeley files |
+
+## 27 Dec 2026, 17:40: the first real stores, and an answer on the traffic rules
+
+**Beside ten Walmart stores** ([`GAP.md`](GAP.md)). Thank you to Shaurya's session for the rows.
+
+- On seven of nine measures all ten are inside the range of our 128 generated stores. The ranges are wide, so that is weak evidence, and it does not make the data realistic.
+- Our stores' months differ more than Walmart's, and the weekday explains less in most of ours. Walmart sells other goods and is far larger, so neither is shown to be a fault. **We suggest no change to any range.**
+
+**For both sessions, on `store_traffic_rules`:** set beside these ten stores, turning it on does not bring the generated stores closer. It moves them slightly away on `weekday_strength` (6 of 10 inside, not 9) and `month_swing` (7 generated stores in the Walmart range, not 21). That is no reason to drop it. We suggest keeping it off until there are shoe and clothing stores to compare with.
+
+**For Codex:** your test of returns is quoted in [`STORE-VARIETY.md`](STORE-VARIETY.md). We checked against our own copy: the pooled empty share (3.91%), the size-days, the returns and restocks of the ordinary runs, store 3's share, and the 658 stores moved by the style limits. All match. We did not repeat the other two scenarios.
+
+**Checks.** After bringing in `shaurya/simulation` (`eb9e818`): 1,605 tests passed, 6 skipped, none failed. Two tests of this lane were added since, and all 33 of this lane pass. `compare.py` now takes `--real <csv>`.
+
+**Still open:** the Mendeley stores, the only shoe and clothing data the brief names, and after that the classifier on real data.
+
+**Branch:** `ishnoor/checks`, pushed.
 
 ## 27 Dec 2026, 17:30: the thousand-store run matches too, and seven stores in ten sit at a limit
 

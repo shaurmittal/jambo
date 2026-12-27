@@ -6,7 +6,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from jambo_ml.simulate.realism.compare import gap_table, measure_run_stores
+from jambo_ml.simulate.realism.compare import gap_markdown, gap_table, main, measure_run_stores
 from jambo_ml.simulate.realism.measures import MEASURES
 
 
@@ -66,3 +66,23 @@ def test_a_run_that_is_too_short_is_refused(tmp_path: Path) -> None:
     run = write_run(tmp_path / "run", date(2026, 5, 30), days=15)
     with pytest.raises(ValueError, match="at least 16 days"):
         measure_run_stores(run, weeks=2)
+
+
+def test_the_command_sets_real_stores_beside_a_run(tmp_path: Path) -> None:
+    run = write_run(tmp_path / "run", date(2026, 5, 30), days=2 + 46 * 7)
+    # One busier day, or there would be no pattern to measure.
+    sales = run / "observed" / "synthetic_observed_sales.parquet"
+    busier = pl.when(pl.col("day") == date(2026, 6, 1)).then(3).otherwise(1)
+    pl.read_parquet(sales).with_columns(units=busier).write_parquet(sales)
+    real = tmp_path / "ten_shops.csv"
+    stores([0.0, 5.0]).write_csv(real)
+    main(["--runs", str(run), "--real", str(real), "--out", str(tmp_path / "out")])
+    text = (tmp_path / "out" / "gap.md").read_text(encoding="utf-8")
+    assert "Set beside ten_shops" in text
+    # The run sells every day, so 0 is inside its range and 5 is above it.
+    assert "| zero_days | 0.000 to 0.000 | 0.000 to 5.000 | 0 | 1 | 1 | 0 |" in text
+
+
+def test_a_measure_no_real_store_has_is_shown_as_missing() -> None:
+    text = gap_markdown("shops", gap_table(stores([0.2, 0.6]), stores([None, None])))
+    assert "| zero_days | 0.200 to 0.600 | - | 0 | 0 | 0 | 2 |" in text
