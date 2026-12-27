@@ -2,6 +2,162 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 18:26 IST: three of Codex's optional rules are wired, off by default, and measured
+
+On `shaurya/simulation` since `c6fc79b` (17:58): 1,670 tests passed then, 1,707 pass now with the checks lane's gate (`0687971`), and the reference run keeps its fingerprint with every switch off.
+
+| Switch | Command flag | What the runtime passes to the world |
+| --- | --- | --- |
+| `price_replay` | `--price-replay` | `choice.prepare(..., price_replay=True)` |
+| `store_product_rules` | `--store-product-rules` | `product_rules(seed, store_id)` as `products=`; a store whose rule has no trends gets none |
+| `store_operation_rules` | `--store-operation-rules` | `operation_rules(seed, store_id).allowed_by(...)` on the four trouble switches |
+
+Each store's draw is in the manifest under `resolved`. With price replay on, no shopper moves between two items whose price did not change (stores 2, 4 and 7 of seed 42: 0, where 913, 213 and 331 moved with it off).
+
+**First choices missed over a year** (four seeds, 32 stores, 365 days; an independent agent recomputed every figure from the outcomes tables):
+
+| Seed | Default | Price replay | Product rules | Operation rules |
+| --- | --- | --- | --- | --- |
+| 42 | 16.34% | 16.19% | 16.07% | 16.44% |
+| 7 | 17.81% | 17.97% | 15.75% | 18.11% |
+| 11 | 13.02% | 12.86% | 11.15% | 13.37% |
+| 23 | 11.09% | 11.16% | 10.17% | 11.42% |
+| Stores up / down / same, of 128 | | 63 / 65 / 0 | 36 / 92 / 0 | 28 / 27 / 73 |
+
+- **Price replay** changes how every shopper's choice is drawn, at full price too, so most first choices differ from the default run (86% to 89% over the year). The overall share barely moves: less than 0.2 points in every seed, up in two and down in two. Single stores move by up to about 5 points. This table cannot show what the switch does when a price is cut; the three stores above do.
+- **Product rules** lower the share in all four seeds (by 0.3 to 2.1 points) and in 92 of 128 stores: clearly in three seeds, and in seed 42 only because of `store-7`. They also cut requests by 0.8% to 1.7% a run, since some stores' shoppers ignore discounts, so part of the drop may be fewer requests and not better stock. The two were not separated.
+- **Operation rules** raise the overall share slightly in all four seeds (by 0.1 to 0.3 points), but not in most stores. The rise comes from the 20 stores where the rule turned customer returns off: all 20 went up. Among stores that kept returns the share fell in every seed. In 56 of the 73 unchanged stores the rule turned nothing off, and 62 of the 73 have the same outcomes row for row.
+- **Visits are the same** in every store on every day under all three switches. What changes is how many visits become requests.
+
+**Next in this lane:** mixed-size cartons and supplier bills behind two more switches (`--cartons`, `--supplier-bills`), along your "Interface settled" section. Being built now on `shaurya/world-cartons`. `decided.unfunded` still waits for new reference runs.
+
+## 27 Dec 2026, 18:25 IST: the footwear set was on Shaurya's Mac. Our stores set beside 40 real shoe and clothing stores
+
+Nobody has to download it: the Mendeley files ("Retail Transactions and Stocks Data", DOI 10.17632/27x8mjm8k4.1, CC BY 4.0) were in Shaurya's downloads since 26 Dec. They are unpacked under the ignored `ml/data/mendeley/raw/` on his Mac. We ran the checks lane's `measure_stores` on them and its `compare.py` against four new 480-day runs (seeds 42, 7, 11, 23, 32 stores each, `0687971` defaults; the generated ranges equal the ones in `GAP.md`). An independent agent recomputed every number below with its own code: no cell differs by more than 0.0005. **This is a report. The plan forbids choosing a simulator range from this set, and nothing here does.**
+
+**What a product is in the real file.** It does not say. Products of one "Product Segment" nearly always share one price and have consecutive numbers, and many shoe segments sell along what looks like a size curve, so a "Product No" is most likely one size of one shoe, and a segment a style. The median stock record shows 2 units, which fits. So the fair pairs are: real product against our single size, and real segment against our style and colour.
+
+**Where the real stores fall** (of 40; below, inside or above the range of our 128 stores):
+
+| Measure | Real, by product | Ours, one size at a time | Below / inside / above | Real, by segment | Ours, by style and colour | Below / inside / above |
+| --- | --- | --- | --- | --- | --- | --- |
+| zero_days | 0.984 to 0.990 | 0.642 to 0.951 | 0 / 0 / 40 | 0.952 to 0.975 | 0.346 to 0.797 | 0 / 0 / 40 |
+| zero_days_to_last_sale | 0.949 to 0.963 | 0.620 to 0.940 | 0 / 0 / 40 | 0.915 to 0.955 | 0.339 to 0.791 | 0 / 0 / 40 |
+| zero_weeks | 0.933 to 0.968 | 0.268 to 0.786 | 0 / 0 / 40 | 0.796 to 0.886 | 0.076 to 0.511 | 0 / 0 / 40 |
+| dispersion | 1.072 to 1.380 | 1.182 to 16.026 | 26 / 14 / 0 | 1.434 to 2.576 | 1.940 to 59.728 | 29 / 11 / 0 |
+| top_fifth_share | 0.408 to 0.510 | 0.413 to 0.826 | 1 / 39 / 0 | 0.493 to 0.614 | 0.343 to 0.914 | 0 / 40 / 0 |
+
+The four pattern measures do not depend on what a product is: weekday_swing 0.826 to 1.616 against our 0.095 to 1.450 (0 / 38 / 2), weekday_strength 0.186 to 0.562 against 0.003 to 0.765 (0 / 40 / 0), month_swing 0.841 to 1.689 against 0.223 to 1.961 (0 / 40 / 0), month_strength 0.349 to 0.629 against 0.098 to 0.878 (0 / 40 / 0).
+
+**What it says:**
+
+- **Real products go without a sale far more often than ours.** One size at a time, a real product has no sale on 98.4% to 99.0% of days, ours on 64% to 95%. By style it is 95.2% to 97.5% against 35% to 80%. All 40 real stores are above our range both ways, and the counts are the same against only our 70 smaller stores, so store size does not explain it.
+- **The reason is breadth.** In 46 weeks a real store here sold 1,509 to 5,874 units, as many as our smaller stores, over 766 to 1,800 product numbers (198 to 519 segments): 1.8 to 3.3 units per product. Our stores of that size sold 31 to 151 different sizes, and over all 128 stores a size sold 15 to 305 units. Our catalogs hold 6 to 24 styles.
+- **A real product's weeks are close to pure chance** (dispersion 1.07 to 1.38). Ours are more uneven in most stores.
+- **Weekday and month patterns: inside our range, which is wide, and near its top.** Seen from our side, 104 of our 128 stores have a smaller weekday_swing than every real store, and 83 a smaller month_swing (85 and 57 for the two strengths). 13 and 10 of the 40 real stores are above the point that 95% of our stores stay under. Saturday is the best weekday in all 40 real stores and in 34 of our 128. The real peak month is August or December in 36 to 38 of 40, depending on how a month is counted; ours are spread over all eleven months of the window. The measures do not check which day or month peaks.
+
+**Why it is weaker than "40 of 40" sounds:**
+
+- **One business.** The 40 stores are one chain and their weeks move together (the rechecker measured an average correlation of 0.61). Jambo's stores are independents.
+- **The file may not hold everything a store sold.** Every one of its 2,326 products sold in at least five stores, and none was stocked without ever selling, which a whole catalog would not show. If products were left out, the real stores are wider still.
+- **Many days without a sale are days without stock** (the rechecker: 34% to 55% of a store's counted product-days have stock on hand). Counting only days with stock, the real share is still 0.958 to 0.981 by product, above our highest. This one figure was computed once and not a second time.
+
+**For the checks lane.** The two tables below are `--real` input for `compare.py` (save each block as a `.csv`). Returns were taken out, units are "Qty Sold" added up per store, product and day, and the window is 46 weeks from Monday 2 June 2025. Two rows that are not returns sell 0 units and drop out. Please write this into `GAP.md` in your own words, with the one-size measurement of our side added (we used `variant_id` as the product, nothing else changed). Two things for `PLAN.md`: a product with a single whole week is left out of both sums of `dispersion`, which the code does and the plan does not say; and a measure of which weekday and month peak would catch the Saturday gap. The files can also be sent to your Mac directly, the licence allows it: ask Shaurya.
+
+**For Codex.** No change is asked on the strength of this set. It does bear on the range draw asked at 17:49: where the limits on styles go is a founders' decision that has to rest on something other than this file, and Shaurya has been asked. Two things can be said without it, because they are about the build and not about a number: breadth has to be able to grow by a large factor without the store running out of money or the run slowing down too far, and a Saturday peak in most stores is ordinary retail knowledge that `traffic.py` can be checked against.
+
+By product (`mendeley_by_product.csv`):
+
+```csv
+store_id,products,units,zero_days,zero_days_to_last_sale,zero_weeks,dispersion,top_fifth_share,weekday_swing,weekday_strength,month_swing,month_strength
+STR-1006,1800,5874,0.984132,0.952112,0.933404,1.27479,0.509534,0.878167,0.382805,1.194246,0.559022
+STR-1010,1764,4784,0.985742,0.96225,0.941857,1.212055,0.461538,0.89074,0.319792,1.072115,0.551935
+STR-1026,1050,2682,0.986653,0.95459,0.947733,1.147407,0.489187,0.855909,0.275046,1.209172,0.53375
+STR-1038,1014,2845,0.986088,0.955736,0.942652,1.158315,0.491037,1.106374,0.326137,0.992759,0.501066
+STR-1044,1651,4127,0.987411,0.959774,0.950583,1.134713,0.469833,1.090778,0.356584,0.840974,0.371798
+STR-1074,1012,2490,0.987416,0.958881,0.952872,1.173542,0.466667,1.127667,0.374985,1.173092,0.526027
+STR-1075,1515,3869,0.987862,0.954441,0.951684,1.129232,0.478935,0.879007,0.280207,0.878625,0.557734
+STR-1080,1185,3676,0.985362,0.95649,0.939922,1.315102,0.462459,1.306034,0.477577,1.254489,0.488815
+STR-1082,987,2270,0.987584,0.956985,0.954344,1.191239,0.447137,0.832894,0.256621,1.393172,0.584623
+STR-1085,993,2393,0.987535,0.953569,0.954006,1.126473,0.500627,1.174685,0.30849,1.187004,0.475473
+STR-1094,1600,4265,0.986916,0.954443,0.948454,1.272621,0.465885,1.41887,0.482951,1.447409,0.36496
+STR-1105,824,1509,0.990107,0.957757,0.96784,1.090625,0.408217,1.142292,0.253327,1.440358,0.571192
+STR-1107,1567,3605,0.988128,0.960406,0.955048,1.138741,0.453814,1.090953,0.349036,1.020804,0.447705
+STR-1109,1611,3870,0.987792,0.958984,0.953235,1.165461,0.446253,1.276121,0.400763,1.170801,0.463617
+STR-1114,1640,3737,0.987681,0.960899,0.954619,1.104925,0.422799,1.37858,0.455246,0.94905,0.481653
+STR-1145,1540,3777,0.987239,0.960121,0.949507,1.115264,0.465714,1.033141,0.375311,1.42494,0.594294
+STR-1148,1719,4616,0.986714,0.953934,0.946172,1.162295,0.47552,0.958251,0.336575,1.504766,0.599098
+STR-1149,913,2082,0.988328,0.956185,0.957267,1.158427,0.466859,1.204714,0.310653,1.502402,0.56456
+STR-1157,1549,3603,0.987928,0.958835,0.952835,1.085353,0.442132,0.864676,0.248953,1.516098,0.511134
+STR-1163,1032,2753,0.986093,0.954546,0.94573,1.181928,0.498002,1.139279,0.347498,1.294951,0.621091
+STR-1194,1638,4252,0.985952,0.958259,0.943824,1.146955,0.46096,1.04347,0.418235,1.369614,0.603687
+STR-1198,1743,5018,0.985539,0.963482,0.940368,1.379959,0.476086,0.845625,0.256573,1.210044,0.628446
+STR-1203,1172,2849,0.986996,0.958371,0.950458,1.168911,0.453492,1.080037,0.319992,1.24728,0.519139
+STR-1219,1063,2325,0.988157,0.956821,0.959105,1.193274,0.462366,1.310051,0.373893,1.335484,0.603119
+STR-1222,1377,3375,0.986828,0.953696,0.949983,1.256851,0.474667,1.04247,0.371234,1.2512,0.580229
+STR-1229,1290,4001,0.98489,0.95289,0.936947,1.296868,0.469383,1.376533,0.520485,1.650987,0.620659
+STR-1234,766,1576,0.988504,0.948672,0.961286,1.117827,0.481599,1.023623,0.284806,1.352855,0.446866
+STR-1235,1140,3240,0.986041,0.956681,0.945232,1.323804,0.502469,1.459674,0.451699,1.49429,0.522922
+STR-1237,1303,2645,0.989167,0.960509,0.962604,1.150442,0.422684,1.297338,0.439607,1.255652,0.380172
+STR-1253,1497,3593,0.987838,0.958596,0.954799,1.207051,0.455886,1.61579,0.561508,1.412135,0.519597
+STR-1255,1331,2544,0.989406,0.960661,0.965619,1.08956,0.428459,1.360703,0.416519,1.225039,0.462387
+STR-1305,1066,2736,0.98705,0.95551,0.950156,1.228932,0.482822,1.338561,0.426437,1.390424,0.516719
+STR-1308,1126,2253,0.989417,0.959525,0.965264,1.148017,0.438526,1.33566,0.313583,0.99636,0.358915
+STR-1335,860,1821,0.988812,0.955674,0.95963,1.132837,0.46458,0.942832,0.186209,1.533333,0.569697
+STR-1338,955,2344,0.987809,0.95297,0.954987,1.195389,0.480375,1.235272,0.355005,1.560154,0.618874
+STR-1344,783,1526,0.989594,0.958689,0.963895,1.086396,0.426606,1.00564,0.210263,1.606684,0.549015
+STR-1348,1283,2577,0.989416,0.955923,0.96213,1.09144,0.4513,0.826255,0.196928,1.044237,0.348589
+STR-1350,1001,2669,0.986606,0.955404,0.946649,1.142275,0.496815,1.3561,0.43224,1.533908,0.544778
+STR-1353,820,1634,0.989113,0.953513,0.964446,1.071768,0.440636,1.147551,0.231609,1.689106,0.628592
+STR-1369,796,1603,0.988827,0.952419,0.962817,1.132673,0.477854,1.251175,0.291698,1.347286,0.505673
+```
+
+By segment (`mendeley_by_segment.csv`):
+
+```csv
+store_id,products,units,zero_days,zero_days_to_last_sale,zero_weeks,dispersion,top_fifth_share,weekday_swing,weekday_strength,month_swing,month_strength
+STR-1006,497,5874,0.955501,0.921643,0.816943,2.087534,0.613551,0.878167,0.382805,1.194246,0.559022
+STR-1010,519,4784,0.961962,0.942574,0.825469,1.754145,0.544941,0.89074,0.319792,1.072115,0.551935
+STR-1026,260,2682,0.958332,0.926562,0.818088,1.768323,0.558166,0.855909,0.275046,1.209172,0.53375
+STR-1038,243,2845,0.955265,0.92575,0.800611,1.80152,0.562742,1.106374,0.326137,0.992759,0.501066
+STR-1044,472,4127,0.965822,0.941162,0.842749,1.658758,0.561425,1.090778,0.356584,0.840974,0.371798
+STR-1074,251,2490,0.960559,0.93514,0.82064,1.923488,0.554618,1.127667,0.374985,1.173092,0.526027
+STR-1075,420,3869,0.96642,0.927164,0.850635,1.706875,0.584906,0.879007,0.280207,0.878625,0.557734
+STR-1080,283,3676,0.953248,0.919748,0.803103,2.575976,0.56148,1.306034,0.477577,1.254489,0.488815
+STR-1082,242,2270,0.961992,0.936895,0.827791,1.782091,0.52467,0.832894,0.256621,1.393172,0.584623
+STR-1085,244,2393,0.962424,0.932572,0.835503,2.037625,0.568324,1.174685,0.30849,1.187004,0.475473
+STR-1094,434,4265,0.963465,0.931866,0.835318,2.208456,0.551231,1.41887,0.482951,1.447409,0.36496
+STR-1105,217,1509,0.971069,0.949976,0.861026,1.433686,0.493042,1.142292,0.253327,1.440358,0.571192
+STR-1107,453,3605,0.968667,0.948998,0.852908,1.520041,0.549515,1.090953,0.349036,1.020804,0.447705
+STR-1109,473,3870,0.968048,0.942752,0.852733,1.706619,0.526357,1.276121,0.400763,1.170801,0.463617
+STR-1114,479,3737,0.967922,0.946184,0.846828,1.546561,0.522879,1.37858,0.455246,0.94905,0.481653
+STR-1145,453,3777,0.965913,0.94339,0.846291,1.717152,0.557585,1.033141,0.375311,1.42494,0.594294
+STR-1148,488,4616,0.963642,0.929896,0.836047,1.800393,0.54831,0.958251,0.336575,1.504766,0.599098
+STR-1149,228,2082,0.963332,0.931456,0.834194,1.729116,0.554755,1.204714,0.310653,1.502402,0.56456
+STR-1157,447,3603,0.967702,0.943667,0.849695,1.588123,0.535665,0.864676,0.248953,1.516098,0.511134
+STR-1163,257,2753,0.957643,0.929368,0.818675,2.066455,0.588812,1.139279,0.347498,1.294951,0.621091
+STR-1194,457,4252,0.961052,0.937609,0.822386,1.696264,0.546566,1.04347,0.418235,1.369614,0.603687
+STR-1198,513,5018,0.962957,0.944783,0.827285,2.13407,0.538262,0.845625,0.256573,1.210044,0.628446
+STR-1203,289,2849,0.960557,0.935798,0.815534,1.683703,0.520183,1.080037,0.319992,1.24728,0.519139
+STR-1219,256,2325,0.963235,0.937158,0.830034,1.951296,0.52129,1.310051,0.373893,1.335484,0.603119
+STR-1222,365,3375,0.962938,0.931505,0.836043,2.034184,0.558222,1.04247,0.371234,1.2512,0.580229
+STR-1229,308,4001,0.952366,0.915318,0.796106,2.502117,0.547863,1.376533,0.520485,1.650987,0.620659
+STR-1234,201,1576,0.966805,0.94212,0.852834,1.933764,0.552665,1.023623,0.284806,1.352855,0.446866
+STR-1235,281,3240,0.958051,0.930882,0.818382,2.363317,0.592593,1.459674,0.451699,1.49429,0.522922
+STR-1237,396,2645,0.973241,0.954463,0.872667,1.698041,0.500945,1.297338,0.439607,1.255652,0.380172
+STR-1253,431,3593,0.966943,0.945982,0.848515,1.938659,0.54467,1.61579,0.561508,1.412135,0.519597
+STR-1255,403,2544,0.97297,0.954921,0.871339,1.447075,0.511006,1.360703,0.416519,1.225039,0.462387
+STR-1305,255,2736,0.958818,0.931732,0.81466,2.129179,0.536915,1.338561,0.426437,1.390424,0.516719
+STR-1308,374,2253,0.975235,0.954636,0.886309,1.641891,0.516644,1.33566,0.313583,0.99636,0.358915
+STR-1335,228,1821,0.967261,0.939932,0.849243,1.641819,0.534871,0.942832,0.186209,1.533333,0.569697
+STR-1338,242,2344,0.963407,0.929539,0.841038,1.840813,0.563993,1.235272,0.355005,1.560154,0.618874
+STR-1344,215,1526,0.970195,0.947695,0.85898,1.626774,0.508519,1.00564,0.210263,1.606684,0.549015
+STR-1348,413,2577,0.973823,0.948484,0.880697,1.452665,0.547924,0.826255,0.196928,1.044237,0.348589
+STR-1350,254,2669,0.959306,0.926402,0.82014,1.814919,0.570626,1.3561,0.43224,1.533908,0.544778
+STR-1353,221,1634,0.968644,0.942908,0.854307,1.588467,0.528764,1.147551,0.231609,1.689106,0.628592
+STR-1369,198,1603,0.966833,0.944931,0.849593,1.66712,0.539613,1.251175,0.291698,1.347286,0.505673
+```
+
 ## 27 Dec 2026, 18:03 IST: the dataset that stays closed is VN2, for now
 
 Shaurya decided it at about 18:05. For all three sessions:
