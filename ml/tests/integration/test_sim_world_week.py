@@ -107,6 +107,7 @@ def test_the_manifest_says_how_the_store_was_generated() -> None:
             "conditions": True,
             "seasonal": True,
             "hourly": True,
+            "traffic_floor": True,
             "stock_multiplier": 2.0,
             "buying": False,
             "markdowns": True,
@@ -380,6 +381,28 @@ def test_each_effect_can_be_turned_off_by_itself(
 # --- Launches ---
 
 
+SPARSE = 14  # with seed 42 the world first draws this store 59 visits a week, under its floor
+
+
+def test_without_the_traffic_floor_a_sparse_store_keeps_its_first_draw() -> None:
+    lifted = world_store(SEED, SPARSE, MONDAY, 7)
+    sparse = world_store(SEED, SPARSE, MONDAY, 7, WorldOptions(traffic_floor=False))
+    assert lifted.store == business(SEED, SPARSE)
+    assert sparse.store == business(SEED, SPARSE, traffic_floor=False)
+    assert sparse.store.weekly_visits < lifted.store.weekly_visits
+    # The floor changes how many shoppers come. What the store has on offer stays the same.
+    assert [v.variant_id for v in sparse.variants] == [v.variant_id for v in lifted.variants]
+    assert len(asked(run(sparse))) < len(asked(run(lifted)))
+
+
+def test_the_traffic_floor_changes_nothing_for_a_store_above_it() -> None:
+    usual = world_store(SEED, 0, MONDAY, 7)
+    without = world_store(SEED, 0, MONDAY, 7, WorldOptions(traffic_floor=False))
+    assert without.store == usual.store
+    assert without.opening_units == usual.opening_units
+    assert asked(run(without)) == asked(run(usual))
+
+
 def test_nothing_is_asked_for_or_counted_before_its_launch_day() -> None:
     launch = {v.variant_id: v.launch for v in catalog(SEED, business(SEED, 0), MONDAY)}
     days = [MONDAY + timedelta(days=n) for n in range(2 * WEEK)]
@@ -422,6 +445,7 @@ def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
         "conditions": True,
         "seasonal": True,
         "hourly": True,
+        "traffic_floor": True,
         "stock_multiplier": 1.0,
         "buying": True,
         "markdowns": True,

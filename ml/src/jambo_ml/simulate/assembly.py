@@ -38,6 +38,9 @@ class WorldOptions:
     conditions: bool = True  # holidays, weather, sudden shocks and closed days
     seasonal: bool = True  # busier and quieter times of the year
     hourly: bool = True  # busier and quieter hours of the day
+    # No store gets fewer shoppers than a small real shop would (the world's floor of 30 to 40
+    # requests a week). Off, a store keeps its first draw, which can be five requests a week.
+    traffic_floor: bool = True
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -139,7 +142,7 @@ def world_store(
     The same seed and index always give the same store. first_day matters too: the world
     builds the assortment, with its launch days, around the day the run starts.
     """
-    store = business(seed, index)
+    store = business(seed, index, traffic_floor=options.traffic_floor)
     rows = catalog(seed, store, first_day, options.styles)
     troubles = DrawnTroubles(
         seed=seed,

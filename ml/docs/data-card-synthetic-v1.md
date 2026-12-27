@@ -34,6 +34,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 | `conditions` | `--no-conditions` | Holidays, weather, sudden shocks and closed days |
 | `seasonal` | `--no-seasonal` | Busier and quieter times of the year |
 | `hourly` | `--no-hourly` | Busier and quieter hours of the day |
+| `traffic_floor` | `--no-traffic-floor` | No store gets fewer shoppers than a small real shop: at least 30 to 40 requests in a usual week. Off, a store keeps its first draw, which can be as low as five requests a week over 260 items |
 | `stock_multiplier` | Only in code | Multiplies the opening stock, to ask how the same shoppers would have met another shelf |
 | `buying` | `--no-buying` | The owner at work. Without it nothing is ordered, delivered, counted or discounted |
 | `markdowns` | `--no-markdowns` | Lower prices for stock that does not sell |
