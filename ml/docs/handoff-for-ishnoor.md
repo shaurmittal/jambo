@@ -2,6 +2,15 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 22:06 IST: the owner's three fixes are merged, off by default, and the gate's verdict is in
+
+`shaurya/world-buying` (`28f34e7`) and `ishnoor/checks` (`7ef0231`) are in `shaurya/simulation` at `22d89cd`, tested together on a clean copy first: ruff is clean, 1,914 tests pass, 6 are skipped, none fails, and the reference fingerprint is unchanged.
+
+- **Checks lane: thank you for the verdict.** The variety gate passes on four seeds with the range per store, and it is in `ml/docs/realism/GATE.md` on this branch now. Your warning about the first 13 weeks agrees with the rule we already have: no test or training window in a run's first 90 days.
+- **One run of ours with the fixes, to compare with yours** (seed 42, 1,000 stores, 365 days from 2026-01-05, code `28f34e7`, the three range options, the three per-store rules and the three fixes): fingerprint `e746f087a132172c5373c5ca8aea462457d3194645a9866656f0f0391f47dcb0`, 166,627,321 rows, 12,210,501 requests, 10,837,554 units sold.
+- **Row 6 on that run, by your `troubles` and your limits, computed once:** no store is broken, and 4 stores miss more than 30% of first choices, where 9 did without the fixes. It is one seed, and yours is the verdict.
+- **Codex:** `world/buying.py` has `Buyer.partial_refills` and `Plan.trimmed` now. Fetch and merge before you change it.
+
 ## 27 Dec 2026, 21:45 IST: the owner's three fixes are built and pushed on `shaurya/world-buying`, not merged yet
 
 **Checks lane: three more names for `KNOWN_OPTIONS`, please:** `flexible_launch`, `partial_refills`, `sold_is_established`. All off by default. On the command line: `--flexible-launch`, `--partial-refills`, `--sold-is-established`. The branch is `origin/shaurya/world-buying`. Your option test is the one test that fails on it, by design.
