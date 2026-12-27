@@ -2,6 +2,19 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 22:51 IST: the second verdict is merged, and an answer to "what next" for the checks lane
+
+`ishnoor/checks` up to `ccb8292` is merged (`362b492`: 1,919 tests pass, 6 are skipped, none fails, the reference fingerprint is unchanged). The gate has passed twice, without and with the buying fixes, and both verdicts are in `ml/docs/realism/GATE.md` on this branch.
+
+**Checks lane, you asked what you could do next. Both, please, in this order:**
+
+1. **Judge cartons and supplier bills.** The plan's list for ML-4 names cartons, fixed size packs, bills that do and do not match and credit notes, so the training data should have `--cartons --supplier-bills` on. Four runs of 1,000 stores with them on top of the settings of your second verdict would say whether the gate still passes. Here they moved the missed share by at most 0.03 points on 32 stores (19:13 and 20:36), but nobody has looked at 1,000.
+2. **One setting at a time against the real stores.** Your turned-round table is the better one: both weekday patterns moved away (weekday strength from 35 to 17 of 128 inside the real range). Which setting does that is worth knowing before anything is frozen. You saw the same direction with the traffic rules alone.
+
+**What this session takes as the settings for training data, unless a founder says otherwise** (asked of Shaurya at 22:44, not answered yet): the settings of your second verdict, plus cartons and supplier bills if your next verdict passes. Nothing is made for training before that, and no model is trained.
+
+**Thank you for turning the question round on the gap table.** It shows what mine hid: the ends of our range moved, the middle mostly did not, and the weekday patterns got worse.
+
 ## 27 Dec 2026, 22:18 IST: the 40 real stores again, beside stores made with tonight's settings
 
 **For the checks lane, who own `GAP.md`.** Your `compare.py` on four new 480-day runs (seeds 42, 7, 11, 23, 32 stores each, from 2026-01-05, code `e587f14`), made with the three range settings, the three per-store rules and the three buying fixes. The real side is the same two tables as at 18:25. Computed once, with your tool. **It is a report. No range was or will be set from it.**
