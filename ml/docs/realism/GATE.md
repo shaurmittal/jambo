@@ -64,6 +64,25 @@ Four seeds, 1,000 stores, 365 days, from the committed code `6f57701`, with `--s
 - **Other faults, looked for and not found:** no negative cash or stock, no store that stops ordering before October, and none that sells fewer than 175 units in the year. A few sizes have no stock all year: 5, 68, 5 and 13. We do not know why seed 7 has more.
 - **The same data on two computers:** seed 42 has the same fingerprint here and on Shaurya's Mac (`ed1f941c…`).
 
+## With the three buying fixes as well: passed, and some of the weakest stores do better
+
+The same 4,000 stores made again from the committed code `28f34e7`, with `--flexible-launch --partial-refills --sold-is-established` added. **Every row passes on every seed.** Rows 1 to 4 have the same numbers as above, because the fixes touch only how the owner buys. No two stores are within 2% of each other. What changes is row 6:
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| The most a store misses, without and with the fixes | 42.3% and 34.8% | 37.3% and 37.3% | 39.2% and 33.3% | 28.5% and 28.5% |
+| Stores missing over 30% | 9 and 4 | 4 and 4 | 3 and 3 | 0 and 0 |
+| Stores short of money on 90% of ordering evenings | 0 and 0 | 1 and 0 | 2 and 0 | 0 and 0 |
+| What the middle store misses | 13.2% and 13.2% | 13.1% and 13.1% | 10.7% and 10.6% | 8.5% and 8.4% |
+| Stores that miss fewer, the same, more | 121, 813, 66 | 74, 900, 26 | 128, 808, 64 | 39, 926, 35 |
+| Better or worse by more than one point | 49 and 19 | 23 and 3 | 62 and 17 | 12 and 3 |
+
+- **The two stores we watched are better.** Store-157 of seed 11 misses 14.9% instead of 25.0%, and store-112 23.4% instead of 30.2%.
+- **A few stores do worse.** The worst is store-466 of seed 11, by 6.9 points: with little money, refills of an old size came first, and three sizes of its new style arrived about eight weeks later. That is a trade-off of money and not a fault.
+- **The start-up period stays.** In the first 13 weeks 72 of the 4,000 stores still miss over half (75 without the fixes).
+- **Short of money means something else here.** With the fixes an evening with a trimmed order counts too, which makes the row stricter.
+- **Seed 42 has the same fingerprint on both computers** (`e746f087…`).
+
 ## The design of 20:02 for a range per store, as tried before it was built
 
 `1.2 * sqrt(weekly requests)` times a factor drawn for the store, limited to 2 to 120 styles, with a traffic floor of 4 to 6 requests. We drew ranges by that rule for the 1,000 stores of all four seeds, 200 times each. **It is a preview and not a verdict:** the gate judges real runs.
@@ -132,6 +151,6 @@ A separate agent recomputed the numbers of seeds 42 and 7 with its own code, and
 - **Second reading:** five more ways a bad run could pass, the worst being a wrong `weekly_requests` that made rows 3 and 3b pass. They are closed, each with a test. The same reader tried those inputs again and they are closed, and recomputed the verdicts with the rules on for all four seeds.
 
 - **Third reading, after the gate was passed:** it still believed the manifest about styles, requests and limits, and did not notice an unknown option when limits were recorded. It now rebuilds them all. The verdict on the four runs is the same with the repaired gate, number for number.
-- **Fourth reading:** a manifest of another run with the same stores still passed, and so did rules exchanged between stores. Both are closed, each with a test, and the verdict is again the same. Nobody has read the gate after that.
+- **Fourth reading:** a manifest of another run with the same stores still passed, and so did rules exchanged between stores. Both are closed, each with a test, and the verdict is again the same. The same reader tried again: both are closed. One hole was left, a manifest that lists no tables, and it is closed too, with a test.
 
 **Three limits that remain.** The gate cannot see a manifest whose other options were changed by hand, such as the buying rule. A store that wanted to order on only a few evenings can count as short of money by bad luck (the fewest today is 101 evenings). And a rule that is either "none" or a number from a range would not count as a form in row 4. No rule is like that today.

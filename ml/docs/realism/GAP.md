@@ -6,6 +6,7 @@
 
 - **One large gap: a product in our stores sells far more often than in these 40.** In the shoe and clothing stores a product goes without a sale on 95% to 99% of days, and in ours on 35% to 95%, depending on what counts as a product. All 40 real stores are outside our range, whichever way it is counted.
 - **The likely reason is breadth.** Those stores spread their sales over many more products. A product there sold 1.8 to 3.3 units in 46 weeks, and a size here never fewer than 15.
+- **The newest settings do not change that.** With a range per store and the buying fixes more real stores fall inside our range, because its ends are wider. The gap in how often a product sells stays (second section below).
 - **Weekday and month patterns are nearly all inside our range** (38 of the 40 stores on one measure, all 40 on the other three). On three of the four, most of our stores are weaker than every real one.
 - **Saturday stands out less in ours.** It is the best day in all 40 real stores and in 31 of our 128. The generator expects as many visits on a Sunday as on a Saturday, and only about a third of its stores are busier at weekends (`business.py`).
 - **Walmart did not show the large gap.** All ten of its stores are inside our range there. Fewer days without a sale are to be expected from a store that sells about a million units.
@@ -46,6 +47,29 @@ The data is "Retail Transactions and Stocks Data" (Mendeley, DOI 10.17632/27x8mj
 - **One chain.** Their weeks move together (an average correlation of 0.61, by Shaurya's session), so 40 stores say much less than 40 separate businesses would. Jambo's stores are independents.
 - **The file may not hold everything.** Shaurya's session found no product that never sold, which a full catalog would show. With more products the gap would be wider still.
 - **Many days without a sale are days without stock.** Counting only days with stock, Shaurya's session still gets 96% to 98% by product. That figure was not checked twice.
+
+## The same 40 stores beside stores made with every new setting
+
+Shaurya's session made four new 480-day runs (code `e587f14`, 32 stores each) with the range per store, the low traffic floor, the cash for the range, the per-store rules and the three buying fixes (handoff of 22:18). We made the same runs here, with the same four fingerprints, and every count in its tables is the same.
+
+**All 40 real stores are now inside our range on more measures, but the middle of our stores moved little on most measures.** The second half of this table turns the question round: how many of our 128 stores are inside the range of the real ones. One size of ours beside one real product:
+
+| Measure | Real stores inside our range, before | Now | Our stores inside the real range, before | Now |
+|---|---:|---:|---:|---:|
+| Days without a sale | 0 of 40 | 0 | 0 of 128 | 0 |
+| The same, up to the last sale | 0 | 38 | 0 | 6 |
+| Weeks without a sale | 0 | 0 | 0 | 0 |
+| Unevenness of the weeks | 14 | 40 | 10 | 25 |
+| Share of the best fifth of products | 39 | 40 | 11 | 4 |
+| Weekday swing | 38 | 40 | 24 | 17 |
+| Weekday strength | 40 | 40 | 35 | 17 |
+| Month swing | 40 | 40 | 44 | 64 |
+| Month strength | 40 | 40 | 41 | 48 |
+
+- **Our range got wider at its ends.** That takes in more real stores, as Shaurya's session warned. It is what a range per store is for, and it says little about the middle. Part of it comes from very small stores: 18 of our 128 now sell fewer units than the smallest one before.
+- **The large gap is still there.** No store of ours has as many days or weeks without a sale as any real one, by size or by style and colour. Only when days are counted up to a product's last sale do 6 of our 128 stores reach the real range, by size, and none by style and colour.
+- **Closer:** the unevenness of the weeks and the month swing. Month strength is mixed. **Further away:** both weekday patterns. The share of the best fifth is about the same: fewer of our stores are inside by size, and a few more by style and colour (45 to 48). The weekday patterns went the same way when the traffic rules alone were tried, further down.
+- **Many settings changed at once,** so this does not say which one did what. It is one chain, and no range may be chosen from it.
 
 ## Can a classifier tell our products from theirs
 
