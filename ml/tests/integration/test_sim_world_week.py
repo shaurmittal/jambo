@@ -33,6 +33,7 @@ from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.catalog import catalog
 from jambo_ml.simulate.world.choice import prepare
 from jambo_ml.simulate.world.environment import environment
+from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.shopper import Intent, preferences
 from jambo_ml.simulate.world.traffic import TrafficRules
@@ -111,6 +112,7 @@ def test_the_manifest_says_how_the_store_was_generated() -> None:
             "hourly": True,
             "trends": True,
             "price_replay": False,
+            "store_product_rules": False,
             "traffic_floor": True,
             "store_traffic_rules": False,
             "traffic_yearly": True,
@@ -455,7 +457,8 @@ def test_nothing_hidden_has_a_name_in_the_observed_layer_or_the_features() -> No
     observed = names(ObservedSale, StockSnapshot, ObservedAdjustment)
     # What every row has, whichever layer it is in: which row it is and when it happened.
     shared = {"run_id", "store_id", "event_id", "sequence", "at", "day", "variant_id"}
-    kinds = (RequestOutcome, PhysicalBalance, TrafficDay, Store, WorldOptions, TrafficRules)
+    settings = (Store, WorldOptions, TrafficRules, ProductRules)
+    kinds = (RequestOutcome, PhysicalBalance, TrafficDay, *settings)
     hidden = names(*kinds) - shared
     # The currency is on the store's profile and on every receipt. It is no secret.
     hidden -= {"currency"}
@@ -474,6 +477,7 @@ def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
         "hourly": True,
         "trends": True,
         "price_replay": False,
+        "store_product_rules": False,
         "traffic_floor": True,
         "store_traffic_rules": False,
         "traffic_yearly": True,
