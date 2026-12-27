@@ -2,7 +2,7 @@
 
 This card is for someone deciding whether to trust a model trained on this data. It says what the data is, how it is made, what every column means, where every number comes from, and what the data cannot show.
 
-**Not fit for training yet.** Shelves are still empty often, and the best sellers are the most likely to be sold out when someone asks: over a year between 14% and 21% of shoppers do not get their first choice, depending on the seed, and in the first two months between 28% and 47% (see [The newest runs in numbers](#the-newest-runs-in-numbers)). The founders have not yet agreed on what a believable shop looks like. Use the data to build and check the tools until they have.
+**Not frozen yet, and no model has been trained on it.** The settings proposed for training data are the thirteen under [The settings proposed for training data](#the-settings-proposed-for-training-data). With them, over a year between 11.5% and 16.9% of shoppers do not get their first choice, depending on the seed, and in a run's first 90 days between 19.5% and 32.7% (see [The newest runs in numbers](#the-newest-runs-in-numbers)). The variety gate (`ml/docs/realism/GATE.md`) passed on four seeds of 1,000 stores with twelve of the thirteen. Its verdict with the thirteenth, `flat_weekends_27`, was still awaited on Dec 28, 2026 at 01:38. The founders have not both confirmed the settings. Use the data to build and check the tools until they have.
 
 ## What this data is, and what it is not
 
@@ -25,6 +25,21 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 - The same settings and the same code give the same rows. `--check-repeat` makes everything twice and compares the two fingerprints (a fingerprint is a short code worked out from every value in the run).
 - `manifest.json` in the run's folder holds the settings, the seed and the code version. For each store the manifest also says what it really got, under `resolved`: its number of styles, whether its opening stock was informed, whether `trends` and `price_replay` were on, its opening cash, what each supplier agreed to and, with `store_traffic_rules`, `store_product_rules` or `store_operation_rules`, its own rules for traffic, for products or for what goes wrong. With `store_range` or `low_traffic_floor` it has whether a limit moved the store's range or its traffic (`limits`) and the requests a week that the range was set from (`weekly_requests`), and with `store_range` also how the range was drawn (`range`: the store's own factor, and the number of styles before the limits). With `cartons` it has each supplier's carton terms (`carton_terms`): the least number of cartons, the price breaks and the days to pay. With `supplier_bills` it has how each supplier makes out its bills (`billing_rules`). A store whose own rule has no trends says that `trends` are off. `run_report.md` says what the run cost and what is in it. From the hidden layer it also shows first choices not met for each calendar month (a month the run only partly covers is marked), why they were not met (shelf and record both empty, stock the record had and the shelf did not, ran out during the day, or no evening before to look at), how many weeks of demand each store's opening stock holds, and how many order lines each store put off for lack of money and on how many evenings. Both hold things a model must never read.
 - Start on a Monday if you want whole weeks.
+
+### The settings proposed for training data
+
+```bash
+uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --first-day 2026-01-05 \
+  --price-replay --store-product-rules --store-operation-rules --store-traffic-rules \
+  --cartons --supplier-bills --store-range --low-traffic-floor --cash-for-range \
+  --flexible-launch --partial-refills --sold-is-established --flat-weekends-27 --jobs 6
+```
+
+- **A proposal, recorded in `docs/DECISIONS.md` on Dec 28, 2026.** Ishnoor decided the last one, the share of stores with weekends like weekdays. The founders have not both confirmed the list, and nothing is trained until Shaurya says so.
+- **Every setting not named is as it is by default,** and the buying rule is the owner.
+- **The name of such a run is shortened.** With this many settings changed, the folder is called `synthetic-v1-seed42-32stores-365days-20260105-13-settings-` and a short code. `manifest.json` and `run_report.md` list every setting.
+- **Make many seeds of fewer stores, not few seeds of many.** The same four suppliers serve every store of a run, so four seeds hold 16 suppliers however many stores there are (`ml/docs/realism/FORMS.md`).
+- **Leave a run's first 90 days out of training and testing.** They are a store finding its feet.
 
 ### Settings you can change
 
@@ -565,10 +580,71 @@ Everything random starts from the seed. Each use of chance has its own stream of
 - **No product is ever retired, and none launches after day 60.** In a run of a year the range gets old.
 - **Costs and list prices never change**, and there is no tax, rent or wage. Only bills for stock and refunds to shoppers ever leave the bank account.
 - **The weather, holidays and shocks are not in the observed layer.** A real store could look those up.
+- **Buying in cartons is hardly in the data.** With `cartons` an owner took a carton 15 times in a year over the 32 stores of seed 42, and no table says which orders came in one. A model cannot learn carton buying from this.
+- **A bill past due does not mean a store short of money.** With `supplier_bills` an owner does not pay the wrong part of a bill, and some suppliers never give a credit. On the last day of a run of 1,000 stores, 866 to 992 stores had such a bill past due (checks lane, `ml/docs/realism/GATE.md`).
+- **In about six stores in ten a markdown sells nothing more.** With `store_product_rules`, shoppers never react to a discount in about half of the stores, and the store's own rule says no reaction in more: 596 to 663 of 1,000 stores together (`ml/docs/realism/FORMS.md`). A model trained on this may learn that markdowns do not work. Whether that share is right is the founders' to say.
+- **A run has four suppliers, whatever its number of stores.** Each has one lead time, one billing habit and one risk of bad spells.
 
 ## The newest runs in numbers
 
-These are four runs of 32 stores and 365 days from 2026-01-05, with every effect on, made with the code at commit `f6dfe68` (round 14). Only the seed differs. A small run of the same code (seed 42, 2 stores, 90 days) was made twice and came out identical. The large run of seed 42 was made a second time in a separate process, into a scratch folder, and has the same fingerprint (`b433ec15`). The other three large runs were made once. All four were then made again from `d80c650`, which adds the hidden table `deferred_orders`: on each seed the 23 older tables are equal row for row, and only the fingerprints differ, because a fingerprint covers every table (seed 42 `55fb2c1d`, seed 7 `73937c6b`, seed 11 `c74aeec5`, seed 23 `99f091dd`).
+### With the settings proposed for training data (code `4a1cfc9`)
+
+Four runs of 32 stores and 365 days from 2026-01-05, made on Dec 28, 2026 with the thirteen settings above. Only the seed differs. Seeds 42, 7, 11 and 23 are development seeds, so none of them may ever be a test seed. Every row of both tables was worked out twice from the Parquet files, here and by a separate agent with its own code. The fingerprints and the last four rows of the first table are read from each run's own report.
+
+| Number | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Visits | 1,242,939 | 1,295,247 | 712,808 | 986,874 |
+| Requests (shoppers who asked for something) | 444,952 | 598,297 | 262,184 | 352,652 |
+| Units sold | 394,880 | 530,967 | 240,950 | 326,105 |
+| **First choice not met**, share of requests | **16.9%** | **16.9%** | **11.5%** | **11.8%** |
+| Took something else, share of requests | 5.6% | 5.7% | 3.4% | 4.3% |
+| Left with nothing, share of requests | 11.3% | 11.3% | 8.1% | 7.5% |
+| First choice not met in a run's first 90 days | 32.7% | 27.8% | 22.9% | 19.5% |
+| First choice not met after them | 11.6% | 13.2% | 8.1% | 9.4% |
+| First choice not met, July to December 2026 | 10.2% | 12.1% | 7.2% | 10.3% |
+| Empty shelf at closing, share of variant-days | 7.8% | 8.0% | 6.3% | 4.5% |
+| Days without a sale, share of variant-days | 88.3% | 86.0% | 90.8% | 89.2% |
+| Weeks without a sale, per style and colour | 26.1% | 25.7% | 33.0% | 28.4% |
+| Sold at a discount, share of units | 12.0% | 9.6% | 16.7% | 12.5% |
+| Sales that came back | 12.8% | 15.4% | 10.5% | 16.1% |
+| Stores where over 30% of first choices are not met | 0 | 0 | 0 | 0 |
+| The worst store | 26.9% | 26.8% | 19.1% | 22.1% |
+| Requests in the year, quietest store | 295 | 773 | 262 | 517 |
+| Requests in the year, busiest store | 46,371 | 79,958 | 39,393 | 44,507 |
+| Fingerprint, first eight characters | `5ac9bc26` | `77a48891` | `20bf091d` | `8c66efe7` |
+| Rows, in millions | 5.9 | 6.5 | 4.6 | 5.0 |
+| Time to make, in seconds, six stores at a time | 21 | 29 | 16 | 24 |
+| Most memory used, in MB | 1,175 | 1,279 | 1,238 | 1,157 |
+| Space on disk, in MB | 82 | 99 | 60 | 71 |
+
+First choices not met, month by month, as a share of that month's requests:
+
+| Month | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| 2026-01 (27 of 31 days) | 37.3% | 31.9% | 35.1% | 29.9% |
+| 2026-02 | 38.9% | 30.6% | 25.9% | 19.4% |
+| 2026-03 | 24.9% | 22.4% | 12.2% | 11.0% |
+| 2026-04 | 13.3% | 23.4% | 9.6% | 7.8% |
+| 2026-05 | 18.0% | 12.2% | 11.7% | 7.2% |
+| 2026-06 | 12.0% | 12.5% | 8.1% | 5.4% |
+| 2026-07 | 9.7% | 14.8% | 7.6% | 10.2% |
+| 2026-08 | 15.4% | 9.3% | 8.3% | 8.8% |
+| 2026-09 | 9.2% | 7.5% | 5.6% | 5.6% |
+| 2026-10 | 7.6% | 8.8% | 6.1% | 13.7% |
+| 2026-11 | 12.0% | 17.3% | 6.3% | 13.2% |
+| 2026-12 | 7.2% | 13.8% | 8.9% | 9.8% |
+| 2027-01 (4 of 31 days) | 10.5% | 9.5% | 9.7% | 13.9% |
+
+- **Against round 14 below:** over the year 16.9%, 16.9%, 11.5% and 11.8% of first choices are not met, where it was 21.0%, 21.5%, 18.4% and 14.3%. No store of the 128 misses over 30%, where six missed over half. The quietest store of a run has 262 to 773 requests in the year, where it had 1,589 to 1,909, because the floor under a store's traffic is lower.
+- **Best sellers still run out more than slow items.** Items asked for 40 times or more in 28 days miss 22.0%, 20.5%, 16.0% and 16.9% of first choices. Items asked for less than once miss 9.3%, 8.6%, 8.4% and 5.6%.
+- **The first two months are still much worse than the rest:** 38.2%, 31.2%, 30.1% and 24.8% in January and February 2026 together, and 13.0%, 14.4%, 8.5% and 9.5% from March to December.
+- **Weekends like weekdays:** 13, 9, 12 and 13 of the 32 stores, so 47 of 128. That is more than 27%, because in these 128 stores the traffic rules happen to switch the weekly pattern off in 37 where 26 would be expected. In the first 1,000 stores of each seed it is 280, 290, 266 and 285.
+- **Three buying rules in the same worlds, in dollars,** and the proof that a replay is exact, are in `ml/docs/handoff-for-ishnoor.md` (Dec 28, 2026).
+- **Everything from here to the end of the card describes round 14,** an older code, unless it says otherwise.
+
+### Round 14, an older code (`f6dfe68`)
+
+These are four runs of 32 stores and 365 days from 2026-01-05, with every effect that existed then on, made with the code at commit `f6dfe68` (round 14). Only the seed differs. A small run of the same code (seed 42, 2 stores, 90 days) was made twice and came out identical. The large run of seed 42 was made a second time in a separate process, into a scratch folder, and has the same fingerprint (`b433ec15`). The other three large runs were made once. All four were then made again from `d80c650`, which adds the hidden table `deferred_orders`: on each seed the 23 older tables are equal row for row, and only the fingerprints differ, because a fingerprint covers every table (seed 42 `55fb2c1d`, seed 7 `73937c6b`, seed 11 `c74aeec5`, seed 23 `99f091dd`).
 
 **These numbers are older than five of today's defaults.** Every run in this section and the next was made before `informed_opening`, `wait_floor`, `split_packs` and a number of styles that follows the traffic existed, and when a trend could be 12 times. Nothing here has been measured again with them. `--styles 24 --no-wait-floor --no-split-packs` sets them back to what they were, apart from the trends of 12 times.
 
@@ -624,7 +700,7 @@ First choices not met, month by month, as a share of that month's requests:
 
 ## Oddities worth knowing
 
-Where nothing else is said, the counts here come from the four runs above (round 14), in the order seed 42, 7, 11 and 23. Other runs differ. `run_report.md` has most of these numbers for the run you are looking at.
+Where nothing else is said, the counts here come from the four runs of round 14, in the order seed 42, 7, 11 and 23. Other runs differ. `run_report.md` has most of these numbers for the run you are looking at.
 
 - **The largest known problem: best sellers still run out more than slow items do.** Items asked for 40 times or more in 28 days miss 26%, 28%, 29% and 18% of first choices, and their shelf is empty on 12% to 18% of days. Items asked for 1 to 4 times miss 12% to 16% and are empty on 10% to 13% of days. We would expect a careful owner to do the opposite. It is not only that busy stores differ from quiet ones: in all 38 stores that have both kinds, the best sellers miss more. These few items (129, 259, 44 and 98 of them) are 19% to 50% of all first choices not met. More than nine in ten of them are in the eight busiest stores of their run. The reorder rule now plans for the wait the owner has seen and keeps safety units for anything with 3 sales or more in 28 days. Nearly every best seller misses less than in round 10, by 12 to 20 points on average. It is not enough. Of the first choices these items missed, 39% to 44% came while a delivery was late. Another 27% to 46% came while one was on its way and not late, and only 0% to 7% with nothing on its way. For nearly all the rest the record still showed stock the evening before.
 - **An owner who corrects for empty shelves is not enough.** The buying rule orders at the pace of recent sales, and an empty shelf has no sales. Since commit `9864826` the owner divides those sales by the days the item was in stock (`stock_aware_buying`). That helped a lot. It was last measured on an older round (code `761deb5`, seed 42), before the owner kept more of what sells. There the best sellers missed 48% of first choices with the switch on and 74% with it off, and all items together 36% and 52%. What it is worth with the present rule is not measured.

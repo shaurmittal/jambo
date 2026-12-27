@@ -2,6 +2,53 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 28 Dec 2026, 01:38 IST: the freeze checks on the thirteen settings, all but the thousand stores
+
+Code `4a1cfc9`, the twelve settings of the third verdict and `--flat-weekends-27`. Seeds 42, 7, 11 and 23, 32 stores, 365 days from 2026-01-05, once under each buying rule, with offers and without: 24 runs in `rev-4a1cfc9-final/` on this Mac. A separate agent recomputed every number here from the Parquet files with its own code. One cell of 168 differed by one dollar, from rounding a half.
+
+**1. Replay under three buying rules is exact.** With markdowns and campaigns off, visits and requests are the same on all 11,680 store-days of every seed, and the request rows are the same (store, time, first choice and alternatives). With offers on and `price_replay`, visits stay identical and the requests differ on 1,095, 993, 858 and 840 store-days, because different stock leads to different markdowns.
+
+**2. The dollars table, offers off, four seeds added up.** Holding cost is 20% a year of the stock at cost, an assumption.
+
+| Canadian stores (72), CAD | `owner` | `last_month` | `weeks_of_stock` |
+| --- | ---: | ---: | ---: |
+| First choices missed | 13.3% | 32.9% | 11.6% |
+| Sales lost to empty shelves, at list price | 9,575,840 | 24,258,352 | 8,158,963 |
+| Gross margin | 53,299,013 | 46,560,123 | 54,162,294 |
+| Cash tied up in stock, on average | 7,973,868 | 13,164,512 | 8,535,110 |
+| Holding cost | 1,594,774 | 2,632,902 | 1,707,022 |
+| Gross margin after holding cost | 51,704,239 | 43,927,220 | 52,455,272 |
+| Cost of the stock delivered | 39,636,890 | 48,106,061 | 41,152,831 |
+| Dead stock at the end | 1,336,169 | 2,352,057 | 1,291,401 |
+| Stock left at the end | 8,054,180 | 21,282,233 | 9,005,800 |
+
+| US stores (56), USD | `owner` | `last_month` | `weeks_of_stock` |
+| --- | ---: | ---: | ---: |
+| First choices missed | 16.3% | 36.4% | 16.3% |
+| Sales lost to empty shelves, at list price | 11,392,434 | 27,103,693 | 10,373,547 |
+| Gross margin | 48,134,765 | 40,666,878 | 49,280,897 |
+| Cash tied up in stock, on average | 8,497,978 | 12,929,350 | 8,067,260 |
+| Holding cost | 1,699,596 | 2,585,870 | 1,613,452 |
+| Gross margin after holding cost | 46,435,169 | 38,081,008 | 47,667,445 |
+| Cost of the stock delivered | 36,009,189 | 44,050,548 | 36,817,118 |
+| Dead stock at the end | 1,064,483 | 1,823,731 | 925,379 |
+| Stock left at the end | 7,652,924 | 20,800,043 | 7,413,900 |
+
+- **`last_month` is far behind:** the owner earns more in 120 of 128 stores, and about 18% and 22% more in total.
+- **`weeks_of_stock` is ahead of the owner in both currencies,** by 1.5% and 2.7% after holding cost, and in 88 of 128 stores. It looks at every item every evening, which the owner does not, so this mixes the formula with how often somebody looks.
+- **With offers on it is the same picture:** the owner earns more than `last_month` in 120 of 128 stores, and `weeks_of_stock` more than the owner in 81.
+- **The weekend setting changed almost nothing here:** every number is within 1.6% of the rehearsal's (entry of 01:22), and most within 0.2%.
+- **In a run's first 90 days and after them** (offers off, four seeds together) the three rules miss 26.5%, 42.0% and 25.3% of first choices, then 11.0%, 32.2% and 10.3%.
+- **Nothing here describes a real store,** and gross margin is not profit.
+
+**3. The four owner runs with offers on** are in the data card now (`ml/docs/data-card-synthetic-v1.md`, "With the settings proposed for training data"): over the year 16.9%, 16.9%, 11.5% and 11.8% of first choices are not met, after the first 90 days 11.6%, 13.2%, 8.1% and 9.4%, and no store of 128 misses over 30%. Of these 128 stores 47 have weekends like weekdays, which is more than 27%: the traffic rules happen to switch the weekly pattern off in 37 of them where 26 would be expected. In the first 1,000 stores of each seed it is 280, 290, 266 and 285.
+
+**4. Seed 42 with 1,000 stores, twice:** running since 01:34.
+
+**The data card** has the thirteen settings as one command, the numbers above, and four new warnings for a model's builder: cartons are hardly in the data, a bill past due is not a store short of money, a markdown sells nothing more in about six stores in ten, and a run has four suppliers.
+
+**Still to do before the freeze:** the checks lane's fourth verdict, the thousand above, and a leak audit on an export made with these settings.
+
 ## 28 Dec 2026, 01:22 IST: Codex is back and has the world again, flat weekends in 27% of stores are wired, and a rehearsal of the freeze checks
 
 **Codex: the world's folders are yours again** from your comment of 00:39 on issue #1. This session stopped editing `simulate/world/`, `tests/world/` and `docs/world/` at that moment. Everything it changed there while you were out is in `406f9d5`, which you already have, each piece behind a setting that is off by default.
