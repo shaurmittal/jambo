@@ -24,6 +24,8 @@ from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.catalog import Variant, catalog
 from jambo_ml.simulate.world.choice import prepare
 from jambo_ml.simulate.world.environment import Conditions, environment
+from jambo_ml.simulate.world.operations import OperationRules, operation_rules
+from jambo_ml.simulate.world.product import ProductRules, product_rules
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.shopper import Preferences, preferences
 from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
@@ -46,6 +48,14 @@ class WorldOptions:
     hourly: bool = True  # busier and quieter hours of the day
     # For a fortnight a group of styles is wanted up to 5 times as much, or a fifth as much.
     trends: bool = True
+    # Every visitor has a fixed taste for each item, so an offer only wins visitors for what is on
+    # offer (ml/docs/world/PRICE.md). Off, a discount on one item can move a visitor from one
+    # full-price item to another. Use it on both sides of a comparison of prices.
+    price_replay: bool = False
+    # Each store gets rules of its own for its products (ml/docs/world/MECHANISMS.md): whether it
+    # has trends at all, which kind of style it has most of, and how its shoppers react to a
+    # discount. Off, all stores share one way of working these out.
+    store_product_rules: bool = False
     # No store gets fewer shoppers than a small real shop would (the world's floor of 30 to 40
     # requests a week). Off, a store keeps its first draw, which can be five requests a week.
     traffic_floor: bool = True
@@ -94,6 +104,9 @@ class WorldOptions:
     shrinkage: bool = True  # units vanish from the shelf without a record: theft and damage
     receipt_errors: bool = True  # now and then a delivery is typed into the stock system wrong
     late_entries: bool = True  # now and then the last sales of a day are keyed in the next one
+    # Each store gets a rule of its own for each of the four (ml/docs/world/MECHANISMS.md), so
+    # that not every store has all of them. One that is off above stays off in every store.
+    store_operation_rules: bool = False
 
     def __post_init__(self) -> None:
         if not math.isfinite(self.stock_multiplier) or self.stock_multiplier < 0:
@@ -165,6 +178,7 @@ class WorldDemand:
     policy: Preferences
     options: WorldOptions
     rules: TrafficRules | None = None  # None: traffic is worked out as for every other store
+    products: ProductRules | None = None  # None: so are styles, trends and the pull of a discount
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         seed, store, options = self.seed, self.store, self.options
@@ -189,6 +203,8 @@ class WorldDemand:
             self.policy,
             discounts=discount_bps or None,
             trends=options.trends,
+            price_replay=options.price_replay,
+            products=self.products,
         )
         requests = []
         for number, at in enumerate(arrivals, start=1):
@@ -223,24 +239,34 @@ def world_store(
     store = business(seed, index, traffic_floor=options.traffic_floor)
     informed_opening = options.informed_opening and options.styles is None
     rows = catalog(seed, store, first_day, options.styles, informed_opening=informed_opening)
-    troubles = DrawnTroubles(
-        seed=seed,
-        store_id=store.store_id,
+    # What may go wrong in this store: what the run allows, less what its own rules take away.
+    operations = OperationRules(
         returns=options.returns,
         shrinkage=options.shrinkage,
         receipt_errors=options.receipt_errors,
         late_entries=options.late_entries,
     )
+    if options.store_operation_rules:
+        operations = operation_rules(seed, store.store_id).allowed_by(operations)
+    troubles = DrawnTroubles(seed=seed, store_id=store.store_id, **asdict(operations))
     interim = troubles.settings()
     # What the store really got, where the options alone do not say it.
     resolved: dict[str, object] = {
         "styles": len({row.style_id for row in rows}),
         "informed_opening": informed_opening,
         "trends": options.trends,
+        "price_replay": options.price_replay,
     }
     rules = _traffic_rules(seed, store, options)
     if rules is not None:
         resolved["traffic_rules"] = asdict(rules)
+    products = product_rules(seed, store.store_id) if options.store_product_rules else None
+    if products is not None:
+        resolved["product_rules"] = asdict(products) | {"mix": list(products.mix)}
+        # Either of the two can take trends away, and this says what the store really got.
+        resolved["trends"] = options.trends and products.trends
+    if options.store_operation_rules:
+        resolved["operation_rules"] = asdict(operations)
     back_office = None
     if options.buying:
         interim |= interim_settings(seed, store.store_id)
@@ -286,7 +312,7 @@ def world_store(
         },
         price_cents={row.variant_id: row.price_cents for row in rows},
         launch_day={row.variant_id: row.launch for row in rows},
-        demand=WorldDemand(seed, store, rows, preferences(seed, store), options, rules),
+        demand=WorldDemand(seed, store, rows, preferences(seed, store), options, rules, products),
         source=source,
         variants=tuple(
             VariantInfo(

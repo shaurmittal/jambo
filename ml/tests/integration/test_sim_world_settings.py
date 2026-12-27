@@ -200,6 +200,7 @@ def test_the_manifest_has_the_settings_a_store_really_got() -> None:
         "styles",
         "informed_opening",
         "trends",
+        "price_replay",
         "wait_floor",
         "opening_cash_cents",
         "opening_pack_limit",
@@ -221,7 +222,7 @@ def test_the_manifest_says_which_of_them_is_off(name: str) -> None:
 
 def test_a_store_without_an_owner_has_no_owners_settings_in_the_manifest() -> None:
     settings = resolved(store(0, WorldOptions(buying=False)))
-    assert set(settings) == {"styles", "informed_opening", "trends"}
+    assert set(settings) == {"styles", "informed_opening", "trends", "price_replay"}
 
 
 def test_none_of_these_settings_is_a_column_of_an_observed_table_or_of_an_export() -> None:

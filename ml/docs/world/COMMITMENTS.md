@@ -102,3 +102,52 @@ Two processes with different hash seeds agreed on all 2,346 quotes and
 13,495 invoices. There were 373 discrepancies. Credits resolved 276
 and 97 remained on hold. These counts include multiple mutually exclusive
 quotes for the same store. They do not estimate real invoice error rates.
+
+## A recount signal from visible records only
+
+The financial match above uses an actual delivery in the simulator.
+The separate `world.receiving.review_receipts` check can operate on
+what the store has recorded. Pass observed purchase orders, receipts
+and postings, with a timezone-aware `as_of` cutoff. For each delivery,
+compare its typed quantity times agreed unit cost to the matching gross
+invoice. Match within the same run and store using the order ID and
+the supplier's receipt reference. Recheck separately for each partial
+delivery. A payment or credit does not rewrite the original bill.
+
+Only return a flag after **all three** records are available. A flag
+means check the receiving slip, the shelf and the supplier bill. It
+cannot establish who made a mistake. Do not change inventory or release
+a payment automatically. Missing invoices and unlinked orders cannot
+be evaluated yet. Duplicate records fail explicitly. This assumes the
+synthetic reference format and excludes freight, taxes and price changes
+outside the agreed order price.
+
+### Why it matters
+
+The 32-store Linux reference report's longest recorded stockout lasts
+312 days. In store 27 the black size 6 of style 3 launched on 27 February
+2026. The order for one unit cost 10,485 cents. The 31 March receipt
+recorded zero units and zero cancellations. That evening an invoice for
+10,485 cents became available. A review could start then, before the
+30 April payment. Hidden records confirm a unit was present on 280 of
+the 312 evenings. Only 32 were actually empty. The sole first-choice
+request was on 18 March, before receipt. This case shows a stale stock
+record, not evidence of 280 days of lost sales.
+
+### Development evidence
+
+From ml/ run `PYTHONPATH=src python tests/world/receipt_audit.py RUN_FOLDER`
+on the seed-42, 32-store reference dataset with ordinary billing. The
+script computes both flag sets before opening the hidden error table.
+The extra bill amounts are applied in memory only.
+
+| Check | Findings |
+| --- | --- |
+| Original records | 35,968 order lines, 39,499 delivery records, 37,185 invoices. All 1,117 entry errors flagged, including 123 typed as zero. No extra flags. |
+| Artificial supplier overcharges | Independently add one unit at cost to about 10% of invoice amounts. 3,716 bills change, of which 113 also have a receipt error. |
+| Combined errors | 4,693 flags. Of those, 3,603 have a billing error only. On 27 other deliveries the two errors offset and no disagreement is visible. |
+
+Exact matching in the first row follows from a simulator that generates
+exact invoices independently of entry mistakes. The second trial shows
+why a mismatch is useful for review but insufficient for correcting a
+count. Neither trial establishes accuracy on real stores.
