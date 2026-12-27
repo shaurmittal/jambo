@@ -56,6 +56,11 @@ class Snapshot:
         ):
             raise ValueError("invalid visible snapshot")
 
+    @property
+    def exposure_days(self) -> int:
+        """Bound the sales pace uplift at 4x, including on sell-out days."""
+        return 28 if self.in_stock_days_28d is None else max(7, self.in_stock_days_28d)
+
 
 @dataclass(frozen=True)
 class Decision:
@@ -90,7 +95,7 @@ def decide(
     if s.recorded > 0 and s.days_since_sale >= 60:
         markdown = Random(key + "/markdown").choice((0, 1500, 2500, 4000))
     # Closing records can miss sell-through during the day. Bound the uplift at 4x.
-    exposure = 28 if s.in_stock_days_28d is None else max(7, s.in_stock_days_28d)
+    exposure = s.exposure_days
     target = (s.sold_28d * (terms.lead_days + review_days) + exposure - 1) // exposure
     # Zero recorded sales may reflect an empty shelf throughout the window.
     if keep_stocked:

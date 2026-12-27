@@ -87,3 +87,27 @@ def test_adjusted_pace_still_respects_incoming_packs_and_shared_budget() -> None
     # 28 units of cover less 9 in position rounds up to 4 packs of 6.
     assert run(line).deferred == ("s/a",)
     assert run(line, cash=4000).orders[0].units == 24
+
+
+def test_launch_buffer_prioritizes_reachable_dates_without_changing_terms() -> None:
+    early = replace(B, announced_launch=D + timedelta(days=21))
+    late = replace(A, announced_launch=D + timedelta(days=6))
+    future = replace(A, announced_launch=D + timedelta(days=22))
+    policy = replace(P, launch_buffer_days=14)
+    result = plan(42, "s", D, [late, early], policy, cash_cents=1500, due_cents=0, reserved_cents=0)
+    (order,) = result.orders
+    assert order.variant_id == "s/b" and order.promised == D + timedelta(days=7)
+    assert result.deferred == ("s/a",)
+    assert not plan(
+        42, "s", D, [future], policy, cash_cents=1500, due_cents=0, reserved_cents=0
+    ).orders
+    with pytest.raises(ValueError):
+        replace(P, launch_buffer_days=-1)
+
+
+def test_corrected_sales_pace_ranks_competing_refills() -> None:
+    steady = Line(replace(S, sold_28d=14, in_stock_days_28d=28), A.terms)
+    fast = Line(replace(B.visible, sold_28d=7, in_stock_days_28d=7), B.terms)
+    assert run(steady, fast).orders[0].variant_id == "s/b"
+    control = replace(fast, visible=replace(fast.visible, in_stock_days_28d=None))
+    assert run(control, steady).orders[0].variant_id == "s/a"

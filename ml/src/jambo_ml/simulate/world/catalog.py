@@ -40,6 +40,20 @@ def _buying_weights(seed: int, store: Store) -> tuple[float, ...]:
     )
 
 
+def _opening_depth(seed: int, store: Store) -> float:
+    """Expected units per style-colour for the default 24-style range."""
+    # Import here because shopper uses Variant in its public signature.
+    from .shopper import preferences
+
+    weeks = Random(f"opening-cover-v2/{seed}/{store.store_id}").uniform(6, 10)
+    weekly = store.weekly_visits * preferences(seed, store).conversion
+    # Style zero always launches, the other 23 launch by opening with probability 2/3.
+    # Two colours on average. Approximate the anchor's protection using mean size share.
+    colors = 2 * (1 + 23 * 2 / 3)
+    ranged = 1 - (0.15 + 0.4) / 3 * (1 - 1 / len(store.size_weights))
+    return weekly * weeks / (colors * ranged * 0.88)
+
+
 def catalog(seed: int, store: Store, start: date, styles: int = 24) -> tuple[Variant, ...]:
     """Emit only ranged variants. Launch is first eligible sale date, not a receipt."""
     if styles < 1:
@@ -52,6 +66,7 @@ def catalog(seed: int, store: Store, start: date, styles: int = 24) -> tuple[Var
     if len(labels) != len(store.size_weights):
         raise ValueError("size count mismatch")
     mix = _buying_weights(seed, store)
+    typical = _opening_depth(seed, store)
     result = []
     for i in range(styles):
         key = f"catalog-v1/{seed}/{store.store_id}/{i}"
@@ -63,13 +78,15 @@ def catalog(seed: int, store: Store, start: date, styles: int = 24) -> tuple[Var
             draw = Random(f"{key}/{color}")
             offset = 0 if i == 0 else draw.choice((0, draw.randint(-180, -1), draw.randint(1, 60)))
             launch = start + timedelta(days=offset)
-            depth = draw.choice((2, 8, 20, 60))
+            depth = typical * draw.choice((0.4, 0.8, 1.2, 1.6))
             omit = draw.choice((0.0, 0.15, 0.4))
             anchor = draw.randrange(len(labels))
+            # Independent rounding avoids wiping out tiny stores or shifting assortment draws.
+            rounding = Random(f"opening-round-v2/{key}/{color}")
             for j, label in enumerate(labels):
                 if j != anchor and draw.random() < omit:
                     continue
-                units = round(depth * mix[j] * draw.uniform(0.3, 1.7))
+                units = int(depth * mix[j] * draw.uniform(0.3, 1.7) + rounding.random())
                 if launch > start or draw.random() < 0.12:
                     units = 0
                 result.append(
