@@ -69,6 +69,21 @@ class Decision:
     recount: bool
 
 
+def _needs_count(s: Snapshot) -> bool:
+    """Look for unexpected silence using only what the owner can see."""
+    if s.recorded <= 0:
+        return s.recorded < 0
+    if s.days_since_sale >= 28:
+        return True
+    # Two missed average unit intervals, allowing at least three quiet days.
+    # Units are a proxy because the snapshot does not count distinct sale days.
+    return (
+        s.sold_28d >= 3
+        and s.days_since_sale >= 3
+        and s.days_since_sale * s.sold_28d >= 2 * s.exposure_days
+    )
+
+
 def decide(
     seed: int,
     s: Snapshot,
@@ -88,7 +103,7 @@ def decide(
         raise ValueError("invalid policy")
     key = f"merchant-v1/{seed}/{s.variant_id}"
     review = (s.as_of.toordinal() + Random(key).randrange(review_days)) % review_days == 0
-    recount = s.recorded < 0 or (s.recorded > 0 and s.days_since_sale >= 28)
+    recount = _needs_count(s)
     if not review or Random(f"{key}/{s.as_of}").random() < skip_probability:
         return Decision(0, 0, recount)
     markdown = 0

@@ -62,3 +62,29 @@ def test_recorded_availability_adjusts_pace_with_a_cap(days: int | None, units: 
 def test_invalid_recorded_availability(days: int | float) -> None:
     with pytest.raises(ValueError):
         replace(S, in_stock_days_28d=days)
+
+
+@pytest.mark.parametrize(
+    ("sold", "exposure", "quiet", "expected"),
+    [
+        (28, None, 2, False),
+        (28, None, 3, True),
+        (7, 28, 7, False),
+        (7, 28, 8, True),
+        (7, 14, 4, True),
+        (3, 0, 4, False),
+        (3, 0, 5, True),
+        (2, 7, 10, False),
+        (0, 28, 27, False),
+        (0, 28, 28, True),
+    ],
+)
+def test_recount_uses_visible_pace_even_when_buying_is_skipped(
+    sold: int, exposure: int | None, quiet: int, expected: bool
+) -> None:
+    snapshot = replace(S, sold_28d=sold, in_stock_days_28d=exposure, days_since_sale=quiet)
+    action = decide(42, snapshot, T, review_days=1, skip_probability=1)
+    assert action.recount is expected
+    assert action.order_units == action.markdown_bps == 0
+    assert not decide(42, replace(snapshot, recorded=0), T).recount
+    assert decide(42, replace(snapshot, recorded=-1), T).recount
