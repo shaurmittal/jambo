@@ -61,6 +61,13 @@ def check_scenario(scenario: StoreScenario, days: Sequence[BusinessDay]) -> None
             raise ValueError(
                 f"{name} names {adjustment.variant_id}, which {store_id} does not offer"
             )
+        listed = scenario.listed_later.get(adjustment.variant_id)
+        if listed is not None and not any(
+            day.day == listed and day.opens_at <= adjustment.at for day in days
+        ):
+            raise ValueError(
+                f"{name} names {adjustment.variant_id}, which {store_id} has not heard of by then"
+            )
 
     for loss in scenario.losses:
         check_loss(scenario, loss, open_days)
@@ -104,6 +111,16 @@ def _check_catalog(scenario: StoreScenario) -> None:
             raise ValueError(f"{name} has another launch day than the scenario")
         if type(variant.cost_cents) is not int or variant.cost_cents < 0:
             raise ValueError(f"{name} needs a cost in whole cents, 0 or more")
+        listed = scenario.listed_later.get(variant.variant_id)
+        if listed is None:
+            continue
+        if units := scenario.opening_units[variant.variant_id]:
+            raise ValueError(f"{name} opens with {units} units, and the store hears of it later")
+        if listed > variant.launch_day:
+            raise ValueError(
+                f"{name} has its launch day on {variant.launch_day}, before the store lists it "
+                f"on {listed}"
+            )
 
 
 def check_request(scenario: StoreScenario, request: Request, days: Sequence[BusinessDay]) -> None:
@@ -226,6 +243,8 @@ def check_morning(scenario: StoreScenario, day: date, morning: Morning) -> None:
 
     if unknown := sorted(set(morning.recounts) - set(scenario.opening_units)):
         raise ValueError(f"{store} cannot count {unknown}, which it does not carry")
+    for variant_id in morning.recounts:
+        _check_heard_of(scenario, variant_id, day, f"{store}: the count of {variant_id}")
 
 
 def check_evening(scenario: StoreScenario, day: date, evening: Evening) -> None:
@@ -239,6 +258,7 @@ def check_evening(scenario: StoreScenario, day: date, evening: Evening) -> None:
         ordered.add(order.order_id)
         if order.variant_id not in scenario.opening_units:
             raise ValueError(f"{name} is for {order.variant_id}, which it does not carry")
+        _check_heard_of(scenario, order.variant_id, day, name)
         if type(order.units) is not int or order.units < 1:
             raise ValueError(f"{name} needs at least one whole unit, not {order.units}")
         if order.placed_day != day:
@@ -257,9 +277,19 @@ def check_evening(scenario: StoreScenario, day: date, evening: Evening) -> None:
         name = f"{store}: the order put off for {variant_id!r}"
         if variant_id not in scenario.opening_units:
             raise ValueError(f"{name} is for a variant it does not carry")
+        _check_heard_of(scenario, variant_id, day, name)
         if variant_id in put_off:
             raise ValueError(f"{name} is put off twice")
         put_off.add(variant_id)
+
+
+def _check_heard_of(scenario: StoreScenario, variant_id: str, day: date, name: str) -> None:
+    """Refuse something the owner does about an item before the store's records list it."""
+    listed = scenario.listed_later.get(variant_id)
+    if listed is not None and day < listed:
+        raise ValueError(
+            f"{name} is about {variant_id}, which the store has not heard of before {listed}"
+        )
 
 
 def offered_on(scenario: StoreScenario, variant_id: str, day: date) -> bool:
