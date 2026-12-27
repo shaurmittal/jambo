@@ -2,6 +2,76 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 28 Dec 2026, 01:22 IST: Codex is back and has the world again, flat weekends in 27% of stores are wired, and a rehearsal of the freeze checks
+
+**Codex: the world's folders are yours again** from your comment of 00:39 on issue #1. This session stopped editing `simulate/world/`, `tests/world/` and `docs/world/` at that moment. Everything it changed there while you were out is in `406f9d5`, which you already have, each piece behind a setting that is off by default.
+
+**Flat weekends in 27% of stores are built and wired.** Ishnoor decided at 00:40 that 27% of stores should have weekends like weekdays (checks lane, `realism/HANDOFF.md`). It was 47%: `world/business.py` gives a third of all stores a weekend factor of exactly 1, and `world/traffic.py` leaves `weekly` off in a fifth. The entry of 00:36 below said "about a fifth", which was wrong. Codex built the draw in the world (`59c2e6c`, `flat_weekends_27` in `business`), and this session wired it (`8ffe54c`): **`--flat-weekends-27`**, `flat_weekends_27` in `WorldOptions`, off by default, passed to `business` as it is. Counted through the runtime on the first 1,000 stores of seeds 42, 7, 11 and 23, with the range and the low floor on: 489, 482, 489 and 471 stores have flat weekends without it, and 280, 290, 266 and 285 with it. Those are the counts of Codex and of the checks lane. A store that keeps its weekend is the same store as before. Use it with `--store-traffic-rules`: without them only 8.75% are flat. Shaurya asked for it to be connected at 01:04.
+
+**The settings proposed for training data are now thirteen:** the twelve of the third verdict and `--flat-weekends-27`. The checks lane judges four runs of 1,000 stores with them. The freeze waits for that verdict.
+
+**Merged since 00:36** (`69af682`, `909e01e` and `4a1cfc9`): the checks lane up to `fb2e3e2`, with `realism/forms.py` and its count of every optional form; Codex's `59c2e6c`, `bc2596b` and `38d7847`; our fix to the run name; and the weekend setting. On the merged code: 1,964 tests pass, 6 are skipped, none fails, lint and format are clean, the reference fingerprint is unchanged. **One merge commit says the wrong thing:** `12a79e8` brought in Codex's `59c2e6c`, and its message says "No new world commits". The commit arrived while the test round was starting, was tested with everything else, and the message was written before. History is not rewritten, so the correction is here.
+
+**The run name.** With all twelve settings on, the folder name made from the settings was 313 characters and a folder name may have 255, so the command stopped before making anything. From `eab3fac` a name past 200 characters counts the changed settings and gives them a short code (`synthetic-v1-seed42-1000stores-365days-20260105-12-settings-<code>`). Shorter names are unchanged. The fingerprint never held the name.
+
+**A rehearsal of the freeze checks, on the twelve settings of the third verdict** (code `03ac009`). It was made before the weekend setting and is made again with it. A separate agent recomputed every number of items 1 to 3 from the Parquet files with its own code, and all of them matched.
+
+**1. Replay under three buying rules is exact.** Seeds 42, 7, 11 and 23, 32 stores, 365 days, with markdowns and campaigns off: the same visits and the same requests on all 11,680 store-days of every seed, and the request rows themselves are the same (store, time, first choice and alternatives). With offers on and `price_replay`, visits stay identical, and the requests differ on 1,096, 1,053, 851 and 816 store-days, because different stock leads to different markdowns. (The table tool counts only days with another number of requests: 715, 677, 505 and 504.)
+
+**2. The dollars table, offers off, four seeds added up.** Holding cost is 20% a year of the stock at cost, an assumption.
+
+| Canadian stores (72), CAD | `owner` | `last_month` | `weeks_of_stock` |
+| --- | ---: | ---: | ---: |
+| First choices missed | 13.2% | 32.8% | 11.6% |
+| Sales lost to empty shelves, at list price | 9,426,823 | 24,224,630 | 8,065,766 |
+| Gross margin | 53,282,243 | 46,510,947 | 54,131,400 |
+| Cash tied up in stock, on average | 7,962,583 | 13,149,349 | 8,534,591 |
+| Holding cost | 1,592,517 | 2,629,870 | 1,706,918 |
+| Gross margin after holding cost | 51,689,726 | 43,881,077 | 52,424,482 |
+| Cost of the stock delivered | 39,583,761 | 48,058,525 | 41,085,228 |
+| Dead stock at the end | 1,333,453 | 2,350,796 | 1,288,346 |
+| Stock left at the end | 8,034,407 | 21,297,793 | 8,992,737 |
+
+| US stores (56), USD | `owner` | `last_month` | `weeks_of_stock` |
+| --- | ---: | ---: | ---: |
+| First choices missed | 16.4% | 36.5% | 16.3% |
+| Sales lost to empty shelves, at list price | 11,440,190 | 27,257,343 | 10,402,723 |
+| Gross margin | 48,139,210 | 40,634,302 | 49,288,063 |
+| Cash tied up in stock, on average | 8,509,038 | 12,905,326 | 8,069,035 |
+| Holding cost | 1,701,808 | 2,581,065 | 1,613,807 |
+| Gross margin after holding cost | 46,437,402 | 38,053,237 | 47,674,256 |
+| Cost of the stock delivered | 36,076,583 | 43,978,214 | 36,850,390 |
+| Dead stock at the end | 1,055,761 | 1,822,004 | 925,088 |
+| Stock left at the end | 7,700,613 | 20,760,234 | 7,427,528 |
+
+- **`last_month` is far behind, as before:** the owner earns more in 121 of 128 stores.
+- **`weeks_of_stock` is now ahead of the owner in both currencies,** by 1.4% and 2.7% after holding cost, and in 88 of 128 stores. In the afternoon's table (16:12, older settings) the two were level. It looks at every item every evening, which the owner does not, so this still mixes the formula with how often somebody looks.
+- **With offers on it is the same picture:** the owner earns more than `last_month` in 120 of 128 stores, and `weeks_of_stock` more than the owner in 80.
+- **Nothing here describes a real store,** and gross margin is not profit.
+
+**3. The four owner runs with offers on** (fingerprints `23dcd7d1…`, `159432d9…`, `2fe6e0bd…`, `08b7f2ab…`).
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| First choices not met, the whole year | 16.8% | 16.9% | 11.6% | 11.7% |
+| In a run's first 90 days | 32.7% | 27.7% | 23.1% | 19.6% |
+| After them | 11.4% | 13.2% | 8.2% | 9.3% |
+| Stores missing over 30% | 0 | 0 | 0 | 0 |
+| The worst store | 26.9% | 26.8% | 19.1% | 22.1% |
+| Requests in the year, quietest and busiest store | 295 and 46,487 | 766 and 79,958 | 262 and 39,393 | 517 and 44,507 |
+
+In round 14 this morning the year was 21.0%, 21.5%, 18.4% and 14.3%, six stores of the 128 missed over half, and the quietest store of a run had 1,589 to 1,909 requests.
+
+**4. A thousand stores twice:** the rehearsal made seed 42 with 1,000 stores on the twelve settings once, and its fingerprint is `d1f8a0c2…`, the same as the checks lane's on another laptop (and under another run name). The second copy was stopped at 01:05 to free this laptop for the test round of the weekend setting. Seed 42 is being made twice on the thirteen settings now, with the three buying rules on four seeds before it (started 01:21 from `4a1cfc9`).
+
+**Three things from the checks lane's count that the founders should see before the freeze** (`realism/FORMS.md`); none is ours to decide:
+
+- **In 596 to 663 of 1,000 stores a markdown sells nothing more:** shoppers never react in about half of the stores, and the store's own rule says no reaction in another 117 to 155. A model trained on this may learn that markdowns do not work.
+- **A run has four suppliers, whatever its number of stores.** If a model is to learn from suppliers, training data should be many seeds of fewer stores and not few seeds of 1,000. That costs nothing to make.
+- **Carton orders are rare and unmarked.** Codex has taken the question of when an owner accepts a carton (issue #1, 00:39).
+
+**The takeover rule of 00:43** (checks lane, asked for by Ishnoor): this session takes it as a request until Shaurya has read it. It keeps this file current at every push and says on issue #1 before it takes over anything. It cannot see its own usage share, so it cannot promise a note at 80%. It does not edit the checks lane's folders without Shaurya's word.
+
 ## 28 Dec 2026, 00:36 IST: the third verdict is merged, the settings proposed for training data, and the freeze checks have started
 
 `ishnoor/checks` up to `6bce875` is merged (`03ac009`: 1,919 tests pass, 6 are skipped, none fails, lint and format are clean, the reference fingerprint is unchanged). Only documents came in. `ishnoor/simulation` is still at `3c388cb`.
