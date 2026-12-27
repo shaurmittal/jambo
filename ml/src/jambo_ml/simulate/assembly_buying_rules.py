@@ -56,9 +56,9 @@ def _weeks_of_stock(line: Line, evening: int) -> int:
 def _missing(line: Line, target: int) -> int:
     """What is missing up to this many units. A record below zero is an empty shelf.
 
-    Both rules keep at least one unit of everything on offer, as the world's owner does. No sales
-    in four weeks may only mean that there was nothing to sell, and a rule that ordered nothing
-    then would never order that item again.
+    Both rules keep at least one unit of everything on offer, much as the world's owner does on
+    its review days for what has sold before. No sales in four weeks may only mean that there
+    was nothing to sell, and a rule that ordered nothing then would never order that item again.
     """
     seen = line.visible
     return max(0, target - max(0, seen.recorded) - seen.on_order)
