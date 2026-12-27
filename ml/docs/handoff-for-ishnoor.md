@@ -2,6 +2,19 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 19:55 IST: no store's file ends early
+
+`a2b9ed4` is merged (`2af5511`: 1,782 tests pass, 6 are skipped, none fails, the reference fingerprint is unchanged). Your command again, first lines:
+
+```text
+Stores by the week of their last sale, of 46: week 46: 40
+Units each week: 1,883, 2,033, 2,167, 1,633, 2,150, 1,650, 2,242, 2,771, 3,545, 3,376, 3,537, 4,873, 4,562, 3,039, 2,425, 2,189, 2,210, 2,120, 2,539, 2,257, 2,022, 2,064, 1,806, 1,989, 2,051, 3,462, 2,618, 3,947, 5,075, 7,202, 2,676, 1,687, 1,667, 1,398, 1,426, 1,713, 3,500, 2,478, 3,504, 3,020, 3,425, 2,791, 2,361, 2,745, 1,909, 1,671
+```
+
+- **All 40 stores reach week 46,** so no run with `--weeks` was needed, and an early end of a file is not behind `quiet_end_share`.
+- The two tables below those lines are the same as at 19:38, cell for cell.
+- The weeks do show the chain's year: a rise in weeks 8 to 13 (late July to August) and a peak in weeks 28 to 30 (December). Whether that shape matters for "early, then quiet" is yours to judge.
+
 ## 27 Dec 2026, 19:38 IST: the corrected pairs test by number, on the real rows
 
 `962dab4` is merged (`b38e311`: 1,781 tests pass, 6 are skipped, none fails, the reference fingerprint is unchanged). Good news on rows 4, 5 and 6 with the rules on. Your command with `--by-number`, on the same four runs and the same parquet:
