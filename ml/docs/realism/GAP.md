@@ -70,20 +70,36 @@ They suspected that `SHAPE` finds the one large gap again, because a product tha
 - **They still find a large true difference.** We moved half of the sales of the rarest set to the Saturday of their week: 0.83 to 0.84 on the pairs, 0.89 to 0.90 with 3 units or more. Moved to the day of another sale: 0.76 to 0.77, and 0.85 to 0.86.
 - **Small differences are missed.** A separate agent moved a tenth of the units to Saturday and got 0.55 to 0.58, close to nothing at all.
 
-**On the real rows the pairs give 0.67 to 0.69.** Shaurya's session ran it (handoff of 19:13, computed once), one size of ours beside one real product:
+**On the real rows the pairs give 0.68 to 0.70.** Shaurya's session ran it (handoff of 19:38, computed once), one size of ours beside one real product:
 
 | Products | `LEVEL` | `SHAPE` | Products on each side |
 |---|---:|---:|---:|
 | all | 0.925 | 0.944 to 0.945 | 16,799 and 28,661 |
-| pairs with equal units | | 0.671 to 0.678 | 4,107 and 4,107 |
-| of these, 3 units or more | | 0.678 to 0.688 | 2,837 and 2,837 |
+| pairs with equal units | | 0.680 to 0.683 | 3,804 and 3,804 |
+| pairs with equal units, 3 or more | | 0.691 to 0.700 | 2,534 and 2,534 |
+
+Which number of `SHAPE` carries it, for the pairs with 3 units or more. All of them together give 0.694:
+
+| Number | Alone | Without it | Average, ours | Average, real |
+|---|---:|---:|---:|---:|
+| Quiet spell at the end, share of the history | 0.612 | 0.681 | 0.193 | 0.311 |
+| Share sold on Saturdays | 0.601 | 0.660 | 0.156 | 0.216 |
+| Unevenness of the weeks | 0.600 | 0.689 | 1.091 | 1.263 |
+| Share sold in the second half | 0.591 | 0.692 | 0.432 | 0.352 |
+| One week like the next | 0.591 | 0.689 | 0.015 | 0.086 |
+| Share of the best week | 0.589 | 0.694 | 0.266 | 0.310 |
+| Weekday swing | 0.527 | 0.696 | 2.696 | 2.801 |
 
 - **So most of the 0.94 can come from the level, and something smaller is left.** It is more than sets that differ in level only give, and less than either difference that we planted.
+- **No single number carries it.** Six of the seven give about 0.6 alone, and taking one away costs little. Without the Saturday share it falls the most, from 0.694 to 0.660.
+- **The firmer findings are Saturdays and clusters.** In these pairs the real products sell more on Saturdays, and more of their units in the same weeks. Nothing we tried below makes both.
+- **They also sell more in the first half of their history and are quiet for longer at the end. A file that ends early would look the same, and we have not ruled that out.** A separate agent cut the last four weeks from our own thinned sizes and got 0.73, higher than the real rows. A slow season for the whole chain pushes the same way, more weakly (0.57).
+- **Products that stop selling could be part of it too,** as Shaurya's session suggests. When half of our rarest products stop for good on a random day, the score is only 0.51 to 0.55. But products that stop often sell too little to be scored, so only about 3 in 10 of the scored ones had stopped. When all of them stop it is 0.74. This does not raise the Saturday share, and it raises the unevenness only a little. We tried none, half and all, and did not look for a share that fits.
 - **It may belong to this one chain.** The 40 stores share an owner, so a habit of that chain is learned from some of its stores and recognised in the others. It need not hold for shoe stores in general.
-- **It is about part of the products:** 24% of our sizes and 14% of theirs. The pairs are mostly our slowest sizes, beside their products that sold more than once or twice.
-- **We do not know yet what is left.** `--by-number` says which number of `SHAPE` carries it. On the two planted differences it named the right one first: the Saturday share (0.91 alone), and the unevenness of the weeks (0.82 alone). Shaurya's session guesses Saturday.
-- **The numbers above are a little low, by about 0.01.** They were made with pairs drawn before the stores were split, and such pairs score under 0.5 where nothing differs (0.47, and 0.40 for the unevenness alone). `tell_apart` now splits the stores first. The other tables here are made the new way. A new run has fewer pairs, because partners must be in the same part.
+- **It is about part of the products:** 23% of our sizes and 13% of theirs. The pairs are mostly our slowest sizes, beside their products that sold more than once or twice.
 - **`SHAPE` here includes the Saturday share,** which the run of 18:45 did not have.
+
+The command, with the four 480-day runs and Shaurya's file. It first prints in which week each store has its last sale, and `--weeks 42` would end both sides four weeks earlier:
 
 ```bash
 uv run python -m jambo_ml.simulate.realism.tell_apart --runs <the four 480-day runs> --real <parquet> --start 2025-06-02 --one-size --by-number
@@ -91,7 +107,7 @@ uv run python -m jambo_ml.simulate.realism.tell_apart --runs <the four 480-day r
 
 The file has one row per store, product and day, with returns taken out. The rows stay on Shaurya's Mac.
 
-A separate agent did the same with its own features and another kind of classifier: 0.93 on all products at the rarest level, and 0.48 to 0.53 on pairs.
+A separate agent did the same with its own features and another kind of classifier: 0.93 on all products at the rarest level, and 0.50 to 0.54 on pairs made after the split.
 
 ## Beside ten Walmart stores
 
