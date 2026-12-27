@@ -19,6 +19,12 @@ stay on their original streams. No new field goes into the observed data.
 
 ## Matched development check
 
+From ml/ run `PYTHONPATH=src python tests/world/price_audit.py`.
+The script emits the four rows below as CSV. It exits nonzero on a lost
+buyer, a changed return plan, a conversion count difference between
+methods or a switch to full price under fixed tastes. Use `--stores 1
+--days 2 --visits 20` for a quick check.
+
 For seeds 42 and 7, stores 0 through 7, start 2026-01-05, automatic
 catalog size, default preferences, trends enabled, use the first 100
 runtime visitor IDs each day for 30 days. Draw one item and then a
