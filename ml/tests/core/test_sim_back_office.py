@@ -39,7 +39,12 @@ from jambo_ml.simulate.core.interfaces import (
     Visible,
 )
 from jambo_ml.simulate.core.run import RunResult, run_batch
-from jambo_ml.simulate.observations.hidden import DeliveryPlan, HiddenLog, OpeningBalance
+from jambo_ml.simulate.observations.hidden import (
+    DeferredOrder,
+    DeliveryPlan,
+    HiddenLog,
+    OpeningBalance,
+)
 from jambo_ml.simulate.observations.observed import (
     CashBalance,
     ObservedLog,
@@ -53,7 +58,7 @@ from jambo_ml.simulate.observations.observed import (
 LIST_PRICE = 12000
 LIST_PRICES = {SIZE_8: LIST_PRICE, SIZE_9: LIST_PRICE}
 NEW_OBSERVED = {"receipts", "purchase_orders", "price_changes", "postings", "cash", "opening_stock"}
-NEW_HIDDEN = {"delivery_plans", "opening_balances"}
+NEW_HIDDEN = {"delivery_plans", "deferred_orders", "opening_balances"}
 # Tables only filled when something goes wrong. See test_sim_troubles.py.
 TROUBLES = {"returns", "return_reasons", "losses", "receipt_errors", "late_entries"}
 
@@ -465,6 +470,7 @@ BUSY_EVENING = Evening(
         BookPosting("sale", "obs-000001", 12000),
     ),
     planned=(PLAN,),
+    deferred=(SIZE_9,),
 )
 
 
@@ -545,6 +551,29 @@ def test_the_suppliers_private_plan_goes_to_the_hidden_layer_only() -> None:
     assert other.hidden != result.hidden
 
 
+def test_an_order_put_off_for_lack_of_money_goes_to_the_hidden_layer_only() -> None:
+    two = replace(BUSY_EVENING, deferred=(SIZE_9, SIZE_8))
+    result = run(store_with(WrittenOffice(evenings={DAY_ONE: two})))
+    common = {
+        "run_id": "run-1",
+        "store_id": "store-0",
+        "event_id": f"evening/{DAY_ONE}",
+        "sequence": 2,  # after the close
+        "at": at(DAY_ONE, 18),
+        "day": DAY_ONE,
+    }
+    # In the order the owner gave them: the most wanted one first.
+    assert result.hidden.deferred_orders == (
+        DeferredOrder(**common, variant_id=SIZE_9),
+        DeferredOrder(**common, variant_id=SIZE_8),
+    )
+    # An evening on which nothing was put off leaves exactly the same records behind.
+    none = replace(BUSY_EVENING, deferred=())
+    other = run(store_with(WrittenOffice(evenings={DAY_ONE: none})))
+    assert other.observed == result.observed
+    assert other.hidden == replace(result.hidden, deferred_orders=())
+
+
 def test_no_observed_table_has_a_column_for_the_shelf_or_the_suppliers_plan() -> None:
     def columns(log: ObservedLog | HiddenLog, tables: set[str]) -> set[str]:
         return {f.name for table in tables for f in fields(getattr(log, table)[0])}
@@ -574,6 +603,8 @@ def test_an_order_accepted_on_the_last_evening_is_not_delivered_by_the_run() -> 
         (replace(BUSY_EVENING, orders=(replace(ORDER, placed_day=DAY_TWO),)), "po-7.*dated"),
         (replace(BUSY_EVENING, orders=()), "po-7.*was not ordered"),
         (replace(BUSY_EVENING, postings=(BookPosting("gift", "x", 1),)), "gift"),
+        (replace(BUSY_EVENING, deferred=("boot-black-13",)), "put off.*black-13"),
+        (replace(BUSY_EVENING, deferred=(SIZE_9, SIZE_9)), "put off.*twice"),
     ],
     ids=[
         "an order twice",
@@ -582,6 +613,8 @@ def test_an_order_accepted_on_the_last_evening_is_not_delivered_by_the_run() -> 
         "another day's order",
         "a plan without its order",
         "an unknown kind of posting",
+        "a variant put off and not carried",
+        "a variant put off twice",
     ],
 )
 def test_an_impossible_evening_is_refused(evening: Evening, message: str) -> None:

@@ -96,7 +96,13 @@ def the_store(**changes: object) -> StoreScenario:
             ),
         },
         evenings={
-            DAY_ONE: Evening(cash_cents=100, payable_cents=0, orders=(order,), planned=(plan,)),
+            DAY_ONE: Evening(
+                cash_cents=100,
+                payable_cents=0,
+                orders=(order,),
+                planned=(plan,),
+                deferred=(SIZE_9,),
+            ),
             DAY_THREE: Evening(cash_cents=300, payable_cents=50000, postings=(bill,)),
         },
     )
@@ -233,7 +239,7 @@ def test_every_table_has_exactly_the_columns_of_the_list_and_all_its_rows(
 
 def test_nothing_in_the_folder_says_how_the_store_was_made(run_dir: Path, whole: Path) -> None:
     secrets = [RUN_ID, str(SEED), "seed", REVISION, run_fingerprint(run_dir), str(run_dir)]
-    hidden_ids = ["too-late", "on-time", "written on paper", "unworn"]
+    hidden_ids = ["too-late", "on-time", "written on paper", "unworn", "evening/", "deferred"]
     for path in sorted(whole.rglob("*")):
         if path.is_dir():
             continue
@@ -595,6 +601,22 @@ def test_a_supplier_that_will_come_late_or_not_at_all_looks_like_any_other(tmp_p
     )
     assert same_until(tmp_path, store, cancelled, at(DAY_THREE, 10))
     assert not same_until(tmp_path / "later", store, cancelled, at(DAY_THREE, 10, 1))
+
+
+def test_an_order_put_off_for_lack_of_money_is_nowhere_in_an_export(tmp_path: Path) -> None:
+    store = the_store()
+    office = store.back_office
+    evening = replace(office.evenings[DAY_ONE], deferred=())
+    nothing = replace(
+        store, back_office=replace(office, evenings={**office.evenings, DAY_ONE: evening})
+    )
+    with_one, without = (
+        save(tmp_path / name, scenario) for name, scenario in (("one", store), ("none", nothing))
+    )
+    # The two runs are not the same, or the rest of this test would prove nothing.
+    assert run_fingerprint(with_one) != run_fingerprint(without)
+    exports = [export_run(run_dir, run_dir.parent / "export") for run_dir in (with_one, without)]
+    assert export_fingerprint(exports[0]) == export_fingerprint(exports[1])
 
 
 # --- A sale that is keyed in after the run has ended ---

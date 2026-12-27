@@ -203,6 +203,26 @@ class UnmetReason:
 
 
 @dataclass(frozen=True)
+class DeferredOrders:
+    """The order lines owners wanted and put off, because the free money did not cover them.
+
+    A line is one variant on one evening. An owner who stays without money puts the same variant
+    off again the next evening, and that is another line. So this says how often money was the
+    reason for not ordering, and not how many different items were missing.
+
+    A refill that costs more than all the money in the bank is not counted. The buying policy
+    drops it without saying so, so for a store with next to nothing these numbers are too low.
+    """
+
+    lines_put_off: int
+    lines_ordered: int  # from the store's own records
+    put_off_share: float | None  # of the two above together: all the lines an owner wanted
+    evenings_with_a_line_put_off: int
+    # One for each store and day, so a whole run of 2 stores and 90 days has 180.
+    evenings: int
+
+
+@dataclass(frozen=True)
 class OpeningStockMeasures:
     """The stock one store began with, next to what its shoppers asked for."""
 
@@ -238,6 +258,7 @@ class HiddenMeasures:
     demand_groups: tuple[DemandGroup, ...]  # from the least wanted to the best sellers
     months: tuple[MonthOfRequests, ...]  # every month of the run, also one without a request
     unmet_reasons: tuple[UnmetReason, ...]  # each unmet first choice is in exactly one
+    deferred_orders: DeferredOrders | None  # None when the run has no such table
     # Left empty for a whole run: a few busy stores would hide how the others began. It is also
     # None for a store without a list of its opening stock. Unknown is not 0.
     opening_stock: OpeningStockMeasures | None
@@ -455,6 +476,7 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
     physical_opening = if_there(hidden, "opening_balances", "variant_id", "day", "physical_units")
     losses = if_there(hidden, "losses", "units")
     receipt_errors = if_there(hidden, "receipt_errors", "observed_event_id", "true_units")
+    deferred = if_there(hidden, "deferred_orders", "day")
 
     closing = snapshots.join(balances, on=["variant_id", "day"])
     opening = None
@@ -493,6 +515,7 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
                 _count_returns(returns),
                 _count_adjustments(adjustments),
                 _count_buying(orders, receipts),
+                _count_deferred(deferred, orders, store["days"]),
                 _count_deliveries(receipts, receipt_errors),
                 _count_disagreements(closing),
                 _count_unmet(outcomes, closing, opening),
@@ -545,6 +568,21 @@ def _count_buying(orders: pl.DataFrame | None, receipts: pl.DataFrame | None) ->
         units_ordered=orders["units"].sum(),
         units_received=receipts["received_units"].sum(),
         units_cancelled=receipts["cancelled_units"].sum(),
+    )
+
+
+def _count_deferred(
+    deferred: pl.DataFrame | None, orders: pl.DataFrame | None, days: int
+) -> Counter[str]:
+    """The order lines one store put off, next to the ones it placed."""
+    if deferred is None or orders is None:
+        return Counter()
+    return Counter(
+        lines_put_off=deferred.height,
+        # Counted here too, because _count_buying says nothing for a run without receipts.
+        lines_ordered=orders.height,
+        evenings_with_a_line_put_off=deferred["day"].n_unique(),
+        evenings=days,
     )
 
 
@@ -781,6 +819,7 @@ def _hidden_measures(
     parts: Sequence[_StoreCounts], opening_stock: OpeningStockMeasures | None
 ) -> HiddenMeasures:
     n = _total([part.counts for part in parts])
+    missing = frozenset().union(*(part.missing for part in parts))
     unmet = n["substitutions"] + n["walk_aways"]
     return HiddenMeasures(
         visits=n["visits"] if n["days_with_traffic"] else None,
@@ -793,7 +832,7 @@ def _hidden_measures(
         walk_away_rate=_share(n["walk_aways"], n["requests"]),
         unmet_first_choice_share=_share(unmet, n["requests"]),
         stockouts=_stockouts([part.physical for part in parts]),
-        stock_errors=_stock_errors(n, frozenset().union(*(part.missing for part in parts))),
+        stock_errors=_stock_errors(n, missing),
         unmet_with_stock_on_record=n["unmet_with_stock_on_record"],
         unmet_with_stock_on_record_share=_share(n["unmet_with_stock_on_record"], n["requests"]),
         unmet_on_ghost_stock=n["unmet_on_ghost_stock"],
@@ -804,6 +843,9 @@ def _hidden_measures(
         ),
         months=_months([part.months for part in parts]),
         unmet_reasons=_unmet_reasons(n, unmet),
+        deferred_orders=None
+        if missing & {"deferred_orders", "purchase_orders"}
+        else _deferred_orders(n),
         opening_stock=opening_stock,
     )
 
@@ -842,6 +884,16 @@ def _unmet_reasons(n: Counter[str], unmet: int) -> tuple[UnmetReason, ...]:
     return tuple(
         UnmetReason(reason, counted[reason], _share(counted[reason], unmet))
         for reason, _, _ in _REASONS
+    )
+
+
+def _deferred_orders(n: Counter[str]) -> DeferredOrders:
+    return DeferredOrders(
+        lines_put_off=n["lines_put_off"],
+        lines_ordered=n["lines_ordered"],
+        put_off_share=_share(n["lines_put_off"], n["lines_put_off"] + n["lines_ordered"]),
+        evenings_with_a_line_put_off=n["evenings_with_a_line_put_off"],
+        evenings=n["evenings"],
     )
 
 
@@ -1044,6 +1096,7 @@ def _markdown(run: RunMeasures) -> str:
         "",
         *_month_lines(true.months),
         "",
+        *_deferred_lines(run),
         "### Who finds an empty shelf: best sellers and slow sellers (hidden)",
         "",
         "Variants grouped by how often they are asked for first, per 28 days on offer. A group "
@@ -1247,6 +1300,41 @@ def _month_lines(months: Sequence[MonthOfRequests]) -> list[str]:
             f"| {_percent(row.walk_away_rate)} |"
             for row in months
         ),
+    ]
+
+
+def _deferred_lines(run: RunMeasures) -> list[str]:
+    """The section on orders put off, or nothing for a run that did not write them down."""
+    rows = [
+        ("All stores", run.hidden.deferred_orders),
+        *((store.store_id, store.hidden.deferred_orders) for store in run.by_store),
+    ]
+    table = [
+        f"| {name} | {row.lines_put_off:,} | {row.lines_ordered:,} "
+        f"| {_percent(row.put_off_share)} "
+        f"| {row.evenings_with_a_line_put_off:,} of {row.evenings:,} |"
+        for name, row in rows
+        if row is not None
+    ]
+    if not table:
+        return []
+    return [
+        "### Orders put off for lack of money (hidden)",
+        "",
+        "In the evening an owner may want to order something and not have the free money for it. "
+        "Free money is what is in the bank, less what is owed or already promised to suppliers, "
+        "less what a careful owner keeps back. An order line is one variant on one evening. "
+        "While the money is short, the same variant is put off again every evening and counts "
+        "every time. The share is of all the lines an owner wanted: put off and ordered "
+        "together. For all stores, the evenings of every store are added up. A refill that costs "
+        "more than everything in the bank is not counted, because the buying rule drops it "
+        "without a word.",
+        "",
+        "| Store | Order lines put off | Order lines placed | Share put off "
+        "| Evenings with a line put off |",
+        "|---|---:|---:|---:|---:|",
+        *table,
+        "",
     ]
 
 

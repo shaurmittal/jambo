@@ -19,7 +19,7 @@ from sim_fixture import DAY_ONE, SIZE_8, SIZE_9, FixtureStore, at, two_size_stor
 
 from jambo_ml.simulate.core.interfaces import Adjustment, Request, StoreScenario
 from jambo_ml.simulate.core.run import RunResult, run_batch
-from jambo_ml.simulate.observations.hidden import HiddenLog
+from jambo_ml.simulate.observations.hidden import DeferredOrder, HiddenLog
 from jambo_ml.simulate.observations.observed import ObservedLog
 from jambo_ml.simulate.storage.parquet import (
     RunWriter,
@@ -144,6 +144,34 @@ def test_a_run_read_back_equals_the_run_that_was_written(tmp_path: Path) -> None
     assert run_dir == tmp_path / "run-1"
     assert read_observed(run_dir) == result.observed
     assert read_hidden(run_dir) == result.hidden
+
+
+def test_orders_put_off_have_their_own_hidden_file_and_come_back_as_they_were(
+    tmp_path: Path,
+) -> None:
+    plain = two_stores()
+    put_off = tuple(
+        DeferredOrder("run-1", store_id, f"evening/{DAY_ONE}", 9, at(DAY_ONE, 18), DAY_ONE, size)
+        for store_id, size in (("store-0", SIZE_9), ("store-0", SIZE_8), ("store-1", SIZE_8))
+    )
+    result = replace(plain, hidden=replace(plain.hidden, deferred_orders=put_off))
+    run_dir = write_run(result, tmp_path / "some")
+
+    path = run_dir / "hidden" / "synthetic_hidden_deferred_orders.parquet"
+    assert pq.read_schema(path) == pa.schema(
+        [
+            pa.field("run_id", pa.string(), nullable=False),
+            pa.field("store_id", pa.string(), nullable=False),
+            pa.field("event_id", pa.string(), nullable=False),
+            pa.field("sequence", pa.int64(), nullable=False),
+            pa.field("at", pa.timestamp("us", tz="UTC"), nullable=False),
+            pa.field("day", pa.date32(), nullable=False),
+            pa.field("variant_id", pa.string(), nullable=False),
+        ]
+    )
+    assert read_hidden(run_dir) == result.hidden
+    # The fingerprint covers the hidden layer too, so a row more or less gives another one.
+    assert run_fingerprint(run_dir) != run_fingerprint(write_run(plain, tmp_path / "none"))
 
 
 def test_times_come_back_in_utc_with_every_microsecond(tmp_path: Path) -> None:

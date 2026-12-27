@@ -229,7 +229,7 @@ def check_morning(scenario: StoreScenario, day: date, morning: Morning) -> None:
 
 
 def check_evening(scenario: StoreScenario, day: date, evening: Evening) -> None:
-    """Refuse orders, postings or supplier plans that make no sense."""
+    """Refuse orders, postings, supplier plans or put-off orders that make no sense."""
     store = f"{scenario.store.store_id} on {day}"
     ordered = set()
     for order in evening.orders:
@@ -252,6 +252,14 @@ def check_evening(scenario: StoreScenario, day: date, evening: Evening) -> None:
     for posting in evening.postings:
         if posting.kind not in get_args(PostingKind.__value__):
             raise ValueError(f"{store}: the books have no lines of the kind {posting.kind!r}")
+    put_off = set()
+    for variant_id in evening.deferred:
+        name = f"{store}: the order put off for {variant_id!r}"
+        if variant_id not in scenario.opening_units:
+            raise ValueError(f"{name} is for a variant it does not carry")
+        if variant_id in put_off:
+            raise ValueError(f"{name} is put off twice")
+        put_off.add(variant_id)
 
 
 def offered_on(scenario: StoreScenario, variant_id: str, day: date) -> bool:

@@ -126,6 +126,27 @@ class DeliveryPlan:
 
 
 @dataclass(frozen=True)
+class DeferredOrder:
+    """One variant the owner wanted to order on an evening and put off for lack of free money.
+
+    An owner who still wants it and still cannot pay has a row again the next evening. The
+    store's own systems only show orders that were placed, so nothing there says that one is
+    missing. That is why this is hidden.
+
+    One kind is not here: a refill that costs more than all the money in the bank. The world's
+    buying policy drops it without saying so (decide in world/merchant.py).
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    day: date
+    variant_id: str
+
+
+@dataclass(frozen=True)
 class ReturnReason:
     """Why a returned item could or could not be sold again, and whose request it goes back to."""
 
@@ -196,6 +217,7 @@ class HiddenLog:
     traffic: tuple[TrafficDay, ...] = ()
     opening_balances: tuple[OpeningBalance, ...] = ()
     delivery_plans: tuple[DeliveryPlan, ...] = ()
+    deferred_orders: tuple[DeferredOrder, ...] = ()
     return_reasons: tuple[ReturnReason, ...] = ()
     losses: tuple[StockLoss, ...] = ()
     receipt_errors: tuple[ReceiptError, ...] = ()

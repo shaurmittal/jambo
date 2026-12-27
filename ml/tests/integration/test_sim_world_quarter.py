@@ -1464,6 +1464,103 @@ def test_a_variant_that_was_empty_most_of_the_month_gets_a_bigger_order(
     assert [order.units for order in orders] == [ordered]
 
 
+# --- What the owner wanted and had no money for ---
+
+
+@pytest.fixture
+def daily_buyer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An owner who reviews every evening and keeps no money back. Goods take 7 days."""
+    monkeypatch.setattr(assembly_back_office, "supplier_terms", lambda *_: SupplierTerms(7, 1, 1))
+    monkeypatch.setattr(assembly_back_office, "buyer", lambda *_: Buyer(1, 0, 1, 0))
+
+
+@pytest.mark.usefixtures("daily_buyer")
+@pytest.mark.parametrize(("cash", "can_pay"), [(0, False), (1_000_000, True)])
+def test_an_owner_without_money_reports_the_first_buy_it_put_off(cash: int, can_pay: bool) -> None:
+    office, row = small_office(launch=MONDAY + 5 * DAY, opening_cash=cash)
+    (tonight,) = days_from(MONDAY, 1)
+    evening = office.evening(tonight, WrittenView())
+    ordered = tuple(order.variant_id for order in evening.orders)
+    assert (ordered, evening.deferred) == (
+        ((row.variant_id,), ()) if can_pay else ((), (row.variant_id,))
+    )
+
+
+@pytest.mark.usefixtures("daily_buyer")
+@pytest.mark.parametrize(("cash", "can_pay"), [(5_000, False), (1_000_000, True)])
+def test_money_already_promised_to_a_supplier_is_not_free(cash: int, can_pay: bool) -> None:
+    office, row = small_office(launch=MONDAY - 10 * DAY, opening_cash=cash)
+    monday, tuesday = days_from(MONDAY, 2)
+    sold = {(row.variant_id, MONDAY): 1}
+    first = office.evening(monday, WrittenView({}, sold))
+    # Two units at 1,000 cents. That can be paid, and it leaves 3,000 of the 5,000 free.
+    assert [order.units for order in first.orders] == [2]
+    assert first.deferred == ()
+    # Four more would cost 4,000: less than what is in the bank and more than what is free.
+    second = office.evening(tuesday, WrittenView({}, {**sold, (row.variant_id, tuesday.day): 4}))
+    assert second.cash_cents == cash
+    assert [order.units for order in second.orders] == ([4] if can_pay else [])
+    assert second.deferred == (() if can_pay else (row.variant_id,))
+
+
+@pytest.mark.usefixtures("daily_buyer")
+def test_an_owner_who_wants_nothing_puts_nothing_off() -> None:
+    office, row = small_office(launch=MONDAY - 10 * DAY, opening_cash=0)
+    (tonight,) = days_from(MONDAY, 1)
+    evening = office.evening(tonight, WrittenView({row.variant_id: 500}))
+    assert evening.orders == evening.deferred == ()
+
+
+@pytest.mark.usefixtures("daily_buyer")
+def test_a_refill_that_costs_more_than_all_the_money_in_the_bank_is_not_reported() -> None:
+    # A known limit, and not something we want. For a refill the world's policy looks at the
+    # bank first (decide in world/merchant.py) and drops one that costs more than all of it, so
+    # Plan.deferred never has it. If this fails because the policy now reports it, good: change
+    # this test and the sentence about it in measure.py, hidden.py and the data card.
+    office, row = small_office(launch=MONDAY - 10 * DAY, opening_cash=0)
+    (tonight,) = days_from(MONDAY, 1)
+    evening = office.evening(tonight, WrittenView({}, {(row.variant_id, MONDAY): 4}))
+    assert evening.orders == evening.deferred == ()
+
+
+def test_the_hidden_table_has_every_order_the_buying_policy_put_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    put_off: list[tuple[str, date, str]] = []
+
+    def watched(
+        seed: int, store_id: str, day: date, given: list[Line], policy: Buyer, **cents: int
+    ) -> Plan:
+        decided = plan(seed, store_id, day, given, policy, **cents)
+        put_off.extend((store_id, day, variant_id) for variant_id in decided.deferred)
+        return decided
+
+    monkeypatch.setattr(assembly_back_office, "plan", watched)
+    result = run(*(world_store(SEED, index, MONDAY, MONTH) for index in (0, 1)))
+    rows = result.hidden.deferred_orders
+    assert [(row.store_id, row.day, row.variant_id) for row in rows] == put_off
+    assert {row.store_id for row in rows} == set(STORES)
+    closes = {(row.store_id, row.day): row.closes_at for row in result.observed.store_days}
+    for row in rows:
+        assert row.at == closes[row.store_id, row.day]
+        assert row.event_id == f"evening/{row.day}"
+
+
+def test_writing_down_what_was_put_off_changes_nothing_else(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    normal = one_store(0, NORMAL, MONTH)
+
+    def forgets(*given: object, **cents: int) -> Plan:
+        return replace(plan(*given, **cents), deferred=())
+
+    monkeypatch.setattr(assembly_back_office, "plan", forgets)
+    silent = run(world_store(SEED, 0, MONDAY, MONTH))
+    assert normal.hidden.deferred_orders
+    assert silent.observed == normal.observed
+    assert silent.hidden == replace(normal.hidden, deferred_orders=())
+
+
 def test_without_stock_aware_buying_the_policy_is_told_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

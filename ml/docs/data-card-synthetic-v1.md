@@ -348,6 +348,15 @@ What a supplier will really do about an order. It is written when the order is p
 | `units_to_receive` | Units that will come | Never |
 | `units_to_cancel` | Units that never will | Never |
 
+#### `deferred_orders`
+
+One variant the owner wanted to order on an evening and put off, because the store's free money did not cover it. If the owner still wants it the next evening and still cannot pay, there is another row. The store's own records only show orders that were placed. A refill that costs more than all the money in the bank is not in here: the buying rule drops it without a word.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `day` | The day after whose close the owner put it off | Never |
+| `variant_id` | The variant the owner wanted to order | Never |
+
 #### `return_reasons`
 
 Why a returned item could or could not be sold again.

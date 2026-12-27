@@ -246,6 +246,9 @@ class Evening:
     postings: tuple[BookPosting, ...] = ()
     # Not the owner's: the suppliers' private plans for today's orders. Hidden layer only.
     planned: tuple[PlannedDelivery, ...] = ()
+    # The variants the owner wanted to order tonight and could not pay for with the money that
+    # is free. No order was placed, so the store's records do not show it. Hidden layer only.
+    deferred: tuple[str, ...] = ()
 
 
 class Visible(Protocol):

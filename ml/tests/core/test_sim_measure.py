@@ -21,6 +21,7 @@ from jambo_ml.simulate.measure import (
     Buying,
     Cash,
     Counts,
+    DeferredOrders,
     DemandGroup,
     MonthOfRequests,
     OpeningStockMeasures,
@@ -33,7 +34,7 @@ from jambo_ml.simulate.measure import (
     Variation,
     measure_run,
 )
-from jambo_ml.simulate.observations.hidden import ReceiptError, StockLoss
+from jambo_ml.simulate.observations.hidden import DeferredOrder, ReceiptError, StockLoss
 from jambo_ml.simulate.observations.observed import (
     CashBalance,
     ObservedAdjustment,
@@ -87,6 +88,7 @@ TABLE_OF = {
     CashBalance: "cash",
     StockLoss: "losses",
     ReceiptError: "receipt_errors",
+    DeferredOrder: "deferred_orders",
 }
 
 
@@ -154,6 +156,11 @@ def mistyped(receipt: str, true: int, typed: int) -> object:
     return ReceiptError(
         "run-1", "store-0", "", 0, at(DAY_ONE, 12), SIZE_8, receipt, true, typed_units=typed
     )
+
+
+def put_off(day: int, variant_id: str = SIZE_8, store_id: str = "store-0") -> object:
+    evening = in_days(day)
+    return DeferredOrder("run-1", store_id, "", 0, at(evening, 18), evening, variant_id)
 
 
 def with_closes(
@@ -520,6 +527,84 @@ def test_the_median_wait_of_a_run_is_over_all_its_order_lines(tmp_path: Path) ->
     assert measures.observed.buying.median_wait_days == 6.5
     assert measures.observed.buying.median_promised_days == 5.0
     assert [s.observed.buying.median_wait_days for s in measures.by_store] == [4.0, 11.0]
+
+
+# --- Orders put off for lack of money ---
+
+
+def two_stores_short_of_money() -> RunResult:
+    """Store 0 puts off three lines on two evenings, and store 1 one line. Each week has 7."""
+    result = run(boot_store(days=7), boot_store(days=7, store=FixtureStore("store-1")))
+    return add_rows(
+        result,
+        put_off(1, SIZE_8),
+        put_off(1, SIZE_9),
+        put_off(4, SIZE_8),
+        ordered("a", 2, promised=9, units=12),
+        put_off(4, SIZE_8, "store-1"),
+        *(ordered(name, 3, promised=9, units=5, store_id="store-1") for name in "abc"),
+    )
+
+
+def test_orders_put_off_are_counted_in_lines_in_evenings_and_as_a_share(tmp_path: Path) -> None:
+    measures = measure_run(write_run(two_stores_short_of_money(), tmp_path))
+    assert [store.hidden.deferred_orders for store in measures.by_store] == [
+        DeferredOrders(
+            lines_put_off=3,
+            lines_ordered=1,
+            put_off_share=0.75,  # of the four lines the owner wanted, whatever their units
+            evenings_with_a_line_put_off=2,
+            evenings=7,
+        ),
+        DeferredOrders(1, 3, 0.25, 1, 7),
+    ]
+    # Day 4 is in both stores, and counts once for each: it was a bad evening for two owners.
+    assert measures.hidden.deferred_orders == DeferredOrders(4, 4, 0.5, 3, 14)
+
+    saved = json.loads(measures.to_json())
+    assert saved["hidden"]["deferred_orders"] == {
+        "lines_put_off": 4,
+        "lines_ordered": 4,
+        "put_off_share": 0.5,
+        "evenings_with_a_line_put_off": 3,
+        "evenings": 14,
+    }
+    assert saved["by_store"][0]["hidden"]["deferred_orders"]["lines_put_off"] == 3
+    assert "deferred_orders" not in saved["observed"]
+
+
+def test_orders_put_off_have_a_section_with_a_row_for_every_store(tmp_path: Path) -> None:
+    text = measure_run(write_run(two_stores_short_of_money(), tmp_path)).to_markdown()
+    _, after = text.split("### Orders put off for lack of money (hidden)")
+    rows = [line for line in after.split("###")[0].splitlines() if line.startswith("| ")]
+    assert rows[1:] == [
+        "| All stores | 4 | 4 | 50.0% | 3 of 14 |",
+        "| store-0 | 3 | 1 | 75.0% | 2 of 7 |",
+        "| store-1 | 1 | 3 | 25.0% | 1 of 7 |",
+    ]
+
+
+def test_a_store_that_wanted_no_order_has_no_share_of_them_put_off(tmp_path: Path) -> None:
+    measures = measure_run(save(tmp_path, boot_store(days=7)))
+    assert measures.hidden.deferred_orders == DeferredOrders(0, 0, None, 0, 7)
+    assert "| store-0 | 0 | 0 | nothing to measure | 0 of 7 |" in measures.to_markdown()
+
+
+@pytest.mark.parametrize(
+    "missing", [("hidden", "deferred_orders"), ("observed", "purchase_orders")], ids=str
+)
+def test_an_older_run_does_not_know_what_was_put_off(
+    tmp_path: Path, missing: tuple[str, str]
+) -> None:
+    run_dir = without(write_run(two_stores_short_of_money(), tmp_path), missing)
+    measures = measure_run(run_dir)
+    assert measures.hidden.deferred_orders is None
+    assert "Orders put off" not in measures.to_markdown()
+
+
+def test_the_orders_are_known_also_when_the_receipts_are_not(tmp_path: Path) -> None:
+    run_dir = without(write_run(two_stores_short_of_money(), tmp_path), ("observed", "receipts"))
+    assert measure_run(run_dir).hidden.deferred_orders == DeferredOrders(4, 4, 0.5, 3, 14)
 
 
 # --- Discounts ---
@@ -946,7 +1031,7 @@ def test_records_below_zero_are_not_dropped_from_the_mean(tmp_path: Path) -> Non
 
 NEWER_TABLES = {
     "observed": ("returns", "adjustments", "purchase_orders", "receipts", "cash", "opening_stock"),
-    "hidden": ("losses", "receipt_errors", "opening_balances"),
+    "hidden": ("losses", "receipt_errors", "opening_balances", "deferred_orders"),
 }
 
 
@@ -1077,6 +1162,7 @@ def test_the_observed_part_stays_the_same_when_only_the_truth_changes(tmp_path: 
         ),
         lost(5),
         mistyped(result.observed.receipts[1].event_id, true=9, typed=6),
+        put_off(2),
     )
     assert other.observed == result.observed
     one = measure_run(write_run(result, tmp_path / "one"))
@@ -1103,6 +1189,7 @@ def test_every_new_number_is_written_in_the_section_of_its_layer(tmp_path: Path)
         in_the_bank("store-0", 0, 5000),
         in_the_bank("store-0", 1, 4000),
         lost(1),
+        put_off(2),
     )
     text = measure_run(write_run(result, tmp_path)).to_markdown()
     start, middle = text.index("(observed)"), text.index("### What really happened (hidden)")
@@ -1136,12 +1223,14 @@ def test_every_new_number_is_written_in_the_section_of_its_layer(tmp_path: Path)
         "| Ghost stock | 0.0% |",
         "| Not met, with stock on the record | 2 (66.7%) |",  # the first one got the last pair
         "| Not met because of ghost stock | 0 (0.0%) |",
+        "| All stores | 1 | 5 | 16.7% | 1 of 14 |",
     ):
         assert row in hidden, row
         assert row not in observed, row
     for heading in (
         "### First choices not met, month by month (hidden)",
         "### Why a first choice was not met (hidden)",
+        "### Orders put off for lack of money (hidden)",
     ):
         assert heading in hidden
 
@@ -1226,6 +1315,15 @@ def test_the_new_numbers_of_a_generated_run_agree_with_its_rows(generated: Path)
     assert seen.buying.order_lines == len(observed.purchase_orders) > len(came) > 0
     assert seen.buying.never_received == len(observed.purchase_orders) - len(came)
     assert seen.buying.median_wait_days == median(waits)
+    put_off, ordered = len(hidden.deferred_orders), len(observed.purchase_orders)
+    assert true.deferred_orders == DeferredOrders(
+        lines_put_off=put_off,
+        lines_ordered=ordered,
+        put_off_share=pytest.approx(put_off / (put_off + ordered)),
+        evenings_with_a_line_put_off=len({(r.store_id, r.day) for r in hidden.deferred_orders}),
+        evenings=len(observed.store_days),
+    )
+    assert put_off > 0
     assert seen.buying.median_promised_days == median((o.promised_day - o.day).days for o in came)
     assert min(cash.lowest_cents for cash in seen.cash.values()) == min(
         row.cash_cents for row in observed.cash

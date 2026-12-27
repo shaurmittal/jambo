@@ -257,7 +257,7 @@ class WorldBackOffice:
         for back in visible.returns_on(today):
             self._post(f"refund/{back.event_id}", "refund", back.sale_id, back.refund_cents, today)
         self._pay_bills(today)
-        orders, planned = self._review(today, visible)
+        orders, planned, deferred = self._review(today, visible)
         posted, self._posted = self._posted, []
         return Evening(
             cash_cents=self.book.cash_cents,
@@ -265,6 +265,7 @@ class WorldBackOffice:
             orders=tuple(orders),
             postings=tuple(BookPosting(p.kind, p.reference, p.cents, p.due) for p in posted),
             planned=tuple(planned),
+            deferred=deferred,
         )
 
     def _post(self, event_id: str, kind: Kind, reference: str, cents: int, today: date) -> None:
@@ -289,8 +290,12 @@ class WorldBackOffice:
 
     def _review(
         self, today: date, visible: Visible
-    ) -> tuple[list[PlacedOrder], list[PlannedDelivery]]:
-        """Ask the world's buying policy what to do, and do it."""
+    ) -> tuple[list[PlacedOrder], list[PlannedDelivery], tuple[str, ...]]:
+        """Ask the world's buying policy what to do, and do it.
+
+        The last of the three answers is what the policy wanted to order and the free money did
+        not cover. Nothing is done about it: a variant still wanted tomorrow is asked for again.
+        """
         self._note_what_is_in_stock(today, visible)
         # INTERIM: a markdown ends when the system says the last unit is gone.
         self._marked_down = {
@@ -316,7 +321,7 @@ class WorldBackOffice:
             placed, schedule = self._place(order)
             orders.append(placed)
             planned.extend(schedule)
-        return orders, planned
+        return orders, planned, decided.deferred
 
     def _note_what_is_in_stock(self, today: date, visible: Visible) -> None:
         """Remember which variants have something on the record tonight.

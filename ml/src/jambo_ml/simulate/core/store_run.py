@@ -63,6 +63,7 @@ from jambo_ml.simulate.inventory.checkout import checkout
 from jambo_ml.simulate.inventory.ledger import Inventory
 from jambo_ml.simulate.observations.hidden import (
     AdjustmentCause,
+    DeferredOrder,
     DeliveryPlan,
     HiddenLog,
     OpeningBalance,
@@ -121,6 +122,7 @@ class _Rows:
     traffic: list[TrafficDay] = field(default_factory=list)
     opening_balances: list[OpeningBalance] = field(default_factory=list)
     delivery_plans: list[DeliveryPlan] = field(default_factory=list)
+    deferred_orders: list[DeferredOrder] = field(default_factory=list)
     return_reasons: list[ReturnReason] = field(default_factory=list)
     losses: list[StockLoss] = field(default_factory=list)
     receipt_errors: list[ReceiptError] = field(default_factory=list)
@@ -715,6 +717,13 @@ class StoreRun:
                     arrives_day=planned.due_day,
                     units_to_receive=planned.received,
                     units_to_cancel=planned.cancelled,
+                )
+            )
+        # An order that was not placed leaves no trace in the store's own systems.
+        for variant_id in evening.deferred:
+            self.rows.deferred_orders.append(
+                DeferredOrder(
+                    **self._hidden(day.closes_at, key), day=day.day, variant_id=variant_id
                 )
             )
 
