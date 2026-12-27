@@ -177,6 +177,56 @@ def test_no_cap_report_for_an_item_the_buyer_would_skip() -> None:
     ).unfunded
 
 
+def test_flexible_launch_spreads_minimums_then_adds_whole_packs() -> None:
+    policy = replace(P, launch_packs=4, cash_buffer_bps=0, flexible_launch=True)
+
+    def place(cash: int, *lines: Line, rule: Buyer = policy) -> Plan:
+        return plan(42, "s", D, lines, rule, cash_cents=cash, due_cents=0, reserved_cents=0)
+
+    # Two packs satisfy the eight-unit minimum. A third and fourth are optional.
+    for cash, expected in [
+        (1199, []),
+        (1200, [12]),
+        (1799, [12]),
+        (1800, [18]),
+        (2400, [12, 12]),
+        (2999, [12, 12]),
+        (3000, [18, 12]),
+        (3600, [24, 12]),
+        (4200, [24, 18]),
+        (4800, [24, 24]),
+    ]:
+        p = place(cash, A, B)
+        assert p == place(cash, B, A)
+        assert [o.units for o in p.orders] == expected
+        assert p.remaining_cents == cash - sum(expected) * 100
+        assert len({o.order_id for o in p.orders}) == len(expected)
+        assert p.deferred == ("s/a", "s/b")[len(expected) :]
+    original = replace(policy, flexible_launch=False)
+    assert place(4800, A, B) == place(4800, A, B, rule=original)
+    assert [o.units for o in place(2400, A, B, rule=original).orders] == [24]
+
+
+def test_launch_extras_respect_caps_priority_and_previous_orders() -> None:
+    capped = replace(A, visible=replace(S, budget_cents=1799))
+    late = replace(B, announced_launch=D)
+    rule = replace(P, launch_packs=4, cash_buffer_bps=0, flexible_launch=True)
+
+    def buy(*lines: Line, cash: int = 3600) -> Plan:
+        return plan(42, "s", D, lines, rule, cash_cents=cash, due_cents=0, reserved_cents=0)
+
+    assert [o.units for o in buy(capped, B).orders] == [12, 24]
+    assert [o.units for o in buy(A, late).orders] == [24, 12]
+    assert buy(replace(A, launch_ordered=True)).orders == ()
+    seller = Line(replace(S, variant_id="s/c", sold_28d=28), A.terms)
+    p = buy(A, B, seller, cash=2400)
+    assert [o.variant_id for o in p.orders] == ["s/c", "s/a"]
+    assert p.deferred == ("s/b",)
+    assert buy(seller, cash=1199).orders == ()
+    with pytest.raises(ValueError):
+        replace(P, flexible_launch=1)
+
+
 def test_generated_buyer_retains_delivery_allowance() -> None:
     from jambo_ml.simulate.world.buying import buyer
 

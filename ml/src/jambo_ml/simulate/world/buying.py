@@ -1,9 +1,11 @@
 """V2 visible-only purchasing. No private demand, weights, or supplier outcomes."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from fractions import Fraction
+from itertools import groupby
+from operator import itemgetter
 from random import Random
 
 from .merchant import Snapshot, Terms, decide
@@ -20,10 +22,12 @@ class Buyer:
     launch_buffer_days: int = 0
     adaptive: bool = False
     allowance_floor: bool = False
+    flexible_launch: bool = False
 
     def __post_init__(self) -> None:
         if (
             type(self.adaptive) is not bool
+            or type(self.flexible_launch) is not bool
             or type(self.allowance_floor) is not bool
             or type(self.launch_buffer_days) is not int
             or self.launch_buffer_days < 0
@@ -158,13 +162,29 @@ def plan(
     caps = {line.visible.variant_id: line.visible.budget_cents for line in lines}
     orders = []
     deferred = []
-    for _, _, vid, units, t in sorted(candidates):
-        cost = units * t.unit_cents
-        if cost > min(remaining, caps[vid]):
-            deferred.append(vid)
-            continue
-        orders.append(Order(f"{day}/{vid}", vid, day, units, t))
-        remaining -= cost
+    for priority, group in groupby(sorted(candidates), key=itemgetter(0)):
+        # Give each first buy in this priority group a chance at one legal lot
+        # before buying extra packs. Merge extras into the same PO line.
+        split = policy.flexible_launch and priority in (1, 2)
+        extras = []
+        for _, _, vid, target, t in group:
+            units = ((t.minimum + t.pack - 1) // t.pack) * t.pack if split else target
+            cost = units * t.unit_cents
+            if cost > min(remaining, caps[vid]):
+                deferred.append(vid)
+                continue
+            if units < target:
+                extras.append((len(orders), target - units, caps[vid] - cost))
+            orders.append(Order(f"{day}/{vid}", vid, day, units, t))
+            remaining -= cost
+        for index, desired, headroom in extras:
+            order = orders[index]
+            terms = order.terms
+            affordable = min(remaining, headroom) // terms.unit_cents
+            extra = min(desired, affordable // terms.pack * terms.pack)
+            if extra:
+                orders[index] = replace(order, units=order.units + extra)
+                remaining -= extra * terms.unit_cents
     return Plan(
         available,
         remaining,

@@ -200,3 +200,26 @@ the separately blocked refill IDs. For the full hidden count, the runtime
 can use `unfunded` in place of `deferred` when the schema notes, data
 card, and test for the earlier omission are updated together. Do not add
 both lists to the same report. Neither list belongs in forecast features.
+
+### Spreading first buys across sizes
+
+Set `flexible_launch=True` on Buyer for the minimum-first experiment.
+With the default False the buyer still buys the whole target or defers
+the line. No change is needed to the purchase ledger.
+
+Sellers keep first priority. For new products whose deadline is still
+reachable, allocate the smallest legal lot to each affordable variant in
+deadline order. Next, spend what remains on extra whole packs in that same
+order, never exceeding the original target or that line's cap. Repeat for
+missed deadlines. Routine zero-sales refills come last.
+
+For example, with a six-unit pack, an eight-unit minimum and a four-pack
+target, the smallest order is twelve. Money for 24 units can now cover
+two sizes with twelve each. Money for 30 buys eighteen of the first size
+and twelve of the next. With enough cash for both full targets, each
+size gets 24 as before.
+
+Partial targets count as first buys. Submit one order per accepted variant
+and set launch_ordered as usual. No additional order is owed for omitted
+extra packs. A line that cannot afford its smallest legal lot remains
+deferred. Refill quantities and recorded supplier terms are unaffected.
