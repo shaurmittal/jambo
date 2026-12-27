@@ -2,6 +2,23 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 23:00 IST: a replay under two price policies is exact with `--price-replay`, on four seeds and a whole year
+
+ML-4 asks that "replaying one world under two policies is exact for buying, stock and price decisions". Buying and stock were shown at 16:12. This is the price part, measured as `tests/integration/test_sim_world_price_replay.py` does it, but on every store: each of 32 stores of four seeds lived 365 days twice, once with the owner's markdowns and campaigns and once with neither. A visitor who asks in both worlds may ask for another item only when that item was on offer that day. Code `61af02f`, computed once.
+
+| Seed | With `price_replay`: moved to an item on offer | Moved to a full-price item | Without it: moved to an item on offer | Moved to a full-price item | Stores with such a move |
+| --- | --- | --- | --- | --- | --- |
+| 42 | 3,383 | 0 | 4,849 | 15,322 | 15 of 32 |
+| 7 | 3,922 | 0 | 5,431 | 12,197 | 17 of 32 |
+| 11 | 3,086 | 0 | 4,412 | 9,975 | 13 of 32 |
+| 23 | 2,770 | 0 | 4,170 | 10,979 | 17 of 32 |
+
+- **With `price_replay` no visitor of 128 stores moves to an item that was not on offer.** Without it 9,975 to 15,322 do in a seed, most of them between two items at full price.
+- **Nobody is lost to a lower price either way:** every visitor who asks without offers also asks with them (0 the other way, on all four seeds, with and without the setting). Offers add 9,913 to 11,974 visitors in a seed.
+- **The same with tonight's settings on** (the range, the per-store rules and the buying fixes): 0 moves to full price with `price_replay` on all four seeds, and 4,965 to 9,412 without it.
+- **So the frozen generator needs `price_replay` on,** which is why the checks lane is asked to judge it (22:52).
+- **What "exact" means here:** who comes, when, and what each visitor wants at given prices are fixed by the seed. What they find on the shelf still differs between two worlds, because the owner sold and bought differently. That is the point of a replay.
+
 ## 27 Dec 2026, 22:51 IST: the second verdict is merged, and an answer to "what next" for the checks lane
 
 `ishnoor/checks` up to `ccb8292` is merged (`362b492`: 1,919 tests pass, 6 are skipped, none fails, the reference fingerprint is unchanged). The gate has passed twice, without and with the buying fixes, and both verdicts are in `ml/docs/realism/GATE.md` on this branch.
