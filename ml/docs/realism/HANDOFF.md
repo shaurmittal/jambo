@@ -4,14 +4,14 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 03:10 on 28 Dec 2026.
+As read from GitHub at 03:19 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `8c2dfb4` (28 Dec, 03:05) | Has Codex's folders until Codex says it is back. Wires the owner and supplier habits (`shaurya/wire-habits`), changes one rule of the collections, and writes demand habits per store: how unequal styles are, trends without a fixed beat, late returns, shocks | `range_drops`, then the settings that wait for Ishnoor's numbers. The training set is planned as about 50 runs of 80 stores, made on Ishnoor's Mac when the settings are final |
+| Shaurya + Claude Code | `shaurya/simulation` `961a2e3`, `shaurya/world-collections` `bf6c0fc` (28 Dec, 03:18) | Has Codex's folders until Codex says it is back. **`collections` is final.** Wires the owner and supplier habits. Writes: a first buy that follows the owner's belief, a holiday season, cheap and dear stores, more than four suppliers in a run, a size mix per style | `range_drops`, then the settings that wait for Ishnoor's numbers |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
 | Ishnoor + Claude Code | `ishnoor/checks` | **Measured `collections`: the largest gap goes from 13.5 to 9.8 times** ([`GAP.md`](GAP.md)) | The same for the changed rule, `range_drops` and the habits, each when it is on GitHub |
-| Shaurya + Claude Code on the web | `shaurya/audit` `843cdc9` (28 Dec, 02:55) | Tries to break the simulated data and fixes nothing. Found eight habits that no document listed, and that the daily score measures luck more than skill | The data card, then planted faults |
+| Shaurya + Claude Code on the web | `shaurya/audit` `4f5a338` (28 Dec, 03:22) | Tries to break the simulated data and fixes nothing. The data card's two large tables are right; four sentences elsewhere are not | Planted faults: would the tests notice |
 | Not started: the inventory report | `ishnoor/inventory-report` | Would build the stock audit for real stores, by [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) | A person to start it, and Shaurya's yes |
 
 ## If a session runs out of usage: who takes over
@@ -42,6 +42,12 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 -
 uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
+
+## 28 Dec 2026, 03:19: collections are final, and why new styles are missed more
+
+- **`collections` is final at `bf6c0fc`.** A short run is again the beginning of a longer one. We measure it once more.
+- **Why shoppers miss new styles more often (Shaurya's session, computed once):** the owner first buys about six of each size, whatever people want, and the second order comes four weeks after the launch. So about 40% of first choices are missed in the first month of every launch. This was so before collections as well. **For Ishnoor:** is that too much for a real shop?
+- **From the audit lane's list, taken up tonight:** a holiday season, shops that close on holidays, days of the week that differ, good and bad spells of a store, and a mix of sizes per style. Each is off by default.
 
 ## 28 Dec 2026, 03:03: new collections bring the largest gap from 13.5 to 9.8 times
 
