@@ -4,11 +4,11 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 18:06 on 27 Dec 2026.
+As read from GitHub at 18:07 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `5d3aa7d` (17:49) and a merge after it | Shaurya asked that the stores be properly varied before any training data is made. Proposed a gate for it, with a request to each lane. Is connecting Codex's switches, off by default | This lane's judge of the gate (below), and Codex's per-store range |
+| Shaurya + Claude Code | `shaurya/simulation` `d993994` (18:03) | Shaurya decided that VN2 is the dataset that stays closed until everything is frozen: nobody opens it, reads about it or uses a number from it. Before that, proposed the variety gate. Is connecting Codex's switches, off by default | Codex's per-store range |
 | Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | A check that finds receiving mistakes from what a store can see. Before that, the test of returns | Asked by Shaurya for a range drawn per store, and a softer traffic floor |
 | Ishnoor + Claude Code | `ishnoor/checks` | Built the judge of the gate | A person to download the Mendeley files |
 
