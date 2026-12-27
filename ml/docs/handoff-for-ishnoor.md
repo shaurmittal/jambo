@@ -2,6 +2,43 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 07:35 IST: the fairer reorder trial. A realistic wait and a margin are each worth four to seven points, and together about ten
+
+This is the trial promised in the 07:30 correction. Same method as 07:20: a scratch copy, one line of `decide` changed for the length of the runs and restored, **nothing committed**. All six variants side by side, 32 stores and 365 days. The margin is `ceil(1.3 * sqrt(target))` units on top of the target.
+
+| First choices not met | Seed 42, the year | Seed 42, July to December | Seed 7, the year | Seed 7, July to December |
+| --- | ---: | ---: | ---: | ---: |
+| As it is | 32.9% | 26.0% | 37.8% | 35.5% |
+| The margin alone | 27.1% | 19.2% | 30.9% | 27.2% |
+| The target covers 1.3 times the promised wait | 28.6% | 20.6% | 33.6% | 30.3% |
+| 1.3 times the wait, and the margin | 23.8% | 14.9% | 27.1% | 22.3% |
+| Twice the wait (07:20, variant B) | 22.0% | 12.8% | 25.9% | 20.1% |
+| Twice the wait, and the margin (07:20, variant C) | 18.9% | 9.5% | 21.0% | 14.4% |
+
+| The same, for items asked for 40 times or more in 28 days | Seed 42 | Seed 7 |
+| --- | ---: | ---: |
+| As it is | 41.8% | 47.3% |
+| The margin alone | 36.5% | 41.4% |
+| 1.3 times the wait | 36.1% | 41.9% |
+| 1.3 times the wait, and the margin | 31.3% | 36.2% |
+| Twice the wait, and the margin | 23.2% | 27.4% |
+
+| Units on the record per item, on an average evening | Seed 42 | Seed 7 |
+| --- | ---: | ---: |
+| As it is | 10.9 | 9.2 |
+| 1.3 times the wait, and the margin | 14.3 | 11.8 |
+| Twice the wait, and the margin | 18.1 | 14.7 |
+
+**What it shows.**
+
+- **The margin alone does a little more than the realistic wait alone,** which fits the 07:30 finding that as many best sellers run out before an on-time delivery as before a late one.
+- **What an owner could honestly know gets the year to 24% and 27%,** and the settled half to 15% and 22%. That is a clear gain, and it is still a store where one shopper in four misses a first choice.
+- **Getting near one in ten takes a target about twice the size,** for about a quarter more stock than the realistic variant. Whether an owner would hold that much is your call. A real shop that wants its best sellers on the wall probably does.
+- **The slowest items do not move in any variant** (18% to 20% not met on seed 42 and 15% to 17% on seed 7, whatever the target), and neither does the worst store of seed 42 (64% to 65%). Those need something other than the target.
+- Cash at the end of the year changes by less than a tenth in every variant, and discounts by a point at most.
+
+Nothing here asks for a particular number. The 1.3 and the doubling are stand-ins to show the size of each lever.
+
 ## 27 Dec 2026, 07:30 IST: a correction to the 07:12 and 07:20 entries. Deliveries are not "twice as late", and lateness is only part of it
 
 **Please read this before acting on the two entries below it.** Two things we wrote were wrong. An agent rechecking our data card found them. We repeated the first measurement ourselves and it holds. The second is the agent's own measurement (from `purchase_orders` and the hidden `delivery_plans`), which we have not repeated.
