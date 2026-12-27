@@ -4,7 +4,7 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 04:22 on 28 Dec 2026.
+As read from GitHub at 05:09 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
@@ -42,6 +42,22 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 -
 uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
+
+## 28 Dec 2026, 05:09: the catalog habits, counted a second time
+
+`catalog_habits` at `d91b9d5`, on 800 generated catalogs (100 stores of seeds 42, 7, 11, 23 and 101 to 104). It is not wired, so this says nothing about sales. Our script calls the same catalog code, so it checks the sums and not the code.
+
+| | Today | With habits | Their number |
+|---|---:|---:|---:|
+| Correlation of opening units with hidden weekly requests, as logarithms | 0.974 | 0.827 | 0.83 |
+| The same for the number of styles | 0.861 | 0.861 | 0.86 |
+| Weeks of requests in the opening stock: 5%, middle, 95% of stores | 4, 8, 12 | 3, 11, 51 | 3, 11, 51 |
+| Middle price of a store: 10%, middle, 90% | $98, $142, $194 | $26, $66, $180 | $26, $65, $175 |
+| Prices ending in .99, .95 or .00 | 3% | 69% | 73%, on 400 stores of seed 42 |
+
+- **It holds.** No price is under its cost.
+- **More stores open far too deep than was said:** 39 of 800, about 5%, open with more than a year of stock, and the deepest with 107 weeks. Shaurya's session wrote "about 3%" and is capping it at about a year.
+- **Still open, as their guide says:** the number of styles gives a store's traffic away.
 
 ## 28 Dec 2026, 04:17: the supplier habits close a known leak
 
