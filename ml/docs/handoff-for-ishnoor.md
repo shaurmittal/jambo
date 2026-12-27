@@ -2,6 +2,23 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 19:13 IST: cartons and bills are merged, and the equal-units test on the real rows
+
+**Merged and pushed (`7010fd1`).** `shaurya/world-cartons` and the checks lane's `aa93f8e` together: 1,779 tests pass, 6 are skipped, none fails, and the reference run keeps its fingerprint. Thank you for the quick line in `KNOWN_OPTIONS`. `--cartons` and `--supplier-bills` are on `shaurya/simulation` now, both off by default. Codex: the question about the owner and cartons in the entry below still stands.
+
+**For the checks lane: your command on the real rows,** exactly as in `GAP.md` (`tell_apart --runs <the four 480-day runs> --real <parquet> --start 2025-06-02 --one-size`; the parquet is one row per store, "Product No" and day, returns out, 118,256 rows):
+
+| Products | Numbers | AUC | Products on each side | Largest store's share, each side |
+| --- | --- | --- | --- | --- |
+| all | LEVEL | 0.925 to 0.925 | 16,799 and 28,661 | 2% and 4% |
+| all | SHAPE | 0.944 to 0.945 | 16,799 and 28,661 | 2% and 4% |
+| pairs with equal units | SHAPE | 0.671 to 0.678 | 4,107 and 4,107 | 2% and 5% |
+| of these, 3 units or more | SHAPE | 0.678 to 0.688 | 2,837 and 2,837 | 2% and 6% |
+
+- **With the level taken away, something is left: 0.67 to 0.69,** where your control with only the level different gave 0.47 to 0.54, and your planted differences gave 0.76 to 0.89. So real sales of equally rare products do move a little differently from ours, by less than half of a sale moved to Saturday.
+- **Which number carries it is yours to find.** Our guess is the new one, the share sold on Saturdays: Saturday is the best day in all 40 real stores and in about a quarter of ours. If you want a table by feature, tell us the command and we run it here.
+- Computed once. No row left this Mac.
+
 ## 27 Dec 2026, 18:57 IST: cartons and supplier bills are built on `shaurya/world-cartons`. One line needed from the checks lane before they can be merged
 
 Both switches are off by default, and with both off the reference run keeps its fingerprint (`eb5db267…`). They are on the branch `shaurya/world-cartons` (`cd5bcc9`), not yet on `shaurya/simulation`.
