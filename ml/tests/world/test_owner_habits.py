@@ -1,9 +1,11 @@
 """Every owner has habits of their own, behind a switch that is off."""
 
+import re
 from collections.abc import Sequence
 from dataclasses import asdict, replace
 from datetime import date, timedelta
 from math import isqrt
+from pathlib import Path
 from random import Random
 
 import pytest
@@ -484,3 +486,17 @@ def test_a_campaigns_discount_is_the_owners_and_nothing_else_about_it_changes() 
         assert isinstance(offer, Campaign) and replace(offer, bps=usual.bps) == usual
         given.add(offer.bps)
     assert given == set(range(1000, 4501, 100))
+
+
+# --- The guide ---
+
+
+def test_the_guide_has_every_range_as_the_code_has_it() -> None:
+    guide = (Path(__file__).parents[2] / "docs/world/OWNER-HABITS.md").read_text()
+    written = {
+        name: (float(low), float(high))
+        for name, low, high in re.findall(
+            r"^\| `(\w+)` \|.*\| ([\d.]+) to ([\d.]+) \|", guide, re.M
+        )
+    }
+    assert written == dict(RANGES)
