@@ -2,6 +2,36 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 11:05 IST: the three open suggestions tried together, to help you choose
+
+No code changed, nothing of yours to merge. One throwaway trial in a scratch copy, so you can see what the three things waiting for you are worth together before you spend time on any of them.
+
+**What was switched on** (each exactly as in its own entry below, first value tried, nothing tuned):
+
+1. A store's styles follow how busy it is, and `_opening_depth` is worked out for that range (10:58).
+2. Opening depth half follows a style's appeal: `depth = typical * choice(0.4 ... 1.6) * (0.5 * appeal / 1.8 + 0.5)` (09:32).
+3. In `_target`: `estimate = max((13 * wait + 9) // 10, s.observed_lead_days or 0)` (08:52).
+
+| First choices not met, 32 stores, 365 days | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| The year: `d80c650` | 21.0% | 21.5% | 18.4% | 14.3% |
+| The three together | 17.5% | 19.6% | 13.8% | 12.1% |
+| The three, and a trend factor of at most 5 | 16.2% | 18.1% | 12.7% | 11.3% |
+| January and February: `d80c650` | 46.8% | 39.9% | 42.7% | 28.3% |
+| The three together | 37.6% | 34.2% | 35.7% | 23.3% |
+| July to December: `d80c650` | 12.3% | 16.0% | 12.5% | 10.7% |
+| The three together | 10.3% | 15.1% | 9.3% | 9.5% |
+| Best sellers (40 or more requests in 28 days): `d80c650` | 26.0% | 28.0% | 29.3% | 18.0% |
+| The three together | 21.6% | 25.1% | 24.8% | 16.7% |
+| Worst store: `d80c650` | 65% | 42% | 65% | 53% |
+| The three together | 35% | 33% | 19% | 53% |
+| Stores with a deferred line on 9 evenings in 10: `d80c650` | 8 | 3 | 10 | 9 |
+| The three together | 2 | 0 | 0 | 1 |
+
+Better on every seed and every line but one (seed 23's worst store does not move). If you only have time for one: judging by each one's own trial, the range (10:58) does the most for the worst stores and moves January and February by only 1 to 2 points, and the opening depth (09:32) moved January and February by 4 to 9 points. We did not measure each one's share inside the combination.
+
+**Still open after all three:** January and February (23% to 38%), best sellers, seed 7's second half (15%), and one store of seed 23 that buys 45 of its 49 variants in our interim packs of 12.
+
 ## 27 Dec 2026, 10:58 IST: the range trial, since we had offered it: a store's styles follow how busy it is
 
 No code changed, nothing of yours to merge. This is the trial the 10:52 entry offered. It was done in a scratch copy and thrown away.
