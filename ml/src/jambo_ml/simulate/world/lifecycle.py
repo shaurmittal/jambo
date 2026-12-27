@@ -1,13 +1,16 @@
 """V2 hidden style demand weights, never POS fields. Experimental scenarios only."""
 
+from bisect import bisect_right
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import date
 from functools import lru_cache
-from math import cos, exp, isfinite, tau
+from math import cos, exp, isfinite, log, tau
 from random import Random
-from typing import Literal
+from typing import Final, Literal
 
 from .catalog import Variant
+from .demand_habits import USUAL, DemandHabits
 from .product import Mix
 
 Shape = Literal["basic", "fad", "slow_start", "seasonal"]
@@ -31,30 +34,55 @@ class Lifecycle:
         ):
             raise ValueError("invalid lifecycle")
 
-    def weight(self, launch: date, day: date) -> float:
+    def weight(self, launch: date, day: date, *, habits: DemandHabits = USUAL) -> float:
         age = (day - launch).days
         if age < 0:
             return 0.0
         if self.shape == "fad":
-            return self.appeal * (0.04 + 3 * 2 ** (-age / self.scale_days))
+            return self.appeal * (
+                habits.fad_floor + habits.fad_boost * 2 ** (-age / self.scale_days)
+            )
         if self.shape == "slow_start":
-            return self.appeal * (0.08 + 0.92 * (1 - exp(-age / self.scale_days)))
+            return self.appeal * (
+                habits.slow_start + (1 - habits.slow_start) * (1 - exp(-age / self.scale_days))
+            )
         if self.shape == "seasonal":
             return self.appeal * (
-                1 + 0.88 * cos(tau * (day.timetuple().tm_yday - self.peak_day) / 365.2425)
+                1
+                + habits.season_swing
+                * cos(tau * (day.timetuple().tm_yday - self.peak_day) / 365.2425)
             )
         return self.appeal
 
 
 @lru_cache(maxsize=8192)
-def lifecycle(seed: int, store_id: str, style_id: str, color: str) -> Lifecycle:
-    """Same style and colour share a profile across sizes, independent of opening stock."""
+def lifecycle(
+    seed: int,
+    store_id: str,
+    style_id: str,
+    color: str,
+    *,
+    spread: float = USUAL.appeal_spread,
+    pace: float = USUAL.ageing_pace,
+) -> Lifecycle:
+    """Same style and colour share a profile across sizes, independent of opening stock.
+
+    spread and pace are a store's habits. They stretch today's draws, so the best style stays
+    the best, and the clip at both ends moves with them: no more styles meet it than today.
+    """
     rng = Random(f"life-v2/{seed}/{store_id}/{style_id}/{color}")
-    return Lifecycle(
+    profile = Lifecycle(
         rng.choice(("basic", "fad", "slow_start", "seasonal")),
         min(15, max(0.05, rng.lognormvariate(0, 1.1))),
         rng.randint(7, 90),
         rng.randint(1, 365),
+    )
+    if spread == USUAL.appeal_spread and pace == USUAL.ageing_pace:
+        return profile
+    return replace(
+        profile,
+        appeal=profile.appeal ** (spread / USUAL.appeal_spread),
+        scale_days=max(1, round(profile.scale_days * pace)),
     )
 
 
@@ -75,13 +103,85 @@ class Market:
             raise ValueError("invalid market")
 
 
+# With drawn_spells a trend and a mood last this many days, short ones being commoner, and a trend
+# is this many times as strong (or as weak) as no trend. OUR ASSUMPTIONS, from no real store. They
+# hold the one length and the one size that every region has without: 14 and 91 days, 5 times.
+TREND_DAYS: Final = (7, 42)
+ECONOMY_DAYS: Final = (45, 180)
+TREND_SIZE: Final = (1.5, 8.0)
+_SPELL_DAYS: Final[Mapping[str, tuple[int, int]]] = {"trend": TREND_DAYS, "economy": ECONOMY_DAYS}
+# Spells are drawn for so many days at a time, so that no day needs the spells since day one.
+_STRETCH: Final = 3000
+
+
+@lru_cache(maxsize=1024)
+def _spell_starts(kind: str, seed: int, region: str, stretch: int) -> tuple[int, ...]:
+    """The first day of each spell in one stretch of days. The stretches fit end to end."""
+    low, high = _SPELL_DAYS[kind]
+    rng = Random(f"{kind}-spells-v1/{seed}/{region}/{stretch}")
+    day = stretch * _STRETCH
+    end = day + _STRETCH
+    starts = [day]
+    while end - day > high:
+        length = min(high, int(exp(rng.uniform(log(low), log(high + 1)))))
+        # Leave enough for the last spell, which ends with the stretch.
+        day += min(length, end - day - low)
+        starts.append(day)
+    return tuple(starts)
+
+
+def spell_start(kind: str, seed: int, region: str, day: int) -> int:
+    """The day number on which this day's spell began. kind is "trend" or "economy"."""
+    # The stretches begin on another day for every seed and region.
+    moved = day + _spell_offset(kind, seed, region)
+    starts = _spell_starts(kind, seed, region, moved // _STRETCH)
+    return starts[bisect_right(starts, moved) - 1] - moved + day
+
+
+@lru_cache(maxsize=1024)
+def _spell_offset(kind: str, seed: int, region: str) -> int:
+    return Random(f"{kind}-spells-v1/{seed}/{region}/offset").randrange(_STRETCH)
+
+
+def _drawn_market(seed: int, region: str, day: date, trends: bool) -> Market:
+    """The market whose spells begin on no grid, each with a size of its own."""
+    number = day.toordinal()
+    mood = spell_start("economy", seed, region, number)
+    economy = Random(f"economy-spell-v1/{seed}/{region}/{mood}")
+    begun = spell_start("trend", seed, region, number)
+    trend = Random(f"trend-spell-v1/{seed}/{region}/{begun}")
+    group = trend.randrange(8)
+    # As often as without: half of them no trend, a third up and a sixth down.
+    power = trend.choice((0, 0, 0, -1, 1, 1))
+    size = exp(trend.uniform(log(TREND_SIZE[0]), log(TREND_SIZE[1])))
+    return Market(
+        economy.uniform(-0.5, 1.0) if economy.random() < 0.6 else 0.0,
+        group,
+        size**power if trends and power else 1.0,
+    )
+
+
 @lru_cache(maxsize=4096, typed=True)
 def market(
-    seed: int, region: str, day: date, *, trends: bool = True, legacy_spikes: bool = False
+    seed: int,
+    region: str,
+    day: date,
+    *,
+    trends: bool = True,
+    legacy_spikes: bool = False,
+    drawn_spells: bool = False,
 ) -> Market:
-    """Disable only fortnightly shifts in style mix, preserving regional price pressure."""
-    if type(trends) is not bool or type(legacy_spikes) is not bool:
+    """Disable only fortnightly shifts in style mix, preserving regional price pressure.
+
+    With drawn_spells a trend and a mood begin on no grid and have sizes of their own. All
+    stores of a region still share them.
+    """
+    if any(type(switch) is not bool for switch in (trends, legacy_spikes, drawn_spells)):
         raise ValueError("trend switches must be boolean")
+    if drawn_spells:
+        if legacy_spikes:
+            raise ValueError("legacy_spikes belongs to the fixed fortnights, not to drawn_spells")
+        return _drawn_market(seed, region, day, trends)
     economy = Random(f"economy-v2/{seed}/{region}/{day.toordinal() // 91}")
     trend = Random(f"trend-v2/{seed}/{region}/{day.toordinal() // 14}")
     return Market(
@@ -97,18 +197,27 @@ def _trend_group(seed: int, store_id: str, style_id: str) -> int:
     return Random(f"group-local-v2/{seed}/{store_id}/{style_id}").randrange(8)
 
 
-def trend_factor(seed: int, v: Variant, state: Market) -> float:
+def trend_factor(seed: int, v: Variant, state: Market, *, habits: DemandHabits = USUAL) -> float:
     """Return the variant's multiplier given the market for its store's local day."""
     group = _trend_group(seed, v.store_id, v.style_id)
-    return state.trend_factor if group == state.trend_group else 1.0
+    if group != state.trend_group:
+        return 1.0
+    return state.trend_factor**habits.trend_pull
 
 
 @lru_cache(maxsize=8192)
 def product_lifecycle(
-    seed: int, store_id: str, style_id: str, color: str, mix: Mix | None
+    seed: int,
+    store_id: str,
+    style_id: str,
+    color: str,
+    mix: Mix | None,
+    *,
+    spread: float = USUAL.appeal_spread,
+    pace: float = USUAL.ageing_pace,
 ) -> Lifecycle:
     """Change shape only. Sizes within a colour keep a common profile."""
-    initial = lifecycle(seed, store_id, style_id, color)
+    initial = lifecycle(seed, store_id, style_id, color, spread=spread, pace=pace)
     if mix is None:
         return initial
     rng = Random(f"product-shape-v1/{seed}/{store_id}/{style_id}/{color}")
@@ -116,7 +225,20 @@ def product_lifecycle(
     return replace(initial, shape=rng.choices(shapes, weights=mix)[0])
 
 
-def weight(seed: int, v: Variant, day: date, state: Market, *, mix: Mix | None = None) -> float:
-    base = product_lifecycle(seed, v.store_id, v.style_id, v.color, mix).weight(v.launch, day)
-    factor = trend_factor(seed, v, state)
+def weight(
+    seed: int,
+    v: Variant,
+    day: date,
+    state: Market,
+    *,
+    mix: Mix | None = None,
+    habits: DemandHabits = USUAL,
+) -> float:
+    key = seed, v.store_id, v.style_id, v.color, mix
+    if habits is USUAL:
+        profile = product_lifecycle(*key)
+    else:  # Two numbers in the key of the cache, and not all of the habits.
+        profile = product_lifecycle(*key, spread=habits.appeal_spread, pace=habits.ageing_pace)
+    base = profile.weight(v.launch, day, habits=habits)
+    factor = trend_factor(seed, v, state, habits=habits)
     return base * factor * (v.price_cents / 10000) ** (-state.price_pressure)
