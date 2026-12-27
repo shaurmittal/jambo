@@ -41,7 +41,7 @@ Nothing here asks for a particular number. The 1.3 and the doubling are stand-in
 
 ## 27 Dec 2026, 07:30 IST: a correction to the 07:12 and 07:20 entries. Deliveries are not "twice as late", and lateness is only part of it
 
-**Please read this before acting on the two entries below it.** Two things we wrote were wrong. An agent rechecking our data card found them. We repeated the first measurement ourselves and it holds. The second is the agent's own measurement (from `purchase_orders` and the hidden `delivery_plans`), which we have not repeated.
+**Please read this before acting on the two entries below it.** Two things we wrote were wrong. An agent rechecking our data card found them. We repeated the first measurement ourselves and it holds. The second is the agent's own measurement (from `purchase_orders` and the hidden `delivery_plans`). We repeated it at 07:33 and got the same. Over all misses, not only the best sellers', 27% to 38% happen while a delivery is late, 33% to 48% while one is on its way and on time, and 13% to 16% with nothing on order.
 
 **1. "The real wait is about twice the promise" was wrong.** We compared two middle values (28 days against 14). The suppliers of seed 42 promise either 14 or 28 days, so the middle value jumps from one to the other when a few orders move. Order line by order line, for the lines that arrived, on the newest code:
 
