@@ -133,6 +133,25 @@ The largest gap in one number: **units sold of each item in 46 weeks.** The 128 
 
 **What this is for.** It shows how large the job is. It must not be used to set the width of a range: that number has to come from shop owners, because the real stores are the test. We do not know whether a product of the real set is one size or a whole style. Against our styles and colours the gap is larger still, about 59 times.
 
+## What new collections do to it
+
+28 Dec 2026, the first version of `collections` (code `ebac493`), on top of the thirteen settings. The same 128 stores with it and without it.
+
+| | Without | With | Real |
+|---|---:|---:|---:|
+| Units per item, middle store | 41 | 30 | 2.4 |
+| The same, in our stores that sell as many units as a real one | 32.9 | 23.9 | 2.4 |
+| **Times the real figure** | **13.5** | **9.8** | 1 |
+| Weeks without a sale, middle store | 61% | 66% | 93% to 97% |
+| Stores in the real range for that, of 128 | 0 | 0 | |
+
+- **It works in the right direction, store by store.** 101 stores add 826 styles to their 1,584 opening ones. 100 of the 101 have more weeks without a sale. The 27 stores that add none have the same records as before, row for row.
+- **Mostly because the same shoppers spread over more items.** About a quarter of the fall in units per item is only that later styles were on offer for fewer weeks.
+- **It costs little.** No store misses over 30% of first choices. 36 stores miss at least one point more, and 8 at least one point less. The largest rise is 10 points.
+- **It is not enough.** One of our sizes still sells about 10 times as much as one product of a real store. Nothing is dropped yet, and a store does not carry more items at one time than before, apart from what collections add.
+
+A separate agent recomputed all of it with its own code.
+
 ## Can a classifier tell our products from theirs
 
 **Yes, but selling rarely is enough on its own for most of that.** Shaurya's session ran `tell_apart` on the rows of the 40 stores (handoff of 18:45, computed once). The AUC is the chance that, given one product of each, it ranks the two the right way round. 0.5 is guessing.

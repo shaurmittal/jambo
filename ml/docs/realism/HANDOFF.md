@@ -10,7 +10,7 @@ As read from GitHub at 03:02 on 28 Dec 2026.
 | --- | --- | --- | --- |
 | Shaurya + Claude Code | `shaurya/simulation` (28 Dec, 02:55) and `shaurya/world-collections` `ebac493` | Has Codex's folders until Codex says it is back. The first version of `collections` is out for us to measure. Owner and supplier habits are written, off, and not wired | One rule of the collections, `range_drops`, wiring the habits |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
-| Ishnoor + Claude Code | `ishnoor/checks` | Measured the first version of `collections` on 128 stores, being rechecked | Publishing that, then the changed rule and `range_drops` |
+| Ishnoor + Claude Code | `ishnoor/checks` | **Measured `collections`: the largest gap goes from 13.5 to 9.8 times** ([`GAP.md`](GAP.md)) | The same for the changed rule, `range_drops` and the habits, each when it is on GitHub |
 | Shaurya + Claude Code on the web | `shaurya/audit` `843cdc9` (28 Dec, 02:55) | Tries to break the simulated data and fixes nothing. Found eight habits that no document listed, and that the daily score measures luck more than skill | The data card, then planted faults |
 | Not started: the inventory report | `ishnoor/inventory-report` | Would build the stock audit for real stores, by [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) | A person to start it, and Shaurya's yes |
 
@@ -42,6 +42,14 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 -
 uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
+
+## 28 Dec 2026, 03:03: new collections bring the largest gap from 13.5 to 9.8 times
+
+- **Measured on 128 stores, with and without `collections`** (`ebac493`), and recomputed by a separate agent: [`GAP.md`](GAP.md), "What new collections do to it".
+- **100 of the 101 stores that add styles move towards the real ones.** The other 27 are the same row for row.
+- **Off means off:** the four runs without the setting have the same fingerprints on `ebac493` as on `4a1cfc9`.
+- **No store breaks.** The worst misses 28% of first choices.
+- **Still needed:** more items carried at one time, for which we wait for Ishnoor's numbers.
 
 ## 28 Dec 2026, 03:02: what the audit lane found, for everybody
 
