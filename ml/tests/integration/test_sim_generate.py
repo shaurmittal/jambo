@@ -322,6 +322,41 @@ def test_runs_with_other_settings_get_other_names() -> None:
     assert default_run_id(others[0]).startswith(default_run_id(normal))
 
 
+# The twelve settings proposed for training data on Dec 28, 2026 (docs/DECISIONS.md).
+TRAINING = [
+    *["--price-replay", "--store-product-rules", "--store-operation-rules"],
+    *["--store-traffic-rules", "--cartons", "--supplier-bills", "--store-range"],
+    *["--low-traffic-floor", "--cash-for-range", "--flexible-launch", "--partial-refills"],
+    "--sold-is-established",
+]
+
+
+def test_a_run_with_many_settings_gets_a_name_a_folder_can_have() -> None:
+    # Spelled out, the twelve make a name of 313 characters, and a folder name may have 255.
+    name = parse([*WEEK, *TRAINING]).run_id
+    assert name.startswith("synthetic-v1-seed42-2stores-7days-20260105-12-settings-")
+    assert len(name.encode()) <= 200
+
+
+def test_two_long_lists_of_settings_get_different_names() -> None:
+    one, other = parse([*WEEK, *TRAINING]).run_id, parse([*WEEK, *TRAINING, "--no-returns"]).run_id
+    assert one != other
+    assert "-13-settings-" in other
+
+
+def test_a_long_list_of_settings_with_a_buying_rule_keeps_the_rule_in_the_name() -> None:
+    name = parse([*WEEK, *TRAINING, "--buying-rule", "last_month"]).run_id
+    assert "-buying-last-month-12-settings-" in name
+
+
+def test_a_run_with_the_training_settings_is_made_without_a_name_given(tmp_path: Path) -> None:
+    small = ["--seed", "42", "--stores", "1", "--days", "2", "--first-day", "2026-01-05"]
+    assert run_command([*small, *TRAINING], tmp_path)[0] == 0
+    (run_dir,) = tmp_path.iterdir()
+    (store,) = read_manifest(run_dir)["scenario"]["stores"]
+    assert all(store["source"]["options"][name[2:].replace("-", "_")] is True for name in TRAINING)
+
+
 def test_the_range_follows_the_traffic_unless_a_number_of_styles_is_given() -> None:
     usual, fixed = parse(WEEK).settings, parse([*WEEK, "--styles", "24"]).settings
     assert (usual.options.styles, fixed.options.styles) == (None, 24)
