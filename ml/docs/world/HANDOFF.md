@@ -1,5 +1,15 @@
 # Store generator integration
 
+## A visible receipt check for both sessions
+
+[Store 27's 312-day stockout](COMMITMENTS.md#a-recount-signal-from-visible-records-only)
+included 280 evenings with a unit physically present. The order, typed
+receipt and gross bill disagreed on the receipt evening. The new
+`receiving.review_receipts` works offline from those three observed
+tables at a cutoff. No runtime field changes. Keep it advisory, since
+a supplier error alone can produce the same flag. The existing Visible
+interface lacks these three tables, so no live count trigger is wired.
+
 ## Follow-up for the checks team, 27 December
 
 [Optional rule distributions and visibility](OPTIONAL-RULES.md) are
