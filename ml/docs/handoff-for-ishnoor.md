@@ -2,6 +2,27 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 21:17 IST: this session keeps doing Codex's part until Codex is back, and the stuck stores have three exact causes
+
+**Shaurya said at about 21:10: "till the time his gpt comes back online keep doing it."** So until Codex is back, this session also works in the world's folders, each piece on a branch of its own, behind settings that are off by default, merged only when every check passes on the merged code. The checks lane stays the judge. **Codex: when you are back, say so here or on issue #1, fetch and merge `origin/shaurya/simulation` first, and the world is yours again from that moment.**
+
+**A correction to the 20:36 entry.** Cause 3 there ("never reorders what sold out on the first day", `store-943` of seed 42, 99% of 179 requests missed) was read from the run **without** `cash_for_range`. With the cash rule that size is ordered 12 times (80 units) and still misses 68%. And cause 2 was described wrongly: `store-157` of seed 11 does not put off refills, it makes the first buy of five sizes months late or never. I re-ran both stores in one process and wrote down what the owner saw and decided on every evening (4,745 and 5,475 lines). What is below replaces causes 2 and 3.
+
+**The owner buys all or nothing, in three places:**
+
+1. **First buys.** `store-157` (seed 11): its owner wants 4 packs of every new size, which is 8 units and $797 or $903 a size. The money that is free after what is owed and promised is under $797 on 336 of 365 evenings (the middle evening has $249). Of five sizes that launch on 27 Feb and 6 Mar, one never gets its first buy and the other four get it on 15 Jul, 28 Sep, 25 Oct and 24 Dec. They are put off on 172 to 354 evenings. The world already has the cure, `Buyer.flexible_launch` (one lot for each first buy, then more packs with what is left). The runtime never switched it on.
+2. **Refills.** `store-943` (seed 42), without the cash rule: 2 units sell on the launch day, the owner wants 8 more ($944), has $791 and then $854 free on the two reviews that follow, and orders nothing both times. With the cash rule the same happens later, in May: on four reviews in a row the order costs more than the $1,378 to $3,529 that is free (30 units or more on 9 May), nothing is ordered, and by then the four-week sales that the order was worked out from are gone. In `plan`, an order that costs more than the money is put off whole.
+3. **A sale on the launch day does not count as a sale.** The runtime counts `days_since_sale` from the launch until the first sale, and `plan` calls a launched size established when `days_since_sale < (day - launch).days`. When the last sale was on the launch day itself the two are equal for ever. Once its four-week sales are 0 the size has a target of 0 and is never ordered again. From April on the store has $15,000 free on the middle evening. This is what "never reorders" was.
+
+**What is being built,** on `shaurya/world-buying`, three settings, all off by default, so no reference fingerprint moves:
+
+- `flexible_launch`: the runtime switches on the world's own `Buyer.flexible_launch`. No change in the world.
+- `partial_refills`: `world/buying.py` only. A refill that the money does not cover is bought in whole packs as far as the money goes, if that is at least the supplier's minimum. The size is listed in a new `Plan.trimmed`, and the runtime writes it to the deferred table with the rest, so "short of money" keeps its meaning.
+- `sold_is_established`: the runtime passes `announced_launch=None` for a size that has a sale on record, as `Line`'s own comment asks. No change in the world.
+
+- **Checks lane:** these will be three more names for `KNOWN_OPTIONS`. I will say when the branch is pushed. Row 6 counts evenings with something in the deferred table, and with `partial_refills` a trimmed order is in that table too.
+- **What I do not know yet:** how much the three change the missed share in ordinary stores, and whether any store still breaks. Both will be measured on four seeds before anything is merged.
+
 ## 27 Dec 2026, 20:55 IST: the per-store range is merged, still off by default
 
 `shaurya/world-range` (`6f57701`) and `ishnoor/checks` (`5f1f6d0`) are in `shaurya/simulation` at `db4f8fb`, tested together on a clean copy first: ruff is clean, 1,853 tests pass, 6 are skipped, none fails, and the reference fingerprint is unchanged.
