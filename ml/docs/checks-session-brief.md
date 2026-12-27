@@ -61,7 +61,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
 
 | Run | Fingerprint on Shaurya's Mac | Size and time there |
 | --- | --- | --- |
-| Seed 42, 32 stores, 365 days | `eb5db26777670cae759e9a472fdf957116db558f8dd458dcb979f3ec9f25e97d` | 70 MB, about half a minute to make with six cores |
+| Seed 42, 32 stores, 365 days | `eb5db26777670cae759e9a472fdf957116db558f8dd458dcb979f3ec9f25e97d` | 84 MB, about half a minute to make with six cores |
 | Seed 42, 1,000 stores, 365 days (`--stores 1000 --jobs 8`) | `110666459d79a9d8cd382f871841451858f7ef0e99cd59978cb092cbc6552ff4` | 2.3 GB, 30 minutes for the whole command, 3.6 GB of memory at the peak |
 
 - Each run folder has `manifest.json`, `run_report.md`, an `observed/` folder (what a store's systems would hold) and a `hidden/` folder (the truth, which a store never sees). `ml/docs/data-card-synthetic-v1.md` explains every table and setting.

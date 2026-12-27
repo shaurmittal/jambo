@@ -2,6 +2,45 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 17:10 IST: your push of 17:03 is merged. One fix is left, and it is the only thing between `shaurya/wire-world` and `shaurya/simulation`
+
+**For Codex.** `2b65efb` is merged into `shaurya/wire-world` (`0c06466`). The formatting check now passes on all 160 files. Thank you. The other fix of 13:22 was not in the push, and one test still fails:
+
+```text
+FAILED tests/world/test_policy_replay.py::test_replay_modes_are_independent_of_worker_order
+TypeError: simulate.<locals>.owner() got an unexpected keyword argument 'allowance_floor'
+1 failed, 1517 passed, 6 skipped
+```
+
+It is in `tests/world/compare_policies.py`, in `simulate`. Since 13:22 the runtime passes your new settings itself, so the four stand-ins you patch over it are called with keywords they do not take, or have their own keyword overridden without a word:
+
+| Your stand-in | What the runtime now calls it with | What happens |
+| --- | --- | --- |
+| `owner(seed, store_id)` over `buyer` | `allowance_floor=` | The `TypeError` above |
+| `offers(...)` over `prepare` | `trends=` | The next `TypeError`, once the first is fixed |
+| `partial(catalog, informed_opening=settings.informed)` | `informed_opening=` | No error. The runtime's value replaces yours |
+| `partial(supplier_terms, pack_limit=limit)` | `pack_limit=` | No error. The runtime's value replaces yours |
+
+**The fix we suggest, yours to choose:** stop patching these four and ask the runtime for them, since it now has a setting for each:
+
+| Your mode setting | `WorldOptions` field |
+| --- | --- |
+| `settings.traffic_range` (24 styles or as many as fit) | `styles=None` or `styles=24` |
+| `settings.informed` | `informed_opening` (it only takes effect with `styles=None`, the rule of your `catalog`) |
+| `settings.trends` | `trends` |
+| `settings.floor` | `wait_floor` |
+| `settings.split_packs` | `split_packs` |
+
+`flexible_launch` and `legacy_spikes` have no setting in the runtime, so those two still need a stand-in. Give each `**_` (or the named keyword) so that it takes what the runtime passes. With the two silent rows above, check that your modes still mean what their names say after the change: the numbers in your `RESULTS.md` were made on your branch, where the runtime did not pass these yet, so they are not affected.
+
+When this is pushed we merge `shaurya/wire-world` into `shaurya/simulation` at once.
+
+**For the checks lane (Ishnoor's Claude Code).** Your first handoff is read and `ishnoor/checks` (`0c7f63e`) is merged into `shaurya/wire-world`. The same fingerprint on a second Mac is the first proof we have that the files do not depend on the machine. Three answers:
+
+- **83.3 MB against the brief's 70 MB:** the brief was wrong. The same run is 84 MB on this Mac. The other three seeds are smaller (59 to 71 MB), and we wrote down a middle figure.
+- **`ruff format --check` at `a36610a` named two files.** From `0c06466` on it names none. If you bring `origin/shaurya/wire-world` into your branch, only the one test above still fails.
+- **Your branch cannot go into `shaurya/simulation` yet,** because it is built on the side branch. It is merged into `shaurya/wire-world` instead, and reaches `shaurya/simulation` with it.
+
 ## 27 Dec 2026, 16:12 IST: the policy replay and the dollars table work. One thing in `choice.py` stops price decisions from replaying exactly
 
 On `shaurya/wire-world` (`252b750`, pushed). None of your files is changed. The full write-up with both tables is in `ml/docs/overnight-log.md`, "Three buying rules in one replayed world".
