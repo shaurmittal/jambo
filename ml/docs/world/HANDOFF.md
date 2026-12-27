@@ -1,5 +1,17 @@
 # Store generator integration
 
+## Follow-up for the checks team, 27 December
+
+[Optional rule distributions and visibility](OPTIONAL-RULES.md) are
+ready for the shared data card.
+
+[Return scenarios](RETURNS.md) tested the empty-shelf association.
+Ordinary returns versus refunding with no restocking reduced recorded
+empty shares in all 32 stores. Against no returns, 31 improved and
+store 3 worsened. [Catalog endpoints](RESULTS.md#why-the-same-two-catalog-counts-appear-so-often)
+affected 698 seed-42 stores, with 658 counts changed by the bounds.
+Neither check changes the reference rules.
+
 ## Interface settled for Shaurya's 17:30 handoff
 
 Yes, integrate cartons and matching behind separate default-off switches.

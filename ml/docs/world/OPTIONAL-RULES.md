@@ -1,0 +1,58 @@
+# Data card supplement for optional world rules
+
+Scope as of 27 December 2026. Use the shared synthetic v1 data card
+for the base engine and exported columns. This supplement covers
+mechanisms available in the world package. A mechanism can exist here
+before the shared runtime has a command-line switch for it. Read the
+run manifest to determine which rules the runtime actually applied.
+
+**Source for all distributions below is assumption.** The choices are
+for testing sensitivity. None was fitted to retail evaluation data.
+Discrete lists have equal probabilities unless weights are specified.
+Each named store or supplier draw persists across the run. Disabled
+mechanisms leave other draw keys alone.
+
+## Visitors and items
+
+| Mechanism | Unit of variation | Values and dependencies |
+| --- | --- | --- |
+| Annual traffic | Store | None, additive or multiplicative. Cosine period 365.2425 days. Uniform amplitude 0.10–0.65 and phase 0–1 cycles. Additive baseline is weekly visits divided by seven. Clamp negative intensity to zero. |
+| Weekend and hourly profiles | Store | Independent 80% eligibility for each inherited profile. Profiles can be flat even when eligible. Closed days remain closed. |
+| Count distribution | Store and local day | Poisson, gamma–Poisson or zero-inflated Poisson. Gamma shape 1, 4 or 16 with reciprocal scale. Excess-zero probability uniform 0.02–0.20. Otherwise multiply intensity by the reciprocal of the nonzero-day probability. One daily draw shared across hours. |
+| Trend eligibility | Store | 50%. The run-wide off switch wins. Only matching style groups respond to a regional shock. |
+| Lifecycle mix | Store, then style and colour | Balanced or one of four favored shapes. Favored shape 70%, each other shape 10%. Basic, fad, slow start and seasonal retain base appeal and timing parameters. All sizes share a shape. |
+| Response | Store | None, linear, saturating or threshold. Threshold 10%, 20% or 30%. Original zero sensitivity suppresses all responses. See [equations](MECHANISMS.md#store-product-rules-ready-for-integration). |
+| Fixed tastes | Visitor and variant | Uniform midpoint in one of 2⁵² bins. Rank by negative natural log of the draw divided by the item's score. Keep at most three alternatives in the same size if substitution is allowed. No stock inputs. |
+| Operational eligibility | Store | Returns, shrinkage, receipt errors and late entries each independently enabled with probability 80%. This controls whether the base event process can happen. Actual event rates stay in the runtime. |
+
+## Orders and invoices
+
+| Mechanism | Unit of variation | Values and dependencies |
+| --- | --- | --- |
+| Carton | Store, supplier and variant | Each size contributes 1, 2 or 3 units with probabilities 50%, 25%, 25%. One style and colour per offer. Minimum of 1, 2 or 3 cartons. |
+| Discount and terms | Store and supplier | No breaks, 5% from four and 10% from eight, or 10% from six and 15% from twelve. All units receive the qualifying price. Round to nearest cent, ties up, minimum one cent. Net 0, 15, 30 or 60 days from receipt. |
+| Delivery | Supplier, promised fortnight and order | Inherit the supplier's 7, 14 or 28 day lead. Fortnight disruption risk 0%, 8% or 25% by supplier. A disruption adds 3–35 days and a 15% cancellation chance. Otherwise apply ordinary order draws, also used on surviving delayed orders. |
+| Ordinary order draws | Order | 25% chance of 1–28 days extra wait. For more than one carton, 20% chance of a uniform partial shipment from one to one less than the ordered count. Remaining cartons follow 1–14 days later with a 5% chance of cancellation. Unsplit orders face the same 5% chance. |
+| Billing | Supplier and receipt line | Exact, unit price error, quantity error or equal mixture of the two errors. Chance per line 1%, 5% or 10% when enabled. Add one unit or 5% to price, rounded half up with minimum one cent extra. No bill on a pure cancellation. |
+| Dispute | Supplier and receipt line | Credit probability 50%, 90% or 100%. Delay 0, 7, 14 or 30 calendar days. Credit the full overcharge once or leave it open. Explicit bills and manual credits can exercise other cases. |
+
+## Visibility and limits
+
+- Keep profile settings, future supplier outcomes, scheduled credits,
+  true demand and physical balances private. Restocking, payments and
+  credits become observable only when recorded. Do not use this
+  document's synthetic parameters as model features.
+- The baseline path uses cumulative item sampling, standard store
+  settings, single-size orders and exact receipt invoicing. Changing
+  the sampler can alter first choices even at identical prices. Keep it
+  fixed across policy arms. Keep code revision, seed, local start date,
+  switches and resolved profiles with the evaluation report.
+- No price elasticity has been estimated. The model cannot establish
+  real lost sales, liquidation value, return-policy profitability or
+  contractual supplier behavior. Cartons do not pool styles, and
+  automatic disputes cover overcharges only. There is no credit recovery
+  after the simulation stops unless a separate settlement trial runs
+  through all outstanding dates.
+- [Annual sensitivity](MECHANISMS.md#paired-year-with-all-four-settings),
+  [markdown replay](PRICE.md), [carton assumptions](SUPPLIERS.md) and
+  [invoice checks](COMMITMENTS.md) give the exact development settings.
