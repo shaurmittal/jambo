@@ -44,6 +44,7 @@ from jambo_ml.simulate.world.cartons import (
 from jambo_ml.simulate.world.catalog import Variant
 from jambo_ml.simulate.world.commitments import PurchaseLedger
 from jambo_ml.simulate.world.finance import Kind, Posting
+from jambo_ml.simulate.world.habits import USUAL
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.promotions import Campaign, campaign, prices
@@ -58,44 +59,20 @@ NET_DAYS = 30
 # INTERIM: the owner thinks about an offer once every 28 days. The world's notes leave this to
 # the caller ("Review frequency belongs to the caller", ml/docs/world/PROMOTIONS.md). It is not
 # the buying review: one owner in four reviews the buying every day, and following that put
-# 94% of a store's sales on offer.
-CAMPAIGN_REVIEW_DAYS = 28
+# 94% of a store's sales on offer. With owner_habits each owner has a number of their own.
+CAMPAIGN_REVIEW_DAYS = USUAL.campaign_review_days
 
-# INTERIM: once a variant is counted, it is not counted again for 28 days. The world asks for a
-# count every evening for stock that has not sold in 28 days, and nobody counts the same slow
-# shelf every morning. A record below zero cannot be right, so that is counted at once.
-RECOUNT_REST_DAYS = 28
-
-# How far back the buying policy looks: 28 calendar days, tonight included. The sales and the
-# days in stock are counted over the same days (ml/docs/world/BUYING.md).
-LOOK_BACK_DAYS = 28
+# The simple buying rules read four weeks of sales, whatever the owner's own habit is.
+SIMPLE_RULE_LOOK_BACK_DAYS = 28
 
 
-def first_campaign_day(seed: int, store_id: str) -> int:
-    """INTERIM: how many days into a run a store first thinks about an offer, from 1 to 28.
+def first_campaign_day(seed: int, store_id: str, review_days: int = CAMPAIGN_REVIEW_DAYS) -> int:
+    """INTERIM: how many days into a run a store first thinks about an offer.
 
-    Each store has its own, so that the stores do not all start their offers on one day.
+    From 1 to the days between two such decisions. Each store has its own, so that the stores do
+    not all start their offers on one day.
     """
-    return stream(seed, "interim-campaign-day", store_id).randint(1, CAMPAIGN_REVIEW_DAYS)
-
-
-def interim_settings(
-    seed: int, store_id: str, *, cartons: bool = False, supplier_bills: bool = False
-) -> dict[str, object]:
-    """Every INTERIM value and rule behind a store's owner, for the run manifest."""
-    settings: dict[str, object] = {
-        "net_days": NET_DAYS,
-        "payment_rule": ("the undisputed part " if supplier_bills else "")
-        + "in full, from the due day on, once cash covers it, oldest first",
-        "markdown_rule": "every proposal is accepted, from the next morning until the recorded "
-        "units reach 0",
-        "campaign_review_days": CAMPAIGN_REVIEW_DAYS,
-        "first_campaign_day": first_campaign_day(seed, store_id),
-        "recount_rest_days": RECOUNT_REST_DAYS,
-    }
-    if cartons:
-        settings["carton_rule"] = CARTON_RULE
-    return settings
+    return stream(seed, "interim-campaign-day", store_id).randint(1, review_days)
 
 
 # --- The owner ---
@@ -122,6 +99,7 @@ class WorldBackOffice:
     seen_wait_buying: bool = True
     wait_floor: bool = True
     buying_rule: str = "owner"
+    owner_habits: bool = False
     flexible_launch: bool = False
     partial_refills: bool = False
     sold_is_established: bool = False
@@ -165,14 +143,21 @@ class WorldBackOffice:
     # The evening each variant was last put down for a count.
     _count_asked: dict[str, date] = field(init=False, default_factory=dict)
     _first_campaign_day: int = field(init=False)
-    # The last 28 evenings, each with the variants that had something on the record then. It is
-    # written down once and never changed, also when the record turns out to have been wrong.
-    _in_stock: deque[tuple[date, frozenset[str]]] = field(
-        init=False, default_factory=lambda: deque(maxlen=LOOK_BACK_DAYS)
-    )
+    # The evenings the owner looks back on (28 without owner_habits), each with the variants that
+    # had something on the record then. It is written down once and never changed, also when the
+    # record turns out to have been wrong.
+    _in_stock: deque[tuple[date, frozenset[str]]] = field(init=False)
 
     def __post_init__(self) -> None:
-        self.policy = buyer(self.seed, self.store_id, allowance_floor=self.wait_floor)
+        self.policy = buyer(
+            self.seed,
+            self.store_id,
+            allowance_floor=self.wait_floor,
+            own_habits=self.owner_habits,
+        )
+        if self.buying_rule != "owner":
+            four_weeks = replace(self.policy.habits, look_back_days=SIMPLE_RULE_LOOK_BACK_DAYS)
+            self.policy = replace(self.policy, habits=four_weeks)
         if not self.adaptive_buying:
             # The same owner with the same habits, who orders by the older rule.
             self.policy = replace(self.policy, adaptive=False)
@@ -183,7 +168,12 @@ class WorldBackOffice:
         )
         self.book = PurchaseLedger(self.store_id, self.currency, self.opening_cash)
         self._row = {row.variant_id: row for row in self.rows}
-        self._first_campaign_day = first_campaign_day(self.seed, self.store_id)
+        # The sales and the days in stock are counted over the same days, tonight included
+        # (ml/docs/world/BUYING.md).
+        self._in_stock = deque(maxlen=self.policy.habits.look_back_days)
+        self._first_campaign_day = first_campaign_day(
+            self.seed, self.store_id, self.policy.habits.campaign_review_days
+        )
         self.suppliers = {
             name: supplier_terms(self.seed, name, pack_limit=self.pack_limit)
             for name in sorted({row.supplier_id for row in self.rows})
@@ -235,6 +225,32 @@ class WorldBackOffice:
             }
         if self.supplier_bills:
             settings["billing_rules"] = {name: asdict(r) for name, r in self.billing.items()}
+        if self.owner_habits:
+            # What this owner really goes by, so the look back is 28 days under a simple rule. The
+            # four numbers of the buying routine are drawn with the habits and belong to them.
+            habits: dict[str, object] = {
+                name: list(value) if isinstance(value, tuple) else value
+                for name, value in asdict(self.policy.habits).items()
+            }
+            for name in ("review_days", "skip_probability", "launch_packs", "cash_buffer_bps"):
+                habits[name] = getattr(self.policy, name)
+            settings["owner_habits"] = habits
+        return settings
+
+    def interim_settings(self) -> dict[str, object]:
+        """Every INTERIM value and rule this owner goes by, for the run manifest."""
+        settings: dict[str, object] = {
+            "net_days": NET_DAYS,
+            "payment_rule": ("the undisputed part " if self.supplier_bills else "")
+            + "in full, from the due day on, once cash covers it, oldest first",
+            "markdown_rule": "every proposal is accepted, from the next morning until the "
+            "recorded units reach 0",
+            "campaign_review_days": self.policy.habits.campaign_review_days,
+            "first_campaign_day": self._first_campaign_day,
+            "recount_rest_days": self.policy.habits.recount_rest_days,
+        }
+        if self.cartons:
+            settings["carton_rule"] = CARTON_RULE
         return settings
 
     def _known(self, today: date) -> Sequence[Variant]:
@@ -306,15 +322,18 @@ class WorldBackOffice:
         return invoice
 
     def _maybe_start_a_campaign(self, today: date) -> None:
-        """INTERIM: every 28 days the owner may put something on offer, from this morning on.
+        """INTERIM: now and then the owner may put something on offer, from this morning on.
+
+        Usually every 28 days, and with owner_habits on a beat of the owner's own.
 
         The day is drawn here and not the evening before, because a campaign starts on the day
         it is drawn for. Drawn after the close, a one-day campaign would never be seen.
         """
         self._campaigns = [offer for offer in self._campaigns if offer.stop > today]
         days_in = (today - self.first_day).days - self._first_campaign_day
-        if self.campaigns and days_in >= 0 and days_in % CAMPAIGN_REVIEW_DAYS == 0:
-            offer = campaign(self.seed, self.store_id, today, self._known(today))
+        habits = self.policy.habits
+        if self.campaigns and days_in >= 0 and days_in % habits.campaign_review_days == 0:
+            offer = campaign(self.seed, self.store_id, today, self._known(today), habits=habits)
             if offer is not None:
                 self._campaigns.append(offer)
 
@@ -477,8 +496,9 @@ class WorldBackOffice:
         self._in_stock.append((today, frozenset(in_stock)))
 
     def _in_stock_days(self, variant_id: str, today: date, visible: Visible) -> int | None:
-        """On how many of the last 28 evenings the record said there was something to sell.
+        """On how many evenings of the look back the record said there was something to sell.
 
+        The look back is 28 days without owner_habits, and that is what the numbers here are for.
         In the first 27 days of a run the owner has seen fewer than 28 evenings, and the count
         is over those it has seen. The sales it is set against are from the same evenings,
         because a run has no sales before its first day. (Until Dec 27 this was None for those
@@ -495,7 +515,7 @@ class WorldBackOffice:
         without_a_gap = seen_from == today - timedelta(days=evenings - 1)
         if not without_a_gap:
             return None
-        first_evening = today - timedelta(days=LOOK_BACK_DAYS - 1)
+        first_evening = self._look_back_from(today)
         if seen_from > first_evening:
             sold_unseen = visible.units_sold(
                 variant_id, first_evening, seen_from - timedelta(days=1)
@@ -503,6 +523,10 @@ class WorldBackOffice:
             if sold_unseen:
                 return None
         return sum(variant_id in in_stock for _, in_stock in self._in_stock)
+
+    def _look_back_from(self, today: date) -> date:
+        """The first of the days this owner looks back on. Tonight is the last."""
+        return today - timedelta(days=self.policy.habits.look_back_days - 1)
 
     def _observed_lead_days(self, supplier_id: str) -> int | None:
         """How long this store's orders from a supplier have really taken, on average.
@@ -522,9 +546,15 @@ class WorldBackOffice:
         return max(1, rounded_up)
 
     def _count_is_due(self, variant_id: str, today: date, visible: Visible) -> bool:
-        """INTERIM: whether a count the policy asks for is really made. See RECOUNT_REST_DAYS."""
+        """INTERIM: whether a count the policy asks for is really made.
+
+        Once a variant is counted, it is not counted again for a while: 28 days without
+        owner_habits. The world asks for a count every evening for stock that has not sold for
+        long, and nobody counts the same slow shelf every morning. A record below zero cannot be
+        right, so that is counted at once.
+        """
         asked = self._count_asked.get(variant_id)
-        rested = asked is None or (today - asked).days >= RECOUNT_REST_DAYS
+        rested = asked is None or (today - asked).days >= self.policy.habits.recount_rest_days
         return rested or visible.recorded_units(variant_id) < 0
 
     def _line(self, row: Variant, today: date, visible: Visible) -> Line:
@@ -532,7 +562,6 @@ class WorldBackOffice:
         variant_id = row.variant_id
         last_sale = visible.last_sale_day(variant_id)
         waiting_since = row.launch if last_sale is None else last_sale
-        first_day = today - timedelta(days=LOOK_BACK_DAYS - 1)
         # The launch day stays announced after it has passed. The policy ignores it once
         # the first buy is made. But a first buy can be cancelled, and that news comes at
         # the launch or later, so this is what lets the owner try again.
@@ -547,12 +576,13 @@ class WorldBackOffice:
                 as_of=today,
                 recorded=visible.recorded_units(variant_id),
                 on_order=self.book.on_order(variant_id),
-                sold_28d=visible.units_sold(variant_id, first_day, today),
+                sold_28d=visible.units_sold(variant_id, self._look_back_from(today), today),
                 # Before the launch day this would be below zero.
                 days_since_sale=max(0, (today - waiting_since).days),
                 budget_cents=max(0, self.book.cash_cents),
                 in_stock_days_28d=self._in_stock_days(variant_id, today, visible),
                 observed_lead_days=self._observed_lead_days(row.supplier_id),
+                look_back_days=self.policy.habits.look_back_days,
             ),
             self.terms[variant_id],
             announced_launch=announced_launch,

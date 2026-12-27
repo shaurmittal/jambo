@@ -1166,7 +1166,9 @@ def test_an_offer_is_considered_every_28_days_whatever_the_buying_review(
 ) -> None:
     drawn = []
 
-    def one_day_offer(seed: int, store_id: str, start: date, rows: tuple[Variant, ...]) -> Campaign:
+    def one_day_offer(
+        seed: int, store_id: str, start: date, rows: tuple[Variant, ...], **_: object
+    ) -> Campaign:
         drawn.append(start)
         return Campaign(store_id, start, start, start + DAY, 1500)
 

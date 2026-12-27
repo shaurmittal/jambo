@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass, replace
 from datetime import date, timedelta
 
-from jambo_ml.simulate.assembly_back_office import WorldBackOffice, interim_settings
+from jambo_ml.simulate.assembly_back_office import WorldBackOffice
 from jambo_ml.simulate.assembly_buying_rules import BUYING_RULES
 from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import (
@@ -96,6 +96,17 @@ class WorldOptions:
     # records list such a style from the day the store hears of it. All of it is an assumption and
     # comes from no real store. Off, every style is on sale by day 60 of a run and none comes later.
     collections: bool = False
+    # Each owner has habits of their own (ml/docs/world/OWNER-HABITS.md): how far back they look,
+    # when and how deep they mark down, how often they think about an offer, how often they count,
+    # and how often an order is not what the rule says. Every range is an assumption and comes from
+    # no real store. Off, all owners share one set of numbers. It means nothing without buying.
+    owner_habits: bool = False
+    # Each supplier has habits of its own, the same in every store (ml/docs/world/
+    # SUPPLIER-HABITS.md): how soon it promises, how often it is late or early and by how much, how
+    # often it splits or cancels an order, how long a store has to pay and, with supplier_bills, how
+    # its bills go wrong. Every range is an assumption and comes from no real store. Off, all
+    # suppliers are late equally often. It means nothing without buying.
+    supplier_habits: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -413,9 +424,6 @@ def world_store(
     closed = closed_days(seed, store, first_day, days, options)
     back_office = None
     if options.buying:
-        interim |= interim_settings(
-            seed, store.store_id, cartons=options.cartons, supplier_bills=options.supplier_bills
-        )
         # Both are worked out from the opening range, before stock_multiplier, so that asking about
         # another opening stock does not change what is in the bank or what suppliers agreed to.
         # A style that arrives later is not there yet when the store opens its account.
@@ -442,6 +450,7 @@ def world_store(
             seen_wait_buying=options.seen_wait_buying,
             wait_floor=options.wait_floor,
             buying_rule=options.buying_rule,
+            owner_habits=options.owner_habits,
             flexible_launch=options.flexible_launch,
             partial_refills=options.partial_refills,
             sold_is_established=options.sold_is_established,
@@ -450,6 +459,7 @@ def world_store(
             listed_later=listed_later(variants, first_day, closed),
         )
         resolved |= back_office.settings()
+        interim |= back_office.interim_settings()
     source = {
         "generator": "world",
         "seed": seed,
