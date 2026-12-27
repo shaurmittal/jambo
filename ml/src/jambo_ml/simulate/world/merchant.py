@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import date
+from math import isqrt
 from random import Random
 
 
@@ -33,6 +34,7 @@ class Snapshot:
     days_since_sale: int
     budget_cents: int
     in_stock_days_28d: int | None = None
+    observed_lead_days: int | None = None
 
     def __post_init__(self) -> None:
         if (
@@ -42,6 +44,10 @@ class Snapshot:
                 and (
                     type(self.in_stock_days_28d) is not int or not 0 <= self.in_stock_days_28d <= 28
                 )
+            )
+            or (
+                self.observed_lead_days is not None
+                and (type(self.observed_lead_days) is not int or self.observed_lead_days < 1)
             )
             or type(self.recorded) is not int
             or any(
@@ -84,6 +90,23 @@ def _needs_count(s: Snapshot) -> bool:
     )
 
 
+def _target(s: Snapshot, terms: Terms, review_days: int, adaptive: bool) -> int:
+    """Base demand over the wait and review period, plus optional safety stock."""
+    # Keep isolated sales from triggering both a longer wait and a safety margin.
+    buffered = adaptive and s.sold_28d >= 3
+    wait = terms.lead_days
+    if buffered:
+        # A visible supplier history replaces the cold-start assumption.
+        estimate = s.observed_lead_days or (13 * wait + 9) // 10
+        wait = max(wait, estimate)
+    exposure = s.exposure_days
+    target = (s.sold_28d * (wait + review_days) + exposure - 1) // exposure
+    if buffered:
+        # ceil(1.3 * sqrt(target)) using integer arithmetic.
+        target += isqrt((169 * target - 1) // 100) + 1
+    return target
+
+
 def decide(
     seed: int,
     s: Snapshot,
@@ -92,26 +115,33 @@ def decide(
     review_days: int = 7,
     skip_probability: float = 0.1,
     keep_stocked: bool = True,
+    adaptive: bool = False,
 ) -> Decision:
     """Single line. Caller reserves budget and increments on_order on acceptance."""
     if (
-        type(keep_stocked) is not bool
+        type(adaptive) is not bool
+        or type(keep_stocked) is not bool
         or type(review_days) is not int
         or review_days < 1
         or not 0 <= skip_probability <= 1
     ):
         raise ValueError("invalid policy")
     key = f"merchant-v1/{seed}/{s.variant_id}"
-    review = (s.as_of.toordinal() + Random(key).randrange(review_days)) % review_days == 0
+    # Anchor extra reviews to the original schedule so none of its days move.
+    phase = Random(key).randrange(review_days)
+    since_review = (s.as_of.toordinal() + phase) % review_days
+    if adaptive and s.sold_28d >= 7 and 2 * s.sold_28d >= s.exposure_days:
+        review_days = min(review_days, 7)
+        if skip_probability < 1:
+            skip_probability = min(skip_probability, 0.1)
+    review = since_review % review_days == 0
     recount = _needs_count(s)
     if not review or Random(f"{key}/{s.as_of}").random() < skip_probability:
         return Decision(0, 0, recount)
     markdown = 0
     if s.recorded > 0 and s.days_since_sale >= 60:
         markdown = Random(key + "/markdown").choice((0, 1500, 2500, 4000))
-    # Closing records can miss sell-through during the day. Bound the uplift at 4x.
-    exposure = s.exposure_days
-    target = (s.sold_28d * (terms.lead_days + review_days) + exposure - 1) // exposure
+    target = _target(s, terms, review_days, adaptive)
     # Zero recorded sales may reflect an empty shelf throughout the window.
     if keep_stocked:
         target = max(1, target)

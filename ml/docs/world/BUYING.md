@@ -28,7 +28,7 @@ assert len(proposal.orders) == 1
 1. Pass the current ledger cash, unpaid invoices due within your chosen horizon and open commitments not included in those invoices. Snapshot.budget_cents is an additional per-line cap. The shared buffer applies after subtracting obligations. Feed only the current local date and unique store-prefixed variant IDs.
 2. Established replenishments with sales rank first by the same availability-adjusted pace used to size orders. First buys follow, with reachable launch dates ahead of missed deadlines. Within each group, sort by distance from the ordering deadline, then variant ID. Zero-sales refills rank last. A launch becomes eligible one promised lead time plus launch_buffer_days before its announced date. If the horizon starts late, delivery may miss launch. Pack and line minimum constraints always apply. Opening units remain independent. Initial buys bypass the routine review and skip schedule. Set launch_packs to zero for a no-launch-buy control.
 3. Orders are proposals. On simulated acceptance, increment outstanding units, reserve cents and persist launch_ordered on that variant for its lifetime. Deduplicate by order ID. A full cancellation without a receipt can be retried on a later date by clearing the flag. Never clear it on ordinary sell-through. Release reserved cents on cancellation or convert them to invoiced obligations on receipt. Deferred IDs only cover proposals rejected during final allocation. Recounts and discount proposals require the runtime to decide and apply outcomes.
-4. The buyer draw uses equal choices of 1, 3, 7 or 14 review days, 0%, 10% or 35% skip probability, 1, 2 or 4 launch packs and 0%, 10% or 30% buffer. These are experimental assumptions. This is a simulated purchasing policy, not a validated recommendation to a merchant.
+4. Before [adaptive replenishment](#adaptive-replenishment), the buyer draw uses equal choices of 1, 3, 7 or 14 review days, 0%, 10% or 35% skip probability, 1, 2 or 4 launch packs and 0%, 10% or 30% buffer. These are experimental assumptions. This is a simulated purchasing policy, not a validated recommendation to a merchant.
 
 See tests/world/test_buying.py for competing lines, stale data rejection, launch timing and shared caps.
 
@@ -81,7 +81,7 @@ records available by the decision. Never use hidden shelf balances or later
 corrections. For an incomplete history pass None, the default. Zero means a
 complete window with no positive closes. A sale can empty a shelf before close.
 
-With eight positive closes, 28 visible sales and eight days of cover, the
+Before safety stock, with eight positive closes, 28 visible sales and eight days of cover, the
 target rises from 8 to 28 units. Divide by at least seven days to cap the
 pace adjustment at four times the old rate. This is a stress assumption.
 Incoming stock, pack sizes, cash limits and the zero-sales floor still apply.
@@ -91,8 +91,8 @@ against the original sales pace for both sizing and priority.
 ## Launch timing under limited cash
 
 Generated buyers now allow 14 extra calendar days before the supplier’s
-promised lead time. This experimental allowance reflects the gap between
-promised and actual median waits reported in the 04:03 handoff. It can
+promised lead time. This is a separate launch scenario assumption. The 07:30 handoff corrected
+the earlier comparison of medians. Use line-level waits for replenishment. It can
 reserve cash earlier and may shift spending away from other refills.
 It never changes a supplier’s promised day or the launch date. Continue
 receiving early shipments into stock while withholding them from shoppers
@@ -102,3 +102,62 @@ For a timing control pass `dataclasses.replace(policy, launch_buffer_days=0)`
 to plan. Explicit Buyer constructors default to zero for compatibility.
 For a joint check run `uv run pytest -q tests/world/test_buying.py tests/integration/test_sim_world_quarter.py`.
 Check both launch-day balances and outstanding cash commitments.
+
+## Adaptive replenishment
+
+Shaurya’s WorldBackOffice at e091be8 already calls buyer() and plan().
+Generated buyers enable adaptive=True. Direct Buyer constructors and
+merchant.decide retain adaptive=False for reproducible controls. To compare
+policies, use `replace(buyer(seed, store_id), adaptive=False)` from dataclasses
+when constructing each office, including fresh replays. Keep stock-aware
+buying on in both arms. Record the revision and policy in the manifest.
+
+Only recorded sales and stock history determine which rules apply.
+
+- With at least seven units sold and at least 0.5 units per exposure day,
+  review at least weekly and cap routine skips at 10%. Keep the original
+  review dates, adding interim reviews where needed. A forced 100% skip
+  still suppresses orders. Use the shorter interval when sizing orders.
+- With at least three units sold, plan for 1.3 times the promised wait,
+  rounded up to whole days. This is a synthetic allowance based on the
+  line-level comparison in the 07:30 handoff. Keep supplier terms unchanged.
+- Multiply the visible pace by planning days plus the review interval and
+  round up to a base target. Add ceil(1.3 × sqrt(base target)) safety units
+  only for the same three-or-more group. Subtract recorded and incoming
+  units before pack rounding. Minimums, line caps, reservations, payables
+  and the shared cash buffer still apply. First buys are unchanged.
+- With fewer than three sales use the old target. No sales for 28 days can
+  still erase a prior best seller’s pace. The one-unit floor still applies
+  to established items when enabled.
+
+Optional follow-up for assembly_back_office._line: pass
+`observed_lead_days=days` to Snapshot. Use the rounded-up mean calendar
+days from placement to first positive receipt across distinct lines for
+that store and supplier. Include only receipts visible at decision time.
+Never use scheduled deliveries or count a split twice. Supply None if
+unknown. A positive integer replaces the 1.3 multiplier, bounded below by
+the promised wait. The current runtime supplies no history, so the replay
+below uses the multiplier. This field affects neither contractual promises
+nor launch timing.
+
+### Paired checks
+
+Run `uv run pytest -q tests/world tests/integration/test_sim_world_quarter.py`
+with the shared runtime. For each row, use world_store(seed, index,
+date(2026, 1, 5), 365) with defaults, then run_batch and reconcile.
+Compare world 56ed445 with this revision against the same e091be8 runtime.
+Count hidden outcomes whose first and fulfilled variants differ for
+evaluation only. Average recorded units across all closing snapshots.
+
+| Seed / store | Missed first choices / requests, before | After | Mean recorded units before → after |
+| --- | --- | --- | --- |
+| 42 / 14 | 1,107 / 1,982 | 1,096 / 1,981 | 3.54 → 3.87 |
+| 42 / 0 | 1,022 / 4,508 | 676 / 4,508 | 7.47 → 8.82 |
+| 42 / 7 | 17,992 / 48,358 | 9,249 / 48,477 | 23.40 → 33.43 |
+| 7 / 26 | 41,740 / 80,710 | 25,219 / 80,710 | 28.42 → 39.56 |
+
+All eight store-years reconciled and stayed cash-positive. The two busy
+stores held substantially more inventory. Store 14 saw little improvement.
+Different ordering can change subsequent offers and therefore requests.
+These selected stores cannot establish a population-wide gain or a
+financially optimal safety margin.
