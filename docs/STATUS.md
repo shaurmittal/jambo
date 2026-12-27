@@ -7,7 +7,7 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 - **Phase:** 1 (web app: Today and Schedule)
 - **Milestone:** M4, the Schedule page. Done. M5 (Today data and the recommendation engine) is next and not started.
 - **ML track:** ML-0 in progress. Done: the `ml/` project, the M5 Walmart data loaded and charted, the backtest harness, the scores, and ten baselines run on one store and one department, with the first leaderboard in `ml/results/leaderboard.csv`. Waiting for Shaurya's go-ahead at checkpoint 2. Next: the LightGBM model with its no-peeking test, then ranges, the stockout simulator and the scale-up to all of M5.
-- **Simulator track (new, Dec 27):** S1 to S4 of the parallel build guide are done on the branch `shaurya/simulation`, in the folder `../jambo-shaurya-sim`, built overnight on Dec 27 with Ishnoor's generators merged in as he pushed them. A generated store has shoppers, an owner who buys, prices and pays bills, suppliers who are late or cancel, returns, lost stock, deliveries and sales typed in wrong or late, closed days, and separate observed and hidden outputs saved as Parquet. Stock adds up for every variant and day. One command makes a dataset with a report (32 stores over 365 days: about 100 seconds, 89 MB), another exports only what a store could see at one moment, and the ten baselines are scored against what sold and against what shoppers wanted. **The data is much better than at the start of the night and still labelled not fit for training:** over a year, 14% to 22% of shoppers miss their first choice, depending on the seed, and 11% to 16% in its second half (it was 74% at 03:40, on the one seed looked at then). Whether that is believable is a founders' decision. Pushed, with a draft pull request (#2) whose checks pass, and not merged into `main`. The night's decisions (40) and recommendations (14) are in `ml/docs/overnight-log.md`. Read that first.
+- **Simulator track (new, Dec 27):** S1 to S4 of the parallel build guide are done on the branch `shaurya/simulation`, in the folder `../jambo-shaurya-sim`, built overnight on Dec 27 with Ishnoor's generators merged in as he pushed them. A generated store has shoppers, an owner who buys, prices and pays bills, suppliers who are late or cancel, returns, lost stock, deliveries and sales typed in wrong or late, closed days, and separate observed and hidden outputs saved as Parquet. Stock adds up for every variant and day. One command makes a dataset with a report (32 stores over 365 days: about 100 seconds, 89 MB), another exports only what a store could see at one moment, and the ten baselines are scored against what sold and against what shoppers wanted. **The data is much better than at the start of the night and still labelled not fit for training:** over a year, 14% to 22% of shoppers miss their first choice, depending on the seed, and 11% to 16% in its second half (it was 74% at 03:40, on the one seed looked at then). Whether that is believable is a founders' decision. Pushed, with a draft pull request (#2) whose checks pass, and not merged into `main`. The night's decisions (41) and recommendations (16) are in `ml/docs/overnight-log.md`. Read that first.
 
 ## Done
 
@@ -90,6 +90,22 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 ## Log
 
 _Add one entry per session: date, what changed, what was verified, what is next._
+
+### Dec 27, 2026 (morning, after 07:45): buying that keeps a margin, a cold-start fix, and three causes measured
+
+**Changed.** On `shaurya/simulation` only. Ishnoor's branch was merged once more (`b20c9e4`: items that sell get a larger reorder target and a review at least weekly), his files unchanged. Two new switches, both on by default: `adaptive_buying` (off gives his older rule) and `seen_wait_buying` (the owner plans for the delivery wait it has seen from each supplier). One fix in our half (`f6dfe68`): in a run's first 27 days the owner now counts the evenings it has seen when it works out how fast an item sells. Before, a few days of sales were divided by 28, so every item looked slow and too little was ordered in a run's first month. The data card was measured again twice by an agent and describes the newest data (round 14) on four seeds.
+
+**Verified on this Mac.** On a clean copy of the last code commit (`f6dfe68`): `uv run pytest` 1,261 passed, 6 skipped; `uv run ruff check` and `uv run ruff format --check` pass. GitHub's three checks passed on it. The year was made from four seeds, and seed 42 twice with the same result. A two-store quarter was made with each of the 14 switches off: 13 differ from the normal run, and the traffic floor does not because both stores are above it. `ml/results/leaderboard.csv` is unchanged.
+
+**Not verified.** Nothing was trained. The baseline numbers are trials in ignored folders. Nobody has compared the generated stores with a real one.
+
+**What the data shows (round 14, four seeds).** Over a year 21%, 22%, 18% and 14% of first choices are not met, 11% to 16% from July to December, and 11% and 14% in a second year (two seeds). Three things that looked unexplained were measured, and none is fixed by us because each is a choice for Ishnoor or for both of you:
+
+- **The first two months of a run are bad (28% to 47%)** because a store opens with enough stock in total, spread evenly over items that sell very unevenly. The tenth of items that get nearly half the requests start with two or three weeks of stock.
+- **Six small shops of 128 miss more than half** because they have no free money on any evening of the year. Our interim suppliers make them buy 6 or 12 of one size.
+- **A third of the misses after February** come from demand spikes the generator makes on purpose: 5 or 12 times the usual demand for some styles for a fortnight. They are also why one seed had a bad July.
+
+**Next.** Ishnoor's answers (the list is at the top of `ml/docs/handoff-for-ishnoor.md`). For the two of you: recommendations 8 and 10 to 16 in `ml/docs/overnight-log.md`, above all when the data counts as fit for training.
 
 ### Dec 27, 2026 (overnight, after 05:45): a second audit, four seeds, and stock records that get corrected
 
