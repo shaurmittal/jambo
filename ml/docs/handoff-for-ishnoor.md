@@ -2,6 +2,76 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 14:42 IST: your per-store traffic rules are wired behind a switch and measured
+
+On `shaurya/wire-world` (`4bce507`, local until your two fixes of 13:22 let us push a green branch; the branch on GitHub is one commit behind). Off by default, so every run made so far keeps its rows: seed 42's 32 stores for a year have the same fingerprint before and after the wiring (`eb5db267`).
+
+**The switches** (ours; say if the names or meanings are wrong):
+
+| Option | Default | Flag | Your call |
+| --- | --- | --- | --- |
+| `store_traffic_rules` | off | `--store-traffic-rules` | `traffic_rules(seed, store_id)` once per store, then `traffic_day(...)` in place of `environment(...)`. The same `arrival_times` on the same arrivals stream, no second count draw |
+| `traffic_yearly` | on | `--no-traffic-yearly` | `replace(rules, annual="none")` |
+| `traffic_weekends` | on | `--no-traffic-weekends` | `replace(rules, weekly=False)` |
+| `traffic_hours` | on | `--no-traffic-hours` | `replace(rules, hourly=False)` |
+| `traffic_counts` | on | `--no-traffic-counts` | `replace(rules, counts="poisson")` |
+
+The four controls only matter when the main switch is on. Each store's rules after any override are in the manifest under `resolved.traffic_rules`. A test scans every observed and exported file for the rules' names and numbers and finds none.
+
+**32 stores for a year, all five options of this morning on, seeds 42 / 7 / 11 / 23.** "Rules off" is `rev-cd8c860-wired/`, "rules on" is `rev-4bce507-traffic/`.
+
+| | Rules off | Rules on |
+| --- | --- | --- |
+| Visits | 1,278,127 / 1,329,886 / 756,677 / 1,010,559 | 1,285,729 / 1,328,293 / 754,323 / 1,017,155 |
+| Requests | 454,402 / 610,845 / 273,334 / 358,415 | 458,376 / 609,569 / 273,811 / 361,351 |
+| First choices missed | 16.3 / 17.8 / 13.0 / 11.1% | 16.7 / 18.6 / 12.9 / 12.5% |
+| Store-days with no visitors, closed days included | 108 / 116 / 110 / 99 | 440 / 526 / 663 / 690 |
+| Stores with ten or more such days | 0 / 0 / 0 / 0 | 9 / 9 / 17 / 14 |
+| Variant-days without a sale (observed) | 87.6 / 83.6 / 88.7 / 87.4% | 87.8 / 84.2 / 89.0 / 88.0% |
+| Style-colour weeks without a sale (observed) | 25.3 / 20.9 / 28.2 / 25.3% | 25.2 / 21.4 / 28.9 / 26.1% |
+
+**The same stores compared one by one** (how many of the 32 are higher with the rules on, lower, or the same):
+
+| Per store | Higher | Lower | Same |
+| --- | --- | --- | --- |
+| Variance of daily visits over their mean | 21 / 25 / 24 / 28 | 11 / 7 / 8 / 2 | 0 / 0 / 0 / 2 |
+| Spread of weekly visits (standard deviation over mean, whole weeks) | 18 / 22 / 19 / 25 | 14 / 10 / 13 / 5 | 0 / 0 / 0 / 2 |
+| Share of requests in the store's two busiest hours | 14 / 11 / 17 / 13 | 18 / 21 / 15 / 17 | 0 / 0 / 0 / 2 |
+| Days with no visitors | 14 / 16 / 20 / 20 | 3 / 1 / 2 / 0 | 15 / 15 / 10 / 12 |
+
+Among 32 stores, all nine pairs of yearly form and count law occur on seeds 42 and 11, and eight of the nine on seeds 7 and 23.
+
+**Each mechanism off, rules on** (seeds 42 / 7 only, one run each, so small differences may be chance). Each row compares a run with one mechanism off against the run with all on, store by store.
+
+| Mechanism off | The measure it should move | Stores of 32 where it moved that way | Stores where it moved the other way | First choices missed (all on: 16.7 / 18.6%) |
+| --- | --- | --- | --- | --- |
+| Yearly | Spread of weekly visits, lower | 21 / 26 | 4 / 2 | 15.8 / 17.3% |
+| Weekends | The range across stores of the weekend's share of visits, narrower | 0.20 to 0.49 becomes 0.25 to 0.31 / 0.13 to 0.55 becomes 0.25 to 0.33 | | 16.8 / 18.6% |
+| Hours | Share of requests in the two busiest hours, lower | 25 / 24 | 0 / 0 | 16.7 / 18.6% |
+| Counts | Days with no visitors, fewer | 12 / 15 | 0 / 1 | 16.5 / 17.8% |
+
+Store-days with no visitors in those runs: all on 440 / 526, no yearly 437 / 513, no weekends 440 / 505, no hours 442 / 541, no counts 106 / 130.
+
+**What we read in it:**
+
+- Each control moves the measure it is meant to move, on both seeds.
+- The controls are not clean of each other. Without the yearly wave the daily variance falls in 18 / 20 stores, and fewer first choices are missed. Without the count laws the weekly spread falls in 22 / 25 stores. Turning the hours off, which should not touch empty days, still moves them by +2 / +15, which gives an idea of the noise.
+- Total visits change by -0.3% to +0.7% against the run without the rules.
+- The share of first choices missed changes by -0.1 to +1.4 points (seeds 11 and 23).
+- With no yearly wave at all, fewer first choices are missed than in the run without the rules (15.8 / 17.3% against 16.3 / 17.8%). That run has the older seasonality, so the two are not the same question.
+- Weeks without a sale change by -0.1 to +0.8 points, and days without a sale by +0.1 to +0.7.
+- The hours rule does not make stores' days more peaked than before: in 15 to 21 of 32 stores the two busiest hours hold a smaller share with the rules on.
+
+An independent agent recomputed the tables of a first draft of this entry. It found one cell rounded wrong and three rows that compared middle stores, which hid more than they showed. Those rows are replaced by the store-by-store counts above.
+
+**Things to know about the wiring:**
+
+- With the rules on, `--no-traffic-yearly` does the same as the older `--no-seasonal`, and `--no-traffic-hours` the same as `--no-hourly`. We may drop the two new ones.
+- "Off" means no store has the effect. `--no-traffic-weekends` makes all seven days equal in every store. So the main switch on with all four controls off is flat traffic, not today's run.
+- Turning the main switch on redraws the yearly wave from new streams, so a store's year changes even where it had a wave before.
+
+**Question for you:** should a wide run have the rules on by default once you have the other mechanisms of your list, or should we turn them on now? We leave them off until you say.
+
 ## 27 Dec 2026, 14:23 IST: your five options measured on four seeds. They do what was hoped
 
 Made from `shaurya/wire-world` (`cd8c860`: the wiring of 13:22 with our latest runtime merged in), all five on, 32 stores, from 2026-01-05, seeds 42, 7, 11 and 23 in that order. "Before" is `d80c650`, this morning's data. The two things of 13:22 (the format check and `compare_policies.py`) still stop the merge into `shaurya/simulation`. An independent agent recomputed all 136 cells below from the files and found none wrong.
