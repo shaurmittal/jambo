@@ -209,4 +209,10 @@ uv run python -m jambo_ml.simulate.realism.gate --together --runs <folder> <fold
 
 Built on 28 Dec 2026 for a set such as 50 seeds of 80 stores ([`SUPPLIERS.md`](SUPPLIERS.md)). All stores count as one set, and the rows and thresholds are the same. It is no full gate with fewer than 50 different seeds, with one seed twice, or with other code or settings in one of the runs. The 50 is our own assumption: about 200 suppliers.
 
-**Not tried on a real set yet.** The normal way, one verdict for each of the four development seeds, has not changed.
+**Tried on 13 runs of 80 stores** (seeds 101 to 113, code `4a1cfc9`, thirteen settings, 1,040 stores). Every row passes, and it ends as no full gate because of the 13 seeds, as it should. At most 67 stores carry one number of styles, 12 are moved by a limit, all 35 forms are there, and the most any store misses is 40%. Rows 1 and 6 were counted again from the files without the gate's code, and agree.
+
+- **52 suppliers in place of 4** for about the same number of stores.
+- **It costs about the same.** The 13 runs took 20 minutes on 8 cores and 2.6 GB of disk. One run of 1,000 stores took 16 to 19 minutes and about 2 GB. So 50 runs would take a good hour and about 10 GB.
+- Seeds 101 to 113 are development seeds from now on, and never a test.
+
+The normal way, one verdict for each of the four development seeds, has not changed.

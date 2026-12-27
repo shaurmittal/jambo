@@ -86,7 +86,9 @@ KNOWN_OPTIONS: Final = frozenset(
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
-ANNOUNCED_OPTIONS: Final = frozenset(("collections", "range_drops"))
+ANNOUNCED_OPTIONS: Final = frozenset(
+    ("collections", "range_drops", "owner_habits", "supplier_habits")
+)
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",
@@ -173,7 +175,12 @@ def few_limited(moved: list[dict[str, bool]] | None) -> Verdict:
 
 
 def carried_styles(run_dir: Path, stores: list[dict]) -> list[int]:
-    """How many styles each store has in its catalog. An error when the manifest says otherwise."""
+    """How many styles each store opened with. An error when the catalog holds another number.
+
+    The catalog also lists the styles of later collections, and the manifest says how many they
+    are. The rows on the range judge what was drawn for a store of its size, which is the
+    opening range.
+    """
     counted = dict(
         observed_table(run_dir, "catalog")
         .group_by("store_id")
@@ -181,14 +188,16 @@ def carried_styles(run_dir: Path, stores: list[dict]) -> list[int]:
         .collect()
         .iter_rows()
     )
-    wrong = [
-        store["store_id"]
-        for store in stores
-        if counted.get(store["store_id"]) != store["source"]["resolved"]["styles"]
-    ]
+    opened, wrong = [], []
+    for store in stores:
+        resolved = store["source"]["resolved"]
+        added = (resolved.get("collections") or {}).get("styles_added", 0)
+        if counted.get(store["store_id"]) != resolved["styles"] + added:
+            wrong.append(store["store_id"])
+        opened.append(resolved["styles"])
     if wrong:
         raise ValueError(f"{len(wrong)} stores have another catalog than recorded: {wrong[:3]}")
-    return [counted[store["store_id"]] for store in stores]
+    return opened
 
 
 def follow_sales(requests: list[float], units: list[float]) -> bool:

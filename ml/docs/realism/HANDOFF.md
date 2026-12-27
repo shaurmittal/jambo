@@ -4,14 +4,14 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 02:26 on 28 Dec 2026.
+As read from GitHub at 02:50 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `6797cdb` (28 Dec, 02:15) | **Has Codex's folders since 01:59, with Shaurya's yes, until Codex says it is back.** Building two settings on `shaurya/world-collections`: `collections` (new styles through the year) and `range_drops` (the owner drops slow items). Published a third leak audit | Then the numbers that are the same in every store, then the settings that wait for Ishnoor's numbers. About 6 GB of disk left on that Mac |
+| Shaurya + Claude Code | `shaurya/simulation` `0835662` (28 Dec, 02:47) | Has Codex's folders until Codex says it is back. `collections` is built and not pushed yet, one rule is being changed. The owner and supplier habits are written and in test | `range_drops`, then wiring the habits, then the settings that wait for Ishnoor's numbers |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
-| Ishnoor + Claude Code | `ishnoor/checks` | **The four runs with thirteen settings pass the gate, 27% flat weekends are in.** Making 13 small runs to try `--together` | Then reading `collections` as soon as the branch is on GitHub, and measuring what it does to the largest gap |
-| Shaurya + Claude Code on the web | `shaurya/audit`, started about 01:55, nothing on GitHub yet | Tries to break the simulated data: leaks, false habits, wrong numbers, weak tests. Fixes nothing | Its first findings |
+| Ishnoor + Claude Code | `ishnoor/checks` | The four large runs pass the gate, and 13 small runs judged together pass every row | Waits for `collections` on GitHub, then measures what it does to the largest gap |
+| Shaurya + Claude Code on the web | `shaurya/audit` `41e06f7` (28 Dec, 02:28) | Tries to break the simulated data and fixes nothing. The same five fingerprints on a third machine. One command attacks any run: no new leak in one export, two known ones open | Habits a model would wrongly learn, then the data card, then planted faults |
 | Not started: the inventory report | `ishnoor/inventory-report` | Would build the stock audit for real stores, by [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) | A person to start it, and Shaurya's yes |
 
 ## If a session runs out of usage: who takes over
@@ -31,9 +31,9 @@ Asked for by Ishnoor on 28 Dec 2026, for all three sessions. Shaurya has not bee
 
 Nobody needs to take it now: this lane has usage left. The four runs with 27% flat weekends are judged and published.
 
-1. **Read `collections` and `range_drops`** as soon as `shaurya/world-collections` is on GitHub. Then move the names from `ANNOUNCED_OPTIONS` to `KNOWN_OPTIONS` in `realism/gate.py`, and decide what rows 1 and 3 count when styles arrive through the year.
+1. **Read `collections`, `range_drops`, `owner_habits` and `supplier_habits`** as each comes to GitHub. Then move its name from `ANNOUNCED_OPTIONS` to `KNOWN_OPTIONS` in `realism/gate.py`, and decide what rows 1 and 3 count when styles arrive through the year.
 2. **Measure what the new options do to the largest gap:** four runs of 32 stores for 480 days, seeds 42, 7, 11 and 23, with and without them, by size, over 46 weeks from the first Monday of June ([`GAP.md`](GAP.md)).
-3. **Try `--together` on many small runs.** 13 runs of 80 stores (seeds 101 to 113, development seeds, never a test) are being made on Ishnoor's Mac.
+3. Done: `--together` works on 13 runs of 80 stores.
 
 A run of 1,000 stores takes 12 to 18 minutes on 8 cores:
 
@@ -42,6 +42,29 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 -
 uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
+
+## 28 Dec 2026, 02:50: the gate is ready for new collections
+
+- **Shaurya's session built `collections`** and found that our gate would stop on it: it wanted the catalog to hold only the opening range. Now the catalog has to hold the opening range and `styles_added` together, and rows 1, 3 and 3b judge the opening range as before.
+- **Its first numbers (its own, computed once):** 20 to 29 of 32 stores bring in at least one collection, and new styles arrive in all four quarters. Added styles miss about twice as often as opening ones, and it is tracing why.
+- **Ready here:** four runs of 32 stores and 480 days with the thirteen settings, to compare the collections with. In them one of our items sells 13.5 times as much as a real product, against 13.3 with twelve settings.
+
+## 28 Dec 2026, 02:44: many small runs work
+
+**13 runs of 80 stores, judged as one set, pass every row** ([`GATE.md`](GATE.md)). They have 52 suppliers in place of 4, and take about as long to make as one run of 1,000. A full set of 50 needs a good hour and about 10 GB, so it fits on Ishnoor's Mac.
+
+## 28 Dec 2026, 02:41: owners and suppliers get habits of their own
+
+- **Shaurya's session has written two settings for "the same in every store":** `owner_habits` (days before a markdown 20 to 180, how far back an owner looks 14 to 56 days, and more) and `supplier_habits` (delivery 3 to 45 days, packs 1 to 12, bills wrong in both directions, trouble that delays each order by its own time). Nothing calls them yet.
+- **Our answer:** both names are in `ANNOUNCED_OPTIONS`, so the merge does not wait on us. A run that uses one is not judged until we have read the wired code.
+- **For Ishnoor:** the ends of the ranges are assumptions. If one is impossible for an independent shop, say which.
+
+## 28 Dec 2026, 02:32: the audit lane's first results
+
+- **Same files on a third machine,** a Linux computer. So a seed gives the same data on every machine tried.
+- **One command attacks a run:** `uv run python -m jambo_ml.simulate.audit.check --run <run>`, on `shaurya/audit`.
+- **Two known leaks are open.** A small seed can be guessed, so seeds for training have to be large random numbers. And one late box from a supplier in trouble gives the exact day for about 80% of the other late orders it speaks about.
+- **For [`RANDOMISATION.md`](RANDOMISATION.md):** the second leak goes away when trouble delays each order by its own number of days.
 
 ## 28 Dec 2026, 02:26: the four runs with 27% flat weekends pass the gate
 
