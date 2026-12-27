@@ -10,7 +10,7 @@ As read from GitHub at 02:41 on 28 Dec 2026.
 | --- | --- | --- | --- |
 | Shaurya + Claude Code | `shaurya/simulation` `e9a249d` (28 Dec, 02:39) | Has Codex's folders until Codex says it is back. Wires `collections` and `range_drops`. The world side of `owner_habits` and `supplier_habits` is written and not wired yet | Wiring those two after the collections, then the settings that wait for Ishnoor's numbers |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
-| Ishnoor + Claude Code | `ishnoor/checks` | **The four runs with thirteen settings pass the gate, 27% flat weekends are in.** Making 13 small runs to try `--together` | Then reading `collections` as soon as the branch is on GitHub, and measuring what it does to the largest gap |
+| Ishnoor + Claude Code | `ishnoor/checks` | The four large runs pass the gate, and 13 small runs judged together pass every row | Waits for `collections` on GitHub, then measures what it does to the largest gap |
 | Shaurya + Claude Code on the web | `shaurya/audit` `41e06f7` (28 Dec, 02:28) | Tries to break the simulated data and fixes nothing. The same five fingerprints on a third machine. One command attacks any run: no new leak in one export, two known ones open | Habits a model would wrongly learn, then the data card, then planted faults |
 | Not started: the inventory report | `ishnoor/inventory-report` | Would build the stock audit for real stores, by [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) | A person to start it, and Shaurya's yes |
 
@@ -33,7 +33,7 @@ Nobody needs to take it now: this lane has usage left. The four runs with 27% fl
 
 1. **Read `collections`, `range_drops`, `owner_habits` and `supplier_habits`** as each comes to GitHub. Then move its name from `ANNOUNCED_OPTIONS` to `KNOWN_OPTIONS` in `realism/gate.py`, and decide what rows 1 and 3 count when styles arrive through the year.
 2. **Measure what the new options do to the largest gap:** four runs of 32 stores for 480 days, seeds 42, 7, 11 and 23, with and without them, by size, over 46 weeks from the first Monday of June ([`GAP.md`](GAP.md)).
-3. **Try `--together` on many small runs.** 13 runs of 80 stores (seeds 101 to 113, development seeds, never a test) are being made on Ishnoor's Mac.
+3. Done: `--together` works on 13 runs of 80 stores.
 
 A run of 1,000 stores takes 12 to 18 minutes on 8 cores:
 
@@ -42,6 +42,10 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 -
 uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
+
+## 28 Dec 2026, 02:44: many small runs work
+
+**13 runs of 80 stores, judged as one set, pass every row** ([`GATE.md`](GATE.md)). They have 52 suppliers in place of 4, and take about as long to make as one run of 1,000. A full set of 50 needs a good hour and about 10 GB, so it fits on Ishnoor's Mac.
 
 ## 28 Dec 2026, 02:41: owners and suppliers get habits of their own
 
