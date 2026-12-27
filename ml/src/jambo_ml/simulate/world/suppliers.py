@@ -7,6 +7,7 @@ from random import Random
 
 from .catalog import Variant
 from .merchant import Terms
+from .supplier_habits import SupplierHabits
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,8 +73,17 @@ def opening_pack_limit(rows: Sequence[Variant], first_day: date, *, cash_cents: 
     return max(1, min(units // count, cash_cents // cost)) if count else 1
 
 
-def supplier_terms(seed: int, supplier_id: str, *, pack_limit: int | None = None) -> SupplierTerms:
-    """Reproduce the runtime draws, optionally negotiating a divisor of the original pack."""
+def supplier_terms(
+    seed: int,
+    supplier_id: str,
+    *,
+    pack_limit: int | None = None,
+    habits: SupplierHabits | None = None,
+) -> SupplierTerms:
+    """Reproduce the runtime draws, optionally negotiating a divisor of the original pack.
+
+    With habits, the lead time and the usual pack are the supplier's own.
+    """
     if not isinstance(supplier_id, str) or not supplier_id.strip():
         raise ValueError("supplier identity required")
     if pack_limit is not None and (type(pack_limit) is not int or pack_limit < 1):
@@ -82,6 +92,8 @@ def supplier_terms(seed: int, supplier_id: str, *, pack_limit: int | None = None
     rng = Random(f"runtime-v1/{seed}/interim-supplier-terms/{supplier_id}")
     lead = rng.choice((7, 14, 28))
     pack = rng.choice((1, 6, 12))
+    if habits is not None:
+        lead, pack = habits.lead_days, habits.pack
     if pack_limit is not None:
         pack = max(n for n in range(1, min(pack, pack_limit) + 1) if pack % n == 0)
     return SupplierTerms(lead, pack, pack)
