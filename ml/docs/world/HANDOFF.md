@@ -1,5 +1,14 @@
 # Store generator integration
 
+## 28 December • Invoice-time evidence on the thirteen settings
+
+The shared runtime at `4a1cfc9` includes the weekend switch. The
+[invoice audit](INVOICE-AUDIT.md) on 128 store-years caught 98.93% of
+overcharges but also flagged 2,004 correct invoices. All 153,478 payment
+totals exposed the cost of the units actually delivered. Exclude settlement
+outcomes from pre-payment predictions, even at the same timestamp.
+This is an offline check only. It does not change the generation settings.
+
 ## 28 December • Supplier balances at a cutoff
 
 [Open bill audit](COMMITMENTS.md#which-supplier-balances-need-review)

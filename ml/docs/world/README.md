@@ -10,6 +10,7 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | Evaluate supplier discounts, size surplus and cash | [Carton quotes](SUPPLIERS.md#optional-mixed-size-orders) |
 | Compare first-buy carton policies | [Matched annual trials](CARTON-TRIAL.md) |
 | Match a bill and hold an overcharge | [Purchase commitments](COMMITMENTS.md#optional-supplier-bill-matching) |
+| Audit receipt errors and settlement timing | [Invoice audit](INVOICE-AUDIT.md) |
 | Reproduce the earlier development comparisons | [Results](RESULTS.md) |
 
 **Shaurya and Claude Code** — start with the [V2 integration checklist](V2.md) for mixed promotions, lifecycle weights, shared purchasing budgets, initial buys and supplier shocks. The V1 instructions below remain usable for comparison.
