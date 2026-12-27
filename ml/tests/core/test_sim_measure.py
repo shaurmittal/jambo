@@ -1,6 +1,7 @@
 """What is in a run: worked out by hand for small runs, and checked on generated ones."""
 
 import json
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from datetime import date, timedelta
@@ -21,11 +22,14 @@ from jambo_ml.simulate.measure import (
     Cash,
     Counts,
     DemandGroup,
+    MonthOfRequests,
+    OpeningStockMeasures,
     Returns,
     RunMeasures,
     SizeShare,
     StockErrors,
     Stockouts,
+    UnmetReason,
     Variation,
     measure_run,
 )
@@ -642,6 +646,212 @@ def test_a_launch_has_no_evening_before_and_is_not_counted(tmp_path: Path) -> No
     assert hidden.unmet_with_stock_on_record == hidden.unmet_on_ghost_stock == 0
 
 
+# --- Why a first choice was not met ---
+
+
+def reasons(measures: RunMeasures) -> dict[str, int]:
+    return {row.reason: row.unmet_first_choices for row in measures.hidden.unmet_reasons}
+
+
+def seven_shoppers_and_one_reason_each(root: Path) -> Path:
+    """Six shoppers miss their first choice, and one gets it."""
+    launch = in_days(3)
+    shoppers = [buy(f"r{day}", in_days(day)) for day in (0, 2, 3, 4, 6)]
+    # The only size 10 is sold on the day it launches, and then somebody else wants one.
+    shoppers += [buy("ten", launch, SIZE_10), buy("ten-too", launch, SIZE_10, hour=13)]
+    scenario = boot_store(days=7, units=(0, 5), requests=shoppers, size_10_launch=launch)
+    result = with_closes(
+        run(scenario),
+        {
+            (SIZE_8, -1): (1, 0),  # the opening, before day 0: ghost stock
+            (SIZE_8, 1): (1, 1),  # before day 2: a real unit, gone before noon
+            (SIZE_8, 2): (2, 0),  # before day 3: ghost stock
+            (SIZE_8, 3): (-1, 0),  # before day 4: both empty
+            (SIZE_8, 5): (0, 1),  # before day 6: a real unit that the record did not know of
+        },
+    )
+    return write_run(result, root)
+
+
+def test_every_unmet_first_choice_has_one_reason(tmp_path: Path) -> None:
+    measures = measure_run(seven_shoppers_and_one_reason_each(tmp_path))
+    hidden = measures.hidden
+    assert (hidden.requests, hidden.unmet_first_choices) == (7, 6)
+    # The shares are of the six that were not met, so they add up to the whole.
+    assert hidden.unmet_reasons == (
+        UnmetReason("shelf_and_record_empty", 1, pytest.approx(1 / 6)),
+        UnmetReason("ghost_stock", 2, pytest.approx(2 / 6)),
+        UnmetReason("ran_out_on_the_day", 2, pytest.approx(2 / 6)),
+        UnmetReason("no_close_before", 1, pytest.approx(1 / 6)),
+    )
+    # The older numbers count the same shoppers. One ran out without being on the record.
+    assert hidden.unmet_on_ghost_stock == 2
+    assert hidden.unmet_with_stock_on_record == 3
+    text = measures.to_markdown()
+    assert "| Ghost stock | 2 | 33.3% |" in text
+    assert "| No evening before to look at | 1 | 16.7% |" in text
+
+
+def test_the_first_day_of_an_older_run_has_no_evening_before(tmp_path: Path) -> None:
+    run_dir = seven_shoppers_and_one_reason_each(tmp_path)
+    without(run_dir, ("observed", "opening_stock"))
+    assert reasons(measure_run(run_dir)) == {
+        "shelf_and_record_empty": 1,
+        "ghost_stock": 1,
+        "ran_out_on_the_day": 2,
+        "no_close_before": 2,
+    }
+
+
+def test_the_reasons_of_a_run_are_those_of_all_its_stores(tmp_path: Path) -> None:
+    # On Tuesday nothing is left in either store. One shopper comes to the first, two to the other.
+    tuesday = [buy(f"r{n}", in_days(1), hour=11 + n) for n in range(2)]
+    stores = [
+        boot_store(
+            days=7, units=(0, 1), requests=tuesday[: n + 1], store=FixtureStore(f"store-{n}")
+        )
+        for n in range(2)
+    ]
+    measures = measure_run(save(tmp_path, *stores))
+    assert reasons(measures)["shelf_and_record_empty"] == 3
+    assert [s.hidden.unmet_reasons[0].unmet_first_choices for s in measures.by_store] == [1, 2]
+
+
+def test_when_every_first_choice_was_met_the_reasons_have_no_share(tmp_path: Path) -> None:
+    scenario = boot_store(days=7, requests=[buy("r1", DAY_ONE)])
+    rows = measure_run(save(tmp_path, scenario)).hidden.unmet_reasons
+    assert [(row.unmet_first_choices, row.share) for row in rows] == [(0, None)] * 4
+
+
+# --- Month by month ---
+
+
+def test_first_choices_not_met_are_counted_per_month(tmp_path: Path) -> None:
+    # From March 2 to May 5. There is one of each size.
+    shoppers = [
+        buy("gets-it", date(2026, 3, 10)),
+        buy("leaves", date(2026, 3, 31)),
+        Request("takes-a-9", at(date(2026, 4, 1), 12), SIZE_8, (SIZE_9,)),
+    ]
+    measures = measure_run(save(tmp_path, boot_store(days=65, requests=shoppers)))
+    march = MonthOfRequests(
+        month="2026-03",
+        days_covered=30,
+        days_in_month=31,
+        partial=True,
+        requests=2,
+        unmet_first_choices=1,
+        unmet_first_choice_share=0.5,
+        walk_aways=1,
+        walk_away_rate=0.5,
+    )
+    april = MonthOfRequests("2026-04", 30, 30, False, 1, 1, 1.0, 0, 0.0)
+    # Nobody asked for anything in May. The month is there all the same, without a share.
+    may = MonthOfRequests("2026-05", 5, 31, True, 0, 0, None, 0, None)
+    assert measures.hidden.months == (march, april, may)
+    text = measures.to_markdown()
+    assert "| 2026-03 | 30 of 31 (partial) | 2 | 1 | 50.0% | 50.0% |" in text
+    assert "| 2026-04 | 30 | 1 | 1 | 100.0% | 0.0% |" in text
+    assert (
+        "| 2026-05 | 5 of 31 (partial) | 0 | 0 | nothing to measure | nothing to measure |" in text
+    )
+
+
+def test_a_month_goes_by_each_stores_own_calendar(tmp_path: Path) -> None:
+    # 8 PM on March 31 is already April in UTC, in Toronto and in Los Angeles.
+    evening = date(2026, 3, 31)
+    stores = [
+        FixtureStore(f"store-{n}", timezone=zone, close_hour=21)
+        for n, zone in enumerate(("America/Toronto", "America/Los_Angeles"))
+    ]
+    scenarios = [
+        boot_store(
+            days=31,
+            store=store,
+            requests=[Request("r1", at(evening, 20, 0, store.timezone), SIZE_8)],
+        )
+        for store in stores
+    ]
+    measures = measure_run(save(tmp_path, *scenarios))
+    assert [(m.month, m.requests) for m in measures.hidden.months] == [
+        ("2026-03", 2),
+        ("2026-04", 0),
+    ]
+
+
+def test_the_same_month_of_two_years_is_two_rows(tmp_path: Path) -> None:
+    shoppers = [buy("r1", date(2026, 3, 10)), buy("r2", date(2027, 3, 10))]
+    months = measure_run(save(tmp_path, boot_store(days=380, requests=shoppers))).hidden.months
+    assert [m.month for m in months][:: len(months) - 1] == ["2026-03", "2027-03"]
+    assert [m.month for m in months] == sorted({m.month for m in months})
+    assert len(months) == 13
+    assert (months[0].unmet_first_choices, months[-1].unmet_first_choices) == (0, 1)
+
+
+def test_a_month_is_partial_when_any_store_misses_days_of_it(tmp_path: Path) -> None:
+    # The first store stops on April 1 and the other one on April 30.
+    stores = [
+        boot_store(days=days, store=FixtureStore(f"store-{n}")) for n, days in enumerate((31, 60))
+    ]
+    measures = measure_run(save(tmp_path, *stores))
+    assert [(m.days_covered, m.partial) for m in measures.hidden.months] == [(30, True), (1, True)]
+    april = [store.hidden.months[1] for store in measures.by_store]
+    assert [(m.days_covered, m.partial) for m in april] == [(1, True), (30, False)]
+    assert measures.hidden.months[0].requests == 6
+
+
+# --- Opening stock against demand ---
+
+
+def two_openings() -> list[StoreScenario]:
+    """In 14 days: 10 units and 14 requests, and 4 units and 28 requests."""
+    return [
+        boot_store(
+            days=14,
+            units=units,
+            requests=[buy(f"r{n}", in_days(n % 14)) for n in range(count)],
+            store=FixtureStore(f"store-{index}"),
+        )
+        for index, (units, count) in enumerate((((7, 3), 14), ((4, 0), 28)))
+    ]
+
+
+def test_the_opening_stock_is_put_next_to_the_requests_of_a_week(tmp_path: Path) -> None:
+    measures = measure_run(save(tmp_path, *two_openings()))
+    assert [store.hidden.opening_stock for store in measures.by_store] == [
+        OpeningStockMeasures(
+            units=10, requests_per_week=7.0, weeks_of_demand=pytest.approx(10 / 7)
+        ),
+        OpeningStockMeasures(
+            units=4, requests_per_week=14.0, weeks_of_demand=pytest.approx(4 / 14)
+        ),
+    ]
+    # Stores of very different sizes are compared and never added up.
+    assert measures.hidden.opening_stock is None
+    text = measures.to_markdown()
+    assert "| hidden | Units on the record on the first morning | 4 | 7 | 10 |" in text
+    assert "| hidden | Requests per week | 7 | 10.5 | 14 |" in text
+    assert "| hidden | Weeks of demand in the opening stock | 0.3 | 0.9 | 1.4 |" in text
+
+
+def test_the_opening_stock_is_what_the_record_said_and_not_the_shelf(tmp_path: Path) -> None:
+    result = with_closes(run(two_openings()[0]), {(SIZE_8, -1): (5, 9)})
+    (store,) = measure_run(write_run(result, tmp_path)).by_store
+    assert store.hidden.opening_stock.units == 5 + 3
+
+
+def test_opening_stock_without_a_request_lasts_for_an_unknown_time(tmp_path: Path) -> None:
+    (store,) = measure_run(save(tmp_path, boot_store(days=7, requests=[]))).by_store
+    assert store.hidden.opening_stock == OpeningStockMeasures(2, 0.0, None)
+
+
+def test_a_run_without_an_opening_list_has_no_opening_stock(tmp_path: Path) -> None:
+    run_dir = without(save(tmp_path, boot_store(days=7)), ("observed", "opening_stock"))
+    measures = measure_run(run_dir)
+    assert measures.by_store[0].hidden.opening_stock is None
+    assert variation(measures.hidden_variation, "opening_stock.units").stores == 0
+
+
 # --- Best sellers and slow sellers ---
 
 
@@ -929,6 +1139,11 @@ def test_every_new_number_is_written_in_the_section_of_its_layer(tmp_path: Path)
     ):
         assert row in hidden, row
         assert row not in observed, row
+    for heading in (
+        "### First choices not met, month by month (hidden)",
+        "### Why a first choice was not met (hidden)",
+    ):
+        assert heading in hidden
 
 
 def test_the_json_keeps_the_two_layers_apart(shortage: RunMeasures) -> None:
@@ -1042,6 +1257,74 @@ def test_the_new_numbers_of_a_generated_run_agree_with_its_rows(generated: Path)
     assert true.unmet_on_ghost_stock == on_ghosts
 
 
+def test_months_reasons_and_opening_stock_of_a_generated_run_agree_with_its_rows(
+    generated: Path,
+) -> None:
+    """Worked out a second time in plain Python."""
+    measures, observed, hidden = (
+        measure_run(generated),
+        read_observed(generated),
+        read_hidden(generated),
+    )
+    settings = json.loads((generated / "manifest.json").read_text())["scenario"]["stores"]
+    zone = {store["store_id"]: ZoneInfo(store["timezone"]) for store in settings}
+    evening = timedelta(days=1)
+    record = {
+        (s.store_id, s.variant_id, s.day + evening): s.recorded_units for s in observed.snapshots
+    }
+    record |= {(s.store_id, s.variant_id, s.day): s.recorded_units for s in observed.opening_stock}
+    shelf = {(b.store_id, b.variant_id, b.day + evening): b.physical_units for b in hidden.balances}
+    shelf |= {(b.store_id, b.variant_id, b.day): b.physical_units for b in hidden.opening_balances}
+    asked, unmet, left, why = Counter(), Counter(), Counter(), Counter()
+    for row in hidden.outcomes:
+        day = row.at.astimezone(zone[row.store_id]).date()
+        month = day.isoformat()[:7]
+        asked[month] += 1
+        left[month] += row.walked_away
+        if row.walked_away or row.substituted:
+            unmet[month] += 1
+            before = (row.store_id, row.first_choice, day)
+            if before not in record:
+                why["no_close_before"] += 1
+            elif shelf[before] > 0:
+                why["ran_out_on_the_day"] += 1
+            else:
+                on_record = record[before] > 0
+                why["ghost_stock" if on_record else "shelf_and_record_empty"] += 1
+    # The run goes from January 5 to February 1.
+    assert [(m.month, m.days_covered, m.partial) for m in measures.hidden.months] == [
+        ("2026-01", 27, True),
+        ("2026-02", 1, True),
+    ]
+    for month in measures.hidden.months:
+        assert month.requests == asked[month.month] > 0
+        assert month.unmet_first_choices == unmet[month.month]
+        assert month.walk_aways == left[month.month]
+    assert reasons(measures) == {reason: why[reason] for reason in reasons(measures)}
+    assert why["shelf_and_record_empty"] > 0 < why["ran_out_on_the_day"]
+    for store in measures.by_store:
+        opening = sum(
+            r.recorded_units for r in observed.opening_stock if r.store_id == store.store_id
+        )
+        assert store.hidden.opening_stock.units == opening > 0
+        assert store.hidden.opening_stock.requests_per_week == store.hidden.requests / 4
+
+
+def test_the_months_and_the_reasons_of_a_generated_run_leave_nothing_out(generated: Path) -> None:
+    measures = measure_run(generated)
+    for hidden in (measures.hidden, *(store.hidden for store in measures.by_store)):
+        assert sum(m.requests for m in hidden.months) == hidden.requests
+        assert sum(m.unmet_first_choices for m in hidden.months) == hidden.unmet_first_choices
+        assert sum(m.walk_aways for m in hidden.months) == hidden.walk_aways
+        count = {row.reason: row.unmet_first_choices for row in hidden.unmet_reasons}
+        assert sum(count.values()) == hidden.unmet_first_choices > 0
+        assert sum(row.share for row in hidden.unmet_reasons) == pytest.approx(1)
+        # The new rows and the older ones are about the same shoppers.
+        assert count["ghost_stock"] == hidden.unmet_on_ghost_stock
+        real_unit_on_record = hidden.unmet_with_stock_on_record - hidden.unmet_on_ghost_stock
+        assert count["ran_out_on_the_day"] >= real_unit_on_record
+
+
 def test_the_demand_groups_of_a_generated_run_hold_everything_once(generated: Path) -> None:
     measures = measure_run(generated)
 
@@ -1082,6 +1365,9 @@ def test_every_share_of_a_generated_run_is_between_zero_and_one(generated: Path)
             part.hidden.unmet_on_ghost_stock_share,
             *(group.unmet_share for group in part.hidden.demand_groups),
             *(group.empty_share for group in part.hidden.demand_groups),
+            *(month.unmet_first_choice_share for month in part.hidden.months),
+            *(month.walk_away_rate for month in part.hidden.months),
+            *(row.share for row in part.hidden.unmet_reasons),
             *(size.share for size in part.observed.sizes),
         ]
         for share in shares:

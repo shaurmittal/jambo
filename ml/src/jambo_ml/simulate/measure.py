@@ -15,9 +15,11 @@ there are.
 """
 
 import json
+from calendar import monthrange
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
+from datetime import date, timedelta
 from pathlib import Path
 from statistics import mean, median
 from typing import Final
@@ -172,6 +174,46 @@ class DemandGroup:
 
 
 @dataclass(frozen=True)
+class MonthOfRequests:
+    """One calendar month: how many shoppers did not get what they asked for first.
+
+    A request belongs to the day it was on the store's own calendar.
+    """
+
+    month: str  # the year and the month, for example "2026-03"
+    # How many days of the month are in the run. When the stores of a run do not cover the same
+    # days, it is the number of the store that has the fewest.
+    days_covered: int
+    days_in_month: int
+    partial: bool  # at least one store does not have the whole month
+    requests: int
+    unmet_first_choices: int
+    unmet_first_choice_share: float | None
+    walk_aways: int
+    walk_away_rate: float | None
+
+
+@dataclass(frozen=True)
+class UnmetReason:
+    """How many first choices were not met for one reason. _REASONS says what each one means."""
+
+    reason: str
+    unmet_first_choices: int
+    share: float | None  # of all unmet first choices, so the shares add up to 1
+
+
+@dataclass(frozen=True)
+class OpeningStockMeasures:
+    """The stock one store began with, next to what its shoppers asked for."""
+
+    units: int  # on the record on the first morning
+    requests_per_week: float  # over the whole run
+    # How long the units would last if every request took one and nothing came in. It is about
+    # the total: the units can still be in sizes that nobody asks for.
+    weeks_of_demand: float | None  # None when nobody asked for anything
+
+
+@dataclass(frozen=True)
 class HiddenMeasures:
     """What really happened. Only the simulator knows."""
 
@@ -194,6 +236,11 @@ class HiddenMeasures:
     unmet_on_ghost_stock: int
     unmet_on_ghost_stock_share: float | None
     demand_groups: tuple[DemandGroup, ...]  # from the least wanted to the best sellers
+    months: tuple[MonthOfRequests, ...]  # every month of the run, also one without a request
+    unmet_reasons: tuple[UnmetReason, ...]  # each unmet first choice is in exactly one
+    # Left empty for a whole run: a few busy stores would hide how the others began. It is also
+    # None for a store without a list of its opening stock. Unknown is not 0.
+    opening_stock: OpeningStockMeasures | None
 
 
 @dataclass(frozen=True)
@@ -255,6 +302,9 @@ _HIDDEN_COMPARED: Final = (
     "stock_errors.disagreeing_share",
     "stockouts.empty_share",
     "stockouts.median_days",
+    "opening_stock.units",
+    "opening_stock.requests_per_week",
+    "opening_stock.weeks_of_demand",
 )
 
 # How often a variant is asked for, in first choices per 28 days on offer. A group starts at its
@@ -265,6 +315,35 @@ _GROUPS: Final = (
     (4, "4 to 12"),
     (12, "12 to 40"),
     (40, "40 and up"),
+)
+
+# Why a first choice was not met. The shelf and the record are looked at as they were at the
+# close before. Each one is in here once: its name in the JSON, its name in the written report,
+# and what it means.
+_REASONS: Final = (
+    (
+        "shelf_and_record_empty",
+        "Shelf and record both empty",
+        "There was none at the close before, and the record said so",
+    ),
+    (
+        "ghost_stock",
+        "Ghost stock",
+        "The shelf was empty at the close before and the record said there was stock. The same "
+        "shoppers as in the row on ghost stock further up",
+    ),
+    (
+        "ran_out_on_the_day",
+        "Ran out during the day",
+        "There was a real unit at the close before, whether or not the record showed it. It was "
+        "sold, stolen or broken before this shopper came",
+    ),
+    (
+        "no_close_before",
+        "No evening before to look at",
+        "Shoppers on the day a variant launched. In a run without a list of the opening stock, "
+        "those of the first day too",
+    ),
 )
 
 
@@ -281,7 +360,7 @@ def measure_run(run_dir: Path) -> RunMeasures:
             store_id=store["store_id"],
             days=store["days"],
             observed=_observed_measures([part], part.sizes),
-            hidden=_hidden_measures([part]),
+            hidden=_hidden_measures([part], _opening_stock(part, store["days"])),
         )
         for store, part in zip(settings, parts, strict=True)
     )
@@ -290,7 +369,7 @@ def measure_run(run_dir: Path) -> RunMeasures:
         stores=len(by_store),
         days=max((store.days for store in by_store), default=0),
         observed=_observed_measures(parts, ()),
-        hidden=_hidden_measures(parts),
+        hidden=_hidden_measures(parts, None),
         observed_variation=_variation([s.observed for s in by_store], _OBSERVED_COMPARED),
         hidden_variation=_variation([s.hidden for s in by_store], _HIDDEN_COMPARED),
         by_store=by_store,
@@ -323,6 +402,8 @@ class _StoreCounts:
     promised_waits: tuple[int, ...]  # for the same lines
     cash: dict[str, Cash]
     groups: tuple[Counter[str], ...]  # one for each of _GROUPS
+    months: dict[date, Counter[str]]  # by the first day of the month
+    opening_units: int | None  # on the record. None when the store has no such list
     missing: frozenset[str]  # tables this run does not have, because older code made it
 
 
@@ -357,7 +438,9 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
     balances = hidden("balances", "variant_id", "day", "physical_units")
     outcomes = hidden("outcomes", "at", "first_choice", "fulfilled_variant").with_columns(
         # Someone who left with nothing did not get their first choice either.
-        unmet=pl.col("fulfilled_variant").ne_missing(pl.col("first_choice"))
+        unmet=pl.col("fulfilled_variant").ne_missing(pl.col("first_choice")),
+        # The date on the store's own calendar. The time is in UTC.
+        day=pl.col("at").dt.convert_time_zone(store["timezone"]).dt.date(),
     )
     traffic = hidden("traffic", "visits", "requests")
     # What a run made by older code may not have.
@@ -412,7 +495,7 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
                 _count_buying(orders, receipts),
                 _count_deliveries(receipts, receipt_errors),
                 _count_disagreements(closing),
-                _count_failed_on_the_record(outcomes, closing, opening, store["timezone"]),
+                _count_unmet(outcomes, closing, opening),
             ]
         ),
         paid_cents=Counter(
@@ -428,6 +511,10 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
         promised_waits=tuple(waits["promised"]),
         cash=_cash(cash, currency),
         groups=_demand_groups(outcomes, closing),
+        months=_count_months(outcomes, date.fromisoformat(store["first_day"]), store["days"]),
+        opening_units=None
+        if recorded_opening is None or recorded_opening.is_empty()
+        else recorded_opening["recorded_units"].sum(),
         missing=frozenset(missing),
     )
 
@@ -494,29 +581,46 @@ def _count_disagreements(closing: pl.DataFrame) -> Counter[str]:
     return Counter(disagreeing=(record != shelf).sum(), ghosts=((record > 0) & (shelf <= 0)).sum())
 
 
-def _count_failed_on_the_record(
-    outcomes: pl.DataFrame, closing: pl.DataFrame, opening: pl.DataFrame | None, timezone: str
+def _count_unmet(
+    outcomes: pl.DataFrame, closing: pl.DataFrame, opening: pl.DataFrame | None
 ) -> Counter[str]:
-    """First choices not met although the record said "in stock" at the close before.
+    """First choices not met, by what the shelf and the record held at the close before.
 
     That the shelf was empty at the moment of the request is certain: a first choice is always
     sold when there is one. The record at that moment is in no row, so this looks at the close
     before. The first day of the run has the opening stock before it. The day a variant
-    launches has nothing before it, so a request on that day is never counted.
+    launches has nothing before it, so a request on that day has no such close.
     """
     before = [closing.with_columns(pl.col("day").dt.offset_by("1d"))]
     if opening is not None:
         before.append(opening)
-    unmet = outcomes.filter("unmet").select(
-        variant_id="first_choice", day=pl.col("at").dt.convert_time_zone(timezone).dt.date()
-    )
-    let_down = unmet.join(pl.concat(before), on=["variant_id", "day"]).filter(
-        pl.col("recorded_units") > 0
-    )
+    unmet = outcomes.filter("unmet").select("day", variant_id="first_choice")
+    evening = unmet.join(pl.concat(before), on=["variant_id", "day"], how="left")
+    on_record, on_shelf = pl.col("recorded_units") > 0, pl.col("physical_units") > 0
+    # A comparison with a missing close is neither true nor false, and filter leaves it out.
     return Counter(
-        unmet_with_stock_on_record=let_down.height,
-        unmet_on_ghost_stock=let_down.filter(pl.col("physical_units") <= 0).height,
+        unmet_with_stock_on_record=evening.filter(on_record).height,
+        unmet_on_ghost_stock=evening.filter(on_record & ~on_shelf).height,
+        unmet_on_empty_record=evening.filter(~on_record & ~on_shelf).height,
+        unmet_with_stock_on_shelf=evening.filter(on_shelf).height,
+        unmet_without_a_close=evening.filter(pl.col("physical_units").is_null()).height,
     )
+
+
+def _count_months(outcomes: pl.DataFrame, first_day: date, days: int) -> dict[date, Counter[str]]:
+    """Requests and how they ended, for every month the run has a day in."""
+    calendar = pl.date_range(first_day, first_day + timedelta(days=days - 1), eager=True)
+    covered = (
+        calendar.alias("day").to_frame().group_by(month=pl.col("day").dt.month_start()).len("days")
+    )
+    asked = outcomes.group_by(month=pl.col("day").dt.month_start()).agg(
+        requests=pl.len(),
+        unmet=pl.col("unmet").sum(),
+        walk_aways=pl.col("fulfilled_variant").null_count(),
+    )
+    # A month without a request still has its row, with zeros.
+    months = covered.join(asked, on="month", how="left").fill_null(0).sort("month")
+    return {row.pop("month"): Counter(row) for row in months.to_dicts()}
 
 
 def _cash(cash: pl.DataFrame | None, currency: str) -> dict[str, Cash]:
@@ -662,7 +766,20 @@ def _cash_together(stores: Sequence[dict[str, Cash]]) -> dict[str, Cash]:
     return together
 
 
-def _hidden_measures(parts: Sequence[_StoreCounts]) -> HiddenMeasures:
+def _opening_stock(part: _StoreCounts, days: int) -> OpeningStockMeasures | None:
+    if part.opening_units is None:
+        return None
+    requests_per_week = part.counts["requests"] * 7 / days
+    return OpeningStockMeasures(
+        units=part.opening_units,
+        requests_per_week=requests_per_week,
+        weeks_of_demand=_share(part.opening_units, requests_per_week),
+    )
+
+
+def _hidden_measures(
+    parts: Sequence[_StoreCounts], opening_stock: OpeningStockMeasures | None
+) -> HiddenMeasures:
     n = _total([part.counts for part in parts])
     unmet = n["substitutions"] + n["walk_aways"]
     return HiddenMeasures(
@@ -685,6 +802,46 @@ def _hidden_measures(parts: Sequence[_StoreCounts]) -> HiddenMeasures:
             _demand_group(name, _total([part.groups[number] for part in parts]))
             for number, (_, name) in enumerate(_GROUPS)
         ),
+        months=_months([part.months for part in parts]),
+        unmet_reasons=_unmet_reasons(n, unmet),
+        opening_stock=opening_stock,
+    )
+
+
+def _months(stores: Sequence[dict[date, Counter[str]]]) -> tuple[MonthOfRequests, ...]:
+    """Add the stores up, month by month. Only the days are not added: the fewest count."""
+    rows = []
+    for month in sorted({month for store in stores for month in store}):
+        same = [store.get(month, Counter()) for store in stores]
+        n = _total(same)
+        days_covered = min(store["days"] for store in same)
+        days_in_month = monthrange(month.year, month.month)[1]
+        rows.append(
+            MonthOfRequests(
+                month=f"{month:%Y-%m}",
+                days_covered=days_covered,
+                days_in_month=days_in_month,
+                partial=days_covered < days_in_month,
+                requests=n["requests"],
+                unmet_first_choices=n["unmet"],
+                unmet_first_choice_share=_share(n["unmet"], n["requests"]),
+                walk_aways=n["walk_aways"],
+                walk_away_rate=_share(n["walk_aways"], n["requests"]),
+            )
+        )
+    return tuple(rows)
+
+
+def _unmet_reasons(n: Counter[str], unmet: int) -> tuple[UnmetReason, ...]:
+    counted = {
+        "shelf_and_record_empty": n["unmet_on_empty_record"],
+        "ghost_stock": n["unmet_on_ghost_stock"],
+        "ran_out_on_the_day": n["unmet_with_stock_on_shelf"],
+        "no_close_before": n["unmet_without_a_close"],
+    }
+    return tuple(
+        UnmetReason(reason, counted[reason], _share(counted[reason], unmet))
+        for reason, _, _ in _REASONS
     )
 
 
@@ -770,7 +927,7 @@ def _money(counters: Sequence[Counter[str]]) -> dict[str, int]:
     return {currency: cents for currency, cents in sorted(_total(counters).items()) if cents}
 
 
-def _share(part: int, whole: int) -> float | None:
+def _share(part: float, whole: float) -> float | None:
     """A share of nothing is unknown. Writing 0 would say something was measured."""
     return part / whole if whole else None
 
@@ -793,6 +950,9 @@ _NAMES: Final = {
     "stock_errors.disagreeing_share": "Record and shelf disagree",
     "stockouts.empty_share": "Empty shelves",
     "stockouts.median_days": "Median stockout, in days",
+    "opening_stock.units": "Units on the record on the first morning",
+    "opening_stock.requests_per_week": "Requests per week",
+    "opening_stock.weeks_of_demand": "Weeks of demand in the opening stock",
 }
 
 
@@ -880,6 +1040,10 @@ def _markdown(run: RunMeasures) -> str:
             "are from the close before, so a unit lost on the day itself is not in here",
         ),
         "",
+        *_unmet_reason_lines(true.unmet_reasons),
+        "",
+        *_month_lines(true.months),
+        "",
         "### Who finds an empty shelf: best sellers and slow sellers (hidden)",
         "",
         "Variants grouped by how often they are asked for first, per 28 days on offer. A group "
@@ -899,6 +1063,10 @@ def _markdown(run: RunMeasures) -> str:
         "### How different the stores are",
         "",
         "Each number is worked out per store first. A store without the number is left out.",
+        "",
+        "The weeks of demand in the opening stock are the units a store had on the record on the "
+        "first morning, divided by its requests per week over the whole run. At 4, the stock "
+        "would last four weeks if every request took one unit and nothing came in.",
         "",
         "| Layer | Number | Smallest | Median | Largest |",
         "|---|---|---:|---:|---:|",
@@ -1040,6 +1208,52 @@ def _cash_rows(cash: dict[str, Cash]) -> list[str]:
             ),
         )
     ]
+
+
+def _unmet_reason_lines(reasons: Sequence[UnmetReason]) -> list[str]:
+    in_words = {reason: (name, meaning) for reason, name, meaning in _REASONS}
+    rows = []
+    for row in reasons:
+        name, meaning = in_words[row.reason]
+        rows.append(f"| {name} | {row.unmet_first_choices:,} | {_percent(row.share)} | {meaning} |")
+    return [
+        "### Why a first choice was not met (hidden)",
+        "",
+        "Every first choice that was not met is in exactly one row. The shares are of those, not "
+        "of all requests, so they add up to 100%. The rows go by the close before. What came in or "
+        "went out on the day itself is not looked at, so a box that came that morning and sold "
+        "out before this shopper is not seen here.",
+        "",
+        "| Reason | First choices not met | Share of them | What it means |",
+        "|---|---:|---:|---|",
+        *rows,
+    ]
+
+
+def _month_lines(months: Sequence[MonthOfRequests]) -> list[str]:
+    return [
+        "### First choices not met, month by month (hidden)",
+        "",
+        "This shows how long the stores need to find their feet after the first day. A month "
+        "goes by each store's own calendar. A partial month is one the run does not have every "
+        "day of, so its counts are lower than those of a whole month.",
+        "",
+        "| Month | Days in the run | Requests | First choice not met | Share of requests "
+        "| Left with nothing |",
+        "|---|---:|---:|---:|---:|---:|",
+        *(
+            f"| {row.month} | {_days_covered(row)} | {row.requests:,} "
+            f"| {row.unmet_first_choices:,} | {_percent(row.unmet_first_choice_share)} "
+            f"| {_percent(row.walk_away_rate)} |"
+            for row in months
+        ),
+    ]
+
+
+def _days_covered(month: MonthOfRequests) -> str:
+    if not month.partial:
+        return f"{month.days_covered}"
+    return f"{month.days_covered} of {month.days_in_month} (partial)"
 
 
 def _stock_error_rows(errors: StockErrors) -> list[str]:
