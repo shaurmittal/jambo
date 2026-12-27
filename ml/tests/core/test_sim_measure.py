@@ -215,7 +215,8 @@ def generated(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return run_to_disk(
         run_id="generated",
         seed=42,
-        scenarios=[world_store(42, index, date(2026, 1, 5), 28) for index in range(3)],
+        # Store 3 is short of money in its first month and puts orders off.
+        scenarios=[world_store(42, index, date(2026, 1, 5), 28) for index in (1, 2, 3)],
         root=tmp_path_factory.mktemp("runs"),
     )
 

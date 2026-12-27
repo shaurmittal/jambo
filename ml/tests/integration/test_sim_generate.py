@@ -290,6 +290,13 @@ def test_runs_with_other_settings_get_other_names() -> None:
     assert default_run_id(others[0]).startswith(default_run_id(normal))
 
 
+def test_the_range_follows_the_traffic_unless_a_number_of_styles_is_given() -> None:
+    usual, fixed = parse(WEEK).settings, parse([*WEEK, "--styles", "24"]).settings
+    assert (usual.options.styles, fixed.options.styles) == (None, 24)
+    assert default_run_id(usual) == "synthetic-v1-seed42-2stores-7days-20260105"
+    assert default_run_id(fixed) == f"{default_run_id(usual)}-24styles"
+
+
 def test_runs_go_to_the_data_folder_that_git_ignores_unless_told_otherwise() -> None:
     assert parse(WEEK).root == DATA_DIR / "synthetic_v1"
 

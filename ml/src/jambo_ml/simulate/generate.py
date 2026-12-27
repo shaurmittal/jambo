@@ -128,7 +128,12 @@ def parse(argv: Sequence[str] | None = None) -> Arguments:
         required=True,
         help="the first day, for example 2026-01-05. Start on a Monday to get whole weeks",
     )
-    parser.add_argument("--styles", type=whole, default=WorldOptions().styles, help="per store")
+    parser.add_argument(
+        "--styles",
+        type=whole,
+        default=WorldOptions().styles,
+        help="how many styles every store carries. Left out, a busier store carries more",
+    )
     for switch in _SWITCHES:
         parser.add_argument(
             f"--{switch.name.replace('_', '-')}",

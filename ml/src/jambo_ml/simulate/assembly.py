@@ -12,11 +12,7 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 
-from jambo_ml.simulate.assembly_back_office import (
-    WorldBackOffice,
-    interim_settings,
-    opening_cash_cents,
-)
+from jambo_ml.simulate.assembly_back_office import WorldBackOffice, interim_settings
 from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import DayDemand, Request, StoreScenario, VariantInfo
 from jambo_ml.simulate.core.streams import stream
@@ -28,16 +24,25 @@ from jambo_ml.simulate.world.choice import prepare
 from jambo_ml.simulate.world.environment import Conditions, environment
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.shopper import Preferences, preferences
+from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
 
 
 @dataclass(frozen=True)
 class WorldOptions:
     """Which of the world's effects are on, and how much stock the store starts with."""
 
-    styles: int = 24
+    # How many styles the store carries. None: as many as fit how busy it is. A number is the same
+    # number for every store.
+    styles: int | None = None
+    # The buyer roughly knew which styles sell when the opening stock was bought. It goes with a
+    # range that follows the traffic. With an explicit number of styles it changes nothing, and
+    # the opening stock is spread without looking at the styles (ml/docs/world/V2.md).
+    informed_opening: bool = True
     conditions: bool = True  # holidays, weather, sudden shocks and closed days
     seasonal: bool = True  # busier and quieter times of the year
     hourly: bool = True  # busier and quieter hours of the day
+    # For a fortnight a group of styles is wanted up to 5 times as much, or a fifth as much.
+    trends: bool = True
     # No store gets fewer shoppers than a small real shop would (the world's floor of 30 to 40
     # requests a week). Off, a store keeps its first draw, which can be five requests a week.
     traffic_floor: bool = True
@@ -45,7 +50,7 @@ class WorldOptions:
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
     # Whether the store has an owner at work. Without one nothing is ever ordered, delivered,
-    # counted or discounted, and the three settings below mean nothing.
+    # counted or discounted, and the settings from here to split_packs mean nothing.
     buying: bool = True
     markdowns: bool = True  # lower prices for stock that does not sell
     campaigns: bool = True  # offers for a few days, for the whole store or a part of it
@@ -59,6 +64,13 @@ class WorldOptions:
     # wait with a fixed allowance on top. Only the adaptive rule looks at this. With
     # adaptive_buying off it changes nothing.
     seen_wait_buying: bool = True
+    # The wait the owner plans for is never shorter than the promise with the fixed allowance on
+    # top, also when the boxes seen so far came on time. Off, the promise itself is the least.
+    # It only matters together with the two settings above.
+    wait_floor: bool = True
+    # Suppliers split their packs for a small shop, so it never has to buy more of one size at a
+    # time than suits its opening stock and its cash. Off, packs are 1, 6 or 12 for everyone.
+    split_packs: bool = True
     # What goes wrong. None of the four needs an owner, but without one nothing is delivered.
     returns: bool = True  # shoppers bring items back and get their money back
     shrinkage: bool = True  # units vanish from the shelf without a record: theft and damage
@@ -122,7 +134,13 @@ class WorldDemand:
         )
         # Sizes that are out of stock stay on offer here. The checkout finds out they are gone.
         offers = prepare(
-            seed, store, day.day, self.rows, self.policy, discounts=discount_bps or None
+            seed,
+            store,
+            day.day,
+            self.rows,
+            self.policy,
+            discounts=discount_bps or None,
+            trends=options.trends,
         )
         requests = []
         for number, at in enumerate(arrivals, start=1):
@@ -155,7 +173,8 @@ def world_store(
     builds the assortment, with its launch days, around the day the run starts.
     """
     store = business(seed, index, traffic_floor=options.traffic_floor)
-    rows = catalog(seed, store, first_day, options.styles)
+    informed_opening = options.informed_opening and options.styles is None
+    rows = catalog(seed, store, first_day, options.styles, informed_opening=informed_opening)
     troubles = DrawnTroubles(
         seed=seed,
         store_id=store.store_id,
@@ -165,25 +184,44 @@ def world_store(
         late_entries=options.late_entries,
     )
     interim = troubles.settings()
+    # What the store really got, where the options alone do not say it.
+    resolved: dict[str, object] = {
+        "styles": len({row.style_id for row in rows}),
+        "informed_opening": informed_opening,
+        "trends": options.trends,
+    }
     back_office = None
     if options.buying:
-        interim |= interim_settings(seed, store.store_id, rows)
+        interim |= interim_settings(seed, store.store_id)
+        # Both are worked out from the catalog, before stock_multiplier, so that asking about
+        # another opening stock does not change what is in the bank or what suppliers agreed to.
+        opening_cash = opening_cash_cents(rows)
+        pack_limit = None
+        if options.split_packs:
+            pack_limit = opening_pack_limit(rows, first_day, cash_cents=opening_cash)
         back_office = WorldBackOffice(
             seed=seed,
             store_id=store.store_id,
             currency=store.currency,
             first_day=first_day,
             rows=rows,
-            # Worked out from the catalog, before stock_multiplier, so that asking about
-            # another opening stock does not change what is in the bank.
-            opening_cash=opening_cash_cents(rows),
+            opening_cash=opening_cash,
+            pack_limit=pack_limit,
             markdowns=options.markdowns,
             campaigns=options.campaigns,
             stock_aware_buying=options.stock_aware_buying,
             adaptive_buying=options.adaptive_buying,
             seen_wait_buying=options.seen_wait_buying,
+            wait_floor=options.wait_floor,
         )
-    source = {"generator": "world", "seed": seed, "index": index, "options": asdict(options)}
+        resolved |= back_office.settings()
+    source = {
+        "generator": "world",
+        "seed": seed,
+        "index": index,
+        "options": asdict(options),
+        "resolved": resolved,
+    }
     if interim:
         note = "INTERIM: chosen by the runtime until simulate/world/ generates them"
         source["interim"] = {"note": note, **interim}
