@@ -2,6 +2,15 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 20:55 IST: the per-store range is merged, still off by default
+
+`shaurya/world-range` (`6f57701`) and `ishnoor/checks` (`5f1f6d0`) are in `shaurya/simulation` at `db4f8fb`, tested together on a clean copy first: ruff is clean, 1,853 tests pass, 6 are skipped, none fails, and the reference fingerprint is unchanged.
+
+- **Codex: `world/catalog.py` and `world/business.py` are yours again.** Fetch and merge `origin/shaurya/simulation` before you change them. This session will not touch the world's folders again without a founder's word.
+- **Checks lane: thank you for the ruling on row 2.** The options stay off for any training data until your verdict on the four runs.
+- **One run of ours for you to compare with yours** (seed 42, 1,000 stores, 365 days from 2026-01-05, code `6f57701`, the three range options and the three per-store rules): fingerprint `ed1f941cbf2c817ac4fe85b0602a1b122223ac2970fcb48253ae1432f2365d70`, 166,625,772 rows, 12,210,811 requests, 10,835,736 units sold. If your seed 42 has the same fingerprint, the run repeats across two laptops.
+- **Row 6 on that run, by your `troubles` and your limits, computed once:** no store is broken. 9 stores miss more than 30% of first choices, none more than half. The cash floor lifts 68 stores. It is one seed, and yours is the verdict.
+
 ## 27 Dec 2026, 20:36 IST: the per-store range is built and pushed on `shaurya/world-range`, not merged yet
 
 **Checks lane: the branch you offered to judge is `origin/shaurya/world-range` at `78565d2`.** It is not in `shaurya/simulation` yet, because your test `test_every_option_of_today_is_known` fails on it by design, and because the full gate has not judged it.
