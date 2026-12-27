@@ -18,6 +18,7 @@ from jambo_ml.experiments import demand_scores, synthetic_baselines
 from jambo_ml.experiments.demand_scores import (
     DEMAND_SCORE_COLUMNS,
     read_demand_scores,
+    render_demand_scores,
     score_against_demand,
 )
 from jambo_ml.experiments.record import run_and_record
@@ -29,6 +30,7 @@ from jambo_ml.simulate import generate
 from jambo_ml.simulate.core.interfaces import LateEntry, Request, StoreScenario, VariantInfo
 from jambo_ml.simulate.core.run import run_batch
 from jambo_ml.simulate.storage.parquet import read_hidden, write_run
+from jambo_ml.simulate.truth import daily_true_demand
 from jambo_ml.simulate.weekly import daily_sales_table
 
 ZONE = "America/Toronto"
@@ -245,6 +247,76 @@ def test_a_week_the_run_only_partly_covers_is_in_neither_part(tmp_path: Path) ->
     assert row["units_wanted_stocked_weeks"] == row["units_wanted_gap_weeks"] == 0
 
 
+def test_one_number_brings_the_total_forecast_up_to_the_total_wanted(tmp_path: Path) -> None:
+    requests = [
+        *ask(0, 1, "boot"),
+        *ask(1, 3, "boot"),
+        *ask(8, 5, "boot"),
+        *ask(0, 1, "sandal"),
+        *ask(9, 2, "sandal"),
+    ]
+    says = Says("says", {(BOOT, 8): 1.0, (SANDAL, 9): 4.0})
+    # The same forecasts times 7/5, worked out here and handed in as a method of their own.
+    by_hand = Says("by_hand", {(BOOT, 8): 1.4, (SANDAL, 9): 5.6})
+    first, second = score(shop(tmp_path, requests, boot=3, sandal=9), says, by_hand).to_dicts()
+    assert (first["units_forecast"], first["units_wanted"]) == (5, 7)
+    assert first["scale_to_total"] == pytest.approx(7 / 5)
+    assert first["scale_to_total"] * first["units_forecast"] == pytest.approx(7)
+    # One number for both products: the boot is still too low and the sandal too high.
+    assert first["wrmsse_scaled_to_total"] == pytest.approx(second["wrmsse_demand"])
+    assert first["wrmsse_scaled_to_total"] > 0
+    # Forecasts that already have the right total stay as they are.
+    assert second["scale_to_total"] == pytest.approx(1)
+    assert second["wrmsse_scaled_to_total"] == pytest.approx(second["wrmsse_demand"])
+
+
+def test_half_of_what_people_wanted_is_perfect_once_it_is_doubled(tmp_path: Path) -> None:
+    (row,) = score(empty_shelf(tmp_path), Says("half", {(BOOT, 8): 2.5})).to_dicts()
+    assert row["wrmsse_demand"] > 0
+    assert (row["scale_to_total"], row["wrmsse_scaled_to_total"]) == (2, 0)
+
+
+def test_no_number_can_scale_up_a_forecast_of_nothing(tmp_path: Path) -> None:
+    (row,) = score(empty_shelf(tmp_path), Zero()).to_dicts()
+    assert row["units_wanted"] == 5
+    assert (row["scale_to_total"], row["wrmsse_scaled_to_total"]) == (None, None)
+    path = tmp_path / "results" / "demand_scores.csv"
+    header, line = path.read_text(encoding="utf-8").splitlines()
+    assert header.endswith(",scale_to_total,wrmsse_scaled_to_total")
+    assert line.endswith(",,")
+    assert read_demand_scores(path).to_dicts() == [row]
+
+
+def test_the_summary_names_the_number_a_model_has_to_beat(tmp_path: Path) -> None:
+    # Two shoppers want the boot on one day and four on another. "flat" has them equal.
+    run_dir = shop(
+        tmp_path,
+        [*ask(0, 1, "boot"), *ask(1, 2, "boot"), *ask(8, 2, "boot"), *ask(9, 4, "boot")],
+        boot=3,
+    )
+    half = Says("half", {(BOOT, 8): 1.0, (BOOT, 9): 2.0})
+    flat = Says("flat", {(BOOT, 8): 3.0, (BOOT, 9): 3.0})
+    rows = score(run_dir, Zero(), flat, half)
+    # As they are, flat is the better one. Doubling half makes it perfect.
+    zero, flat_score, half_score = rows["wrmsse_demand"].to_list()
+    assert flat_score < half_score < zero
+    text = render_demand_scores(rows)
+    block = text.split("\n\n")[-1].splitlines()
+    assert [line.split() for line in block[1:5]] == [
+        ["model", "times", "wrmsse", "wanted", "wrmsse", "scaled"],
+        ["half", "2.000", f"{half_score:.3f}", "0.000"],
+        ["flat", "1.000", f"{flat_score:.3f}", f"{flat_score:.3f}"],
+        ["zero", "-", f"{zero:.3f}", "-"],
+    ]
+    assert " ".join(block[5:]) == (
+        "The lowest scaled score of any baseline is the number a model has to beat against "
+        "demand: 0.000, from half. Beating only the unscaled scores can be done by forecasting "
+        "more of everything."
+    )
+    # With nothing but zeros there is no such number, and the text does not make one up.
+    assert "to beat" not in render_demand_scores(rows.head(1))
+
+
 def test_a_day_that_is_missing_from_the_answer_key_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -346,6 +418,28 @@ def test_the_scores_agree_with_the_hidden_rows_counted_another_way(
         assert gap > row["units_wanted_stocked_weeks"] / row["units_sold_stocked_weeks"]
 
 
+def test_the_five_test_dates_share_one_number(run_dir: Path, tmp_path: Path) -> None:
+    command(run_dir, tmp_path / "results", SCORED, only=["moving_average_28"])
+    (row,) = read_demand_scores(tmp_path / "results" / "demand_scores.csv").to_dicts()
+    folder = run_dir / "predictions" / "style_color"
+    truth = daily_true_demand(run_dir, level="style_color")
+    days = pl.read_parquet(folder / "moving_average_28.parquet").join(
+        truth, on=["series_id", "date"]
+    )
+    scale = days["first_choice_requests"].sum() / days["y_hat"].sum()
+    # Each date by itself would need another number.
+    own = days.group_by("fold").agg(pl.col("first_choice_requests").sum() / pl.col("y_hat").sum())
+    assert own["first_choice_requests"].n_unique() == 5
+    assert row["scale_to_total"] == pytest.approx(scale)
+
+    data = synthetic_baselines.load_run(run_dir, "style_color").data
+    scaled = days.with_columns(
+        y=pl.col("first_choice_requests").cast(pl.Float64), y_hat=pl.col("y_hat") * scale
+    )
+    expected = evaluate(scaled, data, synthetic_baselines.WRMSSE_LEVELS).overall["wrmsse"]
+    assert row["wrmsse_scaled_to_total"] == pytest.approx(expected)
+
+
 def test_sizes_are_scored_too_but_without_the_split_by_week(run_dir: Path, tmp_path: Path) -> None:
     command(run_dir, tmp_path / "sizes", SCORED, "--level", "variant")
     sizes = read_demand_scores(tmp_path / "sizes" / "demand_scores.csv")
@@ -372,6 +466,44 @@ def test_the_leaderboard_is_the_same_with_and_without_the_demand_scores(
     assert scored["wrmsse"].to_list() == pytest.approx(without["wrmsse"].to_list(), rel=1e-12)
     # Off unless asked for.
     assert not (tmp_path / "without" / "demand_scores.csv").exists()
+
+
+def test_scoring_against_demand_does_not_touch_a_byte_of_the_leaderboard(
+    run_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    board = tmp_path / "results" / "leaderboard.csv"
+    before = []
+
+    def keeps_a_copy(*arguments: object, **options: object) -> pl.DataFrame:
+        before.append(board.read_bytes())
+        return score_against_demand(*arguments, **options)
+
+    monkeypatch.setattr(synthetic_baselines, "score_against_demand", keeps_a_copy)
+    command(run_dir, tmp_path / "results", SCORED)
+    assert before == [board.read_bytes()]
+    assert b"scale" not in before[0]
+
+
+def test_an_older_file_of_demand_scores_is_refused_before_anything_runs(
+    run_dir: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    results = tmp_path / "results"
+    results.mkdir()
+    path = results / "demand_scores.csv"
+    path.write_text(",".join(DEMAND_SCORE_COLUMNS[:-2]) + "\nan older row\n", encoding="utf-8")
+    before = path.read_bytes()
+    with pytest.raises(SystemExit):
+        command(run_dir, results, SCORED)
+    message = capsys.readouterr().err
+    assert str(path) in message
+    assert "new folder with --results-dir" in message
+    assert path.read_bytes() == before
+    assert [file.name for file in results.iterdir()] == ["demand_scores.csv"]
+    assert not (run_dir / "predictions").exists()
+
+    # Without scores against demand nothing is added to that file, so it is in nobody's way.
+    command(run_dir, results)
+    assert path.read_bytes() == before
 
 
 def test_scoring_twice_adds_rows_and_changes_none(run_dir: Path, tmp_path: Path) -> None:

@@ -11,6 +11,10 @@ Only what happened in the days that were forecast is swapped: what shoppers aske
 place of what sold. The scale that MASE and RMSSE divide by, and the weights in WRMSSE, stay
 those of the sales before the cut-off. So the two scores of one method are measured with one
 yardstick, and the gap between them comes from the demand that the sales do not show.
+
+A method can lower its score against demand by forecasting more of everything. So there is a
+second bar: the score of the same forecasts times the one number that makes their total right. A
+model that does not beat the best of those has not shown that it knows where the unseen demand is.
 """
 
 import json
@@ -56,6 +60,10 @@ _SCHEMA: Final = {
     **_SAME_AS_THE_LEADERBOARD,
     **{f"{score}_{truth}": pl.Float64 for score in _SCORES for truth in ("sales", "demand")},
     **{f"units_{what}{weeks}": pl.Float64 for weeks in _WEEKS for what in _UNITS},
+    # The second bar: the number that brings a method's total forecast to the total wanted, and
+    # the WRMSSE against demand of its forecasts times that number.
+    "scale_to_total": pl.Float64,
+    "wrmsse_scaled_to_total": pl.Float64,
 }
 DEMAND_SCORE_COLUMNS: Final[tuple[str, ...]] = tuple(_SCHEMA)
 
@@ -100,7 +108,7 @@ def score_against_demand(
         row = {name: run[name] for name in _SAME_AS_THE_LEADERBOARD}
         for name in _SCORES:
             row |= {f"{name}_sales": run[name], f"{name}_demand": scores[name]}
-        rows.append(row | _totals(days, weeks))
+        rows.append(row | _totals(days, weeks) | _scaled_to_total(days, data, wrmsse_levels))
 
     results_dir.mkdir(parents=True, exist_ok=True)
     append_lines(
@@ -109,6 +117,25 @@ def score_against_demand(
         results_dir / FILE_NAME,
     )
     return pl.DataFrame(rows, schema=_SCHEMA)
+
+
+def check_can_add(results_dir: Path) -> None:
+    """Raise a ValueError if there is a file of demand scores here with other columns.
+
+    An older version of this code wrote fewer. Rows are only ever added to the file, so an older
+    one is neither changed nor added to. Call it before the forecasts are made, which takes
+    minutes. It looks at the names of the columns and at nothing else in the file.
+    """
+    path = results_dir / FILE_NAME
+    if not path.exists():
+        return
+    try:
+        check_header(path, DEMAND_SCORE_COLUMNS)
+    except ValueError as error:
+        raise ValueError(
+            f"{path} does not have the columns that are written now, so an older version probably "
+            "made it. No row can be added to it. Name a new folder with --results-dir"
+        ) from error
 
 
 def check_answer_key(export_dir: Path, run_dir: Path) -> None:
@@ -181,6 +208,26 @@ def _totals(days: pl.DataFrame, weeks: pl.DataFrame | None) -> dict[str, float |
     }
 
 
+def _scaled_to_total(
+    days: pl.DataFrame, data: pl.DataFrame, wrmsse_levels: Sequence[Sequence[str]]
+) -> dict[str, float | None]:
+    """One number that makes the total forecast equal the total wanted, and the score with it.
+
+    It is one number for every product, day and fold. It comes from the answer key, so it is a
+    yardstick and never something a method may use. Both are None for a method that forecasts
+    nothing at all: no number makes zero any larger.
+    """
+    forecast = days["y_hat"].sum()
+    if forecast == 0:
+        return {"scale_to_total": None, "wrmsse_scaled_to_total": None}
+    scale = days["wanted"].sum() / forecast
+    scaled = days.with_columns(y="wanted", y_hat=pl.col("y_hat") * scale)
+    return {
+        "scale_to_total": scale,
+        "wrmsse_scaled_to_total": evaluate(scaled, data, wrmsse_levels).overall["wrmsse"],
+    }
+
+
 def read_demand_scores(path: Path) -> pl.DataFrame:
     """Read the file back. Scores and units are numbers, and an empty cell is a null."""
     check_header(path, DEMAND_SCORE_COLUMNS)
@@ -217,4 +264,26 @@ def render_demand_scores(rows: pl.DataFrame) -> str:
         blocks.append(
             ["The same units, in weeks with stock at every closing time and in the others", *split]
         )
-    return "\n\n".join("\n".join([title, *line_up(table)]) for title, *table in blocks)
+    text = ["\n".join([title, *line_up(table)]) for title, *table in blocks]
+    return "\n\n".join([*text, _render_scaled(rows)])
+
+
+def _render_scaled(rows: pl.DataFrame) -> str:
+    """The scores of the scaled forecasts, best first, and which of them is the one to beat."""
+    rows = rows.sort("wrmsse_scaled_to_total", nulls_last=True)
+    table = [["model", "times", "wrmsse wanted", "wrmsse scaled"]]
+    for row in rows.iter_rows(named=True):
+        scores = [row["scale_to_total"], row["wrmsse_demand"], row["wrmsse_scaled_to_total"]]
+        table.append([row["model"], *(number(score, ".3f") for score in scores)])
+    lines = [
+        "Each method's forecasts times one number, so that their total is what shoppers wanted",
+        *line_up(table),
+    ]
+    best = rows.row(0, named=True)
+    if best["wrmsse_scaled_to_total"] is not None:
+        lines += [
+            "The lowest scaled score of any baseline is the number a model has to beat against "
+            f"demand: {best['wrmsse_scaled_to_total']:.3f}, from {best['model']}.",
+            "Beating only the unscaled scores can be done by forecasting more of everything.",
+        ]
+    return "\n".join(lines)

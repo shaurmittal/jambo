@@ -36,6 +36,7 @@ from jambo_ml.backtest.run import Forecaster
 from jambo_ml.experiments.demand_scores import (
     FILE_NAME,
     check_answer_key,
+    check_can_add,
     render_demand_scores,
     score_against_demand,
     seed_code_in,
@@ -264,6 +265,8 @@ def main(arguments: Sequence[str] | None = None) -> None:
         run_dir = find_run(options.run)
         # Asked before anything runs. It only looks whether the file is there.
         answer_key = _answer_key(run_dir, options.score_against_demand, options.answer_key)
+        if answer_key is not None:
+            check_can_add(options.results_dir)
         run = load_run(run_dir, options.level)
     except (ValueError, FileNotFoundError) as error:
         parser.error(str(error))

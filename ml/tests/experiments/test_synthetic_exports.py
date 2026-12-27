@@ -242,7 +242,7 @@ def test_with_the_right_answer_key_an_export_scores_like_its_run(
     same = ["model", "horizon", "n_folds", "cutoffs", "n_series"]
     assert one.select(same).equals(other.select(same))
     numbers = [name for name, kind in one.schema.items() if kind == pl.Float64]
-    assert len(numbers) == 17
+    assert len(numbers) == 19
     assert one["units_wanted"][0] > one["units_sold"][0] > 0
     for name in numbers:
         assert other[name].to_list() == pytest.approx(one[name].to_list(), rel=1e-12)
