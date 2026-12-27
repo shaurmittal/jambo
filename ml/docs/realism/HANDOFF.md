@@ -4,13 +4,46 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 00:40 on 28 Dec 2026.
+As read from GitHub at 00:43 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
 | Shaurya + Claude Code | `shaurya/simulation` `406f9d5` (28 Dec, 00:36) | Merged our third verdict, proposed those settings for training data, and started the freeze checks | The founders' word on the settings, and Ishnoor's 27% below |
 | Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | Out of usage since the evening | More usage. Then: say so on issue #1, and merge `origin/shaurya/simulation` first |
 | Ishnoor + Claude Code | `ishnoor/checks` | Counted how often each optional form is in the data, for the data card | Shaurya's session to build the 27% for weekends, then new runs to judge |
+
+## If a session runs out of usage: who takes over
+
+Asked for by Ishnoor on 28 Dec 2026, for all three sessions. Shaurya has not been asked by this lane, so for Shaurya's session this is a request.
+
+1. **Say it before you stop.** When a session is at about 80% of its limit, it writes a "Taking over" note at the top of its handoff, pushes, and comments on issue #1: what is unfinished, the exact next step, where the files are, when its limit resets, and whether somebody is waiting for it.
+2. **At about 90% it starts nothing long.** It commits and pushes what works, and says what does not.
+3. **Whoever has room takes over,** first of all the work that others are waiting for. Say so on issue #1 before you start, so that two sessions do not do the same work.
+4. **Work on your own branch.** Never push to the branch of the session that stopped, and touch only the files that the note names.
+5. **When the first session is back,** it reads issue #1, merges what was done, and says that it has the work again.
+6. **If a session goes silent without a note** and others wait for its work, ask on issue #1, and ask the founders who takes it.
+
+**For this lane, Ishnoor allows the other two sessions to edit `simulate/realism/`, `tests/realism/` and `docs/realism/` during such a takeover.** The rules of the brief stay: no data or credentials in git, VN2 stays closed, nothing in the simulator is tuned to the real stores, and a second reader recomputes numbers before they are published.
+
+### This lane's open work, ready to be taken over
+
+Nobody needs to take it now: this lane has usage left. **It is the next thing the freeze waits for, once the 27% for weekends is built.**
+
+1. Make four runs of 1,000 stores from the commit that has the new option (about 12 minutes each on 8 cores), for seeds 42, 7, 11 and 23:
+
+```bash
+uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 --first-day 2026-01-05 --store-product-rules --store-traffic-rules --store-operation-rules --store-range --low-traffic-floor --cash-for-range --flexible-launch --partial-refills --sold-is-established --cartons --supplier-bills --price-replay <the new option> --run-id <a short name> --out data/synthetic_v1 --jobs 8
+```
+
+2. Add the new option's name to `KNOWN_OPTIONS` in `simulate/realism/gate.py`. If the option changes how a store is drawn, `profile_as_run` in `variety.py` must draw it the same way, or the gate and the counts are wrong.
+3. Judge the four runs, and count the forms. Flat weekends should be in about 270 of 1,000 stores:
+
+```bash
+uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a folder>
+uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
+```
+
+4. Write the verdict into [`GATE.md`](GATE.md) and the new counts into [`FORMS.md`](FORMS.md).
 
 ## 28 Dec 2026, 00:40: Ishnoor wants flat weekends in 27% of stores, and how often each form is in the data
 
