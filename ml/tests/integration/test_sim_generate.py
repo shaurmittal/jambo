@@ -287,12 +287,14 @@ def test_another_run_id_makes_a_second_run_next_to_the_first(tmp_path: Path) -> 
 # --- The settings ---
 
 
-def test_every_effect_of_the_world_can_be_switched_off() -> None:
+def test_every_effect_of_the_world_can_be_switched_on_and_off() -> None:
     assert {"conditions", "seasonal", "hourly"} <= set(SWITCHES)
     assert parse(WEEK).settings.options == WorldOptions()
     for name in SWITCHES:
-        arguments = parse([*WEEK, f"--no-{name.replace('_', '-')}"])
-        assert arguments.settings.options == replace(WorldOptions(), **{name: False})
+        flag = name.replace("_", "-")
+        for argument, value in ((f"--{flag}", True), (f"--no-{flag}", False)):
+            arguments = parse([*WEEK, argument])
+            assert arguments.settings.options == replace(WorldOptions(), **{name: value})
 
 
 def test_a_switched_off_effect_reaches_the_run(tmp_path: Path) -> None:
@@ -305,7 +307,10 @@ def test_a_switched_off_effect_reaches_the_run(tmp_path: Path) -> None:
 
 def test_runs_with_other_settings_get_other_names() -> None:
     normal = parse(WEEK).settings
-    changes = [replace(normal.options, **{name: False}) for name in SWITCHES]
+    # The other way round from what is usual: most effects are on, and one is off.
+    changes = [
+        replace(normal.options, **{name: not getattr(normal.options, name)}) for name in SWITCHES
+    ]
     others = [
         *(replace(normal, options=options) for options in changes),
         replace(normal, options=replace(normal.options, styles=5)),

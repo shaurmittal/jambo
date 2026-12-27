@@ -9,7 +9,7 @@ so a change on one side meets the other side here and nowhere else.
 
 import math
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date, timedelta
 
 from jambo_ml.simulate.assembly_back_office import WorldBackOffice, interim_settings
@@ -25,6 +25,7 @@ from jambo_ml.simulate.world.environment import Conditions, environment
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.shopper import Preferences, preferences
 from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
+from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,17 @@ class WorldOptions:
     # No store gets fewer shoppers than a small real shop would (the world's floor of 30 to 40
     # requests a week). Off, a store keeps its first draw, which can be five requests a week.
     traffic_floor: bool = True
+    # Each store gets rules of its own for how its traffic moves (ml/docs/world/MECHANISMS.md).
+    # Off, all stores share one way of working it out, only with other numbers.
+    store_traffic_rules: bool = False
+    # Each of these four takes one effect away from every store. They mean nothing without
+    # store_traffic_rules.
+    traffic_yearly: bool = True  # a yearly wave, in the stores that drew one
+    traffic_weekends: bool = True  # weekends busier or quieter than weekdays, in most stores
+    traffic_hours: bool = True  # busier and quieter hours of the day, in most stores
+    # In about two of three stores days differ by more than the luck of who walks in: every day
+    # is a bit busier or quieter, or now and then nobody comes at all.
+    traffic_counts: bool = True
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -87,6 +99,28 @@ def _conditions(seed: int, store: Store, day: date, options: WorldOptions) -> Co
     return conditions(seed, store, day) if options.conditions else Conditions()
 
 
+def _traffic_rules(seed: int, store: Store, options: WorldOptions) -> TrafficRules | None:
+    """The store's own traffic rules, less what this run takes away from every store.
+
+    None when stores do not have rules of their own. A store that never had an effect does not
+    notice that it is taken away.
+    """
+    if not options.store_traffic_rules:
+        return None
+    rules = traffic_rules(seed, store.store_id)
+    # The older switches for the year and the hours count here too, so that the manifest never
+    # names an effect that the run did not have.
+    if not (options.traffic_yearly and options.seasonal):
+        rules = replace(rules, annual="none")
+    if not (options.traffic_hours and options.hourly):
+        rules = replace(rules, hourly=False)
+    if not options.traffic_weekends:
+        rules = replace(rules, weekly=False)
+    if not options.traffic_counts:
+        rules = replace(rules, counts="poisson")
+    return rules
+
+
 def closed_days(
     seed: int, store: Store, first_day: date, days: int, options: WorldOptions
 ) -> frozenset[date]:
@@ -119,14 +153,17 @@ class WorldDemand:
     rows: tuple[Variant, ...]
     policy: Preferences
     options: WorldOptions
+    rules: TrafficRules | None = None  # None: traffic is worked out as for every other store
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         seed, store, options = self.seed, self.store, self.options
         calendar = _conditions(seed, store, day.day, options)
         # Every effect on traffic is already in these numbers. Do not multiply them again.
-        traffic = environment(
-            seed, store, day.day, calendar, seasonal=options.seasonal, hourly=options.hourly
-        )
+        effects = {"seasonal": options.seasonal, "hourly": options.hourly}
+        if self.rules is None:
+            traffic = environment(seed, store, day.day, calendar, **effects)
+        else:
+            traffic = traffic_day(seed, store, day.day, self.rules, calendar, **effects)
         arrivals = arrival_times(
             stream(seed, "arrivals", store.store_id, day.day.isoformat()),
             day.opens_at,
@@ -190,6 +227,9 @@ def world_store(
         "informed_opening": informed_opening,
         "trends": options.trends,
     }
+    rules = _traffic_rules(seed, store, options)
+    if rules is not None:
+        resolved["traffic_rules"] = asdict(rules)
     back_office = None
     if options.buying:
         interim |= interim_settings(seed, store.store_id)
@@ -234,7 +274,7 @@ def world_store(
         },
         price_cents={row.variant_id: row.price_cents for row in rows},
         launch_day={row.variant_id: row.launch for row in rows},
-        demand=WorldDemand(seed, store, rows, preferences(seed, store), options),
+        demand=WorldDemand(seed, store, rows, preferences(seed, store), options, rules),
         source=source,
         variants=tuple(
             VariantInfo(

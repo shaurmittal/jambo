@@ -23,7 +23,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 
 - The run is one folder in `ml/data/synthetic_v1/`. Git ignores that folder, and generated data is never committed.
 - The same settings and the same code give the same rows. `--check-repeat` makes everything twice and compares the two fingerprints (a fingerprint is a short code worked out from every value in the run).
-- `manifest.json` in the run's folder holds the settings, the seed and the code version. For each store the manifest also says what it really got, under `resolved`: its number of styles, whether its opening stock was informed, its opening cash and what each supplier agreed to. `run_report.md` says what the run cost and what is in it. From the hidden layer it also shows first choices not met for each calendar month (a month the run only partly covers is marked), why they were not met (shelf and record both empty, stock the record had and the shelf did not, ran out during the day, or no evening before to look at), how many weeks of demand each store's opening stock holds, and how many order lines each store put off for lack of money and on how many evenings. Both hold things a model must never read.
+- `manifest.json` in the run's folder holds the settings, the seed and the code version. For each store the manifest also says what it really got, under `resolved`: its number of styles, whether its opening stock was informed, its opening cash, what each supplier agreed to and, with `store_traffic_rules`, its traffic rules. `run_report.md` says what the run cost and what is in it. From the hidden layer it also shows first choices not met for each calendar month (a month the run only partly covers is marked), why they were not met (shelf and record both empty, stock the record had and the shelf did not, ran out during the day, or no evening before to look at), how many weeks of demand each store's opening stock holds, and how many order lines each store put off for lack of money and on how many evenings. Both hold things a model must never read.
 - Start on a Monday if you want whole weeks.
 
 ### Settings you can change
@@ -37,6 +37,11 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 | `hourly` | `--no-hourly` | Busier and quieter hours of the day |
 | `trends` | `--no-trends` | For a fortnight at a time, one group of styles is wanted up to 5 times as much or a fifth as much. That it is never more than 5 times has no switch |
 | `traffic_floor` | `--no-traffic-floor` | No store gets fewer shoppers than a small real shop: at least 30 to 40 requests in a usual week. Off, a store keeps its first draw, which can be as low as five requests a week over 260 items |
+| `store_traffic_rules` | `--store-traffic-rules` | Off unless asked for. Each store gets rules of its own for its traffic: which kind of yearly wave, whether weekends and hours differ, and how uneven its days are. Off, all stores share one way of working it out, only with other numbers |
+| `traffic_yearly` | `--no-traffic-yearly` | Only with `store_traffic_rules`: no store has a yearly wave. `--no-seasonal` then does the same |
+| `traffic_weekends` | `--no-traffic-weekends` | Only with `store_traffic_rules`: in every store a weekend day expects as many visits as a weekday |
+| `traffic_hours` | `--no-traffic-hours` | Only with `store_traffic_rules`: in every store all hours of a day expect the same. `--no-hourly` then does the same |
+| `traffic_counts` | `--no-traffic-counts` | Only with `store_traffic_rules`: no store has days that are more uneven than plain chance makes them |
 | `stock_multiplier` | Only in code | Multiplies the opening stock, to ask how the same shoppers would have met another shelf |
 | `buying` | `--no-buying` | The owner at work. Without it nothing is ordered, delivered, counted or discounted |
 | `markdowns` | `--no-markdowns` | Lower prices for stock that does not sell |
@@ -442,6 +447,9 @@ Why a sale reached the records late. The observed row only shows that it did.
 | Moments of arrival | A Poisson process: each person comes on their own, around the expected number of visits for that hour | The method is a choice of the runtime, `demand/arrivals.py`. The expected numbers are an assumption (world) |
 | Time of the year | One of no effect, or a yearly wave of 10% to 65% up and down | Assumption (world), `environment.py` |
 | Time of the day | No effect with 15% chance. Otherwise one peak, 10% to 90% through the day, its width 8% to 32% of the day. Drawn per weekday | Assumption (world), `environment.py` |
+| The year, with `store_traffic_rules` | Instead of the row above. One of no wave, a wave that adds the same number of visits to every day, or one that multiplies each day's own number. 10% to 65% up and down, its top on any day of the year. Never below 0 | Assumption (world), `traffic.py` |
+| Weekends and hours, with `store_traffic_rules` | 80% of stores keep their weekends as they are, and the rest have seven equal days. Apart from that, 80% keep their hours, and in the rest all hours are equal | Assumption (world), `traffic.py` |
+| Uneven days, with `store_traffic_rules` | One of three. Plain chance. Every day busier or quieter by one draw for the whole day, around 1, with a spread of 100%, 50% or 25% (one value per store). Or now and then an open day without a single visitor, 2% to 20% of days, with the other days that much busier | Assumption (world), `traffic.py` |
 | Weather | An index from -1 to 1, shared by a region for 3 days. It moves a store's visits by one of -35%, 0%, 50% or 90% of that index | Assumption (world), `scenarios.py` |
 | Holidays | January 1, December 25 and 26, and July 1 (Canada) or July 4 (US). A store then has one of 0.55, 1, 1.8 or 3.5 times its visits | Assumption (world), `scenarios.py` |
 | A closed day | 0.8% of days | Assumption (world), `scenarios.py` |
