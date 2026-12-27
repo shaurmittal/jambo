@@ -76,10 +76,12 @@ class ObservedAdjustment:
 
 @dataclass(frozen=True)
 class CatalogRow:
-    """One product the store carries. Written once, when the store first opens in the run.
+    """One product the store carries. Written once, when the store first knows of it.
 
-    Planned launches are listed from the start: a store knows what it has on order for the
-    coming weeks. launch_day says when each one can first be sold.
+    For most that is the first opening of the run, planned launches included: a store knows what
+    is planned for the coming weeks. One the store hears of later, in a new collection, gets its
+    row at the opening of that day, or at the next opening when the store is closed on it.
+    launch_day says when each one can first be sold.
     """
 
     run_id: str
@@ -104,7 +106,8 @@ class OpeningStock:
     """What the stock system said for one variant when the store first opened in the run.
 
     It is one line of the same first stock list as the variant's CatalogRow, so the two share
-    an event_id and a sequence. Only a store with a catalog has these rows.
+    an event_id and a sequence. Only a store with a catalog has these rows, and only for the
+    variants it knew of at that opening. One it hears of later was not there, and starts at 0.
     """
 
     run_id: str

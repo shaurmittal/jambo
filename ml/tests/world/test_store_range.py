@@ -21,7 +21,8 @@ START = date(2026, 1, 5)
 
 
 def digest(made: object) -> str:
-    return sha256(repr(made).encode()).hexdigest()
+    """A code for the values. Rows made before a variant could be announced did not say None."""
+    return sha256(repr(made).replace(", announced=None)", ")").encode()).hexdigest()
 
 
 def styles_of(rows: tuple) -> int:
