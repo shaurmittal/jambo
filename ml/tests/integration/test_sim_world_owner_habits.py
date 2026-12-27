@@ -64,6 +64,16 @@ def drawn(index: int) -> Buyer:
     return buyer(SEED, f"store-{index}", own_habits=True)
 
 
+def as_written(own: Buyer) -> dict[str, object]:
+    """What the manifest says of this owner. None: drawn, and it can do nothing in this store."""
+    numbers = asdict(own.habits) | {name: getattr(own, name) for name in OF_THE_BUYER}
+    if not own.habits.changes_share:
+        numbers["round_to"] = None
+    if not own.habits.doubt_share:
+        numbers["doubt_days"] = None
+    return json.loads(json.dumps(numbers))
+
+
 @lru_cache(maxsize=8)  # a run of half a year is large
 def lived(index: int, options: WorldOptions = ON, days: int = QUARTER) -> RunResult:
     scenario = world_store(SEED, index, MONDAY, days, options)
@@ -108,8 +118,7 @@ def test_the_manifest_has_every_number_the_owner_drew(options: WorldOptions) -> 
         says = source(index, options)
         habits, interim = says["resolved"]["owner_habits"], says["interim"]
         own = drawn(index)
-        numbers = asdict(own.habits) | {name: getattr(own, name) for name in OF_THE_BUYER}
-        assert habits == json.loads(json.dumps(numbers))
+        assert habits == as_written(own)
         assert interim["campaign_review_days"] == own.habits.campaign_review_days
         assert interim["recount_rest_days"] == own.habits.recount_rest_days
         assert 1 <= interim["first_campaign_day"] <= own.habits.campaign_review_days
@@ -125,8 +134,7 @@ def test_the_owner_buys_by_the_numbers_in_the_manifest(
         seed: int, store_id: str, day: date, lines: list[Line], policy: Buyer, **cents: int
     ) -> Plan:
         nonlocal asked
-        used = asdict(policy.habits) | {name: getattr(policy, name) for name in OF_THE_BUYER}
-        assert json.loads(json.dumps(used)) == says
+        assert as_written(policy) == says
         assert {line.visible.look_back_days for line in lines} == {says["look_back_days"]}
         asked += 1
         return plan(seed, store_id, day, lines, policy, **cents)
@@ -136,6 +144,21 @@ def test_the_owner_buys_by_the_numbers_in_the_manifest(
         says = source(index, options)["resolved"]["owner_habits"]
         lived.__wrapped__(index, options, 5)
     assert asked == 20
+
+
+def test_the_manifest_leaves_out_a_number_that_can_do_nothing_in_this_store() -> None:
+    kinds = set()
+    for index in range(40):
+        says = source(index)["resolved"]["owner_habits"]
+        assert (says["doubt_days"] is None) == (says["doubt_share"] == 0)
+        assert (says["round_to"] is None) == (says["changes_share"] == 0)
+        # Every other number is there: None is about these two and nothing else.
+        assert {name for name, value in says.items() if value is None} <= {"doubt_days", "round_to"}
+        kinds.add((says["doubt_days"] is None, says["round_to"] is None))
+    # An owner who follows the rule, one who changes orders, and one who also has doubts.
+    assert kinds == {(True, True), (True, False), (False, False)}
+    # The draws are what they were. Only what is written down is different.
+    assert world_store(SEED, 0, MONDAY, 1, ON).back_office.policy.habits == drawn(0).habits
 
 
 def test_a_store_without_an_owner_has_no_habits() -> None:
@@ -337,7 +360,8 @@ def test_under_a_simple_rule_the_manifest_says_four_weeks_and_the_rest_as_drawn(
         says = source(index, replace(ON, buying_rule=rule))["resolved"]["owner_habits"]
         as_owner = source(index)["resolved"]["owner_habits"]
         looked_back.add(as_owner["look_back_days"])
-        assert says == as_owner | {"look_back_days": 28}
+        # What a rule never asks about is None, and it looks at four weeks.
+        assert says == as_owner | dict.fromkeys(NOT_ASKED) | {"look_back_days": 28}
     assert looked_back != {28}
 
 

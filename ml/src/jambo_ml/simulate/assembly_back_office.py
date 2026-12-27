@@ -40,7 +40,7 @@ from jambo_ml.simulate.world.cartons import CartonOffer, CartonQuote, carton_off
 from jambo_ml.simulate.world.catalog import Variant
 from jambo_ml.simulate.world.commitments import PurchaseLedger
 from jambo_ml.simulate.world.finance import Kind, Posting
-from jambo_ml.simulate.world.habits import USUAL
+from jambo_ml.simulate.world.habits import USUAL, OwnerHabits
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.promotions import Campaign, campaign, prices
@@ -62,6 +62,42 @@ CAMPAIGN_REVIEW_DAYS = USUAL.campaign_review_days
 
 # The simple buying rules read four weeks of sales, whatever the owner's own habit is.
 SIMPLE_RULE_LOOK_BACK_DAYS = 28
+
+
+# Habits that can do nothing when another one is 0. They are drawn all the same, so the manifest
+# has None for them and nobody takes them for numbers the store goes by.
+_IDLE_WITHOUT: Mapping[str, tuple[str, ...]] = {
+    "changes_share": ("round_to",),
+    "doubt_share": ("doubt_days",),
+    "late_probability": ("late_days",),
+    "early_probability": ("early_days_most",),
+    "split_probability": ("rest_days", "rest_never_probability"),
+    "trouble_probability": ("trouble_cancel_probability",),
+    "unit_error_share": ("wrong_units_most",),
+    "credit_probability": ("part_credit_probability", "credit_days", "credit_spread_days"),
+    "bill_error_probability": (
+        "unit_error_share",
+        "undercharge_share",
+        "wrong_units_most",
+        "wrong_price_most_bps",
+        "credit_probability",
+        "part_credit_probability",
+        "credit_days",
+        "credit_spread_days",
+    ),
+}
+# What a simple buying rule never asks the owner. All of it is about how much to reorder.
+_IDLE_UNDER_A_SIMPLE_RULE = ("cover_pct", "margin_pct", "doubt_share", "doubt_days")
+
+
+def _written(habits: OwnerHabits | SupplierHabits) -> dict[str, object]:
+    """Somebody's habits for the manifest, with None for what can do nothing."""
+    numbers = {
+        name: list(value) if isinstance(value, tuple) else value
+        for name, value in asdict(habits).items()
+    }
+    idle = {n for name, others in _IDLE_WITHOUT.items() if numbers.get(name) == 0 for n in others}
+    return numbers | dict.fromkeys(idle & numbers.keys())
 
 
 def first_campaign_day(seed: int, store_id: str, review_days: int = CAMPAIGN_REVIEW_DAYS) -> int:
@@ -180,7 +216,13 @@ class WorldBackOffice:
             for name in sorted({row.supplier_id for row in self.rows})
         }
         self.suppliers = {
-            name: supplier_terms(self.seed, name, pack_limit=self.pack_limit, habits=habits)
+            name: supplier_terms(
+                self.seed,
+                name,
+                pack_limit=self.pack_limit,
+                # The world's trials put a function of their own here that knows no habits.
+                **({} if habits is None else {"habits": habits}),
+            )
             for name, habits in self.habits_of.items()
         }
         self.terms = {
@@ -240,14 +282,13 @@ class WorldBackOffice:
         if self.owner_habits:
             # What this owner really goes by, so the look back is 28 days under a simple rule. The
             # four numbers of the buying routine are drawn with the habits and belong to them.
-            habits: dict[str, object] = {
-                name: list(value) if isinstance(value, tuple) else value
-                for name, value in asdict(self.policy.habits).items()
-            }
+            habits = _written(self.policy.habits)
+            if self.buying_rule != "owner":
+                habits |= dict.fromkeys(_IDLE_UNDER_A_SIMPLE_RULE)
             for name in ("review_days", "skip_probability", "launch_packs", "cash_buffer_bps"):
                 habits[name] = getattr(self.policy, name)
             settings["owner_habits"] = habits
-        drawn = {name: asdict(habits) for name, habits in self.habits_of.items() if habits}
+        drawn = {name: _written(habits) for name, habits in self.habits_of.items() if habits}
         if drawn:
             settings["supplier_habits"] = drawn
         return settings

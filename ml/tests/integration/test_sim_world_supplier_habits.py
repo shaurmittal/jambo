@@ -40,6 +40,7 @@ from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.storage.parquet import run_fingerprint
 from jambo_ml.simulate.world.billing import billing_rules
 from jambo_ml.simulate.world.buying import Buyer
+from jambo_ml.simulate.world.cartons import carton_offer
 from jambo_ml.simulate.world.merchant import Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.supplier_habits import SupplierHabits, supplier_habits
@@ -85,6 +86,18 @@ def test_switched_off_nobody_draws_a_suppliers_habits(monkeypatch: pytest.Monkey
     assert says["interim"]["net_days"] == 30
 
 
+def test_switched_off_a_carton_is_promised_when_it_always_was() -> None:
+    compared = 0
+    for index in range(20):
+        office = world_store(SEED, index, MONDAY, 1, PROPOSED).back_office
+        for offer in set(office.carton_offers.values()):
+            sizes = {variant for variant, _ in offer.contents}
+            rows = [row for row in office.rows if row.variant_id in sizes]
+            assert offer == carton_offer(SEED, rows)
+            compared += 1
+    assert compared > 200
+
+
 # --- Written down ---
 
 
@@ -111,6 +124,44 @@ def test_the_manifest_has_every_number_the_suppliers_drew(options: WorldOptions)
                 for name in habits
             }
         assert ("low_bill_rule" in says["interim"]) is options.supplier_bills
+
+
+@pytest.mark.parametrize(
+    ("never", "idle"),
+    [
+        ({"late_probability": 0}, {"late_days"}),
+        ({"early_probability": 0}, {"early_days_most"}),
+        ({"split_probability": 0}, {"rest_days", "rest_never_probability"}),
+        ({"trouble_probability": 0}, {"trouble_cancel_probability"}),
+        ({"unit_error_share": 0}, {"wrong_units_most"}),
+        (
+            {"credit_probability": 0},
+            {"part_credit_probability", "credit_days", "credit_spread_days"},
+        ),
+        (
+            {"bill_error_probability": 0},
+            {
+                "unit_error_share",
+                "undercharge_share",
+                "wrong_units_most",
+                "wrong_price_most_bps",
+                "credit_probability",
+                "part_credit_probability",
+                "credit_days",
+                "credit_spread_days",
+            },
+        ),
+    ],
+)
+def test_the_manifest_leaves_out_what_a_supplier_can_never_do(
+    never: Mapping[str, float], idle: set[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Nobody draws a chance of exactly 0 from today's ranges, so it is given here.
+    own = replace(supplier_habits(SEED, "supplier-1"), **never)
+    monkeypatch.setattr(assembly_back_office, "supplier_habits", lambda *_: own)
+    for says in source(0, BILLS)["resolved"]["supplier_habits"].values():
+        assert {name for name, value in says.items() if value is None} == idle
+        assert says == asdict(own) | dict.fromkeys(idle)
 
 
 def test_a_store_without_an_owner_has_no_suppliers() -> None:
