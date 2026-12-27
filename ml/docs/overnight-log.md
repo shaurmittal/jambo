@@ -24,7 +24,8 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 | Buying that knows about empty shelves | Ishnoor added a "days in stock" input to his reorder rule at 04:48 (our 04:03 request). The owner's side has to count those days from its own records and pass them in | Done, pushed at 05:28 (`9864826`, 1,109 tests on a clean copy). Over the 32-store year, first choices not met fall from 61.8% to 45.1%. Switch: `--no-stock-aware-buying` |
 | Scores against what was wanted | The ten baselines scored a second time, against what shoppers asked for and not what was sold. The number every later model has to beat | Done, pushed at 05:15 (`a13b40d`, 1,088 tests on a clean copy). Numbers below |
 | Baselines | The ten simple forecasting methods from ML-0, run on the generated stores through the same test harness. A trial only: results go to an ignored folder, not the official leaderboard, because the data is not fit yet | Done, pushed (`8e6a619`). Trial numbers below |
-| PR | A draft pull request for the founders to review | At the end of the night (decision 15) |
+| PR | A draft pull request for the founders to review | Opened at 05:44 as a draft: https://github.com/shaurmittal/jambo/pull/2. Nothing is merged. **All three GitHub checks pass** (the Python tests, the web app's lint and unit tests, and its database and browser tests), the first time GitHub has run the tests on this branch |
+| Second audit | An outside agent attacks an export made from the new code | In progress (agent, started 05:36) |
 
 ## The plan for the remaining steps
 
@@ -119,6 +120,13 @@ The baselines on this run (trial folder): the best scores a WRMSSE of about 0.96
 - **A wrong stock record costs more now:** 24,851 first choices (5.5% of all requests) failed because the record said there was stock and the shelf was empty, so nothing was reordered. That is the count rule question already with Ishnoor.
 
 The baselines on the switch-on year, test windows from August to December (trial folder, code `9864826`): stores sold 132,357 units and shoppers wanted 164,124, so sales now show 81% of demand in those months (61% in the round before). The best baseline scores 1.10 against sales and 1.52 against what was wanted (0.95 and 2.36 before). The gap a model has to close is smaller and still there.
+
+**Two years** (code `9864826`, made at 05:50, same folder: 32 stores, 728 days, 15.2 million rows, 256 seconds, 171 MB, 1.3 GB of memory at the peak). Made to see whether the stores stay settled.
+
+- **They do, until the suppliers have a bad autumn.** First choices not met stay between 28% and 35% from September 2026 to August 2027, then rise to 37% to 45% from September to December 2027. The cause is in the suppliers, not the owner: orders from three of the four suppliers wait longer (the middle wait goes from about 20 days to 28) and twice as many units are cancelled. The fourth supplier's items are as available as before. That is Ishnoor's supplier trouble doing what it is meant to do.
+- **All stores of a run share the four suppliers**, so they all have the same bad autumn. One more reason to hold out whole seeds and not stores of one run.
+- **Cash only grows:** the 32 stores together go from 1.9 million to 40.8 million in two years, while the stock on their shelves falls slowly from its peak. Nothing but stock costs money in this world (no rent, no wages), so cash never limits a busy store.
+- **No new products after day 60.** Launches are counted from the run's first day, so the second year sells an ageing catalog. A run longer than a year is useful for the "same week last year" baseline and not much else yet.
 
 Better, and still not a believable store: two in three shoppers miss their first choice. The reason has changed. Almost every item is ordered now, but **the best sellers are the emptiest shelves**: an item asked for 40 times a month is empty 80% of the time, and one asked for less than once a month only 19%. The owner's rule orders from recent sales, and an empty shelf has no sales, so the more something sells out the less of it is ordered. Deliveries also take twice as long as promised (28 days against 14), and busy stores sit on more than a million in unspent cash. All three went to Ishnoor with the numbers (handoff file, 04:03).
 
