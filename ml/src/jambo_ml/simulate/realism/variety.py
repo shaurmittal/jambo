@@ -122,6 +122,8 @@ def store_settings(manifest: dict) -> pl.DataFrame:
         source = store["source"]
         resolved, interim = source["resolved"], source["interim"]
         terms = list(resolved["supplier_terms"].values())
+        # A store where nothing is ever lost has no settings for losses.
+        losses = interim.get("shrinkage") or {"daily_loss_chance_per_unit": 0.0}
         profile = profile_as_run(source["seed"], source["index"], source["options"])
         shoppers = preferences(source["seed"], profile)
         requests = profile.weekly_visits * shoppers.conversion
@@ -144,7 +146,7 @@ def store_settings(manifest: dict) -> pl.DataFrame:
                 "opening_cash": resolved["opening_cash_cents"],
                 "pack_limit": resolved["opening_pack_limit"],
                 "mean_promised_wait": sum(t["lead_days"] for t in terms) / len(terms),
-                "daily_loss_chance": interim["shrinkage"]["daily_loss_chance_per_unit"],
+                "daily_loss_chance": losses["daily_loss_chance_per_unit"],
             }
         )
     return pl.DataFrame(rows)

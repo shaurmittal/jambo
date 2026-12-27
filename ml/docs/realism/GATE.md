@@ -118,11 +118,11 @@ Four seeds, 1,000 stores, 365 days, from the committed code `6f57701`, with `--s
 
 | Name | What it holds | Needed for |
 |---|---|---|
-| `limits` | a yes or no for every floor and ceiling, with at least these two: `{"styles": true, "traffic_floor": false}`. Yes when the store's value would have been another without it. Every store has to name the same limits | row 2 |
-| `weekly_requests` | the expected weekly requests that the range was set from, a number above 0. If they put the stores in quite another order than units sold do (a rank correlation under 0.9; it is 0.98 today), the gate does not use them. Visits instead of requests are refused this way | rows 3 and 3b |
+| `limits` | a yes or no for these two: `{"styles": true, "traffic_floor": false}`. Yes when the store's value would have been another without it. May be left out | row 2 |
+| `weekly_requests` | the expected weekly requests that the range was set from. May be left out | rows 3 and 3b |
 | `traffic_rules`, `product_rules`, `operation_rules` | the whole draw, as `traffic_rules` is written today | row 4 |
 
-For runs like today's the gate works out the first two by itself. It does so only while every option that is switched on is one it knows, and the present rule for the range gives every store the range it has. Otherwise it says "not judged" and does not guess.
+**The gate takes nothing in the manifest on trust.** It works out the range, the requests and the limits of every store again from the world's code, and counts the styles in the catalog. Rows 2, 3 and 3b say "not judged" when a record differs, or when an option is on that the gate does not know. A manifest whose styles differ from the catalog ends with an error. It also counts the rows, names and days of the tables, so that a manifest cannot be used with the tables of another run, and draws the rules of row 4 again for every store. So a new rule for the range or the traffic has to be added to `gate.py` before its runs can be judged.
 
 ## How it was checked
 
@@ -131,4 +131,7 @@ A separate agent recomputed the numbers of seeds 42 and 7 with its own code, and
 - **First reading:** about ten faults, among them that copied catalogs were never noticed, that one of two runs with the same folder name was dropped, and that our reason for the close pairs was wrong. The faults are corrected, and the opening pack limit was put to the builders.
 - **Second reading:** five more ways a bad run could pass, the worst being a wrong `weekly_requests` that made rows 3 and 3b pass. They are closed, each with a test. The same reader tried those inputs again and they are closed, and recomputed the verdicts with the rules on for all four seeds.
 
-**Two limits that remain.** A store that wanted to order on only a few evenings can count as short of money by bad luck (the fewest today is 101 evenings). And a rule that is either "none" or a number from a range would not count as a form in row 4. No rule is like that today.
+- **Third reading, after the gate was passed:** it still believed the manifest about styles, requests and limits, and did not notice an unknown option when limits were recorded. It now rebuilds them all. The verdict on the four runs is the same with the repaired gate, number for number.
+- **Fourth reading:** a manifest of another run with the same stores still passed, and so did rules exchanged between stores. Both are closed, each with a test, and the verdict is again the same. Nobody has read the gate after that.
+
+**Three limits that remain.** The gate cannot see a manifest whose other options were changed by hand, such as the buying rule. A store that wanted to order on only a few evenings can count as short of money by bad luck (the fewest today is 101 evenings). And a rule that is either "none" or a number from a range would not count as a form in row 4. No rule is like that today.

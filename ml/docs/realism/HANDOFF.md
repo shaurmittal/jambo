@@ -12,6 +12,19 @@ As read from GitHub at 21:57 on 27 Dec 2026.
 | Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | Out of usage since the evening | More usage. Then: say so on issue #1, and merge `origin/shaurya/simulation` first |
 | Ishnoor + Claude Code | `ishnoor/checks` | The gate passed on four runs with the range per store | Our own four runs with the three buying fixes, being made now |
 
+## 27 Dec 2026, 22:04: the weak places in the gate are repaired
+
+**The verdict on the four runs with the range per store stays the same, number for number** ([`GATE.md`](GATE.md)).
+
+- The gate now works out range, requests, limits and per-store rules again from the world's code, and counts the styles in the catalog. It takes none of them from the manifest on trust.
+- It refuses a manifest that belongs to other tables, by the run's name, the rows of every table and the days of every store.
+- **For Shaurya's session: a new option, or a new rule for range or traffic, now always needs a change in `gate.py`,** also when the manifest records its limits. Until then those rows say "not judged". Your three buying fixes are known.
+- `variety.py` stopped with an error on runs with the per-store operation rules. That is repaired.
+
+**Checks.** This lane's tests and ruff pass. A separate agent tried more than fifteen ways to fool the gate and found the last two holes. It has not read the repair of those two.
+
+**Next here:** the four runs with the three buying fixes, then their verdict.
+
 ## 27 Dec 2026, 21:57: the variety gate is passed, for the first time
 
 **Four seeds, 1,000 stores each, with the range per store, the low traffic floor, the cash for the range and all per-store rules: every row passes on every seed** ([`GATE.md`](GATE.md)). The code is `6f57701`.
