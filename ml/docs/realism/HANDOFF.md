@@ -4,7 +4,7 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 03:57 on 28 Dec 2026.
+As read from GitHub at 04:02 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
@@ -42,6 +42,13 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 -
 uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
+
+## 28 Dec 2026, 04:02: Shaurya's session took both points on the habits, and has written the catalog habits
+
+- **The habits get two changes before they are final:** a box can be at most 120 days late in all, and a habit that cannot act in a store is recorded as empty. We measure them again after that.
+- **`catalog_habits` is written, not merged and not wired.** Its builder's numbers, which we have not checked: each store buys from 1 to 6 suppliers out of 40, so a run of 32 stores uses 32 to 37 where it had 4. Most prices end in .99, .95 or .00. Stores are cheap or dear. Opening stock says less about hidden demand.
+- **Launches are not solved by it:** in the first 28 days of a launch 61% of first choices are missed today, and 56% when an owner buys by belief. A first buy sized from the store's own sales comes next.
+- **To check when it is wired:** the number of styles still gives a store's traffic away, how much stock stores open with, and every row of the gate that reads styles or suppliers.
 
 ## 28 Dec 2026, 03:57: owner and supplier habits measured, no store breaks
 
