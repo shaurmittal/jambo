@@ -100,8 +100,9 @@ the catalog habits too.
   in the days the owner looks back on, over all their days in stock (`Snapshot.sold_28d` over
   `exposure_days`). It takes items on sale since before the run and launches that have sold, if they had
   stock in those days. The size is the last part of the variant's id.
-- **It is an average and not the middle item.** In a store where most items of a size sell nothing in
-  four weeks the middle one says nothing. A few hits do pull the average up.
+- **It is an average and not the middle item.** On one summer evening of the 48 stores we looked at, the
+  middle item of a size had sold nothing in four weeks for a quarter of all sizes. That would say
+  nothing about the store. A few hits pull the average up: the middle item sells about half of it.
 - **It has to last** until the first refill can be there: the wait this owner plans for (`cover_pct` of the
   promise, or the wait seen so far when that is longer) and the days to the next review (`review_days`).
   No new number is drawn.

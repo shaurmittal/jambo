@@ -152,8 +152,8 @@ def _pace_by_size(lines: Sequence[Line]) -> dict[str, Fraction]:
 
     Of the items known to sell that had stock in the days the owner looks back on. All their
     sales over all their days, so an item that was there longer counts for more. It is an average
-    and not the middle item, because in most stores the middle item of a size sells nothing in
-    four weeks. A size is left out when none of its items has been in stock for a week, or when
+    and not the middle item, because in a quiet store the middle item of a size often sells
+    nothing in four weeks. A size is left out when none of its items has been in stock for a week, or when
     none has sold: the owner cannot tell yet.
     """
     sold: Counter[str] = Counter()
