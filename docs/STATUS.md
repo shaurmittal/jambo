@@ -99,7 +99,7 @@ _Add one entry per session: date, what changed, what was verified, what is next.
 
 **Not verified.** The ML checks on GitHub have not run on this branch (no pull request is open yet). Nothing was trained. The baseline numbers are a trial in an ignored folder, not in `ml/results/leaderboard.csv`. Nobody has compared the generated stores with a real one.
 
-**What the data shows.** Over the last year made, 45% of shoppers did not get their first choice (62% without the new buying, 74% at the start of the night). Month by month it falls from 74% in January to about 30% from September on, because stores open with stock that does not fit them. In the test windows the stores sold 132,357 units and shoppers wanted 164,124. Every baseline forecasts about what was sold.
+**What the data shows.** Over the last year made, 45% of shoppers did not get their first choice (62% without the new buying, 74% at the start of the night). Month by month it fell from 83% in January to about 30% from September on, because stores opened with stock that did not fit them. After Ishnoor's change of 05:48 a year has 36% not met, 51% in January and about 30% from March on. In the test windows the stores sold 132,357 units and shoppers wanted 164,124. Every baseline forecasts about what was sold.
 
 **Next.** A second audit on exports is running. Then a two-year run, Ishnoor's answers on opening stock and delivery times, and a draft pull request for the founders.
 

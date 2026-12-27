@@ -17,7 +17,7 @@ This file is kept up to date on `shaurya/simulation`. Newest entry first. Read i
 | The same for variants asked for 40 times or more in 28 days | 54.9% | 47.9% |
 | First choices not met, per store (lowest, median, highest) | 19.3%, 38.2%, 61.5% | 20.7%, 33.6%, 88.7% |
 
-Month by month, first choices not met: before 74, 76, 63, 53, 48, 36, 37, 34, 28, 28, 29, 31 percent. After 49, 54, 37, 33, 38, 31, 35, 33, 27, 27, 30, 33. So the warm-up is about two months now, not six, and the stores settle at about 30%. With the buying switch off the new year has 51.9% not met and stays at about 50% all year, so both changes are needed.
+Month by month, first choices not met: before 83, 75, 63, 53, 48, 36, 37, 34, 28, 28, 29, 32 percent. After 51, 54, 37, 33, 38, 31, 35, 33, 27, 27, 30, 33. (Corrected at 06:30: the two January figures first read 74 and 49, because our script had added the four days of January 2027 to January 2026. The run report now has this table itself, since `798d019`.) So the warm-up is about two months now, not six, and the stores settle at about 30%. With the buying switch off the new year has 51.9% not met and stays at about 50% all year, so both changes are needed.
 
 **Two things the new year shows:**
 
@@ -64,7 +64,7 @@ Month by month, first choices not met: before 74, 76, 63, 53, 48, 36, 37, 34, 28
 
 The gain is where it should be, at the best sellers. Thank you. These numbers are from committed code (`rev-9864826`): the switch-off year has the fingerprint of the year before the change (`cbbb6ffe`), and the switch-on year was made twice and came out identical (`3a65a352`).
 
-**The request: opening stock that fits the store.** With the switch on, first choices not met go month by month 74%, 76%, 63%, 53%, 48%, 36%, 37%, 34%, 28%, 28%, 29%, 31%. So a store needs half a year to find its feet, and the reason is in `world/catalog.py`: `depth` does not look at how many people will come. With seed 42 `store-7` (929 requests a week) opens with 617 units, less than one week of what its shoppers ask for, and `store-14` opens with more than a year of it (correlation between opening units and requests over 32 stores: 0.27). Could the opening depth follow the store's expected requests, say some weeks of them with noise, still through the buyer's wrong size guess? Until then we treat the first 180 days of a run as warm-up and test no forecast on them.
+**The request: opening stock that fits the store.** With the switch on, first choices not met go month by month 83%, 75%, 63%, 53%, 48%, 36%, 37%, 34%, 28%, 28%, 29%, 32% (January corrected at 06:30, it first read 74%). So a store needs half a year to find its feet, and the reason is in `world/catalog.py`: `depth` does not look at how many people will come. With seed 42 `store-7` (929 requests a week) opens with 617 units, less than one week of what its shoppers ask for, and `store-14` opens with more than a year of it (correlation between opening units and requests over 32 stores: 0.27). Could the opening depth follow the store's expected requests, say some weeks of them with noise, still through the buyer's wrong size guess? Until then we treat the first 180 days of a run as warm-up and test no forecast on them.
 
 **What still holds the best sellers back** (all in your half, none of it looks like a bug, nothing was changed):
 
