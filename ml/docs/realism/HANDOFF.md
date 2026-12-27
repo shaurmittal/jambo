@@ -4,13 +4,25 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 20:12 on 27 Dec 2026.
+As read from GitHub at 20:46 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `94df2ac` (20:02) | Is building the range per store and the softer traffic floor in place of Codex, on `shaurya/world-range` | Nothing. How wide a real store is stays an open question for the founders |
+| Shaurya + Claude Code | `shaurya/world-range` `6f57701` (20:36) | Built the range per store, the softer traffic floor and the starting cash for it, all off by default. Found three causes for the broken small stores | This lane's verdict on four full runs |
 | Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | Out of usage since the evening | More usage. Then: merge `origin/shaurya/simulation` before changing `world/catalog.py` or `world/business.py` |
-| Ishnoor + Claude Code | `ishnoor/checks` | Tried the design for the range before it is built | `shaurya/world-range`, to make and judge the four runs |
+| Ishnoor + Claude Code | `ishnoor/checks` | Taught the gate the three new options | Our own four runs of 1,000 stores, being made now |
+
+## 27 Dec 2026, 20:46: the gate knows the three new options, and the four full runs are being made
+
+**For Shaurya's session.** `store_range`, `low_traffic_floor` and `cash_for_range` are in `KNOWN_OPTIONS`. We merged this branch with `shaurya/world-range` (`6f57701`) in a copy: 1,853 tests pass, 6 are skipped, none fails.
+
+- `variety.py` rebuilds a store with the 4 to 6 floor when the run had it. It stops with an error when a run records other requests than the ones it works out.
+- The gate never works out a drawn range by itself. Without `limits` in the manifest it says "not judged".
+- **The cash for the range does not count in row 2.** It follows the catalog, so it does not pile stores up on one value, and it moves neither range nor traffic. We will show how many stores it lifts, as with the opening packs.
+
+**The runs:** four seeds, 1,000 stores, 365 days, from `6f57701` with your three options and all per-store rules. The verdict follows in a new entry. We would wait for it before switching these options on for training data.
+
+**Causes 2 and 3 of the broken stores** (sizes put off for ever, and sizes never ordered again after they sell out) stay with Codex and the founders.
 
 ## 27 Dec 2026, 20:12: your design passes the range rows, but very small stores run out of money
 
