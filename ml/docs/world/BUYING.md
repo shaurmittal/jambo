@@ -26,7 +26,7 @@ assert len(proposal.orders) == 1
 ```
 
 1. Pass the current ledger cash, unpaid invoices due within your chosen horizon and open commitments not included in those invoices. Snapshot.budget_cents is an additional per-line cap. The shared buffer applies after subtracting obligations. Feed only the current local date and unique store-prefixed variant IDs.
-2. Established replenishments are prioritized by units sold over 28 days. First buys use the next priority and tie-break by variant ID. The initial order becomes eligible one promised lead time before announced launch. If the horizon starts late, delivery may miss launch. Pack and line minimum constraints always apply. Opening units remain independent. Initial buys bypass the routine review and skip schedule. Set launch_packs to zero for a no-launch-buy control.
+2. Established replenishments with sales rank first by the same availability-adjusted pace used to size orders. First buys follow, with reachable launch dates ahead of missed deadlines. Within each group, sort by distance from the ordering deadline, then variant ID. Zero-sales refills rank last. A launch becomes eligible one promised lead time plus launch_buffer_days before its announced date. If the horizon starts late, delivery may miss launch. Pack and line minimum constraints always apply. Opening units remain independent. Initial buys bypass the routine review and skip schedule. Set launch_packs to zero for a no-launch-buy control.
 3. Orders are proposals. On simulated acceptance, increment outstanding units, reserve cents and persist launch_ordered on that variant for its lifetime. Deduplicate by order ID. A full cancellation without a receipt can be retried on a later date by clearing the flag. Never clear it on ordinary sell-through. Release reserved cents on cancellation or convert them to invoiced obligations on receipt. Deferred IDs only cover proposals rejected during final allocation. Recounts and discount proposals require the runtime to decide and apply outcomes.
 4. The buyer draw uses equal choices of 1, 3, 7 or 14 review days, 0%, 10% or 35% skip probability, 1, 2 or 4 launch packs and 0%, 10% or 30% buffer. These are experimental assumptions. This is a simulated purchasing policy, not a validated recommendation to a merchant.
 
@@ -85,5 +85,20 @@ With eight positive closes, 28 visible sales and eight days of cover, the
 target rises from 8 to 28 units. Divide by at least seven days to cap the
 pace adjustment at four times the old rate. This is a stress assumption.
 Incoming stock, pack sizes, cash limits and the zero-sales floor still apply.
-Use the same seed with None for a comparison. The runtime must supply this
-field before the new pacing changes generated orders.
+Runtime 1da769a supplies this field. Use --no-stock-aware-buying to compare
+against the original sales pace for both sizing and priority.
+
+## Launch timing under limited cash
+
+Generated buyers now allow 14 extra calendar days before the supplier’s
+promised lead time. This experimental allowance reflects the gap between
+promised and actual median waits reported in the 04:03 handoff. It can
+reserve cash earlier and may shift spending away from other refills.
+It never changes a supplier’s promised day or the launch date. Continue
+receiving early shipments into stock while withholding them from shoppers
+until launch. Never use a private delivery schedule to set priority.
+
+For a timing control pass `dataclasses.replace(policy, launch_buffer_days=0)`
+to plan. Explicit Buyer constructors default to zero for compatibility.
+For a joint check run `uv run pytest -q tests/world/test_buying.py tests/integration/test_sim_world_quarter.py`.
+Check both launch-day balances and outstanding cash commitments.

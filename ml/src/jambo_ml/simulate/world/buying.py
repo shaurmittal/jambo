@@ -2,7 +2,8 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
+from fractions import Fraction
 from random import Random
 
 from .merchant import Snapshot, Terms, decide
@@ -16,10 +17,13 @@ class Buyer:
     launch_packs: int
     cash_buffer_bps: int
     keep_stocked: bool = True
+    launch_buffer_days: int = 0
 
     def __post_init__(self) -> None:
         if (
-            type(self.keep_stocked) is not bool
+            type(self.launch_buffer_days) is not int
+            or self.launch_buffer_days < 0
+            or type(self.keep_stocked) is not bool
             or type(self.review_days) is not int
             or self.review_days < 1
             or type(self.launch_packs) is not int
@@ -38,6 +42,7 @@ def buyer(seed: int, store_id: str) -> Buyer:
         rng.choice((0, 0.1, 0.35)),
         rng.choice((1, 2, 4)),
         rng.choice((0, 1000, 3000)),
+        launch_buffer_days=14,
     )
 
 
@@ -83,7 +88,7 @@ def plan(
         max(0, cash_cents - due_cents - reserved_cents) * (10000 - policy.cash_buffer_bps) // 10000
     )
     remaining = available
-    candidates: list[tuple[int, int, str, int, Terms]] = []
+    candidates: list[tuple[int, int | Fraction, str, int, Terms]] = []
     counts = []
     discounts = []
     seen: set[str] = set()
@@ -97,7 +102,7 @@ def plan(
         if s.recorded < 0:
             counts.append(vid)
             continue
-        if launch is not None and day < launch - timedelta(days=t.lead_days):
+        if launch is not None and (launch - day).days > t.lead_days + policy.launch_buffer_days:
             continue
         if (
             launch is not None
@@ -106,7 +111,9 @@ def plan(
         ):
             if policy.launch_packs:
                 lots = max(policy.launch_packs, (t.minimum + t.pack - 1) // t.pack)
-                candidates.append((1, 0, vid, lots * t.pack, t))
+                # Protect launches still reachable by their announced date.
+                slack = (launch - day).days - t.lead_days
+                candidates.append((1 if slack >= 0 else 2, abs(slack), vid, lots * t.pack, t))
             continue
         if launch is not None and day < launch:
             continue
@@ -127,8 +134,9 @@ def plan(
             discounts.append((vid, proposal.markdown_bps))
         if proposal.order_units:
             # Protect sellers and first buys before speculative shelf refills.
-            priority = 0 if s.sold_28d else 2
-            candidates.append((priority, -s.sold_28d, vid, proposal.order_units, t))
+            priority = 0 if s.sold_28d else 3
+            pace = Fraction(s.sold_28d, s.exposure_days)
+            candidates.append((priority, -pace, vid, proposal.order_units, t))
     caps = {line.visible.variant_id: line.visible.budget_cents for line in lines}
     orders = []
     deferred = []
