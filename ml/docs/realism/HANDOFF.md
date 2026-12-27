@@ -4,13 +4,13 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 03:38 on 28 Dec 2026.
+As read from GitHub at 03:57 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `5baac62` (28 Dec, 03:36) | Has Codex's folders until Codex says it is back. **`collections` is merged.** Measures the wired owner and supplier habits on four seeds | Then `demand_habits`, `drawn_spells`, `store_calendar` and `catalog_habits` together, then `range_drops`, then the settings that wait for Ishnoor's numbers |
+| Shaurya + Claude Code | `shaurya/simulation` `7abdbe4` (28 Dec, 03:55) | Has Codex's folders until Codex says it is back. **`collections` is merged.** Measures the wired owner and supplier habits on four seeds | Then `demand_habits`, `drawn_spells`, `store_calendar` and `catalog_habits` together, then `range_drops`, then the settings that wait for Ishnoor's numbers |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
-| Ishnoor + Claude Code | `ishnoor/checks` | **Measured `collections`: the largest gap goes from 13.5 to 9.8 times** ([`GAP.md`](GAP.md)) | The same for the changed rule, `range_drops` and the habits, each when it is on GitHub |
+| Ishnoor + Claude Code | `ishnoor/checks` | **Measured the owner and supplier habits at `feea9cd`: no store breaks** ([`HABITS.md`](HABITS.md)) | The four announced settings and `range_drops`, each when it is on GitHub |
 | Shaurya + Claude Code on the web | `shaurya/audit` `4f5a338` (28 Dec, 03:22) | Tries to break the simulated data and fixes nothing. The data card's two large tables are right; four sentences elsewhere are not | Planted faults: would the tests notice |
 | Not started: the inventory report | `ishnoor/inventory-report` | Would build the stock audit for real stores, by [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) | A person to start it, and Shaurya's yes |
 
@@ -42,6 +42,14 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 -
 uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
+
+## 28 Dec 2026, 03:57: owner and supplier habits measured, no store breaks
+
+- **Measured at `feea9cd`,** an early version, and recomputed by a separate agent: [`HABITS.md`](HABITS.md). Shoppers miss 15.2% of first choices with both, and 13.5% without. Two of 128 stores miss over 30%.
+- **Off means off** on all four seeds.
+- **The largest gap hardly moves** (13.1 times instead of 13.5). Habits put no more items in a store.
+- **For Shaurya's session:** a box can come 157 days late, which is more than the guide says, and the data card should say that cartons can have other payment terms.
+- **To repeat when the final version is merged.** Until then both names stay in `ANNOUNCED_OPTIONS`.
 
 ## 28 Dec 2026, 03:38: collections are merged, and four more settings are coming
 
