@@ -11,7 +11,7 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, fields, replace
 from datetime import date, timedelta
-from functools import cache
+from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 
@@ -64,7 +64,7 @@ def drawn(index: int) -> Buyer:
     return buyer(SEED, f"store-{index}", own_habits=True)
 
 
-@cache
+@lru_cache(maxsize=8)  # a run of half a year is large
 def lived(index: int, options: WorldOptions = ON, days: int = QUARTER) -> RunResult:
     scenario = world_store(SEED, index, MONDAY, days, options)
     return run_batch(run_id="run-1", seed=SEED, scenarios=[scenario], code_revision="test")

@@ -159,7 +159,8 @@ class WorldOptions:
     cartons: bool = False
     # Suppliers send a bill of their own with each delivery, and now and then it is too high
     # (ml/docs/world/COMMITMENTS.md). The owner pays the part that is right, and the supplier may
-    # give a credit for the rest. Off, every bill is for what came at the price agreed.
+    # give a credit for the rest. With supplier_habits a bill can also be too low, and a credit can
+    # be for a part of the mistake. Off, every bill is for what came at the price agreed.
     supplier_bills: bool = False
     # What goes wrong. None of the four needs an owner, but without one nothing is delivered.
     returns: bool = True  # shoppers bring items back and get their money back
@@ -451,6 +452,7 @@ def world_store(
             wait_floor=options.wait_floor,
             buying_rule=options.buying_rule,
             owner_habits=options.owner_habits,
+            supplier_habits=options.supplier_habits,
             flexible_launch=options.flexible_launch,
             partial_refills=options.partial_refills,
             sold_is_established=options.sold_is_established,

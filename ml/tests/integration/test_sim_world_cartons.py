@@ -149,7 +149,7 @@ def test_switched_off_a_small_world_is_the_one_it_was(
     def never(*_: object, **__: object) -> None:
         raise AssertionError("somebody asked about cartons")
 
-    for name in ("carton_offer", "cartons_instead", "carton_deliveries"):
+    for name in ("carton_offer", "cartons_instead", "carton_deliveries_by_habit"):
         monkeypatch.setattr(assembly_back_office, name, never)
     assert COMMON.cartons is False
     run_dir = make_dataset(Settings(SEED, 2, 60, MONDAY, COMMON), "small", tmp_path)

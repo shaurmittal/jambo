@@ -1081,11 +1081,15 @@ def test_a_variant_that_never_sold_has_waited_since_its_launch(
     assert [line.announced_launch for line in lines] == [None, MONDAY + 3 * DAY, MONDAY + 3 * DAY]
 
 
-def cancels_everything(seed: int, supplier_id: str, order: Order) -> tuple[Fulfillment, ...]:
+def cancels_everything(
+    seed: int, supplier_id: str, order: Order, **_: object
+) -> tuple[Fulfillment, ...]:
     return deliveries(seed, supplier_id, order, override=Disruption(0, shutdown=True))
 
 
-def sends_everything(seed: int, supplier_id: str, order: Order) -> tuple[Fulfillment, ...]:
+def sends_everything(
+    seed: int, supplier_id: str, order: Order, **_: object
+) -> tuple[Fulfillment, ...]:
     return (Fulfillment(f"{order.order_id}/final", order.promised, order.units, 0),)
 
 
@@ -1094,7 +1098,7 @@ def sends_everything(seed: int, supplier_id: str, order: Order) -> tuple[Fulfill
 )
 def test_a_first_buy_is_made_again_only_after_all_of_it_was_cancelled(
     monkeypatch: pytest.MonkeyPatch,
-    supplier: Callable[[int, str, Order], tuple[Fulfillment, ...]],
+    supplier: Callable[..., tuple[Fulfillment, ...]],
     first_buys: int,
 ) -> None:
     monkeypatch.setattr(assembly_back_office, "deliveries", supplier)
@@ -1702,7 +1706,9 @@ class WaitingOffice:
         )
         return Plan(0, 0, orders, (), (), ())
 
-    def _deliveries(self, seed: int, supplier_id: str, order: Order) -> tuple[Fulfillment, ...]:
+    def _deliveries(
+        self, seed: int, supplier_id: str, order: Order, **_: object
+    ) -> tuple[Fulfillment, ...]:
         boxes = self.buys[order.placed, order.variant_id].boxes
         names = ("partial", "final")[-len(boxes) :]
         return tuple(
