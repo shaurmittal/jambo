@@ -1,12 +1,21 @@
 # Current integration guide
 
-Start with the [five generator changes](HANDOFF.md) for the 27 December runtime, including opening stock, trend limits and supplier contracts.
+Start with the [current handoff](HANDOFF.md) for the 27 December runtime.
+
+| Task | Guide |
+| --- | --- |
+| Inspect optional assumptions and limitations | [Data card supplement](OPTIONAL-RULES.md) |
+| Replay markdowns for fixed visitors | [Price replay and repeatable audit](PRICE.md) |
+| Change traffic, style mix and store operations | [Store rules](MECHANISMS.md) |
+| Evaluate supplier discounts, size surplus and cash | [Carton quotes](SUPPLIERS.md#optional-mixed-size-orders) |
+| Match a bill and hold an overcharge | [Purchase commitments](COMMITMENTS.md#optional-supplier-bill-matching) |
+| Reproduce the earlier development comparisons | [Results](RESULTS.md) |
 
 **Shaurya and Claude Code** — start with the [V2 integration checklist](V2.md) for mixed promotions, lifecycle weights, shared purchasing budgets, initial buys and supplier shocks. The V1 instructions below remain usable for comparison.
 
 ## Verify the S1 checkout boundary
 
-In a checkout containing both S1 and world, run from ml/ with the shared pyproject.toml and uv.lock. The world-only branch uses the separate commands below. Its four S1 tests skip when the core package is absent. When testing both packages, verify that all four execute.
+In a checkout containing both S1 and world, run from ml/ with the shared pyproject.toml and uv.lock. The world-only branch uses the separate commands below. Shared-runtime tests skip when their dependencies are absent. Verify that they execute in a combined checkout.
 
 ```bash
 uv run ruff check src/jambo_ml/simulate tests/core tests/world

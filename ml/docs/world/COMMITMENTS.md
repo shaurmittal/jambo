@@ -65,3 +65,40 @@ For four units received at 500 cents and five billed at 520 cents,
 the gross liability is 2,600 cents. Up to 2,000 can be paid and 600
 is held. A 250-cent credit leaves 350 disputed. A second credit of
 350 clears it. Original match details remain available for audit.
+
+### Synthetic billing errors and credits
+
+Use `billing_rules(seed, supplier_id)` once per supplier. The four
+independent draws choose an error kind (none, price, quantity, mixed),
+a per-receipt error probability (1%, 5%, 10%), the chance of a credit
+(50%, 90%, 100%) and a delay (0, 7, 14, 30 calendar days). Choices
+within each set are equally likely. Mixed errors choose one of the two
+kinds equally. A quantity error adds a unit. A price error adds 5% of
+unit cost rounded half up, at least a cent. The generated errors are
+overcharges only. Explicit BillLine inputs can model undercharges too.
+These are stress assumptions shared by a supplier across its stores.
+
+At receipt, call `bill_for_receipt(seed, supplier_id, order, event, rules=rules)`.
+It returns None for pure cancellations. Pass the result to settle.
+For each nonempty invoice retrieve `book.invoice_match(invoice.reference)`
+and call `scheduled_credit(seed, invoice, match, rules=rules)` exactly
+once. Keep the resulting posting, if any, private until its day. Post
+it through the existing book. A same-day credit follows the invoice.
+Make no additional manual credit for the same discrepancy in this mode.
+Recompute payable amounts at payment time. Keep unresolved holds on the
+book after the undisputed amount is paid. A zero payable amount requires
+no payment posting. Leave the original no-bill path unchanged by default.
+
+### Reproduce the supplier check
+
+From ml/ run `PYTHONPATH=src python tests/world/carton_audit.py`. Each
+quote in the [carton trial](SUPPLIERS.md#development-trial) gets a fresh
+book, actual store currency and opening cash equal to the quote. Run
+all events through the last due date, paying the undisputed part only.
+Final cash must equal cancelled units at contracted cost. Open orders and
+reservations must both be zero. Outstanding payables must equal holds.
+
+Two processes with different hash seeds agreed on all 2,346 quotes and
+13,495 invoices. There were 373 discrepancies. Credits resolved 276
+and 97 remained on hold. These counts include multiple mutually exclusive
+quotes for the same store. They do not estimate real invoice error rates.
