@@ -347,6 +347,9 @@ def same_run(run_dir: Path, manifest: dict) -> None:
     Runs of one seed have the same stores, so tables of one run with the manifest of another
     look right until the rows are counted.
     """
+    tables = {table.relative_to(run_dir).as_posix() for table in run_dir.rglob("*.parquet")}
+    if tables != set(manifest["tables"]):
+        raise ValueError(f"{run_dir}: the manifest lists other tables than the folder has")
     for name, rows in manifest["tables"].items():
         table = pl.scan_parquet(run_dir / name)
         found, first, last = (

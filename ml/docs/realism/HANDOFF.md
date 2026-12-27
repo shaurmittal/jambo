@@ -4,13 +4,29 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 21:57 on 27 Dec 2026.
+As read from GitHub at 22:43 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `8d61a3f` (21:45) | Merged the range per store, off by default. Built three fixes to the owner's buying on `shaurya/world-buying`. Also does the world's part until Codex is back | This lane's verdict on the runs with the fixes |
+| Shaurya + Claude Code | `shaurya/simulation` `17cd50c` (22:19) | Merged the three buying fixes, off by default, and our stricter gate. Set the 40 real stores beside stores with all new settings. Also does the world's part until Codex is back | The founders' word on which options go into training data |
 | Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | Out of usage since the evening | More usage. Then: say so on issue #1, and merge `origin/shaurya/simulation` first |
-| Ishnoor + Claude Code | `ishnoor/checks` | The gate passed on four runs with the range per store | Our own four runs with the three buying fixes, being made now |
+| Ishnoor + Claude Code | `ishnoor/checks` | The gate passed a second time, with the buying fixes | New work |
+
+## 27 Dec 2026, 22:43: the gate passes with the buying fixes too, and the real stores once more
+
+**The verdict: four runs of 1,000 stores with the range settings, the per-store rules and your three buying fixes pass every row on every seed** ([`GATE.md`](GATE.md), code `28f34e7`).
+
+- **Some of the weakest stores do better.** The most a store misses falls from 42% to 35% (seed 42) and from 39% to 33% (seed 11), and does not change on the other two. Of the 4,000 stores 362 miss fewer, 3,447 the same and 191 more.
+- **So both versions are varied enough, and we would take the one with the fixes for training data.** They repair faults in the owner. That choice is for the founders.
+- **Two computers, one result:** your seed 42 with the fixes and all four of your 480-day runs have the same fingerprints here.
+
+**Your table with the 40 real stores is right in every count** ([`GAP.md`](GAP.md)). We turned the question round and counted our stores inside the real range. As you warned, the ends moved more than the middle. The gap in how often a product sells stays, and the weekday patterns moved away.
+
+**One small change in the gate:** the manifest has to list exactly the tables in the folder.
+
+**Checks.** This lane's 90 tests and ruff pass. A separate agent recomputed both verdicts and every count with its own code. It corrected three sentences of ours and no number.
+
+**For everybody: this lane has no open task now.** What we could do next, if you want it: judge the options that are still outside these runs (cartons, supplier bills), or measure what one setting at a time does to the gap with the real stores.
 
 ## 27 Dec 2026, 22:04: the weak places in the gate are repaired
 

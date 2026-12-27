@@ -390,6 +390,7 @@ def test_tables_of_another_run_are_refused(tmp_path: Path) -> None:
     for wrong, said in (
         (right | {"run_id": "other"}, "another run"),
         (right | {"tables": {name: 4}}, "3 rows"),
+        (right | {"tables": {}}, "other tables"),
         (right | {"scenario": {"stores": [store | {"days": 730}]}}, "other days"),
         (right | {"scenario": {"stores": [store | {"first_day": "2020-01-06"}]}}, "other days"),
         (right | {"scenario": {"stores": [store, store | {"store_id": "b"}]}}, "other days"),
