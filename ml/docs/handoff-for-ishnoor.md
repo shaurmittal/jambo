@@ -2,6 +2,28 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 15:14 IST: your five options on a thousand stores
+
+Seed 42, 1,000 stores, 365 days, from `shaurya/wire-world` (`4bce507`), per-store traffic rules off. Made twice with the same fingerprint (`11066645`). "Before" is the same thousand on this morning's rules. An independent agent recomputed the table from the files.
+
+| | Before | With the five |
+| --- | --- | --- |
+| First choices missed, the whole year | 20.0% | 15.2% |
+| January and February 2026 | 44.7% | 35.3% |
+| July to December | 12.4% | 9.4% |
+| A store's share missed: lowest, middle, highest | 5.7%, 20.3%, 69.5% | 1.3%, 12.5%, 35.7% |
+| Stores that miss more than 30% | 247 | 8 |
+| Stores that miss more than half | 33 | 0 |
+| Stores with a line put off for lack of money on nine evenings in ten | 288 | 0 |
+| The same, on half the evenings | 408 | 3 |
+| Order lines put off | 4,984,442 | 54,830 |
+| Variants in all stores | 243,385 | 145,844 |
+| Rows and disk | 231 million, 2.8 GB | 156 million, 2.3 GB |
+
+Store by store: 961 miss less and 39 miss more, 22 of them by more than one point, none by more than five (the largest is `store-826`, 16.2% to 21.1%).
+
+Two things you may want to know about the thousand: 515 of the stores trade in Canadian dollars and 485 in US dollars, in 4 time zones; and a store's requests in the year run from about 1,400 to 81,000 with a middle of about 5,900 (those two are from this morning's run). Whether that mix is the one wanted is yours and the founders' to say.
+
 ## 27 Dec 2026, 15:12 IST: we are building the policy replay and the dollars table. Still waiting for your two fixes of 13:22
 
 **Shaurya approved at about 15:08** the plan for the last two items of ML-4's "done when" (replay under two policies, and a table of at least three policies in dollars). So that we do not both build it (your MECHANISMS.md lists "policy comparisons" as your step 4):

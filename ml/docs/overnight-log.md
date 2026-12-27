@@ -6,6 +6,7 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 
 ## Read this first (written at 07:15, kept current)
 
+- **15:13, Dec 27: a thousand stores again, with the five options on. They hold at that size.** Same fingerprint twice (`11066645`), in 30 minutes for the whole command. First choices missed over the year: 15.2% where 20.0%. No store misses more than half (33 did) and 8 miss more than 30% (247 did). No store is short of money on nine evenings in ten (288 were). 961 of the 1,000 stores miss less than before; 39 miss more, none by more than five points. A third fewer rows (156 million), because stores carry fewer variants. Table under "A thousand stores with the five options on". Shaurya also approved the policy comparison at about 15:08 (three buying rules replayed against the same shoppers, and a table in dollars); two Opus subagents are building its two halves.
 - **14:42, Dec 27: Ishnoor's first per-store rules (traffic) are wired behind a switch, off by default, and measured.** This is the start of ML-4's "each business has its own rules": a store draws whether its year has a wave and of which kind, whether weekends differ, whether hours peak, and how its daily counts scatter (three laws, one with days on which nobody comes). With the switch off, seed 42's 32-store year keeps its fingerprint. With it on, on four seeds: total visits within 0.7%, the daily variance higher in 21 to 28 of 32 stores, store-days with no visitors up from about 100 a run to 440 to 690, and first choices missed changed by -0.1 to +1.4 points. Each of the four controls moves the measure it should. It stays off until Ishnoor says whether a wide run should have it on now or after his other mechanisms (handoff 14:42, which has the tables). An independent recheck of my first draft found one cell rounded wrong, one sentence that claimed too much, and three rows that compared middle stores, which our own rule forbids. All were replaced before anything was sent. On the branch `shaurya/wire-world` (`4bce507`), built by an Opus subagent: 1,409 tests pass and 1 fails, the same test of Ishnoor's as before.
 - **14:26, Dec 27: Ishnoor's five options measured on four seeds. They do what was hoped.** Over a year the share of first choices missed goes from 21.0 / 21.5 / 18.4 / 14.3% to 16.3 / 17.8 / 13.0 / 11.1% (seeds 42, 7, 11, 23). The worst store goes from 65 / 42 / 65 / 53% to 29 / 32 / 19 / 44%, and the stores short of money on nine evenings in ten from 30 of 128 to none. 120 of the 128 stores miss less and 8 miss more, the largest by 4.6 points. In a second year it is 9.5 / 11.8 / 6.6 / 8.3%, where it was 11.3 / 13.6 / 9.2 / 9.4%. The cost is the one known from the trials: a third to a half fewer variants. These runs are from the branch `shaurya/wire-world`, which is not merged yet (the bullet of 13:22). Tables under "The five options, measured" below. An independent agent recomputed all 136 cells and found none wrong. It did find that my reason for a small fall in requests was wrong (I had guessed the smaller range; it is less discounting), and that was corrected before anything was sent.
 - **14:15, Dec 27: one seed now writes a thousand stores, and the same files twice** (Shaurya at about 12:50: "start on the thousand stores"). Seed 42, 1,000 stores, 365 days, on `e39c58c`: 231 million rows, 2.8 GB, made in 11 minutes with eight processor cores, then made again from scratch and compared. Both copies have the fingerprint `aa9b13ba`, and so does a third copy from a first attempt. The whole command took 34 minutes. That is the mechanism for one item of ML-4's "done when". It is on the rules as they were this morning, before Ishnoor's five options, so the run itself is a proof and not training data, and it has to be repeated on the frozen generator. Details under "A thousand stores from one seed" below. **A mistake of mine on the way:** the first attempt made the stores and then crashed in the check, because my new several-worker fingerprint read past the end of a file when the stores did not divide evenly among the workers. My tests had only used counts that divide evenly. Fixed with a test that fails without the fix (`e39c58c`).
@@ -522,6 +523,32 @@ The trial:
 
 - Twelve 90-day runs each have one effect off, and eleven of them differ from the normal run. **The twelfth, `--no-traffic-floor`, is the same as the normal run** for these two stores, because stores 0 and 1 already have more shoppers than the floor asks for. The switch shows in the 32-store year: without the floor it has 448,389 requests and 349,627 units sold (454,306 and 354,157 with it), and the five sparse stores are back.
 - So a two-store run cannot show every switch. To see the traffic floor, a run needs a store that falls under it, such as store 14 of seed 42.
+
+### A thousand stores with the five options on (15:13, `4bce507` on `shaurya/wire-world`)
+
+The same command as the first thousand (seed 42, 1,000 stores, 365 days from 2026-01-05, `--jobs 8 --check-repeat`), on the wired code with the five options on and the per-store traffic rules off. Total visits are the same in both runs (36,594,556). An independent agent recomputed 28 of the table's 30 cells and both sentences under it and found none wrong; the two whole-command times are not in the files. "Before" is the run of 14:15 (`rev-e39c58c/`), "with the five" is `rev-4bce507-wired-1000/`.
+
+| | Before | With the five |
+| --- | --- | --- |
+| Made twice with the same fingerprint | yes, `aa9b13ba` | yes, `11066645` |
+| Making the stores | 667 seconds | 507 seconds |
+| The whole command | 2,061 seconds | 1,801 seconds |
+| Rows and disk | 231,341,311 rows, 2.8 GB | 155,734,824 rows, 2.3 GB |
+| Variants in all stores | 243,385 | 145,844 |
+| Requests | 12,639,461 | 12,605,383 |
+| First choices missed, the whole year | 20.0% | 15.2% |
+| January and February 2026 | 44.7% | 35.3% |
+| July to December | 12.4% | 9.4% |
+| A store's share missed: lowest, middle, highest | 5.7%, 20.3%, 69.5% | 1.3%, 12.5%, 35.7% |
+| Stores that miss more than 30% | 247 | 8 |
+| Stores that miss more than half | 33 | 0 |
+| Stores with a line put off for lack of money on nine evenings in ten | 288 | 0 |
+| The same, on half the evenings | 408 | 3 |
+| Order lines put off | 4,984,442 | 54,830 |
+
+Store by store: 961 of the 1,000 miss less than before and 39 miss more, 22 of them by more than one point and none by more than five. The largest is `store-826`, 16.2% to 21.1%.
+
+This is still a proof of the command and a measurement of the five options, not training data: the per-store rules are off, most of Ishnoor's mechanisms do not exist yet, and the branch is not merged.
 
 ### The five options, measured (14:26, `cd8c860` on `shaurya/wire-world`)
 
