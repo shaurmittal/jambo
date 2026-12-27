@@ -331,16 +331,32 @@ class WorldBackOffice:
         )
         self._in_stock.append((today, frozenset(in_stock)))
 
-    def _in_stock_days(self, variant_id: str, today: date) -> int | None:
+    def _in_stock_days(self, variant_id: str, today: date, visible: Visible) -> int | None:
         """On how many of the last 28 evenings the record said there was something to sell.
 
-        None if the owner has not seen all 28 of them, as in the first 27 days of a run. The
-        policy then takes the sales as if the variant had been there all the time.
+        In the first 27 days of a run the owner has seen fewer than 28 evenings, and the count
+        is over those it has seen. The sales it is set against are from the same evenings,
+        because a run has no sales before its first day. (Until Dec 27 this was None for those
+        days. The policy then divided a few days of sales by 28, so every item looked slow
+        and too little was ordered in a run's first month.)
+
+        None when the owner cannot know: an evening was missed, or the records hold a sale of
+        this variant from an evening of the 28 that the owner did not see.
         """
-        first_evening = today - timedelta(days=LOOK_BACK_DAYS - 1)
-        all_seen = len(self._in_stock) == LOOK_BACK_DAYS and self._in_stock[0][0] == first_evening
-        if not (self.stock_aware_buying and all_seen):
+        if not (self.stock_aware_buying and self._in_stock):
             return None
+        seen_from = self._in_stock[0][0]
+        evenings = len(self._in_stock)
+        without_a_gap = seen_from == today - timedelta(days=evenings - 1)
+        if not without_a_gap:
+            return None
+        first_evening = today - timedelta(days=LOOK_BACK_DAYS - 1)
+        if seen_from > first_evening:
+            sold_unseen = visible.units_sold(
+                variant_id, first_evening, seen_from - timedelta(days=1)
+            )
+            if sold_unseen:
+                return None
         return sum(variant_id in in_stock for _, in_stock in self._in_stock)
 
     def _observed_lead_days(self, supplier_id: str) -> int | None:
@@ -382,7 +398,7 @@ class WorldBackOffice:
                 # Before the launch day this would be below zero.
                 days_since_sale=max(0, (today - waiting_since).days),
                 budget_cents=max(0, self.book.cash_cents),
-                in_stock_days_28d=self._in_stock_days(variant_id, today),
+                in_stock_days_28d=self._in_stock_days(variant_id, today, visible),
                 observed_lead_days=self._observed_lead_days(row.supplier_id),
             ),
             self.terms[variant_id],

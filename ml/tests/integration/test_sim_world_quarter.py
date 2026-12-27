@@ -1278,13 +1278,39 @@ def test_the_policy_is_told_on_how_many_of_the_last_28_evenings_there_was_stock(
     assert told[MONDAY + 39 * DAY, row.variant_id] == expected
 
 
-def test_the_first_27_evenings_have_no_28_days_to_look_back_on(
+def test_in_the_first_27_evenings_of_a_run_the_evenings_so_far_are_counted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # A run has no sales before its first day, so the sales the owner sees are those of the
+    # evenings it has seen. Dividing them by 28 would make every item look slow for a month.
     told = note_in_stock_days(monkeypatch)
     office, row = small_office(launch=MONDAY - 10 * DAY)
     for day in days_from(MONDAY, 30):
         office.evening(day, WrittenView({row.variant_id: 2}))
+    assert list(told.values()) == [*range(1, 28), 28, 28, 28]
+
+
+def test_an_empty_evening_in_the_first_weeks_of_a_run_is_not_counted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    told = note_in_stock_days(monkeypatch)
+    office, row = small_office(launch=MONDAY - 10 * DAY)
+    for number, day in enumerate(days_from(MONDAY, 10)):
+        office.evening(day, WrittenView({row.variant_id: 2 if number < 5 else 0}))
+    assert list(told.values()) == [1, 2, 3, 4, 5, 5, 5, 5, 5, 5]
+
+
+def test_an_owner_who_starts_in_the_middle_of_the_sales_does_not_guess(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The records hold a sale from the day before this owner's first evening. Whether there
+    # was stock on the evenings before its first, it cannot know.
+    told = note_in_stock_days(monkeypatch)
+    office, row = small_office(launch=MONDAY - 10 * DAY)
+    sold = {(row.variant_id, MONDAY + 9 * DAY): 1}
+    for day in days_from(MONDAY + 10 * DAY, 30):
+        office.evening(day, WrittenView({row.variant_id: 2}, sold))
+    # The number comes once the owner has seen all 28 evenings itself.
     assert list(told.values()) == [None] * 27 + [28, 28, 28]
 
 
@@ -1296,7 +1322,7 @@ def test_an_owner_who_missed_an_evening_does_not_guess(monkeypatch: pytest.Monke
             office.evening(day, WrittenView({row.variant_id: 2}))
     without = {(day - MONDAY).days for (day, _), days in told.items() if days is None}
     # The number is back once the missing evening is more than 28 days ago.
-    assert without == {*range(27), *range(31, 58)}
+    assert without == set(range(31, 58))
 
 
 def test_stock_that_waits_for_its_launch_is_not_stock_on_offer(
@@ -1317,9 +1343,9 @@ def test_a_new_run_starts_with_no_memory_of_the_shelves(monkeypatch: pytest.Monk
     *evenings, next_evening = days_from(MONDAY, 41)
     for day in evenings:
         office.evening(day, WrittenView({row.variant_id: 2}))
-    # Asked about the very next evening, the old owner knows 28 days and the new one knows none.
+    # Asked about the very next evening, the old owner knows 28 days and the new one knows one.
     view = WrittenView({row.variant_id: 2})
-    for owner, expected in ((office.fresh(), None), (office, 28)):
+    for owner, expected in ((office.fresh(), 1), (office, 28)):
         owner.evening(next_evening, view)
         assert told[next_evening.day, row.variant_id] == expected
 
@@ -1408,8 +1434,7 @@ def test_over_a_quarter_the_policy_is_told_what_the_closing_records_say(
     truly = {(b.day, b.variant_id) for b in result.hidden.balances if b.physical_units > 0}
 
     def in_stock_days(rows: set[tuple[date, str]], last: date, variant: str) -> int | None:
-        if last < MONDAY + 27 * DAY:
-            return None
+        # Nothing is in the rows before the first day, so the first evenings count what is there.
         return sum((last - n * DAY, variant) in rows for n in range(28))
 
     assert len(told) == QUARTER * len(result.observed.catalog)
@@ -1448,13 +1473,8 @@ def test_without_stock_aware_buying_the_policy_is_told_nothing(
     assert len(told) == QUARTER * len(without.observed.catalog)
     assert set(told.values()) == {None}
 
-    # The switch is all about what the owner orders. The first evening that knows 28 days is
-    # the first one that can go another way.
+    # The switch is all about what the owner orders.
     normal = quarter()[0].observed.for_store("store-0").purchase_orders
-    before = MONDAY + 27 * DAY
-    assert [o.order_id for o in normal if o.day < before] == [
-        o.order_id for o in without.observed.purchase_orders if o.day < before
-    ]
     assert sum(o.units for o in normal) > sum(o.units for o in without.observed.purchase_orders)
 
 
