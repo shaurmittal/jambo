@@ -31,7 +31,7 @@ No code changed, nothing of yours to merge. This is the trial the 10:52 entry of
 
 Of the three things we tried for these stores (smaller packs at 09:44, more cash at 10:52, this), this is the only one that is better or equal on every seed for every group of stores, and it needs no interim value of ours to be bent. It costs a third to a half of the variants.
 
-**What we do not know.** Whether a real shop with 40 requests a week carries 50 variants or 270: that is for Shaurya and you. Why the worst store of seeds 42 and 23 stays above half: not looked at. And the two rules in the table are the only ones we tried.
+**What we do not know.** Whether a real shop with 40 requests a week carries 50 variants or 270: that is for Shaurya and you. The worst store of seeds 42 and 23 stays above half and short on every evening: one has 45 of its 49 variants from a supplier with our interim pack of 12, the other 24 of 51, with 41 and 32 requests a week. That fits the pack cause of 09:44; we did not run a trial on these two. And the two rules in the table are the only ones we tried.
 
 **If you want it:** it is yours to build in whatever form you think right (your comment on the traffic floor says "keep the same range and buyer", so you may have a reason for a fixed range that we do not see). If the per-store number of styles should come from your side, we will pass whatever your `business` or `catalog` gives us and drop `options.styles` as a run-wide number.
 

@@ -366,7 +366,7 @@ The trial:
 
 - **This is the cleanest of the three things tried.** With the stricter rule 3 stores of 128 stay short of money, against 30 now, 10 with four times the cash, and with no made-up money. Small shops then miss about as much as large ones or less, and large shops are unchanged. It is better or equal on all four seeds.
 - **What it costs:** a third to a half fewer items in a run (the small shops' slow ones), so fewer series for a model, and the ones that go are the hardest kind (in a shop with 41 requests a week and 270 items, an item is asked for about 8 times a year).
-- **What it does not fix:** the worst store of seed 23 stays at 53% and of seed 42 at 56%. I have not looked at why.
+- **What it does not fix:** the worst store of seed 23 stays at 53% and of seed 42 at 56%, both still short of money on every evening. Looked at (11:01): the first has 41 requests a week and 45 of its 49 items come from a supplier that sells 12 of one size at a time, the second 32 requests a week and 24 of 51 such items. That fits the pack cause measured at 09:44, but I did not run a trial to prove it for these two.
 - **Not built** (decision 44). How much a shop carries is Ishnoor's to generate, and his traffic floor says on purpose "keep the same range and buyer". Sent to him with these numbers at 10:58.
 
 **The two open suggestions tried together** (09:57, scratch copy of `f6dfe68`, restored, nothing committed; scratch folder `combo_trial/`). First choices not met over the year, and the worst store:
