@@ -78,3 +78,21 @@ PYTHONPATH=src python tests/world/invoice_signal_audit.py --workers 5 --flat-wee
 Sum counts across the eight seed and currency rows within one run.
 Sum cents only within each currency. The output contains aggregate
 diagnostics, no row-level training examples.
+
+## Do the current demand baselines read those fields?
+
+On `4a1cfc9`, the sales inputs stayed identical after removing all cash
+and posting rows from a temporary synthetic fixture. The test exports
+twice, checks that the data versions differ, then compares the entire
+sales table and each of five forecast histories at both style/color and
+variant level. The example uses two stores, 262 days and seed 42. It
+checks that the fixture actually includes invoices and payments.
+
+This covers direct use in the current demand history builder. Cash can
+still affect purchasing and therefore sales during simulation. It also
+does not establish that future invoice models or other readers of the
+full export exclude settlement outcomes. No model is fitted by the test.
+
+```bash
+PYTHONPATH=src python -m pytest -q tests/world/test_settlement_isolation.py
+```
