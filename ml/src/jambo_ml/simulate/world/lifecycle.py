@@ -1,6 +1,5 @@
 """V2 hidden style demand weights, never POS fields. Experimental scenarios only."""
 
-from bisect import bisect_right
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import date
@@ -12,6 +11,7 @@ from typing import Final, Literal
 from .catalog import Variant
 from .demand_habits import USUAL, DemandHabits
 from .product import Mix
+from .spells import spell
 
 Shape = Literal["basic", "fad", "slow_start", "seasonal"]
 
@@ -110,37 +110,11 @@ TREND_DAYS: Final = (7, 42)
 ECONOMY_DAYS: Final = (45, 180)
 TREND_SIZE: Final = (1.5, 8.0)
 _SPELL_DAYS: Final[Mapping[str, tuple[int, int]]] = {"trend": TREND_DAYS, "economy": ECONOMY_DAYS}
-# Spells are drawn for so many days at a time, so that no day needs the spells since day one.
-_STRETCH: Final = 3000
-
-
-@lru_cache(maxsize=1024)
-def _spell_starts(kind: str, seed: int, region: str, stretch: int) -> tuple[int, ...]:
-    """The first day of each spell in one stretch of days. The stretches fit end to end."""
-    low, high = _SPELL_DAYS[kind]
-    rng = Random(f"{kind}-spells-v1/{seed}/{region}/{stretch}")
-    day = stretch * _STRETCH
-    end = day + _STRETCH
-    starts = [day]
-    while end - day > high:
-        length = min(high, int(exp(rng.uniform(log(low), log(high + 1)))))
-        # Leave enough for the last spell, which ends with the stretch.
-        day += min(length, end - day - low)
-        starts.append(day)
-    return tuple(starts)
 
 
 def spell_start(kind: str, seed: int, region: str, day: int) -> int:
     """The day number on which this day's spell began. kind is "trend" or "economy"."""
-    # The stretches begin on another day for every seed and region.
-    moved = day + _spell_offset(kind, seed, region)
-    starts = _spell_starts(kind, seed, region, moved // _STRETCH)
-    return starts[bisect_right(starts, moved) - 1] - moved + day
-
-
-@lru_cache(maxsize=1024)
-def _spell_offset(kind: str, seed: int, region: str) -> int:
-    return Random(f"{kind}-spells-v1/{seed}/{region}/offset").randrange(_STRETCH)
+    return spell(kind, seed, region, _SPELL_DAYS[kind], day)[0]
 
 
 def _drawn_market(seed: int, region: str, day: date, trends: bool) -> Market:

@@ -22,6 +22,7 @@ from jambo_ml.simulate.world.lifecycle import (
     spell_start,
 )
 from jambo_ml.simulate.world.shopper import preferences
+from jambo_ml.simulate.world.spells import forget
 
 DAY = date(2026, 1, 5)
 ZONES = ("America/Los_Angeles", "America/New_York", "America/Toronto", "America/Vancouver")
@@ -104,13 +105,11 @@ def test_the_beat_differs_by_seed_and_by_region() -> None:
 
 
 def test_a_day_s_market_does_not_depend_on_the_days_asked_before() -> None:
-    from jambo_ml.simulate.world import lifecycle as code
-
     days = [DAY + timedelta(days=n * 97 % 5000 - 1000) for n in range(400)]
 
     def ask(asked: list[date]) -> dict[date, Market]:
         market.cache_clear()
-        code._spell_starts.cache_clear()
+        forget()
         return {day: market(42, "UTC", day, drawn_spells=True) for day in asked}
 
     everything = ask(days)
