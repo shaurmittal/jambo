@@ -128,8 +128,7 @@ def test_requests_have_to_put_the_stores_in_the_order_of_their_sales() -> None:
 
 def test_every_option_of_today_is_known() -> None:
     # A new option has to be looked at before the gate works out limits by itself.
-    today = {name for name, value in vars(WorldOptions()).items() if value not in (None, False)}
-    assert today <= KNOWN_OPTIONS
+    assert set(vars(WorldOptions())) <= KNOWN_OPTIONS
 
 
 def test_the_widest_tenth_is_set_against_the_narrowest() -> None:
