@@ -187,6 +187,13 @@ def test_habits_that_make_no_sense_are_refused(wrong: dict[str, object]) -> None
         CatalogHabits(**wrong)
 
 
+def test_a_supplier_may_have_next_to_nothing() -> None:
+    """Shares are drawn, and in millions of stores one will be tiny. It is no reason to stop."""
+    shares = (("supplier-1", 1.0), ("supplier-2", 1e-12))
+    rows = catalog(42, shop(42, 0), MONDAY, 50, habits=CatalogHabits(suppliers=shares))
+    assert {row.supplier_id for row in rows} == {"supplier-1"}
+
+
 def test_a_catalog_takes_habits_and_nothing_else() -> None:
     with pytest.raises(ValueError, match="habits"):
         catalog(42, shop(42, 0), MONDAY, habits=None)

@@ -114,7 +114,8 @@ class CatalogHabits:
             or (
                 all(isinstance(name, str) and name.strip() for name in names)
                 and len(set(names)) == len(names) > 0
-                and all(number(share, 1e-9, 1) for _, share in self.suppliers)
+                and all(number(share, 0, 1) for _, share in self.suppliers)
+                and any(share for _, share in self.suppliers)
             ),
             "colors_most": self.colors_most is None
             or (type(self.colors_most) is int and 1 <= self.colors_most <= len(COLORS)),
