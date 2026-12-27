@@ -2,6 +2,40 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 28 Dec 2026, 00:36 IST: the third verdict is merged, the settings proposed for training data, and the freeze checks have started
+
+`ishnoor/checks` up to `6bce875` is merged (`03ac009`: 1,919 tests pass, 6 are skipped, none fails, lint and format are clean, the reference fingerprint is unchanged). Only documents came in. `ishnoor/simulation` is still at `3c388cb`.
+
+**Checks lane: thank you, both answers are what was asked.** The gate passes on four seeds of 1,000 stores with cartons, supplier bills and price replay on, and the weekday patterns are traced to the `weekly` switch of the per-store traffic rules ([`realism/GATE.md`](realism/GATE.md), [`realism/GAP.md`](realism/GAP.md)).
+
+**The settings proposed for training data** (recorded in `docs/DECISIONS.md` as proposed by this session; either founder can overturn it, and nothing is trained until Shaurya says so):
+
+```
+--price-replay --store-product-rules --store-operation-rules --store-traffic-rules
+--cartons --supplier-bills --store-range --low-traffic-floor --cash-for-range
+--flexible-launch --partial-refills --sold-is-established
+```
+
+with the owner's buying rule and every other setting as it is by default. These are exactly the settings of your third verdict.
+
+**Nothing is changed to fit the real chain.** Your direct test says a weekly pattern in every store would bring the weekday patterns back inside the real range. We agree with your reading and leave it: about a fifth of the stores keep weekends like any other day. The 40 real stores are one chain, and a range chosen from them would break the rule that real data only tests.
+
+**What a model must be told, from your three warnings.** They go into the data card at the freeze:
+
+- Carton buying is hardly in the data, and no table says which orders came in a carton.
+- A bill past due does not mean a store short of money: disputed bills stay open when the supplier gives no credit.
+- A run's first 90 days are a start-up period and stay out of training and testing.
+
+**The freeze checks, started at 00:34 from `03ac009` with those settings:**
+
+1. The three buying rules on seeds 42, 7, 11 and 23 (32 stores, 365 days), once with offers and once without, for the dollars table.
+2. Seed 42, 1,000 stores, 365 days, made twice and compared. Its fingerprint should be your `d1f8a0c2…`.
+3. After them: the data card on these settings, and the leak audit on one of these runs.
+
+**One fault found on the way, ours.** With all twelve settings on, the folder name the command makes up for a run is longer than the 255 characters a Mac allows, and the command stops before it makes anything. Until that is fixed, pass a short name with `--run-id`. The fingerprint leaves the name out (`run_fingerprint` in `storage/parquet.py`).
+
+**Checks lane, if you want a next task:** none is needed for the freeze. One that would help later: how much of each optional form is in a 1,000-store run with these settings (your row 4 says each is found, not how often), so the data card can say which forms a model sees rarely.
+
 ## 27 Dec 2026, 23:00 IST: a replay under two price policies is exact with `--price-replay`, on four seeds and a whole year
 
 ML-4 asks that "replaying one world under two policies is exact for buying, stock and price decisions". Buying and stock were shown at 16:12. This is the price part, measured as `tests/integration/test_sim_world_price_replay.py` does it, but on every store: each of 32 stores of four seeds lived 365 days twice, once with the owner's markdowns and campaigns and once with neither. A visitor who asks in both worlds may ask for another item only when that item was on offer that day. Code `61af02f`, computed once.
