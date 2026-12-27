@@ -151,3 +151,74 @@ Exact matching in the first row follows from a simulator that generates
 exact invoices independently of entry mistakes. The second trial shows
 why a mismatch is useful for review but insufficient for correcting a
 count. Neither trial establishes accuracy on real stores.
+
+## Which supplier balances need review?
+
+Use `receiving.open_bills` for the owner's view of a synthetic store.
+Supply the complete posting history from opening through a timezone-aware
+cutoff. A current-month ledger alone can omit earlier invoices. Filter to
+one store and run before totaling cents, and use that store's local day
+for aging.
+
+```python
+from jambo_ml.simulate.world.receiving import open_bills
+
+bills = open_bills(
+    observed.purchase_orders,
+    observed.receipts,
+    observed.postings,
+    as_of=close.available_at,
+)
+assert sum(b.balance_cents for b in bills) == close.payable_cents
+late = [b for b in bills if b.days_late(close.day)]
+```
+
+- An invoice is late starting the day after its due date. Payments and
+  posted credits both reduce its balance. Future credits have no effect.
+- The difference compares the bill after credits to the recorded quantity
+  at the order price. Payments leave that comparison unchanged. Missing
+  evidence gives `None`. A receipt entered as zero is still evidence.
+- An outstanding amount equal to the discrepancy is a reason to check
+  the receipt and the supplier's credit status. The balance remains owed.
+  A mismatch can arise from a typing error, and a match can hide one.
+  No payment, adjustment or credit is made by this check.
+- The helper rejects duplicate posting events and invoice references,
+  invalid amounts, offsets without a visible invoice and negative balances.
+  It expects the simulator's one-invoice-per-delivery reference convention.
+
+Run the development audit from `ml/` with the original twelve options
+and original weekend draw on runtime `406f9d5`.
+
+```bash
+for seed in 42 7 11 23; do
+  PYTHONPATH=src python tests/world/open_bill_audit.py --workers 5 --seed "$seed" || exit 1
+done
+```
+
+The audit reconstructs balances at days 90, 180 and 365 from observed rows
+alone. Only after the year-end results are fixed does it consult synthetic
+receipt errors to check exceptions. No hidden rows enter the helper.
+
+| Seed | Open bills at year-end | Late | Receipt difference equals balance | Other late bills with entry errors | Stores with late bills |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 42 | 3,836 | 219 | 213 | 6 | 30 |
+| 7 | 6,402 | 1,256 | 1,214 | 42 | 32 |
+| 11 | 2,645 | 423 | 413 | 10 | 32 |
+| 23 | 3,676 | 331 | 327 | 4 | 25 |
+| Total | 16,559 | 2,229 | 2,167 | 62 | 119 |
+
+All 384 reconstructed closes matched the ledger. All 119 stores with late
+bills had enough closing cash to cover the total late amount. The overdue
+balances totaled USD 49,829.77 across 53 US-dollar stores and CAD 69,281.91
+across 66 Canadian-dollar stores.
+
+For 2,167 of 2,229 late invoices (97.2%), the visible discrepancy exactly
+equaled the remaining balance. All 62 exceptions had receipt entry errors,
+and each store paid the cost of the units that actually arrived. In ten of
+those cases the recorded receipt even agreed with the bill after credits.
+A visible match alone cannot establish that a payment is missing.
+
+These are simulated year-end snapshots under a rule that immediately holds
+disputed amounts. They say nothing about cash on the original due date or
+the frequency of disputes in real shops. Do not use days late alone as a
+cash shortage label.
