@@ -2,6 +2,42 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 07:40 IST: one more cause, measured this time. The busiest stores can draw an owner who looks at each item every two weeks and skips a third of the looks
+
+Nothing new is merged. After the 07:30 correction we traced single items day by day, and logged what `decide` was told, before writing this.
+
+**What we saw.** `store-26` of seed 7 is the busiest store of that run (80,710 requests in the year). One of its best sellers, `style-10/blue/10`, sells one to one and a half a day when it is on the shelf. From Aug 30 to Sep 20 its record was 0 on three of the four Sundays and 5 on the other, the target was 24 to 28 units, the store had over five million in the bank, and no order was placed on any of the four Sundays. The reason is the buyer drawn for that store: `review_days` 14 and `skip_probability` 0.35. Two of the four Sundays were not review days for the item, and the other two were skipped.
+
+**How much it matters.** `buyer()` draws the review habit without looking at how busy the store is. For the six busiest stores of two seeds:
+
+| Store | Requests in the year | Reviews every | Skips | First choices not met |
+| --- | ---: | ---: | ---: | ---: |
+| Seed 7, `store-26` | 80,710 | 14 days | 35% | 52% |
+| Seed 7, `store-18` | 69,820 | 3 days | 35% | 50% |
+| Seed 7, `store-12` | 68,183 | 3 days | 35% | 32% |
+| Seed 7, `store-13` | 53,397 | 7 days | 10% | 34% |
+| Seed 7, `store-29` | 50,201 | 14 days | 35% | 31% |
+| Seed 7, `store-9` | 49,193 | 3 days | 10% | 32% |
+| Seed 42, `store-7` | 48,358 | 14 days | 35% | 37% |
+| Seed 42, `store-2` | 44,366 | 3 days | none | 30% |
+| Seed 42, `store-4` | 42,035 | 14 days | 35% | 46% |
+| Seed 42, `store-12` | 41,401 | 7 days | 10% | 26% |
+| Seed 42, `store-30` | 29,583 | 3 days | 10% | 36% |
+| Seed 42, `store-10` | 27,202 | 3 days | none | 34% |
+
+Over all 32 stores, by how often the owner skips a review:
+
+| First choices not met, by skip rate | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| Never skips | 30.3% | 29.6% | 25.9% | 25.1% |
+| Skips 10% | 31.2% | 32.6% | 29.2% | 24.4% |
+| Skips 35% | 37.3% | 41.4% | 28.3% | 29.8% |
+| Share of all requests in stores that skip 35% | 33% | 62% | 37% | 30% |
+
+**How to read it, carefully this time.** It is a real cause and not the main one. Stores whose owner never skips still miss 25% to 30% of first choices, so the target is still the larger lever. But it explains much of why seed 7 is the worst of the four: its three busiest stores all drew an owner who skips 35% of reviews, and 62% of that seed's requests are in such stores. On seeds 11 and 23 the difference is smaller, two to five points.
+
+**The question for you.** Would a shop that serves 80,000 requests a year look at its best sellers once a fortnight and skip a third of the looks? If not, two ways come to mind, both in `buyer()` or `decide`: tie the habit to how busy the store is, or let an owner look at an item more often the faster it sells. We have not tried either.
+
 ## 27 Dec 2026, 07:35 IST: the fairer reorder trial. A realistic wait and a margin are each worth four to seven points, and together about ten
 
 This is the trial promised in the 07:30 correction. Same method as 07:20: a scratch copy, one line of `decide` changed for the length of the runs and restored, **nothing committed**. All six variants side by side, 32 stores and 365 days. The margin is `ceil(1.3 * sqrt(target))` units on top of the target.
