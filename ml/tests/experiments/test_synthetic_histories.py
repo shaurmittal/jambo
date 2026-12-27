@@ -23,14 +23,15 @@ from jambo_ml.simulate import generate
 from jambo_ml.simulate.core.interfaces import LateEntry
 from jambo_ml.simulate.weekly import daily_sales_table
 
-DAYS = 168  # so the five cut-offs are on days 28, 56, 84, 112 and 140, counted from 0
-THIRD_CUTOFF = 84
+DAYS = 230  # so the five cut-offs are on days 90, 118, 146, 174 and 202, counted from 0
+THIRD_CUTOFF = 146
 THE_DAY_BEFORE = THIRD_CUTOFF - 1
 WEST = Shop(store_id="store-1", timezone="America/Los_Angeles")
 
 
 # One sandal every other week, so that no fold comes after four weeks without a single sale.
-SANDALS = [request for number in range(5, DAYS, 14) for request in ask(number, 1, "sandal")]
+# It starts on day 6 so that no sandal falls on the day one test shuts the store.
+SANDALS = [request for number in range(6, DAYS, 14) for request in ask(number, 1, "sandal")]
 
 
 def day(number: int) -> date:
@@ -78,7 +79,7 @@ def test_a_sale_keyed_in_the_next_morning_is_not_in_the_history_until_the_next_f
     )
     main(["--run", str(run_dir), "--results-dir", str(tmp_path / "results")])
 
-    assert [watches.sold(cutoff, THE_DAY_BEFORE) for cutoff in (28, 56, 84, 112, 140)] == [
+    assert [watches.sold(cutoff, THE_DAY_BEFORE) for cutoff in (90, 118, 146, 174, 202)] == [
         [],
         [],
         [1.0],
@@ -88,7 +89,7 @@ def test_a_sale_keyed_in_the_next_morning_is_not_in_the_history_until_the_next_f
     # That day was forecast in the fold before, and what sold on it is both boots. A forecast is
     # scored against what happened and not against what was keyed in at the time.
     saved = pl.read_parquet(next(run_dir.rglob("zero.parquet"))).filter(series_id=BOOT)
-    assert saved.filter(date=day(THE_DAY_BEFORE)).select("cutoff", "y").rows() == [(day(56), 2.0)]
+    assert saved.filter(date=day(THE_DAY_BEFORE)).select("cutoff", "y").rows() == [(day(118), 2.0)]
     assert saved["y"].sum() == 2
 
 
@@ -106,7 +107,7 @@ def test_the_wait_can_be_longer_when_the_store_is_shut(tmp_path: Path, watches: 
     shut = replace(scenario, closed_days=frozenset({day(THE_DAY_BEFORE)}))
     main(["--run", str(save(tmp_path, shut)), "--results-dir", str(tmp_path / "results")])
     assert watches.sold(THIRD_CUTOFF, sale_day) == [0.0]
-    assert watches.sold(112, sale_day) == [1.0]
+    assert watches.sold(174, sale_day) == [1.0]
 
 
 def test_the_moment_is_the_first_opening_of_the_day_in_any_store(
@@ -122,7 +123,7 @@ def test_the_moment_is_the_first_opening_of_the_day_in_any_store(
         shop_scenario(east, days=DAYS, late_entries=entries, boot=9, sandal=99),
         shop_scenario(west, days=DAYS, store=WEST, boot=9),
     )
-    assert morning_of(run_dir, day(THIRD_CUTOFF)) == datetime(2026, 5, 25, 14, tzinfo=UTC)
+    assert morning_of(run_dir, day(THIRD_CUTOFF)) == datetime(2026, 7, 26, 14, tzinfo=UTC)
     main(["--run", str(run_dir), "--results-dir", str(tmp_path / "results")])
     assert watches.sold(THIRD_CUTOFF, THE_DAY_BEFORE) == [0.0]
     # Los Angeles closed at 6 PM on its own clock, long after midnight UTC, and its day is in.
@@ -147,7 +148,7 @@ def test_stores_that_never_all_sleep_at_once_are_refused(
 
 
 def generated(root: Path, *more: str) -> Path:
-    settings = ["--seed", "42", "--stores", "3", "--styles", "4", "--days", "168"]
+    settings = ["--seed", "42", "--stores", "3", "--styles", "4", "--days", "230"]
     where = ["--first-day", "2026-01-05", "--out", str(root), "--run-id", "run"]
     generate.main([*settings, *where, *more])
     return root / "run"

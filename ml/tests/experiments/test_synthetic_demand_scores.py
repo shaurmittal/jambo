@@ -337,10 +337,14 @@ def test_a_day_that_is_missing_from_the_answer_key_is_refused(
 
 @pytest.fixture(scope="module")
 def made(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The shortest run that is accepted: 24 whole weeks, the last 20 of them forecast."""
+    """The shortest accepted run of whole weeks: 33 of them, the last 20 of them forecast.
+
+    Seed 7, because its last 20 weeks have weeks with an empty shelf in them. Seed 42 has none
+    that late in so small a run, and the test about hidden demand would compare nothing.
+    """
     root = tmp_path_factory.mktemp("runs")
-    settings = ["--seed", "42", "--stores", "2", "--styles", "4", "--first-day", "2026-01-05"]
-    generate.main([*settings, "--days", "168", "--out", str(root), "--run-id", "run"])
+    settings = ["--seed", "7", "--stores", "2", "--styles", "4", "--first-day", "2026-01-05"]
+    generate.main([*settings, "--days", "231", "--out", str(root), "--run-id", "run"])
     return root / "run"
 
 
@@ -413,9 +417,14 @@ def test_the_scores_agree_with_the_hidden_rows_counted_another_way(
         for what in ("forecast", "sold", "wanted"):
             parts = row[f"units_{what}_stocked_weeks"] + row[f"units_{what}_gap_weeks"]
             assert parts == pytest.approx(row[f"units_{what}"], abs=0.01)
-        # An empty shelf is what hides demand.
-        gap = row["units_wanted_gap_weeks"] / row["units_sold_gap_weeks"]
-        assert gap > row["units_wanted_stocked_weeks"] / row["units_sold_stocked_weeks"]
+        # An empty shelf is what hides demand: shoppers want more for each unit sold in the weeks
+        # with a gap than in the weeks without one. Multiplied out, because in a small run the
+        # weeks with a gap can be weeks in which nothing was sold at all.
+        assert row["units_wanted_gap_weeks"] > 0 < row["units_sold_stocked_weeks"]
+        assert (
+            row["units_wanted_gap_weeks"] * row["units_sold_stocked_weeks"]
+            > row["units_wanted_stocked_weeks"] * row["units_sold_gap_weeks"]
+        )
 
 
 def test_the_five_test_dates_share_one_number(run_dir: Path, tmp_path: Path) -> None:

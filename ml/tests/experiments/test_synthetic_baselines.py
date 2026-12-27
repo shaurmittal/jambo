@@ -35,8 +35,8 @@ def make_run(root: Path, days: int) -> Path:
 
 @pytest.fixture(scope="module")
 def made(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The shortest run that is accepted: 28 days of history, then five blocks of 28 days."""
-    return make_run(tmp_path_factory.mktemp("runs"), days=168)
+    """The shortest run that is accepted: 90 days to settle, then five blocks of 28 days."""
+    return make_run(tmp_path_factory.mktemp("runs"), days=230)
 
 
 @pytest.fixture
@@ -72,7 +72,7 @@ def test_every_baseline_gets_a_line_that_says_what_was_scored(
         )
         # The column is for the seed of a method, and the baselines use no chance.
         assert (row["seed"], row["horizon"], row["n_folds"]) == (None, 28, 5)
-        assert row["cutoffs"] == "2026-02-02;2026-03-02;2026-03-30;2026-04-27;2026-05-25"
+        assert row["cutoffs"] == "2026-04-05;2026-05-03;2026-05-31;2026-06-28;2026-07-26"
         assert "3 levels (total, store, series)" in row["notes"]
         assert "units" in row["notes"]
         assert all(math.isfinite(row[name]) for name in SCORES)
@@ -133,7 +133,7 @@ BIG_SEED = 271828182845904523536028747135266249775
 def big_seed_run(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """A run with a large seed and the usual name, which has the seed in it."""
     root = tmp_path_factory.mktemp("big")
-    settings = ["--seed", str(BIG_SEED), "--stores", "1", "--styles", "3", "--days", "168"]
+    settings = ["--seed", str(BIG_SEED), "--stores", "1", "--styles", "3", "--days", "230"]
     generate.main([*settings, "--first-day", "2026-01-05", "--out", str(root)])
     (made,) = root.iterdir()
     assert str(BIG_SEED) in made.name
@@ -182,7 +182,7 @@ def test_two_runs_of_one_seed_get_one_code_and_another_seed_gets_another(tmp_pat
     def code_of(folder: Path) -> str:
         return load_run(folder, "style_color").data_version.split("; ")[0]
 
-    short, longer, other = make("ash", 7, 168), make("birch", 7, 170), make("cedar", 8, 168)
+    short, longer, other = make("ash", 7, 230), make("birch", 7, 232), make("cedar", 8, 230)
     assert code_of(short) == code_of(longer) == f"seed code {code_for_seed(7)}"
     assert code_of(other) == f"seed code {code_for_seed(8)}" != code_of(short)
     # An export has the same code as its run, so its lines are recognised too.
@@ -225,12 +225,13 @@ def test_the_fingerprint_comes_from_the_report_and_is_worked_out_without_one(
 def test_a_run_that_is_one_day_too_short_is_refused_and_nothing_is_recorded(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    short = make_run(tmp_path, days=167)
+    short = make_run(tmp_path, days=229)
     with pytest.raises(SystemExit):
         run_command(short, tmp_path / "results")
     message = capsys.readouterr().err
-    assert "167 days" in message
-    assert "at least 168" in message
+    assert "229 days" in message
+    assert "at least 230" in message
+    assert "first 90 days" in message
     assert not (tmp_path / "results").exists()
     assert not (short / "predictions").exists()
 

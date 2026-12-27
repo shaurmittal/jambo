@@ -32,7 +32,7 @@ from jambo_ml.simulate.truth import daily_true_demand
 from jambo_ml.simulate.weekly import daily_sales_table, observed_table
 
 FIRST_DAY = date(2026, 1, 5)
-DAYS = 200
+DAYS = 262
 FAST = "seasonal_naive_7,moving_average_28,ses,tsb"
 SCORED = "--score-against-demand"
 
@@ -122,9 +122,9 @@ def test_an_export_of_one_morning_gives_what_the_run_gives_for_the_same_dates(
     # sales were still waiting to be keyed in.
     sales = observed_table(run_dir, "sales").collect()
     waited = sales.filter(pl.col("available_at") > pl.col("at"))["day"].unique().sort()
-    cutoffs = [day + timedelta(days=1) for day in waited if (day - FIRST_DAY).days >= 28]
+    cutoffs = [day + timedelta(days=1) for day in waited if (day - FIRST_DAY).days >= 90]
     last_days = [cutoff + timedelta(days=27 + 28 * n) for cutoff in cutoffs for n in range(5)]
-    last_day = next(day for day in last_days if 168 <= (day - FIRST_DAY).days < DAYS - 1)
+    last_day = next(day for day in last_days if 230 <= (day - FIRST_DAY).days < DAYS - 1)
     as_of = morning_of(run_dir, last_day + timedelta(days=1))
     export = export_run(run_dir, tmp_path / "given", as_of=as_of)
 
@@ -172,7 +172,7 @@ def test_a_day_that_is_not_over_in_every_store_is_not_forecast(
     run_dir: Path, tmp_path: Path
 ) -> None:
     # On this evening the stores in the east have closed and the one in Los Angeles has not.
-    day = FIRST_DAY + timedelta(days=180)
+    day = FIRST_DAY + timedelta(days=242)
     hours = observed_table(run_dir, "store_days").filter(pl.col("day") == day).collect()
     closings = hours["closes_at"].sort()
     assert closings[0] < closings[-1]
@@ -192,7 +192,7 @@ def test_an_export_of_a_moment_too_early_is_refused(
     refused(export, tmp_path / "results")
     message = capsys.readouterr().err
     assert covers in message
-    assert "at least 168" in message
+    assert "at least 230" in message
 
 
 # --- Scoring against what shoppers wanted ---
@@ -253,7 +253,7 @@ def test_with_the_right_answer_key_an_export_scores_like_its_run(
 def test_an_export_of_an_earlier_moment_is_scored_on_the_days_it_forecast(
     run_dir: Path, tmp_path: Path
 ) -> None:
-    as_of = morning_of(run_dir, FIRST_DAY + timedelta(days=180))
+    as_of = morning_of(run_dir, FIRST_DAY + timedelta(days=242))
     export = export_run(run_dir, tmp_path / "given", as_of=as_of)
     command(export, tmp_path / "results", SCORED, "--answer-key", str(run_dir))
     scores = read_demand_scores(tmp_path / "results" / "demand_scores.csv")

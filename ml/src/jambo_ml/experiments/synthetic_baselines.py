@@ -59,7 +59,11 @@ N_FOLDS = 5
 # weighs the products by the same 28. With less they would still answer, by falling back on
 # whatever there is, and that fold would test something else than the other four.
 MIN_HISTORY_DAYS = 28
-MIN_DAYS = MIN_HISTORY_DAYS + HORIZON * N_FOLDS
+# The first weeks of a run are a store finding its feet: it opens with stock nobody has tuned, and
+# far more shoppers leave without their first choice than later. No test window starts in them
+# (decided Dec 27, 2026, docs/DECISIONS.md). The history a method reads may still reach back there.
+SETTLING_DAYS = 90
+MIN_DAYS = max(MIN_HISTORY_DAYS, SETTLING_DAYS) + HORIZON * N_FOLDS
 
 WRMSSE_LEVELS: Final = ((), ("store_id",), ("product",))
 NOTES = (
@@ -142,8 +146,9 @@ def load_run(run_dir: Path, level: Level) -> LoadedRun:
     if days < MIN_DAYS:
         raise ValueError(
             f"{run_dir.name} covers {days} days, and this test needs at least {MIN_DAYS}: "
-            f"{N_FOLDS} blocks of {HORIZON} days to forecast, after {MIN_HISTORY_DAYS} days of "
-            "history. Generate a longer run"
+            f"{N_FOLDS} blocks of {HORIZON} days to forecast, none of them in the first "
+            f"{SETTLING_DAYS} days of a run, when a store is still finding its feet. "
+            "Generate a longer run"
         )
     folds = make_folds(last_day, horizon=HORIZON, n_folds=N_FOLDS)
     return LoadedRun(
