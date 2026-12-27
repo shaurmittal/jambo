@@ -6,6 +6,7 @@ from random import Random
 from typing import Literal
 
 from .finance import Posting
+from .supplier_habits import SupplierHabits
 from .supply import Fulfillment, Order
 
 
@@ -93,10 +94,24 @@ class BillingRules:
             raise ValueError("invalid supplier billing rules")
 
 
-def billing_rules(seed: int, supplier_id: str) -> BillingRules:
-    """One supplier's billing behavior is shared across stores."""
+def billing_rules(
+    seed: int, supplier_id: str, *, habits: SupplierHabits | None = None
+) -> BillingRules:
+    """One supplier's billing behavior is shared across stores.
+
+    The rules say how often a bill is wrong, how often that is put right and after how long. With
+    habits these are the supplier's own. How a bill is wrong, by how much, and what is credited
+    is only in the habits, so give them to bill_for_receipt and scheduled_credit too.
+    """
     if not isinstance(supplier_id, str) or not supplier_id.strip():
         raise ValueError("missing supplier identity")
+    if habits is not None:
+        return BillingRules(
+            "mixed",
+            habits.bill_error_probability,
+            habits.credit_probability,
+            round(habits.credit_days),
+        )
 
     def draw(name: str) -> Random:
         return Random(f"billing-v1/{seed}/{supplier_id}/{name}")
@@ -110,7 +125,13 @@ def billing_rules(seed: int, supplier_id: str) -> BillingRules:
 
 
 def bill_for_receipt(
-    seed: int, supplier_id: str, order: Order, event: Fulfillment, *, rules: BillingRules
+    seed: int,
+    supplier_id: str,
+    order: Order,
+    event: Fulfillment,
+    *,
+    rules: BillingRules,
+    habits: SupplierHabits | None = None,
 ) -> BillLine | None:
     """Generate a bill only at receipt. Supplier errors never change received units."""
     if (
@@ -122,6 +143,8 @@ def bill_for_receipt(
         raise ValueError("invalid receipt")
     if not event.received:
         return None
+    if habits is not None:
+        return _bill_by_habit(seed, supplier_id, order, event, rules, habits)
     key = f"bill-line-v1/{seed}/{supplier_id}/{event.event_id}"
     qty = event.received
     price = order.terms.unit_cents
@@ -136,8 +159,48 @@ def bill_for_receipt(
     return BillLine(supplier_id, "bill/" + event.event_id, event.event_id, qty, price)
 
 
+def _bill_by_habit(
+    seed: int,
+    supplier_id: str,
+    order: Order,
+    event: Fulfillment,
+    rules: BillingRules,
+    habits: SupplierHabits,
+) -> BillLine:
+    """A bill that can be too high or too low, by an amount of its own."""
+
+    def draw(name: str) -> Random:
+        return Random(f"bill-line-habits-v1/{seed}/{supplier_id}/{event.event_id}/{name}")
+
+    qty = event.received
+    price = order.terms.unit_cents
+    if rules.error != "none" and draw("error").random() < rules.error_probability:
+        too_low = draw("direction").random() < habits.undercharge_share
+        kind = rules.error
+        if kind == "mixed":
+            kind = "quantity" if draw("kind").random() < habits.unit_error_share else "price"
+        if kind == "quantity" and too_low and qty == 1:
+            kind = "price"  # a bill has at least one unit on it
+        if kind == "quantity":
+            most = qty - 1 if too_low else qty
+            units = draw("units").randint(1, min(habits.wrong_units_most, most))
+            qty += -units if too_low else units
+        else:
+            most_bps = habits.wrong_price_most_bps
+            bps = draw("price").uniform(min(50, most_bps), most_bps)
+            cents = max(1, round(price * bps / 10_000))
+            # A price of one cent cannot be too low, so that bill is right.
+            price += -min(cents, price - 1) if too_low else cents
+    return BillLine(supplier_id, "bill/" + event.event_id, event.event_id, qty, price)
+
+
 def scheduled_credit(
-    seed: int, invoice: Posting, match: InvoiceMatch, *, rules: BillingRules
+    seed: int,
+    invoice: Posting,
+    match: InvoiceMatch,
+    *,
+    rules: BillingRules,
+    habits: SupplierHabits | None = None,
 ) -> Posting | None:
     """Private supplier event. Publish once on its effective date."""
     bill = match.bill
@@ -148,14 +211,22 @@ def scheduled_credit(
     ):
         raise ValueError("invoice and match disagree")
     key = f"bill-credit-v1/{seed}/{bill.supplier_id}/{bill.receipt_id}"
+    days, cents = rules.credit_days, match.difference_cents
+    if habits is not None:
+        key = f"bill-credit-habits-v1/{seed}/{bill.supplier_id}/{bill.receipt_id}"
+        # Around the usual wait. What falls before the bill is folded back to after it.
+        days = round(abs(Random(key + "/wait").gauss(days, habits.credit_spread_days)))
+        part = Random(key + "/part")
+        if cents > 0 and part.random() < habits.part_credit_probability:
+            cents = max(1, round(cents * part.uniform(0.1, 0.95)))
     if match.difference_cents <= 0 or Random(key).random() >= rules.credit_probability:
         return None
     return Posting(
         "credit/" + bill.receipt_id,
         invoice.store_id,
         invoice.currency,
-        invoice.day + timedelta(days=rules.credit_days),
+        invoice.day + timedelta(days=days),
         "credit",
         invoice.reference,
-        match.difference_cents,
+        cents,
     )
