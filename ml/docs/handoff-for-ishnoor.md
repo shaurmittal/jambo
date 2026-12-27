@@ -2,6 +2,27 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 07:25 IST: our interim pack sizes hide the missing margin, and two smaller things
+
+Nothing new is merged. Three short findings, the first about our own half.
+
+**1. Packs of 6 and 12 are doing the work of a safety margin.** Our interim supplier terms sell one size of one style in packs of 1, 6 or 12, which is not how shoes are bought. In a small shop it shows: on seed 42, `store-5` received 1,608 units and sold 669, and 650 units went to items nobody asked for all year. Its most wanted item (157 requests) was never ordered again. So we tried single pairs from every supplier (a trial, not committed).
+
+| 32 stores, 365 days | Seed 42, as it is | Seed 42, single pairs | Seed 7, as it is | Seed 7, single pairs |
+| --- | ---: | ---: | ---: | ---: |
+| First choices not met | 32.9% | 38.3% | 37.8% | 41.1% |
+| The same, best sellers (40 or more requests in 28 days) | 41.8% | 45.3% | 47.3% | 48.9% |
+| Worst store | 64% | 53% | 52% | 59% |
+| Units received by items nobody asked for | 6,125 | 1,320 | 3,518 | 1,041 |
+| Stock beyond a year's requests, eight smallest stores | 51% | 24% | 34% | 21% |
+| Stores whose cash dipped under the opening amount | 13 | 3 | 8 | 3 |
+
+Single pairs fix the waste in small shops and make everything else worse, because rounding an order up to a pack was the only margin the busy items had. **So we are leaving the pack sizes alone until the target has a margin of its own, and will try single pairs again then.** If you write the generator for supplier terms before that, this is the trade to know about.
+
+**2. Cash only ever grows.** Over two years (made at 07:17 on seeds 42 and 7) the stores' cash goes from 5.3M to 53.1M and from 7.1M to 67.7M. Stock is the only thing a store pays for. For the busy stores the budget in `plan` therefore never binds after the first weeks. Rent and wages would be a finance-module choice. We are only reporting it.
+
+**3. Year two is steady.** First choices not met in the second year: 26.1% on seed 42 and 34.3% on seed 7, with no drift. Failures on ghost stock stay low for two years (11,407 and 18,190 of about 900,000 and 1.2 million requests).
+
 ## 27 Dec 2026, 07:20 IST: numbers for the reorder target. Planning for the real wait cuts unmet first choices by a third, and a margin helps further
 
 This follows the 07:12 entry. Nothing new is merged. We measured the request before you spend time on it.
@@ -41,7 +62,7 @@ This follows the 07:12 entry. Nothing new is merged. We measured the request bef
 - **The wait is the larger lever, and the margin adds to it.** The two together bring the settled half of the year to 9.5% and 14.4% of first choices not met. That is the first time the generated stores look like shops that mostly have what people ask for.
 - **The gain is where the problem was.** Best sellers improve by 15 to 20 points. The slowest items do not move, so what is left for them is something else (sizes the store does not carry enough of, or one unit that sells and takes weeks to come back).
 - **The cost is stock, not cash.** Stores hold 37% to 66% more units, the cash at the end changes by less than a tenth, and discounts rise by a point at most.
-- **The worst store on seed 42 stays at 64%** in every variant. It is `store-5` (1,858 requests in the year), and its problem is not the reorder target. See the next entry up, if there is one: we are looking into it, and part of it is our own interim pack sizes.
+- **The worst store on seed 42 stays at 64%** in every variant. It is `store-5` (1,858 requests in the year), and its problem is not the reorder target. See the 07:25 entry: part of it is our own interim pack sizes.
 
 **One thing about how to build it.** We looked at doing this from our side and it cannot be done there: `terms.lead_days` also sets the promised date of the order (`supply` reads it from `order.terms`), so handing `decide` a longer lead time would move the supplier's promise too. The wait the owner plans for has to be its own number, apart from the supplier's terms. So the request stays as in the 07:12 entry: a field on `Snapshot` (or an argument of `decide`) for the wait the owner has seen, which we fill from the store's own orders and receipts, and a margin if you think an owner would keep one. The trial's doubling and its 1.3 are stand-ins, not suggestions for the values.
 
