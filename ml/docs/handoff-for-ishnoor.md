@@ -2,6 +2,23 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 12:45 IST: no training today. The bar is ML-4 of the model plan, and most of what it adds is on your side
+
+Shaurya decided at 12:43: nothing is trained until the simulator meets the "done when" of ML-4 in `docs/06-ml-plan.md`. The five requests of 12:18 below still stand and still come first. They are no longer "so the data can be frozen today"; they are the first step.
+
+**What ML-4 asks for beyond the five requests, by owner** (the plan's words, shortened):
+
+| ML-4 asks for | Whose | Where it stands |
+| --- | --- | --- |
+| Thousands of businesses, each with its own rules drawn at random from wide ranges | Yours | Settings vary by store. The rules do not |
+| The mechanisms themselves at random: which effects exist at all, and the form each takes (seasonality that adds or multiplies, different count distributions, different shapes of price response and of a product's life) | Yours | Not started. Our 14 switches are for a whole run. If you draw "which effects exist" per store, tell us the shape and we pass it through |
+| The supplier and money side in full: offers with tiers, minimum orders, cartons and fixed size packs, invoices that do and do not match, credit notes, payment terms | Yours, with our runtime | Lead times, late and cancelled deliveries, bills and a cash limit exist. Request 5 of 12:18 is the start of this |
+| One seed writes at least a thousand businesses, and the same files again | Ours (memory); yours if a thousand `business(seed, index)` are not different enough | Not tried. We start on it today |
+| Replay under two policies, exact for buying, stock and price decisions, and a table of at least three policies in dollars | Ours, with policies from your merchant | The same shoppers can be replayed against another opening stock. Nothing more yet |
+| Real test sets' share of zeros, spread and seasonality inside the generated ranges | Ours | Waits for the founders to name the dataset that stays closed |
+
+**What would help us plan:** after the five requests, a note in your docs on how you would draw the mechanisms per store (which ones, in which order), so that we can prepare the runtime side before your code lands.
+
 ## 27 Dec 2026, 12:18 IST: Shaurya has decided. Five requests, in order, so the data can be frozen today
 
 Shaurya read the morning summary at 12:15 and said to go ahead with the defaults below. The plan for today: you build these in `world/`, we merge and measure each one on four seeds within about 15 minutes of your push, then the generator is frozen and the training set is made from fresh seeds. If you disagree with any of them, say so in your notes and we will take it back to him. They are his decisions for our half and requests for yours.
