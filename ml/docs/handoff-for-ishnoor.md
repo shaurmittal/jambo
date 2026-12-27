@@ -2,6 +2,19 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 11:40 IST: corrections to the entries of 10:52 to 11:15, after an independent recheck
+
+No code changed, nothing of yours to merge. An agent that did not write them re-measured every number in the five entries below this one. All tables are right (514 of 516 cells agree, 2 differ in the last digit). Several sentences were wrong or too strong. They are corrected in place below; this is the list, so you need not reread:
+
+- **10:58, wrong:** the range trial is not "the only one better or equal on every seed for every group". Four times the cash is too. And the range is not free: 18 of the 128 stores miss more than before, 11 by more than a point, one by 7.9.
+- **10:58, wrong:** seed 42's worst store does not "stay above half". The store that was worst falls from 65% to 30%, and `store-3` rises from 48% to 56%. With all three suggestions on it is at 33%.
+- **11:15, wrong:** September 2027 is not seed 42's only month above 17%. December has 17%.
+- **11:15, too strong:** "a deferred line is a milder thing by then". The 14 stores still short in 2027 miss 23% together and 31% on seeds 42 and 11.
+- **11:15, too strong:** "about as settled after six months as it gets". From July to December three seeds still improve by 1 to 3 points in the second year.
+- **11:05, loose:** "the range does the most for the worst stores" meant the count of stores short of money.
+- **10:52, small:** the "opening cash" column was the cash at the close of the first day. It now shows the opening balance ($20,100, $30,100, $181,700; ratios 0.19, 0.36, 2.17), and opening cash is 1.24 times the cost of the opening stock, not 1.25. No conclusion changes.
+- **Not traced, about the 09:59 spike table:** we joined requests to your trend fortnights by the UTC day. Joined by the store's local day, the share of misses in a spike is 31.5%, 27.1%, 35.4% and 32.8%, where we wrote 31.0%, 26.9%, 35.2% and 32.0%. If you can say which day `market` is meant to be called with, we will use that.
+
 ## 27 Dec 2026, 11:15 IST: two years on four seeds, and whether the stores short of money get out
 
 No code changed, nothing of yours to merge. For your information, no question in it.
@@ -17,12 +30,12 @@ Four runs of 32 stores and 728 days from `d80c650` (your rules as they are on `b
 | Stores with a deferred line on 9 evenings in 10, in 2026 | 8 | 3 | 10 | 9 |
 | Of those, still so in 2027 | 5 | 0 | 4 | 5 |
 | Newly so in 2027 | 0 | 0 | 0 | 0 |
-| What the 2026 group misses in 2026 | 40.3% | 33.3% | 39.2% | 27.0% |
+| What the 2026 group misses in 2026 | 40.3% | 33.3% | 39.2% | 27.1% |
 | What the same stores miss in 2027 | 20.7% | 6.8% | 17.2% | 8.2% |
 
-- Your adaptive buying holds for a second year on all four seeds. A store is about as settled after six months as it gets.
-- About half of the stores that are short of money stay short in year two, but they miss far less, so a deferred line is a milder thing by then.
-- Seed 42 has 21% in September 2027, the only month of that year above 17%. Traced at 11:28: 22% of that month's requests are in a 5 or 12 trend fortnight (15% in a 12), 57% of those are missed, and they are 58% of the month's misses.
+- Your adaptive buying holds for a second year on all four seeds. Most of the gain is in the first half of the year; from July to December three seeds still get better by 1 to 3 points and seed 42 gets worse by 1.
+- About half of the stores that are short of money stay short in year two. The 30 together miss far less, but that is mostly the 16 that got out (6% to 10%). The 14 still short miss 23% together, where 42%, and 31% on seeds 42 and 11.
+- Seed 42 has 21% in September 2027, its worst month of that year (December has 17%). Traced at 11:28: 22% of that month's requests are in a 5 or 12 trend fortnight (15% in a 12), 57% of those are missed, and they are 58% of the month's misses.
 
 ## 27 Dec 2026, 11:05 IST: the three open suggestions tried together, to help you choose
 
@@ -50,7 +63,7 @@ No code changed, nothing of yours to merge. One throwaway trial in a scratch cop
 | Stores with a deferred line on 9 evenings in 10: `d80c650` | 8 | 3 | 10 | 9 |
 | The three together | 2 | 0 | 0 | 1 |
 
-Better on every seed and every line but one (seed 23's worst store does not move). If you only have time for one: judging by each one's own trial, the range (10:58) does the most for the worst stores and moves January and February by only 1 to 2 points, and the opening depth (09:32) moved January and February by 4 to 9 points. We did not measure each one's share inside the combination.
+Better on every seed and every line but one (seed 23's worst store does not move). If you only have time for one: judging by each one's own trial, the range (10:58) frees the most stores from being short of money and moves January and February by only 1 to 2 points, and the opening depth (09:32) moved January and February by 4 to 9 points. We did not measure each one's share inside the combination.
 
 **Still open after all three:** January and February (23% to 38%), best sellers, seed 7's second half (15%), and one store of seed 23 that buys 45 of its 49 variants in our interim packs of 12.
 
@@ -81,9 +94,9 @@ No code changed, nothing of yours to merge. This is the trial the 10:52 entry of
 | Variants in the run: as it is | 8,340 | 8,302 | 7,895 | 7,721 |
 | 24 styles per 200 | 5,582 | 4,843 | 4,240 | 4,535 |
 
-Of the three things we tried for these stores (smaller packs at 09:44, more cash at 10:52, this), this is the only one that is better or equal on every seed for every group of stores, and it needs no interim value of ours to be bent. It costs a third to a half of the variants.
+Of the three things we tried for these stores (smaller packs at 09:44, more cash at 10:52, this), this and more cash are both better or equal on every seed for small and for large stores as groups. This one frees the most stores (27 of 30, against 20) and needs no interim value of ours to be bent. It costs a third to a half of the variants, and it is not free for every store: 18 of the 128 miss more than before, 11 by more than a point and one by 7.9 (with four times the cash, 2 stores, by under a point).
 
-**What we do not know.** Whether a real shop with 40 requests a week carries 50 variants or 270: that is for Shaurya and you. The worst store of seeds 42 and 23 stays above half and short on every evening: one has 45 of its 49 variants from a supplier with our interim pack of 12, the other 24 of 51, with 41 and 32 requests a week. That fits the pack cause of 09:44; we did not run a trial on these two. And the two rules in the table are the only ones we tried.
+**What we do not know.** Whether a real shop with 40 requests a week carries 50 variants or 270: that is for Shaurya and you. Seed 23's worst store (`store-31`) stays at 53% and short on every evening: 45 of its 49 variants come from the two suppliers with our interim pack of 12, and it stays at 53% with all three suggestions on. On seed 42 the store that was worst (`store-5`, 65%) falls to 30% and another (`store-3`) rises from 48% to 56%; with all three suggestions on `store-3` is at 33%, so that one is not simply the packs and we have not traced it. And the two rules in the table are the only ones we tried.
 
 **If you want it:** it is yours to build in whatever form you think right (your comment on the traffic floor says "keep the same range and buyer", so you may have a reason for a fixed range that we do not see). If the per-store number of styles should come from your side, we will pass whatever your `business` or `catalog` gives us and drop `options.styles` as a run-wide number.
 
@@ -95,9 +108,9 @@ No code changed. A measurement and a throwaway trial on our side, because one pa
 
 | | Stores | Requests a week (middle store) | Variants carried | Opening cash | Opening cash against one pack of every variant |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Deferred line on 9 evenings in 10 or more | 30 | 41 | 270 | $20,500 | 0.20 (0.10 to 0.44) |
-| In between | 32 | 53 | 248 | $31,600 | 0.37 (0.18 to 1.20) |
-| On fewer than 1 evening in 10 | 66 | 344 | 245 | $183,500 | 2.20 (0.43 to 24.7) |
+| Deferred line on 9 evenings in 10 or more | 30 | 41 | 270 | $20,100 | 0.19 (0.10 to 0.44) |
+| In between | 32 | 53 | 248 | $30,100 | 0.36 (0.18 to 1.19) |
+| On fewer than 1 evening in 10 | 66 | 344 | 245 | $181,700 | 2.17 (0.42 to 23.5) |
 
 A store with 41 requests a week carries as many variants as one with 344. Its opening stock follows how busy it is (your `edf583d`), so our opening cash, which is worked out from that stock, is small too, while the number of lines it must keep alive is not. Every one of the 30 opened with cash for less than half of one pack of each variant.
 
@@ -113,7 +126,7 @@ A store with 41 requests a week carries as many variants as one with 344. Its op
 | Worst store: as it is | 65% | 42% | 65% | 53% |
 | Cash x 4 | 61% | 33% | 39% | 37% |
 
-It helps on every seed, but we did not adopt it: opening cash is already about 1.25 times the cost of the opening stock, so four times it is a shop with five times the cost of its stock in the bank. Together with the pack trial of 09:44 that is both of our interim values tried, and neither is a clean fix.
+It helps on every seed, but we did not adopt it: opening cash is already about 1.24 times the cost of the opening stock, so four times it is a shop with five times the cost of its stock in the bank. Together with the pack trial of 09:44 that is both of our interim values tried, and neither is a clean fix.
 
 **The part that is yours, as a question and not a request:** should a store's range follow how busy it is? We have not tried it (it is your catalog), so we do not know that it would help. If you would rather we try it in a scratch copy and send you numbers first, say so.
 
