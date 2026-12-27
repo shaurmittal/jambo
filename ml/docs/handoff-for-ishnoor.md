@@ -2,6 +2,44 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 08:52 IST: the seen wait on four seeds. It helps one seed and costs another. One suggestion for `_target`
+
+Nothing new to merge. Code is still `378d022`. Round 13 is the four seeds made from it.
+
+**A correction to 08:20 first.** I wrote that the seen wait "gives the same service with about 4% less stock". That was seed 42 only. On four seeds:
+
+| 32 stores, 365 days | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| First choices not met, your 1.3 allowance alone (`--no-seen-wait-buying`) | 21.7% | 23.9% | 17.9% | 15.0% |
+| First choices not met, the average seen wait (the default now) | 21.7% | 22.2% | 19.0% | 15.2% |
+| Units on the record per item, allowance alone | 14.1 | 11.8 | 9.7 | 10.3 |
+| Units on the record per item, average seen wait | 13.5 | 12.0 | 9.3 | 10.2 |
+| Store and supplier pairs whose seen wait ended below, at, above the allowance | 67, 12, 49 | 36, 8, 84 | 98, 25, 5 | 56, 19, 53 |
+
+**Why, measured store by store.** Whichever of the two waits is longer keeps more stock, and the store with more stock misses less.
+
+- Suppliers that promise 7 days took 13.5 days on average on seed 7 (11.0 on seed 23). The allowance is 10. Those owners now plan longer. The 26 stores of seed 7 whose seen wait is longer than the allowance went from 22.8% to 21.0% of first choices not met.
+- Suppliers that promise 28 days took 33 to 34 days on average. The allowance is 37. Those owners now plan shorter. All 32 stores of seed 11 have a seen wait below the allowance, by 2 days on average, and went from 17.9% to 19.0%.
+- So 1.3 is too little for a 7-day promise and more than the average for a 28-day one, because a late box is about two weeks late whatever was promised.
+
+**Two throwaway trials** (in a scratch copy, restored afterwards, nothing committed):
+
+| First choices not met over the year | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| The longer of the seen wait and the 1.3 allowance | 20.6% | 21.6% | 17.8% | 14.7% |
+| The wait three deliveries in four came within | not run | 21.1% | 20.0% | not run |
+
+- **The longer of the two is the best on all four seeds,** for 0% to 5% more stock than the allowance alone (14.4, 12.4, 9.8 and 10.4 units per item).
+- The three-in-four wait is the best on seed 7 and the worst on seed 11. A box is either on time or about two weeks late, so when fewer than a quarter are late that figure is just the promise. An average has the same weakness in a milder form.
+
+**The suggestion.** In `_target`, the wait is now `max(lead_days, observed_lead_days or ceil(1.3 * lead_days))`. The trial is `max(ceil(1.3 * lead_days), observed_lead_days or 0)`: the owner never plans for less than the allowance, and plans for more where the supplier has shown it takes longer. It is your rule and your constant, so we did not build it. If you would rather keep `_target` as it is, say so and we will pass the longer of the two in from our side (one line where the snapshot is built). It also answers question 2 of 08:20: one on-time box can then no longer drop the plan to the bare promise.
+
+**Single pairs, tried again** now that your target has its own margin (seeds 42 and 7 only, every supplier's pack set to 1): 25.4% and 24.5% of first choices not met, against 21.7% and 22.2% with our packs of 1, 6 or 12. Still worse overall, with 25% and 12% less stock. But the worst store of seed 42 falls from 62% to 38%, so packs of 6 or 12 of one size do hurt the smallest shops. Packs are our interim value until your supplier terms exist. A pack that fits the size of the shop would be the thing to draw.
+
+**What is now the largest thing wrong** (round 13, four seeds, all in the data card): the first two months of a run (34% to 50% of first choices not met in January and February, 12% to 18% from March to December), best sellers against slow items (19% to 30% against 12% to 17%), and six small stores of the 128 that miss more than half. We have not measured the cause of the first two months yet and will before we write to you about it.
+
+**The baselines on round 13** (five test windows, each seed on its own export): sales show 91% to 93% of what shoppers wanted (84% in round 10). The bar a model has to beat against demand is 1.146, 1.419, 0.884 and 1.003 on the four seeds.
+
 ## 27 Dec 2026, 08:20 IST: `observed_lead_days` is filled, with a switch for it and one for `adaptive`. Four questions about the definition
 
 Pushed as `378d022` (1,259 tests on a clean copy, your files untouched). Nothing new of yours to merge.
