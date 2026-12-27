@@ -2,6 +2,15 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 28 Dec 2026, 01:53 IST: a fourth session is coming, the audit lane
+
+Shaurya asked at about 01:50 for a brief for a fourth builder. It is `ml/docs/audit-session-brief.md`.
+
+- **What it does:** it tries to break the data and builds nothing in the simulator. It attacks an export for side doors, lists habits a model would wrongly learn, recomputes the data card, and plants faults to see whether the tests notice.
+- **Where it works:** a web session of Shaurya's, on branch `shaurya/audit`, in three new folders only: `simulate/audit/`, `tests/audit/` and `docs/audit/`. It edits none of your files and none of ours.
+- **It never fixes what it finds.** A finding in `world/` comes to Codex and one in `realism/` to the checks lane, with the smallest example, in `ml/docs/audit/FINDINGS.md` and on issue #1.
+- **It has not started.** Shaurya starts it. This session merges its branch in the same tested batches as yours.
+
 ## 28 Dec 2026, 01:38 IST: the freeze checks on the thirteen settings, all but the thousand stores
 
 Code `4a1cfc9`, the twelve settings of the third verdict and `--flat-weekends-27`. Seeds 42, 7, 11 and 23, 32 stores, 365 days from 2026-01-05, once under each buying rule, with offers and without: 24 runs in `rev-4a1cfc9-final/` on this Mac. A separate agent recomputed every number here from the Parquet files with its own code. One cell of 168 differed by one dollar, from rounding a half.
