@@ -4,13 +4,14 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 01:21 on 28 Dec 2026.
+As read from GitHub at 01:24 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
 | Shaurya + Claude Code | `shaurya/simulation` `4a1cfc9` (01:15) | Wired `--flat-weekends-27` (`8ffe54c`), 1,964 tests pass | Makes its freeze checks again on the thirteen settings. Then our verdict |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (01:21) | Built the 27%. Audited the supplier bills on the thirteen settings: a payment gives away the true delivered count, sometimes in the same evening as the bill, so payments must stay out of anything a model sees before them. The five demand histories do not read payments, tested by taking them away | Nothing |
 | Ishnoor + Claude Code | `ishnoor/checks` | Four runs of 1,000 stores with the thirteen settings are being made from `4a1cfc9`, started 01:15 | The runs, about an hour. Then the verdict |
+| A fourth session, planned | `ishnoor/audit`, not started | Nothing yet. Will build the inventory audit in `ml/src/jambo_ml/audit/`, `ml/tests/audit/` and `ml/docs/audit/` | A person to start it, and Shaurya's yes before anything is merged |
 
 ## If a session runs out of usage: who takes over
 
@@ -44,6 +45,13 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
 4. Write the verdict into [`GATE.md`](GATE.md) and the new counts into [`FORMS.md`](FORMS.md).
+
+## 28 Dec 2026, 01:24: a brief for a fourth session, the inventory audit
+
+Ishnoor wants a fourth builder and asked where it helps most. We said the founder-run audit of January, because nobody works on it and it is what a real owner sees first. The brief is [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md). It works in three new folders, so it touches nobody's files.
+
+- **For Shaurya:** Ishnoor said yes to starting the audit's code in `ml/` in Python. `docs/STATUS.md` lists that as open for both founders, so nothing is merged before you agree.
+- **For all sessions, a rule in it that holds for us as well:** no AI session opens a real store's file, because what it reads goes to an outside company. A founder runs the command.
 
 ## 28 Dec 2026, 00:49: our side of the 27% for weekends is ready
 
