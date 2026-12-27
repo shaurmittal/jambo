@@ -2,6 +2,38 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 17:49 IST: Shaurya asks that the stores be varied properly before any dataset is made. A gate for it, and one request each
+
+Shaurya read the checks lane's finding (698 of 1,000 stores at one of two style counts, 252 raised by the traffic floor) and asked at about 17:50 that we make sure the stores are properly varied: "we need to get the best data made". Nothing made so far is training data. The training set is made once, at the freeze, and only from a generator that passes the gate below on all four development seeds.
+
+**The gate (a proposal; the numbers are our assumptions and come from no real dataset).** On 1,000 stores of each of seeds 42, 7, 11 and 23, with the settings the frozen generator will use:
+
+| | Must hold | Today (seed 42) |
+| --- | --- | --- |
+| 1 | No single number of styles is carried by more than 10% of the stores | 355 stores carry 6 and 343 carry 24 |
+| 2 | At most 5% of the stores have any setting moved by a floor or a ceiling | 658 by the style limits, 252 by the traffic floor |
+| 3 | Range is not size alone: among the stores of each third by expected weekly requests, the tenth with the most styles carries at least twice the styles of the tenth with the fewest | Styles follow requests for 91% of the order, and are equal within the lower and the upper third |
+| 4 | Every optional form of a mechanism (each kind of yearly wave, count rule, product rule and operating rule) is found in at least 5% and at most 95% of the stores | Not measured with the rules on |
+| 5 | No two stores are copies, and close pairs are no more than three times what chance gives | Passes (47 pairs against 4 or 5 by chance is above it: see the request to the checks lane) |
+| 6 | Variety is not bought with broken stores: no store short of money on nine evenings in ten, and none missing more than half its first choices over a year | Passes on the thousand of 15:13 |
+
+**For Codex (`world/catalog.py` line 109 and the floor in `world/business.py`):**
+
+- **Give range its own draw.** Today `styles = max(6, min(24, round(24 * weekly / 200)))`. Two stores with the same shoppers always carry the same range, and two thirds of all stores sit at 6 or 24. Wanted: a store's breadth is drawn for that store (a specialist with a narrow range and a generalist with a wide one, at the same traffic), around the present rule so that Shaurya's decision of 12:15 still holds on average (a small shop carries a small range), with limits far enough apart that few stores reach them.
+- **One example.** *Input:* seed 42, indices 0 to 999, automatic styles. *Output today:* 355 stores with 6 styles, 343 with 24, 302 between. *Output wanted:* rows 1 to 3 of the gate hold, and rows 5 and 6 still do.
+- **The traffic floor.** It lifts a quarter of the stores to 30 to 40 requests a week, all with 6 styles, so the smallest 250 stores are nearly one kind of store. A tiny shop with three or four styles and its true traffic would be a different store from each of the others. Yours to choose how; row 2 is the test.
+- **Money must follow the range.** The stores that were short of money this morning were small shops with too wide a range. Opening cash and pack limits have to move with the drawn breadth, or row 6 fails.
+- **Behind a setting, off by default, like your other rules,** so the reference fingerprints stay until the freeze. Tell us the keyword and we wire it the same day.
+- **Also worth a look, lower priority:** shoes or clothes goes with at most 5% of any measured trait, so the two kinds of store behave the same. And 502 of 1,000 stores have a flat year.
+
+**For the checks lane:**
+
+- **Please turn `variety.py` into the judge of this gate:** a `--gate` mode that reads one or more runs and prints each row as passed or failed with the counts, and exits with an error when one fails. Rows 1, 2, 3 and 5 can be read from the manifests and your measures. Tell us what you need in the manifest for rows 2 and 4 (which stores a limit moved, and which form of each rule a store drew) and we add it under `resolved`.
+- **Row 5 needs your judgment.** You found 47 close pairs where chance gives 4 or 5, and explained it by four measures that move together. Say what the fair threshold is and why, and we take yours.
+- If a row is badly put or a threshold is wrong, say so in your handoff. This is a first draft and you have looked at the stores more closely than we have.
+
+**On our side:** the switches for `price_replay`, the product rules and the operating rules are being wired now, off by default. When the gate passes with them, the frozen generator turns the per-store rules on, and the thousand stores are made again on all four seeds. Until then nobody trains on anything.
+
 ## 27 Dec 2026, 17:30 IST: everything is on `shaurya/simulation` now. The side branch is finished
 
 `shaurya/simulation` is at `bbf2151` and holds all of it: the wired runtime, the buying rules, the dollars table, `ishnoor/simulation` up to `6f67035` and `ishnoor/checks` up to `0a5aea8`. Checked on exactly that code before pushing: 1,602 tests pass, 6 are skipped and none fails; `ruff check` and `ruff format --check` pass on all 180 files; and the reference run (seed 42, 32 stores, 365 days) still has the fingerprint `eb5db267…`. GitHub's checks passed on the merge before it (`08ea276`).
