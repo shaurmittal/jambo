@@ -3,7 +3,7 @@
 import math
 import shutil
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -26,7 +26,7 @@ from jambo_ml.leaderboard import LEADERBOARD_COLUMNS, read_leaderboard
 from jambo_ml.metrics.evaluate import evaluate
 from jambo_ml.models.baselines import Zero
 from jambo_ml.simulate import generate
-from jambo_ml.simulate.core.interfaces import Request, StoreScenario, VariantInfo
+from jambo_ml.simulate.core.interfaces import LateEntry, Request, StoreScenario, VariantInfo
 from jambo_ml.simulate.core.run import run_batch
 from jambo_ml.simulate.storage.parquet import read_hidden, write_run
 from jambo_ml.simulate.weekly import daily_sales_table
@@ -67,9 +67,9 @@ class Shop:
     size_weights: tuple[float, ...] = (1.0,)
 
 
-def ask(day: int, count: int, first: str, *then: str) -> list[Request]:
+def ask(day: int, count: int, first: str, *then: str, zone: str = ZONE) -> list[Request]:
     """Some shoppers, a minute apart, on this day of the run (0 is the first day)."""
-    noon = datetime(2026, 3, 2, 12, tzinfo=ZoneInfo(ZONE)) + timedelta(days=day)
+    noon = datetime(2026, 3, 2, 12, tzinfo=ZoneInfo(zone)) + timedelta(days=day)
     return [
         Request(
             f"{first}-{day}-{n}", (noon + timedelta(minutes=n)).astimezone(UTC), first, tuple(then)
@@ -78,10 +78,17 @@ def ask(day: int, count: int, first: str, *then: str) -> list[Request]:
     ]
 
 
-def shop(root: Path, requests: Sequence[Request], *, days: int = 14, **units: int) -> Path:
-    """Save a run of one store with one size of each style. units is the opening stock."""
-    scenario = StoreScenario(
-        store=Shop(),
+def shop_scenario(
+    requests: Sequence[Request],
+    *,
+    days: int = 14,
+    store: Shop | None = None,
+    late_entries: Mapping[str, LateEntry] | None = None,
+    **units: int,
+) -> StoreScenario:
+    """One store with one size of each style. units is the opening stock."""
+    return StoreScenario(
+        store=store or Shop(),
         first_day=DAY_ONE,
         days=days,
         opening_units=units,
@@ -102,9 +109,18 @@ def shop(root: Path, requests: Sequence[Request], *, days: int = 14, **units: in
             )
             for style in units
         ),
+        late_entries=late_entries or {},
     )
-    result = run_batch(run_id="run-1", seed=1, scenarios=[scenario], code_revision="test")
+
+
+def save(root: Path, *scenarios: StoreScenario, run_id: str = "run-1") -> Path:
+    result = run_batch(run_id=run_id, seed=1, scenarios=scenarios, code_revision="test")
     return write_run(result, root)
+
+
+def shop(root: Path, requests: Sequence[Request], *, days: int = 14, **units: int) -> Path:
+    """Save a run of one such store."""
+    return save(root, shop_scenario(requests, days=days, **units))
 
 
 class Says:

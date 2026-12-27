@@ -33,7 +33,9 @@ class LeaderboardRow:
     data_version: str
     model: str
     settings_json: str  # from settings_to_json()
-    seed: int | None  # the starting point for random choices. None if nothing is random
+    # The starting point for the method's own random choices. None if it makes none. It is never
+    # the seed that generated stores were made from: that one may not be written down at all.
+    seed: int | None
     horizon: int  # how many days each fold forecasts
     n_folds: int
     cutoffs: str  # from cutoffs_to_text()
@@ -53,9 +55,11 @@ class LeaderboardRow:
 # The header of the file: the names above, in the same order.
 LEADERBOARD_COLUMNS: Final[tuple[str, ...]] = tuple(field.name for field in fields(LeaderboardRow))
 
-# How to read each column back. Everything not listed here is text.
+# How to read each column back. Everything not listed here is text. The seed is text too: nobody
+# adds seeds up, and one of 128 bits does not fit in a number column. A single line like that
+# would make the whole file unreadable.
 _NUMBER_TYPES: Final = {
-    **dict.fromkeys(["seed", "horizon", "n_folds", "n_series"], pl.Int64),
+    **dict.fromkeys(["horizon", "n_folds", "n_series"], pl.Int64),
     **dict.fromkeys(["mase", "rmsse", "wrmsse", "bias"], pl.Float64),
     **dict.fromkeys(["pinball_q10", "pinball_q50", "pinball_q90"], pl.Float64),
     **dict.fromkeys(["coverage_q10_q90", "runtime_seconds"], pl.Float64),
@@ -125,7 +129,7 @@ def append_lines(lines: Iterable[Sequence[object]], columns: Sequence[str], path
 def read_leaderboard(path: Path = RESULTS_DIR / "leaderboard.csv") -> pl.DataFrame:
     """Read the leaderboard. Scores and counts are numbers, and everything else is text.
 
-    An empty cell comes back as null. That includes empty notes.
+    That includes the seed. An empty cell comes back as null, also in notes.
     """
     check_header(path, LEADERBOARD_COLUMNS)
     schema = {name: _NUMBER_TYPES.get(name, pl.String) for name in LEADERBOARD_COLUMNS}

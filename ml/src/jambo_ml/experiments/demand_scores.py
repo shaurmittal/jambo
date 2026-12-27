@@ -13,6 +13,7 @@ those of the sales before the cut-off. So the two scores of one method are measu
 yardstick, and the gap between them comes from the demand that the sales do not show.
 """
 
+import json
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
@@ -23,8 +24,10 @@ from jambo_ml.backtest.table import KEYS
 from jambo_ml.experiments.show import line_up, number
 from jambo_ml.leaderboard import append_lines, check_header
 from jambo_ml.metrics.evaluate import evaluate
+from jambo_ml.simulate.export import code_for_seed
+from jambo_ml.simulate.storage.parquet import read_manifest
 from jambo_ml.simulate.truth import daily_true_demand
-from jambo_ml.simulate.weekly import Level, weekly_sales_table
+from jambo_ml.simulate.weekly import Level, observed_table, weekly_sales_table
 
 FILE_NAME = "demand_scores.csv"
 
@@ -36,7 +39,7 @@ _SAME_AS_THE_LEADERBOARD: Final = {
     "data_version": pl.String,
     "model": pl.String,
     "settings_json": pl.String,
-    "seed": pl.Int64,
+    "seed": pl.String,
     "horizon": pl.Int64,
     "n_folds": pl.Int64,
     "cutoffs": pl.String,
@@ -69,7 +72,8 @@ def score_against_demand(
 ) -> pl.DataFrame:
     """Score saved forecasts against the true demand, and add a row for each to a file.
 
-    run_dir: the generated run. It needs its hidden folder.
+    run_dir: the generated run. It needs its hidden folder. When the forecasts were made on an
+        export, this is the run it came from, and check_answer_key has to be asked first.
     runs: the lines these forecasts have in the leaderboard. Their scores against sales are
         copied from there.
     data, level, wrmsse_levels, predictions_dir: the ones the forecasts were made with. data is
@@ -105,6 +109,51 @@ def score_against_demand(
         results_dir / FILE_NAME,
     )
     return pl.DataFrame(rows, schema=_SCHEMA)
+
+
+def check_answer_key(export_dir: Path, run_dir: Path) -> None:
+    """Raise a ValueError unless this can be the run that the export was made from.
+
+    First the code for the seed has to be the same, if the export has one. One seed can make many
+    runs, so the rows are compared too. The two need the same stores, and every row of the
+    export's catalog and sales has to be in the run, with the same value in every column. The time
+    of a sale has microseconds, and its number counts everything the store wrote down before it.
+    So a run with other settings does not get through. The run may have more rows, because an
+    export of one moment stops there.
+
+    This reads the run's seed and its observed tables only. Call it when every forecast is saved,
+    all the same: until then nothing in the folder of a run is to be opened.
+    """
+    code = seed_code_in(export_dir)
+    if code is not None and code != code_for_seed(read_manifest(run_dir)["seed"]):
+        raise ValueError(
+            f"{run_dir.name} is not the run this export was made from: it has another seed"
+        )
+    for table in ("stores", "catalog", "sales"):
+        given, there = observed_table(export_dir, table), observed_table(run_dir, table)
+        columns = given.collect_schema().names()
+        known = set(columns) <= set(there.collect_schema().names())
+        # An "anti" join keeps the rows on the left that have no partner on the right.
+        if not known or _has_rows(given.join(there, on=columns, how="anti")):
+            raise ValueError(
+                f"{run_dir.name} is not the run this export was made from: the export has "
+                f"{table} that are not in it"
+            )
+    stores, in_export = (observed_table(folder, "stores") for folder in (run_dir, export_dir))
+    if _has_rows(stores.join(in_export, on="store_id", how="anti")):
+        raise ValueError(
+            f"{run_dir.name} is not the run this export was made from: it has stores that are "
+            "not in the export"
+        )
+
+
+def seed_code_in(export_dir: Path) -> str | None:
+    """The code for its seed that an export carries, or None if older code made the export."""
+    return json.loads((export_dir / "export.json").read_text(encoding="utf-8")).get("made_from")
+
+
+def _has_rows(rows: pl.LazyFrame) -> bool:
+    return not rows.head(1).collect().is_empty()
 
 
 def _weeks(run_dir: Path, level: Level) -> pl.DataFrame | None:

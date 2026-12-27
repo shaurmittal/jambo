@@ -55,6 +55,10 @@ Every run has two layers, in two folders that never share a file:
 
 The baselines can be scored against the answer key as well as against sales: add `--score-against-demand` to `python -m jambo_ml.experiments.synthetic_baselines`. The hidden layer is read only after the last forecast is saved, and the scores go to `demand_scores.csv` next to the leaderboard. Both scores of a method use the scale and the weights of the sales before the cut-off, so the gap between them is the demand the sales do not show.
 
+- **They run on an export too, and should.** Give `--run` the export's folder. The forecasts are the ones its run gives, byte for byte. An export has no answer key, so to score against demand, add `--answer-key <the run it was made from>`. That run is not opened until the last forecast is saved. It is refused if its seed or its stores differ, or if a row of the export's catalog or sales is not in it.
+- **A method sees each test date as it was.** Its history is what the systems had shown when the first store opened that morning, so a sale of the day before that is still to be keyed in is missing from it. The sales a forecast is scored against are complete. On an export of one moment they are what was keyed in by then.
+- **The leaderboard does not say how to make a run again.** It has a fingerprint of the run or the export, and a short code for the seed. That is the same code as `made_from` in an export, so rows about runs and rows about exports of one seed can be recognised. An export made before there was a code gets "not known". The seed and the run's name are never in it. A small seed can still be found from the code by trying numbers.
+
 ### The export: what a model is given
 
 **Give a model an export, and never the folder of a run.** In a run's folder the hidden layer, the seed and the run report lie right next to the observed tables. An export is another folder, with only what the stores' own systems had shown at one moment:

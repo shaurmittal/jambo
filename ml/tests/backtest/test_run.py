@@ -221,6 +221,64 @@ def test_a_product_with_its_first_day_on_the_cutoff_is_left_out() -> None:
     assert set(result["series_id"]) == {"boot", "sandal"}
 
 
+# --- A history that did not know everything yet ---
+
+
+def not_all_in(data: pl.DataFrame) -> dict[date, pl.DataFrame]:
+    """The history of each fold, where the last day's sales have not been entered yet."""
+    return {
+        fold.cutoff: data.filter(pl.col("date") < fold.cutoff).with_columns(
+            y=pl.when(pl.col("date") < fold.train_end).then("y").otherwise(0.0)
+        )
+        for fold in FOLDS
+    }
+
+
+def test_a_method_sees_the_histories_it_is_given_and_is_scored_against_the_data() -> None:
+    data = two_products()
+    given = not_all_in(data)
+    spy = Spy()
+    results = run_backtest(spy, data, FOLDS, histories=given)
+    for fold, (history, _) in zip(FOLDS, spy.seen, strict=True):
+        assert_frame_equal(history, given[fold.cutoff].sort("series_id", "date"))
+        assert history.filter(date=fold.train_end)["y"].to_list() == [0.0, 0.0]
+    truth = run_backtest(LastWeekMean(), data, FOLDS)
+    assert_frame_equal(results.drop("y_hat"), truth.drop("y_hat"))
+    assert (results["y_hat"] < truth["y_hat"]).all()
+
+
+def test_histories_that_know_everything_change_nothing() -> None:
+    data = two_products()
+    complete = {fold.cutoff: data.filter(pl.col("date") < fold.cutoff) for fold in FOLDS}
+    with_them = run_backtest(LastWeekMean(), data, FOLDS, histories=complete)
+    assert with_them.equals(run_backtest(LastWeekMean(), data, FOLDS))
+
+
+def test_a_fold_without_its_history_is_refused() -> None:
+    given = not_all_in(two_products())
+    del given[FOLDS[1].cutoff]
+    with pytest.raises(ValueError, match="fold 1.*no history"):
+        run_backtest(LastWeekMean(), two_products(), FOLDS, histories=given)
+
+
+@pytest.mark.parametrize("days", [1, -1], ids=["a day too many", "a day too few"])
+def test_a_history_that_stops_on_another_day_is_refused(days: int) -> None:
+    data = two_products()
+    given = {
+        fold.cutoff: data.filter(pl.col("date") < fold.cutoff + timedelta(days=days))
+        for fold in FOLDS
+    }
+    with pytest.raises(ValueError, match="fold 0.*same products and days"):
+        run_backtest(LastWeekMean(), data, FOLDS, histories=given)
+
+
+def test_a_history_with_other_columns_is_refused() -> None:
+    data = two_products()
+    given = {day: table.drop("price") for day, table in not_all_in(data).items()}
+    with pytest.raises(ValueError, match="fold 0.*same columns"):
+        run_backtest(LastWeekMean(), data, FOLDS, histories=given)
+
+
 # --- Requests that make no sense ---
 
 

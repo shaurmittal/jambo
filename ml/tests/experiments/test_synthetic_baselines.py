@@ -10,12 +10,14 @@ import pytest
 from polars.testing import assert_frame_equal
 
 from jambo_ml.experiments import synthetic_baselines
+from jambo_ml.experiments.demand_scores import read_demand_scores
 from jambo_ml.experiments.m5_baselines import choose_baselines
 from jambo_ml.experiments.synthetic_baselines import find_run, load_run, main
 from jambo_ml.leaderboard import read_leaderboard
 from jambo_ml.metrics.wrmsse import wrmsse
 from jambo_ml.models.baselines import ALL_BASELINES
 from jambo_ml.simulate import generate
+from jambo_ml.simulate.export import code_for_seed, export_run
 from jambo_ml.simulate.storage.parquet import run_fingerprint
 from jambo_ml.simulate.weekly import daily_sales_table
 
@@ -65,8 +67,11 @@ def test_every_baseline_gets_a_line_that_says_what_was_scored(
     fingerprint = run_fingerprint(run_dir)
     for row in board.iter_rows(named=True):
         assert row["dataset"] == "synthetic_v1"
-        assert row["data_version"] == f"run-168; style_color; fingerprint {fingerprint}"
-        assert (row["seed"], row["horizon"], row["n_folds"]) == (42, 28, 5)
+        assert row["data_version"] == (
+            f"seed code {code_for_seed(42)}; style_color; fingerprint {fingerprint}"
+        )
+        # The column is for the seed of a method, and the baselines use no chance.
+        assert (row["seed"], row["horizon"], row["n_folds"]) == (None, 28, 5)
         assert row["cutoffs"] == "2026-02-02;2026-03-02;2026-03-30;2026-04-27;2026-05-25"
         assert "3 levels (total, store, series)" in row["notes"]
         assert "units" in row["notes"]
@@ -116,6 +121,72 @@ def test_the_level_decides_what_one_series_is(run_dir: Path, tmp_path: Path) -> 
         assert board["n_series"].to_list() == [known["series_id"].n_unique()] * 2
         assert (run_dir / "predictions" / level / "zero.parquet").is_file()
     assert sizes["n_series"][0] > colours["n_series"][0]
+
+
+# --- What may not be written down ---
+
+# 128 random bits, as a seed for testing has to be.
+BIG_SEED = 271828182845904523536028747135266249775
+
+
+@pytest.fixture(scope="module")
+def big_seed_run(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A run with a large seed and the usual name, which has the seed in it."""
+    root = tmp_path_factory.mktemp("big")
+    settings = ["--seed", str(BIG_SEED), "--stores", "1", "--styles", "3", "--days", "168"]
+    generate.main([*settings, "--first-day", "2026-01-05", "--out", str(root)])
+    (made,) = root.iterdir()
+    assert str(BIG_SEED) in made.name
+    return made
+
+
+@pytest.mark.parametrize("more", [[], ["--score-against-demand"]], ids=["sales", "demand"])
+def test_a_large_seed_is_not_written_down_and_breaks_no_file(
+    big_seed_run: Path, tmp_path: Path, more: list[str]
+) -> None:
+    results = tmp_path / "results"
+    # Twice, because it was the second run into a folder that could not read the first one's line.
+    for _ in range(2):
+        board = run_command(big_seed_run, results, *more)
+    assert board.height == 4
+    assert board["seed"].null_count() == 4
+    files = ["leaderboard.csv"]
+    if more:
+        files.append("demand_scores.csv")
+        assert read_demand_scores(results / "demand_scores.csv").height == 4
+    assert sorted(path.name for path in results.iterdir()) == sorted(files)
+
+    run_id = json.loads((big_seed_run / "manifest.json").read_text(encoding="utf-8"))["run_id"]
+    for name in files:
+        text = (results / name).read_text(encoding="utf-8")
+        for secret in (str(BIG_SEED), f"{BIG_SEED:x}", run_id, big_seed_run.name):
+            assert secret.lower() not in text.lower()
+        assert code_for_seed(BIG_SEED) in text
+
+
+def test_the_name_of_a_run_is_not_written_down_whatever_it_is(
+    run_dir: Path, tmp_path: Path
+) -> None:
+    run_command(run_dir, tmp_path / "results", "--score-against-demand")
+    for path in (tmp_path / "results").iterdir():
+        assert run_dir.name not in path.read_text(encoding="utf-8")
+
+
+def test_two_runs_of_one_seed_get_one_code_and_another_seed_gets_another(tmp_path: Path) -> None:
+    def make(name: str, seed: int, days: int) -> Path:
+        settings = ["--seed", str(seed), "--stores", "1", "--styles", "2", "--days", str(days)]
+        where = ["--first-day", "2026-01-05", "--out", str(tmp_path), "--run-id", name]
+        generate.main([*settings, *where])
+        return tmp_path / name
+
+    def code_of(folder: Path) -> str:
+        return load_run(folder, "style_color").data_version.split("; ")[0]
+
+    short, longer, other = make("ash", 7, 168), make("birch", 7, 170), make("cedar", 8, 168)
+    assert code_of(short) == code_of(longer) == f"seed code {code_for_seed(7)}"
+    assert code_of(other) == f"seed code {code_for_seed(8)}" != code_of(short)
+    # An export has the same code as its run, so its lines are recognised too.
+    assert code_of(export_run(longer, tmp_path / "given")) == code_of(short)
 
 
 # --- What it may read ---
