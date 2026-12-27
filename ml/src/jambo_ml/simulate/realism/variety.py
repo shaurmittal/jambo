@@ -192,13 +192,18 @@ def near_copies(traits: pl.DataFrame, within: float) -> pl.DataFrame:
 
 
 def same_catalogs(run_dir: Path) -> int:
-    """How many stores have exactly the items, costs and prices of an earlier store."""
-    columns = ["variant_id", "launch_day", "cost_cents", "list_price_cents"]
+    """How many stores have exactly the items, costs and prices of an earlier store.
+
+    A variant's name starts with its store's name, which is left out here.
+    """
+    item = pl.col("variant_id").str.strip_prefix(pl.col("store_id") + "/")
+    columns = [item, "launch_day", "cost_cents", "list_price_cents"]
     catalogs = (
         observed_table(run_dir, "catalog")
+        .select("store_id", *columns)
         .sort("store_id", "variant_id")
         .group_by("store_id", maintain_order=True)
-        .agg(pl.struct(columns).alias("rows"))
+        .agg(pl.struct(pl.exclude("store_id")).alias("rows"))
         .collect()
     )
     seen = {str(rows.to_list()) for rows in catalogs["rows"]}
