@@ -99,9 +99,9 @@ _Add one entry per session: date, what changed, what was verified, what is next.
 
 **Not verified.** Nothing was trained. The baseline numbers are trials in ignored folders. The data card's figures are from the round before Ishnoor's last change. Nobody has compared the generated stores with a real one.
 
-**What the data shows.** On four seeds, 26% to 38% of first choices are not met over a year, and 24% to 36% from July to December. Seeds differ a lot, and until 06:50 only seed 42 had been looked at. Failures caused by a wrong stock record fell by 85% to 88% with Ishnoor's count rule. Nearly all that is left is best sellers in busy stores that run out while a late delivery is on its way. In the test windows the stores sold 140,281 units and shoppers wanted 166,012. The best baseline scores 1.01 against sales and 1.26 against what was wanted, and the bar a model has to beat against demand is 1.23.
+**What the data shows.** On four seeds, 26% to 38% of first choices are not met over a year, and 24% to 36% from July to December. Seeds differ a lot, and until 06:50 only seed 42 had been looked at. Failures caused by a wrong stock record fell by 85% to 88% with Ishnoor's count rule. The largest problem left is best sellers in busy stores that run out between deliveries: the reorder rule keeps no margin, and a quarter to a third of deliveries come about two weeks late. In the test windows the stores sold 140,281 units and shoppers wanted 166,012. The best baseline scores 1.01 against sales and 1.26 against what was wanted, and the bar a model has to beat against demand is 1.23.
 
-**Next.** Ishnoor's answer on delivery times (asked at 07:12), then the data card's figures on the newest round and a two-year run.
+**Next.** Ishnoor's answer on a margin in the reorder rule (asked at 07:12, corrected at 07:30).
 
 ### Dec 27, 2026 (overnight, after 03:45): what goes wrong in a store, an audit, an export, and buying that works
 

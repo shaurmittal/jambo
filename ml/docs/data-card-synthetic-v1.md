@@ -2,7 +2,7 @@
 
 This card is for someone deciding whether to trust a model trained on this data. It says what the data is, how it is made, what every column means, where every number comes from, and what the data cannot show.
 
-**Not fit for training yet.** Shelves are empty far too often, and the best sellers most of all: over a year about six in ten shoppers do not get their first choice (see [Oddities worth knowing](#oddities-worth-knowing)). A model trained on this would learn stores that no owner would run. Use the data to build and check the tools until the buying rule orders enough of what sells.
+**Not fit for training yet.** Shelves are empty far too often, and the best sellers most of all: over a year between 26% and 38% of shoppers do not get their first choice, depending on the seed (see [The newest runs in numbers](#the-newest-runs-in-numbers)). A model trained on this would learn stores that no owner would run. Use the data to build and check the tools until the buying rule orders enough of what sells.
 
 ## What this data is, and what it is not
 
@@ -403,7 +403,7 @@ Why a sale reached the records late. The observed row only shows that it did.
 | Kind of store | One of clothing (XS to XL) or footwear (6 to 12) | Assumption (world), `business.py` |
 | Currency and place | One of USD in New York or Los Angeles, CAD in Toronto or Vancouver | Assumption (world), `business.py` |
 | Opening hours | Opens at 8 to 11, closes at 17 to 21, every day the same | Assumption (world), `business.py` |
-| Expected visits per week | One of three bands: 30 to 149, 150 to 599, 600 to 2,400 | Assumption (world), `business.py` |
+| Expected visits per week | One of three bands: 30 to 149, 150 to 599, 600 to 2,400. Then raised where needed, so that a usual week has at least 30 to 40 requests (a number drawn per store, see `traffic_floor`) | Assumption (world), `business.py` |
 | A weekend day compared with a weekday | One of the same, 0.4 to 0.95 times, or 1.1 to 3 times as busy | Assumption (world), `business.py` |
 | Which sizes people want | One of flat, one peak, or two mirrored peaks. Width 0.65 to 2.2 places | Assumption (world), `business.py` |
 
@@ -416,7 +416,7 @@ Why a sale reached the records late. The observed row only shows that it did.
 | List price | 1.35 to 3.5 times the cost | Assumption (world), `catalog.py` |
 | Launch day | One of the run's first day, 1 to 180 days before it, or 1 to 60 days after it. The first style is always there on day one | Assumption (world), `catalog.py` |
 | Sizes left out | One of 0%, 15% or 40% of the sizes. One size is always kept | Assumption (world), `catalog.py` |
-| Opening units | A depth of 2, 8, 20 or 60, times the share of the size, times 0.3 to 1.7, rounded. 12% of launched variants are then set to 0. Launches still to come start at 0 | Assumption (world), `catalog.py` |
+| Opening units | Enough for 6 to 10 weeks of the requests the store expects, drawn per store and spread over its styles and colours. Each style and colour gets 0.4, 0.8, 1.2 or 1.6 times the usual amount. That is split by the buyer's own guess of the sizes, times 0.3 to 1.7, and rounded up or down by chance. 12% of launched variants are then set to 0. Launches still to come start at 0 | Assumption (world), `catalog.py` |
 | Supplier | One of four | Assumption (world), `catalog.py` |
 
 ### Who walks in
@@ -450,11 +450,11 @@ Why a sale reached the records late. The observed row only shows that it did.
 |---|---|---|
 | Days between reviews | One of 1, 3, 7 or 14 | Assumption (world), `buying.py` |
 | Reviews that are skipped | One of 0%, 10% or 35% | Assumption (world), `buying.py` |
-| How much to order | Enough for the delivery time and one review, at the pace of the last 28 days, less what is there or on order | Assumption (world), `merchant.py` |
+| How much to order | Enough for the promised delivery time and the days between two reviews, at the pace of the last 28 days, less what is there or on order. Nothing extra is kept for a late delivery or a busy week | Assumption (world), `merchant.py` |
 | The pace when a variant was out of stock | The sales of the last 28 days divided by the days it was in stock, and by 7 if there were fewer. So the pace is never more than 4 times what 28 days would give. In stock means the record was above zero at the close. In the first 27 days of a run the pace is over 28 days | Assumption (world), a stress assumption: see `docs/world/BUYING.md`. The runtime counts the days, in `assembly_back_office.py` |
-| First buy of a launch | One of 1, 2 or 4 packs, one delivery time before the launch | Assumption (world), `buying.py` |
+| First buy of a launch | One of 1, 2 or 4 packs. The owner may order from 14 days before the last day on which the promised delivery time still fits | Assumption (world), `buying.py` |
 | Cash kept back | One of 0%, 10% or 30% | Assumption (world), `buying.py` |
-| Counting the shelf | When stock has not sold for 28 days, or the record is below zero | Assumption (world), `merchant.py` |
+| Counting the shelf | When stock has not sold for 28 days, when the record is below zero, or when an item that was selling goes quiet. Quiet means at least 3 sold in the last 28 days, now at least 3 days without a sale, and that is twice the usual time between two sales | Assumption (world), `merchant.py` |
 | Rest between two counts | 28 days, unless the record is below zero | Interim assumption (runtime), `assembly_back_office.py` |
 | Markdowns | After 60 days without a sale: one of 0%, 15%, 25% or 40% off | Assumption (world), `merchant.py` |
 | When a markdown ends | The owner accepts every one, and it lasts until the record says 0 units | Interim assumption (runtime), `assembly_back_office.py` |
@@ -503,27 +503,77 @@ Everything random starts from the seed. Each use of chance has its own stream of
 - **Shoppers have no memory.** Someone who finds an empty shelf comes back no less often, and nobody tells a friend.
 - **A shopper who switches only switches within the same size.** Nobody takes half a size up.
 - **No product is ever retired, and none launches after day 60.** In a run of a year the range gets old.
-- **Costs and list prices never change**, and there is no tax, rent or wage. Nothing but bills for stock ever leaves the bank account.
+- **Costs and list prices never change**, and there is no tax, rent or wage. Only bills for stock and refunds to shoppers ever leave the bank account.
 - **The weather, holidays and shocks are not in the observed layer.** A real store could look those up.
+
+## The newest runs in numbers
+
+These are four runs of 32 stores and 365 days from 2026-01-05, with every effect on, made with the code at commit `6378d09`. Only the seed differs. The run of seed 42 was made twice and came out identical.
+
+**One seed is not the data.** The same code gives quite different stores from another seed, so a statement about "the data" needs all four. Seeds 42, 7, 11 and 23 are development seeds. We look at their hidden numbers while we build and tune the generator, so none of them may ever be used as a test seed.
+
+| Number | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Visits | 1,278,127 | 1,329,886 | 756,677 | 1,010,559 |
+| Requests (shoppers who asked for something) | 454,306 | 610,810 | 273,693 | 358,746 |
+| Units sold | 354,157 | 447,049 | 217,251 | 295,540 |
+| **First choice not met**, share of requests | **32.9%** | **37.8%** | **28.0%** | **26.2%** |
+| of which took something else | 10.9% | 11.0% | 7.3% | 8.6% |
+| of which left with nothing | 22.0% | 26.8% | 20.6% | 17.6% |
+| First choice not met, July to December 2026 | 26.0% | 35.5% | 23.8% | 23.9% |
+| Empty shelf at closing, share of variant-days | 17.9% | 14.7% | 18.1% | 13.5% |
+| Days a shelf stays empty, the middle case | 12 | 8 | 13 | 7 |
+| Days a shelf stays empty, the average | 27.5 | 14.8 | 36.6 | 19.7 |
+| Days without a sale, share of variant-days | 92.4% | 91.5% | 94.3% | 93.0% |
+| Weeks without a sale, per style and colour | 42.1% | 42.3% | 49.2% | 44.4% |
+| Rows, in millions | 7.7 | 8.2 | 6.8 | 7.0 |
+| Time to make, in seconds | 123 | 124 | 109 | 112 |
+| Most memory used, in MB | 914 | 1,084 | 882 | 838 |
+| Space on disk, in MB | 94 | 107 | 74 | 84 |
+
+A variant-day is one variant on one day it was on offer. The middle case is the median: half of the empty spells are shorter and half are longer.
+
+First choices not met, month by month, as a share of that month's requests:
+
+| Month | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| 2026-01 (27 of 31 days) | 50.8% | 44.7% | 53.1% | 43.6% |
+| 2026-02 | 54.0% | 51.3% | 44.3% | 34.8% |
+| 2026-03 | 36.8% | 38.9% | 28.6% | 23.7% |
+| 2026-04 | 33.1% | 40.2% | 22.5% | 23.5% |
+| 2026-05 | 37.6% | 32.6% | 27.5% | 24.3% |
+| 2026-06 | 28.9% | 35.1% | 23.5% | 22.7% |
+| 2026-07 | 31.5% | 45.2% | 29.2% | 25.3% |
+| 2026-08 | 29.8% | 34.6% | 27.2% | 20.1% |
+| 2026-09 | 22.1% | 33.4% | 20.9% | 21.5% |
+| 2026-10 | 21.0% | 31.1% | 17.3% | 24.0% |
+| 2026-11 | 24.9% | 33.2% | 23.7% | 23.6% |
+| 2026-12 | 25.6% | 36.0% | 24.2% | 28.2% |
+| 2027-01 (4 of 31 days) | 34.7% | 34.7% | 24.6% | 32.6% |
+
+- **What changed since the round before** (code `817ba49`, the same four seeds). First choices not met were 35.7%, 42.4%, 29.7% and 30.1%. Two rules are new. No store gets only a handful of shoppers any more, and an owner counts an item that suddenly goes quiet. Requests that failed because the record said there was stock and the shelf was empty fell by 85% to 88%, for 25% to 29% more counts.
+- **Two years** (728 days, seeds 42 and 7, code `0d1ead5`, which makes the same stores). In the calendar year 2027, 26.1% and 34.3% of first choices were not met. So the stores do not fall apart in a second year, and they do not get much better either.
+- **What the simple forecasting methods score** (seed 42 only, on an export, five test windows of 28 days, the first from August 18 and the last from December 8, 2026). In those windows the stores sold 140,281 units and shoppers wanted 166,012, so sales show about 85% of what was wanted. The lowest scaled score against demand is 1.227, from the method called croston. That is the number a model has to beat on this run. It is a trial on data that is not fit for training, and not a result.
 
 ## Oddities worth knowing
 
-The counts here come from one run: seed 42, 32 stores, 365 days from 2026-01-05, with every effect on, made with the code at commit `761deb5`. Other runs differ. `run_report.md` has all of these numbers for the run you are looking at.
+Where nothing else is said, the counts here come from the four runs above, in the order seed 42, 7, 11 and 23. Other runs differ. `run_report.md` has most of these numbers for the run you are looking at.
 
-- **Shelves are empty too often.** 22% of variant-days ended with nothing on the shelf. 24% of requests ended without a sale, and 36% of shoppers did not get their first choice. Sales in this data are capped by stock far more than they follow demand. Look at `days_in_stock` in the weekly table before you score anything, and know that a week with stock in some size still misses the shoppers who wanted another.
-- **The best sellers are the emptiest.** A variant asked for 40 times or more in 28 days had an empty shelf on 36% of days, and 48% of the requests for it were not met. One asked for 1 to 4 times in 28 days was empty on 13% of days, with 19% not met. A real store is the other way round. The buying rule orders at the pace of recent sales, and an empty shelf has no sales. Since commit `9864826` the owner divides those sales by the days the item was in stock (`stock_aware_buying`), which is why these numbers are no worse: with the switch off they are 61% and 74%, and 52% of all shoppers miss their first choice.
-- **The first two months of a run are worse than the rest.** 51% of first choices were not met in January and 54% in February, then between 31% and 38% from March to August and between 27% and 33% from September to December. A store starts with 4 to 10 weeks of stock in the sizes its buyer guessed, and deliveries take four weeks. Treat the first 90 days of a run as a store finding its feet, and do not test a forecast on them. `run_report.md` has this table for every run. (Before Ishnoor's `edf583d` opening stock did not follow how busy a store was, and the bad start lasted half a year: 83% in January, 53% in April, 36% in June.)
-- **Until Dec 27 a sold-out item was never ordered again.** The rule now aims for at least one unit of everything the store carries, so nearly every variant gets ordered. Data made before commit `da6b000` has the old behaviour.
-- **Deliveries take about twice as long as promised.** The middle promised wait is 14 days and the middle real wait 28. About one order line in sixteen is cancelled whole, and as many again had brought nothing yet when the run ended.
-- **Many variants open with 0 units.** The generator sets 12% to 0 on purpose. Others get there by rounding: a depth of 2 times a size share of 0.1 is less than half a unit.
-- **Opening stock follows how busy a store is, which starves the smallest stores.** A store opens with between 4 and 10 weeks of what its shoppers will ask for (the middle store with 7.5). For the quietest store, with five requests a week, that is 22 units for its whole range of about 200 variants, and 89% of its shoppers miss their first choice all year.
-- **Stores differ about two hundred times over in size.** The quietest store had 248 requests in the year and the busiest 48,395. The smallest sold 57 units in the year, about one a week.
+- **The largest known problem: best sellers run out while the next delivery is on its way.** Items asked for 40 times or more in 28 days miss 42%, 47%, 42% and 36% of first choices, and their shelf is empty on 26% to 36% of days. Items asked for 1 to 4 times miss only 15% to 22% and are empty on 12% to 15% of days. We would expect a careful owner to do the opposite. More than nine in ten of these best sellers are in the eight busiest stores of their run. The reorder rule plans for the wait the supplier promised and keeps no safety margin, which means no extra units for a late delivery or a busy week. Of the first choices these items missed, 38% to 45% came while a delivery was late. Another 28% to 46% came while one was on its way and not late, so late suppliers are only part of it.
+- **An owner who corrects for empty shelves is not enough.** The buying rule orders at the pace of recent sales, and an empty shelf has no sales. Since commit `9864826` the owner divides those sales by the days the item was in stock (`stock_aware_buying`). That helped a lot. It was last measured on an older round (code `761deb5`, seed 42). There the best sellers missed 48% of first choices with the switch on and 74% with it off, and all items together 36% and 52%.
+- **Shelves are empty too often.** Sales in this data are held down by missing stock, and by a different amount for each seed. Look at `days_in_stock` in the weekly table before you score anything, and know that a week with stock in some size still misses the shoppers who wanted another.
+- **The first two months of a run are worse than most of the rest.** Between 35% and 54% of first choices are not met in January and February 2026. From March to December 2026 it is 29%, 36%, 25% and 24%. Seed 7 is the odd one out: it had another bad month in July, with 45%. A store starts with 4 to 14 weeks of stock in the sizes its buyer guessed, and many deliveries take four weeks. Treat the first 90 days of a run as a store finding its feet, and do not test a forecast on them. `run_report.md` has this table for every run. (Before Ishnoor's `edf583d` opening stock did not follow how busy a store was, and the bad start lasted half a year. On seed 42 it was 83% in January 2026, 53% in April and 36% in June.)
+- **Until Dec 27 a sold-out item was never ordered again.** The rule now aims for at least one unit of everything the store carries, except a launch that never sold. Between 82% and 86% of variants were ordered at least once in the year. Data made before commit `da6b000` has the old behaviour.
+- **Between a quarter and a third of order lines come late.** The first box came after the promised day for 34%, 33%, 29% and 25% of the order lines that brought anything. A late one was about two weeks late in the middle case (14 to 16 days). Between 9% and 12% of order lines had brought nothing by the end of the run. Between 39% and 53% of those were cancelled whole, and nearly all the others were still on their way.
+- **Many variants open with 0 units.** That is 21% to 23% of the variants already launched on the first day. The generator sets 12% to 0 on purpose. Others get there by rounding: a quiet store expects to need less than one unit of many sizes, and chance decides whether it gets one or none.
+- **The smallest stores are small, and no longer absurd.** The quietest store of each run had 1,656, 1,590, 1,589 and 1,905 requests in the year, which is 30 to 37 a week. Before the traffic floor (`traffic_floor`) the quietest store of seed 42 had 248 in the year, for a range of 267 variants, and 89% of its shoppers missed their first choice. Some small stores still do badly. The worst stores of seeds 42 and 11 have about 36 and 30 requests a week and miss 64% and 62%.
+- **Stores of one run differ 22 to 51 times over in size.** For seed 42 that is 1,656 requests in the year against 48,358, and for seed 7 it is 1,590 against 80,710. The store that sold the least sold 669, 1,214, 719 and 1,045 units in the year, so 13 to 23 a week. The worst store misses 64%, 52%, 62% and 51% of first choices, and the best 20%, 18%, 10% and 10%.
 - **Launch days are counted from the run's first day.** The same seed with another first day gives the same products with their launches moved along. Every run has its launches in its first 60 days, whatever the season.
-- **About one sale in seven comes back** (14% of sales; the share per store runs from 1% to 37%), and nine in ten of those go back on the shelf.
-- **The record and the shelf disagree on 8% of variant-days.** On 0.9% the record says there is stock and the shelf is empty, and 31,982 first choices (7.1% of all requests, one in five of those not met) failed on exactly that. Such a spell lasts 6 days at the median. Units lost without a record came to 1.0% of units sold, and 2.9% of deliveries that brought goods were typed in wrong. 2,665 of the 50,232 counts found a difference.
-- **A wrong record can last for weeks.** The owner only counts a variant after 28 days without a sale, or when the record goes below zero. While the record says 1 and the shelf is empty, nothing is reordered either.
-- **Cash piles up in busy stores**, because nothing but stock costs money. The 32 stores together went from 5.2 million in the bank to 28.0 million in the year (US and Canadian dollars added as plain numbers, only to show the size). The poorest store came down to 93.
-- **Few sales are keyed in late:** 2,537 of 340,793 in the year.
+- **Between one sale in eight and one in five comes back** (15%, 17%, 13% and 19% of sales). The share per store runs from under 1% to 39%. Nine in ten of those go back on the shelf.
+- **The record and the shelf disagree on 3% to 4% of variant-days.** On 0.1% to 0.3% the record says there is stock and the shelf is empty. First choices that failed on exactly that were 4,918, 8,061, 1,695 and 3,842, or 2% to 4% of those not met. In the round before it was 18% to 27%. Such a spell now lasts 4 or 5 days in the middle case. Units lost without a record came to 0.6% to 1.4% of units sold, and 3% of deliveries that brought goods were typed in wrong. Of the 61,347 to 70,059 counts in a run, 5% to 6% found a difference.
+- **A wrong record can still last for weeks.** It stays wrong for 9 to 16 days in the middle case, and the longest took 272 to 310 days. An item that sells often is now counted soon after it goes quiet. One that sells rarely is only counted after 28 days without a sale, and nothing is counted twice within 28 days unless the record goes below zero.
+- **Cash piles up**, because a store's only cost is its stock. There is no rent and no wage. Over one year the 32 stores together went from 5.3 to 28.2 million in the bank for seed 42, 7.1 to 38.7 for seed 7, 2.9 to 16.0 for seed 11 and 3.5 to 18.9 for seed 23. Over two years it grows about tenfold: from 5.3 to 53.1 million for seed 42 and from 7.1 to 67.7 for seed 7. (US and Canadian dollars are added as plain numbers, only to show the size.) No store ever went below zero. The lowest any store came to in the four one-year runs was 3,463.
+- **Few sales are keyed in late:** fewer than one in a hundred. For seed 42 it was 2,617 of 354,157 in the year.
 - **Four suppliers serve every store.** Trouble at one delays the orders of all its stores in the same two weeks. Whether an order line is cancelled is drawn line by line.
 - **`weekly.py` does not use the store's time zone yet.** The `stores` table has it. `weekly.py` treats a day as over once its closing stock count is in. Use the `day` column for the store's own date.
 - **The first week of a launch is usually short.** `days_on_offer` in the weekly table says how many days it had.
