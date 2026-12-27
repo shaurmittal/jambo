@@ -4,6 +4,7 @@ Start with the [current handoff](HANDOFF.md) for the 27 December runtime.
 
 | Task | Guide |
 | --- | --- |
+| Inspect optional assumptions and limitations | [Data card supplement](OPTIONAL-RULES.md) |
 | Replay markdowns for fixed visitors | [Price replay and repeatable audit](PRICE.md) |
 | Change traffic, style mix and store operations | [Store rules](MECHANISMS.md) |
 | Evaluate supplier discounts, size surplus and cash | [Carton quotes](SUPPLIERS.md#optional-mixed-size-orders) |

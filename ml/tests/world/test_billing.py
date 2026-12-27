@@ -3,7 +3,13 @@ from datetime import date
 
 import pytest
 
-from jambo_ml.simulate.world.billing import BillLine
+from jambo_ml.simulate.world.billing import (
+    BillingRules,
+    BillLine,
+    bill_for_receipt,
+    billing_rules,
+    scheduled_credit,
+)
 from jambo_ml.simulate.world.commitments import PurchaseLedger
 from jambo_ml.simulate.world.finance import Posting
 from jambo_ml.simulate.world.merchant import Terms
@@ -132,3 +138,88 @@ def test_credits_before_and_after_partial_payment_conserve_cash() -> None:
             assert paid == min(2000, 2600 - credit)
             assert paid + credit + ledger.held_cents(key) == 2600
             assert ledger.balance(key) == ledger.held_cents(key)
+
+
+@pytest.mark.parametrize(
+    ("error", "units", "price"), [("none", 4, 500), ("price", 4, 525), ("quantity", 5, 500)]
+)
+def test_supplier_mistakes_and_credit_schedule(error: str, units: int, price: int) -> None:
+    rules = BillingRules(error, 1, 1, 30)
+    bill = bill_for_receipt(42, "maker", PO, RECEIPT, rules=rules)
+    assert bill and bill.units == units and bill.unit_cents == price
+    assert bill == bill_for_receipt(42, "maker", PO, RECEIPT, rules=replace(rules, credit_days=0))
+    ledger = book()
+    invoice = ledger.settle("po", RECEIPT, day=PO.promised, bill=bill)
+    assert invoice and invoice.due
+    key = invoice.reference
+    match = ledger.invoice_match(key)
+    credit = scheduled_credit(42, invoice, match, rules=rules)
+    assert scheduled_credit(42, invoice, match, rules=replace(rules, credit_probability=0)) is None
+    assert ledger.on_order("s/boot") == 6
+    assert ledger.payable_cents(key) == 2000
+    ledger.post(Posting("pay", "s", "USD", invoice.due, "payment", key, 2000))
+    if error == "none":
+        assert credit is None
+    else:
+        assert credit and credit.cents == ledger.held_cents(key) == price * units - 2000
+        assert credit.day.toordinal() - invoice.day.toordinal() == 30
+        assert ledger.due_through(invoice.due) == credit.cents
+        ledger.post(credit)
+        with pytest.raises(ValueError):
+            ledger.post(credit)
+    assert ledger.balance(key) == ledger.held_cents(key) == 0
+    assert ledger.cash_cents == 8000
+
+
+def test_cancelled_shipment_and_wrong_reference() -> None:
+    rules = billing_rules(42, "maker")
+    assert (
+        bill_for_receipt(42, "maker", PO, Fulfillment("po/final", PO.promised, 0, 10), rules=rules)
+        is None
+    )
+    with pytest.raises(ValueError):
+        bill_for_receipt(42, "maker", PO, replace(RECEIPT, event_id="other"), rules=rules)
+    ledger = book()
+    invoice = ledger.settle("po", RECEIPT, day=PO.promised, bill=BILL)
+    assert invoice
+    with pytest.raises(ValueError):
+        scheduled_credit(
+            42,
+            replace(invoice, reference="other"),
+            ledger.invoice_match(invoice.reference),
+            rules=rules,
+        )
+
+
+def test_reordering_draws_and_disabling_errors_leave_receipts_unchanged() -> None:
+    rules = BillingRules("mixed", 1, 1, 0)
+
+    def draw(i: int) -> BillLine:
+        bill = bill_for_receipt(i, "maker", PO, RECEIPT, rules=rules)
+        assert bill
+        return bill
+
+    assert [draw(i) for i in range(100)] == list(reversed([draw(i) for i in reversed(range(100))]))
+    assert {(draw(i).units, draw(i).unit_cents) for i in range(100)} == {(4, 525), (5, 500)}
+    exact = bill_for_receipt(42, "maker", PO, RECEIPT, rules=replace(rules, error_probability=0))
+    assert exact and exact.units == RECEIPT.received and exact.unit_cents == PO.terms.unit_cents
+    assert {billing_rules(i, "maker").error for i in range(100)} == {
+        "none",
+        "quantity",
+        "price",
+        "mixed",
+    }
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"error": "other"},
+        {"error_probability": True},
+        {"credit_probability": 1.1},
+        {"credit_days": -1},
+    ],
+)
+def test_invalid_billing_rules(bad: dict[str, object]) -> None:
+    with pytest.raises(ValueError):
+        replace(billing_rules(42, "maker"), **bad)

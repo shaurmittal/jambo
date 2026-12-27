@@ -114,3 +114,46 @@ window is one day shorter than the one-year trial.
   The opening period diagnoses the generator. It is outside forecast
   evaluation. These checks precede training and exclude the new optional
   [traffic mechanisms](MECHANISMS.md).
+
+## Why the same two catalog counts appear so often
+
+Following the checks team's thousand-store comparison, I repeated the
+catalog calculation on four development seeds. The table covers indices
+0–999 for each seed and automatic catalogs beginning 2026-01-05. It
+uses opening inputs alone. No forecast or retail evaluation set enters
+this calculation.
+
+| Seed | Six styles | 24 styles | Count changed by a limit | Visits raised by the floor |
+| --- | ---: | ---: | ---: | ---: |
+| 42 | 355 | 343 | 658 | 252 |
+| 7 | 359 | 359 | 668 | 237 |
+| 11 | 356 | 357 | 663 | 241 |
+| 23 | 353 | 356 | 657 | 239 |
+
+For each store multiply weekly visits by its baseline conversion to get
+neutral weekly requests. Round 24 times that quantity divided by 200
+to the nearest integer with Python round. The catalog limits the result
+to 6 through 24. For seed 42, 698 catalogs land on an endpoint. Of
+these, 40 would have been exactly 6 or 24 even without the limits.
+Compare weekly visits to `business(seed, index, traffic_floor=False)`
+to detect the separate traffic adjustment.
+
+### What this means for depth
+
+These are medians across stores for seed 42. Opening variants are all
+launched size and colour combinations, including those starting empty.
+Depth divides opening units by opening variants. Coverage divides the
+same opening units by neutral weekly requests.
+
+| Total styles | Requests per week | Styles launched | Opening variants | Units per variant | Weeks of coverage |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 6 | 37.06 | 5 | 42 | 6.52 | 7.44 |
+| 7 to 23 | 107.15 | 11 | 90 | 9.21 | 7.58 |
+| 24 | 423.45 | 20 | 160 | 20.62 | 7.82 |
+
+The 24-style group spans 97–275 opening variants. Its busiest store
+expects 1,451 neutral requests a week. The same style cap accommodates
+very different volume mainly by changing depth. This matters for
+evaluating pack sizes. Compare outcomes by range and depth before
+drawing conclusions from the combined rate. These checks leave the
+limits unchanged.
