@@ -3,9 +3,16 @@
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
+from math import sqrt
 from random import Random
 
 from .business import Store
+
+# A range drawn for the store. All four are assumptions and come from no real store.
+RANGE_BASE = 1.2  # times the root of the weekly requests: 12 styles at 100, as the usual rule gives
+RANGE_SPREAD = 0.4  # of the store's own factor, in the logarithm: most are 0.45 to 2.2
+FEWEST_STYLES = 2  # a guard rail that few stores should touch
+MOST_STYLES = 120  # likewise
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +53,36 @@ def _weekly_requests(seed: int, store: Store) -> float:
     from .shopper import preferences
 
     return store.weekly_visits * preferences(seed, store).conversion
+
+
+@dataclass(frozen=True)
+class RangeDraw:
+    """How a store came to its number of styles. Hidden truth, never a merchant input."""
+
+    weekly_requests: float  # what the range was set from
+    factor: float  # the store's own breadth. A specialist is under 1, a generalist over 1
+    wanted: int  # before the limits
+    styles: int  # after them
+    moved: bool  # a limit changed it
+
+
+def _limited(weekly: float, factor: float, wanted: int, low: int, high: int) -> RangeDraw:
+    styles = max(low, min(high, wanted))
+    return RangeDraw(weekly, factor, wanted, styles, styles != wanted)
+
+
+def usual_range(seed: int, store: Store) -> RangeDraw:
+    """The range that follows traffic alone, so stores with the same shoppers share it."""
+    weekly = _weekly_requests(seed, store)
+    return _limited(weekly, 1.0, round(24 * weekly / 200), 6, 24)
+
+
+def drawn_range(seed: int, store: Store) -> RangeDraw:
+    """A range of the store's own, around a base that grows more slowly than its traffic."""
+    weekly = _weekly_requests(seed, store)
+    factor = Random(f"range-v1/{seed}/{store.store_id}").lognormvariate(0, RANGE_SPREAD)
+    wanted = round(RANGE_BASE * sqrt(weekly) * factor)
+    return _limited(weekly, factor, wanted, FEWEST_STYLES, MOST_STYLES)
 
 
 def _opening_depth(seed: int, store: Store, weekly: float, styles: int) -> float:
@@ -97,8 +134,16 @@ def catalog(
     styles: int | None = 24,
     *,
     informed_opening: bool | None = None,
+    own_range: bool = False,
 ) -> tuple[Variant, ...]:
-    """None sizes the range to traffic. Informed opening redistributes units across styles."""
+    """None sizes the range to traffic, and own_range draws it for the store instead.
+
+    Informed opening redistributes units across styles.
+    """
+    if type(own_range) is not bool:
+        raise ValueError("own_range must be a boolean")
+    if own_range and styles is not None:
+        raise ValueError("own_range draws the number of styles, so styles must be None")
     if informed_opening is None:
         informed_opening = styles is None
     if type(informed_opening) is not bool:
@@ -106,7 +151,7 @@ def catalog(
     weekly = _weekly_requests(seed, store)
     adaptive = styles is None
     if styles is None:
-        styles = max(6, min(24, round(24 * weekly / 200)))
+        styles = (drawn_range if own_range else usual_range)(seed, store).styles
     if type(styles) is not int or styles < 1:
         raise ValueError("styles must be a positive integer or None")
     labels = (

@@ -158,16 +158,20 @@ def parse(argv: Sequence[str] | None = None) -> Arguments:
         "--jobs", type=whole, default=1, help="how many stores to make at the same time"
     )
     given = parser.parse_args(argv)
+    try:
+        options = WorldOptions(
+            styles=given.styles,
+            buying_rule=given.buying_rule,
+            **{switch.name: getattr(given, switch.name) for switch in _SWITCHES},
+        )
+    except ValueError as wrong:  # settings that do not go together
+        parser.error(str(wrong))
     settings = Settings(
         seed=given.seed,
         stores=given.stores,
         days=given.days,
         first_day=given.first_day,
-        options=WorldOptions(
-            styles=given.styles,
-            buying_rule=given.buying_rule,
-            **{switch.name: getattr(given, switch.name) for switch in _SWITCHES},
-        ),
+        options=options,
     )
     return Arguments(
         settings=settings,
@@ -354,7 +358,7 @@ def build_report(
 def report_markdown(report: dict[str, object], measures: RunMeasures) -> str:
     settings = report["settings"]
     options = ", ".join(
-        f"{name.replace('_', ' ')}: {_in_words(name, value)}"
+        f"{name.replace('_', ' ')}: {_in_words(name, value, settings['options']['store_range'])}"
         for name, value in settings["options"].items()
     )
     lines = [
@@ -445,10 +449,10 @@ def _repeat_in_words(report: dict[str, object]) -> str:
     return f"NOT the same the second time. Tables that differ: {differing}"
 
 
-def _in_words(name: str, value: object) -> str:
+def _in_words(name: str, value: object, own_range: bool = False) -> str:
     """The value of a setting for someone who does not read Python."""
     if name == "styles" and value is None:
-        return "as many as fit how busy each store is"
+        return "drawn for each store" if own_range else "as many as fit how busy each store is"
     return {True: "on", False: "off"}[value] if isinstance(value, bool) else str(value)
 
 

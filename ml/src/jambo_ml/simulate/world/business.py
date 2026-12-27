@@ -1,7 +1,7 @@
 """Synthetic store profiles v1. All ranges are experimental assumptions."""
 
 from dataclasses import dataclass, replace
-from math import ceil
+from math import ceil, inf
 from random import Random
 
 
@@ -18,12 +18,29 @@ class Store:
     size_weights: tuple[float, ...]
 
 
-def business(seed: int, index: int, *, traffic_floor: bool = True) -> Store:
-    """Generate one store independently of batch order. Hours are local, end exclusive."""
+def business(
+    seed: int,
+    index: int,
+    *,
+    traffic_floor: bool = True,
+    floor_requests: tuple[float, float] = (30, 40),
+) -> Store:
+    """Generate one store independently of batch order. Hours are local, end exclusive.
+
+    With traffic_floor a store expects at least a number of weekly requests that is drawn for
+    it from floor_requests.
+    """
     from .shopper import preferences
 
     if type(traffic_floor) is not bool:
         raise ValueError("traffic_floor must be a boolean")
+    if (
+        type(floor_requests) is not tuple
+        or len(floor_requests) != 2
+        or any(type(n) not in (int, float) for n in floor_requests)
+        or not 0 < floor_requests[0] <= floor_requests[1] < inf
+    ):
+        raise ValueError("floor_requests must be two numbers above 0, the lower one first")
     if index < 0:
         raise ValueError("index must be nonnegative")
     key = f"business-v1/{seed}/{index}"
@@ -69,6 +86,6 @@ def business(seed: int, index: int, *, traffic_floor: bool = True) -> Store:
         return store
     # Keep the same range and buyer. Draw the minimum independently so the
     # smallest stores do not all have the same neutral request rate.
-    minimum = Random(f"traffic-floor-v2/{seed}/{store.store_id}").uniform(30, 40)
+    minimum = Random(f"traffic-floor-v2/{seed}/{store.store_id}").uniform(*floor_requests)
     required = ceil(minimum / preferences(seed, store).conversion)
     return replace(store, weekly_visits=required) if visits < required else store
