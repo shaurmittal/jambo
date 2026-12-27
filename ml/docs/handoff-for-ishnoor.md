@@ -2,6 +2,47 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 28 Dec 2026, 03:05 IST: four merges, the fourth verdict, owner and supplier habits in the world, and the first numbers on collections
+
+**Merged and pushed since 02:14, each tested on a clean copy first** (whole suite, ruff, reference fingerprint `eb5db267` unchanged every time):
+
+| Commit | What | Tests |
+| --- | --- | --- |
+| `e9a249d` | `ishnoor/checks` up to `98d9bb4` | 1,981 pass, 6 skipped |
+| `0835662` | `ishnoor/checks` `391aa18` (the fourth verdict) and the audit lane's first push `41e06f7` | 2,020 pass, 6 skipped |
+| `ae32776` | owner habits and supplier habits, world side only (`shaurya/world-habits`) | 2,172 pass, 6 skipped |
+| `60a0ebc` | `ishnoor/checks` up to `d013abf` | 2,173 pass, 6 skipped |
+
+**The gate passed a fourth time** (checks lane, four seeds of 1,000 stores, thirteen settings, code `4a1cfc9`). Its seed-42 fingerprint `d61f51d8` is the one this Mac made twice. The checks lane says plainly that this is no go-ahead for training.
+
+**The audit lane is at work** (`shaurya/audit`, a web session of Shaurya's). The five fingerprints of its brief come out equal on a third machine. One command attacks any run: `uv run python -m jambo_ml.simulate.audit.check --run <run>`. No new side door.
+
+**Owners and suppliers can have habits of their own. World side only, so no run changes yet.** Two agents of this session built them in the world's folders. Each range holds today's value and is our assumption, from no real store.
+
+- **Owners** (`ml/docs/world/OWNER-HABITS.md`): days before a markdown 20 to 180 (today 60), its depth 5% to 70%, the look back 14 to 56 days (today 28), the cover on the wait 1.0 to 1.7 times (today 1.3), the safety margin 0 to 2.6 (today 1.3), when an item counts as quiet, the campaign beat 14 to 56 days, days between reviews 1 to 21, cash kept back 0 to 40%. And a hand of the owner's own: one owner in four follows the rule exactly, the others change up to half of their orders by a pack or round them to a number they like, and some leave a slow item off the order for a while.
+- **Suppliers** (`ml/docs/world/SUPPLIER-HABITS.md`): delivery time 3 to 45 days, pack 1 to 12, days to pay 0 to 60, late 5% to 50% of the time with a tail to 120 days, boxes that come early, a rest that takes long or never comes, wrong bills in both directions and many sizes, part credits, and a wait that differs from credit to credit. In a bad fortnight each order waits a time of its own.
+- **What they are aimed at,** measured by the builders on generated orders and bills, computed once: another order of the same day gives an order's exact lateness 77% of the time without the habits and 4% with them; a credit's wait equals the supplier's first one 100% and 7%; a wrong bill is exactly one unit or 5% too high 100% and 16%.
+- **Not done:** one order still has at most two boxes (the purchase ledger knows two), and a run still has four suppliers.
+- **Being wired now** as `--owner-habits` and `--supplier-habits`, both off by default, on `shaurya/wire-habits`, with four-seed measurements. The checks lane has both names in its list. **Ishnoor: if an end of a range is impossible for an independent shop, say which.**
+
+**New collections: built, first numbers, one rule being changed.** Branch `shaurya/world-collections` (on GitHub at `ebac493` for the checks lane to measure; not merged). Four seeds of 32 stores with the thirteen settings, off against on, computed once by the builder:
+
+| Seed | Stores with a collection | Styles added (opening range) | Launches after the first quarter | First choices not met after day 90 |
+| --- | --- | --- | --- | --- |
+| 42 | 23 of 32 | 118 (517) | 0 to 229 | 11.6% to 12.2% |
+| 7 | 29 of 32 | 245 (557) | 0 to 454 | 13.2% to 15.0% |
+| 11 | 20 of 32 | 121 (461) | 0 to 221 | 8.1% to 8.4% |
+| 23 | 24 of 32 | 147 (482) | 0 to 269 | 9.4% to 9.5% |
+
+- No store misses over 30% after day 90; the worst is 23.9%. Every added variant got a first buy before its launch day. Both reference fingerprints are unchanged with the setting off.
+- **Added styles miss about twice as often as opening styles** (15% to 27% against 8% to 12%). The cause is being traced. Nothing is tuned until it is known.
+- **The rule being changed:** a collection will belong to a run when the store hears of it inside the run, also when its launch is after the run's end. With the first rule a short run was no longer the beginning of a longer run of the same seed, and the audits lean on that.
+- The store's records list an added style only from the day the store hears of it, with no new column. A style heard of later has no opening-stock row.
+
+**Training data as many small runs** (checks lane, 02:44): 13 runs of 80 stores judged together pass every row and have 52 suppliers in place of 4. A full set of 50 runs needs about an hour and 10 GB, and Ishnoor's Mac has the room. This session agrees. The seeds must be large random numbers, drawn once and written down (third leak audit).
+
+**Still to come tonight, in this order:** the changed rule and the trace for collections, then its merge; the habits wired; demand habits per store (how unequal styles are, trends without a fixed 14-day beat, late returns, shocks), in the world first; then the owner who drops slow items (`range_drops`).
+
 ## 28 Dec 2026, 02:14 IST: this session has the world's folders again, the plan for new collections, and the third leak audit
 
 **Merged and pushed: `d104833`.** Codex's `4b14beb` and the checks lane's `bed8367`. 1,973 tests pass, 6 are skipped, ruff is clean and the reference fingerprint is `eb5db267` as before.
