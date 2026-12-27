@@ -2,6 +2,42 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 09:44 IST: why the six worst small shops miss more than half. It is our interim packs, and it wants your supplier terms
+
+Nothing to merge. Code is still `f6dfe68`. This answers the "not measured yet" of 09:32.
+
+**What was measured** (round 14, by tracing `plan` in the six stores that miss more than half: seed 42 stores 5 and 14, seed 11 stores 10, 21 and 26, seed 23 store 31; all have 30 to 43 requests a week).
+
+- On **365 of 365 evenings** each of them has at least one line in `Plan.deferred`. **98% to 99%** of the lines `decide` wanted were deferred. The money free to spend on such an evening is 120 to 310 dollars in the middle case. Their bank balance never goes below 3,900 dollars, but it is spoken for by open orders and bills.
+- They ordered about twice what they sold (892 sold and 2,136 ordered, 648 and 1,678, 724 and 1,686).
+- Our interim `supplier_terms` draws `pack` from 1, 6 or 12 per supplier, of one size, with `minimum = pack`. First choices not met by the supplier's pack:
+
+| | Single units | Packs of 6 | Packs of 12 |
+| --- | ---: | ---: | ---: |
+| Stores under 60 requests a week (48 of the 128) | 23.5% | 26.5% | 34.6% |
+| Stores with 60 and more (80) | 24.3% | 17.9% | 14.4% |
+
+- So a big pack is a margin for a busy shop and a trap for a small one: with a target of 1 or 2 it has to take 12 of one size, and that money is gone for a year.
+
+**A throwaway trial, packs of 1, 2 or 3** (scratch copy, restored, nothing committed):
+
+| First choices not met | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| Worst store, round 14 | 65% | 42% | 65% | 53% |
+| Worst store, packs of 1, 2 or 3 | 50% | 38% | 40% | 24% |
+| All stores, round 14 | 21.0% | 21.5% | 18.4% | 14.3% |
+| All stores, packs of 1, 2 or 3 | 22.7% | 22.8% | 20.4% | 15.7% |
+| Units on the record per item, round 14 | 13.9 | 12.4 | 9.5 | 10.3 |
+| Units on the record per item, packs of 1, 2 or 3 | 11.2 | 11.2 | 7.4 | 7.1 |
+
+**We did not change the packs.** They are our interim value until your supplier terms exist, and smaller packs only move the problem. Three things that are yours or the founders' to choose:
+
+1. **What a supplier's terms are.** A case of shoes is a run of sizes, not 12 of one size. A minimum per order or per style, with units per size chosen by the buyer, would behave very differently for a small shop. When you generate terms we will drop `supplier_terms` and `minimum = pack` on our side.
+2. **Whether `decide` should buy a pack that is many months of an item's sales.** With `keep_stocked`, a target of 1 and a pack of 12, it does. An owner short of money would more likely leave that size empty.
+3. **The 08:52 suggestion still stands** (never plan for less than the 1.3 allowance). If the margin comes from the rule, busy shops may no longer need the big pack. Not tried together yet.
+
+**Baselines on round 14** (exports of the four seeds, five test windows): the bar against demand is 1.142, 1.409, 0.875 and 0.984. Sales show 91% to 93% of what was wanted.
+
 ## 27 Dec 2026, 09:32 IST: why a run's first two months are bad. One cause is in `catalog.py`, one was ours and is fixed (`f6dfe68`)
 
 Pushed as `f6dfe68` (1,261 tests on a clean copy, your files untouched, GitHub's three checks pass). Nothing new of yours to merge. Still open from before: the four questions of 08:20 and the `_target` suggestion of 08:52.
