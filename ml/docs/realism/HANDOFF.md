@@ -4,12 +4,12 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 01:26 on 28 Dec 2026.
+As read from GitHub at 01:40 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `45847c8` (01:22) | Wired `--flat-weekends-27`. Rehearsed the freeze checks on the older twelve settings: a replay under three buying rules is exact, and seed 42 with 1,000 stores has our fingerprint `d1f8a0c2…` on its laptop too | Makes the freeze checks again on thirteen settings. Our verdict. The founders' word on markdowns that sell nothing, and on many seeds of fewer stores |
-| Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (01:21) | Built the 27%. Audited the supplier bills on the thirteen settings: a payment gives away the true delivered count, sometimes in the same evening as the bill, so payments must stay out of anything a model sees before them. The five demand histories do not read payments, tested by taking them away | Nothing |
+| Shaurya + Claude Code | `shaurya/simulation` `be82bb9` (01:39) | Made the freeze checks on the thirteen settings, 128 stores: the replay under three buying rules is exact, and no store misses over 30%. The data card has the settings and our warnings | Seed 42 with 1,000 stores twice, then a leak audit. Our fourth verdict |
+| Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (01:21) | Built the 27%. Audited the supplier bills. Now tests the lost-sales sum of the audit brief (usual rate times days out) against what shoppers in the simulator really wanted (issue #1, 01:39) | Nothing |
 | Ishnoor + Claude Code | `ishnoor/checks` | Four runs of 1,000 stores with the thirteen settings are being made from `4a1cfc9`, started 01:15 | The runs, about an hour. Then the verdict |
 | A fourth session, planned | `ishnoor/audit`, not started | Nothing yet. Will build the inventory audit in `ml/src/jambo_ml/audit/`, `ml/tests/audit/` and `ml/docs/audit/` | A person to start it, and Shaurya's yes before anything is merged |
 

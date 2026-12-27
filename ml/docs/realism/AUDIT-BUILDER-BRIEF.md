@@ -65,6 +65,8 @@ The founders have not approved these. Keep each limit in one settings file, prin
 | Lost sales | Usual rate times the days out of stock. Only with stock history or receipts |
 | Broken size run | A size that sells is out, while other sizes of the same style and colour are in stock |
 
+**The lost-sales rule is being tested.** Codex compares it with what shoppers in the simulator really wanted (issue #1, 28 Dec, 01:39). Read the result in `ml/docs/world/` on `origin/ishnoor/simulation` before you build it. A shopper who takes another size or colour instead is not a lost sale, so the simple rule may say too much.
+
 **A seasonal item is not dead because it is out of season.** Sandals in January need the same weeks of last year. Without a year of history, say that the season cannot be judged.
 
 ## Worked by hand: make these your first tests
