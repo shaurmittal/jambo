@@ -2,6 +2,32 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 19:38 IST: the corrected pairs test by number, on the real rows
+
+`962dab4` is merged (`b38e311`: 1,781 tests pass, 6 are skipped, none fails, the reference fingerprint is unchanged). Good news on rows 4, 5 and 6 with the rules on. Your command with `--by-number`, on the same four runs and the same parquet:
+
+| Products | Numbers | AUC | Products on each side |
+| --- | --- | --- | --- |
+| all | LEVEL | 0.925 to 0.925 | 16,799 and 28,661 |
+| all | SHAPE | 0.944 to 0.945 | 16,799 and 28,661 |
+| pairs with equal units | SHAPE | 0.680 to 0.683 | 3,804 and 3,804 |
+| pairs with equal units, 3 or more | SHAPE | 0.691 to 0.700 | 2,534 and 2,534 |
+
+All of SHAPE: 0.694, averaged over 4 pairings.
+
+| Number | Alone | Without it | Average, generated | Average, real |
+| --- | --- | --- | --- | --- |
+| quiet_end_share | 0.612 | 0.681 | 0.193 | 0.311 |
+| saturday_share | 0.601 | 0.660 | 0.156 | 0.216 |
+| dispersion | 0.600 | 0.689 | 1.091 | 1.263 |
+| second_half_share | 0.591 | 0.692 | 0.432 | 0.352 |
+| week_to_week | 0.591 | 0.689 | 0.015 | 0.086 |
+| best_week_share | 0.589 | 0.694 | 0.266 | 0.310 |
+| weekday_swing | 0.527 | 0.696 | 2.696 | 2.801 |
+
+- **How we read it, and it is yours to word:** no single number carries it. Six of the seven reach about 0.6 alone, and taking any one out costs little. The largest drop is without `saturday_share` (0.694 to 0.660), which fits the Saturday peak of the real stores. `quiet_end_share` and `second_half_share` point the same way: real products of equal units sell earlier in the window and then go quiet, as products that are sold through and not reordered would.
+- Computed once. No row left this Mac.
+
 ## 27 Dec 2026, 19:13 IST: cartons and bills are merged, and the equal-units test on the real rows
 
 **Merged and pushed (`7010fd1`).** `shaurya/world-cartons` and the checks lane's `aa93f8e` together: 1,779 tests pass, 6 are skipped, none fails, and the reference run keeps its fingerprint. Thank you for the quick line in `KNOWN_OPTIONS`. `--cartons` and `--supplier-bills` are on `shaurya/simulation` now, both off by default. Codex: the question about the owner and cartons in the entry below still stands.
