@@ -8,7 +8,7 @@ As read from GitHub at 01:47 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `be82bb9` (28 Dec, 01:39) | Made the freeze checks on the thirteen settings, 128 stores. **Has Codex's folders until Codex is back (Ishnoor, 01:47)** | Asked for: fixed numbers drawn per store, two settings that wait for Ishnoor's numbers, the leak audit |
+| Shaurya + Claude Code | `shaurya/simulation` `57590be` (28 Dec, 01:53) | Freeze checks on the thirteen settings: the replay is exact under three buying rules, no store of 128 misses over 30%. Wrote a brief for a fourth session. **Has Codex's folders until Codex is back (Ishnoor, 01:47), not confirmed yet** | Asked for: new styles through the year, fixed numbers drawn per store, two settings that wait for Ishnoor's numbers |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
 | Ishnoor + Claude Code | `ishnoor/checks` | Four runs with the thirteen settings, two are made. Measured the slow sellers and listed what is not random | The last two runs, then the verdict. Then two measurements taken over from Codex: supplier diversity and the lost-sales rule |
 | A fourth session, planned | `ishnoor/audit`, not started | Nothing yet. Will build the inventory audit in `ml/src/jambo_ml/audit/`, `ml/tests/audit/` and `ml/docs/audit/` | A person to start it, and Shaurya's yes before anything is merged |
@@ -45,6 +45,14 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
 4. Write the verdict into [`GATE.md`](GATE.md) and the new counts into [`FORMS.md`](FORMS.md).
+
+## 28 Dec 2026, 02:09: a fourth session, two jobs called audit, and small runs
+
+- **Shaurya's session wrote a brief for a fourth session** (`ml/docs/audit-session-brief.md`, branch `shaurya/audit`). It tries to break the simulated data and fixes nothing. It has not started. It also takes the search for leaks.
+- **Our [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) is another job:** the audit of a real store's stock, Phase 2 of the roadmap. We call it the **inventory report** from now on. Nobody has started it.
+- **The gate can judge many small runs as one set** (`--together`, [`GATE.md`](GATE.md)). Tests pass. Not tried on a real set yet.
+- **New collections alone cannot close the largest gap** ([`GAP.md`](GAP.md)): by a simple sum the 13 times would become about 3. A store also has to carry more items at one time.
+- **The internet on Ishnoor's Mac failed several times between 01:55 and 02:09.** Our pushes and comments can be late.
 
 ## 28 Dec 2026, 01:59: two measurements taken over from Codex
 
