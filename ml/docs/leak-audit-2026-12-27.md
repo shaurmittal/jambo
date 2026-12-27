@@ -88,7 +88,7 @@ A second outside agent attacked exports and nothing else, with the hidden folder
 
 **Can hidden data reach a forecast through the scoring step?** Not within one command: the hidden tables are read after the last forecast is saved, there is no shared cache, and the saved forecasts hold no demand. The routes across commands are rows 4 and 6. Nothing stops a method from opening files itself. There is no sandbox.
 
-### More habits of the generator (all in Ishnoor's half, sent to him at 06:05)
+### More habits of the generator (all in Ishnoor's half, sent to him at 06:09)
 
 Numbers are for seed 42 and seed 7.
 

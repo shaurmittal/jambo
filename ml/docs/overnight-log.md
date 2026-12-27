@@ -126,6 +126,7 @@ The baselines on the switch-on year, test windows from August to December (trial
 - **They do, until the suppliers have a bad autumn.** First choices not met stay between 28% and 35% from September 2026 to August 2027, then rise to 37% to 45% from September to December 2027. The cause is in the suppliers, not the owner: orders from three of the four suppliers wait longer (the middle wait goes from about 20 days to 28) and twice as many units are cancelled. The fourth supplier's items are as available as before. That is Ishnoor's supplier trouble doing what it is meant to do.
 - **All stores of a run share the four suppliers**, so they all have the same bad autumn. One more reason to hold out whole seeds and not stores of one run.
 - **Cash only grows:** the 32 stores together go from 1.9 million to 40.8 million in two years, while the stock on their shelves falls slowly from its peak. Nothing but stock costs money in this world (no rent, no wages), so cash never limits a busy store.
+- **The "same week last year" baseline works on it** (it needs more than 504 days) and does not beat a plain average.
 - **No new products after day 60.** Launches are counted from the run's first day, so the second year sells an ageing catalog. A run longer than a year is useful for the "same week last year" baseline and not much else yet.
 
 Better, and still not a believable store: two in three shoppers miss their first choice. The reason has changed. Almost every item is ordered now, but **the best sellers are the emptiest shelves**: an item asked for 40 times a month is empty 80% of the time, and one asked for less than once a month only 19%. The owner's rule orders from recent sales, and an empty shelf has no sales, so the more something sells out the less of it is ordered. Deliveries also take twice as long as promised (28 days against 14), and busy stores sit on more than a million in unspent cash. All three went to Ishnoor with the numbers (handoff file, 04:03).
@@ -135,6 +136,21 @@ Better, and still not a believable store: two in three shoppers miss their first
 - **Over a year the unmet share gets worse, not better** (74% against 53% over 90 days): sold-out items are never reordered, so more and more of the shop is empty. Half of all variant-days end with an empty shelf.
 - **Stores differ a lot.** Units sold in the year run from 192 to 15,902 per store, and visits from 2,091 to 112,705. A store selling one item every two days is hard to believe. Worth asking Ishnoor whether the low end is intended.
 - **Campaigns and markdowns change almost nothing in stores 0 and 1** because their shoppers' response to a discount is exactly 0 in Ishnoor's generator. Other stores do react.
+
+**With opening stock that fits the store** (Ishnoor's `edf583d`, code `761deb5`, made at 06:08, in `ml/data/synthetic_v1/rev-761deb5/`, 15 runs; the 7-day, 90-day and 365-day runs repeat identically).
+
+| 32 stores, 365 days, stock-aware buying on | Round 7 | Round 8 |
+| --- | ---: | ---: |
+| Units in the stores on the first morning | 17,341 | 67,151 |
+| Units sold | 299,130 | 340,793 |
+| Shoppers who left with nothing | 33.2% | 24.1% |
+| First choice not met | 45.1% | 35.7% |
+| The same for items asked for 40 times or more in 28 days | 54.9% | 47.9% |
+
+- **The warm-up is about two months now, not six.** First choices not met, month by month: 49, 54, 37, 33, 38, 31, 35, 33, 27, 27, 30, 33 percent. The stores settle at about 30%, as before. The opening stock only decided how long it took to get there.
+- **Both of tonight's changes are needed.** With the new opening stock and the old buying, 52% of first choices are not met all year.
+- **The smallest stores got worse.** A store with five requests a week now opens with 22 units for its whole range and 89% of its shoppers miss their first choice. Sent to Ishnoor (06:09).
+- **A wrong stock record is now the largest single cause of an unmet request:** 31,982 first choices (7.1% of all requests, one in five of the unmet ones) failed because the record said there was stock and the shelf was empty. The rule for when an owner counts is Ishnoor's, and he has been asked a third time, with a concrete suggestion. A fix on our side (staff correct the record when a shopper finds the shelf empty) was not built, because it would write a hidden event into the observed data. That is a founders' call (recommendation 14).
 
 ## The baselines on generated stores (a trial, not a result)
 
@@ -231,6 +247,7 @@ In the five test windows the stores sold **100,300** units and shoppers wanted *
 11. **Scores against true demand need a second bar**, "the best baseline times one number", or a model can look good by forecasting more of everything.
 12. **Decide when the generated data is fit for training.** After tonight the second half of a year has about 30% of first choices not met (it was 74% at 03:40). Suggested rule until you say otherwise: never test or train a forecast on the first 180 days of a run, and ask Ishnoor's session for opening stock that fits the store.
 13. **Decide where the scores of a test seed may be written.** The file of scores against demand holds how many units shoppers wanted in the test windows. Anyone tuning a model can use that total. The audit suggests keeping a test seed's scores out of the repository.
+14. **Should staff fix the stock record when a shopper finds the shelf empty?** Real staff often do. In the simulator it would cut the largest remaining cause of unmet requests, and it would also leave a trace of a lost shopper in the observed data (a stock correction right after). That trace is real signal a product like Jambo could use, and it is also exactly what the hidden layer is meant to keep apart. Not built. Yours and Ishnoor's to decide.
 5. **The January audit's first file reader** is now "the POS the first store uses" instead of Shopify's export, because the Shopify choice came from a retired simulator. Change it back if you prefer.
 
 ## What Ishnoor pushed

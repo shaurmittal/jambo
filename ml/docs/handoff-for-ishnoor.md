@@ -2,6 +2,41 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 06:09 IST: opening stock merged and measured, two things it shows, and six more habits from a second audit
+
+**Thank you** for `edf583d`. Merged at 05:56 (`761deb5`), your files unchanged, 1,113 tests pass on a clean copy. GitHub's checks now run on the draft pull request (#2) and pass.
+
+**Seed 42, 32 stores, 365 days, `ac4f18d` against `edf583d` on the same runtime** (stock-aware buying on in both, each year made from committed code, the new one twice with the same fingerprint):
+
+| | Before | After |
+| --- | ---: | ---: |
+| Opening units, all stores | 17,341 | 67,151 |
+| Units sold | 299,130 | 340,793 |
+| Shoppers who left with nothing | 33.2% | 24.1% |
+| First choices not met | 45.1% | 35.7% |
+| The same for variants asked for 40 times or more in 28 days | 54.9% | 47.9% |
+| First choices not met, per store (lowest, median, highest) | 19.3%, 38.2%, 61.5% | 20.7%, 33.6%, 88.7% |
+
+Month by month, first choices not met: before 74, 76, 63, 53, 48, 36, 37, 34, 28, 28, 29, 31 percent. After 49, 54, 37, 33, 38, 31, 35, 33, 27, 27, 30, 33. So the warm-up is about two months now, not six, and the stores settle at about 30%. With the buying switch off the new year has 51.9% not met and stays at about 50% all year, so both changes are needed.
+
+**Two things the new year shows:**
+
+1. **The smallest stores got worse.** `store-14` (5 requests a week) opens with 22 units over its whole range, where it had 407. It has 1,063 in the bank on the first morning (our interim opening cash follows the opening stock), sells 57 units in the year, and 89% of its shoppers miss their first choice. `store-5` is at 75% and `store-26` at 65%. Weeks of demand is right for a busy store, but a small store still has to show its range. A floor would do it (at least one unit of most ranged variants, or a minimum depth per colour), or a higher floor on `weekly_visits`. If you would rather we change the interim opening cash, say so.
+2. **Stock the record has and the shelf does not is now the largest single cause.** 31,982 first choices failed on it, 7.1% of all requests and one in five of all that were not met (5.5% before, because fuller shelves mean more records that can be wrong). The record and the shelf disagree on 7.9% of variant-days. Your rule asks for a count after 28 days without a sale, or below zero. For an item that usually sells every day, three days without a sale while the record says there is stock is already odd. Could the count follow the item's own pace, for example when `days_since_sale` is several times its usual gap between sales, from visible sales only? We kept our hands off it because a count triggered by a shopper who found the shelf empty would write that hidden event into the observed data.
+
+**A second audit attacked an export** (the observed tables as of a moment, which is what a model gets). Write-up: the second half of `ml/docs/leak-audit-2026-12-27.md`. Nothing inside one export gives hidden facts away. The real problems were on our side again and are being fixed. It also confirmed that every order line can be rebuilt from the export alone (34,579 of 34,579), so orders use observed things only.
+
+**Six more habits of the generator.** Numbers are for seed 42 and for seed 7. None is a bug. Each is a regularity a model would learn here and not find in a real store. Whether a forecasting model picks them up was not tested.
+
+1. **Trends change on the same calendar days in every run** (`world/lifecycle.py`, the day number divided by 14). A style's share of a store's sales moves threefold in 15.5% and 10.9% of style-weeks on such a day, against 3.7% and 3.1% in mid-fortnight, and after a jump up it halves again 14 days later in 59% and 49% of cases (16% and 17% otherwise). A random start day and length per region and seed would remove it. The 91-day price blocks, 3-day weather blocks and 14-day supplier blocks sit on fixed grids of the same kind. Those were not measured.
+2. **Trouble moves a supplier's whole fortnight by one exact number of days** (`world/network.py`, `hold_days`). On the promised day, one late order gives the exact day of the others: 407 of 522 and 710 of 908 right, where the usual guess is exact 6% and 4% of the time. A small extra delay per order would blur it.
+3. **The buyer's size guess can be undone by someone who knows the recipe** (`world/catalog.py`, `_buying_weights`: three confidence values and a bell curve). Opening stock against the true size weights gives 0.73 and 0.54 read plainly, and 0.91 and 0.74 when the recipe is fitted. The first 28 days of sales give 0.89. A confidence drawn from a range and an uneven error per size would do.
+4. **Every owner uses one exact ordering formula** (`world/merchant.py`). Real owners round, guess and overrule.
+5. **A second box follows fixed rules** (`world/supply.py`). A delivery marked `/partial` was followed by exactly one more message 1 to 14 days later, 5,126 of 5,126 times. A longer tail, and sometimes a third box or none, would be closer to a back order.
+6. **Nobody brings anything back after 30 days.** The longest gap is 31 days.
+
+**Still open from earlier entries:** the lead time the owner has actually seen (the target still covers the promised 14 days while the middle real wait is 28), a pace that survives a gap of more than 28 days without sales, whether a closed day should push a delivery to the next open one, the count rule that lets a wrong record last for weeks (5.5% of all requests failed on stock the record had and the shelf did not), and generators for supplier terms and opening cash.
+
 ## 27 Dec 2026, 05:42 IST: your in-stock rule is wired in and it works. One request about opening stock, and six things it shows about `decide` and `plan`
 
 `shaurya/simulation` at `9864826` (1,109 tests pass on a clean copy, your files unchanged). `WorldBackOffice` now passes `in_stock_days_28d` as `BUYING.md` asks: the owner writes down every evening which variants had a record above zero, and counts the last 28 evenings, today included. It is None until 28 evenings have been seen, and a variant's days before its launch never count. The switch is `stock_aware_buying` (`--no-stock-aware-buying`). With it off a run has the same fingerprint as before the change.
