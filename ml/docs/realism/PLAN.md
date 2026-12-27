@@ -25,7 +25,7 @@ Each is one number per store.
 
 ### 2. Spread of sales
 
-- `dispersion`: how much a product's weeks differ from each other, compared with its average week. Add up the variances of all products and divide by the sum of their averages. If sales came purely at random at a steady rate, this would be about 1.
+- `dispersion`: how much a product's weeks differ from each other, compared with its average week. Add up the variances of all products and divide by the sum of their averages. If sales came purely at random at a steady rate, this would be about 1. A product with a single whole week has no variance and is left out of both sums.
 - `top_fifth_share`: the share of units that comes from the best-selling fifth of the products (rounded up).
 
 *By hand.* Boots sell 4, 2, 0 in three weeks: average 2, variance ((2² + 0 + 2²) / 2) = 4. Sandals sell 1, 1, 1: average 1, variance 0. Dispersion is (4 + 0) / (2 + 1) = 1.333. With five products that sold 6, 1, 1, 1, 1, the best fifth is one product: 6 of 10, 0.6.
@@ -38,6 +38,8 @@ Both use the store's total, all products together. Each comes as a size and a st
 - **Yearly.** Divide each week by the average week. Give a week the month its Monday is in and average the ratios for each month. `month_swing` and `month_strength` are worked out the same way.
 
 *By hand.* Two weeks sell 1 on Monday to Friday, 3 on Saturday and 6 on Sunday. The average day is 14 / 7 = 2, so the ratios are 0.5, 1.5 and 3. The swing is 3 - 0.5 = 2.5. Both weeks are alike, so the weekday explains everything: strength 1. Four weeks sell 10 and 10 in June, then 30 and 30 in July: the ratios are 0.5 and 1.5, the swing 1, the strength 1.
+
+**Which day and which month.** The swings say how far apart the best and the worst are, and not which is best. `peaks` gives the best weekday and the best month of each store, from the same averages. Of two equally good ones it gives the earlier. A store with almost no pattern still has a best day, by chance. May is never the best month, because no Monday of the window is in May.
 
 **What the yearly numbers cannot say.** 46 weeks are one pass through less than a year. A store that simply grows looks seasonal. We compare how much the months differ, and do not call it proof of a season. With few weeks to a month, chance alone also gives a strength above 0.
 

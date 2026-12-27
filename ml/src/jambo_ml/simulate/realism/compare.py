@@ -2,12 +2,15 @@
 
     uv run python -m jambo_ml.simulate.realism.compare --runs <run folder> ... --out <new folder>
 
-It writes stores.csv (one row per store) and gap.md into a folder that must not exist yet. Only a
-run's observed tables are read. The result is a report and never a reason to change a range.
+It writes stores.csv and peaks.csv (one row per store) and gap.md into a folder that must not
+exist yet. Only a run's observed tables are read. The result is a report and never a reason to
+change a range.
 """
 
 import argparse
+from calendar import day_abbr, month_abbr
 from collections.abc import Sequence
+from datetime import date
 from pathlib import Path
 
 import polars as pl
@@ -17,14 +20,19 @@ from jambo_ml.simulate.realism.measures import (
     WEEKS,
     first_monday_of_june,
     measure_stores,
+    peaks,
 )
 from jambo_ml.simulate.weekly import observed_table
 
 
-def generated_sales(run_dir: Path) -> pl.DataFrame:
-    """Units per style and colour, store and day it sold on, from the observed tables."""
+def generated_sales(run_dir: Path, one_size: bool = False) -> pl.DataFrame:
+    """Units per product, store and day it sold on, from the observed tables.
+
+    A product is a style in one colour, or with one_size every size of it on its own.
+    """
+    style = pl.concat_str("style_id", "color", separator="|")
     products = observed_table(run_dir, "catalog").select(
-        "store_id", "variant_id", series_id=pl.concat_str("style_id", "color", separator="|")
+        "store_id", "variant_id", series_id=pl.col("variant_id") if one_size else style
     )
     rows = observed_table(run_dir, "sales").join(
         products, on=["store_id", "variant_id"], how="left", validate="m:1"
@@ -39,8 +47,8 @@ def generated_sales(run_dir: Path) -> pl.DataFrame:
     return sales
 
 
-def measure_run_stores(run_dir: Path, weeks: int = WEEKS) -> pl.DataFrame:
-    """Every store of one run, over the window that starts in the run's first June."""
+def run_window(run_dir: Path, weeks: int = WEEKS) -> date:
+    """The first Monday of the run's first June, once the run is known to be long enough."""
     covered = observed_table(run_dir, "store_days").select(
         first=pl.col("day").min(), last=pl.col("day").max()
     )
@@ -52,9 +60,32 @@ def measure_run_stores(run_dir: Path, weeks: int = WEEKS) -> pl.DataFrame:
             f"{run_dir.name} covers {first} to {last}. {weeks} weeks from {start} need a run "
             f"of at least {needed} days that starts before then"
         )
-    return measure_stores(generated_sales(run_dir), start, weeks).insert_column(
+    return start
+
+
+def measure_run_stores(run_dir: Path, weeks: int = WEEKS, one_size: bool = False) -> pl.DataFrame:
+    """Every store of one run, over the window that starts in the run's first June."""
+    start = run_window(run_dir, weeks)
+    return measure_stores(generated_sales(run_dir, one_size), start, weeks).insert_column(
         0, pl.lit(run_dir.name).alias("dataset")
     )
+
+
+def run_peaks(run_dir: Path, weeks: int = WEEKS) -> pl.DataFrame:
+    """The best weekday and month of every store of one run, over the same window."""
+    return peaks(generated_sales(run_dir), run_window(run_dir, weeks), weeks).insert_column(
+        0, pl.lit(run_dir.name).alias("dataset")
+    )
+
+
+def peaks_markdown(best: pl.DataFrame) -> str:
+    """How many stores have their best weekday and month where."""
+    lines = ["## When the stores sell most", ""]
+    for column, names in (("best_weekday", day_abbr[:]), ("best_month", month_abbr[1:])):
+        counts = [(best[column] == number).sum() for number in range(1, len(names) + 1)]
+        lines += [f"| {' | '.join(names)} |", "|" + "---:|" * len(names)]
+        lines += [f"| {' | '.join(str(count) for count in counts)} |", ""]
+    return "\n".join(lines)
 
 
 def gap_table(generated: pl.DataFrame, real: pl.DataFrame) -> pl.DataFrame:
@@ -133,12 +164,19 @@ def main(arguments: Sequence[str] | None = None) -> None:
         default=[],
         help="CSV files with measure_stores' columns, one row per real store",
     )
+    parser.add_argument(
+        "--one-size",
+        action="store_true",
+        help="measure every size on its own, for real files whose products are single sizes",
+    )
     chosen = parser.parse_args(arguments)
     real = {file.stem: pl.read_csv(file) for file in chosen.real}
-    stores = pl.concat([measure_run_stores(run) for run in chosen.runs])
+    stores = pl.concat([measure_run_stores(run, one_size=chosen.one_size) for run in chosen.runs])
+    best = pl.concat([run_peaks(run) for run in chosen.runs])
     chosen.out.mkdir(parents=True)
     stores.write_csv(chosen.out / "stores.csv")
-    parts = [markdown(stores)]
+    best.write_csv(chosen.out / "peaks.csv")
+    parts = [markdown(stores), peaks_markdown(best)]
     parts += [gap_markdown(name, gap_table(stores, table)) for name, table in real.items()]
     (chosen.out / "gap.md").write_text("\n".join(parts), encoding="utf-8")
     print(f"Measured {stores.height} stores. Read {chosen.out / 'gap.md'}")

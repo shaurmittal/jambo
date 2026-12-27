@@ -45,7 +45,8 @@ MOST_ON_ONE_COUNT: Final = 0.10
 MOST_LIMITED: Final = 0.05
 RANGE_RATIO: Final = 2.0
 SIZE_BANDS: Final = 20
-LEAST_AGREEMENT: Final = 0.7
+# Requests agree with units sold at 0.98 today. Visits, the likeliest wrong number, at 0.78.
+LEAST_AGREEMENT: Final = 0.9
 FEWEST_WITH_A_FORM: Final = 0.05
 COPY: Final = 0.02
 CLOSE: Final = 0.10

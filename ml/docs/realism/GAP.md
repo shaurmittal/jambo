@@ -1,14 +1,51 @@
 # The gap to real data
 
-27 Dec 2026, task 2 of the brief. `PLAN.md` defines every measure. **Set beside ten Walmart stores (M5) so far. No shoe or clothing store yet:** the Mendeley files are not here.
+27 Dec 2026, task 2 of the brief. `PLAN.md` defines every measure. Our 128 generated stores are set beside 40 real shoe and clothing stores and ten Walmart stores. **This is a report. No range of the simulator may be chosen from it.**
 
 ## The short answer
 
-- **On seven of nine measures, all ten Walmart stores fall inside the range of the 128 generated stores.** Those are the three on periods without a sale, the two on spread, the size of the weekly pattern and the strength of the yearly one.
-- **No single generated store is inside the Walmart range on all nine at once.** The most any reaches is 7.
-- **First gap: our stores' months differ more.** Seven of the ten Walmart stores have a smaller `month_swing` than any generated store, and 107 of our 128 stores have a larger one than any Walmart store.
-- **Second gap: the weekday explains less in our stores.** On `weekday_strength` one Walmart store is above every generated store, and 85 of our 128 are below every Walmart store.
-- **This does not show that the data is realistic.** The generated ranges are wide, so falling inside them is easy. And Walmart is not what we simulate, see below.
+- **One large gap: a product in our stores sells far more often than in these 40.** In the shoe and clothing stores a product goes without a sale on 95% to 99% of days, and in ours on 35% to 95%, depending on what counts as a product. All 40 real stores are outside our range, whichever way it is counted.
+- **The likely reason is breadth.** Those stores spread their sales over many more products. A product there sold 1.8 to 3.3 units in 46 weeks, and a size here never fewer than 15.
+- **Weekday and month patterns are nearly all inside our range** (38 of the 40 stores on one measure, all 40 on the other three). On three of the four, most of our stores are weaker than every real one.
+- **Saturday stands out less in ours.** It is the best day in all 40 real stores and in 31 of our 128. The generator expects as many visits on a Sunday as on a Saturday, and only about a third of its stores are busier at weekends (`business.py`).
+- **Walmart did not show the large gap.** All ten of its stores are inside our range there. Fewer days without a sale are to be expected from a store that sells about a million units.
+
+## Beside 40 shoe and clothing stores
+
+The data is "Retail Transactions and Stocks Data" (Mendeley, DOI 10.17632/27x8mjm8k4.1, CC BY 4.0). Shaurya's session had the files, ran our `measure_stores` on them over 46 weeks from 2 June 2025, and sent one row per store (handoff of 18:25). A separate agent on their side recomputed them. We rebuilt the comparison with our own runs and got the same number in every cell. A separate agent on this side checked every cell again.
+
+**The file does not say what a product is.** Shaurya's session thinks that a "Product No" is one size of one shoe and a "Product Segment" is a style. So each is set beside its nearest match in our stores:
+
+| Measure | Real product | Our single size | Below / inside / above | Real segment | Our style and colour | Below / inside / above |
+|---|---|---|---:|---|---|---:|
+| zero_days | 0.984 to 0.990 | 0.642 to 0.951 | 0 / 0 / 40 | 0.952 to 0.975 | 0.346 to 0.797 | 0 / 0 / 40 |
+| zero_days_to_last_sale | 0.949 to 0.963 | 0.620 to 0.940 | 0 / 0 / 40 | 0.915 to 0.955 | 0.339 to 0.791 | 0 / 0 / 40 |
+| zero_weeks | 0.933 to 0.968 | 0.268 to 0.786 | 0 / 0 / 40 | 0.796 to 0.886 | 0.076 to 0.511 | 0 / 0 / 40 |
+| dispersion | 1.072 to 1.380 | 1.182 to 16.026 | 26 / 14 / 0 | 1.434 to 2.576 | 1.940 to 59.728 | 29 / 11 / 0 |
+| top_fifth_share | 0.408 to 0.510 | 0.413 to 0.826 | 1 / 39 / 0 | 0.493 to 0.614 | 0.343 to 0.914 | 0 / 40 / 0 |
+
+**These four do not depend on what a product is:**
+
+| Measure | Real | Ours | Below / inside / above | Our stores below every real store |
+|---|---|---|---:|---:|
+| weekday_swing | 0.826 to 1.616 | 0.095 to 1.450 | 0 / 38 / 2 | 104 of 128 |
+| weekday_strength | 0.186 to 0.562 | 0.003 to 0.765 | 0 / 40 / 0 | 85 of 128 |
+| month_swing | 0.841 to 1.689 | 0.223 to 1.961 | 0 / 40 / 0 | 83 of 128 |
+| month_strength | 0.349 to 0.629 | 0.098 to 0.878 | 0 / 40 / 0 | 57 of 128 |
+
+**What we read in it**
+
+- **Breadth.** The real stores sold 1,509 to 5,874 units in the window, over 766 to 1,800 products, which is 1.8 to 3.3 units each. 65 of our stores sold as many units, over 31 to 151 sizes. Across all our stores a size sold 15 to 305 units.
+- **Size does not explain it.** In those 65 stores a single size goes without a sale on 85% to 95% of days, still under the lowest real store (98%).
+- **A product that sells often is easier to forecast.** So a model that does well on our data may do worse on real stores. We have not tested that.
+- **The best day.** Ours by day, Monday to Sunday: 7, 20, 9, 12, 24, 31, 25. Shaurya's session counts 34 with Saturday where we count 31: adding up units by weekday gives their 34, and we average each week's shares. In 32 of our stores the best day is almost level with the second.
+- **The best month.** Shaurya's session finds August or December in 36 to 38 of the 40. Ours are spread over all eleven months of the window, 29 of 128 in those two.
+
+**Why it is weaker than it looks**
+
+- **One chain.** Their weeks move together (an average correlation of 0.61, by Shaurya's session), so 40 stores say much less than 40 separate businesses would. Jambo's stores are independents.
+- **The file may not hold everything.** Shaurya's session found no product that never sold, which a full catalog would show. With more products the gap would be wider still.
+- **Many days without a sale are days without stock.** Counting only days with stock, Shaurya's session still gets 96% to 98% by product. That figure was not checked twice.
 
 ## Beside ten Walmart stores
 
@@ -28,8 +65,8 @@ Shaurya's session ran our `measure_stores` on M5 and sent the ten rows (handoff 
 
 **Why this is a weak comparison**
 
-- **Other goods.** M5 is groceries, household goods and hobbies. Food probably has a flatter year than shoes and clothes, so the gap in `month_swing` may be right for our stores. Only shoe and clothing stores can tell.
-- **Other sizes.** A Walmart store sold 0.8 to 2.0 million units of about 3,040 products in the window. Our largest sold 70,421 units. In a large total chance evens out. That can make a pattern look stronger and a swing smaller. But among our own stores the larger ones do not have clearly smaller month swings (rank correlation -0.15), so size alone probably does not explain the first gap.
+- **Other goods.** M5 is groceries, household goods and hobbies. Food probably has a flatter year than shoes and clothes. The shoe and clothing stores above do have larger month swings (0.84 to 1.69), so the gap in `month_swing` against Walmart may come from the kind of goods.
+- **Other sizes.** A Walmart store sold 0.8 to 2.0 million units of about 3,040 products in the window. Our largest sold 70,421 units. In a large total chance evens out. That can make a pattern look stronger and a swing smaller. But among our own stores the larger ones do not have clearly smaller month swings (rank correlation -0.15), so size alone probably does not explain that gap.
 - **Other products.** A generated product is a style in one colour with its sizes added up. A Walmart product is one item.
 - **Few stores.** Ten, all of one company, in three states.
 
@@ -53,8 +90,19 @@ Two stores drew rules that equal the old behaviour and did not change at all, an
 
 - **Beside these ten stores, no.** With the rules on, 6 instead of 9 Walmart stores are inside the range on `weekday_strength`, and the other counts of Walmart stores do not change.
 - Seen from the other side, fewer generated stores fall inside the Walmart range on `weekday_strength` (20, not 43) and `month_swing` (7, not 21). More do on `weekday_swing` (60, not 49). The other six move by 5 stores or fewer.
-- **This is no reason to drop the rules.** They were made to vary how stores differ and not to match Walmart. We suggest waiting for the shoe and clothing data before deciding.
+- **This is no reason to drop the rules.** They were made to vary how stores differ and not to match Walmart. The shoe and clothing stores say more, see below.
 - Units sold in the 46 weeks change by -0.2% in all stores together, and by -15% to +15% in single stores.
+
+**Beside the 40 shoe and clothing stores the answer is mixed.** The four patterns, as our stores below / inside / above the range of the real ones:
+
+| Measure | Rules off | Rules on |
+|---|---:|---:|
+| weekday_swing | 104 / 24 / 0 | 112 / 15 / 1 |
+| weekday_strength | 85 / 35 / 8 | 109 / 17 / 2 |
+| month_swing | 83 / 44 / 1 | 65 / 62 / 1 |
+| month_strength | 57 / 41 / 30 | 55 / 47 / 26 |
+
+With the rules on, more of our stores have months like the real ones, and fewer have weekdays like them. Saturday is the best day in 23 of 128 stores, not 31. The rules take the weekend pattern away from about one store in five by design, and from 37 of these 128 (9 of them had none anyway). The large gap in days without a sale does not change. **So the evidence is mixed,** and whether to turn them on is a question of variety, not of realism.
 
 ## The generated side
 

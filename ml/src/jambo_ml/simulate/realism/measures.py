@@ -51,6 +51,22 @@ def measure_stores(sales: pl.DataFrame, start: date, weeks: int = WEEKS) -> pl.D
     return table.select("store_id", "products", "units", *MEASURES).sort("store_id")
 
 
+def peaks(sales: pl.DataFrame, start: date, weeks: int = WEEKS) -> pl.DataFrame:
+    """The best weekday (1 is Monday, 7 is Sunday) and month (1 to 12) of every store.
+
+    The ratios are the ones behind the swings, so the best is the one the swing is measured
+    from. Of two that are equally good the earlier one is given.
+    """
+    if start.weekday() != 0:
+        raise ValueError(f"The window has to start on a Monday, not on {start:%A} {start}")
+    days = filled_days(sales, start, weeks)
+    weekday = _best(_weekday_ratios(days, start, weeks)).rename({"group": "best_weekday"})
+    month = _best(_month_ratios(days, start, weeks)).select(
+        "store_id", best_month=pl.col("group").dt.month()
+    )
+    return weekday.join(month, on="store_id", how="left", validate="1:1").sort("store_id")
+
+
 def filled_days(sales: pl.DataFrame, start: date, weeks: int) -> pl.DataFrame:
     """Every day of each product from its first sale in the window on, with 0 where none sold."""
     end = start + timedelta(days=7 * weeks - 1)
@@ -111,27 +127,39 @@ def _top_fifth(days: pl.DataFrame) -> pl.DataFrame:
 
 
 def _weekday_pattern(days: pl.DataFrame, start: date, weeks: int) -> pl.DataFrame:
+    return _pattern(_weekday_ratios(days, start, weeks), "weekday")
+
+
+def _weekday_ratios(days: pl.DataFrame, start: date, weeks: int) -> pl.DataFrame:
     totals = _store_days(days, start, weeks).with_columns(
         average=pl.col("y").mean().over("store_id", "week")
     )
-    ratios = totals.filter(pl.col("average") > 0).select(
+    return totals.filter(pl.col("average") > 0).select(
         "store_id", group=pl.col("date").dt.weekday(), ratio=pl.col("y") / pl.col("average")
     )
-    return _pattern(ratios, "weekday")
 
 
 def _month_pattern(days: pl.DataFrame, start: date, weeks: int) -> pl.DataFrame:
+    return _pattern(_month_ratios(days, start, weeks), "month")
+
+
+def _month_ratios(days: pl.DataFrame, start: date, weeks: int) -> pl.DataFrame:
     totals = (
         _store_days(days, start, weeks)
         .group_by("store_id", "week")
         .agg(pl.col("y").sum(), monday=pl.col("date").min())
     )
-    ratios = totals.select(
+    return totals.select(
         "store_id",
         group=pl.col("monday").dt.truncate("1mo"),
         ratio=pl.col("y") / pl.col("y").mean().over("store_id"),
     )
-    return _pattern(ratios, "month")
+
+
+def _best(ratios: pl.DataFrame) -> pl.DataFrame:
+    average = ratios.group_by("store_id", "group").agg(pl.col("ratio").mean())
+    ranked = average.sort("store_id", -pl.col("ratio").round(9), "group")
+    return ranked.group_by("store_id", maintain_order=True).agg(pl.col("group").first())
 
 
 def _pattern(ratios: pl.DataFrame, name: str) -> pl.DataFrame:

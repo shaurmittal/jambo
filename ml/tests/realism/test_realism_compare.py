@@ -6,7 +6,13 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from jambo_ml.simulate.realism.compare import gap_markdown, gap_table, main, measure_run_stores
+from jambo_ml.simulate.realism.compare import (
+    gap_markdown,
+    gap_table,
+    main,
+    measure_run_stores,
+    peaks_markdown,
+)
 from jambo_ml.simulate.realism.measures import MEASURES
 
 
@@ -86,3 +92,16 @@ def test_the_command_sets_real_stores_beside_a_run(tmp_path: Path) -> None:
 def test_a_measure_no_real_store_has_is_shown_as_missing() -> None:
     text = gap_markdown("shops", gap_table(stores([0.2, 0.6]), stores([None, None])))
     assert "| zero_days | 0.200 to 0.600 | - | 0 | 0 | 0 | 2 |" in text
+
+
+def test_every_size_can_be_measured_on_its_own(tmp_path: Path) -> None:
+    run = write_run(tmp_path / "run", date(2026, 5, 30), days=2 + 46 * 7)
+    assert measure_run_stores(run)["products"].to_list() == [1]
+    assert measure_run_stores(run, one_size=True)["products"].to_list() == [2]
+
+
+def test_the_stores_are_counted_by_their_best_weekday_and_month() -> None:
+    best = pl.DataFrame({"best_weekday": [6, 6, 7], "best_month": [12, 8, 12]})
+    text = peaks_markdown(best)
+    assert "| 0 | 0 | 0 | 0 | 0 | 2 | 1 |" in text
+    assert "| 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 2 |" in text

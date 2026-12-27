@@ -51,7 +51,7 @@ The counts of rows 1 and 2 are the same that Codex worked out on its own for all
 | Name | What it holds | Needed for |
 |---|---|---|
 | `limits` | a yes or no for every floor and ceiling, with at least these two: `{"styles": true, "traffic_floor": false}`. Yes when the store's value would have been another without it. Every store has to name the same limits | row 2 |
-| `weekly_requests` | the expected weekly requests that the range was set from, a number above 0. If they put the stores in quite another order than units sold do (a rank correlation under 0.7), the gate does not use them | rows 3 and 3b |
+| `weekly_requests` | the expected weekly requests that the range was set from, a number above 0. If they put the stores in quite another order than units sold do (a rank correlation under 0.9; it is 0.98 today), the gate does not use them. Visits instead of requests are refused this way | rows 3 and 3b |
 | `traffic_rules`, `product_rules`, `operation_rules` | the whole draw, as `traffic_rules` is written today | row 4 |
 
 For runs like today's the gate works out the first two by itself. It does so only while every option that is switched on is one it knows, and the present rule for the range gives every store the range it has. Otherwise it says "not judged" and does not guess.

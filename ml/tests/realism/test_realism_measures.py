@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import polars as pl
 import pytest
 
-from jambo_ml.simulate.realism.measures import first_monday_of_june, measure_stores
+from jambo_ml.simulate.realism.measures import first_monday_of_june, measure_stores, peaks
 
 MONDAY = date(2026, 6, 1)
 
@@ -123,3 +123,23 @@ def test_returns_and_a_wrong_first_day_are_refused() -> None:
         measure_stores(sales({"boots": [1, -1]}), MONDAY, weeks=1)
     with pytest.raises(ValueError, match="Monday"):
         measure_stores(sales({"boots": [1]}), MONDAY + timedelta(days=1), weeks=1)
+
+
+def test_the_best_weekday_and_month() -> None:
+    # Ten weeks from Monday 1 June 2026. Saturdays sell 3, other days 1, and July doubles it all.
+    start = date(2026, 6, 1)
+    calendar = [start + timedelta(days=n) for n in range(70)]
+    in_july = [(day - timedelta(days=day.weekday())).month == 7 for day in calendar]
+    units = [
+        (3.0 if day.weekday() == 5 else 1.0) * (2 if july else 1)
+        for day, july in zip(calendar, in_july, strict=True)
+    ]
+    table = pl.DataFrame({"store_id": "a", "series_id": "boot", "date": calendar, "y": units})
+    assert peaks(table, start, 10).rows() == [("a", 6, 7)]
+
+
+def test_of_two_equal_weekdays_the_earlier_one_is_given() -> None:
+    start = date(2026, 6, 1)
+    calendar = [start + timedelta(days=n) for n in range(28)]
+    table = pl.DataFrame({"store_id": "a", "series_id": "boot", "date": calendar, "y": 1.0})
+    assert peaks(table, start, 4).rows() == [("a", 1, 6)]
