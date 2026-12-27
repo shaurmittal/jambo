@@ -32,7 +32,7 @@ TRAITS: Final[dict[str, str]] = {
     "units": "units sold",
     "products": "products that sold, one style in one colour each",
     "sell_through": "units sold, as a share of starting stock, units received and returns put back",
-    "empty_share": "share of item-days with 0 or fewer units on the record at closing",
+    "empty_share": "share of size-days (one size, one day) with no units recorded at closing",
     "zero_weeks": "share of product-weeks without a sale",
     "weekday_swing": "busiest minus quietest weekday, as a multiple of the average day",
     "month_swing": "busiest minus quietest month, as a multiple of the average week",
@@ -117,7 +117,8 @@ def store_settings(manifest: dict) -> pl.DataFrame:
         profile = business(
             source["seed"], source["index"], traffic_floor=source["options"]["traffic_floor"]
         )
-        requests = profile.weekly_visits * preferences(source["seed"], profile).conversion
+        shoppers = preferences(source["seed"], profile)
+        requests = profile.weekly_visits * shoppers.conversion
         rows.append(
             {
                 "store_id": store["store_id"],
@@ -126,6 +127,7 @@ def store_settings(manifest: dict) -> pl.DataFrame:
                 # How far weekends are from ordinary days, whether quieter or busier.
                 "weekend_lean": abs(log(profile.weekend_weight)),
                 "season_size": season_size(source["seed"], profile),
+                "return_probability": shoppers.return_probability,
                 "segment": profile.segment,
                 "styles": resolved["styles"],
                 "timezone": store["timezone"],
