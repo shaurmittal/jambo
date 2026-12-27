@@ -4,11 +4,11 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 03:02 on 28 Dec 2026.
+As read from GitHub at 03:10 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` (28 Dec, 02:55) and `shaurya/world-collections` `ebac493` | Has Codex's folders until Codex says it is back. The first version of `collections` is out for us to measure. Owner and supplier habits are written, off, and not wired | One rule of the collections, `range_drops`, wiring the habits |
+| Shaurya + Claude Code | `shaurya/simulation` `8c2dfb4` (28 Dec, 03:05) | Has Codex's folders until Codex says it is back. Wires the owner and supplier habits (`shaurya/wire-habits`), changes one rule of the collections, and writes demand habits per store: how unequal styles are, trends without a fixed beat, late returns, shocks | `range_drops`, then the settings that wait for Ishnoor's numbers. The training set is planned as about 50 runs of 80 stores, made on Ishnoor's Mac when the settings are final |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
 | Ishnoor + Claude Code | `ishnoor/checks` | **Measured `collections`: the largest gap goes from 13.5 to 9.8 times** ([`GAP.md`](GAP.md)) | The same for the changed rule, `range_drops` and the habits, each when it is on GitHub |
 | Shaurya + Claude Code on the web | `shaurya/audit` `843cdc9` (28 Dec, 02:55) | Tries to break the simulated data and fixes nothing. Found eight habits that no document listed, and that the daily score measures luck more than skill | The data card, then planted faults |
