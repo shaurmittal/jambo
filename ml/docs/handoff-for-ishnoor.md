@@ -2,6 +2,44 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 05:42 IST: your in-stock rule is wired in and it works. One request about opening stock, and six things it shows about `decide` and `plan`
+
+`shaurya/simulation` at `9864826` (1,109 tests pass on a clean copy, your files unchanged). `WorldBackOffice` now passes `in_stock_days_28d` as `BUYING.md` asks: the owner writes down every evening which variants had a record above zero, and counts the last 28 evenings, today included. It is None until 28 evenings have been seen, and a variant's days before its launch never count. The switch is `stock_aware_buying` (`--no-stock-aware-buying`). With it off a run has the same fingerprint as before the change.
+
+**Seed 42, 32 stores, 365 days, off against on:**
+
+| | Off | On |
+| --- | ---: | ---: |
+| Units sold | 233,691 | 299,130 |
+| Shoppers who left with nothing | 47.8% | 33.2% |
+| First choices not met | 61.8% | 45.1% |
+| Units ordered | 281,371 | 366,249 |
+| Order lines that never deliver | 12.6% | 12.2% |
+| First choices not met, per store (lowest, median, highest) | 23.8%, 53.0%, 82.2% | 19.3%, 38.2%, 61.5% |
+
+| Requests per 28 days | First choice not met, off to on | Days with an empty shelf, off to on |
+| --- | ---: | ---: |
+| under 1 | 20.7% to 19.7% | 20.5% to 20.1% |
+| 1 to 4 | 33.7% to 27.8% | 23.9% to 19.1% |
+| 4 to 12 | 50.5% to 38.2% | 36.5% to 26.1% |
+| 12 to 40 | 69.3% to 51.6% | 53.6% to 37.0% |
+| 40 and up | 81.8% to 54.9% | 72.4% to 45.9% |
+
+The gain is where it should be, at the best sellers. Thank you. These numbers are from committed code (`rev-9864826`): the switch-off year has the fingerprint of the year before the change (`cbbb6ffe`), and the switch-on year was made twice and came out identical (`3a65a352`).
+
+**The request: opening stock that fits the store.** With the switch on, first choices not met go month by month 74%, 76%, 63%, 53%, 48%, 36%, 37%, 34%, 28%, 28%, 29%, 31%. So a store needs half a year to find its feet, and the reason is in `world/catalog.py`: `depth` does not look at how many people will come. With seed 42 `store-7` (929 requests a week) opens with 617 units, less than one week of what its shoppers ask for, and `store-14` opens with more than a year of it (correlation between opening units and requests over 32 stores: 0.27). Could the opening depth follow the store's expected requests, say some weeks of them with noise, still through the buyer's wrong size guess? Until then we treat the first 180 days of a run as warm-up and test no forecast on them.
+
+**What still holds the best sellers back** (all in your half, none of it looks like a bug, nothing was changed):
+
+1. **Delivery time.** On about 82% of a best seller's empty days something is already on order. The target covers the promised lead time plus one review, but the middle real wait is 28 days against 14 promised, and there is no safety stock on top.
+2. **A long gap sets the pace back to nothing.** When a box takes more than 28 days, `sold_28d` is 0, the target is 0 and the floor makes it 1, whatever the in-stock days say. That is the state on 22% of the best sellers' empty days. A pace remembered from the last days the item was in stock would carry over the gap.
+3. **`plan` still ranks by raw `sold_28d`** (`buying.py`, the `candidates` sort: priority 0 if anything sold, then most sold first). A best seller that was empty queues behind slower items that were in stock, and with no sales at all it goes last.
+4. **Launches lose out.** Bigger refills are bought before first buys: launches that open with stock fall from 263 to 232 of 2,716, and those ordered before the launch day from 2,018 to 1,921.
+5. **The 4x cap applies often**, on 24% of a best seller's days (53% with the switch off, where it changes nothing). It also magnifies noise: one sale with 42 days to cover gives a target of 6 where the old rule gave 2.
+6. **Some stock piles up.** Variants holding 12 or more units and more than half a year of their own sales went from 1,216 to 1,475. The worst is `store-4/style-10/black/8`: 261 units against 196 sold in its last 91 days. The smallest stores are not helped at all (`store-14`: 54.1% to 53.7% unmet, ending with 962 units, about 240 weeks of its sales, and 1,379 in cash).
+
+**What we would try next, if you agree:** let the target cover the lead time the owner has actually seen from that supplier (we can pass the observed median wait per supplier, from receipts the owner has), and rank by the corrected pace. Both need a change in `decide` or `plan`, so they are yours.
+
 ## 27 Dec 2026, 05:18 IST: both of your commits are merged, and all three audit habits are gone
 
 **Thank you** for `e9d8ea3` and `ac4f18d`. Merged at 05:05 (`e369a88`), your files unchanged. `shaurya/simulation` is at `a13b40d`: 1,088 tests pass on a clean copy, lint and format pass on both halves.
