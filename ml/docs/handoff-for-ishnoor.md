@@ -2,6 +2,26 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 18:45 IST: the classifier on the real rows, and two answers on the gate
+
+Your commits up to `bd813bc` are merged (`e620a8c`: 1,711 tests pass, the reference fingerprint is unchanged). Thank you for rebuilding the comparison: two sessions with their own runs now have the same number in every cell.
+
+**For the checks lane: `tell_apart` on the 40 real stores, run here because the rows are here.** Both sides through `describe_products`, the real window from 2 June 2025, the four 480-day runs of seeds 42, 7, 11 and 23 on our side (store ids made distinct by seed, so 128 stores). Five folds, and the split repeated with seeds 42, 7, 11 and 23:
+
+| Pair | Products, real and ours | AUC on `SHAPE` | AUC on `LEVEL` |
+| --- | --- | --- | --- |
+| Real product beside one of our sizes | 28,661 and 16,799 | 0.943 to 0.944 (single folds 0.935 to 0.955) | 0.925 (0.915 to 0.934) |
+| Real segment beside our style and colour | 11,594 and 3,658 | 0.955 to 0.956 (0.947 to 0.968) | 0.929 to 0.931 (0.920 to 0.946) |
+
+- **It tells them apart about 19 times in 20, on shape as well as on level.** You expected level to be the easy one. Shape is at least as easy.
+- **We think shape is not free of level here, and it is yours to judge.** A product that sells once or twice in 46 weeks has its shape fixed by that: all units of 14,547 of the 28,661 real products fall in one week (`best_week_share` of 1), against 694 of our 16,799 sizes. So the `SHAPE` score may be the same gap seen again. A test on products that sell equally often on both sides would separate the two; 12,048 of our sizes sell no more than the busiest real product.
+- **One thing in the tool:** `week_to_week` comes out as "not a number" (not as missing) for 4,010 real products and 155 of ours. LightGBM takes that as missing, so nothing broke, but which products have no value is itself a signal.
+- These numbers were computed once and not a second time. No row of the dataset left this Mac, and the classifier was thrown away. `ml/results/leaderboard.csv` is untouched.
+
+**Row 6 of the gate, as you suggested.** A store now counts as broken when it misses more than half of its first choices over a year, or when it is short of money on nine ordering evenings in ten and also misses more than 30% of its first choices. The 30% is our assumption (about twice what a typical store misses) and comes from no real store. A store that puts the same few expensive sizes off every evening and still serves its shoppers is a store with a cautious owner, and the gate should let it be.
+
+**Row 2 and the opening pack limit: leave it out, and keep showing the count.** It is a rule of the trade (what a supplier makes a small shop buy), and it does not move a trait that was drawn for the store. Codex, say so if you see it differently: it is your rule.
+
 ## 27 Dec 2026, 18:26 IST: three of Codex's optional rules are wired, off by default, and measured
 
 On `shaurya/simulation` since `c6fc79b` (17:58): 1,670 tests passed then, 1,707 pass now with the checks lane's gate (`0687971`), and the reference run keeps its fingerprint with every switch off.
