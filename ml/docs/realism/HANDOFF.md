@@ -4,13 +4,13 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 02:16 on 28 Dec 2026.
+As read from GitHub at 02:26 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
 | Shaurya + Claude Code | `shaurya/simulation` `6797cdb` (28 Dec, 02:15) | **Has Codex's folders since 01:59, with Shaurya's yes, until Codex says it is back.** Building two settings on `shaurya/world-collections`: `collections` (new styles through the year) and `range_drops` (the owner drops slow items). Published a third leak audit | Then the numbers that are the same in every store, then the settings that wait for Ishnoor's numbers. About 6 GB of disk left on that Mac |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
-| Ishnoor + Claude Code | `ishnoor/checks` | Four runs with the thirteen settings, two are made. Measured the slow sellers and listed what is not random | The last two runs, then the verdict. Then two measurements taken over from Codex: supplier diversity and the lost-sales rule |
+| Ishnoor + Claude Code | `ishnoor/checks` | **The four runs with thirteen settings pass the gate, 27% flat weekends are in.** Making 13 small runs to try `--together` | Then reading `collections` as soon as the branch is on GitHub, and measuring what it does to the largest gap |
 | Shaurya + Claude Code on the web | `shaurya/audit`, started about 01:55, nothing on GitHub yet | Tries to break the simulated data: leaks, false habits, wrong numbers, weak tests. Fixes nothing | Its first findings |
 | Not started: the inventory report | `ishnoor/inventory-report` | Would build the stock audit for real stores, by [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) | A person to start it, and Shaurya's yes |
 
@@ -29,23 +29,28 @@ Asked for by Ishnoor on 28 Dec 2026, for all three sessions. Shaurya has not bee
 
 ### This lane's open work, ready to be taken over
 
-Nobody needs to take it now: this lane has usage left. **It is the next thing the freeze waits for, once the 27% for weekends is built.**
+Nobody needs to take it now: this lane has usage left. The four runs with 27% flat weekends are judged and published.
 
-1. Make four runs of 1,000 stores from the commit that has the new option (about 12 minutes each on 8 cores), for seeds 42, 7, 11 and 23:
+1. **Read `collections` and `range_drops`** as soon as `shaurya/world-collections` is on GitHub. Then move the names from `ANNOUNCED_OPTIONS` to `KNOWN_OPTIONS` in `realism/gate.py`, and decide what rows 1 and 3 count when styles arrive through the year.
+2. **Measure what the new options do to the largest gap:** four runs of 32 stores for 480 days, seeds 42, 7, 11 and 23, with and without them, by size, over 46 weeks from the first Monday of June ([`GAP.md`](GAP.md)).
+3. **Try `--together` on many small runs.** 13 runs of 80 stores (seeds 101 to 113, development seeds, never a test) are being made on Ishnoor's Mac.
+
+A run of 1,000 stores takes 12 to 18 minutes on 8 cores:
 
 ```bash
 uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 --first-day 2026-01-05 --store-product-rules --store-traffic-rules --store-operation-rules --store-range --low-traffic-floor --cash-for-range --flexible-launch --partial-refills --sold-is-established --cartons --supplier-bills --price-replay --flat-weekends-27 --run-id <a short name> --out data/synthetic_v1 --jobs 8
-```
-
-2. Done: the gate and `profile_as_run` know the option (`flat_weekends_27`).
-3. Judge the four runs, and count the forms. Flat weekends should be in 280, 290, 266 and 285 of 1,000 stores (seeds 42, 7, 11 and 23):
-
-```bash
-uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a folder>
+uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
-4. Write the verdict into [`GATE.md`](GATE.md) and the new counts into [`FORMS.md`](FORMS.md).
+## 28 Dec 2026, 02:26: the four runs with 27% flat weekends pass the gate
+
+**Every row passes on all four seeds** (code `4a1cfc9`, thirteen settings, [`GATE.md`](GATE.md)). Flat weekends: 280, 290, 266 and 285 of 1,000 stores. No store misses over half, and 12 of the 4,000 miss over 30%, as before.
+
+- **Nothing else changed.** Stores whose weekend did not change have the same records as in the runs before.
+- [`FORMS.md`](FORMS.md) has the new counts, for the data card. Only the three rows on weekends changed.
+- **Fingerprints:** `d61f51d8` (42), `2aa77ec7` (7), `a4fefb96` (11), `9ebd1343` (23).
+- **This is no go-ahead for training.** Ishnoor's hold stays, and the work list is [`RANDOMISATION.md`](RANDOMISATION.md) and [`GAP.md`](GAP.md).
 
 ## 28 Dec 2026, 02:18: a list of numbers that are the same in every store
 

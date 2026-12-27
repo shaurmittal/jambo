@@ -104,6 +104,31 @@ Asked at 22:51 and 22:53. The same four seeds made again from the committed code
 
 Fingerprints: 42 `d1f8a0c2…`, 7 `70e26349…`, 11 `65181a14…`, 23 `321f7b51…`.
 
+## With 27% flat weekends as well: passed
+
+28 Dec 2026. Seeds 42, 7, 11 and 23, 1,000 stores, 365 days from 5 January 2026, code `4a1cfc9`, the twelve settings of the verdict above and `flat_weekends_27`. **Every row passes on all four seeds, with exit 0.**
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Fingerprint | `d61f51d8` | `2aa77ec7` | `a4fefb96` | `9ebd1343` |
+| 1. Most stores with one number of styles | 63 | 64 | 60 | 76 |
+| 2. Stores moved by a floor or a ceiling | 16 | 13 | 10 | 14 |
+| 3. Lowest ratio in three thirds | 5.31 | 5.07 | 5.22 | 4.80 |
+| 3b. Lowest ratio in twenty bands | 2.88 | 3.18 | 3.10 | 3.10 |
+| 4. Optional forms found | all 35 | all 35 | all 35 | all 35 |
+| 5. Pairs within 2%, and within 10% | 0, 49 | 0, 39 | 0, 32 | 0, 32 |
+| 6. The most any store misses | 32% | 38% | 34% | 28% |
+| Stores that miss over 30% | 4 | 5 | 3 | 0 |
+| **Stores with flat weekends** | **280** | **290** | **266** | **285** |
+
+- **The 27% that Ishnoor chose is there.** It was 471 to 489 of 1,000 before.
+- **Nothing else moved much.** Beside the same stores without the setting, 777 to 814 of 1,000 miss exactly as much as before, 86 to 108 miss less and 100 to 122 miss more. The 777 to 814 are exactly the stores whose weekend did not change, and their records are the same in both runs. The median store misses at most 0.1 points more.
+- **A few stores moved a lot.** The largest rise in a seed is 5 to 7 points. In the one large store among them, store-853 of seed 7, the busier weekends run into empty shelves. Two of the other three have fewer than 500 requests a year, where chance alone moves the figure by a few points. On average, stores with busier weekends miss 0.2 points more.
+
+A separate agent recomputed the table and the bullets from the files with its own code. It read the fingerprints from the run reports.
+
+**What a passed gate does not say.** It says that the stores differ and none is broken. It does not say that the data is ready for training. The founders hold training until the data is realistic enough and varied in its rules too ([`RANDOMISATION.md`](RANDOMISATION.md), [`GAP.md`](GAP.md)).
+
 ## The design of 20:02 for a range per store, as tried before it was built
 
 `1.2 * sqrt(weekly requests)` times a factor drawn for the store, limited to 2 to 120 styles, with a traffic floor of 4 to 6 requests. We drew ranges by that rule for the 1,000 stores of all four seeds, 200 times each. **It is a preview and not a verdict:** the gate judges real runs.
