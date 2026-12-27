@@ -24,7 +24,7 @@ Codex works in its own copy of the repository (a cloud session started from the 
 
 ```bash
 git fetch origin
-git checkout -b ishnoor/checks origin/shaurya/wire-world
+git checkout -b ishnoor/checks origin/shaurya/simulation
 cd ml
 uv sync
 uv run pytest -q
@@ -32,7 +32,7 @@ uv run ruff check
 uv run ruff format --check
 ```
 
-- **The branch name.** Use `ishnoor/checks` if you can push it. If your environment only lets you push a branch it named itself (for example one that starts with `claude/`), keep that branch, bring `origin/shaurya/wire-world` into it with `git merge origin/shaurya/wire-world`, and say the branch's name in your first handoff. Never push to any other branch.
+- **The branch name.** Use `ishnoor/checks` if you can push it. If your environment only lets you push a branch it named itself (for example one that starts with `claude/`), keep that branch, bring `origin/shaurya/simulation` into it with `git merge origin/shaurya/simulation`, and say the branch's name in your first handoff. Never push to any other branch.
 - **What a cloud machine may not have.** Say in your handoff how many processor cores, how much memory and how much disk you have. If the thousand-store run does not fit, make 100 stores and say so. If you cannot download a real dataset because the network is closed, report it and go on to the next task: Shaurya's session can run that part.
 - **Nothing you generate survives the session.** That is fine: make it again from the seed.
 
@@ -40,15 +40,15 @@ uv run ruff format --check
 
 ```bash
 git fetch origin
-git worktree add ../jambo-ishnoor-checks -b ishnoor/checks origin/shaurya/wire-world
+git worktree add ../jambo-ishnoor-checks -b ishnoor/checks origin/shaurya/simulation
 cd ../jambo-ishnoor-checks/ml
 uv sync
 ```
 
 **In both cases:**
 
-- **Why `shaurya/wire-world` and not `shaurya/simulation`:** everything since 13:22 on Dec 27 is on that side branch (Ishnoor's five options, traffic rules, the buying rules, the dollars table) until two small fixes on Codex's side land. It will be merged into `shaurya/simulation` as it is, so a branch made from it stays valid.
-- **What the checks print today.** `pytest` reports one failure, `tests/world/test_policy_replay.py::test_replay_modes_are_independent_of_worker_order`. `ruff format --check` reports two files, `docs/world/SUPPLIERS.md` and `docs/world/MECHANISMS.md`. Both are known and are Codex's to fix (handoff entry 13:22). Anything else that fails is news: report it.
+- **Start from `shaurya/simulation`.** Since 17:22 on Dec 27 it holds everything. The side branch `shaurya/wire-world` is merged and gets nothing new.
+- **What the checks print today.** All three pass: no test fails and no file needs formatting. Anything that fails is news: report it.
 - **Run every `uv` command from the `ml/` folder of your own copy.** If `uv` is missing, install it.
 
 ## The data: you make it, nobody sends it
