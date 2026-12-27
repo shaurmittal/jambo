@@ -10,9 +10,12 @@ from jambo_ml.simulate.realism.variety import (
     explained,
     near_copies,
     same_catalogs,
+    season_size,
+    store_settings,
     store_traits,
     window,
 )
+from jambo_ml.simulate.world.business import business
 
 
 def test_the_window_leaves_out_the_first_90_days() -> None:
@@ -98,3 +101,41 @@ def test_a_repeated_catalog_is_found(tmp_path: Path) -> None:
     one = pl.read_parquet(path)
     pl.concat([one, one.with_columns(store_id=pl.lit("store-1"))]).write_parquet(path)
     assert same_catalogs(run) == 1
+
+
+def test_the_season_size_is_what_the_store_drew() -> None:
+    sizes = [season_size(42, business(seed=42, index=n)) for n in range(40)]
+    flat = [size for size in sizes if size < 1e-9]
+    # Half the stores draw no season. The others draw a wave of 0.1 to 0.65 up and down, so the
+    # top and the bottom are 0.2 to 1.3 apart.
+    assert 10 < len(flat) < 30
+    assert all(0.19 < size < 1.32 for size in sizes if size not in flat)
+
+
+@pytest.mark.parametrize("floor", [True, False])
+def test_the_visits_are_the_ones_the_run_used(floor: bool) -> None:
+    stores = [
+        {
+            "store_id": f"store-{n}",
+            "timezone": "America/Toronto",
+            "open_hour": 9,
+            "close_hour": 17,
+            "opening_units": 1,
+            "source": {
+                "seed": 42,
+                "index": n,
+                "options": {"traffic_floor": floor},
+                "resolved": {
+                    "styles": 6,
+                    "opening_cash_cents": 1,
+                    "opening_pack_limit": 1,
+                    "supplier_terms": {"supplier-0": {"lead_days": 7}},
+                },
+                "interim": {"shrinkage": {"daily_loss_chance_per_unit": 0.0001}},
+            },
+        }
+        for n in range(30)
+    ]
+    requests = store_settings({"scenario": {"stores": stores}})["weekly_requests"]
+    # With the floor every store expects about 30 requests a week or more (data card).
+    assert (requests.min() > 29) == floor

@@ -21,7 +21,9 @@ import polars as pl
 from jambo_ml.simulate.realism.compare import generated_sales
 from jambo_ml.simulate.realism.measures import measure_stores
 from jambo_ml.simulate.weekly import observed_table
-from jambo_ml.simulate.world.business import business
+from jambo_ml.simulate.world.business import Store, business
+from jambo_ml.simulate.world.environment import environment
+from jambo_ml.simulate.world.shopper import preferences
 
 SETTLING_DAYS: Final = 90
 
@@ -93,6 +95,17 @@ def store_traits(run_dir: Path) -> pl.DataFrame:
     )
 
 
+def season_size(seed: int, profile: Store) -> float:
+    """How much the visits a store was drawn to expect change over a year.
+
+    The busiest Monday minus the quietest, as a multiple of the average Monday, before weather,
+    holidays and chance. 0 for a store whose year is flat.
+    """
+    mondays = [date(2026, 1, 5) + timedelta(days=7 * n) for n in range(52)]
+    visits = [sum(environment(seed, profile, monday).expected_visits) for monday in mondays]
+    return (max(visits) - min(visits)) / (sum(visits) / len(visits))
+
+
 def store_settings(manifest: dict) -> pl.DataFrame:
     """What was drawn for each store: from the manifest, and its profile from the seed."""
     rows = []
@@ -100,13 +113,19 @@ def store_settings(manifest: dict) -> pl.DataFrame:
         source = store["source"]
         resolved, interim = source["resolved"], source["interim"]
         terms = list(resolved["supplier_terms"].values())
-        profile = business(seed=source["seed"], index=source["index"])
+        # The floor raises the visits of the quietest stores, so it has to match the run's.
+        profile = business(
+            source["seed"], source["index"], traffic_floor=source["options"]["traffic_floor"]
+        )
+        requests = profile.weekly_visits * preferences(source["seed"], profile).conversion
         rows.append(
             {
                 "store_id": store["store_id"],
                 "weekly_visits": profile.weekly_visits,
+                "weekly_requests": requests,
                 # How far weekends are from ordinary days, whether quieter or busier.
                 "weekend_lean": abs(log(profile.weekend_weight)),
+                "season_size": season_size(source["seed"], profile),
                 "segment": profile.segment,
                 "styles": resolved["styles"],
                 "timezone": store["timezone"],
