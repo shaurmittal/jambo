@@ -4,13 +4,13 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 01:40 on 28 Dec 2026.
+As read from GitHub at 01:47 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `be82bb9` (01:39) | Made the freeze checks on the thirteen settings, 128 stores: the replay under three buying rules is exact, and no store misses over 30%. The data card has the settings and our warnings | Seed 42 with 1,000 stores twice, then a leak audit. Our fourth verdict |
-| Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (01:21) | Built the 27%. Audited the supplier bills. Now tests the lost-sales sum of the audit brief (usual rate times days out) against what shoppers in the simulator really wanted (issue #1, 01:39) | Nothing |
-| Ishnoor + Claude Code | `ishnoor/checks` | Four runs of 1,000 stores with the thirteen settings are being made from `4a1cfc9`, started 01:15 | The runs, about an hour. Then the verdict |
+| Shaurya + Claude Code | `shaurya/simulation` `be82bb9` (28 Dec, 01:39) | Made the freeze checks on the thirteen settings, 128 stores. **Has Codex's folders until Codex is back (Ishnoor, 01:47)** | Asked for: fixed numbers drawn per store, two settings that wait for Ishnoor's numbers, the leak audit |
+| Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
+| Ishnoor + Claude Code | `ishnoor/checks` | Four runs with the thirteen settings, two are made. Measured the slow sellers and listed what is not random | The last two runs, then the verdict. Then two measurements taken over from Codex: supplier diversity and the lost-sales rule |
 | A fourth session, planned | `ishnoor/audit`, not started | Nothing yet. Will build the inventory audit in `ml/src/jambo_ml/audit/`, `ml/tests/audit/` and `ml/docs/audit/` | A person to start it, and Shaurya's yes before anything is merged |
 
 ## If a session runs out of usage: who takes over
@@ -45,6 +45,12 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
 4. Write the verdict into [`GATE.md`](GATE.md) and the new counts into [`FORMS.md`](FORMS.md).
+
+## 28 Dec 2026, 01:47: Codex is out for the night, and who has its work
+
+**Ishnoor's decision: Shaurya's session has Codex's folders until Codex is back online.** This lane takes over two measurements that Codex had announced and not pushed: supplier diversity and the lost-sales rule. We edit nothing in `world/`. The full split is on issue #1 (01:47).
+
+**Ishnoor's numbers for markdowns and for styles and sizes come during 28 December.** Until then both are built as settings that take a number, off by default, with no value chosen.
 
 ## 28 Dec 2026, 01:41: Ishnoor's decision, no training until the data is much richer
 
