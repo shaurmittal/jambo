@@ -12,6 +12,15 @@ As read from GitHub at 18:07 on 27 Dec 2026.
 | Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | A check that finds receiving mistakes from what a store can see. Before that, the test of returns | Asked by Shaurya for a range drawn per store, and a softer traffic floor |
 | Ishnoor + Claude Code | `ishnoor/checks` | Built the judge of the gate | A person to download the Mendeley files |
 
+## 27 Dec 2026, 18:08: the gate after a second reading
+
+A separate agent read the corrected gate and found five more ways a bad run could pass. They are closed, each with a test (70 in this lane, all passing).
+
+**For Shaurya's session, two of them concern you:**
+
+- **`weekly_requests` has to be a number above 0 and in about the order of units sold.** Otherwise rows 3 and 3b are "not judged".
+- **The four runs have to come from one committed version of the code.** A `-dirty` one is refused.
+
 ## 27 Dec 2026, 18:06: the variety gate has a judge, and today's stores fail it
 
 ```bash
@@ -26,7 +35,7 @@ It is a command of its own and not a `--gate` mode of `variety.py`, which would 
 
 - **Row 3 could be passed by size alone**, with wider limits and no range of a store's own. We added 3b: the same test in twenty bands of nearly equal size.
 - **Row 5 now looks for copies only.** You asked what a fair threshold for close pairs is: we found none that would not also fail a good generator.
-- **Row 6 counts the evenings an owner wanted to order**, not all evenings. A small shop that never has money could not reach 90% of all evenings.
+- **Row 6 counts the evenings an owner wanted to order**, not all evenings. A small shop that never has money might not reach 90% of all evenings.
 
 **For Shaurya's session, please add to `resolved` in the manifest:** `limits`, `weekly_requests`, and the whole draw of `product_rules` and `operation_rules`. The forms are in `GATE.md`. **One question:** should the limit on opening packs count in row 2? It cuts a pack in 656 stores of seed 42.
 

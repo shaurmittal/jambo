@@ -17,6 +17,7 @@ import sys
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from functools import cache
+from math import isfinite
 from pathlib import Path
 from typing import Final
 
@@ -44,6 +45,7 @@ MOST_ON_ONE_COUNT: Final = 0.10
 MOST_LIMITED: Final = 0.05
 RANGE_RATIO: Final = 2.0
 SIZE_BANDS: Final = 20
+LEAST_AGREEMENT: Final = 0.7
 FEWEST_WITH_A_FORM: Final = 0.05
 COPY: Final = 0.02
 CLOSE: Final = 0.10
@@ -168,7 +170,20 @@ def expected_requests(stores: list[dict]) -> list[float] | None:
     if all(requests is None for requests in recorded):
         drawn = drawn_stores(stores)
         return None if drawn is None else [store.requests for store in drawn]
-    return None if any(requests is None for requests in recorded) else recorded
+    whole = all(type(n) in (int, float) and isfinite(n) and n > 0 for n in recorded)
+    return recorded if whole else None
+
+
+def follow_sales(requests: list[float], units: list[float]) -> bool:
+    """Whether the expected requests put the stores in about the order that units sold do.
+
+    A wrongly recorded number would mix small and large stores in one band, and rows 3 and 3b
+    would then find a wide range where there is none.
+    """
+    places = pl.DataFrame({"a": requests, "b": units}).select(pl.all().rank())
+    if places["a"].n_unique() < 2 or places["b"].n_unique() < 2:
+        return False
+    return float(np.corrcoef(places["a"], places["b"])[0, 1]) >= LEAST_AGREEMENT
 
 
 def range_ratios(styles: Sequence[float], requests: Sequence[float], bands: int) -> list[float]:
@@ -190,7 +205,7 @@ def range_not_size(
 ) -> Verdict:
     """Rows 3 and 3b."""
     if requests is None:
-        return Verdict(None, "the manifest does not say how many requests a store expects")
+        return Verdict(None, "no usable record of how many requests each store expects")
     ratios = range_ratios(styles, requests, bands)
     enough = sum(ratio >= RANGE_RATIO for ratio in ratios)
     shown = f"{enough} of {bands} reach 2; the lowest is {min(ratios):.2f}"
@@ -233,11 +248,11 @@ def forms_found(resolved: list[dict]) -> Verdict:
     return Verdict(True, f"all {forms} forms")
 
 
-def no_copies(traits: pl.DataFrame, repeated: int) -> Verdict:
+def no_copies(traits: pl.DataFrame, repeated: int, stores: int) -> Verdict:
     """Row 5. The pairs within 10% are shown and decide nothing."""
-    unknown = traits.height - traits.drop_nulls().height
+    unknown = stores - traits.fill_nan(None).drop_nulls().height
     if unknown:
-        return Verdict(None, f"{unknown} stores lack a trait")
+        return Verdict(None, f"{unknown} of {stores} stores lack a trait")
     copies, close = (near_copies(traits, within).height for within in (COPY, CLOSE))
     found = f"{repeated} repeated catalogs, {copies} pairs within 2% ({close} within 10%)"
     return Verdict(repeated == 0 and copies == 0, found)
@@ -269,8 +284,10 @@ def troubles(run_dir: Path) -> pl.DataFrame:
     )
 
 
-def none_broken(stores: pl.DataFrame) -> Verdict:
+def none_broken(stores: pl.DataFrame, expected: int) -> Verdict:
     """Row 6. A store nobody asked anything of, or that never wanted to order, is broken too."""
+    if stores.height != expected:
+        return Verdict(None, f"{stores.height} of {expected} stores are in the tables")
     short, missed = stores["short"].fill_null(1), stores["missed"].fill_null(1)
     poor, missing = (short >= MOST_EVENINGS_SHORT).sum(), (missed > MOST_MISSED).sum()
     found = (
@@ -286,8 +303,18 @@ def not_comparable(manifests: list[dict]) -> list[str]:
     seeds = sorted(manifest["seed"] for manifest in manifests)
     if seeds != sorted(SEEDS):
         problems.append(f"the seeds are {seeds}, and the gate asks for {sorted(SEEDS)} once each")
-    if len({manifest["code_revision"] for manifest in manifests}) > 1:
+    versions = {manifest.get("code_revision") for manifest in manifests}
+    if len(versions) > 1:
         problems.append("the runs were made by different versions of the code")
+    # Two runs with uncommitted changes can carry one name and still come from different code.
+    if any(not version or version.endswith("-dirty") for version in versions):
+        problems.append("a run was made by code that was not committed")
+    if any(
+        store["source"]["seed"] != manifest["seed"]
+        for manifest in manifests
+        for store in manifest["scenario"]["stores"]
+    ):
+        problems.append("a run has stores of another seed than its own")
     settings = {
         json.dumps([store["first_day"], store["days"], store["source"]["options"]], sort_keys=True)
         for manifest in manifests
@@ -305,15 +332,22 @@ def judge(run_dir: Path, manifest: dict) -> dict[str, Verdict]:
         raise ValueError(f"{run_dir}: the gate needs 1,000 stores and a year")
     resolved = [store["source"]["resolved"] for store in stores]
     styles = pl.Series([row["styles"] for row in resolved])
+    # The tables sort stores by name, and the manifest has them by number.
+    names = pl.DataFrame({"store_id": [store["store_id"] for store in stores]})
+    traits = names.join(store_traits(run_dir), on="store_id", how="left", maintain_order="left")
     requests = expected_requests(stores)
+    if requests is not None and not follow_sales(
+        requests, traits["units"].fill_null(0).cast(pl.Float64).to_list()
+    ):
+        requests = None
     return {
         "1": one_count(styles),
         "2": few_limited(limits_moved(stores)),
         "3": range_not_size(styles.to_list(), requests, 3),
         "3b": range_not_size(styles.to_list(), requests, SIZE_BANDS),
         "4": forms_found(resolved),
-        "5": no_copies(store_traits(run_dir).select("store_id", *TRAITS), same_catalogs(run_dir)),
-        "6": none_broken(troubles(run_dir)),
+        "5": no_copies(traits.select("store_id", *TRAITS), same_catalogs(run_dir), len(stores)),
+        "6": none_broken(troubles(run_dir), len(stores)),
     }
 
 
@@ -335,6 +369,8 @@ def main(arguments: Sequence[str] | None = None) -> None:
     parser.add_argument("--runs", type=Path, nargs="+", required=True)
     parser.add_argument("--out", type=Path, required=True)
     chosen = parser.parse_args(arguments)
+    # Before the work and not after it: an earlier verdict is never overwritten.
+    chosen.out.mkdir(parents=True)
     manifests = [
         json.loads((run / "manifest.json").read_text(encoding="utf-8")) for run in chosen.runs
     ]
@@ -345,7 +381,6 @@ def main(arguments: Sequence[str] | None = None) -> None:
     }
     problems = not_comparable(manifests)
     text = markdown(verdicts, problems)
-    chosen.out.mkdir(parents=True)
     (chosen.out / "gate.md").write_text(text, encoding="utf-8")
     print(text)
     if problems or not all(v.passed for judged in verdicts.values() for v in judged.values()):

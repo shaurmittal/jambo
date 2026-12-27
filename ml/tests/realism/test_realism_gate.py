@@ -15,6 +15,7 @@ from jambo_ml.simulate.realism.gate import (
     Verdict,
     expected_requests,
     few_limited,
+    follow_sales,
     forms_found,
     limits_moved,
     no_copies,
@@ -110,6 +111,21 @@ def test_recorded_requests_need_every_store() -> None:
     assert expected_requests(stores) == [70.5, 30.0]
 
 
+@pytest.mark.parametrize("wrong", [0.0, -3.0, float("nan"), float("inf"), True, "30"])
+def test_requests_that_are_no_positive_number_are_not_used(wrong: object) -> None:
+    stores = [manifest_store(0), manifest_store(1)]
+    stores[0]["source"]["resolved"]["weekly_requests"] = 70.5
+    stores[1]["source"]["resolved"]["weekly_requests"] = wrong
+    assert expected_requests(stores) is None
+
+
+def test_requests_have_to_put_the_stores_in_the_order_of_their_sales() -> None:
+    units = [10.0, 400.0, 30.0, 200.0, 90.0]
+    assert follow_sales([1.0, 40.0, 3.0, 9.0, 20.0], units)  # one pair of neighbours swapped
+    assert not follow_sales([1.0, 2.0, 3.0, 4.0, 5.0], units)  # the number of the store
+    assert not follow_sales([30.0] * 5, units)
+
+
 def test_every_option_of_today_is_known() -> None:
     # A new option has to be looked at before the gate works out limits by itself.
     today = {name for name, value in vars(WorldOptions()).items() if value not in (None, False)}
@@ -191,27 +207,36 @@ def unrelated(stores: int) -> pl.DataFrame:
 
 def test_a_single_copy_fails() -> None:
     stores = unrelated(100)
-    assert no_copies(stores, 0).passed is True
-    assert no_copies(stores, 1).passed is False
+    assert no_copies(stores, 0, 100).passed is True
+    assert no_copies(stores, 1, 100).passed is False
     again = stores.head(1).with_columns(store_id=pl.lit("again"))
-    assert no_copies(pl.concat([stores, again]), 0).passed is False
+    assert no_copies(pl.concat([stores, again]), 0, 101).passed is False
 
 
 def test_a_store_without_a_trait_is_not_passed_over() -> None:
     stores = unrelated(100).with_columns(
         swing=pl.when(pl.col("store_id") != "store-3").then("swing")
     )
-    assert no_copies(stores, 0) == Verdict(None, "1 stores lack a trait")
+    assert no_copies(stores, 0, 100) == Verdict(None, "1 of 100 stores lack a trait")
+
+
+def test_a_store_that_is_not_in_the_tables_is_noticed() -> None:
+    assert no_copies(unrelated(99), 0, 100).passed is None
+    odd = unrelated(100).with_columns(
+        swing=pl.when(pl.col("store_id") == "store-3").then(float("nan")).otherwise("swing")
+    )
+    assert no_copies(odd, 0, 100).passed is None
+    assert none_broken(pl.DataFrame({"missed": [0.1], "short": [0.0]}), 2).passed is None
 
 
 def test_a_broken_store_fails() -> None:
     fine = pl.DataFrame({"missed": [0.5, 0.1], "short": [0.89, 0.0]})
-    assert none_broken(fine).passed is True
-    assert none_broken(fine.with_columns(short=pl.lit(0.9))).passed is False
-    assert none_broken(fine.with_columns(missed=pl.Series([0.51, 0.1]))).passed is False
+    assert none_broken(fine, 2).passed is True
+    assert none_broken(fine.with_columns(short=pl.lit(0.9)), 2).passed is False
+    assert none_broken(fine.with_columns(missed=pl.Series([0.51, 0.1])), 2).passed is False
     # Nobody came in all year, or nothing was ever ordered.
-    assert none_broken(fine.with_columns(missed=pl.Series([None, 0.1]))).passed is False
-    assert none_broken(fine.with_columns(short=pl.Series([None, 0.1]))).passed is False
+    assert none_broken(fine.with_columns(missed=pl.Series([None, 0.1])), 2).passed is False
+    assert none_broken(fine.with_columns(short=pl.Series([None, 0.1])), 2).passed is False
 
 
 def test_troubles_from_a_run(tmp_path: Path) -> None:
@@ -250,8 +275,9 @@ def test_a_small_or_short_run_is_refused(stores: int, days: int) -> None:
         gate.judge(Path("some-run"), manifest)
 
 
-def manifest(seed: int, code: str = "abc", **options: object) -> dict:
-    store = {"first_day": "2026-01-05", "days": 365, "source": {"options": options}}
+def manifest(seed: int, code: str | None = "abc", **options: object) -> dict:
+    source = {"options": options, "seed": seed}
+    store = {"first_day": "2026-01-05", "days": 365, "source": source}
     return {"seed": seed, "code_revision": code, "scenario": {"stores": [store]}}
 
 
@@ -261,6 +287,12 @@ def test_the_four_seeds_have_to_be_made_in_the_same_way() -> None:
     assert "seeds" in not_comparable(four[:3])[0]
     assert "seeds" in not_comparable([*four, four[0]])[0]
     assert "code" in not_comparable([*four[:3], manifest(42, code="def")])[0]
+    for unnamed in ("abc-dirty", None):
+        uncommitted = [manifest(seed, code=unnamed) for seed in gate.SEEDS]
+        assert "committed" in not_comparable(uncommitted)[0]
+    mislabelled = manifest(42)
+    mislabelled["scenario"]["stores"][0]["source"]["seed"] = 7
+    assert "another seed" in not_comparable([*four[:3], mislabelled])[0]
     assert "options" in not_comparable([*four[:3], manifest(42, returns=False)])[0]
 
 
@@ -296,3 +328,9 @@ def test_one_row_of_one_run_is_enough_to_end_with_an_error(
     assert stopped.value.code
     text = (tmp_path / "out" / "gate.md").read_text(encoding="utf-8")
     assert ("FAILED" if verdict is False else "NOT JUDGED") in text
+
+
+def test_an_earlier_verdict_is_not_overwritten(tmp_path: Path) -> None:
+    # It stops before it opens the run, which is not there.
+    with pytest.raises(FileExistsError):
+        gate.main(["--runs", str(tmp_path / "nowhere"), "--out", str(tmp_path)])

@@ -6,7 +6,7 @@
 uv run python -m jambo_ml.simulate.realism.gate --runs <four run folders> --out <new folder>
 ```
 
-It writes `gate.md` and ends with an error unless every row passes on every run, and the runs are seeds 42, 7, 11 and 23 with the same code, options and dates. Every run needs 1,000 stores and a year. Fewer runs can be judged too, and then it still ends with an error. A row that the records cannot answer is "not judged", and that is not a pass.
+It writes `gate.md` and ends with an error unless every row passes on every run, and the runs are seeds 42, 7, 11 and 23 made with the same committed code, options and dates. Every run needs 1,000 stores and a year. Fewer runs can be judged too, and then it still ends with an error. A row that the records cannot answer is "not judged", and that is not a pass.
 
 ## Today
 
@@ -20,13 +20,13 @@ It writes `gate.md` and ends with an error unless every row passes on every run,
 | 5, changed | No two stores with one catalog, or within 2% of each other on all seven traits | passed | passed |
 | 6, changed | No store short of money on 90% of its ordering evenings, or missing over half its first choices | **failed:** store-838, on 298 of 329 evenings | passed, the worst is 47% |
 
-Seeds 11 and 23 follow.
+Seeds 11 and 23 follow. These two runs would be refused as one set even if every row passed: they come from different versions of the code, with uncommitted changes (`8654590-dirty` and `e132cf6-dirty`; the changes were files of this lane).
 
 ## What we changed, and why
 
-**Row 3 can be passed by size alone, so we added 3b.** The stores of one third differ a lot in size: the upper third runs from 202 to 1,451 requests a week. If today's rule only had wider limits (3 and 80 styles), the middle third would reach 3.5 and the upper third 3.1, with no store having a range of its own. In a band of 50 stores size alone reaches 1.5 at most, even without limits. Row 3 stays as it was proposed.
+**Row 3 can be passed by size alone, so we added 3b.** The stores of one third differ a lot in size: the upper third of seed 42 runs from 202 to 1,451 requests a week. If today's rule only had wider limits (3 and 80 styles), its middle third would reach 3.5 and its upper third 3.1 (4.0 and 2.8 in seed 7), with no store having a range of its own. In a band of 50 stores size alone reaches about 1.5 at most, even without limits. Row 3 stays as it was proposed.
 
-- **For Codex, a rough guide:** if today's range is multiplied by a random factor drawn for each store, a spread of 0.25 in the logarithm passes 3b on all four seeds only about 8 times in 100. At 0.30 it is about 95. Aim for 0.35 or more. This left out the limits, which make it harder.
+- **For Codex, a rough guide:** if today's range is multiplied by a random factor drawn for each store, a spread of 0.25 in the logarithm passes 3b on all four seeds only about 8 times in 100. At 0.30 it is about 95. Aim for 0.35 or more. These are 300 made-up draws on the sizes of seed 42, with a normal random factor and no limits. Limits make it harder.
 
 **Row 5: we suggest no threshold for close pairs, only for copies.** Our first report said that chance gives 4 or 5 pairs within 10%. That took the seven traits as unrelated, and they are not: a store that sells more units also sells more products. With that taken into account chance gives roughly 20 to 35, depending on how it is worked out. Seed 42 has 47 and seed 7 has 28.
 
@@ -34,24 +34,29 @@ Seeds 11 and 23 follow.
 - **A rule on close pairs would fail good generators.** In a test with made-up stores drawn independently, such a rule failed every run in which small stores were noisier than large ones, and real small stores may well be.
 - So the row now fails on a repeated catalog, or on a single pair within 2% on every trait. Both seeds have none. The count within 10% is shown and decides nothing.
 
-**Row 6 now counts ordering evenings.** These are the evenings on which an owner ordered something or put an order off for lack of money. Many owners look at an item once in two weeks, so a small shop that never has money could stay under 90% of all evenings. Counted over all evenings, store-838 is short on 82%. A refill that costs more than all the money in the bank still leaves no record, so a store with next to nothing can look better than it is.
+**Row 6 now counts ordering evenings.** These are the evenings on which an owner ordered something or put an order off for lack of money. About a quarter of the owners look at an item only once in two weeks, so a small shop that never has money could stay under 90% of all evenings. Counted over all evenings, store-838 is short on 82%. It is just over the line (90.6%), and the next store is at 82% of its ordering evenings. Short does not mean penniless: it could not afford everything it wanted, but it did order something on 201 of the 329 evenings. A refill that costs more than all the money in the bank still leaves no record, so a store with next to nothing can look better than it is.
 
 **Row 4 counts what was drawn, not what can be seen.** It asks the generator itself which forms a rule can take, so a form that no store drew is noticed. A rule may be drawn and still change little.
 
 ## A question for the builders
 
-**Should the limit on the opening packs count in row 2?** The row says "any setting moved by a floor or a ceiling". We count the range and the traffic floor. `opening_pack_limit` also cuts a supplier's pack in 656 stores of seed 42, and with it 949 of the 1,000 are moved. It exists so that a small shop can afford its first order, so we left it out. If it should count, record it in `limits` below and the gate counts it.
+**Should the limit on the opening packs count in row 2?** The row says "any setting moved by a floor or a ceiling". We count the range and the traffic floor. `opening_pack_limit` also cuts a supplier's pack in 656 stores of seed 42, and with it 949 of the 1,000 are moved. It exists so that a small shop never has to buy more of one size at a time than suits its stock and its cash, so we left it out. If it should count, record it in `limits` below and the gate counts it.
 
 ## What we need in the manifest, under `resolved` of each store
 
 | Name | What it holds | Needed for |
 |---|---|---|
 | `limits` | a yes or no for every floor and ceiling, with at least these two: `{"styles": true, "traffic_floor": false}`. Yes when the store's value would have been another without it. Every store has to name the same limits | row 2 |
-| `weekly_requests` | the expected weekly requests that the range was set from | rows 3 and 3b |
+| `weekly_requests` | the expected weekly requests that the range was set from, a number above 0. If they put the stores in quite another order than units sold do (a rank correlation under 0.7), the gate does not use them | rows 3 and 3b |
 | `traffic_rules`, `product_rules`, `operation_rules` | the whole draw, as `traffic_rules` is written today | row 4 |
 
 For runs like today's the gate works out the first two by itself. It does so only while every option that is switched on is one it knows, and the present rule for the range gives every store the range it has. Otherwise it says "not judged" and does not guess.
 
 ## How it was checked
 
-A separate agent recomputed the numbers of seed 42 with its own code and tried to break the gate. It found ten faults, among them that copied catalogs were never noticed, that one of two runs with the same folder name was dropped, and that our reason for the close pairs was wrong. All are corrected, and most have a test. The code after the corrections has not been read by a second agent yet.
+A separate agent recomputed the numbers of both seeds with its own code, and they match. It also tried to break the gate, twice.
+
+- **First reading:** about ten faults, among them that copied catalogs were never noticed, that one of two runs with the same folder name was dropped, and that our reason for the close pairs was wrong. The faults are corrected, and the opening pack limit became the question above.
+- **Second reading:** five more ways a bad run could pass, the worst being a wrong `weekly_requests` that made rows 3 and 3b pass. They are closed, each with a test. Nobody has read the code a third time.
+
+**Two limits that remain.** A store that wanted to order on only a few evenings can fail row 6 by bad luck (the fewest today is 101 evenings). And a rule that is either "none" or a number from a range would not count as a form in row 4. No rule is like that today.
