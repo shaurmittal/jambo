@@ -122,6 +122,7 @@ def simulate(case: Case) -> "RunResult":
         policy: Preferences,
         *,
         trends: bool | None = None,
+        price_replay: bool = False,
         discounts: Mapping[str, int] | None = None,
     ) -> Offers:
         state = market(

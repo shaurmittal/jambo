@@ -3,7 +3,9 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from hashlib import blake2b
 from itertools import accumulate
+from math import log
 from random import Random
 
 from .business import Store
@@ -17,6 +19,23 @@ class SizeMenu:
     ids: tuple[str, ...]
     cumulative: tuple[float, ...]
     conversion: float
+    replay_weights: tuple[float, ...] = ()
+
+    def rank(self, key: str) -> list[str]:
+        """Exponential race with one stable taste per visitor and variant."""
+        prefix = blake2b(key.encode(), digest_size=8, person=b"jambo-price-v1")
+        prefix.update(b"\0")
+
+        def time(pair: tuple[str, float]) -> float:
+            vid, score = pair
+            draw = prefix.copy()
+            draw.update(vid.encode())
+            # Midpoints of 2**52 bins exclude both endpoints in binary64.
+            u = ((int.from_bytes(draw.digest()) >> 12) + 0.5) * 2**-52
+            return -log(u) / score
+
+        pairs = zip(self.ids, self.replay_weights, strict=True)
+        return [vid for vid, _ in sorted(pairs, key=time)]
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,18 +54,24 @@ class Offers:
         menu = rng.choices(self.menus, weights=self.sizes)[0]
         if not menu.ids or rng.random() >= menu.conversion:
             return None
-        first = rng.choices(menu.ids, cum_weights=menu.cumulative)[0]
-        alternatives: list[str] = []
-        if len(menu.ids) > 1 and rng.random() < self.policy.substitution:
-            ranks = Random(key + "/alternatives")
-            for _ in range(12):
-                item = ranks.choices(menu.ids, cum_weights=menu.cumulative)[0]
-                if item != first and item not in alternatives:
-                    alternatives.append(item)
-                    if len(alternatives) == min(3, len(menu.ids) - 1):
-                        break
-            if not alternatives:
-                alternatives.append(next(v for v in menu.ids if v != first))
+        if menu.replay_weights:
+            ranked = menu.rank(key)
+            first = ranked[0]
+            rng.random()  # Keep substitution on the legacy fourth draw.
+            alternatives = ranked[1:4] if rng.random() < self.policy.substitution else []
+        else:
+            first = rng.choices(menu.ids, cum_weights=menu.cumulative)[0]
+            alternatives: list[str] = []
+            if len(menu.ids) > 1 and rng.random() < self.policy.substitution:
+                ranks = Random(key + "/alternatives")
+                for _ in range(12):
+                    item = ranks.choices(menu.ids, cum_weights=menu.cumulative)[0]
+                    if item != first and item not in alternatives:
+                        alternatives.append(item)
+                        if len(alternatives) == min(3, len(menu.ids) - 1):
+                            break
+                if not alternatives:
+                    alternatives.append(next(v for v in menu.ids if v != first))
         returns = Random(key + "/returns")
         delay = (
             returns.randint(1, 30) if returns.random() < self.policy.return_probability else None
@@ -64,8 +89,11 @@ def prepare(
     discounts: Mapping[str, int] | None = None,
     state: Market | None = None,
     trends: bool | None = None,
+    price_replay: bool = False,
 ) -> Offers:
     """Build a hidden daily menu. Keep every offered SKU, even at zero stock."""
+    if type(price_replay) is not bool:
+        raise ValueError("price_replay must be a boolean")
     if trends is not None and type(trends) is not bool:
         raise ValueError("trends must be a boolean")
     if state is None:
@@ -107,7 +135,9 @@ def prepare(
     for options, scores, total in zip(ids, weights, base, strict=True):
         cumulative = tuple(accumulate(scores))
         chance = min(1.0, policy.conversion * (cumulative[-1] / total)) if total else 0.0
-        menus.append(SizeMenu(tuple(options), cumulative, chance))
+        menus.append(
+            SizeMenu(tuple(options), cumulative, chance, tuple(scores) if price_replay else ())
+        )
     return Offers(
         f"choices-v2/{seed}/{store.store_id}/{day}",
         store.size_weights,
