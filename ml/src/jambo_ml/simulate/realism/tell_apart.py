@@ -15,7 +15,7 @@ It scores all products, and then only pairs of products that sold equally many u
 """
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -132,44 +132,24 @@ def pair_up(
 
 
 def tell_apart(
-    one: pl.DataFrame,
-    other: pl.DataFrame,
-    columns: Sequence[str],
-    *,
-    seed: int,
-    folds: int = 5,
-    by_store: bool = True,
+    one: pl.DataFrame, other: pl.DataFrame, columns: Sequence[str], *, seed: int, folds: int = 5
 ) -> Score:
     """Fit on some stores of both sets and score on the rest, each store held out once.
 
-    Every store counts the same, and so does each set, however many products they have. With
-    by_store off every product counts the same, which is what sets from pair_up need: weighing
-    them by store would undo the pairing.
+    Every store counts the same, and so does each set, however many products they have.
     """
     parts = [one.with_columns(label=pl.lit(0)), other.with_columns(label=pl.lit(1))]
     both = pl.concat(parts).with_columns(store=pl.concat_str("label", "store_id", separator="|"))
-    stores = tuple(part["store_id"].n_unique() for part in (one, other))
-    if min(stores) < folds:
-        raise ValueError(f"{folds} folds need at least {folds} stores in each set, not {stores}")
-    share = pl.len().over("store") * pl.col("store").n_unique().over("label")
-    weight = both.select(1 / (share if by_store else pl.len().over("label"))).to_series()
+    stores = _enough_stores(one, other, folds)
+    weight = both.select(
+        1 / (pl.len().over("store") * pl.col("store").n_unique().over("label"))
+    ).to_series()
     x = both.select(pl.col(columns).cast(pl.Float64)).to_numpy()
     label, weights = both["label"].to_numpy(), (weight / weight.mean()).to_numpy()
     split = StratifiedGroupKFold(n_splits=folds, shuffle=True, random_state=seed)
     scores = []
     for fit, held_out in split.split(x, label, both["store"].to_numpy()):
-        model = LGBMClassifier(
-            n_estimators=200,
-            learning_rate=0.05,
-            num_leaves=15,
-            min_child_samples=20,
-            random_state=seed,
-            n_jobs=2,
-            deterministic=True,
-            force_col_wise=True,
-            verbose=-1,
-        )
-        model.fit(x[fit], label[fit], sample_weight=weights[fit])
+        model = _classifier(seed).fit(x[fit], label[fit], sample_weight=weights[fit])
         chance = model.predict_proba(x[held_out])[:, 1]
         scores.append(
             float(roc_auc_score(label[held_out], chance, sample_weight=weights[held_out]))
@@ -177,44 +157,129 @@ def tell_apart(
     return Score(float(np.mean(scores)), tuple(scores), (one.height, other.height), stores)
 
 
+def tell_pairs_apart(
+    one: pl.DataFrame,
+    other: pl.DataFrame,
+    columns: Sequence[str],
+    *,
+    seed: int,
+    least_units: int = 1,
+    folds: int = 5,
+) -> Score:
+    """As tell_apart, on pairs from pair_up, and every product counts the same.
+
+    The stores are split first, and the pairs are made within each part. Pairs made before the
+    split would put many halves on both sides of it. What one side then has too much of the
+    other has too little of, and the classifier learns it the wrong way round: two sets that
+    are the same scored 0.47, and 0.40 on one number.
+    """
+    stores = _enough_stores(one, other, folds)
+    random = np.random.default_rng(seed)
+    parts = []
+    for part in (one, other):
+        names = part["store_id"].unique().sort()
+        fold = pl.Series(random.permutation(len(names)) % folds)
+        numbered = pl.DataFrame({"store_id": names, "fold": fold})
+        busy = part.filter(pl.col("units") >= least_units)
+        parts.append(busy.join(numbered, on="store_id", how="left", validate="m:1"))
+    scores, products = [], 0
+    for number in range(folds):
+        fit = pair_up(*(part.filter(pl.col("fold") != number) for part in parts), seed=seed)
+        held_out = pair_up(*(part.filter(pl.col("fold") == number) for part in parts), seed=seed)
+        if fit[0].is_empty() or held_out[0].is_empty():
+            raise ValueError("A fold has no pairs")
+        x, label = _stacked(fit, columns)
+        model = _classifier(seed).fit(x, label)
+        x, label = _stacked(held_out, columns)
+        scores.append(float(roc_auc_score(label, model.predict_proba(x)[:, 1])))
+        products += held_out[0].height
+    return Score(float(np.mean(scores)), tuple(scores), (products, products), stores)
+
+
+def _enough_stores(one: pl.DataFrame, other: pl.DataFrame, folds: int) -> tuple[int, int]:
+    stores = (one["store_id"].n_unique(), other["store_id"].n_unique())
+    if min(stores) < folds:
+        raise ValueError(f"{folds} folds need at least {folds} stores in each set, not {stores}")
+    return stores
+
+
+def _stacked(
+    pair: tuple[pl.DataFrame, pl.DataFrame], columns: Sequence[str]
+) -> tuple[np.ndarray, np.ndarray]:
+    x = pl.concat([side.select(pl.col(columns).cast(pl.Float64)) for side in pair]).to_numpy()
+    return x, np.repeat([0, 1], [side.height for side in pair])
+
+
+def _classifier(seed: int) -> LGBMClassifier:
+    return LGBMClassifier(
+        n_estimators=200,
+        learning_rate=0.05,
+        num_leaves=15,
+        min_child_samples=20,
+        random_state=seed,
+        n_jobs=2,
+        deterministic=True,
+        force_col_wise=True,
+        verbose=-1,
+    )
+
+
 def report(one: pl.DataFrame, other: pl.DataFrame, seeds: Sequence[int]) -> str:
     """Both tests, for the split and the pairing of every seed. `one` is the generated side.
 
     A product that sold one or two units has hardly a shape, so the pairs that sold at least
-    three are scored on their own too. The largest store's share says whether one store decides
-    the answer.
+    three are scored on their own too.
     """
-    enough = pl.col("units") >= 3
-    pairs = [pair_up(one, other, seed=seed) for seed in seeds]
-    busier = [(first.filter(enough), second.filter(enough)) for first, second in pairs]
+
+    def every(test: Callable[..., Score], columns: Sequence[str], **settings: int) -> str:
+        try:
+            scores = [test(one, other, columns, seed=seed, **settings) for seed in seeds]
+        except ValueError as problem:
+            return f"{problem} | -"
+        means = [score.mean for score in scores]
+        sizes = " and ".join(f"{size:,}" for size in scores[0].products)
+        return f"{min(means):.3f} to {max(means):.3f} | {sizes}"
+
     lines = [
-        "| Products | Numbers | AUC | Products on each side | Largest store's share, each side |",
-        "|---|---|---:|---:|---:|",
+        "| Products | Numbers | AUC | Products on each side |",
+        "|---|---|---:|---:|",
+        f"| all | LEVEL | {every(tell_apart, LEVEL)} |",
+        f"| all | SHAPE | {every(tell_apart, SHAPE)} |",
+        f"| pairs with equal units | SHAPE | {every(tell_pairs_apart, SHAPE)} |",
+        "| pairs with equal units, 3 or more | SHAPE | "
+        f"{every(tell_pairs_apart, SHAPE, least_units=3)} |",
     ]
-    for name, sets, by_store, groups in (
-        ("all", [(one, other)] * len(seeds), True, {"LEVEL": LEVEL, "SHAPE": SHAPE}),
-        ("pairs with equal units", pairs, False, {"SHAPE": SHAPE}),
-        ("of these, 3 units or more", busier, False, {"SHAPE": SHAPE}),
-    ):
-        sizes = " and ".join(f"{side.height:,}" for side in sets[0])
-        largest = " and ".join(_largest_store(side) for side in sets[0])
-        for group, columns in groups.items():
-            try:
-                scores = [
-                    tell_apart(*pair, columns, seed=seed, by_store=by_store).mean
-                    for pair, seed in zip(sets, seeds, strict=True)
-                ]
-                shown = f"{min(scores):.3f} to {max(scores):.3f}"
-            except ValueError:
-                shown = "too few stores"
-            lines.append(f"| {name} | {group} | {shown} | {sizes} | {largest} |")
     return "\n".join(lines)
 
 
-def _largest_store(products: pl.DataFrame) -> str:
-    if products.is_empty():
-        return "-"
-    return f"{products['store_id'].value_counts()['count'].max() / products.height:.0%}"
+def by_number(one: pl.DataFrame, other: pl.DataFrame, seeds: Sequence[int]) -> str:
+    """Which number of SHAPE tells pairs of equal units, 3 or more, apart. `one` is generated.
+
+    Alone: the classifier sees that number and no other. Without: it sees all the others. Two
+    numbers that say nearly the same hide each other in the second. The averages say in which
+    direction a difference goes.
+    """
+
+    def score(columns: Sequence[str]) -> float:
+        each = [tell_pairs_apart(one, other, columns, seed=n, least_units=3).mean for n in seeds]
+        return float(np.mean(each))
+
+    enough = pl.col("units") >= 3
+    pairs = [pair_up(one.filter(enough), other.filter(enough), seed=seed) for seed in seeds]
+    rows = []
+    for name in SHAPE:
+        alone, without = score([name]), score([column for column in SHAPE if column != name])
+        made, real = (
+            float(np.mean([pair[side][name].mean() for pair in pairs])) for side in (0, 1)
+        )
+        rows.append((alone, f"| {name} | {alone:.3f} | {without:.3f} | {made:.3f} | {real:.3f} |"))
+    lines = [
+        f"All of SHAPE: {score(SHAPE):.3f}, averaged over {len(seeds)} pairings.",
+        "",
+        "| Number | Alone | Without it | Average, generated | Average, real |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    return "\n".join(lines + [row for _, row in sorted(rows, reverse=True)])
 
 
 def main(arguments: Sequence[str] | None = None) -> None:
@@ -223,6 +288,7 @@ def main(arguments: Sequence[str] | None = None) -> None:
     parser.add_argument("--real", type=Path, required=True)
     parser.add_argument("--start", type=date.fromisoformat, required=True)
     parser.add_argument("--one-size", action="store_true")
+    parser.add_argument("--by-number", action="store_true", help="also say which number differs")
     parser.add_argument("--seeds", type=int, nargs="+", default=[42, 7, 11, 23])
     chosen = parser.parse_args(arguments)
     made = pl.concat(
@@ -233,6 +299,11 @@ def main(arguments: Sequence[str] | None = None) -> None:
     )
     real = describe_products(pl.read_parquet(chosen.real), chosen.start)
     print(report(made, real, chosen.seeds))
+    if chosen.by_number:
+        try:
+            print("\n" + by_number(made, real, chosen.seeds))
+        except ValueError as problem:
+            print(f"\nNo table by number: {problem}")
 
 
 if __name__ == "__main__":

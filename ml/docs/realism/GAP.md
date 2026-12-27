@@ -60,22 +60,36 @@ They suspected that `SHAPE` finds the one large gap again, because a product tha
 
 | Units per size that still sells | `SHAPE`, all products | `SHAPE`, pairs with equal units | Of these, 3 units or more |
 |---:|---:|---:|---:|
-| nothing removed | 0.518 to 0.529 | 0.516 to 0.536 | 0.523 to 0.531 |
-| 4.4 | 0.870 to 0.871 | 0.489 to 0.513 | 0.486 to 0.541 |
-| 3.2 | 0.902 to 0.903 | 0.480 to 0.488 | 0.456 to 0.494 |
-| 2.6, about as rare as the real products (2.5) | 0.921 to 0.924 | 0.470 to 0.481 | 0.457 to 0.490 |
+| nothing removed | 0.518 to 0.529 | 0.524 to 0.536 | 0.524 to 0.540 |
+| 4.4 | 0.870 to 0.871 | 0.515 to 0.531 | 0.527 to 0.535 |
+| 3.2 | 0.902 to 0.903 | 0.488 to 0.535 | 0.474 to 0.503 |
+| 2.6, about as rare as the real products (2.5) | 0.921 to 0.924 | 0.492 to 0.514 | 0.494 to 0.536 |
 
 - **Selling as rarely as a real product gives 0.92 on `SHAPE` by itself,** against 0.94 on the real rows. So 0.94 does not show that real sales move differently, nor that they move alike.
 - **Pairs with equal units take the level away.** They bring the score back to guessing where only the level differs.
-- **They still find a large true difference.** We moved half of the sales of the rarest set to the Saturday of their week: 0.82 to 0.83 on the pairs, 0.88 to 0.89 with 3 units or more. Moved to the day of another sale: 0.76 to 0.77, and 0.84 to 0.86. Small differences are missed.
+- **They still find a large true difference.** We moved half of the sales of the rarest set to the Saturday of their week: 0.83 to 0.84 on the pairs, 0.89 to 0.90 with 3 units or more. Moved to the day of another sale: 0.76 to 0.77, and 0.85 to 0.86.
+- **Small differences are missed.** A separate agent moved a tenth of the units to Saturday and got 0.55 to 0.58, close to nothing at all.
 
-**So the pairs are the test to run on the real rows,** which are on Shaurya's Mac. The file has one row per store, product and day, with returns taken out:
+**On the real rows the pairs give 0.67 to 0.69.** Shaurya's session ran it (handoff of 19:13, computed once), one size of ours beside one real product:
+
+| Products | `LEVEL` | `SHAPE` | Products on each side |
+|---|---:|---:|---:|
+| all | 0.925 | 0.944 to 0.945 | 16,799 and 28,661 |
+| pairs with equal units | | 0.671 to 0.678 | 4,107 and 4,107 |
+| of these, 3 units or more | | 0.678 to 0.688 | 2,837 and 2,837 |
+
+- **So most of the 0.94 can come from the level, and something smaller is left.** It is more than sets that differ in level only give, and less than either difference that we planted.
+- **It may belong to this one chain.** The 40 stores share an owner, so a habit of that chain is learned from some of its stores and recognised in the others. It need not hold for shoe stores in general.
+- **It is about part of the products:** 24% of our sizes and 14% of theirs. The pairs are mostly our slowest sizes, beside their products that sold more than once or twice.
+- **We do not know yet what is left.** `--by-number` says which number of `SHAPE` carries it. On the two planted differences it named the right one first: the Saturday share (0.91 alone), and the unevenness of the weeks (0.82 alone). Shaurya's session guesses Saturday.
+- **The numbers above are a little low, by about 0.01.** They were made with pairs drawn before the stores were split, and such pairs score under 0.5 where nothing differs (0.47, and 0.40 for the unevenness alone). `tell_apart` now splits the stores first. The other tables here are made the new way. A new run has fewer pairs, because partners must be in the same part.
+- **`SHAPE` here includes the Saturday share,** which the run of 18:45 did not have.
 
 ```bash
-uv run python -m jambo_ml.simulate.realism.tell_apart --runs <the four 480-day runs> --real <parquet> --start 2025-06-02 --one-size
+uv run python -m jambo_ml.simulate.realism.tell_apart --runs <the four 480-day runs> --real <parquet> --start 2025-06-02 --one-size --by-number
 ```
 
-The pairs are mostly our slowest sizes, beside their products that sold more than once or twice. The answer will be about those and not about all products. `SHAPE` has one number more than in the run of 18:45, the share sold on Saturdays, so the first rows may differ a little from the table above.
+The file has one row per store, product and day, with returns taken out. The rows stay on Shaurya's Mac.
 
 A separate agent did the same with its own features and another kind of classifier: 0.93 on all products at the rarest level, and 0.48 to 0.53 on pairs.
 

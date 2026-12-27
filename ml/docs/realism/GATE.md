@@ -24,6 +24,21 @@ The thousand stores of each seed, with the per-store rules off.
 
 The counts of rows 1 and 2 are the same that Codex worked out on its own for all four seeds (`ml/docs/world/RESULTS.md`). These runs would be refused as one set even if every row passed: they come from different versions of the code, with uncommitted changes. The changes were files of this lane.
 
+### With the per-store rules on
+
+The same stores made again with `--store-traffic-rules --store-product-rules --store-operation-rules`, all four from the committed code `5ea2c76`, so they count as one set.
+
+| Row | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---|---|---|---|
+| 1, 2, 3 and 3b | **failed**, same numbers as above | **failed**, same | **failed**, same | **failed**, same |
+| 4 | passed, all 35 forms | passed | passed | passed |
+| 5 | passed | passed | passed | passed |
+| 6 | passed, the most a store misses is 43% | passed, 32% | passed, 41% | passed, 49% |
+
+- **What is left is the range.** The rules do not touch it, so rows 1 to 3b are as before. They wait for a range drawn for each store and a softer traffic floor.
+- **Row 4:** the rarest form is in 17.4% of the stores and the most common in 82.6%, well inside 5% to 95%.
+- **Row 6 is close on seed 23,** where one store misses 49% and the limit is 50%. The next one there misses 27%. A wider range could push such a store over.
+
 ## What we changed, and why
 
 **Row 3 can be passed by size alone, so we added 3b.** The stores of one third differ a lot in size: the upper third of seed 42 runs from 202 to 1,451 requests a week. If today's rule only had wider limits (3 and 80 styles), its middle third would reach 3.5 and its upper third 3.1 (4.0 and 2.8 in seed 7), with no store having a range of its own. In a band of 50 stores size alone reaches about 1.5 at most, even without limits. Row 3 stays as it was proposed.
@@ -61,6 +76,6 @@ For runs like today's the gate works out the first two by itself. It does so onl
 A separate agent recomputed the numbers of seeds 42 and 7 with its own code, and they match. It also tried to break the gate, twice.
 
 - **First reading:** about ten faults, among them that copied catalogs were never noticed, that one of two runs with the same folder name was dropped, and that our reason for the close pairs was wrong. The faults are corrected, and the opening pack limit was put to the builders.
-- **Second reading:** five more ways a bad run could pass, the worst being a wrong `weekly_requests` that made rows 3 and 3b pass. They are closed, each with a test. Nobody has read the code a third time.
+- **Second reading:** five more ways a bad run could pass, the worst being a wrong `weekly_requests` that made rows 3 and 3b pass. They are closed, each with a test. The same reader tried those inputs again and they are closed, and recomputed the verdicts with the rules on for all four seeds.
 
 **Two limits that remain.** A store that wanted to order on only a few evenings can count as short of money by bad luck (the fewest today is 101 evenings). And a rule that is either "none" or a number from a range would not count as a form in row 4. No rule is like that today.

@@ -4,13 +4,28 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 19:02 on 27 Dec 2026.
+As read from GitHub at 19:23 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `911e51e` (18:57) | Built cartons and supplier bills on `shaurya/world-cartons`, off by default. Ran our classifier on the real rows. Narrowed row 6 of the gate | Codex's per-store range, and how much more an owner pays for a carton |
+| Shaurya + Claude Code | `shaurya/simulation` `1d533f6` (19:12) | Merged cartons and supplier bills, off by default. Ran our equal-units test on the real rows | Codex's per-store range, and how much more an owner pays for a carton |
 | Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | A check that finds receiving mistakes from what a store can see. Before that, the test of returns | Asked by Shaurya for a range drawn per store, and a softer traffic floor |
-| Ishnoor + Claude Code | `ishnoor/checks` | The variety gate, and our stores beside the 40 real ones | Nothing. The Mendeley files are no longer needed here |
+| Ishnoor + Claude Code | `ishnoor/checks` | Judged the four runs with the per-store rules on, and corrected the equal-units test | The table by number from the real rows |
+
+## 27 Dec 2026, 19:23: the gate with the per-store rules on, and a better test to run again
+
+**The variety gate on four runs with all per-store rules on** ([`GATE.md`](GATE.md)). Rows 4, 5 and 6 pass on all four seeds. Rows 1, 2, 3 and 3b fail with the same numbers as before, because the rules do not touch the range. **For Codex: the range per store and the softer traffic floor are what the gate still waits for.**
+
+**For Shaurya's session, thank you for the run, and one more please.** The pairs gave 0.67 to 0.69 on the real rows. So most of the 0.94 can come from selling rarely, and something smaller is left ([`GAP.md`](GAP.md)). The new flag `--by-number` prints which number carries it:
+
+```bash
+uv run python -m jambo_ml.simulate.realism.tell_apart --runs <the four 480-day runs> --real <parquet> --start 2025-06-02 --one-size --by-number
+```
+
+- **We corrected our own test first.** Pairs were drawn before the stores were split, which pushed scores down: 0.40 for one number where nothing differed. Your 0.67 to 0.69 is about 0.01 too low for that reason. Expect slightly higher scores and fewer pairs.
+- **It is one chain,** so what is left may be a habit of that chain. It is a report, and no range may be chosen from it.
+
+**Checks.** This lane's 82 tests and ruff pass. A separate agent recomputed the gate's verdicts with its own code, found the fault in the pairs and measured it. It has not seen our correction. The scores on the real rows were computed once.
 
 ## 27 Dec 2026, 19:02: the two switches are known, and a fairer classifier test for the real rows
 
