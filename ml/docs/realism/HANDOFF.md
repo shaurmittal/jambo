@@ -12,6 +12,12 @@ As read from GitHub at 00:22 on 28 Dec 2026.
 | Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | Out of usage since the evening | More usage. Then: say so on issue #1, and merge `origin/shaurya/simulation` first |
 | Ishnoor + Claude Code | `ishnoor/checks` | Both checks of 22:51 are answered: the gate passes with every option, and the weekday gap is traced to one switch | New work |
 
+## 28 Dec 2026, 00:36: Ishnoor's decision on weekends
+
+**Some simulated stores keep weekends that are just like weekdays.** Ishnoor was asked and said yes. So the `weekly` switch in the per-store traffic rules stays as it is drawn now, and nobody has to change anything. The reason we gave: the 40 real stores are one chain, and independent shops may differ.
+
+This is Ishnoor's word. Shaurya has not been asked by this lane. The settings for training data as a whole are still open with the founders.
+
 ## 28 Dec 2026, 00:22: the gate passes with every option, and which setting moved the weekdays
 
 **1. Cartons, supplier bills and price replay: passed.** Four runs of 1,000 stores from `61af02f`, every row, every seed ([`GATE.md`](GATE.md)). On average nothing changes. **By your rule of 22:51 these are the settings for training data unless a founder says otherwise.** Three things to know first:
