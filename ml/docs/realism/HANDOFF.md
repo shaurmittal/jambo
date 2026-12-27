@@ -4,14 +4,14 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 02:50 on 28 Dec 2026.
+As read from GitHub at 03:02 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `0835662` (28 Dec, 02:47) | Has Codex's folders until Codex says it is back. `collections` is built and not pushed yet, one rule is being changed. The owner and supplier habits are written and in test | `range_drops`, then wiring the habits, then the settings that wait for Ishnoor's numbers |
+| Shaurya + Claude Code | `shaurya/simulation` (28 Dec, 02:55) and `shaurya/world-collections` `ebac493` | Has Codex's folders until Codex says it is back. The first version of `collections` is out for us to measure. Owner and supplier habits are written, off, and not wired | One rule of the collections, `range_drops`, wiring the habits |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
-| Ishnoor + Claude Code | `ishnoor/checks` | The four large runs pass the gate, and 13 small runs judged together pass every row | Waits for `collections` on GitHub, then measures what it does to the largest gap |
-| Shaurya + Claude Code on the web | `shaurya/audit` `41e06f7` (28 Dec, 02:28) | Tries to break the simulated data and fixes nothing. The same five fingerprints on a third machine. One command attacks any run: no new leak in one export, two known ones open | Habits a model would wrongly learn, then the data card, then planted faults |
+| Ishnoor + Claude Code | `ishnoor/checks` | Measured the first version of `collections` on 128 stores, being rechecked | Publishing that, then the changed rule and `range_drops` |
+| Shaurya + Claude Code on the web | `shaurya/audit` `843cdc9` (28 Dec, 02:55) | Tries to break the simulated data and fixes nothing. Found eight habits that no document listed, and that the daily score measures luck more than skill | The data card, then planted faults |
 | Not started: the inventory report | `ishnoor/inventory-report` | Would build the stock audit for real stores, by [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) | A person to start it, and Shaurya's yes |
 
 ## If a session runs out of usage: who takes over
@@ -42,6 +42,14 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 -
 uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
+
+## 28 Dec 2026, 03:02: what the audit lane found, for everybody
+
+Its table is `ml/docs/audit/FINDINGS.md` on `shaurya/audit`. We have not recomputed it.
+
+- **The daily score measures luck more than skill.** A forecast that knows everything but the later dice wins only 6% to 12% over a one-line rule. On four-week totals per item it halves the miss. So a score per item over 28 days belongs next to the daily one before anything is trained.
+- **For the founders to judge:** there is no Christmas or Black Friday season, and 25 December is among the five busiest days. Every style of a store sells in the same mix of sizes. Two sizes of one shoe can have different prices on one day. A wider range brings a store no more sales.
+- **What touches our work:** the last one. Our largest gap is about how many items a store carries. In the simulator more items only share the same requests, so units per item fall in step.
 
 ## 28 Dec 2026, 02:50: the gate is ready for new collections
 
