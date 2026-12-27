@@ -150,7 +150,7 @@ The largest gap in one number: **units sold of each item in 46 weeks.** The 128 
 - **It costs little.** No store misses over 30% of first choices. 36 stores miss at least one point more, and 8 at least one point less. The largest rise is 10 points.
 - **It is not enough.** One of our sizes still sells about 10 times as much as one product of a real store. Nothing is dropped yet, and a store does not carry more items at one time than before, apart from what collections add.
 
-A separate agent recomputed all of it with its own code.
+A separate agent recomputed all of it with its own code. **The final version (`bf6c0fc`) gives the same table.** Every store has the same share of weeks without a sale as with the first version, and its units per item differ by less than 0.002%.
 
 ## Can a classifier tell our products from theirs
 
