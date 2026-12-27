@@ -8,6 +8,7 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 - **Milestone:** M4, the Schedule page. Done. M5 (Today data and the recommendation engine) is next and not started.
 - **ML track:** ML-0 in progress. Done: the `ml/` project, the M5 Walmart data loaded and charted, the backtest harness, the scores, and ten baselines run on one store and one department, with the first leaderboard in `ml/results/leaderboard.csv`. Waiting for Shaurya's go-ahead at checkpoint 2. Next: the LightGBM model with its no-peeking test, then ranges, the stockout simulator and the scale-up to all of M5.
 - **Simulator track (new, Dec 27):** S1 to S4 of the parallel build guide are done on the branch `shaurya/simulation`, in the folder `../jambo-shaurya-sim`, built overnight on Dec 27 with Ishnoor's generators merged in as he pushed them. A generated store has shoppers, an owner who buys, prices and pays bills, suppliers who are late or cancel, returns, lost stock, deliveries and sales typed in wrong or late, closed days, and separate observed and hidden outputs saved as Parquet. Stock adds up for every variant and day. One command makes a dataset with a report (32 stores over 365 days: about 100 seconds, 89 MB), another exports only what a store could see at one moment, and the ten baselines are scored against what sold and against what shoppers wanted. **The data is much better than at the start of the night and still labelled not fit for training:** over a year, 14% to 21% of shoppers miss their first choice, depending on the seed, and 11% to 16% in its second half (it was 74% at 03:40, on the one seed looked at then). Whether that is believable is a founders' decision. Pushed, with a draft pull request (#2) whose checks pass, and not merged into `main`. The night's decisions (41) and recommendations (16) are in `ml/docs/overnight-log.md`. Read that first.
+- **Simulator track, since midday Dec 27:** no model is trained until the simulator meets ML-4's "done when" (Shaurya, 12:45). One item of it now works as a mechanism: one seed writes 1,000 stores for a year and the same files again, in 34 minutes on this laptop (`e39c58c`). Ishnoor's five options from this morning's decisions are wired on the branch `shaurya/wire-world` and wait for two fixes on his side before they are merged. The log entry of midday has the rest.
 
 ## Done
 
@@ -90,6 +91,24 @@ Claude Code updates this file at the end of every session. Keep it short: newest
 ## Log
 
 _Add one entry per session: date, what changed, what was verified, what is next._
+
+### Dec 27, 2026 (midday, after 12:15): no training yet, a thousand stores from one seed, and Ishnoor's five options wired
+
+**Decided by Shaurya.** At 12:15: go with the five defaults (a small shop carries a small range; opening stock roughly knows what sells; a demand spike is at most 5-fold, with a switch; supplier terms are Ishnoor's to set; no test or training window in a run's first 90 days). At 12:45: nothing is trained until the simulator meets ML-4's "done when" in `docs/06-ml-plan.md`. At about 12:50: start on the thousand stores.
+
+**Changed.** On `shaurya/simulation` only, last commit `e39c58c`.
+
+- The baseline runner refuses runs shorter than 230 days and starts no test window in a run's first 90 days (`a22d0d6`).
+- The dataset command makes one store at a time and takes `--jobs N` to make N at once, each in a process of its own. Stores are written in the order of their ids, so the files do not depend on N. The fingerprint is read back by the same number of processes with the same result (`00a4143`, `6790611`, `e39c58c`).
+- Ishnoor answered all five requests of 12:18 (`3ebc425` to `94c03c0`) and added per-store traffic rules (`87587a7`). The five are wired into the runtime and on by default, on a branch of their own, `shaurya/wire-world` (built by an Opus subagent, diff read by Claude). It is not merged into `shaurya/simulation`: two of his documents fail the format check our CI runs, and one of his tests fails once the runtime passes his new options. He has the exact list (handoff 13:22).
+
+**Verified.** `uv run pytest`: 1,297 passed, 6 skipped on `e39c58c`; `ruff check` and `ruff format --check` pass. Seed 42, 1,000 stores, 365 days, eight workers: 231 million rows and 2.8 GB, made in 11 minutes, then made again and compared, the whole command in 34 minutes. Same fingerprint both times (`aa9b13ba`), and the same again in a third copy. The 32-store year made with six workers has the fingerprint the old one-core code gave (`55fb2c1d`). On `shaurya/wire-world`: 1 failed (Ishnoor's `test_policy_replay.py`), 1,373 passed, 6 skipped.
+
+**A mistake to know about.** The first thousand-store attempt made the stores and then crashed in the check: the several-worker fingerprint read past the end of a file when the stores did not divide evenly among the workers, and the tests had only used counts that divide evenly. Fixed, with a test that fails without the fix.
+
+**Not done.** The thousand-store run is on this morning's rules, so it proves the command and is not training data. It is repeated on the frozen generator. Of ML-4's "done when", still open: the data card at the freeze, the gap to real data (waits for the founders to name the closed dataset), replay under two policies, and the table of three policies in dollars. Ishnoor's side still owes the mechanisms drawn at random per store and the full supplier and money side.
+
+**Next.** Measure the five options on four seeds and reply to Ishnoor; merge `shaurya/wire-world` when his two fixes arrive; wire his traffic rules behind a switch; a short plan for replay under two policies and the dollars table, for Shaurya to approve before it is built.
 
 ### Dec 27, 2026 (morning, after 07:45): buying that keeps a margin, a cold-start fix, and three causes measured
 

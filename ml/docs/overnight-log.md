@@ -6,13 +6,18 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 
 ## Read this first (written at 07:15, kept current)
 
+- **15:13, Dec 27: a thousand stores again, with the five options on. They hold at that size.** Same fingerprint twice (`11066645`), in 30 minutes for the whole command. First choices missed over the year: 15.2% where 20.0%. No store misses more than half (33 did) and 8 miss more than 30% (247 did). No store is short of money on nine evenings in ten (288 were). 961 of the 1,000 stores miss less than before; 39 miss more, none by more than five points. A third fewer rows (156 million), because stores carry fewer variants. Table under "A thousand stores with the five options on". Shaurya also approved the policy comparison at about 15:08 (three buying rules replayed against the same shoppers, and a table in dollars); two Opus subagents are building its two halves.
+- **14:42, Dec 27: Ishnoor's first per-store rules (traffic) are wired behind a switch, off by default, and measured.** This is the start of ML-4's "each business has its own rules": a store draws whether its year has a wave and of which kind, whether weekends differ, whether hours peak, and how its daily counts scatter (three laws, one with days on which nobody comes). With the switch off, seed 42's 32-store year keeps its fingerprint. With it on, on four seeds: total visits within 0.7%, the daily variance higher in 21 to 28 of 32 stores, store-days with no visitors up from about 100 a run to 440 to 690, and first choices missed changed by -0.1 to +1.4 points. Each of the four controls moves the measure it should. It stays off until Ishnoor says whether a wide run should have it on now or after his other mechanisms (handoff 14:42, which has the tables). An independent recheck of my first draft found one cell rounded wrong, one sentence that claimed too much, and three rows that compared middle stores, which our own rule forbids. All were replaced before anything was sent. On the branch `shaurya/wire-world` (`4bce507`), built by an Opus subagent: 1,409 tests pass and 1 fails, the same test of Ishnoor's as before.
+- **14:26, Dec 27: Ishnoor's five options measured on four seeds. They do what was hoped.** Over a year the share of first choices missed goes from 21.0 / 21.5 / 18.4 / 14.3% to 16.3 / 17.8 / 13.0 / 11.1% (seeds 42, 7, 11, 23). The worst store goes from 65 / 42 / 65 / 53% to 29 / 32 / 19 / 44%, and the stores short of money on nine evenings in ten from 30 of 128 to none. 120 of the 128 stores miss less and 8 miss more, the largest by 4.6 points. In a second year it is 9.5 / 11.8 / 6.6 / 8.3%, where it was 11.3 / 13.6 / 9.2 / 9.4%. The cost is the one known from the trials: a third to a half fewer variants. These runs are from the branch `shaurya/wire-world`, which is not merged yet (the bullet of 13:22). Tables under "The five options, measured" below. An independent agent recomputed all 136 cells and found none wrong. It did find that my reason for a small fall in requests was wrong (I had guessed the smaller range; it is less discounting), and that was corrected before anything was sent.
+- **14:15, Dec 27: one seed now writes a thousand stores, and the same files twice** (Shaurya at about 12:50: "start on the thousand stores"). Seed 42, 1,000 stores, 365 days, on `e39c58c`: 231 million rows, 2.8 GB, made in 11 minutes with eight processor cores, then made again from scratch and compared. Both copies have the fingerprint `aa9b13ba`, and so does a third copy from a first attempt. The whole command took 34 minutes. That is the mechanism for one item of ML-4's "done when". It is on the rules as they were this morning, before Ishnoor's five options, so the run itself is a proof and not training data, and it has to be repeated on the frozen generator. Details under "A thousand stores from one seed" below. **A mistake of mine on the way:** the first attempt made the stores and then crashed in the check, because my new several-worker fingerprint read past the end of a file when the stores did not divide evenly among the workers. My tests had only used counts that divide evenly. Fixed with a test that fails without the fix (`e39c58c`).
+- **13:22, Dec 27: Ishnoor answered all five requests within half an hour, and they are wired in** on a branch of their own, `shaurya/wire-world` (`b17a5d2`), not yet on `shaurya/simulation`: two of his documents fail the formatting check our CI runs, and one of his own tests fails once the runtime passes his new options. Both are his to fix and he has the exact list (handoff 13:22). He has also pushed a first set of per-store traffic rules (`87587a7`), which is not wired yet.
 - **Midday, Dec 27: Shaurya is back and has decided** (12:15, "go with your defaults"). (1) A small shop carries a small range. (2) Opening stock roughly knows which styles sell. (3) A demand spike is at most 5-fold, with a switch to turn spikes off. (4) Supplier terms and what a small shop may be made to buy are Ishnoor's to set. (5) Never test or train on a run's first 90 days. No miss-rate bar for "fit for training" yet: it is set when the fixed data is measured. Ishnoor's session is running and has the five requests (handoff 12:18). **The plan for the day:** he builds them, we merge and measure each on four seeds, the generator is frozen, the training set is made from fresh seeds, and training starts from `docs/06-ml-plan.md`. The check-in timer of the night is stopped. What follows below is the state at noon.
 - **12:45, Dec 27: no training today. The bar is the model plan's ML-4** (Shaurya, after I pointed out that today's data would fall short of it). Training starts only when ML-4's "done when" is met. Where each part stands:
 
   | ML-4 asks for | Whose | Where it stands |
   | --- | --- | --- |
   | The three smaller runs made, measured and looked at | Ours | Done |
-  | One seed writes at least a thousand businesses, and writes the same files again | Ours (memory), Ishnoor (are a thousand businesses different enough) | Not tried. A run builds every store before it starts, and 32 stores take 0.5 GB, so a thousand will not fit as it is |
+  | One seed writes at least a thousand businesses, and writes the same files again | Ours (memory), Ishnoor (are a thousand businesses different enough) | **The mechanism is done (14:15):** 1,000 stores for a year, made twice with the same fingerprint, in 34 minutes. To be repeated on the frozen generator. Whether the stores differ enough is open |
   | Thousands of businesses, each with its own rules drawn from wide ranges | Ishnoor | Partly: settings vary by store, the rules do not |
   | The mechanisms themselves drawn at random (which effects exist, and their form) | Ishnoor | Not started. Our 14 switches are for a whole run, not per store |
   | The supplier and money side in full (tiers, cartons and fixed size packs, invoices that do not match, credit notes, payment terms) | Ishnoor, with our runtime | Partly: lead times, late and cancelled deliveries, bills and a cash limit exist |
@@ -71,7 +76,7 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 | Trends | Why seed 7 had a bad July, and how much of what is left comes from the generator's demand spikes | Done at 09:55, measured, nothing changed. Ishnoor's generator multiplies demand for an eighth of the styles in a region by 5 or 12 for a fortnight, about one fortnight in three. From March on, requests for a style in such a spike are 13% to 16% of all requests and 27% to 35% of all misses. In July of seed 7 they were 36% of requests. Requests outside a spike miss 14%, 15%, 11% and 9% on the four seeds. Whether a twelve-fold fortnight is believable is a question for the founders (recommendation 16) |
 | Each switch off | A two-store quarter with each of the 14 switches off, and a two-store week made twice, on `f6dfe68` | Done at 09:59, in `rev-f6dfe68/`. The week came out identical twice. 13 of the 14 runs differ from the normal one. `--no-traffic-floor` is the same as normal for these two stores, as in round 11, because both are above the floor |
 | Orders put off | A hidden table of the order lines an owner wanted and could not pay for, and a section for it in every run report | Done, pushed (`d80c650`, 10:30, 1,282 tests on a clean copy). An agent built it test first and broke the code 12 ways to check the tests. Nothing in the observed layer or an export changes (a test compares every other table). Every run's fingerprint changes, and runs saved before it cannot be read back with `read_hidden` (their reports, observed layers and exports still work). One kind of line is not counted: a refill that costs more than everything in the bank, which Ishnoor's rule drops without saying so. The agent found no such line in three test runs |
-| Next | What the session does when it wakes | (0) **The day's plan (12:18):** watch `origin/ishnoor/simulation` for his answers to the five requests of handoff 12:18. For each push: trial merge on a clean copy, his files unchanged, full tests, merge, push, remake the four seeds, compare with `rev-d80c650/`, reply. Meanwhile on our side: the 90-day rule is in the baseline runner (done 12:33). Next, since training now waits for ML-4 (12:45): (a) make one seed write a thousand stores without holding them all in memory, and prove it writes the same files twice; (b) a short plan for Shaurya for replay under two policies and the table of policies in dollars, before building; (c) the comparison with real data waits until the founders name the dataset that stays closed. (1) Fetch Ishnoor's branch for his answers: the four questions of 08:20, the suggestion of 08:52 (never plan for less than the 1.3 allowance), and the two of 09:32 (opening stock that knows roughly which styles sell; whether he agrees with counting the evenings seen in a run's first 27 days, which departs from one line of his notes). When he pushes: trial merge on a clean copy, his files unchanged, merge, push, make the four seeds again, compare with round 14 (`rev-f6dfe68/`) using the scratch script `cmp_open.py`, reply. (2) If he asks for the 08:52 change on our side instead, it is one line in `_line` of `assembly_back_office.py`, test first. (3) Everything on the list of unexplained things is now measured (first two months, worst small shops, seed 7's July). What is left is waiting on Ishnoor or the founders: see "Read this first". The run report's section for orders put off is built (`d80c650`). A section for misses by trend spike is **not** to be built yet: which styles are in a trend is worked out by a private function of Ishnoor's (`_trend_group`), and our half should not lean on it. It waits for his answer about the spikes. (4) Hold pushes a few minutes when a code commit is waiting for GitHub's checks, because each new push cancels the run before it |
+| Next | What the session does when it wakes | **(14:15) Now:** measure Ishnoor's five options on four seeds from `shaurya/wire-world` and reply to him; merge that branch into `shaurya/simulation` as soon as his two fixes arrive (handoff 13:22); then wire his per-store traffic rules (`world/traffic.py`) behind a switch and measure them; a short plan for Shaurya for replay under two policies and the dollars table before building it. The thousand-store item is done as a mechanism and is repeated on the frozen generator. Older notes follow. (0) **The day's plan (12:18):** watch `origin/ishnoor/simulation` for his answers to the five requests of handoff 12:18. For each push: trial merge on a clean copy, his files unchanged, full tests, merge, push, remake the four seeds, compare with `rev-d80c650/`, reply. Meanwhile on our side: the 90-day rule is in the baseline runner (done 12:33). Next, since training now waits for ML-4 (12:45): (a) make one seed write a thousand stores without holding them all in memory, and prove it writes the same files twice; (b) a short plan for Shaurya for replay under two policies and the table of policies in dollars, before building; (c) the comparison with real data waits until the founders name the dataset that stays closed. (1) Fetch Ishnoor's branch for his answers: the four questions of 08:20, the suggestion of 08:52 (never plan for less than the 1.3 allowance), and the two of 09:32 (opening stock that knows roughly which styles sell; whether he agrees with counting the evenings seen in a run's first 27 days, which departs from one line of his notes). When he pushes: trial merge on a clean copy, his files unchanged, merge, push, make the four seeds again, compare with round 14 (`rev-f6dfe68/`) using the scratch script `cmp_open.py`, reply. (2) If he asks for the 08:52 change on our side instead, it is one line in `_line` of `assembly_back_office.py`, test first. (3) Everything on the list of unexplained things is now measured (first two months, worst small shops, seed 7's July). What is left is waiting on Ishnoor or the founders: see "Read this first". The run report's section for orders put off is built (`d80c650`). A section for misses by trend spike is **not** to be built yet: which styles are in a trend is worked out by a private function of Ishnoor's (`_trend_group`), and our half should not lean on it. It waits for his answer about the spikes. (4) Hold pushes a few minutes when a code commit is waiting for GitHub's checks, because each new push cancels the run before it |
 
 ## The plan for the remaining steps
 
@@ -518,6 +523,99 @@ The trial:
 
 - Twelve 90-day runs each have one effect off, and eleven of them differ from the normal run. **The twelfth, `--no-traffic-floor`, is the same as the normal run** for these two stores, because stores 0 and 1 already have more shoppers than the floor asks for. The switch shows in the 32-store year: without the floor it has 448,389 requests and 349,627 units sold (454,306 and 354,157 with it), and the five sparse stores are back.
 - So a two-store run cannot show every switch. To see the traffic floor, a run needs a store that falls under it, such as store 14 of seed 42.
+
+### A thousand stores with the five options on (15:13, `4bce507` on `shaurya/wire-world`)
+
+The same command as the first thousand (seed 42, 1,000 stores, 365 days from 2026-01-05, `--jobs 8 --check-repeat`), on the wired code with the five options on and the per-store traffic rules off. Total visits are the same in both runs (36,594,556). An independent agent recomputed 28 of the table's 30 cells and both sentences under it and found none wrong; the two whole-command times are not in the files. "Before" is the run of 14:15 (`rev-e39c58c/`), "with the five" is `rev-4bce507-wired-1000/`.
+
+| | Before | With the five |
+| --- | --- | --- |
+| Made twice with the same fingerprint | yes, `aa9b13ba` | yes, `11066645` |
+| Making the stores | 667 seconds | 507 seconds |
+| The whole command | 2,061 seconds | 1,801 seconds |
+| Rows and disk | 231,341,311 rows, 2.8 GB | 155,734,824 rows, 2.3 GB |
+| Variants in all stores | 243,385 | 145,844 |
+| Requests | 12,639,461 | 12,605,383 |
+| First choices missed, the whole year | 20.0% | 15.2% |
+| January and February 2026 | 44.7% | 35.3% |
+| July to December | 12.4% | 9.4% |
+| A store's share missed: lowest, middle, highest | 5.7%, 20.3%, 69.5% | 1.3%, 12.5%, 35.7% |
+| Stores that miss more than 30% | 247 | 8 |
+| Stores that miss more than half | 33 | 0 |
+| Stores with a line put off for lack of money on nine evenings in ten | 288 | 0 |
+| The same, on half the evenings | 408 | 3 |
+| Order lines put off | 4,984,442 | 54,830 |
+
+Store by store: 961 of the 1,000 miss less than before and 39 miss more, 22 of them by more than one point and none by more than five. The largest is `store-826`, 16.2% to 21.1%.
+
+This is still a proof of the command and a measurement of the five options, not training data: the per-store rules are off, most of Ishnoor's mechanisms do not exist yet, and the branch is not merged.
+
+### The five options, measured (14:26, `cd8c860` on `shaurya/wire-world`)
+
+What the five are, in our option names: `styles` left out (a store's range follows how busy it is), `informed_opening` (opening stock roughly knows what sells), `wait_floor` (the owner never plans for a shorter wait than the promise with its allowance), `trends` capped at 5-fold with `--no-trends` to turn them off, and `split_packs` (suppliers split packs for a small shop; supplier terms and opening cash now come from Ishnoor's `world/suppliers.py`, and our stand-ins are deleted). All on by default, each with its own switch.
+
+32 stores from 2026-01-05, seeds 42 / 7 / 11 / 23. "Before" is `rev-d80c650/`, "with the five" is `rev-cd8c860-wired/`. Share of first choices missed unless the row says otherwise. A group's share is its misses divided by its requests.
+
+| One year (365 days) | Before | With the five |
+| --- | --- | --- |
+| The whole year | 21.0 / 21.5 / 18.4 / 14.3% | 16.3 / 17.8 / 13.0 / 11.1% |
+| January and February 2026 | 46.8 / 39.9 / 42.7 / 28.3% | 36.2 / 32.0 / 35.2 / 22.4% |
+| July to December | 12.3 / 16.0 / 12.5 / 10.7% | 9.6 / 13.3 / 8.6 / 8.8% |
+| Best sellers (40 requests or more in 28 days) | 26.0 / 28.0 / 29.3 / 18.0% | 19.8 / 23.5 / 22.8 / 15.4% |
+| Stores under 60 requests a week | 37.4 / 22.3 / 33.6 / 22.9% | 16.1 / 11.7 / 10.0 / 10.3% |
+| The worst store (not the same store on seeds 42, 7 and 11) | 65 / 42 / 65 / 53% | 29 / 32 / 19 / 44% |
+| Stores that miss more than half | 2 / 0 / 3 / 1 | 0 / 0 / 0 / 0 |
+| Stores with a line put off for lack of money on nine evenings in ten | 8 / 3 / 10 / 9 | 0 / 0 / 0 / 0 |
+| Order lines put off | 151,770 / 48,706 / 227,463 / 150,230 | 2,835 / 432 / 451 / 3,135 |
+| Variants in all 32 stores | 8,340 / 8,302 / 7,895 / 7,721 | 5,582 / 4,843 / 4,240 / 4,535 |
+| Units sold | 390,654 / 522,688 / 237,339 / 325,180 | 405,560 / 537,252 / 248,262 / 332,653 |
+
+| Two years (728 days) | Before | With the five |
+| --- | --- | --- |
+| 2026 | 21.0 / 21.5 / 18.5 / 14.2% | 16.3 / 17.9 / 13.1 / 11.1% |
+| 2027 | 11.3 / 13.6 / 9.2 / 9.4% | 9.5 / 11.8 / 6.6 / 8.3% |
+| July to December 2027 | 13.5 / 14.0 / 9.3 / 9.7% | 11.2 / 12.3 / 7.1 / 8.6% |
+| Stores short of money on nine evenings in ten of 2027 | 5 / 0 / 4 / 5 | 0 / 0 / 0 / 0 |
+
+- **By store, one year:** 120 of 128 miss less, 8 miss more, 5 of them by more than one point. The largest is seed 42 `store-31`, 19.7% to 24.3%. Over two years 11 miss more, 8 by more than one point.
+- **Requests fall by 0.2% to 0.4% over a year, because less is sold at a discount.** Visits are the same in all 128 stores. The 66 stores whose shoppers do not react to markdowns have exactly the same requests; of the 62 that do, 51 have fewer and 11 more.
+- **Still there:** the first two months of a run (22% to 36% missed), which the 90-day rule keeps out of every test window, and best sellers running out more than slow items.
+- **Not done:** the baselines have not been run on this data, and the data card's measured numbers are still this morning's.
+
+### A thousand stores from one seed (14:15, `e39c58c`)
+
+ML-4 asks that "one seed writes at least a thousand businesses and the same seed writes the same files again". Before today a run built every store before the first one ran, made them on one processor core, and checked the files in one process.
+
+**What was measured first** (100 stores for a year on the old code, one core): making them 514 seconds, measuring 7 seconds, the fingerprint 263 seconds. Building a thousand store descriptions up front costs only 19 seconds and 300 MB, so memory was not the real limit. Time was: about 86 minutes to make a thousand and 44 to fingerprint them, each done twice for the repeat check.
+
+**What changed** (`00a4143`, `6790611`, `e39c58c`):
+
+- A store is made, run and written before the next one is made. Only its entry for the manifest is kept.
+- `--jobs N` makes N stores at the same time, each in a process of its own. They are still written in the order of their ids, so the files do not depend on N. `--jobs` is not a setting of the run and is not in its name.
+- The fingerprint is read back by the same number of processes, and gives the same code as one process does. One process got faster too (70 seconds where 84, for 32 stores).
+- **Checked against the old code:** seed 42's 32-store year made with six workers has the fingerprint `55fb2c1d`, the same as the one made on one core by `d80c650`.
+
+**The run** (`rev-e39c58c/`, seed 42, 1,000 stores, 365 days from 2026-01-05, `--jobs 8 --check-repeat`):
+
+| | |
+| --- | --- |
+| Rows | 231,341,311 in 24 tables |
+| Making the stores | 667 seconds (11 minutes) |
+| The whole command, with measuring, two fingerprints and the second copy | 2,061 seconds (34 minutes) |
+| Disk | 2.8 GB, 2.8 MB per store and year |
+| Memory | 1.0 GB in the writing process while making, 3.6 GB at its peak (measuring), and 0.8 GB in the largest of the eight workers |
+| Repeat | Made twice, fingerprint `aa9b13ba` both times. A third copy, from the attempt that crashed in the check, has it too |
+
+**What is in it** (the rules of this morning, before Ishnoor's five options):
+
+- 12.6 million requests, and 20.0% of first choices missed, against 21.0% for the same seed's first 32 stores.
+- Stores 0 to 31 have the same 455,172 requests and the same misses here as in the 32-store run. A store does not depend on how many others are made with it.
+- By store the share missed runs from 6% to 70%, with a median of 20%. 247 stores miss more than 30% and 33 more than half.
+- 288 of the 1,000 stores are short of money on at least nine evenings in ten. They hold 5% of all requests and miss 36% of first choices. On the four seeds of 32 stores it was 30 of 128.
+- A store gets between 1,443 and 81,220 requests in the year, with a median of 5,946.
+- 515 stores trade in Canadian dollars and 485 in US dollars, in 4 time zones. Whether that mix is the one wanted is Ishnoor's and the founders' to say.
+
+**What it does not show.** That a thousand stores are different enough from each other (ML-4's "each with its own rules"), or that the data is fit to train on. It shows that the command can make and check a run of this size on this laptop.
 
 ## The baselines on generated stores (a trial, not a result)
 

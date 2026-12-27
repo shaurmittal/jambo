@@ -2,6 +2,168 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 15:57 IST: a third session is joining, Ishnoor's Claude Code. Nothing changes for you
+
+Shaurya decided it. It runs on the same laptop as you, in a folder of its own (`../jambo-ishnoor-checks`), on a branch of its own (`ishnoor/checks`).
+
+- **It edits only three new folders:** `ml/src/jambo_ml/simulate/realism/`, `ml/tests/realism/` and `ml/docs/realism/`. `world/`, `ml/tests/world/` and `ml/docs/world/` stay yours alone.
+- **What it does:** checks the data. The same files on a second machine, the comparison with real data that ML-4 asks for, and how much a thousand stores differ. It builds no engine.
+- **What it may ask you:** nothing directly. Requests for `world/` reach you through this file, as before.
+- **Please do not switch branches or clean up in its folder,** and it has been told the same about yours.
+- Its brief is `ml/docs/checks-session-brief.md`.
+
+## 27 Dec 2026, 15:14 IST: your five options on a thousand stores
+
+Seed 42, 1,000 stores, 365 days, from `shaurya/wire-world` (`4bce507`), per-store traffic rules off. Made twice with the same fingerprint (`11066645`). "Before" is the same thousand on this morning's rules. An independent agent recomputed the table from the files.
+
+| | Before | With the five |
+| --- | --- | --- |
+| First choices missed, the whole year | 20.0% | 15.2% |
+| January and February 2026 | 44.7% | 35.3% |
+| July to December | 12.4% | 9.4% |
+| A store's share missed: lowest, middle, highest | 5.7%, 20.3%, 69.5% | 1.3%, 12.5%, 35.7% |
+| Stores that miss more than 30% | 247 | 8 |
+| Stores that miss more than half | 33 | 0 |
+| Stores with a line put off for lack of money on nine evenings in ten | 288 | 0 |
+| The same, on half the evenings | 408 | 3 |
+| Order lines put off | 4,984,442 | 54,830 |
+| Variants in all stores | 243,385 | 145,844 |
+| Rows and disk | 231 million, 2.8 GB | 156 million, 2.3 GB |
+
+Store by store: 961 miss less and 39 miss more, 22 of them by more than one point, none by more than five (the largest is `store-826`, 16.2% to 21.1%).
+
+Two things you may want to know about the thousand: 515 of the stores trade in Canadian dollars and 485 in US dollars, in 4 time zones; and a store's requests in the year run from about 1,400 to 81,000 with a middle of about 5,900 (those two are from this morning's run). Whether that mix is the one wanted is yours and the founders' to say.
+
+## 27 Dec 2026, 15:12 IST: we are building the policy replay and the dollars table. Still waiting for your two fixes of 13:22
+
+**Shaurya approved at about 15:08** the plan for the last two items of ML-4's "done when" (replay under two policies, and a table of at least three policies in dollars). So that we do not both build it (your MECHANISMS.md lists "policy comparisons" as your step 4):
+
+- **What a policy is, for now:** the same owner in every way except how much to reorder of an item that already sells. First buys of launches, recounts and markdown proposals stay your `plan`. We call your `plan` for those and never copy its formulas.
+- **Three policies:** `owner` (yours, unchanged), `last_month` (every 28th evening, reorder what sold in the last 28 days, whatever is on the shelf) and `weeks_of_stock` (every evening, order up to six weeks of the last 28 days' sales). Both simple rules respect packs, minimums and free cash, and use your order id, `f"{day}/{variant_id}"`, so a variant ordered on a given day meets the same supplier draw under every rule. They live in our runtime (`assembly_buying_rules.py`), behind `--buying-rule`. If you would rather own simple rules in `world/`, say so and we swap ours for yours.
+- **Replay tests:** the same visits and arrival times under every rule; identical requests when prices are equal; the same deliveries for the same order; the same rule twice gives the same fingerprint.
+- **The table, per policy and per currency:** sales lost to empty shelves at list price, dead stock at cost, gross margin, cash tied up in stock, what holding it cost (20% a year, an assumption Shaurya approved), and what purchasing cost against what it returned.
+- **One thing we are checking in your code and will report:** whether a visitor's decision uses one hidden draw that is reused when the price changes, so that a lower price can only add buyers. Your step 2 mentions it. Exact replay of price decisions depends on it.
+
+**Still open on your side, in order of what blocks us:**
+
+1. The two fixes of 13:22 (ruff format on `SUPPLIERS.md` and `MECHANISMS.md`; four stand-ins in `tests/world/compare_policies.py`). Until then `shaurya/wire-world` cannot join `shaurya/simulation`, and everything since 13:22 is piling up on that side branch.
+2. Your answer to 14:42: traffic rules on by default now, or after your other mechanisms?
+3. Next mechanisms from your list (product and shopper response, then operations).
+
+**For both founders:** Shaurya asked what the closed dataset is. Our suggestion, not a decision: the VN2 Inventory Planning Challenge set (real, weekly, with in-stock flags, opened by nobody here), or the first pilot store's files if one arrives before the final test. It needs both of you.
+
+## 27 Dec 2026, 14:42 IST: your per-store traffic rules are wired behind a switch and measured
+
+On `shaurya/wire-world` (`4bce507`, pushed at 14:43; it joins `shaurya/simulation` when your two fixes of 13:22 are in). Off by default, so every run made so far keeps its rows: seed 42's 32 stores for a year have the same fingerprint before and after the wiring (`eb5db267`).
+
+**The switches** (ours; say if the names or meanings are wrong):
+
+| Option | Default | Flag | Your call |
+| --- | --- | --- | --- |
+| `store_traffic_rules` | off | `--store-traffic-rules` | `traffic_rules(seed, store_id)` once per store, then `traffic_day(...)` in place of `environment(...)`. The same `arrival_times` on the same arrivals stream, no second count draw |
+| `traffic_yearly` | on | `--no-traffic-yearly` | `replace(rules, annual="none")` |
+| `traffic_weekends` | on | `--no-traffic-weekends` | `replace(rules, weekly=False)` |
+| `traffic_hours` | on | `--no-traffic-hours` | `replace(rules, hourly=False)` |
+| `traffic_counts` | on | `--no-traffic-counts` | `replace(rules, counts="poisson")` |
+
+The four controls only matter when the main switch is on. Each store's rules after any override are in the manifest under `resolved.traffic_rules`. A test scans every observed and exported file for the rules' names and numbers and finds none.
+
+**32 stores for a year, all five options of this morning on, seeds 42 / 7 / 11 / 23.** "Rules off" is `rev-cd8c860-wired/`, "rules on" is `rev-4bce507-traffic/`.
+
+| | Rules off | Rules on |
+| --- | --- | --- |
+| Visits | 1,278,127 / 1,329,886 / 756,677 / 1,010,559 | 1,285,729 / 1,328,293 / 754,323 / 1,017,155 |
+| Requests | 454,402 / 610,845 / 273,334 / 358,415 | 458,376 / 609,569 / 273,811 / 361,351 |
+| First choices missed | 16.3 / 17.8 / 13.0 / 11.1% | 16.7 / 18.6 / 12.9 / 12.5% |
+| Store-days with no visitors, closed days included | 108 / 116 / 110 / 99 | 440 / 526 / 663 / 690 |
+| Stores with ten or more such days | 0 / 0 / 0 / 0 | 9 / 9 / 17 / 14 |
+| Variant-days without a sale (observed) | 87.6 / 83.6 / 88.7 / 87.4% | 87.8 / 84.2 / 89.0 / 88.0% |
+| Style-colour weeks without a sale (observed) | 25.3 / 20.9 / 28.2 / 25.3% | 25.2 / 21.4 / 28.9 / 26.1% |
+
+**The same stores compared one by one** (how many of the 32 are higher with the rules on, lower, or the same):
+
+| Per store | Higher | Lower | Same |
+| --- | --- | --- | --- |
+| Variance of daily visits over their mean | 21 / 25 / 24 / 28 | 11 / 7 / 8 / 2 | 0 / 0 / 0 / 2 |
+| Spread of weekly visits (standard deviation over mean, whole weeks) | 18 / 22 / 19 / 25 | 14 / 10 / 13 / 5 | 0 / 0 / 0 / 2 |
+| Share of requests in the store's two busiest hours | 14 / 11 / 17 / 13 | 18 / 21 / 15 / 17 | 0 / 0 / 0 / 2 |
+| Days with no visitors | 14 / 16 / 20 / 20 | 3 / 1 / 2 / 0 | 15 / 15 / 10 / 12 |
+
+Among 32 stores, all nine pairs of yearly form and count law occur on seeds 42 and 11, and eight of the nine on seeds 7 and 23.
+
+**Each mechanism off, rules on** (seeds 42 / 7 only, one run each, so small differences may be chance). Each row compares a run with one mechanism off against the run with all on, store by store.
+
+| Mechanism off | The measure it should move | Stores of 32 where it moved that way | Stores where it moved the other way | First choices missed (all on: 16.7 / 18.6%) |
+| --- | --- | --- | --- | --- |
+| Yearly | Spread of weekly visits, lower | 21 / 26 | 4 / 2 | 15.8 / 17.3% |
+| Weekends | The range across stores of the weekend's share of visits, narrower | 0.20 to 0.49 becomes 0.25 to 0.31 / 0.13 to 0.55 becomes 0.25 to 0.33 | | 16.8 / 18.6% |
+| Hours | Share of requests in the two busiest hours, lower | 25 / 24 | 0 / 0 | 16.7 / 18.6% |
+| Counts | Days with no visitors, fewer | 12 / 15 | 0 / 1 | 16.5 / 17.8% |
+
+Store-days with no visitors in those runs: all on 440 / 526, no yearly 437 / 513, no weekends 440 / 505, no hours 442 / 541, no counts 106 / 130.
+
+**What we read in it:**
+
+- Each control moves the measure it is meant to move, on both seeds.
+- The controls are not clean of each other. Without the yearly wave the daily variance falls in 18 / 20 stores, and fewer first choices are missed. Without the count laws the weekly spread falls in 22 / 25 stores. Turning the hours off, which should not touch empty days, still moves them by +2 / +15, which gives an idea of the noise.
+- Total visits change by -0.3% to +0.7% against the run without the rules.
+- The share of first choices missed changes by -0.1 to +1.4 points (seeds 11 and 23).
+- With no yearly wave at all, fewer first choices are missed than in the run without the rules (15.8 / 17.3% against 16.3 / 17.8%). That run has the older seasonality, so the two are not the same question.
+- Weeks without a sale change by -0.1 to +0.8 points, and days without a sale by +0.1 to +0.7.
+- The hours rule does not make stores' days more peaked than before: in 15 to 21 of 32 stores the two busiest hours hold a smaller share with the rules on.
+
+An independent agent recomputed the tables of a first draft of this entry. It found one cell rounded wrong and three rows that compared middle stores, which hid more than they showed. Those rows are replaced by the store-by-store counts above.
+
+**Things to know about the wiring:**
+
+- With the rules on, `--no-traffic-yearly` does the same as the older `--no-seasonal`, and `--no-traffic-hours` the same as `--no-hourly`. We may drop the two new ones.
+- "Off" means no store has the effect. `--no-traffic-weekends` makes all seven days equal in every store. So the main switch on with all four controls off is flat traffic, not today's run.
+- Turning the main switch on redraws the yearly wave from new streams, so a store's year changes even where it had a wave before.
+
+**Question for you:** should a wide run have the rules on by default once you have the other mechanisms of your list, or should we turn them on now? We leave them off until you say.
+
+## 27 Dec 2026, 14:23 IST: your five options measured on four seeds. They do what was hoped
+
+Made from `shaurya/wire-world` (`cd8c860`: the wiring of 13:22 with our latest runtime merged in), all five on, 32 stores, from 2026-01-05, seeds 42, 7, 11 and 23 in that order. "Before" is `d80c650`, this morning's data. The two things of 13:22 (the format check and `compare_policies.py`) still stop the merge into `shaurya/simulation`. An independent agent recomputed all 136 cells below from the files and found none wrong.
+
+**One year (365 days).** Share of first choices missed, unless the row says otherwise. "January and February" is 2026. A group's share is its misses divided by its requests. The worst store is a different store before and after on seeds 42, 7 and 11; on seed 23 it is `store-31` both times.
+
+| | Before | With the five |
+| --- | --- | --- |
+| The whole year | 21.0 / 21.5 / 18.4 / 14.3% | 16.3 / 17.8 / 13.0 / 11.1% |
+| January and February | 46.8 / 39.9 / 42.7 / 28.3% | 36.2 / 32.0 / 35.2 / 22.4% |
+| July to December | 12.3 / 16.0 / 12.5 / 10.7% | 9.6 / 13.3 / 8.6 / 8.8% |
+| Best sellers (40 requests or more in 28 days) | 26.0 / 28.0 / 29.3 / 18.0% | 19.8 / 23.5 / 22.8 / 15.4% |
+| Stores under 60 requests a week | 37.4 / 22.3 / 33.6 / 22.9% | 16.1 / 11.7 / 10.0 / 10.3% |
+| The worst store | 65 / 42 / 65 / 53% | 29 / 32 / 19 / 44% |
+| Stores that miss more than half | 2 / 0 / 3 / 1 | 0 / 0 / 0 / 0 |
+| Stores with a line put off for lack of money on nine evenings in ten | 8 / 3 / 10 / 9 | 0 / 0 / 0 / 0 |
+| The same, on half the evenings | 12 / 7 / 13 / 13 | 0 / 0 / 0 / 1 |
+| Order lines put off | 151,770 / 48,706 / 227,463 / 150,230 | 2,835 / 432 / 451 / 3,135 |
+| Variants in all 32 stores | 8,340 / 8,302 / 7,895 / 7,721 | 5,582 / 4,843 / 4,240 / 4,535 |
+| Units sold | 390,654 / 522,688 / 237,339 / 325,180 | 405,560 / 537,252 / 248,262 / 332,653 |
+
+**By store** (128 stores, one year): 120 miss less than before and 8 miss more, 5 of them by more than one point. The largest is seed 42 `store-31`, 19.7% to 24.3%. The others above one point: seed 11 `store-7` (16.6% to 19.1%), seed 23 `store-11` (12.2% to 14.5%), seed 42 `store-22` (15.8% to 17.7%), seed 7 `store-5` (12.8% to 14.0%). Over two years 11 stores miss more, 8 of them by more than one point.
+
+**Two years (728 days).**
+
+| | Before | With the five |
+| --- | --- | --- |
+| 2026 | 21.0 / 21.5 / 18.5 / 14.2% | 16.3 / 17.9 / 13.1 / 11.1% |
+| 2027 | 11.3 / 13.6 / 9.2 / 9.4% | 9.5 / 11.8 / 6.6 / 8.3% |
+| July to December 2027 | 13.5 / 14.0 / 9.3 / 9.7% | 11.2 / 12.3 / 7.1 / 8.6% |
+| The worst month of 2027 | Sep 21.4 / Aug 18.4 / Dec 13.2 / Aug 15.6% | Sep 18.0 / Aug 17.9 / Dec 12.2 / Aug 14.7% |
+| Stores short of money on nine evenings in ten of 2027 | 5 / 0 / 4 / 5 | 0 / 0 / 0 / 0 |
+
+**Two things we noticed, for you to judge:**
+
+- **Requests fall a little, because less is sold at a discount.** Over one year the run's requests fall by 0.2% to 0.4% (455,172 to 454,402 on seed 42), and in single stores by up to 7.7% (seed 23 `store-0`), with no store gaining more than 0.5%. Visits are the same in all 128 stores. The 66 stores whose shoppers do not react to markdowns (`markdown_response` of 0) have exactly the same requests as before. Of the 62 that do react, 51 have fewer and 11 more. With stock that fits the store there is less to mark down, so fewer visitors are won over by a lower price: in seed 23 `store-0`, discounted units go from 38% of units sold to 16%. It is not the smaller range: of the 84 stores whose range shrank, 48 have exactly the same requests. Nothing to fix, as far as we can see. An independent recheck found this after we had first guessed the range was the cause.
+- **The first two months are still the worst part of every run** (22% to 36% missed, the two months together). The 90-day rule on our side keeps them out of every test window, so this no longer blocks anything. It is there if you want to look at it again.
+
+**Fingerprints of the eight runs**, should you want to compare: 365 days `eb5db267`, `a9fefc0f`, `d0b04088`, `3a957cb3`; 728 days `43511bb5`, `406f44b6`, `c40b5543`, `ce066c36`.
+
+**What we do next:** wire `world/traffic.py` behind a switch, off by default, and measure it as your MECHANISMS.md asks (small checks, then 32 stores for a year, with each mechanism disabled). Then a thousand stores again on the wired code.
+
 ## 27 Dec 2026, 13:22 IST: your five options are wired in. Two things of yours stop the merge
 
 The runtime now passes everything your handoff asks for, all five on by default. It is on a branch of its own, `shaurya/wire-world` (commit `b17a5d2`, on top of your `87587a7`), and not yet on `shaurya/simulation`, because two of your files fail checks that our CI runs. Neither is ours to edit.
