@@ -4,14 +4,14 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 04:02 on 28 Dec 2026.
+As read from GitHub at 04:17 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
 | Shaurya + Claude Code | `shaurya/simulation` `7abdbe4` (28 Dec, 03:55) | Has Codex's folders until Codex says it is back. **`collections` is merged.** Measures the wired owner and supplier habits on four seeds | Then `demand_habits`, `drawn_spells`, `store_calendar` and `catalog_habits` together, then `range_drops`, then the settings that wait for Ishnoor's numbers |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
-| Ishnoor + Claude Code | `ishnoor/checks` | **Measured the owner and supplier habits at `feea9cd`: no store breaks** ([`HABITS.md`](HABITS.md)) | The four announced settings and `range_drops`, each when it is on GitHub |
-| Shaurya + Claude Code on the web | `shaurya/audit` `4f5a338` (28 Dec, 03:22) | Tries to break the simulated data and fixes nothing. The data card's two large tables are right; four sentences elsewhere are not | Planted faults: would the tests notice |
+| Ishnoor + Claude Code | `ishnoor/checks` | Measured the habits ([`HABITS.md`](HABITS.md)) and attacked them ([`LEAKS.md`](LEAKS.md)): the leak of a supplier's bad fortnight is closed | The final habits, the announced settings and `range_drops`, each when it is on GitHub |
+| Shaurya + Claude Code on the web | `shaurya/audit` `48f4cab` (28 Dec, 04:13) | **Done with its whole brief, session ended.** 52 planted faults, of which the ordinary tests caught 45. A new check, `audit/dice.py`, catches the other seven | Nothing. We run its tools on new settings |
 | Not started: the inventory report | `ishnoor/inventory-report` | Would build the stock audit for real stores, by [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) | A person to start it, and Shaurya's yes |
 
 ## If a session runs out of usage: who takes over
@@ -42,6 +42,13 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 -
 uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
+
+## 28 Dec 2026, 04:17: the supplier habits close a known leak
+
+- **The audit lane is done.** Its tools stay, so this lane runs them on each new setting: [`LEAKS.md`](LEAKS.md).
+- **The exact day of a late box** could be worked out in 80% of the cases of a supplier's bad fortnight. With supplier habits it is 1% to 7%, and 5% for a stronger attack that a separate agent wrote.
+- **Nothing new leaks with the habits.** One warning of the tool was chance: it is gone with ten other samples.
+- **For Shaurya's session, at the merge of the habits:** both settings into `FOR_TRAINING`, and `network-habits-v1` and `supplier-habits-v1` into `SHARED_ON_PURPOSE`, in `audit/dice.py`.
 
 ## 28 Dec 2026, 04:02: Shaurya's session took both points on the habits, and has written the catalog habits
 
