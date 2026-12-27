@@ -27,7 +27,10 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 | PR | A draft pull request for the founders to review | Opened at 05:44 as a draft: https://github.com/shaurmittal/jambo/pull/2. Nothing is merged. **All three GitHub checks pass** (the Python tests, the web app's lint and unit tests, and its database and browser tests), the first time GitHub has run the tests on this branch |
 | Second audit | An outside agent attacks an export made from the new code | Done at 05:54. Nothing inside an export gives hidden facts away. Six problems around it, in how experiments record and read data (the worst: the scoreboard writes the seed down, and breaks on a large one). Written up in the audit document. The export's guard and path check are fixed and pushed (`88b15d4`, 06:23). The three in the scoring code are fixed and pushed too (`817ba49`, 06:42): the scoreboard no longer holds the seed, each test date sees the sales as they were that morning, and the baselines run on an export. One is left open for the founders (recommendation 13) |
 | Run report | Month-by-month unmet demand, why a first choice was not met, and each store's opening stock against its demand, so they need not be worked out by hand | Done, pushed at 06:25 (`798d019`, 1,164 tests on a clean copy). Its tests caught a mistake in the by-hand numbers: January had been mixed with the four days of the next January. Corrected everywhere |
-| In progress at 06:50 | Three background jobs, all from commit `817ba49` | (1) Round 9: the year made again into `rev-817ba49/`, exported to `_exports/round9-year` and `_exports/round9-to-october`, and the baselines run on the export with `--answer-key` into `_trial_results_r9/` and on the run into `_trial_results_r9_run/`. Its output is in the session's scratch file `round9.log`. (2) The same year from seeds 7, 11 and 23 into `rev-817ba49/`, to see how much the numbers move between seeds. (3) An agent is adding a second bar to the scores against demand (recommendation 11): each method's forecasts scaled by one number to the total wanted. Its files are `experiments/demand_scores.py`, its test and one bullet in the data card. If this session restarts and they are unfinished, check those folders and `git status`, then finish or redo them |
+| Round 9 and four seeds | The year made again from `817ba49`, and the same year from seeds 7, 11 and 23 | Done at 06:55. Seed 42 has the same fingerprint as round 8, so the scoring fixes changed no data. The baselines on an export give the run's scores to 15 figures. **The seeds differ a lot** (see the datasets section): seed 42 was the only one looked at until now |
+| Traffic floor and count rule | Ishnoor's `56ed445` (06:51), his answer to the 06:09 and 06:50 handoffs | Merged at 06:59 (`6378d09`), 1,217 tests on a clean copy. The floor is a switch, `traffic_floor` (`ea64b8e`, 1,219 tests). Round 10 made from `6378d09` on four seeds, seed 42 twice and identical. Both changes work (see the datasets section) |
+| Second bar | Each method's forecasts times the one number that makes their total what shoppers wanted, scored against demand (recommendation 11) | Done, pushed (`0d1ead5`, 07:11, 1,226 tests on a clean copy). On round 10 the bar is 1.227, from croston. One known weakness, in the scores section |
+| Next | What the session does when it wakes | (1) Fetch Ishnoor's branch: the request now open is a reorder target that follows the wait the owner has seen (handoff 07:12). If he adds a `Snapshot` field for it, fill it in `assembly_back_office.py` the way `in_stock_days_28d` is filled, test first. (2) Refresh the data card's numbers to the newest round, once, near the end of the night. (3) A two-year run on the newest code. (4) Keep `docs/STATUS.md` and the pull request's text current |
 
 ## The plan for the remaining steps
 
@@ -155,6 +158,29 @@ Better, and still not a believable store: two in three shoppers miss their first
 - **The smallest stores got worse.** A store with five requests a week now opens with 22 units for its whole range and 89% of its shoppers miss their first choice. Sent to Ishnoor (06:09).
 - **A wrong stock record is now the largest single cause of an unmet request:** 31,982 first choices (7.1% of all requests, one in five of the unmet ones) failed because the record said there was stock and the shelf was empty. The rule for when an owner counts is Ishnoor's, and he has been asked a third time, with a concrete suggestion. Measured at 06:14: such a spell lasts 6 days at the median, the owner's counts come before none of those failures, and a rule that counts an item once it has gone unsold for twice its usual gap would come before about a quarter of them with a third of the counts. A fix on our side (staff correct the record when a shopper finds the shelf empty) was not built, because it would write a hidden event into the observed data. That is a founders' call (recommendation 14).
 
+**Four seeds, and Ishnoor's traffic floor and count rule** (his `56ed445`; rounds 9 and 10, made at 06:50 and 07:05, in `rev-817ba49/` and `rev-6378d09/`; seed 42 of round 10 was made twice and came out identical, fingerprint `2c30e943`). Round 9 is the code of round 8 with the scoring fixes, and seed 42 has round 8's fingerprint, so those fixes changed no data.
+
+| 32 stores, 365 days | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| Requests, round 10 | 454,306 | 610,810 | 273,693 | 358,746 |
+| Units sold, round 10 | 354,157 | 447,049 | 217,251 | 295,540 |
+| First choice not met, round 9 | 35.7% | 42.4% | 29.7% | 30.1% |
+| First choice not met, round 10 | 32.9% | 37.8% | 28.0% | 26.2% |
+| The same, July to December, round 9 | 30.9% | 42.9% | 27.0% | 29.9% |
+| The same, July to December, round 10 | 26.0% | 35.5% | 23.8% | 23.9% |
+| Failed on ghost stock, round 9 | 31,982 | 60,575 | 14,388 | 28,216 |
+| Failed on ghost stock, round 10 | 4,918 | 8,061 | 1,695 | 3,842 |
+| Worst store, round 9 | 89% | 62% | 92% | 54% |
+| Worst store, round 10 | 64% | 52% | 62% | 51% |
+| Stores with under five requests per item a year, round 9 | 5 | 5 | 3 | 2 |
+| The same, round 10 | 0 | 0 | 0 | 0 |
+| Count rows, round 10 (round 9) | 64,713 (50,232) | 70,059 (54,678) | 61,347 (48,008) | 63,968 (51,205) |
+
+- **One seed is not the dataset.** Until 06:50 every number in this log was seed 42. On the same code seed 7 had 42% of first choices not met and did not improve over the year, while seeds 11 and 23 were at 30%. Any statement about "the data" now needs several seeds. This is my mistake to have waited so long to look.
+- **The count rule works.** Ghost stock (the record says "in stock", the shelf is empty) caused about one in five failures and now causes about one in thirty, on every seed, for 25% to 29% more counts. Record and shelf disagree on 4.1% of evenings (7.9% before).
+- **The traffic floor works.** No store is left with a handful of shoppers for 260 items. More opening cash was tried first and was not the fix (decision 28).
+- **What is left is one thing.** On seed 42, 89% of the failures that remain are an empty shelf that the owner knows about. They are the best sellers in the busiest stores: on seed 7, items asked for 40 times or more in 28 days fail 47% of the time, and the eight busiest stores hold 79% of all failures. Those stores have plenty of cash. Their deliveries take 22 to 24 days where 7 to 14 were promised, and the reorder rule plans for the promise. Sent to Ishnoor at 07:12 with an offer to fill the field the same hour.
+
 ## The baselines on generated stores (a trial, not a result)
 
 Run at about 03:55 on the first 32-store, 365-day dataset (made before Ishnoor's reorder fix), per style and colour: 1,539 series, 28 days forecast from five dates (Aug 18, Sep 15, Oct 13, Nov 10, Dec 8). Written to `ml/data/synthetic_v1/_trial_results/`, not to the official leaderboard.
@@ -201,6 +227,26 @@ In the five test windows the stores sold **100,300** units and shoppers wanted *
 - **"In stock all week" does not mean "nothing was missed".** 143,438 of the wanted units fall in weeks where the style and colour had stock at every closing time, and only 97,342 were sold in them. One size on the shelf counts as in stock while the size asked for is gone. So scoring only on in-stock weeks, which the model plan leans on for real data, does not give clean demand. Worth a founders' talk (recommendation 10).
 - The hidden folder is read only after every method's forecasts are saved. Tests prove the forecast files are identical with scoring on, off, and with the hidden folder deleted.
 
+### The second bar, on an export of round 10 (07:10)
+
+Made from committed code (`0d1ead5`) on an export, with the run named only as the answer key, into `_trial_results_r10/`. In the five test windows the stores sold 140,281 units and shoppers wanted 166,012 (84%; it was 81% in round 8).
+
+| Method | Against sales | Against what was wanted | The one number | Against wanted, times that number |
+| --- | ---: | ---: | ---: | ---: |
+| croston | 1.022 | 1.262 | 1.136 | **1.227** |
+| tsb | 1.012 | 1.308 | 1.179 | 1.229 |
+| auto_ets_7 | 1.018 | 1.275 | 1.155 | 1.239 |
+| ses | 1.018 | 1.313 | 1.180 | 1.239 |
+| moving_average_28 | 1.028 | 1.323 | 1.190 | 1.263 |
+| weekday_average_4w | 1.064 | 1.353 | 1.190 | 1.315 |
+| naive | 1.161 | 1.532 | 1.272 | 1.424 |
+| seasonal_naive_7 | 1.184 | 1.484 | 1.193 | 1.458 |
+| zero | 2.812 | 3.362 | none | none |
+
+- **The bar for a model is 1.227,** not 1.262. A model that scores between the two has only learned that shoppers want about 14% more than is sold.
+- **Known weakness.** The number that makes the total right is not the number with the lowest score. On round 8 data, croston times 1.15 scored 1.2305 against a bar of 1.239 (the agent that built this tried it). So a win over the bar by about 0.01 proves nothing. A stricter bar would search for the best number per method. Not built: it is a founders' call how strict the bar should be (recommendation 11).
+- **The baselines now run on an export,** and the scoreboard line holds a code for the seed, not the seed (`817ba49`). On round 9 the export's scores and the run's scores agree to 15 figures. Four numbers differ in the last digit, because the rows are added up in another order.
+
 ## Decisions made without asking (for review)
 
 | # | Decision | Why | Easy to undo? |
@@ -234,6 +280,8 @@ In the five test windows the stores sold **100,300** units and shoppers wanted *
 | 27 | A second outside audit was run on exports, and its findings in our half are being fixed the same night. Its findings about the generator went to Ishnoor. | Ishnoor's session asked for the audit to be repeated after his changes, and the export had never been attacked. | Yes |
 | 28 | A floor on opening cash (at least the cost of one unit of every item listed) was tried at 06:40 and **not** adopted. | Six small stores changed and the totals did not (35.7% of first choices not met, before and after). `store-14` went from 88.7% to 76.2% and `store-5` did not move. Neither ran out of money. Their problem is five requests a week over 267 items, which is in Ishnoor's generator, so it was sent to him with the numbers (handoff, 06:50). | Yes (nothing was changed) |
 | 29 | Recommendation 11 (a second bar for the scores against demand) is being built without waiting for the morning. | It only adds two columns to the trial file of scores against demand. The leaderboard and the forecasts do not change. With the numbers in hand the founders can decide whether it becomes the rule. | Yes |
+| 30 | Ishnoor's traffic floor became a switch in `WorldOptions` (`traffic_floor`, on by default). | He asked for the choice to be recorded in the manifest if it is exposed, and the guide asks for a run with each optional effect off. | Yes |
+| 31 | From 06:50 the year is made from four development seeds (42, 7, 11, 23), not one. | Seed 7 turned out much worse than seed 42 on the same code. None of the four may ever be a test seed. | Yes |
 | 11 | The rule that leaves sold-out items sold out for good (recommendation 7) was **not** worked around. Data generated before Ishnoor changes it is for testing the pipeline and is labelled not fit for training. | The reorder rule is his to choose, and the guide says not to build a second business generator. | Yes |
 
 ## Recommendations for the morning
@@ -249,8 +297,8 @@ In the five test windows the stores sold **100,300** units and shoppers wanted *
 8. **Read the leak audit** (`ml/docs/leak-audit-2026-12-27.md`, two pages). It decides how the data may be split for training and testing, which is yours and Ishnoor's to agree on. The short version: never use two runs of one seed together, and use large random seeds for anything a model is tested on.
 9. **Three habits of the generator would be learned by a model and are not true of real stores** (same audit, all three in Ishnoor's half): the same style number trends the same way in every store, a supplier's trouble cancels every order of a fortnight or none, and opening stock gives away the true size curve.
 10. **"In stock all week" is not "no demand was missed"** (see the scores against what was wanted, above). The model plan scores real data on in-stock periods to get around lost sales. In the generated stores three in four missed units are in weeks that look fully stocked, because another size was there. Decide whether in-stock should mean every size.
-11. **Scores against true demand need a second bar**, "the best baseline times one number", or a model can look good by forecasting more of everything.
-12. **Decide when the generated data is fit for training.** After tonight the second half of a year has about 30% of first choices not met (it was 74% at 03:40). Suggested rule until you say otherwise: never test or train a forecast on the first 90 days of a run (it was 180 days before Ishnoor's opening stock), and ask Ishnoor's session for opening stock that fits the store.
+11. **Scores against true demand need a second bar**, "the best baseline times one number", or a model can look good by forecasting more of everything. **Built at 07:11 as two extra columns in the trial file** (decision 29). Still yours to decide: whether it becomes the rule, and whether the bar should be the stricter one (the best number per method, not the one that fixes the total).
+12. **Decide when the generated data is fit for training.** After tonight the second half of a year has about 30% of first choices not met (it was 74% at 03:40). Suggested rule until you say otherwise: never test or train a forecast on the first 90 days of a run (it was 180 days before Ishnoor's opening stock), and ask Ishnoor's session for opening stock that fits the store. **Update, 07:10:** that 30% was seed 42 only. On four seeds, after Ishnoor's 06:51 change, a year has 26% to 38% not met and July to December has 24% to 36%. A fair question for the two of you is what a real shop's number is. If nobody knows, that is worth one phone call to a shop owner before any training.
 13. **Decide where the scores of a test seed may be written.** The file of scores against demand holds how many units shoppers wanted in the test windows. Anyone tuning a model can use that total. The audit suggests keeping a test seed's scores out of the repository.
 14. **Should staff fix the stock record when a shopper finds the shelf empty?** Real staff often do. In the simulator it would cut the largest remaining cause of unmet requests, and it would also leave a trace of a lost shopper in the observed data (a stock correction right after). That trace is real signal a product like Jambo could use, and it is also exactly what the hidden layer is meant to keep apart. Not built. Yours and Ishnoor's to decide.
 5. **The January audit's first file reader** is now "the POS the first store uses" instead of Shopify's export, because the Shopify choice came from a retired simulator. Change it back if you prefer.
@@ -264,3 +312,4 @@ In the five test windows the stores sold **100,300** units and shoppers wanted *
 | 03:46 | `c77ba02`, `3e59a64` | His session read the 03:35 handoff and answered within ten minutes. `c77ba02`: an established item now has a reorder target of at least one unit, so a sold-out item is ordered again (he calls it an uncalibrated assumption). `3e59a64`: his four Markdown notes are formatted. Merged at 03:56 (`da6b000`), his files unchanged. On a clean copy 724 tests pass and lint and format pass on every file, so the format exclusion of decision 14 was removed again (`bab69a7`). |
 | 04:48 | `e9d8ea3`, `ac4f18d` | His answer to the 04:40 audit and to the 04:03 request, again within minutes. `e9d8ea3`: a style number no longer shares a trend across stores, a supplier's trouble cancels order lines one by one, and a store's first buy follows the buyer's own guess of the sizes. `ac4f18d`: his reorder rule takes the days an item was in stock. Merged at 05:05 (`e369a88`), his files unchanged, 1,062 tests on a clean copy. One of our tests had to be rewritten first (decision 23). All three audit checks were run again on new data and all three habits are gone (numbers in the audit write-up). |
 | 05:48 | `edf583d` | His answer to the 05:42 handoff, in six minutes. Opening stock now follows how busy a store is (6 to 10 weeks of its expected requests), refills are ranked by the corrected pace, and a buyer orders a launch two weeks earlier. Merged at 05:56 (`761deb5`), his files unchanged, 1,113 tests on a clean copy. Dataset round 8 is being made from it. |
+| 06:51 | `56ed445` | His answer to the 06:09 handoff (written before the 06:50 one reached him, and it answers that too). A floor under store traffic: each store gets at least 30 to 40 requests in a usual week. And a count is asked for when an item that was selling goes quiet for twice its usual gap. Merged at 06:59 (`6378d09`), his files unchanged, 1,217 tests. Measured on four seeds within fifteen minutes: failures on ghost stock fell by 85% to 88%. Reply sent at 07:12. |

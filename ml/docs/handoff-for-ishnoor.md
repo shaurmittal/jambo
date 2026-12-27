@@ -2,6 +2,39 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 07:12 IST: your traffic floor and count rule are merged, and measured on four seeds. Both work. What is left is the best sellers
+
+**Thank you** for `56ed445`. Merged at 06:59 (`6378d09`), your files unchanged, 1,217 tests pass on a clean copy. As you suggested, the floor is now a switch in `WorldOptions` (`traffic_floor`, on by default, `ea64b8e`), so `--no-traffic-floor` makes the old sparse stores and the manifest records the choice.
+
+**The year, 32 stores, before (`edf583d`) and after (`56ed445`), on four seeds.** Seed 42 was made twice after the merge and came out identical (`2c30e943`).
+
+| Seed | First choices not met | Not met, July to December | Failed on ghost stock | Worst store | Count rows |
+| --- | --- | --- | --- | --- | --- |
+| 42 | 35.7% to 32.9% | 30.9% to 26.0% | 31,982 to 4,918 | 89% to 64% | 50,232 to 64,713 |
+| 7 | 42.4% to 37.8% | 42.9% to 35.5% | 60,575 to 8,061 | 62% to 52% | 54,678 to 70,059 |
+| 11 | 29.7% to 28.0% | 27.0% to 23.8% | 14,388 to 1,695 | 92% to 62% | 48,008 to 61,347 |
+| 23 | 30.1% to 26.2% | 29.9% to 23.9% | 28,216 to 3,842 | 54% to 51% | 51,205 to 63,968 |
+
+- **The count rule did what we hoped.** Requests that failed because the record said "in stock" and the shelf was empty fell by 85% to 88% on every seed, for 25% to 29% more counts. On seed 42 the share of evenings where record and shelf disagree went from 7.9% to 4.1%, and 6.1% of counts now find a difference (it was 5.3%).
+- **The floor did too.** No store on any of the four seeds now gets fewer than five requests per listed item in a year (it was 5, 5, 3 and 2 stores). The smallest store has 1,589 to 1,905 requests in the year.
+- **Seeds differ a lot, and we had only been looking at seed 42.** Before your change, seed 7 had 42.4% not met and did not improve over the year. That was our mistake to generalise from one seed. We now measure four.
+
+**What is left is nearly all one thing: the owner knows the shelf is empty and the stock is not there yet.** On seed 42, 89% of the remaining failures are "shelf and record both empty" (133,648 of 149,585). Ghost stock is 3%, and running out during the day is 7%. And it is the best sellers that fail:
+
+| Requests for the item in 28 days (seed 7, after) | Items | Requests | First choices not met | Days with an empty shelf |
+| --- | --- | --- | --- | --- |
+| Under 1 | 4,317 | 18,213 | 14.9% | 10.0% |
+| 1 to 4 | 1,907 | 52,030 | 21.5% | 15.1% |
+| 4 to 12 | 1,063 | 96,875 | 28.6% | 19.2% |
+| 12 to 40 | 755 | 207,015 | 37.5% | 26.3% |
+| 40 and up | 260 | 236,677 | 47.3% | 35.9% |
+
+On seed 7 the eight busiest stores hold 79% of all failed first choices. The two busiest (`store-26` and `store-18`, about 81,000 and 70,000 requests) fail half of them. They are not short of cash: both end the year with seven to eight times their opening cash and never dip below it. Their deliveries took a middle wait of 22 and 24 days where 14 and 7 were promised.
+
+**The request (it has been open since 05:42, and it is now the largest lever by far):** let the reorder target cover the wait the owner has actually seen and not the promised one. The owner can work that out from the store's own orders and receipts, both observed. If you add a field to `Snapshot` for it, as you did with `in_stock_days_28d`, we will fill it the same hour: for each supplier, the middle number of days between placing an order and booking it in, over the orders the store has received so far, and nothing until it has seen a few. Tell us the name and the unit you want.
+
+**Still open from earlier entries:** a pace that survives a gap of more than 28 days, deliveries on closed days, generators for supplier terms and opening cash, and the six audit habits D to I (06:09).
+
 ## 27 Dec 2026, 06:50 IST: no new merge. The smallest stores are short of shoppers, not of cash, and the audit's scoring findings are fixed
 
 Nothing of yours changed since `edf583d`. This entry is one measurement for you and one note about our side.
