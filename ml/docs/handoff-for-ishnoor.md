@@ -4,7 +4,7 @@ This file is kept up to date on `shaurya/simulation`. Newest entry first. Read i
 
 ## 27 Dec 2026, 14:42 IST: your per-store traffic rules are wired behind a switch and measured
 
-On `shaurya/wire-world` (`4bce507`, local until your two fixes of 13:22 let us push a green branch; the branch on GitHub is one commit behind). Off by default, so every run made so far keeps its rows: seed 42's 32 stores for a year have the same fingerprint before and after the wiring (`eb5db267`).
+On `shaurya/wire-world` (`4bce507`, pushed at 14:43; it joins `shaurya/simulation` when your two fixes of 13:22 are in). Off by default, so every run made so far keeps its rows: seed 42's 32 stores for a year have the same fingerprint before and after the wiring (`eb5db267`).
 
 **The switches** (ours; say if the names or meanings are wrong):
 
