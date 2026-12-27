@@ -122,6 +122,9 @@ class WorldBackOffice:
     seen_wait_buying: bool = True
     wait_floor: bool = True
     buying_rule: str = "owner"
+    flexible_launch: bool = False
+    partial_refills: bool = False
+    sold_is_established: bool = False
     cartons: bool = False
     supplier_bills: bool = False
 
@@ -170,6 +173,11 @@ class WorldBackOffice:
         if not self.adaptive_buying:
             # The same owner with the same habits, who orders by the older rule.
             self.policy = replace(self.policy, adaptive=False)
+        self.policy = replace(
+            self.policy,
+            flexible_launch=self.flexible_launch,
+            partial_refills=self.partial_refills,
+        )
         self.book = PurchaseLedger(self.store_id, self.currency, self.opening_cash)
         self._row = {row.variant_id: row for row in self.rows}
         self._first_campaign_day = first_campaign_day(self.seed, self.store_id)
@@ -208,6 +216,9 @@ class WorldBackOffice:
             "opening_pack_limit": self.pack_limit,
             "supplier_terms": {name: asdict(terms) for name, terms in self.suppliers.items()},
         }
+        for name in ("flexible_launch", "partial_refills", "sold_is_established"):
+            if getattr(self, name):
+                settings[name] = True
         if self.cartons:
             # A supplier has the same terms for all its cartons in one store.
             by_supplier = {offer.supplier_id: offer for offer in self.carton_offers.values()}
@@ -351,7 +362,8 @@ class WorldBackOffice:
         """Ask the buying policy what to do, and do it.
 
         The last of the three answers is what the policy wanted to order and the free money did
-        not cover. Nothing is done about it: a variant still wanted tomorrow is asked for again.
+        not cover, or with partial_refills not all of. Nothing more is done about it: a variant
+        still wanted tomorrow is asked for again.
         """
         self._note_what_is_in_stock(today, visible)
         # INTERIM: a markdown ends when the system says the last unit is gone.
@@ -366,7 +378,7 @@ class WorldBackOffice:
             self._marked_down |= dict(decided.discounts)
         if not self.cartons:
             placed = [self._place(order) for order in decided.orders]
-            deferred = decided.deferred
+            deferred = decided.deferred + decided.trimmed
         else:
             choice = cartons_instead(decided, self.carton_offers)
             placed = [self._place(order) for order in choice.orders]
@@ -409,7 +421,9 @@ class WorldBackOffice:
             remaining_cents=launches.remaining_cents,
             orders=refilled.orders + launches.orders,
             deferred=refilled.deferred + launches.deferred,
-            capped_refills=(),  # these were the owner's refills, and nobody asked for them
+            # These were about the owner's refills, and nobody asked for them.
+            capped_refills=(),
+            trimmed=launches.trimmed,
         )
 
     def _ask_the_world(
@@ -507,6 +521,14 @@ class WorldBackOffice:
         last_sale = visible.last_sale_day(variant_id)
         waiting_since = row.launch if last_sale is None else last_sale
         first_day = today - timedelta(days=LOOK_BACK_DAYS - 1)
+        # The launch day stays announced after it has passed. The policy ignores it once
+        # the first buy is made. But a first buy can be cancelled, and that news comes at
+        # the launch or later, so this is what lets the owner try again.
+        announced_launch = row.launch if row.launch > self.first_day else None
+        if self.sold_is_established and last_sale is not None:
+            # What has sold is no launch any more. The policy cannot see that by itself when the
+            # last sale was on the launch day: the days since then are the same either way.
+            announced_launch = None
         return Line(
             Snapshot(
                 variant_id=variant_id,
@@ -521,10 +543,7 @@ class WorldBackOffice:
                 observed_lead_days=self._observed_lead_days(row.supplier_id),
             ),
             self.terms[variant_id],
-            # The launch day stays announced after it has passed. The policy ignores it once
-            # the first buy is made. But a first buy can be cancelled, and that news comes at
-            # the launch or later, so this is what lets the owner try again.
-            announced_launch=row.launch if row.launch > self.first_day else None,
+            announced_launch=announced_launch,
             launch_ordered=variant_id in self._first_buy,
         )
 

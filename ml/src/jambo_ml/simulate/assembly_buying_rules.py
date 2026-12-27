@@ -136,7 +136,9 @@ class CartonChoice:
 
     quotes: tuple[CartonQuote, ...]  # the ones the owner takes
     orders: tuple[Order, ...]  # the ordinary orders that stay
-    deferred: tuple[str, ...]  # what is still put off: a carton can bring some of it after all
+    # What is still put off, then what is ordered for less than was wanted. A variant that comes in
+    # a carton after all is in neither.
+    deferred: tuple[str, ...]
     free_cents: int  # the money there is for the quotes, after the orders that stay
 
 
@@ -173,6 +175,8 @@ def cartons_instead(decided: Plan, offers: Mapping[str, CartonOffer]) -> CartonC
     return CartonChoice(
         quotes=tuple(quotes),
         orders=tuple(order for order in decided.orders if order.variant_id not in in_cartons),
-        deferred=tuple(variant for variant in decided.deferred if variant not in in_cartons),
+        deferred=tuple(
+            variant for variant in decided.deferred + decided.trimmed if variant not in in_cartons
+        ),
         free_cents=free_cents,
     )
