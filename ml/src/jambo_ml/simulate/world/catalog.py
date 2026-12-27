@@ -199,8 +199,9 @@ def catalog(
 
     Informed opening redistributes units across styles.
 
-    With collections, the styles that arrive later in a run of this many days come after the
-    opening range (collections.py). The rows of the opening range stay as they are without it.
+    With collections, the styles that the store hears of in a run of this many days come after
+    the opening range (collections.py), also those that launch after it. The rows of the opening
+    range stay as they are without it.
     """
     if type(own_range) is not bool:
         raise ValueError("own_range must be a boolean")

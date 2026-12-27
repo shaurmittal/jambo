@@ -81,14 +81,31 @@ def test_the_days_follow_the_calendar_at_even_steps() -> None:
     assert days == (date(2026, 2, 9), date(2026, 5, 11), date(2026, 8, 10), date(2026, 11, 9))
 
 
-def test_no_collection_comes_in_the_first_60_days_or_after_the_run() -> None:
+def test_no_collection_comes_in_the_first_60_days() -> None:
     first = date(2026, 5, 11)
     # Day 60 still belongs to the launches of the opening range. The day after does not.
     assert first not in arrival_days(RULE, first - 60 * A_DAY, YEAR)
     assert first in arrival_days(RULE, first - 61 * A_DAY, YEAR)
-    # A run of 62 days that starts 61 days before has it as its last day.
-    assert arrival_days(RULE, first - 61 * A_DAY, 62) == (first,)
-    assert arrival_days(RULE, first - 61 * A_DAY, 61) == ()
+
+
+def test_a_run_has_the_collections_the_store_hears_of_by_its_last_day() -> None:
+    launch = date(2026, 5, 11)
+    start = launch - 100 * A_DAY
+    # The store hears of it 30 days ahead, on day 71 of this run. It launches on day 101.
+    assert arrival_days(RULE, start, 70) == ()
+    for days in (71, 72, 100, 101, 102):
+        assert arrival_days(RULE, start, days) == (launch,)
+    # With long notice it knows of one before the run, even when the run is a single day.
+    assert arrival_days(replace(RULE, notice_days=120), start, 1) == (launch,)
+
+
+def test_a_collection_of_the_year_after_the_run_is_there_when_the_store_has_heard_of_it() -> None:
+    # February 9, 2027 less 60 days is December 11, 2026.
+    rule = replace(RULE, notice_days=60)
+    heard, launch = date(2026, 12, 11), date(2027, 2, 9)
+    days = (heard - MONDAY).days + 1
+    assert launch in arrival_days(rule, MONDAY, days)
+    assert launch not in arrival_days(rule, MONDAY, days - 1)
 
 
 def test_a_run_of_two_years_has_its_collections_on_the_same_days_of_both_years() -> None:
@@ -117,11 +134,12 @@ def test_a_store_that_never_renews_has_no_days() -> None:
 
 
 def test_a_whole_year_brings_the_renewed_share_spread_evenly() -> None:
-    # From July on, a run of 60 + 365 days has every collection of a year exactly once.
     for index in range(200):
         rule = rule_of(index)
+        # A run of this many days hears of every collection of one year exactly once.
+        days = 61 + YEAR - rule.notice_days
         for styles in (2, 7, 24, 120):
-            made = collections_in_run(SEED, f"store-{index}", rule, styles, MONDAY, 61 + YEAR)
+            made = collections_in_run(SEED, f"store-{index}", rule, styles, MONDAY, days)
             wanted = round(styles * rule.renewed_share) if rule.a_year else 0
             assert sum(c.styles for c in made) == wanted
             counts = [c.styles for c in made]
@@ -133,8 +151,9 @@ def test_a_whole_year_brings_the_renewed_share_spread_evenly() -> None:
 
 def test_the_left_over_styles_do_not_always_go_to_the_first_collection() -> None:
     larger = Counter()
+    days = 61 + YEAR - RULE.notice_days
     for index in range(200):
-        made = collections_in_run(SEED, f"store-{index}", RULE, 10, MONDAY, 61 + YEAR)
+        made = collections_in_run(SEED, f"store-{index}", RULE, 10, MONDAY, days)
         larger.update(c.day for c in made if c.styles == 2)  # 5 styles over 4 collections
     assert len(larger) == 4
     assert min(larger.values()) > 25
@@ -143,10 +162,10 @@ def test_the_left_over_styles_do_not_always_go_to_the_first_collection() -> None
 def test_a_shorter_run_has_the_first_collections_of_the_longer_one() -> None:
     whole = collections_in_run(SEED, "store-1", RULE, 24, MONDAY, 730)
     assert len(whole) == 7
-    for days in (100, 200, 365, 500):
+    for days in (1, 100, 200, 365, 500):
         last = MONDAY + (days - 1) * A_DAY
         part = collections_in_run(SEED, "store-1", RULE, 24, MONDAY, days)
-        assert part == tuple(c for c in whole if c.day <= last)
+        assert part == tuple(c for c in whole if c.day - RULE.notice_days * A_DAY <= last)
     assert all(isinstance(c, Collection) for c in whole)
 
 
@@ -196,7 +215,8 @@ def test_the_added_styles_go_on_counting_and_launch_on_the_stores_collection_day
         assert [launches[style] for style in numbers] == expected
         for row in added:
             assert row.launch == launches[row.style_id]  # all its colours on one day
-            assert MONDAY + 60 * A_DAY < row.launch < MONDAY + YEAR * A_DAY
+            assert row.launch > MONDAY + 60 * A_DAY
+            assert row.launch - rule_of(index).notice_days * A_DAY < MONDAY + YEAR * A_DAY
             assert row.opening_units == 0
         assert len({row.variant_id for row in on}) == len(on)
 
@@ -253,7 +273,7 @@ def test_a_shorter_run_has_the_first_rows_of_the_longer_one() -> None:
         _, short = both(index, days=200)
         _, long = both(index, days=YEAR)
         assert long[: len(short)] == short
-        assert all(row.launch >= MONDAY + 200 * A_DAY for row in long[len(short) :])
+        assert all(row.announced >= MONDAY + 200 * A_DAY for row in long[len(short) :])
 
 
 @pytest.mark.parametrize(

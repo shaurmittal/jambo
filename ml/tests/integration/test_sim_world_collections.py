@@ -75,7 +75,7 @@ SIMPLE_RULE = replace(ON, buying_rule="last_month")
 # With seed 42: store 0 never renews its range. Store 3 has a collection on April 14 that it hears
 # of on February 22, and store 22 one on April 2 (heard of on February 12) and one on July 2 (May
 # 14). Store 4 has one on April 6 and knew of it before the run. Store 93 has one on April 24, and
-# is closed on February 25, the day it would hear of it.
+# is closed on February 25, the day it would hear of it. It also hears of one of June 23.
 NEVER, SMALL, BUSY, KNEW, SHUT = 0, 3, 22, 4, 93
 
 
@@ -211,7 +211,9 @@ def test_a_store_that_is_closed_that_day_lists_it_at_its_next_opening() -> None:
     closed, open_again = date(2026, 2, 25), date(2026, 2, 26)
     notice = collection_rule(SEED, f"store-{SHUT}").notice_days
     assert not calendar[closed].is_open and calendar[open_again].is_open
-    for row in added(result).values():
+    first = [row for row in added(result).values() if row.launch_day == date(2026, 4, 24)]
+    assert first
+    for row in first:
         assert row.launch_day - notice * A_DAY == closed
         assert row.available_at == calendar[open_again].opens_at
 
@@ -236,6 +238,81 @@ def test_until_the_store_hears_of_one_its_life_is_the_one_without_it(options: Wo
                 for run in (on, off)
             )
             assert with_it == without, table.name
+
+
+# --- A run is the beginning of any longer one ---
+
+# All of them hear before July 23, the last day of the short run, of a collection that launches
+# after it. Store 17 is closed on the day it would hear of its own.
+ACROSS = (16, 17, 23, 28)
+SHORT, LONG = 200, 330
+
+
+def of_a_run(result: RunResult, end: datetime) -> dict[str, list]:
+    """Every row of both layers up to this moment, by table."""
+    return {
+        f"{layer}/{table.name}": [
+            row for row in getattr(getattr(result, layer), table.name) if row.at <= end
+        ]
+        for layer in ("observed", "hidden")
+        for table in fields(getattr(result, layer))
+    }
+
+
+@pytest.mark.parametrize("options", [PROPOSED, ALL], ids=["without it", "with it"])
+@pytest.mark.parametrize("index", ACROSS)
+def test_a_run_is_the_beginning_of_a_longer_one(index: int, options: WorldOptions) -> None:
+    short, long = (lived(index, options, days) for days in (SHORT, LONG))
+    end = short.observed.store_days[-1].closes_at
+    expected = of_a_run(long, end)
+    for table, found in of_a_run(short, datetime.max.replace(tzinfo=end.tzinfo)).items():
+        assert found == expected[table], table
+    assert len(long.observed.sales) > len(short.observed.sales) > 0
+
+
+@pytest.mark.parametrize("index", ACROSS)
+def test_a_style_that_launches_after_the_run_is_listed_and_not_sold(index: int) -> None:
+    result = lived(index, ALL, SHORT)
+    last = result.observed.store_days[-1].day
+    openings = {day.day: day.opens_at for day in result.observed.store_days}
+    coming = {v: row for v, row in added(result).items() if row.launch_day > last}
+    assert coming
+    says = resolved(index, ALL, SHORT)["collections"]
+    assert {row.launch_day.isoformat() for row in coming.values()} == {
+        day for day in says["arrival_days"] if day > last.isoformat()
+    }
+    for row in coming.values():
+        assert row.at == row.available_at in openings.values()
+    for table, row in about(result):
+        if row.variant_id in coming:
+            assert table in ("catalog", "purchase_orders", "receipts", "adjustments"), table
+    assert not any(outcome.first_choice in coming for outcome in result.hidden.outcomes)
+    assert reconcile(result.observed, result.hidden) == ()
+
+
+def test_the_first_buy_of_one_that_launches_after_the_run_is_an_ordinary_order() -> None:
+    short, long = (lived(23, ALL, days) for days in (SHORT, LONG))
+    last = short.observed.store_days[-1].day
+    coming = {v: row for v, row in added(short).items() if row.launch_day > last}
+    orders = [order for order in short.observed.purchase_orders if order.variant_id in coming]
+    assert orders
+    assert set(orders) <= set(long.observed.purchase_orders)
+    for order in orders:
+        assert coming[order.variant_id].available_at < order.at
+        assert order.units > 0 and order.promised_day > order.day
+
+
+def test_one_that_would_be_heard_of_on_a_closed_last_day_stays_out() -> None:
+    # Store 17 is closed on May 7 and hears of it on May 8.
+    closed = date(2026, 5, 7)
+    for days, styles in ((0, 0), (1, 0), (2, 1)):
+        run = (closed - MONDAY).days + days
+        scenario = world_store(SEED, 17, MONDAY, run, ALL)
+        says = scenario.source["resolved"]
+        assert len(says["collections"]["arrival_days"]) == styles
+        listed = {variant.style_id for variant in scenario.variants}
+        assert len(listed) == says["styles"] + says["collections"]["styles_added"]
+    assert scenario.listed_later and set(scenario.listed_later.values()) == {date(2026, 5, 8)}
 
 
 # --- What the owner does ---
@@ -360,24 +437,19 @@ def test_an_export_of_a_moment_before_it_was_announced_does_not_have_it(tmp_path
     assert "announced_day" not in rows(after, "catalog").columns
 
 
-def test_an_export_does_not_depend_on_how_long_the_run_went_on_unless_one_is_announced(
-    tmp_path: Path,
-) -> None:
-    # The short run ends on June 3 and the long one on July 23. Only the long one has the
-    # collection of July 2, and the store hears of that on May 14.
+def test_an_export_does_not_depend_on_how_long_the_run_went_on(tmp_path: Path) -> None:
+    # The short run ends on June 3 and the long one on July 23. The store hears on May 14 of the
+    # collection of July 2, so both runs have it.
     short, long = (saved(tmp_path, BUSY, days) for days in (150, 200))
-    heard = rows(long, "catalog")["available_at"].max()
+    heard = rows(short, "catalog")["available_at"].max()
     assert heard.date() == date(2026, 5, 14)
-    before, after = (
-        [
+    end = rows(short, "store_days")["closes_at"].max()
+    for name, moment in (("before", heard), ("after", heard + A_MOMENT), ("end", end + A_MOMENT)):
+        one, other = (
             export_fingerprint(export_run(run, tmp_path / f"{name}-{n}", as_of=moment))
             for n, run in enumerate((short, long))
-        ]
-        for name, moment in (("before", heard), ("after", heard + A_MOMENT))
-    )
-    assert before[0] == before[1]
-    # A known limit, in docs/world/COLLECTIONS.md: a run says nothing of what comes after it.
-    assert after[0] != after[1]
+        )
+        assert one == other, name
 
 
 def test_the_tables_and_the_measures_of_a_run_take_in_the_new_styles(tmp_path: Path) -> None:

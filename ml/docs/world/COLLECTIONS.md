@@ -29,14 +29,25 @@ the store is closed that day, it is there from the next opening. Before that no 
 the owner does nothing about it. From then on it is a planned launch like those of the first 60 days.
 A collection the store heard of before the run is on the first list.
 
+**A run has every collection that the store hears of by its last day,** also one that launches after
+it. Such a style is in the `catalog` table with its launch day still to come. The owner may already
+have ordered it, and nobody can buy it yet. A collection the store hears of later is not in the run at
+all. So a run is the beginning of any longer run of the same seed, stores, settings and first day.
+
 It has no row in `opening_stock`, because it was not there at the opening. The store's habit is hidden.
-It is only in the manifest, under `resolved.collections`: the `rule`, the `arrival_days` in the run
-that brought a style, and `styles_added`. `resolved.styles` is still the number of styles of the
-opening range.
+It is only in the manifest, under `resolved.collections`:
+
+| Field | What it says |
+| --- | --- |
+| `rule` | What the store drew |
+| `arrival_days` | The launch day of each collection listed in the run that brings at least one style. A day after the run's last day is a collection that is announced and not on sale yet |
+| `styles_added` | The styles of all of those together, on sale or not |
+
+`resolved.styles` is still the number of styles of the opening range. The two together are the number
+of styles in the store's `catalog` table.
 
 ## What it does not do
 
 - **Nothing is dropped yet.** The range only grows. An owner who drops slow items is the next setting, `range_drops`.
 - **No supplier discontinues a style.**
 - **No size or colour is added later** to a style the store has.
-- **A run says nothing of what comes after it.** A collection that starts after the last day is left out, also when the store would have heard of it during the run. So in the last weeks of a run fewer new styles are listed than in the middle of it. And two runs of one seed with other lengths can differ before the shorter one ends: only the longer one lists such a style, and its owner buys it.

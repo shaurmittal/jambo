@@ -71,8 +71,10 @@ def collection_rule(seed: int, store_id: str) -> CollectionRule:
 
 
 def _calendar(rule: CollectionRule, first_day: date, days: int) -> list[tuple[date, int]]:
-    """Each collection inside the run: its day, and which one of the store's year it is."""
-    after, last = first_day + timedelta(days=LAUNCH_DAYS), first_day + timedelta(days=days - 1)
+    """Each collection of the run: its day, and which one of the store's year it is."""
+    after = first_day + timedelta(days=LAUNCH_DAYS)
+    # The store hears of this one on the run's last day.
+    last = first_day + timedelta(days=days - 1 + rule.notice_days)
     found = []
     for number in range(rule.a_year):
         step = number * DAYS_OF_A_YEAR // rule.a_year
@@ -88,10 +90,11 @@ def _calendar(rule: CollectionRule, first_day: date, days: int) -> list[tuple[da
 
 
 def arrival_days(rule: CollectionRule, first_day: date, days: int) -> tuple[date, ...]:
-    """The days in the run on which the store's calendar has a collection.
+    """The days of the collections that the store hears of by the last day of the run.
 
     They fall on the same dates every year, whatever day the run starts on. None is in the first
-    60 days after the run's first day, or after its last day.
+    60 days after the run's first day. The last ones can be after its last day: the store knows
+    then what is coming. So a run is the beginning of any longer one.
     """
     return tuple(day for day, _ in _calendar(rule, first_day, days))
 
@@ -99,7 +102,7 @@ def arrival_days(rule: CollectionRule, first_day: date, days: int) -> tuple[date
 def collections_in_run(
     seed: int, store_id: str, rule: CollectionRule, opening_styles: int, first_day: date, days: int
 ) -> tuple[Collection, ...]:
-    """The collections of the run that bring at least one style, first to last.
+    """The collections of arrival_days that bring at least one style, first to last.
 
     A whole year brings the renewed share of the opening range, spread as evenly as whole styles
     allow. Which collections of the year bring the styles left over is drawn once for the store,

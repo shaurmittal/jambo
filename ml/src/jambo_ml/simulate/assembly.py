@@ -222,7 +222,10 @@ def _range_settings(
 def _collections_settings(
     seed: int, store: Store, opening_styles: int, first_day: date, days: int
 ) -> dict[str, object]:
-    """The store's habit and what it brought in during the run. Hidden truth, manifest only."""
+    """The store's habit and what the run lists because of it. Hidden truth, manifest only.
+
+    A day of arrival after the run's last day is a collection the store has heard of by then.
+    """
     rule = collection_rule(seed, store.store_id)
     made = collections_in_run(seed, store.store_id, rule, opening_styles, first_day, days)
     return {
@@ -275,6 +278,17 @@ def closed_days(
             closed.add(day)
         day += timedelta(days=1)
     return frozenset(closed)
+
+
+def _days_of_news(first_day: date, days: int, closed: frozenset[date]) -> int:
+    """The days of the run up to the last one the store is open.
+
+    News of a closed day is in the records from the next opening. After the last opening of the
+    run there is none, so such news is not part of it.
+    """
+    while days > 1 and first_day + timedelta(days=days - 1) in closed:
+        days -= 1
+    return days
 
 
 @dataclass(frozen=True)
@@ -355,12 +369,20 @@ def world_store(
     range_rule = {"informed_opening": informed_opening}
     if options.store_range:
         range_rule["own_range"] = True
+    closed = closed_days(seed, store, first_day, days, options)
     opening = catalog(seed, store, first_day, options.styles, **range_rule)
     rows = opening
     if options.collections:
-        # The same rows, and after them the styles that arrive during the run.
+        # The same rows, and after them the styles that the store hears of during the run.
+        days_of_news = _days_of_news(first_day, days, closed)
         rows = catalog(
-            seed, store, first_day, options.styles, **range_rule, days=days, collections=True
+            seed,
+            store,
+            first_day,
+            options.styles,
+            **range_rule,
+            days=days_of_news,
+            collections=True,
         )
     # What may go wrong in this store: what the run allows, less what its own rules take away.
     operations = OperationRules(
@@ -383,7 +405,7 @@ def world_store(
     } | _range_settings(seed, index, store, options)
     if options.collections:
         resolved["collections"] = _collections_settings(
-            seed, store, resolved["styles"], first_day, days
+            seed, store, resolved["styles"], first_day, days_of_news
         )
     rules = _traffic_rules(seed, store, options)
     if rules is not None:
@@ -410,7 +432,6 @@ def world_store(
         )
         for row in rows
     )
-    closed = closed_days(seed, store, first_day, days, options)
     back_office = None
     if options.buying:
         interim |= interim_settings(
