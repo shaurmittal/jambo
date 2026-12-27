@@ -68,7 +68,7 @@ class WorldOptions:
     # discount. Off, all stores share one way of working these out.
     store_product_rules: bool = False
     # No store gets fewer shoppers than a small real shop would (the world's floor of 30 to 40
-    # requests a week). Off, a store keeps its first draw, which can be five requests a week.
+    # requests a week). Off, a store keeps its first draw, which can be two requests a week.
     traffic_floor: bool = True
     # That floor is 4 to 6 requests a week, so that quiet stores differ from each other. Off, it
     # is 30 to 40, which lifts a quarter of all stores to about the same traffic. It means nothing
