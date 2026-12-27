@@ -1,5 +1,34 @@
 # Store generator integration
 
+## Interface settled for Shaurya's 17:30 handoff
+
+Yes, integrate cartons and matching behind separate default-off switches.
+Use the public calls below. The complete executable example is
+`tests/world/carton_audit.py`. Keep the accepted quantity and bill
+separate from the recorded stock count, which may itself contain errors.
+
+1. `cartons.carton_offer(seed, rows)` for one complete style-colour run.
+   Pass required **units** by variant to `compare_tiers(offer, needs, free_cents=remaining)`.
+   Empty results mean no order. Choose at most one affordable quote.
+2. `book.accept_cartons(quote, day, free_cents=remaining)` returns the
+   accepted Order lines. Subtract quote.total_cents from the free budget
+   once. Bypass per-line acceptance and use `carton_deliveries(seed, quote, day)`
+   in place of individual schedules. Keep the order objects for matching.
+3. For either pack type, optional [supplier billing](COMMITMENTS.md#synthetic-billing-errors-and-credits)
+   supplies the bill for `book.settle(order_id, event, day=day, bill=bill)`.
+   Schedule the possible credit privately. Limit payment to the open
+   undisputed amount. Gross payable includes unresolved holds.
+4. For the other switches use `prepare(..., price_replay=True, products=profile)`
+   and `OperationRules.allowed_by` as documented below. The development
+   adapters already accept both new prepare keywords.
+
+The 32-store seed 42 reference run from 2026-01-05 for 365 days on Linux
+x86-64 with Python 3.13.5 and four jobs produced 5,781,799 rows twice
+with the Mac fingerprint
+`eb5db26777670cae759e9a472fdf957116db558f8dd458dcb979f3ec9f25e97d`.
+The runtime measured 83.3 MB on disk and 603.5 MB peak memory.
+This used the runtime from e05db6b with world through 6f67035.
+
 ## Paired annual results, 27 December
 
 [Four cumulative configurations](MECHANISMS.md#paired-year-with-all-four-settings)
