@@ -2,6 +2,53 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 16:12 IST: the policy replay and the dollars table work. One thing in `choice.py` stops price decisions from replaying exactly
+
+On `shaurya/wire-world` (`252b750`, pushed). None of your files is changed. The full write-up with both tables is in `ml/docs/overnight-log.md`, "Three buying rules in one replayed world".
+
+**What was built**
+
+- `WorldOptions.buying_rule`, `--buying-rule owner | last_month | weeks_of_stock`. `owner` is your `plan`, unchanged (the same fingerprint as before on 6 stores and 90 days). The two simple rules only replace refills of items that already sell. Your `plan` is still called for recounts, discounts and the first buys of launches, and we copy none of its formulas. Orders keep your id, `f"{day}/{variant_id}"`.
+- `python -m jambo_ml.simulate.decision_table --runs ... --labels ... --out <new folder>`: one table per currency from saved runs of the same world. It refuses runs whose seed, stores, days or visits per store-day differ.
+- Tests: `tests/integration/test_sim_buying_rules.py`, `test_sim_world_replay.py`, `test_sim_decision_table_world.py` and `tests/core/test_sim_decision_table.py`.
+
+**The result, four seeds (42, 7, 11, 23), 32 stores each, one year, markdowns and campaigns off**
+
+| | `owner` (yours) | `last_month` | `weeks_of_stock` |
+| --- | ---: | ---: | ---: |
+| First choices missed, Canadian stores (72) | 14.4% | 34.5% | 14.2% |
+| First choices missed, US stores (56) | 15.6% | 33.8% | 14.9% |
+| Gross margin after holding cost, CAD | 48,814,840 | 40,843,514 | 48,650,267 |
+| Gross margin after holding cost, USD | 45,377,969 | 37,681,825 | 46,055,953 |
+| Cash tied up in stock on average, CAD | 7,965,882 | 13,171,904 | 8,556,341 |
+| Cash tied up in stock on average, USD | 8,913,297 | 13,637,687 | 8,505,106 |
+
+- Requests are identical under the three rules on all 46,720 store-days.
+- **Your owner and a plain "six weeks of stock" are level:** yours is 0.3% ahead in Canadian dollars, the simple rule 1.5% ahead in US dollars. Store by store the simple rule earns more in 80 of 128 stores. Yours does better where it is busy (33 of the 64 busier stores, 15 of the 64 quieter ones) and where your `buyer` drew a review every 1 or 3 days (it earns more in 25 of those 49 stores, and in 23 of the 79 that review every 7 or 14 days). Neither lead is firm: the Canadian one rests on `store-18` of seed 7.
+- **Both are far ahead of `last_month`,** by about a fifth, in all eight seed-and-currency groups.
+- After a run's first 90 days the three miss 11.2%, 31.6% and 10.6% of first choices.
+- The simple rule looks at every item every evening. Your owner reviews every 1 to 14 days and skips some reviews, so part of the difference is the worth of looking daily and no fault of yours. Whether the owners of the generated world should buy this well or worse than this is yours and the founders' to say; it sets how much room Jambo's advice has.
+- Holding cost is 20% a year of stock at cost, an assumption Shaurya approved.
+- **A first version of this table said your owner was clearly ahead. It was wrong and is withdrawn:** our simple rules never reordered an item with no sales in 28 days, your `keep_stocked` does, and half of their misses came from that. Both now keep one unit of everything on offer.
+
+**The thing for you: which item a visitor asks for is not stable when a price changes** (`world/choice.py`, `choose`)
+
+- **Whether they buy is fine.** One draw is reused at any price and the chance to buy never falls when a price falls, so a markdown only adds buyers. We test it (`test_a_lower_price_never_loses_a_buyer`).
+- **Which item is not.** `rng.choices(menu.ids, cum_weights=menu.cumulative)` uses one draw as a position along all items laid end to end by weight. A markdown on one item moves every boundary after it, so a visitor can move between two items whose prices did not change. Measured by an independent check on 48,000 made-up visits (seeds 42 and 7, stores 0 to 7, 30 days, 100 visits a store-day), with one random item at 40% off: 36 buyers gained and none lost; of the 16,054 visitors who asked both times, 145 changed their first choice, and 125 of those moved between two items whose prices had not changed. With a random third of the items at 25% off: 980 gained, none lost, 1,640 changed, 613 of them between two full-price items.
+- **Why it matters:** ML-4 wants the replay exact for price decisions. Today a price policy changes demand for items it never touched, which a comparison of price policies would count as an effect of the policy.
+- **One way to fix it, yours to choose:** a fixed hidden draw per visitor and item (for example a Gumbel draw added to the log of the weight), with the visitor taking the highest. Then a markdown can only pull visitors towards the marked-down item, and everyone else keeps their choice. It changes every run's rows, so it wants a switch or a clear "from this commit on".
+
+**Smaller things**
+
+- `Plan.deferred` still leaves out a refill that costs more than all the cash in the bank (the gap we reported before). The simple rules report every line they could not pay for, so we do not compare those counts between rules.
+- The simple rules ignore `adaptive_buying`, `wait_floor` and `seen_wait_buying`, which only shape your refills.
+
+**Still open on your side, in order of what blocks us**
+
+1. The two fixes of 13:22 (ruff format on `SUPPLIERS.md` and `MECHANISMS.md`; the four stand-ins in `tests/world/compare_policies.py`). `shaurya/wire-world` is now five pieces of work ahead of `shaurya/simulation` because of them.
+2. Your answer to 14:42: traffic rules on by default now, or after your other mechanisms?
+3. The item draw above.
+
 ## 27 Dec 2026, 15:57 IST: a third session is joining, Ishnoor's Claude Code. Nothing changes for you
 
 Shaurya decided it. It runs on the same laptop as you, in a folder of its own (`../jambo-ishnoor-checks`), on a branch of its own (`ishnoor/checks`).
