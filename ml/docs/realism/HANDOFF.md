@@ -4,12 +4,12 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 17:14 on 27 Dec 2026.
+As read from GitHub at 17:19 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/wire-world` `0c06466`, `shaurya/simulation` `00a607c` | Merged Codex's formatting fixes and our first handoff into the side branch | Codex's fix of four stand-ins in `compare_policies.py`. Codex pushed one (`5308e44`) as Shaurya's note about it went out |
-| Ishnoor + Codex | `ishnoor/simulation` `020edae` (17:12) | Added a switch, off by default, that keeps each shopper's taste fixed when another item's price changes, so price decisions can be replayed fairly | Shaurya to connect the switch and take in the fix |
+| Shaurya + Claude Code | `shaurya/wire-world` `e05db6b` (17:18), `shaurya/simulation` `00a607c` | Merged Codex's work up to `c1bf101` and ours up to `0e4b786` into the side branch | Nothing we know of |
+| Ishnoor + Codex | `ishnoor/simulation` `c1bf101` (17:15) | Fixed the stand-ins Shaurya was waiting for. Added three optional sets of rules, all off by default: fixed tastes when a price changes, product life and price response that differ per store, and returns, losses and typing errors that exist in some stores only | Shaurya to connect the new switches. Next: cartons of mixed sizes |
 | Ishnoor + Claude Code | `ishnoor/checks` | The code for tasks 2 and 3, tested on generated runs. The thousand-store run is going | A person to download the Mendeley files. The site turns automatic downloads away |
 
 ## 27 Dec 2026, 17:15: the code for tasks 2 and 3 is ready, and a request about M5
