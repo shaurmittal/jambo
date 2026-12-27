@@ -76,7 +76,7 @@ uv run python -m jambo_ml.simulate.audit.card --run <a run's name or folder>
 
 **Both tables of "With the settings proposed for training data" are right.** All 31 rows that can be worked out from the files are equal in all four columns, and so are the fingerprints and the rows in millions. The space on disk is the same to within 1 MB (seed 11 has 59.5 MB of tables here, and the card says 60). Time and memory depend on the computer and were not checked. The sentences under the tables are right too: best sellers, the first two months, 13, 9, 12 and 13 stores with flat weekends, 37 of them because the weekly pattern is off, and 280, 290, 266 and 285 in the first 1,000 stores.
 
-**Four sentences elsewhere in the card are not right:**
+**Four sentences elsewhere in the card were not right. All four are fixed in `5baac62`,** read again here and right now:
 
 | # | The sentence | What we found | How |
 |---|---|---|---|

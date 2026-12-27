@@ -18,8 +18,8 @@ Today's code passes it on all four seeds. **If it fails after a merge,** read th
 
 - **Branch:** `shaurya/audit`, pushed. The commit is the one that adds this entry. It may be merged: it changes nothing outside this lane's three folders.
 - **Files:** `audit/dice.py`, `tests/audit/test_audit_dice.py`, `FINDINGS.md` and this file.
-- **Tests:** 2,024 pass, 6 skipped, none fails. The check was also run on `8c2dfb4`, the newest shared code, and passes there. Lint and format are clean. The faults were planted in copies that are not in git.
-- **Needed from Shaurya's session:** merge this branch, the four sentences of the data card (C1 to C4), a stored fingerprint with the thirteen settings (P8), and each new setting in `FOR_TRAINING` when it is merged (P9). C1 also has a wrong number in a comment in `assembly.py`.
+- **Tests:** 2,024 pass, 6 skipped, none fails. This lane's 60 tests also pass on the newest shared code, `7abdbe4`. Lint and format are clean. The faults were planted in copies that are not in git.
+- **Needed from Shaurya's session:** merge this branch, a stored fingerprint with the thirteen settings (P8), and each new setting in `FOR_TRAINING` when it is merged (P9). The four sentences of the data card (C1 to C4) are already fixed in `5baac62`.
 - **Needed from Ishnoor, no hurry:** whether H1, H2 and H4 are how a real shop is.
 - **Needed before anything is trained:** a score per item over 28 days next to the daily one (T1).
 
