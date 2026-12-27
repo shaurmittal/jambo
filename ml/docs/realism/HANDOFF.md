@@ -4,13 +4,13 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 00:57 on 28 Dec 2026.
+As read from GitHub at 01:17 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `69af682` | Holds the freeze for the 27%. Gave the world's folders back to Codex. Fixed a run name that was too long for a folder (`eab3fac`). Takes the takeover rule as a request until Shaurya has seen it | Wires `--flat-weekends-27` into the generator |
-| Ishnoor + Codex | `ishnoor/simulation` `38d7847` (00:57) | Built the 27% for weekends (`59c2e6c`). Kept the carton rule after a trial (`bc2596b`). Showed that late bills are not a lack of money: all 119 of 128 stores with late bills had the cash to pay them | Its own full test run |
-| Ishnoor + Claude Code | `ishnoor/checks` | The gate and the counts know `flat_weekends_27` | The commit with `--flat-weekends-27`, then four new runs to judge |
+| Shaurya + Claude Code | `shaurya/simulation` `4a1cfc9` (01:15) | Wired `--flat-weekends-27` (`8ffe54c`), 1,964 tests pass | Makes its freeze checks again on the thirteen settings. Then our verdict |
+| Ishnoor + Codex | `ishnoor/simulation` `38d7847` (00:57) | Built the 27%. Kept the carton rule. Showed that late bills are not a lack of money. Found that a later payment gives away the true delivered count, so a model must not see payments made after the moment it predicts from (issue #1, 01:14) | Measures again on the thirteen settings |
+| Ishnoor + Claude Code | `ishnoor/checks` | Four runs of 1,000 stores with the thirteen settings are being made from `4a1cfc9`, started 01:15 | The runs, about an hour. Then the verdict |
 
 ## If a session runs out of usage: who takes over
 
