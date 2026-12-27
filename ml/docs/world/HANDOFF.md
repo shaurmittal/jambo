@@ -91,3 +91,10 @@ These four development seeds have been inspected. Keep them out of
 unseen evaluation. The initial days measure startup behaviour and are
 not forecast test windows. This work does not validate a real retailer's
 catalog, cash balance, gross margins or lost demand.
+
+## Next research step
+
+See [per-store traffic mechanisms](MECHANISMS.md) for the first optional
+ML-4 rules, their reproducibility checks, and the proposed sequence for
+the remaining mechanisms. These are separate from the five-step comparison.
+Training remains on hold.
