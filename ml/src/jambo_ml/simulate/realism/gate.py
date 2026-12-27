@@ -27,6 +27,7 @@ import polars as pl
 from jambo_ml.simulate.realism.variety import (
     TRAITS,
     near_copies,
+    profile_as_run,
     same_catalogs,
     store_traits,
 )
@@ -73,7 +74,7 @@ KNOWN_OPTIONS: Final = frozenset(
         "buying markdowns campaigns split_packs stock_aware_buying adaptive_buying "
         "seen_wait_buying wait_floor buying_rule returns shrinkage receipt_errors late_entries "
         "informed_opening price_replay store_product_rules store_operation_rules cartons "
-        "supplier_bills"
+        "supplier_bills store_range low_traffic_floor cash_for_range"
     ).split()
 )
 
@@ -123,8 +124,10 @@ def drawn_stores(stores: list[dict]) -> list[Drawn] | None:
         options, styles = source["options"], source["resolved"]["styles"]
         if any(v not in (None, False) and k not in KNOWN_OPTIONS for k, v in options.items()):
             return None
+        if options.get("store_range"):
+            return None
         seed, index = source["seed"], source["index"]
-        profile = business(seed, index, traffic_floor=options["traffic_floor"])
+        profile = profile_as_run(seed, index, options)
         requests = profile.weekly_visits * preferences(seed, profile).conversion
         wanted = round(24 * requests / 200) if options["styles"] is None else options["styles"]
         given = max(6, min(24, wanted)) if options["styles"] is None else wanted

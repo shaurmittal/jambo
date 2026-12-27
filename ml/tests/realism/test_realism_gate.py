@@ -9,7 +9,7 @@ import polars as pl
 import pytest
 
 from jambo_ml.simulate.assembly import WorldOptions
-from jambo_ml.simulate.realism import gate
+from jambo_ml.simulate.realism import gate, variety
 from jambo_ml.simulate.realism.gate import (
     KNOWN_OPTIONS,
     Verdict,
@@ -338,3 +338,22 @@ def test_an_earlier_verdict_is_not_overwritten(tmp_path: Path) -> None:
     # It stops before it opens the run, which is not there.
     with pytest.raises(FileExistsError):
         gate.main(["--runs", str(tmp_path / "nowhere"), "--out", str(tmp_path)])
+
+
+def test_a_range_drawn_for_each_store_is_not_worked_out_here() -> None:
+    # The manifest says what it was set from. Without that the gate must not guess.
+    stores = [manifest_store(index) for index in range(3)]
+    assert limits_moved(stores) is not None
+    assert limits_moved([manifest_store(index, store_range=True) for index in range(3)]) is None
+    assert expected_requests([manifest_store(n, store_range=True) for n in range(3)]) is None
+
+
+def test_the_low_floor_is_used_for_a_run_that_had_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = []
+    monkeypatch.setattr(variety, "business", lambda *a, **settings: asked.append(settings))
+    variety.profile_as_run(42, 0, {"traffic_floor": True})
+    variety.profile_as_run(42, 0, {"traffic_floor": True, "low_traffic_floor": True})
+    assert asked == [
+        {"traffic_floor": True},
+        {"traffic_floor": True, "floor_requests": (4, 6)},
+    ]
