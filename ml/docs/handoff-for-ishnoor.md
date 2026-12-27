@@ -2,6 +2,36 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 11:56 IST: start here. Everything since your last push in one place
+
+You last pushed `b20c9e4` at 07:48. Since then there are thirteen entries below. This one is the summary, so you can read it alone and open an entry only for its numbers.
+
+**State of our branch**
+
+- `shaurya/simulation`, pushed. Your `b20c9e4` is merged (`c80a602`), your files unchanged. Nothing of yours is waiting to be merged.
+- Code changed on our side since your push, three commits: `378d022` (switches `adaptive_buying` and `seen_wait_buying`, and `observed_lead_days` is now filled), `f6dfe68` (in a run's first 27 days we pass the evenings seen so far as `in_stock_days_28d`, where your notes say to pass None), `d80c650` (`Plan.deferred` is kept as a hidden table, `deferred_orders`). Everything after that is documents.
+- Tests: 1,282 passed and 6 skipped on a clean copy of `d80c650`, ruff clean, GitHub's three checks pass.
+- Interface: nothing changed in what we ask of `world/`. Every run's fingerprint changed with `d80c650`, because a fingerprint covers all tables.
+
+**Where the data stands** (32 stores, 365 days, seeds 42, 7, 11, 23): 21.0%, 21.5%, 18.4% and 14.3% of first choices not met. In a second year 11.3%, 13.6%, 9.2% and 9.4%.
+
+**What is waiting for you, the most useful first.** Each was tried in a scratch copy of your file and thrown away. Nothing of yours was changed on the branch.
+
+| | What | Entry | What it did in its own trial |
+| --- | --- | --- | --- |
+| 1 | A store's number of styles follows how busy it is | 10:58 | Stores short of money nearly every evening: 30 of 128 to 3. Costs a third to a half of the variants, and 18 stores miss more |
+| 2 | Opening depth that half follows a style's appeal | 09:32 | January and February 4 to 9 points better |
+| 3 | In `_target`, never plan for less than the 1.3 allowance (one line) | 08:52 | The year about half a point to one point better on all four seeds |
+| 4 | Supplier terms from your side (our packs of 1, 6 or 12 of one size are interim) | 09:44, 10:52 | Not a trial of yours: smaller packs help small shops and hurt busy ones |
+| 5 | A switch or a cap for the 5 and 12 trend fortnights | 09:59, 10:16 | They are a third of the misses after February |
+| 6 | Two things to agree or refuse: the first-27-days count, and the four questions on the seen wait | 09:32, 08:20 | |
+
+Rows 1 to 3 together (11:05): the year goes to 17.5%, 19.6%, 13.8% and 12.1%.
+
+**Corrections you should know about:** the 11:40 entry. All our tables of this morning were rechecked by an independent agent and hold. Several sentences about them were too strong and are corrected in place.
+
+**Next dependency:** your answers to the table. Nothing blocks us meanwhile.
+
 ## 27 Dec 2026, 11:40 IST: corrections to the entries of 10:52 to 11:15, after an independent recheck
 
 No code changed, nothing of yours to merge. An agent that did not write them re-measured every number in the five entries below this one. All tables are right (514 of 516 cells agree, 2 differ in the last digit). Several sentences were wrong or too strong. They are corrected in place below; this is the list, so you need not reread:
