@@ -6,6 +6,7 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 
 ## Read this first (written at 07:15, kept current)
 
+- **14:26, Dec 27: Ishnoor's five options measured on four seeds. They do what was hoped.** Over a year the share of first choices missed goes from 21.0 / 21.5 / 18.4 / 14.3% to 16.3 / 17.8 / 13.0 / 11.1% (seeds 42, 7, 11, 23). The worst store goes from 65 / 42 / 65 / 53% to 29 / 32 / 19 / 44%, and the stores short of money on nine evenings in ten from 30 of 128 to none. 120 of the 128 stores miss less and 8 miss more, the largest by 4.6 points. In a second year it is 9.5 / 11.8 / 6.6 / 8.3%, where it was 11.3 / 13.6 / 9.2 / 9.4%. The cost is the one known from the trials: a third to a half fewer variants. These runs are from the branch `shaurya/wire-world`, which is not merged yet (the bullet of 13:22). Tables under "The five options, measured" below. An independent agent recomputed all 136 cells and found none wrong. It did find that my reason for a small fall in requests was wrong (I had guessed the smaller range; it is less discounting), and that was corrected before anything was sent.
 - **14:15, Dec 27: one seed now writes a thousand stores, and the same files twice** (Shaurya at about 12:50: "start on the thousand stores"). Seed 42, 1,000 stores, 365 days, on `e39c58c`: 231 million rows, 2.8 GB, made in 11 minutes with eight processor cores, then made again from scratch and compared. Both copies have the fingerprint `aa9b13ba`, and so does a third copy from a first attempt. The whole command took 34 minutes. That is the mechanism for one item of ML-4's "done when". It is on the rules as they were this morning, before Ishnoor's five options, so the run itself is a proof and not training data, and it has to be repeated on the frozen generator. Details under "A thousand stores from one seed" below. **A mistake of mine on the way:** the first attempt made the stores and then crashed in the check, because my new several-worker fingerprint read past the end of a file when the stores did not divide evenly among the workers. My tests had only used counts that divide evenly. Fixed with a test that fails without the fix (`e39c58c`).
 - **13:22, Dec 27: Ishnoor answered all five requests within half an hour, and they are wired in** on a branch of their own, `shaurya/wire-world` (`b17a5d2`), not yet on `shaurya/simulation`: two of his documents fail the formatting check our CI runs, and one of his own tests fails once the runtime passes his new options. Both are his to fix and he has the exact list (handoff 13:22). He has also pushed a first set of per-store traffic rules (`87587a7`), which is not wired yet.
 - **Midday, Dec 27: Shaurya is back and has decided** (12:15, "go with your defaults"). (1) A small shop carries a small range. (2) Opening stock roughly knows which styles sell. (3) A demand spike is at most 5-fold, with a switch to turn spikes off. (4) Supplier terms and what a small shop may be made to buy are Ishnoor's to set. (5) Never test or train on a run's first 90 days. No miss-rate bar for "fit for training" yet: it is set when the fixed data is measured. Ishnoor's session is running and has the five requests (handoff 12:18). **The plan for the day:** he builds them, we merge and measure each on four seeds, the generator is frozen, the training set is made from fresh seeds, and training starts from `docs/06-ml-plan.md`. The check-in timer of the night is stopped. What follows below is the state at noon.
@@ -520,6 +521,38 @@ The trial:
 
 - Twelve 90-day runs each have one effect off, and eleven of them differ from the normal run. **The twelfth, `--no-traffic-floor`, is the same as the normal run** for these two stores, because stores 0 and 1 already have more shoppers than the floor asks for. The switch shows in the 32-store year: without the floor it has 448,389 requests and 349,627 units sold (454,306 and 354,157 with it), and the five sparse stores are back.
 - So a two-store run cannot show every switch. To see the traffic floor, a run needs a store that falls under it, such as store 14 of seed 42.
+
+### The five options, measured (14:26, `cd8c860` on `shaurya/wire-world`)
+
+What the five are, in our option names: `styles` left out (a store's range follows how busy it is), `informed_opening` (opening stock roughly knows what sells), `wait_floor` (the owner never plans for a shorter wait than the promise with its allowance), `trends` capped at 5-fold with `--no-trends` to turn them off, and `split_packs` (suppliers split packs for a small shop; supplier terms and opening cash now come from Ishnoor's `world/suppliers.py`, and our stand-ins are deleted). All on by default, each with its own switch.
+
+32 stores from 2026-01-05, seeds 42 / 7 / 11 / 23. "Before" is `rev-d80c650/`, "with the five" is `rev-cd8c860-wired/`. Share of first choices missed unless the row says otherwise. A group's share is its misses divided by its requests.
+
+| One year (365 days) | Before | With the five |
+| --- | --- | --- |
+| The whole year | 21.0 / 21.5 / 18.4 / 14.3% | 16.3 / 17.8 / 13.0 / 11.1% |
+| January and February 2026 | 46.8 / 39.9 / 42.7 / 28.3% | 36.2 / 32.0 / 35.2 / 22.4% |
+| July to December | 12.3 / 16.0 / 12.5 / 10.7% | 9.6 / 13.3 / 8.6 / 8.8% |
+| Best sellers (40 requests or more in 28 days) | 26.0 / 28.0 / 29.3 / 18.0% | 19.8 / 23.5 / 22.8 / 15.4% |
+| Stores under 60 requests a week | 37.4 / 22.3 / 33.6 / 22.9% | 16.1 / 11.7 / 10.0 / 10.3% |
+| The worst store (not the same store on seeds 42, 7 and 11) | 65 / 42 / 65 / 53% | 29 / 32 / 19 / 44% |
+| Stores that miss more than half | 2 / 0 / 3 / 1 | 0 / 0 / 0 / 0 |
+| Stores with a line put off for lack of money on nine evenings in ten | 8 / 3 / 10 / 9 | 0 / 0 / 0 / 0 |
+| Order lines put off | 151,770 / 48,706 / 227,463 / 150,230 | 2,835 / 432 / 451 / 3,135 |
+| Variants in all 32 stores | 8,340 / 8,302 / 7,895 / 7,721 | 5,582 / 4,843 / 4,240 / 4,535 |
+| Units sold | 390,654 / 522,688 / 237,339 / 325,180 | 405,560 / 537,252 / 248,262 / 332,653 |
+
+| Two years (728 days) | Before | With the five |
+| --- | --- | --- |
+| 2026 | 21.0 / 21.5 / 18.5 / 14.2% | 16.3 / 17.9 / 13.1 / 11.1% |
+| 2027 | 11.3 / 13.6 / 9.2 / 9.4% | 9.5 / 11.8 / 6.6 / 8.3% |
+| July to December 2027 | 13.5 / 14.0 / 9.3 / 9.7% | 11.2 / 12.3 / 7.1 / 8.6% |
+| Stores short of money on nine evenings in ten of 2027 | 5 / 0 / 4 / 5 | 0 / 0 / 0 / 0 |
+
+- **By store, one year:** 120 of 128 miss less, 8 miss more, 5 of them by more than one point. The largest is seed 42 `store-31`, 19.7% to 24.3%. Over two years 11 miss more, 8 by more than one point.
+- **Requests fall by 0.2% to 0.4% over a year, because less is sold at a discount.** Visits are the same in all 128 stores. The 66 stores whose shoppers do not react to markdowns have exactly the same requests; of the 62 that do, 51 have fewer and 11 more.
+- **Still there:** the first two months of a run (22% to 36% missed), which the 90-day rule keeps out of every test window, and best sellers running out more than slow items.
+- **Not done:** the baselines have not been run on this data, and the data card's measured numbers are still this morning's.
 
 ### A thousand stores from one seed (14:15, `e39c58c`)
 
