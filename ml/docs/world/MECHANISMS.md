@@ -19,8 +19,13 @@ if not mixed_counts:
     rules = replace(rules, counts="poisson")
 manifest_rules = asdict(rules)
 traffic = traffic_day(
-    seed, store, day.day, rules, calendar,
-    seasonal=options.seasonal, hourly=options.hourly,
+    seed,
+    store,
+    day.day,
+    rules,
+    calendar,
+    seasonal=options.seasonal,
+    hourly=options.hourly,
 )
 ```
 

@@ -98,3 +98,5 @@ See [per-store traffic mechanisms](MECHANISMS.md) for the first optional
 ML-4 rules, their reproducibility checks, and the proposed sequence for
 the remaining mechanisms. These are separate from the five-step comparison.
 Training remains on hold.
+
+See the [development comparisons](RESULTS.md) for the one-year trials and two continuous 52-week windows.
