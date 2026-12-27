@@ -26,6 +26,7 @@ Shaurya's instruction (about 02:45 IST): keep building the simulator all night, 
 | Baselines | The ten simple forecasting methods from ML-0, run on the generated stores through the same test harness. A trial only: results go to an ignored folder, not the official leaderboard, because the data is not fit yet | Done, pushed (`8e6a619`). Trial numbers below |
 | PR | A draft pull request for the founders to review | Opened at 05:44 as a draft: https://github.com/shaurmittal/jambo/pull/2. Nothing is merged. **All three GitHub checks pass** (the Python tests, the web app's lint and unit tests, and its database and browser tests), the first time GitHub has run the tests on this branch |
 | Second audit | An outside agent attacks an export made from the new code | Done at 05:54. Nothing inside an export gives hidden facts away. Six problems around it, in how experiments record and read data (the worst: the scoreboard writes the seed down, and breaks on a large one). Written up in the audit document. Two agents are fixing five of the six (started 05:58) |
+| Run report | Month-by-month unmet demand, why a first choice was not met, and each store's opening stock against its demand, so they need not be worked out by hand | In progress (agent, started 06:13) |
 
 ## The plan for the remaining steps
 
@@ -148,9 +149,10 @@ Better, and still not a believable store: two in three shoppers miss their first
 | The same for items asked for 40 times or more in 28 days | 54.9% | 47.9% |
 
 - **The warm-up is about two months now, not six.** First choices not met, month by month: 49, 54, 37, 33, 38, 31, 35, 33, 27, 27, 30, 33 percent. The stores settle at about 30%, as before. The opening stock only decided how long it took to get there.
+- **The test windows look the same as in round 7,** because they are in the settled months (August to December): 132,390 units sold against 164,399 wanted, 81%. The best baseline scores 0.97 against sales and 1.32 against what was wanted. A better opening only shortened the warm-up.
 - **Both of tonight's changes are needed.** With the new opening stock and the old buying, 52% of first choices are not met all year.
 - **The smallest stores got worse.** A store with five requests a week now opens with 22 units for its whole range and 89% of its shoppers miss their first choice. Sent to Ishnoor (06:09).
-- **A wrong stock record is now the largest single cause of an unmet request:** 31,982 first choices (7.1% of all requests, one in five of the unmet ones) failed because the record said there was stock and the shelf was empty. The rule for when an owner counts is Ishnoor's, and he has been asked a third time, with a concrete suggestion. A fix on our side (staff correct the record when a shopper finds the shelf empty) was not built, because it would write a hidden event into the observed data. That is a founders' call (recommendation 14).
+- **A wrong stock record is now the largest single cause of an unmet request:** 31,982 first choices (7.1% of all requests, one in five of the unmet ones) failed because the record said there was stock and the shelf was empty. The rule for when an owner counts is Ishnoor's, and he has been asked a third time, with a concrete suggestion. Measured at 06:14: such a spell lasts 6 days at the median, the owner's counts come before none of those failures, and a rule that counts an item once it has gone unsold for twice its usual gap would come before about a quarter of them with a third of the counts. A fix on our side (staff correct the record when a shopper finds the shelf empty) was not built, because it would write a hidden event into the observed data. That is a founders' call (recommendation 14).
 
 ## The baselines on generated stores (a trial, not a result)
 
