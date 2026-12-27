@@ -18,13 +18,25 @@ from jambo_ml.simulate.realism.measures import (
     first_monday_of_june,
     measure_stores,
 )
-from jambo_ml.simulate.weekly import daily_sales_table, observed_table
+from jambo_ml.simulate.weekly import observed_table
 
 
 def generated_sales(run_dir: Path) -> pl.DataFrame:
-    """Units per style and colour, store and day, as measure_stores takes them."""
-    sales = daily_sales_table(run_dir, level="style_color")
-    return sales.with_columns(store_id=pl.col("series_id").str.split("|").list.first())
+    """Units per style and colour, store and day it sold on, from the observed tables."""
+    products = observed_table(run_dir, "catalog").select(
+        "store_id", "variant_id", series_id=pl.concat_str("style_id", "color", separator="|")
+    )
+    rows = observed_table(run_dir, "sales").join(
+        products, on=["store_id", "variant_id"], how="left", validate="m:1"
+    )
+    sales = (
+        rows.group_by("store_id", "series_id", date=pl.col("day"))
+        .agg(y=pl.col("units").sum().cast(pl.Float64))
+        .collect(engine="streaming")
+    )
+    if sales["series_id"].null_count():
+        raise ValueError(f"{run_dir.name} sold something that is not in its catalog")
+    return sales
 
 
 def measure_run_stores(run_dir: Path, weeks: int = WEEKS) -> pl.DataFrame:
