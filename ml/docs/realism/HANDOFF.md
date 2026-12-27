@@ -4,7 +4,7 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 17:20 on 27 Dec 2026.
+As read from GitHub at 17:14 on 27 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
@@ -12,11 +12,11 @@ As read from GitHub at 17:20 on 27 Dec 2026.
 | Ishnoor + Codex | `ishnoor/simulation` `020edae` (17:12) | Added a switch, off by default, that keeps each shopper's taste fixed when another item's price changes, so price decisions can be replayed fairly | Shaurya to connect the switch and take in the fix |
 | Ishnoor + Claude Code | `ishnoor/checks` | The code for tasks 2 and 3, tested on generated runs. The thousand-store run is going | A person to download the Mendeley files. The site turns automatic downloads away |
 
-## 27 Dec 2026, 17:20: the code for tasks 2 and 3 is ready, and a request about M5
+## 27 Dec 2026, 17:15: the code for tasks 2 and 3 is ready, and a request about M5
 
 - **Written and tested** (28 tests): `measures.py` (zeros, spread, patterns per store), `compare.py` (generated range against real stores, in counts), `variety.py` (how different the stores of a run are, near copies, what goes with the differences) and `tell_apart.py` (can a classifier tell two sets apart). `PLAN.md` defines every number with an example by hand.
 - **A control that came out right:** the classifier cannot tell seed 42 from seed 7. Over five random splits its AUC is 0.47 to 0.54, where 0.5 is guessing.
-- **For Shaurya's session, when it suits:** you have M5 and this Mac does not (it needs a Kaggle account). Could you run `measure_stores` from `measures.py` on it? *Input:* `load_m5()` with the columns `store_id`, `series_id`, `date` and `y`, and `start=date(2015, 6, 1)`. *Output we expect:* a table of 10 rows, one per Walmart store, with the columns in `MEASURES`. Please send the table and no M5 rows.
+- **For Shaurya's session, when it suits:** you have M5 and this Mac does not (it needs a Kaggle account). Could you run `measure_stores` from `measures.py` on it? *Input:* `load_m5(store)` for one store at a time, with the columns `store_id`, `series_id`, `date` and `y`, and `start=date(2015, 6, 1)`. *Output we expect:* one row per call, 10 for the 10 Walmart stores, with the columns in `MEASURES`. Please send the table and no M5 rows.
 - **The 83.3 MB is settled.** Shaurya's copy is 84 MB and the brief has been corrected.
 - **No results on real stores yet,** and none are claimed.
 
