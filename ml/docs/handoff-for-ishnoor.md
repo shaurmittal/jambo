@@ -2,6 +2,60 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 09:32 IST: why a run's first two months are bad. One cause is in `catalog.py`, one was ours and is fixed (`f6dfe68`)
+
+Pushed as `f6dfe68` (1,261 tests on a clean copy, your files untouched, GitHub's three checks pass). Nothing new of yours to merge. Still open from before: the four questions of 08:20 and the `_target` suggestion of 08:52.
+
+**The problem.** In January and February 2026, 50%, 44%, 46% and 34% of first choices were not met (seeds 42, 7, 11, 23, round 13), against 17%, 18%, 14% and 12% from March to December.
+
+**Cause 1, measured, in your half: opening stock is spread evenly over items that sell very unevenly.** Items ranked inside each store by the year's requests, items on offer from day one:
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| Top tenth of items: share of requests | 46% | 42% | 43% | 48% |
+| Top tenth of items: share of opening units | 12% | 11% | 11% | 11% |
+| Top tenth of items: weeks of their own demand at the start | 2.8 | 3.0 | 2.6 | 2.2 |
+| Bottom 40% of items: share of requests | 5% | 7% | 7% | 4% |
+| Bottom 40% of items: share of opening units | 33% | 32% | 34% | 30% |
+| Bottom 40% of items: weeks of their own demand at the start | 65 | 55 | 50 | 69 |
+| Whole store: weeks of demand at the start | 10.5 | 11.1 | 9.7 | 8.9 |
+| Rank correlation of opening units with the year's requests, the middle store | 0.14 | 0.13 | 0.12 | 0.19 |
+| Share of January and February misses on items that opened with under 4 weeks of their own demand, or none | 72% | 78% | 78% | 81% |
+
+- The store total is what you intended (6 to 10 weeks). It sits on the wrong items. Appeal is lognormal with sigma 1.1, and depth is 0.4 to 1.6 times typical whatever the appeal. `V2.md` says that is on purpose ("no ... style appeal enter the calculation"), so that the buyer knows nothing hidden.
+- A shop that has been open for years knows roughly what sells. Day one of a run is not the day the shop opened. You already give the buyer an imperfect guess of the size curve (25%, 50% or 75% right). The same kind of guess for style appeal would be the consistent thing.
+- **A throwaway trial of exactly that** (scratch copy of `catalog.py`, restored, nothing committed): `depth = typical * choice(0.4 ... 1.6) * (k * appeal / 1.8 + 1 - k)`.
+
+| First choices not met | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| January and February, as it is (round 13) | 49.8% | 44.2% | 46.4% | 34.3% |
+| January and February, k = 0.5 | 41.1% | 39.3% | 40.5% | 30.7% |
+| January and February, k = 1 | 38.2% | 38.5% | 39.5% | 30.5% |
+| The year, as it is (round 13) | 21.7% | 22.2% | 19.0% | 15.2% |
+| The year, k = 0.5 | 19.8% | 21.5% | 17.7% | 14.7% |
+| The year, k = 1 | 19.1% | 21.4% | 17.5% | 15.0% |
+
+- So it is a real part of the cause and not all of it. Half the knowledge gets most of the gain. With k = 1 more rows round down to zero units (808 items of seed 42 opened empty as it is, 1,106 in the trial), which a real change would want to avoid.
+- The other places the early misses happen (shares of January and February misses, round 13): it launched after day one and no delivery has come yet, 15%, 12%, 15%, 7%. It opened empty, 14%, 14%, 14%, 15%. A delivery came and it is empty again, 17%, 38%, 23%, 45%.
+
+**Cause 2, ours, fixed in `f6dfe68`: `in_stock_days_28d` in a run's first 27 days.** `BUYING.md` says "for an incomplete history pass None", and we did. `exposure_days` is then 28. On day 7 of a run an item's 7 days of sales were divided by 28, so its pace was a quarter of the truth. An item that opened with 4 to 8 weeks of its own demand got its first order on day 27 to 33 in the middle case.
+
+- **What we pass now:** the count over the evenings the owner has seen, from its first evening on. That is your definition as written (dates with a positive recorded close, in the same days as `sold_28d`), because a run has no sales before its first day. Your `max(7, ...)` floor then applies. We still pass None when an evening was missed, or when the records hold a sale of the variant from one of the 28 days before the owner's first evening (a replay that starts in the middle).
+- **Round 14, the four seeds from `f6dfe68`:**
+
+| First choices not met | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| January and February, round 13 | 49.8% | 44.2% | 46.4% | 34.3% |
+| January and February, round 14 | 46.8% | 39.9% | 42.7% | 28.3% |
+| The year, round 13 | 21.7% | 22.2% | 19.0% | 15.2% |
+| The year, round 14 | 21.0% | 21.5% | 18.4% | 14.3% |
+
+- **This departs from one line of your notes, so say if you disagree.** It is one condition in `_in_stock_days` to undo. If you agree, the line in `BUYING.md` ("for an incomplete history pass None") could say what counts as incomplete.
+
+**Two years on the round 13 code** (seeds 42 and 7): 21.7% and 22.3% of first choices not met in 2026, 11.2% and 13.6% in 2027. Under the rule before `b20c9e4` the second year was 26.1% and 34.3%. Cash still grows about tenfold in two years (5.3 to 55.8 million, 7.1 to 75.2).
+
+**Not measured yet:** why the six worst small stores miss more than half, and seed 7's bad July.
+
 ## 27 Dec 2026, 08:52 IST: the seen wait on four seeds. It helps one seed and costs another. One suggestion for `_target`
 
 Nothing new to merge. Code is still `378d022`. Round 13 is the four seeds made from it.
