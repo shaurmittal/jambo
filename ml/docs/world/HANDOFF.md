@@ -1,5 +1,12 @@
 # Store generator integration
 
+## Optional supplier invoice checks, 27 December
+
+Explicit bills can now be [matched to orders and receipts](COMMITMENTS.md#optional-supplier-bill-matching).
+The existing settle call is unchanged. Only enable explicit bills with
+a payment loop that limits payments to payable_cents and preserves
+disputes. Cartons now use the shared disruption draw as of a9f50cb.
+
 ## Mixed-size cartons available for experiments, 27 December
 
 See [supplier quotes](SUPPLIERS.md#optional-mixed-size-orders) for
