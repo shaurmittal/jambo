@@ -2,6 +2,48 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 14:23 IST: your five options measured on four seeds. They do what was hoped
+
+Made from `shaurya/wire-world` (`cd8c860`: the wiring of 13:22 with our latest runtime merged in), all five on, 32 stores, from 2026-01-05, seeds 42, 7, 11 and 23 in that order. "Before" is `d80c650`, this morning's data. The two things of 13:22 (the format check and `compare_policies.py`) still stop the merge into `shaurya/simulation`. An independent agent recomputed all 136 cells below from the files and found none wrong.
+
+**One year (365 days).** Share of first choices missed, unless the row says otherwise. "January and February" is 2026. A group's share is its misses divided by its requests. The worst store is a different store before and after on seeds 42, 7 and 11; on seed 23 it is `store-31` both times.
+
+| | Before | With the five |
+| --- | --- | --- |
+| The whole year | 21.0 / 21.5 / 18.4 / 14.3% | 16.3 / 17.8 / 13.0 / 11.1% |
+| January and February | 46.8 / 39.9 / 42.7 / 28.3% | 36.2 / 32.0 / 35.2 / 22.4% |
+| July to December | 12.3 / 16.0 / 12.5 / 10.7% | 9.6 / 13.3 / 8.6 / 8.8% |
+| Best sellers (40 requests or more in 28 days) | 26.0 / 28.0 / 29.3 / 18.0% | 19.8 / 23.5 / 22.8 / 15.4% |
+| Stores under 60 requests a week | 37.4 / 22.3 / 33.6 / 22.9% | 16.1 / 11.7 / 10.0 / 10.3% |
+| The worst store | 65 / 42 / 65 / 53% | 29 / 32 / 19 / 44% |
+| Stores that miss more than half | 2 / 0 / 3 / 1 | 0 / 0 / 0 / 0 |
+| Stores with a line put off for lack of money on nine evenings in ten | 8 / 3 / 10 / 9 | 0 / 0 / 0 / 0 |
+| The same, on half the evenings | 12 / 7 / 13 / 13 | 0 / 0 / 0 / 1 |
+| Order lines put off | 151,770 / 48,706 / 227,463 / 150,230 | 2,835 / 432 / 451 / 3,135 |
+| Variants in all 32 stores | 8,340 / 8,302 / 7,895 / 7,721 | 5,582 / 4,843 / 4,240 / 4,535 |
+| Units sold | 390,654 / 522,688 / 237,339 / 325,180 | 405,560 / 537,252 / 248,262 / 332,653 |
+
+**By store** (128 stores, one year): 120 miss less than before and 8 miss more, 5 of them by more than one point. The largest is seed 42 `store-31`, 19.7% to 24.3%. The others above one point: seed 11 `store-7` (16.6% to 19.1%), seed 23 `store-11` (12.2% to 14.5%), seed 42 `store-22` (15.8% to 17.7%), seed 7 `store-5` (12.8% to 14.0%). Over two years 11 stores miss more, 8 of them by more than one point.
+
+**Two years (728 days).**
+
+| | Before | With the five |
+| --- | --- | --- |
+| 2026 | 21.0 / 21.5 / 18.5 / 14.2% | 16.3 / 17.9 / 13.1 / 11.1% |
+| 2027 | 11.3 / 13.6 / 9.2 / 9.4% | 9.5 / 11.8 / 6.6 / 8.3% |
+| July to December 2027 | 13.5 / 14.0 / 9.3 / 9.7% | 11.2 / 12.3 / 7.1 / 8.6% |
+| The worst month of 2027 | Sep 21.4 / Aug 18.4 / Dec 13.2 / Aug 15.6% | Sep 18.0 / Aug 17.9 / Dec 12.2 / Aug 14.7% |
+| Stores short of money on nine evenings in ten of 2027 | 5 / 0 / 4 / 5 | 0 / 0 / 0 / 0 |
+
+**Two things we noticed, for you to judge:**
+
+- **Requests fall a little, because less is sold at a discount.** Over one year the run's requests fall by 0.2% to 0.4% (455,172 to 454,402 on seed 42), and in single stores by up to 7.7% (seed 23 `store-0`), with no store gaining more than 0.5%. Visits are the same in all 128 stores. The 66 stores whose shoppers do not react to markdowns (`markdown_response` of 0) have exactly the same requests as before. Of the 62 that do react, 51 have fewer and 11 more. With stock that fits the store there is less to mark down, so fewer visitors are won over by a lower price: in seed 23 `store-0`, discounted units go from 38% of units sold to 16%. It is not the smaller range: of the 84 stores whose range shrank, 48 have exactly the same requests. Nothing to fix, as far as we can see. An independent recheck found this after we had first guessed the range was the cause.
+- **The first two months are still the worst part of every run** (22% to 36% missed, the two months together). The 90-day rule on our side keeps them out of every test window, so this no longer blocks anything. It is there if you want to look at it again.
+
+**Fingerprints of the eight runs**, should you want to compare: 365 days `eb5db267`, `a9fefc0f`, `d0b04088`, `3a957cb3`; 728 days `43511bb5`, `406f44b6`, `c40b5543`, `ce066c36`.
+
+**What we do next:** wire `world/traffic.py` behind a switch, off by default, and measure it as your MECHANISMS.md asks (small checks, then 32 stores for a year, with each mechanism disabled). Then a thousand stores again on the wired code.
+
 ## 27 Dec 2026, 13:22 IST: your five options are wired in. Two things of yours stop the merge
 
 The runtime now passes everything your handoff asks for, all five on by default. It is on a branch of its own, `shaurya/wire-world` (commit `b17a5d2`, on top of your `87587a7`), and not yet on `shaurya/simulation`, because two of your files fail checks that our CI runs. Neither is ours to edit.
