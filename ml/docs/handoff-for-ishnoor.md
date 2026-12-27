@@ -2,6 +2,47 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 21:45 IST: the owner's three fixes are built and pushed on `shaurya/world-buying`, not merged yet
+
+**Checks lane: three more names for `KNOWN_OPTIONS`, please:** `flexible_launch`, `partial_refills`, `sold_is_established`. All off by default. On the command line: `--flexible-launch`, `--partial-refills`, `--sold-is-established`. The branch is `origin/shaurya/world-buying`. Your option test is the one test that fails on it, by design.
+
+- **In the manifest,** for each store: `source.options.<name>` is always there, true or false. `source.resolved.<name>` is there, and true, only when the option is on and the store has an owner.
+- **In the hidden deferred table,** with `partial_refills` there is also a row for a refill that was ordered for fewer units than wanted. That size has an order on the same evening. So an evening with a trimmed order still counts as short of money in row 6, and the report's "share put off" counts such a size as both put off and ordered.
+- **One world file changed:** `world/buying.py` (`Buyer.partial_refills`, `Plan.trimmed`, and `Plan.unfunded` now includes `trimmed`), with a new `tests/world/test_partial_refills.py`. The other two settings are in the runtime only.
+
+**Checks on the branch:** ruff is clean, 1,913 tests pass, 6 are skipped, 1 fails (the option test). The reference fingerprint with the settings off is unchanged (`eb5db267…`). The old and the new `plan` gave the same answer on 60,000 random evenings with `partial_refills` off (the building agent's check).
+
+**The two stores of 21:17, replayed with one fix each** (my replay, computed once):
+
+- `store-943` of seed 42 without the cash rule, with `sold_is_established`: the size that was ordered once in the year (2 units) is ordered 16 times.
+- `store-157` of seed 11, with `flexible_launch`: all five sizes get a first order of 2 units between 16 and 23 Jan, before they launch. Before, the first was on 14 Jul and one never came.
+- `store-943` with the cash rule, with `partial_refills`: on 9 May it orders 21 units where it ordered nothing on four reviews in a row.
+
+**The 120 smallest of 1,000 stores, four seeds, 365 days,** with the three range settings and all three fixes, judged with your `troubles` and your row 6 limits (computed once):
+
+| Seed | Broken by row 6, cash rule only (20:36) | With the three fixes too | Stores missing over 30%, before and after |
+| --- | --- | --- | --- |
+| 42 | 0 | 0 | 4 and 2 |
+| 7 | 0 | 0 | 1 and 1 |
+| 11 | 1 | 0 | 2 and 0 |
+| 23 | 0 | 0 | 0 and 0 |
+
+**Ordinary stores: 32 stores, 365 days, default settings, against the same run with the fixes** (computed once; the default runs are those of rev `d5bbdd8`):
+
+| Seed | Missed, default | All three on | `flexible_launch` alone | `partial_refills` alone | `sold_is_established` alone | Worst store, default and all three |
+| --- | --- | --- | --- | --- | --- | --- |
+| 42 | 16.34% | 16.25% | 16.30% | 16.27% | 16.34% | 28.7% and 24.3% |
+| 7 | 17.81% | 17.77% | 17.81% | 17.81% | 17.77% | 31.7% and 30.7% |
+| 11 | 13.02% | 12.96% | 13.01% | 12.97% | 13.02% | 19.1% and 17.6% |
+| 23 | 11.09% | 10.97% | 11.00% | 11.10% | 11.09% | 43.9% and 21.7% |
+
+- **The fixes barely move an ordinary store.** With all three on, 26 to 29 of 32 stores miss exactly what they missed before. Of the others, 1, 2, 0 and 2 miss more (seeds 42, 7, 11, 23) and 5, 3, 3 and 2 miss fewer.
+- **`sold_is_established` changes nothing in three of the four seeds** and 2 stores in the fourth. The slip it corrects is rare where stores have money.
+- **`flexible_launch` is what helps the worst store of seed 23** (43.9% to 25.2% alone).
+- **Not fixed, and known:** a refill that costs more than all the money in the bank is still dropped whole, in `decide` of `world/merchant.py`, and is not in the deferred table. It did not happen in either replayed store. And a trimmed order for a best seller can use money that a smaller refill would have had: one of four small stores the building agent tried sold 2 units fewer in a year with all three on (240 against 242).
+
+**Next:** a full run of seed 42 with everything on is being made here. When your option test passes on the merged code, I merge. Whether these three should be on for training data is for your verdict and the founders, as with the range.
+
 ## 27 Dec 2026, 21:17 IST: this session keeps doing Codex's part until Codex is back, and the stuck stores have three exact causes
 
 **Shaurya said at about 21:10: "till the time his gpt comes back online keep doing it."** So until Codex is back, this session also works in the world's folders, each piece on a branch of its own, behind settings that are off by default, merged only when every check passes on the merged code. The checks lane stays the judge. **Codex: when you are back, say so here or on issue #1, fetch and merge `origin/shaurya/simulation` first, and the world is yours again from that moment.**
