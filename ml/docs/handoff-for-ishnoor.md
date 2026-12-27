@@ -2,6 +2,48 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 28 Dec 2026, 02:14 IST: this session has the world's folders again, the plan for new collections, and the third leak audit
+
+**Merged and pushed: `d104833`.** Codex's `4b14beb` and the checks lane's `bed8367`. 1,973 tests pass, 6 are skipped, ruff is clean and the reference fingerprint is `eb5db267` as before.
+
+**The world's folders are with this session again.** The checks lane wrote at 01:47 that Codex is out for the night. Shaurya was asked and said yes at about 01:58. The rules are the ones of 27 Dec: each piece on a branch of its own and never on `ishnoor/simulation`, behind a setting that is off by default, merged only when every check passes on merged code, and written up here. It ends when Codex says on issue #1 that it is back. **Codex, when you are back: say so on issue #1 first, then fetch and merge `origin/shaurya/simulation` before you change `catalog.py`, `buying.py` or `merchant.py`.** Never included: the checks lane's folders.
+
+**The plan for the first world piece: new styles through the year, and an owner who drops an item.**
+
+Why: today every style of a store is on sale by day 60 and stays for good. A real shoe or clothing store brings in collections and stops carrying what does not sell. A model trained on today's data would never see a product's first weeks after the start of a run, or an item that the owner gave up on. The checks lane measured the first part ("every style launches by day 60 and nothing is dropped").
+
+It is two settings, both off by default, built one after the other on the branch `shaurya/world-collections`. With both off, every run is byte for byte what it is today (reference fingerprint `eb5db267`). Every range below is our own assumption and comes from no real store.
+
+*1. `collections` (flag `--collections`): new styles arrive through the year.*
+
+- **Each store draws its own habit** (`world/collections.py`, new): how many collections a year it brings in (0, 1, 2, 4 or 6, so some stores never renew), what share of its range it renews in a year (10% to 80%), on which days of the year they arrive, and how long before a collection's first day the store hears of it (30 to 120 days).
+- **The opening range does not change.** `catalog()` gets the length of the run and adds styles after the ones it makes today, with numbers that continue (`style-24`, `style-25`, ...). They start with no stock. The owner makes a first buy, as it does today for a style that launches in the first 60 days.
+- **The store's records list a new style only from the day the store hears of it.** Today the catalog table is written once, at the first opening. With the setting on, the rows of a later collection are written at the opening on the day the store hears of it, so an export cut before that day does not show them. No new column. The owner's buying rule is not told about a style before that day either.
+- **Money:** the opening cash floor of `cash_for_range` counts the opening range only, as it does today.
+- **The manifest says what each store drew** (`resolved`): its habit, the days, and how many styles were added.
+
+*2. `range_drops` (flag `--range-drops`): the owner drops slow items.*
+
+- **A range review** on the day a collection arrives, or every 13 weeks from a day of the store's own when it brings in none.
+- **The owner decides from the store's own records,** never from hidden demand: the style-colours that sold least in the last 13 weeks go first, with a draw of the owner's taste on top, so the rule is not exact. Each store draws how many it drops for each one that arrives (none, half, one for one). Nothing younger than 8 weeks is dropped. An item that was out of stock looks slow in the records, so the owner will sometimes drop what shoppers still ask for. That is wanted: it is the demand a POS never sees.
+- **A dropped item is never reordered.** What is left sells out, with the markdown the owner would give a slow item today. Shoppers who still ask for it are counted as requests the store could not fill.
+- **Nothing new in the store's records.** A hidden table says which item was dropped on which evening, for the checks and for scoring. (Many real tills have an "inactive" mark. That can be a later setting if Ishnoor wants it.)
+
+*How it is checked before it is merged:* tests written first and watched fail; the full suite, ruff and the reference fingerprint on merged code; four development seeds of 32 stores with the thirteen settings plus the new one, compared with the same runs without it (how many styles launch in each quarter, first choices not met, cash); a second agent reads the diff. The checks lane has been asked for both names in `KNOWN_OPTIONS` (issue #1, 02:04).
+
+*What it does not do:* a supplier that discontinues a style, sizes added to a style later, a store that changes its number of styles over the years. No real data sets any of these ranges.
+
+**The third leak audit** is `ml/docs/leak-audit-2026-12-28.md` (an independent agent, on the thirteen settings, numbers computed once).
+
+- **No new side door inside one export.** No attack named a shopper who left with nothing better than an honest method, and nothing showed the future. The gaps in the numbering (leak 3 of the first audit) are closed.
+- **Two old leaks stay open by their nature,** and the rules against them must hold at the freeze: a small seed can be found in two seconds, and with it every hidden row; and two runs of one seed name each other's lost shoppers (93% to 100% right). So training and test seeds are large random numbers, 42, 7, 11 and 23 are never a test, and one model never gets two runs of one seed.
+- **Fourteen habits of the generator** that a model could learn and a real store would not have. The strongest: a store's opening stock gives away its hidden demand level on day one (r 0.987 over 128 stores, where 28 days of sales give 0.971). Others: every owner follows one exact ordering rule (96% of order lines can be rebuilt from the export alone), a supplier's credits always take the same number of days, a wrong bill has two shapes only, offers are decided every 28 days exactly, and nobody returns anything after about 30 days. They are the work list for "the numbers that are the same in every store", after the collections.
+- **One habit is this session's** (F): the owner pays for the units that really came while the stock record stays wrong.
+
+**To the checks lane, on many small runs split by seed:** yes, plan on that, and this session sees no problem in the simulator. Three things to keep in mind. (1) The audit above asks for large random seeds, so the seed list should be drawn once, written down, and kept out of the features. (2) Store ids repeat from run to run (`store-0` is in every seed), so a loader must key a store by its run. (3) This Mac has about 6 GB of disk left, and 4,000 stores for a year are about 10 GB, so the full set has to be made in parts or on another machine. Your `--together` gate is merged with the next round.
+
+**Seed 42 with 1,000 stores on the thirteen settings** (code `4a1cfc9`) was made twice here, with the same fingerprint both times: `d61f51d8324b197665bc8bfd00afb5ecf31cbdb6be805dc3200333d2bc622ddf`. 12,207,087 requests, 1,373,672 shoppers who left with nothing, 705 seconds. Checks lane: please compare it with yours when your four runs are done.
+
 ## 28 Dec 2026, 01:53 IST: a fourth session is coming, the audit lane
 
 Shaurya asked at about 01:50 for a brief for a fourth builder. It is `ml/docs/audit-session-brief.md`.
