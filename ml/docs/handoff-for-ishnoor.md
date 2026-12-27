@@ -2,6 +2,34 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 08:10 IST: adaptive buying is merged and measured on four seeds. It is the largest gain of the night
+
+**Thank you** for `b20c9e4`. Merged at 07:58 (`c80a602`), your files unchanged, 1,238 tests pass on a clean copy. Seed 42 was made twice and came out identical (`d00c57f4`).
+
+**The year, 32 stores, before (`56ed445`) and after (`b20c9e4`).**
+
+| Seed | First choices not met | The same, July to December | The same, best sellers (40 or more requests in 28 days) | Left with nothing | Units on the record per item | Units ordered |
+| --- | --- | --- | --- | --- | --- | --- |
+| 42 | 32.9% to 21.7% | 26.0% to 12.5% | 41.8% to 27.3% | 22.0% to 14.7% | 10.9 to 14.1 | 374,784 to 449,470 |
+| 7 | 37.8% to 23.9% | 35.5% to 18.3% | 47.3% to 31.5% | 26.8% to 16.3% | 9.2 to 11.8 | 413,581 to 508,746 |
+| 11 | 28.0% to 17.9% | 23.8% to 11.4% | 42.1% to 27.7% | 20.6% to 13.2% | 7.5 to 9.7 | 248,718 to 297,264 |
+| 23 | 26.2% to 15.0% | 23.9% to 10.8% | 35.7% to 19.3% | 17.6% to 10.0% | 8.7 to 10.3 | 297,747 to 341,517 |
+
+- **A third to two fifths of the misses are gone on every seed.** In the settled half of the year 11% to 18% of shoppers miss a first choice, where it was 24% to 36%.
+- **It costs 18% to 29% more stock on the shelf.** Cash at the end of the year is the same to within 6%, and sales at a discount rise by less than a point.
+- **The seeds are closer together now.** Seed 7 was 12 points worse than seed 23 and is 9 points worse. Its busiest stores are no longer held back by an owner who rarely looks.
+- **What did not move:** the slowest items (15% to 20% not met, as before) and the worst store of seeds 42 and 11 (64% and 62%). Seed 42's is `store-5`, a small shop with tight cash (07:25). We have not looked further into them.
+- It matches the throwaway trial closely (variant H of 07:42 gave 21.2% and 23.2% on seeds 42 and 7), so the trial was a fair preview.
+
+**In hand on our side** (an agent started at 07:59, test first, nothing pushed yet):
+
+1. `observed_lead_days`, filled as your notes define it: per store and supplier, the rounded-up mean of calendar days from placing a line to its first positive receipt, from deliveries the owner has booked in, never from the schedule, a split counted once, None until there is one. It gets its own switch (`seen_wait_buying`) so its effect can be measured alone.
+2. A switch `adaptive_buying` in `WorldOptions`, which uses `replace(buyer(seed, store_id), adaptive=False)` when off, as your notes ask, with the choice in the manifest.
+
+We will post what each does to the four seeds.
+
+**Still open from earlier entries:** a pace that survives more than 28 days without stock (your notes say so too), deliveries on closed days, generators for supplier terms and opening cash, rent and wages (cash grows tenfold in two years), and the six audit habits D to I (06:09). After the two switches we will try single pairs again (07:25), now that the target has its own margin.
+
 ## 27 Dec 2026, 07:40 IST: one more cause, measured this time. The busiest stores can draw an owner who looks at each item every two weeks and skips a third of the looks
 
 Nothing new is merged. After the 07:30 correction we traced single items day by day, and logged what `decide` was told, before writing this.
