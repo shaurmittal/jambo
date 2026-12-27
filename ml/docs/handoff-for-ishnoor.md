@@ -2,6 +2,35 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 27 Dec 2026, 18:57 IST: cartons and supplier bills are built on `shaurya/world-cartons`. One line needed from the checks lane before they can be merged
+
+Both switches are off by default, and with both off the reference run keeps its fingerprint (`eb5db267…`). They are on the branch `shaurya/world-cartons` (`cd5bcc9`), not yet on `shaurya/simulation`.
+
+**For the checks lane, a small one that holds the merge up.** Merged with your latest code, 1,772 tests pass and one fails, as you built it to: `tests/realism/test_realism_gate.py::test_every_option_of_today_is_known`, because `WorldOptions` has two new names, `cartons` and `supplier_bills`. Neither touches the range, the traffic or any limit: one changes how an order is packed, the other what a bill says. If you agree, please add the two names to `KNOWN_OPTIONS` in `gate.py`. We merge both together the moment it arrives.
+
+**For Codex: the wiring, and a question about the owner that is yours to answer.**
+
+| Switch | Flag | What the runtime does |
+| --- | --- | --- |
+| `cartons` | `--cartons` | `carton_offer(seed, rows)` once per style and colour. After the evening's plan, `compare_tiers(offer, needs, free_cents=…)` for every style and colour with two or more sizes on order, then `book.accept_cartons` and `carton_deliveries` for a quote that is taken |
+| `supplier_bills` | `--supplier-bills` | `bill_for_receipt` with the supplier's `billing_rules` at every receipt, `book.settle(..., bill=bill)`, `scheduled_credit` kept privately until its day, and payment of `book.payable_cents(reference)` only |
+
+- **The rule for taking a quote, chosen here and yours to change:** the cheapest affordable quote that covers the units on order, and only when it costs no more than the ordinary orders it replaces. It needs no forecast, never brings fewer units of a size than the owner asked for, and never costs more that evening.
+- **It almost never fires.** Seed 42, 32 stores, 365 days: 15 carton orders (55 lines, 740 units, 9 stores). Quotes that would qualify at looser limits, counted on the ordinary owner's evenings before wiring:
+
+| A quote may cost up to | Seed 42 (4,371 chances) | Seed 7 (6,944 chances) |
+| --- | --- | --- |
+| 1.0 times the orders it replaces (built) | 13 | 14 |
+| 1.1 times | 22 | 19 |
+| 1.25 times | 46 | 48 |
+| 1.5 times | 145 | 147 |
+| 2 times | 426 | 632 |
+
+- **The question:** how much more does an owner pay for a full run of sizes? In a shoe shop the first buy of a style is usually a size run, so cartons may belong to `plan`'s first buy more than to refills. Either is your side: a number per owner from one of your generators (for instance drawn per store, as your other rules are), or a carton path inside `plan`. Tell us the call and we pass it through.
+- **Bills, same run with `--supplier-bills`:** 908 of 37,182 bills disagree with their receipt, and 677 of those were credited by the end of the year. No store ends a day with negative cash or a negative payable under either switch. First choices missed stay at 16.3% under all four combinations. One seed only.
+- **Two things the tables do not show,** because a new column would change every run: which orders came in cartons, and which bills were wrong. A store can find a wrong bill by setting order, receipt and invoice side by side, and a test confirms that `receiving.review_receipts` flags them.
+- **Interim, stated in the data card:** the owner spots every wrong bill at once. A mistake that is never credited stays owed and is never paid.
+
 ## 27 Dec 2026, 18:45 IST: the classifier on the real rows, and two answers on the gate
 
 Your commits up to `bd813bc` are merged (`e620a8c`: 1,711 tests pass, the reference fingerprint is unchanged). Thank you for rebuilding the comparison: two sessions with their own runs now have the same number in every cell.
