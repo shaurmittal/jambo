@@ -12,6 +12,7 @@ import pytest
 from jambo_ml.simulate.assembly import WorldOptions
 from jambo_ml.simulate.realism import gate, variety
 from jambo_ml.simulate.realism.gate import (
+    ANNOUNCED_OPTIONS,
     KNOWN_OPTIONS,
     Verdict,
     carried_styles,
@@ -139,7 +140,14 @@ def test_requests_have_to_put_the_stores_in_the_order_of_their_sales() -> None:
 
 def test_every_option_of_today_is_known() -> None:
     # A new option has to be looked at before the gate works out limits by itself.
-    assert set(vars(WorldOptions())) <= KNOWN_OPTIONS
+    assert set(vars(WorldOptions())) <= KNOWN_OPTIONS | ANNOUNCED_OPTIONS
+
+
+def test_an_announced_option_is_not_judged_before_it_is_looked_at() -> None:
+    assert not KNOWN_OPTIONS & ANNOUNCED_OPTIONS
+    for option in ANNOUNCED_OPTIONS:
+        assert drawn_stores([manifest_store(0, **{option: True})]) is None
+        assert drawn_stores([manifest_store(0, **{option: False})]) is not None
 
 
 def test_the_widest_tenth_is_set_against_the_narrowest() -> None:

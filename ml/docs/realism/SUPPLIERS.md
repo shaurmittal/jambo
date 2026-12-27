@@ -32,7 +32,7 @@ Weather, trends and the mood for cheap or dear goods are drawn for a seed and on
 
 ## What we suggest
 
-1. **At least 50 seeds with 80 stores each,** in place of a few seeds with 1,000. They have to be new seeds: 80 stores of seed 42 are the first 80 of the large run. The seeds kept aside for the final test stay out.
+1. **At least 50 seeds with 80 stores each,** in place of a few seeds with 1,000. They have to be new seeds: 80 stores of seed 42 are the first 80 of the large run. The seeds kept aside for the final test stay out. Shaurya's session agrees with many small runs. The seeds for training have to be large random numbers, drawn once and written down, because a small seed can be guessed and gives every hidden row (`ml/docs/leak-audit-2026-12-28.md`). Every run has a `store-0`, so a store needs the name of its run as well.
 2. **Split by seed for training and testing, never by store.** Two stores of one seed share suppliers, weather and trends. All runs cover the same dates, so a test on later dates needs its own split.
 3. **The gate has to judge many small runs together.** Today it judges each run alone, and a run of 80 stores is small for some rows. That is work for this lane.
 

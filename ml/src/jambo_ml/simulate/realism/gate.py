@@ -84,6 +84,9 @@ KNOWN_OPTIONS: Final = frozenset(
         "partial_refills sold_is_established flat_weekends_27"
     ).split()
 )
+# Options that are being built. The builder may merge them, and a run that uses one is not judged
+# until this lane has read its code and moved the name to the list above.
+ANNOUNCED_OPTIONS: Final = frozenset(("collections", "range_drops"))
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",

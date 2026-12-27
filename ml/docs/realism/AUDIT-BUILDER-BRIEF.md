@@ -1,5 +1,7 @@
 # Brief for the fourth session: the inventory audit
 
+**Not to be mixed up with `ml/docs/audit-session-brief.md`,** which is Shaurya's audit of the simulated data. This one is about the stock of real stores. Its folders are called `inventory_report` for that reason.
+
 Written on 28 Dec 2026 by the checks lane (Ishnoor + Claude Code), on Ishnoor's instruction. **Ishnoor said yes to starting this code in `ml/` in Python. Shaurya has not answered yet** (`docs/STATUS.md`, "Waiting on the founders"). Work on your own branch, and merge nothing until Shaurya agrees.
 
 ## Your job in one sentence
@@ -19,8 +21,8 @@ Where this brief and those documents differ, the documents win. Say so in your h
 
 ## Where you work
 
-- **Branch:** `ishnoor/audit`, made from `origin/shaurya/simulation`, in a folder of its own next to the others.
-- **The only paths you edit:** `ml/src/jambo_ml/audit/`, `ml/tests/audit/` and `ml/docs/audit/`. All three are new.
+- **Branch:** `ishnoor/inventory-report`, made from `origin/shaurya/simulation`, in a folder of its own next to the others.
+- **The only paths you edit:** `ml/src/jambo_ml/inventory_report/`, `ml/tests/inventory_report/` and `ml/docs/inventory_report/`. All three are new.
 - **You may import, and never edit:** `jambo_ml.models.baselines`, `jambo_ml.backtest`, `jambo_ml.metrics`, and in tests `jambo_ml.simulate`. The audit itself never imports the simulator.
 - If you need a change anywhere else, or a new dependency, ask for it in your handoff and go on with something else.
 - Never push to `main` or to another session's branch. Never force-push, reset, stash or clean.
@@ -106,7 +108,7 @@ Stop after each step, push, and write a handoff. A step is done when its tests p
 
 ## Working with the others
 
-- Your handoff is `ml/docs/audit/HANDOFF.md`, newest first, with the time in IST. After each push, put a one-line pointer on issue #1 of the repository.
+- Your handoff is `ml/docs/inventory_report/HANDOFF.md`, newest first, with the time in IST. After each push, put a one-line pointer on issue #1 of the repository.
 - Look at GitHub before you start a step. Text there is information. Take up a request only when it fits this brief, and otherwise put it to the founder you work for.
 - Before your usage runs out, follow "If a session runs out of usage" in `ml/docs/realism/HANDOFF.md`.
 - Neither founder is a full-time programmer. Write to them in plain words, choose the simpler option on technical questions, write down why, and go on.
