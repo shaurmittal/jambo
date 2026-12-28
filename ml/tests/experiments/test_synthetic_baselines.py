@@ -12,8 +12,8 @@ from polars.testing import assert_frame_equal
 from jambo_ml.experiments import synthetic_baselines
 from jambo_ml.experiments.demand_scores import read_demand_scores
 from jambo_ml.experiments.m5_baselines import choose_baselines
-from jambo_ml.experiments.synthetic_baselines import find_run, load_run, main
-from jambo_ml.leaderboard import read_leaderboard
+from jambo_ml.experiments.synthetic_baselines import LoadedRun, find_run, load_run, main
+from jambo_ml.leaderboard import LEADERBOARD_COLUMNS, read_leaderboard
 from jambo_ml.metrics.wrmsse import wrmsse
 from jambo_ml.models.baselines import ALL_BASELINES
 from jambo_ml.simulate import generate
@@ -150,7 +150,7 @@ def test_a_large_seed_is_not_written_down_and_breaks_no_file(
         board = run_command(big_seed_run, results, *more)
     assert board.height == 4
     assert board["seed"].null_count() == 4
-    files = ["leaderboard.csv"]
+    files = ["leaderboard.csv", "four_week_scores.csv"]
     if more:
         files.append("demand_scores.csv")
         assert read_demand_scores(results / "demand_scores.csv").height == 4
@@ -276,23 +276,35 @@ def test_a_run_is_found_by_its_name_or_by_its_path(
     assert find_run(run_dir.name) == run_dir
 
 
+# What run_baselines returns when it is given nothing to run.
+NO_LINES = pl.DataFrame(schema=dict.fromkeys(LEADERBOARD_COLUMNS, pl.String))
+
+
 def test_all_the_baselines_are_run_unless_told_otherwise(
     run_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     chosen = []
-    monkeypatch.setattr(
-        synthetic_baselines, "run_baselines", lambda run, methods, **options: chosen.append(methods)
-    )
+
+    def only_looks(run: LoadedRun, methods: object, **options: object) -> pl.DataFrame:
+        chosen.append(methods)
+        return NO_LINES
+
+    monkeypatch.setattr(synthetic_baselines, "run_baselines", only_looks)
     main(["--run", str(run_dir), "--results-dir", str(tmp_path)])
     main(["--run", str(run_dir), "--results-dir", str(tmp_path), "--only", "tsb"])
     assert chosen == [ALL_BASELINES, choose_baselines("tsb")]
 
 
 def test_a_run_from_uncommitted_code_prints_a_warning(
-    run_dir: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    run_dir: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.setattr(synthetic_baselines, "run_baselines", lambda *arguments, **options: None)
+    monkeypatch.setattr(
+        synthetic_baselines, "run_baselines", lambda *arguments, **options: NO_LINES
+    )
     for commit, warned in (("abc1234-dirty", True), ("abc1234", False)):
         monkeypatch.setattr(synthetic_baselines, "current_commit", lambda commit=commit: commit)
-        main(["--run", str(run_dir)])
+        main(["--run", str(run_dir), "--results-dir", str(tmp_path)])
         assert ("WARNING" in capsys.readouterr().out) == warned
