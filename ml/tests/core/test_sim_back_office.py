@@ -894,10 +894,16 @@ class EverybodyComes:
 
 
 class OneOfEachKind:
-    """Every day one shopper of a known kind, and one visitor who only tries something on."""
+    """Every day one shopper of a known kind who would want a second thing, had there been a first,
+    and one visitor who only tries something on."""
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         asks = Request(f"{day.day}/visit-1", at(day.day, 17), SIZE_9, kind="exact")
+        if day.day != DAY_ONE:
+            # The size 8 left the store that morning, and one is brought back only later.
+            early = replace(asks, at=at(day.day, 10, 30))
+            more = replace(early, request_id=f"{asks.request_id}/2")
+            asks = replace(early, first_choice=SIZE_8, second=more)
         return DayDemand(3, (asks,), (TryOn(f"{day.day}/visit-2", day.opens_at, SIZE_8),))
 
 

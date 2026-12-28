@@ -31,7 +31,7 @@ they can react to a price the owner set the evening before, and the owner can on
 to days that have already been.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import date, datetime, timedelta
 
@@ -91,6 +91,7 @@ from jambo_ml.simulate.observations.hidden import (
     StoreClosing,
     TrafficDay,
     TriedOn,
+    UnspokenWish,
 )
 from jambo_ml.simulate.observations.observed import (
     CashBalance,
@@ -154,6 +155,7 @@ class _Rows:
     tried_on: list[TriedOn] = field(default_factory=list)
     stayed_home: list[StayedHome] = field(default_factory=list)
     lasting_losses: list[LastingLossBegun] = field(default_factory=list)
+    unspoken_wishes: list[UnspokenWish] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -233,6 +235,8 @@ class StoreRun:
         self.memory = None if scenario.memory is None else scenario.memory.fresh()
         # Of today's shoppers, who stays at home: everyone, and those who would have asked.
         self.staying_home = (0, 0)
+        # Of those who came and asked: how many people, and who of them left with nothing at all.
+        self.asked = self.disappointed = 0
         # What the till charges today, and the discounts already in those prices.
         self.price_cents = dict(scenario.price_cents)
         self.discount_bps: dict[str, int] = {}
@@ -264,7 +268,7 @@ class StoreRun:
             self._process([event for event in adjustments if event.at < day.opens_at])
             self._write_catalog(self.to_list.pop(day.day, ()), day)
             self.late_spell = self._late_spell_of(day)
-            asked_before = len(self.rows.outcomes)
+            self.asked = self.disappointed = 0
             due = [event for event in adjustments if day.opens_at <= event.at <= day.closes_at]
             adjustments = [event for event in adjustments if event.at > day.closes_at]
             self._process(
@@ -276,7 +280,7 @@ class StoreRun:
                     *self._shoppers_and_close(day),
                 ]
             )
-            self._remember(self.rows.outcomes[asked_before:])
+            self._remember()
             if self._evening(day):
                 adjustments = []  # of days that this store does not have any more
                 break
@@ -398,13 +402,13 @@ class StoreRun:
         self.staying_home = (made.visits - came.visits, len(made.requests) - len(came.requests))
         return came
 
-    def _remember(self, outcomes: Sequence[RequestOutcome]) -> None:
-        """Tell the shoppers' memory how the day went. These are the day's outcomes."""
+    def _remember(self) -> None:
+        """Tell the shoppers' memory how the day went."""
         if self.memory is None:
             return
         self.memory.after_close(
-            asked=len(outcomes),
-            disappointed=sum(outcome.walked_away for outcome in outcomes),
+            asked=self.asked,
+            disappointed=self.disappointed,
             stayed_away=self.staying_home[1],
         )
 
@@ -490,11 +494,30 @@ class StoreRun:
         )
 
     def _serve(self, event: Scheduled, request: Request) -> None:
+        """One shopper, who can want two things. One receipt has both, so both are late or none."""
         late = self._late_entry_of(event)
+        got = self._sell(request, late)
+        if (second := request.second) is not None:
+            self._take_id(second.request_id)
+            if got or request.second_anyway:
+                got = self._sell(second, late) or got
+            else:
+                self.rows.unspoken_wishes.append(
+                    UnspokenWish(
+                        **self._hidden(second.at, second.request_id),
+                        first_choice=second.first_choice,
+                        alternatives=second.alternatives,
+                    )
+                )
+        self.asked += 1
+        self.disappointed += not got
+
+    def _sell(self, request: Request, late: LateEntry | None) -> bool:
+        """Answer one wish. Says whether the shopper got something for it."""
         variant_id = checkout(request, self.inventory, on_record=late is None)
         self.rows.outcomes.append(
             RequestOutcome(
-                **self._hidden(event.at, event.key),
+                **self._hidden(request.at, request.request_id),
                 first_choice=request.first_choice,
                 alternatives=request.alternatives,
                 fulfilled_variant=variant_id,
@@ -504,15 +527,15 @@ class StoreRun:
         )
         if request.kind is not None:
             self.rows.shopper_kinds.append(
-                ShopperKind(**self._hidden(event.at, event.key), kind=request.kind)
+                ShopperKind(**self._hidden(request.at, request.request_id), kind=request.kind)
             )
         if variant_id is None:
-            return
-        day = self._local_day(event.at)
+            return False
+        day = self._local_day(request.at)
         sold = _Sold(
             request_id=request.request_id,
             outcome=len(self.rows.outcomes) - 1,
-            at=event.at,
+            at=request.at,
             day=day,
             variant_id=variant_id,
             paid_cents=self.price_cents[variant_id],
@@ -530,9 +553,10 @@ class StoreRun:
                 )
             )
         if late is None:
-            self._write_sale(sold, available_at=event.at)
+            self._write_sale(sold, available_at=request.at)
         else:
             self._put_off(sold, late)
+        return True
 
     def _late_entry_of(self, event: Scheduled) -> LateEntry | None:
         """How a sale to this shopper would reach the records late, or None if it would not."""

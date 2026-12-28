@@ -64,6 +64,10 @@ class Request:
     return_after_days: int | None = None
     # What kind of shopper this is, for the hidden output only. None: the store has no kinds.
     kind: str | None = None
+    # What the same person also wants, at the same moment. They ask for it once they have the first
+    # thing or something instead of it, or, with second_anyway, whatever happened to that.
+    second: "Request | None" = None
+    second_anyway: bool = False
 
 
 @dataclass(frozen=True)
@@ -150,6 +154,8 @@ class TryOn:
 @dataclass(frozen=True)
 class DayDemand:
     """What a demand source made for one day: who came in, and who of them asked for something.
+
+    requests has one for each person who asked. What they also want is inside it.
 
     Most visitors only look. visits counts everyone, so it is never below the requests and those
     who only try something on.

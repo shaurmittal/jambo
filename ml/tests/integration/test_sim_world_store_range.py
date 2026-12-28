@@ -59,6 +59,7 @@ LATER = (
     "style_markdowns",
     "fixed_costs",
     "careful_refills",
+    "baskets",
     "level_shelves",
     "late_patience",
     "one_back",

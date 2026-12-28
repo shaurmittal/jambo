@@ -92,7 +92,8 @@ def check_who_comes(scenario: StoreScenario, made: DayDemand, came: DayDemand) -
 
 def _check_return_visits(scenario: StoreScenario) -> None:
     """Refuse a hand-written return that no hand-written shopper plans to make."""
-    planned = {request.request_id: request.return_after_days for request in scenario.requests}
+    wishes = [w for r in scenario.requests for w in (r, r.second) if w is not None]
+    planned = {wish.request_id: wish.return_after_days for wish in wishes}
     for request_id in scenario.return_visits:
         # A demand source makes its shoppers later, so their ids are not known yet.
         if request_id not in planned and scenario.demand is None:
@@ -158,6 +159,12 @@ def check_request(scenario: StoreScenario, request: Request, days: Sequence[Busi
             f"{name} plans to return the item after {request.return_after_days} days. It has to "
             f"be at least a day"
         )
+    if request.second is not None:
+        if request.second.at != request.at or request.second.second is not None:
+            raise ValueError(f"{name} has a second wish of another moment, or with a third")
+        check_request(scenario, request.second, days)
+    elif request.second_anyway:
+        raise ValueError(f"{name} has no second wish to ask for anyway")
 
 
 def check_try_on(scenario: StoreScenario, visitor: TryOn, day: BusinessDay) -> None:
