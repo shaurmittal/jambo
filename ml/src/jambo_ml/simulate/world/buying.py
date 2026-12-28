@@ -9,6 +9,7 @@ from itertools import groupby
 from math import ceil, inf
 from operator import itemgetter
 from random import Random
+from typing import Final
 
 from .core_styles import SeasonBuy
 from .habits import USUAL, HabitDraws, OwnerHabits, owner_habits
@@ -210,6 +211,11 @@ def _pace_by_size(lines: Sequence[Line]) -> dict[str, Fraction]:
     return {size: Fraction(sold[size], days[size]) for size in a_week if sold[size]}
 
 
+# After this many days in stock an item's own sales count as much as what the owner thought of it
+# before. OUR ASSUMPTION.
+TRUSTS_AFTER: Final = 14
+
+
 def _for_the_season(season: SeasonBuy, pace: Fraction, day: date, policy: Buyer) -> Fraction:
     """The units of one size that this owner buys for a season, at this pace a day."""
     enough = pace * season.days * Fraction(season.depth)
@@ -228,8 +234,15 @@ def _bought_again(line: Line, paces: Mapping[str, Fraction], policy: Buyer) -> i
     season, pace, t = line.season, paces.get(_size(line)), line.terms
     if season is None or pace is None or line.visible.recorded < 0:
         return 0
-    enough = _for_the_season(season, pace, line.visible.as_of, policy)
-    wanted = policy.first_packs(line.belief, t, enough) * t.pack
+    # The owner has seen this item sell. The less they saw of it, the more they go by what the store
+    # sells of the size, and by what they believe of the style.
+    seen, times = line.visible, 1.0
+    if line.belief is not None and policy.belief_pull:
+        times = min(MOST_TIMES_USUAL, line.belief**policy.belief_pull)
+    days = 0 if seen.in_stock_days_28d == 0 and not seen.sold_28d else seen.exposure_days
+    own = (seen.sold_28d + pace * Fraction(times) * TRUSTS_AFTER) / (days + TRUSTS_AFTER)
+    enough = _for_the_season(season, own, seen.as_of, policy)
+    wanted = policy.first_packs(None, t, enough) * t.pack
     missing = wanted - line.visible.recorded - line.visible.on_order
     if missing <= 0:
         return 0
