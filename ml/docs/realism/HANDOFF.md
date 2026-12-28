@@ -74,6 +74,27 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**`core_styles` `11fa20b`, after the mend of the season buys, on the same 128 stores** (computed once). Whole suite 3,501 passed, 6 skipped, none failed, both fingerprints unchanged.
+
+| | `97aa2cc` | `11fa20b` |
+| --- | ---: | ---: |
+| First choices missed, middle store | 30.2% | 30.4% |
+| Stores that miss over 30% | 67 | 67 |
+| Stores that miss over half | 6 | 6 |
+| Only shoes still there in some size: over half | 1 | 1 |
+| Closed for good | 3 | 4 |
+| Units sold | 1,361,928 | 1,371,370 |
+
+**The faults were real and the mend stays, but they were not why shoppers miss their shoe.** Row 6 still fails (4.7%, and 2% are allowed).
+
+**So we asked whether owners expect too little.** 10 stores picked by hand, most of them because they miss a lot, a year, 3,633 season buys whose season ended in the run, computed once:
+
+- **They expect more than comes, not less:** 18,570 units expected and 14,719 asked for by shoppers who came in. It leaves out who stayed at home, and what each owner then dares to buy (50 to 110% of it).
+- **They expect it of the wrong shoes.** 52% of the sizes they bought for were asked for by nobody all season.
+- **For items that came back, 66 were asked for per 100 expected. For new ones, 124.** What an owner remembers makes them expect 1.7 times the usual pace of these items, taken together.
+
+**Read:** the misses look like bad guesses per size, in seasons with four asks per size on average and one buy to get it right. We found no single fault behind them, which does not prove there is none.
+
 **`core_styles` on 128 stores** (seeds 42, 7, 11 and 23, 32 each, a year, every wired setting on but `one_back` and `pays_by_record`, both columns with `careful_refills`, computed once). The second column is `97aa2cc`, with owners who remember and the world lane's two mends.
 
 | | Without | With `core_styles` |
@@ -129,6 +150,8 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 
 - **`core_styles` is now `11fa20b`, and not ready yet:** the integrator's helper found that a season's only buy could be used up by too little. Mended, with
   tests. Its whole suite, reference runs and 128 stores run on Ishnoor's Mac. The numbers below are of `97aa2cc`, before that mend.
+- **All joined, on this Mac only:** `3332d7d` in `~/jambo-ishnoor-suite` has `core_styles`, the sold-out rule, `shaurya/world` `39c20aa` and `shaurya/wire-owner-types` `47712a0`. Its suite,
+  reference runs and 3 x 128 stores (careful, with core, with core and owner types) wait for the runs before it. **If green, push it as `ishnoor/wire-core-styles`.**
 - **`ishnoor/sold-out-is-fast` `32909e4`** (worktree `~/jambo-ishnoor-struggles`, from `811361b`) mends `careful_refills`: a shoe that sold fast and then sold
   out is still fast, and a returned pair counts as put back. Its tests pass. The whole suite, reference runs and 128 stores follow the `core_styles` run.
   **After both:** merge it into `core_styles`, then look at `owner_types` on the four seeds.
