@@ -16,7 +16,13 @@ from typing import Final
 
 FEW_VALUES: Final = 10
 # Under these names the next level is one entry per supplier, and its name is no number's name.
-PER_SUPPLIER: Final = ("supplier_terms", "billing_rules", "carton_terms")
+PER_SUPPLIER: Final = (
+    "supplier_terms",
+    "billing_rules",
+    "carton_terms",
+    "supplier_habits",
+    "net_days",
+)
 
 
 def _numbers(value: object, name: str) -> Iterator[tuple[str, float]]:
