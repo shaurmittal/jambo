@@ -733,6 +733,19 @@ def test_a_scenario_without_a_back_office_or_a_catalog_writes_none_of_the_new_ta
     assert {sale.discount_bps for sale in result.observed.sales} == {0}
 
 
+class EverybodyComes:
+    """A memory of shoppers who never stay at home. The runtime still writes a row every day."""
+
+    def fresh(self) -> "EverybodyComes":
+        return self
+
+    def who_comes(self, day: BusinessDay, demand: DayDemand) -> DayDemand:
+        return demand
+
+    def after_close(self, *, asked: int, disappointed: int, stayed_away: int) -> None:
+        pass
+
+
 def a_run_that_fills_every_table() -> RunResult:
     cheap = normal_morning(
         price_cents={SIZE_8: 9000, SIZE_9: LIST_PRICE},
@@ -750,6 +763,7 @@ def a_run_that_fills_every_table() -> RunResult:
             with_catalog(store_with(office, days=2, requests=[request])),
             store=FixtureStore(store_id=store_id),
             demand=AskedDemand(),
+            memory=EverybodyComes(),
             return_visits={"r1": ReturnVisit(timedelta(hours=1), True, "unworn")},
             losses=(Loss("loss-1", at(DAY_ONE, 12), SIZE_9, 1, "theft"),),
             typed_units={"po-1/final": 6},
