@@ -43,6 +43,28 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 22:56 IST: careful refills are built and measured, and a plan for core and seasonal shoes
+
+**Rules 1 and 2 of Ishnoor's answer are the setting `careful_refills`,** off by default, on `ishnoor/wire-careful-refills` (`cad3466` and
+a page after it). 1,147 related tests passed and both reference fingerprints are unchanged. **The whole suite is running and has
+not finished.** The page is `docs/world/CAREFUL-REFILLS.md` on that branch.
+
+128 stores (seeds 42, 7, 11 and 23, a year, every setting but `pays_by_record`), computed once:
+
+| | Neither | `one_back` | `careful_refills` |
+| --- | ---: | ---: | ---: |
+| First choices missed, middle store | 18.0% | 19.6% | 19.9% |
+| Stores that miss over 30% | 13 | 21 | 26 |
+| Broken by row 6 | 1 | 3 | 1 |
+| Closed | 2 | 2 | 2 |
+| Stock on day 365 against day 85, middle store | 1.12 | 1.07 | 1.07 |
+
+**Rules 3 and 4 are not built.** [CORE-AND-SEASONAL-PLAN.md](CORE-AND-SEASONAL-PLAN.md) says how we would do it and what can go wrong.
+The world lane was offered them at 22:16 and 22:39 and has not answered. This Mac begins once `careful_refills` is ready for a
+round, unless somebody else has said by then that they take them.
+
+**Still running:** the 1,040 stores without the new rule, 10 of 13 seeds done at 22:50. Script and flags as in the entry below.
+
 ## 28 Dec 2026, 21:49 IST: Ishnoor's answer on reordering, and the 1,040 stores are being made
 
 - **Ishnoor's rule replaces the question about `one_back`:** small refills at first, more only for a style that sells fast for a while, and core styles apart from seasonal ones. His words and what is missing in the code are in [OWNER-ANSWERS](OWNER-ANSWERS.md). The world lane is asked to build it.
