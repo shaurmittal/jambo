@@ -9,7 +9,7 @@ other side here and nowhere else.
 """
 
 import math
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, timedelta
 from functools import lru_cache
@@ -18,6 +18,7 @@ from jambo_ml.simulate.assembly_back_office import WorldBackOffice
 from jambo_ml.simulate.assembly_buying_rules import BUYING_RULES
 from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import (
+    CrowdLoss,
     DayDemand,
     Request,
     StoreScenario,
@@ -45,7 +46,8 @@ from jambo_ml.simulate.world.collections import collection_rule, collections_in_
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
-from jambo_ml.simulate.world.fixed_costs import fixed_costs
+from jambo_ml.simulate.world.fixed_costs import expected_margin, fixed_costs
+from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
 from jambo_ml.simulate.world.level_shelves import level_shelves, start_cents, usual_depth
 from jambo_ml.simulate.world.lifecycle import range_appeal
 from jambo_ml.simulate.world.lost_shoppers import (
@@ -58,6 +60,7 @@ from jambo_ml.simulate.world.lost_shoppers import (
 )
 from jambo_ml.simulate.world.markdown import markdown_profile
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
+from jambo_ml.simulate.world.other_costs import other_costs
 from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.season_view import season_view
@@ -215,6 +218,22 @@ class WorldOptions:
     # why. Every range is an assumption and comes from no real store. Off, all stores share one set
     # of numbers (troubles.py). It never gives a store an effect that is switched off below.
     record_habits: bool = False
+    # Owners buy on credit: they also spend some weeks of the sales to come, as far as the suppliers
+    # allow. A supplier that waits too long for its money wants cash on delivery, and then sends
+    # nothing until it is paid (ml/docs/world/SUPPLIER-CREDIT.md). Every range is an assumption and
+    # comes from no real store. Off, an owner only orders what the cash covers after all that is
+    # owed and on order, so hardly a bill is ever late. It means nothing without buying.
+    supplier_credit: bool = False
+    # In some stores fewer people come from one day on, for months or for good: a big neighbour
+    # leaves, a road is dug up, a brand sells direct (ml/docs/world/LASTING-LOSS.md). The records
+    # do not say so. Every range is an assumption and comes from no real store. Off, every good or
+    # bad stretch turns round by itself.
+    lasting_loss: bool = False
+    # A store also pays card fees, freight and perhaps a loan, and its rent goes up once a year
+    # (ml/docs/world/OTHER-COSTS.md). All of it comes before the suppliers, as rent and wages do. It
+    # means nothing without fixed_costs. Every range is an assumption and comes from no real
+    # store. Off, whatever is left after goods, rent and wages stays in the bank.
+    other_costs: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -539,10 +558,14 @@ class WorldDemand:
     # What there was to want in each size on the first day. Later ranges are compared with it.
     # None: a wider range brings no more requests.
     opening: tuple[float, ...] | None = None
+    loss: LastingLoss | None = None  # None: nothing ever happens to the store's street
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         seed, store, options = self.seed, self.store, self.options
         calendar = _conditions(seed, store, day.day, options)
+        if self.loss is not None:
+            comes = share_that_comes(self.loss, day.day)
+            calendar = replace(calendar, calendar_factor=calendar.calendar_factor * comes)
         # Every effect on traffic is already in these numbers. Do not multiply them again.
         effects = {"seasonal": options.seasonal, "hourly": options.hourly}
         if self.rules is None:
@@ -589,6 +612,27 @@ class WorldDemand:
 def world_store_id(seed: int, index: int, options: WorldOptions = WorldOptions()) -> str:
     """The id world_store gives this store, without making the rest of it."""
     return _profile(seed, index, options).store_id
+
+
+def _written_loss(loss: LastingLoss) -> dict[str, object]:
+    """For the manifest, which is JSON and has no dates."""
+    ends = None if loss.ends is None else loss.ends.isoformat()
+    return asdict(loss) | {"begins": loss.begins.isoformat(), "ends": ends}
+
+
+def _expected_buying(
+    store: Store, opening: Sequence[Variant], shoppers: Preferences, habits: CatalogHabits | None
+) -> dict[str, int]:
+    """What the owner expects to buy in a week from each supplier, at cost and by its id.
+
+    The requests the owner reckons with at the average cost of the opening range, shared out by
+    what each supplier has in it. A supplier that only comes later is not there, and gives none.
+    """
+    weekly = store.weekly_visits * shoppers.conversion * (habits or USUAL_CATALOG).traffic_guess
+    cost: dict[str, int] = {}
+    for row in opening:
+        cost[row.supplier_id] = cost.get(row.supplier_id, 0) + row.cost_cents
+    return {name: int(weekly * cents / len(opening)) for name, cents in sorted(cost.items())}
 
 
 def world_store(
@@ -701,6 +745,10 @@ def world_store(
         resolved["lost_shoppers"] = asdict(rule) | (
             {} if rule.strength else {"half_life_days": None}
         )
+    loss = lasting_loss(seed, store.store_id, first_day) if options.lasting_loss else None
+    if options.lasting_loss:
+        # Also when it begins after the run, so that a longer run says the same.
+        resolved["lasting_loss"] = None if loss is None else _written_loss(loss)
     variants = tuple(
         VariantInfo(
             variant_id=row.variant_id,
@@ -737,13 +785,16 @@ def world_store(
         pack_limit = None
         if options.split_packs:
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
-        costs = None
+        costs = others = None
         if options.fixed_costs:
             # A share of what the owner expects to earn, so what will not come back counts in full.
             buyers = shoppers if operations.returns else replace(shoppers, return_probability=0.0)
             costs = fixed_costs(seed, store, opening, buyers, habits=habits or USUAL_CATALOG)
             # Only now, or suppliers would agree to other packs because of the rent.
             opening_cash += costs.opening_reserve_cents
+            if options.other_costs:
+                margin = expected_margin(store, opening, buyers, habits=habits or USUAL_CATALOG)
+                others = other_costs(seed, store.store_id, margin)
         view = None
         if options.season_view:
             view = season_view(seed, store, _calendar(seed, store, options))
@@ -775,7 +826,11 @@ def world_store(
             level_shelves=shelves,
             first_units=first_units,
             fixed_costs=costs,
+            other_costs=others,
             store=store,
+            expected_buying=_expected_buying(store, opening, shoppers, habits)
+            if options.supplier_credit
+            else None,
             renews_its_range=options.collections
             and collection_rule(seed, store.store_id).a_year > 0,
             catalog_habits=habits,
@@ -805,9 +860,10 @@ def world_store(
         price_cents={row.variant_id: row.price_cents for row in rows},
         launch_day={row.variant_id: row.launch for row in rows},
         demand=WorldDemand(
-            seed, store, rows, shoppers, options, rules, products, demand, opening_appeal
+            seed, store, rows, shoppers, options, rules, products, demand, opening_appeal, loss
         ),
         memory=memory,
+        crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),
         source=source,
         variants=variants,
         back_office=back_office,

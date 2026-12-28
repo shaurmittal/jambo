@@ -287,6 +287,26 @@ class StayedHome:
     requests: int  # those of them who would have asked for something
 
 
+@dataclass(frozen=True)
+class LastingLossBegun:
+    """The day from which fewer people come to a store, for months or for good.
+
+    Nothing in the store's own records says so, or why. Only a run with lasting_loss on
+    (WorldOptions) can have these, one at most for each store, and none for a loss that begins
+    after the run or after the store closed for good.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    day: date  # the store's own day, also when it is shut
+    share_lost: float  # of the people who would have come, once it is complete
+    sets_in_days: int  # 0: all of it from the first day
+    ends_day: date | None  # when they start to come back. None: never
+
+
 # A table marked with this has a file only in a run that has a row for it. A table that came with a
 # setting is marked, so that a run without the setting keeps the files and the fingerprint it had.
 ONLY_WITH_ROWS = {"only_with_rows": True}
@@ -309,6 +329,7 @@ class HiddenLog:
     clearances: tuple[Clearance, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     closings: tuple[StoreClosing, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     stayed_home: tuple[StayedHome, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    lasting_losses: tuple[LastingLossBegun, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.
