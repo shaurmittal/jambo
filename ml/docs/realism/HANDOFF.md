@@ -43,10 +43,29 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 19:34 IST: the three new settings are built and pushed
+
+`ishnoor/wire-struggles` `d0214cd`, all off by default: `supplier_credit`, `lasting_loss`, `other_costs`. At `0434129` the whole suite passed (3,199, and 6 skipped) and both reference fingerprints were unchanged. After the merge of `f8f2aed` only the tests of what it touches were run (146).
+
+**Buying on credit was missing altogether.** Of 563,983 suppliers' bills in 128 stores 31 were paid late, because owners only ordered what the cash covered.
+
+The same 42 stores drawn at random from the 1,040, 365 days, with `fixed_costs` and `lost_shoppers`, computed once:
+
+| Added one by one | Median missed | Miss over 30% | Broken | Closed | Bills 10 days late |
+|---|---:|---:|---:|---:|---:|
+| Before | 19.2% | 9 | 2 | 2 | 0 |
+| Buying on credit | 19.2% | 7 | 2 | 1 | 0 |
+| And a lasting loss (6 stores within the year) | 18.9% | 6 | 2 | 1 | 3 |
+| And money that leaks away | 19.2% | 9 | 2 | 2 | 166 of 149,568 |
+
+- **Suppliers cut the credit of 3 of the 42 stores** with all three on.
+- **Every range is our assumption,** also the 8 weeks of coming sales. Ishnoor has not been asked about them.
+- **Running:** 32 stores and 480 days on seeds 42, 7, 11 and 23 with all three on, in `synthetic-v1-seed*-32stores-480days-three`, to be compared with `-both`. Then `level_shelves` with these, the four broken stores, the 42 and the 1,040.
+
 ## 28 Dec 2026, 18:45 IST: Ishnoor's 26 reasons why shops struggle
 
 - [`WHY-SHOPS-STRUGGLE.md`](WHY-SHOPS-STRUGGLE.md) holds each against the code: 4 are in, 10 partly, 12 not.
-- **Three proposed before the first dataset:** suppliers who cut the credit, money that leaks away, a lasting loss of customers. **Ishnoor said yes at 18:52.** This Mac builds them on `ishnoor/wire-struggles`, off by default. They go in after `level_shelves`, one at a time.
+- **Three proposed before the first dataset:** suppliers who cut the credit, money that leaks away, a lasting loss of customers. **Ishnoor said yes at 18:52.** This Mac builds them on `ishnoor/wire-struggles`, off by default. They are ready before `level_shelves`, so the integrator merges them first.
 
 ## 28 Dec 2026, 18:34: the four broken stores
 
