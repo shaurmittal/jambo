@@ -2,6 +2,12 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 15:57 IST — closing stores and same-day comparisons
+
+Ran a separate integration check against `shaurya/wire-fixed-costs` at `b9bd2fe` with the audit changes only. Use the mixed pair in `test_sim_world_fixed_costs.py`, stores 138 and 274 on seed 42 over 250 days with its ALL settings. The latter closes on August 3. Its July 18 to August 14 window was excluded by the backtest but included in the size comparison. Match eligibility after making forecasts, preserving earlier complete windows. The regression failed first and 15 habit tests then passed (computed once). `audit.check --no-fits` completed with only the expected development seed warning. No runtime change.
+
+[Joint same-day control](SECOND-CHOICE.md) now included. A rerun reproduced the earlier store-shuffle and sequence-only comparisons on every sample. Day-preserving results are new. Keep the original gate.
+
 ## 28 Dec 2026, 15:56 IST — why payments beat the order
 
 The order-only comparison misses a useful source for split deliveries. Use the order on single receipts. On a split use that box's bill, subtracting only credits already visible by its last payment. Split status comes from all receipt rows, including unpaid siblings. This is retrospective. Neither the payment amount nor the hidden count selects the rule. We developed the rule on seed 7, so the result is exploratory.

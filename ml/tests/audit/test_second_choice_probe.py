@@ -100,3 +100,10 @@ def test_day_control_preserves_daily_range_and_breaks_order() -> None:
     assert not moved["sequence"].equals(rows["sequence"])
     keys = ["store_id", "day_number", "sequence"]
     assert moved.select(keys).sort(keys).equals(rows.select(keys).sort(keys))
+
+    joint = within_day(rows, 1, fitted.TILL_DOORS)
+    fixed = [c for c in rows.columns if c not in fitted.TILL_DOORS]
+    assert joint.select(fixed).equals(rows.select(fixed))
+    bundle = ["store_id", "day_number", *fitted.TILL_DOORS]
+    assert joint.select(bundle).sort(keys).equals(rows.select(bundle).sort(keys))
+    assert not joint["sequence"].equals(rows["sequence"])

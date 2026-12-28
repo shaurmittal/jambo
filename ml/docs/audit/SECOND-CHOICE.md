@@ -27,6 +27,7 @@ With recordkeeping off, the first draw reproduces the checks lane's 0.6906 versu
 | Input and control | Off, mean | On, mean | Off, draws above 0.01 | On, draws above 0.01 |
 |---|---:|---:|---:|---:|
 | All fields vs store shuffle | +0.00423 | +0.01799 | 2/5 | 5/5 |
+| All fields vs same-store same-day shuffle | −0.00373 | +0.00472 | 0/5 | 1/5 |
 | Sequence vs store shuffle | +0.00590 | +0.01093 | 2/5 | 4/5 |
 | Sequence vs same-store same-day shuffle | −0.00233 | −0.00508 | 0/5 | 0/5 |
 | Clock vs store shuffle | −0.00597 | +0.00284 | 1/5 | 0/5 |
@@ -35,4 +36,4 @@ With recordkeeping off, the first draw reproduces the checks lane's 0.6906 versu
 | All fields vs regular inputs alone | +0.00592 | +0.00886 | 3/5 | 2/5 |
 | Sequence vs regular inputs alone | +0.00624 | +0.00219 | 2/5 | 0/5 |
 
-The same-day shuffle moved about 84% of sampled sequence numbers in both settings (computed once). Exact order within a day gave no consistent advantage. Transaction numbers also track the passage of days and how many entries a shop records. The store-wide shuffle loses that information. It can make the comparison artificially easy. This does not explain the whole joint effect. Keep the warning open. Check the joint fields under day-preserving controls on other seeds before deciding whether a visible field gives away hidden intent. Neither run includes range drops or style markdowns.
+The same-day shuffle moved about 84% of sampled sequence numbers in both settings (computed once). Exact order within a day gave no consistent advantage. Transaction numbers also track the passage of days and how many entries a shop records. The store-wide shuffle loses that information. It can make the comparison artificially easy. The joint control moves all six fields together, preserving their association with each other and their store and day. With individual recordkeeping on, the five differences were +0.00468, +0.01015, −0.00620, +0.00657 and +0.00839 (computed once). The average advantage is smaller here, but these controls cannot distinguish daily activity from information shared by all sales that day. Keep the warning open pending other seeds. Neither run includes range drops or style markdowns.

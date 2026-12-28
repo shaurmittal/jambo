@@ -6,6 +6,8 @@ One row per finding. "Computed once" unless it says otherwise. Original runs unl
 
 | ID | Evidence | Owner | State |
 |---|---|---|---|
+| A-CLOSE | Store 274 closed during a forecast window. Its partial requests still contributed to size scores. Excluding that window changed own-size miss from 76.3% to 74.2% and curve miss from 71.9% to 71.0% (computed once). Colour scores unchanged. | Audit, `habits.py` | Fixed and tested against fixed-cost wiring. |
+| A-TILL2 | Moving the six fields together within store and day reduced the mean advantage to +0.00472 with individual records, −0.00373 without. One of ten samples exceeded +0.01 (computed once). | Audit, `second_choice_probe.py` | Seed 7 only. No sign-off on other seeds. |
 | A-PAY2 | Follow-up to A-PAY. With a net invoice on splits and the order on singles, payment wins by only 6 of 4,843 with individual recordkeeping, 13 of 5,023 without. Independently verified on wide seed 7. | Audit and runtime settlement | Exploratory. Original warning retained pending other seeds. |
 | A-WAVE | At minimum valid history no settled days remained for the seasonal fit. The first fold produced non-finite predictions. | Audit, `habits.py` | Weekend fallback until there are enough days. Regression in `test_habit_rules.py`. |
 | A-CEILING | The old hidden yardstick rejects demand habits, variable spells and store calendars. It blocked the visible habit scores as well. | Audit, `ceiling.py` | Open for hidden benchmark. Use explicit `--rules-only` for observed rules. |

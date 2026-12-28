@@ -257,7 +257,18 @@ def score_sizes(export: Export, run: LoadedRun, wanted: pl.DataFrame) -> pl.Data
             .group_by(variant_id=pl.col("series_id").str.split("|").list.last())
             .agg(pl.col("wanted").sum())
         )
-        parts.append(size_forecasts(known, items, fold.cutoff).join(asked, on="variant_id"))
+        # Apply the same eligibility as the backtest after producing predictions.
+        # Hidden demand can include a partial window for a store that shut for good.
+        eligible = (
+            run.data.filter(pl.col("date").is_between(fold.cutoff, until))
+            .select("store_id")
+            .unique()
+        )
+        scored_items = items.join(eligible, on="store_id", how="semi").select("variant_id")
+        forecasts = size_forecasts(known, items, fold.cutoff)
+        parts.append(
+            forecasts.join(scored_items, on="variant_id", how="semi").join(asked, on="variant_id")
+        )
     made = pl.concat(parts)
     rows = [
         (name, (made[column] - made["wanted"]).abs().sum() / made["wanted"].sum())

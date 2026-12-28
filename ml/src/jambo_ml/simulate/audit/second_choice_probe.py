@@ -81,9 +81,13 @@ def permute(rows: pl.DataFrame, columns: Sequence[str], seed: int) -> pl.DataFra
     return rows.with_columns(pl.struct(columns).shuffle(seed=seed).over("store_id").struct.unnest())
 
 
-def within_day(rows: pl.DataFrame, seed: int) -> pl.DataFrame:
-    """Keep each store's daily sequence range but break the order of its sampled sales."""
-    return rows.with_columns(pl.col("sequence").shuffle(seed=seed).over("store_id", "day_number"))
+def within_day(
+    rows: pl.DataFrame, seed: int, columns: Sequence[str] = ("sequence",)
+) -> pl.DataFrame:
+    """Move intact bundles of fields across sampled sales from the same store and day."""
+    return rows.with_columns(
+        pl.struct(columns).shuffle(seed=seed).over("store_id", "day_number").struct.unnest()
+    )
 
 
 def comparisons(
@@ -105,14 +109,15 @@ def comparisons(
         report[name + "_auc"] = real
         report[name + "_control"] = control
         report[name] = real - control
-        if name == "sequence" and tuple(extra) == ("sequence",):
-            local = within_day(rows, seed)
+        if name in ("sequence", "all") and "sequence" in extra:
+            local = within_day(rows, seed, extra)
             control_day = fitted._fit(local, cols)
             if not isfinite(control_day):
                 raise ValueError("no usable held-out folds")
-            report["sequence_day_control"] = control_day
-            report["sequence_day"] = real - control_day
-            report["fraction_moved"] = float((local["sequence"] != rows["sequence"]).mean())
+            report[name + "_day_control"] = control_day
+            report[name + "_day"] = real - control_day
+            if name == "sequence":
+                report["fraction_moved"] = float((local["sequence"] != rows["sequence"]).mean())
     return report
 
 
