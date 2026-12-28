@@ -64,3 +64,17 @@ setting `core_styles`:
 5. **The audit tools that work demand out again** (`luck.py`, `ceiling.py`) refuse such a run until they know of it, as they did with
    `shopper_types`.
 6. **Then measure again:** the same 32 stores, and 128 if they look right. No number is changed to make them look right.
+
+## Looked up on 29 December, 00:15 IST: how often a shoe shop does not have the size
+
+**No page we found gives the number we need:** of all shoppers who ask for one shoe in one size, how many hear that it is not there. We read
+search summaries and not the full papers. Nothing in the simulator was changed for any of it.
+
+| What it says | Source | What it cannot tell us |
+| --- | --- | --- |
+| 65% of 1,006 US footwear shoppers gave up a purchase because their size was out of stock, about as many as over the price (67%) | [AlixPartners and FDRA, spring 2026](https://www.alixpartners.com/newsroom/alixpartners-spring-2026-footwear-survey/) | It counts people to whom it happened, and not how often |
+| Of the demand that meets an empty shelf, about 28% is lost, in 217 stores of a sportswear chain | [MSOM 2023](https://ideas.repec.org/a/inm/ormsom/v25y2023i2p468-488.html) | How often the shelf is empty |
+| At least 25% of the demand for a missing size goes to the size next to it | [Akchen and Caro](https://discovery.ucl.ac.uk/id/eprint/10220174/1/Akchen_Caro_On-Size-Substitution.pdf) | The same |
+
+So a third of first choices missed is not shown to be wrong and not shown to be right. Ishnoor's own estimate is the best we can get, and he
+is asked: "out of 10 shoppers who ask for a certain shoe in their size, how many hear that it is not there?"
