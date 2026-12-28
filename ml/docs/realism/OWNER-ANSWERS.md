@@ -192,6 +192,12 @@ The visitors who buy and the missed first choices were counted twice, with two p
 
 **What to watch:** `one_back` cost missed shoppers because it never lets a fast size grow. Rule 2 should win a part of that back. Nobody has measured it.
 
+## How many small shops lose money (Ishnoor, 28 Dec 2026, told to the cloud session, posted at 22:57 IST)
+
+The question was whether 2 in 5 is realistic for small shoe shops. **His words:** "yes. between 1-2". The cloud session reads it as 1 to 2
+shops in 5, so 20% to 40%. It counted 57 of 128 stores (45%) with every setting on but the reordering ones, once. That is over his
+range. Nothing is changed for it: his answer is a check on the simulator and not a source for its numbers.
+
 ## Still open
 
 - Questions 6 to 14, and how many of 100 pairs sold are brought back.
