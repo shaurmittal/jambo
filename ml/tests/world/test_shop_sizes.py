@@ -55,22 +55,20 @@ def some() -> tuple[tuple[CatalogHabits, RangeDraw, tuple[Variant, ...]], ...]:
 
 
 def test_two_shops_in_three_are_smaller_ones() -> None:
-    """Ishnoor said 65% and 35%, with exceptions."""
+    """The founders said 65% and 35%, and 7 exceptions in 100 on each side."""
     shops = Counter(draw.shop for _, draw in draws())
-    assert shops["exception"] / len(draws()) == pytest.approx(0.1, abs=0.02)
     usual = shops["smaller"] + shops["mid-sized"]
     assert shops["mid-sized"] / usual == pytest.approx(0.35, abs=0.03)
+    far = [draw.styles for _, draw in draws() if draw.shop == "exception"]
+    few = sum(styles <= FAR_FEWER[1] for styles in far)
+    assert few / len(draws()) == pytest.approx(0.07, abs=0.015)
+    assert (len(far) - few) / len(draws()) == pytest.approx(0.07, abs=0.015)
 
 
 def test_a_shop_has_the_styles_of_its_size() -> None:
     ends = {"smaller": [SMALLER], "mid-sized": [MID_SIZED], "exception": [FAR_FEWER, FAR_MORE]}
     for _, draw in draws():
-        assert any(low <= draw.wanted <= high for low, high in ends[draw.shop or ""])
-        assert draw.styles == draw.wanted or (draw.moved and draw.styles < draw.wanted)
-    far = [draw.wanted for _, draw in draws() if draw.shop == "exception"]
-    assert mean(wanted > 100 for wanted in far) == pytest.approx(0.5, abs=0.1)
-    inside = mean(SMALLER[0] <= draw.styles <= MID_SIZED[1] for _, draw in draws())
-    assert inside > 0.85
+        assert any(low <= draw.styles <= high for low, high in ends[draw.shop or ""])
 
 
 def test_a_busy_shop_is_more_often_a_mid_sized_one() -> None:
@@ -84,12 +82,15 @@ def test_a_busy_shop_is_more_often_a_mid_sized_one() -> None:
     assert mean(sizes["quiet"]) < 0.25 < 0.45 < mean(sizes["busy"])
 
 
-def test_only_a_very_quiet_store_has_fewer_than_it_would() -> None:
-    """One of every size would last such a store for most of a year."""
-    moved = [(store, draw) for store, draw in draws() if draw.moved]
-    assert 0 < len(moved) / len(draws()) < 0.08
-    asked = median(draw.weekly_requests for _, draw in draws())
-    assert max(draw.weekly_requests for _, draw in moved) < asked / 2
+def test_very_quiet_shops_differ_and_none_is_cut() -> None:
+    """The 40 weeks that one of every size may last are in the draw, and cut nothing off."""
+    assert not any(draw.moved or draw.wanted != draw.styles for _, draw in draws())
+    quiet = [draw.styles for _, draw in draws() if draw.weekly_requests < 30]
+    assert len(quiet) > 300
+    assert Counter(quiet).most_common(1)[0][1] / len(quiet) < 0.07
+    assert min(quiet) < 25 and max(quiet) > 150
+    others = [draw.styles for _, draw in draws() if draw.weekly_requests >= 30]
+    assert mean(n <= 50 for n in quiet) > 2 * mean(n <= 50 for n in others) > 0
 
 
 def test_the_catalog_carries_the_range() -> None:

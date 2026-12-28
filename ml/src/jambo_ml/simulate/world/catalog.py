@@ -24,9 +24,11 @@ MID_SIZED = (85, 170)
 # How often a store is mid-sized, by its visits a week. As many stores are drawn from each of the
 # three bands of business.py, so together it is 35%: a busy shop is more often a larger one.
 MID_SIZED_SHARE = ((150, 0.15), (600, 0.35), (float("inf"), 0.55))
-EXCEPTIONS = 0.1  # of all stores, half of them on each side
-FAR_FEWER = (15, 50)
-FAR_MORE = (170, 300)
+# Exceptions: 7 stores in 100 on each side (the founders, 28 Dec 2026). How far they go is ours.
+# These two are what is drawn. A shop too quiet for its kind gets the next smaller one, and with
+# those it comes to 7 and 7.
+FAR_FEWER, FAR_FEWER_SHARE = (15, 50), 0.042
+FAR_MORE, FAR_MORE_SHARE = (170, 300), 0.08
 # No shop opens with more than this many weeks of sales only to have one of every size.
 WEEKS_OF_SINGLES = 40
 
@@ -115,20 +117,26 @@ def sized_range(seed: int, store: Store, *, habits: CatalogHabits = USUAL) -> Ra
         return Random(f"shop-sizes-v1/{seed}/{store.store_id}/{name}")
 
     weekly = _weekly_requests(seed, store)
-    share = next(share for below, share in MID_SIZED_SHARE if store.weekly_visits < below)
-    mid_sized = draw("size").random() < share
-    shop, ends = ("mid-sized", MID_SIZED) if mid_sized else ("smaller", SMALLER)
-    exception = draw("exception").random()
-    if exception < EXCEPTIONS:
-        shop, ends = "exception", FAR_FEWER if exception < EXCEPTIONS / 2 else FAR_MORE
-    # Half as many is as likely as twice as many.
-    wanted = round(exp(draw("styles").uniform(*map(log, ends))))
-    # _opening_depth the other way round, for one of every size.
+    # The most styles whose single units the store sells in time: _opening_depth the other way
+    # round. It is part of the draw and does not cut one off, so no two quiet shops end up on it.
     of_one_color = _opening_depth(seed, store, weekly, 1, replace(habits, cover_weeks=1))
     of_one_color *= WEEKS_OF_SINGLES / habits.traffic_guess
-    most = int(1 + (of_one_color / len(store.size_weights) - 1) * 3 / 2)
-    low = min(FEWEST_STYLES, wanted)
-    return replace(_limited(weekly, 1.0, wanted, low, max(low, most)), shop=shop)
+    most = max(FEWEST_STYLES, int(1 + (of_one_color / len(store.size_weights) - 1) * 3 / 2))
+    kinds = [FAR_FEWER, SMALLER, MID_SIZED, FAR_MORE]
+    share = next(share for below, share in MID_SIZED_SHARE if store.weekly_visits < below)
+    kind = MID_SIZED if draw("size").random() < share else SMALLER
+    exception = draw("exception").random()
+    if exception < FAR_FEWER_SHARE:
+        kind = FAR_FEWER
+    elif exception < FAR_FEWER_SHARE + FAR_MORE_SHARE:
+        kind = FAR_MORE
+    while kind[0] >= most and kind != FAR_FEWER:
+        kind = kinds[kinds.index(kind) - 1]
+    low, high = min(kind[0], most), min(kind[1], most)
+    # Half as many is as likely as twice as many.
+    styles = round(exp(draw("styles").uniform(log(low), log(high))))
+    shop = {SMALLER: "smaller", MID_SIZED: "mid-sized"}.get(kind, "exception")
+    return RangeDraw(weekly, 1.0, styles, styles, moved=False, shop=shop)
 
 
 def _opening_depth(

@@ -1,5 +1,23 @@
 # Store generator integration
 
+## 28 December, 19:26 IST • Level shelves, the broken stores, and quiet stores
+
+Branch `shaurya/world`. One new setting, off by default and used by nothing yet: **`level_shelves`** (needs `range_drops`
+and `catalog_habits`), in [LEVEL-SHELVES.md](LEVEL-SHELVES.md). And `shop_sizes` draws two things differently.
+
+- **The stock of 128 stores ends the year where it was on day 60** (+1%, and +18% without). The middle store still grows
+  by a quarter. The average store misses 15.8% of first choices and not 15.0%.
+- **The broken stores have two causes,** a first buy that eats all the money and an opening with too little money. With
+  every setting on, the five known ones miss 16% to 47% and not 39% to 76%, and none closes.
+- **Quiet stores:** the limit of 40 weeks is a part of the draw now, so no store is cut and none pile up.
+- **Exceptions:** 7 stores of 100 with under 50 styles and 7 with over 170, as the founders said.
+- 3,204 tests pass, 6 are skipped, both reference fingerprints are unchanged. All trials were computed once.
+
+**For the founders to judge:** should a store hold one back after one sale? It keeps small stores level, and more
+shoppers go without. It is not built. And are 15 and 300 styles the right ends for the exceptions?
+
+**Next here:** `shopper_types` and `late_patience`. Both are written and tested, and their trial is running.
+
 ## 28 December, 13:31 IST • Breadth, by Ishnoor's numbers
 
 Branch `shaurya/world`, with `7a52b60` merged. Two settings, both off by default and used by nothing yet. 2,827
