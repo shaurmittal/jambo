@@ -21,6 +21,9 @@ from typing import Final
 
 from .catalog import Variant
 
+# How many owners put one back after a single sale. The others buy for the weeks to come, as if it
+# went on like that. A setting of its own (one_back), so that it can be measured alone.
+ONE_BACK: Final = 0.5
 # How many items go for each one that arrives, and how many owners in ten do that.
 PER_ARRIVAL: Final = ((0.0, 1), (0.5, 3), (1.0, 6))
 # How long after it was dropped the last pairs of an item leave, for most owners.
@@ -77,6 +80,13 @@ def level_shelves(seed: int, store_id: str) -> LevelShelves:
         clearing_pct=draw("clearing").randint(*CLEARING_PCT),
         start_weeks=by_ratio("start-weeks", START_WEEKS),
     )
+
+
+def puts_one_back(seed: int, store_id: str) -> bool:
+    """Whether this owner buys one back after a single sale, and no more (Buyer.one_back)."""
+    if not isinstance(store_id, str) or not store_id.strip():
+        raise ValueError("missing store identity")
+    return Random(f"level-shelves-v1/{seed}/{store_id}/one-back").random() < ONE_BACK
 
 
 def is_cleared(rule: LevelShelves, dropped: date, today: date) -> bool:

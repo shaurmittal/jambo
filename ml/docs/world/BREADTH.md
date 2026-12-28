@@ -15,8 +15,8 @@ mid-sized shops with 50 to 170 styles, and hold a few of each size.** The founde
 | --- | --- | --- | --- |
 | A smaller shop | | 50 to 100 styles, 65% of stores | **Ishnoor's decision** |
 | A mid-sized shop | | 85 to 170 styles, 35% of stores | **Ishnoor's decision** |
-| Far fewer than usual | | Under 50 styles, down to 15, in 7 stores of 100 | **7 of 100: passed on by Shaurya, 28 December.** 15 is our assumption |
-| Far more than usual | | Over 170 styles, up to 300, in 7 stores of 100 | **7 of 100: passed on by Shaurya, 28 December.** 300 is our assumption |
+| Far fewer than usual | | Under 50 styles, down to 15, in 7 stores of 100 | **7 of 100: Shaurya, 28 December.** 15 is our assumption |
+| Far more than usual | | Over 170 styles, up to 300, in 7 stores of 100 | **7 of 100: Shaurya, 28 December.** 300 is our assumption |
 | Which shop is mid-sized | | 15% of quiet stores (under 150 visits a week), 35% of the middle, 55% of busy ones (600 or more) | **That busier shops are more often mid-sized: confirmed by Shaurya on 28 December.** The three shares are our assumption. Together they are 35% |
 | Suppliers | 1 to 6 | 1 to 60, half as many as likely as twice as many | The owner said 30 to 40. The range is ours, and wider |
 
