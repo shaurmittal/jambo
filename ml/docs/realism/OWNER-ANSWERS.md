@@ -206,6 +206,8 @@ range. Nothing is changed for it: his answer is a check on the simulator and not
   to 60 and none above, once. The span fits his answer and "usually" does not.
 - **For the founders to decide:** should most suppliers give 30 to 60 days, a few less and a few more? It changes draws that exist, so it
   would be a setting of its own, off by default, in the world lane's file. Nothing is changed and nobody has measured what it does.
+- **Asked again, posted at 23:06 IST:** "Should most suppliers give shops 30–60 days, with a few giving less or more?" **His words:** "keep a mix".
+  The cloud session reads it as mostly 30 to 60 with exceptions on both sides, has told him so, and says he can correct it.
 - **He was not asked** how far ahead an owner spends (`weeks_ahead`, 1 to 8 weeks). That stays our assumption.
 
 ## Still open
