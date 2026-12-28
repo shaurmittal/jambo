@@ -10,6 +10,7 @@ from bisect import bisect_left
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 
+from jambo_ml.simulate.core.interfaces import Cleared
 from jambo_ml.simulate.observations.observed import ObservedReturn, ObservedSale
 
 
@@ -29,6 +30,7 @@ class OwnerView:
         by_day: Mapping[date, list[ObservedSale]],
         returned: Mapping[date, list[ObservedReturn]],
         entered: Sequence[ObservedSale],
+        cleared: Mapping[date, list[Cleared]],
     ) -> None:
         self._record = record
         self._units = units
@@ -36,6 +38,7 @@ class OwnerView:
         self._by_day = by_day
         self._returned = returned
         self._entered = entered  # in the order they reached the records
+        self._cleared = cleared
 
     def recorded_units(self, variant_id: str) -> int:
         return self._record[self._known(variant_id)]
@@ -72,6 +75,9 @@ class OwnerView:
     def returns_on(self, day: date) -> tuple[ObservedReturn, ...]:
         return tuple(self._returned.get(day, ()))
 
+    def cleared_on(self, day: date) -> tuple[Cleared, ...]:
+        return tuple(self._cleared.get(day, ()))
+
     def _known(self, variant_id: str) -> str:
         if variant_id not in self._record:
             raise KeyError(f"The store does not carry {variant_id}")
@@ -92,13 +98,24 @@ class OwnerRecords:
         self._by_day: dict[date, list[ObservedSale]] = {}
         self._returned: dict[date, list[ObservedReturn]] = {}
         self._entered: list[ObservedSale] = []
+        self._cleared: dict[date, list[Cleared]] = {}
         self._view = OwnerView(
-            record, self._units, self._last_day, self._by_day, self._returned, self._entered
+            record,
+            self._units,
+            self._last_day,
+            self._by_day,
+            self._returned,
+            self._entered,
+            self._cleared,
         )
 
     def add(self, row: ObservedSale | ObservedReturn) -> None:
         """Add a row at the moment it becomes available, so that _entered stays in that order."""
         self._waiting.append(row)
+
+    def add_cleared(self, day: date, cleared: Cleared) -> None:
+        """Add what left the store this morning. The owner was there, so it is known at once."""
+        self._cleared.setdefault(day, []).append(cleared)
 
     def view_at(self, now: datetime) -> OwnerView:
         """What the owner can see at this instant."""

@@ -15,6 +15,7 @@ from collections import Counter, deque
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
+from fractions import Fraction
 
 from jambo_ml.simulate.assembly_buying_rules import CARTON_RULE, cartons_instead, refills
 from jambo_ml.simulate.core.clock import BusinessDay
@@ -45,6 +46,7 @@ from jambo_ml.simulate.world.commitments import PurchaseLedger
 from jambo_ml.simulate.world.finance import Kind, Posting
 from jambo_ml.simulate.world.fixed_costs import FixedCosts, bills, closes_down, out_of_pocket
 from jambo_ml.simulate.world.habits import USUAL, OwnerHabits
+from jambo_ml.simulate.world.level_shelves import LevelShelves, clearing_cents, is_cleared
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.promotions import Campaign, campaign, prices
@@ -168,6 +170,11 @@ class WorldBackOffice:
     supplier_bills: bool = False
     range_drops: bool = False
     style_markdowns: bool = False
+    # How this owner keeps the shelves from filling up, and how many units of a size a first buy is
+    # while nothing tells what sells. None: what is left of a dropped item stays until it is sold,
+    # and such a first buy is the usual number of packs.
+    level_shelves: LevelShelves | None = None
+    first_units: Fraction | None = None
     # The rent and the wages this store owes, and the store that owes them. None: it owes neither.
     fixed_costs: FixedCosts | None = None
     store: Store | None = None
@@ -224,6 +231,9 @@ class WorldBackOffice:
     _drop_rule: DropRule | None = field(init=False)  # None without range_drops
     # The evening each item was dropped from the range, by style and colour. It never comes back.
     _dropped: dict[tuple[str, str], date] = field(init=False, default_factory=dict)
+    # Of those, the items whose leftovers were cleared out, and the variants that go tomorrow.
+    _cleared: set[tuple[str, str]] = field(init=False, default_factory=set)
+    _to_clear: tuple[str, ...] = field(init=False, default=())
     _campaigns: list[Campaign] = field(init=False, default_factory=list)
     _to_count: tuple[str, ...] = field(init=False, default=())
     # The evening each variant was last put down for a count.
@@ -253,12 +263,17 @@ class WorldBackOffice:
             partial_refills=self.partial_refills,
             seasons=self.seasons,
             first_buy_by_sales=self.first_buys_by_sales,
+            first_units=self.first_units,
         )
         if self.style_markdowns and self.markdowns:
             # An owner who marks nothing down has no way of doing it, and orders as ever.
             by_shoe = style_markdowns(self.seed, self.store_id)
             self.policy = replace(self.policy, style_markdowns=by_shoe)
         self._drop_rule = drop_rule(self.seed, self.store_id) if self.range_drops else None
+        if self.level_shelves is not None:
+            if self._drop_rule is None:
+                raise ValueError("Only an owner who drops items has leftovers to clear out")
+            self._drop_rule = replace(self._drop_rule, per_arrival=self.level_shelves.per_arrival)
         if self.fixed_costs is not None:
             if self.store is None:
                 raise ValueError("Rent and wages need the store that owes them")
@@ -381,6 +396,9 @@ class WorldBackOffice:
             settings["supplier_habits"] = drawn
         if self._drop_rule is not None:
             settings["range_drops"] = asdict(self._drop_rule)
+        if self.level_shelves is not None:
+            depth = None if self.first_units is None else float(self.first_units)
+            settings["level_shelves"] = asdict(self.level_shelves) | {"first_units": depth}
         if self.policy.style_markdowns is not None:
             settings["style_markdowns"] = asdict(self.policy.style_markdowns)
         if self.fixed_costs is not None:
@@ -435,11 +453,13 @@ class WorldBackOffice:
             self.store_id, today, self._known(today), self._campaigns, accepted=self._marked_down
         )
         recounts, self._to_count = self._to_count, ()
+        clearings, self._to_clear = self._to_clear, ()
         return Morning(
             price_cents=dict(published.cents),
             discount_bps=dict(published.discounts),
             deliveries=arrived,
             recounts=recounts,
+            clearings=clearings,
         )
 
     def _settle(self, order: Order, event: Fulfillment, today: date) -> Delivery:
@@ -517,6 +537,7 @@ class WorldBackOffice:
         for credit in self._credits.pop(today, ()):
             self.book.post(credit)
             self._posted.append(credit)
+        clearings = self._sell_the_leftovers(today, visible)
         self._owe_rent_and_wages(today)
         self._pay_bills(today)
         closes = self._closes_for_good(today)
@@ -527,7 +548,8 @@ class WorldBackOffice:
             cash_cents=self.book.cash_cents,
             payable_cents=self.book.due_through(date.max),
             orders=tuple(orders),
-            postings=tuple(BookPosting(p.kind, p.reference, p.cents, p.due) for p in posted),
+            postings=tuple(BookPosting(p.kind, p.reference, p.cents, p.due) for p in posted)
+            + clearings,
             planned=tuple(planned),
             deferred=deferred,
             dropped=tuple(item for item, evening in self._dropped.items() if evening == today),
@@ -538,6 +560,25 @@ class WorldBackOffice:
         posting = Posting(event_id, self.store_id, self.currency, today, kind, reference, cents)
         self.book.post(posting)
         self._posted.append(posting)
+
+    def _sell_the_leftovers(self, today: date, visible: Visible) -> tuple[BookPosting, ...]:
+        """Book the money for what was cleared out this morning, as a line of a kind of its own.
+
+        The world's books have no such kind. To them it is money that came in, like a sale, and
+        the store's records never call it one: a forecast would take it for shoppers.
+        """
+        if self.level_shelves is None:
+            return ()
+        lines = []
+        for gone in visible.cleared_on(today):
+            cost_cents = self._row[gone.variant_id].cost_cents
+            cents = clearing_cents(self.level_shelves, cost_cents, gone.units)
+            if cents == 0:
+                continue
+            name = f"clearing/{gone.variant_id}/{today}"
+            self.book.post(Posting(name, self.store_id, self.currency, today, "sale", name, cents))
+            lines.append(BookPosting("clearing", name, cents))
+        return tuple(lines)
 
     def _owe_rent_and_wages(self, today: date) -> None:
         """Post the rent and the wages that fall due today, ahead of what suppliers are owed."""
@@ -600,7 +641,12 @@ class WorldBackOffice:
         self._look_at_the_range(today, visible)
         lines = [self._line(row, today, visible) for row in self._known(today)]
         decided = self._decide(today, lines)
-        self._to_count = tuple(v for v in decided.recounts if self._count_is_due(v, today, visible))
+        self._to_clear = self._leftovers(today, visible)
+        self._to_count = tuple(
+            v
+            for v in decided.recounts
+            if v not in self._to_clear and self._count_is_due(v, today, visible)
+        )
         self._count_asked |= dict.fromkeys(self._to_count, today)
         if self.markdowns:
             # INTERIM: the owner accepts every markdown the policy proposes.
@@ -646,6 +692,30 @@ class WorldBackOffice:
         ]
         gone = drops(self.seed, self.store_id, today, self._drop_rule, items, arrived=arrived)
         self._dropped |= dict.fromkeys(gone, today)
+
+    def _leftovers(self, today: date, visible: Visible) -> tuple[str, ...]:
+        """The variants of which everything leaves the store before it opens tomorrow.
+
+        Some time after an item was dropped that is every size of it, also one the record says
+        there is none of. What the record shows after that came later, in a box or with a buyer
+        who brought it back, and goes the next morning too.
+        """
+        if self.level_shelves is None:
+            return ()
+        ready = {
+            item
+            for item, dropped in self._dropped.items()
+            if is_cleared(self.level_shelves, dropped, today)
+        }
+        named = tuple(
+            row.variant_id
+            for row in self._known(today)
+            if (item := (row.style_id, row.color)) in ready
+            and row.launch <= today
+            and (item not in self._cleared or visible.recorded_units(row.variant_id) > 0)
+        )
+        self._cleared |= ready
+        return named
 
     def _decide(self, today: date, lines: list[Line]) -> Plan:
         """What to order, count and mark down tonight.

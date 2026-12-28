@@ -46,6 +46,7 @@ from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
 from jambo_ml.simulate.world.fixed_costs import fixed_costs
+from jambo_ml.simulate.world.level_shelves import level_shelves, start_cents, usual_depth
 from jambo_ml.simulate.world.lifecycle import range_appeal
 from jambo_ml.simulate.world.lost_shoppers import (
     LostShoppers,
@@ -183,6 +184,13 @@ class WorldOptions:
     # number is an assumption and comes from no real store. Off, a style stays in the range for
     # ever. It means nothing without buying.
     range_drops: bool = False
+    # Owners keep the stock about level over a year (ml/docs/world/LEVEL-SHELVES.md). Most drop an
+    # item for each that arrives, and what is left of it leaves the store 4 to 26 weeks later for a
+    # part of its cost. A first buy is as deep as the store opened while nothing tells what sells,
+    # and a store opens with enough money for its size. It needs range_drops and catalog_habits.
+    # Every range is an assumption and comes from no real store. Off, what is left of a dropped item
+    # stays until it is sold, and shelves fill up. It means nothing without buying.
+    level_shelves: bool = False
     # The owner marks down a style in a colour, with one discount for its sizes, and not each size
     # by itself (ml/docs/world/STYLE-MARKDOWNS.md). Each store draws how many of its sizes have to
     # be stuck and how often all of them are reduced. Both ranges are assumptions and come from no
@@ -282,6 +290,11 @@ class WorldOptions:
         share = self.markdown_response_share
         if share is not None and (type(share) not in (int, float) or not 0 <= share <= 1):
             raise ValueError(f"A share of stores goes from 0 to 1, so it cannot be {share}")
+        if self.level_shelves and not (self.range_drops and self.catalog_habits):
+            raise ValueError(
+                "level_shelves is about what owners drop, and what they think they will sell. It "
+                "needs range_drops and catalog_habits"
+            )
         if self.store_range and self.styles is not None:
             raise ValueError(
                 "store_range draws a number of styles for each store, so it cannot go with "
@@ -713,6 +726,14 @@ def world_store(
             floor = CASH_UNITS_OF_EACH_SIZE * sum(row.cost_cents for row in opening)
             opening_cash = max(opening_cash, floor)
             resolved["opening_cash_floor_cents"] = floor
+        shelves = first_units = None
+        if options.level_shelves:
+            shelves = level_shelves(seed, store.store_id)
+            first_units = usual_depth(opening, first_day)
+            expected = store.weekly_visits * shoppers.conversion * habits.traffic_guess
+            start = start_cents(shelves, opening, first_day, expected)
+            opening_cash = max(opening_cash, start)
+            resolved["start_money_cents"] = start
         pack_limit = None
         if options.split_packs:
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
@@ -751,6 +772,8 @@ def world_store(
             supplier_bills=options.supplier_bills,
             range_drops=options.range_drops,
             style_markdowns=options.style_markdowns,
+            level_shelves=shelves,
+            first_units=first_units,
             fixed_costs=costs,
             store=store,
             renews_its_range=options.collections

@@ -52,6 +52,7 @@ from jambo_ml.simulate.core.checks import (
 from jambo_ml.simulate.core.clock import BusinessDay, business_days, local_day
 from jambo_ml.simulate.core.interfaces import (
     Adjustment,
+    Cleared,
     DayDemand,
     Delivery,
     LateEntry,
@@ -70,6 +71,7 @@ from jambo_ml.simulate.inventory.checkout import checkout
 from jambo_ml.simulate.inventory.ledger import Inventory
 from jambo_ml.simulate.observations.hidden import (
     AdjustmentCause,
+    Clearance,
     DeferredOrder,
     DeliveryPlan,
     HiddenLog,
@@ -104,6 +106,8 @@ from jambo_ml.simulate.observations.observed import (
 
 # The hidden cause of a change to the record that came from counting the shelf.
 RECOUNT = "recount"
+# And the one of a change that came from clearing out what was left of an item.
+CLEARED = "cleared"
 
 A_DAY = timedelta(days=1)
 
@@ -138,6 +142,7 @@ class _Rows:
     receipt_errors: list[ReceiptError] = field(default_factory=list)
     late_entries: list[SaleEnteredLate] = field(default_factory=list)
     range_drops: list[RangeDrop] = field(default_factory=list)
+    clearances: list[Clearance] = field(default_factory=list)
     closings: list[StoreClosing] = field(default_factory=list)
     stayed_home: list[StayedHome] = field(default_factory=list)
 
@@ -160,6 +165,13 @@ class _NewPrice:
 @dataclass(frozen=True)
 class _Recount:
     """The event of someone counting one variant on the shelf."""
+
+    variant_id: str
+
+
+@dataclass(frozen=True)
+class _ClearOut:
+    """The event of all that is left of one variant leaving the store in one go."""
 
     variant_id: str
 
@@ -311,7 +323,7 @@ class StoreRun:
         return spell
 
     def _mornings_events(self, day: BusinessDay) -> list[Scheduled]:
-        """What the back office has settled for today: deliveries, new prices and counts."""
+        """What the back office has settled for today: deliveries, prices, counts, clearings."""
         if self.back_office is None:
             return []
         visible = self.owner_records.view_at(day.opens_at)
@@ -332,6 +344,12 @@ class StoreRun:
             *(
                 event(EventKind.COUNT, f"recount/{day.day}/{variant_id}", _Recount(variant_id))
                 for variant_id in morning.recounts
+            ),
+            # Somebody goes to the shelf for it, as for a count, so it has the same place in the
+            # order: after a box that comes at the opening, and before every later shopper.
+            *(
+                event(EventKind.COUNT, f"clearing/{day.day}/{variant_id}", _ClearOut(variant_id))
+                for variant_id in morning.clearings
             ),
         ]
 
@@ -405,6 +423,8 @@ class StoreRun:
                         variant_id
                     )
                     self._adjust(event, variant_id, difference, RECOUNT)
+                case _ClearOut(variant_id):
+                    self._clear_out(event, variant_id)
                 case BusinessDay() as day:
                     self._close(event, day)
                 case DayDemand() as demand:
@@ -621,8 +641,32 @@ class StoreRun:
             )
         )
 
+    def _clear_out(self, event: Scheduled, variant_id: str) -> None:
+        """What is left of this variant leaves the store, and the owner hears how many it was."""
+        units, said = self.inventory.clear_out(event.key, variant_id)
+        if units == said == 0:
+            return
+        seen = self._write_adjustment(event, variant_id, -said, CLEARED) if said else None
+        self.rows.clearances.append(
+            Clearance(
+                **self._hidden(event.at, event.key),
+                day=self._local_day(event.at),
+                variant_id=variant_id,
+                units=units,
+                observed_event_id=None if seen is None else seen.event_id,
+            )
+        )
+        if units:
+            self.owner_records.add_cleared(self._local_day(event.at), Cleared(variant_id, units))
+
     def _adjust(self, event: Scheduled, variant_id: str, delta_units: int, cause: str) -> None:
         self.inventory.adjust_record(event.key, variant_id, delta_units)
+        self._write_adjustment(event, variant_id, delta_units, cause)
+
+    def _write_adjustment(
+        self, event: Scheduled, variant_id: str, delta_units: int, cause: str
+    ) -> ObservedAdjustment:
+        """Write a change to the record down, and why it was made in the hidden layer."""
         seen = ObservedAdjustment(
             **self._observed(event.at),
             day=self._local_day(event.at),
@@ -638,6 +682,7 @@ class StoreRun:
                 cause=cause,
             )
         )
+        return seen
 
     def _close(self, event: Scheduled, day: BusinessDay) -> None:
         for variant_id in self.inventory.variants:
