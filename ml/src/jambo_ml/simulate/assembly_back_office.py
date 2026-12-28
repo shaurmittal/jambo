@@ -314,9 +314,10 @@ class WorldBackOffice:
     _still_sells: dict[str, tuple[int, float, int, int]] = field(init=False, default_factory=dict)
     _core: frozenset[str] = field(init=False, default=frozenset())
     _seasons_begin: dict[tuple[str, str], date] = field(init=False, default_factory=dict)
-    # The season each variant was last bought for, and by which order. And what is due tonight.
+    # The season each variant was last bought for. And what is due tonight.
     _season_bought: dict[str, date] = field(init=False, default_factory=dict)
-    # Every order that was placed for that season. Any of them can be cancelled later.
+    # Every order that was placed for a season, less those of which nothing came. It has them as
+    # soon as they are placed, also when they are only a part of what was wanted.
     _season_orders: dict[str, tuple[date, frozenset[str]]] = field(init=False, default_factory=dict)
     _season_due: dict[str, date] = field(init=False, default_factory=dict)
     # The units that tonight's buys for a season were meant to have.
@@ -365,7 +366,7 @@ class WorldBackOffice:
     _in_stock: deque[tuple[date, frozenset[str]]] = field(init=False)
     # The same for the evenings of this owner's days of proof.
     _had_stock: deque[tuple[date, frozenset[str]]] = field(init=False)
-    # What sells fast tonight, and the sizes of it that were there when it last showed that.
+    # What sells fast tonight, and the sizes of it that were there since it began to.
     _fast: dict[tuple[str, str], frozenset[str]] = field(init=False, default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -697,6 +698,8 @@ class WorldBackOffice:
             # an order for the season, it counted on this one.
             if placed_for != season or order_id in orders:
                 del self._season_bought[variant_id]
+        if event.cancelled and self._received[order_id] == 0 and order_id in orders:
+            self._season_orders[variant_id] = placed_for, orders - {order_id}
         return Delivery(event.event_id, order_id, variant_id, event.received, event.cancelled)
 
     def _settle_with_a_bill(
@@ -972,7 +975,11 @@ class WorldBackOffice:
         for row in self._known(today):
             if any(row.variant_id in had for day, had in self._had_stock if day >= begins):
                 sizes[row.style_id, row.color].add(row.variant_id)
-        fast = {item: frozenset(sizes[item]) for item in self._what_sells_fast(today, visible)}
+        # While it is fast, a size that sold out stays one of its sizes.
+        fast = {
+            item: self._fast.get(item, frozenset()) | sizes[item]
+            for item in self._what_sells_fast(today, visible)
+        }
         gone = {
             item: names
             for item, names in self._fast.items()
@@ -1048,7 +1055,8 @@ class WorldBackOffice:
                 continue
             launch.pop(item, None)
             seasons[item] = self._season_seen.get(item, (0, 0))
-            if self._season_bought.get(row.variant_id) == start:
+            placed_for, orders = self._season_orders.get(row.variant_id, (None, frozenset()))
+            if self._season_bought.get(row.variant_id) == start or (placed_for == start and orders):
                 bought.add(item)
         sold: Counter[tuple[str, str]] = Counter()
         for row in self._known(today):
@@ -1211,6 +1219,9 @@ class WorldBackOffice:
                 if (
                     went is not None
                     and not self._marked_down.get(row.variant_id)
+                    and not any(
+                        o.start <= today < o.stop and o.matches(row) for o in self._campaigns
+                    )
                     and is_out_of_season(begins, self._core_rule.season_days, today)
                 ):
                     units = visible.units_sold(row.variant_id, today, today)
