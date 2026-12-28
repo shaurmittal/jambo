@@ -12,6 +12,7 @@ import math
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, replace
 from datetime import date, timedelta
+from functools import lru_cache
 
 from jambo_ml.simulate.assembly_back_office import WorldBackOffice
 from jambo_ml.simulate.assembly_buying_rules import BUYING_RULES
@@ -27,6 +28,7 @@ from jambo_ml.simulate.core.streams import stream
 from jambo_ml.simulate.demand.arrivals import arrival_times
 from jambo_ml.simulate.troubles import DrawnTroubles
 from jambo_ml.simulate.world.business import Store, business
+from jambo_ml.simulate.world.calendar import USUAL_CALENDAR, StoreCalendar, store_calendar
 from jambo_ml.simulate.world.catalog import Variant, catalog, drawn_range, usual_range
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
 from jambo_ml.simulate.world.choice import prepare
@@ -34,10 +36,12 @@ from jambo_ml.simulate.world.collections import collection_rule, collections_in_
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
+from jambo_ml.simulate.world.lifecycle import range_appeal
 from jambo_ml.simulate.world.markdown import markdown_profile
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.scenarios import conditions
+from jambo_ml.simulate.world.season_view import season_view
 from jambo_ml.simulate.world.shopper import Preferences
 from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
 from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
@@ -118,6 +122,17 @@ class WorldOptions:
     # they last and have sizes of their own (same paper). An assumption too. Off, they change on
     # one fixed grid of days, the same in every region.
     drawn_spells: bool = False
+    # Each store has a calendar of its own (ml/docs/world/CALENDAR.md): seasons such as the run-up
+    # to Christmas, holidays that close it, a week in which days differ, and good and bad months.
+    # The dates are public facts. Every strength is an assumption and comes from no real store.
+    # Off, no store has a season of the trade and no holiday closes one. It is a part of
+    # conditions, so it means nothing without them.
+    store_calendar: bool = False
+    # Seven owners in ten see their store's seasons coming, some well and some badly, and order
+    # for them (ml/docs/world/SEASON-VIEW.md). An assumption that comes from no real store. Off, an
+    # owner takes every coming month to be like the last weeks. It means nothing without
+    # store_calendar, without buying or with a simple buying_rule.
+    season_view: bool = False
     # Each owner has habits of their own (ml/docs/world/OWNER-HABITS.md): how far back they look,
     # when and how deep they mark down, how often they think about an offer, how often they count,
     # and how often an order is not what the rule says. Every range is an assumption and comes from
@@ -292,15 +307,33 @@ def _demand_habits(seed: int, store: Store, options: WorldOptions) -> DemandHabi
     return demand_habits(seed, store.store_id) if options.demand_habits else USUAL_DEMAND
 
 
+@lru_cache(maxsize=256)
+def _calendar(seed: int, store: Store, options: WorldOptions) -> StoreCalendar:
+    """The store's own calendar, or the one every store has without it."""
+    if not (options.store_calendar and options.conditions):
+        return USUAL_CALENDAR
+    rules = _traffic_rules(seed, store, options)
+    # The traffic rules make every day alike in some stores. The calendar has to know that, or the
+    # week of such a store with a day off would not add up.
+    seen = store if rules is None or rules.weekly else replace(store, weekend_weight=1.0)
+    return store_calendar(seed, seen)
+
+
 def _conditions(seed: int, store: Store, day: date, options: WorldOptions) -> Conditions:
     """What is special about this day. The shoppers and the runtime both ask here.
 
-    It looks the habits up by itself, so that the two can never ask with different ones and
-    shoppers never arrive on a day on which the store is shut.
+    It looks the habits and the calendar up by itself, so that the two can never ask with
+    different ones and shoppers never arrive on a day on which the store is shut.
     """
     if not options.conditions:
         return Conditions()
-    return conditions(seed, store, day, habits=_demand_habits(seed, store, options))
+    return conditions(
+        seed,
+        store,
+        day,
+        habits=_demand_habits(seed, store, options),
+        calendar=_calendar(seed, store, options),
+    )
 
 
 def _traffic_rules(seed: int, store: Store, options: WorldOptions) -> TrafficRules | None:
@@ -371,6 +404,9 @@ class WorldDemand:
     rules: TrafficRules | None = None  # None: traffic is worked out as for every other store
     products: ProductRules | None = None  # None: so are styles, trends and the pull of a discount
     habits: DemandHabits = USUAL_DEMAND
+    # What there was to want in each size on the first day. Later ranges are compared with it.
+    # None: a wider range brings no more requests.
+    opening: tuple[float, ...] | None = None
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         seed, store, options = self.seed, self.store, self.options
@@ -399,6 +435,7 @@ class WorldDemand:
             products=self.products,
             habits=self.habits,
             drawn_spells=options.drawn_spells,
+            opening=self.opening,
         )
         requests = []
         for number, at in enumerate(arrivals, start=1):
@@ -457,6 +494,9 @@ def world_store(
             days=days_of_news,
             collections=True,
         )
+    opening_appeal = None
+    if options.demand_habits:
+        opening_appeal = range_appeal(seed, store, rows, first_day, demand)
     # What may go wrong in this store: what the run allows, less what its own rules take away.
     operations = OperationRules(
         returns=options.returns,
@@ -487,6 +527,12 @@ def world_store(
         )
     if options.demand_habits:
         resolved["demand_habits"] = asdict(demand)
+    if options.store_calendar and options.conditions:
+        calendar = asdict(_calendar(seed, store, options))
+        resolved["store_calendar"] = {
+            name: list(value) if isinstance(value, tuple) else value
+            for name, value in calendar.items()
+        }
     if habits is not None:
         resolved["catalog_habits"] = _catalog_settings(habits)
     rules = _traffic_rules(seed, store, options)
@@ -533,6 +579,9 @@ def world_store(
         pack_limit = None
         if options.split_packs:
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
+        view = None
+        if options.season_view:
+            view = season_view(seed, store, _calendar(seed, store, options))
         back_office = WorldBackOffice(
             seed=seed,
             store_id=store.store_id,
@@ -556,6 +605,8 @@ def world_store(
             cartons=options.cartons,
             supplier_bills=options.supplier_bills,
             catalog_habits=habits,
+            season_view=options.season_view,
+            seasons=view,
             listed_later=listed_later(variants, first_day, closed),
         )
         resolved |= back_office.settings()
@@ -579,7 +630,9 @@ def world_store(
         },
         price_cents={row.variant_id: row.price_cents for row in rows},
         launch_day={row.variant_id: row.launch for row in rows},
-        demand=WorldDemand(seed, store, rows, shoppers, options, rules, products, demand),
+        demand=WorldDemand(
+            seed, store, rows, shoppers, options, rules, products, demand, opening_appeal
+        ),
         source=source,
         variants=variants,
         back_office=back_office,
