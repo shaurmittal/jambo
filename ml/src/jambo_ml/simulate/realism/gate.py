@@ -85,12 +85,12 @@ KNOWN_OPTIONS: Final = frozenset(
         "partial_refills sold_is_established flat_weekends_27 collections "
         "owner_habits supplier_habits catalog_habits demand_habits drawn_spells "
         "markdown_response_share store_calendar season_view first_buys_by_sales range_drops "
-        "record_habits shop_sizes many_suppliers"
+        "record_habits shop_sizes many_suppliers style_markdowns"
     ).split()
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
-ANNOUNCED_OPTIONS: Final = frozenset(("style_markdowns", "fixed_costs", "lost_shoppers"))
+ANNOUNCED_OPTIONS: Final = frozenset(("fixed_costs", "lost_shoppers"))
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",

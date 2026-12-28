@@ -13,7 +13,7 @@ from functools import cache
 import pytest
 
 from jambo_ml.simulate.assembly import WorldOptions, world_store
-from jambo_ml.simulate.audit.dice import WITH_HABITS, WITH_SHOPS
+from jambo_ml.simulate.audit.dice import WITH_SHOPS
 from jambo_ml.simulate.core.interfaces import StoreScenario
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.generate import default_run_id, parse
@@ -158,10 +158,3 @@ def test_it_has_a_flag_and_a_place_in_the_name() -> None:
     settings = parse([*words, "--store-range", "--shop-sizes", "--many-suppliers"]).settings
     assert settings.options == replace(SIZED, many_suppliers=True)
     assert "with-shop-sizes" in default_run_id(settings)
-
-
-def test_the_old_habits_are_the_same_without_the_two() -> None:
-    both_off = replace(
-        WITH_SHOPS, first_buys_by_sales=False, shop_sizes=False, many_suppliers=False
-    )
-    assert both_off == WITH_HABITS

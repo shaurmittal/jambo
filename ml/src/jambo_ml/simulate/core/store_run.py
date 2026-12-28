@@ -71,6 +71,7 @@ from jambo_ml.simulate.observations.hidden import (
     HiddenLog,
     OpeningBalance,
     PhysicalBalance,
+    RangeDrop,
     ReceiptError,
     RequestOutcome,
     ReturnReason,
@@ -130,6 +131,7 @@ class _Rows:
     losses: list[StockLoss] = field(default_factory=list)
     receipt_errors: list[ReceiptError] = field(default_factory=list)
     late_entries: list[SaleEnteredLate] = field(default_factory=list)
+    range_drops: list[RangeDrop] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -757,6 +759,16 @@ class StoreRun:
             self.rows.deferred_orders.append(
                 DeferredOrder(
                     **self._hidden(day.closes_at, key), day=day.day, variant_id=variant_id
+                )
+            )
+        # Nor does a decision not to order an item any more.
+        for style_id, color in evening.dropped:
+            self.rows.range_drops.append(
+                RangeDrop(
+                    **self._hidden(day.closes_at, key),
+                    day=day.day,
+                    style_id=style_id,
+                    color=color,
                 )
             )
 

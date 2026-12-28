@@ -12,6 +12,10 @@ nothing else. That rules out manifest.json too: it holds the seed and hidden row
 
 No table or column is named in this file. They are worked out from the row classes in
 simulate/observations/, so a new table or column is saved without any change here.
+
+Every table has a file, also one without rows. The exception is a table marked ONLY_WITH_ROWS in
+simulate/observations/hidden.py. It has a file only when the run has a row for it. The manifest
+lists every file of the run, so a file that got lost is still noticed.
 """
 
 import json
@@ -125,11 +129,15 @@ class RunWriter:
         # Every file is opened now, so a table that never gets a row still has its file.
         for layer, log_type in _LAYERS.items():
             (self.run_dir / layer).mkdir()
-            for table, row_type in _tables(log_type).items():
-                path = _table_path(self.run_dir, layer, table)
-                self._writers[layer, table] = pq.ParquetWriter(path, arrow_schema(row_type))
-                self.row_counts[layer, table] = 0
+            for table in _tables(log_type):
+                if table not in _only_with_rows(log_type):
+                    self._open_file(layer, table)
         return self
+
+    def _open_file(self, layer: str, table: str) -> None:
+        path, row_type = _table_path(self.run_dir, layer, table), _tables(_LAYERS[layer])[table]
+        self._writers[layer, table] = pq.ParquetWriter(path, arrow_schema(row_type))
+        self.row_counts[layer, table] = 0
 
     def __exit__(
         self,
@@ -147,6 +155,8 @@ class RunWriter:
     def write_tables(self, batch: BatchTables) -> None:
         """Add one batch that batch_tables has already converted, perhaps in another process."""
         for key, rows in batch.items():
+            if key not in self._writers:
+                self._open_file(*key)
             # Parquet stores rows in groups that can be read one at a time. A batch is one group.
             self._writers[key].write_table(rows, row_group_size=rows.num_rows)
             self.row_counts[key] += rows.num_rows
@@ -186,7 +196,7 @@ def write_run(result: RunResult, root: Path) -> Path:
             writer.write_batch(batch["observed"], batch["hidden"])
         # for_store names its tables by hand. A table forgotten there would vanish silently.
         for (layer, table), rows in tables.items():
-            written = writer.row_counts[layer, table]
+            written = writer.row_counts.get((layer, table), 0)
             if written != len(rows):
                 raise ValueError(
                     f"The {layer} table {table} has {len(rows)} rows, but for_store gave "
@@ -243,8 +253,7 @@ def run_fingerprint(run_dir: Path, jobs: int = 1) -> str:
     With more than one job the files are read by that many processes at the same time. The
     fingerprint is the same whatever jobs is.
     """
-    read_manifest(run_dir)
-    tables = [(layer, table) for layer, log_type in _LAYERS.items() for table in _tables(log_type)]
+    tables = [(layer, table) for layer in _LAYERS for table in _tables_of_run(run_dir, layer)]
     if jobs == 1:
         codes = {key: _store_codes(run_dir, *key) for key in tables}
     else:
@@ -319,6 +328,27 @@ def _tables(log_type: type) -> dict[str, type]:
     return {field.name: get_args(hints[field.name])[0] for field in fields(log_type)}
 
 
+def _only_with_rows(log_type: type) -> set[str]:
+    """The tables of a layer that have no file in a run without a row for them."""
+    return {field.name for field in fields(log_type) if field.metadata.get("only_with_rows")}
+
+
+def _tables_of_run(run_dir: Path, layer: str) -> dict[str, type]:
+    """The tables a run has to have a file for, each with the class of its rows.
+
+    That is all of them, except a table that is there only with rows and that the manifest does
+    not list. A run without such a table is then read, and has the fingerprint, as if the table
+    did not exist.
+    """
+    listed, log_type = read_manifest(run_dir)["tables"], _LAYERS[layer]
+    absent = {
+        table
+        for table in _only_with_rows(log_type)
+        if _table_path(run_dir, layer, table).relative_to(run_dir).as_posix() not in listed
+    }
+    return {table: row for table, row in _tables(log_type).items() if table not in absent}
+
+
 def _table_path(run_dir: Path, layer: str, table: str) -> Path:
     return run_dir / layer / f"synthetic_{layer}_{table}.parquet"
 
@@ -363,10 +393,9 @@ def _check_types(name: str, kind: type, values: Sequence[object]) -> None:
 
 
 def _read_layer(run_dir: Path, layer: str) -> dict[str, tuple[object, ...]]:
-    read_manifest(run_dir)
     return {
         table: tuple(_read_rows(run_dir, layer, table, row_type))
-        for table, row_type in _tables(_LAYERS[layer]).items()
+        for table, row_type in _tables_of_run(run_dir, layer).items()
     }
 
 

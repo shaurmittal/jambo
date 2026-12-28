@@ -57,9 +57,16 @@ WITH_HABITS: Final = replace(
     supplier_habits=True,
 )
 
-# And with the wider shops, which draw their range and their suppliers from other dice again.
+# And with everything that is wired. The wider shops draw their range and their suppliers from
+# other dice again.
 WITH_SHOPS: Final = replace(
-    WITH_HABITS, first_buys_by_sales=True, shop_sizes=True, many_suppliers=True
+    WITH_HABITS,
+    first_buys_by_sales=True,
+    shop_sizes=True,
+    many_suppliers=True,
+    range_drops=True,
+    style_markdowns=True,
+    record_habits=True,
 )
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
