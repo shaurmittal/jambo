@@ -89,6 +89,7 @@ from jambo_ml.simulate.world.level_shelves import (
     is_cleared,
     puts_one_back,
 )
+from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, markdown_steps
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.other_costs import OtherCosts, other_bills, rent_now
@@ -169,6 +170,17 @@ def _written(habits: OwnerHabits | SupplierHabits) -> dict[str, object]:
     return numbers | dict.fromkeys(idle & numbers.keys())
 
 
+def _followed(steps: MarkdownSteps, buying_rule: str) -> dict[str, object]:
+    """What an owner does with a shoe on sale, for the manifest, with None for what does nothing."""
+    settings = asdict(steps)
+    if steps.again_after_days is None:
+        settings |= {"step_bps": None, "deepest_bps": None}
+    if steps.refills == "runs out" and buying_rule != "owner":
+        # A simple rule refills in its own way, also what its owner would let run out.
+        settings["refills"] = None
+    return settings
+
+
 def _expected(view: SeasonView) -> dict[str, float]:
     """What an owner expects of the seasons, for the manifest."""
     seasons = ("christmas", "black_friday", "boxing_week", "back_to_school", "quiet_winter")
@@ -246,6 +258,8 @@ class WorldBackOffice:
     # Whether this owner may cancel an order that is late. Off, every owner waits for ever.
     late_patience: bool = False
     style_markdowns: bool = False
+    # Whether this owner goes on with a shoe that is on sale. It does nothing without the one above.
+    markdown_steps: bool = False
     # Whether this owner may be one who refills carefully. The two simple rules know nothing of it.
     careful_refills: bool = False
     # What is core and what is seasonal here, and what the owner takes for it. None: no style is
@@ -381,6 +395,9 @@ class WorldBackOffice:
     # What went into the books today. A bill is posted in the morning and handed over at night.
     _posted: list[Posting] = field(init=False, default_factory=list)
     _marked_down: dict[str, int] = field(init=False, default_factory=dict)
+    # With markdown_steps: the evening on which the owner last changed the markdown of a variant,
+    # up or down. The new price is there from the next morning on.
+    _tag_changed: dict[str, date] = field(init=False, default_factory=dict)
     _drop_rule: DropRule | None = field(init=False)  # None without range_drops
     # The evening each item was dropped from the range, by style and colour. It never comes back.
     _dropped: dict[tuple[str, str], date] = field(init=False, default_factory=dict)
@@ -430,6 +447,9 @@ class WorldBackOffice:
             # An owner who marks nothing down has no way of doing it, and orders as ever.
             by_shoe = style_markdowns(self.seed, self.store_id)
             self.policy = replace(self.policy, style_markdowns=by_shoe)
+            if self.markdown_steps:
+                then = markdown_steps(self.seed, self.store_id)
+                self.policy = replace(self.policy, markdown_steps=then)
         self._patience = (
             late_patience(self.seed, self.store_id, self.owner) if self.late_patience else None
         )
@@ -630,6 +650,8 @@ class WorldBackOffice:
             settings["one_back"] = self.policy.one_back if follows else None
         if self.policy.style_markdowns is not None:
             settings["style_markdowns"] = asdict(self.policy.style_markdowns)
+        if self.policy.markdown_steps is not None:
+            settings["markdown_steps"] = _followed(self.policy.markdown_steps, self.buying_rule)
         if self.fixed_costs is not None:
             settings["fixed_costs"] = asdict(self.fixed_costs)
         if self.other_costs is not None:
@@ -652,7 +674,8 @@ class WorldBackOffice:
             + ("the undisputed part " if self.supplier_bills else "")
             + "in full, from the due day on, once cash covers it, oldest first",
             "markdown_rule": "every proposal is accepted, from the next morning until the "
-            "recorded units reach 0",
+            "recorded units reach 0"
+            + (" or the policy takes it back" if self.policy.markdown_steps else ""),
             "campaign_review_days": self.policy.habits.campaign_review_days,
             "first_campaign_day": self._first_campaign_day,
             "recount_rest_days": self.policy.habits.recount_rest_days,
@@ -1029,12 +1052,13 @@ class WorldBackOffice:
         """
         self._note_what_is_in_stock(today, visible)
         # INTERIM: a markdown ends when the system says the last unit is gone.
-        self._marked_down = {
-            v: bps for v, bps in self._marked_down.items() if visible.recorded_units(v) > 0
-        }
+        self._mark_down(
+            {v: bps for v, bps in self._marked_down.items() if visible.recorded_units(v) > 0}, today
+        )
         self._look_at_the_range(today, visible)
         fast = frozenset(item for item in self._fast if item not in self._dropped)
-        lines = [self._line(row, today, visible, fast) for row in self._known(today)]
+        came_in = self._typed_in(today, visible)
+        lines = [self._line(row, today, visible, fast, came_in) for row in self._known(today)]
         decided = self._decide(today, lines)
         self._to_clear = self._leftovers(today, visible)
         self._to_count = tuple(
@@ -1043,15 +1067,19 @@ class WorldBackOffice:
             if v not in self._to_clear and self._count_is_due(v, today, visible)
         )
         self._count_asked |= dict.fromkeys(self._to_count, today)
+        marked = {v: bps for v, bps in self._marked_down.items() if v not in decided.full_price}
         if self.markdowns:
             # INTERIM: the owner accepts every markdown the policy proposes.
-            self._marked_down |= dict(decided.discounts)
+            marked |= dict(decided.discounts)
         # A season begins at the full price, whatever was left of the last one.
-        self._marked_down = {
-            v: bps
-            for v, bps in self._marked_down.items()
-            if self._season_start(self._row[v], today + timedelta(days=1)) != today + timedelta(1)
-        }
+        self._mark_down(
+            {
+                v: bps
+                for v, bps in marked.items()
+                if self._season_start(self._row[v], today + timedelta(1)) != today + timedelta(1)
+            },
+            today,
+        )
         if not self.cartons:
             placed = [self._place(order) for order in decided.orders]
             deferred = decided.deferred + decided.trimmed
@@ -1066,6 +1094,23 @@ class WorldBackOffice:
         orders = [order for order, _ in placed]
         planned = [event for _, schedule in placed for event in schedule]
         return orders, planned, deferred
+
+    def _mark_down(self, marked: dict[str, int], today: date) -> None:
+        """From tomorrow morning on these are the markdowns, and nothing else is marked down."""
+        was, self._marked_down = self._marked_down, marked
+        if self.policy.markdown_steps is not None:
+            changed = [v for v in was | marked if was.get(v, 0) != marked.get(v, 0)]
+            self._tag_changed |= dict.fromkeys(changed, today)
+
+    def _typed_in(self, today: date, visible: Visible) -> frozenset[str]:
+        """The variants of which somebody typed in new units today. Only some owners ask.
+
+        What really came can be something else, and the owner does not know that. There is a review
+        every evening, so today is all the time since the last one.
+        """
+        if self.policy.markdown_steps is None:
+            return frozenset()
+        return frozenset(r.variant_id for r in visible.receipts_on(today) if r.received_units > 0)
 
     def _note_what_sells_fast(self, today: date, visible: Visible) -> None:
         """Keep what sells fast, and what did until it sold out, for as long as it is sold out."""
@@ -1447,6 +1492,7 @@ class WorldBackOffice:
         today: date,
         visible: Visible,
         fast: frozenset[tuple[str, str]] = frozenset(),
+        came_in: frozenset[str] = frozenset(),
     ) -> Line:
         """What the owner knows about one variant tonight."""
         variant_id = row.variant_id
@@ -1464,6 +1510,7 @@ class WorldBackOffice:
             # What has sold is no launch any more. The policy cannot see that by itself when the
             # last sale was on the launch day: the days since then are the same either way.
             announced_launch = None
+        tag_changed = self._tag_changed.get(variant_id)
         return Line(
             Snapshot(
                 variant_id=variant_id,
@@ -1486,6 +1533,8 @@ class WorldBackOffice:
             dropped=(row.style_id, row.color) in self._dropped
             or self._standing.get(row.supplier_id) == "stopped",
             marked_bps=self._marked_down.get(variant_id, 0),
+            tag_days=None if tag_changed is None else (today - tag_changed).days,
+            came_in=variant_id in came_in,
             at_most=self._most_to_refill(row, today, visible, fast),
             season=self._season_buy(row, today),
             out_of_season=self._sold_out_of_season(row, today),
