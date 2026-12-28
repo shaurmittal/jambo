@@ -15,19 +15,20 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
    it around the time it sells best, or at any time of the year if it has none.
 4. **Shoppers want a really seasonal item in full in its season and little outside it.** The wish fades over three weeks and comes back
    over three weeks. The number of shoppers does not change: out of season they ask for other shoes.
-5. **It is bought once for the season,** early enough to be there about two weeks before. It is what the store sells of that size in a
+5. **It is bought for the season as a whole,** early enough to be there about two weeks before. It is what the store sells of that size in a
    day, times the days of the season, times how much of that the owner dares to buy, and by the owner's belief in the style. What
-   is there already is taken off. Sales from outside an item's season do not count for it. For an item that was there before the run, what
-   the owner remembers of its last season goes before the belief. The first buy of a new collection is
+   is there already is taken off. Sales from outside an item's season do not count for it. For an item whose season was over before the run
+   began, or that was always there, what the owner remembers of its last season goes before the belief. The first buy of a new collection is
    sized in the same way.
 6. **A store that opens in the middle of a season** buys once for the rest of it, as soon as the owner can tell what sells. Nobody
-   buys for the last two weeks.
+   buys for the last two weeks. So does an owner whose first buy of a new item came before they knew what its size sells.
 7. **After that nothing is refilled,** but for the exceptions. They are seasonal items that have sold fast for a while in their season, by
    the proof of [careful refills](CAREFUL-REFILLS.md), which every owner has here. Of those a share, drawn per store, is refilled
    like a core one, by how it is selling, as long as the box comes two weeks before the end of the season.
 8. **A season begins at the full price,** whatever was left of the last one, and no more is bought of what is being sold off. An owner
-   who looks at the range judges a seasonal item by its season, and never drops one whose stock for the next season is on its way.
-9. If a season's buy is cancelled whole, it is made again. What is left after the season is sold, marked down or cleared by the
+   who looks at the range judges a seasonal item in its season and by it, and never before the season begins.
+9. **A season counts as bought when the owner has ordered all they wanted for it,** or has enough. What the money did not cover, or the
+   supplier cancelled, is ordered again as soon as it can be, for the days that are left. What is left after the season is sold, marked down or cleared by the
    settings that do so for everything.
 
 ## What an owner draws
@@ -45,6 +46,8 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
 
 ## What it does not do
 
+- **Stock for a new season that comes early sells at the old markdown** until the season begins, about two weeks at most.
+- **A hit that is sold out in every size is not refilled,** because the owner refills what they see selling.
 - **The audit tool `ceiling.py` refuses such a run.** It works out demand again and knows no seasons of styles. `luck.py` does.
 - **The opening stock is as it was,** also of a store that opens in the middle of a season.
 - **A shoe of a new collection comes back a year later,** unless the owner drops it. A real owner would often take the next model.

@@ -242,15 +242,15 @@ def _for_the_season(season: SeasonBuy, pace: Fraction, day: date, policy: Buyer)
     return enough
 
 
-def _bought_again(line: Line, paces: Mapping[str, Fraction], policy: Buyer) -> int:
+def _bought_again(line: Line, paces: Mapping[str, Fraction], policy: Buyer) -> int | None:
     """The units to buy of an item that the store has had before, for the season that is due.
 
-    What is there or on its way is taken off. 0: enough is there, or the owner cannot tell yet what
-    the store sells of this size, and waits.
+    What is there or on its way is taken off. 0: enough is there. None: the owner cannot tell yet
+    what the store sells of this size, and waits.
     """
     season, pace, t = line.season, paces.get(_size(line)), line.terms
     if season is None or pace is None or line.visible.recorded < 0:
-        return 0
+        return None
     # The owner has seen this item sell. The less they saw of it, the more they go by what the store
     # sells of the size, and by what they believe of the style.
     seen, times = line.visible, 1.0
@@ -281,6 +281,8 @@ class Plan:
     capped_refills: tuple[str, ...] = ()
     # Ordered tonight for fewer units than wanted, because the money did not cover all of them.
     trimmed: tuple[str, ...] = ()
+    # What is still wanted of each item whose buy for a season was sized tonight, bought or not.
+    season_wants: tuple[tuple[str, int], ...] = ()
 
     @property
     def unfunded(self) -> tuple[str, ...]:
@@ -320,6 +322,7 @@ def plan(
     counts = []
     discounts = []
     seen: set[str] = set()
+    season_wants = {}
     paces = {}
     if policy.first_buy_by_sales or any(line.season is not None for line in lines):
         paces = _pace_by_size(lines if sales_from is None else sales_from)
@@ -361,13 +364,18 @@ def plan(
                 # A first buy is never called off by hand, or the launch would have nothing.
                 first = lots * t.pack
                 first = by_hand(seed, vid, day, first, t, policy.habits) or first
+                if line.season is not None and pace is not None:
+                    season_wants[vid] = first
                 candidates.append((1 if slack >= 0 else 2, abs(slack), vid, first, t))
             continue
         if launch is not None and day < launch:
             continue
-        again = 0 if line.season is None or line.dropped else _bought_again(line, paces, policy)
+        again = None if line.dropped else _bought_again(line, paces, policy)
+        if again == 0:
+            season_wants[vid] = 0
         if again:
             again = by_hand(seed, vid, day, again, t, policy.habits) or again
+            season_wants[vid] = again
             candidates.append((1, abs((line.season.starts - day).days), vid, again, t))
         established = _known_to_sell(line)
         proposal = decide(
@@ -456,4 +464,5 @@ def plan(
         tuple(sorted(discounts)),
         tuple(sorted(capped)),
         tuple(trimmed),
+        season_wants=tuple(sorted(season_wants.items())),
     )

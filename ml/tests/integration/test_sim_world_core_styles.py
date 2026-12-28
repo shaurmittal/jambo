@@ -13,6 +13,7 @@ from jambo_ml.simulate.core.run import run_stores
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.world import core_styles
 from jambo_ml.simulate.world.core_styles import CoreRule
+from jambo_ml.simulate.world.supply import Fulfillment, Order
 
 SEED = 42
 MONDAY = date(2026, 1, 5)
@@ -54,10 +55,26 @@ def test_all_core_is_what_every_owner_did_before(monkeypatch: pytest.MonkeyPatch
     assert (before.sales, before.cash) == (after.sales, after.cash)
 
 
-def test_a_seasonal_size_is_bought_once_a_season(monkeypatch: pytest.MonkeyPatch) -> None:
+def sized(monkeypatch: pytest.MonkeyPatch, options: WorldOptions, store: int = SMALL) -> tuple:
+    """A store that lives a year, and per variant the evenings its season buy was sized."""
     monkeypatch.setattr(core_styles, "core_rule", lambda *_: NO_EXCEPTIONS)
-    scenario, observed, hidden = lived(replace(ON, cartons=False), 365)
-    office = scenario.back_office
+    plan, wants = assembly_back_office.plan, defaultdict(list)
+
+    def watched(*args: object, **more: object) -> object:
+        decided = plan(*args, **more)
+        ordered = {order.variant_id: order.units for order in decided.orders}
+        for name, units in decided.season_wants:
+            wants[name].append((args[2], units, ordered.get(name, 0)))
+        return decided
+
+    monkeypatch.setattr(assembly_back_office, "plan", watched)
+    scenario = world_store(SEED, store, MONDAY, 365, options)
+    ((observed, hidden),) = run_stores(run_id="synthetic-v1-test", scenarios=[scenario])
+    return scenario.back_office, observed, hidden, wants
+
+
+def test_a_seasonal_size_is_bought_once_a_season(monkeypatch: pytest.MonkeyPatch) -> None:
+    office, observed, hidden, wants = sized(monkeypatch, replace(ON, cartons=False))
     seasonal = {
         row.variant_id: office._seasons_begin[row.style_id, row.color]
         for row in office.rows
@@ -69,12 +86,17 @@ def test_a_seasonal_size_is_bought_once_a_season(monkeypatch: pytest.MonkeyPatch
             days[order.variant_id].append(order.day)
     cancelled = {row.variant_id for row in observed.receipts if row.cancelled_units}
     assert len(days) > 10
+    checked = 0
     for name, evenings in days.items():
-        if name not in cancelled:
+        # A buy that was cut short, or that nobody could size, is made good later.
+        whole = {day for day, wanted, ordered in wants[name] if ordered >= wanted}
+        if name not in cancelled and whole >= set(evenings):
+            checked += 1
             # At most the season on the first day, the next one and the one after the year.
             assert len(evenings) <= 3
             for early, late in zip(evenings, evenings[1:], strict=False):
                 assert late - early > timedelta(days=30)
+    assert checked > 10
     core = [o for o in observed.purchase_orders if o.variant_id not in seasonal]
     assert len(core) > len(office._core)
     assert reconcile(observed, hidden) == ()
@@ -102,14 +124,22 @@ def test_the_exceptions_are_the_seasonal_items_that_sell_fast(
     assert orders(1.0)[0] == orders(0.0)[0] == none
 
 
+def over_before_the_run(office: assembly_back_office.WorldBackOffice, begins: date) -> bool:
+    return core_styles.season_of(begins, office._core_rule.season_days, MONDAY)[0] > MONDAY
+
+
 def test_an_owner_remembers_only_the_seasonal_items_they_had_before() -> None:
     scenario = world_store(SEED, SMALL, MONDAY, 365, ON)
     office = scenario.back_office
     launch = {(row.style_id, row.color): row.launch for row in office.rows}
     assert office._last_season
     assert set(office._last_season) == {
-        item for item in office._seasons_begin if launch[item] <= MONDAY
+        item
+        for item, begins in office._seasons_begin.items()
+        if launch[item] == MONDAY or (launch[item] < MONDAY and over_before_the_run(office, begins))
     }
+    # One that came shortly before the run is in its first season, so nobody remembers a last one.
+    assert any(launch[i] < MONDAY and i not in office._last_season for i in office._seasons_begin)
     assert not world_store(SEED, SMALL, MONDAY, 365, OFF).back_office._last_season
 
 
@@ -167,8 +197,92 @@ def test_nobody_drops_what_is_bought_for_its_season_or_has_just_begun_it(
     monkeypatch.setattr(kind, "_look_at_the_range", watched)
     for store in (SMALL, 3, 5):
         a_year_of(store, replace(ON, range_drops=True, level_shelves=True))
-    assert len(dropped) > 10
+    assert len(dropped) > 5
     assert not any(dropped)
+
+
+def test_a_season_buy_that_money_cut_short_is_made_good(monkeypatch: pytest.MonkeyPatch) -> None:
+    office, _, _, wants = sized(monkeypatch, replace(ON, cartons=False))
+    cut = 0
+    for name, evenings in wants.items():
+        for (day, wanted, ordered), later in zip(evenings, evenings[1:], strict=False):
+            if 0 < ordered < wanted:
+                cut += 1
+                # Asked again soon, or once the shoe is on sale, and not next year.
+                assert later[0] - max(day, office._row[name].launch) <= timedelta(days=7)
+    assert cut
+
+
+def test_a_size_that_nobody_could_size_yet_still_gets_its_season_buy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    office, observed, _, wants = sized(monkeypatch, replace(ON, cartons=False))
+    first = {}
+    for order in observed.purchase_orders:
+        first.setdefault(order.variant_id, order.day)
+    unsized = [
+        row.variant_id
+        for row in office.rows
+        if (row.style_id, row.color) in office._seasons_begin
+        and row.launch > MONDAY
+        and row.variant_id in first
+        and first[row.variant_id] not in [day for day, *_ in wants[row.variant_id]]
+    ]
+    assert len(unsized) >= 4
+    # Later that season the owner knows what the size sells, and looks again.
+    assert sum(bool(wants[name]) for name in unsized) > len(unsized) / 2
+
+
+def test_enough_stock_settles_a_season(monkeypatch: pytest.MonkeyPatch) -> None:
+    office, observed, _, wants = sized(monkeypatch, replace(ON, cartons=False))
+    cancelled = {row.variant_id for row in observed.receipts if row.cancelled_units}
+    days = office._core_rule.season_days
+    settled = 0
+    for name, evenings in wants.items():
+        row = office._row[name]
+        begins = office._seasons_begin[row.style_id, row.color]
+        done = [day for day, wanted, ordered in evenings if ordered >= wanted]
+        seasons = [core_styles.season_of(begins, days, day)[0] for day in done]
+        settled += len(seasons)
+        if name not in cancelled:
+            assert len(seasons) == len(set(seasons))  # nobody tops up all season long
+    assert settled > 20
+
+
+def test_what_a_supplier_cancels_leaves_the_season_open() -> None:
+    office = world_store(SEED, SMALL, MONDAY, 60, replace(ON, supplier_bills=False)).back_office
+    name = next(r.variant_id for r in office.rows if (r.style_id, r.color) in office._seasons_begin)
+    terms = replace(office.terms[name], pack=1, minimum=1)
+    for order_id, received, cancelled, still_bought in (
+        ("whole", 12, 0, True),
+        ("partly", 2, 10, False),
+        ("nothing", 0, 12, False),
+    ):
+        order = Order(order_id, name, MONDAY, 12, terms)
+        office._season_bought[name] = MONDAY, order_id
+        office._received[order_id] = 0
+        event = Fulfillment(f"{order_id}/1", order_id, MONDAY, received, cancelled)
+        office._settle(order, event, MONDAY)
+        assert (name in office._season_bought) is still_bought
+
+
+def test_nobody_judges_a_seasonal_item_before_its_season(monkeypatch: pytest.MonkeyPatch) -> None:
+    drops, judged = assembly_back_office.drops, []
+
+    def watched(seed: int, store: str, today: date, rule: object, items: list, **more: int) -> list:
+        judged.append((today, [(item.style_id, item.color) for item in items]))
+        return drops(seed, store, today, rule, items, **more)
+
+    monkeypatch.setattr(assembly_back_office, "drops", watched)
+    office, _ = a_year_of(SMALL, replace(ON, range_drops=True, level_shelves=True))
+    looks = 0
+    for today, items in judged:
+        for item in items:
+            if item in office._seasons_begin:
+                looks += 1
+                days = office._core_rule.season_days
+                assert core_styles.season_of(office._seasons_begin[item], days, today)[0] <= today
+    assert looks > 10
 
 
 def test_under_a_simple_rule_shoppers_have_seasons_and_the_owner_does_not() -> None:
