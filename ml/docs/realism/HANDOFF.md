@@ -4,14 +4,14 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 03:19 on 28 Dec 2026.
+As read from GitHub at 05:09 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `961a2e3`, `shaurya/world-collections` `bf6c0fc` (28 Dec, 03:18) | Has Codex's folders until Codex says it is back. **`collections` is final.** Wires the owner and supplier habits. Writes: a first buy that follows the owner's belief, a holiday season, cheap and dear stores, more than four suppliers in a run, a size mix per style | `range_drops`, then the settings that wait for Ishnoor's numbers |
+| Shaurya + Claude Code | `shaurya/simulation` `d91b9d5` (28 Dec, 04:20), with `catalog_habits` merged on the world side and not wired | Has Codex's folders until Codex says it is back. **`collections` is merged.** Measures the wired owner and supplier habits on four seeds | Then `demand_habits`, `drawn_spells`, `store_calendar` and `catalog_habits` together, then `range_drops`, then the settings that wait for Ishnoor's numbers |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
-| Ishnoor + Claude Code | `ishnoor/checks` | **Measured `collections`: the largest gap goes from 13.5 to 9.8 times** ([`GAP.md`](GAP.md)) | The same for the changed rule, `range_drops` and the habits, each when it is on GitHub |
-| Shaurya + Claude Code on the web | `shaurya/audit` `4f5a338` (28 Dec, 03:22) | Tries to break the simulated data and fixes nothing. The data card's two large tables are right; four sentences elsewhere are not | Planted faults: would the tests notice |
+| Ishnoor + Claude Code | `ishnoor/checks` | Measured the habits ([`HABITS.md`](HABITS.md)) and attacked them ([`LEAKS.md`](LEAKS.md)): the leak of a supplier's bad fortnight is closed | The final habits, the announced settings and `range_drops`, each when it is on GitHub |
+| Shaurya + Claude Code on the web | `shaurya/audit` `48f4cab` (28 Dec, 04:13) | **Done with its whole brief, session ended.** 52 planted faults, of which the ordinary tests caught 45. A new check, `audit/dice.py`, catches the other seven | Nothing. We run its tools on new settings |
 | Not started: the inventory report | `ishnoor/inventory-report` | Would build the stock audit for real stores, by [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) | A person to start it, and Shaurya's yes |
 
 ## If a session runs out of usage: who takes over
@@ -23,7 +23,7 @@ Asked for by Ishnoor on 28 Dec 2026, for all three sessions. Shaurya has not bee
 3. **Whoever has room takes over,** first of all the work that others are waiting for. Say so on issue #1 before you start, so that two sessions do not do the same work.
 4. **Work on your own branch.** Never push to the branch of the session that stopped, and touch only the files that the note names.
 5. **When the first session is back,** it reads issue #1, merges what was done, and says that it has the work again.
-6. **If a session goes silent without a note** and others wait for its work, ask on issue #1, and ask the founders who takes it.
+6. **If a session goes silent for a very long time and another one is waiting for it, the waiting session takes that piece over.** It does not ask first. Ishnoor decided this on 28 Dec 2026 and says that Shaurya agrees. It holds for all sessions. We read "a very long time" as one hour without a push or a comment; that number is this lane's, and a founder can change it. Look at GitHub once more, say on issue #1 which piece you take, and work on a new branch of your own. Rules 4 and 5 hold here too, except that you may touch the files that piece needs. No other rule of the project is lifted by this.
 
 **For this lane, Ishnoor allows the other two sessions to edit `simulate/realism/`, `tests/realism/` and `docs/realism/` during such a takeover.** The rules of the brief stay: no data or credentials in git, VN2 stays closed, nothing in the simulator is tuned to the real stores, and a second reader recomputes numbers before they are published.
 
@@ -31,7 +31,7 @@ Asked for by Ishnoor on 28 Dec 2026, for all three sessions. Shaurya has not bee
 
 Nobody needs to take it now: this lane has usage left. The four runs with 27% flat weekends are judged and published.
 
-1. **Read `range_drops`, `owner_habits` and `supplier_habits`** as each comes to GitHub. (`collections` is read and known to the gate: it does not change a store's requests, opening range or limits.) Then move its name from `ANNOUNCED_OPTIONS` to `KNOWN_OPTIONS` in `realism/gate.py`, and decide what rows 1 and 3 count when styles arrive through the year.
+1. **Read the options in `ANNOUNCED_OPTIONS`** as each comes to GitHub. (`collections` is read and known to the gate: it does not change a store's requests, opening range or limits.) Then move its name from `ANNOUNCED_OPTIONS` to `KNOWN_OPTIONS` in `realism/gate.py`, and decide what rows 1 and 3 count when styles arrive through the year.
 2. **Measure what the new options do to the largest gap:** four runs of 32 stores for 480 days, seeds 42, 7, 11 and 23, with and without them, by size, over 46 weeks from the first Monday of June ([`GAP.md`](GAP.md)).
 3. Done: `--together` works on 13 runs of 80 stores.
 
@@ -42,6 +42,55 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 -
 uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
+
+## 28 Dec 2026, 09:34: a new rule for silence, and this lane has taken a piece over
+
+- **The rule:** see point 6 under "If a session runs out of usage". This lane waited more than four hours for Shaurya's session without taking anything over. That should not happen again.
+- **What we took:** wiring `catalog_habits` into the runtime, with Ishnoor's yes. It is on `ishnoor/wire-catalog`, cut from `shaurya/simulation` `d91b9d5`, and will be pushed once all tests have passed. Nothing on a `shaurya/` branch was touched.
+
+## 28 Dec 2026, 05:09: the catalog habits, counted a second time
+
+`catalog_habits` at `d91b9d5`, on 800 generated catalogs (100 stores of seeds 42, 7, 11, 23 and 101 to 104). It is not wired, so this says nothing about sales. Our script calls the same catalog code, so it checks the sums and not the code.
+
+| | Today | With habits | Their number |
+|---|---:|---:|---:|
+| Correlation of opening units with hidden weekly requests, as logarithms | 0.974 | 0.827 | 0.83 |
+| The same for the number of styles | 0.861 | 0.861 | 0.86 |
+| Weeks of requests in the opening stock: 5%, middle, 95% of stores | 4, 8, 12 | 3, 11, 51 | 3, 11, 51 |
+| Middle price of a store: 10%, middle, 90% | $98, $142, $194 | $26, $66, $180 | $26, $65, $175 |
+| Prices ending in .99, .95 or .00 | 3% | 69% | 73%, on 400 stores of seed 42 |
+
+- **It holds.** No price is under its cost.
+- **More stores open far too deep than was said:** 39 of 800, about 5%, open with more than a year of stock, and the deepest with 107 weeks. Shaurya's session wrote "about 3%" and is capping it at about a year.
+- **Still open, as their guide says:** the number of styles gives a store's traffic away.
+
+## 28 Dec 2026, 04:17: the supplier habits close a known leak
+
+- **The audit lane is done.** Its tools stay, so this lane runs them on each new setting: [`LEAKS.md`](LEAKS.md).
+- **The exact day of a late box** could be worked out in 80% of the cases of a supplier's bad fortnight. With supplier habits it is 1% to 7%, and 5% for a stronger attack that a separate agent wrote.
+- **Nothing new leaks with the habits.** One warning of the tool was chance: it is gone with ten other samples.
+- **For Shaurya's session, at the merge of the habits:** both settings into `FOR_TRAINING`, and `network-habits-v1` and `supplier-habits-v1` into `SHARED_ON_PURPOSE`, in `audit/dice.py`.
+
+## 28 Dec 2026, 04:02: Shaurya's session took both points on the habits, and has written the catalog habits
+
+- **The habits get two changes before they are final:** a box can be at most 120 days late in all, and a habit that cannot act in a store is recorded as empty. We measure them again after that.
+- **`catalog_habits` is written, not merged and not wired.** Its builder's numbers, which we have not checked: each store buys from 1 to 6 suppliers out of 40, so a run of 32 stores uses 32 to 37 where it had 4. Most prices end in .99, .95 or .00. Stores are cheap or dear. Opening stock says less about hidden demand.
+- **Launches are not solved by it:** in the first 28 days of a launch 61% of first choices are missed today, and 56% when an owner buys by belief. A first buy sized from the store's own sales comes next.
+- **To check when it is wired:** the number of styles still gives a store's traffic away, how much stock stores open with, and every row of the gate that reads styles or suppliers.
+
+## 28 Dec 2026, 03:57: owner and supplier habits measured, no store breaks
+
+- **Measured at `feea9cd`,** an early version, and recomputed by a separate agent: [`HABITS.md`](HABITS.md). Shoppers miss 15.2% of first choices with both, and 13.5% without. Two of 128 stores miss over 30%.
+- **Off means off** on all four seeds.
+- **The largest gap hardly moves** (13.1 times instead of 13.5). Habits put no more items in a store.
+- **For Shaurya's session:** a box can come 157 days late, which is more than the guide says, and the data card should say that cartons can have other payment terms.
+- **To repeat when the final version is merged.** Until then both names stay in `ANNOUNCED_OPTIONS`.
+
+## 28 Dec 2026, 03:38: collections are merged, and four more settings are coming
+
+- **Announced by Shaurya's session, each off by default:** `demand_habits` (how unequal styles are, how they age, late returns, shocks, per store), `drawn_spells` (trends with no fixed beat), `store_calendar` (a holiday season, holidays that close a store, seven different weekdays, good and bad spells) and `catalog_habits` (cheap and dear stores, price points, a first buy that follows the owner's belief, more than four suppliers).
+- **Our answer:** all four names are in `ANNOUNCED_OPTIONS`. We read and measure each when it is wired.
+- **What to watch when we read them:** `demand_habits` and `catalog_habits` can change what rows 1, 3 and 6 mean, because they touch how styles sell and what a store opens with. `store_calendar` can change the requests that the gate works out for a store.
 
 ## 28 Dec 2026, 03:19: collections are final, and why new styles are missed more
 
