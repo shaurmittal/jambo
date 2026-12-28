@@ -1,5 +1,41 @@
 # Store generator integration
 
+## 28 December, 12:49 IST • Papers: baskets, the bad fortnight, and both money pieces together
+
+Branch `shaurya/world`. Papers only since the entry below.
+
+- **[BASKETS-PROPOSAL.md](BASKETS-PROPOSAL.md)** is for the integrator, and nothing is built. Our advice is to
+  leave it until after breadth.
+- **The rest of a supplier's bad fortnight stays.** Short troubles make boxes meet on one day, and an owner sees
+  that too. The numbers are in [SUPPLIER-HABITS.md](SUPPLIER-HABITS.md#what-a-bad-fortnight-still-gives-away).
+- **`fixed_costs` and `lost_shoppers` together:** the same four stores close, two of them sooner.
+
+**Every task given to this lane is done.** Waiting for: Ishnoor's answer on breadth, and the integrator's on baskets.
+
+## 28 December, 12:44 IST • Rent and wages, stores that go broke, and shoppers who stay away
+
+Branch `shaurya/world`, with `2d937fc` merged. Both pieces are off by default and nothing uses them yet. 2,759
+tests pass, 6 are skipped and none fails, ruff is clean, both reference fingerprints are unchanged, and no
+dice are shared with every piece on.
+
+| Piece | Proposed setting | Paper |
+| --- | --- | --- |
+| Rent and wages, and a store that cannot pay closes | `fixed_costs` | [FIXED-COSTS.md](FIXED-COSTS.md) |
+| Shoppers who stay away after an empty shelf | `lost_shoppers` | [LOST-SHOPPERS.md](LOST-SHOPPERS.md) |
+
+- **Going broke:** 4 of 128 stores close within 480 days, and in most of them the shelves empty for months
+  before. The version in `68cff11`, where the owner always paid, is replaced.
+- **Staying away:** 3% of requests stay at home and sales fall by 2%, yet the share of first choices missed
+  looks better (13.8% to 13.6%). Two buying rules must not be compared by that share with this on.
+- All numbers were computed once, by the session that built the pieces.
+
+**For Ishnoor to judge:**
+
+1. Do 4 of 128 independent shops closing in 16 months sound right, too few or too many?
+2. Do half of all owners have no money of their own left to put in?
+3. How long does a landlord wait? Here it is 30 to 90 days.
+4. Does a shopper who found nothing stay away for weeks, or for months?
+
 ## 28 December, 11:37 IST • A question about breadth for the founders, and where this lane stands
 
 Branch `shaurya/world`, pushed. Papers only since the entry below.
