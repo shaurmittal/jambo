@@ -32,7 +32,7 @@ uv run ruff format --check
 ```
 
 - **The branch name.** Use `shaurya/world` if you can push it. If your environment only lets you push a branch it named itself, keep that branch, merge `origin/shaurya/simulation` into it, and say its name in your first handoff. Never push to another branch and never force-push.
-- **What the checks print today** (on `d437b2d`): 2,457 tests pass, 6 are skipped, none fails, and no file needs formatting. Anything else is news: report it.
+- **What the checks print today** (on `4c9f0b7`): 2,516 tests pass, 6 are skipped, none fails, and no file needs formatting. Anything else is news: report it.
 - **Run every `uv` command from the `ml/` folder.**
 - **Bring the shared code in often:** `git fetch origin` and `git merge origin/shaurya/simulation`, at the start of every piece. The integrator merges your branch into it in tested rounds.
 
@@ -76,7 +76,7 @@ The first prints a fingerprint that starts `eb5db267`, the second `5ac9bc26`. An
 
 ### 1. Take over two pieces that are built and not merged
 
-- **A store's own calendar** (`origin/shaurya/world-calendar`, `55029ba`): Christmas, Black Friday, back to school, closed holidays, seven weekday factors, good and bad months, a size mix per style. The integrator merges it into `shaurya/simulation` in a tested round. You get it with your next merge, and from then on it is yours. Read `docs/world/CALENDAR.md`.
+- **A store's own calendar** (built on `shaurya/world-calendar`): Christmas, Black Friday, back to school, closed holidays, seven weekday factors, good and bad months, a size mix per style. It is merged (`4c9f0b7`), off by default and not yet wired into a run. It is yours from now on. Read `docs/world/CALENDAR.md`.
 - **First buys sized from the store's own sales of that size** (`origin/shaurya/world-first-buys`). Take commit `a6ea461` and the `buying.py` parts of `b47cbad` and `f70db56`. **Drop `e4dcc47`:** Codex built that part itself in `2ececae` (`docs/world/OPENING-BUDGET.md`). Bring `CATALOG-HABITS.md` in line with what is in the code. On that branch only the world's tests were run, so run everything. Its one trial: first choices not met in a launch's first 28 days fall from 61.3% to 41.9% (seeds 42 and 7, computed once).
 
 ### 2. An owner who buys for a season
