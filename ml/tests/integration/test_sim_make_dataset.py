@@ -352,7 +352,8 @@ def test_a_longer_name_of_the_same_commit_is_the_same(
         lambda plan: plan.update(days=3),
         lambda plan: plan.update(start_up_days=0),
         lambda plan: plan["options"].update(returns=True),
-        lambda plan: plan["runs"][0].update(seed="42"),
+        # As large as the real ones, so that no folder's name can hold it.
+        lambda plan: plan["runs"][0].update(seed=str(2**127)),
         lambda plan: plan["runs"][0].update(split="test"),
         lambda plan: plan["runs"][1].update(seed=plan["runs"][0]["seed"]),
         lambda plan: plan.update(commit="def5678"),
