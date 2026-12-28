@@ -17,6 +17,7 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | Mark down a whole shoe, and not size by size | [Style markdowns](STYLE-MARKDOWNS.md) |
 | Let shoppers stay away after an empty shelf | [Lost shoppers](LOST-SHOPPERS.md) |
 | Let stores pay rent and wages, and go broke | [Fixed costs](FIXED-COSTS.md) |
+| Let a shopper buy two things (a proposal for the integrator) | [Baskets proposal](BASKETS-PROPOSAL.md) |
 | Decide how many products a store carries (a question for the founders) | [Breadth proposal](BREADTH-PROPOSAL.md) |
 | Size first buys by what the store sells | [Catalog habits](CATALOG-HABITS.md#first-buys-that-follow-what-the-store-sells) |
 | Give each store catalog habits of its own: price level, price endings, opening cover, buyer's eye, suppliers, colours | [Catalog habits](CATALOG-HABITS.md) |

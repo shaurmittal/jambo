@@ -73,6 +73,23 @@ With habits, 27% of the wrong bills are too low, 19% of second boxes never come,
 boxes are due more than 14 days after the first. These are numbers from the tests' own made-up
 orders and bills, not from a full run.
 
+## What a bad fortnight still gives away
+
+The checks lane found that one late box still names the day of another a little too often: right in 79 of 1,000
+cases, against 22 for an honest guess (`docs/realism/LEAKS.md`). We looked for the reason on 48 suppliers and 34
+fortnights with twelve orders each (seeds 42, 7, 11 and 23, computed once). Two boxes held up by the same trouble
+come on the same day in 3.9% of cases, against 1.5% for the supplier's commonest delay. **It is the short troubles:**
+
+| The trouble holds boxes up for about | Two boxes are late by the same number of days |
+| --- | ---: |
+| 3 to 7 days | 7.9% |
+| 8 to 17 days | 4.5% |
+| 18 to 35 days | 2.6% |
+
+**We leave it as it is.** A box that waits about five days can only come on one of a few days, so two of them often
+meet. An owner whose supplier was shut for a few days sees the same thing. To take it away, the boxes of one
+trouble would have to come on days that have nothing to do with each other, and then it is no shared trouble.
+
 ## To switch it on in the runtime
 
 **Done on 28 Dec 2026** as the setting `supplier_habits` (`--supplier-habits`, merged in `9ee649e`). The
