@@ -191,10 +191,11 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 - **`core_styles` is now `11fa20b`, and not ready yet:** the integrator's helper found that a season's only buy could be used up by too little. Mended, with
   tests. Its whole suite, reference runs and 128 stores run on Ishnoor's Mac. The numbers below are of `97aa2cc`, before that mend.
 - **`ishnoor/sold-out-is-fast` `32909e4` is ready for a round.** Whole suite 3,462 passed, 6 skipped, none failed, both fingerprints unchanged.
-- **`ishnoor/wire-core-styles` `3d1a1a3` is ready for a round as an off switch.** Whole suite 3,598 passed, 6 skipped, none failed, both fingerprints unchanged. The 3 x 128 stores
-  over 480 days (careful, with core, with core and owner types) still run on Ishnoor's Mac.
-- **`ishnoor/notices-core` `c494566`** (worktree `~/jambo-ishnoor-seasons`), on top of it: owners find out which "seasonal" style sells all year, and stores open with little of what
-  is out of season. Its suite, reference runs and 128 stores follow. **Next:** read them, set them against `core` of the run above, declare it ready if green.
+- **`ishnoor/wire-core-styles` `4366df9` is ready for a round as an off switch** (`3d1a1a3`, whole suite 3,598 passed, with `394afcf` merged in). The 3 x 128 stores of `3d1a1a3` over
+  480 days (careful, with core, with core and owner types) still run on Ishnoor's Mac.
+- **`ishnoor/notices-core` `9d08a54`** (worktree `~/jambo-ishnoor-seasons`), on top of it: owners find out what sells all year, stores open with little of what is out of season, and N1 to N4
+  of the integrator's second read (issue #1, 01:52) are mended. Its suite, reference runs and 128 stores follow the run above. **Next:** read them, set them against `core` of
+  that run, declare it ready if green. **Then:** count N5 (how a season went pools the sizes and months), and look at N6 to N9.
 - Before the mend, `97aa2cc` was ready as an off switch. Whole suite 3,496 passed, 6 skipped, none failed, both fingerprints unchanged.
   Whether it is switched on for the dataset waits for the founders (below). **Next here:** read that run, and post the new 128.
 - 128 stores before the two mends (`1f31301`, counted once): the middle store misses 30.2%, 67 are over 30%, **6 over half** (10 before owners remembered), 5 closed.
