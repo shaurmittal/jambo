@@ -1,13 +1,16 @@
-"""Nothing in a store's records may tell of a lasting loss of customers before it begins."""
+"""Nothing in a store's records may tell of what has not happened yet."""
 
-from dataclasses import asdict, fields, replace
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, fields, replace
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 import pytest
 
-from jambo_ml.simulate.assembly import world_store
+from jambo_ml.simulate.assembly import WorldDemand, world_store
 from jambo_ml.simulate.audit.dice import WITH_SHOPS
+from jambo_ml.simulate.core.clock import BusinessDay
+from jambo_ml.simulate.core.interfaces import DayDemand, StoreScenario
 from jambo_ml.simulate.core.run import run_stores
 
 MONDAY = date(2026, 1, 5)
@@ -31,6 +34,39 @@ def test_the_days_before_a_lasting_loss_are_as_if_it_never_came(
     )
     assert with_it.crowd_loss is not None
     assert with_it.crowd_loss.begins == begins
+    the_same_until(begins, with_it, without)
+
+
+@dataclass(frozen=True)
+class OtherShoppers:
+    """The shoppers of a store, until a day from which nobody asks for anything any more."""
+
+    usual: WorldDemand
+    until: date
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self.usual, name)
+
+    def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
+        made = self.usual.requests_for(day, discount_bps)
+        return made if day.day < self.until else DayDemand(visits=made.visits, requests=())
+
+
+@pytest.mark.parametrize(("seed", "index"), [(42, 1), (7, 8), (11, 3), (23, 5)])
+def test_nothing_a_store_does_depends_on_what_shoppers_will_want(seed: int, index: int) -> None:
+    """All demand stops on one day. Orders, prices and money before it may not know.
+
+    A season that is about to begin is part of it: an owner may believe in a style, but not see
+    how it will do.
+    """
+    until = date(2026, 4, 1)
+    days = (until - MONDAY).days + 14
+    usual = world_store(seed, index, MONDAY, days, WITH_SHOPS)
+    stopped = replace(usual, demand=OtherShoppers(usual.demand, until))
+    the_same_until(until, usual, stopped)
+
+
+def the_same_until(begins: date, with_it: StoreScenario, without: StoreScenario) -> None:
     zone = ZoneInfo(with_it.demand.store.timezone)
     start = datetime.combine(begins, datetime.min.time(), zone)
     logs = [next(iter(run_stores(run_id="x", scenarios=(s,))))[0] for s in (with_it, without)]
