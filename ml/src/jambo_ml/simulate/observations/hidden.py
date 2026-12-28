@@ -8,7 +8,7 @@ sequence is an event's place in its store's run, counting every event.
 
 from collections import Counter
 from collections.abc import Iterable
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from datetime import date, datetime
 
 
@@ -214,6 +214,30 @@ class SaleEnteredLate:
 
 
 @dataclass(frozen=True)
+class RangeDrop:
+    """One item, a style in a colour, that the owner dropped from the range on an evening.
+
+    From that evening on it is never ordered again. What is on its way still comes, and what is
+    left is still sold. The store's own systems have no row for it: they only show that orders
+    for it stop. Only a run with range_drops on (WorldOptions) can have these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    day: date  # the store's own day
+    style_id: str
+    color: str
+
+
+# A table marked with this has a file only in a run that has a row for it. A table that came with a
+# setting is marked, so that a run without the setting keeps the files and the fingerprint it had.
+ONLY_WITH_ROWS = {"only_with_rows": True}
+
+
+@dataclass(frozen=True)
 class HiddenLog:
     outcomes: tuple[RequestOutcome, ...] = ()
     balances: tuple[PhysicalBalance, ...] = ()
@@ -226,6 +250,7 @@ class HiddenLog:
     losses: tuple[StockLoss, ...] = ()
     receipt_errors: tuple[ReceiptError, ...] = ()
     late_entries: tuple[SaleEnteredLate, ...] = ()
+    range_drops: tuple[RangeDrop, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.

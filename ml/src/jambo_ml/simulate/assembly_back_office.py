@@ -39,12 +39,21 @@ from jambo_ml.simulate.world.carton_habits import carton_deliveries_by_habit
 from jambo_ml.simulate.world.cartons import CartonOffer, CartonQuote, carton_offer
 from jambo_ml.simulate.world.catalog import Variant
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, believed_appeal
+from jambo_ml.simulate.world.collections import LAUNCH_DAYS
 from jambo_ml.simulate.world.commitments import PurchaseLedger
 from jambo_ml.simulate.world.finance import Kind, Posting
 from jambo_ml.simulate.world.habits import USUAL, OwnerHabits
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.promotions import Campaign, campaign, prices
+from jambo_ml.simulate.world.range_drops import (
+    LOOKS_BACK_DAYS,
+    DropRule,
+    RangeItem,
+    drop_rule,
+    drops,
+    is_review,
+)
 from jambo_ml.simulate.world.supplier_habits import SupplierHabits, supplier_habits
 from jambo_ml.simulate.world.suppliers import SupplierTerms, supplier_terms
 from jambo_ml.simulate.world.supply import Fulfillment, Order
@@ -141,6 +150,9 @@ class WorldBackOffice:
     sold_is_established: bool = False
     cartons: bool = False
     supplier_bills: bool = False
+    range_drops: bool = False
+    # Whether the store ever brings in a collection. Only what the owner drops depends on it.
+    renews_its_range: bool = False
     # How well this owner judges a style before it sells. Hidden, like what follows from it. None:
     # the owner has no opinion, and every first buy is the usual number of packs.
     catalog_habits: CatalogHabits | None = None
@@ -181,6 +193,9 @@ class WorldBackOffice:
     # What went into the books today. A bill is posted in the morning and handed over at night.
     _posted: list[Posting] = field(init=False, default_factory=list)
     _marked_down: dict[str, int] = field(init=False, default_factory=dict)
+    _drop_rule: DropRule | None = field(init=False)  # None without range_drops
+    # The evening each item was dropped from the range, by style and colour. It never comes back.
+    _dropped: dict[tuple[str, str], date] = field(init=False, default_factory=dict)
     _campaigns: list[Campaign] = field(init=False, default_factory=list)
     _to_count: tuple[str, ...] = field(init=False, default=())
     # The evening each variant was last put down for a count.
@@ -209,6 +224,7 @@ class WorldBackOffice:
             flexible_launch=self.flexible_launch,
             partial_refills=self.partial_refills,
         )
+        self._drop_rule = drop_rule(self.seed, self.store_id) if self.range_drops else None
         self._beliefs = self._judge_the_styles()
         self.book = PurchaseLedger(self.store_id, self.currency, self.opening_cash)
         self._row = {row.variant_id: row for row in self.rows}
@@ -314,6 +330,8 @@ class WorldBackOffice:
         drawn = {name: _written(habits) for name, habits in self.habits_of.items() if habits}
         if drawn:
             settings["supplier_habits"] = drawn
+        if self._drop_rule is not None:
+            settings["range_drops"] = asdict(self._drop_rule)
         return settings
 
     def interim_settings(self) -> dict[str, object]:
@@ -455,6 +473,7 @@ class WorldBackOffice:
             postings=tuple(BookPosting(p.kind, p.reference, p.cents, p.due) for p in posted),
             planned=tuple(planned),
             deferred=deferred,
+            dropped=tuple(item for item, evening in self._dropped.items() if evening == today),
         )
 
     def _post(self, event_id: str, kind: Kind, reference: str, cents: int, today: date) -> None:
@@ -494,6 +513,7 @@ class WorldBackOffice:
         self._marked_down = {
             v: bps for v, bps in self._marked_down.items() if visible.recorded_units(v) > 0
         }
+        self._look_at_the_range(today, visible)
         lines = [self._line(row, today, visible) for row in self._known(today)]
         decided = self._decide(today, lines)
         self._to_count = tuple(v for v in decided.recounts if self._count_is_due(v, today, visible))
@@ -515,6 +535,33 @@ class WorldBackOffice:
         orders = [order for order, _ in placed]
         planned = [event for _, schedule in placed for event in schedule]
         return orders, planned, deferred
+
+    def _look_at_the_range(self, today: date, visible: Visible) -> None:
+        """Drop some of what sells least, on an evening when this owner looks at the range."""
+        if self._drop_rule is None:
+            return
+        launch: dict[tuple[str, str], date] = {}  # of every item on sale that is not dropped
+        for row in self._known(today):
+            item = row.style_id, row.color
+            if row.launch <= today and item not in self._dropped:
+                launch[item] = min(row.launch, launch.get(item, today))
+        arrived = None
+        if self.renews_its_range:
+            # What launches before that is the opening range and no collection.
+            started = (today - self.first_day).days > LAUNCH_DAYS
+            arrived = sum(day == today for day in launch.values()) if started else 0
+        if not is_review(self._drop_rule, today, arrived=arrived):
+            return
+        looks_from = max(self.first_day, today - timedelta(days=LOOKS_BACK_DAYS - 1))
+        sold: Counter[tuple[str, str]] = Counter()
+        for row in self._known(today):
+            sold[row.style_id, row.color] += visible.units_sold(row.variant_id, looks_from, today)
+        items = [
+            RangeItem(*item, (today - max(day, looks_from)).days + 1, sold[item])
+            for item, day in launch.items()
+        ]
+        gone = drops(self.seed, self.store_id, today, self._drop_rule, items, arrived=arrived)
+        self._dropped |= dict.fromkeys(gone, today)
 
     def _decide(self, today: date, lines: list[Line]) -> Plan:
         """What to order, count and mark down tonight.
@@ -682,6 +729,7 @@ class WorldBackOffice:
             announced_launch=announced_launch,
             launch_ordered=variant_id in self._first_buy,
             belief=self._beliefs.get((row.style_id, row.color)),
+            dropped=(row.style_id, row.color) in self._dropped,
         )
 
     def _place(self, order: Order) -> tuple[PlacedOrder, list[PlannedDelivery]]:

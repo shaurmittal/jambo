@@ -129,6 +129,13 @@ class WorldOptions:
     # its bills go wrong. Every range is an assumption and comes from no real store. Off, all
     # suppliers are late equally often. It means nothing without buying.
     supplier_habits: bool = False
+    # Now and then each owner looks at the range and drops some of what sells least, a style in a
+    # colour at a time (ml/docs/world/RANGE-DROPS.md). A dropped item is never ordered again, and
+    # what is left of it is sold. Each store draws how many go: with collections up to one for each
+    # item that arrives, and without them up to a twentieth of the range every 13 weeks. Every
+    # number is an assumption and comes from no real store. Off, a style stays in the range for
+    # ever. It means nothing without buying.
+    range_drops: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -555,6 +562,9 @@ def world_store(
             sold_is_established=options.sold_is_established,
             cartons=options.cartons,
             supplier_bills=options.supplier_bills,
+            range_drops=options.range_drops,
+            renews_its_range=options.collections
+            and collection_rule(seed, store.store_id).a_year > 0,
             catalog_habits=habits,
             listed_later=listed_later(variants, first_day, closed),
         )

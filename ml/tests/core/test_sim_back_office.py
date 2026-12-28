@@ -44,6 +44,7 @@ from jambo_ml.simulate.observations.hidden import (
     DeliveryPlan,
     HiddenLog,
     OpeningBalance,
+    RangeDrop,
 )
 from jambo_ml.simulate.observations.observed import (
     CashBalance,
@@ -574,6 +575,56 @@ def test_an_order_put_off_for_lack_of_money_goes_to_the_hidden_layer_only() -> N
     assert other.hidden == replace(result.hidden, deferred_orders=())
 
 
+def test_an_item_dropped_from_the_range_goes_to_the_hidden_layer_only() -> None:
+    def lived(dropped: tuple[tuple[str, str], ...]) -> RunResult:
+        evening = replace(BUSY_EVENING, dropped=dropped)
+        return run(with_catalog(store_with(WrittenOffice(evenings={DAY_ONE: evening}))))
+
+    result, other = lived((("boot", "black"),)), lived(())
+    assert result.hidden.range_drops == (
+        RangeDrop(
+            run_id="run-1",
+            store_id="store-0",
+            event_id=f"evening/{DAY_ONE}",
+            sequence=2,  # after the close
+            at=at(DAY_ONE, 18),
+            day=DAY_ONE,
+            style_id="boot",
+            color="black",
+        ),
+    )
+    # An evening on which nothing was dropped leaves exactly the same records behind.
+    assert other.observed == result.observed
+    assert other.hidden == replace(result.hidden, range_drops=())
+
+
+@pytest.mark.parametrize(
+    ("dropped", "message"),
+    [
+        ((("boot", "red"),), "boot in red.*not on sale"),
+        ((("boot", "black"), ("boot", "black")), "boot in black.*twice"),
+    ],
+)
+def test_an_impossible_drop_is_refused(dropped: tuple[tuple[str, str], ...], message: str) -> None:
+    office = WrittenOffice(evenings={DAY_ONE: replace(QUIET_EVENING, dropped=dropped)})
+    with pytest.raises(ValueError, match=message):
+        run(with_catalog(store_with(office)))
+
+
+def test_an_item_that_has_not_launched_cannot_be_dropped() -> None:
+    evening = replace(QUIET_EVENING, dropped=(("boot", "black"),))
+    morning = Morning(price_cents={})
+    scenario = with_catalog(store_with(WrittenOffice({DAY_ONE: morning}, {DAY_ONE: evening})))
+    later = replace(
+        scenario,
+        requests=(),
+        launch_day={SIZE_8: DAY_TWO, SIZE_9: DAY_TWO},
+        variants=tuple(replace(variant, launch_day=DAY_TWO) for variant in scenario.variants),
+    )
+    with pytest.raises(ValueError, match="boot in black.*not on sale"):
+        run(later)
+
+
 def test_no_observed_table_has_a_column_for_the_shelf_or_the_suppliers_plan() -> None:
     def columns(log: ObservedLog | HiddenLog, tables: set[str]) -> set[str]:
         return {f.name for table in tables for f in fields(getattr(log, table)[0])}
@@ -692,7 +743,8 @@ def a_run_that_fills_every_table() -> RunResult:
     request = Request("r1", at(DAY_ONE, 11), SIZE_8, return_after_days=1)
 
     def store(store_id: str) -> StoreScenario:
-        office = WrittenOffice({DAY_ONE: cheap}, {DAY_ONE: BUSY_EVENING})
+        evening = replace(BUSY_EVENING, dropped=(("boot", "black"),))
+        office = WrittenOffice({DAY_ONE: cheap}, {DAY_ONE: evening})
         return replace(
             with_catalog(store_with(office, days=2, requests=[request])),
             store=FixtureStore(store_id=store_id),
