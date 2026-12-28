@@ -38,7 +38,17 @@ Thirteen runs judged as one, seeds 101 to 113, 80 stores each, 365 days, from th
 (Received and sold are units, counted once.) The median store misses 14.8% over the year, and 20, 13, 11 and 11% by quarter. So ordinary stores recover after the start and these do not.
 
 - **What the four share:** they open with the least cash the rules allow (`opening_cash_floor_cents`) and are drawn with under 7 weeks of cover (`cover_weeks`, which sets the opening stock only). 255 of the 1,040 stores have both, and 251 of those pass. None of the other 785 fails. So it is needed here and not enough alone.
-- **They look like two kinds. This is our reading and not proven.** Stores 24 and 48 are busy and start too small: 3.3 and 3.5 weeks of stock against a median of about 16, and they sell most of what they receive. Stores 2 and 64 are slow with a wide range, and they receive two to five times what they sell. A fix of the shelves that fill up could help the second kind. We would not expect it to help the first.
+- **Why, found on 28 Dec at 18:20 (this replaces our first reading).** We wrote that the two busy stores sell most of what they receive and that full shelves have little to do with it. That was wrong: in all four the stock at cost grows 4 to 6 times in the year. They open with too little money for their size, and what they earn goes into stock, too little of it into the sizes people ask for. The world lane found the same on its own, and one thing more: the two slow stores buy 5 or 6 of every size of their first launches before they know what sells.
+- **More opening cash repairs them, computed once.** Same stores, `fixed_costs` and `lost_shoppers` on, those kept at home counted as missed:
+
+  | Opening cash | 113/24 | 106/48 | 107/2 | 106/64 |
+  |---|---:|---:|---:|---:|
+  | As it is | 74.8% | 63.3% | 54.6% | 42.6% |
+  | 26 weeks of expected sales, 3 of every size | 56.7% | 41.8% | 28.6% | 13.0% |
+  | 39 weeks, 3 of every size | 46.7% | 30.9% | 28.6% | 13.0% |
+  | 52 weeks, 3 of every size | 41.9% | 21.0% | 28.6% | 13.0% |
+
+  The world lane builds the fix, `level_shelves`.
 - **42 stores miss over 30%,** and 23 of them are short on fewer than a tenth of their evenings. Those are below.
 
 ### Stores that have money and still miss much
