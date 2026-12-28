@@ -20,6 +20,7 @@ from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import (
     CrowdLoss,
     DayDemand,
+    PatientDemand,
     Request,
     StoreScenario,
     TryOn,
@@ -42,15 +43,16 @@ from jambo_ml.simulate.world.catalog import (
 )
 from jambo_ml.simulate.world.catalog_habits import USUAL as USUAL_CATALOG
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
-from jambo_ml.simulate.world.choice import prepare, prepare_kinds
-from jambo_ml.simulate.world.collections import collection_rule, collections_in_run
+from jambo_ml.simulate.world.choice import moved_by_a_discount, prepare, prepare_kinds
+from jambo_ml.simulate.world.collections import LAUNCH_DAYS, collection_rule, collections_in_run
+from jambo_ml.simulate.world.core_styles import StyleSeasons, style_seasons
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
 from jambo_ml.simulate.world.fixed_costs import expected_margin, fixed_costs
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
 from jambo_ml.simulate.world.level_shelves import level_shelves, start_cents, usual_depth
-from jambo_ml.simulate.world.lifecycle import range_appeal
+from jambo_ml.simulate.world.lifecycle import product_lifecycle, range_appeal
 from jambo_ml.simulate.world.lost_shoppers import (
     LostShoppers,
     Memory,
@@ -63,6 +65,13 @@ from jambo_ml.simulate.world.markdown import markdown_profile
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.other_costs import other_costs
 from jambo_ml.simulate.world.owner_types import owner_type
+from jambo_ml.simulate.world.patient_shoppers import (
+    PatientShoppers,
+    Prices,
+    Wish,
+    one_day,
+    patient_shoppers,
+)
 from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.season_view import season_view
@@ -212,6 +221,12 @@ class WorldOptions:
     # other number is an assumption, and none comes from a real store. Off, one or two sales are
     # taken for a pace that goes on. It means nothing without buying.
     careful_refills: bool = False
+    # About 4 styles in 10 are core (ml/docs/world/CORE-STYLES.md), and owners refill them all
+    # year. The others are seasonal. Shoppers want those mostly in their season, and owners buy
+    # them once for it and refill few of them. The 4 in 10 and the one buy are Ishnoor's. Every
+    # other number is an assumption, and none comes from a real store. Off, every style is
+    # refilled alike until it is dropped, and wanted at any time of the year.
+    core_styles: bool = False
     # Half of the owners buy one back after a single sale and no more, where the others buy for the
     # weeks to come as if it went on like that. It keeps the shelves of small stores level, and more
     # shoppers go without (ml/docs/world/LEVEL-SHELVES.md). An assumption that comes from no real
@@ -242,6 +257,13 @@ class WorldOptions:
     # whatever happened to them, so an empty shelf costs one sale and nothing after it. Two buying
     # rules then no longer meet the same shoppers.
     lost_shoppers: bool = False
+    # Some of a store's shoppers learn that prices come down, the more often the more of the store
+    # was marked down lately (ml/docs/world/PATIENT-SHOPPERS.md). They go home instead of asking at
+    # the full price, and some come back once their shoe is marked down. Each store draws how many,
+    # how long they wait and what brings them back. Every range is an assumption and comes from no
+    # real store. Off, a markdown only ever brings more people. Two buying rules then no longer
+    # meet the same shoppers.
+    patient_shoppers: bool = False
     # Each store keeps its records in its own way (record_habits.py): how often a delivery is typed
     # in wrong and by how much, how often and how long sales are late, how much stock vanishes, and
     # why. Every range is an assumption and comes from no real store. Off, all stores share one set
@@ -573,6 +595,77 @@ class WorldMemory:
         )
 
 
+# Who came late on the day they went home, and is back on a day that is shorter.
+BEFORE_CLOSE = timedelta(minutes=1)
+
+
+@dataclass
+class WorldPatience:
+    """Who of one generated store's shoppers waits for a markdown, from day to day.
+
+    It hears the published prices, and never what is on the shelf. Whoever goes home is kept here
+    with what they wanted, until they are back or want it no longer.
+    """
+
+    seed: int
+    store_id: str
+    rule: PatientShoppers
+    # Whether a discount moves each kind of shopper at all. None is the kind of a store without.
+    moved: Mapping[str | None, bool]
+    launches: tuple[date, ...]  # of every variant, for how many are on sale on a day
+    known: Prices = field(init=False, default=Prices())
+    # By their visit: what they wanted, and how long after the opening.
+    at_home: dict[str, tuple[Request, timedelta]] = field(init=False, default_factory=dict)
+
+    def fresh(self) -> "WorldPatience":
+        return replace(self)
+
+    def who_waits(
+        self, day: BusinessDay, demand: DayDemand, discount_bps: Mapping[str, int]
+    ) -> PatientDemand:
+        today = one_day(
+            self.seed,
+            self.store_id,
+            self.rule,
+            self.known,
+            day.day,
+            [Wish(r.request_id, r.first_choice, self.moved[r.kind]) for r in demand.requests],
+            discount_bps,
+            sum(launch <= day.day for launch in self.launches),
+        )
+        self.known = today.tonight
+        back = [_back_for_it(*self.at_home[one.visit_id], day) for one in today.comes]
+        gone = {one.visit_id for one in today.waits}
+        waits = tuple(r for r in demand.requests if r.request_id in gone)
+        still = {one.visit_id for one in self.known.waiting}
+        self.at_home |= {r.request_id: (r, r.at - day.opens_at) for r in waits}
+        self.at_home = {visit: kept for visit, kept in self.at_home.items() if visit in still}
+        return PatientDemand(
+            DayDemand(
+                visits=demand.visits - len(waits) + len(back),
+                requests=(*(r for r in demand.requests if r.request_id not in gone), *back),
+                tried_on=demand.tried_on,
+            ),
+            waits=waits,
+            comes={
+                request.request_id: one.visit_id
+                for request, one in zip(back, today.comes, strict=True)
+            },
+        )
+
+
+def _back_for_it(wanted: Request, after_opening: timedelta, day: BusinessDay) -> Request:
+    """What somebody who waited asks for today: that one shoe in that size, and nothing else."""
+    at = day.opens_at + after_opening
+    return Request(
+        request_id=f"{day.day}/waited/{wanted.request_id}",
+        at=at if at < day.closes_at else day.closes_at - BEFORE_CLOSE,
+        first_choice=wanted.first_choice,
+        return_after_days=wanted.return_after_days,
+        kind=wanted.kind,
+    )
+
+
 @dataclass(frozen=True)
 class WorldDemand:
     """The shoppers of one generated store.
@@ -595,6 +688,7 @@ class WorldDemand:
     opening: tuple[float, ...] | None = None
     loss: LastingLoss | None = None  # None: nothing ever happens to the store's street
     types: ShopperTypes | None = None  # None: every shopper follows policy
+    seasons: StyleSeasons | None = None  # None: no style is wanted less out of a season
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         seed, store, options = self.seed, self.store, self.options
@@ -624,6 +718,8 @@ class WorldDemand:
             "drawn_spells": options.drawn_spells,
             "opening": self.opening,
         }
+        if self.seasons is not None:
+            known["wishes"] = self.seasons.wishes(day.day)
         if types is None:
             offers = prepare(seed, store, day.day, self.rows, self.policy, **known)
         else:
@@ -792,6 +888,18 @@ def world_store(
     if types is not None:
         shares = dict(zip(KINDS, types.shares, strict=True))
         resolved["shopper_types"] = asdict(types) | {"shares": shares}
+    patience = None
+    if options.patient_shoppers:
+        waits = patient_shoppers(seed, store.store_id)
+        resolved["patient_shoppers"] = asdict(waits)
+        kinds = {None: shoppers} if types is None else types.policies(shoppers)
+        patience = WorldPatience(
+            seed,
+            store.store_id,
+            waits,
+            moved={kind: moved_by_a_discount(rule, products) for kind, rule in kinds.items()},
+            launches=tuple(row.launch for row in rows),
+        )
     loss = lasting_loss(seed, store.store_id, first_day) if options.lasting_loss else None
     if options.lasting_loss:
         # Also when it begins after the run, so that a longer run says the same.
@@ -811,6 +919,29 @@ def world_store(
         )
         for row in rows
     )
+    known_seasons = None
+    if options.core_styles:
+        profiles = {
+            (row.style_id, row.color): product_lifecycle(
+                seed,
+                store.store_id,
+                row.style_id,
+                row.color,
+                products.mix if products else None,
+                spread=demand.appeal_spread,
+                pace=demand.ageing_pace,
+            )
+            for row in rows
+        }
+        launches = {(row.style_id, row.color): row.launch for row in rows}
+        until = first_day + timedelta(days=LAUNCH_DAYS)
+        known_seasons = style_seasons(seed, store.store_id, profiles, launches, first_day, until)
+        styles = {style for style, _ in profiles}
+        resolved["core_styles"] = asdict(known_seasons.rule) | {
+            "core": len(known_seasons.core),
+            "seasonal": len(styles - known_seasons.core),
+            "called_core": len(known_seasons.called_core),
+        }
     back_office = None
     if options.buying:
         owner = owner_type(seed, store.store_id) if options.owner_types else None
@@ -874,6 +1005,7 @@ def world_store(
             late_patience=options.late_patience,
             style_markdowns=options.style_markdowns,
             careful_refills=options.careful_refills,
+            style_seasons=known_seasons,
             level_shelves=shelves,
             one_back=options.one_back,
             owner=owner,
@@ -924,8 +1056,10 @@ def world_store(
             opening_appeal,
             loss,
             types,
+            known_seasons,
         ),
         memory=memory,
+        patience=patience,
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),
         source=source,
         variants=variants,

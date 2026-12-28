@@ -45,6 +45,23 @@ def test_one_good_week_is_not_enough() -> None:
     }
 
 
+def test_what_sold_out_has_not_slowed_down() -> None:
+    slow = [item(f"slow-{n}", 0, 0) for n in range(3)]
+    gone, half, thin = (
+        ItemSales(name, "black", 9, 0, empty)
+        for name, empty in (("gone", 1.0), ("half", 0.5), ("thin", 0.4))
+    )
+    assert fast(gone, half, thin, *slow) == {"gone", "half"}
+    # An empty shelf by itself proves nothing.
+    assert fast(ItemSales("never-sold", "black", 0, 0, 1.0), *slow) == set()
+
+
+@pytest.mark.parametrize("empty", [-0.1, 1.1, float("nan")])
+def test_the_empty_part_of_a_shelf_is_a_share(empty: float) -> None:
+    with pytest.raises(ValueError, match="empty part"):
+        ItemSales("a", "black", 1, 1, empty)
+
+
 def test_in_a_busy_store_all_that_sell_steadily_are_fast() -> None:
     assert fast(*(item(f"s{n}", 6, 6) for n in range(4))) == {"s0", "s1", "s2", "s3"}
 

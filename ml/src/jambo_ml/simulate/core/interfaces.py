@@ -214,6 +214,39 @@ class ShopperMemory(Protocol):
 
 
 @dataclass(frozen=True)
+class PatientDemand:
+    """One day, once some went home to wait for a markdown and some of earlier days came for one."""
+
+    # Who comes in today: the day's own shoppers without those who wait, and then who is back.
+    demand: DayDemand
+    waits: tuple[Request, ...] = ()  # what those who went home would have asked for
+    # Of the requests in demand, those of people who are back: the visit they waited since, by the
+    # id of the request they make today.
+    comes: Mapping[str, str] = field(default_factory=dict)
+
+
+class ShopperPatience(Protocol):
+    """Which of the day's shoppers go home to wait for a markdown, and who of them is back.
+
+    It hears the published prices and nothing else: not the shelf, and not what became of anybody.
+    """
+
+    def fresh(self) -> "ShopperPatience":
+        """The same shoppers on the first morning, when nobody waits yet."""
+        ...
+
+    def who_waits(
+        self, day: "BusinessDay", demand: DayDemand, discount_bps: Mapping[str, int]
+    ) -> PatientDemand:
+        """One day. It is asked in the order of the days, and only on those the store is open.
+
+        demand is everybody who would come in today, without those who stay at home (ShopperMemory).
+        discount_bps is what the demand source was given.
+        """
+        ...
+
+
+@dataclass(frozen=True)
 class VariantInfo:
     """One line of a store's catalog: what a variant is, as the store itself knows it.
 
@@ -495,6 +528,9 @@ class StoreScenario:
     demand: DemandSource | None = None
     # Leaves some of those out who lately left with nothing. None: everybody comes, always.
     memory: ShopperMemory | None = None
+    # Sends some of the others home to wait for a markdown, and brings some back. None: nobody
+    # waits.
+    patience: ShopperPatience | None = None
     # What the demand source does to the store's crowds, for the hidden layer. The runtime only
     # writes down the day it begins. None: nothing.
     crowd_loss: CrowdLoss | None = None

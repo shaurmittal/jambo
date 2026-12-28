@@ -908,8 +908,8 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
         run_id="run-1", seed=SEED, scenarios=scenarios, root=tmp_path / "a", code_revision="test"
     )
     for log, read in ((result.observed, read_observed), (result.hidden, read_hidden)):
-        # Five tables come with a setting. The tests of range_drops, level_shelves, fixed_costs,
-        # lost_shoppers and lasting_loss each save and read their own.
+        # These tables come with a setting. The tests of range_drops, level_shelves, fixed_costs,
+        # lost_shoppers, patient_shoppers and lasting_loss each save and read their own.
         with_a_setting = {
             "range_drops",
             "clearances",
@@ -917,7 +917,7 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
             "closings",
             "stayed_home",
         }
-        with_a_setting |= {"lasting_losses", "shopper_kinds", "tried_on"}
+        with_a_setting |= {"lasting_losses", "shopper_kinds", "tried_on", "waiting_shoppers"}
         names = {table.name for table in fields(log)} - with_a_setting
         assert all(getattr(log, name) for name in names), "every table has rows"
         assert read(streamed) == log

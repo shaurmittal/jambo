@@ -33,6 +33,7 @@ from jambo_ml.simulate.core.interfaces import (
     Loss,
     Morning,
     OwnerCancels,
+    PatientDemand,
     PlacedOrder,
     PlannedDelivery,
     Request,
@@ -913,6 +914,21 @@ class EverybodyComes:
         pass
 
 
+class TheFirstDayWaits:
+    """Whoever asks on the first day goes home to wait for a markdown. Nobody else ever does."""
+
+    def fresh(self) -> "TheFirstDayWaits":
+        return self
+
+    def who_waits(
+        self, day: BusinessDay, demand: DayDemand, discount_bps: Mapping[str, int]
+    ) -> PatientDemand:
+        if day.day != DAY_ONE:
+            return PatientDemand(demand)
+        left = replace(demand, visits=demand.visits - len(demand.requests), requests=())
+        return PatientDemand(left, waits=demand.requests)
+
+
 class OneOfEachKind:
     """Every day one shopper of a known kind, and one visitor who only tries something on."""
 
@@ -942,6 +958,7 @@ def a_run_that_fills_every_table() -> RunResult:
             store=FixtureStore(store_id=store_id),
             demand=OneOfEachKind(),
             memory=EverybodyComes(),
+            patience=TheFirstDayWaits(),
             crowd_loss=CrowdLoss(DAY_TWO, 0.4, 0, None),
             return_visits={"r1": ReturnVisit(timedelta(hours=1), True, "unworn")},
             losses=(Loss("loss-1", at(DAY_ONE, 12), SIZE_9, 1, "theft"),),

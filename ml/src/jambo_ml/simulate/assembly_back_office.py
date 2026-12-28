@@ -38,13 +38,22 @@ from jambo_ml.simulate.world.billing import (
     scheduled_credit,
 )
 from jambo_ml.simulate.world.business import Store
-from jambo_ml.simulate.world.buying import Buyer, Line, Plan, buyer, plan
+from jambo_ml.simulate.world.buying import (
+    MOST_TIMES_USUAL,
+    Buyer,
+    Line,
+    Plan,
+    buyer,
+    how_a_season_went,
+    plan,
+)
 from jambo_ml.simulate.world.careful_refills import (
     CarefulRefills,
     ItemSales,
     careful_refills,
     fast_items,
     most_to_order,
+    proof_of_fast,
 )
 from jambo_ml.simulate.world.carton_habits import carton_deliveries_by_habit
 from jambo_ml.simulate.world.cartons import CartonOffer, CartonQuote, carton_offer
@@ -52,6 +61,15 @@ from jambo_ml.simulate.world.catalog import Variant
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, believed_appeal
 from jambo_ml.simulate.world.collections import LAUNCH_DAYS
 from jambo_ml.simulate.world.commitments import PurchaseLedger
+from jambo_ml.simulate.world.core_styles import (
+    LEAST_DAYS,
+    CoreRule,
+    SeasonBuy,
+    StyleSeasons,
+    is_refilled,
+    season_buy,
+    season_of,
+)
 from jambo_ml.simulate.world.finance import Kind, Posting
 from jambo_ml.simulate.world.fixed_costs import (
     COMES_FIRST,
@@ -227,6 +245,9 @@ class WorldBackOffice:
     style_markdowns: bool = False
     # Whether this owner may be one who refills carefully. The two simple rules know nothing of it.
     careful_refills: bool = False
+    # What is core and what is seasonal here, and what the owner takes for it. None: no style is
+    # either. A simple rule knows nothing of it.
+    style_seasons: StyleSeasons | None = None
     # How this owner keeps the shelves from filling up, and how many units of a size a first buy is
     # while nothing tells what sells. None: what is left of a dropped item stays until it is sold,
     # and such a first buy is the usual number of packs.
@@ -303,8 +324,25 @@ class WorldBackOffice:
     _first_buy: dict[str, str] = field(init=False, default_factory=dict)
     # How this owner refills carefully. None: they do not.
     _careful: CarefulRefills | None = field(init=False)
+    # What this owner takes for a fast mover. None: the owner does not ask.
+    _proof: CarefulRefills | None = field(init=False)
     # With it: the units ordered as refills so far and not cancelled, by variant.
     _refilled: Counter[str] = field(init=False, default_factory=Counter)
+    # With style_seasons: how this owner goes about core styles, which ones they take for core, and
+    # the first day of one season of every other item.
+    _core_rule: CoreRule | None = field(init=False, default=None)
+    _last_season: dict[tuple[str, str], float] = field(init=False, default_factory=dict)
+    # Of all sizes that are not out of season, so far: units sold, and evenings on which one was
+    # there. And the same two of each item in its season, with what the store had before it.
+    _in_season: tuple[int, int] = field(init=False, default=(0, 0))
+    _season_so_far: dict[tuple[str, str], list[int]] = field(init=False, default_factory=dict)
+    _core: frozenset[str] = field(init=False, default=frozenset())
+    _seasons_begin: dict[tuple[str, str], date] = field(init=False, default_factory=dict)
+    # The season each variant was last bought for, and by which order. And what is due tonight.
+    _season_bought: dict[str, tuple[date, str]] = field(init=False, default_factory=dict)
+    _season_due: dict[str, date] = field(init=False, default_factory=dict)
+    # The units that tonight's buys for a season were meant to have.
+    _season_wants: dict[str, int] = field(init=False, default_factory=dict)
     # When the books were last brought up to date. Sales entered from then on are not in them.
     _booked_until: datetime = field(init=False, default=datetime.min.replace(tzinfo=UTC))
     # Bills as they were posted, oldest first, with rent and wages before everything else.
@@ -347,6 +385,8 @@ class WorldBackOffice:
     # had something on the record then. It is written down once and never changed, also when the
     # record turns out to have been wrong.
     _in_stock: deque[tuple[date, frozenset[str]]] = field(init=False)
+    # The same for the evenings of the second half of this owner's days of proof.
+    _had_stock: deque[tuple[date, frozenset[str]]] = field(init=False)
 
     def __post_init__(self) -> None:
         self.policy = buyer(
@@ -383,6 +423,14 @@ class WorldBackOffice:
         self._careful = None
         if self.careful_refills and self.buying_rule == "owner":
             self._careful = careful_refills(self.seed, self.store_id)
+        self._proof = self._careful
+        if self.style_seasons is not None and self.buying_rule == "owner":
+            known = self.style_seasons
+            self._core_rule, self._core = known.rule, known.called_core
+            self._proof = proof_of_fast(self.seed, self.store_id)
+            self._seasons_begin = {
+                item: day for item, day in known.begins.items() if item[0] not in self._core
+            }
         self._drop_rule = (
             drop_rule(self.seed, self.store_id, self.owner) if self.range_drops else None
         )
@@ -397,6 +445,7 @@ class WorldBackOffice:
         if self.other_costs is not None and self.fixed_costs is None:
             raise ValueError("Other costs go with rent and wages: a store closes over them")
         self._beliefs = self._judge_the_styles()
+        self._last_season = self._remember_last_season()
         if self.expected_buying is not None:
             self._weeks_ahead = weeks_ahead(self.seed, self.store_id)
             self._credit_rules = {
@@ -408,6 +457,7 @@ class WorldBackOffice:
         # The sales and the days in stock are counted over the same days, tonight included
         # (ml/docs/world/BUYING.md).
         self._in_stock = deque(maxlen=self.policy.habits.look_back_days)
+        self._had_stock = deque(maxlen=None if self._proof is None else self._proof.later_days)
         self._first_campaign_day = first_campaign_day(
             self.seed, self.store_id, self.policy.habits.campaign_review_days
         )
@@ -454,6 +504,38 @@ class WorldBackOffice:
             )
             for style, color in sorted({(row.style_id, row.color) for row in self.rows})
         }
+
+    def _remember_last_season(self) -> dict[tuple[str, str], float]:
+        """How the seasonal items that the store has had before sold in their last season."""
+        rule, habits = self._core_rule, self.catalog_habits
+        if rule is None:
+            return {}
+        own_eye = 0.0 if habits is None or habits.eye is None else habits.eye
+        known = {} if habits is None else {"spread": habits.appeal_spread}
+        eye = max(rule.remembers, own_eye)
+        had = {(row.style_id, row.color) for row in self.rows if self._had_a_season(rule, row)}
+        # An appeal of 1 is the middle one, and a few hits lift the average far above it. What the
+        # store sells of a size is an average, so the memory is told against the average as well.
+        range_then = {
+            (row.style_id, row.color) for row in self.rows if row.launch <= self.first_day
+        }
+        seen = {
+            item: min(
+                MOST_TIMES_USUAL, believed_appeal(self.seed, self.store_id, *item, eye, **known)
+            )
+            for item in sorted(range_then | had)
+        }
+        usual = sum(seen.values()) / len(seen) if seen else 1.0
+        return {item: seen[item] / usual for item in sorted(had)}
+
+    def _had_a_season(self, rule: CoreRule, row: Variant) -> bool:
+        """Whether a season of this item was over in this store before the run began."""
+        begins = self._seasons_begin.get((row.style_id, row.color))
+        if begins is None or row.launch >= self.first_day:
+            # What is on sale from the first day is the range the store always had.
+            return begins is not None and row.launch == self.first_day
+        # Its first season began when it went on sale. Is that over, the next one is still to come.
+        return season_of(begins, rule.season_days, self.first_day)[0] > self.first_day
 
     def _ask_for_cartons(self) -> dict[str, CartonOffer]:
         """What the suppliers sell in cartons: one for each style and colour, with all its sizes."""
@@ -634,6 +716,10 @@ class WorldBackOffice:
                 del self._first_buy[variant_id]
         elif event.cancelled:
             self._refilled[variant_id] -= event.cancelled
+        bought = self._season_bought.get(variant_id)
+        if bought and bought[1] in (order_id, "") and event.cancelled:
+            # Some of it never comes, so the season still needs that.
+            del self._season_bought[variant_id]
         return Delivery(event.event_id, order_id, variant_id, event.received, event.cancelled)
 
     def _settle_with_a_bill(
@@ -733,6 +819,8 @@ class WorldBackOffice:
         # money is already with the shopper, so it leaves the bank even when that goes below 0.
         for back in visible.returns_on(today):
             self._post(f"refund/{back.event_id}", "refund", back.sale_id, back.refund_cents, today)
+            if back.restocked:
+                self._refilled[back.variant_id] += 1
         self._compare_with_the_record(today, visible)
         for credit in self._credits.pop(today, ()):
             self.book.post(credit)
@@ -940,6 +1028,12 @@ class WorldBackOffice:
         if self.markdowns:
             # INTERIM: the owner accepts every markdown the policy proposes.
             self._marked_down |= dict(decided.discounts)
+        # A season begins at the full price, whatever was left of the last one.
+        self._marked_down = {
+            v: bps
+            for v, bps in self._marked_down.items()
+            if self._season_start(self._row[v], today + timedelta(days=1)) != today + timedelta(1)
+        }
         if not self.cartons:
             placed = [self._place(order) for order in decided.orders]
             deferred = decided.deferred + decided.trimmed
@@ -956,8 +1050,8 @@ class WorldBackOffice:
         return orders, planned, deferred
 
     def _what_sells_fast(self, today: date, visible: Visible) -> frozenset[tuple[str, str]]:
-        """The items that a careful owner refills like any other owner tonight."""
-        rule = self._careful
+        """The items that have shown this owner that they sell fast."""
+        rule = self._proof
         if rule is None:
             return frozenset()
         begins = today - timedelta(days=rule.proof_days - 1)
@@ -967,15 +1061,24 @@ class WorldBackOffice:
         launch: dict[tuple[str, str], date] = {}
         earlier: Counter[tuple[str, str]] = Counter()
         later: Counter[tuple[str, str]] = Counter()
+        sizes: Counter[tuple[str, str]] = Counter()
+        stocked: Counter[tuple[str, str]] = Counter()  # evenings on which a size was there
         for row in self._known(today):
             item = row.style_id, row.color
             launch[item] = max(row.launch, launch.get(item, row.launch))
             earlier[item] += visible.units_sold(row.variant_id, begins, halfway - timedelta(days=1))
             later[item] += visible.units_sold(row.variant_id, halfway, today)
+            sizes[item] += 1
+            stocked[item] += sum(row.variant_id in had for _, had in self._had_stock)
         return fast_items(
             rule,
             [
-                ItemSales(*item, earlier[item], later[item])
+                ItemSales(
+                    *item,
+                    earlier[item],
+                    later[item],
+                    1 - stocked[item] / (sizes[item] * len(self._had_stock)),
+                )
                 for item, day in launch.items()
                 if day <= begins and item not in self._dropped
             ],
@@ -998,9 +1101,19 @@ class WorldBackOffice:
         if not is_review(self._drop_rule, today, arrived=arrived):
             return
         looks_from = max(self.first_day, today - timedelta(days=LOOKS_BACK_DAYS - 1))
+        for row in self._known(today):
+            # A seasonal item is judged in its season and by it. Nobody expects it to sell before.
+            item, start = (row.style_id, row.color), self._season_start(row, today)
+            if item in launch and start is not None:
+                if start <= today:
+                    launch[item] = max(launch[item], start)
+                else:
+                    del launch[item]
         sold: Counter[tuple[str, str]] = Counter()
         for row in self._known(today):
-            sold[row.style_id, row.color] += visible.units_sold(row.variant_id, looks_from, today)
+            item = row.style_id, row.color
+            since = max(looks_from, launch.get(item, looks_from))
+            sold[item] += visible.units_sold(row.variant_id, since, today)
         items = [
             RangeItem(*item, (today - max(day, looks_from)).days + 1, sold[item])
             for item, day in launch.items()
@@ -1098,7 +1211,7 @@ class WorldBackOffice:
         sales = {}
         if self.first_buys_by_sales and whole_store is not None:
             sales["sales_from"] = whole_store
-        return plan(
+        decided = plan(
             self.seed,
             self.store_id,
             today,
@@ -1109,6 +1222,12 @@ class WorldBackOffice:
             reserved_cents=reserved_cents,
             **sales,
         )
+        self._season_wants |= dict(decided.season_wants)
+        for variant_id, units in decided.season_wants:
+            if units == 0 and variant_id in self._season_due:
+                # Enough is there or on its way, and that was no order for this season.
+                self._season_bought[variant_id] = self._season_due[variant_id], ""
+        return decided
 
     def _note_what_is_in_stock(self, today: date, visible: Visible) -> None:
         """Remember which variants have something on the record tonight.
@@ -1122,6 +1241,50 @@ class WorldBackOffice:
             if row.launch <= today and visible.recorded_units(row.variant_id) > 0
         )
         self._in_stock.append((today, frozenset(in_stock)))
+        if self._proof is not None:
+            self._had_stock.append(self._in_stock[-1])
+        if self._core_rule is not None:
+            self._look_back_on_seasons(today, visible, self._in_stock[-1][1])
+
+    def _look_back_on_seasons(self, today: date, visible: Visible, there: frozenset[str]) -> None:
+        """Count what each item sells in its season, and remember it when the season is over."""
+        sold_before, evenings_before = self._in_season
+        sold, evenings = sold_before, evenings_before
+        sizes: Counter[tuple[str, str]] = Counter()
+        over = set()
+        for row in self._known(today):
+            if row.launch > today:
+                continue
+            item, start = (row.style_id, row.color), self._season_start(row, today)
+            sizes[item] += 1
+            if start is not None and start > today:
+                over.add(item)
+                continue
+            units = visible.units_sold(row.variant_id, today, today)
+            # The last unit went today, so there was something to sell.
+            seen = int(row.variant_id in there or units > 0)
+            sold, evenings = sold + units, evenings + seen
+            if start is not None:
+                so_far = self._season_so_far.setdefault(item, [0, 0, sold_before, evenings_before])
+                so_far[0] += units
+                so_far[1] += seen
+        self._in_season = sold, evenings
+        for item in sorted(over & set(self._season_so_far)):
+            units, seen, sold_then, evenings_then = self._season_so_far.pop(item)
+            # What the other items sold in the same months.
+            others = evenings_before - evenings_then - seen
+            if seen < LEAST_DAYS or others <= 0:
+                continue
+            before = self._last_season.get(item)
+            if before is None:
+                before = self._beliefs.get(item, 1.0) ** self.policy.belief_pull
+            self._last_season[item] = how_a_season_went(
+                sold=units,
+                evenings=seen,
+                sizes=sizes[item],
+                usual=(sold_before - sold_then - units) / others,
+                before=min(MOST_TIMES_USUAL, before),
+            )
 
     def _in_stock_days(self, variant_id: str, today: date, visible: Visible) -> int | None:
         """On how many evenings of the look back the record said there was something to sell.
@@ -1196,6 +1359,10 @@ class WorldBackOffice:
         variant_id = row.variant_id
         last_sale = visible.last_sale_day(variant_id)
         waiting_since = row.launch if last_sale is None else last_sale
+        season_start = self._season_start(row, today)
+        if season_start is not None and season_start <= today:
+            # Nobody expected it to sell before.
+            waiting_since = max(waiting_since, season_start)
         # The launch day stays announced after it has passed. The policy ignores it once
         # the first buy is made. But a first buy can be cancelled, and that news comes at
         # the launch or later, so this is what lets the owner try again.
@@ -1227,12 +1394,60 @@ class WorldBackOffice:
             or self._standing.get(row.supplier_id) == "stopped",
             marked_bps=self._marked_down.get(variant_id, 0),
             at_most=self._most_to_refill(row, today, visible, fast),
+            season=self._season_buy(row, today),
+            out_of_season=self._sold_out_of_season(row, today),
+            last_season=self._last_season.get((row.style_id, row.color)),
         )
+
+    def _season_start(self, row: Variant, today: date) -> date | None:
+        """The first day of this item's season that is on, or of the next one. None: it has none."""
+        begins = self._seasons_begin.get((row.style_id, row.color))
+        if self._core_rule is None or begins is None:
+            return None
+        return season_of(begins, self._core_rule.season_days, today)[0]
+
+    def _season_buy(self, row: Variant, today: date) -> SeasonBuy | None:
+        """The buy for a season that is due tonight and was not made yet. None: there is none."""
+        rule, item = self._core_rule, (row.style_id, row.color)
+        self._season_due.pop(row.variant_id, None)
+        self._season_wants.pop(row.variant_id, None)
+        if rule is None or item in self._dropped or item not in self._seasons_begin:
+            return None
+        season = season_of(self._seasons_begin[item], rule.season_days, today)
+        bought = self._season_bought.get(row.variant_id)
+        if bought is not None and bought[0] == season[0]:
+            return None
+        if season[0] <= today and self._marked_down.get(row.variant_id):
+            return None  # nobody buys more of what they are selling off
+        lead, early = self.terms[row.variant_id].lead_days, self.policy.launch_buffer_days
+        due = season_buy(rule, season, today, lead, early)
+        if due is not None:
+            self._season_due[row.variant_id] = season[0]
+        return due
+
+    def _sold_out_of_season(self, row: Variant, today: date) -> bool:
+        """Whether the middle of the days this owner looks back on is outside the item's season."""
+        begins = self._seasons_begin.get((row.style_id, row.color))
+        if self._core_rule is None or begins is None:
+            return False
+        middle = today - timedelta(days=self.policy.habits.look_back_days // 2)
+        return season_of(begins, self._core_rule.season_days, middle)[0] > middle
+
+    def _is_refilled_now(self, rule: CoreRule, row: Variant, today: date) -> bool:
+        """Whether a seasonal item that sells fast is one that this owner refills, and in time."""
+        item = row.style_id, row.color
+        start, end = season_of(self._seasons_begin[item], rule.season_days, today)
+        comes = today + timedelta(days=self.terms[row.variant_id].lead_days)
+        in_time = start <= today and (end - comes).days + 1 >= LEAST_DAYS
+        return in_time and is_refilled(self.seed, self.store_id, rule, *item)
 
     def _most_to_refill(
         self, row: Variant, today: date, visible: Visible, fast: frozenset[tuple[str, str]]
     ) -> int | None:
         """The limit of a careful owner for one variant tonight. None: there is none."""
+        if self._core_rule is not None and row.style_id not in self._core:
+            fast_now = (row.style_id, row.color) in fast
+            return None if fast_now and self._is_refilled_now(self._core_rule, row, today) else 0
         if self._careful is None or (row.style_id, row.color) in fast:
             return None
         name = row.variant_id
@@ -1275,6 +1490,13 @@ class WorldBackOffice:
             self._first_buy.setdefault(order.variant_id, order.order_id)
         if self._first_buy.get(order.variant_id) != order.order_id:
             self._refilled[order.variant_id] += order.units
+        season, wanted = (
+            self._season_due.get(order.variant_id),
+            self._season_wants.get(order.variant_id),
+        )
+        if season is not None and wanted is not None and order.units >= wanted:
+            # Fewer than wanted, or a buy that nobody could size yet, leaves the season open.
+            self._season_bought[order.variant_id] = season, order.order_id
         for event in schedule:
             self._coming.setdefault(event.due, []).append((order, event))
         placed = PlacedOrder(
