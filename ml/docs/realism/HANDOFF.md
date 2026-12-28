@@ -74,6 +74,20 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**The sold-out rule for `careful_refills`** (`32909e4`, 128 stores, a year, computed once). A shoe that sold fast and sold out stays fast, and a returned pair counts as put back.
+
+| | Before | After |
+| --- | ---: | ---: |
+| First choices missed, middle store | 19.9% | 19.8% |
+| Stores that miss over 30% | 26 | 25 |
+| Broken by row 6 | 1 | 1 |
+| Closed for good | 2 | 2 |
+| Units sold | 1,498,117 | 1,498,636 |
+
+It is right to have, and it changes little. The two mends pull against each other: the second makes an order smaller.
+
+**Chance alone misses this much** (the integrator's sum, worked out again here, the same numbers). One buy, four asks per size and season on average, and an owner who knows that average exactly: bought 50% of it, 53% of the asks are missed. 75%: 34%. 100%: 20%. Owners here buy 50 to 110%. **So 3 in 10 can be what "bought once before the season" means for sizes that few people ask for.** It is a question for the founders and not a fault to mend.
+
 **`core_styles` `11fa20b`, after the mend of the season buys, on the same 128 stores** (computed once). Whole suite 3,501 passed, 6 skipped, none failed, both fingerprints unchanged.
 
 | | `97aa2cc` | `11fa20b` |
