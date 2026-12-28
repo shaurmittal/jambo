@@ -82,7 +82,7 @@ BUYING_RULES: Final = ("owner", *_SIMPLE_RULES)
 def refills(
     rule: str, lines: Sequence[Line], *, day: date, first_day: date, free_cents: int
 ) -> Refills:
-    """What a simple rule orders on this evening of the items on offer.
+    """What a simple rule orders on this evening of the items on offer and not dropped.
 
     The best sellers come first, and what did not sell last. A line that costs more than what is
     left is put off, and one after it that does fit is still bought. first_day is the first day
@@ -113,7 +113,8 @@ def refills(
 
 
 def _on_offer(line: Line, day: date) -> bool:
-    return line.announced_launch is None or line.announced_launch <= day
+    launched = line.announced_launch is None or line.announced_launch <= day
+    return launched and not line.dropped
 
 
 def _whole_packs(units: int, terms: Terms) -> int:
