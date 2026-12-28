@@ -267,6 +267,18 @@ def test_the_supplier_waits_from_its_answer_on_and_not_from_the_day_the_bill_was
     assert set(standings[50:60]) == {"cash"}
 
 
+def test_an_answer_does_not_undo_how_late_the_rest_of_the_bill_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The 3 units that nobody disputes are not paid either. The answer after 45 days, about the
+    fourth, does not give the store new credit.
+    """
+    standings = on_credit(monkeypatch, typed=3, cash=dict.fromkeys(range(100), 0))
+    assert set(standings[: NET_DAYS + 5]) == {"credit"}
+    assert set(standings[NET_DAYS + 5 : NET_DAYS + 10]) == {"cash"}
+    assert set(standings[NET_DAYS + 10 :]) == {"stopped"}
+
+
 def test_a_bill_of_which_nothing_is_left_to_pay_is_not_late(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

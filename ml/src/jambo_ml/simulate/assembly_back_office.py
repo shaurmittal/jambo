@@ -277,8 +277,8 @@ class WorldBackOffice:
     _proofs: dict[date, list[_Proof]] = field(init=False, default_factory=dict)
     # ... and the bills of which a part was paid while the rest was held back.
     _part_paid: set[str] = field(init=False, default_factory=set)
-    # The evening a supplier proved to be right about a bill. Until then the rest was in dispute,
-    # and a supplier does not hold that against a store.
+    # The evening a supplier proved to be right about a bill of which the store had paid the rest.
+    # Until then what is left was in dispute, and a supplier does not hold that against a store.
     _settled_on: dict[str, date] = field(init=False, default_factory=dict)
     # Units that have come in so far, by order.
     _received: Counter[str] = field(init=False, default_factory=Counter)
@@ -666,8 +666,10 @@ class WorldBackOffice:
         for proof in proofs:
             reference = proof.invoice.reference
             self.book.hold(reference, self.book.held_cents(reference) - proof.cents)
-            self._settled_on[reference] = today
             if proof.invoice not in self._unpaid:
+                # All that was not in dispute is paid, so the supplier waits from tonight on. When
+                # it is not paid, the bill stays as late as it was.
+                self._settled_on[reference] = today
                 self._unpaid.append(proof.invoice)
                 self._unpaid.sort(key=lambda bill: (not _comes_first(bill), bill.day))
         return tuple(proof.variant_id for proof in proofs)
