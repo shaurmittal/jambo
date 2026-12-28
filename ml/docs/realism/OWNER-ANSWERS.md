@@ -146,7 +146,32 @@ So shop A's 15 days is at the strict end, and "never" is real too, because some 
 2. **World lane: is 20 days without a sale too quick for a markdown?** One owner waits 60 to 90 or more. We would keep the range and draw fewer owners at the quick end. One shop is not enough to cut it off.
 3. **Weekends: nothing to change.** They are quieter than weekdays in 96 of 320 stores. Ishnoor was asked if that should be rare, and decided on 28 Dec 2026 that it stays as it is. The 27% with flat weekends stays too.
 
+## About customers, answered 28 Dec 2026, 15:46 IST
+
+Passed on by Ishnoor in the chat. **Ishnoor's rule for all of it: this is what one owner sees. Nothing here is set in stone, exceptions are everywhere, and the spread between stores is what a model learns from.** So we look whether our stores reach these numbers and also go well beyond them. No store is moved towards them.
+
+| Question | Answer | Our 128 stores (`b54205b`, everything on, 480 days) | Holds it? |
+| --- | --- | --- | --- |
+| Of 10 people who try a shoe on, how many leave without buying | 7 | 41% of visitors buy. By store 6% to 85%, middle 37%. In 32 stores 25% to 35% buy | Yes |
+| Their size is missing: take another shoe | 3 to 4 of 10 | 30% of all. **In 67 stores nobody ever does,** and 8 stores are between 30% and 40%. The highest is 94% | Yes, but few are near it |
+| Their size is missing: wait for it | about 2 of 10 | **Nobody ever waits.** There are no orders for a customer | **No** |
+| Their size is missing: leave | the others, 4 to 5 of 10 | 70% of all | Yes |
+| Of 100 pairs sold, how many come back | "50% repeat customer" | 15 in the middle store, none in 20 stores, 40 at most | Not answered, see below |
+| Open on 25 December | Open on festivals | 7 of 128 sell on that day | Yes, as an exception |
+| Quieter weekends in 3 of 10 stores | Fine, stay the same | 96 of 320 | Decided |
+
+The visitors who buy and the missed first choices were counted twice, with two programs.
+
+- **We asked about people who try a shoe on, and count people who come in.** Some come in and try nothing, so the share of visitors who buy is below 3 of 10 in this shop.
+- **"50% repeat customer" answers another question:** half of the customers have bought here before. We asked for pairs that are brought back. Our stores know no customer by name, so nothing can be compared yet. It would matter for `lost_shoppers`: an empty shelf costs more when the same people come back.
+
+**What we ask of the world lane, after the shelves. Everything off by default, drawn for each store:**
+
+1. **Customers who wait.** Some ask the shop to order their size and come back for it. From nobody to perhaps 4 of 10 by store, which is an assumption around one answer. A till may show it, as a deposit or an order for a customer, or may not.
+2. **Is it right that nobody takes another shoe in half of the stores?** `preferences` in `world/shopper.py` draws 0 in half of them, and 10% to 95% in the others. We would keep some stores at 0 and make them rare.
+3. **Regular customers** as one of the traits of `shopper_types`, together with those who only try a shoe on.
+
 ## Still open
 
-- Questions 6 to 14, and whether the shop is closed on 25 December.
+- Questions 6 to 14, and how many of 100 pairs sold are brought back.
 - A second and a third shop. One shop does not give a range.
