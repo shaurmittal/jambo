@@ -34,3 +34,67 @@ Every store had requests and at least one ordering or postponement evening. The 
 From ml at the pinned revision with this folder present, run `bash docs/recheck/generate.sh`, then `python docs/recheck/recount.py`, `python docs/recheck/verify.py` and `python -m pytest -q docs/recheck`. The first reader groups the raw tables. The second reads batches row by row, counting correct purchases and subtracting from the total. All 256 sets of per-store inputs agreed. The summary formulas are shared. Both example tests passed.
 
 This workspace had no Git remote. I retrieved the brief and pinned files via GitHub, checked all 125 source file hashes, and ran the generator in Bash with Python 3.13.5 and the installed locked versions of Polars, PyArrow and NumPy. The offline uv cache could not complete a fresh sync. No generated rows are included.
+
+## Comparison after the blind push
+
+The [blind count](https://github.com/shaurmittal/jambo/commit/6bcbc5f378d178da0f21d435ff17cad32c0132d9) was on GitHub before I opened the other results. I compared the “Neither” and “careful_refills” columns in [One trial](https://github.com/shaurmittal/jambo/blob/ishnoor/wire-careful-refills/ml/docs/world/CAREFUL-REFILLS.md#one-trial) and the 22:56 IST handoff. The separate one_back experiment was outside this comparison.
+
+| Requested comparison | First team's result | Agreement |
+|---|---:|---|
+| Median missed | 18.0% → 19.9% | Yes, rounded to one decimal place |
+| Over 30% | 13 → 26 | Yes, exact |
+| Broken | 1 → 1 | Yes, exact |
+| Closed | 2 → 2 | Yes, exact |
+| Units sold | 1,519,000 → 1,498,000 | Yes, nearest thousand. The published table cannot confirm the final three digits |
+| Median stock ratio | 1.12 → 1.07 | Yes, to two decimals |
+| More, fewer, unchanged | 102, 10, 16 | Yes, all exact |
+
+## Job 2, does the owner wait for sustained sales?
+
+**Partly.** The owner waits for a full observation period. Once that period has elapsed, the rule can treat a short burst as sustained demand. A separate buying step can also turn a small request into a large order.
+
+I read the pinned code, including all four requested methods. I ran the independent arithmetic cases in `edge_cases.js` in a JavaScript runtime. They can be repeated with `node docs/recheck/edge_cases.js`. These are controlled examples and a check of the logic, not a replay of the Python methods. The execution workspace went offline after the eight runs and both counts finished.
+
+### 1. Two consecutive days can qualify as two weeks of evidence
+
+Owner: the world lane in `world/careful_refills.py` and the wiring lane in `assembly_back_office.py`, method `_what_sells_fast`.
+
+Take a 14-day owner with an effective threshold of one unit in each seven-day half. A shoe sells on days 7 and 8 only. On day 14 it qualifies, even after six days with no sales. Move day 8’s sale to day 6 and it fails. Both examples sell the same two units. Of the 91 possible pairs of distinct sale days, 49 pass this threshold, including one adjacent pair. Sizes of the same style and colour count together. This is a difference in the meaning of “sustained”, not an off-by-one error.
+
+I checked 2,178 complete windows over lengths 7–42 and run days 1–84. The two halves have no gap or overlap. The first gets the extra day for odd lengths. Before day 14 this owner cannot classify anything as fast. A later launch must itself have been available for the whole window. The first weeks therefore treat even established sellers as unproven. The code assumes a range of 7–42 days with a 14-day setting in the draw, and a 10% chance of no caution. Those are design choices, not measured retail frequencies.
+
+### 2. Pack size can absorb the limit
+
+Owner: world lane in `world/merchant.py` and `world/suppliers.py`, wiring lane in `assembly_buying_rules.py`.
+
+For a positive one-unit limit, enough cash, no manual change and an effective pack minimum equal to pack size, I tried each desired gap from 1 through 24. A cautious order of one becomes one full pack.
+
+| Effective pack | Orders above one | Same quantity as uncapped | Smaller than uncapped |
+|---|---:|---:|---:|
+| 1 | 0/24 | 1/24 | 23/24 |
+| 6 | 24/24 | 6/24 | 18/24 |
+| 12 | 24/24 | 12/24 | 12/24 |
+
+For a desired gap of two, an owner capped at one and an uncapped owner both order six from a six-pack supplier. For a gap of seven the same cap cuts twelve to six. The cap still matters above the first pack. It can also stop an order entirely when it is zero. Suppliers can negotiate smaller packs at opening. The owner's manual changes, available cash and carton substitution also affect actual quantities.
+
+A carton can even add a size whose requested quantity was zero. At ten dollars per unit, five sizes needing 12 each cost 600 dollars. Six cartons of sizes in proportions 2,2,2,2,2,1 give 66 units at a 10% discount for 594 dollars. The price test accepts that quote, including six of the sixth size. Each accepted line enters `_expect` at its actual quantity. This is a constructed example, not an observed incident.
+
+**Still unmeasured:** how frequently this occurred in the simulated stores. The controlled grid does not estimate prevalence. I added `pack_frequency.py` to count a conservative subset once the saved runs are available. It looks at the first order of a size already on sale, before the owner can classify anything as fast, after one visible unit sold. It excludes multi-line style-colour orders that could be cartons. It has not been run or validated. It cannot establish the counterfactual quantity on an individual line.
+
+### 3. Cancellations and launches
+
+Owner: wiring lane in `assembly_back_office.py`, methods `_expect`, `_as_long_as_the_owner_waits` and `_settle`, and world lane in `world/late_orders.py`.
+
+I found no counter mismatch in 244 constructed delivery paths, with 1,658 checks against received refill units plus pending refill units. A six-unit refill adds six when accepted. If two arrive and four are cancelled, the counter ends at two. A complete cancellation puts it back at zero. The same arithmetic applies to each carton line. For 110 deadline cases, a delivery on the last day was retained and only the remainder cancelled. The two sources of cancellation reach the same settlement calculation.
+
+For a later launch, a completely cancelled first buy clears the first-buy marker. Its replacement is still a first buy and contributes zero to refills. If two of six arrived, the marker stays. The next order counts as a refill. The cases cover the accounting rule, not every possible sequence of overlapping deliveries.
+
+### 4. Returns, theft and counts
+
+Owner: runtime in `core/owner_view.py` and `assembly_back_office.py`, and world lane in `world/careful_refills.py`.
+
+A sale followed by a return still contributes one to sales. With no refill yet, one recorded unit and no incoming units, the limit is still one. The ordinary stock target can stop the purchase. Two sales across the two halves can also qualify even if both came back. This measures gross sales, not lasting demand.
+
+A theft that leaves the recorded count at one has no immediate effect on a zero-sales limit. Once a count shows zero, the limit becomes one if nothing is coming. Finding a unit or having one on order removes that exception. A negative recorded count is blocked separately in the merchant decision. I found no reason to change the refill counter for a stock adjustment alone.
+
+**Decision for the owners of the rule:** decide whether two adjacent sales should ever justify larger orders and whether the limit means a desired quantity or a hard limit on what actually arrives. No simulator settings were changed.
