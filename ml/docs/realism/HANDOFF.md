@@ -74,6 +74,31 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**Rehearsal of the gate on 1,000 stores: every row passes but row 6.** 250 stores on each of seeds 42, 7, 11 and 23, 365 days from 5 January 2026, `2c153cf` with `ishnoor/checks` in it. On: every setting wired at that time but `one_back` and `pays_by_record`. Not in it: `comes_again`, `baskets`, `markdown_steps`, `on_the_wall`. The stores were made once and judged by the gate at `87f776c`. It is not a full gate: 4 seeds of the 50.
+
+| Row | Verdict | Found |
+| --- | --- | --- |
+| 1 | passed | 21 of 1,000 stores carry the commonest number of styles (55) |
+| 2 | passed | 11 stores moved by a floor or ceiling, all by the floor of traffic |
+| 3, 3b | passed | the lowest ratio is 5.32 and 3.45, and 2 is asked |
+| 4 | passed | all 35 forms |
+| 5 | passed | no repeated catalog, no pair within 2% |
+| **6** | **failed** | **43 stores (4.3%) miss over half, and 20 are allowed.** None is short of money and missing 30 to 50%. 21 closed for good |
+
+- By seed 13, 14, 12 and 4 of 250. By size, smallest quarter first, 7, 9, 14 and 13. 22 of the 43 also lose money.
+- Of all first choices 29.6% are missed, and 456 stores miss over 30%.
+
+**Who loses money: 460 of the 1,000** (116, 133, 107 and 104 of 250 by seed). Computed once, from the observed tables: sales less refunds, cost of goods, rent, wages, bank and freight. Stock left over is not written down.
+
+- **Rent and wages are drawn from the margin the owner hopes for,** with every request served at full price. The middle store earns 57% of that. If each earned what it hoped for, 39 would lose money.
+- **By size, smallest quarter first:** 137, 120, 110 and 93 of 250.
+- **By rent and wages as a share of the hoped-for margin:** under 25%, 20 of 199 lose; 25 to 50%, 147 of 399; 50 to 75%, 194 of 285; over 75%, 99 of 117.
+- **Without one cost at a time:** no rent 224, no wages 199, no loan, card fees or freight 332.
+- **Too high a guess of the traffic goes with losing** (247 of 368 stores that guess over 25% too high, 134 of 306 about right, 79 of 326 over 20% too low). **But better guesses alone would not lower the count:** with rent, wages and bank costs set by the true traffic, 466 lose. As many stores are helped today by a guess that is too low.
+- **Without missed first choices, by a rough sum** (the margin divided by the share of requests served): 349. **Without money off:** 316.
+
+**These are facts for the founders. Nothing was tuned.** The two levers are how large a share rent and wages take, and whether they follow the hoped-for or the real earnings.
+
 **`markdown_steps` is read, run and moved to the known options.** The wiring at `shaurya/wire-markdown-steps` `9af22c6`, and 16 stores for a year (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23) with every other wired setting on but `one_back`, so also `baskets`, `comes_again`, `patient_shoppers` and `pays_by_record`. Computed once. No fault found in the wiring.
 
 - **The gate works out the same range, requests and limits** for 128 stores with and without it.
@@ -295,7 +320,7 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 - **`core_styles` is merged** (`5056f74`), off by default. The 3 x 128 stores are read (below).
 - **`ishnoor/notices-core` `9556f14` is merged** (`2c153cf`), off by default. Its 128 stores and N5 to N9 are
   read (below). Nothing of `core_styles` is open here but the founders' questions.
-- **A rehearsal of the whole gate runs on Ishnoor's Mac since 03:25:** 4 x 250 stores (seeds 42, 7, 11 and 23), 365 days, `2c153cf` with `ishnoor/checks` in it, every wired setting on but `one_back`
+- **The rehearsal ended at 04:54 and the result is above.** Next: once `on_the_wall` is wired, make it again with every setting. What was running: 4 x 250 stores (seeds 42, 7, 11 and 23), 365 days, `2c153cf` with `ishnoor/checks` in it, every wired setting on but `one_back`
   and `pays_by_record` (`patient_shoppers` is on). No dataset, it stays in the scratch folder `gate1000/`. About 90 minutes. **Next:** read `gate1000/verdict/gate.md`. If it is gone, make it again.
 - **Taken by Ishnoor's Mac, after the rehearsal: which stores lose money, and on what.** The cloud session counts 62 of 128 (48%) with `core_styles`, and Ishnoor said 1 to 2 in 5. The 1,000 stores
   of the rehearsal can say by size and by kind of cost where it goes. It is for the founders. Nothing is tuned.
