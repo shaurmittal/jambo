@@ -2,6 +2,19 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 15:43 IST — invoice comparison
+
+Use `python -m jambo_ml.simulate.audit.invoice_probe --export "$EXPORT" --run "$RUN"` on a full observed export and its own synthetic answer key. Output counts are exact matches among mistyped, paid receipts with a single invoice visible by the last observed payment. Unmatched receipts stay in the paid denominator. This is a retrospective comparison. It does not claim all other deliveries were known at payment time.
+
+Same generator and settings as [the second-choice comparison](SECOND-CHOICE.md), including the separately completed store for recordkeeping on. Independently recomputed by reading the Parquet columns in batches and summing by reference in Python, without the Polars joins. Both implementations agree on every count.
+
+| Recordkeeping by store | Paid errors | Matched invoices | Order correct | Invoice correct | Payment correct |
+|---|---:|---:|---:|---:|---:|
+| Off | 5,023 | 5,023 | 4,969 | 4,876 | 5,002 |
+| On | 4,843 | 4,843 | 4,774 | 4,707 | 4,828 |
+
+A bill shows what was charged. Even with complete coverage it did worse than reconstructing the delivery from the order. Do not substitute the bill for the order in the existing gate. Ask the runtime owner to check whether settlement uses a true count the store could not know, especially when two receipts on one order are both wrong.
+
 ## 28 Dec 2026, 15:42 IST — second choices
 
 The checks lane's wider seed 7 warning reproduces. See [the controls and settings](SECOND-CHOICE.md). The combined fields still need investigation. The order of transactions inside the same day did not explain the warning. The new probe checks all sales against the answer key and reads one store at a time. Its five tests passed (computed once). It runs separately from the gate.

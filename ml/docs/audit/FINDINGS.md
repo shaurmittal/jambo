@@ -6,6 +6,7 @@ One row per finding. "Computed once" unless it says otherwise. Original runs unl
 
 | ID | Evidence | Owner | State |
 |---|---|---|---|
+| A-PAY | Payment beat order by 33 of 5,023 mistyped paid receipts with recordkeeping off and 54 of 4,843 with it on. The second exceeds the one-point margin. A matching invoice did worse than the order in both. Seed 7, 480 days, counts independently checked. | Runtime settlement and receipt recording, integrator | Open. See invoice comparison in [handoff](HANDOFF.md). Original control retained. |
 | A-TILL | Seed 7 wide stores, 480 days. All fields vs store shuffle averaged +0.00423 with individual recordkeeping off and +0.01799 on. Sequence alone vs within-day shuffle never crossed +0.01 in ten draws (computed once). | Audit, `fitted.py` and runtime sale records | Open. [Controls and reproduction](SECOND-CHOICE.md). No threshold changed. |
 | A-BILL | Rent and wages have no receipt suffix. Splitting on that suffix crashed the payment and carton checks. In the synthetic payment fixture only 4 units (computed once) belong to the order, even with an unrelated supplier using the same delivery ID. | Audit, `attacks.py` | Fixed in both probes. See `test_bill_scope.py`. Full fixed-cost run pending. |
 
