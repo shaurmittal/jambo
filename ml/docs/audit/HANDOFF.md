@@ -2,6 +2,14 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 15:47 IST — habit rules and interrupted checks
+
+Use `python -m jambo_ml.simulate.audit.habits --run "$RUN" --rules-only` on wider settings. The command labels the omitted hidden yardstick. Default behavior still refuses unsupported settings. At the shortest valid history, the wave fit had zero days after settling and produced non-finite forecasts. It now uses the weekend rule until there are enough settled observations for the three coefficients.
+
+The 14 habit tests passed locally (computed once). Smoke checks with the wiring from `660c83b`, every shop setting on, stores 0 and 2, 230 days from 2026-01-05, finished on seeds 42 and 7 before the workspace disconnected. Dice checks passed. The export checks flagged the expected small seed, plus books on 42 and orders/counts and second choices on 7. Twin checks using last_month flagged shared seeds on both. The rules-only command completed on both. These are smoke tests, too small for conclusions about rates.
+
+Remaining work includes seeds 11 and 23, full-size checks, the all-fields same-day control, and a benchmark that understands demand habits, varying trend lengths and store calendars. The full test run was interrupted. The habit patch was restored through GitHub from the tested edits after disconnection. Recheck it in integration.
+
 ## 28 Dec 2026, 15:43 IST — invoice comparison
 
 Use `python -m jambo_ml.simulate.audit.invoice_probe --export "$EXPORT" --run "$RUN"` on a full observed export and its own synthetic answer key. Output counts are exact matches among mistyped, paid receipts with a single invoice visible by the last observed payment. Unmatched receipts stay in the paid denominator. This is a retrospective comparison. It does not claim all other deliveries were known at payment time.
