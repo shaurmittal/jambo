@@ -308,6 +308,15 @@ def test_troubles_from_a_run(tmp_path: Path) -> None:
         {"store_id": "a", "missed": 0.5, "short": 0.5},
         {"store_id": "b", "missed": None, "short": None},
     ]
+    # Four more with a wish stayed at home because of the empty shelf. Whoever
+    # is kept away was let down too, or the worst stores would look better than they are.
+    pl.DataFrame({"store_id": ["a", "a"], "requests": [3, 1]}).write_parquet(
+        tmp_path / "hidden" / "synthetic_hidden_stayed_home.parquet"
+    )
+    assert troubles(tmp_path).rows(named=True) == [
+        {"store_id": "a", "missed": 0.75, "short": 0.5},
+        {"store_id": "b", "missed": None, "short": None},
+    ]
 
 
 @pytest.mark.parametrize(("stores", "days"), [(32, 365), (1000, 90)])

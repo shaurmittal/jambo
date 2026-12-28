@@ -86,12 +86,12 @@ KNOWN_OPTIONS: Final = frozenset(
         "partial_refills sold_is_established flat_weekends_27 collections "
         "owner_habits supplier_habits catalog_habits demand_habits drawn_spells "
         "markdown_response_share store_calendar season_view first_buys_by_sales range_drops "
-        "record_habits shop_sizes many_suppliers style_markdowns fixed_costs"
+        "record_habits shop_sizes many_suppliers style_markdowns fixed_costs lost_shoppers"
     ).split()
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
-ANNOUNCED_OPTIONS: Final = frozenset(("lost_shoppers",))
+ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset()
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",
@@ -312,7 +312,20 @@ def troubles(run_dir: Path) -> pl.DataFrame:
     evenings = pl.concat([put_off, ordered]).group_by("store_id", "day").agg(pl.col("short").max())
     short = evenings.group_by("store_id").agg(pl.col("short").mean())
     met = pl.col("first_choice").eq_missing(pl.col("fulfilled_variant"))
-    missed = hidden("outcomes").group_by("store_id").agg(missed=1 - met.mean())
+    asked = hidden("outcomes").select("store_id", asked=pl.lit(1), missed=1 - met.cast(pl.Int64))
+    if (run_dir / "hidden" / "synthetic_hidden_stayed_home.parquet").is_file():
+        # With lost_shoppers. They stay away because they were let down before, so without them
+        # the worst stores would look better than they are.
+        kept_away = hidden("stayed_home").select(
+            "store_id", asked=pl.col("requests"), missed=pl.col("requests")
+        )
+        asked = pl.concat([asked, kept_away], how="vertical_relaxed")
+    missed = (
+        asked.group_by("store_id")
+        .agg(pl.col("asked", "missed").sum())
+        .filter(pl.col("asked") > 0)
+        .select("store_id", missed=pl.col("missed") / pl.col("asked"))
+    )
     return (
         stores.join(short, on="store_id", how="left")
         .join(missed, on="store_id", how="left")
