@@ -2,6 +2,37 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 18:53 IST: how much of a four-week miss is luck, with the newest settings
+
+**New: `audit/luck.py`.** `ceiling.py` works out demand by itself and refuses the newest settings. This one asks the simulator's own demand, so it knows demand habits, drawn spells and store calendars without being taught them, and will know later ones too. Under two minutes a run of 32 wide stores.
+
+```bash
+uv run python -m jambo_ml.simulate.audit.luck --run <a run's name or folder>
+```
+
+| Four-week miss, runs with `fixed_costs` and everything but `lost_shoppers` | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| **A size:** its own last 28 days | 70.8% | 74.7% | 87.0% | 83.4% |
+| One size curve | 66.0% | 69.7% | 80.3% | 76.7% |
+| Knows the morning | 42.2% | 44.6% | 54.2% | 47.1% |
+| Knows every day: pure luck | 38.7% | 41.6% | 49.4% | 43.3% |
+| **A style in a colour:** last 28 days | 49.9% | 52.2% | 61.5% | 60.9% |
+| Knows the morning | 25.8% | 26.2% | 34.6% | 29.7% |
+| Knows every day: pure luck | 20.2% | 21.3% | 26.7% | 23.6% |
+
+- **There is room for a model.** The best simple rule for a size misses 66% to 80%. A forecast that knows how the shoppers were made misses 42% to 54%. So 24 to 30 points lie between them.
+- **No model will reach the yardstick.** It is told each style's true appeal, the trend of the day and the store's good and bad stretches, and a model has to guess those from few sales. How much of the gap can be won, only a trained model will show.
+- **More than half of a size's best possible miss is no fault of anybody.** Slow sizes sell one or none in four weeks. Judge a model on styles in a colour too, and always next to this floor.
+- **Is the yardstick right?** Told every day, it expects the number of requests that came to within 1% on each run, and the counts of single sizes scatter around it as luck does (the table below). The misses per size were computed again with other code.
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Requests that came | 186,875 | 259,572 | 106,489 | 157,913 |
+| Expected by the one that knows every day | 186,746 | 258,999 | 106,785 | 157,855 |
+| Scatter, where 1 is pure luck | 1.02 | 1.00 | 1.00 | 1.01 |
+
+**What it leaves out:** styles that launch in the four weeks (as the backtest does), and shoppers who stay at home, so it refuses runs with `lost_shoppers`. The guess of a yardstick is the middle outcome and not the average, because that makes the smallest miss.
+
 ## 28 Dec 2026, 18:31 IST: every setting that is wired, attacked
 
 Code `7a6783a`, everything on, also `fixed_costs` and `lost_shoppers`. 32 stores, 480 days. Four of the 128 stores close. All of `audit.check`, on seed 7 in parts because of memory. Fingerprints: 42 `3a3a8086`, 7 `6a34a18a`, 11 `38ec1483`, 23 `8908abfe`.
