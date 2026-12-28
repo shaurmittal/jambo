@@ -219,6 +219,14 @@ We asked: "Can the first dataset go ahead without core and seasonal shoes if the
 a few minutes later: **"we wait. shaurya says that too".** The later answer holds: the dataset is not frozen before `core_styles` is built, measured
 and merged. That Shaurya says so too is Ishnoor's word, and Shaurya's own session can confirm it.
 
+## Data first, and no training before both founders are satisfied (Ishnoor for both, 28 Dec 2026, 23:30 IST)
+
+**His words:** "shuarya and i decided that we'll make data first and try to make it as realistic as possible and nothing goes ahead/ no training
+before we are really satisfied with the quality of data produced".
+
+So passing the gate and the leak checks is needed and is not enough: both founders have to say that they are satisfied with the data. Until
+then no session trains a model or starts a step that depends on the data being final.
+
 ## Still open
 
 - Questions 6 to 14, and how many of 100 pairs sold are brought back.
