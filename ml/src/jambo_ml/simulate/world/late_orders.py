@@ -16,11 +16,16 @@ from math import exp, log
 from random import Random
 from typing import Final
 
+from .owner_types import OwnerType, stream
 from .supply import Fulfillment, Order
 
 NEVER_CANCELS: Final = 1 / 3  # of owners, as every owner today
 # How many days after the promised day the others wait. Half as many is as likely as twice as many.
 WAITS_DAYS: Final = (7, 90)
+# Where a careful owner's draw goes when owners come as types (owner_types.py). "never" happens
+# when the stream's number is low, so fewer of the careful never cancel. How long the others wait
+# is drawn as before: more of them are careful, and a second lean would shift their waits.
+LEANS: Final = {"never": 1}
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,13 +39,16 @@ class LatePatience:
             raise ValueError(f"impossible patience: {self!r}")
 
 
-def late_patience(seed: int, store_id: str) -> LatePatience:
-    """One owner's draw, the same for the whole run. Each part has a stream of its own."""
+def late_patience(seed: int, store_id: str, owner: OwnerType | None = None) -> LatePatience:
+    """One owner's draw, the same for the whole run. Each part has a stream of its own.
+
+    With an owner's type the part named in LEANS leans with it.
+    """
     if not isinstance(store_id, str) or not store_id.strip():
         raise ValueError("missing store identity")
 
     def draw(name: str) -> Random:
-        return Random(f"late-patience-v1/{seed}/{store_id}/{name}")
+        return stream(f"late-patience-v1/{seed}/{store_id}/{name}", owner, LEANS.get(name, 0))
 
     if draw("never").random() < NEVER_CANCELS:
         return LatePatience(None)

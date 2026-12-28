@@ -19,6 +19,8 @@ from math import exp
 from random import Random
 from typing import Final
 
+from .owner_types import OwnerType, stream
+
 # How many items go for each one that arrives: none, half or as many. Each is as likely.
 PER_ARRIVAL: Final = (0.0, 0.5, 1.0)
 # In a store that brings in nothing new, the share of its range that goes at one look, for an
@@ -33,6 +35,9 @@ LOOKS_BACK_DAYS: Final = 91
 NEW_DAYS: Final = 56
 # No owner drops the last few items: a store opens with at least six styles.
 KEEPS: Final = 6
+# Where a careful owner's draw goes when owners come as types (owner_types.py): more goes for each
+# arrival, and their own liking counts for less against the sales.
+LEANS: Final = {"per-arrival": 1, "taste": -1}
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,13 +87,17 @@ class RangeItem:
         return Fraction(2 * self.units_sold + 1, 2 * self.days_on_sale)
 
 
-def drop_rule(seed: int, store_id: str) -> DropRule:
-    """One store's draw, the same for the whole run. Each part has a stream of its own."""
+def drop_rule(seed: int, store_id: str, owner: OwnerType | None = None) -> DropRule:
+    """One store's draw, the same for the whole run. Each part has a stream of its own.
+
+    With an owner's type the two parts named in LEANS lean with it.
+    """
     if not isinstance(store_id, str) or not store_id.strip():
         raise ValueError("missing store identity")
 
     def draw(name: str) -> Random:
-        return Random(f"range-drops-v1/{seed}/{store_id}/{name}")
+        key = f"range-drops-v1/{seed}/{store_id}/{name}"
+        return stream(key, owner, LEANS.get(name, 0))
 
     return DropRule(
         per_arrival=draw("per-arrival").choice(PER_ARRIVAL),

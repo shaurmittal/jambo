@@ -80,6 +80,7 @@ from jambo_ml.simulate.world.level_shelves import (
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.other_costs import OtherCosts, other_bills, rent_now
+from jambo_ml.simulate.world.owner_types import OwnerType
 from jambo_ml.simulate.world.promotions import Campaign, campaign, prices
 from jambo_ml.simulate.world.range_drops import (
     LOOKS_BACK_DAYS,
@@ -226,6 +227,9 @@ class WorldBackOffice:
     # Whether this owner may be one who buys one back after a single sale, and no more. The two
     # simple rules know nothing of it.
     one_back: bool = False
+    # How careful this owner is. The habits that are their own lean with it. Hidden. None: no habit
+    # of theirs knows of another. level_shelves and seasons were drawn with the same one.
+    owner: OwnerType | None = None
     # The rent and the wages this store owes, and the store that owes them. None: it owes neither.
     fixed_costs: FixedCosts | None = None
     store: Store | None = None
@@ -337,7 +341,7 @@ class WorldBackOffice:
     # had something on the record then. It is written down once and never changed, also when the
     # record turns out to have been wrong.
     _in_stock: deque[tuple[date, frozenset[str]]] = field(init=False)
-    # The same for the evenings of the second half of a careful owner's days of proof.
+    # The same for the evenings of the second half of this owner's days of proof.
     _had_stock: deque[tuple[date, frozenset[str]]] = field(init=False)
 
     def __post_init__(self) -> None:
@@ -346,6 +350,7 @@ class WorldBackOffice:
             self.store_id,
             allowance_floor=self.wait_floor,
             own_habits=self.owner_habits,
+            owner=self.owner,
         )
         if self.buying_rule != "owner":
             four_weeks = replace(self.policy.habits, look_back_days=SIMPLE_RULE_LOOK_BACK_DAYS)
@@ -368,7 +373,9 @@ class WorldBackOffice:
             # An owner who marks nothing down has no way of doing it, and orders as ever.
             by_shoe = style_markdowns(self.seed, self.store_id)
             self.policy = replace(self.policy, style_markdowns=by_shoe)
-        self._patience = late_patience(self.seed, self.store_id) if self.late_patience else None
+        self._patience = (
+            late_patience(self.seed, self.store_id, self.owner) if self.late_patience else None
+        )
         self._careful = None
         if self.careful_refills and self.buying_rule == "owner":
             self._careful = careful_refills(self.seed, self.store_id)
@@ -380,7 +387,9 @@ class WorldBackOffice:
             self._seasons_begin = {
                 item: day for item, day in known.begins.items() if item[0] not in self._core
             }
-        self._drop_rule = drop_rule(self.seed, self.store_id) if self.range_drops else None
+        self._drop_rule = (
+            drop_rule(self.seed, self.store_id, self.owner) if self.range_drops else None
+        )
         if self.level_shelves is not None:
             if self._drop_rule is None:
                 raise ValueError("Only an owner who drops items has leftovers to clear out")
@@ -404,7 +413,7 @@ class WorldBackOffice:
         # The sales and the days in stock are counted over the same days, tonight included
         # (ml/docs/world/BUYING.md).
         self._in_stock = deque(maxlen=self.policy.habits.look_back_days)
-        self._had_stock = deque(maxlen=None if self._careful is None else self._careful.later_days)
+        self._had_stock = deque(maxlen=None if self._proof is None else self._proof.later_days)
         self._first_campaign_day = first_campaign_day(
             self.seed, self.store_id, self.policy.habits.campaign_review_days
         )
@@ -529,6 +538,8 @@ class WorldBackOffice:
             for name in ("review_days", "skip_probability", "launch_packs", "cash_buffer_bps"):
                 habits[name] = getattr(self.policy, name)
             settings["owner_habits"] = habits
+        if self.owner is not None:
+            settings["owner_types"] = asdict(self.owner)
         if self.season_view:
             # A simple buying rule follows no season, whatever its owner expects. Its first buys do
             # when they are sized by sales, because those ask the owner.
@@ -1109,7 +1120,7 @@ class WorldBackOffice:
             if row.launch <= today and visible.recorded_units(row.variant_id) > 0
         )
         self._in_stock.append((today, frozenset(in_stock)))
-        if self._careful is not None:
+        if self._proof is not None:
             self._had_stock.append(self._in_stock[-1])
 
     def _in_stock_days(self, variant_id: str, today: date, visible: Visible) -> int | None:

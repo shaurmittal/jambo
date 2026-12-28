@@ -14,6 +14,7 @@ from typing import Final
 from .core_styles import SeasonBuy
 from .habits import USUAL, HabitDraws, OwnerHabits, owner_habits
 from .merchant import Snapshot, Terms, by_hand, decide
+from .owner_types import OwnerType
 from .season_view import SeasonView
 from .style_markdowns import StyleMarkdowns, markdowns_by_shoe
 from .supply import Order
@@ -104,16 +105,22 @@ class Buyer:
 
 
 def buyer(
-    seed: int, store_id: str, *, allowance_floor: bool = False, own_habits: bool = False
+    seed: int,
+    store_id: str,
+    *,
+    allowance_floor: bool = False,
+    own_habits: bool = False,
+    owner: OwnerType | None = None,
 ) -> Buyer:
     """Pass allowance_floor=True for the buffered run, omit for the previous runtime.
 
     With own_habits=True the owner has habits of their own (habits.py), and the four numbers of
     the buying routine are drawn from ranges and not from short lists. Every Snapshot must then
-    look back over habits.look_back_days.
+    look back over habits.look_back_days. With an owner's type as well (owner_types.py), those
+    habits lean with it. Without own_habits a type changes nothing.
     """
     if own_habits:
-        draws = HabitDraws(seed, store_id)
+        draws = HabitDraws(seed, store_id, owner)
         return Buyer(
             draws.by_ratio("review_days"),
             draws.share("skip_probability"),
@@ -122,7 +129,7 @@ def buyer(
             launch_buffer_days=14,
             adaptive=True,
             allowance_floor=allowance_floor,
-            habits=owner_habits(seed, store_id),
+            habits=owner_habits(seed, store_id, owner),
         )
     rng = Random(f"buyer-v2/{seed}/{store_id}")
     return Buyer(

@@ -23,7 +23,7 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
 6. **A store that opens in the middle of a season** buys once for the rest of it, as soon as the owner can tell what sells. Nobody
    buys for the last two weeks. So does an owner whose first buy of a new item came before they knew what its size sells.
 7. **After that nothing is refilled,** but for the exceptions. They are seasonal items that have sold fast for a while in their season, by
-   the proof of [careful refills](CAREFUL-REFILLS.md), which every owner has here. Of those a share, drawn per store, is refilled
+   the proof of [careful refills](CAREFUL-REFILLS.md), which every owner has here. One that sold fast and then sold out is among them. Of those a share, drawn per store, is refilled
    like a core one, by how it is selling, as long as the box comes two weeks before the end of the season.
 8. **A season begins at the full price,** whatever was left of the last one, and no more is bought of what is being sold off. An owner
    who looks at the range judges a seasonal item in its season and by it, and never before the season begins.
@@ -47,7 +47,6 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
 ## What it does not do
 
 - **Stock for a new season that comes early sells at the old markdown** until the season begins, about two weeks at most.
-- **A hit that is sold out in every size is not refilled,** because the owner refills what they see selling.
 - **The audit tool `ceiling.py` refuses such a run.** It works out demand again and knows no seasons of styles. `luck.py` does.
 - **The opening stock is as it was,** also of a store that opens in the middle of a season.
 - **A shoe of a new collection comes back a year later,** unless the owner drops it. A real owner would often take the next model.

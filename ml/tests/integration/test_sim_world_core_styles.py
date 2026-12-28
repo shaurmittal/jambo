@@ -124,6 +124,22 @@ def test_the_exceptions_are_the_seasonal_items_that_sell_fast(
     assert orders(1.0)[0] == orders(0.0)[0] == none
 
 
+def test_every_owner_sees_that_a_seasonal_shoe_sold_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    look, seen = assembly_back_office.fast_items, []
+
+    def watched(rule: object, items: list) -> frozenset:
+        found = look(rule, items)
+        seen.extend((item, (item.style_id, item.color) in found) for item in items)
+        return found
+
+    monkeypatch.setattr(assembly_back_office, "fast_items", watched)
+    office = lived(replace(ON, careful_refills=False), 200)[0].back_office
+    seasonal = [(item, fast) for item, fast in seen if item.style_id not in office._core]
+    assert any(fast and item.later == 0 and item.empty >= 0.5 for item, fast in seasonal)
+    # With stock on the shelf and nothing sold, it is not fast.
+    assert not any(fast for item, fast in seasonal if item.later == 0 and item.empty < 0.5)
+
+
 def over_before_the_run(office: assembly_back_office.WorldBackOffice, begins: date) -> bool:
     return core_styles.season_of(begins, office._core_rule.season_days, MONDAY)[0] > MONDAY
 
