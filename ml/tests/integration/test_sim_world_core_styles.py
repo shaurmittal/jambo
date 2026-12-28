@@ -261,7 +261,8 @@ def test_what_a_supplier_cancels_leaves_the_season_open() -> None:
         order = Order(order_id, name, MONDAY, 12, terms)
         office._season_bought[name] = MONDAY, order_id
         office._received[order_id] = 0
-        event = Fulfillment(f"{order_id}/1", order_id, MONDAY, received, cancelled)
+        event = Fulfillment(f"{order_id}/final", MONDAY, received, cancelled)
+        office.book.accept(order, office._row[name].supplier_id, net_days=30)
         office._settle(order, event, MONDAY)
         assert (name in office._season_bought) is still_bought
 
