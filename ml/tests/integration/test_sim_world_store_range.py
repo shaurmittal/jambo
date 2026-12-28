@@ -55,6 +55,7 @@ LATER = (
     "first_buys_by_sales",
     "range_drops",
     "style_markdowns",
+    "record_habits",
 )
 
 # With seed 42: store 0 is above both floors and between the usual limits. Store 14 was drawn 59
