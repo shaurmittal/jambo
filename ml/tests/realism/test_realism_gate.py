@@ -378,6 +378,43 @@ def test_troubles_from_a_run(tmp_path: Path) -> None:
     ]
 
 
+def test_row_6_counts_who_never_asked(tmp_path: Path) -> None:
+    for folder in ("observed", "hidden"):
+        (tmp_path / folder).mkdir()
+    day = date(2026, 1, 5)
+    hidden = tmp_path / "hidden"
+    row = pl.DataFrame({"store_id": ["a"], "day": [day]})
+    row.write_parquet(tmp_path / "observed" / "synthetic_observed_store_days.parquet")
+    row.write_parquet(tmp_path / "observed" / "synthetic_observed_purchase_orders.parquet")
+    row.clear().write_parquet(hidden / "synthetic_hidden_deferred_orders.parquet")
+    # v1 got what they wanted. v2 wanted a shoe that was not on the wall, asked for y and got it.
+    # v3 asked for y instead and did not get it. v4 left without a word, so no outcome has them.
+    # A second wish that was not on the wall counts no more than any other second wish.
+    pl.DataFrame(
+        {
+            "event_id": ["v1", "v2", "v3", "v1/2"],
+            "store_id": ["a"] * 4,
+            "first_choice": ["x", "y", "y", "y"],
+            "fulfilled_variant": ["x", "y", None, "y"],
+        }
+    ).write_parquet(hidden / "synthetic_hidden_outcomes.parquet")
+    pl.DataFrame(
+        {
+            "event_id": ["v2", "v3", "v4", "v1/2", "v2/2"],
+            "store_id": ["a"] * 5,
+            "wanted": ["z"] * 5,
+            "asked_for": ["y", "y", None, "y", None],
+        }
+    ).write_parquet(hidden / "synthetic_hidden_not_on_the_wall.parquet")
+    found = troubles(tmp_path)
+    assert found["missed"].to_list() == [0.75]
+    assert found["missed_asked"].to_list() == [pytest.approx(1 / 3)]
+    # The stricter count decides, and the other one is shown.
+    verdict = none_broken(found, 1)
+    assert verdict.passed is False
+    assert "0 missing over half by what they asked for" in verdict.found
+
+
 @pytest.mark.parametrize(("stores", "days"), [(32, 365), (1000, 90)])
 def test_a_small_or_short_run_is_refused(stores: int, days: int) -> None:
     manifest = {"scenario": {"stores": [{"days": days}] * stores}}

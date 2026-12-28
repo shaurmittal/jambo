@@ -338,29 +338,66 @@ def troubles(run_dir: Path) -> pl.DataFrame:
     ordered = observed_table(run_dir, "purchase_orders").select("store_id", "day", short=pl.lit(0))
     evenings = pl.concat([put_off, ordered]).group_by("store_id", "day").agg(pl.col("short").max())
     short = evenings.group_by("store_id").agg(pl.col("short").mean())
-    met = pl.col("first_choice").eq_missing(pl.col("fulfilled_variant"))
+    on_the_wall = (run_dir / "hidden" / "synthetic_hidden_not_on_the_wall.parquet").is_file()
+
+    def missed_one(wish: str) -> pl.Expr:
+        return 1 - pl.col(wish).eq_missing(pl.col("fulfilled_variant")).cast(pl.Int64)
+
     # One person counts once, by their first wish: with comes_again they can ask again for it, and
     # with baskets they can want a second thing.
     later = pl.col("event_id").str.contains(r"/(2|again-\d+)$")
     first_asks = hidden("outcomes").filter(~later)
-    asked = first_asks.select("store_id", asked=pl.lit(1), missed=1 - met.cast(pl.Int64))
+    if on_the_wall:
+        # Who sees that a shoe is not there asks for another one, or for nothing. They still did not
+        # get what they came for, so the row goes by what they wanted. What they asked for is shown.
+        changed = hidden("not_on_the_wall").filter(~later)
+        unspoken = changed.filter(pl.col("asked_for").is_null()).select(
+            "store_id", asked=pl.lit(1), missed=pl.lit(1), said=pl.lit(0), refused=pl.lit(0)
+        )
+        others = changed.select("store_id", "event_id", "wanted")
+        spoken = first_asks.join(others, on=["store_id", "event_id"], how="left").select(
+            "store_id",
+            "first_choice",
+            "fulfilled_variant",
+            wanted=pl.coalesce("wanted", "first_choice"),
+        )
+    else:
+        unspoken = None
+        spoken = first_asks.with_columns(wanted=pl.col("first_choice"))
+    asked = spoken.select(
+        "store_id",
+        asked=pl.lit(1),
+        missed=missed_one("wanted"),
+        said=pl.lit(1),
+        refused=missed_one("first_choice"),
+    )
+    if unspoken is not None:
+        asked = pl.concat([asked, unspoken], how="vertical_relaxed")
     if (run_dir / "hidden" / "synthetic_hidden_stayed_home.parquet").is_file():
         # With lost_shoppers. They stay away because they were let down before, so without them
         # the worst stores would look better than they are.
         kept_away = hidden("stayed_home").select(
-            "store_id", asked=pl.col("requests"), missed=pl.col("requests")
+            "store_id",
+            asked=pl.col("requests"),
+            missed=pl.col("requests"),
+            said=pl.col("requests"),
+            refused=pl.col("requests"),
         )
         asked = pl.concat([asked, kept_away], how="vertical_relaxed")
     missed = (
         asked.group_by("store_id")
-        .agg(pl.col("asked", "missed").sum())
+        .agg(pl.col("asked", "missed", "said", "refused").sum())
         .filter(pl.col("asked") > 0)
-        .select("store_id", missed=pl.col("missed") / pl.col("asked"))
+        .select(
+            "store_id",
+            missed=pl.col("missed") / pl.col("asked"),
+            missed_asked=pl.when(pl.col("said") > 0).then(pl.col("refused") / pl.col("said")),
+        )
     )
     return (
         stores.join(short, on="store_id", how="left")
         .join(missed, on="store_id", how="left")
-        .select("store_id", "missed", "short")
+        .select("store_id", "missed", "short", *(["missed_asked"] if on_the_wall else []))
         .sort("store_id")
         .collect(engine="streaming")
     )
@@ -386,6 +423,9 @@ def none_broken(stores: pl.DataFrame, expected: int, closed: int = 0) -> Verdict
         f"{often_short.sum()} short of money in all, and the most any store misses is "
         f"{missed.max():.0%}"
     )
+    if "missed_asked" in stores.columns:
+        said = (stores["missed_asked"].fill_null(1) > MOST_MISSED).sum()
+        found += f"; {said} missing over half by what they asked for"
     if closed:
         found += f"; {closed} closed for good"
     return Verdict(poor == 0 and missing <= MOST_THAT_MISS_OVER_HALF * expected, found)
