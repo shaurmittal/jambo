@@ -86,6 +86,14 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
    ordered (8 stores). Of new sizes, about 10% are sold out within 28 days, where Ishnoor said 30% (12 stores). So the first buys are not too small by that.
 4. **To ask Ishnoor:** of 10 shoppers who ask for one shoe in one size, how many hear that it is not there? Nothing real tells us yet.
 
+**00:37 IST, 29 Dec: where the night stands.** `careful_refills` `0195f14` is in the integrator's round. `core_styles` is `97aa2cc` (worktree
+`~/jambo-ishnoor-seasons`), with owners who remember last season and two mends of the world lane. Its whole suite, the reference runs and 128 stores run.
+
+- 128 stores before the two mends (`1f31301`, counted once): the middle store misses 30.2%, 67 are over 30%, **6 over half** (10 before owners remembered), 5 closed.
+- Without the asks for a shoe that is sold out in every size: 21.2%, 20 over 30% and **1 over half.** The gate counts every ask, so row 6 fails as it stands (4.7%, and
+  2% are allowed). **Founders decide** which of the two the row should count. We propose nothing before the new 128 are in, and change nothing by ourselves.
+- `patient_shoppers` is with the world lane, `baskets` with the wiring lane, `owner_types` with the integrator. We take none of them.
+
 **`core_styles` at 23:34 IST: shoppers have seasons now** (`a570894`, and the commit after it), so the next step named below is done. 32 stores (seeds 42, 7,
 11 and 23, 8 each, a year, counted once), without and with `careful_refills` and `core_styles`, before the last mend: middle store misses 17.6% and
 33.8%, over 30% are 1 and 22, broken 0 and 3, closed 1 and 1. It was 43.0% before shoppers had seasons. The last mend (sales out of season no longer
