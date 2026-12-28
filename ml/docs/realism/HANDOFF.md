@@ -46,7 +46,7 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ## 28 Dec 2026, 18:45 IST: Ishnoor's 26 reasons why shops struggle
 
 - [`WHY-SHOPS-STRUGGLE.md`](WHY-SHOPS-STRUGGLE.md) holds each against the code: 4 are in, 10 partly, 12 not.
-- **Three proposed before the first dataset:** suppliers who cut the credit, money that leaks away, a lasting loss of customers. **Not decided and not started.** They come after `level_shelves`.
+- **Three proposed before the first dataset:** suppliers who cut the credit, money that leaks away, a lasting loss of customers. **Ishnoor said yes at 18:52.** This Mac builds them on `ishnoor/wire-struggles`, off by default. They go in after `level_shelves`, one at a time.
 
 ## 28 Dec 2026, 18:34: the four broken stores
 

@@ -42,6 +42,8 @@
 
 ## What we propose
 
+**Ishnoor said yes to all three on 28 Dec 2026, 18:52 IST.** Shaurya has been asked and has not answered yet. This Mac builds them on `ishnoor/wire-struggles`.
+
 A reason is worth building when it changes what is ordered, sold or paid, because that is all a model sees.
 
 **Before the first dataset, each a small setting that is off by default:**
