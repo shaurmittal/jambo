@@ -63,7 +63,7 @@ def _weekly_requests(seed: int, store: Store) -> float:
 class RangeDraw:
     """How a store came to its number of styles. Hidden truth, never a merchant input."""
 
-    weekly_requests: float  # what the range was set from
+    weekly_requests: float  # actual baseline for the private manifest, before owner error
     factor: float  # the store's own breadth. A specialist is under 1, a generalist over 1
     wanted: int  # before the limits
     styles: int  # after them
@@ -75,17 +75,17 @@ def _limited(weekly: float, factor: float, wanted: int, low: int, high: int) -> 
     return RangeDraw(weekly, factor, wanted, styles, styles != wanted)
 
 
-def usual_range(seed: int, store: Store) -> RangeDraw:
-    """The range that follows traffic alone, so stores with the same shoppers share it."""
+def usual_range(seed: int, store: Store, *, habits: CatalogHabits = USUAL) -> RangeDraw:
+    """The range proportional to the traffic the owner expects."""
     weekly = _weekly_requests(seed, store)
-    return _limited(weekly, 1.0, round(24 * weekly / 200), 6, 24)
+    return _limited(weekly, 1.0, round(24 * weekly * habits.traffic_guess / 200), 6, 24)
 
 
-def drawn_range(seed: int, store: Store) -> RangeDraw:
+def drawn_range(seed: int, store: Store, *, habits: CatalogHabits = USUAL) -> RangeDraw:
     """A range of the store's own, around a base that grows more slowly than its traffic."""
     weekly = _weekly_requests(seed, store)
     factor = Random(f"range-v1/{seed}/{store.store_id}").lognormvariate(0, RANGE_SPREAD)
-    wanted = round(RANGE_BASE * sqrt(weekly) * factor)
+    wanted = round(RANGE_BASE * sqrt(weekly * habits.traffic_guess) * factor)
     return _limited(weekly, factor, wanted, FEWEST_STYLES, MOST_STYLES)
 
 
@@ -104,6 +104,26 @@ def _opening_depth(
     colors = habits.colors_on_average * (1 + (styles - 1) * 2 / 3)
     ranged = 1 - (0.15 + 0.4) / 3 * (1 - 1 / len(store.size_weights))
     return weekly * weeks / (colors * ranged * 0.88)
+
+
+def _limit_opening(seed: int, store: Store, weekly: float, rows: list[Variant]) -> list[Variant]:
+    """Limit the realized total before reallocating stock within each size.
+
+    A single exact ceiling would reveal weekly demand for every capped store.
+    Vary it privately from the longest usual buying horizon to one year.
+    """
+    total = sum(row.opening_units for row in rows)
+    if total <= 40 * weekly:
+        return rows
+    weeks = Random(f"opening-limit-v1/{seed}/{store.store_id}").uniform(40, 52)
+    budget = int(weekly * weeks)
+    if total <= budget:
+        return rows
+    shares = [divmod(row.opening_units * budget, total) for row in rows]
+    remainder = budget - sum(q for q, _ in shares)
+    order = sorted(range(len(rows)), key=lambda i: (-shares[i][1], rows[i].variant_id))
+    extra = set(order[:remainder])
+    return [replace(row, opening_units=shares[i][0] + (i in extra)) for i, row in enumerate(rows)]
 
 
 def _informed_opening(
@@ -251,7 +271,7 @@ def catalog(
     weekly = _weekly_requests(seed, store)
     adaptive = styles is None
     if styles is None:
-        styles = (drawn_range if own_range else usual_range)(seed, store).styles
+        styles = (drawn_range if own_range else usual_range)(seed, store, habits=habits).styles
     if type(styles) is not int or styles < 1:
         raise ValueError("styles must be a positive integer or None")
     labels = (
@@ -267,6 +287,8 @@ def catalog(
     for i in range(styles):
         key = f"catalog-v1/{seed}/{store.store_id}/{i}"
         result.extend(_style_rows(key, store, start, i, labels, typical, mix, habits))
+    if habits.cover_weeks is not None:
+        result = _limit_opening(seed, store, weekly, result)
     opening = _informed_opening(seed, result, habits) if informed_opening else tuple(result)
     if not collections:
         return opening
