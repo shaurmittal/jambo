@@ -56,6 +56,10 @@ WHOLE_PCT: Final = 50
 # The suppliers of a run. Enough that a run of 32 stores shows many, and few enough that two of
 # those stores still share one now and then. The first four are the only ones without habits.
 SUPPLIER_POOL: Final = 40
+# With many_suppliers. A shop owner said 30 to 40 in a year (28 Dec 2026, through Ishnoor), and
+# this is wider than one owner's answer. Half as many is as likely as twice as many.
+MANY_SUPPLIERS: Final = (1, 60)
+MANY_SUPPLIERS_POOL: Final = 400
 
 COLORS: Final = (
     *("black", "blue", "sand", "white", "grey", "brown"),
@@ -169,14 +173,23 @@ USUAL: Final = CatalogHabits()
 
 
 def catalog_habits(
-    seed: int, store_id: str, *, appeal_spread: float = USUAL.appeal_spread
+    seed: int,
+    store_id: str,
+    *,
+    appeal_spread: float = USUAL.appeal_spread,
+    many_suppliers: bool = False,
 ) -> CatalogHabits:
     """One store's habits, the same for the whole run.
 
     Each habit has a random stream of its own, so one more habit later changes none of these,
     and none of them changes a draw made anywhere else. appeal_spread is not drawn here: pass
     the one of the store's demand habits, if it has any.
+
+    With many_suppliers a store buys from 1 to 60 of them, and not from 1 to 6. Nothing else of
+    the store changes.
     """
+    if type(many_suppliers) is not bool:
+        raise ValueError("many_suppliers must be a boolean")
     if not isinstance(store_id, str) or not store_id.strip():
         raise ValueError("missing store identity")
 
@@ -214,7 +227,12 @@ def catalog_habits(
         more = 0 if pricing < RAW_PCT + ONE_ENDING_PCT else draw.randint(1, len(others))
         endings = (main, *draw.sample(others, more))
     whole_prices = endings and rng("whole-prices").random() * 100 < WHOLE_PCT
-    names = rng("suppliers-of-the-run").sample(range(SUPPLIER_POOL), whole("suppliers"))
+    if many_suppliers:
+        low, high = MANY_SUPPLIERS
+        count = round(exp(rng("many-suppliers").uniform(log(low), log(high))))
+        names = rng("many-suppliers-of-the-run").sample(range(MANY_SUPPLIERS_POOL), count)
+    else:
+        names = rng("suppliers-of-the-run").sample(range(SUPPLIER_POOL), whole("suppliers"))
     split = rng("supplier-shares")
     # Any split is as likely as any other, so there is often one large supplier and a few small.
     parts = [split.expovariate(1) for _ in names]
