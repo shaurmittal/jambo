@@ -38,11 +38,12 @@ from jambo_ml.simulate.audit.habits import size_forecasts
 from jambo_ml.simulate.audit.tables import Export, Truth
 from jambo_ml.simulate.export import export_run
 from jambo_ml.simulate.truth import daily_true_demand
-from jambo_ml.simulate.world.choice import prepare
+from jambo_ml.simulate.world.choice import prepare_kinds
 from jambo_ml.simulate.world.environment import Conditions
 from jambo_ml.simulate.world.lasting_loss import share_that_comes
 from jambo_ml.simulate.world.lifecycle import Market, market
 from jambo_ml.simulate.world.lost_shoppers import after_a_day, first_memory, lost_shoppers
+from jambo_ml.simulate.world.shopper_types import KINDS, USUAL
 from jambo_ml.simulate.world.traffic import traffic_day
 
 FUTURES = 12  # how many other futures the later trends and moods are averaged over
@@ -75,12 +76,14 @@ def _chances(
     shoppers: WorldDemand, day: date, state: Market, discounts: Mapping[str, int]
 ) -> dict[str, float]:
     """The chance that one visitor asks for each variant first."""
-    offers = prepare(
+    types = shoppers.types
+    kinds = {USUAL: 1.0} if types is None else dict(zip(KINDS, types.shares, strict=True))
+    offers = prepare_kinds(
         shoppers.seed,
         shoppers.store,
         day,
         shoppers.rows,
-        shoppers.policy,
+        {USUAL: shoppers.policy} if types is None else types.policies(shoppers.policy),
         discounts=discounts or None,
         state=state,
         price_replay=shoppers.options.price_replay,
@@ -88,15 +91,15 @@ def _chances(
         habits=shoppers.habits,
         opening=shoppers.opening,
     )
-    sizes = sum(offers.sizes)
-    chances = {}
-    for size, menu in zip(offers.sizes, offers.menus, strict=True):
-        before = 0.0
-        for variant, upto in zip(menu.ids, menu.cumulative, strict=True):
-            chances[variant] = (
-                size / sizes * menu.conversion * (upto - before) / menu.cumulative[-1]
-            )
-            before = upto
+    chances: dict[str, float] = {}
+    for kind, offer in offers.items():
+        share = kinds[kind] / sum(offer.sizes) / sum(kinds.values())
+        for size, menu in zip(offer.sizes, offer.menus, strict=True):
+            before = 0.0
+            for variant, upto in zip(menu.ids, menu.cumulative, strict=True):
+                part = share * size * menu.conversion * (upto - before) / menu.cumulative[-1]
+                chances[variant] = chances.get(variant, 0.0) + part
+                before = upto
     return chances
 
 
@@ -108,8 +111,6 @@ def _check(shoppers: WorldDemand, at_home: Chance | None) -> None:
         raise ValueError("With lost_shoppers this has to be told how many stay at home")
     if shoppers.options.core_styles:
         raise ValueError("This knows no seasons of styles. Use a run without core_styles")
-    if shoppers.options.shopper_types:
-        raise ValueError("This knows one kind of shopper. Use a run without shopper_types")
 
 
 def _day(shoppers: WorldDemand, day: date, *, loss_as_of: date) -> Conditions:

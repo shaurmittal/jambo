@@ -218,6 +218,11 @@ class WorldOptions:
     # other number is an assumption, and none comes from a real store. Off, every style is
     # refilled alike until it is dropped, and wanted at any time of the year.
     core_styles: bool = False
+    # Half of the owners buy one back after a single sale and no more, where the others buy for the
+    # weeks to come as if it went on like that. It keeps the shelves of small stores level, and more
+    # shoppers go without (ml/docs/world/LEVEL-SHELVES.md). An assumption that comes from no real
+    # store. It works alone and is meant to go with level_shelves.
+    one_back: bool = False
     # The owner marks down a style in a colour, with one discount for its sizes, and not each size
     # by itself (ml/docs/world/STYLE-MARKDOWNS.md). Each store draws how many of its sizes have to
     # be stuck and how often all of them are reduced. Both ranges are assumptions and come from no
@@ -890,6 +895,7 @@ def world_store(
             careful_refills=options.careful_refills,
             style_seasons=known_seasons,
             level_shelves=shelves,
+            one_back=options.one_back,
             first_units=first_units,
             fixed_costs=costs,
             other_costs=others,

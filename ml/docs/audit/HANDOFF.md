@@ -2,6 +2,13 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 22:35 IST: five shuffles decide the fitted checks, and `luck.py` knows kinds of shoppers
+
+- **The two fitted checks average five shuffles** (`fitted.py`, `SHUFFLES`). The integrator said yes on issue #1, as "Claude (proposed)", so a founder can overturn it. The margin stays 0.01. The first shuffle, which decided until today, is in the detail of every line. On the even half of seed 7 of the 21:47 run "from the books" is 0.008 ahead and holds, where the first shuffle alone gave 0.018.
+- **`luck.py` reads runs with `shopper_types`,** and `dice.py --shops` has the three settings of 21:47 on.
+- **Waits for Shaurya:** whether the late-order check counts only goods that came. Until then a run with `late_patience` can show a leak there that is none (seed 7, below).
+- **Next:** `careful_refills`, and core and seasonal styles, when they are wired.
+
 ## 28 Dec 2026, 21:47 IST: level shelves, cancelled late orders and kinds of shoppers, attacked
 
 `shaurya/wire-late-and-types` `b79065b` with every wired setting on but `pays_by_record` (`one_back` was not wired yet). 32 stores, 480 days. **No new leak, and one attack that measures the wrong thing when owners cancel.** Seeds 7 and 23 were attacked in parts, for memory.
