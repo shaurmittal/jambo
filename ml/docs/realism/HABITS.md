@@ -1,5 +1,25 @@
 # What the habits of owners and suppliers do
 
+## Everything that is wired, together
+
+28 Dec 2026, 15:39 IST, code `ishnoor/wire-breadth` `b54205b`. `range_drops`, `style_markdowns` and `record_habits` on top of the section below. The same 128 stores and 480 days. Rows marked * were counted twice. `fixed_costs` and `lost_shoppers` are not in.
+
+| 128 stores | Wider shops | Everything |
+|---|---:|---:|
+| Units per item in 46 weeks, times the real figure * | 1.9 | 1.9 |
+| Stores inside the real range of weeks without a sale * | 23 | 24 |
+| First choices missed, all requests * | 13.8% | 14.1% |
+| In the first 13 weeks | 23.3% | 23.3% |
+| In December | 18.5% | 18.8% |
+| Stores over 30%, all 480 days * | 2 | 1 |
+| Worst store in its first year | 35% | 35% |
+| Units on the shelves, last day (first day 569,000) | 905,000 | 886,000 |
+
+- **Nothing breaks.** 22 stores miss at least one point more and 2 at least one point less. That fits: shoppers go on asking for what an owner dropped.
+- **Shelves still fill up,** by 56% in 480 days, and by 59% without. `range_drops` changes little of it. New styles still bring in more than is sold. No shop was asked whether that is usual.
+- **No recorded number of any weight is the same in every store any more** (`realism.fixed`). One is left, `range.factor`, which is always 1 with `shop_sizes` and says nothing.
+- **Off means off** on four seeds, and the dice are clean on four seeds with everything on.
+
 ## Wider shops: most of the largest gap closes
 
 28 Dec 2026, 14:37 IST, code `ishnoor/wire-breadth` `76fcc08`. `shop_sizes` and `many_suppliers` on top of everything in the section below. The same 128 stores and 480 days. Rows marked * were counted twice.
