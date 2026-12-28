@@ -133,14 +133,22 @@ def test_styles_are_counted_in_the_catalog(tmp_path: Path) -> None:
 def test_a_closed_store_never_lists_its_last_collections(tmp_path: Path) -> None:
     (tmp_path / "observed").mkdir()
     (tmp_path / "hidden").mkdir()
-    # Three styles on the first day and one a month later. Two more were planned.
+    # Three styles on the first day and one a month later. Two more were planned. Of a collection
+    # that comes in spring, the store had heard before the run, so it is on the first list as well.
     listed = [datetime(2026, 1, 5, 18, tzinfo=UTC)] * 3 + [datetime(2026, 2, 5, 18, tzinfo=UTC)]
+    launch = [date(2025, 12, 1), date(2026, 1, 5), date(2026, 3, 6), date(2026, 6, 1)]
     pl.DataFrame(
-        {"store_id": ["store-0"] * 4, "style_id": ["a", "b", "c", "d"], "at": listed}
+        {
+            "store_id": ["store-0"] * 6,
+            "style_id": ["a", "b", "c", "d", "e", "f"],
+            "at": [*listed, listed[0], listed[0]],
+            "launch_day": [*launch, date(2026, 3, 17), date(2026, 3, 17)],
+        }
     ).write_parquet(tmp_path / "observed" / "synthetic_observed_catalog.parquet")
 
     def store(opening: int, added: int) -> list[dict]:
-        resolved = {"styles": opening, "collections": {"styles_added": added}}
+        coming = {"styles_added": added + 2, "arrival_days": ["2026-03-17", "2026-06-01"]}
+        resolved = {"styles": opening, "collections": coming}
         return [{"store_id": "store-0", "source": {"resolved": resolved}}]
 
     with pytest.raises(ValueError, match="another catalog"):  # it is open, so all must be there

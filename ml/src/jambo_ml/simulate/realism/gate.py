@@ -194,7 +194,8 @@ def carried_styles(run_dir: Path, stores: list[dict]) -> list[int]:
     The catalog also lists the styles of later collections, and the manifest says how many they
     are. The rows on the range judge what was drawn for a store of its size, which is the
     opening range. A store that closed never listed the collections after that day, so there the
-    styles of its first day have to be right, and no more in all than were planned.
+    styles of its first day have to be right, and no more in all than were planned. A collection it
+    had heard of before the run is on the first day's list too, and is not of the opening range.
     """
     catalog = observed_table(run_dir, "catalog")
 
@@ -205,7 +206,18 @@ def carried_styles(run_dir: Path, stores: list[dict]) -> list[int]:
     counted, closed = count(catalog), closing_days(run_dir)
     first_day = {}
     if closed:
-        first_day = count(catalog.filter(pl.col("at") == pl.col("at").min().over("store_id")))
+        arrivals = [
+            (store["store_id"], date.fromisoformat(day))
+            for store in stores
+            for day in (store["source"]["resolved"].get("collections") or {}).get(
+                "arrival_days", []
+            )
+        ]
+        coming = pl.LazyFrame(
+            arrivals, schema={"store_id": pl.String, "launch_day": pl.Date}, orient="row"
+        )
+        first_list = catalog.filter(pl.col("at") == pl.col("at").min().over("store_id"))
+        first_day = count(first_list.join(coming, on=["store_id", "launch_day"], how="anti"))
     opened, wrong = [], []
     for store in stores:
         resolved = store["source"]["resolved"]
