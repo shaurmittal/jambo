@@ -214,6 +214,15 @@ def test_a_simple_rule_follows_no_season_and_the_manifest_does_not_say_it_does()
     assert all(resolved(index, simple)["season_view"] is None for index in STORES)
 
 
+def test_a_simple_rule_with_first_buys_by_sales_follows_the_season_and_says_so() -> None:
+    """A first buy by sales asks the owner's view of the seasons, also under a simple rule."""
+    simple = replace(SEEING, buying_rule="last_month", first_buys_by_sales=True)
+    for index in STORES:
+        expected = resolved(index, replace(SEEING, first_buys_by_sales=True))["season_view"]
+        assert resolved(index, simple)["season_view"] == expected
+    assert any(resolved(index, simple)["season_view"] is not None for index in STORES)
+
+
 @pytest.mark.parametrize("options", [ON, ALL], ids=["alone", "with everything"])
 def test_every_store_reconciles(options: WorldOptions) -> None:
     for index in range(6):

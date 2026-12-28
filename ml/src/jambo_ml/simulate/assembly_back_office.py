@@ -144,13 +144,15 @@ class WorldBackOffice:
     buying_rule: str = "owner"
     owner_habits: bool = False
     supplier_habits: bool = False
+    first_buys_by_sales: bool = False
     flexible_launch: bool = False
     partial_refills: bool = False
     sold_is_established: bool = False
     cartons: bool = False
     supplier_bills: bool = False
     # How well this owner judges a style before it sells. Hidden, like what follows from it. None:
-    # the owner has no opinion, and every first buy is the usual number of packs.
+    # the owner has no opinion, and every first buy is the usual number of packs, or what
+    # first_buys_by_sales makes of it.
     catalog_habits: CatalogHabits | None = None
     # Whether owners of this run may see seasons coming, and what this one expects. Hidden. None:
     # this one sees none.
@@ -221,6 +223,7 @@ class WorldBackOffice:
             flexible_launch=self.flexible_launch,
             partial_refills=self.partial_refills,
             seasons=self.seasons,
+            first_buy_by_sales=self.first_buys_by_sales,
         )
         self._beliefs = self._judge_the_styles()
         self.book = PurchaseLedger(self.store_id, self.currency, self.opening_cash)
@@ -299,7 +302,12 @@ class WorldBackOffice:
             "opening_pack_limit": self.pack_limit,
             "supplier_terms": {name: asdict(terms) for name, terms in self.suppliers.items()},
         }
-        for name in ("flexible_launch", "partial_refills", "sold_is_established"):
+        for name in (
+            "first_buys_by_sales",
+            "flexible_launch",
+            "partial_refills",
+            "sold_is_established",
+        ):
             if getattr(self, name):
                 settings[name] = True
         if self.cartons:
@@ -325,8 +333,10 @@ class WorldBackOffice:
                 habits[name] = getattr(self.policy, name)
             settings["owner_habits"] = habits
         if self.season_view:
-            # A simple buying rule follows no season, whatever its owner expects.
-            view = self.seasons if self.buying_rule == "owner" else None
+            # A simple buying rule follows no season, whatever its owner expects. Its first buys do
+            # when they are sized by sales, because those ask the owner.
+            follows = self.buying_rule == "owner" or self.first_buys_by_sales
+            view = self.seasons if follows else None
             settings["season_view"] = None if view is None else _expected(view)
         drawn = {name: _written(habits) for name, habits in self.habits_of.items() if habits}
         if drawn:
@@ -557,7 +567,9 @@ class WorldBackOffice:
             free_cents=whole.available_cents,
         )
         left = whole.available_cents - refilled.cost_cents
-        launches = self._ask_the_world(today, waiting, self.book.reserved_cents, free_cents=left)
+        launches = self._ask_the_world(
+            today, waiting, self.book.reserved_cents, free_cents=left, whole_store=lines
+        )
         return replace(
             whole,
             remaining_cents=launches.remaining_cents,
@@ -569,19 +581,31 @@ class WorldBackOffice:
         )
 
     def _ask_the_world(
-        self, today: date, lines: list[Line], reserved_cents: int, free_cents: int | None = None
+        self,
+        today: date,
+        lines: list[Line],
+        reserved_cents: int,
+        free_cents: int | None = None,
+        whole_store: list[Line] | None = None,
     ) -> Plan:
         """The world's plan for these lines. With free_cents, it has exactly that much to spend.
 
         The world keeps a share of the free money back. Asked a second time in one evening, it
         would keep that share back again, of less, and the two answers together could spend more
         than the owner may. So the second time it is told the sum, and to keep nothing back.
+
+        With first_buys_by_sales a first buy follows what the store sells, and lines that are only
+        the launches do not show that. whole_store is where to read it then: all of tonight's
+        lines. Without it those first buys would be the usual packs, and nothing would say so.
         """
         cash_cents, due_cents = self.book.cash_cents, self.book.due_through(date.max)
         policy = self.policy
         if free_cents is not None:
             policy = replace(policy, cash_buffer_bps=0)
             reserved_cents = max(reserved_cents, cash_cents - due_cents - free_cents)
+        sales = {}
+        if self.first_buys_by_sales and whole_store is not None:
+            sales["sales_from"] = whole_store
         return plan(
             self.seed,
             self.store_id,
@@ -591,6 +615,7 @@ class WorldBackOffice:
             cash_cents=cash_cents,
             due_cents=due_cents,
             reserved_cents=reserved_cents,
+            **sales,
         )
 
     def _note_what_is_in_stock(self, today: date, visible: Visible) -> None:
