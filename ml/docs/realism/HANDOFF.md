@@ -48,10 +48,12 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 **Two rows of the variety gate fail, so this setting is not ready for the final data.** Seeds 101 to 113, 80 stores each, 365 days, `b54205b`, everything on that was wired then. Numbers and stores in [`GATE.md`](GATE.md), counted twice.
 
 - **Row 2:** 77 stores are moved by a limit and 52 are allowed. It is the very quiet stores, as the first 320 said.
-- **Row 6:** four stores are broken. All four open with the least cash allowed and plan little cover, but 251 of the 255 stores like that pass. Two are busy and start too small, two are slow and buy far more than they sell.
-- **For the world lane, after the shelves:** the limit for quiet stores, and the opening cash of a busy store with little cover. How to change them is the world lane's choice.
+- **Row 6:** four stores are broken. All four open with the least cash allowed and little stock, but 251 of the 255 stores like that pass. Two are busy and start too small, two are slow and buy far more than they sell.
+- **For the world lane, after the shelves:** the limit for quiet stores, and the opening cash of a busy store that starts with little stock. How to change them is the world lane's choice.
 
-**Done here and not pushed:** the gate for `fixed_costs` and `lost_shoppers`, on this Mac in `~/jambo-ishnoor-gate` (`8362ceb`). It waits for a try on a run in which a store closes, and for `shaurya/wire-lost-shoppers` to be merged.
+- **23 other stores miss over 30% and have money.** 14 of them start with little stock and order seldom. That is variety and not a fault, so we ask for nothing.
+
+**Done here and not pushed:** the gate for `fixed_costs` and `lost_shoppers`, on this Mac in `~/jambo-ishnoor-gate` (`c68ee58`). It was tried on a run in which a store closes. It waits for `shaurya/wire-lost-shoppers` to be merged.
 
 **Running:** seeds 42, 7, 11 and 23, 32 stores, 480 days, with both new settings and everything else.
 
