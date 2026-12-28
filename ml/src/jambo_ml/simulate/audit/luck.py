@@ -10,7 +10,8 @@ every habit that the demand has. Two forecasts come out of it, for the units sho
   the last throw is left out: who walks in and what each one picks. What it misses is pure luck,
   and no method can be expected to do better.
 - knows the morning: told how the shoppers were made, the trend and the mood that hold today, the
-  discounts of today and the store's own good and bad stretches. Later weather, shocks, closed
+  discounts of today, how many people the store has lost for good or for now, and its own good and
+  bad stretches. Later weather, shocks, closed
   days, trends, moods and discounts are averages. Nothing trained can be expected to do better.
 
 BOTH READ THE HIDDEN SETTINGS. They are yardsticks and never methods.
@@ -34,17 +35,20 @@ from jambo_ml.experiments.synthetic_baselines import find_run, load_run, morning
 from jambo_ml.simulate.assembly import WorldDemand, _calendar, _conditions
 from jambo_ml.simulate.audit.ceiling import store_settings
 from jambo_ml.simulate.audit.habits import size_forecasts
-from jambo_ml.simulate.audit.tables import Export
+from jambo_ml.simulate.audit.tables import Export, Truth
 from jambo_ml.simulate.export import export_run
 from jambo_ml.simulate.truth import daily_true_demand
 from jambo_ml.simulate.world.choice import prepare
 from jambo_ml.simulate.world.environment import Conditions
+from jambo_ml.simulate.world.lasting_loss import share_that_comes
 from jambo_ml.simulate.world.lifecycle import Market, market
+from jambo_ml.simulate.world.lost_shoppers import after_a_day, first_memory, lost_shoppers
 from jambo_ml.simulate.world.traffic import traffic_day
 
 FUTURES = 12  # how many other futures the later trends and moods are averaged over
 METHODS = ("own", "curve", "morning", "day")
 Discounts = Callable[[date], Mapping[str, int]]
+Chance = Callable[[date], float]  # that a visitor stays at home on a day
 
 
 def _visits(shoppers: WorldDemand, day: date, conditions: Conditions, *, steady: bool) -> float:
@@ -96,25 +100,36 @@ def _chances(
     return chances
 
 
-def _check(shoppers: WorldDemand) -> None:
+def _check(shoppers: WorldDemand, at_home: Chance | None) -> None:
     if shoppers.rules is None or shoppers.products is None:
         raise ValueError("This needs a run with rules per store (the settings for training data)")
-    if shoppers.options.lost_shoppers:
+    if shoppers.options.lost_shoppers and at_home is None:
         # Who stays at home goes by who was let down before, and that is not in the demand.
-        raise ValueError("This does not know who stays at home. Use a run without lost_shoppers")
+        raise ValueError("With lost_shoppers this has to be told how many stay at home")
     if shoppers.options.shopper_types:
         raise ValueError("This knows one kind of shopper. Use a run without shopper_types")
 
 
+def _day(shoppers: WorldDemand, day: date, *, loss_as_of: date) -> Conditions:
+    """What is special about a day, with a lasting loss as far as it had got on loss_as_of."""
+    comes = share_that_comes(shoppers.loss, loss_as_of)
+    now = _conditions(shoppers.seed, shoppers.store, day, shoppers.options)
+    return replace(now, calendar_factor=now.calendar_factor * comes)
+
+
 def knows_every_day(
-    shoppers: WorldDemand, days: Sequence[date], discounts: Discounts
+    shoppers: WorldDemand,
+    days: Sequence[date],
+    discounts: Discounts,
+    at_home: Chance | None = None,
 ) -> dict[str, float]:
     """First choices expected over these days, given everything that shaped each of them."""
-    _check(shoppers)
+    _check(shoppers, at_home)
     wanted: dict[str, float] = {}
     for day in days:
-        now = _conditions(shoppers.seed, shoppers.store, day, shoppers.options)
+        now = _day(shoppers, day, loss_as_of=day)
         visits = _visits(shoppers, day, now, steady=False)
+        visits *= 1 - at_home(day) if at_home else 1
         if visits:
             chances = _chances(shoppers, day, _state(shoppers, day), discounts(day))
             for variant, chance in chances.items():
@@ -136,20 +151,27 @@ def _usual_luck(shoppers: WorldDemand) -> float:
 
 
 def knows_the_morning(
-    shoppers: WorldDemand, days: Sequence[date], discounts: Mapping[str, int]
+    shoppers: WorldDemand,
+    days: Sequence[date],
+    discounts: Mapping[str, int],
+    at_home: Chance | None = None,
 ) -> dict[str, float]:
-    """First choices expected over these days, as of the morning of the first one."""
-    _check(shoppers)
+    """First choices expected over these days, as of the morning of the first one.
+
+    A lasting loss is taken as it is this morning, and so is the part that stays at home.
+    """
+    _check(shoppers, at_home)
+    stay = at_home(days[0]) if at_home else 0.0
     today, luck = _state(shoppers, days[0]), _usual_luck(shoppers)
     calendar = _calendar(shoppers.seed, shoppers.store, shoppers.options)
     same = True  # until the trend or the mood of today is over
     wanted: dict[str, float] = {}
     for day in days:
-        now = _conditions(shoppers.seed, shoppers.store, day, shoppers.options)
+        now = _day(shoppers, day, loss_as_of=days[0])
         # A store may also be shut by chance that day, and nobody knows that yet.
         shut = calendar.closes(shoppers.store.currency, day)
         usual = replace(now, closed=shut, weather_factor=1.0, shock_factor=1.0)
-        visits = _visits(shoppers, day, usual, steady=True) * luck
+        visits = _visits(shoppers, day, usual, steady=True) * luck * (1 - stay)
         same = same and _state(shoppers, day) == today
         if not visits:
             continue
@@ -185,16 +207,54 @@ def _posted(export: Export, store_id: str) -> Discounts:
     return on
 
 
+def who_stays_at_home(shoppers: WorldDemand, truth: Truth) -> Chance | None:
+    """The chance on each day, worked out again from who had left with nothing until then."""
+    if not shoppers.options.lost_shoppers:
+        return None
+    here = pl.col("store_id") == shoppers.store.store_id
+    zone = shoppers.store.timezone
+    let_down = (
+        truth.table("outcomes")
+        .filter(here & pl.col("fulfilled_variant").is_null())
+        .group_by(day=pl.col("at").dt.convert_time_zone(zone).dt.date())
+        .agg(let_down=pl.len().cast(pl.Int64))
+    )
+    days = (
+        truth.table("traffic")
+        .filter(here)
+        .select("day", asked="requests")
+        .join(
+            truth.table("stayed_home").filter(here).select("day", stayed="requests"),
+            on="day",
+            how="left",
+        )
+        .join(let_down, on="day", how="left")
+        .fill_null(0)
+        .sort("day")
+    )
+    rule = lost_shoppers(shoppers.seed, shoppers.store.store_id)
+    memory = first_memory(rule, shoppers.store.weekly_visits * shoppers.policy.conversion)
+    chances = {}
+    for day, asked, stayed, disappointed in days.rows():
+        chances[day] = rule.strength * memory.share
+        memory = after_a_day(
+            rule, memory, asked=asked, disappointed=disappointed, stayed_away=stayed
+        )
+    last = rule.strength * memory.share
+    return lambda day: chances.get(day, last)
+
+
 def _one_store(
-    work: tuple[WorldDemand, Path, list[tuple[date, int]]],
+    work: tuple[WorldDemand, Path, Path, list[tuple[date, int]]],
 ) -> list[tuple[date, str, float, float]]:
-    shoppers, folder, folds = work
+    shoppers, run_dir, folder, folds = work
     on = _posted(Export(folder), shoppers.store.store_id)
+    at_home = who_stays_at_home(shoppers, Truth(run_dir))
     rows = []
     for cutoff, horizon in folds:
         days = [cutoff + timedelta(days=n) for n in range(horizon)]
-        every = knows_every_day(shoppers, days, on)
-        morning = knows_the_morning(shoppers, days, on(cutoff))
+        every = knows_every_day(shoppers, days, on, at_home)
+        morning = knows_the_morning(shoppers, days, on(cutoff), at_home)
         rows += [(cutoff, v, morning.get(v, 0.0), every.get(v, 0.0)) for v in every | morning]
     return rows
 
@@ -202,13 +262,11 @@ def _one_store(
 def guesses(run_dir: Path, *, jobs: int = 4) -> pl.DataFrame:
     """Per cut-off and size: both simple rules, both yardsticks, and what was asked for."""
     stores = store_settings(run_dir)
-    for shoppers in stores:
-        _check(shoppers)
     with TemporaryDirectory(prefix="luck-") as folder:
         place = export_run(run_dir, Path(folder) / "whole")
         run = load_run(place, "style_color")
         folds = [(fold.cutoff, fold.horizon) for fold in run.folds]
-        work = [(shoppers, place, folds) for shoppers in stores]
+        work = [(shoppers, run_dir, place, folds) for shoppers in stores]
         # Fresh processes: a copy of one that has used Polars can wait for itself for ever.
         with ProcessPoolExecutor(jobs, mp_context=get_context("spawn")) as pool:
             told = [row for rows in pool.map(_one_store, work) for row in rows]

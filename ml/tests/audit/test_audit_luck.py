@@ -1,8 +1,10 @@
 """The yardsticks of luck.py have to say what the simulator's shoppers really do."""
 
 from collections import Counter
+from dataclasses import replace
 from datetime import date, timedelta
 from math import sqrt
+from pathlib import Path
 
 import polars as pl
 import pytest
@@ -10,14 +12,19 @@ import pytest
 from jambo_ml.simulate.assembly import WorldDemand, WorldOptions, world_store
 from jambo_ml.simulate.audit import luck
 from jambo_ml.simulate.audit.dice import WITH_SHOPS
+from jambo_ml.simulate.audit.tables import Truth
 from jambo_ml.simulate.core.clock import business_days
+from jambo_ml.simulate.core.run import run_batch
+from jambo_ml.simulate.storage.parquet import write_run
 
+# Everything on. Who stays at home needs a run, and has a test of its own.
+OPTIONS = replace(WITH_SHOPS, lost_shoppers=False)
 MONDAY = date(2026, 1, 5)
 FIRST = MONDAY + timedelta(days=210)
 WEEKS = [FIRST + timedelta(days=n) for n in range(28)]
 
 
-def shoppers(index: int, options: WorldOptions = WITH_SHOPS) -> WorldDemand:
+def shoppers(index: int, options: WorldOptions = OPTIONS) -> WorldDemand:
     return world_store(42, index, MONDAY, 300, options).demand
 
 
@@ -71,11 +78,9 @@ def test_over_many_stores_the_morning_is_right_on_average() -> None:
     assert sorted(ratios)[20] == pytest.approx(1, abs=0.1)
 
 
-def test_it_refuses_a_run_in_which_shoppers_stay_at_home() -> None:
-    from dataclasses import replace
-
-    store = shoppers(0, replace(WITH_SHOPS, lost_shoppers=True))
-    with pytest.raises(ValueError, match="stays at home"):
+def test_it_has_to_be_told_how_many_stay_at_home() -> None:
+    store = shoppers(0, WITH_SHOPS)
+    with pytest.raises(ValueError, match="stay at home"):
         luck.knows_the_morning(store, WEEKS, {})
     with pytest.raises(ValueError, match="rules per store"):
         luck.knows_the_morning(shoppers(0, WorldOptions()), WEEKS, {})
@@ -101,3 +106,40 @@ def test_a_miss_is_all_the_errors_as_a_share_of_the_units() -> None:
 
 def test_the_middle_count_is_the_guess_with_the_smallest_miss() -> None:
     assert luck.middle_counts([0.0, 0.2, 0.69, 0.7, 1.0, 5.0, 1000.0]) == [0, 0, 0, 1, 1, 5, 1000]
+
+
+def test_a_lasting_loss_is_known_from_the_day_it_begins_and_not_before() -> None:
+    store = next(s for s in map(shoppers, range(60)) if s.loss and s.loss.sets_in_days == 0)
+    begins = store.loss.begins
+    calm = replace(store, loss=None)
+
+    def told(who: WorldDemand, first: date) -> float:
+        days = [first + timedelta(days=n) for n in range(7)]
+        return sum(luck.knows_the_morning(who, days, {}).values())
+
+    before, after = begins - timedelta(days=3), begins + timedelta(days=1)
+    assert told(store, before) == told(calm, before)
+    assert told(store, after) == pytest.approx(
+        told(calm, after) * (1 - store.loss.share_lost), rel=1e-6
+    )
+    days = [before + timedelta(days=n) for n in range(7)]
+    assert sum(luck.knows_every_day(store, days, lambda day: {}).values()) < sum(
+        luck.knows_every_day(calm, days, lambda day: {}).values()
+    )
+
+
+def test_who_stays_at_home_is_worked_out_as_the_run_did_it(tmp_path: Path) -> None:
+    """The chance times everybody who would have come has to give those who did not."""
+    scenarios = tuple(world_store(42, index, MONDAY, 100, WITH_SHOPS) for index in range(6))
+    folder = write_run(run_batch(run_id="home", seed=42, scenarios=scenarios), tmp_path)
+    truth = Truth(folder)
+    expected = missing = 0.0
+    for scenario in scenarios:
+        chance = luck.who_stays_at_home(scenario.demand, truth)
+        here = pl.col("store_id") == scenario.demand.store.store_id
+        came = dict(truth.table("traffic").filter(here).select("day", "visits").rows())
+        for day, home in truth.table("stayed_home").filter(here).select("day", "visits").rows():
+            expected += chance(day) * (came[day] + home)
+            missing += home
+    assert missing > 100
+    assert missing == pytest.approx(expected, abs=4 * sqrt(expected))
