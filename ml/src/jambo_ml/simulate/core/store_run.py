@@ -45,6 +45,7 @@ from jambo_ml.simulate.core.checks import (
     check_request,
     check_return_visit,
     check_scenario,
+    check_try_on,
     check_typed_units,
     check_who_comes,
     offered_on,
@@ -77,16 +78,19 @@ from jambo_ml.simulate.observations.hidden import (
     HiddenLog,
     LastingLossBegun,
     OpeningBalance,
+    OwnerCancellation,
     PhysicalBalance,
     RangeDrop,
     ReceiptError,
     RequestOutcome,
     ReturnReason,
     SaleEnteredLate,
+    ShopperKind,
     StayedHome,
     StockLoss,
     StoreClosing,
     TrafficDay,
+    TriedOn,
 )
 from jambo_ml.simulate.observations.observed import (
     CashBalance,
@@ -143,8 +147,11 @@ class _Rows:
     receipt_errors: list[ReceiptError] = field(default_factory=list)
     late_entries: list[SaleEnteredLate] = field(default_factory=list)
     range_drops: list[RangeDrop] = field(default_factory=list)
+    owner_cancellations: list[OwnerCancellation] = field(default_factory=list)
     clearances: list[Clearance] = field(default_factory=list)
     closings: list[StoreClosing] = field(default_factory=list)
+    shopper_kinds: list[ShopperKind] = field(default_factory=list)
+    tried_on: list[TriedOn] = field(default_factory=list)
     stayed_home: list[StayedHome] = field(default_factory=list)
     lasting_losses: list[LastingLossBegun] = field(default_factory=list)
 
@@ -375,6 +382,8 @@ class StoreRun:
             demand = self._who_comes(day, demand)
             for request in demand.requests:
                 check_request(self.scenario, request, [day])
+            for visitor in demand.tried_on:
+                check_try_on(self.scenario, visitor, day)
             requests.extend(demand.requests)
             events.append(Scheduled(day.closes_at, EventKind.CLOSE, f"traffic/{day.day}", demand))
         events.extend(Scheduled(r.at, EventKind.REQUEST, r.request_id, r) for r in requests)
@@ -493,6 +502,10 @@ class StoreRun:
                 return_after_days=request.return_after_days,
             )
         )
+        if request.kind is not None:
+            self.rows.shopper_kinds.append(
+                ShopperKind(**self._hidden(event.at, event.key), kind=request.kind)
+            )
         if variant_id is None:
             return
         day = self._local_day(event.at)
@@ -716,6 +729,16 @@ class StoreRun:
                 requests=len(demand.requests),
             )
         )
+        for visitor in demand.tried_on:
+            self.rows.tried_on.append(
+                TriedOn(
+                    **self._hidden(event.at, event.key),
+                    day=self._local_day(event.at),
+                    visit_id=visitor.visit_id,
+                    tried_at=visitor.at,
+                    variant_id=visitor.variant_id,
+                )
+            )
         if self.memory is not None:
             visits, requests = self.staying_home
             self.rows.stayed_home.append(
@@ -859,6 +882,19 @@ class StoreRun:
                     arrives_day=planned.due_day,
                     units_to_receive=planned.received,
                     units_to_cancel=planned.cancelled,
+                )
+            )
+        for cut in evening.cancels:
+            self.rows.owner_cancellations.append(
+                OwnerCancellation(
+                    **self._hidden(day.closes_at, key),
+                    day=day.day,
+                    order_id=cut.order_id,
+                    delivery_id=cut.event_id,
+                    cancels_day=cut.day,
+                    units=cut.units,
+                    supplier_units=cut.supplier_units,
+                    supplier_day=cut.supplier_day,
                 )
             )
         # An order that was not placed leaves no trace in the store's own systems.

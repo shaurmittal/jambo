@@ -62,6 +62,8 @@ class Request:
     # means they keep it. It means nothing if they buy nothing. The day comes from here. How
     # the visit goes is a ReturnVisit.
     return_after_days: int | None = None
+    # What kind of shopper this is, for the hidden output only. None: the store has no kinds.
+    kind: str | None = None
 
 
 @dataclass(frozen=True)
@@ -134,18 +136,35 @@ class CrowdLoss:
 
 
 @dataclass(frozen=True)
+class TryOn:
+    """A visitor who tries something on and wants to buy nothing here.
+
+    It is no request. No unit leaves the shelf, and nobody is let down when the item is not there.
+    """
+
+    visit_id: str
+    at: datetime  # UTC
+    variant_id: str
+
+
+@dataclass(frozen=True)
 class DayDemand:
     """What a demand source made for one day: who came in, and who of them asked for something.
 
-    Most visitors only look. visits counts everyone, so it is never below the requests.
+    Most visitors only look. visits counts everyone, so it is never below the requests and those
+    who only try something on.
     """
 
     visits: int
     requests: tuple[Request, ...] = ()
+    tried_on: tuple[TryOn, ...] = ()
 
     def __post_init__(self) -> None:
-        if self.visits < len(self.requests):
-            raise ValueError(f"{self.visits} visits cannot make {len(self.requests)} requests")
+        if self.visits < len(self.requests) + len(self.tried_on):
+            raise ValueError(
+                f"{self.visits} visits cannot make {len(self.requests)} requests and "
+                f"{len(self.tried_on)} who only try something on"
+            )
 
 
 class DemandSource(Protocol):
@@ -301,6 +320,24 @@ class BookPosting:
 
 
 @dataclass(frozen=True)
+class OwnerCancels:
+    """An owner will wait for the rest of an order until a day, and cancel it then.
+
+    It follows from the supplier's plan, so on the evening of the order nobody in the store knows
+    it. The owner finds out by waiting.
+    """
+
+    order_id: str
+    event_id: str  # the delivery without units that ends the order
+    day: date
+    units: int
+    # What the supplier would have done with them: how many would still have come, and the day of
+    # its last word.
+    supplier_units: int
+    supplier_day: date
+
+
+@dataclass(frozen=True)
 class PlannedDelivery:
     """When a delivery will really come. Only the supplier knows. The owner must never see it."""
 
@@ -321,6 +358,8 @@ class Evening:
     postings: tuple[BookPosting, ...] = ()
     # Not the owner's: the suppliers' private plans for today's orders. Hidden layer only.
     planned: tuple[PlannedDelivery, ...] = ()
+    # Of those plans, the ones the owner cuts short. planned is what will happen, after the cut.
+    cancels: tuple[OwnerCancels, ...] = ()
     # The variants the owner wanted to order tonight and could not pay for with the money that
     # is free. No order was placed, so the store's records do not show it. An owner who may
     # order a part of a refill is here too, for what was ordered in part. Hidden layer only.
