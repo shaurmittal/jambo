@@ -74,6 +74,46 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**The opening stock for seasons that are months away** (`ishnoor/notices-core`). Counted on the first day of 128 stores (32 of each of seeds 42, 7, 11 and 23). The wiring lane had counted the first column too and got the same 19% and 151 days. The second is computed once.
+
+| Share of the opening units | Before | Now |
+| --- | ---: | ---: |
+| Core | 44% | 50% |
+| Seasonal, in its season | 34% | 39% |
+| Seasonal, its season begins within 30 days | 3% | 1% |
+| **Seasonal, its season is more than 30 days away** | **19%** | **10%** |
+| The same in the store with most of it | 50% | 44% |
+
+Within each size the units go to items by how wanted the owner thinks they are on the first day. The units of a size do not change, and every line that opened with something still has one, as old stock. No new number was needed.
+
+**An owner finds out that a "seasonal" style sells all year** (`ishnoor/notices-core`, on top of `3d1a1a3`). From three weeks after its season to three weeks before the next, the owner sets what the style sells at the full price against what it would have sold in its season. Once that would be 8 units, half of them is enough, and the style is core from then on. Nothing hidden is read. The 8 and the half are our assumptions.
+
+12 stores (three of each of seeds 42, 7, 11 and 23), 480 days, with `careful_refills` and `core_styles`, computed once:
+
+| | Never finds out | Finds out |
+| --- | ---: | ---: |
+| Core styles taken for seasonal | 72 | 72 |
+| Of these, found | 0 | 12 |
+| Asks for them that were missed | 57% | 49% |
+| All first choices missed, 12 stores together | 26.9% | 26.1% |
+| Of 744 really seasonal styles, wrongly called core | 0 | 5 |
+
+It took them from 111 to 468 days, 213 for the middle one. We did not count why the other 60 were not found. A style that is sold out, or marked down, shows the owner nothing.
+
+**The sold-out rule for `careful_refills`** (`32909e4`, 128 stores, a year, computed once). A shoe that sold fast and sold out stays fast, and a returned pair counts as put back.
+
+| | Before | After |
+| --- | ---: | ---: |
+| First choices missed, middle store | 19.9% | 19.8% |
+| Stores that miss over 30% | 26 | 25 |
+| Broken by row 6 | 1 | 1 |
+| Closed for good | 2 | 2 |
+| Units sold | 1,498,117 | 1,498,636 |
+
+It is right to have, and it changes little. The two mends pull against each other: the second makes an order smaller.
+
+**Chance alone misses this much** (the integrator's sum, worked out again here, the same numbers). One buy, four asks per size and season on average, and an owner who knows that average exactly: bought 50% of it, 53% of the asks are missed. 75%: 34%. 100%: 20%. Owners here buy 50 to 110%. **So 3 in 10 can be what "bought once before the season" means for sizes that few people ask for.** It is a question for the founders and not a fault to mend.
+
 **`core_styles` `11fa20b`, after the mend of the season buys, on the same 128 stores** (computed once). Whole suite 3,501 passed, 6 skipped, none failed, both fingerprints unchanged.
 
 | | `97aa2cc` | `11fa20b` |
@@ -150,11 +190,11 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 
 - **`core_styles` is now `11fa20b`, and not ready yet:** the integrator's helper found that a season's only buy could be used up by too little. Mended, with
   tests. Its whole suite, reference runs and 128 stores run on Ishnoor's Mac. The numbers below are of `97aa2cc`, before that mend.
-- **All joined, on this Mac only:** `3332d7d` in `~/jambo-ishnoor-suite` has `core_styles`, the sold-out rule, `shaurya/world` `39c20aa` and `shaurya/wire-owner-types` `47712a0`. Its suite,
-  reference runs and 3 x 128 stores (careful, with core, with core and owner types) wait for the runs before it. **If green, push it as `ishnoor/wire-core-styles`.**
-- **`ishnoor/sold-out-is-fast` `32909e4`** (worktree `~/jambo-ishnoor-struggles`, from `811361b`) mends `careful_refills`: a shoe that sold fast and then sold
-  out is still fast, and a returned pair counts as put back. Its tests pass. The whole suite, reference runs and 128 stores follow the `core_styles` run.
-  **After both:** merge it into `core_styles`, then look at `owner_types` on the four seeds.
+- **`ishnoor/sold-out-is-fast` `32909e4` is ready for a round.** Whole suite 3,462 passed, 6 skipped, none failed, both fingerprints unchanged.
+- **`ishnoor/wire-core-styles` `3d1a1a3` is ready for a round as an off switch.** Whole suite 3,598 passed, 6 skipped, none failed, both fingerprints unchanged. The 3 x 128 stores
+  over 480 days (careful, with core, with core and owner types) still run on Ishnoor's Mac.
+- **`ishnoor/notices-core` `c494566`** (worktree `~/jambo-ishnoor-seasons`), on top of it: owners find out which "seasonal" style sells all year, and stores open with little of what
+  is out of season. Its suite, reference runs and 128 stores follow. **Next:** read them, set them against `core` of the run above, declare it ready if green.
 - Before the mend, `97aa2cc` was ready as an off switch. Whole suite 3,496 passed, 6 skipped, none failed, both fingerprints unchanged.
   Whether it is switched on for the dataset waits for the founders (below). **Next here:** read that run, and post the new 128.
 - 128 stores before the two mends (`1f31301`, counted once): the middle store misses 30.2%, 67 are over 30%, **6 over half** (10 before owners remembered), 5 closed.
