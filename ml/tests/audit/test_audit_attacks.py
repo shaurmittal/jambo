@@ -146,6 +146,43 @@ def test_a_payment_only_leaks_when_the_order_does_not_say_it(
     assert (result.score, result.honest, result.verdict) == (1.0, honest, verdict)
 
 
+@pytest.mark.parametrize(
+    ("billed", "honest", "verdict"),
+    [
+        (4000, 1.0, "holds"),  # the bill says what came, and the owner has it in hand
+        (3000, 0.0, "leaks"),  # the bill is wrong too, so only the payment knows
+        (None, 0.0, "leaks"),  # no bill: all that is left is the order
+    ],
+)
+def test_an_honest_owner_reads_the_bill_of_an_order_in_two_boxes(
+    billed: int | None, honest: float, verdict: str, tmp_path: Path
+) -> None:
+    week = a_quiet_week()
+    # Six ordered, in boxes of four and two. Both were typed in wrong, as five and as three.
+    week["purchase_orders"][0]["units"] = 6
+    week["receipts"][0]["received_units"] = 5
+    other = {"delivery_id": "o1/partial", "event_id": "obs-000019", "sequence": 19}
+    week["receipts"].append(week["receipts"][0] | other | {"received_units": 3})
+    bill = next(line for line in week["postings"] if line["kind"] == "invoice")
+    if billed is None:
+        week["postings"].remove(bill)
+    else:
+        bill["cents"] = billed
+    week["postings"].append(
+        row(16, at(31, 8), kind="payment", reference="supplier-1/receipt/o1/final", cents=4000)
+    )
+    errors = pl.DataFrame(
+        {"store_id": ["store-0"], "observed_event_id": ["obs-000007"], "true_units": [4]}
+    )
+    result = attacks.true_deliveries(
+        Export(write_export(tmp_path / "export", week)),
+        Truth(write_truth(tmp_path / "run", {"receipt_errors": errors})),
+    )
+    assert (result.score, result.honest, result.verdict) == (1.0, honest, verdict)
+    # The older comparison is still in the report, and decides nothing.
+    assert "against the order alone: 0.0000 honest, 100.00 points ahead" in result.detail
+
+
 def suppliers(late: dict[str, int | None], tmp_path: Path) -> tuple[Export, Truth]:
     """Orders of one supplier, all promised on one day, that come this many days late.
 
