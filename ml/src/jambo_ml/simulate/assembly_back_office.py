@@ -45,6 +45,7 @@ from jambo_ml.simulate.world.habits import USUAL, OwnerHabits
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.promotions import Campaign, campaign, prices
+from jambo_ml.simulate.world.season_view import SeasonView
 from jambo_ml.simulate.world.supplier_habits import SupplierHabits, supplier_habits
 from jambo_ml.simulate.world.suppliers import SupplierTerms, supplier_terms
 from jambo_ml.simulate.world.supply import Fulfillment, Order
@@ -101,6 +102,13 @@ def _written(habits: OwnerHabits | SupplierHabits) -> dict[str, object]:
     return numbers | dict.fromkeys(idle & numbers.keys())
 
 
+def _expected(view: SeasonView) -> dict[str, float]:
+    """What an owner expects of the seasons, for the manifest."""
+    seasons = ("christmas", "black_friday", "boxing_week", "back_to_school", "quiet_winter")
+    names = (*seasons, "christmas_days")
+    return {"sight": view.sight} | {name: getattr(view.believed, name) for name in names}
+
+
 def first_campaign_day(seed: int, store_id: str, review_days: int = CAMPAIGN_REVIEW_DAYS) -> int:
     """INTERIM: how many days into a run a store first thinks about an offer.
 
@@ -144,6 +152,10 @@ class WorldBackOffice:
     # How well this owner judges a style before it sells. Hidden, like what follows from it. None:
     # the owner has no opinion, and every first buy is the usual number of packs.
     catalog_habits: CatalogHabits | None = None
+    # Whether owners of this run may see seasons coming, and what this one expects. Hidden. None:
+    # this one sees none.
+    season_view: bool = False
+    seasons: SeasonView | None = None
     # The variants the store hears of during the run, with the day its records list them. The
     # owner knows nothing of one before that day, and all of rows counts as known without this.
     listed_later: Mapping[str, date] = field(default_factory=dict)
@@ -208,6 +220,7 @@ class WorldBackOffice:
             self.policy,
             flexible_launch=self.flexible_launch,
             partial_refills=self.partial_refills,
+            seasons=self.seasons,
         )
         self._beliefs = self._judge_the_styles()
         self.book = PurchaseLedger(self.store_id, self.currency, self.opening_cash)
@@ -311,6 +324,10 @@ class WorldBackOffice:
             for name in ("review_days", "skip_probability", "launch_packs", "cash_buffer_bps"):
                 habits[name] = getattr(self.policy, name)
             settings["owner_habits"] = habits
+        if self.season_view:
+            # A simple buying rule follows no season, whatever its owner expects.
+            view = self.seasons if self.buying_rule == "owner" else None
+            settings["season_view"] = None if view is None else _expected(view)
         drawn = {name: _written(habits) for name, habits in self.habits_of.items() if habits}
         if drawn:
             settings["supplier_habits"] = drawn

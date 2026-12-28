@@ -20,6 +20,7 @@ from jambo_ml.simulate.core.run import run_batch
 from jambo_ml.simulate.generate import default_run_id, parse
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.world.calendar import holidays, store_calendar
+from jambo_ml.simulate.world.season_view import season_view
 
 SEED = 42
 MONDAY = date(2026, 1, 5)
@@ -49,7 +50,9 @@ ALL = WorldOptions(
     owner_habits=True,
     supplier_habits=True,
     store_calendar=True,
+    season_view=True,
 )
+SEEING = replace(ON, season_view=True)
 
 
 @cache
@@ -149,6 +152,68 @@ def test_a_wider_range_brings_requests_only_through_the_habit() -> None:
     assert shoppers(0, OFF).opening is None
 
 
+# --- Owners who see a season coming ---
+
+
+def test_without_a_calendar_nobody_sees_a_season_coming() -> None:
+    assert OFF.season_view is False
+    assert "season_view" not in resolved(0)
+    for index in STORES:
+        made = scenario(index, replace(OFF, season_view=True))
+        assert made.back_office.policy == scenario(index, OFF).back_office.policy
+        assert made.source["resolved"]["season_view"] is None
+
+
+def test_the_owner_goes_by_the_view_that_was_drawn_and_the_manifest_has_it() -> None:
+    seen = 0
+    for index in STORES:
+        made = scenario(index, SEEING)
+        view = season_view(SEED, made.store, store_calendar(SEED, made.store))
+        # A run starts with a fresh owner, who has to have it too.
+        assert made.back_office.policy.seasons == view
+        assert replace(made.back_office).policy.seasons == view
+        says = resolved(index, SEEING)["season_view"]
+        if view is None:
+            assert says is None
+            continue
+        seen += 1
+        assert says["sight"] == view.sight
+        assert says["christmas"] == view.believed.christmas
+        assert says["christmas_days"] == view.believed.christmas_days
+        assert json.loads(json.dumps(says)) == says
+    assert 10 < seen < len(STORES)
+
+
+def test_the_view_changes_orders_and_never_who_comes_or_what_they_want() -> None:
+    differ = 0
+    for index in range(8):
+        runs = [
+            run_batch(
+                run_id="run-1",
+                seed=SEED,
+                scenarios=[world_store(SEED, index, date(2026, 11, 2), 50, options)],
+                code_revision="test",
+            )
+            for options in (ON, SEEING)
+        ]
+        visits = [[row.visits for row in run.hidden.traffic] for run in runs]
+        assert visits[0] == visits[1]
+        orders = [
+            [(row.order_id, row.units) for row in run.observed.purchase_orders] for run in runs
+        ]
+        if resolved(index, SEEING)["season_view"] is None:
+            assert orders[0] == orders[1]
+        else:
+            differ += orders[0] != orders[1]
+        assert reconcile(runs[1].observed, runs[1].hidden) == ()
+    assert differ >= 3
+
+
+def test_a_simple_rule_follows_no_season_and_the_manifest_does_not_say_it_does() -> None:
+    simple = replace(SEEING, buying_rule="last_month")
+    assert all(resolved(index, simple)["season_view"] is None for index in STORES)
+
+
 @pytest.mark.parametrize("options", [ON, ALL], ids=["alone", "with everything"])
 def test_every_store_reconciles(options: WorldOptions) -> None:
     for index in range(6):
@@ -156,7 +221,7 @@ def test_every_store_reconciles(options: WorldOptions) -> None:
         result = run_batch(run_id="run-1", seed=SEED, scenarios=made, code_revision="test")
         assert reconcile(result.observed, result.hidden) == ()
         observed = repr(result.observed)
-        for word in ("christmas", "calendar", "boxing", "swing", "drift"):
+        for word in ("christmas", "calendar", "boxing", "swing", "drift", "sight"):
             assert word not in observed
 
 

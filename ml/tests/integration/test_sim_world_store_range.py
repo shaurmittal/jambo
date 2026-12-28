@@ -48,6 +48,7 @@ LATER = (
     "demand_habits",
     "drawn_spells",
     "store_calendar",
+    "season_view",
     "catalog_habits",
     "owner_habits",
     "supplier_habits",

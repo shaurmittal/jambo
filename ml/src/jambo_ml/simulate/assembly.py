@@ -41,6 +41,7 @@ from jambo_ml.simulate.world.markdown import markdown_profile
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.scenarios import conditions
+from jambo_ml.simulate.world.season_view import season_view
 from jambo_ml.simulate.world.shopper import Preferences
 from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
 from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
@@ -127,6 +128,11 @@ class WorldOptions:
     # Off, no store has a season of the trade and no holiday closes one. It is a part of
     # conditions, so it means nothing without them.
     store_calendar: bool = False
+    # Seven owners in ten see their store's seasons coming, some well and some badly, and order
+    # for them (ml/docs/world/SEASON-VIEW.md). An assumption that comes from no real store. Off, an
+    # owner takes every coming month to be like the last weeks. It means nothing without
+    # store_calendar, without buying or with a simple buying_rule.
+    season_view: bool = False
     # Each owner has habits of their own (ml/docs/world/OWNER-HABITS.md): how far back they look,
     # when and how deep they mark down, how often they think about an offer, how often they count,
     # and how often an order is not what the rule says. Every range is an assumption and comes from
@@ -573,6 +579,9 @@ def world_store(
         pack_limit = None
         if options.split_packs:
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
+        view = None
+        if options.season_view:
+            view = season_view(seed, store, _calendar(seed, store, options))
         back_office = WorldBackOffice(
             seed=seed,
             store_id=store.store_id,
@@ -596,6 +605,8 @@ def world_store(
             cartons=options.cartons,
             supplier_bills=options.supplier_bills,
             catalog_habits=habits,
+            season_view=options.season_view,
+            seasons=view,
             listed_later=listed_later(variants, first_day, closed),
         )
         resolved |= back_office.settings()
