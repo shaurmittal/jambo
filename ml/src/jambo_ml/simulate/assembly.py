@@ -46,7 +46,7 @@ from jambo_ml.simulate.world.collections import collection_rule, collections_in_
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
-from jambo_ml.simulate.world.fixed_costs import fixed_costs
+from jambo_ml.simulate.world.fixed_costs import expected_margin, fixed_costs
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
 from jambo_ml.simulate.world.lifecycle import range_appeal
 from jambo_ml.simulate.world.lost_shoppers import (
@@ -59,6 +59,7 @@ from jambo_ml.simulate.world.lost_shoppers import (
 )
 from jambo_ml.simulate.world.markdown import markdown_profile
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
+from jambo_ml.simulate.world.other_costs import other_costs
 from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.season_view import season_view
@@ -220,6 +221,11 @@ class WorldOptions:
     # do not say so. Every range is an assumption and comes from no real store. Off, every good or
     # bad stretch turns round by itself.
     lasting_loss: bool = False
+    # A store also pays card fees, freight and perhaps a loan, and its rent goes up once a year
+    # (ml/docs/world/OTHER-COSTS.md). All of it comes before the suppliers, as rent and wages do. It
+    # needs fixed_costs. Every range is an assumption and comes from no real store. Off, whatever
+    # is left after goods, rent and wages stays in the bank.
+    other_costs: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -295,6 +301,8 @@ class WorldOptions:
         share = self.markdown_response_share
         if share is not None and (type(share) not in (int, float) or not 0 <= share <= 1):
             raise ValueError(f"A share of stores goes from 0 to 1, so it cannot be {share}")
+        if self.other_costs and not self.fixed_costs:
+            raise ValueError("other_costs goes with fixed_costs: it raises the rent. Turn both on")
         if self.store_range and self.styles is not None:
             raise ValueError(
                 "store_range draws a number of styles for each store, so it cannot go with "
@@ -758,13 +766,16 @@ def world_store(
         pack_limit = None
         if options.split_packs:
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
-        costs = None
+        costs = others = None
         if options.fixed_costs:
             # A share of what the owner expects to earn, so what will not come back counts in full.
             buyers = shoppers if operations.returns else replace(shoppers, return_probability=0.0)
             costs = fixed_costs(seed, store, opening, buyers, habits=habits or USUAL_CATALOG)
             # Only now, or suppliers would agree to other packs because of the rent.
             opening_cash += costs.opening_reserve_cents
+            if options.other_costs:
+                margin = expected_margin(store, opening, buyers, habits=habits or USUAL_CATALOG)
+                others = other_costs(seed, store.store_id, margin)
         view = None
         if options.season_view:
             view = season_view(seed, store, _calendar(seed, store, options))
@@ -794,6 +805,7 @@ def world_store(
             range_drops=options.range_drops,
             style_markdowns=options.style_markdowns,
             fixed_costs=costs,
+            other_costs=others,
             store=store,
             expected_buying=_expected_buying(store, opening, shoppers, habits)
             if options.supplier_credit

@@ -43,10 +43,17 @@ from jambo_ml.simulate.world.catalog_habits import CatalogHabits, believed_appea
 from jambo_ml.simulate.world.collections import LAUNCH_DAYS
 from jambo_ml.simulate.world.commitments import PurchaseLedger
 from jambo_ml.simulate.world.finance import Kind, Posting
-from jambo_ml.simulate.world.fixed_costs import FixedCosts, bills, closes_down, out_of_pocket
+from jambo_ml.simulate.world.fixed_costs import (
+    COMES_FIRST,
+    FixedCosts,
+    bills,
+    closes_down,
+    out_of_pocket,
+)
 from jambo_ml.simulate.world.habits import USUAL, OwnerHabits
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
+from jambo_ml.simulate.world.other_costs import OtherCosts, other_bills, rent_now
 from jambo_ml.simulate.world.promotions import Campaign, campaign, prices
 from jambo_ml.simulate.world.range_drops import (
     LOOKS_BACK_DAYS,
@@ -130,8 +137,9 @@ def _expected(view: SeasonView) -> dict[str, float]:
     return {"sight": view.sight} | {name: getattr(view.believed, name) for name in names}
 
 
-def _is_rent_or_wages(bill: Posting) -> bool:
-    return bill.reference.startswith(("landlord/", "staff/"))
+def _comes_first(bill: Posting) -> bool:
+    """Rent, wages, and with other_costs what the bank and the carrier want."""
+    return bill.reference.startswith(COMES_FIRST)
 
 
 def first_campaign_day(seed: int, store_id: str, review_days: int = CAMPAIGN_REVIEW_DAYS) -> int:
@@ -180,6 +188,8 @@ class WorldBackOffice:
     # The rent and the wages this store owes, and the store that owes them. None: it owes neither.
     fixed_costs: FixedCosts | None = None
     store: Store | None = None
+    # What it pays the bank and the carrier, and how its rent goes up. None: nothing, and it stays.
+    other_costs: OtherCosts | None = None
     # What the owner expected to buy in a week from each supplier when the store opened, in cents
     # and by id. The suppliers' limits go by it. None: nobody buys on credit.
     expected_buying: Mapping[str, int] | None = None
@@ -242,6 +252,11 @@ class WorldBackOffice:
     _credit: int = field(init=False, default=0)
     # Sales less refunds by the evening they were booked, in cents.
     _takings: Counter[date] = field(init=False, default_factory=Counter)
+    # With other_costs: what was sold, and what came in at cost, since the last bill for it, in
+    # cents. And how many times the loan was billed.
+    _sold_unbilled: int = field(init=False, default=0)
+    _goods_unbilled: int = field(init=False, default=0)
+    _loan_bills: int = field(init=False, default=0)
     # What went into the books today. A bill is posted in the morning and handed over at night.
     _posted: list[Posting] = field(init=False, default_factory=list)
     _marked_down: dict[str, int] = field(init=False, default_factory=dict)
@@ -287,6 +302,8 @@ class WorldBackOffice:
             if self.store is None:
                 raise ValueError("Rent and wages need the store that owes them")
             self._own_money = self.fixed_costs.own_money_cents
+        if self.other_costs is not None and self.fixed_costs is None:
+            raise ValueError("Other costs go with rent and wages: a store closes over them")
         self._beliefs = self._judge_the_styles()
         if self.expected_buying is not None:
             self._weeks_ahead = weeks_ahead(self.seed, self.store_id)
@@ -415,6 +432,8 @@ class WorldBackOffice:
             settings["style_markdowns"] = asdict(self.policy.style_markdowns)
         if self.fixed_costs is not None:
             settings["fixed_costs"] = asdict(self.fixed_costs)
+        if self.other_costs is not None:
+            settings["other_costs"] = asdict(self.other_costs)
         if self.expected_buying is not None:
             settings["supplier_credit"] = {
                 "weeks_ahead": self._weeks_ahead,
@@ -494,6 +513,7 @@ class WorldBackOffice:
             self._orders_seen[supplier_id] += 1
             self._days_waited[supplier_id] += (today - order.placed).days
         self._received[order_id] += event.received
+        self._goods_unbilled += event.received * order.terms.unit_cents
         if self._first_buy.get(variant_id) == order_id and event.cancelled:
             # The supplier's last word on this order. If nothing of it ever came, the launch
             # still needs a first buy.
@@ -577,23 +597,63 @@ class WorldBackOffice:
         self._posted.append(posting)
         if kind in ("sale", "refund"):
             self._takings[today] += cents if kind == "sale" else -cents
+        if kind == "sale":
+            self._sold_unbilled += cents
 
     def _owe_rent_and_wages(self, today: date) -> None:
         """Post the rent and the wages that fall due today, ahead of what suppliers are owed."""
         if self.fixed_costs is None:
             return
-        for bill in bills(self.seed, self.store, self.fixed_costs, today):
+        for bill in (
+            *bills(self.seed, self.store, self._costs_now(today), today),
+            *self._others(today),
+        ):
             self.book.post(bill)
             self._posted.append(bill)
             self._unpaid.append(bill)
         # Python keeps the order of what compares as equal, so the oldest still goes first.
-        self._unpaid.sort(key=lambda bill: not _is_rent_or_wages(bill))
+        self._unpaid.sort(key=lambda bill: not _comes_first(bill))
+
+    def _costs_now(self, today: date) -> FixedCosts:
+        """Rent and wages as they are by today, with every rise of the rent so far."""
+        if self.other_costs is None:
+            return self.fixed_costs
+        rent = rent_now(self.other_costs, self.fixed_costs.rent_cents, self.first_day, today)
+        return replace(self.fixed_costs, rent_cents=rent)
+
+    def _others(self, today: date) -> list[Posting]:
+        """What the bank and the carrier want today."""
+        if self.other_costs is None:
+            return []
+        due = other_bills(
+            self.other_costs,
+            today,
+            sales_cents=self._sold_unbilled,
+            goods_cents=self._goods_unbilled,
+            payments_made=self._loan_bills,
+        )
+        if today.day == 1:
+            self._sold_unbilled = self._goods_unbilled = 0
+        self._loan_bills += any(name == "bank/loan" for name, _ in due)
+        return [
+            Posting(
+                f"{name}/{today}",
+                self.store_id,
+                self.currency,
+                today,
+                "invoice",
+                f"{name}/{today}",
+                cents,
+                today,
+            )
+            for name, cents in due
+        ]
 
     def _closes_for_good(self, today: date) -> bool:
         """Whether the landlord or the staff have waited long enough. Asked after the payments."""
         if self.fixed_costs is None:
             return False
-        late = [bill.due for bill in self._unpaid if _is_rent_or_wages(bill)]
+        late = [bill.due for bill in self._unpaid if _comes_first(bill)]
         return closes_down(self.fixed_costs, today, min(late, default=None))
 
     def _ask_who_gives_credit(self, today: date) -> None:
@@ -606,7 +666,7 @@ class WorldBackOffice:
             return
         oldest: dict[str, date] = {}
         for bill in self._unpaid:
-            if not _is_rent_or_wages(bill):
+            if not _comes_first(bill):
                 supplier_id = bill.reference.partition("/receipt/")[0]
                 oldest[supplier_id] = min(bill.due, oldest.get(supplier_id, bill.due))
         self._standing = {}
@@ -643,7 +703,7 @@ class WorldBackOffice:
             if bill.due <= today and cents <= self.book.cash_cents:
                 key = f"payment/{bill.reference}"
                 self._post(key, "payment", bill.reference, cents, today)
-            elif _is_rent_or_wages(bill) and bill.due == today and cents <= self._own_money:
+            elif _comes_first(bill) and bill.due == today and cents <= self._own_money:
                 self._own_money -= cents
                 help_out = out_of_pocket(bill)
                 self.book.post(help_out)
@@ -774,7 +834,7 @@ class WorldBackOffice:
         cash_cents, due_cents = self.book.cash_cents + self._credit, self.book.due_through(date.max)
         if self.fixed_costs is not None:
             # What this owner keeps for the next rent and the next payday is not for stock.
-            due_cents += self.fixed_costs.set_aside_cents
+            due_cents += self._costs_now(today).set_aside_cents
         policy = self.policy
         if free_cents is not None:
             policy = replace(policy, cash_buffer_bps=0)
