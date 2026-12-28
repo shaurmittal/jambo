@@ -260,6 +260,17 @@ class Morning:
     # Variants the owner counts this morning. The back office only names them. What the count
     # finds is on the shelf, which it cannot see.
     recounts: tuple[str, ...] = ()
+    # Variants of which everything that is left leaves the store this morning, and not to a
+    # shopper. The back office only names them here too.
+    clearings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Cleared:
+    """How many units of a variant left the store in one go, as whoever fetched them counted."""
+
+    variant_id: str
+    units: int
 
 
 @dataclass(frozen=True)
@@ -275,7 +286,8 @@ class PlacedOrder:
     promised_day: date  # when the supplier says it will come, which may not be when it does
 
 
-type PostingKind = Literal["sale", "invoice", "payment", "credit", "refund"]
+# "clearing" is money for leftovers that somebody bought in bulk. It is no sale to a shopper.
+type PostingKind = Literal["sale", "invoice", "payment", "credit", "refund", "clearing"]
 
 
 @dataclass(frozen=True)
@@ -283,7 +295,7 @@ class BookPosting:
     """One line in the store's books."""
 
     kind: PostingKind
-    reference: str  # the sale or the invoice it is about
+    reference: str  # the sale, the invoice or the clearing it is about
     cents: int
     due_day: date | None = None  # for an invoice: the last day to pay it
 
@@ -356,6 +368,10 @@ class Visible(Protocol):
 
     def returns_on(self, day: date) -> "tuple[ObservedReturn, ...]":
         """The items brought back that day."""
+        ...
+
+    def cleared_on(self, day: date) -> tuple[Cleared, ...]:
+        """What left the store that day because the owner cleared it out."""
         ...
 
 

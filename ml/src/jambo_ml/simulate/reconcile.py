@@ -4,6 +4,7 @@ Units do not appear or vanish. So for every variant, on every day, the closing s
 follow from the closing stock before it and what happened in between:
 
     shelf  = shelf before  + units that came   + units put back - units sold - units lost
+             - units cleared out
     record = record before + units typed in    + units put back - sales entered
              + changes made to the record
 
@@ -14,7 +15,8 @@ and "sales entered" by when it reached the records, which can be a day or more l
 
 The shelf and the record are checked apart. Counting the shelf corrects the record and never
 creates a unit, so a count is a term of the second line only. A loss is one of the first line
-only: nobody wrote it down.
+only: nobody wrote it down. Leftovers that are cleared out are a term of the first line, and in
+the second they are one of the changes made to the record, which sets it to 0.
 
 The check uses nothing but the rows a run wrote. It is a second opinion on the simulator: it
 works the stock out again from the events, without looking at how the run did it.
@@ -95,10 +97,11 @@ def reconcile(
     not_typed_in = [(row, row.true_units - row.typed_units) for row in hidden.receipt_errors]
     put_back = [(row, 1) for row in observed.returns if row.restocked]
     lost = [(row, -row.units) for row in hidden.losses]
+    cleared = [(row, -row.units) for row in hidden.clearances]
     sold = [(row, -row.units) for row in observed.sales]
     entered = [(_Entry(row.available_at, row.variant_id), -row.units) for row in observed.sales]
     corrected = [(row, row.delta_units) for row in observed.adjustments]
-    shelf_changes = _by_close(instants, typed_in, not_typed_in, put_back, sold, lost)
+    shelf_changes = _by_close(instants, typed_in, not_typed_in, put_back, sold, lost, cleared)
     record_changes = _by_close(instants, typed_in, put_back, entered, corrected)
 
     problems = [

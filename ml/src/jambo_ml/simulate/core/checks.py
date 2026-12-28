@@ -221,7 +221,7 @@ def check_typed_units(scenario: StoreScenario, delivery: Delivery, typed: int) -
 
 
 def check_morning(scenario: StoreScenario, day: date, morning: Morning) -> None:
-    """Refuse prices, deliveries or counts that make no sense for this store on this day."""
+    """Refuse prices, deliveries, counts or clearings that make no sense on this day."""
     store = f"{scenario.store.store_id} on {day}"
     launched = {v for v in scenario.opening_units if offered_on(scenario, v, day)}
 
@@ -252,6 +252,14 @@ def check_morning(scenario: StoreScenario, day: date, morning: Morning) -> None:
         raise ValueError(f"{store} cannot count {unknown}, which it does not carry")
     for variant_id in morning.recounts:
         _check_heard_of(scenario, variant_id, day, f"{store}: the count of {variant_id}")
+    for number, variant_id in enumerate(morning.clearings):
+        name = f"{store}: {variant_id} is cleared out"
+        if variant_id not in launched:
+            raise ValueError(f"{name}, and it is not on sale")
+        if variant_id in morning.clearings[:number]:
+            raise ValueError(f"{name} twice")
+    if both := sorted(set(morning.clearings) & set(morning.recounts)):
+        raise ValueError(f"{store} cannot count what it clears out that morning: {both}")
 
 
 def check_evening(scenario: StoreScenario, day: date, evening: Evening) -> None:

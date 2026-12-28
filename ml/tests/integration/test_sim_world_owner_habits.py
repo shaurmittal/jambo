@@ -114,6 +114,7 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
         assert listed.pop("range_drops") is False
         assert listed.pop("style_markdowns") is False
         assert listed.pop("fixed_costs") is False
+        assert listed.pop("level_shelves") is False
         assert listed.pop("lost_shoppers") is False
         assert listed.pop("record_habits") is False
         assert listed.pop("supplier_credit") is False

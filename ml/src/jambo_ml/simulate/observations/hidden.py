@@ -233,6 +233,26 @@ class RangeDrop:
 
 
 @dataclass(frozen=True)
+class Clearance:
+    """What was left of one variant and left the store in one go, not to a shopper.
+
+    An owner clears an item out some time after dropping it. The store's records show a change to
+    the record, as after a count, and the money in the books as a line of the kind "clearing". Only
+    a run with level_shelves on (WorldOptions) can have these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # that day's opening
+    day: date  # the store's own day
+    variant_id: str
+    units: int  # what was really there. 0: the record said there was some, or less than none
+    observed_event_id: str | None  # the change to the record. None: it said 0 already
+
+
+@dataclass(frozen=True)
 class StoreClosing:
     """The evening on which a store closed for good, because its rent or wages stayed unpaid.
 
@@ -306,6 +326,7 @@ class HiddenLog:
     receipt_errors: tuple[ReceiptError, ...] = ()
     late_entries: tuple[SaleEnteredLate, ...] = ()
     range_drops: tuple[RangeDrop, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    clearances: tuple[Clearance, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     closings: tuple[StoreClosing, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     stayed_home: tuple[StayedHome, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     lasting_losses: tuple[LastingLossBegun, ...] = field(default=(), metadata=ONLY_WITH_ROWS)

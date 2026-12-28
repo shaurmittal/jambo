@@ -265,6 +265,9 @@ class HiddenMeasures:
     # Who did not come and would have asked for something. In no other number here. None when the
     # run has no such table, which is every run without lost_shoppers.
     requests_that_stayed_home: int | None = None
+    # Leftovers of dropped items that left in one go, not to a shopper. None when the run has no
+    # such table, which is every run without level_shelves.
+    units_cleared: int | None = None
 
 
 @dataclass(frozen=True)
@@ -473,7 +476,13 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
     traffic = hidden("traffic", "visits", "requests")
     # What a run made by older code may not have.
     returns = if_there(observed, "returns", "refund_cents", "restocked")
-    adjustments = if_there(observed, "adjustments", "delta_units")
+    adjustments = if_there(observed, "adjustments", "event_id", "delta_units")
+    clearances = if_there(hidden, "clearances", "observed_event_id", "units")
+    if adjustments is not None and clearances is not None:
+        # Clearing an item out changes the record too, and nobody counted anything to correct it.
+        adjustments = adjustments.join(
+            clearances, left_on="event_id", right_on="observed_event_id", how="anti"
+        )
     orders = if_there(observed, "purchase_orders", "order_id", "day", "units", "promised_day")
     receipts = if_there(
         observed, "receipts", "event_id", "order_id", "day", "received_units", "cancelled_units"
@@ -521,6 +530,7 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
                         "units"
                     ].sum(),
                     units_lost=0 if losses is None else losses["units"].sum(),
+                    units_cleared=0 if clearances is None else clearances["units"].sum(),
                     stayed_home=0 if stayed_home is None else stayed_home["requests"].sum(),
                 ),
                 _count_returns(returns),
@@ -867,6 +877,7 @@ def _hidden_measures(
         else _deferred_orders(n),
         opening_stock=opening_stock,
         requests_that_stayed_home=None if "stayed_home" in missing else n["stayed_home"],
+        units_cleared=None if "clearances" in missing else n["units_cleared"],
     )
 
 
@@ -1100,6 +1111,7 @@ def _markdown(run: RunMeasures) -> str:
         ),
         *_stockout_rows(true.stockouts, "the shelf was really empty"),
         *_stock_error_rows(true.stock_errors),
+        *_cleared_rows(true),
         _row(
             "Not met, with stock on the record",
             _of(true.unmet_with_stock_on_record, true.unmet_with_stock_on_record_share),
@@ -1322,6 +1334,20 @@ def _month_lines(months: Sequence[MonthOfRequests]) -> list[str]:
             f"| {_percent(row.walk_away_rate)} |"
             for row in months
         ),
+    ]
+
+
+def _cleared_rows(true: HiddenMeasures) -> list[str]:
+    """How many units were cleared out, or nothing for a run in which no owner does that."""
+    if true.units_cleared is None:
+        return []
+    return [
+        _row(
+            "Units cleared out",
+            true.units_cleared,
+            "What was left of dropped items and went to somebody who buys in bulk. They are in no "
+            "sale and in no count of the shelf",
+        )
     ]
 
 
