@@ -2,6 +2,53 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 29 Dec 2026, 01:51 IST: careful owners and owner types are in, core and seasonal styles are ready, and four questions for Ishnoor
+
+**Branch:** `shaurya/simulation` at `394afcf`, pushed. Ruff clean, 3,572 tests pass and 6 are skipped, both reference fingerprints unchanged (`eb5db267`, `5ac9bc26`). `ml/results/leaderboard.csv` is the same as on `main`. Nothing was trained and no dataset was frozen.
+
+**Merged since 22:11** (each on a clean copy with the whole suite and both fingerprints):
+
+| Commit | What came in |
+| --- | --- |
+| `01e646b`, `fa70689`, `f666da9`, `6e28fdd` | Docs and decisions, `one_back` as an off switch, `luck.py` knows the kinds of shoppers, five shuffles in two leak checks, the late-order check counts goods that came |
+| `811361b` | `careful_refills`: an owner reorders little until a shoe has sold fast for a while (Ishnoor's rule) |
+| `dd8a51a` | `owner_types`, world side and wiring: one hidden number per owner, how careful, and the owner's own habits lean with it. The mend of `shopper_types` |
+| `394afcf` | `patient_shoppers`, world side: shoppers who go home to wait for a markdown. The dice check tells leaning habits apart. A test that no store knows later demand |
+
+**Not merged yet:**
+
+- **`core_styles`** (`ishnoor/wire-core-styles` `3d1a1a3`): ready as an off switch. It conflicts with `394afcf` in `realism/gate.py` only, which the checks lane settles.
+- **`pays_by_record`** (`shaurya/wire-pay-by-record` `142a0f1`): a review found that a supplier's answer wiped out how late the undisputed part of a bill was. Mended. It needs `394afcf` merged in.
+- **`baskets`** (`shaurya/baskets`): built by the wiring session, not declared ready.
+- **`patient_shoppers` wiring** (`shaurya/wire-patient-shoppers`): in work on Shaurya's Mac.
+- **`comes_again`**, shoppers who come back for a size that was gone: planned by the world session.
+
+**Measured tonight** (by the lane named, each computed once unless it says otherwise):
+
+- **`careful_refills`, 128 stores, a year** (checks lane, counted twice, Codex blind): the middle store misses 19.9% of first choices and not 18.0%, 26 stores miss over 30% and not 13, units sold fall by 1.4%, and stock on day 365 against day 85 is 1.07 times and not 1.12.
+- **`core_styles`, the same 128 stores** (checks lane): the middle store misses 30% and not 20%, 67 stores miss over 30%, 6 miss over half, and 1 does when asks for a shoe that is sold out in every size are left out. Faults in the season buys were found by a read of the code and mended, and the numbers did not move.
+- **One buy at four asks a size** (integrator's arithmetic, worked out again by the checks lane): an owner who knows the average exactly and buys 50%, 75%, 100% or 125% of it misses 53%, 34%, 20% or 10% of the asks. Owners here buy 50 to 110%.
+- **The owner's memory** (world session, 16 stores): it counted from the middle shoe where the pace is the average shoe's, so returning items were expected to sell 1.9 times what was asked for. Mended to 1.27 times, and the middle store then misses 33.3% and not 31.2%. Owners now also learn from the seasons they saw, from their own sales and stock record.
+- **`owner_types`, at the level of the draws** (integrator, four seeds, 1,000 stores each): no habit's average moves by more than 0.06 of its width, and the tied habits go with the owner's care by 0.21 to 0.53 where it was under 0.1. What it does to stock and misses is being measured by the checks lane.
+- **`patient_shoppers`** (world session, 32 stores, 480 days): in 22 stores nobody waits, in four 10 to 31% of the full-price shoppers do and those lose 5 to 11% of their sales.
+- **How much is on sale** (world session, 16 stores): 27% of the units in stock are marked down in January and 52 to 55% from June on, because a markdown ends only when the last unit is gone.
+- **Stores that lose money** (audit, 128 stores, 480 days): 57 (45%) without `careful_refills` and 61 (48%) with it.
+
+**Decisions since 22:11,** all in `docs/DECISIONS.md`: the first dataset waits for core and seasonal styles and for both founders to be satisfied (Shaurya, Ishnoor); the late-order leak check counts only goods that came (Shaurya); a builder left without an answer for over an hour on a task that holds up the work is taken over (Ishnoor, Shaurya); Shaurya's other sessions may work in the world folders again (Shaurya).
+
+**Questions for Ishnoor,** each asked by a builder to check a range and not to set one:
+
+1. On an ordinary day, about how many shoes of 10 in a small shop carry a sale price? Does an owner ever put a shoe back to the full price?
+2. Out of 100 people who buy something, how many buy two or more things in one go? In a shoe shop, and in a clothing shop.
+3. Is a store that misses 3 first choices in 10 real? Do owners buy less of a seasonal shoe than they expect to sell?
+4. Out of 10 people whose size is not there, how many come back for it later? Does the shop note their name and call them?
+
+**For both founders:** what the gate's row on broken stores counts with `core_styles` (every ask: 6 of 128 fail; only shoes still there in some size: 1 of 128); whether 45 to 48% of stores losing money is right, where Ishnoor said 1 to 2 in 5; which settings are on in the final dataset and how large it is.
+
+**How the work runs now:** a merge round takes about 10 minutes and not 27 (the whole suite on four cores, the same 3,456 passed and 6 skipped as on one core when tried on `811361b`). On Shaurya's Mac, helpers read a branch before its round (they found the fault in `pays_by_record` and eight in `core_styles`) and wire what the world session builds. They run small tests only.
+
+**Next dependency:** the checks lane settles `realism/gate.py` in `core_styles`, then it goes into a round. The founders' answers above. Then the 1,040 stores, the gate and the leak checks with everything on.
+
 ## 28 Dec 2026, 22:11 IST: every setting the founders asked for is wired, and what the freeze now waits for
 
 **Merged and pushed since 17:58, each tested on a clean copy first** (whole suite, ruff, both reference fingerprints unchanged every time):

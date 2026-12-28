@@ -85,6 +85,44 @@ def test_with_nothing_ever_fast_no_size_is_bought_far_beyond_its_sales(
     assert checked > 5
 
 
+def test_a_shoe_that_sells_out_counts_as_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen, look = [], assembly_back_office.fast_items
+
+    def watched(rule: CarefulRefills, items: list) -> frozenset:
+        found = look(rule, items)
+        seen.extend((item, (item.style_id, item.color) in found) for item in items)
+        return found
+
+    monkeypatch.setattr(assembly_back_office, "fast_items", watched)
+    lived(ON)
+    assert any(item.empty == 0 for item, _ in seen)
+    # Some item sold nothing in the second half, because it was sold out, and is still fast.
+    assert any(fast and item.later == 0 for item, fast in seen)
+
+
+def test_a_pair_that_comes_back_to_the_shelf_is_put_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    ran, evening = [], assembly_back_office.WorldBackOffice.evening
+
+    def watched(office: assembly_back_office.WorldBackOffice, *args: object) -> object:
+        ran[:] = [office]  # the run works on a copy of its own
+        return evening(office, *args)
+
+    monkeypatch.setattr(assembly_back_office.WorldBackOffice, "evening", watched)
+    _, observed, _ = lived(ON)
+    put_back, shelved = Counter(), 0
+    for order in observed.purchase_orders:
+        put_back[order.variant_id] += order.units
+    for receipt in observed.receipts:
+        put_back[receipt.variant_id] -= receipt.cancelled_units
+    for back in observed.returns:
+        put_back[back.variant_id] += back.restocked
+        shelved += back.restocked
+    assert 0 < shelved < len(observed.returns)
+    opening = [row.variant_id for row in ran[0].rows if row.launch <= MONDAY]
+    assert len(opening) > 10
+    assert all(ran[0]._refilled[name] == put_back[name] for name in opening)
+
+
 def test_a_simple_rule_knows_nothing_of_it() -> None:
     simple = replace(OFF, buying_rule="last_month")
     (_, before, _), (resolved, after, _) = (

@@ -36,12 +36,17 @@ def asked(store: WorldDemand, discounts: dict[str, int]) -> Counter[str]:
     )
 
 
-@pytest.mark.parametrize("discount", [0, 4000])
-def test_what_is_left_after_knowing_every_day_is_the_luck_of_counting(discount: int) -> None:
+@pytest.mark.parametrize(
+    ("discount", "seasons"), [(0, False), (4000, False), (0, True), (4000, True)]
+)
+def test_what_is_left_after_knowing_every_day_is_the_luck_of_counting(
+    discount: int, seasons: bool
+) -> None:
     """With every setting on. A count by pure luck is off by the root of what was expected."""
+    options = replace(OPTIONS, core_styles=seasons)
     off, spread = [], []
     for index in (0, 1, 2, 3, 4, 5, 8, 9):
-        store = shoppers(index)
+        store = shoppers(index, options)
         # Every third size is marked down, so that a discount has to move the shoppers.
         deals = {v.variant_id: discount for v in store.rows[::3] if discount}
         told = luck.knows_every_day(store, WEEKS, lambda day, deals=deals: deals)
