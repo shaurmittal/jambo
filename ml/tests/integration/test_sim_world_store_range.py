@@ -53,6 +53,8 @@ LATER = (
     "owner_habits",
     "supplier_habits",
     "first_buys_by_sales",
+    "range_drops",
+    "style_markdowns",
     "record_habits",
 )
 

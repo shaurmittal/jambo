@@ -151,6 +151,19 @@ class WorldOptions:
     # store. Off, a first buy is the owner's usual number of packs, the same in a quiet store and
     # in a busy one. It means nothing without buying.
     first_buys_by_sales: bool = False
+    # Now and then each owner looks at the range and drops some of what sells least, a style in a
+    # colour at a time (ml/docs/world/RANGE-DROPS.md). A dropped item is never ordered again, and
+    # what is left of it is sold. Each store draws how many go: with collections up to one for each
+    # item that arrives, and without them up to a twentieth of the range every 13 weeks. Every
+    # number is an assumption and comes from no real store. Off, a style stays in the range for
+    # ever. It means nothing without buying.
+    range_drops: bool = False
+    # The owner marks down a style in a colour, with one discount for its sizes, and not each size
+    # by itself (ml/docs/world/STYLE-MARKDOWNS.md). Each store draws how many of its sizes have to
+    # be stuck and how often all of them are reduced. Both ranges are assumptions and come from no
+    # real store. Off, two sizes of one shoe can have different prices. It means nothing without
+    # buying or without markdowns.
+    style_markdowns: bool = False
     # Each store keeps its records in its own way (record_habits.py): how often a delivery is typed
     # in wrong and by how much, how often and how long sales are late, how much stock vanishes, and
     # why. Every range is an assumption and comes from no real store. Off, all stores share one set
@@ -620,6 +633,10 @@ def world_store(
             sold_is_established=options.sold_is_established,
             cartons=options.cartons,
             supplier_bills=options.supplier_bills,
+            range_drops=options.range_drops,
+            style_markdowns=options.style_markdowns,
+            renews_its_range=options.collections
+            and collection_rule(seed, store.store_id).a_year > 0,
             catalog_habits=habits,
             season_view=options.season_view,
             seasons=view,
