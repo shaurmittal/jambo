@@ -1,5 +1,40 @@
 # What the habits of owners and suppliers do
 
+## Wider shops: most of the largest gap closes
+
+28 Dec 2026, 14:37 IST, code `ishnoor/wire-breadth` `76fcc08`. `shop_sizes` and `many_suppliers` on top of everything in the section below. The same 128 stores and 480 days. Rows marked * were counted twice.
+
+| 128 stores | Without | With |
+|---|---:|---:|
+| **Units per item in 46 weeks, times the real figure** * | 11.4 | **1.9** |
+| Weeks without a sale, middle store * | 60% | 85% |
+| Stores inside the real range of that (93% to 97%) * | 1 | **23** |
+| First choices missed, all requests * | 13.5% | 13.8% |
+| In the first 28 days of a launch | 38.6% | 40.2% |
+| In the first 13 weeks | 21.9% | 23.3% |
+| In December | 18.7% | 18.5% |
+| Stores over 30%, all 480 days * | 3 | 2 |
+| Worst store in its first year | 57% | 35% |
+| Units on the shelves, first day and last | 565,000 and 493,000 | 569,000 and 905,000 |
+| Rows with one size and one day | 12.8M | 65.6M |
+
+**Beside the shop owner** (`realism.shops`, counted once; a style counts when it is on sale on the first day):
+
+| | The owner | Middle store | A tenth below | A tenth above |
+|---|---:|---:|---:|---:|
+| Units of a normal size | 2 | **2** | 1 | 12 |
+| Units of the best item, its 3 deepest sizes | 15 or more | **17** | 1.3 | 129 |
+| Styles | 50 to 170 | 65 | 34 | 125 |
+| Suppliers | 30 to 40 | 8 | 2 | 29 |
+| Styles that sell nearly every week | 50% to 60% | **20%** | 0% | 84% |
+
+- **Styles:** with the launches of the first weeks counted too, 103 of 128 stores have 50 to 170. Of the 107 stores that are no exception 26 are mid-sized, where 65 and 35 would give 37. The world lane counts 35.3% over 6,000 stores, so this is most likely chance.
+- **Fewer styles sell nearly every week than the owner said.** That owner has a far larger and busier shop, so the two are hard to compare. A second owner, with a smaller shop, would help.
+- **Shelves fill up,** by 59% in 480 days. `range_drops` should help, and is not in this run.
+- **67 stores miss at least one point more and 40 at least one point less.**
+- **Off means off:** four seeds with the thirteen settings, and seed 42 with every habit, are as before.
+- **Report only.** No number was chosen from the real stores, and none should be moved to close the rest.
+
 ## First buys sized by sales
 
 28 Dec 2026, 13:12 IST, code `7a52b60`. `first_buys_by_sales` on top of everything in the section below, on the same 128 stores and 480 days. The misses of the whole period were counted twice, the other rows once.

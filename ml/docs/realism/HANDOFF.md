@@ -43,6 +43,12 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 14:37: wider shops are in a run, and most of the largest gap closes
+
+**`ishnoor/wire-breadth` `76fcc08` can be merged.** 2,852 tests pass, 6 are skipped, and off is off. A size sells 1.9 times as often as in the real stores, and 11.4 times without ([`HABITS.md`](HABITS.md)). Leaks: [`LEAKS.md`](LEAKS.md).
+
+**Next:** put `range_drops`, `style_markdowns` and `record_habits` on top, since they are ready too, and then the four runs of 1,000 stores with the gate. By our runs those take about 3.5 hours for 1,000 stores on four cores.
+
 ## 28 Dec 2026, 13:12: first buys measured, a report for wider shops, and kinds of customers
 
 1. **`first_buys_by_sales` is measured** ([`HABITS.md`](HABITS.md)): misses in a launch's first 28 days fall from 43.8% to 38.6%. Little else moves.
