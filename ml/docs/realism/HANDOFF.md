@@ -74,6 +74,47 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**The mended version, `9556f14`, on 128 stores** (32 of each of seeds 42, 7, 11 and 23, 480 days, same settings as before, computed once). The mends are for correctness, and hardly move the numbers.
+
+| | Careful, `3d1a1a3` | Careful, `9556f14` | Core too, `9d08a54` | Core too, `9556f14` |
+| --- | ---: | ---: | ---: | ---: |
+| First choices missed, middle store | 19.9% | 19.9% | 29.0% | 29.0% |
+| Stores that miss over 30% | 22 | 21 | 58 | 58 |
+| Stores that miss over half | 1 | 1 | 4 | 4 |
+| Closed for good | 6 | 6 | 8 | 8 |
+| Units sold | 1,899,269 | 1,901,585 | 1,748,894 | 1,748,423 |
+
+With `careful_refills` alone 31 stores miss more, 58 less and 39 the same.
+
+**The last points of the first review (N6 to N9), counted on 12 stores** (0, 1 and 3 of the same seeds, 480 days, with `owner_types` and `patient_shoppers`, computed once), **stay as they are.**
+
+- **N7, "enough is there" is final:** sizes that were settled that way miss 13% of the asks in their season (604 of 4,493). Sizes bought for the season miss 34% (11,763 of 34,896).
+- **N8, a first buy more than 30 days before its season, placed after the launch:** none among 3,928 first buys of seasonal launches.
+- **N6 and N9** were not counted. N6 is the 9% that the world lane measured and left. N9 is about sales that are typed in late.
+
+**So in these 12 stores 35% of all misses are in sizes that were bought once for their season.** That is the founders' own rule at work, and the question to them stays: is it real that 3 in 10 don't get their first choice?
+
+**`pays_by_record` is read, run and moved to the known options.** At `shaurya/wire-pay-by-record` `cbdd8a9`, the same 16 stores for a year (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23, without `comes_again`), computed once. No fault found.
+
+- **The gate works out the same range, requests and limits** for 128 stores with and without it. The owner goes by the bill, the agreed price and the units typed in.
+- **It is small:** a part was held back of 441 of 31,723 bills (1.4%). Units sold 101,634 without and 101,613 with it, and as many orders put off for money (481).
+
+**An owner who waits for more evidence before calling a seasonal style core is not clearly better, so the rule stays.** 32 stores (4 to 11 of the same seeds), 480 days, computed once.
+
+| Judged once it would have sold | Rightly core | Wrongly core |
+| --- | ---: | ---: |
+| 8 units, as it is | 40 of 149 | 57 of 2,382 |
+| 16 units | 27 of 149 | 29 of 2,382 |
+
+One store has 26 of the 57 and still 18 of the 29. That is more than chance gives there with 16 units, so the owner's memory of the last season probably plays a part. That was not measured. **For the founders:** how long does it take an owner to notice that a "seasonal" shoe sells all year, and how often are they wrong?
+
+**`comes_again` is read, run and moved to the known options.** The rules, the wiring at `shaurya/wire-comes-again` `3e04634`, and 16 stores for a year with every other wired setting on (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23), computed once. No fault found.
+
+- **The gate works out the same range, requests and limits** for 128 stores with and without it.
+- **Of 19,688 who left with nothing, 3,292 came again and 1,293 of them then bought something.** Units sold 101,634 without and 102,694 with it.
+- **Missed, each person once: 32.6% without and 32.8% with it.** Counted by ask it would be 34.3%, so the ids have to stay as they are.
+- **Checked on every row:** who comes again had left with nothing before, asks for the same size, and never comes again after buying. No observed row holds a part of such an id.
+
 **The newest part of `core_styles` on 128 stores** (`ishnoor/notices-core` `9d08a54`): owners find out what sells all year, stores open with less out of season, N1 to N4. Against `core` of the 3 x 128 stores at `3d1a1a3`, same seeds and settings, 480 days, computed once.
 
 | | `3d1a1a3` | `9d08a54` |
@@ -236,14 +277,17 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
   tests. Its whole suite, reference runs and 128 stores run on Ishnoor's Mac. The numbers below are of `97aa2cc`, before that mend.
 - **`ishnoor/sold-out-is-fast` `32909e4` is ready for a round.** Whole suite 3,462 passed, 6 skipped, none failed, both fingerprints unchanged.
 - **`core_styles` is merged** (`5056f74`), off by default. The 3 x 128 stores are read (below).
-- **`ishnoor/notices-core` `9d08a54` is ready for a round** (worktree `~/jambo-ishnoor-seasons`): whole suite 3,631 passed, 6 skipped, none failed, both fingerprints unchanged. It acts only with
-  `core_styles` on, and N4 also with `careful_refills`. Its 128 stores are read (below). Points 1 to 3 of the integrator's review (issue #1, 02:29) are
-  mended in `9556f14`, **which is not ready before its suite is green.** Suite, reference runs and 2 x 128 stores (careful alone and with core) run on Ishnoor's Mac. **Next:** read them. N5 is counted and
-  stays as it is. **Then:** look at N6 to N9.
-- **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`, `baskets`, `pays_by_record`,
-  `comes_again`, `markdown_steps`.
-- **`comes_again` is read on `shaurya/world` `be73ced`, rules and paper, and no fault found.** Row 6 counts each person once: ids that end in `/again-1` and so on are left out. It moves to
-  the known options once its wiring is read (`shaurya/wire-comes-again`).
+- **`ishnoor/notices-core` `9556f14` is merged** (`2c153cf`), off by default. Its 128 stores and N5 to N9 are
+  read (below). Nothing of `core_styles` is open here but the founders' questions.
+- **A rehearsal of the whole gate runs on Ishnoor's Mac since 03:25:** 4 x 250 stores (seeds 42, 7, 11 and 23), 365 days, `2c153cf` with `ishnoor/checks` in it, every wired setting on but `one_back`
+  and `pays_by_record` (`patient_shoppers` is on). No dataset, it stays in the scratch folder `gate1000/`. About 90 minutes. **Next:** read `gate1000/verdict/gate.md`. If it is gone, make it again.
+- **Owners who take a seasonal style for core:** looked at and left as it is (below).
+- **`pays_by_record` is a known option** (below).
+- **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`, `baskets`,
+  `markdown_steps`.
+- **`comes_again` is a known option** (below). Row 6 counts each person once.
+- **`baskets`, decided for row 6:** it goes by the first wish of each person. An unspoken second wish is no second miss, since that person is counted already, and a second wish that was asked
+  is left out too, so the row means the same with and without baskets. **Next:** build that when the baskets branch is declared and its ids are final.
 - **Leak checks that swing between samples** are decided by the average of four samples, for every check and every seed alike, and the margins stay (asked by the cloud session, 02:17).
 - Before the mend, `97aa2cc` was ready as an off switch. Whole suite 3,496 passed, 6 skipped, none failed, both fingerprints unchanged.
   Whether it is switched on for the dataset waits for the founders (below). **Next here:** read that run, and post the new 128.
