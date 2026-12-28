@@ -74,6 +74,8 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**Row 6 is ready for `on_the_wall`,** by the table that `docs/world/ON-THE-WALL.md` describes (`not_on_the_wall`: `event_id`, `wanted`, `asked_for`). The row goes by what each person wanted, also when they never asked, and it prints how many stores miss over half by what was asked for. The 1,000 stores below, which do not have the setting, still give 43. **Next:** once it is wired, read it, run it on 16 stores, and move it to the known options. If its table has other names, `troubles` in `gate.py` has to follow.
+
 **Rehearsal of the gate on 1,000 stores: every row passes but row 6.** 250 stores on each of seeds 42, 7, 11 and 23, 365 days from 5 January 2026, `2c153cf` with `ishnoor/checks` in it. On: every setting wired at that time but `one_back` and `pays_by_record`. Not in it: `comes_again`, `baskets`, `markdown_steps`, `on_the_wall`. The stores were made once and judged by the gate at `87f776c`. It is not a full gate: 4 seeds of the 50.
 
 | Row | Verdict | Found |
