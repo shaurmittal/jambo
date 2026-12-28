@@ -74,6 +74,18 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**The newest part of `core_styles` on 128 stores** (`ishnoor/notices-core` `9d08a54`): owners find out what sells all year, stores open with less out of season, N1 to N4. Against `core` of the 3 x 128 stores at `3d1a1a3`, same seeds and settings, 480 days, computed once.
+
+| | `3d1a1a3` | `9d08a54` |
+| --- | ---: | ---: |
+| First choices missed, middle store | 30.1% | 29.0% |
+| Stores that miss over 30% | 64 | 58 |
+| Stores that miss over half (allowed: 2 in 100) | 6 | 4 |
+| Closed for good | 8 | 8 |
+| Units sold | 1,720,184 | 1,748,894 |
+
+86 stores miss less and 41 more. **Row 6 still fails** (4 of 128 is 3.1%).
+
 **`patient_shoppers` is read and moved to the known options.** Read from the rules to the hidden table, and run on `b37728f`, computed once.
 
 - **The gate works out the same range, requests and limits** for 128 stores with and without it, and nothing else in the manifest moves.
@@ -225,9 +237,10 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 - **`ishnoor/sold-out-is-fast` `32909e4` is ready for a round.** Whole suite 3,462 passed, 6 skipped, none failed, both fingerprints unchanged.
 - **`core_styles` is merged** (`5056f74`), off by default. The 3 x 128 stores are read (below).
 - **`ishnoor/notices-core` `9d08a54` is ready for a round** (worktree `~/jambo-ishnoor-seasons`): whole suite 3,631 passed, 6 skipped, none failed, both fingerprints unchanged. It acts only with
-  `core_styles` on, and N4 also with `careful_refills`. Its 128 stores over 480 days run on Ishnoor's Mac. **Next:** set them against `core` of the 3 x 128 stores (below). N5 is counted and
+  `core_styles` on, and N4 also with `careful_refills`. Its 128 stores are read (below). **Next:** points 1 to 3 of the integrator's review (issue #1, 02:29), taken by Ishnoor's Mac. N5 is counted and
   stays as it is. **Then:** look at N6 to N9.
-- **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`, `baskets`, `pays_by_record`.
+- **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`, `baskets`, `pays_by_record`,
+  `comes_again`, `markdown_steps`.
 - **Leak checks that swing between samples** are decided by the average of four samples, for every check and every seed alike, and the margins stay (asked by the cloud session, 02:17).
 - Before the mend, `97aa2cc` was ready as an off switch. Whole suite 3,496 passed, 6 skipped, none failed, both fingerprints unchanged.
   Whether it is switched on for the dataset waits for the founders (below). **Next here:** read that run, and post the new 128.
