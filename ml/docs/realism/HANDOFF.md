@@ -74,7 +74,14 @@ The same 42 stores drawn at random from the 1,040, 365 days, with `fixed_costs` 
 | Money in the bank at the end, US and Canadian dollars added as they stand | 62.3M | 48.2M |
 | Suppliers' bills late, and by ten days | 40 and 8 of 563,983 | 2,816 and 1,583 of 547,894 |
 
-- **Twice as many stores close,** 8 of 128 within 16 months. The 4 that closed before still do, each of them earlier. Of the 8, 2 had a lasting loss, 2 others a loan, and 4 neither: they pay card fees and perhaps freight and a higher rent. Which setting closes a store needs a run with one setting at a time.
+- **Twice as many stores close,** 8 of 128 within 16 months. The 4 that closed before still do, each of them earlier. Of the 8, 2 had a lasting loss, 2 others a loan, and 4 neither: they pay card fees and perhaps freight and a higher rent. Which setting closes a store is in the next table.
+- **It is mostly the three together.** The 8 stores that close, run again with one setting at a time (computed once):
+
+  | The same 8 stores | None | Credit alone | Lasting loss alone | Leaks alone | All three |
+  |---|---:|---:|---:|---:|---:|
+  | Closed within 480 days | 4 | 4 | 4 | 5 | 8 |
+
+  3 of the 4 new closures (42/31, 11/31, 23/2) happen with no single setting, and 7/23 with the leaks alone. **Buying on credit closes the 4 weak stores 30 to 56 days earlier.** The other 120 stores were not run this way, so a store that closes with one setting and not with all three would be missed.
 - **15 stores sell at least 10% less.** 4 miss at least 5 points more and 3 at least 5 points less.
 - **Bills of a closed store that are never paid count as late here,** up to the last day of the run. Counted to each store's own last day it is 31 and none by ten days without the three, and 2,610 and 1,290 with them.
 
