@@ -43,6 +43,68 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 23:21 IST: 1,040 stores judged, careful refills ready, seasonal shoes need shoppers with seasons
+
+**1,040 stores with everything wired but the reordering rules:** 13 seeds (101 to 113), 80 stores each, a year from 5 January 2026, made at `e367d86`. Off: `one_back`, `careful_refills`, `core_styles` and `pays_by_record`. This is the "before" for Ishnoor's rule. **Counted by two separate programs, and they agree on every number of the first table.**
+
+| | 1,040 stores |
+| --- | ---: |
+| First choices missed, middle store | 18.3% |
+| Stores that miss over 30% | 103 |
+| Stores that miss over half (broken by row 6) | 7 |
+| Closed for good | 13 |
+| Stock on day 365 against day 85, middle store | 1.20 times |
+| The same for all open stores together | 1.01 times |
+
+**The variety gate, `--together`: every row passes but row 6,** for those 7 stores. Its money rule catches nobody. The gate first refused the runs, which was a fault of the gate and is mended in `fa8084a`: a store that closed had heard of a collection before its first day.
+
+**What the 7 have in common** (counted once): their owners cancel a late order after 7 to 28 days.
+
+| The owner cancels a late order | Stores | Miss over 30% | Miss over half |
+| --- | ---: | ---: | ---: |
+| Never | 338 | 23 | 0 |
+| After 14 days or less | 199 | 32 | 5 |
+| After 15 to 30 days | 204 | 25 | 2 |
+| After more than 30 days | 299 | 23 | 0 |
+
+An impatient owner whose suppliers are often late gets 14 to 46% of the units cancelled, orders again and waits once more. It is not the only reason: most impatient owners do fine, and stores that open with little stock miss more as well.
+
+**For the founders:** 7 of 1,040 is 0.7%. Either row 6 allows a few such stores, or the impatient owners change. We propose neither yet and tuned nothing.
+
+**Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
+every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
+
+**`careful_refills` is ready for a round:** `ishnoor/wire-careful-refills` `6dfa21f`, whole suite 3,441 passed, 6 skipped, none failed, both
+fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](codex-recheck-brief.md)).
+
+**`core_styles` is unfinished:** `ishnoor/wire-core-styles` `20f55c1`, in the worktree `~/jambo-ishnoor-seasons`. The owner's side works and has 27
+tests. In a trial 9 of 32 stores broke, because shoppers go on asking for a seasonal shoe all year. **Next step:** with the setting on, a
+style that is really seasonal is wanted mostly in its season (`world/lifecycle.py`, `weight` and `range_appeal`), the owner's eye goes by that
+truth, and `luck.py` and `ceiling.py` follow it or refuse such a run. Ishnoor was asked at 23:16 how many still ask out of season. The world
+lane was asked at the same time whether it wants the demand side. Then the page `docs/world/CORE-STYLES.md`, the whole suite, and 128 stores.
+
+## 28 Dec 2026, 22:56 IST: careful refills are built and measured, and a plan for core and seasonal shoes
+
+**Rules 1 and 2 of Ishnoor's answer are the setting `careful_refills`,** off by default, on `ishnoor/wire-careful-refills` (`cad3466` and
+a page after it). 1,147 related tests passed and both reference fingerprints are unchanged. **The whole suite is running and has
+not finished.** The page is `docs/world/CAREFUL-REFILLS.md` on that branch.
+
+128 stores (seeds 42, 7, 11 and 23, a year, every setting but `pays_by_record`), computed once:
+
+| | Neither | `one_back` | `careful_refills` |
+| --- | ---: | ---: | ---: |
+| First choices missed, middle store | 18.0% | 19.6% | 19.9% |
+| Stores that miss over 30% | 13 | 21 | 26 |
+| Broken by row 6 | 1 | 3 | 1 |
+| Closed | 2 | 2 | 2 |
+| Stock on day 365 against day 85, middle store | 1.12 | 1.07 | 1.07 |
+
+**Rules 3 and 4 are not built.** [CORE-AND-SEASONAL-PLAN.md](CORE-AND-SEASONAL-PLAN.md) says how we would do it and what can go wrong.
+The world lane was offered them at 22:16 and 22:39 and has not answered. This Mac begins once `careful_refills` is ready for a
+round, unless somebody else has said by then that they take them.
+
+**Still running:** the 1,040 stores without the new rule, 10 of 13 seeds done at 22:50. Script and flags as in the entry below.
+
 ## 28 Dec 2026, 21:49 IST: Ishnoor's answer on reordering, and the 1,040 stores are being made
 
 - **Ishnoor's rule replaces the question about `one_back`:** small refills at first, more only for a style that sells fast for a while, and core styles apart from seasonal ones. His words and what is missing in the code are in [OWNER-ANSWERS](OWNER-ANSWERS.md). The world lane is asked to build it.
