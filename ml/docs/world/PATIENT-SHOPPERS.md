@@ -75,7 +75,7 @@ As with lost shoppers, two markdown rules cannot be compared by the share of fir
 
 ## What the runtime has to change to switch it on
 
-Nothing here is wired. The names are those of `core/store_run.py` and `assembly.py` at `811361b`.
+All of it is wired, as `--patient-shoppers`, but for the dice in point 8, which are the audit lane's to add. The queue is `WorldPatience` in `assembly.py`, the step is `_who_waits` in `core/store_run.py`, and the hidden table is `waiting_shoppers`. The names below are those of `core/store_run.py` and `assembly.py` at `811361b`.
 
 1. **A setting `patient_shoppers`** in `WorldOptions`, off by default. It needs no other setting.
 2. **The place: after `_who_comes`, so after `lost_shoppers`.** Before it, the same person can be counted as staying at home twice. It

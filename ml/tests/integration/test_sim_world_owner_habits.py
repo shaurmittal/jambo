@@ -122,6 +122,7 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
         assert listed.pop("owner_types") is False
         assert listed.pop("shopper_types") is False
         assert listed.pop("lost_shoppers") is False
+        assert listed.pop("patient_shoppers") is False
         assert listed.pop("record_habits") is False
         assert listed.pop("supplier_credit") is False
         assert listed.pop("lasting_loss") is False

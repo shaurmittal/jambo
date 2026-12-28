@@ -265,6 +265,11 @@ class HiddenMeasures:
     # Who did not come and would have asked for something. In no other number here. None when the
     # run has no such table, which is every run without lost_shoppers.
     requests_that_stayed_home: int | None = None
+    # Who went home to wait for a markdown, and who of them came back while the run lasted. Those
+    # who went are in no other number here, and those who came are requests of that day. None when
+    # nobody ever waited, which is every run without patient_shoppers.
+    requests_that_wait: int | None = None
+    requests_that_came_back: int | None = None
     # Visitors who only tried something on. None in a run whose stores have no kinds of shoppers.
     only_tried_on: int | None = None
     # Leftovers of dropped items that left in one go, not to a shopper. None when the run has no
@@ -497,6 +502,7 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
     deferred = if_there(hidden, "deferred_orders", "day")
     stayed_home = if_there(hidden, "stayed_home", "requests")
     tried_on = if_there(hidden, "tried_on", "visit_id")
+    waiting = if_there(hidden, "waiting_shoppers", "came_back_day")
     days = _days_open(run_dir, store)
 
     closing = snapshots.join(balances, on=["variant_id", "day"])
@@ -536,6 +542,8 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
                     units_cleared=0 if clearances is None else clearances["units"].sum(),
                     tried_on=0 if tried_on is None else tried_on.height,
                     stayed_home=0 if stayed_home is None else stayed_home["requests"].sum(),
+                    went_to_wait=0 if waiting is None else waiting.height,
+                    came_back=0 if waiting is None else waiting["came_back_day"].count(),
                 ),
                 _count_returns(returns),
                 _count_adjustments(adjustments),
@@ -882,6 +890,8 @@ def _hidden_measures(
         opening_stock=opening_stock,
         only_tried_on=None if "tried_on" in missing else n["tried_on"],
         requests_that_stayed_home=None if "stayed_home" in missing else n["stayed_home"],
+        requests_that_wait=None if "waiting_shoppers" in missing else n["went_to_wait"],
+        requests_that_came_back=None if "waiting_shoppers" in missing else n["came_back"],
         units_cleared=None if "clearances" in missing else n["units_cleared"],
     )
 
@@ -1099,6 +1109,7 @@ def _markdown(run: RunMeasures) -> str:
         _row("Requests", true.requests, "Shoppers who asked for one product"),
         *_tried_on_rows(true),
         *_stayed_home_rows(true),
+        *_waiting_rows(true),
         _row("Conversion", _percent(true.conversion), "The share of visits that made a request"),
         _row(
             "Took something else",
@@ -1381,6 +1392,25 @@ def _stayed_home_rows(true: HiddenMeasures) -> list[str]:
             "Shoppers who would have asked, and stayed away because the store had let many down "
             "lately. They are in no other number here, so the shares below look too good",
         )
+    ]
+
+
+def _waiting_rows(true: HiddenMeasures) -> list[str]:
+    """Who waits for a markdown, or nothing for a run in which nobody ever does."""
+    if true.requests_that_wait is None:
+        return []
+    return [
+        _row(
+            "Went home to wait for a markdown",
+            true.requests_that_wait,
+            "Shoppers who would have asked at the full price. They are in no other number here "
+            "and no lost sales: the item was for sale",
+        ),
+        _row(
+            "Came back for one",
+            true.requests_that_came_back,
+            "Those of them who came while the run lasted. They are among the requests",
+        ),
     ]
 
 
