@@ -98,6 +98,7 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
         assert [options.pop(name) for name in (*NAMES, *LATER)] == [False] * (
             len(NAMES) + len(LATER)
         )
+        assert options.pop("markdown_response_share") is None  # it came after too
         before.append(now | {"options": options})
     assert sha256(json.dumps(before, sort_keys=True).encode()).hexdigest() == SOURCES
 

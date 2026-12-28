@@ -34,10 +34,11 @@ from jambo_ml.simulate.world.collections import collection_rule, collections_in_
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
+from jambo_ml.simulate.world.markdown import markdown_profile
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
-from jambo_ml.simulate.world.product import ProductRules, product_rules
+from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.scenarios import conditions
-from jambo_ml.simulate.world.shopper import Preferences, preferences
+from jambo_ml.simulate.world.shopper import Preferences
 from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
 from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
 
@@ -70,6 +71,10 @@ class WorldOptions:
     # has trends at all, which kind of style it has most of, and how its shoppers react to a
     # discount. Off, all stores share one way of working these out.
     store_product_rules: bool = False
+    # The chance, from 0 to 1, that a store's shoppers react to a deep discount at all
+    # (ml/docs/world/MARKDOWN-SHARE.md). None: the world's own chance, which is 37.5% with
+    # store_product_rules and 50% without. Nobody has chosen a number yet.
+    markdown_response_share: float | None = None
     # No store gets fewer shoppers than a small real shop would (the world's floor of 30 to 40
     # requests a week). Off, a store keeps its first draw, which can be two requests a week.
     traffic_floor: bool = True
@@ -196,6 +201,9 @@ class WorldOptions:
                 f"There is no buying rule called {self.buying_rule!r}. "
                 f"There are: {', '.join(BUYING_RULES)}"
             )
+        share = self.markdown_response_share
+        if share is not None and (type(share) not in (int, float) or not 0 <= share <= 1):
+            raise ValueError(f"A share of stores goes from 0 to 1, so it cannot be {share}")
         if self.store_range and self.styles is not None:
             raise ValueError(
                 "store_range draws a number of styles for each store, so it cannot go with "
@@ -224,7 +232,11 @@ def _profile(seed: int, index: int, options: WorldOptions) -> Store:
 
 
 def _range_settings(
-    seed: int, index: int, store: Store, options: WorldOptions
+    seed: int,
+    index: int,
+    store: Store,
+    options: WorldOptions,
+    habits: CatalogHabits | None,
 ) -> dict[str, object]:
     """What the store's range was set from, and which limits moved the store.
 
@@ -233,7 +245,8 @@ def _range_settings(
     """
     if not (options.store_range or options.low_traffic_floor):
         return {}
-    draw = (drawn_range if options.store_range else usual_range)(seed, store)
+    own = {} if habits is None else {"habits": habits}
+    draw = (drawn_range if options.store_range else usual_range)(seed, store, **own)
     drawn_visits = business(seed, index, traffic_floor=False).weekly_visits
     settings: dict[str, object] = {
         "limits": {
@@ -467,7 +480,7 @@ def world_store(
         "informed_opening": informed_opening,
         "trends": options.trends,
         "price_replay": options.price_replay,
-    } | _range_settings(seed, index, store, options)
+    } | _range_settings(seed, index, store, options, habits)
     if options.collections:
         resolved["collections"] = _collections_settings(
             seed, store, resolved["styles"], first_day, days_of_news
@@ -479,7 +492,13 @@ def world_store(
     rules = _traffic_rules(seed, store, options)
     if rules is not None:
         resolved["traffic_rules"] = asdict(rules)
-    products = product_rules(seed, store.store_id) if options.store_product_rules else None
+    # Drawn together, because both have a say in whether a discount moves anybody.
+    shoppers, products = markdown_profile(
+        seed,
+        store,
+        store_product_rules=options.store_product_rules,
+        markdown_response_share=options.markdown_response_share,
+    )
     if products is not None:
         resolved["product_rules"] = asdict(products) | {"mix": list(products.mix)}
         # Either of the two can take trends away, and this says what the store really got.
@@ -560,9 +579,7 @@ def world_store(
         },
         price_cents={row.variant_id: row.price_cents for row in rows},
         launch_day={row.variant_id: row.launch for row in rows},
-        demand=WorldDemand(
-            seed, store, rows, preferences(seed, store), options, rules, products, demand
-        ),
+        demand=WorldDemand(seed, store, rows, shoppers, options, rules, products, demand),
         source=source,
         variants=variants,
         back_office=back_office,
