@@ -1,5 +1,25 @@
 # What the habits of owners and suppliers do
 
+## Owners who see the seasons coming
+
+28 Dec 2026, 11:56 IST, code `ishnoor/wire-calendar` `721d993`. The setting `season_view` on top of everything in the section below. The same 128 stores and 480 days. The misses of the whole period, of October and of December were counted twice. January and February were counted once.
+
+| 128 stores | `store_calendar` alone | + `season_view` |
+|---|---:|---:|
+| First choices missed, all requests | 14.6% | 13.7% |
+| In October | 8.5% | 9.0% |
+| **In December** | **23.1%** | **18.6%** |
+| In January and February 2027 | 9.6% | 10.8% |
+| Stores over 30% in December | 23 | 14 |
+| Worst store, all 480 days | 48.7% | 48.7% |
+| Units per item, times the real figure | 11.2 | 11.0 |
+
+- **It helps where it should.** In December 57 stores miss at least one point less, and 3 at least one point more.
+- **January and February get a little worse,** because owners hold back for a quiet winter. The world lane found the same.
+- **It agrees with the world lane's own trial:** 23.0% to 18.8% there, over 30 November to 27 December.
+- **The three stores over 30% are still there.** Their trouble is the opening stock, and a view of the seasons does not change that.
+- **Off means off** on all four seeds.
+
 ## A calendar of their own, and what a wider range brings
 
 28 Dec 2026, 11:40 IST, code `ishnoor/wire-calendar` `b2a9f50`. The same 128 stores and 480 days. **This is newer than the section below it.** `shaurya/simulation` brought two more demand habits: `size_lean` (a style can sell in other sizes than the store does) and `range_pull` (a wider range brings more requests). We wired `range_pull` and the new setting `store_calendar`. Counted twice, and every number agreed.
@@ -19,7 +39,7 @@
 
 - **Off means off:** the four fingerprints are the same as before, on this code too.
 - **The calendar does what it says.** There is a holiday season, and nearly every store is shut on Christmas Day.
-- **The owners do not see it coming.** So shoppers miss 23% of first choices in December. Four stores miss over half. The world lane has built owners who see a season coming (`season_view`). It belongs with this setting.
+- **The owners do not see it coming.** So shoppers miss 23% of first choices in December. Four stores miss over half. Owners who see a season coming (`season_view`) are in the section above.
 - **The badly started stores are the same ones,** store-7 of seed 11 first. See the next section.
 
 ## Everything together

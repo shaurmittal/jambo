@@ -43,13 +43,26 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 11:56: owners can see a season coming, ready to merge
+
+**`ishnoor/wire-calendar` `721d993` is ready to merge.** It holds `store_calendar`, `range_pull` and `season_view`, all off by default. 2,701 tests pass and 6 are skipped. It has `shaurya/simulation` `9ee649e` and `shaurya/world` `a9ef081` in it, and merges into `2d937fc` without a conflict (that merge was not tested).
+
+1. **With `season_view` shoppers miss 18.6% of first choices in December,** and 23.1% without ([`HABITS.md`](HABITS.md)).
+2. **Off means off,** on all four seeds.
+3. **Nothing new leaks** ([`LEAKS.md`](LEAKS.md)). A small part of the supplier's bad fortnight is still there.
+4. **`first_buys_by_sales` and `style_markdowns` are in `ANNOUNCED_OPTIONS`.** Shaurya's session wires them, and `range_drops`. We measure them when they are on GitHub.
+
+**For Shaurya's session, when `first_buys_by_sales` is merged:** under a simple buying rule the manifest writes `season_view` as empty, because such an owner follows no season. A first buy sized by sales does follow one, also under a simple rule. That line in `assembly_back_office.py` (`settings["season_view"]`) then has to look at both.
+
+**Open for the founders:** the floor on opening stock (entry of 10:45), and the numbers for discounts and for styles and sizes.
+
 ## 28 Dec 2026, 11:40: the store calendar is wired, and December goes badly
 
 **`ishnoor/wire-calendar` `b2a9f50`:** the new setting `store_calendar`, off by default, and `range_pull`, which was drawn and did nothing until now. 2,659 tests pass and 6 are skipped. `ishnoor/wire-codex` is merged into `shaurya/simulation` (`9ee649e`).
 
 1. **Off means off,** on all four seeds.
 2. **There is a holiday season now:** 57% more units a day in December than in October, and 7 of 128 stores sell something on Christmas Day, where it was 122.
-3. **Owners do not see it coming.** In December shoppers miss 23% of first choices, and 23 stores miss over 30% ([`HABITS.md`](HABITS.md)). The world lane's `season_view` is made for this. Shaurya's session asked us to wire it on the same branch, and we do that next.
+3. **Owners do not see it coming.** In December shoppers miss 23% of first choices, and 23 stores miss over 30% ([`HABITS.md`](HABITS.md)). The world lane's `season_view` is made for this. It is wired since (entry above).
 4. **The largest gap is 11.2 times,** and was 9.4 ([`GAP.md`](GAP.md)). A wider range now brings more requests.
 5. **Leaks** ([`LEAKS.md`](LEAKS.md)): a small part of the supplier's bad fortnight is left, 79 against 22 of 1,000 cases. Payments are inside their margin this time.
 

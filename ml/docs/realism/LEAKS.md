@@ -1,5 +1,9 @@
 # Leaks: what a store's records give away
 
+## With owners who see the seasons coming, 28 Dec 2026, 11:56 IST
+
+The fifteen attacks once more, with `season_view` on top, code `721d993`. **Nothing new leaks.** Payments are inside their margin on all four seeds (0.24 to 0.69 points), and so are second choices. A supplier's bad fortnight is over its margin on seeds 7 and 23 (7.3 and 7.1 points, margin 5). Over all four seeds it is right in 71 of 848 cases, and an honest guess in 22. The seed is found by trying, as expected. Payments and the bad fortnight were counted twice.
+
 ## With the store calendar, 28 Dec 2026, 11:40 IST
 
 The same fifteen attacks with `store_calendar` and the two new demand habits on top, code `ishnoor/wire-calendar` `b2a9f50`.
