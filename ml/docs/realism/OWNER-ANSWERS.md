@@ -227,6 +227,16 @@ before we are really satisfied with the quality of data produced".
 So passing the gate and the leak checks is needed and is not enough: both founders have to say that they are satisfied with the data. Until
 then no session trains a model or starts a step that depends on the data being final.
 
+## Seasonal shoes that sell fast: 30 to 40% are ordered again (Ishnoor, 28 Dec 2026, 23:47 IST)
+
+We asked: "Out of 10 seasonal shoes that sell fast, how many does an owner reorder during the season?" **His answer:** "30-40% of the seasonal
+shoes that are "hit" are then reordered according to then how those shoes are selling".
+
+In `core_styles` (`ishnoor/wire-core-styles` `07620f1`): each owner draws 5 to 75%, 30% the likeliest and 37% on average, because one owner's
+answer is not true of all. The amount follows what the shoe is selling. The range is our assumption.
+
+**Not answered yet:** how many shoppers still ask for a seasonal shoe after its season. We use 3 to 30% of the wish in season, low is likelier.
+
 ## Still open
 
 - Questions 6 to 14, and how many of 100 pairs sold are brought back.
