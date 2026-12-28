@@ -88,7 +88,8 @@ habits work and not how large their effect is in general.
 
 ## What the runtime has to change to switch it on
 
-Nothing here is wired. The runtime files belong to the runtime. The names are those
+**Done on 28 Dec 2026** as the setting `owner_habits` (`--owner-habits`, merged in `9ee649e`). The list is
+kept as the record. The names are those
 of `assembly_back_office.py` at `6797cdb`.
 
 1. **The buyer.** Call `buyer(seed, store_id, allowance_floor=..., own_habits=True)`,

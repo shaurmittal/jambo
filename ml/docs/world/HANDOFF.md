@@ -1,5 +1,50 @@
 # Store generator integration
 
+## 28 December, 11:37 IST • A question about breadth for the founders, and where this lane stands
+
+Branch `shaurya/world`, pushed. Papers only since the entry below.
+
+- **[BREADTH-PROPOSAL.md](BREADTH-PROPOSAL.md) is one page and nothing is built.** In the middle store with
+  about 100 requests a week, 12 styles have 16 pairs behind every size. The proposal: an owner first decides how many of a size
+  to hold, and the number of styles follows. **Ishnoor or a shop owner has to give the two ends,** because
+  this session has read the comparison with real stores.
+- `OWNER-HABITS.md` and `SUPPLIER-HABITS.md` say now that they are wired.
+- **Not touched, on purpose:** a third box per order (it needs the purchase ledger, which is the
+  integrator's) and the share of stores that react to a markdown (the founders').
+
+**The brief is done up to the answers.** Open here: the ends of the depth, the three questions of the entry
+below, and whether a store may open with stock for half its customers (asked by the checks lane).
+
+## 28 December, 11:36 IST • Two more pieces: owners who drop slow items, and one markdown for a whole shoe
+
+Branch `shaurya/world`, with `9ee649e` merged. The world's folders only. Both are off by default. 2,716
+tests pass, 6 are skipped and none fails, ruff is clean, both reference fingerprints are `eb5db267` and
+`5ac9bc26`, and no dice are shared, also with all four new pieces on.
+
+| Piece | Proposed setting | How it is switched on | Paper |
+| --- | --- | --- | --- |
+| An owner who drops slow items | `range_drops` | `range_drops.py` says when and what. `Line(..., dropped=True)` | [RANGE-DROPS.md](RANGE-DROPS.md) |
+| One markdown for a style in a colour | `style_markdowns` | `Buyer.style_markdowns`, and `Line(..., marked_bps=...)` | [STYLE-MARKDOWNS.md](STYLE-MARKDOWNS.md) |
+
+- **Drops:** 79 of 128 stores drop something in a year, 637 of 5,950 items. First choices missed go from
+  13.6% to 13.8%. Shoppers go on asking for what is gone.
+- **Markdowns by the shoe:** two sizes of a shoe have different prices in 6.4% of the audit's cases and
+  not in 68.3%. That was finding H3. Shelves, stock and money hardly move.
+- All of these numbers were computed once, by the session that built the pieces.
+- **New files:** `world/range_drops.py`, `world/style_markdowns.py` and a test file for each. Changed:
+  `world/buying.py`, `world/merchant.py` (`_markdown` is now `markdown_of`).
+
+**What the integrator has to add for `range_drops`:** a hidden table of what was dropped and when.
+
+**For Ishnoor to judge:**
+
+1. An owner drops none, half or as many items as come in, each as likely. Is one in three who never drop
+   anything too many?
+2. Does an owner reorder a shoe that is marked down? Here they do, as before.
+3. When a shoe is marked down, are at least half of all shops really reducing every size of it?
+
+**Next:** the one-page proposal about breadth, and the smaller things of the brief.
+
 ## 28 December, 11:17 IST • Shaurya's web Claude has the world, and two pieces are ready to wire
 
 Branch `shaurya/world`, cut from `20b9399` and merged with `c1e46be`. The world's folders only. All of it
