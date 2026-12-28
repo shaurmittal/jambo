@@ -324,32 +324,33 @@ def test_what_the_books_owe_is_what_is_not_paid_or_credited(
     assert result.observed.cash[-1].payable_cents == owed
 
 
-def found_after_the_answer(options: WorldOptions) -> tuple[int, int]:
-    """Of the deliveries typed in too low: for how many a count finds units in the days after the
-    supplier's answer, and how many there are.
+def counted_after_the_answer(options: WorldOptions) -> list[bool]:
+    """Of the deliveries typed in too low: whether the item is counted in the three days after the
+    supplier's answer. Those that a usual count had put right before the answer are left out.
     """
     result = lived(2, options)
     resolved = result.manifest.scenario["stores"][0]["source"]["resolved"]
-    found = answered = 0
+    counted = []
     for bill in bills_of(result):
         wait = resolved["billing_rules"][bill.order.supplier_id]["credit_days"]
-        answer = bill.receipt.day + wait * DAY
-        if bill.receipt.received_units < bill.came and answer < MONDAY + (DAYS - 4) * DAY:
-            answered += 1
-            found += any(
-                row.variant_id == bill.receipt.variant_id
-                and row.delta_units > 0
-                and answer < row.day <= answer + 3 * DAY
-                for row in result.observed.adjustments
-            )
-    return found, answered
+        came, answer = bill.receipt.day, bill.receipt.day + wait * DAY
+        if bill.receipt.received_units >= bill.came or answer >= MONDAY + (DAYS - 4) * DAY:
+            continue
+        counts = [
+            row
+            for row in result.observed.adjustments
+            if row.variant_id == bill.receipt.variant_id and came <= row.day <= answer + 3 * DAY
+        ]
+        if not any(row.delta_units > 0 and row.day <= answer for row in counts):
+            counted.append(any(row.day > answer for row in counts))
+    return counted
 
 
 def test_an_owner_who_was_wrong_counts_the_item_and_finds_the_rest() -> None:
-    found, answered = found_after_the_answer(WIDE)
-    usual, _ = found_after_the_answer(WIDE_OFF)
-    assert answered > 10
-    assert found > answered / 2 > 3 * usual
+    counted, usual = counted_after_the_answer(WIDE), counted_after_the_answer(WIDE_OFF)
+    assert len(counted) > 5
+    assert all(counted)
+    assert not any(usual)
 
 
 @pytest.mark.parametrize(("index", "options"), [(2, ON), (2, WIDE)])
