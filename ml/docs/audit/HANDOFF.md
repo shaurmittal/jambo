@@ -2,6 +2,27 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 04:08: task 5 done, and with it the whole brief
+
+**Task 5: 52 planted faults.** 45 made an ordinary test fail. The seven others share one cause: a random draw whose name leaves out the store, or that two effects use together. One of them, "every store has its busy and quiet days on the same dates", got past all 2,172 tests that ran. The others were noticed only by stored fingerprints or by tests that happened to need a certain draw.
+
+**New: one check that catches all seven,** in six seconds, and it runs with the tests:
+
+```bash
+uv run python -m jambo_ml.simulate.audit.dice
+```
+
+Today's code passes it on all four seeds. **If it fails after a merge,** read the name it prints. Is the draw meant to be shared by stores, like the weather? Then add it to `SHARED_ON_PURPOSE` with the reason. If not, the name needs the store in it.
+
+**The session ends here.**
+
+- **Branch:** `shaurya/audit`, pushed. The commit is the one that adds this entry. It may be merged: it changes nothing outside this lane's three folders.
+- **Files:** `audit/dice.py`, `tests/audit/test_audit_dice.py`, `FINDINGS.md` and this file.
+- **Tests:** 2,024 pass, 6 skipped, none fails. This lane's 60 tests also pass on the newest shared code, `7abdbe4`. Lint and format are clean. The faults were planted in copies that are not in git.
+- **Needed from Shaurya's session:** merge this branch, a stored fingerprint with the thirteen settings (P8), and each new setting in `FOR_TRAINING` when it is merged (P9). The four sentences of the data card (C1 to C4) are already fixed in `5baac62`.
+- **Needed from Ishnoor, no hurry:** whether H1, H2 and H4 are how a real shop is.
+- **Needed before anything is trained:** a score per item over 28 days next to the daily one (T1).
+
 ## 28 Dec 2026, 03:22: tasks 3 and 4 done
 
 **Task 3: habits a model would wrongly learn.** Eight that no document lists, each scored beside the same rule without it. One command, under a minute for four runs:
