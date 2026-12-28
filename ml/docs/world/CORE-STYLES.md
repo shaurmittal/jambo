@@ -26,7 +26,9 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
    the proof of [careful refills](CAREFUL-REFILLS.md), which every owner has here. One that sold fast and then sold out is among them. Of those a share, drawn per store, is refilled
    like a core one, by how it is selling, as long as the box comes two weeks before the end of the season.
 8. **A season begins at the full price,** whatever was left of the last one, and no more is bought of what is being sold off. An owner
-   who looks at the range judges a seasonal item in its season and by it, and never before the season begins.
+   who looks at the range judges a seasonal item in its season and by it. Out of season they go by the last one they saw, and never drop what
+   they have ordered for the next, also when that is only a part. An owner who looks only on the day of the one collection a year never judges what
+   has its season from that day.
 9. **A season counts as bought when the owner has ordered all they wanted for it,** or has enough. What the money did not cover, or the
    supplier cancelled, is ordered again as soon as it can be, for the days that are left. What is left after the season is sold, marked down or cleared by the
    settings that do so for everything.
@@ -34,6 +36,14 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
 10. **An owner remembers the seasons they saw.** When a season is over they look at what the item sold on the evenings on which a size of it
     was there, against what a size of the other items sold in the same months. It is all in the store's own records, and it takes the
     place of what they remembered or believed before. The less there was to see, the more the old idea counts.
+
+11. **An owner finds out that a style they took for seasonal sells all year.** From three weeks after its season to three weeks before the next, they set
+    what it sells at the full price, with no campaign on it, against what it would have sold in its season. Once that would be 8 units, half of them is enough, and the style
+    is core from then on. A quiet store takes longer, and one that is sold out finds out nothing. The 8 and the half are our assumptions.
+    They can be wrong, and then they stay wrong.
+
+12. **The store opens with little of what is out of season.** Within each size the opening units go to items by how wanted the owner thinks they are on the first
+    day. Each line that would open with something keeps one, as old stock. The units of a size do not change.
 
 ## What an owner draws
 
@@ -52,8 +62,8 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
 
 - **Stock for a new season that comes early sells at the old markdown** until the season begins, about two weeks at most.
 - **The audit tool `ceiling.py` refuses such a run.** It works out demand again and knows no seasons of styles. `luck.py` does.
-- **The opening stock is as it was,** also of a store that opens in the middle of a season.
+- **The opening stock is as large as it was,** also of a store that opens in the middle of a season. Only what it is made of changes.
 - **A shoe of a new collection comes back a year later,** unless the owner drops it. A real owner would often take the next model.
-- **The owner does not learn** that a style they called seasonal sells all year.
+- **Nobody finds out the other mistake,** a seasonal style taken for core. It is refilled by what it sells, so its orders shrink by themselves.
 - **A missed first choice is not always a customer who hears "not in your size".** Shoppers here go on wanting a seasonal shoe that is
   sold out in every size, and in a real shop it would not be on show any more. That is most of the misses in a season.

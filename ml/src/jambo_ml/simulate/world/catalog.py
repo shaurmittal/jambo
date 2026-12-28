@@ -1,6 +1,7 @@
 """Synthetic assortment. All draws are stress-test assumptions."""
 
 from collections import defaultdict
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from math import exp, log, sqrt
@@ -241,6 +242,39 @@ def _informed_opening(
             kept = row.opening_units - movable(row)
             units = kept + shares[i][0] + (rank < leftover)
             result[i] = replace(row, opening_units=units)
+    return tuple(result)
+
+
+def stock_in_season(
+    rows: Sequence[Variant], wanted: Mapping[tuple[str, str], float]
+) -> tuple[Variant, ...]:
+    """The same opening stock, with less of what is out of its season on the first day.
+
+    wanted is how wanted the owner thinks each style in a colour is that day, 1 in its season.
+    Within a size, units go from what is little wanted to what is wanted. Every line that opens with
+    something keeps one, because no store sells out of all its old stock, and no line gets a first.
+    """
+    by_size: dict[int, list[int]] = defaultdict(list)
+    for i, row in enumerate(rows):
+        if row.opening_units:
+            by_size[row.size_index].append(i)
+    result = list(rows)
+    for indices in by_size.values():
+        pool = sum(rows[i].opening_units - 1 for i in indices)
+        weights = {
+            i: (rows[i].opening_units - 1)
+            * round(wanted[rows[i].style_id, rows[i].color] * 1_000_000)
+            for i in indices
+        }
+        total = sum(weights.values())
+        if not total:
+            continue
+        shares = {i: divmod(pool * weight, total) for i, weight in weights.items()}
+        leftover = pool - sum(whole for whole, _ in shares.values())
+        ranked = sorted(indices, key=lambda i: (-shares[i][1], rows[i].variant_id))
+        for rank, i in enumerate(ranked):
+            units = 1 + shares[i][0] + (rank < leftover)
+            result[i] = replace(rows[i], opening_units=units)
     return tuple(result)
 
 
