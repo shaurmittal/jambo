@@ -1,7 +1,7 @@
 # Shoppers of different kinds, and people who only try a shoe on
 
 Without this setting all shoppers of a store follow one rule: the same pull of a discount, the same chance of taking
-another shoe, the same chance of bringing it back. In half of the stores **nobody** takes another shoe, and in half
+another shoe, the same chance of bringing it back. In half of the stores **nobody** takes another shoe, and in six of ten
 **no discount** moves anybody. No shop is like that. Both founders decided on 28 December 2026 that this is built
 for the first dataset. The code is `world/shopper_types.py`.
 
@@ -19,7 +19,7 @@ for the first dataset. The code is `world/shopper_types.py`.
 
 | Kind | What is different from the store's usual shopper |
 | --- | --- |
-| **Bargain hunter** | Buys 10 to 60% as often at the full price. A discount pulls them strongly (2 to 4, where a usual shopper has 0 to 4 and often 0). 60 to 100% take another shoe |
+| **Bargain hunter** | Buys 10 to 60% as often at the full price. A discount pulls them strongly (2 to 4, where a usual shopper has 0 to 4 and often 0), also in a store whose product rules say that no discount moves anybody. 60 to 100% take another shoe |
 | **Wants one exact shoe** | No discount moves them, and they take nothing else |
 | **Takes something else easily** | 60 to 100% take another shoe |
 | **Brings a lot back** | 30 to 80% of what they buy, where the usual shopper brings back 0 to 40% |
@@ -37,7 +37,11 @@ Counted over 3,000 stores (seed 42, once):
 | Share of stores | Without | With |
 | --- | ---: | ---: |
 | Nobody takes another shoe | 50% | **8%** |
-| No discount moves anybody | 51% | **8%** |
+| No discount moves anybody, with `store_product_rules` | 64% | **10%** |
+
+**Corrected on 29 December 2026.** This paper said 8% for the last row, which holds only without `store_product_rules`. With
+them it was 32%: in a quarter of the stores no discount does anything, and that silenced the bargain hunters too, who then
+only bought less at the full price. Now a discount moves them everywhere. The trial below was made before.
 
 ## One trial
 
