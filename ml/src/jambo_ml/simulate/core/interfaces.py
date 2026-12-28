@@ -12,7 +12,7 @@ typed in wrong, a sale is keyed in a day late) can be written by hand too, or be
 Troubles part.
 """
 
-from collections.abc import Iterable, Mapping, Set
+from collections.abc import Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from functools import cached_property
@@ -238,6 +238,47 @@ class ShopperPatience(Protocol):
 
         demand is everybody who would come in today, without those who stay at home (ShopperMemory).
         discount_bps is what the demand source was given.
+        """
+        ...
+
+
+@dataclass(frozen=True)
+class AgainDemand:
+    """One day, once those came in who come again for what was gone when they first asked."""
+
+    # Who comes in today: everybody who would have come anyway, and then those who come again.
+    demand: DayDemand
+    # Of the requests in demand, those of people who come again: the id of the request they first
+    # made, by the id of the one they make today. is_first_ask tells the two kinds of id apart.
+    again: Mapping[str, str] = field(default_factory=dict)
+
+
+class ShopperHope(Protocol):
+    """Who comes again for a size that was gone, and when.
+
+    It hears who left with nothing and which variants came in. It never hears what is on the shelf.
+    """
+
+    def fresh(self) -> "ShopperHope":
+        """The same shoppers on the first morning, when nobody has been let down yet."""
+        ...
+
+    def who_comes_again(self, day: "BusinessDay", demand: DayDemand) -> AgainDemand:
+        """One day. It is asked in the order of the days, and only on those the store is open.
+
+        demand is everybody who comes in today anyway. Whoever comes again asks for what they
+        first asked for.
+        """
+        ...
+
+    def after_close(
+        self, day: "BusinessDay", *, let_down: Sequence[Request], came_in: Set[str]
+    ) -> None:
+        """How the same day went.
+
+        let_down: the requests of today that ended with nothing, also of those who came again.
+        came_in: the variants of which a box brought a unit since the last time this was told. So
+        a box that comes on a closed day counts on the next open one.
         """
         ...
 
@@ -523,6 +564,8 @@ class StoreScenario:
     # Sends some of the others home to wait for a markdown, and brings some back. None: nobody
     # waits.
     patience: ShopperPatience | None = None
+    # Brings some of those back who left with nothing. None: they are lost for good.
+    hope: ShopperHope | None = None
     # What the demand source does to the store's crowds, for the hidden layer. The runtime only
     # writes down the day it begins. None: nothing.
     crowd_loss: CrowdLoss | None = None

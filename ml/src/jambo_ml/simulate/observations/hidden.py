@@ -6,15 +6,33 @@ model's guess at the demand that empty shelves hid. None of it may reach a model
 sequence is an event's place in its store's run, counting every event.
 """
 
+import re
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field, fields
 from datetime import date, datetime
+from typing import Final
+
+# How the id of a request ends when somebody asks again for what was gone the first time. What comes
+# before it is the id of the request they first made. Only a run with comes_again has such ids.
+ASKED_AGAIN: Final = "/again-[0-9]+$"
+
+
+def is_first_ask(request_id: str) -> bool:
+    """Whether this is the first time that somebody asks for something, and not a later one.
+
+    One person who comes three times for one pair is one missed wish. So whoever counts missed first
+    choices, or what was wanted, counts first asks only.
+    """
+    return re.search(ASKED_AGAIN, request_id) is None
 
 
 @dataclass(frozen=True)
 class RequestOutcome:
-    """What one shopper asked for and what happened. Every request has exactly one."""
+    """What one shopper asked for and what happened. Every request has exactly one.
+
+    Somebody who comes again for what was gone has one for each time they ask (first_ask).
+    """
 
     run_id: str
     store_id: str
@@ -28,6 +46,11 @@ class RequestOutcome:
     sale_event_id: str | None
     # The shopper's plan to bring the item back. It can only happen if something was sold.
     return_after_days: int | None = None
+
+    @property
+    def first_ask(self) -> bool:
+        """The shopper had not asked for this before."""
+        return is_first_ask(self.event_id)
 
     @property
     def substituted(self) -> bool:
@@ -439,8 +462,8 @@ class DemandTotals:
 
 
 def demand_totals(outcomes: Iterable[RequestOutcome]) -> DemandTotals:
-    """Add up what shoppers wanted and what became of it."""
-    outcomes = list(outcomes)
+    """Add up what shoppers wanted and what became of it, each person once: the first time."""
+    outcomes = [outcome for outcome in outcomes if outcome.first_ask]
     substitutions = sum(outcome.substituted for outcome in outcomes)
     walk_aways = sum(outcome.walked_away for outcome in outcomes)
     return DemandTotals(

@@ -4,6 +4,9 @@ This reads the hidden layer, which no real store has. It is for scoring only: a 
 its forecast from the observed layer, and this table then says how close it came to the
 demand that empty shelves hid.
 
+It counts persons and not asks. Whoever comes again for what was gone (comes_again) wanted it once,
+on the day they first asked, and their later requests are not counted.
+
 Nothing here may become an input of a model. Whether a model may be trained to predict these
 numbers (use them as its "target") is a decision the founders have not made yet. Until they
 do, do not use these tables for training either.
@@ -15,6 +18,7 @@ from typing import Final
 
 import polars as pl
 
+from jambo_ml.simulate.observations.hidden import ASKED_AGAIN
 from jambo_ml.simulate.storage.parquet import read_manifest
 from jambo_ml.simulate.weekly import (
     Level,
@@ -23,6 +27,9 @@ from jambo_ml.simulate.weekly import (
     series_id,
     weekly_sales_table,
 )
+
+# Of the rows of outcomes: whether somebody asks for the first time (is_first_ask in hidden.py).
+FIRST_ASK: Final = ~pl.col("event_id").str.contains(ASKED_AGAIN)
 
 _KEYS: Final = ["series_id", "week_start"]
 _DAY_KEYS: Final = ["series_id", "date"]
@@ -44,7 +51,7 @@ def weekly_true_demand(run_dir: Path) -> pl.DataFrame:
     - got_first_choice: those who bought exactly what they asked for.
     - took_something_else: those who bought another variant. That may be another style, whose
       sales then went up. The demand still belongs here.
-    - left_with_nothing: those who bought nothing.
+    - left_with_nothing: those who bought nothing that day, also if they came again and got it.
     """
     weeks = weekly_sales_table(run_dir).select(_KEYS)
     counts = (
@@ -109,12 +116,13 @@ def has_answer_key(run_dir: Path) -> bool:
 
 
 def _first_choices(run_dir: Path) -> pl.LazyFrame:
-    """Every request with what the catalog says about its first choice, and its local day."""
+    """Every first ask with what the catalog says about its first choice, and its local day."""
     catalog = observed_table(run_dir, "catalog").select(
         "store_id", "variant_id", "style_id", "color", "launch_day"
     )
     wanted = (
         hidden_table(run_dir, "outcomes")
+        .filter(FIRST_ASK)
         .with_columns(variant_id="first_choice")
         .join(catalog, on=["store_id", "variant_id"], how="left")
     )
