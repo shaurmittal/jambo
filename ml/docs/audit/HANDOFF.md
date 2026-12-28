@@ -2,6 +2,34 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 29 Dec 2026, 02:17 IST: owner_types attacked, and how much an order tells of later demand
+
+Four seeds, 32 stores each, 480 days, everything wired on with `owner_types` and the mended `shopper_types` (`0df3b6c` with `39c20aa`). Computed once.
+
+| | 42 | 7 | 11 | 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments, points ahead | 0.68 | 0.21 | 0.21 | -0.09 | 1 |
+| Late orders, points ahead | 4.1 | 1.8 | 3.0 | 3.0 | 5 |
+| Second choices | -0.003 | +0.002 | +0.008 | +0.003 | 0.01 |
+
+- **All three hold on all four seeds.** Late orders were over the margin on seed 11 in the last three sets of runs. No rule for suppliers was changed on purpose, so this may be the draw and not a cure. The finding stays open.
+- **Lost shoppers: one warning, on seed 11, and it does not repeat.** In half of its stores the check was 0.014 and 0.010 ahead (margin 0.01). With four samples of rows in place of one the average is between -0.001 and +0.004 in both halves, over all four groups of columns. Single samples lie between -0.011 and +0.014, so **one sample of 60,000 rows is too few to decide at a margin of 0.01.** Proposal, not built: decide by the average of four samples, as is done for the shuffles since 28 Dec. The margin would stay.
+- **Dice:** nothing shared, 16 stores on each of the four seeds.
+- **Stores that lose money:** 59 of 128 (46%; 11, 14, 13 and 21 per seed), the middle one keeps 0.8% of its sales. It was 61 without `owner_types`.
+- **Four-week miss of a size** (best simple rule, knows the morning, pure luck): 73.8 / 48.4 / 45.2% on seed 42, 73.3 / 46.5 / 43.7 on 7, 81.7 / 55.2 / 51.6 on 11, 88.3 / 55.1 / 51.8 on 23.
+
+**How much an order tells of later demand, before `core_styles`.** Rank correlation inside a store, between the units of a buy and what shoppers asked for in the 90 days from the promised day. Scripts were not kept in the repository.
+
+| | 42 | 7 | 11 | 23 |
+|---|---:|---:|---:|---:|
+| First buy of a new item | 0.23 | 0.24 | 0.20 | 0.19 |
+| First buy after 150 days or more without one | 0.11 | 0.13 | 0.08 | 0.17 |
+| For scale: first 28 days of sales of a new item, against days 28 to 90 | 0.44 | 0.49 | 0.48 | 0.41 |
+
+An order tells a little, as an owner's belief should, and much less than four weeks of sales. The same count with `core_styles` follows.
+
+**Running:** the four seeds with `core_styles` too (`ishnoor/notices-core` `9d08a54`, whose suite is not green yet, so a preview), then all checks.
+
 ## 29 Dec 2026, 01:10 IST: no store knows what shoppers will want, and leaning habits in the dice check
 
 - **New test, `test_nothing_a_store_does_depends_on_what_shoppers_will_want`.** From one day on nobody asks for anything. Everything a store wrote before that day has to stay the same: orders, prices, money, counts. It holds in 4 stores with every wired setting on, `owner_types` too, and in the same 4 with `core_styles` (`11fa20b`, run beside it, computed once). So no owner looks ahead, also not before a season.

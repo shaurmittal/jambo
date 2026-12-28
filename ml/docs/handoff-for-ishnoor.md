@@ -2,6 +2,15 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 29 Dec 2026, 02:24 IST: core and seasonal styles and waiting shoppers are in
+
+- **Branch and commit:** `shaurya/simulation` at `b37728f`, pushed. Draft PR #2 has the new text.
+- **Merged in three tested rounds since 01:51:** `06d053e` (night notes and `ishnoor/checks` `25cb9ba`), `5056f74` (`ishnoor/wire-core-styles` `4366df9`: 3,627 passed, 6 skipped) and `b37728f` (`shaurya/wire-patient-shoppers` `f1a44ca` and `ishnoor/checks` `1a98f41`: 3,663 passed, 6 skipped). Ruff clean and both reference fingerprints unchanged in each. `ml/results/leaderboard.csv` is the same as on `main`.
+- **Files changed by the waiting-shoppers wiring** (a helper on Shaurya's Mac, read by the integrator): `assembly.py` (`WorldOptions.patient_shoppers`, `WorldPatience`), `core/store_run.py` (`_who_waits`, right after `_who_comes`), `core/interfaces.py` (`PatientDemand`, `ShopperPatience`, `StoreScenario.patience`), `core/checks.py` (`check_who_waits`), `observations/hidden.py` (`waiting_shoppers`), `measure.py` (two lines in the run report), `decision_table.py` (refuses such runs, as for `lost_shoppers`), tests and the data card.
+- **Interface changes:** a new flag `--patient-shoppers`; a new hidden table `waiting_shoppers` (`day, visit_id, variant_id, came_back_day`), with a file only when it has rows. `came_back_day` is empty when somebody did not come back while the run lasted, so a longer run can have a day there where a shorter one has none; everything else of a short run equals the start of a longer one. Somebody who is back asks as request `<day>/waited/<original visit id>`.
+- **Failures:** none in these three rounds. The wiring session reports one failing test on `shaurya/wire-pay-by-record` `9320f8c` and asked that the branch is not taken yet.
+- **Next dependency:** the audit lane adds `patient_shoppers` to its dice check and teaches `audit/luck.py` to refuse or know such runs, once the checks lane has moved it to the gate's known options. Then `baskets`, `pays_by_record` and `ishnoor/notices-core` as each is green; two read-only reviews of `baskets` and `notices-core` are being made. Nothing is frozen and nothing is trained.
+
 ## 29 Dec 2026, 01:51 IST: careful owners and owner types are in, core and seasonal styles are ready, and four questions for Ishnoor
 
 **Branch:** `shaurya/simulation` at `394afcf`, pushed. Ruff clean, 3,572 tests pass and 6 are skipped, both reference fingerprints unchanged (`eb5db267`, `5ac9bc26`). `ml/results/leaderboard.csv` is the same as on `main`. Nothing was trained and no dataset was frozen.
