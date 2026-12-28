@@ -25,6 +25,7 @@ from jambo_ml.simulate.core.interfaces import (
 )
 from jambo_ml.simulate.core.streams import stream
 from jambo_ml.simulate.demand.arrivals import arrival_times
+from jambo_ml.simulate.record_habits import record_habits
 from jambo_ml.simulate.troubles import DrawnTroubles
 from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.catalog import Variant, catalog, drawn_range, usual_range
@@ -129,6 +130,11 @@ class WorldOptions:
     # its bills go wrong. Every range is an assumption and comes from no real store. Off, all
     # suppliers are late equally often. It means nothing without buying.
     supplier_habits: bool = False
+    # Each store keeps its records in its own way (record_habits.py): how often a delivery is typed
+    # in wrong and by how much, how often and how long sales are late, how much stock vanishes, and
+    # why. Every range is an assumption and comes from no real store. Off, all stores share one set
+    # of numbers (troubles.py). It never gives a store an effect that is switched off below.
+    record_habits: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -471,6 +477,7 @@ def world_store(
         store_id=store.store_id,
         **asdict(operations),
         sellable_share=demand.sellable_share,
+        habits=record_habits(seed, store.store_id) if options.record_habits else None,
     )
     interim = troubles.settings()
     # What the store really got, where the options alone do not say it.
@@ -505,6 +512,8 @@ def world_store(
         resolved["trends"] = options.trends and products.trends
     if options.store_operation_rules:
         resolved["operation_rules"] = asdict(operations)
+    if options.record_habits:
+        resolved["record_habits"] = troubles.habits_at_work()
     variants = tuple(
         VariantInfo(
             variant_id=row.variant_id,
