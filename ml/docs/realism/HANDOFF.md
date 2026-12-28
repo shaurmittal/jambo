@@ -43,6 +43,13 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 18:34: the four broken stores
+
+- **Cause found, twice and apart:** too little opening money, and early buying of the wrong stock. Table in [`GATE.md`](GATE.md), where our first reading is corrected.
+- **We do not build the fix.** The world lane has it in `level_shelves`. Our trial (`opening_money`) is finished with 10 tests of its own but stays on this Mac, on `ishnoor/wire-broken-stores`, not pushed. The full test suite was not run on it.
+- **Next:** when `level_shelves` is pushed, make the four stores again with `fixed_costs` and `lost_shoppers` on, then 42 stores that open with little money and little cover, then the 1,040.
+- **Not done:** nobody has counted these numbers a second time.
+
 ## 28 Dec 2026, 16:57 IST: rent, wages and shoppers who stay away, measured with everything
 
 **Both settings work with everything else on.** 128 stores, 480 days: 4 close for good, units sold fall by 3.7%, and 82,174 requests stay at home. Counted twice, in [`HABITS.md`](HABITS.md).
