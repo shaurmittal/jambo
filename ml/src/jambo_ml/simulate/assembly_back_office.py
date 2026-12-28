@@ -61,7 +61,12 @@ from jambo_ml.simulate.world.fixed_costs import (
 )
 from jambo_ml.simulate.world.habits import USUAL, OwnerHabits
 from jambo_ml.simulate.world.late_orders import LatePatience, cancel_late, late_patience
-from jambo_ml.simulate.world.level_shelves import LevelShelves, clearing_cents, is_cleared
+from jambo_ml.simulate.world.level_shelves import (
+    LevelShelves,
+    clearing_cents,
+    is_cleared,
+    puts_one_back,
+)
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.other_costs import OtherCosts, other_bills, rent_now
@@ -205,6 +210,9 @@ class WorldBackOffice:
     # and such a first buy is the usual number of packs.
     level_shelves: LevelShelves | None = None
     first_units: Fraction | None = None
+    # Whether this owner may be one who buys one back after a single sale, and no more. The two
+    # simple rules know nothing of it.
+    one_back: bool = False
     # The rent and the wages this store owes, and the store that owes them. None: it owes neither.
     fixed_costs: FixedCosts | None = None
     store: Store | None = None
@@ -324,6 +332,9 @@ class WorldBackOffice:
             seasons=self.seasons,
             first_buy_by_sales=self.first_buys_by_sales,
             first_units=self.first_units,
+            one_back=self.one_back
+            and self.buying_rule == "owner"
+            and puts_one_back(self.seed, self.store_id),
         )
         if self.style_markdowns and self.markdowns:
             # An owner who marks nothing down has no way of doing it, and orders as ever.
@@ -475,6 +486,10 @@ class WorldBackOffice:
         if self.level_shelves is not None:
             depth = None if self.first_units is None else float(self.first_units)
             settings["level_shelves"] = asdict(self.level_shelves) | {"first_units": depth}
+        if self.one_back:
+            # None under a simple rule, which refills in its own way whatever its owner would do.
+            follows = self.buying_rule == "owner"
+            settings["one_back"] = self.policy.one_back if follows else None
         if self.policy.style_markdowns is not None:
             settings["style_markdowns"] = asdict(self.policy.style_markdowns)
         if self.fixed_costs is not None:

@@ -61,6 +61,7 @@ LATER = (
     "careful_refills",
     "level_shelves",
     "late_patience",
+    "one_back",
     "shopper_types",
     "lost_shoppers",
     "record_habits",
