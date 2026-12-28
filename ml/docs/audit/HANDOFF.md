@@ -2,6 +2,35 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 18:31 IST: every setting that is wired, attacked
+
+Code `7a6783a`, everything on, also `fixed_costs` and `lost_shoppers`. 32 stores, 480 days. Four of the 128 stores close. All of `audit.check`, on seed 7 in parts because of memory. Fingerprints: 42 `3a3a8086`, 7 `6a34a18a`, 11 `38ec1483`, 23 `8908abfe`.
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Payments over an owner who reads the bill, points (margin 1) | 0.69 | 0.14 | 0.23 | 0.10 |
+| A supplier's bad fortnight, points (margin 5) | 2.9 | 2.2 | **7.7** | 3.2 |
+| Second choices, AUC, the one draw of the check (margin 0.01) | -0.016 | **0.042** | 0.003 | 0.004 |
+| Largest advantage of the four lost-shopper fits, AUC (margin 0.01) | 0.006 | 0.001 | 0.001 | 0.002 |
+
+- **Shoppers who stay at home open no new door.** The fits find lost shoppers no better with the side doors than without. The seed is found by trying, as expected, and all else holds.
+- **The bad fortnight is over on seed 11 again:** 21 orders right against 9, of 155. Drawing the supplier fortnights again gives 3.1 to 12.9 points. On the four seeds together it is 90 against 40 of 1,611, or 3.1 points. This is S3. On seed 11 it went over when `fixed_costs` came in (3.1 before, 7.1 with it).
+- **Second choices warn on seed 7 again:** +0.025 over five draws in the store, and -0.004 within the day, with no draw over 0.01.
+
+**The simple rules on wide stores** (`habits --rules-only`, runs with `fixed_costs`, seeds 42, 7, 11 and 23, computed once):
+
+| Four-week miss | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Style and colour, last 28 days | 49.8% | 51.7% | 61.4% | 60.8% |
+| Each size, its own last 28 days | 70.8% | 74.7% | 87.0% | 83.4% |
+| Each size, one size curve for the store | 66.0% | 69.7% | 80.3% | 76.7% |
+
+- **One size curve beats each size's own past on all four seeds,** by 4.8 to 6.7 points. That is what a real shop with few sales a size should show too.
+- **Knowing where the 14-day grid starts is worth nothing:** right and wrong start differ by at most 0.5 points. The habit that `drawn_spells` was built against does not pay any more.
+- **These misses are large.** Nobody knows how much of them is luck, because the yardstick cannot read the newest settings.
+
+**Not done:** the checks at full size, and that yardstick.
+
 ## 28 Dec 2026, 17:39 IST: stores that close, and two runs of one seed
 
 **With `fixed_costs`,** code `b9bd2fe`, every other setting on but `lost_shoppers`, 32 stores, 480 days. One store closes on each of seeds 42, 7 and 11, and none on 23. All of `audit.check`, on seed 7 in parts because of memory.
