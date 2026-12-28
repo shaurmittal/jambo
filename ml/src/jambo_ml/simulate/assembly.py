@@ -9,7 +9,7 @@ other side here and nowhere else.
 """
 
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, replace
 from datetime import date, timedelta
 from functools import lru_cache
@@ -30,7 +30,14 @@ from jambo_ml.simulate.record_habits import record_habits
 from jambo_ml.simulate.troubles import DrawnTroubles
 from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.calendar import USUAL_CALENDAR, StoreCalendar, store_calendar
-from jambo_ml.simulate.world.catalog import Variant, catalog, drawn_range, usual_range
+from jambo_ml.simulate.world.catalog import (
+    RangeDraw,
+    Variant,
+    catalog,
+    drawn_range,
+    sized_range,
+    usual_range,
+)
 from jambo_ml.simulate.world.catalog_habits import USUAL as USUAL_CATALOG
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
 from jambo_ml.simulate.world.choice import prepare
@@ -153,6 +160,14 @@ class WorldOptions:
     # store. Off, a first buy is the owner's usual number of packs, the same in a quiet store and
     # in a busy one. It means nothing without buying.
     first_buys_by_sales: bool = False
+    # Most stores are smaller shops with 50 to 100 styles or mid-sized ones with 85 to 170, and hold
+    # a few of each size (ml/docs/world/BREADTH.md). Ishnoor decided those numbers and the mix, and
+    # one store in ten is an exception. It is another way to draw a store's own range, so it means
+    # nothing without store_range. Off, the middle store has 11 styles and ten of every size.
+    shop_sizes: bool = False
+    # A store buys from 1 to 60 suppliers out of 400, and not from 1 to 6 out of 40. An owner said
+    # 30 to 40, and the range is an assumption. It means nothing without catalog_habits.
+    many_suppliers: bool = False
     # Now and then each owner looks at the range and drops some of what sells least, a style in a
     # colour at a time (ml/docs/world/RANGE-DROPS.md). A dropped item is never ordered again, and
     # what is left of it is sold. Each store draws how many go: with collections up to one for each
@@ -280,6 +295,13 @@ def _profile(seed: int, index: int, options: WorldOptions) -> Store:
     )
 
 
+def _range_draw(options: WorldOptions) -> Callable[..., RangeDraw]:
+    """How a store of this run gets its number of styles."""
+    if not options.store_range:
+        return usual_range
+    return sized_range if options.shop_sizes else drawn_range
+
+
 def _range_settings(
     seed: int,
     index: int,
@@ -295,7 +317,7 @@ def _range_settings(
     if not (options.store_range or options.low_traffic_floor):
         return {}
     own = {} if habits is None else {"habits": habits}
-    draw = (drawn_range if options.store_range else usual_range)(seed, store, **own)
+    draw = _range_draw(options)(seed, store, **own)
     drawn_visits = business(seed, index, traffic_floor=False).weekly_visits
     settings: dict[str, object] = {
         "limits": {
@@ -307,6 +329,8 @@ def _range_settings(
     }
     if options.store_range:
         settings["range"] = {"factor": draw.factor, "wanted": draw.wanted}
+        if draw.shop is not None:
+            settings["range"]["shop"] = draw.shop
     return settings
 
 
@@ -506,11 +530,18 @@ def world_store(
     range_rule = {"informed_opening": informed_opening}
     if options.store_range:
         range_rule["own_range"] = True
+        if options.shop_sizes:
+            range_rule["shop_sizes"] = True
     demand = _demand_habits(seed, store, options)
     habits = None
     if options.catalog_habits:
         # The owner judges the styles the store really has, so the spread between them is one.
-        habits = catalog_habits(seed, store.store_id, appeal_spread=demand.appeal_spread)
+        habits = catalog_habits(
+            seed,
+            store.store_id,
+            appeal_spread=demand.appeal_spread,
+            many_suppliers=options.many_suppliers,
+        )
     if habits is not None:
         range_rule["habits"] = habits
     closed = closed_days(seed, store, first_day, days, options)
