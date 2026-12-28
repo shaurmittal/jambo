@@ -54,10 +54,8 @@ from jambo_ml.simulate.world.commitments import PurchaseLedger
 from jambo_ml.simulate.world.core_styles import (
     CoreRule,
     SeasonBuy,
-    core_rule,
-    core_styles,
+    StyleSeasons,
     is_refilled,
-    season_begins,
     season_buy,
     season_of,
 )
@@ -72,7 +70,6 @@ from jambo_ml.simulate.world.fixed_costs import (
 from jambo_ml.simulate.world.habits import USUAL, OwnerHabits
 from jambo_ml.simulate.world.late_orders import LatePatience, cancel_late, late_patience
 from jambo_ml.simulate.world.level_shelves import LevelShelves, clearing_cents, is_cleared
-from jambo_ml.simulate.world.lifecycle import Lifecycle, Shape
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.other_costs import OtherCosts, other_bills, rent_now
@@ -211,9 +208,9 @@ class WorldBackOffice:
     style_markdowns: bool = False
     # Whether this owner may be one who refills carefully. The two simple rules know nothing of it.
     careful_refills: bool = False
-    # What every item is really like, by style and colour. Hidden: the owner's opinion on what is
-    # core is drawn from it. None: no style is core or seasonal. A simple rule knows nothing of it.
-    profiles: Mapping[tuple[str, str], Lifecycle] | None = None
+    # What is core and what is seasonal here, and what the owner takes for it. None: no style is
+    # either. A simple rule knows nothing of it.
+    style_seasons: StyleSeasons | None = None
     # How this owner keeps the shelves from filling up, and how many units of a size a first buy is
     # while nothing tells what sells. None: what is left of a dropped item stays until it is sold,
     # and such a first buy is the usual number of packs.
@@ -275,8 +272,8 @@ class WorldBackOffice:
     _careful: CarefulRefills | None = field(init=False)
     # With it: the units ordered as refills so far and not cancelled, by variant.
     _refilled: Counter[str] = field(init=False, default_factory=Counter)
-    # With profiles: how this owner goes about core styles, which they are, and the first day of
-    # one season of every other item.
+    # With style_seasons: how this owner goes about core styles, which ones they take for core, and
+    # the first day of one season of every other item.
     _core_rule: CoreRule | None = field(init=False, default=None)
     _core: frozenset[str] = field(init=False, default=frozenset())
     _seasons_begin: dict[tuple[str, str], date] = field(init=False, default_factory=dict)
@@ -355,8 +352,12 @@ class WorldBackOffice:
         self._careful = None
         if self.careful_refills and self.buying_rule == "owner":
             self._careful = careful_refills(self.seed, self.store_id)
-        if self.profiles is not None and self.buying_rule == "owner":
-            self._tell_core_from_seasonal(self.profiles)
+        if self.style_seasons is not None and self.buying_rule == "owner":
+            known = self.style_seasons
+            self._core_rule, self._core = known.rule, known.called_core
+            self._seasons_begin = {
+                item: day for item, day in known.begins.items() if item[0] not in self._core
+            }
         self._drop_rule = drop_rule(self.seed, self.store_id) if self.range_drops else None
         if self.level_shelves is not None:
             if self._drop_rule is None:
@@ -410,24 +411,6 @@ class WorldBackOffice:
             if self.supplier_bills
             else {}
         )
-
-    def _tell_core_from_seasonal(self, profiles: Mapping[tuple[str, str], Lifecycle]) -> None:
-        """What this owner calls core, and when the season of everything else begins."""
-        rule = self._core_rule = core_rule(self.seed, self.store_id)
-        shapes: dict[str, list[Shape]] = {}
-        for (style, _), profile in sorted(profiles.items()):
-            shapes.setdefault(style, []).append(profile.shape)
-        launch = {(row.style_id, row.color): row.launch for row in self.rows}
-        soon = self.first_day + timedelta(days=LAUNCH_DAYS)
-        opening = frozenset(style for (style, _), day in launch.items() if day <= soon)
-        self._core = core_styles(self.seed, self.store_id, rule, shapes, opening)
-        self._seasons_begin = {
-            item: season_begins(
-                self.seed, self.store_id, rule, item, day, self.first_day, profiles[item]
-            )
-            for item, day in launch.items()
-            if item[0] not in self._core
-        }
 
     def _judge_the_styles(self) -> dict[tuple[str, str], float]:
         """The belief behind the first buys, the same one that shaped the opening stock.
@@ -514,12 +497,6 @@ class WorldBackOffice:
             settings["late_patience"] = asdict(self._patience)
         if self.careful_refills:
             settings["careful_refills"] = None if self._careful is None else asdict(self._careful)
-        if self.profiles is not None:
-            styles = {style for style, _ in self.profiles}
-            settings["core_styles"] = self._core_rule and asdict(self._core_rule) | {
-                "core": len(self._core),
-                "seasonal": len(styles - self._core),
-            }
         if self.level_shelves is not None:
             depth = None if self.first_units is None else float(self.first_units)
             settings["level_shelves"] = asdict(self.level_shelves) | {"first_units": depth}

@@ -7,10 +7,10 @@ from datetime import date, timedelta
 import pytest
 from test_sim_world_collections import PROPOSED
 
-from jambo_ml.simulate import assembly_back_office
 from jambo_ml.simulate.assembly import WorldOptions, world_store
 from jambo_ml.simulate.core.run import run_stores
 from jambo_ml.simulate.reconcile import reconcile
+from jambo_ml.simulate.world import core_styles
 from jambo_ml.simulate.world.core_styles import CoreRule
 
 SEED = 42
@@ -20,7 +20,7 @@ OFF = replace(
     PROPOSED, collections=True, catalog_habits=True, owner_habits=True, first_buys_by_sales=True
 )
 ON = replace(OFF, core_styles=True)
-NO_EXCEPTIONS = CoreRule(0.4, 4.0, 120, 1.0, 0.0)
+NO_EXCEPTIONS = CoreRule(0.4, 0.1, 0.1, 120, 1.0, 0.0)
 
 
 def lived(options: WorldOptions, days: int = 90) -> tuple:
@@ -37,23 +37,23 @@ def test_the_manifest_says_what_was_drawn_and_nothing_else_moves() -> None:
     drawn = on.pop("core_styles")
     assert on == off
     assert set(drawn) == {
-        *("core_share", "knows", "season_days", "depth", "refilled_share"),
-        *("core", "seasonal"),
+        *("core_share", "mistaken", "wanted_after", "season_days", "depth", "refilled_share"),
+        *("core", "seasonal", "called_core"),
     }
     assert drawn["core"] and drawn["seasonal"]
 
 
 def test_all_core_is_what_every_owner_did_before(monkeypatch: pytest.MonkeyPatch) -> None:
-    all_core = replace(NO_EXCEPTIONS, core_share=1.0)
-    monkeypatch.setattr(assembly_back_office, "core_rule", lambda *_: all_core)
-    monkeypatch.setattr(assembly_back_office, "core_styles", lambda *a: frozenset(a[3]))
+    all_core = replace(NO_EXCEPTIONS, core_share=1.0, mistaken=0.0)
+    monkeypatch.setattr(core_styles, "core_rule", lambda *_: all_core)
+    monkeypatch.setattr(core_styles, "core_styles", lambda *a: frozenset(a[3]))
     (_, before, _), (_, after, _) = lived(OFF), lived(ON)
     assert before.purchase_orders == after.purchase_orders
     assert (before.sales, before.cash) == (after.sales, after.cash)
 
 
 def test_a_seasonal_size_is_bought_once_a_season(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(assembly_back_office, "core_rule", lambda *_: NO_EXCEPTIONS)
+    monkeypatch.setattr(core_styles, "core_rule", lambda *_: NO_EXCEPTIONS)
     scenario, observed, hidden = lived(replace(ON, cartons=False), 365)
     office = scenario.back_office
     seasonal = {
@@ -78,10 +78,11 @@ def test_a_seasonal_size_is_bought_once_a_season(monkeypatch: pytest.MonkeyPatch
     assert reconcile(observed, hidden) == ()
 
 
-def test_a_simple_rule_knows_nothing_of_it() -> None:
-    simple = replace(OFF, buying_rule="last_month")
-    (_, before, _), (scenario, after, _) = (
-        lived(options, 30) for options in (simple, replace(simple, core_styles=True))
-    )
-    assert scenario.source["resolved"]["core_styles"] is None
-    assert before.purchase_orders == after.purchase_orders
+def test_under_a_simple_rule_shoppers_have_seasons_and_the_owner_does_not() -> None:
+    simple = replace(OFF, buying_rule="last_month", core_styles=True)
+    scenario, _, hidden = lived(simple, 30)
+    assert scenario.back_office._core_rule is None
+    before = lived(replace(simple, core_styles=False), 30)[2]
+    assert [r.first_choice for r in before.outcomes] != [r.first_choice for r in hidden.outcomes]
+    # As many come and ask. Only what they ask for is another shoe.
+    assert abs(len(before.outcomes) - len(hidden.outcomes)) <= 0.1 * len(before.outcomes) + 5

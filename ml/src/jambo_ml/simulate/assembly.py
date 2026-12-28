@@ -43,7 +43,8 @@ from jambo_ml.simulate.world.catalog import (
 from jambo_ml.simulate.world.catalog_habits import USUAL as USUAL_CATALOG
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
 from jambo_ml.simulate.world.choice import prepare, prepare_kinds
-from jambo_ml.simulate.world.collections import collection_rule, collections_in_run
+from jambo_ml.simulate.world.collections import LAUNCH_DAYS, collection_rule, collections_in_run
+from jambo_ml.simulate.world.core_styles import StyleSeasons, style_seasons
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
@@ -211,11 +212,11 @@ class WorldOptions:
     # other number is an assumption, and none comes from a real store. Off, one or two sales are
     # taken for a pace that goes on. It means nothing without buying.
     careful_refills: bool = False
-    # Owners tell core styles from seasonal ones (ml/docs/world/CORE-STYLES.md). About 4 in 10 are
-    # core and refilled all year. The others are bought once for their season, and few are refilled
-    # in it. The 4 in 10 and the one buy are Ishnoor's. Every other number is an assumption, and
-    # none comes from a real store. Off, every style is refilled alike until it is dropped. It means
-    # nothing without buying.
+    # About 4 styles in 10 are core (ml/docs/world/CORE-STYLES.md), and owners refill them all
+    # year. The others are seasonal. Shoppers want those mostly in their season, and owners buy
+    # them once for it and refill few of them. The 4 in 10 and the one buy are Ishnoor's. Every
+    # other number is an assumption, and none comes from a real store. Off, every style is
+    # refilled alike until it is dropped, and wanted at any time of the year.
     core_styles: bool = False
     # The owner marks down a style in a colour, with one discount for its sizes, and not each size
     # by itself (ml/docs/world/STYLE-MARKDOWNS.md). Each store draws how many of its sizes have to
@@ -584,6 +585,7 @@ class WorldDemand:
     opening: tuple[float, ...] | None = None
     loss: LastingLoss | None = None  # None: nothing ever happens to the store's street
     types: ShopperTypes | None = None  # None: every shopper follows policy
+    seasons: StyleSeasons | None = None  # None: no style is wanted less out of a season
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         seed, store, options = self.seed, self.store, self.options
@@ -612,6 +614,7 @@ class WorldDemand:
             "habits": self.habits,
             "drawn_spells": options.drawn_spells,
             "opening": self.opening,
+            "wishes": None if self.seasons is None else self.seasons.wishes(day.day),
         }
         if types is None:
             offers = prepare(seed, store, day.day, self.rows, self.policy, **known)
@@ -800,6 +803,29 @@ def world_store(
         )
         for row in rows
     )
+    known_seasons = None
+    if options.core_styles:
+        profiles = {
+            (row.style_id, row.color): product_lifecycle(
+                seed,
+                store.store_id,
+                row.style_id,
+                row.color,
+                products.mix if products else None,
+                spread=demand.appeal_spread,
+                pace=demand.ageing_pace,
+            )
+            for row in rows
+        }
+        launches = {(row.style_id, row.color): row.launch for row in rows}
+        until = first_day + timedelta(days=LAUNCH_DAYS)
+        known_seasons = style_seasons(seed, store.store_id, profiles, launches, first_day, until)
+        styles = {style for style, _ in profiles}
+        resolved["core_styles"] = asdict(known_seasons.rule) | {
+            "core": len(known_seasons.core),
+            "seasonal": len(styles - known_seasons.core),
+            "called_core": len(known_seasons.called_core),
+        }
     back_office = None
     if options.buying:
         # Both are worked out from the opening range, before stock_multiplier, so that asking about
@@ -834,20 +860,6 @@ def world_store(
         view = None
         if options.season_view:
             view = season_view(seed, store, _calendar(seed, store, options))
-        profiles = None
-        if options.core_styles:
-            profiles = {
-                (row.style_id, row.color): product_lifecycle(
-                    seed,
-                    store.store_id,
-                    row.style_id,
-                    row.color,
-                    products.mix if products else None,
-                    spread=demand.appeal_spread,
-                    pace=demand.ageing_pace,
-                )
-                for row in rows
-            }
         back_office = WorldBackOffice(
             seed=seed,
             store_id=store.store_id,
@@ -875,7 +887,7 @@ def world_store(
             late_patience=options.late_patience,
             style_markdowns=options.style_markdowns,
             careful_refills=options.careful_refills,
-            profiles=profiles,
+            style_seasons=known_seasons,
             level_shelves=shelves,
             first_units=first_units,
             fixed_costs=costs,
@@ -924,6 +936,7 @@ def world_store(
             opening_appeal,
             loss,
             types,
+            known_seasons,
         ),
         memory=memory,
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),

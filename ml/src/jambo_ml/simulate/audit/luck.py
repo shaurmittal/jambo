@@ -106,6 +106,8 @@ def _check(shoppers: WorldDemand, at_home: Chance | None) -> None:
     if shoppers.options.lost_shoppers and at_home is None:
         # Who stays at home goes by who was let down before, and that is not in the demand.
         raise ValueError("With lost_shoppers this has to be told how many stay at home")
+    if shoppers.options.core_styles:
+        raise ValueError("This knows no seasons of styles. Use a run without core_styles")
     if shoppers.options.shopper_types:
         raise ValueError("This knows one kind of shopper. Use a run without shopper_types")
 

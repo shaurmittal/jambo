@@ -11,17 +11,27 @@ from jambo_ml.simulate.world.buying import Buyer, Line, Plan, plan
 from jambo_ml.simulate.world.core_styles import (
     CoreRule,
     SeasonBuy,
+    StyleSeasons,
     core_rule,
     core_styles,
     is_refilled,
     season_begins,
     season_buy,
     season_of,
+    style_seasons,
+    wanted_now,
 )
 from jambo_ml.simulate.world.lifecycle import Lifecycle
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 
-RULE = CoreRule(core_share=0.4, knows=4.0, season_days=120, depth=1.0, refilled_share=0.1)
+RULE = CoreRule(
+    core_share=0.4,
+    mistaken=0.1,
+    wanted_after=0.1,
+    season_days=120,
+    depth=1.0,
+    refilled_share=0.1,
+)
 DAY = timedelta(days=1)
 FIRST = date(2026, 1, 5)
 ITEM = ("style-1", "black")
@@ -34,8 +44,9 @@ D = date(2026, 3, 1)
 def test_owners_differ_around_four_in_ten() -> None:
     rules = [core_rule(42, f"store-{n}") for n in range(2000)]
     assert 0.38 < mean(rule.core_share for rule in rules) < 0.45
-    assert all(0.1 <= rule.core_share <= 0.8 and 1 <= rule.knows <= 6 for rule in rules)
+    assert all(0.1 <= rule.core_share <= 0.8 and 0 <= rule.mistaken <= 0.2 for rule in rules)
     assert all(90 <= rule.season_days <= 210 and 0.5 <= rule.depth <= 1.1 for rule in rules)
+    assert all(0.03 <= rule.wanted_after <= 0.3 for rule in rules)
     few = sum(rule.refilled_share < 0.125 for rule in rules)
     assert few > 900 and max(rule.refilled_share for rule in rules) > 0.4
     assert rules[:20] == [core_rule(42, f"store-{n}") for n in range(20)]
@@ -46,7 +57,14 @@ def test_owners_differ_around_four_in_ten() -> None:
 
 @pytest.mark.parametrize(
     "change",
-    [{"core_share": 1.1}, {"knows": 0.9}, {"season_days": 366}, {"depth": 0}, {"season_days": 9}],
+    [
+        {"core_share": 1.1},
+        {"mistaken": 1.1},
+        {"wanted_after": -0.1},
+        {"season_days": 366},
+        {"depth": 0},
+        {"season_days": 9},
+    ],
 )
 def test_impossible_rules_are_refused(change: dict[str, object]) -> None:
     with pytest.raises(ValueError, match="impossible"):
@@ -66,14 +84,53 @@ def test_the_share_of_the_opening_range_is_kept(share: float) -> None:
     assert len(called(replace(RULE, core_share=share))) == round(100 * share)
 
 
-def test_an_owner_who_knows_calls_more_of_the_steady_ones_core_and_is_sometimes_wrong() -> None:
-    def steady(knows: float) -> float:
-        rule = replace(RULE, knows=knows)
-        found = [name for n in range(60) for name in called(rule, f"store-{n}")]
-        return sum(name.startswith("b") for name in found) / len(found)
+def test_what_sells_steadily_is_more_often_core() -> None:
+    found = [name for n in range(60) for name in called(RULE, f"store-{n}")]
+    assert 0.6 < sum(name.startswith("b") for name in found) / len(found) < 0.85
 
-    assert 0.46 < steady(1.0) < 0.54
-    assert 0.6 < steady(6.0) < 0.85
+
+def known(store: str) -> StyleSeasons:
+    profiles = {
+        (f"s{n}", color): Lifecycle("basic", 1.0, 30, 200)
+        for n in range(200)
+        for color in ("red", "blue")
+    }
+    launches = dict.fromkeys(profiles, FIRST)
+    return style_seasons(42, store, profiles, launches, FIRST, FIRST + 60 * DAY)
+
+
+def test_the_owner_is_sometimes_wrong_as_often_as_drawn() -> None:
+    for store in ("store-1", "store-2", "store-3"):
+        found = known(store)
+        wrong = len(found.core ^ found.called_core) / 200
+        assert abs(wrong - found.rule.mistaken) < 0.08
+        assert len(found.core) == round(found.rule.core_share * 200)
+
+
+def test_shoppers_want_a_seasonal_style_mostly_in_its_season() -> None:
+    begins = date(2025, 4, 1)
+    for year in (2026, 2027):
+        start = date(year, 4, 1)
+        end = start + 119 * DAY
+        assert wanted_now(RULE, begins, start) == wanted_now(RULE, begins, end) == 1
+        assert wanted_now(RULE, begins, date(year, 12, 1)) == pytest.approx(0.1)
+        before = [wanted_now(RULE, begins, start - n * DAY) for n in range(22)]
+        after = [wanted_now(RULE, begins, end + n * DAY) for n in range(22)]
+        assert before == after == sorted(before, reverse=True)
+        assert before[21] == pytest.approx(0.1)
+    # A season over the end of the year, one on February 29, and one that never ends.
+    assert wanted_now(RULE, date(2025, 11, 20), date(2026, 1, 5)) == 1
+    assert wanted_now(RULE, date(2024, 2, 29), date(2026, 2, 28)) == 1
+    always = replace(RULE, season_days=365)
+    assert all(wanted_now(always, begins, FIRST + n * DAY) == 1 for n in range(366))
+
+
+def test_the_wish_is_about_what_is_really_seasonal() -> None:
+    found = known("store-1")
+    wishes = found.wishes(FIRST)
+    assert {style for style, _ in wishes}.isdisjoint(found.core)
+    assert len(wishes) == 2 * (200 - len(found.core))
+    assert min(wishes.values()) < 0.31 and max(wishes.values()) == 1
 
 
 def test_a_later_style_does_not_change_what_the_opening_ones_are() -> None:

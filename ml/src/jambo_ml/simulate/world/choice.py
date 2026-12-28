@@ -115,6 +115,7 @@ def prepare(
     habits: DemandHabits = USUAL,
     drawn_spells: bool = False,
     opening: tuple[float, ...] | None = None,
+    wishes: Mapping[tuple[str, str], float] | None = None,
 ) -> Offers:
     """Build a hidden daily menu. Keep every offered SKU, even at zero stock.
 
@@ -134,6 +135,7 @@ def prepare(
         habits=habits,
         drawn_spells=drawn_spells,
         opening=opening,
+        wishes=wishes,
     )[""]
 
 
@@ -152,13 +154,15 @@ def prepare_kinds(
     habits: DemandHabits = USUAL,
     drawn_spells: bool = False,
     opening: tuple[float, ...] | None = None,
+    wishes: Mapping[tuple[str, str], float] | None = None,
 ) -> dict[str, Offers]:
     """One hidden daily menu for each kind of shopper, from the same styles on the same day.
 
     habits are the store's own, and drawn_spells is the same for every store of a run: the
     region's trends and moods then begin on no fixed grid. opening is the range_appeal of the
     range on the store's first day, which habits.range_pull compares today's range with. Without
-    it there is no such pull.
+    it there is no such pull. wishes says how wanted a style in a colour is today against its season
+    (core_styles.py), and it only moves shoppers from one style to another.
     """
     if opening is not None and len(opening) != len(store.size_weights):
         raise ValueError("opening needs one number for each size")
@@ -209,6 +213,8 @@ def prepare_kinds(
             continue
         i = v.size_index
         w = weight(seed, v, day, state, mix=products.mix if products else None, habits=habits)
+        if wishes is not None:
+            w *= wishes.get((v.style_id, v.color), 1.0)
         if habits.size_lean:
             w *= exp(habits.size_lean * size_lean(seed, v, len(ids)))
         ids[i].append(vid)
