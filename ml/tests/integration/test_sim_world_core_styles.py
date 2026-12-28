@@ -113,6 +113,64 @@ def test_an_owner_remembers_only_the_seasonal_items_they_had_before() -> None:
     assert not world_store(SEED, SMALL, MONDAY, 365, OFF).back_office._last_season
 
 
+def a_year_of(store: int, options: WorldOptions) -> tuple:
+    scenario = world_store(SEED, store, MONDAY, 480, options)
+    ((observed, _),) = run_stores(run_id="synthetic-v1-test", scenarios=[scenario])
+    return scenario.back_office, observed
+
+
+def test_a_season_begins_at_the_full_price() -> None:
+    marked = 0
+    for store in (SMALL, 3, 5):
+        office, observed = a_year_of(store, replace(ON, markdowns=True, campaigns=False))
+        posted = defaultdict(list)
+        for change in observed.price_changes:
+            posted[change.variant_id].append((change.day, change.discount_bps))
+        for row in office.rows:
+            begins = office._seasons_begin.get((row.style_id, row.color))
+            if begins is None:
+                continue
+            for day in (MONDAY + timedelta(days=n) for n in range(30, 480)):
+                start, _ = core_styles.season_of(begins, office._core_rule.season_days, day)
+                if start != day or start <= row.launch:
+                    continue
+                before = [bps for when, bps in posted[row.variant_id] if when < day]
+                now = [bps for when, bps in posted[row.variant_id] if when <= day]
+                marked += bool(before and before[-1])
+                assert not now or now[-1] == 0
+    assert marked > 3  # or there would have been nothing to end
+
+
+def test_nobody_drops_what_is_bought_for_its_season_or_has_just_begun_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    kind = assembly_back_office.WorldBackOffice
+    look = kind._look_at_the_range
+    dropped = []
+
+    def watched(office: assembly_back_office.WorldBackOffice, today: date, visible: object) -> None:
+        had = set(office._dropped)
+        look(office, today, visible)
+        for item in set(office._dropped) - had:
+            begins = office._seasons_begin.get(item)
+            if begins is None:
+                continue
+            start, _ = core_styles.season_of(begins, office._core_rule.season_days, today)
+            bought = [
+                office._season_bought.get(row.variant_id)
+                for row in office.rows
+                if (row.style_id, row.color) == item
+            ]
+            on_order = start > today and any(b is not None and b[0] == start for b in bought)
+            dropped.append(on_order or 0 <= (today - start).days < 28)
+
+    monkeypatch.setattr(kind, "_look_at_the_range", watched)
+    for store in (SMALL, 3, 5):
+        a_year_of(store, replace(ON, range_drops=True, level_shelves=True))
+    assert len(dropped) > 10
+    assert not any(dropped)
+
+
 def test_under_a_simple_rule_shoppers_have_seasons_and_the_owner_does_not() -> None:
     simple = replace(OFF, buying_rule="last_month", core_styles=True)
     scenario, _, hidden = lived(simple, 30)

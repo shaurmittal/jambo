@@ -25,7 +25,9 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
 7. **After that nothing is refilled,** but for the exceptions. They are seasonal items that have sold fast for a while in their season, by
    the proof of [careful refills](CAREFUL-REFILLS.md), which every owner has here. Of those a share, drawn per store, is refilled
    like a core one, by how it is selling, as long as the box comes two weeks before the end of the season.
-8. If a season's buy is cancelled whole, it is made again. What is left after the season is sold, marked down or cleared by the
+8. **A season begins at the full price,** whatever was left of the last one, and no more is bought of what is being sold off. An owner
+   who looks at the range judges a seasonal item by its season, and never drops one whose stock for the next season is on its way.
+9. If a season's buy is cancelled whole, it is made again. What is left after the season is sold, marked down or cleared by the
    settings that do so for everything.
 
 ## What an owner draws

@@ -880,6 +880,12 @@ class WorldBackOffice:
         if self.markdowns:
             # INTERIM: the owner accepts every markdown the policy proposes.
             self._marked_down |= dict(decided.discounts)
+        # A season begins at the full price, whatever was left of the last one.
+        self._marked_down = {
+            v: bps
+            for v, bps in self._marked_down.items()
+            if self._season_start(self._row[v], today + timedelta(days=1)) != today + timedelta(1)
+        }
         if not self.cartons:
             placed = [self._place(order) for order in decided.orders]
             deferred = decided.deferred + decided.trimmed
@@ -938,9 +944,20 @@ class WorldBackOffice:
         if not is_review(self._drop_rule, today, arrived=arrived):
             return
         looks_from = max(self.first_day, today - timedelta(days=LOOKS_BACK_DAYS - 1))
+        for row in self._known(today):
+            # A seasonal item is judged by its season, and one that is bought for the next is new.
+            item, start = (row.style_id, row.color), self._season_start(row, today)
+            if item in launch and start is not None:
+                bought = self._season_bought.get(row.variant_id)
+                if start <= today:
+                    launch[item] = max(launch[item], start)
+                elif bought is not None and bought[0] == start:
+                    launch[item] = today
         sold: Counter[tuple[str, str]] = Counter()
         for row in self._known(today):
-            sold[row.style_id, row.color] += visible.units_sold(row.variant_id, looks_from, today)
+            item = row.style_id, row.color
+            since = max(looks_from, launch.get(item, looks_from))
+            sold[item] += visible.units_sold(row.variant_id, since, today)
         items = [
             RangeItem(*item, (today - max(day, looks_from)).days + 1, sold[item])
             for item, day in launch.items()
@@ -1136,6 +1153,10 @@ class WorldBackOffice:
         variant_id = row.variant_id
         last_sale = visible.last_sale_day(variant_id)
         waiting_since = row.launch if last_sale is None else last_sale
+        season_start = self._season_start(row, today)
+        if season_start is not None and season_start <= today:
+            # Nobody expected it to sell before.
+            waiting_since = max(waiting_since, season_start)
         # The launch day stays announced after it has passed. The policy ignores it once
         # the first buy is made. But a first buy can be cancelled, and that news comes at
         # the launch or later, so this is what lets the owner try again.
@@ -1172,6 +1193,13 @@ class WorldBackOffice:
             last_season=self._last_season.get((row.style_id, row.color)),
         )
 
+    def _season_start(self, row: Variant, today: date) -> date | None:
+        """The first day of this item's season that is on, or of the next one. None: it has none."""
+        begins = self._seasons_begin.get((row.style_id, row.color))
+        if self._core_rule is None or begins is None:
+            return None
+        return season_of(begins, self._core_rule.season_days, today)[0]
+
     def _season_buy(self, row: Variant, today: date) -> SeasonBuy | None:
         """The buy for a season that is due tonight and was not made yet. None: there is none."""
         rule, item = self._core_rule, (row.style_id, row.color)
@@ -1182,6 +1210,8 @@ class WorldBackOffice:
         bought = self._season_bought.get(row.variant_id)
         if bought is not None and bought[0] == season[0]:
             return None
+        if season[0] <= today and self._marked_down.get(row.variant_id):
+            return None  # nobody buys more of what they are selling off
         lead, early = self.terms[row.variant_id].lead_days, self.policy.launch_buffer_days
         due = season_buy(rule, season, today, lead, early)
         if due is not None:
