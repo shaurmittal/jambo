@@ -15,6 +15,7 @@ from jambo_ml.simulate.world.commitments import PurchaseLedger
 from jambo_ml.simulate.world.fixed_costs import (
     FixedCosts,
     bills,
+    closes_down,
     expected_margin,
     fixed_costs,
     out_of_pocket,
@@ -30,6 +31,8 @@ SOME = FixedCosts(
     payday_phase=3,
     set_aside=0.5,
     months_in_bank=3,
+    own_money_months=2,
+    patience_days=45,
 )
 
 
@@ -58,7 +61,7 @@ def test_a_store_has_one_answer_and_others_have_their_own() -> None:
 def test_every_draw_has_a_stream_of_its_own() -> None:
     """Two parts with one name would move together."""
     drawn = [
-        (c.rent_day == 1, c.pay_every == 7, c.set_aside > 0.5, c.months_in_bank > 3.5)
+        (c.rent_day == 1, c.pay_every == 7, c.set_aside > 0.5, c.months_in_bank > 3)
         for c, _ in many()
     ]
     for one, other in combinations(range(4), 2):
@@ -74,11 +77,11 @@ def test_some_stores_pay_no_rent_and_some_no_wages() -> None:
     assert 0.6 < mean(costs.rent_day == 1 for costs in found) < 0.8
 
 
-def test_a_plan_always_leaves_the_owner_something() -> None:
-    """At most three quarters of the margin the owner expects, a cent or a round rent apart."""
+def test_no_owner_plans_to_lose_money() -> None:
+    """Never more than the margin the owner expects, a cent or a round rent apart."""
     for costs, weekly in many():
         a_year = costs.rent_cents * 12 + costs.wages_cents * 364 / costs.pay_every
-        assert a_year <= 0.75 * 52 * weekly + 12 * 500 + 52
+        assert a_year <= 52 * weekly + 12 * 500 + 52
 
 
 def test_the_owner_goes_by_what_they_expect() -> None:
@@ -203,7 +206,22 @@ def test_a_store_opens_with_months_of_its_costs_in_the_bank() -> None:
     assert SOME.opening_reserve_cents == round(3 * (300_000 + wages_a_month))
     assert replace(SOME, rent_cents=0, wages_cents=0).opening_reserve_cents == 0
     months = [costs.months_in_bank for costs, _ in many()]
-    assert 1 <= min(months) < 1.2 and 5.8 < max(months) <= 6
+    assert 0 <= min(months) < 0.2 and 5.8 < max(months) <= 6
+
+
+def test_half_of_the_owners_cannot_help_out() -> None:
+    found = [costs for costs, _ in many()]
+    assert 0.42 < mean(costs.own_money_cents == 0 for costs in found) < 0.58
+    assert {costs.own_money_months for costs in found if costs.own_money_months < 1} == {0}
+    assert 30 <= min(c.patience_days for c in found) < max(c.patience_days for c in found) <= 90
+    assert SOME.own_money_cents == round(2 * (300_000 + 100_000 * 365 / 12 / 14))
+
+
+def test_a_store_closes_once_nobody_waits_any_longer() -> None:
+    due = date(2026, 2, 1)
+    assert not closes_down(SOME, date(2026, 6, 1), None)
+    late = [day for day in range(100) if closes_down(SOME, due + timedelta(days=day), due)]
+    assert late == list(range(45, 100))
 
 
 @pytest.mark.parametrize(
@@ -217,6 +235,8 @@ def test_a_store_opens_with_months_of_its_costs_in_the_bank() -> None:
         {"payday_phase": 14},
         {"set_aside": 1.1},
         {"months_in_bank": -1},
+        {"own_money_months": -1},
+        {"patience_days": 0},
     ],
 )
 def test_impossible_costs_are_refused(wrong: dict[str, object]) -> None:

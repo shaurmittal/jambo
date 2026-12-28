@@ -84,13 +84,13 @@ KNOWN_OPTIONS: Final = frozenset(
         "supplier_bills store_range low_traffic_floor cash_for_range flexible_launch "
         "partial_refills sold_is_established flat_weekends_27 collections "
         "owner_habits supplier_habits catalog_habits demand_habits drawn_spells "
-        "markdown_response_share store_calendar season_view"
+        "markdown_response_share store_calendar season_view first_buys_by_sales range_drops"
     ).split()
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
 ANNOUNCED_OPTIONS: Final = frozenset(
-    ("range_drops", "first_buys_by_sales", "style_markdowns", "record_habits")
+    ("style_markdowns", "record_habits", "fixed_costs", "lost_shoppers")
 )
 
 ROWS: Final[dict[str, str]] = {
