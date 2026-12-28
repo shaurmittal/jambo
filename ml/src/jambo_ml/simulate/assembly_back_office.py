@@ -337,6 +337,8 @@ class WorldBackOffice:
     # had something on the record then. It is written down once and never changed, also when the
     # record turns out to have been wrong.
     _in_stock: deque[tuple[date, frozenset[str]]] = field(init=False)
+    # The same for the evenings of the second half of a careful owner's days of proof.
+    _had_stock: deque[tuple[date, frozenset[str]]] = field(init=False)
 
     def __post_init__(self) -> None:
         self.policy = buyer(
@@ -402,6 +404,7 @@ class WorldBackOffice:
         # The sales and the days in stock are counted over the same days, tonight included
         # (ml/docs/world/BUYING.md).
         self._in_stock = deque(maxlen=self.policy.habits.look_back_days)
+        self._had_stock = deque(maxlen=None if self._careful is None else self._careful.later_days)
         self._first_campaign_day = first_campaign_day(
             self.seed, self.store_id, self.policy.habits.campaign_review_days
         )
@@ -698,6 +701,8 @@ class WorldBackOffice:
         # money is already with the shopper, so it leaves the bank even when that goes below 0.
         for back in visible.returns_on(today):
             self._post(f"refund/{back.event_id}", "refund", back.sale_id, back.refund_cents, today)
+            if back.restocked:
+                self._refilled[back.variant_id] += 1
         for credit in self._credits.pop(today, ()):
             self.book.post(credit)
             self._posted.append(credit)
@@ -924,15 +929,24 @@ class WorldBackOffice:
         launch: dict[tuple[str, str], date] = {}
         earlier: Counter[tuple[str, str]] = Counter()
         later: Counter[tuple[str, str]] = Counter()
+        sizes: Counter[tuple[str, str]] = Counter()
+        stocked: Counter[tuple[str, str]] = Counter()  # evenings on which a size was there
         for row in self._known(today):
             item = row.style_id, row.color
             launch[item] = max(row.launch, launch.get(item, row.launch))
             earlier[item] += visible.units_sold(row.variant_id, begins, halfway - timedelta(days=1))
             later[item] += visible.units_sold(row.variant_id, halfway, today)
+            sizes[item] += 1
+            stocked[item] += sum(row.variant_id in had for _, had in self._had_stock)
         return fast_items(
             rule,
             [
-                ItemSales(*item, earlier[item], later[item])
+                ItemSales(
+                    *item,
+                    earlier[item],
+                    later[item],
+                    1 - stocked[item] / (sizes[item] * len(self._had_stock)),
+                )
                 for item, day in launch.items()
                 if day <= begins and item not in self._dropped
             ],
@@ -1095,6 +1109,8 @@ class WorldBackOffice:
             if row.launch <= today and visible.recorded_units(row.variant_id) > 0
         )
         self._in_stock.append((today, frozenset(in_stock)))
+        if self._careful is not None:
+            self._had_stock.append(self._in_stock[-1])
 
     def _in_stock_days(self, variant_id: str, today: date, visible: Visible) -> int | None:
         """On how many evenings of the look back the record said there was something to sell.

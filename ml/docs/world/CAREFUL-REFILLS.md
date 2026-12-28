@@ -9,11 +9,14 @@ shoes are refilled otherwise than seasonal ones is the second half, and nothing 
 
 ## How it works
 
-1. **Careful is how it begins.** Of each size the owner puts back what was sold and not put back yet, and no more. When
+1. **Careful is how it begins.** Of each size the owner puts back what was sold and not put back yet, and no more. A pair that
+   a shopper brought back and that went on the shelf again counts as put back. When
    there is none left and none on its way, it is one, also when the last one was stolen.
 2. **A shoe that sells fast for a while is refilled by the rule of before,** for the weeks to come and with a margin. The
    days of proof have two halves, and it has to sell fast in both. One good week is not enough.
 3. **When it slows down the owner is careful again,** on the first evening on which one half is too slow.
+4. **A shoe that sold fast and then sold out has not slowed down.** When half of its sizes or more were gone in the second half,
+   by the store's own records, the first half is enough. The half is our assumption.
 
 What is fast is asked of a style in one colour, over all of its sizes. How many to put back is asked of each size. The limit
 only makes an order smaller, never bigger. The supplier's packs and the owner's own hand come after it, so a pack of six
@@ -51,7 +54,7 @@ stayed at home. Computed once, by the session that built this.
 | The same for all stores together | 0.93 | 0.91 | 0.90 |
 
 113 of the 128 owners are careful and 15 never are. More shoppers were missed in 102 stores, fewer in 10, and as
-many in 16. Of the 113, the 75 smaller ones by units sold went from 8 to 19 stores over 30%, and the 38 biggest from 4 to 6.
+many in 16. (All of this is from before rule 4 and before returned pairs counted as put back.) Of the 113, the 75 smaller ones by units sold went from 8 to 19 stores over 30%, and the 38 biggest from 4 to 6.
 
 **It costs a little more than `one_back` in missed shoppers, and holds the stock as level.** Rule 2 was meant to win back
 what the careful refills lose. In small stores it does so for few shoes. We looked at 15 of the careful stores, spread by size, on
