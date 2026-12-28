@@ -74,6 +74,19 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**`careful_refills` on 128 stores** (seeds 42, 7, 11 and 23, 32 each, a year, every wired setting on but `one_back` and `pays_by_record`, at `cad3466`). **Counted twice: Codex counted blind and got the same on every row** (`ishnoor/codex-recheck` `6bcbc5f`).
+
+| | Without | With |
+| --- | ---: | ---: |
+| First choices missed, middle store | 18.0% | 19.9% |
+| Stores that miss over 30% | 13 | 26 |
+| Broken by row 6 | 1 | 1 |
+| Closed for good | 2 | 2 |
+| Units sold | 1,519,026 | 1,498,117 |
+| Stock on day 365 against day 85, middle store | 1.12 times | 1.07 times |
+
+102 stores miss more with it, 10 miss less and 16 the same. **So careful owners end the year with less stock, sell 1.4% less, and disappoint more shoppers.** That follows from Ishnoor's rule, and nothing was tuned.
+
 **`careful_refills` is ready for a round:** `ishnoor/wire-careful-refills` `6dfa21f`, whole suite 3,441 passed, 6 skipped, none failed, both
 fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](codex-recheck-brief.md)).
 
@@ -89,6 +102,7 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 **00:37 IST, 29 Dec: where the night stands.** `careful_refills` `0195f14` is in the integrator's round. `core_styles` is `97aa2cc` (worktree
 `~/jambo-ishnoor-seasons`), with owners who remember last season and two mends of the world lane. Its whole suite, the reference runs and 128 stores run.
 
+- **Whole suite of `core_styles` at `97aa2cc`: 3,496 passed, 6 skipped, none failed. Both fingerprints unchanged.** The new 128 stores still run.
 - 128 stores before the two mends (`1f31301`, counted once): the middle store misses 30.2%, 67 are over 30%, **6 over half** (10 before owners remembered), 5 closed.
 - Without the asks for a shoe that is sold out in every size: 21.2%, 20 over 30% and **1 over half.** The gate counts every ask, so row 6 fails as it stands (4.7%, and
   2% are allowed). **Founders decide** which of the two the row should count. We propose nothing before the new 128 are in, and change nothing by ourselves.
