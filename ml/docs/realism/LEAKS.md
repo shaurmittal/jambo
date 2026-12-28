@@ -11,7 +11,7 @@ The four `wid` runs, code `76fcc08`. **Payments and the supplier's bad fortnight
 | Second choices, AUC over an honest guess (margin 0.01) | 0.003 | **0.020** | 0.004 | -0.002 |
 
 - **The bad fortnight** is right in 118 of 2,095 cases, and an honest guess in 48.
-- **Not finished:** seed 7 is too large for this machine in one piece, so it was attacked in parts. "Lost shoppers" on seed 7 did not finish. It holds on the other three. The cut at an awkward moment was still running when this was written.
+- **Seed 7 is too large for this machine in one piece,** so it was attacked in parts. "Lost shoppers" was done on half of the stores at a time, and holds on both halves. Everything else on that seed holds, except the seed itself, which is found by trying as expected.
 - **Two checks at once on 32 wide stores need more than 15 GB.** One alone took up to 11 GB, and seed 7 more.
 
 ## With first buys sized by sales, 28 Dec 2026, 13:12 IST
