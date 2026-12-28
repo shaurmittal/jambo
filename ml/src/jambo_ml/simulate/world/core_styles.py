@@ -6,9 +6,9 @@ Ishnoor's answers of 28 December 2026: "the core (evergreen) shoe reordering is 
 seasonal ordering", "out of 10 styles, ~40% are core. exceptions are always there", and on seasonal
 ones "mostly bought once before the season, exceptions are always there".
 
-The 40% are his. Every other number is OUR ASSUMPTION, also how far stores are from the 40%. None
-was measured in a store or taken from a dataset. docs/world/CORE-STYLES.md says why each is what it
-is.
+The 40% are his, and so are the 30 to 40% of the seasonal hits that are ordered again. Every other
+number is OUR ASSUMPTION, also how far stores are from his. None was measured in a store or taken
+from a dataset. docs/world/CORE-STYLES.md says why each is what it is.
 
 Which styles are core is hidden, and what the owner calls them is a private judgement. Both
 belong in the private manifest and never among a model's features.
@@ -37,9 +37,10 @@ FADES_DAYS: Final = 21
 SEASON_DAYS: Final = (90, 210)
 # How much of what a season is thought to take the owner buys. Some would rather sell out.
 DEPTH: Final = (0.5, 1.1)
-# This share of the seasonal items that sell fast is refilled after all. Nobody could tell us, so an
-# owner may do it with none of them or with all.
-REFILLED: Final = (0.0, 1.0)
+# This share of the seasonal items that sell fast is refilled after all: least, most and likeliest.
+# Ishnoor: "30-40% of the seasonal shoes that are hit are then reordered according to then how those
+# shoes are selling". How far owners are from that is OUR ASSUMPTION.
+REFILLED: Final = (0.05, 0.75, 0.3)
 # Nobody buys for the last two weeks of a season.
 LEAST_DAYS: Final = 14
 _STEADY: Final[Mapping[Shape, int]] = {"basic": 1, "slow_start": 0, "fad": -1, "seasonal": -1}
@@ -101,7 +102,7 @@ def core_rule(seed: int, store_id: str) -> CoreRule:
         wanted_after=exp(draw("wanted-after").uniform(*(log(part) for part in WANTED_AFTER))),
         season_days=draw("season-days").randint(*SEASON_DAYS),
         depth=draw("depth").uniform(*DEPTH),
-        refilled_share=draw("refilled").uniform(*REFILLED),
+        refilled_share=draw("refilled").triangular(*REFILLED),
     )
 
 

@@ -47,8 +47,8 @@ def test_owners_differ_around_four_in_ten() -> None:
     assert all(0.1 <= rule.core_share <= 0.8 and 0 <= rule.mistaken <= 0.2 for rule in rules)
     assert all(90 <= rule.season_days <= 210 and 0.5 <= rule.depth <= 1.1 for rule in rules)
     assert all(0.03 <= rule.wanted_after <= 0.3 for rule in rules)
-    for tenth in range(10):
-        assert 140 < sum(tenth <= rule.refilled_share * 10 < tenth + 1 for rule in rules) < 260
+    assert 0.33 < mean(rule.refilled_share for rule in rules) < 0.40
+    assert all(0.05 <= rule.refilled_share <= 0.75 for rule in rules)
     assert rules[:20] == [core_rule(42, f"store-{n}") for n in range(20)]
     assert rules[:20] != [core_rule(43, f"store-{n}") for n in range(20)]
     with pytest.raises(ValueError, match="identity"):

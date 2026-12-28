@@ -23,7 +23,7 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
    buys for the last two weeks.
 7. **After that nothing is refilled,** but for the exceptions. They are seasonal items that have sold fast for a while in their season, by
    the proof of [careful refills](CAREFUL-REFILLS.md), which every owner has here. Of those a share, drawn per store, is refilled
-   like a core one, as long as the box comes two weeks before the end of the season.
+   like a core one, by how it is selling, as long as the box comes two weeks before the end of the season.
 8. If a season's buy is cancelled whole, it is made again. What is left after the season is sold, marked down or cleared by the
    settings that do so for everything.
 
@@ -37,7 +37,7 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
 | How wanted a seasonal item is out of its season | 3 to 30% of in it | Low is likelier | Our assumption. Ishnoor was asked |
 | Length of a season | 90 to 210 days | Evenly | Our assumption |
 | How much of the season is bought | 50 to 110% | Evenly | Our assumption. Some owners would rather sell out |
-| Seasonal items that sell fast and are refilled | 0 to 100% | Evenly | "Exceptions are always there". How many is not known, so it is the whole range. Ishnoor was asked |
+| Seasonal items that sell fast and are refilled | 5 to 75% | 30% is likeliest, 37% on average | **30 to 40% is Ishnoor's.** The range is our assumption |
 
 ## What it does not do
 
