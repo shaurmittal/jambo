@@ -43,6 +43,30 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 20:05 IST: `level_shelves` mends the broken stores
+
+A first look at `shaurya/wire-level-shelves` `1745a09`, before the wiring lane declares it ready. Computed once here.
+
+| 45 stores, 365 days | Without `level_shelves` | With it | And with the three settings |
+|---|---:|---:|---:|
+| Median missed | 19.8% | 19.5% | 19.8% |
+| Miss over 30% | 12 | 6 | 6 |
+| **Broken** | **5** | **0** | **0** |
+| **Closed for good** | **2** | **0** | **0** |
+| Units sold | 507,935 | 558,549 | 555,121 |
+| Seed 113 store 24, missed | 74.8% | 47.3% | 47.0% |
+| Seed 106 store 48 | 63.3% | 43.9% | 42.4% |
+| Seed 107 store 2 | 54.6% | 21.4% | 26.1% |
+| Seed 106 store 64 | 39.0% | 15.9% | 15.9% |
+| Seed 110 store 79 | 75.7% | 25.4% | 25.4% |
+| Seed 102 store 32 | 45.5% | 21.1% | 21.1% |
+
+- **The stores:** the 42 drawn at random from the 1,040, and six known weak ones, three of which were among the 42. All with `fixed_costs` and `lost_shoppers`.
+- **The first column is not the 42-store table of before.** The draw of very quiet stores changed with `61c6842`, so a few stores are new, 106/64 among them.
+- **Without the six weak stores** 6 of 39 miss over 30% before and 4 after, and the median goes from 18.8% to 19.0%.
+- **Two busy stores still miss over 40%.** The world lane found the same numbers and leaves them, because some real stores are short of money.
+- **Not measured yet:** whether shelves stay level from day 85, the 128 stores of four seeds (running), and the 1,040 stores.
+
 ## 28 Dec 2026, 19:34 IST: the three new settings are built and pushed
 
 `ishnoor/wire-struggles` `d0214cd`, all off by default: `supplier_credit`, `lasting_loss`, `other_costs`. At `0434129` the whole suite passed (3,199, and 6 skipped) and both reference fingerprints were unchanged. After the merge of `f8f2aed` only the tests of what it touches were run (146).
