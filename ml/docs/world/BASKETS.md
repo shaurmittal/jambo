@@ -54,6 +54,24 @@ We asked Ishnoor how many of 100 buyers take two things or more. His answer goes
 - **Shoppers who stay away** (`lost_shoppers`) go by people. Who goes home with one of two things is not
   disappointed, and who leaves with nothing is, once.
 
+## What it does to a run
+
+128 stores (32 each of seeds 42, 7, 11 and 23), 480 days, with the settings of `WITH_SHOPS` on 29 December 2026 and
+`careful_refills`, without `core_styles`. All stores together. Computed once, and by one program only.
+
+| | Without | With |
+| --- | ---: | ---: |
+| People who asked for something | 2,137,877 | 1,820,577 |
+| Units they wanted, spoken of or not | 2,137,877 | 2,139,670 |
+| Receipts with two things | 0% | 15.8% |
+| Second wishes never spoken of | | 24,487 |
+| People who got nothing for their first wish | 11.4% | 11.4% |
+| Units sold | 1,895,104 | 1,878,518 |
+| Stores closed for good | 5 | 6 |
+
+So 0.9% fewer units are sold, and for 100 people who left without the first thing 12 second wishes were never spoken
+of. In 83 of the 128 stores the units of a day swing more than without it.
+
 ## What it does not do
 
 - **A few fewer things are asked for** than without it, as many as are never spoken of.
