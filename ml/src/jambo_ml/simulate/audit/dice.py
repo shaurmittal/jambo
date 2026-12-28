@@ -57,7 +57,7 @@ WITH_HABITS: Final = replace(
     supplier_habits=True,
 )
 
-# And with everything that is wired. The wider shops draw their range and their suppliers from
+# And with the wider shops and what came with them. They draw their range and their suppliers from
 # other dice again.
 WITH_SHOPS: Final = replace(
     WITH_HABITS,
@@ -77,6 +77,14 @@ WITH_SHOPS: Final = replace(
     shopper_types=True,
     careful_refills=True,
     owner_types=True,
+)
+# Every setting that is wired. The audit's own tests go by this one. Tests of others stand on
+# WITH_SHOPS, and some look at what happens in one store, so a new setting does not go there.
+EVERYTHING: Final = replace(
+    WITH_SHOPS,
+    core_styles=True,
+    patient_shoppers=True,
+    pays_by_record=True,
 )
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
@@ -224,8 +232,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--days", type=int, default=DAYS)
     parser.add_argument("--habits", action="store_true", help="switch every habit on")
     parser.add_argument("--shops", action="store_true", help="the habits, and the wider shops")
+    parser.add_argument("--everything", action="store_true", help="every setting that is wired")
     given = parser.parse_args(argv)
     options = WITH_SHOPS if given.shops else WITH_HABITS if given.habits else FOR_TRAINING
+    options = EVERYTHING if given.everything else options
     dice = dice_of_stores(given.seed, given.stores, given.days, date(2026, 1, 5), options)
     print(f"{len(set().union(*dice)):,} names of dice in {given.stores} stores")
     by_stores, in_places = shared_by_stores(dice, given.seed), used_in_two_places(dice)

@@ -59,6 +59,15 @@ def with_local_day(rows: pl.DataFrame, stores: pl.DataFrame) -> pl.DataFrame:
     return (pl.concat(parts) if parts else empty).drop("timezone")
 
 
+def first_asks(outcomes: pl.DataFrame) -> pl.DataFrame:
+    """The hidden requests without those of people who come again for what was gone.
+
+    With comes_again somebody can ask for one pair on several days. That is one person with one
+    wish, and only the first time counts.
+    """
+    return outcomes.filter(~pl.col("event_id").str.contains(r"/again-\d+$"))
+
+
 Verdict = Literal["leaks", "holds", "nothing to test"]
 
 

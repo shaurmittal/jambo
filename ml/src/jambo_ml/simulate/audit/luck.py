@@ -35,7 +35,7 @@ from jambo_ml.experiments.synthetic_baselines import find_run, load_run, morning
 from jambo_ml.simulate.assembly import WorldDemand, _calendar, _conditions
 from jambo_ml.simulate.audit.ceiling import store_settings
 from jambo_ml.simulate.audit.habits import size_forecasts
-from jambo_ml.simulate.audit.tables import Export, Truth
+from jambo_ml.simulate.audit.tables import Export, Truth, first_asks
 from jambo_ml.simulate.export import export_run
 from jambo_ml.simulate.truth import daily_true_demand
 from jambo_ml.simulate.world.choice import prepare_kinds
@@ -111,6 +111,9 @@ def _check(shoppers: WorldDemand, at_home: Chance | None) -> None:
     if shoppers.options.lost_shoppers and at_home is None:
         # Who stays at home goes by who was let down before, and that is not in the demand.
         raise ValueError("With lost_shoppers this has to be told how many stay at home")
+    if shoppers.options.patient_shoppers:
+        # Who goes home to wait, and who is back, goes by the prices so far. This knows neither.
+        raise ValueError("The yardstick does not know who waits for a markdown (patient_shoppers)")
     if shoppers.options.baskets:
         # Whether a second wish is asked goes by the shelf, and two wishes come and go together.
         raise ValueError("This takes a request for a person, and this run has baskets")
@@ -214,28 +217,34 @@ def _posted(export: Export, store_id: str) -> Discounts:
 
 
 def who_stays_at_home(shoppers: WorldDemand, truth: Truth) -> Chance | None:
-    """The chance on each day, worked out again from who had left with nothing until then."""
+    """The chance on each day, worked out again from who had left with nothing until then.
+
+    The store's shoppers remember each person once, also one who comes again for what was gone.
+    """
     if not shoppers.options.lost_shoppers:
         return None
     here = pl.col("store_id") == shoppers.store.store_id
     zone = shoppers.store.timezone
-    let_down = (
-        truth.table("outcomes")
-        .filter(here & pl.col("fulfilled_variant").is_null())
+    came = (
+        first_asks(truth.table("outcomes").filter(here))
         .group_by(day=pl.col("at").dt.convert_time_zone(zone).dt.date())
-        .agg(let_down=pl.len().cast(pl.Int64))
+        .agg(
+            asked=pl.len().cast(pl.Int64),
+            let_down=pl.col("fulfilled_variant").is_null().sum().cast(pl.Int64),
+        )
     )
     days = (
         truth.table("traffic")
         .filter(here)
-        .select("day", asked="requests")
+        .select("day")
         .join(
             truth.table("stayed_home").filter(here).select("day", stayed="requests"),
             on="day",
             how="left",
         )
-        .join(let_down, on="day", how="left")
+        .join(came, on="day", how="left")
         .fill_null(0)
+        .select("day", "asked", "stayed", "let_down")
         .sort("day")
     )
     rule = lost_shoppers(shoppers.seed, shoppers.store.store_id)

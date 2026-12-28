@@ -41,7 +41,7 @@ def test_one_store_or_one_answer_is_nothing_to_test(rows: pl.DataFrame) -> None:
         assert result.verdict == "nothing to test"
 
 
-def test_the_average_of_the_shuffles_decides_and_the_first_is_still_told(
+def test_the_average_of_the_shuffles_decides(
     rows: pl.DataFrame, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The fit with the clue, and then the five shuffles. The first alone would be a leak.
@@ -50,5 +50,24 @@ def test_the_average_of_the_shuffles_decides_and_the_first_is_still_told(
     (result,) = _with_and_without(rows, ("stock",), {"noise": ("noise",)}, "?")
     assert result.honest == pytest.approx(0.80)
     assert result.verdict == "holds"
-    assert "from 0.7800 to 0.8100. The first alone: 0.7800, so +0.0200." in result.detail
+    assert "1 x 3,000 rows" in result.detail
     assert next(scores, None) is None
+
+
+@pytest.mark.parametrize(("others", "verdict"), [(0.0, "holds"), (0.02, "leaks")])
+def test_the_average_of_the_samples_decides_and_each_is_told(
+    rows: pl.DataFrame, monkeypatch: pytest.MonkeyPatch, others: float, verdict: str
+) -> None:
+    """One sample of four is 0.02 ahead. That is a leak only if the others are ahead too."""
+    monkeypatch.setattr("jambo_ml.simulate.audit.fitted._MOST_ROWS", 500)
+    first = rows.sample(500, seed=0)["noise"].to_list()
+
+    def ahead(sample: pl.DataFrame, columns: list[str], extra: tuple[str]) -> tuple:
+        lead = 0.02 if sample["noise"].to_list() == first else others
+        return 0.8 + lead, [0.8] * 5
+
+    monkeypatch.setattr("jambo_ml.simulate.audit.fitted._real_and_shuffled", ahead)
+    (result,) = _with_and_without(rows, ("stock",), {"noise": ("noise",)}, "?")
+    assert result.verdict == verdict
+    assert "4 x 500 rows" in result.detail
+    assert f"Ahead by sample: +0.0200, {others:+.4f}, " in result.detail
