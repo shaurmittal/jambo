@@ -74,6 +74,20 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**Careful owners, then `core_styles`, then `owner_types` as well.** 128 stores (32 of each of seeds 42, 7, 11 and 23), 480 days, every wired setting on but `one_back` and `pays_by_record`, at `3d1a1a3`, computed once.
+
+| | Careful | With `core_styles` | With `owner_types` too |
+| --- | ---: | ---: | ---: |
+| First choices missed, middle store | 19.9% | 30.1% | 30.7% |
+| Stores that miss over 30% | 22 | 64 | 67 |
+| Stores that miss over half (allowed: 2 in 100) | 1 | 6 | 7 |
+| Only shoes still there in some size: over half | 0 | 1 | 1 |
+| Closed for good | 6 | 8 | 7 |
+| Units sold | 1,899,269 | 1,720,184 | 1,726,608 |
+| Stock on day 480 against day 85, middle store | 1.10 times | 1.17 times | 1.14 times |
+
+**`owner_types` moves single stores and not the whole:** 65 stores miss more with it, 62 less and 1 the same, 9 of them by more than 5 points. **`core_styles` still fails row 6** when every ask counts, and passes when only shoes that are still there in some size count. That is the founders' question from before.
+
 **N5, how an owner looks back on a season, counted: it hardly matters, so it stays as it is.** 12 stores (three of each of seeds 42, 7, 11 and 23), a year, `9d08a54`, 813 seasons of at least 60 days that ended in the run, computed once. "True" is what shoppers who came in asked for, against what they asked for of other items in the same size and month. The first two columns leave out the owner's older idea. 1 is usual.
 
 | Middle season | As it is now | By size and month | True | Typical error now | By size and month |
@@ -202,8 +216,7 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 - **`core_styles` is now `11fa20b`, and not ready yet:** the integrator's helper found that a season's only buy could be used up by too little. Mended, with
   tests. Its whole suite, reference runs and 128 stores run on Ishnoor's Mac. The numbers below are of `97aa2cc`, before that mend.
 - **`ishnoor/sold-out-is-fast` `32909e4` is ready for a round.** Whole suite 3,462 passed, 6 skipped, none failed, both fingerprints unchanged.
-- **`ishnoor/wire-core-styles` `4366df9` is ready for a round as an off switch** (`3d1a1a3`, whole suite 3,598 passed, with `394afcf` merged in). The 3 x 128 stores of `3d1a1a3` over
-  480 days (careful, with core, with core and owner types) still run on Ishnoor's Mac.
+- **`core_styles` is merged** (`5056f74`), off by default. The 3 x 128 stores are read (below).
 - **`ishnoor/notices-core` `9d08a54`** (worktree `~/jambo-ishnoor-seasons`), on top of it: owners find out what sells all year, stores open with little of what is out of season, and N1 to N4
   of the integrator's second read (issue #1, 01:52) are mended. Its suite, reference runs and 128 stores follow the run above. **Next:** read them, set them against `core` of
   that run, declare it ready if green. N5 is counted and stays as it is (below). **Then:** look at N6 to N9.
