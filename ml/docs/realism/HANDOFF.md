@@ -77,6 +77,13 @@ every row.** It is still no full gate: they are 13 seeds, and the gate asks for 
 **`careful_refills` is ready for a round:** `ishnoor/wire-careful-refills` `6dfa21f`, whole suite 3,441 passed, 6 skipped, none failed, both
 fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](codex-recheck-brief.md)).
 
+**`core_styles` at 23:34 IST: shoppers have seasons now** (`a570894`, and the commit after it), so the next step named below is done. 32 stores (seeds 42, 7,
+11 and 23, 8 each, a year, counted once), without and with `careful_refills` and `core_styles`, before the last mend: middle store misses 17.6% and
+33.8%, over 30% are 1 and 22, broken 0 and 3, closed 1 and 1. It was 43.0% before shoppers had seasons. The last mend (sales out of season no longer
+size the next buy) lowers it a little more in 8 stores. **What is left:** the best sellers of a season, of which a third to four fifths of the asks are
+missed, because they are bought once and hardly ever refilled. **23:47 IST, Ishnoor's answer:** 30 to 40% of the hits are ordered again. It is in `07620f1`, and the 32 stores and the
+whole suite run on it now. Both founders want the first dataset to wait for this.
+
 **`core_styles` is unfinished:** `ishnoor/wire-core-styles` `20f55c1`, in the worktree `~/jambo-ishnoor-seasons`. The owner's side works and has 27
 tests. In a trial 9 of 32 stores broke, because shoppers go on asking for a seasonal shoe all year. **Next step:** with the setting on, a
 style that is really seasonal is wanted mostly in its season (`world/lifecycle.py`, `weight` and `range_appeal`), the owner's eye goes by that
