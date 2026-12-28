@@ -34,18 +34,30 @@ from jambo_ml.simulate.world.billing import (
     billing_rules,
     scheduled_credit,
 )
+from jambo_ml.simulate.world.business import Store
 from jambo_ml.simulate.world.buying import Buyer, Line, Plan, buyer, plan
 from jambo_ml.simulate.world.carton_habits import carton_deliveries_by_habit
 from jambo_ml.simulate.world.cartons import CartonOffer, CartonQuote, carton_offer
 from jambo_ml.simulate.world.catalog import Variant
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, believed_appeal
+from jambo_ml.simulate.world.collections import LAUNCH_DAYS
 from jambo_ml.simulate.world.commitments import PurchaseLedger
 from jambo_ml.simulate.world.finance import Kind, Posting
+from jambo_ml.simulate.world.fixed_costs import FixedCosts, bills, closes_down, out_of_pocket
 from jambo_ml.simulate.world.habits import USUAL, OwnerHabits
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.promotions import Campaign, campaign, prices
+from jambo_ml.simulate.world.range_drops import (
+    LOOKS_BACK_DAYS,
+    DropRule,
+    RangeItem,
+    drop_rule,
+    drops,
+    is_review,
+)
 from jambo_ml.simulate.world.season_view import SeasonView
+from jambo_ml.simulate.world.style_markdowns import style_markdowns
 from jambo_ml.simulate.world.supplier_habits import SupplierHabits, supplier_habits
 from jambo_ml.simulate.world.suppliers import SupplierTerms, supplier_terms
 from jambo_ml.simulate.world.supply import Fulfillment, Order
@@ -109,6 +121,10 @@ def _expected(view: SeasonView) -> dict[str, float]:
     return {"sight": view.sight} | {name: getattr(view.believed, name) for name in names}
 
 
+def _is_rent_or_wages(bill: Posting) -> bool:
+    return bill.reference.startswith(("landlord/", "staff/"))
+
+
 def first_campaign_day(seed: int, store_id: str, review_days: int = CAMPAIGN_REVIEW_DAYS) -> int:
     """INTERIM: how many days into a run a store first thinks about an offer.
 
@@ -150,6 +166,13 @@ class WorldBackOffice:
     sold_is_established: bool = False
     cartons: bool = False
     supplier_bills: bool = False
+    range_drops: bool = False
+    style_markdowns: bool = False
+    # The rent and the wages this store owes, and the store that owes them. None: it owes neither.
+    fixed_costs: FixedCosts | None = None
+    store: Store | None = None
+    # Whether the store ever brings in a collection. Only what the owner drops depends on it.
+    renews_its_range: bool = False
     # How well this owner judges a style before it sells. Hidden, like what follows from it. None:
     # the owner has no opinion, and every first buy is the usual number of packs, or what
     # first_buys_by_sales makes of it.
@@ -190,11 +213,17 @@ class WorldBackOffice:
     _first_buy: dict[str, str] = field(init=False, default_factory=dict)
     # When the books were last brought up to date. Sales entered from then on are not in them.
     _booked_until: datetime = field(init=False, default=datetime.min.replace(tzinfo=UTC))
-    # Bills as they were posted, oldest first.
+    # Bills as they were posted, oldest first, with rent and wages before everything else.
     _unpaid: list[Posting] = field(init=False, default_factory=list)
+    # What the owner could still put in of their own when the store cannot pay its rent or wages.
+    # The owner knows it, and no record of the store does.
+    _own_money: int = field(init=False, default=0)
     # What went into the books today. A bill is posted in the morning and handed over at night.
     _posted: list[Posting] = field(init=False, default_factory=list)
     _marked_down: dict[str, int] = field(init=False, default_factory=dict)
+    _drop_rule: DropRule | None = field(init=False)  # None without range_drops
+    # The evening each item was dropped from the range, by style and colour. It never comes back.
+    _dropped: dict[tuple[str, str], date] = field(init=False, default_factory=dict)
     _campaigns: list[Campaign] = field(init=False, default_factory=list)
     _to_count: tuple[str, ...] = field(init=False, default=())
     # The evening each variant was last put down for a count.
@@ -225,6 +254,15 @@ class WorldBackOffice:
             seasons=self.seasons,
             first_buy_by_sales=self.first_buys_by_sales,
         )
+        if self.style_markdowns and self.markdowns:
+            # An owner who marks nothing down has no way of doing it, and orders as ever.
+            by_shoe = style_markdowns(self.seed, self.store_id)
+            self.policy = replace(self.policy, style_markdowns=by_shoe)
+        self._drop_rule = drop_rule(self.seed, self.store_id) if self.range_drops else None
+        if self.fixed_costs is not None:
+            if self.store is None:
+                raise ValueError("Rent and wages need the store that owes them")
+            self._own_money = self.fixed_costs.own_money_cents
         self._beliefs = self._judge_the_styles()
         self.book = PurchaseLedger(self.store_id, self.currency, self.opening_cash)
         self._row = {row.variant_id: row for row in self.rows}
@@ -341,6 +379,12 @@ class WorldBackOffice:
         drawn = {name: _written(habits) for name, habits in self.habits_of.items() if habits}
         if drawn:
             settings["supplier_habits"] = drawn
+        if self._drop_rule is not None:
+            settings["range_drops"] = asdict(self._drop_rule)
+        if self.policy.style_markdowns is not None:
+            settings["style_markdowns"] = asdict(self.policy.style_markdowns)
+        if self.fixed_costs is not None:
+            settings["fixed_costs"] = asdict(self.fixed_costs)
         return settings
 
     def interim_settings(self) -> dict[str, object]:
@@ -349,7 +393,8 @@ class WorldBackOffice:
             "net_days": {name: self._net_days(name) for name in self.habits_of}
             if self.supplier_habits
             else NET_DAYS,
-            "payment_rule": ("the undisputed part " if self.supplier_bills else "")
+            "payment_rule": ("rent and wages first, then " if self.fixed_costs else "")
+            + ("the undisputed part " if self.supplier_bills else "")
             + "in full, from the due day on, once cash covers it, oldest first",
             "markdown_rule": "every proposal is accepted, from the next morning until the "
             "recorded units reach 0",
@@ -472,8 +517,11 @@ class WorldBackOffice:
         for credit in self._credits.pop(today, ()):
             self.book.post(credit)
             self._posted.append(credit)
+        self._owe_rent_and_wages(today)
         self._pay_bills(today)
-        orders, planned, deferred = self._review(today, visible)
+        closes = self._closes_for_good(today)
+        # An owner who closes tonight orders nothing any more.
+        orders, planned, deferred = ([], [], ()) if closes else self._review(today, visible)
         posted, self._posted = self._posted, []
         return Evening(
             cash_cents=self.book.cash_cents,
@@ -482,12 +530,32 @@ class WorldBackOffice:
             postings=tuple(BookPosting(p.kind, p.reference, p.cents, p.due) for p in posted),
             planned=tuple(planned),
             deferred=deferred,
+            dropped=tuple(item for item, evening in self._dropped.items() if evening == today),
+            closes_for_good=closes,
         )
 
     def _post(self, event_id: str, kind: Kind, reference: str, cents: int, today: date) -> None:
         posting = Posting(event_id, self.store_id, self.currency, today, kind, reference, cents)
         self.book.post(posting)
         self._posted.append(posting)
+
+    def _owe_rent_and_wages(self, today: date) -> None:
+        """Post the rent and the wages that fall due today, ahead of what suppliers are owed."""
+        if self.fixed_costs is None:
+            return
+        for bill in bills(self.seed, self.store, self.fixed_costs, today):
+            self.book.post(bill)
+            self._posted.append(bill)
+            self._unpaid.append(bill)
+        # Python keeps the order of what compares as equal, so the oldest still goes first.
+        self._unpaid.sort(key=lambda bill: not _is_rent_or_wages(bill))
+
+    def _closes_for_good(self, today: date) -> bool:
+        """Whether the landlord or the staff have waited long enough. Asked after the payments."""
+        if self.fixed_costs is None:
+            return False
+        late = [bill.due for bill in self._unpaid if _is_rent_or_wages(bill)]
+        return closes_down(self.fixed_costs, today, min(late, default=None))
 
     def _pay_bills(self, today: date) -> None:
         """INTERIM: pay each bill in full from its due day on, once the cash covers it.
@@ -496,6 +564,9 @@ class WorldBackOffice:
         so does what a credit leaves out. A bill that is too low has nothing to dispute.
         The oldest bill goes first. One the store cannot pay tonight waits, and a smaller one
         after it may still be paid.
+
+        Rent and wages are the exception. When the cash does not cover one on the day it falls due,
+        the owner pays it with money of their own, if they still have that much.
         """
         waiting = []
         for bill in self._unpaid:
@@ -503,6 +574,11 @@ class WorldBackOffice:
             if bill.due <= today and cents <= self.book.cash_cents:
                 key = f"payment/{bill.reference}"
                 self._post(key, "payment", bill.reference, cents, today)
+            elif _is_rent_or_wages(bill) and bill.due == today and cents <= self._own_money:
+                self._own_money -= cents
+                help_out = out_of_pocket(bill)
+                self.book.post(help_out)
+                self._posted.append(help_out)
             else:
                 waiting.append(bill)
         self._unpaid = waiting
@@ -521,6 +597,7 @@ class WorldBackOffice:
         self._marked_down = {
             v: bps for v, bps in self._marked_down.items() if visible.recorded_units(v) > 0
         }
+        self._look_at_the_range(today, visible)
         lines = [self._line(row, today, visible) for row in self._known(today)]
         decided = self._decide(today, lines)
         self._to_count = tuple(v for v in decided.recounts if self._count_is_due(v, today, visible))
@@ -542,6 +619,33 @@ class WorldBackOffice:
         orders = [order for order, _ in placed]
         planned = [event for _, schedule in placed for event in schedule]
         return orders, planned, deferred
+
+    def _look_at_the_range(self, today: date, visible: Visible) -> None:
+        """Drop some of what sells least, on an evening when this owner looks at the range."""
+        if self._drop_rule is None:
+            return
+        launch: dict[tuple[str, str], date] = {}  # of every item on sale that is not dropped
+        for row in self._known(today):
+            item = row.style_id, row.color
+            if row.launch <= today and item not in self._dropped:
+                launch[item] = min(row.launch, launch.get(item, today))
+        arrived = None
+        if self.renews_its_range:
+            # What launches before that is the opening range and no collection.
+            started = (today - self.first_day).days > LAUNCH_DAYS
+            arrived = sum(day == today for day in launch.values()) if started else 0
+        if not is_review(self._drop_rule, today, arrived=arrived):
+            return
+        looks_from = max(self.first_day, today - timedelta(days=LOOKS_BACK_DAYS - 1))
+        sold: Counter[tuple[str, str]] = Counter()
+        for row in self._known(today):
+            sold[row.style_id, row.color] += visible.units_sold(row.variant_id, looks_from, today)
+        items = [
+            RangeItem(*item, (today - max(day, looks_from)).days + 1, sold[item])
+            for item, day in launch.items()
+        ]
+        gone = drops(self.seed, self.store_id, today, self._drop_rule, items, arrived=arrived)
+        self._dropped |= dict.fromkeys(gone, today)
 
     def _decide(self, today: date, lines: list[Line]) -> Plan:
         """What to order, count and mark down tonight.
@@ -599,6 +703,9 @@ class WorldBackOffice:
         lines. Without it those first buys would be the usual packs, and nothing would say so.
         """
         cash_cents, due_cents = self.book.cash_cents, self.book.due_through(date.max)
+        if self.fixed_costs is not None:
+            # What this owner keeps for the next rent and the next payday is not for stock.
+            due_cents += self.fixed_costs.set_aside_cents
         policy = self.policy
         if free_cents is not None:
             policy = replace(policy, cash_buffer_bps=0)
@@ -724,6 +831,8 @@ class WorldBackOffice:
             announced_launch=announced_launch,
             launch_ordered=variant_id in self._first_buy,
             belief=self._beliefs.get((row.style_id, row.color)),
+            dropped=(row.style_id, row.color) in self._dropped,
+            marked_bps=self._marked_down.get(variant_id, 0),
         )
 
     def _place(self, order: Order) -> tuple[PlacedOrder, list[PlannedDelivery]]:

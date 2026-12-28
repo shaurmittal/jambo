@@ -1,6 +1,95 @@
-# Handoff from the audit lane (Shaurya + Claude Code on the web)
+# Handoff from the audit lane (Ishnoor + Codex)
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
+
+## 28 Dec 2026, 16:30 IST: the payment check reads the bill
+
+**Decided by Shaurya at 16:25 IST (issue #1):** an owner who reads the supplier's bill is honest. `true_deliveries` in `attacks.py` now compares with the split rule: the order when it came in one box, and the bill less the visible credits when it came in several. Without a single visible bill it goes by the order. **The margin is still 1 point.** The row is now called "payments against orders and bills", and the old comparison with the order alone stands in its detail and decides nothing.
+
+| Seed, everything on (`b54205b`) | 42 | 7 | 11 | 23 |
+|---|---:|---:|---:|---:|
+| Ahead of the honest guess, points | 0.65 | 0.10 | 0.14 | 0.15 |
+| Verdict | holds | holds | holds | holds |
+| Ahead of the order alone, points | 1.51 | 1.11 | 1.35 | 2.09 |
+
+Tests first: three new ones failed before and pass after. All 82 audit tests pass. `units_with_the_bills` moved from `invoice_probe.py` to `attacks.py`, and the probe gives the same counts as before.
+
+**A proposal, not done:** the second-choice check goes by one draw of 60,000 sales, and single draws swing by 0.02 to 0.04. We would average five, shuffle within the day beside the shuffle within the store, and keep the margin. On these runs only seed 7 would warn (+0.019), and none within the day.
+
+## 28 Dec 2026, 16:20 IST: the cloud session of the checks lane carries on while Codex is away
+
+Ishnoor said at 16:05 that Codex is out of usage. This is `ishnoor/audit-cloud`, cut from `2aee77b`. **We wired some of the settings that we audit here, so please look at these results again, Codex.** No tool, no runtime file and no margin was changed.
+
+The runs are the four of 32 stores and 480 days on `b54205b` with **every** setting of `WITH_SHOPS` on, also range drops, style markdowns and recordkeeping. Fingerprints: 42 `8005077c`, 7 `a74e418b`, 11 `cbb9b30b`, 23 `63f062c5`.
+
+**1. Payments: your split rule holds on three seeds it was not made on.** `invoice_probe`, unchanged. All counts were made again with plain dictionaries and none of the audit's code, and agree.
+
+| Seed | Paid errors | Order right | Split rule right | Payment right | Payment over order, points | Payment over split rule, points |
+|---|---:|---:|---:|---:|---:|---:|
+| 42 | 4,893 | 4,805 | 4,847 | 4,879 | 1.51 | 0.65 |
+| 7 (where the rule was made) | 4,774 | 4,703 | 4,751 | 4,756 | 1.11 | 0.10 |
+| 11 | 2,815 | 2,768 | 2,802 | 2,806 | 1.35 | 0.14 |
+| 23 | 3,251 | 3,167 | 3,230 | 3,235 | 2.09 | 0.15 |
+
+So most of what a payment tells, the bill has told already. Seed 42 keeps the largest rest, and we did not look into why. The gate still compares with the order alone and still warns on all four. Whether it should go by the split rule is for the integrator and the founders.
+
+**2. Second choices: the same-day shuffle leaves little on any seed** ([`SECOND-CHOICE.md`](SECOND-CHOICE.md)).
+
+**Next:** `--twin` against `last_month` runs, `habits --rules-only` (over four minutes a run on wide stores), and all of it on runs with `fixed_costs` (`b9bd2fe`). They are being made. **Not started:** the benchmark that understands demand habits, spells and calendars, and the checks at full size.
+
+## 28 Dec 2026, 15:57 IST — closing stores and same-day comparisons
+
+Ran a separate integration check against `shaurya/wire-fixed-costs` at `b9bd2fe` with the audit changes only. Use the mixed pair in `test_sim_world_fixed_costs.py`, stores 138 and 274 on seed 42 over 250 days with its ALL settings. The latter closes on August 3. Its July 18 to August 14 window was excluded by the backtest but included in the size comparison. Match eligibility after making forecasts, preserving earlier complete windows. The regression failed first and 15 habit tests then passed (computed once). `audit.check --no-fits` completed with only the expected development seed warning. No runtime change.
+
+[Joint same-day control](SECOND-CHOICE.md) now included. A rerun reproduced the earlier store-shuffle and sequence-only comparisons on every sample. Day-preserving results are new. Keep the original gate.
+
+## 28 Dec 2026, 15:56 IST — why payments beat the order
+
+The order-only comparison misses a useful source for split deliveries. Use the order on single receipts. On a split use that box's bill, subtracting only credits already visible by its last payment. Split status comes from all receipt rows, including unpaid siblings. This is retrospective. Neither the payment amount nor the hidden count selects the rule. We developed the rule on seed 7, so the result is exploratory.
+
+Re-run the invoice command below on the same two wide exports. Independent PyArrow and Polars calculations agree on every count. All paid errors had one timely invoice.
+
+| Store recordkeeping | Paid errors | Payment right, order wrong | Of those, bill right | Also recovered by a credit | Split rule, gross | Split rule, net | Payment |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Off | 5,023 | 54 | 52 | 1 | 4,980 | 4,989 | 5,002 |
+| On | 4,843 | 69 | 68 | 0 | 4,811 | 4,822 | 4,828 |
+
+The remaining on-case (computed once) is store-24, style-76/sand/L, the order of 2 on 2026-08-02. The two receipts show 2 and 0. The bills show 1 and 2 units at the agreed price. The first bill plus the total ordered implies 1 in the second box, matching the payment. No data files are committed.
+
+The simulator matches the supplier bill against actual units in `world/billing.py:match_invoice`. `world/commitments.py:settle` holds the excess, and `assembly_back_office.py` pays the undisputed amount. Recording mistakes happen separately. This explains why the payment can be accurate. The incremental information over a stronger visible comparison is much smaller. Keep the original gate while testing other seeds.
+
+## 28 Dec 2026, 15:47 IST — habit rules and interrupted checks
+
+Use `python -m jambo_ml.simulate.audit.habits --run "$RUN" --rules-only` on wider settings. The command labels the omitted hidden yardstick. Default behavior still refuses unsupported settings. At the shortest valid history, the wave fit had zero days after settling and produced non-finite forecasts. It now uses the weekend rule until there are enough settled observations for the three coefficients.
+
+The 14 habit tests passed locally (computed once). Smoke checks with the wiring from `660c83b`, every shop setting on, stores 0 and 2, 230 days from 2026-01-05, finished on seeds 42 and 7 before the workspace disconnected. Dice checks passed. The export checks flagged the expected small seed, plus books on 42 and orders/counts and second choices on 7. Twin checks using last_month flagged shared seeds on both. The rules-only command completed on both. These are smoke tests, too small for conclusions about rates.
+
+Remaining work includes seeds 11 and 23, full-size checks, the all-fields same-day control, and a benchmark that understands demand habits, varying trend lengths and store calendars. The full test run was interrupted. The habit patch was restored through GitHub from the tested edits after disconnection. Recheck it in integration.
+
+## 28 Dec 2026, 15:43 IST — invoice comparison
+
+Use `python -m jambo_ml.simulate.audit.invoice_probe --export "$EXPORT" --run "$RUN"` on a full observed export and its own synthetic answer key. Output counts are exact matches among mistyped, paid receipts with a single invoice visible by the last observed payment. Unmatched receipts stay in the paid denominator. This is a retrospective comparison. It does not claim all other deliveries were known at payment time.
+
+Same generator and settings as [the second-choice comparison](SECOND-CHOICE.md), including the separately completed store for recordkeeping on. Independently recomputed by reading the Parquet columns in batches and summing by reference in Python, without the Polars joins. Both implementations agree on every count.
+
+| Recordkeeping by store | Paid errors | Matched invoices | Order correct | Invoice correct | Payment correct |
+|---|---:|---:|---:|---:|---:|
+| Off | 5,023 | 5,023 | 4,969 | 4,876 | 5,002 |
+| On | 4,843 | 4,843 | 4,774 | 4,707 | 4,828 |
+
+A bill shows what was charged. Even with complete coverage it did worse than reconstructing the delivery from the order. Do not substitute the bill for the order in the existing gate. Ask the runtime owner to check whether settlement uses a true count the store could not know, especially when two receipts on one order are both wrong.
+
+## 28 Dec 2026, 15:42 IST — second choices
+
+The checks lane's wider seed 7 warning reproduces. See [the controls and settings](SECOND-CHOICE.md). The combined fields still need investigation. The order of transactions inside the same day did not explain the warning. The new probe checks all sales against the answer key and reads one store at a time. Its five tests passed (computed once). It runs separately from the gate.
+
+Checked the wiring lane's supplier draw names in `network.py` and `supplier_habits.py`. Disruptions and terms belong to the supplier across its stores. Checked `small_seed` by generating the store with the largest supplier pool among the first 32 for four days on each development seed. For 42, 7, 11 and 23 the catalogs had 34, 50, 33 and 27 distinct suppliers. Searching up to the seed missed it and including it found it each time (computed once). Keep the wiring changes from `660c83b`.
+
+## 28 Dec 2026, 15:15 IST — audit transferred to Ishnoor + Codex
+
+Working on `ishnoor/audit` from `ae0ac1c`. World work was handed over on issue #1. The checks lane confirmed its audit edits are already in the wiring branch. Keep its many-supplier change in `small_seed` when integrating.
+
+The delivery probes now match the store and the whole receipt reference. Synthetic rent and wage examples crashed both old probes. A different supplier sharing a delivery suffix is also excluded. Audit tests passed (67, computed once). Reproduce with `python -m pytest -q tests/audit/test_bill_scope.py` from ml. This checks the audit tools only. A run with fixed costs switched on is still due.
 
 ## 28 Dec 2026, 04:08: task 5 done, and with it the whole brief
 

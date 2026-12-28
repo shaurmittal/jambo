@@ -247,27 +247,36 @@ def awkward_moment(run_dir: Path) -> datetime:
 # --- What really came in a box that was typed in wrong ---
 
 
+def _delivery_references(export: Export) -> pl.DataFrame:
+    """Match goods by the complete reference. Payroll and rent have no delivery."""
+    orders = export.table("purchase_orders").select(
+        "store_id", "order_id", "supplier_id", "unit_cost_cents", ordered="units"
+    )
+    return (
+        export.table("receipts")
+        .join(orders, on=["store_id", "order_id"])
+        .with_columns(reference=pl.concat_str("supplier_id", "delivery_id", separator="/receipt/"))
+    )
+
+
 def true_units_from_the_books(export: Export) -> pl.DataFrame:
     """What really came, for each delivery that was paid: once from the payment, and once from
     the order: the units ordered, less what was cancelled and what the other boxes brought.
     """
-    orders = export.table("purchase_orders").select(
-        "store_id", "order_id", "unit_cost_cents", ordered="units"
-    )
     paid = (
         export.table("postings")
         .filter(pl.col("kind") == "payment")
-        .group_by("store_id", delivery_id=pl.col("reference").str.split("/receipt/").list[1])
+        .group_by("store_id", "reference")
         .agg(paid=pl.col("cents").sum())
     )
-    boxes = export.table("receipts").join(orders, on=["store_id", "order_id"])
+    boxes = _delivery_references(export)
     whole = ["store_id", "order_id"]
     return (
         boxes.with_columns(
             others=pl.col("received_units").sum().over(whole) - pl.col("received_units"),
             lost=pl.col("cancelled_units").sum().over(whole),
         )
-        .join(paid, on=["store_id", "delivery_id"])
+        .join(paid, on=["store_id", "reference"])
         .select(
             "store_id",
             observed_event_id="event_id",
@@ -277,13 +286,79 @@ def true_units_from_the_books(export: Export) -> pl.DataFrame:
     )
 
 
+def units_with_the_bills(export: Export) -> pl.DataFrame:
+    """The same guesses, and what a single bill says that was visible by the last payment.
+
+    from_split_rule is the honest guess: the order for an order that came in one box, and the bill
+    less the credits that were visible for one that came in several.
+    """
+    keys = ["store_id", "reference"]
+    postings = export.table("postings")
+    paid = (
+        postings.filter(pl.col("kind") == "payment")
+        .group_by(keys)
+        .agg(paid_at=pl.col("available_at").max())
+    )
+    bills = (
+        postings.filter(pl.col("kind") == "invoice")
+        .join(paid, on=keys)
+        .filter(pl.col("available_at") <= pl.col("paid_at"))
+        .group_by(keys)
+        .agg(count=pl.len(), billed=pl.col("cents").first())
+        .filter(pl.col("count") == 1)
+    )
+    credits = (
+        postings.filter(pl.col("kind") == "credit")
+        .join(paid, on=keys)
+        .filter(pl.col("available_at") <= pl.col("paid_at"))
+        .group_by(keys)
+        .agg(credited=pl.col("cents").sum())
+    )
+    units = (
+        _delivery_references(export)
+        # Count all receipts before limiting the comparison to paid, matched ones.
+        .with_columns(split=pl.len().over("store_id", "order_id") > 1)
+        .join(bills, on=keys)
+        .join(credits, on=keys, how="left")
+        .select(
+            "store_id",
+            "split",
+            observed_event_id="event_id",
+            from_net_invoice=(
+                (pl.col("billed") - pl.col("credited").fill_null(0)) / pl.col("unit_cost_cents")
+            )
+            .round()
+            .cast(pl.Int64),
+            from_invoice=(pl.col("billed") / pl.col("unit_cost_cents")).round().cast(pl.Int64),
+        )
+    )
+    joined = true_units_from_the_books(export).join(
+        units, on=["store_id", "observed_event_id"], how="left", validate="1:1"
+    )
+
+    # Retrospective, like the order control. Never choose the rule from hidden errors.
+    return joined.with_columns(
+        from_split_rule=pl.when(pl.col("split"))
+        .then(pl.col("from_net_invoice"))
+        .otherwise(pl.col("from_order")),
+        from_split_gross=pl.when(pl.col("split"))
+        .then(pl.col("from_invoice"))
+        .otherwise(pl.col("from_order")),
+    )
+
+
 def true_deliveries(export: Export, truth: Truth) -> Result:
     """Does what the owner pays give away a count that nobody wrote down?
 
-    Honest: compare the box with the order. The payment is only a side door if it is right more
-    often than that.
+    Honest: an owner who compares the box with the order, and reads the supplier's bill when the
+    order came in several boxes. Shaurya decided on 28 Dec 2026 that reading the bill is honest,
+    because a real store has it in hand. The payment is only a side door if it is right more often
+    than that. How it does against the order alone is in the detail, and decides nothing.
     """
-    guess = true_units_from_the_books(export)
+    guess = units_with_the_bills(export).with_columns(
+        # Without a bill of its own, the order is all there is.
+        honest=pl.coalesce("from_split_rule", "from_order")
+    )
     wrong = guess.join(
         truth.table("receipt_errors").select("store_id", "observed_event_id", "true_units"),
         on=["store_id", "observed_event_id"],
@@ -292,14 +367,21 @@ def true_deliveries(export: Export, truth: Truth) -> Result:
     def share(column: str) -> float | None:
         return (wrong[column] == wrong["true_units"]).mean() if wrong.height else None
 
+    paid, order = share("from_payment"), share("from_order")
+    detail = f"{wrong.height:,} deliveries typed in wrong and paid"
+    if paid is not None and order is not None:
+        detail += (
+            f"; against the order alone: {order:.4f} honest, {100 * (paid - order):.2f} points "
+            "ahead (until 28 Dec 2026 this decided, with the same margin of 1 point)"
+        )
     return compared(
-        "payments against orders",
+        "payments against orders and bills",
         "How many units really came, in a delivery that was typed in wrong?",
         "share exact",
-        share("from_payment"),
-        share("from_order"),
+        paid,
+        share("honest"),
         0.01,
-        f"{wrong.height:,} deliveries typed in wrong and paid",
+        detail,
     )
 
 
@@ -404,7 +486,8 @@ def small_seed(export: Export, tries: int = 100_000) -> Result:
 
     One product is enough to throw out nearly every wrong seed. What is left is compared with
     the whole opening range of that store. A style that came later is drawn in another way. Every
-    seed is tried both ways a store can draw: as all stores do, and with catalog habits.
+    seed is tried in every way a store can draw: as all stores do, with catalog habits, and with
+    many suppliers too.
     """
     from random import Random
 
@@ -438,7 +521,11 @@ def small_seed(export: Export, tries: int = 100_000) -> Result:
     found = [
         seed
         for seed in range(tries)
-        if fits(seed, USUAL) or fits(seed, catalog_habits(seed, store_id))
+        if fits(seed, USUAL)
+        or any(
+            fits(seed, catalog_habits(seed, store_id, many_suppliers=many))
+            for many in (False, True)
+        )
     ]
     return count_result(
         "trying seeds",
@@ -481,7 +568,7 @@ def orders_in_cartons(export: Export) -> pl.DataFrame:
     """
     bills = export.table("postings").filter(pl.col("kind") == "invoice")
     odd = bills.filter((pl.col("due_day") - pl.col("day")) != timedelta(days=30)).select(
-        "store_id", delivery_id=pl.col("reference").str.split("/receipt/").list[1]
+        "store_id", "reference"
     )
-    receipts = export.table("receipts").join(odd, on=["store_id", "delivery_id"], how="semi")
+    receipts = _delivery_references(export).join(odd, on=["store_id", "reference"], how="semi")
     return receipts.select("store_id", "order_id").unique().sort("store_id", "order_id")

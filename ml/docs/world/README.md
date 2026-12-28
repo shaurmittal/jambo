@@ -15,8 +15,10 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | Let owners see the seasons coming, some well, some badly, some not at all | [Season view](SEASON-VIEW.md) |
 | Let owners drop slow items from the range | [Range drops](RANGE-DROPS.md) |
 | Mark down a whole shoe, and not size by size | [Style markdowns](STYLE-MARKDOWNS.md) |
-| Let stores pay rent and wages | [Fixed costs](FIXED-COSTS.md) |
-| Decide how many products a store carries (a question for the founders) | [Breadth proposal](BREADTH-PROPOSAL.md) |
+| Let shoppers stay away after an empty shelf | [Lost shoppers](LOST-SHOPPERS.md) |
+| Let stores pay rent and wages, and go broke | [Fixed costs](FIXED-COSTS.md) |
+| Let a shopper buy two things (a proposal for the integrator) | [Baskets proposal](BASKETS-PROPOSAL.md) |
+| Make stores smaller and mid-sized shops with a few of each size, and many suppliers | [Breadth](BREADTH.md) |
 | Size first buys by what the store sells | [Catalog habits](CATALOG-HABITS.md#first-buys-that-follow-what-the-store-sells) |
 | Give each store catalog habits of its own: price level, price endings, opening cover, buyer's eye, suppliers, colours | [Catalog habits](CATALOG-HABITS.md) |
 | Evaluate supplier discounts, size surplus and cash | [Carton quotes](SUPPLIERS.md#optional-mixed-size-orders) |

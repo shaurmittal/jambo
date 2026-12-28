@@ -1,5 +1,63 @@
 # Store generator integration
 
+## 28 December, 13:31 IST • Breadth, by Ishnoor's numbers
+
+Branch `shaurya/world`, with `7a52b60` merged. Two settings, both off by default and used by nothing yet. 2,827
+tests pass, 6 are skipped and none fails, ruff is clean, both reference fingerprints are unchanged, and no
+dice are shared.
+
+| Proposed setting | What | Paper |
+| --- | --- | --- |
+| `shop_sizes` (needs `store_range`) | 65% smaller shops with 50 to 100 styles, 35% mid-sized with 85 to 170, one in ten an exception | [BREADTH.md](BREADTH.md) |
+| `many_suppliers` (needs `catalog_habits`) | 1 to 60 suppliers a store | The same |
+
+- One size of the middle store sells 6 times a year and not 37. First choices missed go from 14.1% to 15.0%.
+- The middle store holds 2 of a normal size and 12 of its best shoe. The owner who was asked said 2 and 15. We did not
+  aim at either.
+- **Five times the rows and 4.4 times the time.** Plan the runs of 1,000 stores with that.
+- All numbers were computed once, by the session that built this.
+
+**For Ishnoor to judge:** is one exception in ten right, with 15 to 50 and 170 to 300 styles? And is a busier shop
+more often a mid-sized one?
+
+**Open in this lane:** nothing, until a wired piece shows a fault.
+
+## 28 December, 12:49 IST • Papers: baskets, the bad fortnight, and both money pieces together
+
+Branch `shaurya/world`. Papers only since the entry below.
+
+- **[BASKETS-PROPOSAL.md](BASKETS-PROPOSAL.md)** is for the integrator, and nothing is built. Our advice is to
+  leave it until after breadth.
+- **The rest of a supplier's bad fortnight stays.** Short troubles make boxes meet on one day, and an owner sees
+  that too. The numbers are in [SUPPLIER-HABITS.md](SUPPLIER-HABITS.md#what-a-bad-fortnight-still-gives-away).
+- **`fixed_costs` and `lost_shoppers` together:** the same four stores close, two of them sooner.
+
+**Every task given to this lane is done.** Waiting for: Ishnoor's answer on breadth, and the integrator's on baskets.
+
+## 28 December, 12:44 IST • Rent and wages, stores that go broke, and shoppers who stay away
+
+Branch `shaurya/world`, with `2d937fc` merged. Both pieces are off by default and nothing uses them yet. 2,759
+tests pass, 6 are skipped and none fails, ruff is clean, both reference fingerprints are unchanged, and no
+dice are shared with every piece on.
+
+| Piece | Proposed setting | Paper |
+| --- | --- | --- |
+| Rent and wages, and a store that cannot pay closes | `fixed_costs` | [FIXED-COSTS.md](FIXED-COSTS.md) |
+| Shoppers who stay away after an empty shelf | `lost_shoppers` | [LOST-SHOPPERS.md](LOST-SHOPPERS.md) |
+
+- **Going broke:** 4 of 128 stores close within 480 days, and in most of them the shelves empty for months
+  before. The version in `68cff11`, where the owner always paid, is replaced.
+- **Staying away:** 3% of requests stay at home and sales fall by 2%, yet the share of first choices missed
+  looks better (13.8% to 13.6%). Two buying rules must not be compared by that share with this on.
+- All numbers were computed once, by the session that built the pieces.
+
+**For Ishnoor to judge:**
+
+1. Do 4 of 128 independent shops closing in 16 months sound right, too few or too many?
+2. Do half of all owners have no money of their own left to put in?
+3. How long does a landlord wait? Here it is 30 to 90 days.
+4. Does a shopper who found nothing stay away for weeks, or for months?
+
 ## 28 December, 11:37 IST • A question about breadth for the founders, and where this lane stands
 
 Branch `shaurya/world`, pushed. Papers only since the entry below.

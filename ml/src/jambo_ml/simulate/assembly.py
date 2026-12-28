@@ -9,8 +9,8 @@ other side here and nowhere else.
 """
 
 import math
-from collections.abc import Mapping
-from dataclasses import asdict, dataclass, replace
+from collections.abc import Callable, Mapping
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, timedelta
 from functools import lru_cache
 
@@ -26,17 +26,35 @@ from jambo_ml.simulate.core.interfaces import (
 )
 from jambo_ml.simulate.core.streams import stream
 from jambo_ml.simulate.demand.arrivals import arrival_times
+from jambo_ml.simulate.record_habits import record_habits
 from jambo_ml.simulate.troubles import DrawnTroubles
 from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.calendar import USUAL_CALENDAR, StoreCalendar, store_calendar
-from jambo_ml.simulate.world.catalog import Variant, catalog, drawn_range, usual_range
+from jambo_ml.simulate.world.catalog import (
+    RangeDraw,
+    Variant,
+    catalog,
+    drawn_range,
+    sized_range,
+    usual_range,
+)
+from jambo_ml.simulate.world.catalog_habits import USUAL as USUAL_CATALOG
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
 from jambo_ml.simulate.world.choice import prepare
 from jambo_ml.simulate.world.collections import collection_rule, collections_in_run
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
+from jambo_ml.simulate.world.fixed_costs import fixed_costs
 from jambo_ml.simulate.world.lifecycle import range_appeal
+from jambo_ml.simulate.world.lost_shoppers import (
+    LostShoppers,
+    Memory,
+    after_a_day,
+    first_memory,
+    lost_shoppers,
+    stays_away,
+)
 from jambo_ml.simulate.world.markdown import markdown_profile
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.product import ProductRules
@@ -150,6 +168,45 @@ class WorldOptions:
     # store. Off, a first buy is the owner's usual number of packs, the same in a quiet store and
     # in a busy one. It means nothing without buying.
     first_buys_by_sales: bool = False
+    # Most stores are smaller shops with 50 to 100 styles or mid-sized ones with 85 to 170, and hold
+    # a few of each size (ml/docs/world/BREADTH.md). Ishnoor decided those numbers and the mix, and
+    # one store in ten is an exception. It is another way to draw a store's own range, so it means
+    # nothing without store_range. Off, the middle store has 11 styles and ten of every size.
+    shop_sizes: bool = False
+    # A store buys from 1 to 60 suppliers out of 400, and not from 1 to 6 out of 40. An owner said
+    # 30 to 40, and the range is an assumption. It means nothing without catalog_habits.
+    many_suppliers: bool = False
+    # Now and then each owner looks at the range and drops some of what sells least, a style in a
+    # colour at a time (ml/docs/world/RANGE-DROPS.md). A dropped item is never ordered again, and
+    # what is left of it is sold. Each store draws how many go: with collections up to one for each
+    # item that arrives, and without them up to a twentieth of the range every 13 weeks. Every
+    # number is an assumption and comes from no real store. Off, a style stays in the range for
+    # ever. It means nothing without buying.
+    range_drops: bool = False
+    # The owner marks down a style in a colour, with one discount for its sizes, and not each size
+    # by itself (ml/docs/world/STYLE-MARKDOWNS.md). Each store draws how many of its sizes have to
+    # be stuck and how often all of them are reduced. Both ranges are assumptions and come from no
+    # real store. Off, two sizes of one shoe can have different prices. It means nothing without
+    # buying or without markdowns.
+    style_markdowns: bool = False
+    # The store owes rent every month and wages every week or two, whether it sells or not
+    # (ml/docs/world/FIXED-COSTS.md). Each store draws both as a share of what its owner expects to
+    # earn, and opens with some money for them. A store that is behind for too long closes for
+    # good, and has no rows after that evening. Every range is an assumption and comes from no real
+    # store. Off, a store pays for goods and for nothing else, and never closes. It means nothing
+    # without buying.
+    fixed_costs: bool = False
+    # Some of a store's shoppers stay at home for a while when many have lately left with nothing
+    # (ml/docs/world/LOST-SHOPPERS.md). Each store draws how much they mind, and how long it lasts.
+    # Both ranges are assumptions and come from no real store. Off, just as many people come
+    # whatever happened to them, so an empty shelf costs one sale and nothing after it. Two buying
+    # rules then no longer meet the same shoppers.
+    lost_shoppers: bool = False
+    # Each store keeps its records in its own way (record_habits.py): how often a delivery is typed
+    # in wrong and by how much, how often and how long sales are late, how much stock vanishes, and
+    # why. Every range is an assumption and comes from no real store. Off, all stores share one set
+    # of numbers (troubles.py). It never gives a store an effect that is switched off below.
+    record_habits: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -252,6 +309,13 @@ def _profile(seed: int, index: int, options: WorldOptions) -> Store:
     )
 
 
+def _range_draw(options: WorldOptions) -> Callable[..., RangeDraw]:
+    """How a store of this run gets its number of styles."""
+    if not options.store_range:
+        return usual_range
+    return sized_range if options.shop_sizes else drawn_range
+
+
 def _range_settings(
     seed: int,
     index: int,
@@ -267,7 +331,7 @@ def _range_settings(
     if not (options.store_range or options.low_traffic_floor):
         return {}
     own = {} if habits is None else {"habits": habits}
-    draw = (drawn_range if options.store_range else usual_range)(seed, store, **own)
+    draw = _range_draw(options)(seed, store, **own)
     drawn_visits = business(seed, index, traffic_floor=False).weekly_visits
     settings: dict[str, object] = {
         "limits": {
@@ -279,6 +343,8 @@ def _range_settings(
     }
     if options.store_range:
         settings["range"] = {"factor": draw.factor, "wanted": draw.wanted}
+        if draw.shop is not None:
+            settings["range"]["shop"] = draw.shop
     return settings
 
 
@@ -393,6 +459,53 @@ def _days_of_news(first_day: date, days: int, closed: frozenset[date]) -> int:
     return days
 
 
+def _visit_id(day: BusinessDay, number: int) -> str:
+    """The name of the visitor who comes in as this number on the day, counted from 1."""
+    return f"{day.day}/visit-{number:05d}"
+
+
+@dataclass
+class WorldMemory:
+    """What the shoppers of one generated store remember of the days so far.
+
+    It is told how many left with nothing, and never what is on the shelf. Each visitor has one
+    throw of the dice, which depends on neither. So those who come keep their names and their
+    times, and there are gaps in the numbers of the visits.
+    """
+
+    seed: int
+    store_id: str
+    rule: LostShoppers
+    weekly_requests: float
+    last_night: Memory = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.last_night = first_memory(self.rule, self.weekly_requests)
+
+    def fresh(self) -> "WorldMemory":
+        return replace(self)
+
+    def who_comes(self, day: BusinessDay, demand: DayDemand) -> DayDemand:
+        at_home = {
+            visit_id
+            for visit_id in (_visit_id(day, n) for n in range(1, demand.visits + 1))
+            if stays_away(self.seed, self.store_id, visit_id, self.rule, self.last_night)
+        }
+        return DayDemand(
+            visits=demand.visits - len(at_home),
+            requests=tuple(r for r in demand.requests if r.request_id not in at_home),
+        )
+
+    def after_close(self, *, asked: int, disappointed: int, stayed_away: int) -> None:
+        self.last_night = after_a_day(
+            self.rule,
+            self.last_night,
+            asked=asked,
+            disappointed=disappointed,
+            stayed_away=stayed_away,
+        )
+
+
 @dataclass(frozen=True)
 class WorldDemand:
     """The shoppers of one generated store.
@@ -445,7 +558,7 @@ class WorldDemand:
         )
         requests = []
         for number, at in enumerate(arrivals, start=1):
-            visit_id = f"{day.day}/visit-{number:05d}"
+            visit_id = _visit_id(day, number)
             intent = offers.choose(visit_id)
             if intent is not None:  # None: this visitor only looked around
                 requests.append(
@@ -478,11 +591,18 @@ def world_store(
     range_rule = {"informed_opening": informed_opening}
     if options.store_range:
         range_rule["own_range"] = True
+        if options.shop_sizes:
+            range_rule["shop_sizes"] = True
     demand = _demand_habits(seed, store, options)
     habits = None
     if options.catalog_habits:
         # The owner judges the styles the store really has, so the spread between them is one.
-        habits = catalog_habits(seed, store.store_id, appeal_spread=demand.appeal_spread)
+        habits = catalog_habits(
+            seed,
+            store.store_id,
+            appeal_spread=demand.appeal_spread,
+            many_suppliers=options.many_suppliers,
+        )
     if habits is not None:
         range_rule["habits"] = habits
     closed = closed_days(seed, store, first_day, days, options)
@@ -517,6 +637,7 @@ def world_store(
         store_id=store.store_id,
         **asdict(operations),
         sellable_share=demand.sellable_share,
+        habits=record_habits(seed, store.store_id) if options.record_habits else None,
     )
     interim = troubles.settings()
     # What the store really got, where the options alone do not say it.
@@ -557,6 +678,16 @@ def world_store(
         resolved["trends"] = options.trends and products.trends
     if options.store_operation_rules:
         resolved["operation_rules"] = asdict(operations)
+    if options.record_habits:
+        resolved["record_habits"] = troubles.habits_at_work()
+    memory = None
+    if options.lost_shoppers:
+        rule = lost_shoppers(seed, store.store_id)
+        memory = WorldMemory(seed, store.store_id, rule, store.weekly_visits * shoppers.conversion)
+        # In a store whose shoppers never stay away nobody asks how long that would last.
+        resolved["lost_shoppers"] = asdict(rule) | (
+            {} if rule.strength else {"half_life_days": None}
+        )
     variants = tuple(
         VariantInfo(
             variant_id=row.variant_id,
@@ -585,6 +716,13 @@ def world_store(
         pack_limit = None
         if options.split_packs:
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
+        costs = None
+        if options.fixed_costs:
+            # A share of what the owner expects to earn, so what will not come back counts in full.
+            buyers = shoppers if operations.returns else replace(shoppers, return_probability=0.0)
+            costs = fixed_costs(seed, store, opening, buyers, habits=habits or USUAL_CATALOG)
+            # Only now, or suppliers would agree to other packs because of the rent.
+            opening_cash += costs.opening_reserve_cents
         view = None
         if options.season_view:
             view = season_view(seed, store, _calendar(seed, store, options))
@@ -611,6 +749,12 @@ def world_store(
             sold_is_established=options.sold_is_established,
             cartons=options.cartons,
             supplier_bills=options.supplier_bills,
+            range_drops=options.range_drops,
+            style_markdowns=options.style_markdowns,
+            fixed_costs=costs,
+            store=store,
+            renews_its_range=options.collections
+            and collection_rule(seed, store.store_id).a_year > 0,
             catalog_habits=habits,
             season_view=options.season_view,
             seasons=view,
@@ -640,6 +784,7 @@ def world_store(
         demand=WorldDemand(
             seed, store, rows, shoppers, options, rules, products, demand, opening_appeal
         ),
+        memory=memory,
         source=source,
         variants=variants,
         back_office=back_office,

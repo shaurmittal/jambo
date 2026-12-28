@@ -155,6 +155,31 @@ class DemandSource(Protocol):
         ...
 
 
+class ShopperMemory(Protocol):
+    """Which of the day's shoppers stay at home, because of how the days before went.
+
+    It hears how many asked, left with nothing and stayed at home, and nothing else: not which
+    item, and not what is on the shelf. So the demand source still makes the same shoppers
+    whatever the owner does, and only this says who of them comes.
+    """
+
+    def fresh(self) -> "ShopperMemory":
+        """The same shoppers on the first morning, when nothing has gone wrong yet."""
+        ...
+
+    def who_comes(self, day: "BusinessDay", demand: DayDemand) -> DayDemand:
+        """The day's demand without those who stay at home, also of those who only look."""
+        ...
+
+    def after_close(self, *, asked: int, disappointed: int, stayed_away: int) -> None:
+        """How the day went. It is told every day, also when the store was shut.
+
+        asked: who came for something. disappointed: who of them left with nothing. stayed_away:
+        who would have come for something.
+        """
+        ...
+
+
 @dataclass(frozen=True)
 class VariantInfo:
     """One line of a store's catalog: what a variant is, as the store itself knows it.
@@ -278,6 +303,12 @@ class Evening:
     # is free. No order was placed, so the store's records do not show it. An owner who may
     # order a part of a refill is here too, for what was ordered in part. Hidden layer only.
     deferred: tuple[str, ...] = ()
+    # The items the owner dropped from the range tonight, each a style and a colour. The store's
+    # records only show that they are not ordered any more. Hidden layer only.
+    dropped: tuple[tuple[str, str], ...] = ()
+    # Whether the store closes for good tonight. The run then ends here for this store: tomorrow
+    # has no shoppers, no owner and no rows.
+    closes_for_good: bool = False
 
 
 class Visible(Protocol):
@@ -389,6 +420,8 @@ class StoreScenario:
     adjustments: tuple[Adjustment, ...] = ()
     # Makes more requests as the run goes along, on top of the injected ones.
     demand: DemandSource | None = None
+    # Leaves some of those out who lately left with nothing. None: everybody comes, always.
+    memory: ShopperMemory | None = None
     # The first local day each variant is offered. One that is not listed is offered from the
     # start. Before its launch day a variant has no stock rows and nobody can ask for it.
     launch_day: Mapping[str, date] = field(default_factory=dict)

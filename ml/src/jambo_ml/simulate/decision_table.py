@@ -85,7 +85,7 @@ import polars as pl
 
 from jambo_ml.simulate.assembly import WorldOptions
 from jambo_ml.simulate.storage.parquet import read_manifest
-from jambo_ml.simulate.truth import hidden_table
+from jambo_ml.simulate.truth import closing_days, hidden_table
 from jambo_ml.simulate.weekly import observed_table
 
 HOLDING_RATE: Final = Decimal("0.20")  # a year. An assumption of the founders, not a measurement
@@ -164,6 +164,12 @@ def compare_policies(
     manifests = [read_manifest(run) for run in runs]
     policies = _policies(manifests, labels)
     _check_settings(runs, manifests)
+    _check_nobody_closed(runs)
+    if any(_options(manifest).get("lost_shoppers") for manifest in manifests):
+        raise ValueError(
+            "With lost_shoppers a rule that empties the shelves keeps shoppers away, so two rules "
+            "do not meet the same people. This table cannot compare them. Use runs without it"
+        )
     stores = manifests[0]["scenario"]["stores"]
     traffic = [_traffic(run) for run in runs]
     _check_visits(runs, stores, traffic)
@@ -276,6 +282,20 @@ def _check_settings(runs: Sequence[Path], manifests: Sequence[Mapping[str, objec
                         f"{store_id} has another {words}: {store[name]} in {first_run} and "
                         f"{theirs[store_id][name]} in {run}"
                     )
+
+
+def _check_nobody_closed(runs: Sequence[Path]) -> None:
+    """Refuse runs in which a store closed for good.
+
+    A store that is gone has no stock and pays for nothing, so a policy that ruins it would look
+    cheap here. How to count such a store is a decision nobody has made yet.
+    """
+    for run in runs:
+        for store_id, day in sorted(closing_days(run).items()):
+            raise ValueError(
+                f"{store_id} closed for good on {day} in {run}. This table cannot compare a store "
+                "that is gone with one that is not. Use runs without fixed_costs"
+            )
 
 
 def _check_visits(

@@ -77,6 +77,13 @@ def check_scenario(scenario: StoreScenario, days: Sequence[BusinessDay]) -> None
         raise ValueError(f"There is a late entry for {unknown[0]!r}, and no such request")
 
 
+def check_who_comes(scenario: StoreScenario, made: DayDemand, came: DayDemand) -> None:
+    """Refuse a memory that brings somebody in. It may only keep people at home."""
+    asked = {request.request_id for request in made.requests}
+    if came.visits > made.visits or any(r.request_id not in asked for r in came.requests):
+        raise ValueError(f"{scenario.store.store_id}: somebody came who was never made")
+
+
 def _check_return_visits(scenario: StoreScenario) -> None:
     """Refuse a hand-written return that no hand-written shopper plans to make."""
     planned = {request.request_id: request.return_after_days for request in scenario.requests}
@@ -248,7 +255,7 @@ def check_morning(scenario: StoreScenario, day: date, morning: Morning) -> None:
 
 
 def check_evening(scenario: StoreScenario, day: date, evening: Evening) -> None:
-    """Refuse orders, postings, supplier plans or put-off orders that make no sense."""
+    """Refuse orders, postings, supplier plans, put-off orders or drops that make no sense."""
     store = f"{scenario.store.store_id} on {day}"
     ordered = set()
     for order in evening.orders:
@@ -281,6 +288,23 @@ def check_evening(scenario: StoreScenario, day: date, evening: Evening) -> None:
         if variant_id in put_off:
             raise ValueError(f"{name} is put off twice")
         put_off.add(variant_id)
+    if evening.dropped:
+        _check_dropped(scenario, day, evening.dropped)
+
+
+def _check_dropped(scenario: StoreScenario, day: date, dropped: Sequence[tuple[str, str]]) -> None:
+    """Refuse to drop an item twice in an evening, or one that is not on sale."""
+    on_sale = {
+        (variant.style_id, variant.color)
+        for variant in scenario.variants
+        if offered_on(scenario, variant.variant_id, day)
+    }
+    for number, item in enumerate(dropped):
+        name = f"{scenario.store.store_id} on {day}: the item {' in '.join(item)}"
+        if item not in on_sale:
+            raise ValueError(f"{name} is dropped, and it is not on sale")
+        if item in dropped[:number]:
+            raise ValueError(f"{name} is dropped twice")
 
 
 def _check_heard_of(scenario: StoreScenario, variant_id: str, day: date, name: str) -> None:

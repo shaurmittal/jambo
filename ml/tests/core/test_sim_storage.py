@@ -19,7 +19,7 @@ from sim_fixture import DAY_ONE, SIZE_8, SIZE_9, FixtureStore, at, two_size_stor
 
 from jambo_ml.simulate.core.interfaces import Adjustment, Request, StoreScenario
 from jambo_ml.simulate.core.run import RunResult, run_batch
-from jambo_ml.simulate.observations.hidden import DeferredOrder, HiddenLog
+from jambo_ml.simulate.observations.hidden import DeferredOrder, HiddenLog, RangeDrop
 from jambo_ml.simulate.observations.observed import ObservedLog
 from jambo_ml.simulate.storage.parquet import (
     RunWriter,
@@ -41,6 +41,17 @@ def row_types(layer: str) -> dict[str, type]:
     """The tables of a layer, each with the class of its rows."""
     hints = get_type_hints(LAYERS[layer])
     return {field.name: get_args(hints[field.name])[0] for field in fields(LAYERS[layer])}
+
+
+# A table that came with a setting. It has a file only when there is a row for it. So have the
+# tables closings and stayed_home, and one of the three is enough for the tests of the rule.
+ONLY_WITH_ROWS = ("hidden", "range_drops")
+
+
+def with_a_file(layer: str) -> dict[str, type]:
+    """The tables that have a file in every run, also when nothing happened."""
+    without = {ONLY_WITH_ROWS, ("hidden", "closings"), ("hidden", "stayed_home")}
+    return {name: row for name, row in row_types(layer).items() if (layer, name) not in without}
 
 
 def table_path(run_dir: Path, layer: str, table: str) -> Path:
@@ -186,13 +197,51 @@ def test_times_come_back_in_utc_with_every_microsecond(tmp_path: Path) -> None:
     assert type(sale.day) is date
 
 
+def with_drops(result: RunResult, *store_ids: str) -> RunResult:
+    drops = tuple(
+        RangeDrop(
+            result.manifest.run_id, store_id, "evening", 9, at(DAY_ONE, 18), DAY_ONE, "boot", "red"
+        )
+        for store_id in store_ids
+    )
+    return replace(result, hidden=replace(result.hidden, range_drops=drops))
+
+
+def test_a_table_that_came_with_a_setting_has_a_file_only_with_rows(tmp_path: Path) -> None:
+    plain, one = two_stores(), with_drops(two_stores(), "store-1")
+    without, with_one = write_run(plain, tmp_path / "none"), write_run(one, tmp_path / "one")
+    assert not table_path(without, *ONLY_WITH_ROWS).exists()
+    assert pq.read_schema(table_path(with_one, *ONLY_WITH_ROWS)) == arrow_schema(RangeDrop)
+    assert read_hidden(without) == plain.hidden
+    assert read_hidden(with_one) == one.hidden
+    name = "hidden/synthetic_hidden_range_drops.parquet"
+    assert name not in read_manifest(without)["tables"]
+    assert read_manifest(with_one)["tables"][name] == 1
+
+    # Its rows are in the fingerprint, whoever writes or reads them.
+    both = write_run(with_drops(two_stores(), "store-0", "store-1"), tmp_path / "both")
+    codes = [run_fingerprint(run_dir) for run_dir in (without, with_one, both)]
+    assert len(set(codes)) == 3
+    assert run_fingerprint(both, jobs=2) == codes[2]
+
+
+def test_a_table_that_came_with_a_setting_is_missed_when_its_file_is_lost(tmp_path: Path) -> None:
+    run_dir = write_run(with_drops(two_stores(), "store-0"), tmp_path)
+    table_path(run_dir, *ONLY_WITH_ROWS).unlink()
+    for read in (read_hidden, run_fingerprint):
+        with pytest.raises(FileNotFoundError, match="range_drops"):
+            read(run_dir)
+
+
 # --- What is on disk ---
 
 
 def test_each_layer_has_its_own_folder_and_every_table_file_says_synthetic(tmp_path: Path) -> None:
     run_dir = write_run(two_stores(), tmp_path)
 
-    expected = {table_path(run_dir, layer, table) for layer in LAYERS for table in row_types(layer)}
+    expected = {
+        table_path(run_dir, layer, table) for layer in LAYERS for table in with_a_file(layer)
+    }
     found = {path for path in run_dir.rglob("*") if path.is_file()}
     assert found == expected | {run_dir / "manifest.json"}
     assert all("synthetic" in path.name for path in expected)
@@ -220,7 +269,7 @@ def test_a_table_without_rows_still_has_a_file_with_its_columns(tmp_path: Path) 
     run_dir = write_batches(result, tmp_path)
 
     for layer in LAYERS:
-        for table, row_type in row_types(layer).items():
+        for table, row_type in with_a_file(layer).items():
             assert pq.read_schema(table_path(run_dir, layer, table)) == arrow_schema(row_type)
     assert read_observed(run_dir) == ObservedLog()
     assert read_hidden(run_dir) == HiddenLog()
@@ -232,7 +281,7 @@ def test_each_store_is_one_row_group_in_every_table_it_has_rows_in(tmp_path: Pat
 
     groups_seen = set()
     for layer, log in (("observed", result.observed), ("hidden", result.hidden)):
-        for table in row_types(layer):
+        for table in with_a_file(layer):
             stores = {row.store_id for row in getattr(log, table)}
             groups = pq.ParquetFile(table_path(run_dir, layer, table)).num_row_groups
             assert groups == len(stores), table
@@ -247,7 +296,7 @@ def test_the_manifest_keeps_the_run_settings_and_counts_every_table(tmp_path: Pa
     counts = {
         f"{layer}/synthetic_{layer}_{table}.parquet": len(getattr(log, table))
         for layer, log in (("observed", result.observed), ("hidden", result.hidden))
-        for table in row_types(layer)
+        for table in with_a_file(layer)
     }
     manifest = read_manifest(run_dir)
     assert manifest == {**asdict(result.manifest), "tables": counts}

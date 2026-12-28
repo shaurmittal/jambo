@@ -6,6 +6,9 @@ decision about money is easier than it is in a shop.
 The amounts follow what the owner expected to earn when they planned the shop, and not what the
 shop really earns. An owner who expected too much has a rent that is too high.
 
+A store can go broke. Its owner helps out for as long as they can, some cannot at all, and a store
+that is behind with its rent or wages for too long closes for good.
+
 Every number is OUR ASSUMPTION. None was measured in a store or taken from a dataset.
 docs/world/FIXED-COSTS.md says why each is what it is.
 """
@@ -22,9 +25,10 @@ from .catalog_habits import USUAL, CatalogHabits
 from .finance import Posting
 from .shopper import Preferences
 
-# Shares of the gross margin the owner expects: sales less what the goods cost.
-RENT_SHARE: Final = (0.05, 0.35)
-WAGES_SHARE: Final = (0.05, 0.4)
+# Shares of the gross margin the owner expects: sales less what the goods cost. Together at most all
+# of it: nobody opens a shop that loses money by their own plan, but some leave nothing over.
+RENT_SHARE: Final = (0.05, 0.45)
+WAGES_SHARE: Final = (0.05, 0.55)
 NO_RENT: Final = 0.1  # of owners own the building
 NO_WAGES: Final = 0.25  # of shops are run by the family, who draw no wages here
 # Rent is due on the first in most shops, and in the others on a day that every month has.
@@ -36,7 +40,12 @@ HOURS_SWING: Final = 0.1
 # How much of the next rent and the next payday an owner keeps out of the money for stock.
 SET_ASIDE: Final = (0.0, 1.0)
 # Months of rent and wages that are in the bank on the first day, on top of the money for stock.
-MONTHS_IN_BANK: Final = (1.0, 6.0)
+MONTHS_IN_BANK: Final = (0.0, 6.0)
+# Months of rent and wages the owner could pay from money of their own, once the store cannot.
+NO_OWN_MONEY: Final = 0.5  # of owners have none to put in
+OWN_MONEY_MONTHS: Final = (1.0, 12.0)
+# A landlord and a staff who are not paid wait this long. Then the store closes for good.
+PATIENCE_DAYS: Final = (30, 90)
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +59,8 @@ class FixedCosts:
     payday_phase: int
     set_aside: float
     months_in_bank: float
+    own_money_months: float
+    patience_days: int
 
     def __post_init__(self) -> None:
         whole = (
@@ -58,6 +69,7 @@ class FixedCosts:
             self.wages_cents,
             self.pay_every,
             self.payday_phase,
+            self.patience_days,
         )
         if (
             any(type(value) is not int for value in whole)
@@ -69,6 +81,9 @@ class FixedCosts:
             or not 0 <= self.set_aside <= 1
             or type(self.months_in_bank) not in (int, float)
             or not 0 <= self.months_in_bank <= 24
+            or type(self.own_money_months) not in (int, float)
+            or not 0 <= self.own_money_months <= 120
+            or self.patience_days < 1
         ):
             raise ValueError(f"impossible fixed costs: {self!r}")
 
@@ -80,8 +95,16 @@ class FixedCosts:
     @property
     def opening_reserve_cents(self) -> int:
         """What this store has in the bank for its costs when the run begins."""
-        a_month = self.rent_cents + self.wages_cents * 365 / 12 / self.pay_every
-        return round(a_month * self.months_in_bank)
+        return round(self._a_month * self.months_in_bank)
+
+    @property
+    def own_money_cents(self) -> int:
+        """What the owner can put in over the whole run. Hidden: no record of the store has it."""
+        return round(self._a_month * self.own_money_months)
+
+    @property
+    def _a_month(self) -> float:
+        return self.rent_cents + self.wages_cents * 365 / 12 / self.pay_every
 
 
 def expected_margin(
@@ -132,6 +155,7 @@ def fixed_costs(
     wages_share = 0.0 if wages.random() < NO_WAGES else wages.uniform(*WAGES_SHARE)
     pay_every = draw("pay-every").choice(PAY_EVERY)
     day = draw("rent-day")
+    own = draw("own-money")
     return FixedCosts(
         # Rents are agreed in whole tens.
         rent_cents=round(weekly * 52 / 12 * rent_share / 1000) * 1000,
@@ -141,6 +165,8 @@ def fixed_costs(
         payday_phase=draw("payday").randrange(pay_every),
         set_aside=draw("set-aside").uniform(*SET_ASIDE),
         months_in_bank=draw("months-in-bank").uniform(*MONTHS_IN_BANK),
+        own_money_months=0.0 if own.random() < NO_OWN_MONEY else own.uniform(*OWN_MONEY_MONTHS),
+        patience_days=draw("patience").randint(*PATIENCE_DAYS),
     )
 
 
@@ -174,10 +200,19 @@ def bills(seed: int, store: Store, costs: FixedCosts, day: date) -> tuple[Postin
 def out_of_pocket(bill: Posting) -> Posting:
     """The owner pays this rent or these wages with money of their own.
 
-    For a bill that is more than the cash on the evening it falls due. In the books it is a
-    credit: nothing is owed any more, and the store's cash stays as it was. Without this, a store
-    in trouble owes its rent for ever, never has free money again and stays empty.
+    For a bill that is more than the store's cash and not more than what is left of
+    own_money_cents. In the books it is a credit: nothing is owed any more, and the store's cash
+    stays as it was.
     """
     if bill.kind != "invoice" or not bill.reference.startswith(("landlord/", "staff/")):
         raise ValueError("an owner only helps out with rent and wages")
     return replace(bill, event_id=f"owner/{bill.reference}", kind="credit", due=None)
+
+
+def closes_down(costs: FixedCosts, day: date, oldest_due: date | None) -> bool:
+    """Whether the store closes for good tonight.
+
+    oldest_due is the day the oldest rent or wages fell due that is still not paid after tonight's
+    payments. None: nothing is late.
+    """
+    return oldest_due is not None and (day - oldest_due).days >= costs.patience_days

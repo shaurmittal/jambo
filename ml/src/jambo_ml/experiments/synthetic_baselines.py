@@ -15,17 +15,23 @@ fingerprint and a code for the seed. For a run, those are all that is taken from
 and manifest.json. The seed and the run's name, which usually has the seed in it, are not written
 down.
 
+Every method gets two scores: the daily ones of the leaderboard, and the four-week miss, which goes
+to a file next to it (see four_week_scores.py).
+
 With --score-against-demand, the finished forecasts are scored a second time against what
 shoppers really wanted (see demand_scores.py). That is the only step that reads the hidden
 folder, and it starts when every method is done. An export has no such folder, so --answer-key
 then says which run it was made from. Until that step nothing in that run is opened.
+
+With --yardstick, the last line of the table is a forecast that was told all the hidden settings of
+the run. It shows how much of a miss is chance. It is not a method and never in the leaderboard.
 """
 
 import argparse
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Final, get_args
 
@@ -33,18 +39,27 @@ import polars as pl
 
 from jambo_ml.backtest.folds import Fold, make_folds
 from jambo_ml.backtest.run import Forecaster
+from jambo_ml.backtest.table import KEYS
 from jambo_ml.experiments.demand_scores import (
-    FILE_NAME,
+    DEMAND_SCORE_COLUMNS,
     check_answer_key,
-    check_can_add,
     render_demand_scores,
     score_against_demand,
     seed_code_in,
+    wanted_by_day,
+)
+from jambo_ml.experiments.demand_scores import FILE_NAME as DEMAND_FILE
+from jambo_ml.experiments.four_week_scores import FILE_NAME as FOUR_WEEK_FILE
+from jambo_ml.experiments.four_week_scores import (
+    FOUR_WEEK_SCORE_COLUMNS,
+    render_four_week_scores,
+    score_four_weeks,
+    score_yardstick,
 )
 from jambo_ml.experiments.m5_baselines import choose_baselines
 from jambo_ml.experiments.record import run_and_record
 from jambo_ml.experiments.show import render, select_runs
-from jambo_ml.leaderboard import current_commit, read_leaderboard
+from jambo_ml.leaderboard import check_can_add, current_commit, read_leaderboard
 from jambo_ml.paths import DATA_DIR, RESULTS_DIR
 from jambo_ml.simulate.export import code_for_seed
 from jambo_ml.simulate.storage.parquet import read_manifest, run_fingerprint
@@ -136,9 +151,7 @@ def load_run(run_dir: Path, level: Level) -> LoadedRun:
     if not is_export(run_dir):
         read_manifest(run_dir)  # this refuses a run that was not finished
     data = _sales(run_dir, level)
-    # An export can be made on an evening when some stores have closed and others have not. The
-    # last day is then the last one that is over in all of them.
-    last_day = data.group_by("store_id").agg(pl.col("date").max())["date"].min()
+    last_day = _last_day(data)
     days = 0  # an export from before the first closing time has no day at all
     if last_day is not None:
         data = data.filter(pl.col("date") <= last_day)
@@ -151,13 +164,47 @@ def load_run(run_dir: Path, level: Level) -> LoadedRun:
             "Generate a longer run"
         )
     folds = make_folds(last_day, horizon=HORIZON, n_folds=N_FOLDS)
+    data = _whole_windows_only(data, folds)
     return LoadedRun(
         data=data,
         folds=folds,
-        histories=histories_of(run_dir, level, folds),
+        histories={
+            # Only a store that closed for good can have a day here that data does not.
+            cutoff: table.join(data, on=KEYS, how="semi", maintain_order="left")
+            for cutoff, table in histories_of(run_dir, level, folds).items()
+        },
         data_version=_data_version(run_dir, level),
         predictions_dir=run_dir / "predictions" / level,
     )
+
+
+def _last_day(data: pl.DataFrame) -> date | None:
+    """The last day that is over in every store that is still there. None without any day.
+
+    An export can be made on an evening when some stores have closed for the night and others have
+    not, so their last days can be one day apart. A store that stops earlier than that has closed
+    for good, and it must not cut the test short for the others.
+    """
+    last_days = data.group_by("store_id").agg(pl.col("date").max())["date"]
+    if last_days.is_empty():
+        return None
+    newest = last_days.max()
+    return last_days.filter(last_days >= newest - timedelta(days=1)).min()
+
+
+def _whole_windows_only(data: pl.DataFrame, folds: Sequence[Fold]) -> pl.DataFrame:
+    """The table without the days a store had in the window in which it closed for good.
+
+    A method forecasts the same 28 days for everything, and a total over 28 days needs all of
+    them. So a store is forecast in every window that it saw to the end, and in no other.
+    """
+    last_days = data.group_by("store_id").agg(last=pl.col("date").max())
+    for fold in folds:
+        gone = last_days.filter(pl.col("last") < fold.test_end)["store_id"].to_list()
+        if gone:
+            in_window = pl.col("date").is_between(fold.test_start, fold.test_end)
+            data = data.filter(~(pl.col("store_id").is_in(gone) & in_window))
+    return data
 
 
 def histories_of(run_dir: Path, level: Level, folds: Sequence[Fold]) -> dict[date, pl.DataFrame]:
@@ -257,12 +304,18 @@ def main(arguments: Sequence[str] | None = None) -> None:
     parser.add_argument(
         "--score-against-demand",
         action="store_true",
-        help=f"also score the forecasts against what shoppers wanted, in {FILE_NAME}",
+        help=f"also score the forecasts against what shoppers wanted, in {DEMAND_FILE}",
     )
     parser.add_argument(
         "--answer-key",
         help="for an export: the run it was made from, to score against. It is not opened until "
         "every forecast is saved",
+    )
+    parser.add_argument(
+        "--yardstick",
+        action="store_true",
+        help="also print how well a forecast does that knows the hidden settings of the run and "
+        "not the later chance. It needs a run and not an export, and is never in the leaderboard",
     )
     options = parser.parse_args(arguments)
     try:
@@ -270,8 +323,14 @@ def main(arguments: Sequence[str] | None = None) -> None:
         run_dir = find_run(options.run)
         # Asked before anything runs. It only looks whether the file is there.
         answer_key = _answer_key(run_dir, options.score_against_demand, options.answer_key)
+        if options.yardstick and is_export(run_dir):
+            raise ValueError(
+                f"{run_dir.name} is an export, which does not say how its stores were made. The "
+                "yardstick needs that. Leave out --yardstick, or use the run itself"
+            )
+        check_can_add(options.results_dir / FOUR_WEEK_FILE, FOUR_WEEK_SCORE_COLUMNS)
         if answer_key is not None:
-            check_can_add(options.results_dir)
+            check_can_add(options.results_dir / DEMAND_FILE, DEMAND_SCORE_COLUMNS)
         run = load_run(run_dir, options.level)
     except (ValueError, FileNotFoundError) as error:
         parser.error(str(error))
@@ -282,16 +341,18 @@ def main(arguments: Sequence[str] | None = None) -> None:
             "will not be exactly the code that ran, so these runs cannot be repeated for sure."
         )
     added = run_baselines(run, methods, results_dir=options.results_dir)
+    # Every forecast is finished and saved by now, so nothing hidden can reach one.
+    problem = None
+    if answer_key is not None and is_export(run_dir):
+        try:
+            check_answer_key(run_dir, answer_key)
+        except (ValueError, FileNotFoundError) as error:
+            answer_key = None
+            problem = (
+                f"{error}. The forecasts are saved and in the leaderboard, but they were not "
+                "scored against demand"
+            )
     if answer_key is not None:
-        # Every forecast is finished and saved by now, so nothing hidden can reach one.
-        if is_export(run_dir):
-            try:
-                check_answer_key(run_dir, answer_key)
-            except (ValueError, FileNotFoundError) as error:
-                parser.error(
-                    f"{error}. The forecasts are saved and in the leaderboard, but they were not "
-                    "scored against demand"
-                )
         rows = score_against_demand(
             answer_key,
             added,
@@ -301,7 +362,28 @@ def main(arguments: Sequence[str] | None = None) -> None:
             predictions_dir=run.predictions_dir,
             results_dir=options.results_dir,
         )
-        print(f"\n{render_demand_scores(rows)}\n\nAdded to {options.results_dir / FILE_NAME}")
+        print(f"\n{render_demand_scores(rows)}\n\nAdded to {options.results_dir / DEMAND_FILE}")
+
+    wanted = None if answer_key is None else wanted_by_day(answer_key, level=options.level)
+    rows = score_four_weeks(
+        added, wanted, predictions_dir=run.predictions_dir, results_dir=options.results_dir
+    )
+    if options.yardstick:
+        try:
+            yardstick = score_yardstick(
+                run_dir,
+                run,
+                added.row(0, named=True),
+                wanted,
+                wrmsse_levels=WRMSSE_LEVELS,
+                results_dir=options.results_dir,
+            )
+            rows = pl.concat([rows, yardstick])
+        except ValueError as error:
+            problem = f"{error}. The methods are scored, but there is no yardstick for this run"
+    print(f"\n{render_four_week_scores(rows)}\n\nAdded to {options.results_dir / FOUR_WEEK_FILE}")
+    if problem is not None:
+        parser.error(problem)
 
 
 def _answer_key(run_dir: Path, wanted: bool, named: str | None) -> Path | None:

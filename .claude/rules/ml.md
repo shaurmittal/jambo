@@ -28,7 +28,7 @@ paths:
 - Sales tables are long polars tables: `series_id` (text), `date`, `y` (a decimal number), one row per product and day with no day missing. `check_sales_table` in `backtest/table.py` enforces it.
 - A method is tested with `run_backtest`. It is handed the rows before the test date and, for later days, only the columns named in `known_ahead`. Never put sales or price in `known_ahead`, and never give a method its own copy of the full table.
 - Run an experiment with `run_and_record` so it lands in the leaderboard, win or lose. Commit the code first: a row marked `-dirty` cannot be repeated for sure.
-- Rank models by WRMSSE, and read RMSSE, MASE and bias next to it. MASE alone rewards forecasting zero for products that rarely sell.
+- Compare models on two scores side by side, WRMSSE (daily) and the four-week miss (`metrics/four_weeks.py`, written to `four_week_scores.csv`), and read RMSSE, MASE and bias next to them. The daily one alone is mostly chance (audit, T1). MASE alone rewards forecasting zero for products that rarely sell.
 - The M5 terms forbid passing the data on. Charts and saved forecasts made from it go in `ml/reports/` and `ml/data/`, which are gitignored.
 - Python that reads a downloaded dataset from a scratch script runs with `python -I`.
 
