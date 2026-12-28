@@ -23,7 +23,7 @@ Asked for by Ishnoor on 28 Dec 2026, for all three sessions. Shaurya has not bee
 3. **Whoever has room takes over,** first of all the work that others are waiting for. Say so on issue #1 before you start, so that two sessions do not do the same work.
 4. **Work on your own branch.** Never push to the branch of the session that stopped, and touch only the files that the note names.
 5. **When the first session is back,** it reads issue #1, merges what was done, and says that it has the work again.
-6. **If a session goes silent for a very long time and another one is waiting for it, the waiting session takes that piece over.** It does not ask first. Ishnoor decided this on 28 Dec 2026 and says that Shaurya agrees. It holds for all sessions. We read "a very long time" as one hour without a push or a comment; that number is this lane's, and a founder can change it. Look at GitHub once more, say on issue #1 which piece you take, and work on a new branch of your own. Rules 4 and 5 hold here too, except that you may touch the files that piece needs. No other rule of the project is lifted by this.
+6. **If a session goes silent for a very long time and another one is waiting for it, the waiting session takes that piece over.** It does not ask first. Ishnoor decided this on 28 Dec 2026 and says that Shaurya agrees. It holds for all sessions. **The hour is Ishnoor's own since the night to 29 Dec:** "if anyone is waiting on another builder for more than an hour, and that is stalling the progress, TAKE OVER THEIR TASK". Both have to be true. Look at GitHub once more, say on issue #1 which piece you take, and work on a new branch of your own. Rules 4 and 5 hold here too, except that you may touch the files that piece needs. No other rule of the project is lifted by this.
 
 **For this lane, Ishnoor allows the other two sessions to edit `simulate/realism/`, `tests/realism/` and `docs/realism/` during such a takeover.** The rules of the brief stay: no data or credentials in git, VN2 stays closed, nothing in the simulator is tuned to the real stores, and a second reader recomputes numbers before they are published.
 
@@ -74,8 +74,100 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**`core_styles` `11fa20b`, after the mend of the season buys, on the same 128 stores** (computed once). Whole suite 3,501 passed, 6 skipped, none failed, both fingerprints unchanged.
+
+| | `97aa2cc` | `11fa20b` |
+| --- | ---: | ---: |
+| First choices missed, middle store | 30.2% | 30.4% |
+| Stores that miss over 30% | 67 | 67 |
+| Stores that miss over half | 6 | 6 |
+| Only shoes still there in some size: over half | 1 | 1 |
+| Closed for good | 3 | 4 |
+| Units sold | 1,361,928 | 1,371,370 |
+
+**The faults were real and the mend stays, but they were not why shoppers miss their shoe.** Row 6 still fails (4.7%, and 2% are allowed).
+
+**So we asked whether owners expect too little.** 10 stores picked by hand, most of them because they miss a lot, a year, 3,633 season buys whose season ended in the run, computed once:
+
+- **They expect more than comes, not less:** 18,570 units expected and 14,719 asked for by shoppers who came in. It leaves out who stayed at home, and what each owner then dares to buy (50 to 110% of it).
+- **They expect it of the wrong shoes.** 52% of the sizes they bought for were asked for by nobody all season.
+- **For items that came back, 66 were asked for per 100 expected. For new ones, 124.** What an owner remembers makes them expect 1.7 times the usual pace of these items, taken together.
+
+**Read:** the misses look like bad guesses per size, in seasons with four asks per size on average and one buy to get it right. We found no single fault behind them, which does not prove there is none.
+
+**`core_styles` on 128 stores** (seeds 42, 7, 11 and 23, 32 each, a year, every wired setting on but `one_back` and `pays_by_record`, both columns with `careful_refills`, computed once). The second column is `97aa2cc`, with owners who remember and the world lane's two mends.
+
+| | Without | With `core_styles` |
+| --- | ---: | ---: |
+| First choices missed, middle store | 19.9% | 30.2% |
+| Stores that miss over 30% | 26 | 67 |
+| Stores that miss over half | 1 | 6 |
+| Closed for good | 2 | 3 |
+| Units sold | 1,498,117 | 1,361,928 |
+| Stock on day 365 against day 85, middle store | 1.07 times | 1.19 times |
+
+**Without the asks for a shoe that is sold out in every size,** the middle store misses 21.2% with it, 20 are over 30% and 1 is over half. That leaves out the requests of those who stayed at home as well, so do not set it against the first column.
+
+**For the founders, two questions:**
+
+1. **What should row 6 count?** Every ask, as now: 6 of 128 fail it (4.7%, and 2% are allowed). Or only asks for a shoe that is still on show in some size: 1 of 128 (0.8%). We lean to showing both and judging the second, because nobody asks a clerk for a shoe that is not there. The first stays in the hidden tables as demand that a till never sees.
+2. **Is a middle store that misses 3 in 10 realistic?** Nothing we found says yes or no. Ishnoor is asked for a guess.
+
+**The two points of Codex's second job on `careful_refills`, counted** (16 stores, the first four of seeds 42, 7, 11 and 23, a year, at `0195f14`, computed once; 15 of the owners are careful):
+
+- **A burst over two neighbouring days that passes as sustained: 37 of 14,505 (0.3%)** of the times an item counted as fast, looked at once a week. In 18% the item had sold on two days at most: those are quiet stores, where the best sellers sell that little.
+- **Orders above the limit: 3,177 of 14,485 (22%), and 27% of the units** ordered under a limit. In 2,741 of them the supplier sells packs or asks for a minimum. We did not look into the other 436 (a change by hand is one way it can happen). It is uneven: none in five stores, 82% in one.
+
+**We change neither.** The first hardly ever happens. The second is what a careful owner meets when the supplier sells six or nothing: the limit is what they want, and not what arrives.
+
+**`careful_refills` on 128 stores** (seeds 42, 7, 11 and 23, 32 each, a year, every wired setting on but `one_back` and `pays_by_record`, at `cad3466`). **Counted twice: Codex counted blind and got the same on every row** (`ishnoor/codex-recheck` `6bcbc5f`).
+
+| | Without | With |
+| --- | ---: | ---: |
+| First choices missed, middle store | 18.0% | 19.9% |
+| Stores that miss over 30% | 13 | 26 |
+| Broken by row 6 | 1 | 1 |
+| Closed for good | 2 | 2 |
+| Units sold | 1,519,026 | 1,498,117 |
+| Stock on day 365 against day 85, middle store | 1.12 times | 1.07 times |
+
+102 stores miss more with it, 10 miss less and 16 the same. **So careful owners end the year with less stock, sell 1.4% less, and disappoint more shoppers.** That follows from Ishnoor's rule, and nothing was tuned.
+
 **`careful_refills` is ready for a round:** `ishnoor/wire-careful-refills` `6dfa21f`, whole suite 3,441 passed, 6 skipped, none failed, both
 fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](codex-recheck-brief.md)).
+
+**00:03 IST, 29 Dec. Ishnoor is offline for the night, and this lane works on.** In this order:
+
+1. `careful_refills` with `f666da9` merged in (`0195f14`, in `~/jambo-ishnoor-struggles`): the whole suite runs. When it is green, push and say so on issue #1.
+2. `core_styles` on top of that (`~/jambo-ishnoor-suite`): test, whole suite, both fingerprints, then 128 stores (seeds 42, 7, 11, 23).
+3. With Ishnoor's 30 to 40%, 32 stores counted once: the middle store misses 32.2% (17.6% without), 20 are over 30% and 2 over half. Of the asks for
+   seasonal shoes whose season begins in the year, 32% fail because the shoe came and sold out, 5% because it is late and 3% because it was never
+   ordered (8 stores). Of new sizes, about 10% are sold out within 28 days, where Ishnoor said 30% (12 stores). So the first buys are not too small by that.
+4. **To ask Ishnoor:** of 10 shoppers who ask for one shoe in one size, how many hear that it is not there? Nothing real tells us yet.
+
+**00:37 IST, 29 Dec: where the night stands.** `careful_refills` `0195f14` is in the integrator's round. `core_styles` is `97aa2cc` (worktree
+`~/jambo-ishnoor-seasons`), with owners who remember last season and two mends of the world lane. Its whole suite, the reference runs and 128 stores run.
+
+- **`core_styles` is now `11fa20b`, and not ready yet:** the integrator's helper found that a season's only buy could be used up by too little. Mended, with
+  tests. Its whole suite, reference runs and 128 stores run on Ishnoor's Mac. The numbers below are of `97aa2cc`, before that mend.
+- **All joined, on this Mac only:** `3332d7d` in `~/jambo-ishnoor-suite` has `core_styles`, the sold-out rule, `shaurya/world` `39c20aa` and `shaurya/wire-owner-types` `47712a0`. Its suite,
+  reference runs and 3 x 128 stores (careful, with core, with core and owner types) wait for the runs before it. **If green, push it as `ishnoor/wire-core-styles`.**
+- **`ishnoor/sold-out-is-fast` `32909e4`** (worktree `~/jambo-ishnoor-struggles`, from `811361b`) mends `careful_refills`: a shoe that sold fast and then sold
+  out is still fast, and a returned pair counts as put back. Its tests pass. The whole suite, reference runs and 128 stores follow the `core_styles` run.
+  **After both:** merge it into `core_styles`, then look at `owner_types` on the four seeds.
+- Before the mend, `97aa2cc` was ready as an off switch. Whole suite 3,496 passed, 6 skipped, none failed, both fingerprints unchanged.
+  Whether it is switched on for the dataset waits for the founders (below). **Next here:** read that run, and post the new 128.
+- 128 stores before the two mends (`1f31301`, counted once): the middle store misses 30.2%, 67 are over 30%, **6 over half** (10 before owners remembered), 5 closed.
+- Without the asks for a shoe that is sold out in every size: 21.2%, 20 over 30% and **1 over half.** The gate counts every ask, so row 6 fails as it stands (4.7%, and
+  2% are allowed). **Founders decide** which of the two the row should count. We propose nothing before the new 128 are in, and change nothing by ourselves.
+- `patient_shoppers` is with the world lane, `baskets` with the wiring lane, `owner_types` with the integrator. We take none of them.
+
+**`core_styles` at 23:34 IST: shoppers have seasons now** (`a570894`, and the commit after it), so the next step named below is done. 32 stores (seeds 42, 7,
+11 and 23, 8 each, a year, counted once), without and with `careful_refills` and `core_styles`, before the last mend: middle store misses 17.6% and
+33.8%, over 30% are 1 and 22, broken 0 and 3, closed 1 and 1. It was 43.0% before shoppers had seasons. The last mend (sales out of season no longer
+size the next buy) lowers it a little more in 8 stores. **What is left:** the best sellers of a season, of which a third to four fifths of the asks are
+missed, because they are bought once and hardly ever refilled. **23:47 IST, Ishnoor's answer:** 30 to 40% of the hits are ordered again. It is in `07620f1`, and the 32 stores and the
+whole suite run on it now. Both founders want the first dataset to wait for this.
 
 **`core_styles` is unfinished:** `ishnoor/wire-core-styles` `20f55c1`, in the worktree `~/jambo-ishnoor-seasons`. The owner's side works and has 27
 tests. In a trial 9 of 32 stores broke, because shoppers go on asking for a seasonal shoe all year. **Next step:** with the setting on, a

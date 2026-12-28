@@ -39,6 +39,13 @@ from jambo_ml.simulate.world.billing import (
 )
 from jambo_ml.simulate.world.business import Store
 from jambo_ml.simulate.world.buying import Buyer, Line, Plan, buyer, plan
+from jambo_ml.simulate.world.careful_refills import (
+    CarefulRefills,
+    ItemSales,
+    careful_refills,
+    fast_items,
+    most_to_order,
+)
 from jambo_ml.simulate.world.carton_habits import carton_deliveries_by_habit
 from jambo_ml.simulate.world.cartons import CartonOffer, CartonQuote, carton_offer
 from jambo_ml.simulate.world.catalog import Variant
@@ -64,6 +71,7 @@ from jambo_ml.simulate.world.level_shelves import (
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.other_costs import OtherCosts, other_bills, rent_now
+from jambo_ml.simulate.world.owner_types import OwnerType
 from jambo_ml.simulate.world.promotions import Campaign, campaign, prices
 from jambo_ml.simulate.world.range_drops import (
     LOOKS_BACK_DAYS,
@@ -217,6 +225,8 @@ class WorldBackOffice:
     # Whether this owner may cancel an order that is late. Off, every owner waits for ever.
     late_patience: bool = False
     style_markdowns: bool = False
+    # Whether this owner may be one who refills carefully. The two simple rules know nothing of it.
+    careful_refills: bool = False
     # How this owner keeps the shelves from filling up, and how many units of a size a first buy is
     # while nothing tells what sells. None: what is left of a dropped item stays until it is sold,
     # and such a first buy is the usual number of packs.
@@ -225,6 +235,9 @@ class WorldBackOffice:
     # Whether this owner may be one who buys one back after a single sale, and no more. The two
     # simple rules know nothing of it.
     one_back: bool = False
+    # How careful this owner is. The habits that are their own lean with it. Hidden. None: no habit
+    # of theirs knows of another. level_shelves and seasons were drawn with the same one.
+    owner: OwnerType | None = None
     # The rent and the wages this store owes, and the store that owes them. None: it owes neither.
     fixed_costs: FixedCosts | None = None
     store: Store | None = None
@@ -288,6 +301,10 @@ class WorldBackOffice:
     _days_waited: Counter[str] = field(init=False, default_factory=Counter)
     # The order that was the first buy of a variant launching during the run, by variant.
     _first_buy: dict[str, str] = field(init=False, default_factory=dict)
+    # How this owner refills carefully. None: they do not.
+    _careful: CarefulRefills | None = field(init=False)
+    # With it: the units ordered as refills so far and not cancelled, by variant.
+    _refilled: Counter[str] = field(init=False, default_factory=Counter)
     # When the books were last brought up to date. Sales entered from then on are not in them.
     _booked_until: datetime = field(init=False, default=datetime.min.replace(tzinfo=UTC))
     # Bills as they were posted, oldest first, with rent and wages before everything else.
@@ -337,6 +354,7 @@ class WorldBackOffice:
             self.store_id,
             allowance_floor=self.wait_floor,
             own_habits=self.owner_habits,
+            owner=self.owner,
         )
         if self.buying_rule != "owner":
             four_weeks = replace(self.policy.habits, look_back_days=SIMPLE_RULE_LOOK_BACK_DAYS)
@@ -359,8 +377,15 @@ class WorldBackOffice:
             # An owner who marks nothing down has no way of doing it, and orders as ever.
             by_shoe = style_markdowns(self.seed, self.store_id)
             self.policy = replace(self.policy, style_markdowns=by_shoe)
-        self._patience = late_patience(self.seed, self.store_id) if self.late_patience else None
-        self._drop_rule = drop_rule(self.seed, self.store_id) if self.range_drops else None
+        self._patience = (
+            late_patience(self.seed, self.store_id, self.owner) if self.late_patience else None
+        )
+        self._careful = None
+        if self.careful_refills and self.buying_rule == "owner":
+            self._careful = careful_refills(self.seed, self.store_id)
+        self._drop_rule = (
+            drop_rule(self.seed, self.store_id, self.owner) if self.range_drops else None
+        )
         if self.level_shelves is not None:
             if self._drop_rule is None:
                 raise ValueError("Only an owner who drops items has leftovers to clear out")
@@ -484,6 +509,8 @@ class WorldBackOffice:
             for name in ("review_days", "skip_probability", "launch_packs", "cash_buffer_bps"):
                 habits[name] = getattr(self.policy, name)
             settings["owner_habits"] = habits
+        if self.owner is not None:
+            settings["owner_types"] = asdict(self.owner)
         if self.season_view:
             # A simple buying rule follows no season, whatever its owner expects. Its first buys do
             # when they are sized by sales, because those ask the owner.
@@ -497,6 +524,8 @@ class WorldBackOffice:
             settings["range_drops"] = asdict(self._drop_rule)
         if self._patience is not None:
             settings["late_patience"] = asdict(self._patience)
+        if self.careful_refills:
+            settings["careful_refills"] = None if self._careful is None else asdict(self._careful)
         if self.level_shelves is not None:
             depth = None if self.first_units is None else float(self.first_units)
             settings["level_shelves"] = asdict(self.level_shelves) | {"first_units": depth}
@@ -603,6 +632,8 @@ class WorldBackOffice:
             # still needs a first buy.
             if self._received[order_id] == 0:
                 del self._first_buy[variant_id]
+        elif event.cancelled:
+            self._refilled[variant_id] -= event.cancelled
         return Delivery(event.event_id, order_id, variant_id, event.received, event.cancelled)
 
     def _settle_with_a_bill(
@@ -896,7 +927,8 @@ class WorldBackOffice:
             v: bps for v, bps in self._marked_down.items() if visible.recorded_units(v) > 0
         }
         self._look_at_the_range(today, visible)
-        lines = [self._line(row, today, visible) for row in self._known(today)]
+        fast = self._what_sells_fast(today, visible)
+        lines = [self._line(row, today, visible, fast) for row in self._known(today)]
         decided = self._decide(today, lines)
         self._to_clear = self._leftovers(today, visible)
         self._to_count = tuple(
@@ -922,6 +954,32 @@ class WorldBackOffice:
         orders = [order for order, _ in placed]
         planned = [event for _, schedule in placed for event in schedule]
         return orders, planned, deferred
+
+    def _what_sells_fast(self, today: date, visible: Visible) -> frozenset[tuple[str, str]]:
+        """The items that a careful owner refills like any other owner tonight."""
+        rule = self._careful
+        if rule is None:
+            return frozenset()
+        begins = today - timedelta(days=rule.proof_days - 1)
+        halfway = today - timedelta(days=rule.later_days - 1)
+        if begins < self.first_day:
+            return frozenset()  # nobody has seen that many days yet
+        launch: dict[tuple[str, str], date] = {}
+        earlier: Counter[tuple[str, str]] = Counter()
+        later: Counter[tuple[str, str]] = Counter()
+        for row in self._known(today):
+            item = row.style_id, row.color
+            launch[item] = max(row.launch, launch.get(item, row.launch))
+            earlier[item] += visible.units_sold(row.variant_id, begins, halfway - timedelta(days=1))
+            later[item] += visible.units_sold(row.variant_id, halfway, today)
+        return fast_items(
+            rule,
+            [
+                ItemSales(*item, earlier[item], later[item])
+                for item, day in launch.items()
+                if day <= begins and item not in self._dropped
+            ],
+        )
 
     def _look_at_the_range(self, today: date, visible: Visible) -> None:
         """Drop some of what sells least, on an evening when this owner looks at the range."""
@@ -1127,7 +1185,13 @@ class WorldBackOffice:
         rested = asked is None or (today - asked).days >= self.policy.habits.recount_rest_days
         return rested or visible.recorded_units(variant_id) < 0
 
-    def _line(self, row: Variant, today: date, visible: Visible) -> Line:
+    def _line(
+        self,
+        row: Variant,
+        today: date,
+        visible: Visible,
+        fast: frozenset[tuple[str, str]] = frozenset(),
+    ) -> Line:
         """What the owner knows about one variant tonight."""
         variant_id = row.variant_id
         last_sale = visible.last_sale_day(variant_id)
@@ -1162,6 +1226,20 @@ class WorldBackOffice:
             dropped=(row.style_id, row.color) in self._dropped
             or self._standing.get(row.supplier_id) == "stopped",
             marked_bps=self._marked_down.get(variant_id, 0),
+            at_most=self._most_to_refill(row, today, visible, fast),
+        )
+
+    def _most_to_refill(
+        self, row: Variant, today: date, visible: Visible, fast: frozenset[tuple[str, str]]
+    ) -> int | None:
+        """The limit of a careful owner for one variant tonight. None: there is none."""
+        if self._careful is None or (row.style_id, row.color) in fast:
+            return None
+        name = row.variant_id
+        return most_to_order(
+            sold=visible.units_sold(name, self.first_day, today),
+            refilled=max(0, self._refilled[name]),
+            there_or_coming=visible.recorded_units(name) + self.book.on_order(name),
         )
 
     def _place(self, order: Order) -> tuple[PlacedOrder, list[PlannedDelivery]]:
@@ -1195,6 +1273,8 @@ class WorldBackOffice:
         row = self._row[order.variant_id]
         if row.launch > self.first_day:
             self._first_buy.setdefault(order.variant_id, order.order_id)
+        if self._first_buy.get(order.variant_id) != order.order_id:
+            self._refilled[order.variant_id] += order.units
         for event in schedule:
             self._coming.setdefault(event.due, []).append((order, event))
         placed = PlacedOrder(

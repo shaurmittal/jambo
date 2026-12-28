@@ -90,12 +90,14 @@ KNOWN_OPTIONS: Final = frozenset(
         "markdown_response_share store_calendar season_view first_buys_by_sales range_drops "
         "record_habits shop_sizes many_suppliers style_markdowns fixed_costs lost_shoppers "
         "supplier_credit lasting_loss other_costs "
-        "level_shelves late_patience shopper_types"
+        "level_shelves late_patience shopper_types careful_refills"
     ).split()
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
-ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(("one_back", "pays_by_record"))
+ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
+    ("one_back", "baskets", "owner_types", "patient_shoppers", "pays_by_record")
+)
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",

@@ -69,6 +69,7 @@ class ShopperTypes:
                 store,
                 conversion=store.conversion * self.full_price,
                 markdown_response=self.pull,
+                comes_for_the_price=True,
                 substitution=self.swaps,
             ),
             EXACT: replace(store, markdown_response=0.0, substitution=0.0),

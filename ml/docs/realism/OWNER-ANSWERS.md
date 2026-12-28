@@ -213,11 +213,29 @@ range. Nothing is changed for it: his answer is a check on the simulator and not
   than 60. How many are strict he did not say. Today it is 48% of our suppliers, and nothing goes over 60, so the span we have fits.
 - **He was not asked** how far ahead an owner spends (`weeks_ahead`, 1 to 8 weeks). That stays our assumption.
 
-## The first dataset may go ahead without core and seasonal shoes (Ishnoor, 28 Dec 2026, 23:28 IST)
+## The first dataset waits for core and seasonal shoes (Ishnoor, 28 Dec 2026, 23:29 IST)
 
-We asked: "Can the first dataset go ahead without core and seasonal shoes if they aren't ready in time?" **His answer:** "Yes, go ahead". The
-data card then has to say that they are missing. It is a decision about the order of work and no final go-ahead for the dataset or for
-training. Those still wait for the last leak check and both founders.
+We asked: "Can the first dataset go ahead without core and seasonal shoes if they aren't ready in time?" He first answered "Yes, go ahead", and
+a few minutes later: **"we wait. shaurya says that too".** The later answer holds: the dataset is not frozen before `core_styles` is built, measured
+and merged. That Shaurya says so too is Ishnoor's word, and Shaurya's own session can confirm it.
+
+## Data first, and no training before both founders are satisfied (Ishnoor for both, 28 Dec 2026, 23:30 IST)
+
+**His words:** "shuarya and i decided that we'll make data first and try to make it as realistic as possible and nothing goes ahead/ no training
+before we are really satisfied with the quality of data produced".
+
+So passing the gate and the leak checks is needed and is not enough: both founders have to say that they are satisfied with the data. Until
+then no session trains a model or starts a step that depends on the data being final.
+
+## Seasonal shoes that sell fast: 30 to 40% are ordered again (Ishnoor, 28 Dec 2026, 23:47 IST)
+
+We asked: "Out of 10 seasonal shoes that sell fast, how many does an owner reorder during the season?" **His answer:** "30-40% of the seasonal
+shoes that are "hit" are then reordered according to then how those shoes are selling".
+
+In `core_styles` (`ishnoor/wire-core-styles` `07620f1`): each owner draws 5 to 75%, 30% the likeliest and 37% on average, because one owner's
+answer is not true of all. The amount follows what the shoe is selling. The range is our assumption.
+
+**Not answered yet:** how many shoppers still ask for a seasonal shoe after its season. We use 3 to 30% of the wish in season, low is likelier.
 
 ## Still open
 

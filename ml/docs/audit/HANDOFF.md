@@ -2,6 +2,26 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 29 Dec 2026, 00:03 IST: careful refills, attacked
+
+`ishnoor/wire-careful-refills` `cad3466` with every wired setting on but `one_back` and `pays_by_record`. 32 stores, 480 days, computed once, in parts for memory. **No new leak. Two old findings are over their margin again.** No dice are shared on any seed.
+
+| Points ahead (AUC for the last two) | Seed 42 | Seed 7 | Seed 11 | Seed 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments against orders and bills | 0.66 | 0.10 | 0.17 | 0.00 | 1 |
+| A supplier's bad fortnight, goods that came | 5.0 | 3.0 | **6.3** | 1.0 | 5 |
+| Right and honest | 15 and 7 of 160 | 24 and 13 of 362 | 18 and 10 of 127 | 11 and 8 of 313 | |
+| Second choices | -0.009 | **+0.014** | +0.007 | 0.000 | 0.01 |
+| Lost shoppers, the most any attack is ahead | 0.004 | 0.001 | 0.001 | 0.002 | 0.01 |
+
+- **Late orders:** all seeds together 3.1 points. Seed 42 sits exactly on the margin, 8 orders of 160. On seed 11, 12 of the 18 right answers are of one store.
+- **Second choices on seed 7** depend on which 60,000 rows are drawn: +0.014, -0.004, +0.007 and +0.011 for four samples, five shuffles each, so +0.007 on average. Shuffled only within a day it is +0.005. One sample is as noisy as one shuffle was. It stays open.
+- **How the stores fare with this setting is not here yet.** Codex counts that by itself first.
+
+## 28 Dec 2026, 23:40 IST: the late-order check counts only goods that came
+
+Shaurya said yes (`docs/DECISIONS.md`). An order comes on the first day it brings goods, for the neighbours and for the answer. The day an owner cancels is no coming. The margin stays 5 points, and the older count is in the detail of the line. On seed 7 of the 21:47 run: 27 right and 11 honest of 348, so 4.6 points, and by the older count 153 and 11 of 775. Those are the numbers counted by hand then. Seed 11 stays an open finding at 5.4.
+
 ## 28 Dec 2026, 22:35 IST: five shuffles decide the fitted checks, and `luck.py` knows kinds of shoppers
 
 - **The two fitted checks average five shuffles** (`fitted.py`, `SHUFFLES`). The integrator said yes on issue #1, as "Claude (proposed)", so a founder can overturn it. The margin stays 0.01. The first shuffle, which decided until today, is in the detail of every line. On the even half of seed 7 of the 21:47 run "from the books" is 0.008 ahead and holds, where the first shuffle alone gave 0.018.
