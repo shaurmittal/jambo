@@ -37,7 +37,7 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
 | How wanted a seasonal item is out of its season | 3 to 30% of in it | Low is likelier | Our assumption. Ishnoor was asked |
 | Length of a season | 90 to 210 days | Evenly | Our assumption |
 | How much of the season is bought | 50 to 110% | Evenly | Our assumption. Some owners would rather sell out |
-| Seasonal items that sell fast and are refilled | 0 to 50% | Under 12.5% in half of the stores | "Exceptions are always there". The numbers are our assumption, and Ishnoor was asked |
+| Seasonal items that sell fast and are refilled | 0 to 100% | Evenly | "Exceptions are always there". How many is not known, so it is the whole range. Ishnoor was asked |
 
 ## What it does not do
 

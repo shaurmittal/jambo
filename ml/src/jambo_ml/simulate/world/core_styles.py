@@ -37,9 +37,9 @@ FADES_DAYS: Final = 21
 SEASON_DAYS: Final = (90, 210)
 # How much of what a season is thought to take the owner buys. Some would rather sell out.
 DEPTH: Final = (0.5, 1.1)
-# At most this share of the seasonal items that sell fast is refilled after all. Few is much
-# likelier than many.
-MOST_REFILLED: Final = 0.5
+# This share of the seasonal items that sell fast is refilled after all. Nobody could tell us, so an
+# owner may do it with none of them or with all.
+REFILLED: Final = (0.0, 1.0)
 # Nobody buys for the last two weeks of a season.
 LEAST_DAYS: Final = 14
 _STEADY: Final[Mapping[Shape, int]] = {"basic": 1, "slow_start": 0, "fad": -1, "seasonal": -1}
@@ -101,7 +101,7 @@ def core_rule(seed: int, store_id: str) -> CoreRule:
         wanted_after=exp(draw("wanted-after").uniform(*(log(part) for part in WANTED_AFTER))),
         season_days=draw("season-days").randint(*SEASON_DAYS),
         depth=draw("depth").uniform(*DEPTH),
-        refilled_share=MOST_REFILLED * draw("refilled").random() ** 2,
+        refilled_share=draw("refilled").uniform(*REFILLED),
     )
 
 
