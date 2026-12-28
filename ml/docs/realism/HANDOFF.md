@@ -92,6 +92,13 @@ every row.** It is still no full gate: they are 13 seeds, and the gate asks for 
 1. **What should row 6 count?** Every ask, as now: 6 of 128 fail it (4.7%, and 2% are allowed). Or only asks for a shoe that is still on show in some size: 1 of 128 (0.8%). We lean to showing both and judging the second, because nobody asks a clerk for a shoe that is not there. The first stays in the hidden tables as demand that a till never sees.
 2. **Is a middle store that misses 3 in 10 realistic?** Nothing we found says yes or no. Ishnoor is asked for a guess.
 
+**The two points of Codex's second job on `careful_refills`, counted** (16 stores, the first four of seeds 42, 7, 11 and 23, a year, at `0195f14`, computed once; 15 of the owners are careful):
+
+- **A burst over two neighbouring days that passes as sustained: 37 of 14,505 (0.3%)** of the times an item counted as fast, looked at once a week. In 18% the item had sold on two days at most: those are quiet stores, where the best sellers sell that little.
+- **Orders above the limit: 3,177 of 14,485 (22%), and 27% of the units** ordered under a limit. In 2,741 of them the supplier sells packs or asks for a minimum. We did not look into the other 436 (a change by hand is one way it can happen). It is uneven: none in five stores, 82% in one.
+
+**We change neither.** The first hardly ever happens. The second is what a careful owner meets when the supplier sells six or nothing: the limit is what they want, and not what arrives.
+
 **`careful_refills` on 128 stores** (seeds 42, 7, 11 and 23, 32 each, a year, every wired setting on but `one_back` and `pays_by_record`, at `cad3466`). **Counted twice: Codex counted blind and got the same on every row** (`ishnoor/codex-recheck` `6bcbc5f`).
 
 | | Without | With |
@@ -121,8 +128,7 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 `~/jambo-ishnoor-seasons`), with owners who remember last season and two mends of the world lane. Its whole suite, the reference runs and 128 stores run.
 
 - **`core_styles` `97aa2cc` is ready for a round as an off switch.** Whole suite 3,496 passed, 6 skipped, none failed, both fingerprints unchanged.
-  Whether it is switched on for the dataset waits for the founders (below). **Next here:** the two points of Codex's second job on `careful_refills`: a shoe
-  that sold on day 7 and day 8 only counts as sustained on day 14, and packs of 6 or 12 can go past a limit of one unit. Count how often each happens.
+  Whether it is switched on for the dataset waits for the founders (below). **Nothing of ours is unfinished** but answers to findings.
 - 128 stores before the two mends (`1f31301`, counted once): the middle store misses 30.2%, 67 are over 30%, **6 over half** (10 before owners remembered), 5 closed.
 - Without the asks for a shoe that is sold out in every size: 21.2%, 20 over 30% and **1 over half.** The gate counts every ask, so row 6 fails as it stands (4.7%, and
   2% are allowed). **Founders decide** which of the two the row should count. We propose nothing before the new 128 are in, and change nothing by ourselves.
