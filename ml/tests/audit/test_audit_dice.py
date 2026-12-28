@@ -68,3 +68,11 @@ def test_with_every_habit_on_nothing_else_is_shared() -> None:
     assert dice.used_in_two_places(made) == {}
     effects = {dice.effect(name, 42) for names in made for name in names}
     assert dice.SHARED_WITH_HABITS.keys() <= effects
+
+
+def test_the_wider_shops_share_nothing_else_either() -> None:
+    made = dice.dice_of_stores(42, dice.STORES, dice.DAYS, MONDAY, dice.WITH_SHOPS)
+    assert dice.shared_by_stores(made, 42) == {}
+    assert dice.used_in_two_places(made) == {}
+    effects = {dice.effect(name, 42) for names in made for name in names}
+    assert {"shop-sizes-v1", "opening-move-v1"} <= effects
