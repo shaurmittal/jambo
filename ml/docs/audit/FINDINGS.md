@@ -1,6 +1,12 @@
 # Findings of the audit lane
 
-One row per finding. "Computed once" unless it says otherwise. All runs: 32 stores, 365 days from 2026-01-05, the thirteen settings, seeds 42, 7, 11 and 23 (development seeds, never test seeds).
+One row per finding. "Computed once" unless it says otherwise. Original runs unless specified otherwise: 32 stores, 365 days from 2026-01-05, the thirteen settings, seeds 42, 7, 11 and 23 (development seeds, never test seeds).
+
+## Audit tooling on the wider settings
+
+| ID | Evidence | Owner | State |
+|---|---|---|---|
+| A-BILL | Rent and wages have no receipt suffix. Splitting on that suffix crashed the payment and carton checks. In the synthetic payment fixture only 4 units (computed once) belong to the order, even with an unrelated supplier using the same delivery ID. | Audit, `attacks.py` | Fixed in both probes. See `test_bill_scope.py`. Full fixed-cost run pending. |
 
 ## Side doors: an engineer's fix
 
