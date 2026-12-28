@@ -198,6 +198,16 @@ The question was whether 2 in 5 is realistic for small shoe shops. **His words:*
 shops in 5, so 20% to 40%. It counted 57 of 128 stores (45%) with every setting on but the reordering ones, once. That is over his
 range. Nothing is changed for it: his answer is a check on the simulator and not a source for its numbers.
 
+## How long suppliers give a shop to pay (Ishnoor, 28 Dec 2026, told to the cloud session, posted at 23:00 IST)
+
+**His words:** "usually it is 30-60 days."
+
+- **Ours are shorter.** `supplier_habits` draws 0 to 60 days evenly. The cloud session counted 48% of 966 suppliers under 30 days, 52% at 30
+  to 60 and none above, once. The span fits his answer and "usually" does not.
+- **For the founders to decide:** should most suppliers give 30 to 60 days, a few less and a few more? It changes draws that exist, so it
+  would be a setting of its own, off by default, in the world lane's file. Nothing is changed and nobody has measured what it does.
+- **He was not asked** how far ahead an owner spends (`weeks_ahead`, 1 to 8 weeks). That stays our assumption.
+
 ## Still open
 
 - Questions 6 to 14, and how many of 100 pairs sold are brought back.
