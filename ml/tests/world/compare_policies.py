@@ -24,6 +24,7 @@ from jambo_ml.simulate.world.choice import Offers, prepare
 from jambo_ml.simulate.world.demand_habits import USUAL, DemandHabits
 from jambo_ml.simulate.world.lifecycle import market
 from jambo_ml.simulate.world.operations import operation_rules
+from jambo_ml.simulate.world.owner_types import OwnerType
 from jambo_ml.simulate.world.product import ProductRules, product_rules
 from jambo_ml.simulate.world.shopper import Preferences
 from jambo_ml.simulate.world.supplier_habits import SupplierHabits
@@ -132,10 +133,15 @@ def simulate(case: Case) -> "RunResult":
         return supplier_terms(seed, supplier_id, pack_limit=limit, habits=habits)
 
     def owner(
-        seed: int, store_id: str, *, allowance_floor: bool = False, own_habits: bool = False
+        seed: int,
+        store_id: str,
+        *,
+        allowance_floor: bool = False,
+        own_habits: bool = False,
+        owner: OwnerType | None = None,
     ) -> Buyer:
         return replace(
-            buyer(seed, store_id, own_habits=own_habits),
+            buyer(seed, store_id, own_habits=own_habits, owner=owner),
             allowance_floor=settings.floor,
             flexible_launch=settings.flexible,
         )
