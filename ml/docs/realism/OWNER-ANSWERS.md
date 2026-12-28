@@ -92,7 +92,61 @@ All six guess 52% to 62% of their true traffic, so they did not know the demand.
 - **65% smaller and 35% mid-sized shops** (Ishnoor, 13:01 IST).
 - **Not said:** how far the exceptions go, and how many there are.
 
+## Questions 15 to 24, answered 28 Dec 2026, 15:36 IST
+
+Passed on by Ishnoor in the chat. Ishnoor named the parts in the third column as the owner's own words. The rest may be the owner's or Ishnoor's.
+
+| Question | Answer | Named as the owner's |
+| --- | --- | --- |
+| 15. Christmas and Black Friday | The busiest time, and full the whole day, also one or two days before the festival. The days leading up to it are busier too, because people want to wear or give things on the day | not said |
+| 16. Sold out in the first month | 30% of new styles and sizes. Repeat orders go by how a style did in that month | not said |
+| 17. More of a style you believe in | Yes. It succeeds about half of the time | not said |
+| 18. Styles that run small or large | The shop has to adjust its buying to how each style fits | not said |
+| 19. Prices that differ by size | Yes, that happens | not said |
+| 20. Latest delivery | 15 days. When it is later, they cancel the order | the whole answer |
+| 21. Unsold before a markdown | At least 2 to 3 months | not said |
+| 22. More styles, more sales | Yes, but the growth probably tapers off when there are many | not said |
+| 23. Days of the week | Two weekdays are usually cold. Friday, Saturday and Sunday are usually busier. Every week is different | not said |
+| 24. Growth | About 10% a year | the whole answer, for this shop only |
+
+**Not answered:** whether the shop is closed on 25 December.
+
+### Beside our stores
+
+320 stores with everything on that is wired at `b54205b` (seeds 101 to 104, 365 days). **Counted twice, the second time by a separate agent with its own code. In row 16 the first count was wrong, because it took styles that were on sale before the run for new ones. The second count stands.**
+
+| | The answer | Ours | Holds it? |
+| --- | --- | --- | --- |
+| 16. Sizes of new styles that were sold out on some evening of their first 28 days | 30% | 13.2% of all. By store 1.1% to 62.5%, middle 11.9% | Yes, but most of our stores are far below |
+| 17. How well an owner judges a style (`eye`) | right half of the time | From no idea to good, evenly | Yes |
+| 18. Sizes differ by style (`size_lean`) | yes | yes | Yes |
+| 19. Prices by size | happens | Only the slow sizes are reduced in some markdowns | Yes |
+| 20. Deliveries over 15 days late | none, they are cancelled | **16.6% of boxes.** Of orders, 13.1% go by without a first box for over 15 days. Boxes over 30 days late: 7.0%. The latest: 120 days | **No: no owner of ours ever cancels a late order** |
+| 21. Owners who wait at least 60 days without a sale | yes, 60 to 90 or more | 165 of 320. The other 155 mark down sooner, some after 20 days | Yes, but half are quicker |
+| 22. A wider range brings more visitors (`range_pull`) | yes, tapering | Yes, and never more than 2.5 times | Yes |
+| 23. Friday to Sunday against Monday to Thursday | busier | Over 1.1 times in 133 stores, about equal in 91, **quieter in 96** (a weekday that is always closed counts as 0) | Yes, but quieter weekends are common here |
+| 24. Growth | +10% a year | Stores grow and shrink, and some do neither | Yes |
+
+### How other shops treat a late delivery
+
+Ishnoor asked us to look this up. We read these pages on 28 Dec 2026. **None gives a usual number of days for a small shop,** so this shows how far apart the rules are, and no share can be read from it.
+
+| Who | What it says |
+| --- | --- |
+| [Foot Locker](https://footlocker-inc.com/content/dam/flincfoundation/footlockerinc_documents/vms/Section%2009%20-%20Vendor%20Compliance%20Program%20Chargebacks%20and%20Policies.pdf), a very large chain | Nothing is taken after the cancel date unless a head of buying agrees. A shipment 30 to 59 days late costs the supplier 2% of the order, and from 60 days 5% |
+| [The Boutique Hub](https://theboutiquehub.com/lessons/abcs-of-wholesale/), for small shops | A shop may ask to cancel without a penalty when goods are not shipped in the agreed window. It depends on the supplier's policy |
+| [Allbirds](https://www.allbirds.com/pages/allbirds-terms-of-use-wholesale), a brand | What is still open 90 days after the cancel date is cancelled automatically |
+| [Vuori](https://vuoriclothing.com/pages/wholesale-tc) and [Esska](https://esskashoes.com/pages/wholesale-general-terms), brands | Delivery dates are no promise. Vuori says that a delay gives the shop no right to cancel |
+
+So shop A's 15 days is at the strict end, and "never" is real too, because some contracts do not allow it.
+
+### What we ask for
+
+1. **World lane: owners who cancel late orders.** Proposed name `late_patience`, off by default. Each owner draws how many days after the promise they wait, from about a week to never. Our proposal for the range, not a measured one: 7 to 90 days, and some owners who never cancel. What is cancelled has to show in the observed tables, as an owner sees it, and nothing is paid for it.
+2. **World lane: is 20 days without a sale too quick for a markdown?** One owner waits 60 to 90 or more. We would keep the range and draw fewer owners at the quick end. One shop is not enough to cut it off.
+3. **A question for Ishnoor:** weekends are quieter than weekdays in 96 of 320 stores. Is that right for shoe and clothing shops, or should it be rare? The 27% with flat weekends stays as decided.
+
 ## Still open
 
-- Questions 15 to 24.
+- Questions 6 to 14, and whether the shop is closed on 25 December.
 - A second and a third shop. One shop does not give a range.
