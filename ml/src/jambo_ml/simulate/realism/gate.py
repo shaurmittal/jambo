@@ -191,21 +191,30 @@ def carried_styles(run_dir: Path, stores: list[dict]) -> list[int]:
 
     The catalog also lists the styles of later collections, and the manifest says how many they
     are. The rows on the range judge what was drawn for a store of its size, which is the
-    opening range.
+    opening range. A store that closed never listed the collections after that day, so there the
+    styles of its first day have to be right, and no more in all than were planned.
     """
-    counted = dict(
-        observed_table(run_dir, "catalog")
-        .group_by("store_id")
-        .agg(pl.col("style_id").n_unique())
-        .collect()
-        .iter_rows()
-    )
+    catalog = observed_table(run_dir, "catalog")
+
+    def count(rows: pl.LazyFrame) -> dict[str, int]:
+        styles = rows.group_by("store_id").agg(pl.col("style_id").n_unique())
+        return dict(styles.collect().iter_rows())
+
+    counted, closed = count(catalog), closing_days(run_dir)
+    first_day = {}
+    if closed:
+        first_day = count(catalog.filter(pl.col("at") == pl.col("at").min().over("store_id")))
     opened, wrong = [], []
     for store in stores:
         resolved = store["source"]["resolved"]
         added = (resolved.get("collections") or {}).get("styles_added", 0)
-        if counted.get(store["store_id"]) != resolved["styles"] + added:
-            wrong.append(store["store_id"])
+        name, planned = store["store_id"], resolved["styles"] + added
+        if name in closed:
+            right = first_day.get(name) == resolved["styles"] and counted[name] <= planned
+        else:
+            right = counted.get(name) == planned
+        if not right:
+            wrong.append(name)
         opened.append(resolved["styles"])
     if wrong:
         raise ValueError(f"{len(wrong)} stores have another catalog than recorded: {wrong[:3]}")

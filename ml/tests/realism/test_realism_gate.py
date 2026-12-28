@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import asdict
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -126,6 +126,30 @@ def test_styles_are_counted_in_the_catalog(tmp_path: Path) -> None:
 
     assert carried_styles(tmp_path, recorded(2, 1)) == [2, 1]
     for wrong in (recorded(1, 2), recorded(2, 1, 1)):  # exchanged, and one without a catalog
+        with pytest.raises(ValueError, match="another catalog"):
+            carried_styles(tmp_path, wrong)
+
+
+def test_a_closed_store_never_lists_its_last_collections(tmp_path: Path) -> None:
+    (tmp_path / "observed").mkdir()
+    (tmp_path / "hidden").mkdir()
+    # Three styles on the first day and one a month later. Two more were planned.
+    listed = [datetime(2026, 1, 5, 18, tzinfo=UTC)] * 3 + [datetime(2026, 2, 5, 18, tzinfo=UTC)]
+    pl.DataFrame(
+        {"store_id": ["store-0"] * 4, "style_id": ["a", "b", "c", "d"], "at": listed}
+    ).write_parquet(tmp_path / "observed" / "synthetic_observed_catalog.parquet")
+
+    def store(opening: int, added: int) -> list[dict]:
+        resolved = {"styles": opening, "collections": {"styles_added": added}}
+        return [{"store_id": "store-0", "source": {"resolved": resolved}}]
+
+    with pytest.raises(ValueError, match="another catalog"):  # it is open, so all must be there
+        carried_styles(tmp_path, store(3, 3))
+    pl.DataFrame({"store_id": ["store-0"], "day": [date(2026, 3, 1)]}).write_parquet(
+        tmp_path / "hidden" / "synthetic_hidden_closings.parquet"
+    )
+    assert carried_styles(tmp_path, store(3, 3)) == [3]
+    for wrong in (store(2, 3), store(4, 3), store(3, 0)):  # the opening range, and one too many
         with pytest.raises(ValueError, match="another catalog"):
             carried_styles(tmp_path, wrong)
 
