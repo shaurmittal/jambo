@@ -1,5 +1,51 @@
 # What the habits of owners and suppliers do
 
+## Everything together
+
+28 Dec 2026, 10:45 IST, code `ishnoor/wire-codex` `2f5eb9b`. Generated data only: seeds 42, 7, 11 and 23, 32 stores each, 480 days from 5 January 2026. Each column adds a setting to the one before it. "Thirteen" is the thirteen settings of the data card. Counted twice, with two separate programs, and every number agreed.
+
+| 128 stores | Thirteen | + `collections` | + `catalog_habits` | + `demand_habits`, `drawn_spells` | + `owner_habits`, `supplier_habits` |
+|---|---:|---:|---:|---:|---:|
+| First choices missed, all requests | 13.5% | 14.3% | 13.2% | 12.2% | 12.6% |
+| The same, first 13 weeks | 26.6% | 26.7% | 25.2% | 24.3% | 22.7% |
+| The same, after them | 10.4% | 11.3% | 10.5% | 9.3% | 10.2% |
+| Worst store, all 480 days | 25.6% | 27.9% | 25.9% | 27.6% | **47.6%** |
+| Stores over 30%, all 480 days | 0 | 0 | 0 | 0 | **4** |
+| Stores over 50%, first 13 weeks | 1 | 1 | 4 | 3 | 5 |
+| Units per item, times the real figure | 13.5 | 9.8 | 10.2 | 9.9 | 9.4 |
+
+- **Off means off.** With the six new settings off, the four runs have the fingerprints they had before any of this work: `7fbfa85b` (42), `7c13d3c3` (7), `68f5d78a` (11), `2c75e0cd` (23).
+- **On average nothing breaks.** Compared with the thirteen, 50 stores miss at least one point more and 56 at least one point less.
+- **Four stores do badly, and only when everything is on.** Store-7 of seed 11 misses 47.6%, store-23 of seed 11 misses 34.5%, store-5 of seed 42 misses 33.0% and store-24 of seed 11 misses 31.0%.
+- **It is mostly a bad start.** Store-7 misses 76% in its first 13 weeks and 26% after day 240. After day 240 no store misses over 30%.
+
+### Why those four stores do badly
+
+**All four owners expect too few shoppers and open with little stock.** They guess 54% to 70% of their true traffic and open with 3 to 4 weeks of stock by that guess. 11 of the 128 stores guess under 70% and open with less than 6 weeks. On average those 11 miss 48% in their first 13 weeks, and the other 117 miss 19%.
+
+We made the four stores again and left out one setting each time. The table is counted once.
+
+| First choices missed | Seed 11, store-7 | Seed 11, store-23 | Seed 42, store-5 | Seed 11, store-24 |
+|---|---:|---:|---:|---:|
+| All six on | 47.6% | 34.5% | 33.0% | 31.0% |
+| Without `collections` | 42.5% | 27.6% | 31.6% | 29.4% |
+| Without `catalog_habits` | 12.0% | 16.8% | 23.1% | 12.0% |
+| Without `demand_habits` | 48.6% | 29.3% | 29.4% | 31.8% |
+| Without `drawn_spells` | 46.4% | 32.4% | 35.6% | 26.4% |
+| Without `owner_habits` | 56.9% | 19.1% | 12.6% | 31.3% |
+| Without `supplier_habits` | 26.6% | 28.3% | 22.0% | 29.5% |
+| None of the six | 7.6% | 3.1% | 11.6% | 8.9% |
+
+- **`catalog_habits` matters in all four.** It holds the owner's guess and the opening stock. But alone it does not do this: with it and without the owner and supplier habits, no store misses over 30%.
+- **The rest differs by store.** Store-7 has two slow suppliers, who need 30 and 39 days, and it does much better without the supplier habits. Store-5 and store-23 do much better without the owner habits.
+- **Careful:** leaving out a setting also gives a store other suppliers, prices or styles. So this shows which settings matter, and not how much each one adds.
+
+**For the founders:** can an independent shop open with stock for half its customers and miss most of them for months? If not, a floor on the opening stock is needed. Nothing was changed for it here. **For whoever uses the data:** leave out the first 13 weeks. That was already advised, and it matters more now.
+
+**Numbers that are still the same in every store** (`fixed.py`): four of the recorded ones. They are the chance of a wrong count at a delivery, the split of losses into theft and damage (two numbers), and how late an entry can be made. The share of returns that can be sold again now differs from store to store.
+
+## Owners and suppliers alone, the first version
+
 28 Dec 2026, `--owner-habits` and `--supplier-habits` as wired on `shaurya/wire-habits` at `feea9cd`, before its builder was done. Generated data only. Four runs of 32 stores for 480 days (seeds 42, 7, 11 and 23) with the thirteen settings: without habits, with each one, and with both. Every store is compared with itself. A separate agent recomputed the numbers with its own code.
 
 **In short:** the stores differ much more, none of them breaks, and the largest gap hardly moves.
