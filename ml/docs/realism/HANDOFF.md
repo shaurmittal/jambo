@@ -95,7 +95,7 @@ every row.** It is still no full gate: they are 13 seeds, and the gate asks for 
 - **By rent and wages as a share of the hoped-for margin:** under 25%, 20 of 199 lose; 25 to 50%, 147 of 399; 50 to 75%, 194 of 285; over 75%, 99 of 117.
 - **Without one cost at a time:** no rent 224, no wages 199, no loan, card fees or freight 332.
 - **Too high a guess of the traffic goes with losing** (247 of 368 stores that guess over 25% too high, 134 of 306 about right, 79 of 326 over 20% too low). **But better guesses alone would not lower the count:** with rent, wages and bank costs set by the true traffic, 466 lose. As many stores are helped today by a guess that is too low.
-- **Without missed first choices, by a rough sum** (the margin divided by the share of requests served): 349. **Without money off:** 316.
+- **If nobody had left with nothing, by a rough sum** (the margin divided by the share of requests served): 349. **Without money off:** 316.
 
 **These are facts for the founders. Nothing was tuned.** The two levers are how large a share rent and wages take, and whether they follow the hoped-for or the real earnings.
 
