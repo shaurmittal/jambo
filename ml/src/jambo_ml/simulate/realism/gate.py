@@ -90,13 +90,14 @@ KNOWN_OPTIONS: Final = frozenset(
         "markdown_response_share store_calendar season_view first_buys_by_sales range_drops "
         "record_habits shop_sizes many_suppliers style_markdowns fixed_costs lost_shoppers "
         "supplier_credit lasting_loss other_costs "
-        "level_shelves late_patience shopper_types careful_refills owner_types core_styles"
+        "level_shelves late_patience shopper_types careful_refills owner_types core_styles "
+        "patient_shoppers"
     ).split()
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
 ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
-    ("one_back", "baskets", "patient_shoppers", "pays_by_record")
+    ("one_back", "baskets", "pays_by_record", "comes_again", "markdown_steps")
 )
 
 ROWS: Final[dict[str, str]] = {
@@ -340,7 +341,9 @@ def troubles(run_dir: Path) -> pl.DataFrame:
     evenings = pl.concat([put_off, ordered]).group_by("store_id", "day").agg(pl.col("short").max())
     short = evenings.group_by("store_id").agg(pl.col("short").mean())
     met = pl.col("first_choice").eq_missing(pl.col("fulfilled_variant"))
-    asked = hidden("outcomes").select("store_id", asked=pl.lit(1), missed=1 - met.cast(pl.Int64))
+    # With comes_again one person can ask more than once for one pair. The first time counts.
+    first_asks = hidden("outcomes").filter(~pl.col("event_id").str.contains(r"/again-\d+$"))
+    asked = first_asks.select("store_id", asked=pl.lit(1), missed=1 - met.cast(pl.Int64))
     if (run_dir / "hidden" / "synthetic_hidden_stayed_home.parquet").is_file():
         # With lost_shoppers. They stay away because they were let down before, so without them
         # the worst stores would look better than they are.
