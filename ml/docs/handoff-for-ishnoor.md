@@ -2,6 +2,31 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 29 Dec 2026, 04:44 IST: every setting built in the night is merged, and what is still being built and measured
+
+- **Branch and commit:** `shaurya/simulation` at `0aacac5`, pushed. `uv run pytest` 3,911 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in tested rounds since the entry below** (each round ran the whole suite and both fingerprints on a clean copy first):
+
+  | Commit | What came in | Tests |
+  | --- | --- | --- |
+  | `f47d2b7` | Night notes, audit notes, checks notes | 3,663 passed |
+  | `6f0e3fa` | `shaurya/world` `be73ced`: the world side of `comes_again` | 3,685 passed |
+  | `980bd26` | `ishnoor/checks` `9f21d1c`: the gate counts each person once | 3,685 passed |
+  | `2c153cf` | `ishnoor/notices-core` `9556f14`: mends to `core_styles` | 3,692 passed |
+  | `2eaaed1` | `shaurya/wire-pay-by-record` `cbdd8a9`: `pays_by_record` | 3,723 passed |
+  | `f3bb790`, `8dc4a58` | Checks lane's gate lists, status notes | 3,723 passed |
+  | `9b010aa` | `shaurya/wire-comes-again` `cfba34c`: the wiring of `comes_again` | 3,781 passed |
+  | `5b9986d` | `shaurya/world` `dae58d9` (`markdown_steps`, world side), audit `403b554`, checks `c9de3e2` | 3,810 passed |
+  | `f6869d5` | `shaurya/baskets-joined` `44eaf4a` (`baskets` joined with `comes_again`), checks `9c7eb48` | 3,880 passed |
+  | `0aacac5` | `shaurya/wire-markdown-steps` `9af22c6`, the baskets table | 3,911 passed |
+
+- **Built on Shaurya's Mac by helpers and read by the integrator:** the wiring of `comes_again` (and its follow-ups after a second read), the join of `baskets` with `comes_again`, and the wiring of `markdown_steps`. Read-only reviews were made of `baskets`, of the mends to `core_styles` and of the wiring of `comes_again`, and posted on issue #1.
+- **Interface changes:** new flags `--comes-again`, `--baskets`, `--markdown-steps`, `--pays-by-record`. New hidden table `unspoken_wishes` (a second wish that was never spoken because the first thing was gone). No new hidden table for `comes_again`: somebody who comes again is a hidden request whose id is the first one's plus `/again-1`, `/again-2` or `/again-3`; a second wish has `/2`. `is_first_ask` in `observations/hidden.py` and `FIRST_ASK` in `truth.py` make every counter count persons. `decision_table.py` refuses runs with `lost_shoppers`, `patient_shoppers`, `comes_again` or `baskets`, because two buying rules then no longer meet the same people. A request of somebody who comes again or who waited carries one thing and no second wish.
+- **A rehearsal of the dataset command** at `980bd26` with 39 settings on (4 runs of 16 stores for 200 days in three splits, a scratch folder, deleted again): plan, make, check and report go through, one run made again is the same files, every split loads, and no exported file holds a request id, a seed or a setting's name. Computed once. It is no dataset.
+- **Failures:** none in these rounds. One test file, `tests/integration/test_sim_world_comes_again.py`, could not be run by itself (it uses helpers of `tests/core`); mended with `tests/integration/conftest.py` on the branch that carries this entry.
+- **Left as it is, and known:** `let_down` in `core/store_run.py` keeps people who gave up hoping (mending it needs a new interface method); the audit's `luck.py` and `card.py` still count asks in places (the audit lane has the list); the answer key depends a little on the shelf with `baskets`, and with `comes_again` a later sale has no demand on its own day (both are on the founders' list in `docs/STATUS.md`).
+- **Next dependency:** the world side of `on_the_wall` is in a round (`shaurya/world` `f383d18`), and the wiring session wires it; `next_size` is being built by the world session; the checks lane's rehearsal of the gate on 1,000 stores and its count of which stores lose money; then the founders' answers. Nothing is frozen and nothing is trained.
+
 ## 29 Dec 2026, 02:24 IST: core and seasonal styles and waiting shoppers are in
 
 - **Branch and commit:** `shaurya/simulation` at `b37728f`, pushed. Draft PR #2 has the new text.
