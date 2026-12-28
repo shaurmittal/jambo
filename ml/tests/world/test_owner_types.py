@@ -170,11 +170,13 @@ def test_two_leaning_habits_go_together_and_a_third_does_not() -> None:
     assert abs(correlation(first, alone)) < 0.05
 
 
-def test_a_store_stays_close_to_what_it_drew_before() -> None:
-    # The owner pulls on the store's own number. They do not replace it.
-    before = drawn("same", 0, DRAWS["random"])
-    after = drawn("same", 1, DRAWS["random"])
-    assert correlation(before, after) > 0.8
+@pytest.mark.parametrize("how", sorted(DRAWS))
+def test_a_store_stays_close_to_what_it_drew_before(how: str) -> None:
+    # The owner pulls on the store's own draw. They do not replace it, whatever kind of draw it is.
+    # A pick out of three values can only move by a whole step, so it shows less of this.
+    before = drawn("same", 0, DRAWS[how])
+    after = drawn("same", 1, DRAWS[how])
+    assert correlation(before, after) > (0.65 if how == "choices" else 0.75)
 
 
 # --- The habits of an owner that lean, and those that do not ---

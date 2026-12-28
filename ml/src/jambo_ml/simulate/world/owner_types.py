@@ -48,22 +48,32 @@ def owner_type(seed: int, store_id: str) -> OwnerType:
 
 
 class _Leaning(Random):
-    """A habit's own stream, with every number pulled towards one end by the owner's type.
+    """A habit's own stream, with every draw pulled towards one end by the owner's type.
 
     A number between 0 and 1 is as likely anywhere as before: it is the habit's own number and
     the owner's type added up as two bell curves and turned back. So whatever is drawn from it
-    keeps its spread over the stores. Whole numbers and picks are taken straight from that number,
-    so that a higher number is a higher value or a later item.
+    keeps its spread over the stores. A whole number or a pick starts from the one the habit's own
+    stream gives, so that a store stays close to what it drew before, and a higher number is a
+    higher value or a later item. Only the draws the habit files use are made to lean.
     """
 
     pull: float = 0.0
 
-    def random(self) -> float:
-        own = min(max(super().random(), _ABOVE_NOTHING), _BELOW_ONE)
+    def __init__(self, key: str) -> None:
+        super().__init__(key)
+        self._own = Random(key)
+
+    def _pulled(self, own: float) -> float:
+        own = min(max(own, _ABOVE_NOTHING), _BELOW_ONE)
         return min(_NORMAL.cdf(self.pull + _OWN * _NORMAL.inv_cdf(own)), _BELOW_ONE)
 
+    def random(self) -> float:
+        return self._pulled(self._own.random())
+
     def _index(self, values: int) -> int:
-        return min(int(self.random() * values), values - 1)
+        # The habit's own pick, spread evenly over its step of the way from 0 to 1, then pulled.
+        own = (self._own.randrange(values) + self._own.random()) / values
+        return min(int(self._pulled(own) * values), values - 1)
 
     def randrange(self, start: int, stop: int | None = None, step: int = 1) -> int:
         numbers = range(start) if stop is None else range(start, stop, step)
