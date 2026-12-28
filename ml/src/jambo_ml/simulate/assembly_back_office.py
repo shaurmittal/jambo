@@ -54,6 +54,7 @@ from jambo_ml.simulate.world.range_drops import (
     drops,
     is_review,
 )
+from jambo_ml.simulate.world.style_markdowns import style_markdowns
 from jambo_ml.simulate.world.supplier_habits import SupplierHabits, supplier_habits
 from jambo_ml.simulate.world.suppliers import SupplierTerms, supplier_terms
 from jambo_ml.simulate.world.supply import Fulfillment, Order
@@ -151,6 +152,7 @@ class WorldBackOffice:
     cartons: bool = False
     supplier_bills: bool = False
     range_drops: bool = False
+    style_markdowns: bool = False
     # Whether the store ever brings in a collection. Only what the owner drops depends on it.
     renews_its_range: bool = False
     # How well this owner judges a style before it sells. Hidden, like what follows from it. None:
@@ -224,6 +226,10 @@ class WorldBackOffice:
             flexible_launch=self.flexible_launch,
             partial_refills=self.partial_refills,
         )
+        if self.style_markdowns and self.markdowns:
+            # An owner who marks nothing down has no way of doing it, and orders as ever.
+            by_shoe = style_markdowns(self.seed, self.store_id)
+            self.policy = replace(self.policy, style_markdowns=by_shoe)
         self._drop_rule = drop_rule(self.seed, self.store_id) if self.range_drops else None
         self._beliefs = self._judge_the_styles()
         self.book = PurchaseLedger(self.store_id, self.currency, self.opening_cash)
@@ -332,6 +338,8 @@ class WorldBackOffice:
             settings["supplier_habits"] = drawn
         if self._drop_rule is not None:
             settings["range_drops"] = asdict(self._drop_rule)
+        if self.policy.style_markdowns is not None:
+            settings["style_markdowns"] = asdict(self.policy.style_markdowns)
         return settings
 
     def interim_settings(self) -> dict[str, object]:
@@ -730,6 +738,7 @@ class WorldBackOffice:
             launch_ordered=variant_id in self._first_buy,
             belief=self._beliefs.get((row.style_id, row.color)),
             dropped=(row.style_id, row.color) in self._dropped,
+            marked_bps=self._marked_down.get(variant_id, 0),
         )
 
     def _place(self, order: Order) -> tuple[PlacedOrder, list[PlannedDelivery]]:

@@ -110,6 +110,7 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
         # And later still.
         assert listed.pop("markdown_response_share") is None
         assert listed.pop("range_drops") is False
+        assert listed.pop("style_markdowns") is False
         said.append(now | {"options": listed})
     assert sha256(json.dumps(said).encode()).hexdigest() == SOURCES[options]
 
