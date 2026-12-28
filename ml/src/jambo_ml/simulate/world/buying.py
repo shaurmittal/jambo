@@ -1,11 +1,12 @@
 """V2 visible-only purchasing. No private demand, weights, or supplier outcomes."""
 
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from fractions import Fraction
 from itertools import groupby
-from math import inf
+from math import ceil, inf
 from operator import itemgetter
 from random import Random
 
@@ -35,6 +36,9 @@ class Buyer:
     habits: OwnerHabits = USUAL
     # How far a first buy follows Line.belief: 0 not at all, 1 in full.
     belief_pull: float = 0.0
+    # Size a first buy by what the store sells of the same size, and not by launch_packs. The
+    # belief then works on that.
+    first_buy_by_sales: bool = False
 
     def __post_init__(self) -> None:
         if (
@@ -43,6 +47,7 @@ class Buyer:
             or type(self.flexible_launch) is not bool
             or type(self.partial_refills) is not bool
             or type(self.allowance_floor) is not bool
+            or type(self.first_buy_by_sales) is not bool
             or type(self.launch_buffer_days) is not int
             or self.launch_buffer_days < 0
             or type(self.keep_stocked) is not bool
@@ -58,14 +63,21 @@ class Buyer:
         ):
             raise ValueError("invalid buyer policy")
 
-    def first_packs(self, belief: float | None, terms: Terms) -> int:
+    def first_packs(
+        self, belief: float | None, terms: Terms, enough: Fraction | None = None
+    ) -> int:
         """The packs of each size in the first buy of a launch, and never fewer than are sold.
 
-        The usual number, and more or fewer of them by what the owner believes of the style.
+        The usual number, or as many as hold enough units when the owner knows how many that is.
+        More or fewer of them by what the owner believes of the style.
         """
-        packs = self.launch_packs
+        times: float = 1
         if belief is not None and self.belief_pull:
-            packs = round(packs * min(MOST_TIMES_USUAL, belief**self.belief_pull))
+            times = min(MOST_TIMES_USUAL, belief**self.belief_pull)
+        if enough is None:
+            packs = round(self.launch_packs * times)
+        else:
+            packs = ceil(enough * Fraction(times) / terms.pack)
         return max(packs, (terms.minimum + terms.pack - 1) // terms.pack)
 
 
@@ -121,6 +133,45 @@ class Line:
             raise ValueError("a belief must be a number above 0")
 
 
+def _size(line: Line) -> str:
+    """The last part of store/style/colour/size."""
+    return line.visible.variant_id.rpartition("/")[2]
+
+
+def _known_to_sell(line: Line) -> bool:
+    """For a launch, the runtime counts days_since_sale from the launch until the first sale.
+
+    A vanished initial shipment alone is not evidence of sell-through.
+    """
+    launch, seen = line.announced_launch, line.visible
+    return launch is None or seen.days_since_sale < (seen.as_of - launch).days
+
+
+def _pace_by_size(lines: Sequence[Line]) -> dict[str, Fraction]:
+    """What one item of a size sells in a day in stock, on average, by the store's own records.
+
+    Of the items known to sell that had stock in the days the owner looks back on. All their
+    sales over all their days, so an item that was there longer counts for more. It is an average
+    and not the middle item, because in a quiet store the middle item of a size often sells
+    nothing in four weeks. A size is left out when none of its items has been in stock for a
+    week, or when none has sold: the owner cannot tell yet.
+    """
+    sold: Counter[str] = Counter()
+    days: Counter[str] = Counter()
+    a_week: set[str] = set()
+    for line in lines:
+        seen = line.visible
+        stocked = seen.in_stock_days_28d
+        if not _known_to_sell(line) or (stocked == 0 and not seen.sold_28d):
+            continue
+        size = _size(line)
+        sold[size] += seen.sold_28d
+        days[size] += seen.exposure_days
+        if stocked is None or stocked >= 7:
+            a_week.add(size)
+    return {size: Fraction(sold[size], days[size]) for size in a_week if sold[size]}
+
+
 @dataclass(frozen=True, slots=True)
 class Plan:
     available_cents: int
@@ -149,8 +200,13 @@ def plan(
     cash_cents: int,
     due_cents: int,
     reserved_cents: int,
+    sales_from: Sequence[Line] | None = None,
 ) -> Plan:
-    """One daily review per store. Due and reservations must be disjoint."""
+    """One daily review per store. Due and reservations must be disjoint.
+
+    An owner with first_buy_by_sales reads what the store sells from sales_from, for a caller
+    that asks about a part of the lines only. None: from lines.
+    """
     if (
         not store_id
         or any(type(v) is not int for v in (cash_cents, due_cents, reserved_cents))
@@ -166,6 +222,9 @@ def plan(
     counts = []
     discounts = []
     seen: set[str] = set()
+    paces = {}
+    if policy.first_buy_by_sales:
+        paces = _pace_by_size(lines if sales_from is None else sales_from)
     for line in lines:
         s, t = line.visible, line.terms
         vid = s.variant_id
@@ -184,7 +243,14 @@ def plan(
             and not (s.recorded or s.on_order or s.sold_28d)
         ):
             if policy.launch_packs:
-                lots = policy.first_packs(line.belief, t)
+                pace, enough = paces.get(_size(line)), None
+                if pace is not None:
+                    # Until the first refill can be there: the wait this owner plans for, or the
+                    # one seen when that is longer, and the days until the next review.
+                    wait = (policy.habits.cover_pct * t.lead_days + 99) // 100
+                    wait = max(wait, s.observed_lead_days or 0)
+                    enough = pace * (wait + policy.review_days)
+                lots = policy.first_packs(line.belief, t, enough)
                 # Protect launches still reachable by their announced date.
                 slack = (launch - day).days - t.lead_days
                 # A first buy is never called off by hand, or the launch would have nothing.
@@ -194,9 +260,7 @@ def plan(
             continue
         if launch is not None and day < launch:
             continue
-        # For a launch, the runtime counts from launch until the first sale.
-        # A vanished initial shipment alone is not evidence of sell-through.
-        established = launch is None or s.days_since_sale < (day - launch).days
+        established = _known_to_sell(line)
         proposal = decide(
             seed,
             s,
