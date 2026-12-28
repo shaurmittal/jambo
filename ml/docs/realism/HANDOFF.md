@@ -65,7 +65,26 @@ A first look at `shaurya/wire-level-shelves` `1745a09`, before the wiring lane d
 - **The first column is not the 42-store table of before.** The draw of very quiet stores changed with `61c6842`, so a few stores are new, 106/64 among them.
 - **Without the six weak stores** 6 of 39 miss over 30% before and 4 after, and the median goes from 18.8% to 19.0%.
 - **Two busy stores still miss over 40%.** The world lane found the same numbers and leaves them, because some real stores are short of money.
-- **Not measured yet:** whether shelves stay level from day 85, the 128 stores of four seeds (running), and the 1,040 stores.
+- **Not measured yet:** the 1,040 stores, once the branch is declared ready.
+
+**Four seeds, added 20:20 IST, computed once** (`-three` against `-shelves`):
+
+| 128 stores, 480 days, everything else on | Without `level_shelves` | With it |
+|---|---:|---:|
+| Median missed | 16.0% | 17.3% |
+| Miss over 30% | 10 | 10 |
+| Broken | 0 | 0 |
+| **Closed for good** | **8** | **7** |
+| Units sold | 2,052,396 | 2,040,858 |
+| Units on the shelves, day 365 over day 85, all stores | +9.4% | -4.2% |
+| **The same, middle store** | **1.23 times** | **1.16 times** |
+| Stores that end over 1.2 times | 64 of 123 | 58 of 126 |
+| Stores that end under 0.8 times | 7 of 123 | 17 of 126 |
+
+- **It mends broken stores and hardly changes who closes.** 6 of the 7 closed without it too. 42/31 and 11/31 stay open now, and 42/3 is new. Most of the 7 miss few shoppers (store 11/4 only 4%), so an empty shelf is not what closes them.
+- **The total is level, the middle store is not.** It still grows by 16% from day 85 to the end of the first year, and by 21% to the same season a year later (day 449).
+- **More shoppers are missed:** 11 stores miss at least 5 points more and 5 at least 5 points less.
+- **Not the same stores throughout.** The draw of very quiet stores changed in between (`61c6842`), so a few of the 128 differ for that reason alone.
 
 ## 28 Dec 2026, 19:34 IST: the three new settings are built and pushed
 
