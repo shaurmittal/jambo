@@ -1,6 +1,7 @@
 # Proposal: how many products a store carries
 
-**For Shaurya and Ishnoor to decide. Nothing here is built.** Written 28 December 2026 by the world lane.
+**Answered by Ishnoor on 28 December 2026 and built: see [BREADTH.md](BREADTH.md).** This page is kept as the
+question that was asked. What was built differs: the styles are drawn, and the depth follows.
 
 ## The problem, seen in our own stores
 
