@@ -51,6 +51,16 @@ from jambo_ml.simulate.world.catalog import Variant
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, believed_appeal
 from jambo_ml.simulate.world.collections import LAUNCH_DAYS
 from jambo_ml.simulate.world.commitments import PurchaseLedger
+from jambo_ml.simulate.world.core_styles import (
+    CoreRule,
+    SeasonBuy,
+    core_rule,
+    core_styles,
+    is_refilled,
+    season_begins,
+    season_buy,
+    season_of,
+)
 from jambo_ml.simulate.world.finance import Kind, Posting
 from jambo_ml.simulate.world.fixed_costs import (
     COMES_FIRST,
@@ -62,6 +72,7 @@ from jambo_ml.simulate.world.fixed_costs import (
 from jambo_ml.simulate.world.habits import USUAL, OwnerHabits
 from jambo_ml.simulate.world.late_orders import LatePatience, cancel_late, late_patience
 from jambo_ml.simulate.world.level_shelves import LevelShelves, clearing_cents, is_cleared
+from jambo_ml.simulate.world.lifecycle import Lifecycle, Shape
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.other_costs import OtherCosts, other_bills, rent_now
@@ -200,6 +211,9 @@ class WorldBackOffice:
     style_markdowns: bool = False
     # Whether this owner may be one who refills carefully. The two simple rules know nothing of it.
     careful_refills: bool = False
+    # What every item is really like, by style and colour. Hidden: the owner's opinion on what is
+    # core is drawn from it. None: no style is core or seasonal. A simple rule knows nothing of it.
+    profiles: Mapping[tuple[str, str], Lifecycle] | None = None
     # How this owner keeps the shelves from filling up, and how many units of a size a first buy is
     # while nothing tells what sells. None: what is left of a dropped item stays until it is sold,
     # and such a first buy is the usual number of packs.
@@ -261,6 +275,14 @@ class WorldBackOffice:
     _careful: CarefulRefills | None = field(init=False)
     # With it: the units ordered as refills so far and not cancelled, by variant.
     _refilled: Counter[str] = field(init=False, default_factory=Counter)
+    # With profiles: how this owner goes about core styles, which they are, and the first day of
+    # one season of every other item.
+    _core_rule: CoreRule | None = field(init=False, default=None)
+    _core: frozenset[str] = field(init=False, default=frozenset())
+    _seasons_begin: dict[tuple[str, str], date] = field(init=False, default_factory=dict)
+    # The season each variant was last bought for, and by which order. And what is due tonight.
+    _season_bought: dict[str, tuple[date, str]] = field(init=False, default_factory=dict)
+    _season_due: dict[str, date] = field(init=False, default_factory=dict)
     # When the books were last brought up to date. Sales entered from then on are not in them.
     _booked_until: datetime = field(init=False, default=datetime.min.replace(tzinfo=UTC))
     # Bills as they were posted, oldest first, with rent and wages before everything else.
@@ -333,6 +355,8 @@ class WorldBackOffice:
         self._careful = None
         if self.careful_refills and self.buying_rule == "owner":
             self._careful = careful_refills(self.seed, self.store_id)
+        if self.profiles is not None and self.buying_rule == "owner":
+            self._tell_core_from_seasonal(self.profiles)
         self._drop_rule = drop_rule(self.seed, self.store_id) if self.range_drops else None
         if self.level_shelves is not None:
             if self._drop_rule is None:
@@ -386,6 +410,24 @@ class WorldBackOffice:
             if self.supplier_bills
             else {}
         )
+
+    def _tell_core_from_seasonal(self, profiles: Mapping[tuple[str, str], Lifecycle]) -> None:
+        """What this owner calls core, and when the season of everything else begins."""
+        rule = self._core_rule = core_rule(self.seed, self.store_id)
+        shapes: dict[str, list[Shape]] = {}
+        for (style, _), profile in sorted(profiles.items()):
+            shapes.setdefault(style, []).append(profile.shape)
+        launch = {(row.style_id, row.color): row.launch for row in self.rows}
+        soon = self.first_day + timedelta(days=LAUNCH_DAYS)
+        opening = frozenset(style for (style, _), day in launch.items() if day <= soon)
+        self._core = core_styles(self.seed, self.store_id, rule, shapes, opening)
+        self._seasons_begin = {
+            item: season_begins(
+                self.seed, self.store_id, rule, item, day, self.first_day, profiles[item]
+            )
+            for item, day in launch.items()
+            if item[0] not in self._core
+        }
 
     def _judge_the_styles(self) -> dict[tuple[str, str], float]:
         """The belief behind the first buys, the same one that shaped the opening stock.
@@ -472,6 +514,12 @@ class WorldBackOffice:
             settings["late_patience"] = asdict(self._patience)
         if self.careful_refills:
             settings["careful_refills"] = None if self._careful is None else asdict(self._careful)
+        if self.profiles is not None:
+            styles = {style for style, _ in self.profiles}
+            settings["core_styles"] = self._core_rule and asdict(self._core_rule) | {
+                "core": len(self._core),
+                "seasonal": len(styles - self._core),
+            }
         if self.level_shelves is not None:
             depth = None if self.first_units is None else float(self.first_units)
             settings["level_shelves"] = asdict(self.level_shelves) | {"first_units": depth}
@@ -570,6 +618,10 @@ class WorldBackOffice:
                 del self._first_buy[variant_id]
         elif event.cancelled:
             self._refilled[variant_id] -= event.cancelled
+        bought = self._season_bought.get(variant_id)
+        if bought and bought[1] == order_id and event.cancelled and not self._received[order_id]:
+            # Nothing of it ever came, so the season still needs its buy.
+            del self._season_bought[variant_id]
         return Delivery(event.event_id, order_id, variant_id, event.received, event.cancelled)
 
     def _settle_with_a_bill(
@@ -1101,12 +1153,38 @@ class WorldBackOffice:
             or self._standing.get(row.supplier_id) == "stopped",
             marked_bps=self._marked_down.get(variant_id, 0),
             at_most=self._most_to_refill(row, today, visible, fast),
+            season=self._season_buy(row, today),
         )
+
+    def _season_buy(self, row: Variant, today: date) -> SeasonBuy | None:
+        """The buy for a season that is due tonight and was not made yet. None: there is none."""
+        rule, item = self._core_rule, (row.style_id, row.color)
+        self._season_due.pop(row.variant_id, None)
+        if rule is None or item in self._dropped or item not in self._seasons_begin:
+            return None
+        season = season_of(self._seasons_begin[item], rule.season_days, today)
+        bought = self._season_bought.get(row.variant_id)
+        if bought is not None and bought[0] == season[0]:
+            return None
+        lead, early = self.terms[row.variant_id].lead_days, self.policy.launch_buffer_days
+        due = season_buy(rule, season, today, lead, early)
+        if due is not None:
+            self._season_due[row.variant_id] = season[0]
+        return due
+
+    def _is_refilled_now(self, rule: CoreRule, row: Variant, today: date) -> bool:
+        """Whether tonight is in the season of a seasonal item that this owner refills after all."""
+        item = row.style_id, row.color
+        start, _ = season_of(self._seasons_begin[item], rule.season_days, today)
+        return start <= today and is_refilled(self.seed, self.store_id, rule, *item)
 
     def _most_to_refill(
         self, row: Variant, today: date, visible: Visible, fast: frozenset[tuple[str, str]]
     ) -> int | None:
         """The limit of a careful owner for one variant tonight. None: there is none."""
+        if self._core_rule is not None and row.style_id not in self._core:
+            if not self._is_refilled_now(self._core_rule, row, today):
+                return 0
         if self._careful is None or (row.style_id, row.color) in fast:
             return None
         name = row.variant_id
@@ -1149,6 +1227,8 @@ class WorldBackOffice:
             self._first_buy.setdefault(order.variant_id, order.order_id)
         if self._first_buy.get(order.variant_id) != order.order_id:
             self._refilled[order.variant_id] += order.units
+        if (season := self._season_due.get(order.variant_id)) is not None:
+            self._season_bought[order.variant_id] = season, order.order_id
         for event in schedule:
             self._coming.setdefault(event.due, []).append((order, event))
         placed = PlacedOrder(

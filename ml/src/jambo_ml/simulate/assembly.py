@@ -50,7 +50,7 @@ from jambo_ml.simulate.world.environment import Conditions, environment
 from jambo_ml.simulate.world.fixed_costs import expected_margin, fixed_costs
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
 from jambo_ml.simulate.world.level_shelves import level_shelves, start_cents, usual_depth
-from jambo_ml.simulate.world.lifecycle import range_appeal
+from jambo_ml.simulate.world.lifecycle import product_lifecycle, range_appeal
 from jambo_ml.simulate.world.lost_shoppers import (
     LostShoppers,
     Memory,
@@ -211,6 +211,12 @@ class WorldOptions:
     # other number is an assumption, and none comes from a real store. Off, one or two sales are
     # taken for a pace that goes on. It means nothing without buying.
     careful_refills: bool = False
+    # Owners tell core styles from seasonal ones (ml/docs/world/CORE-STYLES.md). About 4 in 10 are
+    # core and refilled all year. The others are bought once for their season, and few are refilled
+    # in it. The 4 in 10 and the one buy are Ishnoor's. Every other number is an assumption, and
+    # none comes from a real store. Off, every style is refilled alike until it is dropped. It means
+    # nothing without buying.
+    core_styles: bool = False
     # The owner marks down a style in a colour, with one discount for its sizes, and not each size
     # by itself (ml/docs/world/STYLE-MARKDOWNS.md). Each store draws how many of its sizes have to
     # be stuck and how often all of them are reduced. Both ranges are assumptions and come from no
@@ -828,6 +834,20 @@ def world_store(
         view = None
         if options.season_view:
             view = season_view(seed, store, _calendar(seed, store, options))
+        profiles = None
+        if options.core_styles:
+            profiles = {
+                (row.style_id, row.color): product_lifecycle(
+                    seed,
+                    store.store_id,
+                    row.style_id,
+                    row.color,
+                    products.mix if products else None,
+                    spread=demand.appeal_spread,
+                    pace=demand.ageing_pace,
+                )
+                for row in rows
+            }
         back_office = WorldBackOffice(
             seed=seed,
             store_id=store.store_id,
@@ -855,6 +875,7 @@ def world_store(
             late_patience=options.late_patience,
             style_markdowns=options.style_markdowns,
             careful_refills=options.careful_refills,
+            profiles=profiles,
             level_shelves=shelves,
             first_units=first_units,
             fixed_costs=costs,

@@ -1,0 +1,196 @@
+"""Core and seasonal styles (ml/docs/world/CORE-STYLES.md)."""
+
+from dataclasses import replace
+from datetime import date, timedelta
+from fractions import Fraction
+from statistics import mean
+
+import pytest
+
+from jambo_ml.simulate.world.buying import Buyer, Line, Plan, plan
+from jambo_ml.simulate.world.core_styles import (
+    CoreRule,
+    SeasonBuy,
+    core_rule,
+    core_styles,
+    is_refilled,
+    season_begins,
+    season_buy,
+    season_of,
+)
+from jambo_ml.simulate.world.lifecycle import Lifecycle
+from jambo_ml.simulate.world.merchant import Snapshot, Terms
+
+RULE = CoreRule(core_share=0.4, knows=4.0, season_days=120, depth=1.0, refilled_share=0.1)
+DAY = timedelta(days=1)
+FIRST = date(2026, 1, 5)
+ITEM = ("style-1", "black")
+D = date(2026, 3, 1)
+
+
+# --- What an owner draws ---
+
+
+def test_owners_differ_around_four_in_ten() -> None:
+    rules = [core_rule(42, f"store-{n}") for n in range(2000)]
+    assert 0.38 < mean(rule.core_share for rule in rules) < 0.45
+    assert all(0.1 <= rule.core_share <= 0.8 and 1 <= rule.knows <= 6 for rule in rules)
+    assert all(90 <= rule.season_days <= 210 and 0.5 <= rule.depth <= 1.1 for rule in rules)
+    few = sum(rule.refilled_share < 0.125 for rule in rules)
+    assert few > 900 and max(rule.refilled_share for rule in rules) > 0.4
+    assert rules[:20] == [core_rule(42, f"store-{n}") for n in range(20)]
+    assert rules[:20] != [core_rule(43, f"store-{n}") for n in range(20)]
+    with pytest.raises(ValueError, match="identity"):
+        core_rule(42, " ")
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"core_share": 1.1}, {"knows": 0.9}, {"season_days": 366}, {"depth": 0}, {"season_days": 9}],
+)
+def test_impossible_rules_are_refused(change: dict[str, object]) -> None:
+    with pytest.raises(ValueError, match="impossible"):
+        replace(RULE, **change)
+
+
+# --- What the owner calls core ---
+
+
+def called(rule: CoreRule, store: str = "store-1") -> frozenset[str]:
+    shapes = {f"b{n}": ("basic",) for n in range(50)} | {f"s{n}": ("seasonal",) for n in range(50)}
+    return core_styles(42, store, rule, shapes, frozenset(shapes))
+
+
+@pytest.mark.parametrize("share", [0, 0.25, 0.4, 1])
+def test_the_share_of_the_opening_range_is_kept(share: float) -> None:
+    assert len(called(replace(RULE, core_share=share))) == round(100 * share)
+
+
+def test_an_owner_who_knows_calls_more_of_the_steady_ones_core_and_is_sometimes_wrong() -> None:
+    def steady(knows: float) -> float:
+        rule = replace(RULE, knows=knows)
+        found = [name for n in range(60) for name in called(rule, f"store-{n}")]
+        return sum(name.startswith("b") for name in found) / len(found)
+
+    assert 0.46 < steady(1.0) < 0.54
+    assert 0.6 < steady(6.0) < 0.85
+
+
+def test_a_later_style_does_not_change_what_the_opening_ones_are() -> None:
+    shapes = {f"b{n}": ("basic", "fad") for n in range(30)}
+    opening = frozenset(shapes)
+    before = core_styles(42, "store-1", RULE, shapes, opening)
+    later = shapes | {f"new{n}": ("basic",) for n in range(30)}
+    after = core_styles(42, "store-1", RULE, later, opening)
+    assert before == after & opening
+    assert 0 < len(after - opening) < 30
+
+
+def test_few_seasonal_items_are_refilled_and_always_the_same_ones() -> None:
+    chosen = [is_refilled(42, "store-1", RULE, f"style-{n}", "red") for n in range(2000)]
+    assert 0.07 < mean(chosen) < 0.13
+    assert not any(
+        is_refilled(42, "s", replace(RULE, refilled_share=0), str(n), "red") for n in range(99)
+    )
+
+
+# --- When a season is ---
+
+
+def begins(launch: date, shape: str = "basic", peak: int = 200) -> date:
+    profile = Lifecycle(shape, 1.0, 30, peak)
+    return season_begins(42, "store-1", RULE, ITEM, launch, FIRST, profile)
+
+
+def test_a_season_begins_on_the_day_an_item_went_on_sale() -> None:
+    for launch in (FIRST - 50 * DAY, FIRST + 90 * DAY):
+        assert begins(launch) == launch
+
+
+def test_an_old_item_has_its_season_around_its_best_time() -> None:
+    start = begins(FIRST, "seasonal", 200)
+    assert start.timetuple().tm_yday == 140 and start < FIRST
+    assert begins(FIRST, "seasonal", 10).timetuple().tm_yday == 315
+    # Any other old item has one on some day of the year, always the same.
+    assert begins(FIRST) == begins(FIRST) < FIRST
+
+
+def test_the_season_that_is_on_or_the_next_one() -> None:
+    start = date(2026, 4, 1)
+    end = start + 119 * DAY
+    assert season_of(start, 120, date(2026, 1, 5)) == (start, end)
+    assert season_of(start, 120, end) == (start, end)
+    assert season_of(start, 120, end + DAY)[0] == date(2027, 4, 1)
+    # A season that began last year is still on, but no season is before an item's first.
+    assert season_of(date(2025, 11, 1), 120, FIRST)[0] == date(2025, 11, 1)
+    assert season_of(date(2026, 11, 1), 120, FIRST)[0] == date(2026, 11, 1)
+    assert season_of(date(2024, 2, 29), 120, date(2026, 1, 5))[0] == date(2026, 2, 28)
+    # The longest season there can be always has a next one.
+    for n in range(800):
+        assert season_of(start, 365, FIRST + n * DAY)[1] >= FIRST + n * DAY
+
+
+def test_the_buy_is_early_and_a_late_one_is_for_what_is_left() -> None:
+    season = (date(2026, 4, 1), date(2026, 7, 29))
+    assert season_buy(RULE, season, date(2026, 3, 10), 7, 14) is None
+    assert season_buy(RULE, season, date(2026, 3, 11), 7, 14) == SeasonBuy(season[0], 120, 1.0)
+    late = season_buy(RULE, season, date(2026, 6, 1), 7, 14)
+    assert late == SeasonBuy(date(2026, 6, 8), 52, 1.0)
+    assert season_buy(RULE, season, date(2026, 7, 20), 7, 14) is None
+
+
+# --- What is ordered ---
+
+OWNER = Buyer(1, 0, 1, 0, first_buy_by_sales=True)
+OTHERS = [
+    Line(Snapshot(f"s/o{n}/x/8", D, 9, 0, 7, 0, 10**7, in_stock_days_28d=28), Terms(100), at_most=0)
+    for n in range(4)
+]
+HERE = Line(Snapshot("s/a/x/8", D, 2, 0, 7, 0, 10**7, in_stock_days_28d=28), Terms(100), at_most=0)
+SEASON = SeasonBuy(D + 7 * DAY, 100, 1.0)
+
+
+def planned(line: Line) -> Plan:
+    return plan(1, "s", D, [line, *OTHERS], OWNER, cash_cents=10**7, due_cents=0, reserved_cents=0)
+
+
+def ordered(line: Line) -> int:
+    return sum(o.units for o in planned(line).orders if o.variant_id == line.visible.variant_id)
+
+
+def test_one_buy_lasts_for_the_season() -> None:
+    assert ordered(HERE) == 0
+    # A quarter of a unit a day for 100 days, less the 2 that are there.
+    assert ordered(replace(HERE, season=SEASON)) == 23
+    half = replace(SEASON, depth=0.5)
+    assert ordered(replace(HERE, season=half)) == 11
+    there = replace(HERE.visible, on_order=30)
+    assert ordered(replace(HERE, visible=there, season=SEASON)) == 0
+
+
+def test_packs_count_and_a_dropped_item_is_not_bought_again() -> None:
+    packs = Terms(100, pack=6, minimum=6)
+    assert ordered(replace(HERE, terms=packs, season=SEASON)) % 6 == 0
+    assert ordered(replace(HERE, season=SEASON, dropped=True)) == 0
+
+
+def test_an_owner_who_cannot_tell_what_sells_waits() -> None:
+    other = replace(HERE, visible=replace(HERE.visible, variant_id="s/a/x/9", sold_28d=0))
+    assert ordered(replace(other, season=SEASON)) == 0
+
+
+def test_a_launch_of_a_seasonal_item_is_bought_for_its_season() -> None:
+    new = Line(Snapshot("s/n/x/8", D, 0, 0, 0, 0, 10**7), Terms(100), D + 7 * DAY)
+    assert 0 < ordered(new) < ordered(replace(new, season=SEASON)) == 25
+
+
+def test_nobody_gets_more_than_one_order_for_an_item_in_an_evening() -> None:
+    both = replace(HERE, at_most=None, season=SEASON, visible=replace(HERE.visible, recorded=0))
+    orders = [o for o in planned(both).orders if o.variant_id == "s/a/x/8"]
+    assert len(orders) == 1 and orders[0].units == 25
+
+
+def test_a_buy_for_no_days_is_impossible() -> None:
+    with pytest.raises(ValueError, match="impossible"):
+        SeasonBuy(D, 0, 1.0)
+    assert Fraction(SEASON.depth) == 1

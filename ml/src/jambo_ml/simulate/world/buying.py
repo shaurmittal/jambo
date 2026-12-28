@@ -1,7 +1,7 @@
 """V2 visible-only purchasing. No private demand, weights, or supplier outcomes."""
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from fractions import Fraction
@@ -10,6 +10,7 @@ from math import ceil, inf
 from operator import itemgetter
 from random import Random
 
+from .core_styles import SeasonBuy
 from .habits import USUAL, HabitDraws, OwnerHabits, owner_habits
 from .merchant import Snapshot, Terms, by_hand, decide
 from .season_view import SeasonView
@@ -154,6 +155,9 @@ class Line:
     # The most units a refill may be tonight, for a careful owner (careful_refills.py). None: no
     # limit. A first buy does not go by it.
     at_most: int | None = None
+    # The buy for a season that is due tonight (core_styles.py). A first buy is then sized for that
+    # season, and an item that comes back is bought again. None: none is due.
+    season: SeasonBuy | None = None
 
     def __post_init__(self) -> None:
         if type(self.dropped) is not bool:
@@ -204,6 +208,32 @@ def _pace_by_size(lines: Sequence[Line]) -> dict[str, Fraction]:
         if stocked is None or stocked >= 7:
             a_week.add(size)
     return {size: Fraction(sold[size], days[size]) for size in a_week if sold[size]}
+
+
+def _for_the_season(season: SeasonBuy, pace: Fraction, day: date, policy: Buyer) -> Fraction:
+    """The units of one size that this owner buys for a season, at this pace a day."""
+    enough = pace * season.days * Fraction(season.depth)
+    if policy.seasons is not None:
+        look_back = policy.habits.look_back_days
+        enough *= Fraction(policy.seasons.percent(day, look_back, season.days, season.starts), 100)
+    return enough
+
+
+def _bought_again(line: Line, paces: Mapping[str, Fraction], policy: Buyer) -> int:
+    """The units to buy of an item that the store has had before, for the season that is due.
+
+    What is there or on its way is taken off. 0: enough is there, or the owner cannot tell yet what
+    the store sells of this size, and waits.
+    """
+    season, pace, t = line.season, paces.get(_size(line)), line.terms
+    if season is None or pace is None or line.visible.recorded < 0:
+        return 0
+    enough = _for_the_season(season, pace, line.visible.as_of, policy)
+    wanted = policy.first_packs(line.belief, t, enough) * t.pack
+    missing = wanted - line.visible.recorded - line.visible.on_order
+    if missing <= 0:
+        return 0
+    return max(ceil(Fraction(missing, t.pack)), ceil(Fraction(t.minimum, t.pack))) * t.pack
 
 
 @dataclass(frozen=True, slots=True)
@@ -257,7 +287,7 @@ def plan(
     discounts = []
     seen: set[str] = set()
     paces = {}
-    if policy.first_buy_by_sales:
+    if policy.first_buy_by_sales or any(line.season is not None for line in lines):
         paces = _pace_by_size(lines if sales_from is None else sales_from)
     for line in lines:
         s, t = line.visible, line.terms
@@ -278,7 +308,9 @@ def plan(
         ):
             if policy.launch_packs and not line.dropped:
                 pace, enough = paces.get(_size(line)), None
-                if pace is not None:
+                if pace is not None and line.season is not None:
+                    enough = _for_the_season(line.season, pace, day, policy)
+                elif pace is not None:
                     # Until the first refill can be there: the wait this owner plans for, or the
                     # one seen when that is longer, and the days until the next review.
                     wait = (policy.habits.cover_pct * t.lead_days + 99) // 100
@@ -299,6 +331,10 @@ def plan(
             continue
         if launch is not None and day < launch:
             continue
+        again = 0 if line.season is None or line.dropped else _bought_again(line, paces, policy)
+        if again:
+            again = by_hand(seed, vid, day, again, t, policy.habits) or again
+            candidates.append((1, abs((line.season.starts - day).days), vid, again, t))
         established = _known_to_sell(line)
         proposal = decide(
             seed,
@@ -321,7 +357,7 @@ def plan(
             counts.append(vid)
         if proposal.markdown_bps:
             discounts.append((vid, proposal.markdown_bps))
-        if proposal.order_units and not line.dropped:
+        if proposal.order_units and not line.dropped and not again:
             # Protect sellers and first buys before speculative shelf refills.
             priority = 0 if s.sold_28d else 3
             pace = Fraction(s.sold_28d, s.exposure_days)
