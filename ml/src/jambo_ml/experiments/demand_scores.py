@@ -36,7 +36,7 @@ from jambo_ml.simulate.weekly import Level, observed_table, weekly_sales_table
 FILE_NAME = "demand_scores.csv"
 
 # Which run a row is about. These are copied from its line in the leaderboard.
-_SAME_AS_THE_LEADERBOARD: Final = {
+SAME_AS_THE_LEADERBOARD: Final = {
     "run_at_utc": pl.String,
     "git_commit": pl.String,
     "dataset": pl.String,
@@ -57,7 +57,7 @@ _UNITS: Final = ("forecast", "sold", "wanted")
 _WEEKS: Final = ("", "_stocked_weeks", "_gap_weeks")
 
 _SCHEMA: Final = {
-    **_SAME_AS_THE_LEADERBOARD,
+    **SAME_AS_THE_LEADERBOARD,
     **{f"{score}_{truth}": pl.Float64 for score in _SCORES for truth in ("sales", "demand")},
     **{f"units_{what}{weeks}": pl.Float64 for weeks in _WEEKS for what in _UNITS},
     # The second bar: the number that brings a method's total forecast to the total wanted, and
@@ -91,21 +91,15 @@ def score_against_demand(
     is. They are also returned. The units are totals over all the days that were forecast. The
     ones per kind of week are empty at the level "variant", which has no weekly table.
     """
-    wanted = daily_true_demand(run_dir, level=level).select(
-        *KEYS, wanted=pl.col("first_choice_requests").cast(pl.Float64)
-    )
+    wanted = wanted_by_day(run_dir, level=level)
     weeks = _weeks(run_dir, level)
 
     rows = []
     for run in runs.iter_rows(named=True):
         saved = pl.read_parquet(predictions_dir / f"{run['model']}.parquet")
-        days = saved.join(wanted, on=KEYS, how="left")
-        if days["wanted"].null_count():
-            name, day = days.filter(pl.col("wanted").is_null()).select(KEYS).row(0)
-            raise ValueError(f"The answer key has no row for {name} on {day}, which was forecast")
-
+        days = next_to_wanted(saved, wanted)
         scores = evaluate(days.with_columns(y="wanted"), data, wrmsse_levels).overall
-        row = {name: run[name] for name in _SAME_AS_THE_LEADERBOARD}
+        row = {name: run[name] for name in SAME_AS_THE_LEADERBOARD}
         for name in _SCORES:
             row |= {f"{name}_sales": run[name], f"{name}_demand": scores[name]}
         rows.append(row | _totals(days, weeks) | _scaled_to_total(days, data, wrmsse_levels))
@@ -119,23 +113,23 @@ def score_against_demand(
     return pl.DataFrame(rows, schema=_SCHEMA)
 
 
-def check_can_add(results_dir: Path) -> None:
-    """Raise a ValueError if there is a file of demand scores here with other columns.
+def wanted_by_day(run_dir: Path, *, level: Level) -> pl.DataFrame:
+    """What shoppers asked for first: series_id, date and wanted, a row per product and day.
 
-    An older version of this code wrote fewer. Rows are only ever added to the file, so an older
-    one is neither changed nor added to. Call it before the forecasts are made, which takes
-    minutes. It looks at the names of the columns and at nothing else in the file.
+    This is the step that reads the hidden layer. Take it when every forecast is saved.
     """
-    path = results_dir / FILE_NAME
-    if not path.exists():
-        return
-    try:
-        check_header(path, DEMAND_SCORE_COLUMNS)
-    except ValueError as error:
-        raise ValueError(
-            f"{path} does not have the columns that are written now, so an older version probably "
-            "made it. No row can be added to it. Name a new folder with --results-dir"
-        ) from error
+    return daily_true_demand(run_dir, level=level).select(
+        *KEYS, wanted=pl.col("first_choice_requests").cast(pl.Float64)
+    )
+
+
+def next_to_wanted(forecasts: pl.DataFrame, wanted: pl.DataFrame) -> pl.DataFrame:
+    """Saved forecasts with the column wanted added. Every day that was forecast needs one."""
+    days = forecasts.join(wanted, on=KEYS, how="left")
+    if days["wanted"].null_count():
+        name, day = days.filter(pl.col("wanted").is_null()).select(KEYS).row(0)
+        raise ValueError(f"The answer key has no row for {name} on {day}, which was forecast")
+    return days
 
 
 def check_answer_key(export_dir: Path, run_dir: Path) -> None:
