@@ -205,11 +205,14 @@ def decide(
     seasons: SeasonView | None = None,
     marks_down: bool = True,
     one_back: bool = False,
+    at_most: int | None = None,
 ) -> Decision:
     """Single line. Caller reserves budget and increments on_order on acceptance.
 
     With marks_down=False somebody else decides about markdowns (style_markdowns.py). With
     one_back a single sale in the days looked at asks for one unit at most (level_shelves.py).
+    at_most is the most a careful owner orders of this line tonight (careful_refills.py), before the
+    supplier's packs and the owner's own hand. None: no limit.
     """
     if s.look_back_days != habits.look_back_days:
         raise ValueError("snapshot does not look back over the days this owner looks at")
@@ -217,6 +220,8 @@ def decide(
         type(adaptive) is not bool
         or type(marks_down) is not bool
         or type(one_back) is not bool
+        or type(at_most) not in (int, type(None))
+        or (at_most is not None and at_most < 0)
         or type(seasons) not in (SeasonView, type(None))
         or type(allowance_floor) is not bool
         or type(keep_stocked) is not bool
@@ -245,6 +250,8 @@ def decide(
     if keep_stocked:
         target = max(1, target)
     gap = target - max(0, s.recorded) - s.on_order
+    if at_most is not None:
+        gap = min(gap, at_most)
     if gap <= 0 or s.recorded < 0 or markdown:
         return Decision(0, markdown, recount)
     if _doubts(seed, s, habits):

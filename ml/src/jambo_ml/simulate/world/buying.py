@@ -158,12 +158,17 @@ class Line:
     dropped: bool = False
     # What is taken off the price of this item now, in basis points. A campaign is not in it.
     marked_bps: int = 0
+    # The most units a refill may be tonight, for a careful owner (careful_refills.py). None: no
+    # limit. A first buy does not go by it.
+    at_most: int | None = None
 
     def __post_init__(self) -> None:
         if type(self.dropped) is not bool:
             raise ValueError("an item is dropped or it is not")
         if type(self.marked_bps) is not int or not 0 <= self.marked_bps < 10_000:
             raise ValueError("a markdown is from 0 to 9,999 basis points")
+        if self.at_most is not None and (type(self.at_most) is not int or self.at_most < 0):
+            raise ValueError("a limit on a refill is a whole number from 0")
         belief = self.belief
         if belief is not None and (type(belief) not in (int, float) or not 0 < belief < inf):
             raise ValueError("a belief must be a number above 0")
@@ -315,6 +320,7 @@ def plan(
             seasons=policy.seasons,
             marks_down=policy.style_markdowns is None,
             one_back=policy.one_back,
+            at_most=line.at_most,
         )
         if proposal.over_budget and not line.dropped:
             capped.append(vid)
