@@ -58,6 +58,7 @@ LATER = (
     "range_drops",
     "style_markdowns",
     "fixed_costs",
+    "level_shelves",
     "lost_shoppers",
     "record_habits",
     "supplier_credit",

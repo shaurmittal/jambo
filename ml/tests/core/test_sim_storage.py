@@ -44,14 +44,14 @@ def row_types(layer: str) -> dict[str, type]:
 
 
 # A table that came with a setting. It has a file only when there is a row for it. So have the
-# tables closings, stayed_home and lasting_losses. One of the four is enough for the tests here.
+# tables clearances, closings, stayed_home and lasting_losses. One is enough for the tests here.
 ONLY_WITH_ROWS = ("hidden", "range_drops")
 
 
 def with_a_file(layer: str) -> dict[str, type]:
     """The tables that have a file in every run, also when nothing happened."""
-    without = {ONLY_WITH_ROWS, ("hidden", "closings"), ("hidden", "stayed_home")}
-    without |= {("hidden", "lasting_losses")}
+    others = ("clearances", "closings", "stayed_home", "lasting_losses")
+    without = {ONLY_WITH_ROWS} | {("hidden", name) for name in others}
     return {name: row for name, row in row_types(layer).items() if (layer, name) not in without}
 
 

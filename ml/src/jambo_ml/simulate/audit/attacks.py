@@ -159,7 +159,7 @@ def the_record_explains_itself(export: Export) -> Result:
 
 def the_cash_explains_itself(export: Export) -> Result:
     """Do the bank balance and the unpaid bills follow from the postings, to the cent?"""
-    sign = {"sale": 1, "refund": -1, "payment": -1}
+    sign = {"sale": 1, "refund": -1, "payment": -1, "clearing": 1}
     owed = {"invoice": 1, "credit": -1, "payment": -1}
 
     def signed(signs: dict[str, int]) -> pl.Expr:
