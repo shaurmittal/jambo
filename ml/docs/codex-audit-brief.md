@@ -38,7 +38,7 @@ uv run ruff check
 uv run ruff format --check
 ```
 
-- **Today's checks** (on `d437b2d`): 2,457 tests pass, 6 are skipped, none fails, no file needs formatting.
+- **Today's checks** (on `4c9f0b7`): 2,516 tests pass, 6 are skipped, none fails, no file needs formatting.
 - `shaurya/audit` was the branch of the session that built this lane. It has ended, and all of its work is in `shaurya/simulation`. Never push to it.
 - **Read, in this order:** `ml/docs/audit-session-brief.md` (the lane's first brief: its rules are yours now), `ml/docs/audit/HANDOFF.md`, `ml/docs/audit/FINDINGS.md`, `ml/docs/leak-audit-2026-12-28.md`, and the top entry of `ml/docs/handoff-for-ishnoor.md`.
 - The checks lane ran this lane's tools while nobody had it, and changed `small_seed` in `audit/attacks.py` on `ishnoor/wire-codex`. From your first comment on issue #1 the three audit folders are yours alone. Ask the checks lane there for anything it has changed in them and not pushed.
@@ -69,7 +69,7 @@ Each new setting was aimed at something an audit found. Give the number without 
 | Leak audit H, and E1: trends change on a 14-day grid | `drawn_spells` |
 | Leak audit K: no return after 30 days | `demand_habits` |
 | Leak audit L: prices do not look like prices | `catalog_habits` |
-| H1, H2, H4, H5, H6, H7 in the findings | the calendar (`store_calendar`), once it is merged and wired |
+| H1, H2, H4, H5, H6, H7 in the findings | the calendar (`store_calendar`, merged in `4c9f0b7`), once it is wired |
 | Nothing launches after the first weeks | `collections` |
 
 A row that did not close is a finding. So is a new setting that opens something that was closed.
