@@ -6,6 +6,7 @@ from math import isqrt
 from random import Random
 
 from .habits import USUAL, OwnerHabits, percent_off
+from .season_view import SeasonView
 
 
 @dataclass(frozen=True)
@@ -159,8 +160,12 @@ def _target(
     adaptive: bool,
     allowance_floor: bool,
     habits: OwnerHabits,
+    seasons: SeasonView | None,
 ) -> int:
-    """Base demand over the wait and review period, plus optional safety stock."""
+    """Base demand over the wait and review period, plus optional safety stock.
+
+    Demand goes on as in the days seen, or changes with the seasons the owner sees coming.
+    """
     # Keep isolated sales from triggering both a longer wait and a safety margin.
     buffered = adaptive and s.sold_28d >= 3
     wait = terms.lead_days
@@ -173,7 +178,11 @@ def _target(
         else:
             wait = max(allowance if allowance_floor else wait, observed)
     exposure = s.exposure_days
-    target = (s.sold_28d * (wait + review_days) + exposure - 1) // exposure
+    percent = 100
+    if seasons is not None and s.sold_28d:
+        percent = seasons.percent(s.as_of, exposure, wait + review_days)
+    shares = 100 * exposure
+    target = (s.sold_28d * (wait + review_days) * percent + shares - 1) // shares
     if buffered and habits.margin_pct:
         # ceil(margin * sqrt(target)) using integer arithmetic. The margin is usually 1.3.
         target += isqrt((habits.margin_pct**2 * target - 1) // 10_000) + 1
@@ -191,12 +200,14 @@ def decide(
     adaptive: bool = False,
     allowance_floor: bool = False,
     habits: OwnerHabits = USUAL,
+    seasons: SeasonView | None = None,
 ) -> Decision:
     """Single line. Caller reserves budget and increments on_order on acceptance."""
     if s.look_back_days != habits.look_back_days:
         raise ValueError("snapshot does not look back over the days this owner looks at")
     if (
         type(adaptive) is not bool
+        or type(seasons) not in (SeasonView, type(None))
         or type(allowance_floor) is not bool
         or type(keep_stocked) is not bool
         or type(review_days) is not int
@@ -219,7 +230,7 @@ def decide(
     markdown = 0
     if s.recorded > 0 and s.days_since_sale >= habits.markdown_after_days:
         markdown = _markdown(key, habits)
-    target = _target(s, terms, review_days, adaptive, allowance_floor, habits)
+    target = _target(s, terms, review_days, adaptive, allowance_floor, habits, seasons)
     # Zero recorded sales may reflect an empty shelf throughout the window.
     if keep_stocked:
         target = max(1, target)

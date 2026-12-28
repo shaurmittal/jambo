@@ -3,8 +3,8 @@
 Until now every store had the same kind of catalog. Its prices came from one range and did not look
 like prices. It bought from the same four suppliers as every other store of the run. It opened with 6
 to 10 weeks of the stock its shoppers would really ask for, so one day of its records gave its hidden
-demand away. And the first buy of a new style was the same whatever the style. With this setting each
-store draws its own. The code is `world/catalog_habits.py`, `catalog.py` and `buying.py`.
+demand away. And the first buy of a new style was the same whatever the style and the store. With this
+setting each store draws its own. The code is `world/catalog_habits.py`, `catalog.py` and `buying.py`.
 
 **Every number below is our assumption.** None was measured in a store, and none comes from a
 dataset. Each range holds the value every store has today, and is as wide as we could make it without
@@ -72,11 +72,64 @@ too. The same belief is used twice, so the two agree:
 2. **First buys.** `Buyer.belief_pull` says how far a first buy follows `Line.belief`. The usual number
    of packs is multiplied by the belief to that power. A pull of 0, the default, is today's rule. We
    propose the eye as the pull: an owner with a poor eye stays close to the usual packs. A first buy is
-   never under one legal lot and never over 6 times the usual one, and every rule about money holds.
+   never under one legal lot, a belief never makes it more than 6 times as large, and every rule about
+   money holds.
 
 If a store has its own spread of appeal (`demand_habits.py`), pass it as `appeal_spread=` to
 `catalog_habits` and as `spread=` to `believed_appeal`. The owner then judges the styles the store
 really has.
+
+## First buys that follow what the store sells
+
+The usual first buy is `launch_packs` packs of each size. That is the same in a store with 20 requests a
+week and in one with 1,000, and the same for a common and a rare size. `Buyer.first_buy_by_sales`, off by
+default, sizes it from the store's own records instead. It needs nothing hidden, and it works without
+the catalog habits too. `tests/world/test_first_buys_by_sales.py` tests it.
+
+- **The pace of a size** is what one item of that size sells in a day: the sales of all items of the size
+  in the days the owner looks back on, over all their days in stock (`Snapshot.sold_28d` over
+  `exposure_days`). It takes items on sale since before the run and launches that have sold, if they had
+  stock in those days. The size is the last part of the variant's id.
+- **It is an average and not the middle item.** The middle item of a size often sells nothing in four
+  weeks, and that would say nothing about the store. A few hits pull the average up.
+- **It has to last** until the first refill can be there: the wait this owner plans for (`cover_pct` of the
+  promise, or the wait seen so far when that is longer) and the days to the next review (`review_days`).
+  No new number is drawn.
+- **A belief works on top,** as a multiple of it.
+- **Rounded up to whole packs,** never under the least the supplier sells, and inside the same rules about
+  money. With `flexible_launch` each first buy still gets one lot before any gets more.
+- **The usual packs when the owner cannot tell yet:** no item of the size has sold, or none has been in
+  stock for a week. So most launches of a run's first weeks are bought as before.
+- **The limit of 6 times holds for the belief and not for the sales.** Six times the usual packs can be six
+  units, where a busy store sells more than that in days.
+
+**One trial with everything on.** The real runtime ran 32 stores of each of the seeds 42, 7, 11 and 23
+for a year from 5 January 2026, with the thirteen settings proposed for training, `collections`, all the
+habits and the store calendar. The runtime was `ishnoor/wire-codex` at `a5aa66a`, and first buys by sales
+and the calendar were patched in memory. All 128 store-years reconciled in both arms. Computed once.
+
+| | Usual first buys | By sales |
+| --- | ---: | ---: |
+| First choice not met in a launch's first 28 days | 41.9% | 38.6% |
+| The same, busiest 42 stores | 43.9% | 39.6% |
+| The same, middle 44 | 35.4% | 35.8% |
+| The same, quietest 42 | 30.8% | 29.3% |
+| The same, only launches after the run's first 60 days | 35.9% | 30.0% |
+| First choice not met, whole year | 14.7% | 14.6% |
+| Shoppers who left with nothing | 10.2% | 10.2% |
+| Launched styles: units left at the end, of those bought | 25.2% | 22.1% |
+| Stock at the end, at cost, all stores | $17.5M | $16.6M |
+
+- **It helps, and much less than its first trial said.** That one had the usual owners of today, and
+  found 61.3% against 41.9% (seeds 42 and 7). With `owner_habits` an owner buys up to 6 packs and not up
+  to 4, and `catalog_habits` lets a first buy follow what the owner believes. Both probably leave less to
+  gain. We did not measure which one does.
+- **It moves stock to where it sells.** Fewer units are bought and fewer are left over. 83 stores end with
+  more money after bills and 38 with less.
+- **It does not help most stores.** Of the 117 with at least 20 such requests, 41 miss fewer in a launch's
+  first 28 days and 50 miss more. Over the whole year 50 of 128 miss fewer and 67 miss more. The total is
+  better because busy stores gain, and they have most of the requests.
+- So it is a more believable owner, and not a cure for empty shelves.
 
 ## What it changes
 
@@ -112,8 +165,7 @@ memory, and nothing of that script is kept. All 64 store-years reconciled in eac
   numbers here are from the third row. The busiest 21 stores have 79% of the requests for new launches.
   Their first buys are no larger than in the 22 stores in the middle (10 units of a size against 12),
   but each size is asked for 2.4 times as often. They miss 60% in the first 28 days, and the quietest 21
-  stores miss 35%. A first buy that also followed what the store sells would be the next step. We did
-  not try it.
+  stores miss 35%. First buys that follow the sales came after this trial, see above.
 - **Fewer first choices are missed with habits even without the eye.** We did not measure which habit
   does that. Whoever compares a run with habits to an older run has to know that the level moved.
 - Two development seeds show that the habits work together, and not how large each effect is.
@@ -156,6 +208,12 @@ yet. The list is kept as the record of what was changed. The names are those of 
    table of the store may show either.
 6. **Papers and tests.** The data card needs a row for the setting, and the checks lane has to know its
    name.
+7. **First buys by sales, a setting of its own.** It is about the owner and not the catalog, so it needs
+   its own name, for example `first_buys_by_sales`, off by default. Set `first_buy_by_sales=True` on the
+   policy with `replace`, in `__post_init__`: a run starts with a fresh copy of the owner, and a policy
+   changed later is lost. Only under a simple buying rule `_decide` asks a second time, with the waiting
+   launches alone. That call to `plan` needs `sales_from=lines`, with all of tonight's lines. Without it
+   those first buys are the usual packs, and nothing says so.
 
 **Four suppliers are assumed in one place,** and it is not the runtime. `small_seed` in
 `simulate/audit/attacks.py` tries seeds against today's draw, `supplier-<0 to 3>` and a cost of $5 to
@@ -175,8 +233,9 @@ code are not touched by that.
   the opening stock with habits has. The two together explain 83% of the differences between stores, down
   from 95%. An owner who expects twice the shoppers would also carry more styles. That needs a change in
   `drawn_range` and in the runtime, which asks it a second time for the manifest.
-- **A first buy does not look at the store's traffic or at sizes.** It is a number of packs, the same for
-  a store with 20 requests a week and one with 1,000, and the same for a common and a rare size.
+- **First buys by sales do not look at the price or the kind of style.** A launch is taken for an average
+  item of its size. Hits in the range make that average high, and an owner with a belief takes 1 for a
+  usual style, so the two together lean to buying more.
 - **A dear store has no fewer shoppers,** and no segment is dearer than another: shoes and clothes draw
   from the same ranges.
 - **Endings do not change demand.** A price of 49.99 is worth one cent less than 50.00 and no more.
