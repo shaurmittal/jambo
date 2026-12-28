@@ -163,3 +163,11 @@ def test_the_yardstick_refuses_a_run_it_does_not_know() -> None:
     store = world_store(7, 0, MONDAY, 30, WorldOptions()).demand
     with pytest.raises(ValueError, match="rules per store"):
         ceiling.expected_requests(store, MONDAY, 1, MONDAY)
+
+
+@pytest.mark.parametrize("name", ["demand_habits", "drawn_spells"])
+def test_the_yardstick_refuses_demand_it_cannot_work_out(name: str) -> None:
+    options = WorldOptions(store_product_rules=True, store_traffic_rules=True, **{name: True})
+    store = world_store(7, 0, MONDAY, 30, options).demand
+    with pytest.raises(ValueError, match="does not know"):
+        ceiling.expected_requests(store, MONDAY, 1, MONDAY)

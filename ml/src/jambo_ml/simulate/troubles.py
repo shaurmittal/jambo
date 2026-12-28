@@ -85,6 +85,7 @@ class DrawnTroubles:
     shrinkage: bool = True  # stock lost without a record
     receipt_errors: bool = True
     late_entries: bool = True  # sales keyed in the next morning
+    sellable_share: float = SELLABLE_SHARE  # of what is brought back
 
     def return_visit(self, request_id: str, day: BusinessDay) -> ReturnVisit | None:
         """When this buyer walks in with the item, and whether it can be sold again.
@@ -96,7 +97,7 @@ class DrawnTroubles:
             return None
         rng = stream(self.seed, "return", self.store_id, request_id)
         after_opening = _during(rng, day)
-        sellable = rng.random() < SELLABLE_SHARE
+        sellable = rng.random() < self.sellable_share
         reason = SELLABLE_REASON if sellable else rng.choice(UNSELLABLE_REASONS)
         return ReturnVisit(after_opening, sellable, reason)
 
@@ -155,7 +156,7 @@ class DrawnTroubles:
         settings: dict[str, object] = {}
         if self.returns:
             settings["returns"] = {
-                "sellable_share": SELLABLE_SHARE,
+                "sellable_share": self.sellable_share,
                 "sellable_reason": SELLABLE_REASON,
                 "unsellable_reasons": list(UNSELLABLE_REASONS),
                 "rule": "on the day the shopper planned, or the next open day if the store is "

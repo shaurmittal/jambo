@@ -45,6 +45,11 @@ LATER = (
     "sold_is_established",
     "flat_weekends_27",
     "collections",
+    "demand_habits",
+    "drawn_spells",
+    "catalog_habits",
+    "owner_habits",
+    "supplier_habits",
 )
 
 # With seed 42: store 0 is above both floors and between the usual limits. Store 14 was drawn 59
@@ -90,7 +95,10 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
         now = dict(source(index, COMMON))
         # The options are all listed, so these are there now, as off.
         options = dict(now["options"])
-        assert [options.pop(name) for name in (*NAMES, *LATER)] == [False] * 8
+        assert [options.pop(name) for name in (*NAMES, *LATER)] == [False] * (
+            len(NAMES) + len(LATER)
+        )
+        assert options.pop("markdown_response_share") is None  # it came after too
         before.append(now | {"options": options})
     assert sha256(json.dumps(before, sort_keys=True).encode()).hexdigest() == SOURCES
 

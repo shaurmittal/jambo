@@ -267,3 +267,35 @@ def test_a_suppliers_trouble_is_not_one_of_three_levels() -> None:
         rates.append(hit)
     tenths = Counter(int(rate * 100) // 3 for rate in rates)
     assert len(tenths) >= 9 and max(tenths.values()) < 60
+
+
+def test_no_box_comes_later_than_the_limit_whatever_adds_up() -> None:
+    """The latest supplier there can be: late boxes, late rests and bad fortnights together."""
+    worst = replace(
+        supplier_habits(1, "supplier-0"),
+        lead_days=20,
+        late_probability=1,
+        early_probability=0,
+        late_days=60,
+        split_probability=1,
+        rest_days=60,
+        cancel_probability=0,
+        trouble_probability=1,
+        trouble_cancel_probability=0,
+    )
+    last, squeezed = [], 0
+    for number in range(4000):
+        terms = Terms(1000, 1, 1, worst.lead_days)
+        order = Order(f"order-{number}", "v", date(2026, 1, 5), 10, terms)
+        free = supply(1, order, habits=worst)
+        boxes = deliveries(1, "supplier-0", order, habits=worst)
+        assert [(b.event_id, b.received, b.cancelled) for b in boxes] == [
+            (b.event_id, b.received, b.cancelled) for b in free
+        ]
+        assert boxes[0].due < boxes[1].due <= order.promised + timedelta(days=120)
+        assert boxes[0].due > order.placed
+        last.append((boxes[1].due - order.promised).days)
+        squeezed += (free[1].due - order.promised).days > 120
+    assert squeezed > 100
+    # No single day at the limit takes the orders that would have passed it.
+    assert last.count(120) < 3 * max(last.count(day) for day in range(95, 115))

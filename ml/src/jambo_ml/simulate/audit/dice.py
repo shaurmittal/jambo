@@ -1,6 +1,6 @@
 """Which throws of the dice do two stores share, and which do two effects share?
 
-    uv run python -m jambo_ml.simulate.audit.dice
+    uv run python -m jambo_ml.simulate.audit.dice [--habits]
 
 Every use of chance in the simulator starts from a name, such as
 "traffic-day-v1/42/store-3/2026-03-02/...". Leave the store out of a name, and every store has
@@ -17,6 +17,7 @@ import sys
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import date
 from importlib import import_module
 from pathlib import Path
@@ -43,6 +44,16 @@ FOR_TRAINING: Final = WorldOptions(
     store_operation_rules=True,
     flat_weekends_27=True,
 )
+# The same with every habit on. It throws other dice in place of some, so both are looked at.
+WITH_HABITS: Final = replace(
+    FOR_TRAINING,
+    collections=True,
+    catalog_habits=True,
+    demand_habits=True,
+    drawn_spells=True,
+    owner_habits=True,
+    supplier_habits=True,
+)
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
 SHARED_ON_PURPOSE: Final[Mapping[str, str]] = {
@@ -52,6 +63,14 @@ SHARED_ON_PURPOSE: Final[Mapping[str, str]] = {
     "network-v2": "a supplier in trouble is late for all its stores",
     "billing-v1": "a supplier makes the same kind of mistake on every bill",
     "runtime-v1/interim-supplier-terms": "a supplier has the same terms for all its stores",
+}
+SHARED_WITH_HABITS: Final[Mapping[str, str]] = {
+    "economy-spells-v1": "stores in one time zone change their mood about prices together",
+    "economy-spell-v1": "stores in one time zone have the same mood about prices",
+    "trend-spells-v1": "trends begin on the same days in one time zone",
+    "trend-spell-v1": "stores in one time zone have the same trend",
+    "network-habits-v1": "a supplier in trouble is in trouble for all its stores",
+    "supplier-habits-v1": "a supplier has the same habits with every store",
 }
 
 # With fewer stores, two may never put something on offer on the same day, and then dice they
@@ -119,7 +138,7 @@ def shared_by_stores(stores: Sequence[Dice], seed: int) -> dict[str, str]:
     found: dict[str, str] = {}
     for dice in stores:
         for name in sorted(seen & dice.keys()):
-            if effect(name, seed) not in SHARED_ON_PURPOSE:
+            if effect(name, seed) not in SHARED_ON_PURPOSE | SHARED_WITH_HABITS:
                 found.setdefault(effect(name, seed), name)
         seen |= dice.keys()
     return found
@@ -170,8 +189,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--stores", type=int, default=STORES)
     parser.add_argument("--days", type=int, default=DAYS)
+    parser.add_argument("--habits", action="store_true", help="switch every habit on")
     given = parser.parse_args(argv)
-    dice = dice_of_stores(given.seed, given.stores, given.days, date(2026, 1, 5))
+    options = WITH_HABITS if given.habits else FOR_TRAINING
+    dice = dice_of_stores(given.seed, given.stores, given.days, date(2026, 1, 5), options)
     print(f"{len(set().union(*dice)):,} names of dice in {given.stores} stores")
     by_stores, in_places = shared_by_stores(dice, given.seed), used_in_two_places(dice)
     for what, name in by_stores.items():
