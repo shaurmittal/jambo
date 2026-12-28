@@ -3,7 +3,7 @@
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
-from math import sqrt
+from math import exp, log, sqrt
 from random import Random
 
 from .business import Store
@@ -15,6 +15,20 @@ RANGE_BASE = 1.2  # times the root of the weekly requests: 12 styles at 100, as 
 RANGE_SPREAD = 0.4  # of the store's own factor, in the logarithm: most are 0.45 to 2.2
 FEWEST_STYLES = 2  # a guard rail that few stores should touch
 MOST_STYLES = 120  # likewise
+
+# With shop_sizes. Ishnoor decided on 28 Dec 2026: 65% smaller shops with 50 to 100 styles, 35%
+# mid-sized ones with 85 to 170, and exceptions on both sides. Which shops are mid-sized and how
+# many exceptions there are is our assumption.
+SMALLER = (50, 100)
+MID_SIZED = (85, 170)
+# How often a store is mid-sized, by its visits a week. As many stores are drawn from each of the
+# three bands of business.py, so together it is 35%: a busy shop is more often a larger one.
+MID_SIZED_SHARE = ((150, 0.15), (600, 0.35), (float("inf"), 0.55))
+EXCEPTIONS = 0.1  # of all stores, half of them on each side
+FAR_FEWER = (15, 50)
+FAR_MORE = (170, 300)
+# No shop opens with more than this many weeks of sales only to have one of every size.
+WEEKS_OF_SINGLES = 40
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +82,7 @@ class RangeDraw:
     wanted: int  # before the limits
     styles: int  # after them
     moved: bool  # a limit changed it
+    shop: str | None = None  # "smaller", "mid-sized" or "exception", with shop_sizes
 
 
 def _limited(weekly: float, factor: float, wanted: int, low: int, high: int) -> RangeDraw:
@@ -89,6 +104,33 @@ def drawn_range(seed: int, store: Store, *, habits: CatalogHabits = USUAL) -> Ra
     return _limited(weekly, factor, wanted, FEWEST_STYLES, MOST_STYLES)
 
 
+def sized_range(seed: int, store: Store, *, habits: CatalogHabits = USUAL) -> RangeDraw:
+    """The range of a smaller or a mid-sized shop, or of an exception.
+
+    The stock stays the weeks the owner wants to cover, times what they expect to sell. So how
+    many of a size a store holds follows from this, and a busy store holds more of each.
+    """
+
+    def draw(name: str) -> Random:
+        return Random(f"shop-sizes-v1/{seed}/{store.store_id}/{name}")
+
+    weekly = _weekly_requests(seed, store)
+    share = next(share for below, share in MID_SIZED_SHARE if store.weekly_visits < below)
+    mid_sized = draw("size").random() < share
+    shop, ends = ("mid-sized", MID_SIZED) if mid_sized else ("smaller", SMALLER)
+    exception = draw("exception").random()
+    if exception < EXCEPTIONS:
+        shop, ends = "exception", FAR_FEWER if exception < EXCEPTIONS / 2 else FAR_MORE
+    # Half as many is as likely as twice as many.
+    wanted = round(exp(draw("styles").uniform(*map(log, ends))))
+    # _opening_depth the other way round, for one of every size.
+    of_one_color = _opening_depth(seed, store, weekly, 1, replace(habits, cover_weeks=1))
+    of_one_color *= WEEKS_OF_SINGLES / habits.traffic_guess
+    most = int(1 + (of_one_color / len(store.size_weights) - 1) * 3 / 2)
+    low = min(FEWEST_STYLES, wanted)
+    return replace(_limited(weekly, 1.0, wanted, low, max(low, most)), shop=shop)
+
+
 def _opening_depth(
     seed: int, store: Store, weekly: float, styles: int, habits: CatalogHabits
 ) -> float:
@@ -106,8 +148,12 @@ def _opening_depth(
     return weekly * weeks / (colors * ranged * 0.88)
 
 
-def _limit_opening(seed: int, store: Store, weekly: float, rows: list[Variant]) -> list[Variant]:
+def _limit_opening(
+    seed: int, store: Store, weekly: float, rows: list[Variant], keep: int = 0
+) -> list[Variant]:
     """Limit the realized total before reallocating stock within each size.
+
+    Every line that opens with something keeps this many units of it.
 
     A single exact ceiling would reveal weekly demand for every capped store.
     Vary it privately from the longest usual buying horizon to one year.
@@ -119,28 +165,45 @@ def _limit_opening(seed: int, store: Store, weekly: float, rows: list[Variant]) 
     budget = int(weekly * weeks)
     if total <= budget:
         return rows
-    shares = [divmod(row.opening_units * budget, total) for row in rows]
-    remainder = budget - sum(q for q, _ in shares)
+    kept = [min(row.opening_units, keep) for row in rows]
+    spare, total = max(0, budget - sum(kept)), total - sum(kept)
+    if not total:
+        return rows
+    shares = [
+        divmod((row.opening_units - least) * spare, total)
+        for row, least in zip(rows, kept, strict=True)
+    ]
+    remainder = spare - sum(q for q, _ in shares)
     order = sorted(range(len(rows)), key=lambda i: (-shares[i][1], rows[i].variant_id))
     extra = set(order[:remainder])
-    return [replace(row, opening_units=shares[i][0] + (i in extra)) for i, row in enumerate(rows)]
+    return [
+        replace(row, opening_units=kept[i] + shares[i][0] + (i in extra))
+        for i, row in enumerate(rows)
+    ]
 
 
 def _informed_opening(
-    seed: int, rows: list[Variant], habits: CatalogHabits = USUAL
+    seed: int, rows: list[Variant], habits: CatalogHabits = USUAL, shallow: bool = False
 ) -> tuple[Variant, ...]:
     """Reassign part of each size's stock using a noisy proxy for style appeal.
 
     With an eye of the owner's own, the part is as large as the eye is good, and it goes to the
     styles that the owner believes in.
+
+    shallow is for a store with a few of each size. Rounding down would leave nearly nothing to
+    move there, so what is lost by it is moved now and then instead.
     """
     # A common synthetic cause for opening stock and shoppers, never a merchant input.
     from .lifecycle import lifecycle
 
     eye = habits.eye
 
-    def movable(units: int) -> int:
+    def movable(row: Variant) -> int:
         # Leave ceil(n/2) on every stocked line, or at least one. No empty size becomes available.
+        units = row.opening_units
+        if shallow:
+            luck = Random(f"opening-move-v1/{seed}/{row.variant_id}").random()
+            return int((units - 1) * (0.5 if eye is None else eye) + luck)
         return units // 2 if eye is None else min(units - 1, int(units * eye))
 
     by_size: dict[int, list[int]] = defaultdict(list)
@@ -149,7 +212,7 @@ def _informed_opening(
             by_size[row.size_index].append(i)
     result = rows.copy()
     for indices in by_size.values():
-        pool = sum(movable(rows[i].opening_units) for i in indices)
+        pool = sum(movable(rows[i]) for i in indices)
         if not pool:
             continue
         weights = {}
@@ -167,7 +230,7 @@ def _informed_opening(
         ranked = sorted(indices, key=lambda i: (-shares[i][1], rows[i].variant_id))
         for rank, i in enumerate(ranked):
             row = rows[i]
-            kept = row.opening_units - movable(row.opening_units)
+            kept = row.opening_units - movable(row)
             units = kept + shares[i][0] + (rank < leftover)
             result[i] = replace(row, opening_units=units)
     return tuple(result)
@@ -184,6 +247,7 @@ def _style_rows(
     habits: CatalogHabits,
     arrives: date | None = None,
     announced: date | None = None,
+    one_of_each: bool = False,
 ) -> list[Variant]:
     """Every row of one style, drawn from its key.
 
@@ -209,6 +273,9 @@ def _style_rows(
             if j != anchor and draw.random() < omit:
                 continue
             units = int(depth * mix[j] * draw.uniform(0.3, 1.7) + rounding.random())
+            if one_of_each:
+                # Who holds two of a size does not leave out the ends of the size run.
+                units = max(1, units)
             if launch > start or draw.random() < 0.12:
                 units = 0
             rows.append(
@@ -240,8 +307,12 @@ def catalog(
     days: int | None = None,
     collections: bool = False,
     habits: CatalogHabits = USUAL,
+    shop_sizes: bool = False,
 ) -> tuple[Variant, ...]:
     """None sizes the range to traffic, and own_range draws it for the store instead.
+
+    With shop_sizes the draw is that of a smaller or a mid-sized shop (sized_range), and the store
+    has a few of every size. It is another way to draw a range of its own, so it needs own_range.
 
     Informed opening redistributes units across styles.
 
@@ -256,6 +327,10 @@ def catalog(
         raise ValueError("own_range must be a boolean")
     if own_range and styles is not None:
         raise ValueError("own_range draws the number of styles, so styles must be None")
+    if type(shop_sizes) is not bool:
+        raise ValueError("shop_sizes must be a boolean")
+    if shop_sizes and not own_range:
+        raise ValueError("shop_sizes needs own_range")
     if type(collections) is not bool:
         raise ValueError("collections must be a boolean")
     if type(habits) is not CatalogHabits:
@@ -271,7 +346,8 @@ def catalog(
     weekly = _weekly_requests(seed, store)
     adaptive = styles is None
     if styles is None:
-        styles = (drawn_range if own_range else usual_range)(seed, store, habits=habits).styles
+        draw = sized_range if shop_sizes else drawn_range if own_range else usual_range
+        styles = draw(seed, store, habits=habits).styles
     if type(styles) is not int or styles < 1:
         raise ValueError("styles must be a positive integer or None")
     labels = (
@@ -286,10 +362,15 @@ def catalog(
     result = []
     for i in range(styles):
         key = f"catalog-v1/{seed}/{store.store_id}/{i}"
-        result.extend(_style_rows(key, store, start, i, labels, typical, mix, habits))
+        rows = _style_rows(
+            key, store, start, i, labels, typical, mix, habits, one_of_each=shop_sizes
+        )
+        result.extend(rows)
     if habits.cover_weeks is not None:
-        result = _limit_opening(seed, store, weekly, result)
-    opening = _informed_opening(seed, result, habits) if informed_opening else tuple(result)
+        result = _limit_opening(seed, store, weekly, result, keep=int(shop_sizes))
+    opening = tuple(result)
+    if informed_opening:
+        opening = _informed_opening(seed, result, habits, shallow=shop_sizes)
     if not collections:
         return opening
     rule = collection_rule(seed, store.store_id)
