@@ -58,6 +58,7 @@ LATER = (
     "range_drops",
     "style_markdowns",
     "fixed_costs",
+    "careful_refills",
     "level_shelves",
     "late_patience",
     "shopper_types",

@@ -206,6 +206,11 @@ class WorldOptions:
     # Every range is an assumption and comes from no real store. Off, what is left of a dropped item
     # stays until it is sold, and shelves fill up. It means nothing without buying.
     level_shelves: bool = False
+    # Most owners refill carefully (ml/docs/world/CAREFUL-REFILLS.md): no more of a size than was
+    # sold, until the shoe has sold fast for about 2 weeks. Ishnoor's rule and his two weeks. Every
+    # other number is an assumption, and none comes from a real store. Off, one or two sales are
+    # taken for a pace that goes on. It means nothing without buying.
+    careful_refills: bool = False
     # The owner marks down a style in a colour, with one discount for its sizes, and not each size
     # by itself (ml/docs/world/STYLE-MARKDOWNS.md). Each store draws how many of its sizes have to
     # be stuck and how often all of them are reduced. Both ranges are assumptions and come from no
@@ -849,6 +854,7 @@ def world_store(
             range_drops=options.range_drops,
             late_patience=options.late_patience,
             style_markdowns=options.style_markdowns,
+            careful_refills=options.careful_refills,
             level_shelves=shelves,
             first_units=first_units,
             fixed_costs=costs,
