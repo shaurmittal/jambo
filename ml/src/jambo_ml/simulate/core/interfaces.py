@@ -22,7 +22,11 @@ if TYPE_CHECKING:
     # Only for the type notes below. The clock imports this file, so a real import would go
     # round in a circle.
     from jambo_ml.simulate.core.clock import BusinessDay
-    from jambo_ml.simulate.observations.observed import ObservedReturn, ObservedSale
+    from jambo_ml.simulate.observations.observed import (
+        ObservedReceipt,
+        ObservedReturn,
+        ObservedSale,
+    )
 
 
 class StoreLike(Protocol):
@@ -346,6 +350,10 @@ class Visible(Protocol):
 
     def returns_on(self, day: date) -> "tuple[ObservedReturn, ...]":
         """The items brought back that day."""
+        ...
+
+    def receipts_on(self, day: date) -> "tuple[ObservedReceipt, ...]":
+        """The deliveries booked in that day, with the units someone typed in for each."""
         ...
 
 

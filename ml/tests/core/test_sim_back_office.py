@@ -424,17 +424,37 @@ def test_the_owner_sees_the_sales_so_far_and_nothing_about_who_left_empty_handed
     }
 
 
-def test_the_view_offers_six_questions_and_no_way_to_the_shelf() -> None:
+def test_the_view_offers_seven_questions_and_no_way_to_the_shelf() -> None:
     views: list[Visible] = []
     run(store_with(WrittenOffice(look=lambda name, day, visible: views.append(visible))))
     for view in views:
         public = {name for name in dir(view) if not name.startswith("_")}
         assert public == {
             *("recorded_units", "units_sold", "last_sale_day", "sales_on", "returns_on"),
-            "sales_entered_since",
+            *("sales_entered_since", "receipts_on"),
         }
         with pytest.raises(KeyError, match="boot-black-13"):
             view.recorded_units("boot-black-13")
+
+
+def test_a_delivery_is_shown_with_the_units_someone_typed_in() -> None:
+    """Three came and five were typed in. The owner is told five, from that evening on."""
+    delivery = Delivery("po-7/final", "po-7", SIZE_8, received=3, cancelled=0)
+    seen: list[tuple[str, date, list[int]]] = []
+
+    def look(name: str, day: BusinessDay, visible: Visible) -> None:
+        booked_in = visible.receipts_on(DAY_ONE)
+        seen.append((name, day.day, [row.received_units for row in booked_in]))
+        assert {type(row) for row in booked_in} <= {ObservedReceipt}
+
+    office = WrittenOffice(look=look, mornings={DAY_ONE: normal_morning(deliveries=(delivery,))})
+    run(replace(store_with(office, days=2), typed_units={"po-7/final": 5}))
+    assert seen == [
+        ("morning", DAY_ONE, []),
+        ("evening", DAY_ONE, [5]),
+        ("morning", DAY_TWO, [5]),
+        ("evening", DAY_TWO, [5]),
+    ]
 
 
 def test_the_back_office_is_asked_twice_a_day_in_order() -> None:

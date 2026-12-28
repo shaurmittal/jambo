@@ -10,7 +10,7 @@ from bisect import bisect_left
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 
-from jambo_ml.simulate.observations.observed import ObservedReturn, ObservedSale
+from jambo_ml.simulate.observations.observed import ObservedReceipt, ObservedReturn, ObservedSale
 
 
 class OwnerView:
@@ -29,6 +29,7 @@ class OwnerView:
         by_day: Mapping[date, list[ObservedSale]],
         returned: Mapping[date, list[ObservedReturn]],
         entered: Sequence[ObservedSale],
+        booked_in: Mapping[date, list[ObservedReceipt]],
     ) -> None:
         self._record = record
         self._units = units
@@ -36,6 +37,7 @@ class OwnerView:
         self._by_day = by_day
         self._returned = returned
         self._entered = entered  # in the order they reached the records
+        self._booked_in = booked_in
 
     def recorded_units(self, variant_id: str) -> int:
         return self._record[self._known(variant_id)]
@@ -72,6 +74,9 @@ class OwnerView:
     def returns_on(self, day: date) -> tuple[ObservedReturn, ...]:
         return tuple(self._returned.get(day, ()))
 
+    def receipts_on(self, day: date) -> tuple[ObservedReceipt, ...]:
+        return tuple(self._booked_in.get(day, ()))
+
     def _known(self, variant_id: str) -> str:
         if variant_id not in self._record:
             raise KeyError(f"The store does not carry {variant_id}")
@@ -79,24 +84,31 @@ class OwnerView:
 
 
 class OwnerRecords:
-    """The runtime's side: it adds sales and returns as they happen, and says what time it is.
+    """The runtime's side: it adds sales, returns and receipts, and says what time it is.
 
     A row is shown once it is available, under the same rule a forecast has: a row that
     becomes available exactly now is not known yet.
     """
 
     def __init__(self, record: Mapping[str, int]) -> None:
-        self._waiting: list[ObservedSale | ObservedReturn] = []
+        self._waiting: list[ObservedSale | ObservedReturn | ObservedReceipt] = []
         self._units: dict[str, dict[int, int]] = {}  # by variant, then by the day's number
         self._last_day: dict[str, date] = {}
         self._by_day: dict[date, list[ObservedSale]] = {}
         self._returned: dict[date, list[ObservedReturn]] = {}
         self._entered: list[ObservedSale] = []
+        self._booked_in: dict[date, list[ObservedReceipt]] = {}
         self._view = OwnerView(
-            record, self._units, self._last_day, self._by_day, self._returned, self._entered
+            record,
+            self._units,
+            self._last_day,
+            self._by_day,
+            self._returned,
+            self._entered,
+            self._booked_in,
         )
 
-    def add(self, row: ObservedSale | ObservedReturn) -> None:
+    def add(self, row: ObservedSale | ObservedReturn | ObservedReceipt) -> None:
         """Add a row at the moment it becomes available, so that _entered stays in that order."""
         self._waiting.append(row)
 
@@ -108,6 +120,8 @@ class OwnerRecords:
                 self._waiting.append(row)
             elif isinstance(row, ObservedReturn):
                 self._returned.setdefault(row.day, []).append(row)
+            elif isinstance(row, ObservedReceipt):
+                self._booked_in.setdefault(row.day, []).append(row)
             else:
                 self._show_sale(row)
         return self._view
