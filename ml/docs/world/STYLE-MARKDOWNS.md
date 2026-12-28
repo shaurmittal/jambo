@@ -75,9 +75,8 @@ Nothing here is wired. The names are those of `assembly_back_office.py` at `9ee6
 
 ## What it does not do
 
-- **A shoe is marked down once.** No second and deeper markdown follows when the first does not help.
-- **A marked-down shoe is still reordered,** as before. Many shops would let it run out. Such a shoe can
-  keep its markdown for very long.
+- **A shoe is marked down once, a marked-down shoe is still reordered, and one that sold a pair yesterday can be
+  marked down** because its other sizes were quiet. [`markdown_steps`](MARKDOWN-STEPS.md) mends all three.
 - **Two colours of one style are two shoes.** Each has its own discount.
 - **No season and no price point.** A markdown does not come in January because it is January, and it does
   not end in .99.

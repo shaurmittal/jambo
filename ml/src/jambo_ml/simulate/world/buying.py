@@ -13,6 +13,14 @@ from typing import Final
 
 from .core_styles import SeasonBuy
 from .habits import USUAL, HabitDraws, OwnerHabits, owner_habits
+from .markdown_steps import (
+    MarkdownSteps,
+    Tagged,
+    as_one_shoe,
+    back_to_full_price,
+    deeper,
+    shoe_of,
+)
 from .merchant import Snapshot, Terms, by_hand, decide
 from .owner_types import OwnerType
 from .season_view import SeasonView
@@ -50,6 +58,9 @@ class Buyer:
     # One markdown for a style in a colour (style_markdowns.py). None: every size has its own.
     # Every Line then has to say what is marked down now.
     style_markdowns: StyleMarkdowns | None = None
+    # What the owner does with a shoe that is marked down already (markdown_steps.py). None:
+    # nothing. It needs style_markdowns, and Line.tag_days and Line.came_in.
+    markdown_steps: MarkdownSteps | None = None
     # Units of each size in a first buy while the owner cannot tell what the store sells, instead of
     # launch_packs (usual_depth in level_shelves.py). None: launch_packs.
     first_units: Fraction | None = None
@@ -61,6 +72,8 @@ class Buyer:
             type(self.habits) is not OwnerHabits
             or type(self.seasons) not in (SeasonView, type(None))
             or type(self.style_markdowns) not in (StyleMarkdowns, type(None))
+            or type(self.markdown_steps) not in (MarkdownSteps, type(None))
+            or (self.markdown_steps is not None and self.style_markdowns is None)
             or type(self.one_back) is not bool
             or type(self.adaptive) is not bool
             or type(self.flexible_launch) is not bool
@@ -160,6 +173,10 @@ class Line:
     dropped: bool = False
     # What is taken off the price of this item now, in basis points. A campaign is not in it.
     marked_bps: int = 0
+    # The days since that last changed, down or up. None: it never did.
+    tag_days: int | None = None
+    # A box brought some of it today.
+    came_in: bool = False
     # The sales the owner looks back on were made out of this item's season, so they say nothing of
     # what it sells in one (core_styles.py).
     out_of_season: bool = False
@@ -178,6 +195,8 @@ class Line:
             raise ValueError("an item is dropped or it is not")
         if type(self.marked_bps) is not int or not 0 <= self.marked_bps < 10_000:
             raise ValueError("a markdown is from 0 to 9,999 basis points")
+        if self.tag_days is not None and (type(self.tag_days) is not int or self.tag_days < 0):
+            raise ValueError("a price tag changed some whole number of days ago")
         if self.at_most is not None and (type(self.at_most) is not int or self.at_most < 0):
             raise ValueError("a limit on a refill is a whole number from 0")
         belief = self.belief
@@ -308,6 +327,8 @@ class Plan:
     trimmed: tuple[str, ...] = ()
     # What is still wanted of each item whose buy for a season was sized tonight, bought or not.
     season_wants: tuple[tuple[str, int], ...] = ()
+    # What gets its full price back tonight. It is never in discounts too.
+    full_price: tuple[str, ...] = ()
 
     @property
     def unfunded(self) -> tuple[str, ...]:
@@ -348,6 +369,7 @@ def plan(
     discounts = []
     seen: set[str] = set()
     season_wants = {}
+    steps, full_price = policy.markdown_steps, frozenset()
     paces = {}
     if policy.first_buy_by_sales or any(line.season is not None for line in lines):
         paces = _pace_by_size(lines if sales_from is None else sales_from)
@@ -418,6 +440,8 @@ def plan(
             one_back=policy.one_back,
             at_most=line.at_most,
         )
+        if line.marked_bps and steps is not None and steps.refills == "runs out":
+            proposal = replace(proposal, order_units=0, over_budget=False)
         if proposal.over_budget and not line.dropped:
             capped.append(vid)
         if proposal.recount:
@@ -431,19 +455,25 @@ def plan(
             candidates.append((priority, -pace, vid, proposal.order_units, t))
     if policy.style_markdowns is not None:
         on_sale = [
-            (line.visible, line.marked_bps)
-            for line in lines
-            if line.announced_launch is None or line.announced_launch <= day
+            line for line in lines if line.announced_launch is None or line.announced_launch <= day
         ]
-        discounts = markdowns_by_shoe(
-            seed,
-            day,
-            on_sale,
-            policy.style_markdowns,
-            policy.habits,
-            review_days=policy.review_days,
-            skip_probability=policy.skip_probability,
-        )
+        tags = [Tagged(x.visible, x.marked_bps, x.tag_days, x.came_in) for x in on_sale]
+        looks = {"review_days": policy.review_days, "skip_probability": policy.skip_probability}
+        more = {}
+        if steps is not None:
+            full_price = back_to_full_price(tags, steps)
+            tags = [tag for tag in tags if shoe_of(tag.seen.variant_id) not in full_price]
+            if steps.by_shoe:
+                tags = as_one_shoe(tags)
+            share = policy.style_markdowns.quiet_share
+            more = deeper(seed, day, tags, steps, quiet_share=share, **looks)
+            # A shoe that has just got its full price back gets the time that a new one gets.
+            tags = [
+                replace(tag, seen=replace(tag.seen, days_since_sale=tag.quiet_days)) for tag in tags
+            ]
+        sizes = [(tag.seen, tag.bps) for tag in tags]
+        found = markdowns_by_shoe(seed, day, sizes, policy.style_markdowns, policy.habits, **looks)
+        discounts = list((dict(found) | more).items())
     caps = {line.visible.variant_id: line.visible.budget_cents for line in lines}
     orders = []
     deferred = []
@@ -490,4 +520,11 @@ def plan(
         tuple(sorted(capped)),
         tuple(trimmed),
         season_wants=tuple(sorted(season_wants.items())),
+        full_price=tuple(
+            sorted(
+                line.visible.variant_id
+                for line in lines
+                if line.marked_bps and shoe_of(line.visible.variant_id) in full_price
+            )
+        ),
     )
