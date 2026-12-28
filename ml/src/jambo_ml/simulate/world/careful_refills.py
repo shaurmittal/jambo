@@ -26,6 +26,8 @@ PROOF_DAYS: Final = (7, 42, 14)
 FAST_IS: Final = (0.5, 4.0)
 # In a quiet store fewer are fast: this many times what the average item of the store sells.
 TIMES_USUAL: Final = (1.0, 2.5)
+# An item was sold out when this share of its sizes was, over the evenings of the second half.
+SOLD_OUT: Final = 0.5
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,10 +63,13 @@ class ItemSales:
     color: str
     earlier: int  # units sold in the first half
     later: int  # and in the second
+    empty: float = 0.0  # share of its sizes that the record said were gone, over the second half
 
     def __post_init__(self) -> None:
         if any(type(units) is not int or units < 0 for units in (self.earlier, self.later)):
             raise ValueError("units sold must be whole numbers from 0")
+        if not 0 <= self.empty <= 1:
+            raise ValueError("the empty part of the shelf must be from 0 to 1")
 
 
 def careful_refills(seed: int, store_id: str) -> CarefulRefills | None:
@@ -91,6 +96,9 @@ def fast_items(rule: CarefulRefills, items: Sequence[ItemSales]) -> frozenset[tu
     Fast is a number of units a week. In a busy store a shoe that sells steadily has shown that it
     sells, also when all the others do too. In a quiet store no shoe may sell that many, and there
     the best sellers are fast for that store. At least one unit has to go in each half.
+
+    What sold fast and then sold out has not slowed down: an empty shelf sells nothing, and the
+    owner sees that it is empty.
     """
     if len({(item.style_id, item.color) for item in items}) != len(items):
         raise ValueError("an item is listed twice")
@@ -106,14 +114,15 @@ def fast_items(rule: CarefulRefills, items: Sequence[ItemSales]) -> frozenset[tu
     return frozenset(
         (item.style_id, item.color)
         for item in items
-        if item.earlier >= earlier and item.later >= later
+        if item.earlier >= earlier and (item.later >= later or item.empty >= SOLD_OUT)
     )
 
 
 def most_to_order(*, sold: int, refilled: int, there_or_coming: int) -> int:
     """The most units of a size that a careful owner orders tonight.
 
-    What was sold and not put back yet, over the whole run. So a size never grows above what the
+    What was sold and not put back yet, over the whole run. A unit that a shopper brought back and
+    that went on the shelf again is put back too. So a size never grows above what the
     store began with, and bad luck with the money is made good later. When there is nothing left
     and nothing on its way it is at least one, also when the last one was stolen.
     """
