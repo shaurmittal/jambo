@@ -405,6 +405,32 @@ def test_one_row_of_one_run_is_enough_to_end_with_an_error(
     assert ("FAILED" if verdict is False else "NOT JUDGED") in text
 
 
+@pytest.mark.parametrize("together", [False, True])
+def test_a_secret_seed_is_never_shown(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    together: bool,
+) -> None:
+    """The final data has large random seeds. Whoever reads one could make its stores again."""
+    secret = 2**127 + 12345
+    folders = []
+    for name, seed in (("part-1", secret), ("part-2", 42)):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "manifest.json").write_text(json.dumps(manifest(seed)))
+        folders.append(str(tmp_path / name))
+    fine = {row: Verdict(True, "fine") for row in gate.ROWS}
+    monkeypatch.setattr(gate, "judge", lambda *_: fine)
+    monkeypatch.setattr(gate, "judge_together", lambda _: fine)
+    with pytest.raises(SystemExit) as stopped:
+        gate.main(["--runs", *folders, "--out", str(tmp_path / "out"), *["--together"] * together])
+    shown = "".join(capsys.readouterr()) + str(stopped.value.code)
+    shown += (tmp_path / "out" / "gate.md").read_text(encoding="utf-8")
+    assert str(secret) not in shown
+    if not together:
+        assert "part-1" in shown and "seed 42" in shown
+
+
 def test_an_earlier_verdict_is_not_overwritten(tmp_path: Path) -> None:
     # It stops before it opens the run, which is not there.
     with pytest.raises(FileExistsError):

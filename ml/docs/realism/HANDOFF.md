@@ -43,12 +43,21 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 18:34: the four broken stores
+
+- **Cause found, twice and apart:** too little opening money, and early buying of the wrong stock. Table in [`GATE.md`](GATE.md), where our first reading is corrected.
+- **We do not build the fix.** The world lane has it in `level_shelves`. Our trial (`opening_money`) is finished with 10 tests of its own but stays on this Mac, on `ishnoor/wire-broken-stores`, not pushed. The full test suite was not run on it.
+- **Next:** when `level_shelves` is pushed, make the four stores again with `fixed_costs` and `lost_shoppers` on, then 42 stores that open with little money and little cover, then the 1,040.
+- **18:38, 42 stores drawn at random, with and without `fixed_costs` and `lost_shoppers`:** 2 miss over 30% without them and 9 with them. A fifth broken store turns up, seed 110 store-79, and it closes on day 357. So the final data needs the fix more than the 1,040 stores show. These 42 are the "before" for `level_shelves`.
+- **Not done:** nobody has counted these numbers a second time.
+
 ## 28 Dec 2026, 16:57 IST: rent, wages and shoppers who stay away, measured with everything
 
 **Both settings work with everything else on.** 128 stores, 480 days: 4 close for good, units sold fall by 3.7%, and 82,174 requests stay at home. Counted twice, in [`HABITS.md`](HABITS.md).
 
 - **A trap for every later comparison:** of those who came, 14.1% of first choices are missed without the settings and 14.2% with them. With those kept at home it is 17.1%. Judge buying rules by the second count or by sales.
 - **Pushed at 17:35:** the gate for both settings. It judges runs in which a store closes, and counts shoppers kept at home as missed. Tried on the four runs above: 4 closed stores.
+- **Pushed at 18:06:** the gate never shows a secret seed. Without `--together` it wrote the seed of every run into its report. It takes seeds of 128 bits. `realism.forms` still prints seeds, so do not run it on the final data.
 - **Next:** the 1,040 stores again, when the world lane says that its fixes are pushed.
 - **Added 17:25:** how much the shelves grow from day 85, 1.36 times in the middle of 1,040 stores, as the number to judge the fix by.
 - **Written:** [`WEAKNESSES.md`](WEAKNESSES.md), what the data still gets wrong, how that could mislead a model, and what the final quality check should do.
