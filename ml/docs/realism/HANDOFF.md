@@ -90,7 +90,7 @@ every row.** It is still no full gate: they are 13 seeds, and the gate asks for 
 - By seed 13, 14, 12 and 4 of 250. By size, smallest quarter first, 7, 9, 14 and 13. 22 of the 43 also lose money.
 - Of all first choices 29.6% are missed, and 456 stores miss over 30%.
 
-**Who loses money: 460 of the 1,000** (116, 133, 107 and 104 of 250 by seed). Computed once, from the observed tables: sales less refunds, cost of goods, rent, wages, bank and freight. Stock left over is not written down.
+**Who loses money: 460 of the 1,000** (116, 133, 107 and 104 of 250 by seed). From the observed tables: sales less refunds, cost of goods, rent, wages, bank and freight. Stock left over is not written down.
 
 - **Rent and wages are drawn from the margin the owner hopes for,** with every request served at full price. The middle store earns 57% of that. If each earned what it hoped for, 39 would lose money.
 - **By size, smallest quarter first:** 137, 120, 110 and 93 of 250.
@@ -98,6 +98,18 @@ every row.** It is still no full gate: they are 13 seeds, and the gate asks for 
 - **Without one cost at a time:** no rent 224, no wages 199, no loan, card fees or freight 332.
 - **Too high a guess of the traffic goes with losing** (247 of 368 stores that guess over 25% too high, 134 of 306 about right, 79 of 326 over 20% too low). **But better guesses alone would not lower the count:** with rent, wages and bank costs set by the true traffic, 466 lose. As many stores are helped today by a guess that is too low.
 - **If nobody had left with nothing, by a rough sum** (the margin divided by the share of requests served): 349. **Without money off:** 316.
+
+**Who loses money is counted twice now, and both counts agree:** 460 of 1,000, the same by seed, by size, without rent, wages or bank and freight, and in the middle shares of rent and wages. So do row 6's 43 stores and the 29.6% of first choices missed. A second program, written without seeing the first, made it. The counts by share of the hoped-for margin, by guess of the traffic and by rough sum are still computed once.
+
+**The count depends on what is called a loss,** in the second program, computed once:
+
+| Of 1,000 stores | Lose money |
+| --- | ---: |
+| As published: stock that is lost or cleared out costs nothing | 460 |
+| Stock lost or cleared out is charged at cost, and what clearing brings in is counted | 547 |
+| As published, with no loan instalments at all (a part of them is paying back, not a cost) | 415 |
+
+31 stores are within 1% of their sales of breaking even. The 21 that closed are all among the 460.
 
 **These are facts for the founders. Nothing was tuned.** The two levers are how large a share rent and wages take, and whether they follow the hoped-for or the real earnings.
 
