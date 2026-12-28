@@ -26,6 +26,7 @@ from jambo_ml.simulate.world.lifecycle import market
 from jambo_ml.simulate.world.operations import operation_rules
 from jambo_ml.simulate.world.product import ProductRules, product_rules
 from jambo_ml.simulate.world.shopper import Preferences
+from jambo_ml.simulate.world.supplier_habits import SupplierHabits
 from jambo_ml.simulate.world.suppliers import (
     SupplierTerms,
     opening_cash_cents,
@@ -121,8 +122,14 @@ def simulate(case: Case) -> "RunResult":
         cash = opening_cash_cents(rows)
         limit = opening_pack_limit(rows, FIRST, cash_cents=cash)
 
-    def terms(seed: int, supplier_id: str, *, pack_limit: int | None = None) -> SupplierTerms:
-        return supplier_terms(seed, supplier_id, pack_limit=limit)
+    def terms(
+        seed: int,
+        supplier_id: str,
+        *,
+        pack_limit: int | None = None,
+        habits: SupplierHabits | None = None,
+    ) -> SupplierTerms:
+        return supplier_terms(seed, supplier_id, pack_limit=limit, habits=habits)
 
     def owner(
         seed: int, store_id: str, *, allowance_floor: bool = False, own_habits: bool = False

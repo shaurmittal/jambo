@@ -22,6 +22,7 @@ from jambo_ml.simulate.core.interfaces import Request, StoreScenario
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.generate import default_run_id, parse
 from jambo_ml.simulate.reconcile import reconcile
+from jambo_ml.simulate.world import markdown
 from jambo_ml.simulate.world.business import business
 from jambo_ml.simulate.world.choice import Offers, prepare
 from jambo_ml.simulate.world.product import ProductRules, product_rules
@@ -82,7 +83,7 @@ def test_switched_off_no_store_has_product_rules(monkeypatch: pytest.MonkeyPatch
     def never(*_: object) -> None:
         raise AssertionError("the stores' own rules were asked for")
 
-    monkeypatch.setattr(assembly, "product_rules", never)
+    monkeypatch.setattr(markdown, "product_rules", never)
     assert COMMON.store_product_rules is False
     scenario = store(BUSY, COMMON)
     assert "product_rules" not in resolved(scenario)

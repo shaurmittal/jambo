@@ -67,7 +67,7 @@ def count_forms(manifest: dict) -> pl.DataFrame:
         shoppers, _ = markdown_profile(
             source["seed"],
             profile,
-            store_product_rules=source["options"]["store_product_rules"],
+            store_product_rules=source["options"].get("store_product_rules", False),
             markdown_response_share=source["options"].get("markdown_response_share"),
         )
         forms = acting_forms(source["resolved"], profile.weekend_weight, shoppers.markdown_response)

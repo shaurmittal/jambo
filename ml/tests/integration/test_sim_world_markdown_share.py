@@ -109,5 +109,14 @@ def test_the_reports_make_the_same_stores_again() -> None:
     )
     forms = count_forms({"seed": SEED, "scenario": {"stores": stores}})
     reactions = forms.filter(mechanism="markdowns")
-    assert reactions["stores"].sum() == 40
-    assert reactions.height == 1
+    # With a share of 0 nobody reacts, and the count says why: a store that would have reacted has
+    # shoppers who no longer do, and a store whose own rule already stopped it keeps that rule.
+    by_rule = sum(
+        made.demand.policy.markdown_response > 0
+        for made in (world_store(SEED, index, MONDAY, 30, options) for index in range(40))
+    )
+    assert 0 < by_rule < 40
+    assert dict(reactions.select("form", "stores").iter_rows()) == {
+        "none, by the store's rule": by_rule,
+        "none, shoppers never react": 40 - by_rule,
+    }
