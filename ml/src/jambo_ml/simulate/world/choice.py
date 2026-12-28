@@ -100,6 +100,11 @@ def _lift(policy: Preferences, products: ProductRules | None, discount: int) -> 
     return 1 + policy.markdown_response * discount / 10000
 
 
+def moved_by_a_discount(policy: Preferences, products: ProductRules | None) -> bool:
+    """Whether half off the price makes these shoppers want a shoe more than they did."""
+    return _lift(policy, products, 5000) > 1
+
+
 def prepare(
     seed: int,
     store: Store,

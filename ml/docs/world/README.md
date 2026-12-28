@@ -19,6 +19,7 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | Let owners cancel an order that is late | [Late orders](LATE-ORDERS.md) |
 | Mark down a whole shoe, and not size by size | [Style markdowns](STYLE-MARKDOWNS.md) |
 | Let shoppers stay away after an empty shelf | [Lost shoppers](LOST-SHOPPERS.md) |
+| Let shoppers learn to wait for a markdown | [Patient shoppers](PATIENT-SHOPPERS.md) |
 | Let stores pay rent and wages, and go broke | [Fixed costs](FIXED-COSTS.md) |
 | Let a shopper buy two things (a proposal for the integrator) | [Baskets proposal](BASKETS-PROPOSAL.md) |
 | Make stores smaller and mid-sized shops with a few of each size, and many suppliers | [Breadth](BREADTH.md) |
