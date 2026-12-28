@@ -62,10 +62,6 @@ class OwnerView:
         days = range(first_day.toordinal(), last_day.toordinal() + 1)
         return sum(sold.get(day, 0) for day in days)
 
-    def units_sold_so_far(self, variant_id: str) -> int:
-        """Units sold since the run began. Returns are not taken off, as in units_sold."""
-        return sum(self._units.get(self._known(variant_id), {}).values())
-
     def last_sale_day(self, variant_id: str) -> date | None:
         return self._last_day.get(self._known(variant_id))
 

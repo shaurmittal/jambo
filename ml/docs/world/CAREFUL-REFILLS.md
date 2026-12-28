@@ -34,6 +34,32 @@ The lower of the last two counts, and never less than one unit in each half.
 "more than the average shoe" a busy store kept small orders for shoes that sold every week. With "so many a week" a quiet
 store never had a fast shoe. Both together did least harm: 5 of 32 stores missed over 30%, and not 7 or 8.
 
+## One trial
+
+128 stores (32 of each of the seeds 42, 7, 11 and 23) for a year from 5 January 2026, with every setting on that is wired
+but `pays_by_record`. A size of a shoe that a shopper wanted first and did not get counts as missed, and so do those who
+stayed at home. Computed once, by the session that built this.
+
+| 128 stores | Neither | `one_back` | `careful_refills` |
+| --- | ---: | ---: | ---: |
+| First choices missed, middle store | 18.0% | 19.6% | 19.9% |
+| Stores that miss over 30% | 13 | 21 | 26 |
+| Broken by row 6 of the variety gate | 1 | 3 | 1 |
+| Closed for good | 2 | 2 | 2 |
+| Units sold | 1,519,000 | 1,508,000 | 1,498,000 |
+| Stock on day 365 against day 85, middle store | 1.12 times | 1.07 times | 1.07 times |
+| The same for all stores together | 0.93 | 0.91 | 0.90 |
+
+113 of the 128 owners are careful and 15 never are. More shoppers were missed in 102 stores, fewer in 10, and as
+many in 16. Of the 113, the 75 smaller ones by units sold went from 8 to 19 stores over 30%, and the 38 biggest from 4 to 6.
+
+**It costs a little more than `one_back` in missed shoppers, and holds the stock as level.** Rule 2 was meant to win back
+what the careful refills lose. In small stores it does so for few shoes. We looked at 15 of the careful stores, spread by size, on
+every evening of the year. In the middle one of the 10 smaller stores 1 shoe in 10 is fast on an average evening, and those make
+half of the sales. In the middle one of the 5 bigger stores it is half of the shoes and 94% of the sales.
+
+**Row 6 breaks one store with and without it,** store 11 of seed 42. It misses 53% without and 59% with it.
+
 ## What it does not do
 
 - **Nobody remembers the time before the run.** A store that has been open for years begins careful about every shoe, for

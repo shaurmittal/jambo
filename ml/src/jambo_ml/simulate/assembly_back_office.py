@@ -1060,7 +1060,11 @@ class WorldBackOffice:
         return rested or visible.recorded_units(variant_id) < 0
 
     def _line(
-        self, row: Variant, today: date, visible: Visible, fast: frozenset[tuple[str, str]]
+        self,
+        row: Variant,
+        today: date,
+        visible: Visible,
+        fast: frozenset[tuple[str, str]] = frozenset(),
     ) -> Line:
         """What the owner knows about one variant tonight."""
         variant_id = row.variant_id
@@ -1096,18 +1100,18 @@ class WorldBackOffice:
             dropped=(row.style_id, row.color) in self._dropped
             or self._standing.get(row.supplier_id) == "stopped",
             marked_bps=self._marked_down.get(variant_id, 0),
-            at_most=self._most_to_refill(row, visible, fast),
+            at_most=self._most_to_refill(row, today, visible, fast),
         )
 
     def _most_to_refill(
-        self, row: Variant, visible: Visible, fast: frozenset[tuple[str, str]]
+        self, row: Variant, today: date, visible: Visible, fast: frozenset[tuple[str, str]]
     ) -> int | None:
         """The limit of a careful owner for one variant tonight. None: there is none."""
         if self._careful is None or (row.style_id, row.color) in fast:
             return None
         name = row.variant_id
         return most_to_order(
-            sold=visible.units_sold_so_far(name),
+            sold=visible.units_sold(name, self.first_day, today),
             refilled=max(0, self._refilled[name]),
             there_or_coming=visible.recorded_units(name) + self.book.on_order(name),
         )
