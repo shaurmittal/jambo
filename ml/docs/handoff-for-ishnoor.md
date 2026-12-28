@@ -15,7 +15,7 @@ This file is kept up to date on `shaurya/simulation`. Newest entry first. Read i
 | `da379ef` | `shaurya/four-week-score`: the four-week miss, the yardstick, an eleventh baseline. Codex's first audit fix | 3,072 pass, 6 skipped |
 | `e5e4273` | Codex's later audit work, checks notes | 3,083 pass, 6 skipped |
 | `7a6783a` | `shaurya/wire-lost-shoppers`: `--fixed-costs`, `--lost-shoppers`, hidden tables `closings` and `stayed_home`. The payment check that reads the bill | 3,156 pass, 6 skipped |
-| `28aa76b` | The gate for stores that close, and the decisions below | whole suite passed, both fingerprints unchanged |
+| `28aa76b` | The gate for stores that close, and the decisions below | 3,159 pass, 6 skipped |
 
 **What the checks lane measured** (128 stores, 480 days, everything on unless it says otherwise):
 
