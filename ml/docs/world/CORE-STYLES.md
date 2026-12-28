@@ -67,3 +67,4 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
 - **Nobody finds out the other mistake,** a seasonal style taken for core. It is refilled by what it sells, so its orders shrink by themselves.
 - **A missed first choice is not always a customer who hears "not in your size".** Shoppers here go on wanting a seasonal shoe that is
   sold out in every size, and in a real shop it would not be on show any more. That is most of the misses in a season.
+  [`on_the_wall`](ON-THE-WALL.md) mends it.

@@ -90,7 +90,8 @@ Nothing here is wired. The names are those of `assembly_back_office.py` at `9ee6
 ## What it does not do
 
 - **Shoppers do not forget a dropped item.** They go on asking for it for as long as the run lasts, as
-  they do for anything that is out of stock. In a run of several years that adds up.
+  they do for anything that is out of stock. In a run of several years that adds up. [`on_the_wall`](ON-THE-WALL.md)
+  mends it.
 - **A dropped item never comes back,** and nobody asks the owner to.
 - **No clearance.** A dropped item is marked down when it has been quiet for long, like any other.
   [`level_shelves`](LEVEL-SHELVES.md) clears what is left.

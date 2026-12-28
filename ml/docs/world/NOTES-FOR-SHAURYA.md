@@ -5,6 +5,7 @@ issue #1 if you want it otherwise.
 
 | When (IST) | What I decided | Why | To undo it |
 | --- | --- | --- | --- |
+| 29 Dec, 03:50 | **Shoppers no longer ask for a shoe that is nowhere in the shop,** unless they came for it (`on_the_wall`), off by default | 3 in 10 of our "missed" sales were for such a shoe. In a real shop most people would not know it existed. **It makes the miss rate look better, so please look at it** | Leave the setting off |
 | 29 Dec, 02:55 | **Owners now judge a shoe as a whole before a markdown** (`markdown_steps`), off by default | I found that a third of the shoes marked down had just sold a pair. No shopkeeper does that | Leave the setting off |
 | 29 Dec, 01:36 | **I built shoppers who come back for their size** (`comes_again`) before Ishnoor's answer, off by default | It was the last gap in how shoppers behave that nobody had. The answer can still change the numbers | Leave the setting off |
 | 29 Dec, 01:10 | **At most half of the full-price shoppers wait for a sale,** in a store where everything is always on sale. I first had 80% | With 80% one store lost half of its full-price shoppers, which looked too much | `STRENGTH` in `patient_shoppers.py` |
@@ -18,3 +19,4 @@ issue #1 if you want it otherwise.
 2. Does an owner ever put a marked-down shoe back to the full price?
 3. Out of 10 people whose size is not there, how many come back for it later? Does the shop note their name and call them?
 4. How many suppliers want their money in less than 30 days?
+5. Of 10 people who leave because the shop does not have it, how many asked for a shoe that was not on the wall at all?
