@@ -51,6 +51,7 @@ WITH_HABITS: Final = replace(
     catalog_habits=True,
     demand_habits=True,
     drawn_spells=True,
+    store_calendar=True,
     owner_habits=True,
     supplier_habits=True,
 )
