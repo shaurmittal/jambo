@@ -152,6 +152,23 @@ The largest gap in one number: **units sold of each item in 46 weeks.** The 128 
 
 A separate agent recomputed all of it with its own code. **The final version (`bf6c0fc`) gives the same table.** Every store has the same share of weeks without a sale as with the first version, and its units per item differ by less than 0.002%.
 
+## What all the new settings do to it
+
+28 Dec 2026, 10:45 IST, code `2f5eb9b`, the same 128 stores with one group of settings added at a time. Beside the published rows of the 40 real stores. No real file was opened for it. Counted twice.
+
+| | Thirteen | + `collections` | + `catalog_habits` | + `demand_habits`, `drawn_spells` | + `owner_habits`, `supplier_habits` | Real |
+|---|---:|---:|---:|---:|---:|---:|
+| Units per item, middle store | 41 | 30 | 33 | 32 | 30 | 2.4 |
+| The same, in stores that sell as many units as a real one | 32.9 | 23.9 | 24.8 | 24.0 | 22.9 | 2.4 |
+| **Times the real figure** | **13.5** | **9.8** | **10.2** | **9.9** | **9.4** | 1 |
+| Weeks without a sale, middle store | 61% | 66% | 62% | 61% | 60% | 93% to 97% |
+| Stores in the real range for that, of 128 | 0 | 0 | 1 | 1 | 1 | |
+
+- **The largest gap stays open.** One of our sizes still sells about nine times as much as one product of a real store.
+- **Only `collections` moved it.** The other five settings together change it from 9.8 to 9.4 times, which is little.
+- **One store of 128 is now in the real range for weeks without a sale.** Before it was none.
+- **What is needed has not changed:** stores that carry many more items at one time. That waits for Ishnoor's numbers on styles and sizes. No range may be chosen from this table.
+
 ## Can a classifier tell our products from theirs
 
 **Yes, but selling rarely is enough on its own for most of that.** Shaurya's session ran `tell_apart` on the rows of the 40 stores (handoff of 18:45, computed once). The AUC is the chance that, given one product of each, it ranks the two the right way round. 0.5 is guessing.

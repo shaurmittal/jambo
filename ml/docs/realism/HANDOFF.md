@@ -4,14 +4,14 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 05:09 on 28 Dec 2026.
+As read from GitHub at 10:35 on 28 Dec 2026.
 
-| Session | Latest commit read | What it did last | What it is waiting for |
+| Session | Latest commit read | What it did last | What it does now |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `d91b9d5` (28 Dec, 04:20), with `catalog_habits` merged on the world side and not wired | Has Codex's folders until Codex says it is back. **`collections` is merged.** Measures the wired owner and supplier habits on four seeds | Then `demand_habits`, `drawn_spells`, `store_calendar` and `catalog_habits` together, then `range_drops`, then the settings that wait for Ishnoor's numbers |
-| Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
-| Ishnoor + Claude Code | `ishnoor/checks` | Measured the habits ([`HABITS.md`](HABITS.md)) and attacked them ([`LEAKS.md`](LEAKS.md)): the leak of a supplier's bad fortnight is closed | The final habits, the announced settings and `range_drops`, each when it is on GitHub |
-| Shaurya + Claude Code on the web | `shaurya/audit` `48f4cab` (28 Dec, 04:13) | **Done with its whole brief, session ended.** 52 planted faults, of which the ordinary tests caught 45. A new check, `audit/dice.py`, catches the other seven | Nothing. We run its tools on new settings |
+| Shaurya + Claude Code | `shaurya/simulation` `dc4f617` | **Back since 09:58.** Merged Codex's `2ececae`, the audit lane and our documents | Merges what is tested. The store calendar is next |
+| Shaurya + Claude Code on the web | `shaurya/world` (not on GitHub yet) | Finished the audit in the night | Will build the world from now on, once Shaurya starts it |
+| Ishnoor + Codex | `ishnoor/simulation` `2ececae` | The limit on opening stock and the markdown share, both wired by us | Hands the world over, then takes the audit on `ishnoor/audit` |
+| Ishnoor + Claude Code (this lane, now in the cloud) | `ishnoor/wire-codex`, `ishnoor/checks` | Wired, tested and measured everything together | See the entry of 10:45 |
 | Not started: the inventory report | `ishnoor/inventory-report` | Would build the stock audit for real stores, by [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) | A person to start it, and Shaurya's yes |
 
 ## If a session runs out of usage: who takes over
@@ -42,6 +42,23 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 -
 uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
+
+## 28 Dec 2026, 10:45: everything is wired together and measured
+
+**`ishnoor/wire-codex` `2f5eb9b` passes every test** (2,585 pass, 6 are skipped because they need the Walmart data). Four settings of the simulator, the owner and supplier habits, Codex's limit on opening stock and the markdown share are now in one place. All of them are off by default.
+
+1. **Off means off.** The four runs with the thirteen settings have the same fingerprints as before.
+2. **On, shoppers miss 12.6% of first choices, and 13.5% without** ([`HABITS.md`](HABITS.md)). But 4 of 128 stores miss over 30%, and the worst 47.6%. Their owners expect far fewer shoppers than come and open with 3 to 4 weeks of stock.
+3. **The largest gap stays open:** 9.4 times the real units per item, 13.5 before, and nearly all of that from `collections` ([`GAP.md`](GAP.md)).
+4. **Leaks** ([`LEAKS.md`](LEAKS.md)): payments against orders is over its margin on one seed of four (1.42 points, margin 1). A supplier's bad fortnight is over its margin on seed 42 (5.9 points, margin 5). Neither margin was moved.
+
+**The five failing tests on the branch.** None was a fault in the simulated stores. With a markdown share of 0 there are two reasons why nobody reacts to a discount, and the test expected one. Two test helpers did not know the new wiring, which made three tests fail. The count of forms did not accept a run without an option.
+
+**How it was checked.** The numbers of points 2 and 3 were counted by two programs, the leaks of point 4 as well. The table that leaves out one setting at a time was counted once.
+
+**Not done:** four runs of 1,000 stores with everything on, so the gate has not judged these settings. No model was trained.
+
+**For the founders to judge:** may a shop open with stock for about half of its customers? This makes the four bad stores.
 
 ## 28 Dec 2026, 09:34: a new rule for silence, and this lane has taken a piece over
 
