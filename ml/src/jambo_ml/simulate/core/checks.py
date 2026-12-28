@@ -21,6 +21,7 @@ from jambo_ml.simulate.core.interfaces import (
     Request,
     ReturnVisit,
     StoreScenario,
+    TryOn,
 )
 
 
@@ -80,7 +81,12 @@ def check_scenario(scenario: StoreScenario, days: Sequence[BusinessDay]) -> None
 def check_who_comes(scenario: StoreScenario, made: DayDemand, came: DayDemand) -> None:
     """Refuse a memory that brings somebody in. It may only keep people at home."""
     asked = {request.request_id for request in made.requests}
-    if came.visits > made.visits or any(r.request_id not in asked for r in came.requests):
+    tried = {visitor.visit_id for visitor in made.tried_on}
+    if (
+        came.visits > made.visits
+        or any(r.request_id not in asked for r in came.requests)
+        or any(v.visit_id not in tried for v in came.tried_on)
+    ):
         raise ValueError(f"{scenario.store.store_id}: somebody came who was never made")
 
 
@@ -152,6 +158,16 @@ def check_request(scenario: StoreScenario, request: Request, days: Sequence[Busi
             f"{name} plans to return the item after {request.return_after_days} days. It has to "
             f"be at least a day"
         )
+
+
+def check_try_on(scenario: StoreScenario, visitor: TryOn, day: BusinessDay) -> None:
+    """Refuse somebody who tries on what is not on offer, or while the store is closed."""
+    name = f"{scenario.store.store_id}'s visitor {visitor.visit_id!r}"
+    if not is_utc(visitor.at) or not day.opens_at <= visitor.at < day.closes_at:
+        raise ValueError(f"{name} at {visitor.at!r} comes while the store is closed")
+    known = visitor.variant_id in scenario.opening_units
+    if not known or not offered_on(scenario, visitor.variant_id, day.day):
+        raise ValueError(f"{name} tries on {visitor.variant_id}, which is not on offer")
 
 
 def check_return_visit(

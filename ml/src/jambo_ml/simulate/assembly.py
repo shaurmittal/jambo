@@ -22,6 +22,7 @@ from jambo_ml.simulate.core.interfaces import (
     DayDemand,
     Request,
     StoreScenario,
+    TryOn,
     VariantInfo,
     listed_later,
 )
@@ -41,7 +42,7 @@ from jambo_ml.simulate.world.catalog import (
 )
 from jambo_ml.simulate.world.catalog_habits import USUAL as USUAL_CATALOG
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
-from jambo_ml.simulate.world.choice import prepare
+from jambo_ml.simulate.world.choice import prepare_kinds
 from jambo_ml.simulate.world.collections import collection_rule, collections_in_run
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
@@ -65,6 +66,8 @@ from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.season_view import season_view
 from jambo_ml.simulate.world.shopper import Preferences
+from jambo_ml.simulate.world.shopper_types import KINDS, MixedOffers, ShopperTypes, shopper_types
+from jambo_ml.simulate.world.shopper_types import USUAL as USUAL_SHOPPER
 from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
 from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
 
@@ -192,6 +195,11 @@ class WorldOptions:
     # assumption that comes from no real store. Off, every owner waits for a late order for as long
     # as it takes. It means nothing without buying.
     late_patience: bool = False
+    # Most stores have shoppers of different kinds (ml/docs/world/SHOPPER-TYPES.md): some come for
+    # the price, some want one exact shoe, some take something else easily, some bring a lot back.
+    # And some visitors only try something on. An assumption that comes from no real store. Off,
+    # every shopper of a store follows the store's one rule.
+    shopper_types: bool = False
     # Owners keep the stock about level over a year (ml/docs/world/LEVEL-SHELVES.md). Most drop an
     # item for each that arrives, and what is left of it leaves the store 4 to 26 weeks later for a
     # part of its cost. A first buy is as deep as the store opened while nothing tells what sells,
@@ -531,6 +539,7 @@ class WorldMemory:
         return DayDemand(
             visits=demand.visits - len(at_home),
             requests=tuple(r for r in demand.requests if r.request_id not in at_home),
+            tried_on=tuple(v for v in demand.tried_on if v.visit_id not in at_home),
         )
 
     def after_close(self, *, asked: int, disappointed: int, stayed_away: int) -> None:
@@ -564,6 +573,7 @@ class WorldDemand:
     # None: a wider range brings no more requests.
     opening: tuple[float, ...] | None = None
     loss: LastingLoss | None = None  # None: nothing ever happens to the store's street
+    types: ShopperTypes | None = None  # None: every shopper follows policy
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         seed, store, options = self.seed, self.store, self.options
@@ -583,12 +593,13 @@ class WorldDemand:
             traffic.expected_visits,
         )
         # Sizes that are out of stock stay on offer here. The checkout finds out they are gone.
-        offers = prepare(
+        types = self.types
+        menus = prepare_kinds(
             seed,
             store,
             day.day,
             self.rows,
-            self.policy,
+            {USUAL_SHOPPER: self.policy} if types is None else types.policies(self.policy),
             discounts=discount_bps or None,
             trends=options.trends,
             price_replay=options.price_replay,
@@ -597,11 +608,16 @@ class WorldDemand:
             drawn_spells=options.drawn_spells,
             opening=self.opening,
         )
-        requests = []
+        offers = menus[USUAL_SHOPPER] if types is None else MixedOffers(types, menus)
+        requests, tried_on = [], []
         for number, at in enumerate(arrivals, start=1):
             visit_id = _visit_id(day, number)
             intent = offers.choose(visit_id)
-            if intent is not None:  # None: this visitor only looked around
+            if intent is None:  # this visitor only looked around, or tried something on
+                tries = None if types is None else offers.tries_on(visit_id)
+                if tries is not None:
+                    tried_on.append(TryOn(visit_id, at, tries))
+            else:
                 requests.append(
                     Request(
                         request_id=visit_id,
@@ -609,9 +625,10 @@ class WorldDemand:
                         first_choice=intent.first,
                         alternatives=intent.alternatives,
                         return_after_days=intent.return_after_days,
+                        kind=None if types is None else offers.kind(visit_id),
                     )
                 )
-        return DayDemand(visits=len(arrivals), requests=tuple(requests))
+        return DayDemand(len(arrivals), tuple(requests), tuple(tried_on))
 
 
 def world_store_id(seed: int, index: int, options: WorldOptions = WorldOptions()) -> str:
@@ -750,6 +767,10 @@ def world_store(
         resolved["lost_shoppers"] = asdict(rule) | (
             {} if rule.strength else {"half_life_days": None}
         )
+    types = shopper_types(seed, store.store_id) if options.shopper_types else None
+    if types is not None:
+        shares = dict(zip(KINDS, types.shares, strict=True))
+        resolved["shopper_types"] = asdict(types) | {"shares": shares}
     loss = lasting_loss(seed, store.store_id, first_day) if options.lasting_loss else None
     if options.lasting_loss:
         # Also when it begins after the run, so that a longer run says the same.
@@ -866,7 +887,17 @@ def world_store(
         price_cents={row.variant_id: row.price_cents for row in rows},
         launch_day={row.variant_id: row.launch for row in rows},
         demand=WorldDemand(
-            seed, store, rows, shoppers, options, rules, products, demand, opening_appeal, loss
+            seed,
+            store,
+            rows,
+            shoppers,
+            options,
+            rules,
+            products,
+            demand,
+            opening_appeal,
+            loss,
+            types,
         ),
         memory=memory,
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),

@@ -50,7 +50,15 @@ ONLY_WITH_ROWS = ("hidden", "range_drops")
 
 def with_a_file(layer: str) -> dict[str, type]:
     """The tables that have a file in every run, also when nothing happened."""
-    others = ("owner_cancellations", "clearances", "closings", "stayed_home", "lasting_losses")
+    others = (
+        "owner_cancellations",
+        "clearances",
+        "shopper_kinds",
+        "tried_on",
+        "closings",
+        "stayed_home",
+        "lasting_losses",
+    )
     without = {ONLY_WITH_ROWS} | {("hidden", name) for name in others}
     return {name: row for name, row in row_types(layer).items() if (layer, name) not in without}
 

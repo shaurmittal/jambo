@@ -60,6 +60,7 @@ LATER = (
     "fixed_costs",
     "level_shelves",
     "late_patience",
+    "shopper_types",
     "lost_shoppers",
     "record_habits",
     "supplier_credit",

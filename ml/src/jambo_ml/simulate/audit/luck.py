@@ -102,6 +102,8 @@ def _check(shoppers: WorldDemand) -> None:
     if shoppers.options.lost_shoppers:
         # Who stays at home goes by who was let down before, and that is not in the demand.
         raise ValueError("This does not know who stays at home. Use a run without lost_shoppers")
+    if shoppers.options.shopper_types:
+        raise ValueError("This knows one kind of shopper. Use a run without shopper_types")
 
 
 def knows_every_day(

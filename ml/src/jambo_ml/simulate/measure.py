@@ -265,6 +265,8 @@ class HiddenMeasures:
     # Who did not come and would have asked for something. In no other number here. None when the
     # run has no such table, which is every run without lost_shoppers.
     requests_that_stayed_home: int | None = None
+    # Visitors who only tried something on. None in a run whose stores have no kinds of shoppers.
+    only_tried_on: int | None = None
     # Leftovers of dropped items that left in one go, not to a shopper. None when the run has no
     # such table, which is every run without level_shelves.
     units_cleared: int | None = None
@@ -494,6 +496,7 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
     receipt_errors = if_there(hidden, "receipt_errors", "observed_event_id", "true_units")
     deferred = if_there(hidden, "deferred_orders", "day")
     stayed_home = if_there(hidden, "stayed_home", "requests")
+    tried_on = if_there(hidden, "tried_on", "visit_id")
     days = _days_open(run_dir, store)
 
     closing = snapshots.join(balances, on=["variant_id", "day"])
@@ -531,6 +534,7 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
                     ].sum(),
                     units_lost=0 if losses is None else losses["units"].sum(),
                     units_cleared=0 if clearances is None else clearances["units"].sum(),
+                    tried_on=0 if tried_on is None else tried_on.height,
                     stayed_home=0 if stayed_home is None else stayed_home["requests"].sum(),
                 ),
                 _count_returns(returns),
@@ -876,6 +880,7 @@ def _hidden_measures(
         if missing & {"deferred_orders", "purchase_orders"}
         else _deferred_orders(n),
         opening_stock=opening_stock,
+        only_tried_on=None if "tried_on" in missing else n["tried_on"],
         requests_that_stayed_home=None if "stayed_home" in missing else n["stayed_home"],
         units_cleared=None if "clearances" in missing else n["units_cleared"],
     )
@@ -1092,6 +1097,7 @@ def _markdown(run: RunMeasures) -> str:
         "|---|---:|---|",
         _row("Visits", _number(true.visits), "Everyone who came in"),
         _row("Requests", true.requests, "Shoppers who asked for one product"),
+        *_tried_on_rows(true),
         *_stayed_home_rows(true),
         _row("Conversion", _percent(true.conversion), "The share of visits that made a request"),
         _row(
@@ -1347,6 +1353,19 @@ def _cleared_rows(true: HiddenMeasures) -> list[str]:
             true.units_cleared,
             "What was left of dropped items and went to somebody who buys in bulk. They are in no "
             "sale and in no count of the shelf",
+        )
+    ]
+
+
+def _tried_on_rows(true: HiddenMeasures) -> list[str]:
+    """How many only tried something on, or nothing for a run in which nobody does."""
+    if true.only_tried_on is None:
+        return []
+    return [
+        _row(
+            "Only tried on",
+            true.only_tried_on,
+            "Of the visits. They wanted to buy nothing here: no request and no lost sale",
         )
     ]
 

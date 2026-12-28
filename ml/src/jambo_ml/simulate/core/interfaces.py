@@ -62,6 +62,8 @@ class Request:
     # means they keep it. It means nothing if they buy nothing. The day comes from here. How
     # the visit goes is a ReturnVisit.
     return_after_days: int | None = None
+    # What kind of shopper this is, for the hidden output only. None: the store has no kinds.
+    kind: str | None = None
 
 
 @dataclass(frozen=True)
@@ -134,18 +136,35 @@ class CrowdLoss:
 
 
 @dataclass(frozen=True)
+class TryOn:
+    """A visitor who tries something on and wants to buy nothing here.
+
+    It is no request. No unit leaves the shelf, and nobody is let down when the item is not there.
+    """
+
+    visit_id: str
+    at: datetime  # UTC
+    variant_id: str
+
+
+@dataclass(frozen=True)
 class DayDemand:
     """What a demand source made for one day: who came in, and who of them asked for something.
 
-    Most visitors only look. visits counts everyone, so it is never below the requests.
+    Most visitors only look. visits counts everyone, so it is never below the requests and those
+    who only try something on.
     """
 
     visits: int
     requests: tuple[Request, ...] = ()
+    tried_on: tuple[TryOn, ...] = ()
 
     def __post_init__(self) -> None:
-        if self.visits < len(self.requests):
-            raise ValueError(f"{self.visits} visits cannot make {len(self.requests)} requests")
+        if self.visits < len(self.requests) + len(self.tried_on):
+            raise ValueError(
+                f"{self.visits} visits cannot make {len(self.requests)} requests and "
+                f"{len(self.tried_on)} who only try something on"
+            )
 
 
 class DemandSource(Protocol):

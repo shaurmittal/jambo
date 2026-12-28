@@ -293,6 +293,42 @@ class StoreClosing:
 
 
 @dataclass(frozen=True)
+class ShopperKind:
+    """What kind of shopper made one request, for example one who comes for the price.
+
+    There is one for every request, in the order of the outcomes. A till does not see it. Only a
+    run with shopper_types on (WorldOptions) has these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str  # the request's id
+    sequence: int
+    at: datetime
+    kind: str
+
+
+@dataclass(frozen=True)
+class TriedOn:
+    """A visitor who only tried something on, to buy it somewhere else or not at all.
+
+    This is no request: no sale and no missed demand, whether or not the item was on the shelf.
+    The outcomes do not have them, and the traffic counts them among the visits. Only a run with
+    shopper_types on (WorldOptions) can have these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time, when the day is counted
+    day: date
+    visit_id: str
+    tried_at: datetime  # UTC
+    variant_id: str
+
+
+@dataclass(frozen=True)
 class StayedHome:
     """How many people did not come on one day because the store had let shoppers down lately.
 
@@ -352,6 +388,8 @@ class HiddenLog:
     owner_cancellations: tuple[OwnerCancellation, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     clearances: tuple[Clearance, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     closings: tuple[StoreClosing, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    shopper_kinds: tuple[ShopperKind, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    tried_on: tuple[TriedOn, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     stayed_home: tuple[StayedHome, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     lasting_losses: tuple[LastingLossBegun, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 

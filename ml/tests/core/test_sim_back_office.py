@@ -38,6 +38,7 @@ from jambo_ml.simulate.core.interfaces import (
     Request,
     ReturnVisit,
     StoreScenario,
+    TryOn,
     VariantInfo,
     Visible,
 )
@@ -892,6 +893,14 @@ class EverybodyComes:
         pass
 
 
+class OneOfEachKind:
+    """Every day one shopper of a known kind, and one visitor who only tries something on."""
+
+    def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
+        asks = Request(f"{day.day}/visit-1", at(day.day, 17), SIZE_9, kind="exact")
+        return DayDemand(3, (asks,), (TryOn(f"{day.day}/visit-2", day.opens_at, SIZE_8),))
+
+
 def a_run_that_fills_every_table() -> RunResult:
     cheap = normal_morning(
         price_cents={SIZE_8: 9000, SIZE_9: LIST_PRICE},
@@ -911,7 +920,7 @@ def a_run_that_fills_every_table() -> RunResult:
         return replace(
             with_catalog(store_with(office, days=2, requests=[request])),
             store=FixtureStore(store_id=store_id),
-            demand=AskedDemand(),
+            demand=OneOfEachKind(),
             memory=EverybodyComes(),
             crowd_loss=CrowdLoss(DAY_TWO, 0.4, 0, None),
             return_visits={"r1": ReturnVisit(timedelta(hours=1), True, "unworn")},
