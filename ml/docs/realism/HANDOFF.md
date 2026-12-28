@@ -43,6 +43,23 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 20:44 IST: every setting together on 45 stores
+
+`shaurya/wire-late-and-types` `b79065b`, the same 45 stores as at 20:05, computed once.
+
+| 45 stores, 365 days, with `level_shelves` and the three | Without both | `late_patience` | `shopper_types` | Both |
+|---|---:|---:|---:|---:|
+| Median missed | 19.8% | 21.6% | 18.7% | 21.0% |
+| Miss over 30% | 6 | 6 | 6 | 6 |
+| Broken | 0 | 0 | 0 | 0 |
+| Closed for good | 0 | 0 | 0 | 0 |
+| Units sold | 555,121 | 545,841 | 531,357 | 522,982 (5.8% fewer) |
+
+- **Nothing breaks with everything on together.** The two move the numbers the way the world lane found: cancelling costs missed shoppers, and shopper types costs sales.
+- **A year on 45 stores says little about closing:** with `level_shelves` 5 of the 7 closures on the four seeds came after the first year.
+- **`realism/gate.py`:** we read the code of the three settings. None of them changes how many styles a store carries, so the rows need no change. The names move to `KNOWN_OPTIONS` when `dfc62a2` is merged.
+- **Next:** `one_back` when it is wired, first on these 45 and on the four seeds, then the 1,040.
+
 ## 28 Dec 2026, 20:21 IST: two stores in five lose money, and rent and wages close stores
 
 The four seeds 42, 7, 11 and 23, counted by two programs that agree (`-neither`, `-both`, `-three`, `-shelves`).
