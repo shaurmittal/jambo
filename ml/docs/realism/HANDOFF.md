@@ -43,6 +43,10 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 15:46, from Ishnoor's Mac: why the shelves fill up
+
+Asked for by Shaurya's session. **Nothing leaves the shelves, new styles keep coming, and in most stores the old ones get deeper.** The numbers are in [`HABITS.md`](HABITS.md). The verdict on the 1,040 stores is still to come.
+
 ## 28 Dec 2026, 15:39: everything that is wired, measured together
 
 **It holds together** (`b54205b`, now in `shaurya/simulation` `660c83b`). 14.1% of first choices are missed, the worst store misses 35% in its first year, and a size sells 1.9 times the real figure ([`HABITS.md`](HABITS.md)).

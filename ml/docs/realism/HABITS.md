@@ -1,5 +1,23 @@
 # What the habits of owners and suppliers do
 
+## Shelves that fill up, 28 Dec 2026, 15:46 IST
+
+**Why the shelves fill up** (four runs of 80 stores, seeds 101 to 104, 365 days, `b54205b`, everything on; counted twice, by two readers).
+
+| Units on the shelves, 320 stores | Day 1 | Day 365 |
+| --- | ---: | ---: |
+| Styles on sale on the first day | 1,110,125 | 1,082,238 |
+| Styles that launch in the next 60 days | 0 | 505,637 |
+| Styles that launch later | 0 | 345,810 |
+| **All** | **1,110,125** | **1,933,685** |
+
+The median store ends with 2.6 times its first day (lowest tenth 1.2, highest tenth 4.9). 287 stores end over 1.2 times, and 11 under 0.8.
+
+1. **Part of it is the opening range still arriving.** Launches of the first 60 days are counted as new here, and on day 1 their stock is not there yet. From day 61, 6 March, the median store still grows to 1.5 times.
+2. **Nothing leaves.** The median store has stock of 69 styles on the first day and 110 on the last. Of the first-day styles, 69 at the start and 69.5 at the end.
+3. **In most stores the old styles get deeper too.** The median store holds 1.4 times as much of its first-day styles after a year, and the stock per style, over all styles, goes from 16 to 32 units. The table hides this, because the 80 stores with the most stock hold 75% of it, and they end with less of those styles (828,568 to 647,181). In the other 240 it grows (281,557 to 435,057).
+4. **What had not sold for 91 days at the end:** 366,036 units of first-day styles and 325,827 of later ones. 42,292 of the later ones are of sizes that launched less than 91 days before.
+
 ## Everything that is wired, together
 
 28 Dec 2026, 15:39 IST, code `ishnoor/wire-breadth` `b54205b`. `range_drops`, `style_markdowns` and `record_habits` on top of the section below. The same 128 stores and 480 days. Rows marked * were counted twice. `fixed_costs` and `lost_shoppers` are not in.
