@@ -21,12 +21,17 @@ from typing import Final
 
 from .business import Store
 from .calendar import RANGES, USUAL_CALENDAR, StoreCalendar, season_factor, season_ranges
+from .owner_types import OwnerType, stream
 
 # The share of owners who see no season coming, as every owner today.
 SEES_NOTHING: Final = 0.3
 # How well the others know their own store: 0 is a guess that any owner of such a store could
 # make, and 1 would be the truth. Nobody knows it exactly.
 SIGHT: Final = (0.0, 0.9)
+# Where a careful owner's draw goes when owners come as types (owner_types.py). "sees_nothing"
+# happens when the stream's number is low, so fewer of the careful see nothing. How well the
+# others see is drawn as before, and so are their guesses.
+LEANS: Final = {"sees_nothing": 1}
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,18 +75,22 @@ def _percent(view: SeasonView, day: int, days_seen: int, begin: int, days_ahead:
     return round(100 * ahead / seen)
 
 
-def season_view(seed: int, store: Store, calendar: StoreCalendar) -> SeasonView | None:
+def season_view(
+    seed: int, store: Store, calendar: StoreCalendar, owner: OwnerType | None = None
+) -> SeasonView | None:
     """What this store's owner expects. None: they see no season coming, or there is none.
 
     For every season the owner has a guess of their own, drawn like a strength of any store of
     the country and trade. What they believe lies between that guess and the truth, and nearer
-    the truth the better they see. Each part has a random stream of its own.
+    the truth the better they see. Each part has a random stream of its own. With an owner's
+    type the part named in LEANS leans with it.
     """
     if calendar == USUAL_CALENDAR:
         return None
 
     def draw(name: str) -> Random:
-        return Random(f"season-view-v1/{seed}/{store.store_id}/{name}")
+        key = f"season-view-v1/{seed}/{store.store_id}/{name}"
+        return stream(key, owner, LEANS.get(name, 0))
 
     if draw("sees_nothing").random() < SEES_NOTHING:
         return None
