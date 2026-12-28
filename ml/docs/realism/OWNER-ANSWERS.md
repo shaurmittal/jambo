@@ -144,7 +144,7 @@ So shop A's 15 days is at the strict end, and "never" is real too, because some 
 
 1. **World lane: owners who cancel late orders.** Proposed name `late_patience`, off by default. Each owner draws how many days after the promise they wait, from about a week to never. Our proposal for the range, not a measured one: 7 to 90 days, and some owners who never cancel. What is cancelled has to show in the observed tables, as an owner sees it, and nothing is paid for it.
 2. **World lane: is 20 days without a sale too quick for a markdown?** One owner waits 60 to 90 or more. We would keep the range and draw fewer owners at the quick end. One shop is not enough to cut it off.
-3. **A question for Ishnoor:** weekends are quieter than weekdays in 96 of 320 stores. Is that right for shoe and clothing shops, or should it be rare? The 27% with flat weekends stays as decided.
+3. **Weekends: nothing to change.** They are quieter than weekdays in 96 of 320 stores. Ishnoor was asked if that should be rare, and decided on 28 Dec 2026 that it stays as it is. The 27% with flat weekends stays too.
 
 ## Still open
 
