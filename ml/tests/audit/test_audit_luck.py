@@ -11,14 +11,15 @@ import pytest
 
 from jambo_ml.simulate.assembly import WorldDemand, WorldOptions, world_store
 from jambo_ml.simulate.audit import luck
-from jambo_ml.simulate.audit.dice import WITH_SHOPS
+from jambo_ml.simulate.audit.dice import EVERYTHING
 from jambo_ml.simulate.audit.tables import Truth
 from jambo_ml.simulate.core.clock import business_days
 from jambo_ml.simulate.core.run import run_batch
 from jambo_ml.simulate.storage.parquet import write_run
+from jambo_ml.simulate.world.lost_shoppers import lost_shoppers
 
-# Everything on. Who stays at home needs a run, and has a test of its own.
-OPTIONS = replace(WITH_SHOPS, lost_shoppers=False)
+# Everything on that the yardstick knows. Who stays at home needs a run, and has a test of its own.
+OPTIONS = replace(EVERYTHING, lost_shoppers=False, patient_shoppers=False)
 MONDAY = date(2026, 1, 5)
 FIRST = MONDAY + timedelta(days=210)
 WEEKS = [FIRST + timedelta(days=n) for n in range(28)]
@@ -84,11 +85,44 @@ def test_over_many_stores_the_morning_is_right_on_average() -> None:
 
 
 def test_it_has_to_be_told_how_many_stay_at_home() -> None:
-    store = shoppers(0, WITH_SHOPS)
+    store = shoppers(0, EVERYTHING)
     with pytest.raises(ValueError, match="stay at home"):
         luck.knows_the_morning(store, WEEKS, {})
     with pytest.raises(ValueError, match="rules per store"):
         luck.knows_the_morning(shoppers(0, WorldOptions()), WEEKS, {})
+
+
+def test_it_refuses_shoppers_who_wait_for_a_markdown() -> None:
+    store = shoppers(0, replace(OPTIONS, patient_shoppers=True))
+    with pytest.raises(ValueError, match="patient_shoppers"):
+        luck.knows_every_day(store, WEEKS, lambda day: {})
+
+
+def test_the_memory_hears_of_each_person_once(tmp_path: Path) -> None:
+    """The worked case: one of two who left with nothing comes again on the next two days."""
+    scenario = next(
+        store
+        for store in (world_store(42, index, MONDAY, 5, EVERYTHING) for index in range(20))
+        if lost_shoppers(42, store.demand.store.store_id).strength > 0.2
+    )
+    folder = write_run(run_batch(run_id="once", seed=42, scenarios=(scenario,)), tmp_path)
+    plain, again = Truth(folder), Truth(folder)
+    outcomes = plain.table("outcomes")
+    lost = outcomes.filter(pl.col("fulfilled_variant").is_null()).head(1)
+    assert lost.height == 1
+    more = [
+        lost.with_columns(
+            event_id=pl.col("event_id") + f"/again-{n}", at=pl.col("at") + timedelta(days=n)
+        )
+        for n in (1, 2)
+    ]
+    tables = {"outcomes": pl.concat([outcomes, *more])}
+    again.table = lambda name: tables[name] if name in tables else plain.table(name)
+    one = luck.who_stays_at_home(scenario.demand, plain)
+    two = luck.who_stays_at_home(scenario.demand, again)
+    days = [MONDAY + timedelta(days=n) for n in range(6)]
+    assert [one(day) for day in days] == [two(day) for day in days]
+    assert one(days[-1]) > 0
 
 
 def test_a_miss_is_all_the_errors_as_a_share_of_the_units() -> None:
@@ -135,7 +169,7 @@ def test_a_lasting_loss_is_known_from_the_day_it_begins_and_not_before() -> None
 
 def test_who_stays_at_home_is_worked_out_as_the_run_did_it(tmp_path: Path) -> None:
     """The chance times everybody who would have come has to give those who did not."""
-    scenarios = tuple(world_store(42, index, MONDAY, 100, WITH_SHOPS) for index in range(6))
+    scenarios = tuple(world_store(42, index, MONDAY, 100, EVERYTHING) for index in range(6))
     folder = write_run(run_batch(run_id="home", seed=42, scenarios=scenarios), tmp_path)
     truth = Truth(folder)
     expected = missing = 0.0
