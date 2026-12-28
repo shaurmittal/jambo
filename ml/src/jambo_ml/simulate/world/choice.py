@@ -93,6 +93,13 @@ def _pull(now: float, opening: float, strength: float) -> float:
     return times / (strength + (1 - strength) * times) if times else 0.0
 
 
+def _lift(policy: Preferences, products: ProductRules | None, discount: int) -> float:
+    """How many times as wanted an item is with this discount."""
+    if products:
+        return products.multiplier(policy.markdown_response, discount)
+    return 1 + policy.markdown_response * discount / 10000
+
+
 def prepare(
     seed: int,
     store: Store,
@@ -110,6 +117,43 @@ def prepare(
     opening: tuple[float, ...] | None = None,
 ) -> Offers:
     """Build a hidden daily menu. Keep every offered SKU, even at zero stock.
+
+    The arguments are those of prepare_kinds, for shoppers who all follow one policy.
+    """
+    return prepare_kinds(
+        seed,
+        store,
+        day,
+        rows,
+        {"": policy},
+        discounts=discounts,
+        state=state,
+        trends=trends,
+        price_replay=price_replay,
+        products=products,
+        habits=habits,
+        drawn_spells=drawn_spells,
+        opening=opening,
+    )[""]
+
+
+def prepare_kinds(
+    seed: int,
+    store: Store,
+    day: date,
+    rows: Sequence[Variant],
+    policies: Mapping[str, Preferences],
+    *,
+    discounts: Mapping[str, int] | None = None,
+    state: Market | None = None,
+    trends: bool | None = None,
+    price_replay: bool = False,
+    products: ProductRules | None = None,
+    habits: DemandHabits = USUAL,
+    drawn_spells: bool = False,
+    opening: tuple[float, ...] | None = None,
+) -> dict[str, Offers]:
+    """One hidden daily menu for each kind of shopper, from the same styles on the same day.
 
     habits are the store's own, and drawn_spells is the same for every store of a run: the
     region's trends and moods then begin on no fixed grid. opening is the range_appeal of the
@@ -144,7 +188,8 @@ def prepare(
         state = Market(state.price_pressure, state.trend_group, 1.0)
     deals = {} if discounts is None else discounts
     ids: list[list[str]] = [[] for _ in store.size_weights]
-    weights: list[list[float]] = [[] for _ in store.size_weights]
+    # For each size, how wanted every item is at its full price, and what is taken off it today.
+    wanted: list[list[tuple[float, int]]] = [[] for _ in store.size_weights]
     base = [0.0] * len(ids)
     seen: set[str] = set()
     for v in sorted(rows, key=lambda v: v.variant_id):
@@ -167,12 +212,7 @@ def prepare(
         if habits.size_lean:
             w *= exp(habits.size_lean * size_lean(seed, v, len(ids)))
         ids[i].append(vid)
-        lift = (
-            products.multiplier(policy.markdown_response, discount)
-            if products
-            else 1 + policy.markdown_response * discount / 10000
-        )
-        weights[i].append(w * lift)
+        wanted[i].append((w, discount))
         base[i] += w
     if set(deals) - seen:
         raise ValueError("discount on unknown variant")
@@ -180,17 +220,21 @@ def prepare(
     if habits.range_pull and opening is not None:
         now = range_appeal(seed, store, rows, day, habits)
         pulls = [_pull(*pair, habits.range_pull) for pair in zip(now, opening, strict=True)]
-    menus = []
-    for options, scores, total, pull in zip(ids, weights, base, pulls, strict=True):
-        cumulative = tuple(accumulate(scores))
-        chance = min(1.0, policy.conversion * (cumulative[-1] / total) * pull) if total else 0.0
-        menus.append(
-            SizeMenu(tuple(options), cumulative, chance, tuple(scores) if price_replay else ())
+    offers = {}
+    for kind, policy in policies.items():
+        menus = []
+        for options, items, total, pull in zip(ids, wanted, base, pulls, strict=True):
+            scores = [w * _lift(policy, products, discount) for w, discount in items]
+            cumulative = tuple(accumulate(scores))
+            chance = min(1.0, policy.conversion * (cumulative[-1] / total) * pull) if total else 0.0
+            menus.append(
+                SizeMenu(tuple(options), cumulative, chance, tuple(scores) if price_replay else ())
+            )
+        offers[kind] = Offers(
+            f"choices-v2/{seed}/{store.store_id}/{day}",
+            store.size_weights,
+            tuple(menus),
+            policy,
+            habits,
         )
-    return Offers(
-        f"choices-v2/{seed}/{store.store_id}/{day}",
-        store.size_weights,
-        tuple(menus),
-        policy,
-        habits,
-    )
+    return offers

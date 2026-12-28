@@ -124,6 +124,16 @@ class LateSpell:
 
 
 @dataclass(frozen=True)
+class CrowdLoss:
+    """From this day on fewer people come. The demand source has it in its crowds already."""
+
+    begins: date
+    share_lost: float
+    sets_in_days: int
+    ends: date | None
+
+
+@dataclass(frozen=True)
 class DayDemand:
     """What a demand source made for one day: who came in, and who of them asked for something.
 
@@ -422,6 +432,9 @@ class StoreScenario:
     demand: DemandSource | None = None
     # Leaves some of those out who lately left with nothing. None: everybody comes, always.
     memory: ShopperMemory | None = None
+    # What the demand source does to the store's crowds, for the hidden layer. The runtime only
+    # writes down the day it begins. None: nothing.
+    crowd_loss: CrowdLoss | None = None
     # The first local day each variant is offered. One that is not listed is offered from the
     # start. Before its launch day a variant has no stock rows and nobody can ask for it.
     launch_day: Mapping[str, date] = field(default_factory=dict)

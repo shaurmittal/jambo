@@ -2,7 +2,7 @@
 
 28 Dec 2026, 18:45 IST. **Ishnoor's list of 26 reasons, held against the code** at `shaurya/simulation` `8772f1c`. Ishnoor adds that these are only some of the many reasons. "In our shops" was read from the code. **How many shops each reason hurts was not measured.**
 
-**4 are in, 10 are partly in and 12 are not.** No number here is a range for the simulator.
+**On that day 4 were in, 10 partly in and 12 not.** No number here is a range for the simulator.
 
 ## Why shops struggle and close
 
@@ -10,12 +10,12 @@
 | --- | --- | --- |
 | Buying too much for the peak | Yes | Owners guess the seasons, well, badly or not at all, and can buy new styles deep (`season_view`, `launch_packs`) |
 | Core sizes gone, odd sizes left | Yes | It comes about by itself: some sizes sell faster, and stores drift from the usual sizes (`size_lean`) |
-| Late deliveries that miss the season | Partly | Boxes come late and some styles are seasonal. No owner cancels a late order yet (decided, to be built) |
-| Rising rent and extra charges | Partly | Rent exists (`fixed_costs`). It never goes up |
+| Late deliveries that miss the season | Partly | Boxes come late and some styles are seasonal. Owners who cancel a late order are built (`late_patience`, `shaurya/world`) and not wired |
+| Rising rent and extra charges | Built, off | Rent exists (`fixed_costs`). A rent that goes up is built (`other_costs`), off by default |
 | A second shop too soon | No | Each history is of one shop |
-| Costly debt | No | No loans at all |
-| Suppliers cut the credit | **No** | A supplier's bill can stay unpaid for ever, and the supplier goes on delivering on the same terms. Only unpaid rent and wages close a shop |
-| Brands sell direct and cheaper | No | `shopper_types` (to be built) has people who try a shoe on and buy it online. No brand undercuts a shop |
+| Costly debt | Built, off | A loan with monthly payments is built (`other_costs`), off by default |
+| Suppliers cut the credit | Built, off | Before, owners ordered only what their cash covered: 31 of 563,983 suppliers' bills in 128 stores were paid late. With `supplier_credit` they buy on credit, and a supplier that is paid late wants cash and then stops |
+| Brands sell direct and cheaper | Partly | `shopper_types` has people who try a shoe on and buy it elsewhere (built, not wired). `lasting_loss` lets customers leave for good, whatever the reason |
 | A big neighbour leaves | Partly | A shop can fade over 250 to 500 days (`drift`). No sudden loss that stays |
 | Weather and shocks | Partly | Weather in blocks of three days, and shocks of one day. No roadworks for months |
 | Theft and staff fraud | Partly | Stock vanishes, more in some shops (`record_habits`). No fraud by staff, such as false refunds |
@@ -42,13 +42,13 @@
 
 ## What we propose
 
-**Ishnoor said yes to all three on 28 Dec 2026, 18:52 IST.** Shaurya has been asked and has not answered yet. This Mac builds them on `ishnoor/wire-struggles`.
+**Ishnoor said yes to all three on 28 Dec 2026, 18:52 IST.** Shaurya said yes as well. **They are built** on `ishnoor/wire-struggles` `d0214cd`, off by default, and measured on four seeds ([HANDOFF](HANDOFF.md)). The table above says what there was before, apart from the rows marked as built.
 
 A reason is worth building when it changes what is ordered, sold or paid, because that is all a model sees.
 
 **Before the first dataset, each a small setting that is off by default:**
 
-1. **Suppliers who cut the credit.** A shop that pays late has to pay on delivery, and later gets nothing. Now a shop in trouble has it too easy with its suppliers.
+1. **Suppliers who cut the credit.** A shop that pays late has to pay on delivery, and later gets nothing. And owners buy on credit, which Ishnoor asked for.
 2. **Money that leaks away.** Loan repayments, card fees, freight and a rent that goes up. Most of our shops still get rich, so few orders are hard.
 3. **A lasting loss of customers.** From one day on fewer come, for months or for good: a neighbour leaves, a road is dug up, a brand sells direct. One setting covers all three.
 
@@ -56,4 +56,4 @@ A reason is worth building when it changes what is ordered, sold or paid, becaus
 
 **Leave out for now:** training, marketing, layout and phone numbers. In the records they would all look like "fewer people buy", which our shops already differ in. A second shop and an online shop are other businesses than the first dataset is about.
 
-**A warning.** All three make shops weaker, and too many are too weak already ([GATE](GATE.md)). `level_shelves` comes first, and then one at a time, measured each time.
+**A warning.** All three make shops weaker, and too many are too weak already ([GATE](GATE.md)). With all three on, 8 of 128 stores close within 16 months and not 4 (four seeds). `level_shelves` still has to be measured together with them.

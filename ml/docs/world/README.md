@@ -14,6 +14,9 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | Give each store seasons, closed holidays, a week and good and bad months | [Calendar](CALENDAR.md) |
 | Let owners see the seasons coming, some well, some badly, some not at all | [Season view](SEASON-VIEW.md) |
 | Let owners drop slow items from the range | [Range drops](RANGE-DROPS.md) |
+| Keep the stock about level over a year, and open with enough money | [Level shelves](LEVEL-SHELVES.md) |
+| Give a store shoppers of different kinds, and people who only try on | [Shopper types](SHOPPER-TYPES.md) |
+| Let owners cancel an order that is late | [Late orders](LATE-ORDERS.md) |
 | Mark down a whole shoe, and not size by size | [Style markdowns](STYLE-MARKDOWNS.md) |
 | Let shoppers stay away after an empty shelf | [Lost shoppers](LOST-SHOPPERS.md) |
 | Let stores pay rent and wages, and go broke | [Fixed costs](FIXED-COSTS.md) |
