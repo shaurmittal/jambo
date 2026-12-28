@@ -43,6 +43,14 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 16:57 IST: rent, wages and shoppers who stay away, measured with everything
+
+**Both settings work with everything else on.** 128 stores, 480 days: 4 close for good, units sold fall by 3.7%, and 82,174 requests stay at home. Counted twice, in [`HABITS.md`](HABITS.md).
+
+- **A trap for every later comparison:** of those who came, 14.1% of first choices are missed without the settings and 14.2% with them. With those kept at home it is 17.1%. Judge buying rules by the second count or by sales.
+- **Waiting:** the gate for both settings (`c68ee58`, on this Mac) is pushed once `shaurya/wire-lost-shoppers` is in `shaurya/simulation`.
+- **Next here:** one page on what the data still gets wrong and how that could mislead a model.
+
 ## 28 Dec 2026, 16:30 IST: the verdict on 1,040 stores
 
 **Two rows of the variety gate fail, so this setting is not ready for the final data.** Seeds 101 to 113, 80 stores each, 365 days, `b54205b`, everything on that was wired then. Numbers and stores in [`GATE.md`](GATE.md), counted twice.
@@ -54,8 +62,6 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 - **23 other stores miss over 30% and have money.** 14 of them start with little stock and order seldom. That is variety and not a fault, so we ask for nothing.
 
 **Done here and not pushed:** the gate for `fixed_costs` and `lost_shoppers`, on this Mac in `~/jambo-ishnoor-gate` (`c68ee58`). It was tried on a run in which a store closes. It waits for `shaurya/wire-lost-shoppers` to be merged.
-
-**Running:** seeds 42, 7, 11 and 23, 32 stores, 480 days, with both new settings and everything else.
 
 ## 28 Dec 2026, 15:46, from Ishnoor's Mac: why the shelves fill up
 
