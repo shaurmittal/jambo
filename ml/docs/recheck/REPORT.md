@@ -45,11 +45,13 @@ The [blind count](https://github.com/shaurmittal/jambo/commit/6bcbc5f378d178da0f
 | Over 30% | 13 → 26 | Yes, exact |
 | Broken | 1 → 1 | Yes, exact |
 | Closed | 2 → 2 | Yes, exact |
-| Units sold | 1,519,000 → 1,498,000 | Yes, nearest thousand. The published table cannot confirm the final three digits |
+| Units sold | 1,519,026 → 1,498,117 | Yes, exact in the checks team’s 00:45 IST follow-up on issue #1 |
 | Median stock ratio | 1.12 → 1.07 | Yes, to two decimals |
 | More, fewer, unchanged | 102, 10, 16 | Yes, all exact |
 
 ## Job 2, does the owner wait for sustained sales?
+
+Review completed 29 December 2026, 00:46 IST. The empirical pack count remains pending.
 
 **Partly.** The owner waits for a full observation period. Once that period has elapsed, the rule can treat a short burst as sustained demand. A separate buying step can also turn a small request into a large order.
 
