@@ -1,7 +1,7 @@
 """V2 visible-only purchasing. No private demand, weights, or supplier outcomes."""
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from fractions import Fraction
@@ -9,7 +9,9 @@ from itertools import groupby
 from math import ceil, inf
 from operator import itemgetter
 from random import Random
+from typing import Final
 
+from .core_styles import SeasonBuy
 from .habits import USUAL, HabitDraws, OwnerHabits, owner_habits
 from .merchant import Snapshot, Terms, by_hand, decide
 from .owner_types import OwnerType
@@ -158,9 +160,18 @@ class Line:
     dropped: bool = False
     # What is taken off the price of this item now, in basis points. A campaign is not in it.
     marked_bps: int = 0
+    # The sales the owner looks back on were made out of this item's season, so they say nothing of
+    # what it sells in one (core_styles.py).
+    out_of_season: bool = False
+    # How this item sold in its last season as the owner remembers it, 1 being usual. It goes before
+    # the belief. The owner's private memory. None: the store never had a season of it.
+    last_season: float | None = None
     # The most units a refill may be tonight, for a careful owner (careful_refills.py). None: no
     # limit. A first buy does not go by it.
     at_most: int | None = None
+    # The buy for a season that is due tonight (core_styles.py). A first buy is then sized for that
+    # season, and an item that comes back is bought again. None: none is due.
+    season: SeasonBuy | None = None
 
     def __post_init__(self) -> None:
         if type(self.dropped) is not bool:
@@ -172,6 +183,9 @@ class Line:
         belief = self.belief
         if belief is not None and (type(belief) not in (int, float) or not 0 < belief < inf):
             raise ValueError("a belief must be a number above 0")
+        last = self.last_season
+        if last is not None and (type(last) not in (int, float) or not 0 < last < inf):
+            raise ValueError("what an owner remembers must be a number above 0")
 
 
 def _size(line: Line) -> str:
@@ -196,7 +210,15 @@ def _pace_by_size(lines: Sequence[Line]) -> dict[str, Fraction]:
     and not the middle item, because in a quiet store the middle item of a size often sells
     nothing in four weeks. A size is left out when none of its items has been in stock for a
     week, or when none has sold: the owner cannot tell yet.
+
+    An item out of its season says little of what a size sells, so it is asked only when no other
+    item can tell.
     """
+    now = _pace_of([line for line in lines if not line.out_of_season])
+    return _pace_of(lines) | now if any(line.out_of_season for line in lines) else now
+
+
+def _pace_of(lines: Sequence[Line]) -> dict[str, Fraction]:
     sold: Counter[str] = Counter()
     days: Counter[str] = Counter()
     a_week: set[str] = set()
@@ -213,6 +235,66 @@ def _pace_by_size(lines: Sequence[Line]) -> dict[str, Fraction]:
     return {size: Fraction(sold[size], days[size]) for size in a_week if sold[size]}
 
 
+# After this many days in stock an item's own sales count as much as what the owner thought of it
+# before. OUR ASSUMPTION.
+TRUSTS_AFTER: Final = 14
+
+
+def how_a_season_went(
+    *, sold: int, evenings: int, sizes: int, usual: float, before: float
+) -> float:
+    """How an item sold in a season that is over, 1 being usual, as its owner looks back on it.
+
+    It is by the store's own records: what was sold, over the evenings on which a size was there,
+    against what a size of the other items sold in the same months. So one that sold out early
+    is not taken for a slow one. The less there was to see, the more the owner goes by what they
+    thought before.
+    """
+    if min(sold, evenings) < 0 or sizes < 1 or not usual >= 0 or not 0 < before < inf:
+        raise ValueError("impossible season")
+    if usual == 0:
+        return before
+    known = sizes * TRUSTS_AFTER
+    return (sold / usual + before * known) / (evenings + known)
+
+
+def _for_the_season(season: SeasonBuy, pace: Fraction, day: date, policy: Buyer) -> Fraction:
+    """The units of one size that this owner buys for a season, at this pace a day."""
+    enough = pace * season.days * Fraction(season.depth)
+    if policy.seasons is not None:
+        look_back = policy.habits.look_back_days
+        enough *= Fraction(policy.seasons.percent(day, look_back, season.days, season.starts), 100)
+    return enough
+
+
+def _bought_again(line: Line, paces: Mapping[str, Fraction], policy: Buyer) -> int | None:
+    """The units to buy of an item that the store has had before, for the season that is due.
+
+    What is there or on its way is taken off. 0: enough is there. None: the owner cannot tell yet
+    what the store sells of this size, and waits.
+    """
+    season, pace, t = line.season, paces.get(_size(line)), line.terms
+    if season is None or pace is None or line.visible.recorded < 0:
+        return None
+    # The owner has seen this item sell. The less they saw of it, the more they go by what the store
+    # sells of the size, and by what they believe of the style.
+    seen, times = line.visible, 1.0
+    if line.last_season is not None:
+        times = min(MOST_TIMES_USUAL, line.last_season)
+    elif line.belief is not None and policy.belief_pull:
+        times = min(MOST_TIMES_USUAL, line.belief**policy.belief_pull)
+    sold, days = seen.sold_28d, seen.exposure_days
+    if line.out_of_season or (seen.in_stock_days_28d == 0 and not sold):
+        sold = days = 0
+    own = (sold + pace * Fraction(times) * TRUSTS_AFTER) / (days + TRUSTS_AFTER)
+    enough = _for_the_season(season, own, seen.as_of, policy)
+    wanted = policy.first_packs(None, t, enough) * t.pack
+    missing = wanted - line.visible.recorded - line.visible.on_order
+    if missing <= 0:
+        return 0
+    return max(ceil(Fraction(missing, t.pack)), ceil(Fraction(t.minimum, t.pack))) * t.pack
+
+
 @dataclass(frozen=True, slots=True)
 class Plan:
     available_cents: int
@@ -224,6 +306,8 @@ class Plan:
     capped_refills: tuple[str, ...] = ()
     # Ordered tonight for fewer units than wanted, because the money did not cover all of them.
     trimmed: tuple[str, ...] = ()
+    # What is still wanted of each item whose buy for a season was sized tonight, bought or not.
+    season_wants: tuple[tuple[str, int], ...] = ()
 
     @property
     def unfunded(self) -> tuple[str, ...]:
@@ -263,8 +347,9 @@ def plan(
     counts = []
     discounts = []
     seen: set[str] = set()
+    season_wants = {}
     paces = {}
-    if policy.first_buy_by_sales:
+    if policy.first_buy_by_sales or any(line.season is not None for line in lines):
         paces = _pace_by_size(lines if sales_from is None else sales_from)
     for line in lines:
         s, t = line.visible, line.terms
@@ -285,7 +370,9 @@ def plan(
         ):
             if policy.launch_packs and not line.dropped:
                 pace, enough = paces.get(_size(line)), None
-                if pace is not None:
+                if pace is not None and line.season is not None:
+                    enough = _for_the_season(line.season, pace, day, policy)
+                elif pace is not None:
                     # Until the first refill can be there: the wait this owner plans for, or the
                     # one seen when that is longer, and the days until the next review.
                     wait = (policy.habits.cover_pct * t.lead_days + 99) // 100
@@ -302,10 +389,19 @@ def plan(
                 # A first buy is never called off by hand, or the launch would have nothing.
                 first = lots * t.pack
                 first = by_hand(seed, vid, day, first, t, policy.habits) or first
+                if line.season is not None and pace is not None:
+                    season_wants[vid] = first
                 candidates.append((1 if slack >= 0 else 2, abs(slack), vid, first, t))
             continue
         if launch is not None and day < launch:
             continue
+        again = None if line.dropped else _bought_again(line, paces, policy)
+        if again == 0:
+            season_wants[vid] = 0
+        if again:
+            again = by_hand(seed, vid, day, again, t, policy.habits) or again
+            season_wants[vid] = again
+            candidates.append((1, abs((line.season.starts - day).days), vid, again, t))
         established = _known_to_sell(line)
         proposal = decide(
             seed,
@@ -328,7 +424,7 @@ def plan(
             counts.append(vid)
         if proposal.markdown_bps:
             discounts.append((vid, proposal.markdown_bps))
-        if proposal.order_units and not line.dropped:
+        if proposal.order_units and not line.dropped and not again:
             # Protect sellers and first buys before speculative shelf refills.
             priority = 0 if s.sold_28d else 3
             pace = Fraction(s.sold_28d, s.exposure_days)
@@ -393,4 +489,5 @@ def plan(
         tuple(sorted(discounts)),
         tuple(sorted(capped)),
         tuple(trimmed),
+        season_wants=tuple(sorted(season_wants.items())),
     )

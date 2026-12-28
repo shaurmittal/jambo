@@ -38,7 +38,13 @@ FILE = "synthetic_hidden_unspoken_wishes.parquet"
 
 OFF = WorldOptions()
 ON = WorldOptions(baskets=True)
-ALL_BUT = replace(WITH_SHOPPER_TYPES, careful_refills=True)
+ALL_BUT = replace(
+    WITH_SHOPPER_TYPES,
+    careful_refills=True,
+    core_styles=True,
+    owner_types=True,
+    patient_shoppers=True,
+)
 ALL = replace(ALL_BUT, baskets=True)
 LONG = 120
 
@@ -128,6 +134,21 @@ def test_every_second_wish_is_asked_or_unspoken_and_never_both() -> None:
     assert len(hidden.shopper_kinds) == len(outcomes)
     # The traffic is of people.
     assert sum(row.requests for row in hidden.traffic) == len(outcomes) - len(seconds)
+
+
+def test_who_goes_home_to_wait_takes_both_wishes_along_and_comes_back_for_one() -> None:
+    options = replace(WITH_SHOPPER_TYPES, baskets=True, patient_shoppers=True)
+    hidden = lived(388, options).hidden  # a store where some wait, and some of them come back
+    waited = {row.visit_id for row in hidden.waiting_shoppers}
+    asked = {row.event_id for row in hidden.outcomes}
+    assert any(name.endswith("/2") for name in asked)
+    for name in waited:
+        assert not {name, f"{name}/2"} & asked
+    back = {name for name in asked if "/waited/" in name}
+    assert len(back) == sum(row.came_back_day is not None for row in hidden.waiting_shoppers) > 0
+    assert not any(name.endswith("/2") for name in back)
+    spoken_of = waited | {row.event_id.removesuffix("/2") for row in hidden.unspoken_wishes}
+    assert len(spoken_of) == len(waited) + len(hidden.unspoken_wishes)
 
 
 @pytest.mark.parametrize("rule", RULES)

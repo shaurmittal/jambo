@@ -4,7 +4,7 @@ Each check stops the run with a sentence that names the store and the thing that
 mistake found here is cheap. The same mistake found in a million finished rows is not.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timedelta
 from typing import get_args
 
@@ -17,6 +17,7 @@ from jambo_ml.simulate.core.interfaces import (
     LateSpell,
     Loss,
     Morning,
+    PatientDemand,
     PostingKind,
     Request,
     ReturnVisit,
@@ -88,6 +89,29 @@ def check_who_comes(scenario: StoreScenario, made: DayDemand, came: DayDemand) -
         or any(v.visit_id not in tried for v in came.tried_on)
     ):
         raise ValueError(f"{scenario.store.store_id}: somebody came who was never made")
+
+
+def check_who_waits(
+    scenario: StoreScenario, made: DayDemand, said: PatientDemand, waiting: Mapping[str, str]
+) -> None:
+    """Refuse a day that does not add up: somebody vanishes, or comes who never went home to wait.
+
+    waiting has what those who are back went home for, by the visit they waited since.
+    """
+    waits = {request.request_id for request in said.waits}
+    left = [request for request in made.requests if request.request_id not in waits]
+    back = [request for request in said.demand.requests if request.request_id in said.comes]
+    if (
+        [request for request in made.requests if request.request_id in waits] != list(said.waits)
+        or [r for r in said.demand.requests if r.request_id not in said.comes] != left
+        or len(back) != len(said.comes)
+        or len(set(said.comes.values())) != len(said.comes)
+        or any(waiting.get(said.comes[r.request_id]) != r.first_choice for r in back)
+        or any(request.alternatives for request in back)
+        or said.demand.visits != made.visits - len(said.waits) + len(back)
+        or said.demand.tried_on != made.tried_on
+    ):
+        raise ValueError(f"{scenario.store.store_id}: those who wait for a markdown do not add up")
 
 
 def _check_return_visits(scenario: StoreScenario) -> None:

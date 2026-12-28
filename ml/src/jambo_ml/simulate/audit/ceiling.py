@@ -61,6 +61,8 @@ def expected_requests(shoppers: WorldDemand, first: date, days: int, cutoff: dat
         raise ValueError(
             "The yardstick does not know demand_habits, drawn_spells or store_calendar yet"
         )
+    if options.core_styles:
+        raise ValueError("The yardstick knows no seasons of styles, and this run has core_styles")
     if options.shopper_types:
         raise ValueError("The yardstick knows one kind of shopper, and this run has shopper_types")
     if options.baskets:

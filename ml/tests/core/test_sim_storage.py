@@ -44,7 +44,7 @@ def row_types(layer: str) -> dict[str, type]:
 
 
 # A table that came with a setting. It has a file only when there is a row for it. So have the
-# tables clearances, closings, stayed_home and lasting_losses. One is enough for the tests here.
+# other tables in with_a_file. One is enough for the tests here.
 ONLY_WITH_ROWS = ("hidden", "range_drops")
 
 
@@ -58,6 +58,7 @@ def with_a_file(layer: str) -> dict[str, type]:
         "closings",
         "stayed_home",
         "lasting_losses",
+        "waiting_shoppers",
         "unspoken_wishes",
     )
     without = {ONLY_WITH_ROWS} | {("hidden", name) for name in others}

@@ -55,6 +55,8 @@ We asked Ishnoor how many of 100 buyers take two things or more. His answer goes
 
 - **What goes with what is chance.** No belt belongs to a shoe. Only popular things meet more often. So a model cannot
   learn from this which items sell together.
+- **Who goes home to wait for a markdown** (`patient_shoppers`) goes by the first wish and takes both along. When they
+  come back they ask for that one marked down shoe and nothing else, so the second wish is gone. It is in no table.
 - **The second thing is in the same size.** A person buys for themselves, and never for a child.
 - **How many buy two things is the same all year,** also before a holiday and during an offer.
 - **`audit/luck.py` and `audit/ceiling.py` take every request for a person of its own.** With baskets sales swing more
