@@ -48,6 +48,7 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 - **Cause found, twice and apart:** too little opening money, and early buying of the wrong stock. Table in [`GATE.md`](GATE.md), where our first reading is corrected.
 - **We do not build the fix.** The world lane has it in `level_shelves`. Our trial (`opening_money`) is finished with 10 tests of its own but stays on this Mac, on `ishnoor/wire-broken-stores`, not pushed. The full test suite was not run on it.
 - **Next:** when `level_shelves` is pushed, make the four stores again with `fixed_costs` and `lost_shoppers` on, then 42 stores that open with little money and little cover, then the 1,040.
+- **18:38, 42 stores drawn at random, with and without `fixed_costs` and `lost_shoppers`:** 2 miss over 30% without them and 9 with them. A fifth broken store turns up, seed 110 store-79, and it closes on day 357. So the final data needs the fix more than the 1,040 stores show. These 42 are the "before" for `level_shelves`.
 - **Not done:** nobody has counted these numbers a second time.
 
 ## 28 Dec 2026, 16:57 IST: rent, wages and shoppers who stay away, measured with everything
