@@ -45,7 +45,7 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 
 ## 28 Dec 2026, 12:48: the first shop owner has answered
 
-**[`OWNER-ANSWERS.md`](OWNER-ANSWERS.md) holds the first five answers, beside our stores.** This shop buys two pairs of a size, and our middle store opens with ten. It buys from 30 to 40 suppliers, and ours from at most 6. Its "5,000 styles" does not fit its other answers, so do not use it before Ishnoor has asked. Nothing in the simulator was changed.
+**[`OWNER-ANSWERS.md`](OWNER-ANSWERS.md) holds the first five answers, beside our stores.** This shop buys two pairs of a size, and our middle store opens with ten. It buys from 30 to 40 suppliers, and ours from at most 6. It has 5,000 styles in two showrooms, and a smaller shop has 50 to 100 (confirmed by Ishnoor at 12:50). Only 1 of our 128 stores has 50 or more. Nothing in the simulator was changed.
 
 ## 28 Dec 2026, 11:56: owners can see a season coming, ready to merge
 
