@@ -170,6 +170,12 @@ def compare_policies(
             "With lost_shoppers a rule that empties the shelves keeps shoppers away, so two rules "
             "do not meet the same people. This table cannot compare them. Use runs without it"
         )
+    if any(_options(manifest).get("patient_shoppers") for manifest in manifests):
+        raise ValueError(
+            "With patient_shoppers an owner who marks down more sends more shoppers home to wait, "
+            "so two rules do not meet the same people. This table cannot compare them. Use runs "
+            "without it"
+        )
     stores = manifests[0]["scenario"]["stores"]
     traffic = [_traffic(run) for run in runs]
     _check_visits(runs, stores, traffic)

@@ -65,6 +65,7 @@ LATER = (
     "owner_types",
     "shopper_types",
     "lost_shoppers",
+    "patient_shoppers",
     "record_habits",
     "supplier_credit",
     "lasting_loss",
