@@ -181,14 +181,14 @@ The visitors who buy and the missed first choices were counted twice, with two p
 
 1. **Careful at first.** A style begins with small refills, about what was sold.
 2. **More only after it has sold fast for a while,** several reviews in a row and not one good week. When it slows down the refills get small again.
-3. **Core and seasonal styles.** A core style is refilled all year by rules 1 and 2. A seasonal style is ordered differently. How, he has not said. Our guess is most of it in one buy before the season, few refills or none, and a markdown at the end.
+3. **Core and seasonal styles.** A core style is refilled all year by rules 1 and 2. A seasonal style is mostly bought once, before its season (his answer below). The markdown at the end is our guess.
 4. **Drawn for each owner:** how careful, how long "a while" is, and how many styles are core.
 
 **Two numbers, 22:04 IST.** We asked how long a shoe must sell fast before an owner orders more, and how many of 10 styles are core. His words: "2 weeks. out of 10 styles, ~40% are core. exceptions are always there"
 
 - **"A while" is about 2 weeks** and **about 4 of 10 styles are core.** One founder's answer each, so they are the middle of a draw and not the same in every store. How wide the draws are is our assumption, with a few stores far from the middle.
 - **2 weeks is shorter than what an owner looks at now** (`look_back_days`, 28 days as a rule). So the rule needs the sales of the last two weeks by themselves.
-- **Still open:** how seasonal styles are ordered.
+- **Seasonal styles, 22:06 IST:** "mostly bought once before the season, exceptions are always there". So most stores refill a seasonal style little or not at all, and a few do refill during the season. When a season begins and ends, and what happens to the pairs that are left, he was not asked in detail.
 
 **What to watch:** `one_back` cost missed shoppers because it never lets a fast size grow. Rule 2 should win a part of that back. Nobody has measured it.
 
