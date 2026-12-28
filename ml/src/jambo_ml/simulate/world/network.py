@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from functools import lru_cache
 from random import Random
 
+from .supplier_habits import SupplierHabits
 from .supply import Fulfillment, Order, supply
 
 
@@ -25,9 +26,16 @@ class Disruption:
 
 
 @lru_cache(maxsize=4096)
-def disruption(seed: int, supplier_id: str, promised: date) -> Disruption:
+def disruption(
+    seed: int, supplier_id: str, promised: date, *, habits: SupplierHabits | None = None
+) -> Disruption:
     if not supplier_id:
         raise ValueError("missing supplier")
+    if habits is not None:
+        rng = Random(f"network-habits-v1/{seed}/{supplier_id}/{promised.toordinal() // 14}")
+        if rng.random() >= habits.trouble_probability:
+            return Disruption()
+        return Disruption(rng.randint(3, 35), cancellation_risk=habits.trouble_cancel_probability)
     key = f"network-v2/{seed}/{supplier_id}"
     risk = Random(key).choice((0.0, 0.08, 0.25))
     rng = Random(f"{key}/{promised.toordinal() // 14}")
@@ -45,6 +53,7 @@ def deliveries(
     delay_probability: float = 0.25,
     split_probability: float = 0.2,
     cancel_probability: float = 0.05,
+    habits: SupplierHabits | None = None,
 ) -> tuple[Fulfillment, ...]:
     """Use instead of supply. Never expose the future schedule to the merchant."""
     if not supplier_id:
@@ -55,9 +64,20 @@ def deliveries(
         delay_probability=delay_probability,
         split_probability=split_probability,
         cancel_probability=cancel_probability,
+        habits=habits,
     )
-    shock = override if override is not None else disruption(seed, supplier_id, order.promised)
-    delta = timedelta(days=shock.hold_days)
+    shock = (
+        override
+        if override is not None
+        else disruption(seed, supplier_id, order.promised, habits=habits)
+    )
+    hold = shock.hold_days
+    if habits is not None:
+        # The trouble is shared, but each order sits it out for a time of its own. Otherwise one
+        # late box would tell how late every other box of that fortnight is.
+        own = Random(f"network-habits-hold-v1/{seed}/{supplier_id}/{order.order_id}")
+        hold = round(hold * own.uniform(0.25, 1.75))
+    delta = timedelta(days=hold)
     # One line may still ship after other lines in its block were cancelled.
     if shock.shutdown or (
         shock.cancellation_risk

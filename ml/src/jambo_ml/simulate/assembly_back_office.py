@@ -12,7 +12,7 @@ marked INTERIM.
 """
 
 from collections import Counter, deque
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 
@@ -127,6 +127,9 @@ class WorldBackOffice:
     sold_is_established: bool = False
     cartons: bool = False
     supplier_bills: bool = False
+    # The variants the store hears of during the run, with the day its records list them. The
+    # owner knows nothing of one before that day, and all of rows counts as known without this.
+    listed_later: Mapping[str, date] = field(default_factory=dict)
 
     policy: Buyer = field(init=False)
     _row: dict[str, Variant] = field(init=False)
@@ -234,6 +237,14 @@ class WorldBackOffice:
             settings["billing_rules"] = {name: asdict(r) for name, r in self.billing.items()}
         return settings
 
+    def _known(self, today: date) -> Sequence[Variant]:
+        """The variants the owner has heard of by today. Nothing else may reach a decision."""
+        if not self.listed_later:
+            return self.rows
+        return [
+            row for row in self.rows if self.listed_later.get(row.variant_id, date.min) <= today
+        ]
+
     # --- Before opening ---
 
     def morning(self, day: BusinessDay, visible: Visible) -> Morning:
@@ -243,7 +254,7 @@ class WorldBackOffice:
         )
         self._maybe_start_a_campaign(today)
         published = prices(
-            self.store_id, today, self.rows, self._campaigns, accepted=self._marked_down
+            self.store_id, today, self._known(today), self._campaigns, accepted=self._marked_down
         )
         recounts, self._to_count = self._to_count, ()
         return Morning(
@@ -303,7 +314,7 @@ class WorldBackOffice:
         self._campaigns = [offer for offer in self._campaigns if offer.stop > today]
         days_in = (today - self.first_day).days - self._first_campaign_day
         if self.campaigns and days_in >= 0 and days_in % CAMPAIGN_REVIEW_DAYS == 0:
-            offer = campaign(self.seed, self.store_id, today, self.rows)
+            offer = campaign(self.seed, self.store_id, today, self._known(today))
             if offer is not None:
                 self._campaigns.append(offer)
 
@@ -370,7 +381,8 @@ class WorldBackOffice:
         self._marked_down = {
             v: bps for v, bps in self._marked_down.items() if visible.recorded_units(v) > 0
         }
-        decided = self._decide(today, [self._line(row, today, visible) for row in self.rows])
+        lines = [self._line(row, today, visible) for row in self._known(today)]
+        decided = self._decide(today, lines)
         self._to_count = tuple(v for v in decided.recounts if self._count_is_due(v, today, visible))
         self._count_asked |= dict.fromkeys(self._to_count, today)
         if self.markdowns:
@@ -459,7 +471,7 @@ class WorldBackOffice:
         """
         in_stock = (
             row.variant_id
-            for row in self.rows
+            for row in self._known(today)
             if row.launch <= today and visible.recorded_units(row.variant_id) > 0
         )
         self._in_stock.append((today, frozenset(in_stock)))

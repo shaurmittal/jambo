@@ -2,7 +2,7 @@
 
 This card is for someone deciding whether to trust a model trained on this data. It says what the data is, how it is made, what every column means, where every number comes from, and what the data cannot show.
 
-**Not fit for training yet.** Shelves are still empty often, and the best sellers are the most likely to be sold out when someone asks: over a year between 14% and 21% of shoppers do not get their first choice, depending on the seed, and in the first two months between 28% and 47% (see [The newest runs in numbers](#the-newest-runs-in-numbers)). The founders have not yet agreed on what a believable shop looks like. Use the data to build and check the tools until they have.
+**Not frozen yet, and no model has been trained on it.** The settings proposed for training data are the thirteen under [The settings proposed for training data](#the-settings-proposed-for-training-data). With them, over a year between 11.5% and 16.9% of shoppers do not get their first choice, depending on the seed, and in a run's first 90 days between 19.5% and 32.7% (see [The newest runs in numbers](#the-newest-runs-in-numbers)). The variety gate (`ml/docs/realism/GATE.md`) passed on four seeds of 1,000 stores with twelve of the thirteen. Its verdict with the thirteenth, `flat_weekends_27`, was still awaited on Dec 28, 2026 at 01:38. The founders have not both confirmed the settings. Use the data to build and check the tools until they have.
 
 ## What this data is, and what it is not
 
@@ -23,8 +23,23 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 
 - The run is one folder in `ml/data/synthetic_v1/`. Git ignores that folder, and generated data is never committed.
 - The same settings and the same code give the same rows. `--check-repeat` makes everything twice and compares the two fingerprints (a fingerprint is a short code worked out from every value in the run).
-- `manifest.json` in the run's folder holds the settings, the seed and the code version. For each store the manifest also says what it really got, under `resolved`: its number of styles, whether its opening stock was informed, whether `trends` and `price_replay` were on, its opening cash, what each supplier agreed to and, with `store_traffic_rules`, `store_product_rules` or `store_operation_rules`, its own rules for traffic, for products or for what goes wrong. With `store_range` or `low_traffic_floor` it has whether a limit moved the store's range or its traffic (`limits`) and the requests a week that the range was set from (`weekly_requests`), and with `store_range` also how the range was drawn (`range`: the store's own factor, and the number of styles before the limits). With `cartons` it has each supplier's carton terms (`carton_terms`): the least number of cartons, the price breaks and the days to pay. With `supplier_bills` it has how each supplier makes out its bills (`billing_rules`). A store whose own rule has no trends says that `trends` are off. `run_report.md` says what the run cost and what is in it. From the hidden layer it also shows first choices not met for each calendar month (a month the run only partly covers is marked), why they were not met (shelf and record both empty, stock the record had and the shelf did not, ran out during the day, or no evening before to look at), how many weeks of demand each store's opening stock holds, and how many order lines each store put off for lack of money and on how many evenings. Both hold things a model must never read.
+- `manifest.json` in the run's folder holds the settings, the seed and the code version. For each store the manifest also says what it really got, under `resolved`: its number of styles, whether its opening stock was informed, whether `trends` and `price_replay` were on, its opening cash, what each supplier agreed to and, with `store_traffic_rules`, `store_product_rules` or `store_operation_rules`, its own rules for traffic, for products or for what goes wrong. With `store_range` or `low_traffic_floor` it has whether a limit moved the store's range or its traffic (`limits`) and the requests a week that the range was set from (`weekly_requests`), and with `store_range` also how the range was drawn (`range`: the store's own factor, and the number of styles before the limits). With `collections` it has the store's habit, the launch days of the collections it heard of by the run's last day (some can be after that day) and how many styles they bring together (`collections`), and the number of styles is still that of the opening range. With `cartons` it has each supplier's carton terms (`carton_terms`): the least number of cartons, the price breaks and the days to pay. With `supplier_bills` it has how each supplier makes out its bills (`billing_rules`). A store whose own rule has no trends says that `trends` are off. `run_report.md` says what the run cost and what is in it. From the hidden layer it also shows first choices not met for each calendar month (a month the run only partly covers is marked), why they were not met (shelf and record both empty, stock the record had and the shelf did not, ran out during the day, or no evening before to look at), how many weeks of demand each store's opening stock holds, and how many order lines each store put off for lack of money and on how many evenings. Both hold things a model must never read.
 - Start on a Monday if you want whole weeks.
+
+### The settings proposed for training data
+
+```bash
+uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --first-day 2026-01-05 \
+  --price-replay --store-product-rules --store-operation-rules --store-traffic-rules \
+  --cartons --supplier-bills --store-range --low-traffic-floor --cash-for-range \
+  --flexible-launch --partial-refills --sold-is-established --flat-weekends-27 --jobs 6
+```
+
+- **A proposal, recorded in `docs/DECISIONS.md` on Dec 28, 2026.** Ishnoor decided the last one, the share of stores with weekends like weekdays. The founders have not both confirmed the list, and nothing is trained until Shaurya says so.
+- **Every setting not named is as it is by default,** and the buying rule is the owner.
+- **The name of such a run is shortened.** With this many settings changed, the folder is called `synthetic-v1-seed42-32stores-365days-20260105-13-settings-` and a short code. `manifest.json` and `run_report.md` list every setting.
+- **Make many seeds of fewer stores, not few seeds of many.** The same four suppliers serve every store of a run, so four seeds hold 16 suppliers however many stores there are (`ml/docs/realism/FORMS.md`).
+- **Leave a run's first 90 days out of training and testing.** They are a store finding its feet.
 
 ### Settings you can change
 
@@ -39,7 +54,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 | `trends` | `--no-trends` | For a fortnight at a time, one group of styles is wanted up to 5 times as much or a fifth as much. That it is never more than 5 times has no switch |
 | `price_replay` | `--price-replay` | Off unless asked for. Every visitor has a fixed taste for each item, so an offer only wins visitors for the items on offer. Off, a discount on one item can move a visitor from one full-price item to another, which makes a comparison of prices wrong. Use it on both sides of such a comparison, and never compare a run that has it with one that has not: the same visitors come, but they ask for other items |
 | `store_product_rules` | `--store-product-rules` | Off unless asked for. Each store gets rules of its own for its products: whether it has trends at all, which kind of style it has most of, and how its shoppers react to a discount. Off, all stores share one way of working these out. `--no-trends` still takes trends away from every store |
-| `traffic_floor` | `--no-traffic-floor` | No store gets fewer shoppers than a small real shop: at least 30 to 40 requests in a usual week. Off, a store keeps its first draw, which can be as low as five requests a week over 260 items |
+| `traffic_floor` | `--no-traffic-floor` | No store gets fewer shoppers than a small real shop: at least 30 to 40 requests in a usual week. Off, a store keeps its first draw, which can be about two requests a week (the quietest of 1,000 stores had 1.7 to 2.8 on four seeds) |
 | `low_traffic_floor` | `--low-traffic-floor` | Off unless asked for. The floor of the row above is 4 to 6 requests in a usual week and not 30 to 40, so that the quietest stores differ from each other. With `--no-traffic-floor` it does nothing |
 | `cash_for_range` | `--cash-for-range` | Off unless asked for. No store opens with less money than two units of every size in its catalog cost. Without it the opening cash is a share of the opening stock alone, and a very small shop opens with too little to ever fill its range. A store without an owner has no cash |
 | `store_traffic_rules` | `--store-traffic-rules` | Off unless asked for. Each store gets rules of its own for its traffic: which kind of yearly wave, whether weekends and hours differ, and how uneven its days are. Off, all stores share one way of working it out, only with other numbers |
@@ -47,6 +62,8 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 | `traffic_weekends` | `--no-traffic-weekends` | Only with `store_traffic_rules`: in every store a weekend day expects as many visits as a weekday |
 | `traffic_hours` | `--no-traffic-hours` | Only with `store_traffic_rules`: in every store all hours of a day expect the same. `--no-hourly` then does the same |
 | `traffic_counts` | `--no-traffic-counts` | Only with `store_traffic_rules`: no store has days that are more uneven than plain chance makes them |
+| `flat_weekends_27` | `--flat-weekends-27` | Off unless asked for. Fewer stores whose weekends are like their weekdays. Off, the world gives a third of all stores a weekend that expects exactly what a weekday expects, and `store_traffic_rules` takes the weekly pattern away from another fifth, so about 47% of stores have such weekends. On, the world gives it to 8.75% of stores, and with `store_traffic_rules` that makes 27%. The 27% is a founder's judgement (Ishnoor, Dec 28, 2026) and comes from no real store. Use it with `store_traffic_rules`: without them only the 8.75% are flat. The stores that lose their flat weekend become busier or quieter at weekends, half each, and nothing else about any store changes |
+| `collections` | `--collections` | Off unless asked for. New styles arrive through the year. Each store draws how many collections a year it brings in (none, 1, 2, 4 or 6), what share of its range they renew in a year (10% to 80%), and how long before each one it hears of it (30 to 120 days). A style is in the `catalog` table from the day the store hears of it, also when it launches after the run, and has no row in `opening_stock`. The opening range and the money a store opens with stay as they are. All of it is an assumption and comes from no real store. Off, every style is on sale by day 60 of a run and none comes later. Nothing is dropped yet, on or off. More in `ml/docs/world/COLLECTIONS.md` |
 | `stock_multiplier` | Only in code | Multiplies the opening stock, to ask how the same shoppers would have met another shelf |
 | `buying` | `--no-buying` | The owner at work. Without it nothing is ordered, delivered, counted or discounted |
 | `buying_rule` | `--buying-rule last_month` or `weeks_of_stock` | Who decides how much to reorder of what already sells. `owner` unless asked otherwise: the rules under [The owner](#the-owner). The other two are simple rules to compare it with. First buys of a launch, counts and markdowns are the owner's under all three |
@@ -60,7 +77,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 | `partial_refills` | `--partial-refills` | Off unless asked for. When the free money does not cover a whole refill, the owner orders as many whole packs as it does cover, if the supplier sells that few. The item is still on the hidden list of orders put off, because not all of it was bought. Off, nothing of that refill is ordered. This is an assumption about owners. The two simple rules of `buying_rule` do not use it for their refills. Without an owner (`--no-buying`) it does nothing |
 | `sold_is_established` | `--sold-is-established` | Off unless asked for. An item with a recorded sale counts as one that sells. This is a correction. Off, an item launched during the run whose last sale was on its launch day counts as never sold, and once that sale is 28 days old it is not ordered again. Without an owner (`--no-buying`) it does nothing |
 | `split_packs` | `--no-split-packs` | Suppliers split their packs for a small shop, so that one pack is never more than suits its opening stock and its cash. Off, a pack is 1, 6 or 12 for every store |
-| `cartons` | `--cartons` | Off unless asked for. A supplier also sells each style and colour in cartons that hold all its sizes in a fixed mix. When the owner is about to order two or more of those sizes, they take the cheapest carton quote they can afford that covers the units, but only when it costs no more than the orders it replaces. That is rare: 15 times in a year over the 32 stores of seed 42, against 35,974 order lines. Without an owner (`--no-buying`) it does nothing |
+| `cartons` | `--cartons` | Off unless asked for. A supplier also sells each style and colour in cartons that hold all its sizes in a fixed mix. When the owner is about to order two or more of those sizes, they take the cheapest carton quote they can afford that covers the units, but only when it costs no more than the orders it replaces. That is rare: 15 times in a year over the 32 stores of seed 42, against 35,974 order lines, in a run with only this setting on. With the thirteen settings proposed for training, the four seeds have at least 14 to 19 cartons each (seed 42 has 37,146 order lines). Without an owner (`--no-buying`) it does nothing |
 | `supplier_bills` | `--supplier-bills` | Off unless asked for. Each delivery comes with a bill of its supplier's own, and now and then that bill is too high: a unit too many or a price too high. The owner pays only the part that is right. The rest stays owed until the supplier gives a credit, which may never come. Off, every bill is for what came at the price agreed. Without an owner (`--no-buying`) it does nothing |
 | `returns` | `--no-returns` | Shoppers bring items back and get their money back |
 | `shrinkage` | `--no-shrinkage` | Units vanish from the shelf without a record: theft and damage |
@@ -172,7 +189,7 @@ A change someone made to the stock record, for example after counting the shelf.
 
 #### `catalog`
 
-One row per variant the store carries, written at the first opening. Launches still to come are listed too, because a store knows what it has planned.
+One row per variant the store carries, written at the first opening. Launches still to come are listed too, because a store knows what it has planned. With `collections`, a style the store hears of during the run gets its rows at the opening of that day (or at the next opening, when the store is closed on it), so `at` and `available_at` are later for those.
 
 | Column | What it means | May a model see it? |
 |---|---|---|
@@ -188,7 +205,7 @@ One row per variant the store carries, written at the first opening. Launches st
 
 #### `opening_stock`
 
-What the record said when the store first opened in the run. Each row shares its `event_id` with the same variant's catalog row.
+What the record said when the store first opened in the run. Each row shares its `event_id` with the same variant's catalog row. A variant that is listed later (`collections`) has no row here. It starts with nothing.
 
 | Column | What it means | May a model see it? |
 |---|---|---|
@@ -220,7 +237,7 @@ One delivery, booked in on the morning it came. An order can come in two parts.
 | `delivery_id` | The delivery | Never |
 | `order_id` | The order it belongs to | Never |
 | `variant_id` | What came | To find rows |
-| `received_units` | Units that were typed into the stock system for this delivery. Usually what arrived, now and then one or two off (the true number is hidden). It can be 0 when the supplier only cancels | Not on the list |
+| `received_units` | Units that were typed into the stock system for this delivery. Usually what arrived, now and then one or two off (the true number is hidden). It can be 0 when the supplier only cancels, and also when one unit came and 0 was typed in (61 to 199 deliveries in a run of 32 stores) | Not on the list |
 | `cancelled_units` | Units of the order that will never come | Not on the list |
 
 #### `price_changes`
@@ -348,7 +365,7 @@ How many people came in. Most real stores have no door counter, so this is hidde
 
 #### `opening_balances`
 
-What was really on the shelf before the first shopper.
+What was really on the shelf before the first shopper. It has the same variants as `opening_stock`.
 
 | Column | What it means | May a model see it? |
 |---|---|---|
@@ -453,6 +470,9 @@ Why a sale reached the records late. The observed row only shows that it did.
 | Cost of a unit | 5 to 120 dollars | Assumption (world), `catalog.py` |
 | List price | 1.35 to 3.5 times the cost | Assumption (world), `catalog.py` |
 | Launch day | One of the run's first day, 1 to 180 days before it, or 1 to 60 days after it. The first style is always there on day one | Assumption (world), `catalog.py` |
+| Collections a year, with `collections` | 0 (20% of stores), 1 (20%), 2 (25%), 4 (20%) or 6 (15%), at even steps through the year from a day drawn per store. None in the first 60 days of a run | Assumption (world), `collections.py` |
+| Styles added in a year, with `collections` | 10% to 80% of the opening number of styles, drawn per store and spread evenly over its collections | Assumption (world), `collections.py` |
+| How long before a collection the store hears of it, with `collections` | 30 to 120 days, drawn per store | Assumption (world), `collections.py` |
 | Sizes left out | One of 0%, 15% or 40% of the sizes. One size is always kept | Assumption (world), `catalog.py` |
 | Opening units | Enough for 6 to 10 weeks of the requests the store expects, drawn per store and spread over its styles and colours. Each style and colour gets 0.4, 0.8, 1.2 or 1.6 times the usual amount. That is split by the buyer's own guess of the sizes, times 0.3 to 1.7, and rounded up or down by chance. 12% of launched variants are then set to 0. Launches still to come start at 0 | Assumption (world), `catalog.py` |
 | Which styles get the opening units | In each size, half of every item's units (rounded up) stay where they are. The rest is shared out again by how wanted each style and colour is, so the opening stock tells a model something about later demand. No size gets more or fewer units, and an item with none still has none. With `--styles` this step is left out | Assumption (world), `catalog.py` |
@@ -552,7 +572,7 @@ Everything random starts from the seed. Each use of chance has its own stream of
 
 - **One shopper asks for one unit.** There are no baskets, and nobody buys two sizes to try at home.
 - **Returns are simple.** A buyer who planned to return comes back once, on the planned day or the next open one, with the one item, and gets back exactly what they paid. Nobody exchanges, returns late or returns to another store.
-- **The record drifts from the shelf in three ways only:** a unit vanishes (theft or damage), a delivery is typed in one or two units off, or a sale is keyed in late. A count puts it right, except when it is made while a late sale still waits, on a closed day or at the opening of the day it is keyed in. The count then takes that unit off, the entry takes it off again, and the record is one too low until the next count. The rates are placeholders, not measured in any store. A wrong delivery can be found from the observed layer alone: the supplier's bill is for what really came.
+- **The record drifts from the shelf in three ways only:** a unit vanishes (theft or damage), a delivery is typed in one or two units off, or a sale is keyed in late. A count puts it right, except when it is made while a late sale still waits, on a closed day or at the opening of the day it is keyed in. The count then takes that unit off, the entry takes it off again, and the record is one too low until the next count. The rates are placeholders, not measured in any store. Without `supplier_bills`, a wrong delivery can be found from the observed layer alone, because the supplier's bill is for what really came. With `supplier_bills`, which is one of the settings proposed for training, a bill can be wrong too: it differed from what was typed in for 1,725 to 5,195 deliveries a run, and only 22% to 52% of those were typing mistakes (audit lane, four seeds of 32 stores). For an order that came in one box, the units ordered less the units cancelled still give the true number (third leak audit).
 - **Only sales can be late.** Returns, deliveries, counts and price changes are in the records at once. No sale is forgotten for good or keyed in twice.
 - **The evening of a late day looks finished and is not.** The closing stock is in, so `weekly.py` treats the day as over, with too few sales. A table made after the entry has them all. A real store's export looks the same, so this is left as it is.
 - **Stock never moves between stores**, and no store has a stockroom or a website.
@@ -561,13 +581,74 @@ Everything random starts from the seed. Each use of chance has its own stream of
 - **A shopper whose size the store does not carry looks like someone who only came to browse.** They are in the visits and not in the requests, so the hidden demand is too low for sizes left out of the range.
 - **Shoppers have no memory.** Someone who finds an empty shelf comes back no less often, and nobody tells a friend.
 - **A shopper who switches only switches within the same size.** Nobody takes half a size up.
-- **No product is ever retired, and none launches after day 60.** In a run of a year the range gets old.
+- **No product is ever retired, and without `collections` none launches after day 60.** In a run of a year the range gets old. With `collections` the range only grows.
 - **Costs and list prices never change**, and there is no tax, rent or wage. Only bills for stock and refunds to shoppers ever leave the bank account.
 - **The weather, holidays and shocks are not in the observed layer.** A real store could look those up.
+- **Buying in cartons is hardly in the data.** With `cartons` an owner took a carton about 15 times in a year over 32 stores. No table has a column that says which orders came in one, but most can be recognised: the price is under the catalog's cost, or the bill is not due after 30 days (13 of 15 in one run, audit lane). A model cannot learn carton buying from this.
+- **A bill past due does not mean a store short of money.** With `supplier_bills` an owner does not pay the wrong part of a bill, and some suppliers never give a credit. On the last day of a run of 1,000 stores, 866 to 992 stores had such a bill past due (checks lane, `ml/docs/realism/GATE.md`).
+- **In about six stores in ten a markdown sells nothing more.** With `store_product_rules`, shoppers never react to a discount in about half of the stores, and the store's own rule says no reaction in more: 596 to 663 of 1,000 stores together (`ml/docs/realism/FORMS.md`). A model trained on this may learn that markdowns do not work. Whether that share is right is the founders' to say.
+- **A run has four suppliers, whatever its number of stores.** Each has one lead time, one billing habit and one risk of bad spells.
 
 ## The newest runs in numbers
 
-These are four runs of 32 stores and 365 days from 2026-01-05, with every effect on, made with the code at commit `f6dfe68` (round 14). Only the seed differs. A small run of the same code (seed 42, 2 stores, 90 days) was made twice and came out identical. The large run of seed 42 was made a second time in a separate process, into a scratch folder, and has the same fingerprint (`b433ec15`). The other three large runs were made once. All four were then made again from `d80c650`, which adds the hidden table `deferred_orders`: on each seed the 23 older tables are equal row for row, and only the fingerprints differ, because a fingerprint covers every table (seed 42 `55fb2c1d`, seed 7 `73937c6b`, seed 11 `c74aeec5`, seed 23 `99f091dd`).
+### With the settings proposed for training data (code `4a1cfc9`)
+
+Four runs of 32 stores and 365 days from 2026-01-05, made on Dec 28, 2026 with the thirteen settings above. Only the seed differs. Seeds 42, 7, 11 and 23 are development seeds, so none of them may ever be a test seed. Every row of both tables was worked out twice from the Parquet files, here and by a separate agent with its own code. The fingerprints and the last four rows of the first table are read from each run's own report.
+
+| Number | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Visits | 1,242,939 | 1,295,247 | 712,808 | 986,874 |
+| Requests (shoppers who asked for something) | 444,952 | 598,297 | 262,184 | 352,652 |
+| Units sold | 394,880 | 530,967 | 240,950 | 326,105 |
+| **First choice not met**, share of requests | **16.9%** | **16.9%** | **11.5%** | **11.8%** |
+| Took something else, share of requests | 5.6% | 5.7% | 3.4% | 4.3% |
+| Left with nothing, share of requests | 11.3% | 11.3% | 8.1% | 7.5% |
+| First choice not met in a run's first 90 days | 32.7% | 27.8% | 22.9% | 19.5% |
+| First choice not met after them | 11.6% | 13.2% | 8.1% | 9.4% |
+| First choice not met, July to December 2026 | 10.2% | 12.1% | 7.2% | 10.3% |
+| Empty shelf at closing, share of variant-days | 7.8% | 8.0% | 6.3% | 4.5% |
+| Days without a sale, share of variant-days | 88.3% | 86.0% | 90.8% | 89.2% |
+| Weeks without a sale, per style and colour | 26.1% | 25.7% | 33.0% | 28.4% |
+| Sold at a discount, share of units | 12.0% | 9.6% | 16.7% | 12.5% |
+| Sales that came back | 12.8% | 15.4% | 10.5% | 16.1% |
+| Stores where over 30% of first choices are not met | 0 | 0 | 0 | 0 |
+| The worst store | 26.9% | 26.8% | 19.1% | 22.1% |
+| Requests in the year, quietest store | 295 | 773 | 262 | 517 |
+| Requests in the year, busiest store | 46,371 | 79,958 | 39,393 | 44,507 |
+| Fingerprint, first eight characters | `5ac9bc26` | `77a48891` | `20bf091d` | `8c66efe7` |
+| Rows, in millions | 5.9 | 6.5 | 4.6 | 5.0 |
+| Time to make, in seconds, six stores at a time | 21 | 29 | 16 | 24 |
+| Most memory used, in MB | 1,175 | 1,279 | 1,238 | 1,157 |
+| Space on disk, in MB | 82 | 99 | 60 | 71 |
+
+First choices not met, month by month, as a share of that month's requests:
+
+| Month | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| 2026-01 (27 of 31 days) | 37.3% | 31.9% | 35.1% | 29.9% |
+| 2026-02 | 38.9% | 30.6% | 25.9% | 19.4% |
+| 2026-03 | 24.9% | 22.4% | 12.2% | 11.0% |
+| 2026-04 | 13.3% | 23.4% | 9.6% | 7.8% |
+| 2026-05 | 18.0% | 12.2% | 11.7% | 7.2% |
+| 2026-06 | 12.0% | 12.5% | 8.1% | 5.4% |
+| 2026-07 | 9.7% | 14.8% | 7.6% | 10.2% |
+| 2026-08 | 15.4% | 9.3% | 8.3% | 8.8% |
+| 2026-09 | 9.2% | 7.5% | 5.6% | 5.6% |
+| 2026-10 | 7.6% | 8.8% | 6.1% | 13.7% |
+| 2026-11 | 12.0% | 17.3% | 6.3% | 13.2% |
+| 2026-12 | 7.2% | 13.8% | 8.9% | 9.8% |
+| 2027-01 (4 of 31 days) | 10.5% | 9.5% | 9.7% | 13.9% |
+
+- **Against round 14 below:** over the year 16.9%, 16.9%, 11.5% and 11.8% of first choices are not met, where it was 21.0%, 21.5%, 18.4% and 14.3%. No store of the 128 misses over 30%, where six missed over half. The quietest store of a run has 262 to 773 requests in the year, where it had 1,589 to 1,909, because the floor under a store's traffic is lower.
+- **Best sellers still run out more than slow items.** Items asked for 40 times or more in 28 days miss 22.0%, 20.5%, 16.0% and 16.9% of first choices. Items asked for less than once miss 9.3%, 8.6%, 8.4% and 5.6%.
+- **The first two months are still much worse than the rest:** 38.2%, 31.2%, 30.1% and 24.8% in January and February 2026 together, and 13.0%, 14.4%, 8.5% and 9.5% from March to December.
+- **Weekends like weekdays:** 13, 9, 12 and 13 of the 32 stores, so 47 of 128. That is more than 27%, because in these 128 stores the traffic rules happen to switch the weekly pattern off in 37 where 26 would be expected. In the first 1,000 stores of each seed it is 280, 290, 266 and 285.
+- **Three buying rules in the same worlds, in dollars,** and the proof that a replay is exact, are in `ml/docs/handoff-for-ishnoor.md` (Dec 28, 2026).
+- **Everything from here to the end of the card describes round 14,** an older code, unless it says otherwise.
+
+### Round 14, an older code (`f6dfe68`)
+
+These are four runs of 32 stores and 365 days from 2026-01-05, with every effect that existed then on, made with the code at commit `f6dfe68` (round 14). Only the seed differs. A small run of the same code (seed 42, 2 stores, 90 days) was made twice and came out identical. The large run of seed 42 was made a second time in a separate process, into a scratch folder, and has the same fingerprint (`b433ec15`). The other three large runs were made once. All four were then made again from `d80c650`, which adds the hidden table `deferred_orders`: on each seed the 23 older tables are equal row for row, and only the fingerprints differ, because a fingerprint covers every table (seed 42 `55fb2c1d`, seed 7 `73937c6b`, seed 11 `c74aeec5`, seed 23 `99f091dd`).
 
 **These numbers are older than five of today's defaults.** Every run in this section and the next was made before `informed_opening`, `wait_floor`, `split_packs` and a number of styles that follows the traffic existed, and when a trend could be 12 times. Nothing here has been measured again with them. `--styles 24 --no-wait-floor --no-split-packs` sets them back to what they were, apart from the trends of 12 times.
 
@@ -623,7 +704,7 @@ First choices not met, month by month, as a share of that month's requests:
 
 ## Oddities worth knowing
 
-Where nothing else is said, the counts here come from the four runs above (round 14), in the order seed 42, 7, 11 and 23. Other runs differ. `run_report.md` has most of these numbers for the run you are looking at.
+Where nothing else is said, the counts here come from the four runs of round 14, in the order seed 42, 7, 11 and 23. Other runs differ. `run_report.md` has most of these numbers for the run you are looking at.
 
 - **The largest known problem: best sellers still run out more than slow items do.** Items asked for 40 times or more in 28 days miss 26%, 28%, 29% and 18% of first choices, and their shelf is empty on 12% to 18% of days. Items asked for 1 to 4 times miss 12% to 16% and are empty on 10% to 13% of days. We would expect a careful owner to do the opposite. It is not only that busy stores differ from quiet ones: in all 38 stores that have both kinds, the best sellers miss more. These few items (129, 259, 44 and 98 of them) are 19% to 50% of all first choices not met. More than nine in ten of them are in the eight busiest stores of their run. The reorder rule now plans for the wait the owner has seen and keeps safety units for anything with 3 sales or more in 28 days. Nearly every best seller misses less than in round 10, by 12 to 20 points on average. It is not enough. Of the first choices these items missed, 39% to 44% came while a delivery was late. Another 27% to 46% came while one was on its way and not late, and only 0% to 7% with nothing on its way. For nearly all the rest the record still showed stock the evening before.
 - **An owner who corrects for empty shelves is not enough.** The buying rule orders at the pace of recent sales, and an empty shelf has no sales. Since commit `9864826` the owner divides those sales by the days the item was in stock (`stock_aware_buying`). That helped a lot. It was last measured on an older round (code `761deb5`, seed 42), before the owner kept more of what sells. There the best sellers missed 48% of first choices with the switch on and 74% with it off, and all items together 36% and 52%. What it is worth with the present rule is not measured.
@@ -635,7 +716,7 @@ Where nothing else is said, the counts here come from the four runs above (round
 - **Many variants open with 0 units.** That is 21% to 23% of the variants already launched on the first day. The generator sets 12% to 0 on purpose. Others get there by rounding: a quiet store expects to need less than one unit of many sizes, and chance decides whether it gets one or none.
 - **The smallest stores are small, and some do badly.** The quietest store of each run had 1,656, 1,590, 1,589 and 1,909 requests in the year, which is 30 to 37 a week. Before the traffic floor (`traffic_floor`) the quietest store of seed 42 had 248 in the year, for a range of 267 variants, and 89% of its shoppers missed their first choice. Six stores of the 128 still miss more than half of first choices: two of seed 42, none of seed 7, three of seed 11 and one of seed 23. All six have fewer than 45 requests a week. The buying rule that helped the best sellers did not help them: each is within about 4 points of what it missed in round 10. Five of the six miss more than in round 13, by 0.4 to 4.2 points. **Why, measured by tracing the six:** on every evening of the year each of them wanted to order something and had no free money for it, and 98% to 99% of the order lines they wanted were put off. Our interim suppliers sell 1, 6 or 12 units of one size at a time, and a shop with 30 to 45 requests a week that must take 6 or 12 of a size has its money in stock that does not sell (they ordered about twice what they sold). In stores with under 60 requests a week, items from a supplier with packs of 12 miss 35% of first choices, with packs of 6 27% and with single units 24%. In larger stores it is the other way round (14%, 18% and 24%), because there the extra units are a useful margin. A trial with packs of 1, 2 or 3 took the worst store of each seed from 65%, 42%, 65% and 53% to 50%, 38%, 40% and 24%, and all stores together from 21.0%, 21.5%, 18.4% and 14.3% to 22.7%, 22.8%, 20.4% and 15.7%. The packs are an interim value and were not changed. **It is more than six stores.** The hidden table `deferred_orders` (added after the tracing) shows 8, 3, 10 and 9 stores of the four runs, 30 of 128, with an order line they could not pay for on nine evenings in ten or more. They hold 3.6%, 1.0%, 7.7% and 7.2% of the requests and miss 40%, 33%, 39% and 27% of first choices. The 18, 19, 15 and 14 stores that are short on fewer than one evening in ten hold 83% to 94% of the requests and miss 20%, 21%, 17% and 13%. In January 2026 17, 13, 19 and 18 of the 32 stores put a line off at least once, and in December 8, 4, 10 and 11.
 - **Stores of one run differ 22 to 51 times over in size.** For seed 42 that is 1,656 requests in the year against 48,458, and for seed 7 it is 1,590 against 80,710. The store that sold the least sold 648, 1,208, 724 and 998 units in the year, so 12 to 23 a week. The worst store misses 65%, 42%, 65% and 53% of first choices, and the best 10%, 6%, 8% and 7%.
-- **Launch days are counted from the run's first day.** The same seed with another first day gives the same products with their launches moved along. Every run has its launches in its first 60 days, whatever the season.
+- **Launch days are counted from the run's first day.** The same seed with another first day gives the same products with their launches moved along. Without `collections` every run has all its launches in its first 60 days, whatever the season. The days of collections are dates of the year and do not move with the run.
 - **Between one sale in eight and one in five comes back** (14%, 17%, 13% and 18% of sales). The share per store runs from under 1% to 40%. Nine in ten of those go back on the shelf.
 - **The record and the shelf disagree on 4% to 5% of variant-days.** On 0.1% to 0.2% the record says there is stock and the shelf is empty. First choices that failed on exactly that were 3,728, 8,033, 1,424 and 2,483, or 3% to 6% of those not met. Before the owner counted items that suddenly go quiet (code `817ba49`) it was 18% to 27%. Such a spell now lasts 3 or 4 days in the middle case. Units lost without a record came to 0.7% to 1.5% of units sold, and 3% of deliveries that brought goods were typed in wrong. Of the 60,808 to 69,528 counts in a run, 6% to 7% found a difference.
 - **A wrong record can still last for weeks.** It stays wrong for 12 to 17 days in the middle case, and the longest took 261 to 332 days. An item that sells often is now counted soon after it goes quiet. One that sells rarely is only counted after 28 days without a sale, and nothing is counted twice within 28 days unless the record goes below zero.

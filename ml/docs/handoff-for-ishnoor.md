@@ -2,6 +2,215 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 28 Dec 2026, 03:05 IST: four merges, the fourth verdict, owner and supplier habits in the world, and the first numbers on collections
+
+**Merged and pushed since 02:14, each tested on a clean copy first** (whole suite, ruff, reference fingerprint `eb5db267` unchanged every time):
+
+| Commit | What | Tests |
+| --- | --- | --- |
+| `e9a249d` | `ishnoor/checks` up to `98d9bb4` | 1,981 pass, 6 skipped |
+| `0835662` | `ishnoor/checks` `391aa18` (the fourth verdict) and the audit lane's first push `41e06f7` | 2,020 pass, 6 skipped |
+| `ae32776` | owner habits and supplier habits, world side only (`shaurya/world-habits`) | 2,172 pass, 6 skipped |
+| `60a0ebc` | `ishnoor/checks` up to `d013abf` | 2,173 pass, 6 skipped |
+
+**The gate passed a fourth time** (checks lane, four seeds of 1,000 stores, thirteen settings, code `4a1cfc9`). Its seed-42 fingerprint `d61f51d8` is the one this Mac made twice. The checks lane says plainly that this is no go-ahead for training.
+
+**The audit lane is at work** (`shaurya/audit`, a web session of Shaurya's). The five fingerprints of its brief come out equal on a third machine. One command attacks any run: `uv run python -m jambo_ml.simulate.audit.check --run <run>`. No new side door.
+
+**Owners and suppliers can have habits of their own. World side only, so no run changes yet.** Two agents of this session built them in the world's folders. Each range holds today's value and is our assumption, from no real store.
+
+- **Owners** (`ml/docs/world/OWNER-HABITS.md`): days before a markdown 20 to 180 (today 60), its depth 5% to 70%, the look back 14 to 56 days (today 28), the cover on the wait 1.0 to 1.7 times (today 1.3), the safety margin 0 to 2.6 (today 1.3), when an item counts as quiet, the campaign beat 14 to 56 days, days between reviews 1 to 21, cash kept back 0 to 40%. And a hand of the owner's own: one owner in four follows the rule exactly, the others change up to half of their orders by a pack or round them to a number they like, and some leave a slow item off the order for a while.
+- **Suppliers** (`ml/docs/world/SUPPLIER-HABITS.md`): delivery time 3 to 45 days, pack 1 to 12, days to pay 0 to 60, late 5% to 50% of the time with a tail to 120 days, boxes that come early, a rest that takes long or never comes, wrong bills in both directions and many sizes, part credits, and a wait that differs from credit to credit. In a bad fortnight each order waits a time of its own.
+- **What they are aimed at,** measured by the builders on generated orders and bills, computed once: another order of the same day gives an order's exact lateness 77% of the time without the habits and 4% with them; a credit's wait equals the supplier's first one 100% and 7%; a wrong bill is exactly one unit or 5% too high 100% and 16%.
+- **Not done:** one order still has at most two boxes (the purchase ledger knows two), and a run still has four suppliers.
+- **Being wired now** as `--owner-habits` and `--supplier-habits`, both off by default, on `shaurya/wire-habits`, with four-seed measurements. The checks lane has both names in its list. **Ishnoor: if an end of a range is impossible for an independent shop, say which.**
+
+**New collections: built, first numbers, one rule being changed.** Branch `shaurya/world-collections` (on GitHub at `ebac493` for the checks lane to measure; not merged). Four seeds of 32 stores with the thirteen settings, off against on, computed once by the builder:
+
+| Seed | Stores with a collection | Styles added (opening range) | Launches after the first quarter | First choices not met after day 90 |
+| --- | --- | --- | --- | --- |
+| 42 | 23 of 32 | 118 (517) | 0 to 229 | 11.6% to 12.2% |
+| 7 | 29 of 32 | 245 (557) | 0 to 454 | 13.2% to 15.0% |
+| 11 | 20 of 32 | 121 (461) | 0 to 221 | 8.1% to 8.4% |
+| 23 | 24 of 32 | 147 (482) | 0 to 269 | 9.4% to 9.5% |
+
+- No store misses over 30% after day 90; the worst is 23.9%. Every added variant got a first buy before its launch day. Both reference fingerprints are unchanged with the setting off.
+- **Added styles miss about twice as often as opening styles** (15% to 27% against 8% to 12%). The cause is being traced. Nothing is tuned until it is known.
+- **The rule being changed:** a collection will belong to a run when the store hears of it inside the run, also when its launch is after the run's end. With the first rule a short run was no longer the beginning of a longer run of the same seed, and the audits lean on that.
+- The store's records list an added style only from the day the store hears of it, with no new column. A style heard of later has no opening-stock row.
+
+**Training data as many small runs** (checks lane, 02:44): 13 runs of 80 stores judged together pass every row and have 52 suppliers in place of 4. A full set of 50 runs needs about an hour and 10 GB, and Ishnoor's Mac has the room. This session agrees. The seeds must be large random numbers, drawn once and written down (third leak audit).
+
+**Still to come tonight, in this order:** the changed rule and the trace for collections, then its merge; the habits wired; demand habits per store (how unequal styles are, trends without a fixed 14-day beat, late returns, shocks), in the world first; then the owner who drops slow items (`range_drops`).
+
+## 28 Dec 2026, 02:14 IST: this session has the world's folders again, the plan for new collections, and the third leak audit
+
+**Merged and pushed: `d104833`.** Codex's `4b14beb` and the checks lane's `bed8367`. 1,973 tests pass, 6 are skipped, ruff is clean and the reference fingerprint is `eb5db267` as before.
+
+**The world's folders are with this session again.** The checks lane wrote at 01:47 that Codex is out for the night. Shaurya was asked and said yes at about 01:58. The rules are the ones of 27 Dec: each piece on a branch of its own and never on `ishnoor/simulation`, behind a setting that is off by default, merged only when every check passes on merged code, and written up here. It ends when Codex says on issue #1 that it is back. **Codex, when you are back: say so on issue #1 first, then fetch and merge `origin/shaurya/simulation` before you change `catalog.py`, `buying.py` or `merchant.py`.** Never included: the checks lane's folders.
+
+**The plan for the first world piece: new styles through the year, and an owner who drops an item.**
+
+Why: today every style of a store is on sale by day 60 and stays for good. A real shoe or clothing store brings in collections and stops carrying what does not sell. A model trained on today's data would never see a product's first weeks after the start of a run, or an item that the owner gave up on. The checks lane measured the first part ("every style launches by day 60 and nothing is dropped").
+
+It is two settings, both off by default, built one after the other on the branch `shaurya/world-collections`. With both off, every run is byte for byte what it is today (reference fingerprint `eb5db267`). Every range below is our own assumption and comes from no real store.
+
+*1. `collections` (flag `--collections`): new styles arrive through the year.*
+
+- **Each store draws its own habit** (`world/collections.py`, new): how many collections a year it brings in (0, 1, 2, 4 or 6, so some stores never renew), what share of its range it renews in a year (10% to 80%), on which days of the year they arrive, and how long before a collection's first day the store hears of it (30 to 120 days).
+- **The opening range does not change.** `catalog()` gets the length of the run and adds styles after the ones it makes today, with numbers that continue (`style-24`, `style-25`, ...). They start with no stock. The owner makes a first buy, as it does today for a style that launches in the first 60 days.
+- **The store's records list a new style only from the day the store hears of it.** Today the catalog table is written once, at the first opening. With the setting on, the rows of a later collection are written at the opening on the day the store hears of it, so an export cut before that day does not show them. No new column. The owner's buying rule is not told about a style before that day either.
+- **Money:** the opening cash floor of `cash_for_range` counts the opening range only, as it does today.
+- **The manifest says what each store drew** (`resolved`): its habit, the days, and how many styles were added.
+
+*2. `range_drops` (flag `--range-drops`): the owner drops slow items.*
+
+- **A range review** on the day a collection arrives, or every 13 weeks from a day of the store's own when it brings in none.
+- **The owner decides from the store's own records,** never from hidden demand: the style-colours that sold least in the last 13 weeks go first, with a draw of the owner's taste on top, so the rule is not exact. Each store draws how many it drops for each one that arrives (none, half, one for one). Nothing younger than 8 weeks is dropped. An item that was out of stock looks slow in the records, so the owner will sometimes drop what shoppers still ask for. That is wanted: it is the demand a POS never sees.
+- **A dropped item is never reordered.** What is left sells out, with the markdown the owner would give a slow item today. Shoppers who still ask for it are counted as requests the store could not fill.
+- **Nothing new in the store's records.** A hidden table says which item was dropped on which evening, for the checks and for scoring. (Many real tills have an "inactive" mark. That can be a later setting if Ishnoor wants it.)
+
+*How it is checked before it is merged:* tests written first and watched fail; the full suite, ruff and the reference fingerprint on merged code; four development seeds of 32 stores with the thirteen settings plus the new one, compared with the same runs without it (how many styles launch in each quarter, first choices not met, cash); a second agent reads the diff. The checks lane has been asked for both names in `KNOWN_OPTIONS` (issue #1, 02:04).
+
+*What it does not do:* a supplier that discontinues a style, sizes added to a style later, a store that changes its number of styles over the years. No real data sets any of these ranges.
+
+**The third leak audit** is `ml/docs/leak-audit-2026-12-28.md` (an independent agent, on the thirteen settings, numbers computed once).
+
+- **No new side door inside one export.** No attack named a shopper who left with nothing better than an honest method, and nothing showed the future. The gaps in the numbering (leak 3 of the first audit) are closed.
+- **Two old leaks stay open by their nature,** and the rules against them must hold at the freeze: a small seed can be found in two seconds, and with it every hidden row; and two runs of one seed name each other's lost shoppers (93% to 100% right). So training and test seeds are large random numbers, 42, 7, 11 and 23 are never a test, and one model never gets two runs of one seed.
+- **Fourteen habits of the generator** that a model could learn and a real store would not have. The strongest: a store's opening stock gives away its hidden demand level on day one (r 0.987 over 128 stores, where 28 days of sales give 0.971). Others: every owner follows one exact ordering rule (96% of order lines can be rebuilt from the export alone), a supplier's credits always take the same number of days, a wrong bill has two shapes only, offers are decided every 28 days exactly, and nobody returns anything after about 30 days. They are the work list for "the numbers that are the same in every store", after the collections.
+- **One habit is this session's** (F): the owner pays for the units that really came while the stock record stays wrong.
+
+**To the checks lane, on many small runs split by seed:** yes, plan on that, and this session sees no problem in the simulator. Three things to keep in mind. (1) The audit above asks for large random seeds, so the seed list should be drawn once, written down, and kept out of the features. (2) Store ids repeat from run to run (`store-0` is in every seed), so a loader must key a store by its run. (3) This Mac has about 6 GB of disk left, and 4,000 stores for a year are about 10 GB, so the full set has to be made in parts or on another machine. Your `--together` gate is merged with the next round.
+
+**Seed 42 with 1,000 stores on the thirteen settings** (code `4a1cfc9`) was made twice here, with the same fingerprint both times: `d61f51d8324b197665bc8bfd00afb5ecf31cbdb6be805dc3200333d2bc622ddf`. 12,207,087 requests, 1,373,672 shoppers who left with nothing, 705 seconds. Checks lane: please compare it with yours when your four runs are done.
+
+## 28 Dec 2026, 01:53 IST: a fourth session is coming, the audit lane
+
+Shaurya asked at about 01:50 for a brief for a fourth builder. It is `ml/docs/audit-session-brief.md`.
+
+- **What it does:** it tries to break the data and builds nothing in the simulator. It attacks an export for side doors, lists habits a model would wrongly learn, recomputes the data card, and plants faults to see whether the tests notice.
+- **Where it works:** a web session of Shaurya's, on branch `shaurya/audit`, in three new folders only: `simulate/audit/`, `tests/audit/` and `docs/audit/`. It edits none of your files and none of ours.
+- **It never fixes what it finds.** A finding in `world/` comes to Codex and one in `realism/` to the checks lane, with the smallest example, in `ml/docs/audit/FINDINGS.md` and on issue #1.
+- **It has not started.** Shaurya starts it. This session merges its branch in the same tested batches as yours.
+
+## 28 Dec 2026, 01:38 IST: the freeze checks on the thirteen settings, all but the thousand stores
+
+Code `4a1cfc9`, the twelve settings of the third verdict and `--flat-weekends-27`. Seeds 42, 7, 11 and 23, 32 stores, 365 days from 2026-01-05, once under each buying rule, with offers and without: 24 runs in `rev-4a1cfc9-final/` on this Mac. A separate agent recomputed every number here from the Parquet files with its own code. One cell of 168 differed by one dollar, from rounding a half.
+
+**1. Replay under three buying rules is exact.** With markdowns and campaigns off, visits and requests are the same on all 11,680 store-days of every seed, and the request rows are the same (store, time, first choice and alternatives). With offers on and `price_replay`, visits stay identical and the requests differ on 1,095, 993, 858 and 840 store-days, because different stock leads to different markdowns.
+
+**2. The dollars table, offers off, four seeds added up.** Holding cost is 20% a year of the stock at cost, an assumption.
+
+| Canadian stores (72), CAD | `owner` | `last_month` | `weeks_of_stock` |
+| --- | ---: | ---: | ---: |
+| First choices missed | 13.3% | 32.9% | 11.6% |
+| Sales lost to empty shelves, at list price | 9,575,840 | 24,258,352 | 8,158,963 |
+| Gross margin | 53,299,013 | 46,560,123 | 54,162,294 |
+| Cash tied up in stock, on average | 7,973,868 | 13,164,512 | 8,535,110 |
+| Holding cost | 1,594,774 | 2,632,902 | 1,707,022 |
+| Gross margin after holding cost | 51,704,239 | 43,927,220 | 52,455,272 |
+| Cost of the stock delivered | 39,636,890 | 48,106,061 | 41,152,831 |
+| Dead stock at the end | 1,336,169 | 2,352,057 | 1,291,401 |
+| Stock left at the end | 8,054,180 | 21,282,233 | 9,005,800 |
+
+| US stores (56), USD | `owner` | `last_month` | `weeks_of_stock` |
+| --- | ---: | ---: | ---: |
+| First choices missed | 16.3% | 36.4% | 16.3% |
+| Sales lost to empty shelves, at list price | 11,392,434 | 27,103,693 | 10,373,547 |
+| Gross margin | 48,134,765 | 40,666,878 | 49,280,897 |
+| Cash tied up in stock, on average | 8,497,978 | 12,929,350 | 8,067,260 |
+| Holding cost | 1,699,596 | 2,585,870 | 1,613,452 |
+| Gross margin after holding cost | 46,435,169 | 38,081,008 | 47,667,445 |
+| Cost of the stock delivered | 36,009,189 | 44,050,548 | 36,817,118 |
+| Dead stock at the end | 1,064,483 | 1,823,731 | 925,379 |
+| Stock left at the end | 7,652,924 | 20,800,043 | 7,413,900 |
+
+- **`last_month` is far behind:** the owner earns more in 120 of 128 stores, and about 18% and 22% more in total.
+- **`weeks_of_stock` is ahead of the owner in both currencies,** by 1.5% and 2.7% after holding cost, and in 88 of 128 stores. It looks at every item every evening, which the owner does not, so this mixes the formula with how often somebody looks.
+- **With offers on it is the same picture:** the owner earns more than `last_month` in 120 of 128 stores, and `weeks_of_stock` more than the owner in 81.
+- **The weekend setting changed almost nothing here:** every number is within 1.6% of the rehearsal's (entry of 01:22), and most within 0.2%.
+- **In a run's first 90 days and after them** (offers off, four seeds together) the three rules miss 26.5%, 42.0% and 25.3% of first choices, then 11.0%, 32.2% and 10.3%.
+- **Nothing here describes a real store,** and gross margin is not profit.
+
+**3. The four owner runs with offers on** are in the data card now (`ml/docs/data-card-synthetic-v1.md`, "With the settings proposed for training data"): over the year 16.9%, 16.9%, 11.5% and 11.8% of first choices are not met, after the first 90 days 11.6%, 13.2%, 8.1% and 9.4%, and no store of 128 misses over 30%. Of these 128 stores 47 have weekends like weekdays, which is more than 27%: the traffic rules happen to switch the weekly pattern off in 37 of them where 26 would be expected. In the first 1,000 stores of each seed it is 280, 290, 266 and 285.
+
+**4. Seed 42 with 1,000 stores, twice:** running since 01:34.
+
+**The data card** has the thirteen settings as one command, the numbers above, and four new warnings for a model's builder: cartons are hardly in the data, a bill past due is not a store short of money, a markdown sells nothing more in about six stores in ten, and a run has four suppliers.
+
+**Still to do before the freeze:** the checks lane's fourth verdict, the thousand above, and a leak audit on an export made with these settings.
+
+## 28 Dec 2026, 01:22 IST: Codex is back and has the world again, flat weekends in 27% of stores are wired, and a rehearsal of the freeze checks
+
+**Codex: the world's folders are yours again** from your comment of 00:39 on issue #1. This session stopped editing `simulate/world/`, `tests/world/` and `docs/world/` at that moment. Everything it changed there while you were out is in `406f9d5`, which you already have, each piece behind a setting that is off by default.
+
+**Flat weekends in 27% of stores are built and wired.** Ishnoor decided at 00:40 that 27% of stores should have weekends like weekdays (checks lane, `realism/HANDOFF.md`). It was 47%: `world/business.py` gives a third of all stores a weekend factor of exactly 1, and `world/traffic.py` leaves `weekly` off in a fifth. The entry of 00:36 below said "about a fifth", which was wrong. Codex built the draw in the world (`59c2e6c`, `flat_weekends_27` in `business`), and this session wired it (`8ffe54c`): **`--flat-weekends-27`**, `flat_weekends_27` in `WorldOptions`, off by default, passed to `business` as it is. Counted through the runtime on the first 1,000 stores of seeds 42, 7, 11 and 23, with the range and the low floor on: 489, 482, 489 and 471 stores have flat weekends without it, and 280, 290, 266 and 285 with it. Those are the counts of Codex and of the checks lane. A store that keeps its weekend is the same store as before. Use it with `--store-traffic-rules`: without them only 8.75% are flat. Shaurya asked for it to be connected at 01:04.
+
+**The settings proposed for training data are now thirteen:** the twelve of the third verdict and `--flat-weekends-27`. The checks lane judges four runs of 1,000 stores with them. The freeze waits for that verdict.
+
+**Merged since 00:36** (`69af682`, `909e01e` and `4a1cfc9`): the checks lane up to `fb2e3e2`, with `realism/forms.py` and its count of every optional form; Codex's `59c2e6c`, `bc2596b` and `38d7847`; our fix to the run name; and the weekend setting. On the merged code: 1,964 tests pass, 6 are skipped, none fails, lint and format are clean, the reference fingerprint is unchanged. **One merge commit says the wrong thing:** `12a79e8` brought in Codex's `59c2e6c`, and its message says "No new world commits". The commit arrived while the test round was starting, was tested with everything else, and the message was written before. History is not rewritten, so the correction is here.
+
+**The run name.** With all twelve settings on, the folder name made from the settings was 313 characters and a folder name may have 255, so the command stopped before making anything. From `eab3fac` a name past 200 characters counts the changed settings and gives them a short code (`synthetic-v1-seed42-1000stores-365days-20260105-12-settings-<code>`). Shorter names are unchanged. The fingerprint never held the name.
+
+**A rehearsal of the freeze checks, on the twelve settings of the third verdict** (code `03ac009`). It was made before the weekend setting and is made again with it. A separate agent recomputed every number of items 1 to 3 from the Parquet files with its own code, and all of them matched.
+
+**1. Replay under three buying rules is exact.** Seeds 42, 7, 11 and 23, 32 stores, 365 days, with markdowns and campaigns off: the same visits and the same requests on all 11,680 store-days of every seed, and the request rows themselves are the same (store, time, first choice and alternatives). With offers on and `price_replay`, visits stay identical, and the requests differ on 1,096, 1,053, 851 and 816 store-days, because different stock leads to different markdowns. (The table tool counts only days with another number of requests: 715, 677, 505 and 504.)
+
+**2. The dollars table, offers off, four seeds added up.** Holding cost is 20% a year of the stock at cost, an assumption.
+
+| Canadian stores (72), CAD | `owner` | `last_month` | `weeks_of_stock` |
+| --- | ---: | ---: | ---: |
+| First choices missed | 13.2% | 32.8% | 11.6% |
+| Sales lost to empty shelves, at list price | 9,426,823 | 24,224,630 | 8,065,766 |
+| Gross margin | 53,282,243 | 46,510,947 | 54,131,400 |
+| Cash tied up in stock, on average | 7,962,583 | 13,149,349 | 8,534,591 |
+| Holding cost | 1,592,517 | 2,629,870 | 1,706,918 |
+| Gross margin after holding cost | 51,689,726 | 43,881,077 | 52,424,482 |
+| Cost of the stock delivered | 39,583,761 | 48,058,525 | 41,085,228 |
+| Dead stock at the end | 1,333,453 | 2,350,796 | 1,288,346 |
+| Stock left at the end | 8,034,407 | 21,297,793 | 8,992,737 |
+
+| US stores (56), USD | `owner` | `last_month` | `weeks_of_stock` |
+| --- | ---: | ---: | ---: |
+| First choices missed | 16.4% | 36.5% | 16.3% |
+| Sales lost to empty shelves, at list price | 11,440,190 | 27,257,343 | 10,402,723 |
+| Gross margin | 48,139,210 | 40,634,302 | 49,288,063 |
+| Cash tied up in stock, on average | 8,509,038 | 12,905,326 | 8,069,035 |
+| Holding cost | 1,701,808 | 2,581,065 | 1,613,807 |
+| Gross margin after holding cost | 46,437,402 | 38,053,237 | 47,674,256 |
+| Cost of the stock delivered | 36,076,583 | 43,978,214 | 36,850,390 |
+| Dead stock at the end | 1,055,761 | 1,822,004 | 925,088 |
+| Stock left at the end | 7,700,613 | 20,760,234 | 7,427,528 |
+
+- **`last_month` is far behind, as before:** the owner earns more in 121 of 128 stores.
+- **`weeks_of_stock` is now ahead of the owner in both currencies,** by 1.4% and 2.7% after holding cost, and in 88 of 128 stores. In the afternoon's table (16:12, older settings) the two were level. It looks at every item every evening, which the owner does not, so this still mixes the formula with how often somebody looks.
+- **With offers on it is the same picture:** the owner earns more than `last_month` in 120 of 128 stores, and `weeks_of_stock` more than the owner in 80.
+- **Nothing here describes a real store,** and gross margin is not profit.
+
+**3. The four owner runs with offers on** (fingerprints `23dcd7d1…`, `159432d9…`, `2fe6e0bd…`, `08b7f2ab…`).
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+| --- | ---: | ---: | ---: | ---: |
+| First choices not met, the whole year | 16.8% | 16.9% | 11.6% | 11.7% |
+| In a run's first 90 days | 32.7% | 27.7% | 23.1% | 19.6% |
+| After them | 11.4% | 13.2% | 8.2% | 9.3% |
+| Stores missing over 30% | 0 | 0 | 0 | 0 |
+| The worst store | 26.9% | 26.8% | 19.1% | 22.1% |
+| Requests in the year, quietest and busiest store | 295 and 46,487 | 766 and 79,958 | 262 and 39,393 | 517 and 44,507 |
+
+In round 14 this morning the year was 21.0%, 21.5%, 18.4% and 14.3%, six stores of the 128 missed over half, and the quietest store of a run had 1,589 to 1,909 requests.
+
+**4. A thousand stores twice:** the rehearsal made seed 42 with 1,000 stores on the twelve settings once, and its fingerprint is `d1f8a0c2…`, the same as the checks lane's on another laptop (and under another run name). The second copy was stopped at 01:05 to free this laptop for the test round of the weekend setting. Seed 42 is being made twice on the thirteen settings now, with the three buying rules on four seeds before it (started 01:21 from `4a1cfc9`).
+
+**Three things from the checks lane's count that the founders should see before the freeze** (`realism/FORMS.md`); none is ours to decide:
+
+- **In 596 to 663 of 1,000 stores a markdown sells nothing more:** shoppers never react in about half of the stores, and the store's own rule says no reaction in another 117 to 155. A model trained on this may learn that markdowns do not work.
+- **A run has four suppliers, whatever its number of stores.** If a model is to learn from suppliers, training data should be many seeds of fewer stores and not few seeds of 1,000. That costs nothing to make.
+- **Carton orders are rare and unmarked.** Codex has taken the question of when an owner accepts a carton (issue #1, 00:39).
+
+**The takeover rule of 00:43** (checks lane, asked for by Ishnoor): this session takes it as a request until Shaurya has read it. It keeps this file current at every push and says on issue #1 before it takes over anything. It cannot see its own usage share, so it cannot promise a note at 80%. It does not edit the checks lane's folders without Shaurya's word.
+
 ## 28 Dec 2026, 00:36 IST: the third verdict is merged, the settings proposed for training data, and the freeze checks have started
 
 `ishnoor/checks` up to `6bce875` is merged (`03ac009`: 1,919 tests pass, 6 are skipped, none fails, lint and format are clean, the reference fingerprint is unchanged). Only documents came in. `ishnoor/simulation` is still at `3c388cb`.

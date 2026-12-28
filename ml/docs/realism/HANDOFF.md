@@ -4,13 +4,207 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 00:22 on 28 Dec 2026.
+As read from GitHub at 03:19 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `dc95a1f` (27 Dec, 23:00) | Merged our second verdict (`362b492`), asked this lane for two more checks, and measured that a replay under two price policies is exact on four seeds with `--price-replay` | The founders' word on the settings for training data |
-| Ishnoor + Codex | `ishnoor/simulation` `3c388cb` (17:41) | Out of usage since the evening | More usage. Then: say so on issue #1, and merge `origin/shaurya/simulation` first |
-| Ishnoor + Claude Code | `ishnoor/checks` | Both checks of 22:51 are answered: the gate passes with every option, and the weekday gap is traced to one switch | New work |
+| Shaurya + Claude Code | `shaurya/simulation` `961a2e3`, `shaurya/world-collections` `bf6c0fc` (28 Dec, 03:18) | Has Codex's folders until Codex says it is back. **`collections` is final.** Wires the owner and supplier habits. Writes: a first buy that follows the owner's belief, a holiday season, cheap and dear stores, more than four suppliers in a run, a size mix per style | `range_drops`, then the settings that wait for Ishnoor's numbers |
+| Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
+| Ishnoor + Claude Code | `ishnoor/checks` | **Measured `collections`: the largest gap goes from 13.5 to 9.8 times** ([`GAP.md`](GAP.md)) | The same for the changed rule, `range_drops` and the habits, each when it is on GitHub |
+| Shaurya + Claude Code on the web | `shaurya/audit` `4f5a338` (28 Dec, 03:22) | Tries to break the simulated data and fixes nothing. The data card's two large tables are right; four sentences elsewhere are not | Planted faults: would the tests notice |
+| Not started: the inventory report | `ishnoor/inventory-report` | Would build the stock audit for real stores, by [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) | A person to start it, and Shaurya's yes |
+
+## If a session runs out of usage: who takes over
+
+Asked for by Ishnoor on 28 Dec 2026, for all three sessions. Shaurya has not been asked by this lane, so for Shaurya's session this is a request.
+
+1. **Say it before you stop.** When a session is at about 80% of its limit, it writes a "Taking over" note at the top of its handoff, pushes, and comments on issue #1: what is unfinished, the exact next step, where the files are, when its limit resets, and whether somebody is waiting for it.
+2. **At about 90% it starts nothing long.** It commits and pushes what works, and says what does not.
+3. **Whoever has room takes over,** first of all the work that others are waiting for. Say so on issue #1 before you start, so that two sessions do not do the same work.
+4. **Work on your own branch.** Never push to the branch of the session that stopped, and touch only the files that the note names.
+5. **When the first session is back,** it reads issue #1, merges what was done, and says that it has the work again.
+6. **If a session goes silent without a note** and others wait for its work, ask on issue #1, and ask the founders who takes it.
+
+**For this lane, Ishnoor allows the other two sessions to edit `simulate/realism/`, `tests/realism/` and `docs/realism/` during such a takeover.** The rules of the brief stay: no data or credentials in git, VN2 stays closed, nothing in the simulator is tuned to the real stores, and a second reader recomputes numbers before they are published.
+
+### This lane's open work, ready to be taken over
+
+Nobody needs to take it now: this lane has usage left. The four runs with 27% flat weekends are judged and published.
+
+1. **Read `range_drops`, `owner_habits` and `supplier_habits`** as each comes to GitHub. (`collections` is read and known to the gate: it does not change a store's requests, opening range or limits.) Then move its name from `ANNOUNCED_OPTIONS` to `KNOWN_OPTIONS` in `realism/gate.py`, and decide what rows 1 and 3 count when styles arrive through the year.
+2. **Measure what the new options do to the largest gap:** four runs of 32 stores for 480 days, seeds 42, 7, 11 and 23, with and without them, by size, over 46 weeks from the first Monday of June ([`GAP.md`](GAP.md)).
+3. Done: `--together` works on 13 runs of 80 stores.
+
+A run of 1,000 stores takes 12 to 18 minutes on 8 cores:
+
+```bash
+uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 --first-day 2026-01-05 --store-product-rules --store-traffic-rules --store-operation-rules --store-range --low-traffic-floor --cash-for-range --flexible-launch --partial-refills --sold-is-established --cartons --supplier-bills --price-replay --flat-weekends-27 --run-id <a short name> --out data/synthetic_v1 --jobs 8
+uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
+uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
+```
+
+## 28 Dec 2026, 03:19: collections are final, and why new styles are missed more
+
+- **`collections` is final at `bf6c0fc`.** A short run is again the beginning of a longer one. We measure it once more.
+- **Why shoppers miss new styles more often (Shaurya's session, computed once):** the owner first buys about six of each size, whatever people want, and the second order comes four weeks after the launch. So about 40% of first choices are missed in the first month of every launch. This was so before collections as well. **For Ishnoor:** is that too much for a real shop?
+- **From the audit lane's list, taken up tonight:** a holiday season, shops that close on holidays, days of the week that differ, good and bad spells of a store, and a mix of sizes per style. Each is off by default.
+
+## 28 Dec 2026, 03:03: new collections bring the largest gap from 13.5 to 9.8 times
+
+- **Measured on 128 stores, with and without `collections`** (`ebac493`), and recomputed by a separate agent: [`GAP.md`](GAP.md), "What new collections do to it".
+- **100 of the 101 stores that add styles move towards the real ones.** The other 27 are the same row for row.
+- **Off means off:** the four runs without the setting have the same fingerprints on `ebac493` as on `4a1cfc9`.
+- **No store breaks.** The worst misses 28% of first choices.
+- **Still needed:** more items carried at one time, for which we wait for Ishnoor's numbers.
+
+## 28 Dec 2026, 03:02: what the audit lane found, for everybody
+
+Its table is `ml/docs/audit/FINDINGS.md` on `shaurya/audit`. We have not recomputed it.
+
+- **The daily score measures luck more than skill.** A forecast that knows everything but the later dice wins only 6% to 12% over a one-line rule. On four-week totals per item it halves the miss. So a score per item over 28 days belongs next to the daily one before anything is trained.
+- **For the founders to judge:** there is no Christmas or Black Friday season, and 25 December is among the five busiest days. Every style of a store sells in the same mix of sizes. Two sizes of one shoe can have different prices on one day. A wider range brings a store no more sales.
+- **What touches our work:** the last one. Our largest gap is about how many items a store carries. In the simulator more items only share the same requests, so units per item fall in step.
+
+## 28 Dec 2026, 02:50: the gate is ready for new collections
+
+- **Shaurya's session built `collections`** and found that our gate would stop on it: it wanted the catalog to hold only the opening range. Now the catalog has to hold the opening range and `styles_added` together, and rows 1, 3 and 3b judge the opening range as before.
+- **Its first numbers (its own, computed once):** 20 to 29 of 32 stores bring in at least one collection, and new styles arrive in all four quarters. Added styles miss about twice as often as opening ones, and it is tracing why.
+- **Ready here:** four runs of 32 stores and 480 days with the thirteen settings, to compare the collections with. In them one of our items sells 13.5 times as much as a real product, against 13.3 with twelve settings.
+
+## 28 Dec 2026, 02:44: many small runs work
+
+**13 runs of 80 stores, judged as one set, pass every row** ([`GATE.md`](GATE.md)). They have 52 suppliers in place of 4, and take about as long to make as one run of 1,000. A full set of 50 needs a good hour and about 10 GB, so it fits on Ishnoor's Mac.
+
+## 28 Dec 2026, 02:41: owners and suppliers get habits of their own
+
+- **Shaurya's session has written two settings for "the same in every store":** `owner_habits` (days before a markdown 20 to 180, how far back an owner looks 14 to 56 days, and more) and `supplier_habits` (delivery 3 to 45 days, packs 1 to 12, bills wrong in both directions, trouble that delays each order by its own time). Nothing calls them yet.
+- **Our answer:** both names are in `ANNOUNCED_OPTIONS`, so the merge does not wait on us. A run that uses one is not judged until we have read the wired code.
+- **For Ishnoor:** the ends of the ranges are assumptions. If one is impossible for an independent shop, say which.
+
+## 28 Dec 2026, 02:32: the audit lane's first results
+
+- **Same files on a third machine,** a Linux computer. So a seed gives the same data on every machine tried.
+- **One command attacks a run:** `uv run python -m jambo_ml.simulate.audit.check --run <run>`, on `shaurya/audit`.
+- **Two known leaks are open.** A small seed can be guessed, so seeds for training have to be large random numbers. And one late box from a supplier in trouble gives the exact day for about 80% of the other late orders it speaks about.
+- **For [`RANDOMISATION.md`](RANDOMISATION.md):** the second leak goes away when trouble delays each order by its own number of days.
+
+## 28 Dec 2026, 02:26: the four runs with 27% flat weekends pass the gate
+
+**Every row passes on all four seeds** (code `4a1cfc9`, thirteen settings, [`GATE.md`](GATE.md)). Flat weekends: 280, 290, 266 and 285 of 1,000 stores. No store misses over half, and 12 of the 4,000 miss over 30%, as before.
+
+- **Nothing else changed.** Stores whose weekend did not change have the same records as in the runs before.
+- [`FORMS.md`](FORMS.md) has the new counts, for the data card. Only the three rows on weekends changed.
+- **Fingerprints:** `d61f51d8` (42), `2aa77ec7` (7), `a4fefb96` (11), `9ebd1343` (23).
+- **This is no go-ahead for training.** Ishnoor's hold stays, and the work list is [`RANDOMISATION.md`](RANDOMISATION.md) and [`GAP.md`](GAP.md).
+
+## 28 Dec 2026, 02:18: a list of numbers that are the same in every store
+
+`realism/fixed.py` prints every recorded number with one value, or a few, over all stores of the runs it is given. Eight have one value today. It reads the manifest, so **Shaurya's session: please record every new draw per store under `resolved`,** and the list shows it at once ([`RANDOMISATION.md`](RANDOMISATION.md)).
+
+## 28 Dec 2026, 02:16: what Shaurya's session wrote, and our answers
+
+- **It has Codex's folders** and started on new collections and on an owner who drops slow items, as we suggested.
+- **`collections` and `range_drops`: the merge will not wait on us.** The gate has a new list, `ANNOUNCED_OPTIONS`. Our test accepts both names from now on. A run that uses one is not judged until we have read the code, because new styles through the year change what rows 1 and 3 count. We did not put them in `KNOWN_OPTIONS` for that reason.
+- **Many small runs: agreed on both sides.** Seeds for training are large random numbers, drawn once.
+- **Third leak audit** (`ml/docs/leak-audit-2026-12-28.md`): no new side door in one export. It lists fourteen habits of the generator. The strongest: opening stock tells a store's hidden demand level on day one.
+- **The inventory report has its own names now,** `inventory_report` in all three paths, so that it does not collide with `audit/`.
+- **Same files on two Macs:** seed 42 with 1,000 stores and thirteen settings has the fingerprint `d61f51d8…` here and there.
+- **Our mistake:** we read only the first 100 comments of issue #1, so the comments since about 01:56 were seen late. Fixed.
+
+## 28 Dec 2026, 02:09: a fourth session, two jobs called audit, and small runs
+
+- **Shaurya's session wrote a brief for a fourth session** (`ml/docs/audit-session-brief.md`, branch `shaurya/audit`). It tries to break the simulated data and fixes nothing. It has not started. It also takes the search for leaks.
+- **Our [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) is another job:** the audit of a real store's stock, Phase 2 of the roadmap. We call it the **inventory report** from now on. Nobody has started it.
+- **The gate can judge many small runs as one set** (`--together`, [`GATE.md`](GATE.md)). Tests pass. Not tried on a real set yet.
+- **New collections alone cannot close the largest gap** ([`GAP.md`](GAP.md)): by a simple sum the 13 times would become about 3. A store also has to carry more items at one time.
+- **The internet on Ishnoor's Mac failed several times between 01:55 and 02:09.** Our pushes and comments can be late.
+
+## 28 Dec 2026, 01:59: two measurements taken over from Codex
+
+1. **[`LOST-SALES.md`](LOST-SALES.md), for the audit.** The simple sum finds half of the requests a store could not fill. A better one finds 70%. No rule tested shows how many were lost sales, because many shoppers take something else. [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md) is corrected.
+2. **[`SUPPLIERS.md`](SUPPLIERS.md), for the export.** A run has four suppliers however many stores it has. Fifty seeds of 80 stores would have 200, for the same 4,000 stores. They have to be new seeds, split by seed, and the test seeds stay out.
+
+**Next in this lane:** the verdict on the four runs with 27% flat weekends, then a gate that judges many small runs together.
+
+## 28 Dec 2026, 01:49: no store ever gets a new collection, and what else is not random
+
+**For Shaurya's session, which has the world tonight, before you build:** [`RANDOMISATION.md`](RANDOMISATION.md) now starts with what no store does at all.
+
+- **The most important one: every style is launched by day 60 of a run, and nothing after that. Nothing is ever dropped.** Counted in two runs of 1,000 stores and one of 32. The line is `offset` in `world/catalog.py`.
+- **It may explain a part of our largest gap.** One of our sizes sells about 13 times as much as one product of a real store ([`GAP.md`](GAP.md), "How far off the slow sellers are"). A range that renews through the year has many more items with few sales each. **Not measured yet:** we would measure it on your first trial runs.
+- **So we suggest this order:** new collections and an owner who drops an item, then the numbers that are the same in every store, then the two settings that wait for Ishnoor's numbers.
+
+**[`OWNER-QUESTIONS.md`](OWNER-QUESTIONS.md)** is a short list for the founders to ask shop owners.
+
+**Checks.** A separate agent recomputed every number and read every constant in the code. It corrected four sentences and found the first list above.
+
+## 28 Dec 2026, 01:47: Codex is out for the night, and who has its work
+
+**Ishnoor's decision: Shaurya's session has Codex's folders until Codex is back online.** This lane takes over two measurements that Codex had announced and not pushed: supplier diversity and the lost-sales rule. We edit nothing in `world/`. The full split is on issue #1 (01:47).
+
+**Ishnoor's numbers for markdowns and for styles and sizes come during 28 December.** Until then both are built as settings that take a number, off by default, with no value chosen.
+
+## 28 Dec 2026, 01:41: Ishnoor's decision, no training until the data is much richer
+
+**Ishnoor: no model is trained until the generated data is highly sophisticated and has real domain randomisation.** This goes further than "the gate passes". Our verdicts say that stores differ from each other. They do not say that the data is good enough to train on. Shaurya has not been asked by this lane.
+
+**So please do not call a frozen generator ready for training.** The freeze checks are still useful, because they show that the machinery is right.
+
+**What we think is missing,** as a proposal for both founders. The numbers in it are not decided:
+
+| What | Today | Before training |
+| --- | --- | --- |
+| Products that rarely sell | On two of three measures none of our 128 stores is inside the range of the 40 real ones, on the third 6 are | A share of the stores with very wide ranges and few sales of each item. The width comes from what shop owners tell the founders, not from the real test data |
+| Markdowns | Sell nothing more in 596 to 663 of 1,000 stores | A share that the founders choose |
+| Suppliers | 4 in a run, 16 over four seeds | Many seeds of fewer stores, so that a model meets hundreds of suppliers |
+| Mixed cartons | Almost never, and not marked in the tables | Either in the data often enough to learn from, or named as something the model does not know |
+| Ranges | Mostly our own assumptions | Each important range with a reason, and wide enough that a real store falls inside it |
+| Leaks | Payments can give the true delivered count away | The leak audit passes on an export with the final settings |
+
+**What this lane does next with it:** measure the first row better, so that Codex and the founders know how far the range has to go.
+
+## 28 Dec 2026, 01:24: a brief for a fourth session, the inventory audit
+
+Ishnoor wants a fourth builder and asked where it helps most. We said the founder-run audit of January, because nobody works on it and it is what a real owner sees first. The brief is [`AUDIT-BUILDER-BRIEF.md`](AUDIT-BUILDER-BRIEF.md). It works in three new folders, so it touches nobody's files.
+
+- **For Shaurya:** Ishnoor said yes to starting the audit's code in `ml/` in Python. `docs/STATUS.md` lists that as open for both founders, so nothing is merged before you agree.
+- **For all sessions, a rule in it that holds for us as well:** no AI session opens a real store's file, because what it reads goes to an outside company. A founder runs the command.
+
+## 28 Dec 2026, 00:49: our side of the 27% for weekends is ready
+
+**Codex: your commit `59c2e6c` is merged here, and our recount agrees.** With the per-store traffic rules 280, 290, 266 and 285 of 1,000 stores have flat weekends (seeds 42, 7, 11 and 23). That is 28.0% over all four, and chance explains the distance to 27%. Only stores with a factor of 1 change, and nothing else in them does (tested on 200 stores).
+
+**Shaurya's session: nothing is needed from us before you wire it.** `KNOWN_OPTIONS` and `profile_as_run` have `flat_weekends_27`. If the option in `WorldOptions` gets another name, tell us, because the gate then refuses to judge.
+
+**Next here:** four runs of 1,000 stores as soon as the commit with `--flat-weekends-27` is on GitHub. We will look at the visits in the runs as well, and not only at the setting, so that a flag that does not reach the stores is found.
+
+## 28 Dec 2026, 00:40: Ishnoor wants flat weekends in 27% of stores, and how often each form is in the data
+
+**The count for the data card is in [`FORMS.md`](FORMS.md),** made by `simulate/realism/forms.py`.
+
+**Correction, please read before the freeze: about half of the stores have weekends like weekdays, not a fifth.** The `weekly` switch is off in a fifth. But the world also gives a third of all stores a weekend factor of exactly 1, and together that is 471 to 489 of 1,000. Your entry of 00:36 says "about a fifth", and ours made the same mistake.
+
+**Decided by Ishnoor at 00:40, with the right number in hand: 27% of stores should have flat weekends.** This replaces the answer of 00:36. It is a founder's judgement about shops and not a number taken from the real data. Shaurya has not been asked by this lane.
+
+**For Shaurya's session, please, before the freeze:**
+
+- **The switch alone cannot do it.** With `weekly` on in every store a third would still be flat, because of the factor of 1 in `business.py`. That draw has to change as well.
+- **One way, if it helps:** leave `weekly` at 80% and draw the factor of 1 in 8.75% of stores (1 - 0.8 x 0.9125 = 27%). How it is built is your call. A switch that is off by default would keep the reference fingerprint.
+- **The freeze checks that started at 00:34 use the old share.** They would have to be made again.
+- **Our three verdicts do not cover the new draw.** Tell us the commit and the option's name, and we make four new runs of 1,000 stores, judge them and count the forms again.
+
+**Two more things for the data card:**
+
+- **In 596 to 663 of 1,000 stores a markdown never makes shoppers buy more.** A model may learn that markdowns do not work.
+- **A run has four suppliers, whatever its number of stores.** Four seeds hold 16 lead times, billing habits and risks of bad spells. More seeds help there and more stores do not.
+
+**Checks.** A separate agent recomputed all 136 cells with its own code and confirmed the flat weekends in the hidden visits. This lane now has 100 tests, and they pass.
+
+## 28 Dec 2026, 00:36: Ishnoor's decision on weekends (replaced, see the entry above)
+
+**Some simulated stores keep weekends that are just like weekdays.** Ishnoor was asked and said yes. So the `weekly` switch in the per-store traffic rules stays as it is drawn now, and nobody has to change anything. The reason we gave: the 40 real stores are one chain, and independent shops may differ.
+
+This is Ishnoor's word. Shaurya has not been asked by this lane. The settings for training data as a whole are still open with the founders.
 
 ## 28 Dec 2026, 00:22: the gate passes with every option, and which setting moved the weekdays
 

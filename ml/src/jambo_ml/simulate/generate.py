@@ -24,6 +24,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor
 from dataclasses import asdict, dataclass, fields
 from datetime import date
+from hashlib import sha256
 from multiprocessing import get_context
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -44,6 +45,9 @@ from jambo_ml.simulate.storage.parquet import (
     read_manifest,
     run_fingerprint,
 )
+
+# A folder name may be 255 bytes on a Mac and on Linux. A run's name stays well below that.
+_LONGEST_NAME: Final = 200
 
 # The optional effects of the world, whichever there are today.
 _SWITCHES: Final = [field for field in fields(WorldOptions) if isinstance(field.default, bool)]
@@ -183,7 +187,11 @@ def parse(argv: Sequence[str] | None = None) -> Arguments:
 
 
 def default_run_id(settings: Settings) -> str:
-    """A name that says what is in the run. Only settings that are not the usual ones are added."""
+    """A name that says what is in the run. Only settings that are not the usual ones are added.
+
+    When spelling them out would make the name too long for a folder, they are counted and get a
+    short code of their own instead. The manifest and the run report list every setting.
+    """
     normal, options = WorldOptions(), settings.options
     parts = [
         f"synthetic-v1-seed{settings.seed}-{settings.stores}stores-{settings.days}days"
@@ -193,10 +201,16 @@ def default_run_id(settings: Settings) -> str:
         parts.append(f"{options.styles}styles")
     if options.buying_rule != normal.buying_rule:
         parts.append(f"buying-{options.buying_rule.replace('_', '-')}")
-    for switch in _SWITCHES:
-        if (on := getattr(options, switch.name)) != switch.default:
-            parts.append(f"{'with' if on else 'no'}-{switch.name.replace('_', '-')}")
-    return "-".join(parts)
+    changed = [
+        f"{'with' if on else 'no'}-{switch.name.replace('_', '-')}"
+        for switch in _SWITCHES
+        if (on := getattr(options, switch.name)) != switch.default
+    ]
+    name = "-".join([*parts, *changed])
+    if len(name) <= _LONGEST_NAME:
+        return name
+    code = sha256("-".join(changed).encode()).hexdigest()[:8]
+    return "-".join([*parts, f"{len(changed)}-settings-{code}"])
 
 
 def make_dataset(settings: Settings, run_id: str, root: Path, jobs: int = 1) -> Path:

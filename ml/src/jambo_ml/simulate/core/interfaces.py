@@ -12,9 +12,10 @@ typed in wrong, a sale is keyed in a day late) can be written by hand too, or be
 Troubles part.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Set
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from functools import cached_property
 from typing import TYPE_CHECKING, Literal, Protocol
 
 if TYPE_CHECKING:
@@ -171,6 +172,33 @@ class VariantInfo:
     launch_day: date  # the first local day it is offered
     cost_cents: int  # what the store pays for one unit
     list_price_cents: int  # the price before any discount
+    # The day the store hears of it, when that is during the run. None: it knew before. The
+    # variant is listed in the store's records from then on, and until then nothing in the store
+    # may act on it. It is not a column of the records: the time of the row says it.
+    announced_day: date | None = None
+
+
+def listed_later(
+    variants: Iterable[VariantInfo], first_day: date, closed_days: Set[date]
+) -> dict[str, date]:
+    """The variants a store first hears of during the run, with the day its records list them.
+
+    That is the day it hears of them, or the next one it is open. The runtime and the owner both
+    ask here, so neither can know of an item before the other.
+    """
+    listed = {}
+    for variant in variants:
+        day = variant.announced_day
+        if day is not None and day > first_day:
+            listed[variant.variant_id] = first_open_day(day, closed_days)
+    return listed
+
+
+def first_open_day(day: date, closed_days: Set[date]) -> date:
+    """This day if the store is open on it, or else the next one it is."""
+    while day in closed_days:
+        day += timedelta(days=1)
+    return day
 
 
 @dataclass(frozen=True)
@@ -387,3 +415,8 @@ class StoreScenario:
     late_entries: Mapping[str, LateEntry] = field(default_factory=dict)
     # Draws more of the four, on top of the ones written by hand.
     troubles: Troubles | None = None
+
+    @cached_property
+    def listed_later(self) -> Mapping[str, date]:
+        """The variants that are not on the store's first list, with the day they are listed."""
+        return listed_later(self.variants, self.first_day, self.closed_days)

@@ -104,6 +104,31 @@ Asked at 22:51 and 22:53. The same four seeds made again from the committed code
 
 Fingerprints: 42 `d1f8a0c2…`, 7 `70e26349…`, 11 `65181a14…`, 23 `321f7b51…`.
 
+## With 27% flat weekends as well: passed
+
+28 Dec 2026. Seeds 42, 7, 11 and 23, 1,000 stores, 365 days from 5 January 2026, code `4a1cfc9`, the twelve settings of the verdict above and `flat_weekends_27`. **Every row passes on all four seeds, with exit 0.**
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Fingerprint | `d61f51d8` | `2aa77ec7` | `a4fefb96` | `9ebd1343` |
+| 1. Most stores with one number of styles | 63 | 64 | 60 | 76 |
+| 2. Stores moved by a floor or a ceiling | 16 | 13 | 10 | 14 |
+| 3. Lowest ratio in three thirds | 5.31 | 5.07 | 5.22 | 4.80 |
+| 3b. Lowest ratio in twenty bands | 2.88 | 3.18 | 3.10 | 3.10 |
+| 4. Optional forms found | all 35 | all 35 | all 35 | all 35 |
+| 5. Pairs within 2%, and within 10% | 0, 49 | 0, 39 | 0, 32 | 0, 32 |
+| 6. The most any store misses | 32% | 38% | 34% | 28% |
+| Stores that miss over 30% | 4 | 5 | 3 | 0 |
+| **Stores with flat weekends** | **280** | **290** | **266** | **285** |
+
+- **The 27% that Ishnoor chose is there.** It was 471 to 489 of 1,000 before.
+- **Nothing else moved much.** Beside the same stores without the setting, 777 to 814 of 1,000 miss exactly as much as before, 86 to 108 miss less and 100 to 122 miss more. The 777 to 814 are exactly the stores whose weekend did not change, and their records are the same in both runs. The median store misses at most 0.1 points more.
+- **A few stores moved a lot.** The largest rise in a seed is 5 to 7 points. In the one large store among them, store-853 of seed 7, the busier weekends run into empty shelves. Two of the other three have fewer than 500 requests a year, where chance alone moves the figure by a few points. On average, stores with busier weekends miss 0.2 points more.
+
+A separate agent recomputed the table and the bullets from the files with its own code. It read the fingerprints from the run reports.
+
+**What a passed gate does not say.** It says that the stores differ and none is broken. It does not say that the data is ready for training. The founders hold training until the data is realistic enough and varied in its rules too ([`RANDOMISATION.md`](RANDOMISATION.md), [`GAP.md`](GAP.md)).
+
 ## The design of 20:02 for a range per store, as tried before it was built
 
 `1.2 * sqrt(weekly requests)` times a factor drawn for the store, limited to 2 to 120 styles, with a traffic floor of 4 to 6 requests. We drew ranges by that rule for the 1,000 stores of all four seeds, 200 times each. **It is a preview and not a verdict:** the gate judges real runs.
@@ -175,3 +200,19 @@ A separate agent recomputed the numbers of seeds 42 and 7 with its own code, and
 - **Fourth reading:** a manifest of another run with the same stores still passed, and so did rules exchanged between stores. Both are closed, each with a test, and the verdict is again the same. The same reader tried again: both are closed. One hole was left, a manifest that lists no tables, and it is closed too, with a test.
 
 **Three limits that remain.** The gate cannot see a manifest whose other options were changed by hand, such as the buying rule. A store that wanted to order on only a few evenings can count as short of money by bad luck (the fewest today is 101 evenings). And a rule that is either "none" or a number from a range would not count as a form in row 4. No rule is like that today.
+
+## Many small runs judged together
+
+```
+uv run python -m jambo_ml.simulate.realism.gate --together --runs <folder> <folder> ... --out <new folder>
+```
+
+Built on 28 Dec 2026 for a set such as 50 seeds of 80 stores ([`SUPPLIERS.md`](SUPPLIERS.md)). All stores count as one set, and the rows and thresholds are the same. It is no full gate with fewer than 50 different seeds, with one seed twice, or with other code or settings in one of the runs. The 50 is our own assumption: about 200 suppliers.
+
+**Tried on 13 runs of 80 stores** (seeds 101 to 113, code `4a1cfc9`, thirteen settings, 1,040 stores). Every row passes, and it ends as no full gate because of the 13 seeds, as it should. At most 67 stores carry one number of styles, 12 are moved by a limit, all 35 forms are there, and the most any store misses is 40%. Rows 1 and 6 were counted again from the files without the gate's code, and agree.
+
+- **52 suppliers in place of 4** for about the same number of stores.
+- **It costs about the same.** The 13 runs took 20 minutes on 8 cores and 2.6 GB of disk. One run of 1,000 stores took 16 to 19 minutes and about 2 GB. So 50 runs would take a good hour and about 10 GB.
+- Seeds 101 to 113 are development seeds from now on, and never a test.
+
+The normal way, one verdict for each of the four development seeds, has not changed.

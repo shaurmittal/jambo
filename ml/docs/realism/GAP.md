@@ -97,7 +97,7 @@ Asked by Shaurya's session at 22:51. The same 128 stores (four seeds, 32 stores,
 Days and weeks without a sale are left out of the table. There the count is 0 of 128 in every row, so **no setting touches the large gap.**
 
 - **The per-store traffic rules alone move the weekday patterns away, and they alone bring the month swing closer.** Switching them on alone and leaving them out agree.
-- **The weekday swing is one switch in those rules.** `weekly` is off in 37 of these 128 stores (it is drawn on in 80%), and then a weekend is like any other day. With only the traffic rules on, none of the 37 is inside the real range. Without the rules 9 of them were for the swing and 13 for the strength.
+- **The weekday swing is one switch in those rules.** `weekly` is off in 37 of these 128 stores (it is drawn on in 80%), and then a weekend is like any other day. Another 41 keep the switch and were drawn with a weekend factor of 1, so 78 of the 128 have flat weekends ([`FORMS.md`](FORMS.md)). With only the traffic rules on, none of the 37 is inside the real range. Without the rules 9 of them were for the swing and 13 for the strength.
 - **Tested directly,** by making the traffic runs again with one rule fixed for every store:
 
 | Only the traffic rules, and | Weekday swing | Weekday strength | Month swing | Month strength |
@@ -113,6 +113,44 @@ Days and weeks without a sale are left out of the table. There the count is 0 of
 - **Differences of one or two stores mean nothing.** The cash, the operation rules and the buying fixes move no count by more than two.
 
 **What this does not say.** The real stores are one chain, where Saturday leads everywhere. Independents may well have weekends like other days, and a store without a weekly pattern is a useful test of a model. No setting should be changed to fit this table: a weekly pattern in every store would be tuning to one chain.
+
+## How far off the slow sellers are
+
+The largest gap in one number: **units sold of each item in 46 weeks.** The 128 stores with the settings of the third report above, by size, beside the 40 real stores.
+
+| | Lowest | Middle store | Highest |
+|---|---:|---:|---:|
+| Real: units of each product | 1.8 | 2.4 | 3.3 |
+| Ours: units of each size | 4.3 | 41 | 263 |
+| Real: products sold | 766 | 1,179 | 1,800 |
+| Ours: sizes sold | 21 | 116 | 543 |
+
+- **This one number nearly decides the gap.** Over our own stores, the fewer units per item, the more weeks without a sale (rank correlation -0.96).
+- **It is the number of items, and not the size of the store.** 43 of our stores sold as many units as the real ones. They sold them over 38 to 269 sizes, and the real ones over 766 to 1,800 products. The middle one of the 43 sells 33 units of each size, against 2.4 of each product in the middle real store. So one of our sizes sells about 13 times as much as one of their products (4 to 30 times over the 43 stores).
+- **The range per store and the low floor help a little.** 30 of the 128 stores now sell 20 or fewer of each size. Without any of the settings it was 3.
+- **A part of it may be the missing new collections.** No style is launched in our stores after day 60 of a run, and none is ever dropped ([`RANDOMISATION.md`](RANDOMISATION.md)). A store that changes its range through the year sells many more items, and fewer of each. We have not measured how much this explains. **It cannot be all of it.** Worked out and not measured: a store that replaced its whole range every season would sell about four ranges in these 46 weeks. At the same sales that is a quarter of the units per item, and the 13 times would become about 3. So a store also has to carry more items at one time.
+- **We do have slow items, but few of them.** Of all sizes that sold, 6% sold once and 15% sold up to three times. The middle one sold 23.
+
+**What this is for.** It shows how large the job is. It must not be used to set the width of a range: that number has to come from shop owners, because the real stores are the test. We do not know whether a product of the real set is one size or a whole style. Against our styles and colours the gap is larger still, about 59 times.
+
+## What new collections do to it
+
+28 Dec 2026, the first version of `collections` (code `ebac493`), on top of the thirteen settings. The same 128 stores with it and without it.
+
+| | Without | With | Real |
+|---|---:|---:|---:|
+| Units per item, middle store | 41 | 30 | 2.4 |
+| The same, in our stores that sell as many units as a real one | 32.9 | 23.9 | 2.4 |
+| **Times the real figure** | **13.5** | **9.8** | 1 |
+| Weeks without a sale, middle store | 61% | 66% | 93% to 97% |
+| Stores in the real range for that, of 128 | 0 | 0 | |
+
+- **It works in the right direction, store by store.** 101 stores add 826 styles to their 1,584 opening ones. 100 of the 101 have more weeks without a sale. The 27 stores that add none have the same records as before, row for row.
+- **Mostly because the same shoppers spread over more items.** About a quarter of the fall in units per item is only that later styles were on offer for fewer weeks.
+- **It costs little.** No store misses over 30% of first choices. 36 stores miss at least one point more, and 8 at least one point less. The largest rise is 10 points.
+- **It is not enough.** One of our sizes still sells about 10 times as much as one product of a real store. Nothing is dropped yet, and a store does not carry more items at one time than before, apart from what collections add.
+
+A separate agent recomputed all of it with its own code. **The final version (`bf6c0fc`) gives the same table.** Every store has the same share of weeks without a sale as with the first version, and its units per item differ by less than 0.002%.
 
 ## Can a classifier tell our products from theirs
 

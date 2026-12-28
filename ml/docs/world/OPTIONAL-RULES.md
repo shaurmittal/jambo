@@ -22,6 +22,8 @@ mechanisms leave other draw keys alone.
 | Trend eligibility | Store | 50%. The run-wide off switch wins. Only matching style groups respond to a regional shock. |
 | Lifecycle mix | Store, then style and colour | Balanced or one of four favored shapes. Favored shape 70%, each other shape 10%. Basic, fad, slow start and seasonal retain base appeal and timing parameters. All sizes share a shape. |
 | Response | Store | None, linear, saturating or threshold. Threshold 10%, 20% or 30%. Original zero sensitivity suppresses all responses. See [equations](MECHANISMS.md#store-product-rules-ready-for-integration). |
+| Demand habits | Store | Off by default. Spread of appeal, ageing, pull of trends, closed days, shocks, holidays, weather and returns from ranges. See the [table](DEMAND-HABITS.md#a-stores-habits). |
+| Drawn spells | Region | Off by default. Trends of 7 to 42 days and moods of 45 to 180 days, on no grid. See the [table](DEMAND-HABITS.md#a-regions-trends-and-moods). |
 | Fixed tastes | Visitor and variant | Uniform midpoint in one of 2⁵² bins. Rank by negative natural log of the draw divided by the item's score. Keep at most three alternatives in the same size if substitution is allowed. No stock inputs. |
 | Operational eligibility | Store | Returns, shrinkage, receipt errors and late entries each independently enabled with probability 80%. This controls whether the base event process can happen. Actual event rates stay in the runtime. |
 
@@ -30,6 +32,7 @@ mechanisms leave other draw keys alone.
 | Mechanism | Unit of variation | Values and dependencies |
 | --- | --- | --- |
 | Carton | Store, supplier and variant | Each size contributes 1, 2 or 3 units with probabilities 50%, 25%, 25%. One style and colour per offer. Minimum of 1, 2 or 3 cartons. |
+| Owner habits | Store | Off by default. Markdown timing and depth, look back, cover, margin, counting, reviews, first buys and cash kept back from ranges, plus orders changed by hand. See the [table](OWNER-HABITS.md#the-ranges). |
 | Discount and terms | Store and supplier | No breaks, 5% from four and 10% from eight, or 10% from six and 15% from twelve. All units receive the qualifying price. Round to nearest cent, ties up, minimum one cent. Net 0, 15, 30 or 60 days from receipt. |
 | Delivery | Supplier, promised fortnight and order | Inherit the supplier's 7, 14 or 28 day lead. Fortnight disruption risk 0%, 8% or 25% by supplier. A disruption adds 3–35 days and a 15% cancellation chance. Otherwise apply ordinary order draws, also used on surviving delayed orders. |
 | Ordinary order draws | Order | 25% chance of 1–28 days extra wait. For more than one carton, 20% chance of a uniform partial shipment from one to one less than the ordered count. Remaining cartons follow 1–14 days later with a 5% chance of cancellation. Unsplit orders face the same 5% chance. |

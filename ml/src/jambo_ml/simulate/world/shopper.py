@@ -3,10 +3,12 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
+from math import exp, log
 from random import Random
 
 from .business import Store
 from .catalog import Variant
+from .demand_habits import LATEST_RETURN_DAYS, USUAL, DemandHabits
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,20 @@ class Intent:
     return_after_days: int | None
 
 
+def return_delay(rng: Random, habits: DemandHabits = USUAL) -> int:
+    """Days from the purchase to the return, 1 or more, for a shopper who brings it back."""
+    most = habits.return_days_most
+    if not habits.late_return_share and habits.return_skew == 1:
+        return rng.randint(1, most)
+    if rng.random() >= habits.late_return_share:
+        return min(most, 1 + int(most * rng.random() ** habits.return_skew))
+    # Usually soon after that, now and then much later. The tail is cut by drawing only below
+    # the cut, and not by moving later ones onto it, so no single day stands out.
+    room, average = LATEST_RETURN_DAYS - most, habits.late_return_days
+    wait = -average * log(1 - rng.random() * (1 - exp(-room / average)))
+    return most + min(room, 1 + int(wait))
+
+
 def shopper(
     seed: int,
     store: Store,
@@ -52,6 +68,7 @@ def shopper(
     policy: Preferences,
     *,
     discount_bps: int = 0,
+    habits: DemandHabits = USUAL,
 ) -> Intent | None:
     """One potential unit per visit. V1 discount applies to the whole supplied selection."""
     if not 0 <= discount_bps <= 10000:
@@ -79,5 +96,5 @@ def shopper(
         options.sort(key=lambda v: v.style_id != first.style_id)
         others = tuple(v.variant_id for v in options[:3] if v.variant_id != first.variant_id)
     returns = Random(key + "/returns")
-    delay = returns.randint(1, 30) if returns.random() < policy.return_probability else None
+    delay = return_delay(returns, habits) if returns.random() < policy.return_probability else None
     return Intent(first.variant_id, others, delay)

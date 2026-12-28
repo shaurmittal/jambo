@@ -5,6 +5,8 @@ from datetime import date
 from math import isqrt
 from random import Random
 
+from .habits import USUAL, OwnerHabits, percent_off
+
 
 @dataclass(frozen=True)
 class Terms:
@@ -30,19 +32,26 @@ class Snapshot:
     as_of: date
     recorded: int
     on_order: int
+    # Units sold in the last look_back_days, tonight included. The name is from when every owner
+    # looked back over 28 days. in_stock_days_28d counts evenings of the same days.
     sold_28d: int
     days_since_sale: int
     budget_cents: int
     in_stock_days_28d: int | None = None
     observed_lead_days: int | None = None
+    # At least a week, because exposure_days never divides by less.
+    look_back_days: int = 28
 
     def __post_init__(self) -> None:
         if (
             not self.variant_id
+            or type(self.look_back_days) is not int
+            or self.look_back_days < 7
             or (
                 self.in_stock_days_28d is not None
                 and (
-                    type(self.in_stock_days_28d) is not int or not 0 <= self.in_stock_days_28d <= 28
+                    type(self.in_stock_days_28d) is not int
+                    or not 0 <= self.in_stock_days_28d <= self.look_back_days
                 )
             )
             or (
@@ -64,8 +73,13 @@ class Snapshot:
 
     @property
     def exposure_days(self) -> int:
-        """Bound the sales pace uplift at 4x, including on sell-out days."""
-        return 28 if self.in_stock_days_28d is None else max(7, self.in_stock_days_28d)
+        """Days the sales are spread over. At least a week, also when the item sold out sooner.
+
+        Over 28 days that bounds the sales pace uplift at 4x.
+        """
+        if self.in_stock_days_28d is None:
+            return self.look_back_days
+        return max(7, self.in_stock_days_28d)
 
 
 @dataclass(frozen=True)
@@ -76,23 +90,75 @@ class Decision:
     over_budget: bool = False
 
 
-def _needs_count(s: Snapshot) -> bool:
+def _needs_count(s: Snapshot, habits: OwnerHabits) -> bool:
     """Look for unexpected silence using only what the owner can see."""
     if s.recorded <= 0:
         return s.recorded < 0
-    if s.days_since_sale >= 28:
+    if s.days_since_sale >= habits.quiet_days:
         return True
-    # Two missed average unit intervals, allowing at least three quiet days.
+    # Usually two missed average unit intervals, allowing at least three quiet days.
     # Units are a proxy because the snapshot does not count distinct sale days.
     return (
         s.sold_28d >= 3
-        and s.days_since_sale >= 3
-        and s.days_since_sale * s.sold_28d >= 2 * s.exposure_days
+        and s.days_since_sale >= habits.quiet_least_days
+        and 100 * s.days_since_sale * s.sold_28d >= habits.quiet_gaps_pct * s.exposure_days
     )
 
 
+def _markdown(key: str, habits: OwnerHabits) -> int:
+    """How much this owner takes off this item, once it is time. 0: it keeps its price."""
+    if habits.markdown_bps is None:
+        return Random(key + "/markdown").choice((0, 1500, 2500, 4000))
+    rng = Random(key + "/own-markdown")
+    if rng.random() < habits.full_price_share:
+        return 0
+    return percent_off(rng, habits.markdown_bps)
+
+
+def _doubts(seed: int, s: Snapshot, habits: OwnerHabits) -> bool:
+    """Whether the owner does not believe in this item for now, and leaves it off the order.
+
+    Only an item that hardly sells, by the same three units that _target asks for.
+    """
+    if not habits.doubt_share or s.sold_28d >= 3:
+        return False
+    key = f"owner-doubt-v1/{seed}/{s.variant_id}"
+    # Items come up for doubt on days of their own, so a store has no common beat.
+    phase = Random(key).randrange(habits.doubt_days)
+    spell = (s.as_of.toordinal() + phase) // habits.doubt_days
+    return Random(f"{key}/{spell}").random() < habits.doubt_share
+
+
+def by_hand(
+    seed: int, variant_id: str, day: date, units: int, terms: Terms, habits: OwnerHabits
+) -> int:
+    """What the owner writes down where the rule says units. 0: no order this evening.
+
+    Either a legal order near a number the owner likes, or one pack more or less. One pack less
+    than the smallest legal order is no order.
+    """
+    if not habits.changes_share:
+        return units
+    rng = Random(f"owner-hand-v1/{seed}/{variant_id}/{day}")
+    if rng.random() >= habits.changes_share:
+        return units
+    liked, pack = habits.round_to, terms.pack
+    if 1 < liked <= units:
+        near = (2 * units + liked) // (2 * liked) * liked
+        rounded = (2 * near + pack) // (2 * pack) * pack
+        if rounded != units and terms.valid(rounded):
+            return rounded
+    changed = units + rng.choice((-pack, pack))
+    return changed if terms.valid(changed) else 0
+
+
 def _target(
-    s: Snapshot, terms: Terms, review_days: int, adaptive: bool, allowance_floor: bool
+    s: Snapshot,
+    terms: Terms,
+    review_days: int,
+    adaptive: bool,
+    allowance_floor: bool,
+    habits: OwnerHabits,
 ) -> int:
     """Base demand over the wait and review period, plus optional safety stock."""
     # Keep isolated sales from triggering both a longer wait and a safety margin.
@@ -100,7 +166,7 @@ def _target(
     wait = terms.lead_days
     if buffered:
         # The first boxes to arrive can understate the wait on outstanding orders.
-        allowance = (13 * wait + 9) // 10
+        allowance = (habits.cover_pct * wait + 99) // 100
         observed = s.observed_lead_days
         if observed is None:
             wait = allowance
@@ -108,9 +174,9 @@ def _target(
             wait = max(allowance if allowance_floor else wait, observed)
     exposure = s.exposure_days
     target = (s.sold_28d * (wait + review_days) + exposure - 1) // exposure
-    if buffered:
-        # ceil(1.3 * sqrt(target)) using integer arithmetic.
-        target += isqrt((169 * target - 1) // 100) + 1
+    if buffered and habits.margin_pct:
+        # ceil(margin * sqrt(target)) using integer arithmetic. The margin is usually 1.3.
+        target += isqrt((habits.margin_pct**2 * target - 1) // 10_000) + 1
     return target
 
 
@@ -124,8 +190,11 @@ def decide(
     keep_stocked: bool = True,
     adaptive: bool = False,
     allowance_floor: bool = False,
+    habits: OwnerHabits = USUAL,
 ) -> Decision:
     """Single line. Caller reserves budget and increments on_order on acceptance."""
+    if s.look_back_days != habits.look_back_days:
+        raise ValueError("snapshot does not look back over the days this owner looks at")
     if (
         type(adaptive) is not bool
         or type(allowance_floor) is not bool
@@ -144,20 +213,25 @@ def decide(
         if skip_probability < 1:
             skip_probability = min(skip_probability, 0.1)
     review = since_review % review_days == 0
-    recount = _needs_count(s)
+    recount = _needs_count(s, habits)
     if not review or Random(f"{key}/{s.as_of}").random() < skip_probability:
         return Decision(0, 0, recount)
     markdown = 0
-    if s.recorded > 0 and s.days_since_sale >= 60:
-        markdown = Random(key + "/markdown").choice((0, 1500, 2500, 4000))
-    target = _target(s, terms, review_days, adaptive, allowance_floor)
+    if s.recorded > 0 and s.days_since_sale >= habits.markdown_after_days:
+        markdown = _markdown(key, habits)
+    target = _target(s, terms, review_days, adaptive, allowance_floor, habits)
     # Zero recorded sales may reflect an empty shelf throughout the window.
     if keep_stocked:
         target = max(1, target)
     gap = target - max(0, s.recorded) - s.on_order
     if gap <= 0 or s.recorded < 0 or markdown:
         return Decision(0, markdown, recount)
+    if _doubts(seed, s, habits):
+        return Decision(0, 0, recount)
     units = ((max(gap, terms.minimum) + terms.pack - 1) // terms.pack) * terms.pack
+    wanted = by_hand(seed, s.variant_id, s.as_of, units, terms, habits)
+    if wanted * terms.unit_cents <= s.budget_cents:
+        units = wanted
     if units * terms.unit_cents > s.budget_cents:
         return Decision(0, 0, recount, over_budget=True)
     return Decision(units, 0, recount)
