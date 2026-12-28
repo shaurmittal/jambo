@@ -60,7 +60,23 @@ The same 42 stores drawn at random from the 1,040, 365 days, with `fixed_costs` 
 
 - **Suppliers cut the credit of 3 of the 42 stores** with all three on.
 - **Every range is our assumption,** also the 8 weeks of coming sales. Ishnoor has not been asked about them.
-- **Running:** 32 stores and 480 days on seeds 42, 7, 11 and 23 with all three on, in `synthetic-v1-seed*-32stores-480days-three`, to be compared with `-both`. Then `level_shelves` with these, the four broken stores, the 42 and the 1,040.
+- **Next:** `level_shelves` (`shaurya/world` `61c6842`, not wired yet) with these three, the four broken stores, the 42 and the 1,040.
+
+**Four seeds, 32 stores each, 480 days, all three settings on together** (written 19:46 IST, computed once). Both columns have `fixed_costs` and `lost_shoppers`:
+
+| 128 stores | Without the three | With the three |
+|---|---:|---:|
+| Median missed | 16.3% | 16.0% |
+| Miss over 30% | 9 | 10 |
+| Broken | 0 | 0 |
+| **Closed for good** | **4** | **8** |
+| Units sold | 2,109,348 | 2,052,396 (2.7% fewer) |
+| Money in the bank at the end | $62.3M | $48.2M |
+| Suppliers' bills late, and by ten days | 40 and 8 of 563,983 | 2,816 and 1,583 of 547,894 |
+
+- **Twice as many stores close,** 8 of 128 within 16 months. The 4 that closed before still do. This run cannot say which of the three settings does it.
+- **15 stores sell at least 10% less.** 4 miss at least 5 points more and 3 at least 5 points less.
+- **Bills never paid count as late here.** The earlier count of 31 left them out.
 
 ## 28 Dec 2026, 18:45 IST: Ishnoor's 26 reasons why shops struggle
 
