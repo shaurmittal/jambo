@@ -1,5 +1,15 @@
 # Store generator integration
 
+## 29 December, 03:20 IST • When a shoe is marked down, and what follows
+
+Branch `shaurya/world`. One setting, **`markdown_steps`**, off by default and used by nothing yet, in [MARKDOWN-STEPS.md](MARKDOWN-STEPS.md). It needs
+`style_markdowns`.
+
+- **A fault of `style_markdowns`:** a third of the shoes that were marked down had sold a pair within the days that the owner waits,
+  because each size was asked by itself. Now most owners ask the shoe.
+- **47% of the shelf is on sale without it and 41% with it** (32 stores, computed once). Sales and misses hardly move.
+- **Open for the founders:** on an ordinary day, how many shoes of 10 carry a sale price?
+
 ## 29 December, 02:00 IST • Shoppers who come back for their size
 
 Branch `shaurya/world`. One setting, **`comes_again`**, off by default and used by nothing yet, in [COMES-AGAIN.md](COMES-AGAIN.md).
