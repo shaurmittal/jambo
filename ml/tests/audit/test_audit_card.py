@@ -18,7 +18,10 @@ def asked(*rows: tuple[datetime, str, str | None]) -> pl.DataFrame:
         orient="row",
     )
     return card.first_choices(
-        table.with_columns(pl.col("fulfilled_variant").cast(pl.String)), STORES
+        table.with_columns(pl.col("fulfilled_variant").cast(pl.String))
+        .with_row_index("event_id")
+        .with_columns(pl.col("event_id").cast(pl.String)),
+        STORES,
     )
 
 
@@ -31,6 +34,21 @@ def test_the_three_ways_a_request_can_end() -> None:
     assert numbers["First choice not met"] == pytest.approx(0.5)
     assert numbers["Took something else"] == pytest.approx(0.25)
     assert numbers["Left with nothing"] == pytest.approx(0.25)
+
+
+def test_somebody_who_comes_again_is_counted_once() -> None:
+    rows = pl.DataFrame(
+        {
+            "store_id": ["store-0"] * 3,
+            "event_id": ["day/visit-1", "day/visit-1/again-1", "day/visit-2"],
+            "at": [datetime(2026, 1, day, 20, tzinfo=UTC) for day in (5, 7, 7)],
+            "first_choice": ["a", "a", "a"],
+            "fulfilled_variant": [None, "a", "a"],
+        }
+    )
+    numbers = card.about_shoppers(card.first_choices(rows, STORES), MONDAY)
+    assert numbers["Requests"] == 2
+    assert numbers["First choice not met"] == pytest.approx(0.5)
 
 
 def test_an_evening_request_belongs_to_the_stores_own_month() -> None:

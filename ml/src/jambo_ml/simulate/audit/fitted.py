@@ -10,6 +10,7 @@ The fits are small, measured and thrown away. No forecasting model is trained he
 """
 
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from typing import Final
 
 import numpy as np
@@ -33,6 +34,9 @@ MARGIN: Final = 0.01
 _MOST_ROWS: Final = 60_000
 # One shuffle moves the honest score by up to 0.02 in a run of 16 stores, so it is averaged.
 SHUFFLES: Final = 5
+# One sample of rows moves the difference by about 0.01 either way, as much as the margin. So every
+# check with more rows than fit in one is done on this many, also when the first one holds.
+SAMPLES: Final = 4
 
 HONEST: Final = (
     "sold",
@@ -237,6 +241,20 @@ def _fit(rows: pl.DataFrame, columns: Sequence[str], folds: int = 4) -> float:
     return float(np.mean(scores)) if scores else float("nan")
 
 
+def _real_and_shuffled(
+    rows: pl.DataFrame, columns: Sequence[str], extra: Sequence[str]
+) -> tuple[float, list[float]]:
+    """The fit with a group of columns, and the fits with that group shuffled in each store."""
+    real = _fit(rows, columns)
+    return real, [
+        _fit(
+            rows.with_columns(pl.struct(extra).shuffle(seed=seed).over("store_id").struct.unnest()),
+            columns,
+        )
+        for seed in range(1, SHUFFLES + 1)
+    ]
+
+
 def _with_and_without(
     rows: pl.DataFrame, honest: Sequence[str], doors: dict[str, Sequence[str]], question: str
 ) -> list[Result]:
@@ -245,35 +263,39 @@ def _with_and_without(
 
     For the second fit the group's columns are shuffled among the rows of each store. So both
     fits have equally many columns, and what is left between them is what the columns know. It is
-    done SHUFFLES times, and the average decides. The first one alone decided until 28 Dec 2026,
-    and is still in the detail.
+    done SHUFFLES times on each of SAMPLES samples of the rows, and the average decides. One
+    sample alone, the first, decided until 29 Dec 2026. Each is in the detail.
     """
     if rows["store_id"].n_unique() < 2 or rows["answer"].n_unique() < 2:
         return [compared(name, question, "AUC", None, None, MARGIN) for name in doors]
-    if rows.height > _MOST_ROWS:
-        rows = rows.sample(_MOST_ROWS, seed=0)
-    detail = f"{rows.height:,} rows, {rows['answer'].mean():.1%} of them yes."
+    samples = (
+        [rows.sample(_MOST_ROWS, seed=seed) for seed in range(SAMPLES)]
+        if rows.height > _MOST_ROWS
+        else [rows]
+    )
+    yes = float(np.mean([sample["answer"].mean() for sample in samples]))
+    detail = f"{len(samples)} x {samples[0].height:,} rows, {yes:.1%} of them yes."
     results = []
     for name, extra in doors.items():
         columns = [*honest, *extra]
-        with_door = _fit(rows, columns)
-        without = [
-            _fit(
-                rows.with_columns(
-                    pl.struct(extra).shuffle(seed=seed).over("store_id").struct.unnest()
-                ),
-                columns,
+        with ThreadPoolExecutor(SAMPLES) as pool:
+            fits = list(
+                pool.map(
+                    lambda sample, columns=columns, extra=extra: _real_and_shuffled(
+                        sample, columns, extra
+                    ),
+                    samples,
+                )
             )
-            for seed in range(1, SHUFFLES + 1)
-        ]
-        average = float(np.mean(without))
+        with_door = float(np.mean([real for real, _ in fits]))
+        average = float(np.mean([shuffled for _, shuffled in fits]))
         if np.isnan(with_door) or np.isnan(average):
             results.append(compared(name, question, "AUC", None, None, MARGIN, detail))
             continue
+        ahead = [real - float(np.mean(shuffled)) for real, shuffled in fits]
         spread = (
-            f" Honest is the average of {SHUFFLES} shuffles, from {min(without):.4f} to "
-            f"{max(without):.4f}. The first alone: {without[0]:.4f}, so "
-            f"{with_door - without[0]:+.4f}."
+            f" Honest is the average of {SHUFFLES} shuffles of each sample. Ahead by sample: "
+            f"{', '.join(f'{one:+.4f}' for one in ahead)}."
         )
         results.append(compared(name, question, "AUC", with_door, average, MARGIN, detail + spread))
     return results

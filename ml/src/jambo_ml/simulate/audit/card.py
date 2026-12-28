@@ -17,7 +17,7 @@ from pathlib import Path
 import polars as pl
 
 from jambo_ml.experiments.synthetic_baselines import find_run
-from jambo_ml.simulate.audit.tables import with_local_day
+from jambo_ml.simulate.audit.tables import first_asks, with_local_day
 
 SETTLING_DAYS = 90
 ITEM = ["store_id", "variant_id"]
@@ -25,9 +25,9 @@ Read = Callable[[str], pl.DataFrame]
 
 
 def first_choices(outcomes: pl.DataFrame, stores: pl.DataFrame) -> pl.DataFrame:
-    """One row per request, with the store's own day and whether the first choice was missed."""
+    """One row per person, with the store's own day and whether the first choice was missed."""
     got = pl.col("fulfilled_variant")
-    return with_local_day(outcomes, stores).with_columns(
+    return with_local_day(first_asks(outcomes), stores).with_columns(
         missed=got.ne_missing(pl.col("first_choice")), nothing=got.is_null()
     )
 

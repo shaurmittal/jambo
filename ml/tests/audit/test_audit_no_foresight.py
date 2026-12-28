@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from jambo_ml.simulate.assembly import WorldDemand, world_store
-from jambo_ml.simulate.audit.dice import WITH_SHOPS
+from jambo_ml.simulate.audit.dice import EVERYTHING
 from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import DayDemand, StoreScenario
 from jambo_ml.simulate.core.run import run_stores
@@ -29,7 +29,7 @@ def test_the_days_before_a_lasting_loss_are_as_if_it_never_came(
 ) -> None:
     days = (begins - MONDAY).days + 6
     with_it, without = (
-        world_store(seed, index, MONDAY, days, replace(WITH_SHOPS, lasting_loss=on))
+        world_store(seed, index, MONDAY, days, replace(EVERYTHING, lasting_loss=on))
         for on in (True, False)
     )
     assert with_it.crowd_loss is not None
@@ -61,7 +61,7 @@ def test_nothing_a_store_does_depends_on_what_shoppers_will_want(seed: int, inde
     """
     until = date(2026, 4, 1)
     days = (until - MONDAY).days + 14
-    usual = world_store(seed, index, MONDAY, days, WITH_SHOPS)
+    usual = world_store(seed, index, MONDAY, days, EVERYTHING)
     stopped = replace(usual, demand=OtherShoppers(usual.demand, until))
     the_same_until(until, usual, stopped)
 
