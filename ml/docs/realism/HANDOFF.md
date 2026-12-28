@@ -45,7 +45,7 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 
 ## 28 Dec 2026, 12:58: smaller and mid-sized shops first
 
-**Decided by Ishnoor.** Smaller shops have around 50 to 100 styles, and mid-sized ones about 1.7 times as many (85 to 170), with exceptions on both sides. Very big shops wait. More in [`OWNER-ANSWERS.md`](OWNER-ANSWERS.md).
+**Decided by Ishnoor.** Smaller shops have around 50 to 100 styles, and mid-sized ones about 1.7 times as many (85 to 170), with exceptions on both sides. 65% of the shops are smaller and 35% mid-sized (added at 13:01). Very big shops wait. More in [`OWNER-ANSWERS.md`](OWNER-ANSWERS.md).
 
 ## 28 Dec 2026, 12:55: breadth is answered, and no floor on the opening stock
 

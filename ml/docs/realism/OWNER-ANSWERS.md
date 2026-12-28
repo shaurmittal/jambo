@@ -71,7 +71,8 @@ All six guess 52% to 62% of their true traffic, so they did not know the demand.
 
 - **With exceptions on both sides,** because stores have to differ. So these are where most stores should lie, and not hard limits.
 - **The guard rail of 120 styles has to go up,** because it cuts off the mid-sized shops.
-- **Not said:** how many shops are small and how many mid-sized, and how far the exceptions go.
+- **65% smaller and 35% mid-sized shops** (Ishnoor, 13:01 IST).
+- **Not said:** how far the exceptions go, and how many there are.
 
 ## Still open
 
