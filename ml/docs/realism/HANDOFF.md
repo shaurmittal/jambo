@@ -43,6 +43,43 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 23:21 IST: 1,040 stores judged, careful refills ready, seasonal shoes need shoppers with seasons
+
+**1,040 stores with everything wired but the reordering rules:** 13 seeds (101 to 113), 80 stores each, a year from 5 January 2026, made at `e367d86`. Off: `one_back`, `careful_refills`, `core_styles` and `pays_by_record`. This is the "before" for Ishnoor's rule. **Counted by two separate programs, and they agree on every number of the first table.**
+
+| | 1,040 stores |
+| --- | ---: |
+| First choices missed, middle store | 18.3% |
+| Stores that miss over 30% | 103 |
+| Stores that miss over half (broken by row 6) | 7 |
+| Closed for good | 13 |
+| Stock on day 365 against day 85, middle store | 1.20 times |
+| The same for all open stores together | 1.01 times |
+
+**The variety gate, `--together`: every row passes but row 6,** for those 7 stores. Its money rule catches nobody. The gate first refused the runs, which was a fault of the gate and is mended in `fa8084a`: a store that closed had heard of a collection before its first day.
+
+**What the 7 have in common** (counted once): their owners cancel a late order after 7 to 28 days.
+
+| The owner cancels a late order | Stores | Miss over 30% | Miss over half |
+| --- | ---: | ---: | ---: |
+| Never | 338 | 23 | 0 |
+| After 14 days or less | 199 | 32 | 5 |
+| After 15 to 30 days | 204 | 25 | 2 |
+| After more than 30 days | 299 | 23 | 0 |
+
+An impatient owner whose suppliers are often late gets 14 to 46% of the units cancelled, orders again and waits once more. It is not the only reason: most impatient owners do fine, and stores that open with little stock miss more as well.
+
+**For the founders:** 7 of 1,040 is 0.7%. Either row 6 allows a few such stores, or the impatient owners change. We propose neither yet and tuned nothing.
+
+**`careful_refills` is ready for a round:** `ishnoor/wire-careful-refills` `6dfa21f`, whole suite 3,441 passed, 6 skipped, none failed, both
+fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](codex-recheck-brief.md)).
+
+**`core_styles` is unfinished:** `ishnoor/wire-core-styles` `20f55c1`, in the worktree `~/jambo-ishnoor-seasons`. The owner's side works and has 27
+tests. In a trial 9 of 32 stores broke, because shoppers go on asking for a seasonal shoe all year. **Next step:** with the setting on, a
+style that is really seasonal is wanted mostly in its season (`world/lifecycle.py`, `weight` and `range_appeal`), the owner's eye goes by that
+truth, and `luck.py` and `ceiling.py` follow it or refuse such a run. Ishnoor was asked at 23:16 how many still ask out of season. The world
+lane was asked at the same time whether it wants the demand side. Then the page `docs/world/CORE-STYLES.md`, the whole suite, and 128 stores.
+
 ## 28 Dec 2026, 22:56 IST: careful refills are built and measured, and a plan for core and seasonal shoes
 
 **Rules 1 and 2 of Ishnoor's answer are the setting `careful_refills`,** off by default, on `ishnoor/wire-careful-refills` (`cad3466` and
