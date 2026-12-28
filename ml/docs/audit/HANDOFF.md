@@ -2,6 +2,43 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 29 Dec 2026, 03:34 IST: core_styles attacked, four samples decide, and one person counts once
+
+Four seeds, 32 stores each, 480 days, everything of the last entry and `core_styles` (`ishnoor/notices-core` `9d08a54`, so without its three later mends). Computed once.
+
+| | 42 | 7 | 11 | 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments, points ahead | 0.44 | 0.41 | -0.60 | -0.16 | 1 |
+| **Late orders, points ahead** | 2.2 | 4.4 | **8.0** | **6.7** | 5 |
+| Second choices, average of four samples | -0.003 | +0.003 | -0.002 | +0.001 | 0.01 |
+
+- **Late orders are over the margin on seeds 11 and 23,** and 5.2 points ahead on the four together (59 right against 26 of 636 orders). Without `core_styles` it was 2.7 (67 against 39 of 1,041). Both rest on few cases. On seed 11 one store has 10 of the 13 hits, on seed 23 one has 6 of 13. It is S3 again: a supplier in trouble is late by like amounts everywhere. It names the day of about one such order in eleven, for 0.6% of all orders. The margin was not moved and the finding stays open.
+- **Lost shoppers hold** in all eight halves, on one sample each. Nothing shares dice, and nobody looks ahead.
+- **Stores that lose money:** 62 of 128 (48%; 13, 14, 14 and 21), the middle one keeps 0.4%.
+- **Four-week miss of a size** (best simple rule, knows the morning, pure luck): 78.1 / 47.1 / 43.6% on seed 42, 76.5 / 43.8 / 40.8 on 7, 88.3 / 53.4 / 49.4 on 11, 90.9 / 52.8 / 49.2 on 23. The simple rules get 3 to 7 points worse and the yardsticks better, so seasons leave more for a model to win.
+
+**How much an order tells of later demand,** the same count as in the last entry:
+
+| | 42 | 7 | 11 | 23 |
+|---|---:|---:|---:|---:|
+| First buy of a new item | 0.22 | 0.26 | 0.24 | 0.27 |
+| First buy after 150 days or more without one | 0.37 | 0.42 | 0.30 | 0.27 |
+| For scale: first 28 days of sales after that buy | 0.57 | 0.62 | 0.59 | 0.53 |
+
+A buy for a season that comes back tells more than before (it was 0.08 to 0.17), and less than four weeks of sales. That is what an owner who remembers last season should do. No sign of an answer being handed over.
+
+**Does the opening stock give the true season away?** Not more than a shelf should. Its rank correlation with what is asked for in the first 60 days is 0.21 to 0.28 (0.24 to 0.32 without `core_styles`), and for the next four months it is about 0 or a little below. So it says what is in season now and not what comes. This looks at asks, and not at the hidden season dates themselves.
+
+**Changed in the tools:**
+- **Four samples of rows decide** in `fitted.py`, for every check and every seed, as agreed with the checks lane. The margins stay.
+- **One person counts once** in `luck.py` (`who_stays_at_home`) and `card.py`, for `comes_again`. The two-runs check (`lost_shoppers_from_a_twin`) still counts asks.
+- **`luck.py` refuses `patient_shoppers`.** So a run with everything on has no luck figure until it is taught who waits.
+- **`EVERYTHING` in `dice.py`** has `core_styles`, `patient_shoppers` and `pays_by_record` too, and the audit's tests go by it (`--everything`). `WITH_SHOPS` stays as it is, because a test of `pays_by_record` looks at one store of it.
+
+**Tests:** all of `tests/audit/`, and the two files of others that use `WITH_SHOPS`, pass. The whole suite was not run here.
+
+**Running:** four seeds with `patient_shoppers`, `pays_by_record` and `comes_again` as well (`shaurya/simulation` `f3bb790` with `shaurya/wire-comes-again`), then the leak checks.
+
 ## 29 Dec 2026, 02:17 IST: owner_types attacked, and how much an order tells of later demand
 
 Four seeds, 32 stores each, 480 days, everything wired on with `owner_types` and the mended `shopper_types` (`0df3b6c` with `39c20aa`). Computed once.

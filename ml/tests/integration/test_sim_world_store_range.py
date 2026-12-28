@@ -61,6 +61,7 @@ LATER = (
     "fixed_costs",
     "careful_refills",
     "core_styles",
+    "baskets",
     "level_shelves",
     "late_patience",
     "one_back",

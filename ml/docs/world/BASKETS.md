@@ -1,0 +1,67 @@
+# Shoppers who buy two things
+
+With `baskets` some shoppers want two things in one visit. Off by default. The code is `world/baskets.py`. It follows
+the [proposal](BASKETS-PROPOSAL.md) of the world lane, with two changes that are marked below.
+
+**Every number is our assumption.** None was measured in a store, and none comes from a dataset.
+
+## Why
+
+Without it every sale is one unit to one person. Three things that happen in a shop cannot happen in ours:
+
+- **An empty shelf costs two sales.** Who does not find the shoes does not buy the belt either.
+- **Things sell together.**
+- **Sales come in clumps.** Twenty units on a day are always twenty shoppers.
+
+## What happens
+
+1. The first wish is what it is today, with the same dice.
+2. Some shoppers have a second wish: another item in the same size, wanted as often as its popularity says. It is nothing
+   that they would take instead of the first, so nobody goes home with one pair twice by accident. In a clothing store
+   it is now and then the same item again.
+3. **Usually it goes with the first,** and they ask only when they got that or something instead of it. Some second
+   wishes stand by themselves, and that shopper asks anyway.
+4. Each of the two has its own second choices, and each can be brought back alone.
+5. Three things or more are left out.
+
+## What a store draws
+
+| What | Shoe stores | Clothing stores | Why |
+| --- | --- | --- | --- |
+| Buyers with a second wish | 0 to 30%, 10% the likeliest | 5 to 50%, 20% the likeliest | Few people buy two pairs of shoes, and many buy two shirts |
+| Of these, the same item again | None | 0 to 30%, evenly | Plain shirts |
+| Of these, wishes that stand by themselves | 0 to 50%, evenly | 0 to 50%, evenly | From "it goes with the dress" to "I also need" |
+
+We asked Ishnoor how many of 100 buyers take two things or more. His answer goes here when he gives it.
+
+## Two changes against the proposal
+
+- **A store does not want more units.** The proposal let the second wish come on top. Now a store where a quarter of the
+  buyers want two things has a fifth fewer buyers. Its range, opening stock, rent and credit all follow from how many
+  units it wants a week, and they stay right as they are. So the setting says how sales clump, and not how big a store is.
+- **There is no receipt number.** Both lines already have the same `at`, to the microsecond, and no two shoppers come
+  at the same microsecond. So two rows of `sales` with the same store and the same `at` are one receipt. A new column
+  would have changed every run made so far.
+
+## What is hidden
+
+- **A second wish that was asked** is an ordinary row of `outcomes`, with `/2` behind the id of the first. It is true
+  demand, and it is missed when the shelf was empty.
+- **One that was never asked** is in a hidden table of its own, `unspoken_wishes`. It is not in the demand that a
+  forecast is scored on. Whoever counts what an empty shelf costs has to add it.
+  **So the demand that a forecast is scored on now depends a little on the shelf.** Two buying rules hear different
+  second wishes from the same people, and `decision_table.py` refuses such runs.
+- **Shoppers who stay away** (`lost_shoppers`) go by people. Who goes home with one of two things is not
+  disappointed, and who leaves with nothing is, once.
+
+## What it does not do
+
+- **A few fewer things are asked for** than without it, as many as are never spoken of.
+- **What goes with what is chance.** No belt belongs to a shoe. Only popular things meet more often. So a model cannot
+  learn from this which items sell together.
+- **Who goes home to wait for a markdown** (`patient_shoppers`) goes by the first wish and takes both along. When they
+  come back they ask for that one marked down shoe and nothing else, so the second wish is gone. It is in no table.
+- **The second thing is in the same size.** A person buys for themselves, and never for a child.
+- **How many buy two things is the same all year,** also before a holiday and during an offer.
+- **`audit/luck.py` and `audit/ceiling.py` take every request for a person of its own.** With baskets sales swing more
+  than they say, so both refuse such a run until they have been taught.

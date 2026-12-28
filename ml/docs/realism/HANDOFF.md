@@ -74,6 +74,15 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**`baskets` is read, run and moved to the known options.** At `shaurya/baskets` `126ebd8`, 16 stores for a year (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23, without `comes_again` and `pays_by_record`), computed once. No fault found in what we read: the rules, the runtime and the hidden tables.
+
+- **The gate works out the same range, requests and limits** for 128 stores with and without it.
+- **Row 6 goes by the first wish of each person.** Missed: 32.6% without and 32.2% with baskets. A second wish that was asked is left out, and so is one that was never spoken.
+- **Fewer people, about as many units:** 105,833 people instead of 127,984 (who stayed at home counted), 18,649 second wishes asked, 5,045 of them missed, and 2,335 never spoken. Units sold 101,634 without and 100,440 with it.
+- **Checked on every row:** each second wish belongs to a person at the same moment, an unspoken one to a person who left with nothing, and no observed row has such an id.
+
+**Row 6 and `on_the_wall`: both numbers are printed, and until the founders decide, the row goes by the stricter one,** which is everybody who wanted a shoe and did not get it, also when they never asked. A setting that only makes people ask less must not make a failed row pass. `on_the_wall` is announced in the gate. It counts there once the name of its hidden table is known.
+
 **The mended version, `9556f14`, on 128 stores** (32 of each of seeds 42, 7, 11 and 23, 480 days, same settings as before, computed once). The mends are for correctness, and hardly move the numbers.
 
 | | Careful, `3d1a1a3` | Careful, `9556f14` | Core too, `9d08a54` | Core too, `9556f14` |
@@ -281,13 +290,15 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
   read (below). Nothing of `core_styles` is open here but the founders' questions.
 - **A rehearsal of the whole gate runs on Ishnoor's Mac since 03:25:** 4 x 250 stores (seeds 42, 7, 11 and 23), 365 days, `2c153cf` with `ishnoor/checks` in it, every wired setting on but `one_back`
   and `pays_by_record` (`patient_shoppers` is on). No dataset, it stays in the scratch folder `gate1000/`. About 90 minutes. **Next:** read `gate1000/verdict/gate.md`. If it is gone, make it again.
+- **Taken by Ishnoor's Mac, after the rehearsal: which stores lose money, and on what.** The cloud session counts 62 of 128 (48%) with `core_styles`, and Ishnoor said 1 to 2 in 5. The 1,000 stores
+  of the rehearsal can say by size and by kind of cost where it goes. It is for the founders. Nothing is tuned.
 - **Owners who take a seasonal style for core:** looked at and left as it is (below).
 - **`pays_by_record` is a known option** (below).
-- **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`, `baskets`,
-  `markdown_steps`.
+- **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`,
+  `markdown_steps`, `on_the_wall`.
 - **`comes_again` is a known option** (below). Row 6 counts each person once.
-- **`baskets`, decided for row 6:** it goes by the first wish of each person. An unspoken second wish is no second miss, since that person is counted already, and a second wish that was asked
-  is left out too, so the row means the same with and without baskets. **Next:** build that when the baskets branch is declared and its ids are final.
+- **`baskets` is a known option** (below). Row 6 goes by the first wish of each person.
+- **`on_the_wall`** (world lane, being built): row 6 prints both counts and goes by the stricter one until the founders decide. **Next:** build that when its hidden table is on a branch.
 - **Leak checks that swing between samples** are decided by the average of four samples, for every check and every seed alike, and the margins stay (asked by the cloud session, 02:17).
 - Before the mend, `97aa2cc` was ready as an off switch. Whole suite 3,496 passed, 6 skipped, none failed, both fingerprints unchanged.
   Whether it is switched on for the dataset waits for the founders (below). **Next here:** read that run, and post the new 128.

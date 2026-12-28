@@ -22,7 +22,8 @@ def is_first_ask(request_id: str) -> bool:
     """Whether this is the first time that somebody asks for something, and not a later one.
 
     One person who comes three times for one pair is one missed wish. So whoever counts missed first
-    choices, or what was wanted, counts first asks only.
+    choices, or what was wanted, counts first asks only. The second thing that somebody wants in one
+    visit (/2, with baskets) is another wish, and asking for it is a first ask.
     """
     return re.search(ASKED_AGAIN, request_id) is None
 
@@ -32,6 +33,9 @@ class RequestOutcome:
     """What one shopper asked for and what happened. Every request has exactly one.
 
     Somebody who comes again for what was gone has one for each time they ask (first_ask).
+
+    With baskets on (WorldOptions) a shopper can ask for two things. Then they have two of these, at
+    the same moment, and the id of the second is that of the first with /2 behind it.
     """
 
     run_id: str
@@ -332,6 +336,24 @@ class ShopperKind:
 
 
 @dataclass(frozen=True)
+class UnspokenWish:
+    """A second thing that a shopper would have asked for, had they got the first.
+
+    They left, so nobody asked and it is in no outcome. It is not in the demand that a forecast is
+    scored on either. It is what an empty shelf costs on top of the first sale. Only a run with
+    baskets on (WorldOptions) can have these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str  # the wish's own id. That of the first request is all of it before the last /
+    sequence: int
+    at: datetime  # UTC
+    first_choice: str
+    alternatives: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class TriedOn:
     """A visitor who only tried something on, to buy it somewhere else or not at all.
 
@@ -436,6 +458,7 @@ class HiddenLog:
     stayed_home: tuple[StayedHome, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     lasting_losses: tuple[LastingLossBegun, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     waiting_shoppers: tuple[WaitingShopper, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    unspoken_wishes: tuple[UnspokenWish, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.
