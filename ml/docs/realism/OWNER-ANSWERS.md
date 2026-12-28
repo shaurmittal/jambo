@@ -208,6 +208,9 @@ range. Nothing is changed for it: his answer is a check on the simulator and not
   would be a setting of its own, off by default, in the world lane's file. Nothing is changed and nobody has measured what it does.
 - **Asked again, posted at 23:06 IST:** "Should most suppliers give shops 30–60 days, with a few giving less or more?" **His words:** "keep a mix".
   The cloud session reads it as mostly 30 to 60 with exceptions on both sides, has told him so, and says he can correct it.
+- **What he meant by the mix, told to this lane at 23:12 IST:** "mix as in some suppliers are strict and want payment in less than 30 days. others
+  allow 30-60 day range". **This corrects the reading above:** some under 30 days, the others 30 to 60, and nobody he spoke of waits longer
+  than 60. How many are strict he did not say. Today it is 48% of our suppliers, and nothing goes over 60, so the span we have fits.
 - **He was not asked** how far ahead an owner spends (`weeks_ahead`, 1 to 8 weeks). That stays our assumption.
 
 ## Still open
