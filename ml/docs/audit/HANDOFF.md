@@ -2,6 +2,21 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 15:56 IST — why payments beat the order
+
+The order-only comparison misses a useful source for split deliveries. Use the order on single receipts. On a split use that box's bill, subtracting only credits already visible by its last payment. Split status comes from all receipt rows, including unpaid siblings. This is retrospective. Neither the payment amount nor the hidden count selects the rule. We developed the rule on seed 7, so the result is exploratory.
+
+Re-run the invoice command below on the same two wide exports. Independent PyArrow and Polars calculations agree on every count. All paid errors had one timely invoice.
+
+| Store recordkeeping | Paid errors | Payment right, order wrong | Of those, bill right | Also recovered by a credit | Split rule, gross | Split rule, net | Payment |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Off | 5,023 | 54 | 52 | 1 | 4,980 | 4,989 | 5,002 |
+| On | 4,843 | 69 | 68 | 0 | 4,811 | 4,822 | 4,828 |
+
+The remaining on-case (computed once) is store-24, style-76/sand/L, the order of 2 on 2026-08-02. The two receipts show 2 and 0. The bills show 1 and 2 units at the agreed price. The first bill plus the total ordered implies 1 in the second box, matching the payment. No data files are committed.
+
+The simulator matches the supplier bill against actual units in `world/billing.py:match_invoice`. `world/commitments.py:settle` holds the excess, and `assembly_back_office.py` pays the undisputed amount. Recording mistakes happen separately. This explains why the payment can be accurate. The incremental information over a stronger visible comparison is much smaller. Keep the original gate while testing other seeds.
+
 ## 28 Dec 2026, 15:47 IST — habit rules and interrupted checks
 
 Use `python -m jambo_ml.simulate.audit.habits --run "$RUN" --rules-only` on wider settings. The command labels the omitted hidden yardstick. Default behavior still refuses unsupported settings. At the shortest valid history, the wave fit had zero days after settling and produced non-finite forecasts. It now uses the weekend rule until there are enough settled observations for the three coefficients.
