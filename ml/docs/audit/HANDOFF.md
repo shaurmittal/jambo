@@ -2,6 +2,24 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 17:39 IST: stores that close, and two runs of one seed
+
+**With `fixed_costs`,** code `b9bd2fe`, every other setting on but `lost_shoppers`, 32 stores, 480 days. One store closes on each of seeds 42, 7 and 11, and none on 23. All of `audit.check`, on seed 7 in parts because of memory.
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Payments over an owner who reads the bill, points (margin 1) | 0.68 | 0.09 | 0.29 | 0.12 |
+| A supplier's bad fortnight, points (margin 5) | 3.3 | 3.2 | **7.1** | 2.5 |
+| Second choices, AUC, the one draw of the check (margin 0.01) | -0.005 | **0.033** | -0.016 | 0.001 |
+
+- **The seed is found by trying,** as on every run. Everything else holds on all four: row numbers, order in the files, rows that know too much, the cut, the stock record, the bank balance, hidden words and lost shoppers.
+- **The bad fortnight on seed 11 is over its margin.** It is finding S3, which is known, and not a new door. The neighbours are right for 22 of 183 late orders and the honest guess for 9. The run has 130,505 orders. Counted twice. Without `fixed_costs` it was 18 and 12 of 195. 3 of the 183 are from the store that closes. On the four seeds together it is 101 against 37 of 1,836, or 3.5 points. Drawing the supplier fortnights of seed 11 again gives 4.6 to 10.2 points, so one seed says little about where it stands.
+- **Second choices on seed 7** with the five draws of the probe: +0.023 shuffled in the store, and -0.000 within the day, with no draw over 0.01. So again it is what a whole day shares.
+
+**Two runs of one seed (S2) are still wide open.** The same stores under `last_month` name 33%, 37%, 31% and 38% of the shoppers who left with nothing (seeds 42, 7, 11, 23), and 97% to 99% of the names are right. On the older settings it was 21% on seed 42. **Never give a model two runs of one seed.** `exports_that_share_a_seed` finds such pairs, and nothing calls it yet.
+
+**Not done:** `lost_shoppers` as a setting, the checks at full size, and the benchmark that understands the newest habits.
+
 ## 28 Dec 2026, 16:30 IST: the payment check reads the bill
 
 **Decided by Shaurya at 16:25 IST (issue #1):** an owner who reads the supplier's bill is honest. `true_deliveries` in `attacks.py` now compares with the split rule: the order when it came in one box, and the bill less the visible credits when it came in several. Without a single visible bill it goes by the order. **The margin is still 1 point.** The row is now called "payments against orders and bills", and the old comparison with the order alone stands in its detail and decides nothing.
