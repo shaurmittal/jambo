@@ -136,7 +136,9 @@ memory, and nothing of that script is kept. All 64 store-years reconciled in eac
 
 ## What the runtime has to change to switch it on
 
-Nothing here is wired. The names are those of `assembly.py` and `assembly_back_office.py` at `0e0be75`.
+**Done on 28 Dec 2026** as the setting `catalog_habits` (`--catalog-habits`), all six steps and the seed
+attack below, but without the spread of appeal from `demand_habits`, which the runtime does not switch on
+yet. The list is kept as the record of what was changed. The names are those of `assembly.py` and `assembly_back_office.py` at `0e0be75`.
 
 1. **A setting in `WorldOptions`,** off by default, for example `store_catalog_habits`.
 2. **The habits.** In `world_store`, with the setting on, `habits = catalog_habits(seed,

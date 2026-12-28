@@ -60,3 +60,11 @@ def test_the_dice_of_the_whole_simulator_are_seen(stores: list[dice.Dice]) -> No
     assert {"choices-v2", "traffic-day-v1", "life-v2", "promotion-v2", "bill-line-v1"} <= effects
     assert {"runtime-v1/arrivals", "runtime-v1/losses", "runtime-v1/late-spell"} <= effects
     assert dice.SHARED_ON_PURPOSE.keys() <= effects
+
+
+def test_with_every_habit_on_nothing_else_is_shared() -> None:
+    made = dice.dice_of_stores(42, dice.STORES, dice.DAYS, MONDAY, dice.WITH_HABITS)
+    assert dice.shared_by_stores(made, 42) == {}
+    assert dice.used_in_two_places(made) == {}
+    effects = {dice.effect(name, 42) for names in made for name in names}
+    assert dice.SHARED_WITH_HABITS.keys() <= effects

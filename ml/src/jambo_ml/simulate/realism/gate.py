@@ -37,6 +37,7 @@ from jambo_ml.simulate.realism.variety import (
 from jambo_ml.simulate.weekly import observed_table
 from jambo_ml.simulate.world.business import business
 from jambo_ml.simulate.world.catalog import drawn_range, usual_range
+from jambo_ml.simulate.world.catalog_habits import catalog_habits
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.product import product_rules
 from jambo_ml.simulate.world.shopper import preferences
@@ -81,17 +82,14 @@ KNOWN_OPTIONS: Final = frozenset(
         "seen_wait_buying wait_floor buying_rule returns shrinkage receipt_errors late_entries "
         "informed_opening price_replay store_product_rules store_operation_rules cartons "
         "supplier_bills store_range low_traffic_floor cash_for_range flexible_launch "
-        "partial_refills sold_is_established flat_weekends_27 collections"
+        "partial_refills sold_is_established flat_weekends_27 collections "
+        "owner_habits supplier_habits catalog_habits demand_habits drawn_spells "
+        "markdown_response_share"
     ).split()
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
-ANNOUNCED_OPTIONS: Final = frozenset(
-    (
-        "range_drops owner_habits supplier_habits demand_habits drawn_spells store_calendar "
-        "catalog_habits"
-    ).split()
-)
+ANNOUNCED_OPTIONS: Final = frozenset(("range_drops", "store_calendar"))
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",
@@ -146,7 +144,13 @@ def drawn_stores(stores: list[dict]) -> list[Drawn] | None:
             return None
         seed, index = source["seed"], source["index"]
         profile = profile_as_run(seed, index, options)
-        ranged = (drawn_range if options.get("store_range") else usual_range)(seed, profile)
+        # An owner who guesses the traffic wrong also carries more styles, or fewer.
+        own = (
+            {"habits": catalog_habits(seed, profile.store_id)}
+            if options.get("catalog_habits")
+            else {}
+        )
+        ranged = (drawn_range if options.get("store_range") else usual_range)(seed, profile, **own)
         given = ranged.styles if options["styles"] is None else options["styles"]
         unraised = business(seed, index, traffic_floor=False).weekly_visits
         limits = {

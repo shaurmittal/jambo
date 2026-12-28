@@ -138,7 +138,9 @@ rows.
 
 ## What the runtime has to change to switch it on
 
-Nothing here is wired. The names are those of `assembly.py` and `troubles.py` at `e9a249d`.
+**Done on 28 Dec 2026** as the settings `demand_habits` and `drawn_spells`. With `catalog_habits` on, the
+owner judges the store's own spread of appeal. The forecasting yardstick (`simulate/audit/ceiling.py`)
+does not know either setting and refuses such a run. The list is kept as the record. The names are those of `assembly.py` and `troubles.py` at `e9a249d`.
 
 1. **Two settings in `WorldOptions`,** both off by default. For example `store_demand_habits` (the
    store's own numbers) and `drawn_spells` (the region's). They work apart and together.

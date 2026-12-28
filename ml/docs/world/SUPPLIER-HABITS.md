@@ -49,6 +49,9 @@ delivery time, which is drawn evenly on a log scale so that short ones are commo
 
 ## What is drawn per order, bill or credit
 
+- **All causes together have a limit too: no box comes more than 120 days after its promise.** A late box,
+  a late rest and a bad fortnight could add up to more (the latest was 157 days in four test runs). Such
+  an order is squeezed as a whole to end 91 to 120 days late, on a day of its own. An assumption.
 - **Lateness in a bad fortnight.** The trouble is still shared by all of a supplier's orders
   promised in that fortnight. Each order now sits it out for a time of its own, from a quarter of
   the shared delay to one and three quarters of it.
