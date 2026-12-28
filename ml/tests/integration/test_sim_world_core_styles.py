@@ -220,7 +220,32 @@ def test_an_owner_remembers_the_seasons_they_saw(monkeypatch: pytest.MonkeyPatch
     assert again == Counter((known["sold"], known["evenings"]) for known, _ in looked)
 
 
-def test_a_season_begins_at_the_full_price() -> None:
+def test_owners_find_out_what_sells_all_year(monkeypatch: pytest.MonkeyPatch) -> None:
+    wrong = replace(NO_EXCEPTIONS, core_share=0.5, mistaken=0.2)
+    monkeypatch.setattr(core_styles, "core_rule", lambda *_: wrong)
+    ran, evening = [], assembly_back_office.WorldBackOffice.evening
+
+    def seen(office: assembly_back_office.WorldBackOffice, *args: object) -> object:
+        ran[:] = [office]  # the run works on a copy of its own
+        return evening(office, *args)
+
+    monkeypatch.setattr(assembly_back_office.WorldBackOffice, "evening", seen)
+    right = false = 0
+    for store in (0, 1, 3):
+        office, _ = a_year_of(store, ON)
+        truth, first = office.style_seasons.core, office.style_seasons.called_core
+        assert office._core == first  # what the run learns stays in the run
+        assert ran[0]._core >= first
+        found = ran[0]._core - first
+        assert not any(item[0] in found for item in ran[0]._seasons_begin)
+        right, false = right + len(found & truth), false + len(found - truth)
+    assert right > 0
+    assert false <= right
+
+
+def test_a_season_begins_at_the_full_price(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A style that is found to sell all year has no season any more.
+    monkeypatch.setattr(assembly_back_office, "sells_all_year", lambda *_: None)
     marked = 0
     for store in (SMALL, 3, 5):
         office, observed = a_year_of(store, replace(ON, markdowns=True, campaigns=False))

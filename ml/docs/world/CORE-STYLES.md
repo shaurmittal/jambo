@@ -35,6 +35,10 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
     was there, against what a size of the other items sold in the same months. It is all in the store's own records, and it takes the
     place of what they remembered or believed before. The less there was to see, the more the old idea counts.
 
+11. **An owner finds out that a style they took for seasonal sells all year.** From three weeks after its season to three weeks before the next, they set
+    what it sells at the full price against what it would have sold in its season. Once that would be 8 units, half of them is enough, and the style
+    is core from then on. A quiet store takes longer, and one that is sold out finds out nothing. The 8 and the half are our assumptions.
+
 ## What an owner draws
 
 | What | Range | Drawn | Whose number |
@@ -54,6 +58,6 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
 - **The audit tool `ceiling.py` refuses such a run.** It works out demand again and knows no seasons of styles. `luck.py` does.
 - **The opening stock is as it was,** also of a store that opens in the middle of a season.
 - **A shoe of a new collection comes back a year later,** unless the owner drops it. A real owner would often take the next model.
-- **The owner does not learn** that a style they called seasonal sells all year.
+- **Nobody finds out the other mistake,** a seasonal style taken for core. It is refilled by what it sells, so its orders shrink by themselves.
 - **A missed first choice is not always a customer who hears "not in your size".** Shoppers here go on wanting a seasonal shoe that is
   sold out in every size, and in a real shop it would not be on show any more. That is most of the misses in a season.

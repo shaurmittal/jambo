@@ -65,9 +65,11 @@ from jambo_ml.simulate.world.core_styles import (
     CoreRule,
     SeasonBuy,
     StyleSeasons,
+    is_out_of_season,
     is_refilled,
     season_buy,
     season_of,
+    sells_all_year,
 )
 from jambo_ml.simulate.world.finance import Kind, Posting
 from jambo_ml.simulate.world.fixed_costs import (
@@ -304,6 +306,9 @@ class WorldBackOffice:
     # there. And the same two of each item in its season, with what the store had before it.
     _in_season: tuple[int, int] = field(init=False, default=(0, 0))
     _season_so_far: dict[tuple[str, str], list[int]] = field(init=False, default_factory=dict)
+    # Of each style well out of its season: units sold at the full price, evenings on which a size
+    # was there times how the item sells in its season, and what the store had sold before.
+    _still_sells: dict[str, tuple[int, float, int, int]] = field(init=False, default_factory=dict)
     _core: frozenset[str] = field(init=False, default=frozenset())
     _seasons_begin: dict[tuple[str, str], date] = field(init=False, default_factory=dict)
     # The season each variant was last bought for, and by which order. And what is due tonight.
@@ -1152,6 +1157,7 @@ class WorldBackOffice:
         sold, evenings = sold_before, evenings_before
         sizes: Counter[tuple[str, str]] = Counter()
         over = set()
+        late: dict[str, tuple[int, float]] = {}
         for row in self._known(today):
             if row.launch > today:
                 continue
@@ -1159,6 +1165,17 @@ class WorldBackOffice:
             sizes[item] += 1
             if start is not None and start > today:
                 over.add(item)
+                late.setdefault(row.style_id, (0, 0.0))
+                went, begins = self._last_season.get(item), self._seasons_begin[item]
+                if (
+                    went is not None
+                    and not self._marked_down.get(row.variant_id)
+                    and is_out_of_season(begins, self._core_rule.season_days, today)
+                ):
+                    units = visible.units_sold(row.variant_id, today, today)
+                    seen = row.variant_id in there or units > 0
+                    so_much, as_if = late[row.style_id]
+                    late[row.style_id] = so_much + units, as_if + seen * went
                 continue
             units = visible.units_sold(row.variant_id, today, today)
             # The last unit went today, so there was something to sell.
@@ -1185,6 +1202,27 @@ class WorldBackOffice:
                 usual=(sold_before - sold_then - units) / others,
                 before=min(MOST_TIMES_USUAL, before),
             )
+        self._notice_what_sells_all_year(late)
+
+    def _notice_what_sells_all_year(self, late: Mapping[str, tuple[int, float]]) -> None:
+        """Call a style core from tonight on when it goes on selling well out of its season."""
+        self._still_sells = {s: seen for s, seen in self._still_sells.items() if s in late}
+        for style, (units, as_if) in sorted(late.items()):
+            sold, evenings = self._in_season
+            before = self._still_sells.get(style, (0, 0.0, sold, evenings))
+            units, as_if = before[0] + units, before[1] + as_if
+            self._still_sells[style] = units, as_if, *before[2:]
+            if evenings == before[3]:
+                continue
+            pace = (sold - before[2]) / (evenings - before[3])
+            verdict = sells_all_year(units, as_if * pace)
+            if verdict is not None:
+                del self._still_sells[style]  # and from here they look anew
+            if verdict:
+                self._core |= {style}
+                self._seasons_begin = {
+                    item: day for item, day in self._seasons_begin.items() if item[0] != style
+                }
 
     def _in_stock_days(self, variant_id: str, today: date, visible: Visible) -> int | None:
         """On how many evenings of the look back the record said there was something to sell.
