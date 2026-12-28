@@ -57,7 +57,7 @@ The four seeds 42, 7, 11 and 23, counted by two programs that agree (`-neither`,
 | Of these, still open on the last day | 1 | 32 | 42 | 45 |
 | Stores with less in the bank than on the first day | 31 | 73 | 86 | 87 |
 
-- **The stores that close cannot carry their rent and wages.** In 6 of the 7 these take 60% to 103% of sales. In the middle open store they take 29%. **The seventh, 42/3, closes with a small profit on its trade** (3% of sales). We have not looked for its cause.
+- **The stores that close cannot carry their rent and wages.** In 6 of the 7 these take 60% to 103% of sales. In the middle open store they take 29%. **The seventh, 42/3, closes with a small profit on its trade** (3% of sales). **It put its money into stock** (computed once): from the end of January 2026 to the end of January 2027 its stock went from $13,961 to $60,016 at cost, and its cash from $53,813 to $81. From February on it could not pay a rent of $660.
 - **What is left** is sales less refunds, less the cost of what was sold, rent, wages, loan payments, card fees and freight. Thefts, goods still on the shelf and the loss on goods cleared out are not in it, so real profit is a little lower. Loan payments count in full, also what pays the loan back. Without them 47 stores lose money and not 51.
 - **We set no pass mark and know no real figure.** Two in five stores losing money over 16 months may be too many or not.
 
