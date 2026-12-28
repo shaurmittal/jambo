@@ -744,7 +744,8 @@ def a_run_that_fills_every_table() -> RunResult:
 
     def store(store_id: str) -> StoreScenario:
         evening = replace(BUSY_EVENING, dropped=(("boot", "black"),))
-        office = WrittenOffice({DAY_ONE: cheap}, {DAY_ONE: evening})
+        last = replace(QUIET_EVENING, closes_for_good=True)
+        office = WrittenOffice({DAY_ONE: cheap}, {DAY_ONE: evening, DAY_TWO: last})
         return replace(
             with_catalog(store_with(office, days=2, requests=[request])),
             store=FixtureStore(store_id=store_id),
