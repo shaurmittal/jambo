@@ -206,6 +206,11 @@ class WorldOptions:
     # Every range is an assumption and comes from no real store. Off, what is left of a dropped item
     # stays until it is sold, and shelves fill up. It means nothing without buying.
     level_shelves: bool = False
+    # Half of the owners buy one back after a single sale and no more, where the others buy for the
+    # weeks to come as if it went on like that. It keeps the shelves of small stores level, and more
+    # shoppers go without (ml/docs/world/LEVEL-SHELVES.md). An assumption that comes from no real
+    # store. It works alone and is meant to go with level_shelves.
+    one_back: bool = False
     # The owner marks down a style in a colour, with one discount for its sizes, and not each size
     # by itself (ml/docs/world/STYLE-MARKDOWNS.md). Each store draws how many of its sizes have to
     # be stuck and how often all of them are reduced. Both ranges are assumptions and come from no
@@ -850,6 +855,7 @@ def world_store(
             late_patience=options.late_patience,
             style_markdowns=options.style_markdowns,
             level_shelves=shelves,
+            one_back=options.one_back,
             first_units=first_units,
             fixed_costs=costs,
             other_costs=others,
