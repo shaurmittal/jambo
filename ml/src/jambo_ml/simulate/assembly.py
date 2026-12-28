@@ -39,13 +39,18 @@ from jambo_ml.simulate.world.catalog import (
     catalog,
     drawn_range,
     sized_range,
+    stock_in_season,
     usual_range,
 )
 from jambo_ml.simulate.world.catalog_habits import USUAL as USUAL_CATALOG
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
 from jambo_ml.simulate.world.choice import moved_by_a_discount, prepare, prepare_kinds
 from jambo_ml.simulate.world.collections import LAUNCH_DAYS, collection_rule, collections_in_run
-from jambo_ml.simulate.world.core_styles import StyleSeasons, style_seasons
+from jambo_ml.simulate.world.core_styles import (
+    StyleSeasons,
+    style_seasons,
+    wanted_by_the_owner,
+)
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
@@ -340,6 +345,11 @@ class WorldOptions:
     # give a credit for the rest. With supplier_habits a bill can also be too low, and a credit can
     # be for a part of the mistake. Off, every bill is for what came at the price agreed.
     supplier_bills: bool = False
+    # The owner lays each of those bills beside the units that someone typed in, and pays by that.
+    # What a bill asks above the record is held back. If the supplier was right, the rest is paid
+    # later and the item is counted. Off, the owner always pays for what really came, also when
+    # the record says something else. Without supplier_bills it means nothing.
+    pays_by_record: bool = False
     # What goes wrong. None of the four needs an owner, but without one nothing is delivered.
     returns: bool = True  # shoppers bring items back and get their money back
     shrinkage: bool = True  # units vanish from the shelf without a record: theft and damage
@@ -937,6 +947,9 @@ def world_store(
             "seasonal": len(styles - known_seasons.core),
             "called_core": len(known_seasons.called_core),
         }
+        # Nobody opens with a full stock of what sells half a year later.
+        rows = stock_in_season(rows, wanted_by_the_owner(known_seasons, first_day))
+        opening = rows[: len(opening)]
     back_office = None
     if options.buying:
         owner = owner_type(seed, store.store_id) if options.owner_types else None
@@ -995,6 +1008,7 @@ def world_store(
             sold_is_established=options.sold_is_established,
             cartons=options.cartons,
             supplier_bills=options.supplier_bills,
+            pays_by_record=options.pays_by_record,
             range_drops=options.range_drops,
             late_patience=options.late_patience,
             style_markdowns=options.style_markdowns,

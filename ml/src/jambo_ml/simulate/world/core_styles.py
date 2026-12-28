@@ -47,6 +47,10 @@ REFILLED: Final = (0.05, 0.75, 0.3)
 REMEMBERS: Final = (0.7, 0.97)
 # Nobody buys for the last two weeks of a season.
 LEAST_DAYS: Final = 14
+# An owner judges what a style sells out of its season once it would have sold so many units in it,
+# and calls it core when it sold at least this share of them.
+JUDGES_FROM: Final = 8
+STILL_SELLS: Final = 0.5
 _STEADY: Final[Mapping[Shape, int]] = {"basic": 1, "slow_start": 0, "fad": -1, "seasonal": -1}
 
 
@@ -182,6 +186,22 @@ def season_of(begins: date, length: int, today: date) -> tuple[date, date]:
     raise AssertionError("a season is never longer than a year")
 
 
+def is_out_of_season(begins: date, length: int, today: date) -> bool:
+    """Whether the season is long over and the next one far off, so nobody expects it to sell."""
+    fades = timedelta(days=FADES_DAYS)
+    return season_of(begins, length, today - fades)[0] > today + fades
+
+
+def sells_all_year(sold: int, in_season: float) -> bool | None:
+    """What an owner makes of a style they took for seasonal, by its sales out of its season.
+
+    in_season is what it would have sold in the same time in its season. None: too little to tell.
+    """
+    if sold < 0 or not 0 <= in_season < inf:
+        raise ValueError("impossible sales")
+    return None if in_season < JUDGES_FROM else sold >= STILL_SELLS * in_season
+
+
 def season_buy(
     rule: CoreRule, season: tuple[date, date], today: date, wait_days: int, early_days: int
 ) -> SeasonBuy | None:
@@ -227,6 +247,14 @@ class StyleSeasons:
             for item, begins in self.begins.items()
             if item[0] not in self.core
         }
+
+
+def wanted_by_the_owner(seasons: StyleSeasons, today: date) -> dict[tuple[str, str], float]:
+    """How wanted its owner thinks each item is today. What they call core is always wanted."""
+    return {
+        item: 1.0 if item[0] in seasons.called_core else wanted_now(seasons.rule, begins, today)
+        for item, begins in seasons.begins.items()
+    }
 
 
 def style_seasons(
