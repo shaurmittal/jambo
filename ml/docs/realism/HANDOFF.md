@@ -43,10 +43,45 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 19:34 IST: the three new settings are built and pushed
+
+`ishnoor/wire-struggles` `d0214cd`, all off by default: `supplier_credit`, `lasting_loss`, `other_costs`. At `0434129` the whole suite passed (3,199, and 6 skipped) and both reference fingerprints were unchanged. After the merge of `f8f2aed` only the tests of what it touches were run (146).
+
+**Buying on credit was missing altogether.** Of 563,983 suppliers' bills in 128 stores 31 were paid late, because owners only ordered what the cash covered.
+
+The same 42 stores drawn at random from the 1,040, 365 days, with `fixed_costs` and `lost_shoppers`, computed once:
+
+| Added one by one | Median missed | Miss over 30% | Broken | Closed | Bills 10 days late |
+|---|---:|---:|---:|---:|---:|
+| Before | 19.2% | 9 | 2 | 2 | 0 |
+| Buying on credit | 19.2% | 7 | 2 | 1 | 0 |
+| And a lasting loss (6 stores within the year) | 18.9% | 6 | 2 | 1 | 3 |
+| And money that leaks away | 19.2% | 9 | 2 | 2 | 166 of 149,568 |
+
+- **Suppliers cut the credit of 3 of the 42 stores** with all three on.
+- **Every range is our assumption,** also the 8 weeks of coming sales. Ishnoor has not been asked about them.
+- **Next:** `level_shelves` (`shaurya/world` `61c6842`, not wired yet) with these three, the four broken stores, the 42 and the 1,040.
+
+**Four seeds, 32 stores each, 480 days, all three settings on together** (written 19:46 IST, counted by two programs that agree). Both columns have `fixed_costs` and `lost_shoppers`:
+
+| 128 stores | Without the three | With the three |
+|---|---:|---:|
+| Median missed | 16.3% | 16.0% |
+| Miss over 30% | 9 | 10 |
+| Broken | 0 | 0 |
+| **Closed for good** | **4** | **8** |
+| Units sold | 2,109,348 | 2,052,396 (2.7% fewer) |
+| Money in the bank at the end, US and Canadian dollars added as they stand | 62.3M | 48.2M |
+| Suppliers' bills late, and by ten days | 40 and 8 of 563,983 | 2,816 and 1,583 of 547,894 |
+
+- **Twice as many stores close,** 8 of 128 within 16 months. The 4 that closed before still do, each of them earlier. Of the 8, 2 had a lasting loss, 2 others a loan, and 4 neither: they pay card fees and perhaps freight and a higher rent. Which setting closes a store needs a run with one setting at a time.
+- **15 stores sell at least 10% less.** 4 miss at least 5 points more and 3 at least 5 points less.
+- **Bills of a closed store that are never paid count as late here,** up to the last day of the run. Counted to each store's own last day it is 31 and none by ten days without the three, and 2,610 and 1,290 with them.
+
 ## 28 Dec 2026, 18:45 IST: Ishnoor's 26 reasons why shops struggle
 
 - [`WHY-SHOPS-STRUGGLE.md`](WHY-SHOPS-STRUGGLE.md) holds each against the code: 4 are in, 10 partly, 12 not.
-- **Three proposed before the first dataset:** suppliers who cut the credit, money that leaks away, a lasting loss of customers. **Ishnoor said yes at 18:52.** This Mac builds them on `ishnoor/wire-struggles`, off by default. They go in after `level_shelves`, one at a time.
+- **Three proposed before the first dataset:** suppliers who cut the credit, money that leaks away, a lasting loss of customers. **Ishnoor said yes at 18:52.** This Mac builds them on `ishnoor/wire-struggles`, off by default. They are ready before `level_shelves`, so the integrator merges them first.
 
 ## 28 Dec 2026, 18:34: the four broken stores
 
