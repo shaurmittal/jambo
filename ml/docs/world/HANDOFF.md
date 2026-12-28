@@ -1,5 +1,20 @@
 # Store generator integration
 
+## 28 December, 11:37 IST • A question about breadth for the founders, and where this lane stands
+
+Branch `shaurya/world`, pushed. Papers only since the entry below.
+
+- **[BREADTH-PROPOSAL.md](BREADTH-PROPOSAL.md) is one page and nothing is built.** In the middle store with
+  about 100 requests a week, 12 styles have 16 pairs behind every size. The proposal: an owner first decides how many of a size
+  to hold, and the number of styles follows. **Ishnoor or a shop owner has to give the two ends,** because
+  this session has read the comparison with real stores.
+- `OWNER-HABITS.md` and `SUPPLIER-HABITS.md` say now that they are wired.
+- **Not touched, on purpose:** a third box per order (it needs the purchase ledger, which is the
+  integrator's) and the share of stores that react to a markdown (the founders').
+
+**The brief is done up to the answers.** Open here: the ends of the depth, the three questions of the entry
+below, and whether a store may open with stock for half its customers (asked by the checks lane).
+
 ## 28 December, 11:36 IST • Two more pieces: owners who drop slow items, and one markdown for a whole shoe
 
 Branch `shaurya/world`, with `9ee649e` merged. The world's folders only. Both are off by default. 2,716
