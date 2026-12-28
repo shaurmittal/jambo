@@ -47,9 +47,12 @@ LATER = (
     "collections",
     "demand_habits",
     "drawn_spells",
+    "store_calendar",
+    "season_view",
     "catalog_habits",
     "owner_habits",
     "supplier_habits",
+    "first_buys_by_sales",
 )
 
 # With seed 42: store 0 is above both floors and between the usual limits. Store 14 was drawn 59
