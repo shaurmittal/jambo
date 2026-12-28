@@ -18,6 +18,7 @@ from jambo_ml.simulate.assembly_back_office import WorldBackOffice
 from jambo_ml.simulate.assembly_buying_rules import BUYING_RULES
 from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import (
+    CrowdLoss,
     DayDemand,
     Request,
     StoreScenario,
@@ -46,6 +47,7 @@ from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
 from jambo_ml.simulate.world.fixed_costs import fixed_costs
+from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
 from jambo_ml.simulate.world.lifecycle import range_appeal
 from jambo_ml.simulate.world.lost_shoppers import (
     LostShoppers,
@@ -213,6 +215,11 @@ class WorldOptions:
     # comes from no real store. Off, an owner only orders what the cash covers after all that is
     # owed and on order, so hardly a bill is ever late. It means nothing without buying.
     supplier_credit: bool = False
+    # In some stores fewer people come from one day on, for months or for good: a big neighbour
+    # leaves, a road is dug up, a brand sells direct (ml/docs/world/LASTING-LOSS.md). The records
+    # do not say so. Every range is an assumption and comes from no real store. Off, every good or
+    # bad stretch turns round by itself.
+    lasting_loss: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -532,10 +539,14 @@ class WorldDemand:
     # What there was to want in each size on the first day. Later ranges are compared with it.
     # None: a wider range brings no more requests.
     opening: tuple[float, ...] | None = None
+    loss: LastingLoss | None = None  # None: nothing ever happens to the store's street
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         seed, store, options = self.seed, self.store, self.options
         calendar = _conditions(seed, store, day.day, options)
+        if self.loss is not None:
+            comes = share_that_comes(self.loss, day.day)
+            calendar = replace(calendar, calendar_factor=calendar.calendar_factor * comes)
         # Every effect on traffic is already in these numbers. Do not multiply them again.
         effects = {"seasonal": options.seasonal, "hourly": options.hourly}
         if self.rules is None:
@@ -582,6 +593,12 @@ class WorldDemand:
 def world_store_id(seed: int, index: int, options: WorldOptions = WorldOptions()) -> str:
     """The id world_store gives this store, without making the rest of it."""
     return _profile(seed, index, options).store_id
+
+
+def _written_loss(loss: LastingLoss) -> dict[str, object]:
+    """For the manifest, which is JSON and has no dates."""
+    ends = None if loss.ends is None else loss.ends.isoformat()
+    return asdict(loss) | {"begins": loss.begins.isoformat(), "ends": ends}
 
 
 def _expected_buying(
@@ -709,6 +726,10 @@ def world_store(
         resolved["lost_shoppers"] = asdict(rule) | (
             {} if rule.strength else {"half_life_days": None}
         )
+    loss = lasting_loss(seed, store.store_id, first_day) if options.lasting_loss else None
+    if options.lasting_loss:
+        # Also when it begins after the run, so that a longer run says the same.
+        resolved["lasting_loss"] = None if loss is None else _written_loss(loss)
     variants = tuple(
         VariantInfo(
             variant_id=row.variant_id,
@@ -806,9 +827,10 @@ def world_store(
         price_cents={row.variant_id: row.price_cents for row in rows},
         launch_day={row.variant_id: row.launch for row in rows},
         demand=WorldDemand(
-            seed, store, rows, shoppers, options, rules, products, demand, opening_appeal
+            seed, store, rows, shoppers, options, rules, products, demand, opening_appeal, loss
         ),
         memory=memory,
+        crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),
         source=source,
         variants=variants,
         back_office=back_office,

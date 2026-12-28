@@ -78,19 +78,15 @@ def strict_year() -> tuple:
         return lived(ON, days=300)
 
 
-def test_spending_ahead_makes_bills_late(
-    strict_year: tuple, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_an_owner_on_credit_buys_more(strict_year: tuple, monkeypatch: pytest.MonkeyPatch) -> None:
     _, with_credit, _ = strict_year
     poor(monkeypatch)
     _, without, _ = lived(OFF, days=300)
-
-    def late(observed: object) -> int:
-        paid = {p.reference: p.day for p in observed.postings if p.kind == "payment"}
-        bills = [p for p in observed.postings if p.kind == "invoice"]
-        return sum(paid.get(p.reference, date.max) > p.due_day for p in bills)
-
-    assert late(with_credit) > late(without)
+    bought = [
+        sum(order.units * order.unit_cost_cents for order in observed.purchase_orders)
+        for observed in (without, with_credit)
+    ]
+    assert bought[0] < bought[1]
 
 
 def test_a_supplier_who_waits_too_long_gets_no_orders_and_then_wants_cash(

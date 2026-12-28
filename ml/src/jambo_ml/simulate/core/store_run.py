@@ -73,6 +73,7 @@ from jambo_ml.simulate.observations.hidden import (
     DeferredOrder,
     DeliveryPlan,
     HiddenLog,
+    LastingLossBegun,
     OpeningBalance,
     PhysicalBalance,
     RangeDrop,
@@ -140,6 +141,7 @@ class _Rows:
     range_drops: list[RangeDrop] = field(default_factory=list)
     closings: list[StoreClosing] = field(default_factory=list)
     stayed_home: list[StayedHome] = field(default_factory=list)
+    lasting_losses: list[LastingLossBegun] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -677,6 +679,18 @@ class StoreRun:
                     day=self._local_day(event.at),
                     visits=visits,
                     requests=requests,
+                )
+            )
+
+        loss = self.scenario.crowd_loss
+        if loss is not None and loss.begins == self._local_day(event.at):
+            self.rows.lasting_losses.append(
+                LastingLossBegun(
+                    **self._hidden(event.at, event.key),
+                    day=loss.begins,
+                    share_lost=loss.share_lost,
+                    sets_in_days=loss.sets_in_days,
+                    ends_day=loss.ends,
                 )
             )
 
