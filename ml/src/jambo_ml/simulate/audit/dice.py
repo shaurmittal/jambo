@@ -75,6 +75,8 @@ WITH_SHOPS: Final = replace(
     level_shelves=True,
     late_patience=True,
     shopper_types=True,
+    careful_refills=True,
+    owner_types=True,
 )
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
@@ -139,8 +141,13 @@ def written_down(modules: Iterable[ModuleType]) -> Iterator[Dice]:
 
 
 def _place(frame: FrameType) -> Place:
-    """The function that asked for the dice. stream() only passes the question on."""
-    if frame.f_code.co_name == "stream" and frame.f_back is not None:
+    """The function that asked for the dice.
+
+    stream() only passes the question on, and so does the stream that leans with the owner's type.
+    """
+    while frame.f_back is not None and (
+        frame.f_code.co_name == "stream" or frame.f_code.co_qualname == "_Leaning.__init__"
+    ):
         frame = frame.f_back
     return f"{frame.f_globals['__name__'].removeprefix('jambo_ml.')}.{frame.f_code.co_qualname}"
 
