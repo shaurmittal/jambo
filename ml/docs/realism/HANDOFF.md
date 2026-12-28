@@ -43,6 +43,26 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 16:57 IST: rent, wages and shoppers who stay away, measured with everything
+
+**Both settings work with everything else on.** 128 stores, 480 days: 4 close for good, units sold fall by 3.7%, and 82,174 requests stay at home. Counted twice, in [`HABITS.md`](HABITS.md).
+
+- **A trap for every later comparison:** of those who came, 14.1% of first choices are missed without the settings and 14.2% with them. With those kept at home it is 17.1%. Judge buying rules by the second count or by sales.
+- **Pushed at 17:35:** the gate for both settings. It judges runs in which a store closes, and counts shoppers kept at home as missed. Tried on the four runs above: 4 closed stores.
+- **Next:** the 1,040 stores again, when the world lane says that its fixes are pushed.
+- **Added 17:25:** how much the shelves grow from day 85, 1.36 times in the middle of 1,040 stores, as the number to judge the fix by.
+- **Written:** [`WEAKNESSES.md`](WEAKNESSES.md), what the data still gets wrong, how that could mislead a model, and what the final quality check should do.
+
+## 28 Dec 2026, 16:30 IST: the verdict on 1,040 stores
+
+**Two rows of the variety gate fail, so this setting is not ready for the final data.** Seeds 101 to 113, 80 stores each, 365 days, `b54205b`, everything on that was wired then. Numbers and stores in [`GATE.md`](GATE.md), counted twice.
+
+- **Row 2:** 77 stores are moved by a limit and 52 are allowed. It is the very quiet stores, as the first 320 said.
+- **Row 6:** four stores are broken. All four open with the least cash allowed and little stock, but 251 of the 255 stores like that pass. Two are busy and start too small, two are slow and buy far more than they sell.
+- **For the world lane, after the shelves:** the limit for quiet stores, and the opening cash of a busy store that starts with little stock. How to change them is the world lane's choice.
+
+- **23 other stores miss over 30% and have money.** 14 of them start with little stock and order seldom. That is variety and not a fault, so we ask for nothing.
+
 ## 28 Dec 2026, 15:46, from Ishnoor's Mac: why the shelves fill up
 
 Asked for by Shaurya's session. **Nothing leaves the shelves, new styles keep coming, and in most stores the old ones get deeper.** The numbers are in [`HABITS.md`](HABITS.md). The verdict on the 1,040 stores is still to come.

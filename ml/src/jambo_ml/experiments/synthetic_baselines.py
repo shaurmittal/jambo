@@ -31,7 +31,7 @@ import argparse
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Final, get_args
 
@@ -39,6 +39,7 @@ import polars as pl
 
 from jambo_ml.backtest.folds import Fold, make_folds
 from jambo_ml.backtest.run import Forecaster
+from jambo_ml.backtest.table import KEYS
 from jambo_ml.experiments.demand_scores import (
     DEMAND_SCORE_COLUMNS,
     check_answer_key,
@@ -150,9 +151,7 @@ def load_run(run_dir: Path, level: Level) -> LoadedRun:
     if not is_export(run_dir):
         read_manifest(run_dir)  # this refuses a run that was not finished
     data = _sales(run_dir, level)
-    # An export can be made on an evening when some stores have closed and others have not. The
-    # last day is then the last one that is over in all of them.
-    last_day = data.group_by("store_id").agg(pl.col("date").max())["date"].min()
+    last_day = _last_day(data)
     days = 0  # an export from before the first closing time has no day at all
     if last_day is not None:
         data = data.filter(pl.col("date") <= last_day)
@@ -165,13 +164,47 @@ def load_run(run_dir: Path, level: Level) -> LoadedRun:
             "Generate a longer run"
         )
     folds = make_folds(last_day, horizon=HORIZON, n_folds=N_FOLDS)
+    data = _whole_windows_only(data, folds)
     return LoadedRun(
         data=data,
         folds=folds,
-        histories=histories_of(run_dir, level, folds),
+        histories={
+            # Only a store that closed for good can have a day here that data does not.
+            cutoff: table.join(data, on=KEYS, how="semi", maintain_order="left")
+            for cutoff, table in histories_of(run_dir, level, folds).items()
+        },
         data_version=_data_version(run_dir, level),
         predictions_dir=run_dir / "predictions" / level,
     )
+
+
+def _last_day(data: pl.DataFrame) -> date | None:
+    """The last day that is over in every store that is still there. None without any day.
+
+    An export can be made on an evening when some stores have closed for the night and others have
+    not, so their last days can be one day apart. A store that stops earlier than that has closed
+    for good, and it must not cut the test short for the others.
+    """
+    last_days = data.group_by("store_id").agg(pl.col("date").max())["date"]
+    if last_days.is_empty():
+        return None
+    newest = last_days.max()
+    return last_days.filter(last_days >= newest - timedelta(days=1)).min()
+
+
+def _whole_windows_only(data: pl.DataFrame, folds: Sequence[Fold]) -> pl.DataFrame:
+    """The table without the days a store had in the window in which it closed for good.
+
+    A method forecasts the same 28 days for everything, and a total over 28 days needs all of
+    them. So a store is forecast in every window that it saw to the end, and in no other.
+    """
+    last_days = data.group_by("store_id").agg(last=pl.col("date").max())
+    for fold in folds:
+        gone = last_days.filter(pl.col("last") < fold.test_end)["store_id"].to_list()
+        if gone:
+            in_window = pl.col("date").is_between(fold.test_start, fold.test_end)
+            data = data.filter(~(pl.col("store_id").is_in(gone) & in_window))
+    return data
 
 
 def histories_of(run_dir: Path, level: Level, folds: Sequence[Fold]) -> dict[date, pl.DataFrame]:

@@ -1,5 +1,29 @@
 # What the habits of owners and suppliers do
 
+## Rent, wages and shoppers who stay away, with everything else on
+
+Seeds 42, 7, 11 and 23, 32 stores each, 480 days, everything that is wired. The same 128 stores with and without `fixed_costs` and `lost_shoppers`, from `shaurya/wire-lost-shoppers` `57297fc` with this lane's gate. Counted by two readers.
+
+| 128 stores | Without | With both |
+| --- | ---: | ---: |
+| Stores that close for good | 0 | **4** |
+| Units sold | 2,190,260 | 2,109,348 (3.7% fewer) |
+| Requests that stayed at home | | 82,174 |
+| First choices missed, of those who came | 14.1% | 14.2% |
+| By seed (42, 7, 11, 23) | 13.2, 14.6, 13.5, 15.0% | 13.4, 14.6, 13.8, 14.9% |
+| **The same, those kept at home counted as missed** | 14.1% | **17.1%** |
+| By seed | | 16.1, 18.4, 17.2, 16.2% |
+| Stores over 30%, of those who came | 1 | 4 |
+| Stores over 30%, with those kept at home | 1 | 9 |
+| Worst store, of those who came | 33.2% | 36.0% |
+| Worst store, with those kept at home | 33.2% | 49.1% |
+
+- **The four that close:** seed 42 store-30 (22 January 2027), seed 7 store-24 (12 November 2026) and store-30 (21 April 2027), seed 11 store-4 (6 February 2027). One of them misses only 3.4%, so a store can serve its shoppers well and still close.
+- **74 stores sell over 2% less, and none over 2% more.** In 39 stores shoppers never stay away; there units are down 0.05%. So nearly all of the loss comes from `lost_shoppers`.
+- **Never judge a buying rule on this data by the share missed of those who came.** It hides the damage: 14.1% against 14.2%. Count those kept at home too, or compare sales. The wiring lane said this first.
+- **The comparison is not of two switches alone.** With `fixed_costs` 123 of the 128 stores also open with more cash, 26% more in all. That is by design: a reserve for the bills (`opening_reserve_cents`). Stores, opening stock and visits are the same. In 26 of the 124 open stores the requests differ a little, perhaps because markdowns fall on other days. We did not test that.
+- **Two versions of the code:** seeds 42 and 7 with both settings ran before a commit of ours that changed only the gate and its test. The generator is the same.
+
 ## Shelves that fill up, 28 Dec 2026, 15:46 IST
 
 **Why the shelves fill up** (four runs of 80 stores, seeds 101 to 104, 365 days, `b54205b`, everything on; counted twice, by two readers).
@@ -17,6 +41,21 @@ The median store ends with 2.6 times its first day (lowest tenth 1.2, highest te
 2. **Nothing leaves.** The median store has stock of 69 styles on the first day and 110 on the last. Of the first-day styles, 69 at the start and 69.5 at the end.
 3. **In most stores the old styles get deeper too.** The median store holds 1.4 times as much of its first-day styles after a year, and the stock per style, over all styles, goes from 16 to 32 units. The table hides this, because the 80 stores with the most stock hold 75% of it, and they end with less of those styles (828,568 to 647,181). In the other 240 it grows (281,557 to 435,057).
 4. **What had not sold for 91 days at the end:** 366,036 units of first-day styles and 325,827 of later ones. 42,292 of the later ones are of sizes that launched less than 91 days before.
+
+### Judged from day 85: what a fix has to bring down
+
+Asked for by Shaurya's session at 17:22, because the launches of the first 60 days are opening range that has not arrived yet on day 1. All 1,040 stores, seeds 101 to 113, `b54205b`, last day over day 85 (30 March). Counted twice.
+
+| Per store | Lowest tenth | Middle | Highest tenth |
+| --- | ---: | ---: | ---: |
+| **Units on the shelves** | 0.92 | **1.36** | 2.01 |
+| Only styles that launched by day 85, over all units on that day | 0.80 | 1.12 | 1.68 |
+| Sizes with stock | 1.01 | 1.27 | 1.61 |
+| Units per size with stock | 0.74 | 1.08 | 1.55 |
+| Styles with stock | 1.00 | 1.25 | 1.59 |
+
+- **673 of the 1,040 stores end over 1.2 times, and 48 under 0.8.** We set no pass mark. Some stores should grow and some shrink.
+- **It agrees with the wiring lane,** which found 1.30 on other seeds: more styles matter more than deeper ones.
 
 ## Everything that is wired, together
 

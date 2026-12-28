@@ -17,8 +17,9 @@ dice are shared.
 - **Five times the rows and 4.4 times the time.** Plan the runs of 1,000 stores with that.
 - All numbers were computed once, by the session that built this.
 
-**For Ishnoor to judge:** is one exception in ten right, with 15 to 50 and 170 to 300 styles? And is a busier shop
-more often a mid-sized one?
+**For Ishnoor to judge:** is one exception in ten right, with 15 to 50 and 170 to 300 styles?
+
+**Answered:** a busier shop is more often a mid-sized one (Shaurya, 28 December). It is built that way.
 
 **Open in this lane:** nothing, until a wired piece shows a fault.
 

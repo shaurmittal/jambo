@@ -43,13 +43,15 @@ def row_types(layer: str) -> dict[str, type]:
     return {field.name: get_args(hints[field.name])[0] for field in fields(LAYERS[layer])}
 
 
-# A table that came with a setting. It has a file only when there is a row for it.
+# A table that came with a setting. It has a file only when there is a row for it. So have the
+# tables closings and stayed_home, and one of the three is enough for the tests of the rule.
 ONLY_WITH_ROWS = ("hidden", "range_drops")
 
 
 def with_a_file(layer: str) -> dict[str, type]:
     """The tables that have a file in every run, also when nothing happened."""
-    return {name: row for name, row in row_types(layer).items() if (layer, name) != ONLY_WITH_ROWS}
+    without = {ONLY_WITH_ROWS, ("hidden", "closings"), ("hidden", "stayed_home")}
+    return {name: row for name, row in row_types(layer).items() if (layer, name) not in without}
 
 
 def table_path(run_dir: Path, layer: str, table: str) -> Path:

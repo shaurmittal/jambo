@@ -358,3 +358,53 @@ def test_a_date_and_a_moment_are_not_mixed_up() -> None:
     # A moment is never equal to a date, so the store would quietly stay open.
     with pytest.raises(ValueError, match="closed day"):
         run(replace(store_with(), closed_days=frozenset({datetime(2026, 3, 3)})))
+
+
+# --- A store that closes for good ---
+
+
+@dataclass
+class ClosingOffice(SmallOffice):
+    """The same owner, who closes for good after the second day."""
+
+    def fresh(self) -> "ClosingOffice":
+        return self
+
+    def morning(self, day: BusinessDay, visible: Visible) -> Morning:
+        box = Delivery("po-1/final", "po-1", SIZE_8, 4, 0)
+        return Morning(price_cents=PRICES, deliveries=(box,) if day.day == DAY_THREE else ())
+
+    def evening(self, day: BusinessDay, visible: Visible) -> Evening:
+        return replace(super().evening(day, visible), closes_for_good=day.day == DAY_TWO)
+
+
+def test_a_store_that_closes_for_good_ends_like_a_run_that_stops_that_day() -> None:
+    def lived(days: int) -> tuple[RunResult, ClosingOffice]:
+        office = ClosingOffice()
+        # One shopper on the last day brings the shoes back a day later, and one comes too late.
+        requests = (
+            Request("buyer", at(DAY_TWO, 11), SIZE_8, return_after_days=1),
+            *([Request("too late", at(DAY_THREE, 11), SIZE_9)] if days > 2 else []),
+        )
+        store = replace(
+            plain_store(),
+            days=days,
+            requests=requests,
+            adjustments=(),
+            back_office=office,
+            return_visits={"buyer": AT_NOON},
+            late_entries={"buyer": HALF_PAST_TEN},
+        )
+        return run_batch(run_id="r", seed=1, scenarios=[store], code_revision="t"), office
+
+    (long, office), (short, _) = lived(5), lived(2)
+    assert office.evenings == [DAY_ONE, DAY_TWO]
+    assert (long.observed, long.hidden) == (short.observed, short.hidden)
+    (closing,) = long.hidden.closings
+    assert (closing.day, closing.at) == (DAY_TWO, at(DAY_TWO, 18))
+    assert [row.day for row in long.observed.store_days] == [DAY_ONE, DAY_TWO]
+    # The box, the refund and the second shopper never came. The late sale is keyed in, as after
+    # any last day.
+    assert not long.observed.receipts and not long.observed.returns
+    (sale,) = long.observed.sales
+    assert sale.available_at == at(DAY_THREE, 10, 30)
