@@ -74,6 +74,13 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**`patient_shoppers` is read and moved to the known options.** Read from the rules to the hidden table, and run on `b37728f`, computed once.
+
+- **The gate works out the same range, requests and limits** for 128 stores with and without it, and nothing else in the manifest moves.
+- **Row 6 needs no change.** Who goes home was not let down, so they are no miss. Who comes back is a request like any other and can be missed.
+- **16 stores, a year, everything else on** (seeds 42, 7, 11 and 23, stores 0, 1, 3 and 5): 1,548 went home, 222 came back, and 60 of those found their size gone. Units sold 102,778 without and 101,634 with it. No observed row has the word of the id that marks who came back.
+- **Nobody waits in 10 of the 16.** 6 of them drew nobody who waits. In the other 4 hardly any shopper is moved by a discount. 1,501 of the 1,548 are in two stores. That fits what the page says (nobody in 22 of 32), so it is no fault. **For the founders:** in how many of 10 shops do customers wait for the sale?
+
 **Careful owners, then `core_styles`, then `owner_types` as well.** 128 stores (32 of each of seeds 42, 7, 11 and 23), 480 days, every wired setting on but `one_back` and `pays_by_record`, at `3d1a1a3`, computed once.
 
 | | Careful | With `core_styles` | With `owner_types` too |
@@ -217,9 +224,11 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
   tests. Its whole suite, reference runs and 128 stores run on Ishnoor's Mac. The numbers below are of `97aa2cc`, before that mend.
 - **`ishnoor/sold-out-is-fast` `32909e4` is ready for a round.** Whole suite 3,462 passed, 6 skipped, none failed, both fingerprints unchanged.
 - **`core_styles` is merged** (`5056f74`), off by default. The 3 x 128 stores are read (below).
-- **`ishnoor/notices-core` `9d08a54`** (worktree `~/jambo-ishnoor-seasons`), on top of it: owners find out what sells all year, stores open with little of what is out of season, and N1 to N4
-  of the integrator's second read (issue #1, 01:52) are mended. Its suite, reference runs and 128 stores follow the run above. **Next:** read them, set them against `core` of
-  that run, declare it ready if green. N5 is counted and stays as it is (below). **Then:** look at N6 to N9.
+- **`ishnoor/notices-core` `9d08a54` is ready for a round** (worktree `~/jambo-ishnoor-seasons`): whole suite 3,631 passed, 6 skipped, none failed, both fingerprints unchanged. It acts only with
+  `core_styles` on, and N4 also with `careful_refills`. Its 128 stores over 480 days run on Ishnoor's Mac. **Next:** set them against `core` of the 3 x 128 stores (below). N5 is counted and
+  stays as it is. **Then:** look at N6 to N9.
+- **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`, `baskets`, `pays_by_record`.
+- **Leak checks that swing between samples** are decided by the average of four samples, for every check and every seed alike, and the margins stay (asked by the cloud session, 02:17).
 - Before the mend, `97aa2cc` was ready as an off switch. Whole suite 3,496 passed, 6 skipped, none failed, both fingerprints unchanged.
   Whether it is switched on for the dataset waits for the founders (below). **Next here:** read that run, and post the new 128.
 - 128 stores before the two mends (`1f31301`, counted once): the middle store misses 30.2%, 67 are over 30%, **6 over half** (10 before owners remembered), 5 closed.
