@@ -161,6 +161,7 @@ def _target(
     allowance_floor: bool,
     habits: OwnerHabits,
     seasons: SeasonView | None,
+    one_back: bool = False,
 ) -> int:
     """Base demand over the wait and review period, plus optional safety stock.
 
@@ -186,7 +187,8 @@ def _target(
     if buffered and habits.margin_pct:
         # ceil(margin * sqrt(target)) using integer arithmetic. The margin is usually 1.3.
         target += isqrt((habits.margin_pct**2 * target - 1) // 10_000) + 1
-    return target
+    # One sale can be luck. This owner puts back what was sold and does not plan on more of it.
+    return min(1, target) if one_back and s.sold_28d == 1 else target
 
 
 def decide(
@@ -202,16 +204,19 @@ def decide(
     habits: OwnerHabits = USUAL,
     seasons: SeasonView | None = None,
     marks_down: bool = True,
+    one_back: bool = False,
 ) -> Decision:
     """Single line. Caller reserves budget and increments on_order on acceptance.
 
-    With marks_down=False somebody else decides about markdowns (style_markdowns.py).
+    With marks_down=False somebody else decides about markdowns (style_markdowns.py). With
+    one_back a single sale in the days looked at asks for one unit at most (level_shelves.py).
     """
     if s.look_back_days != habits.look_back_days:
         raise ValueError("snapshot does not look back over the days this owner looks at")
     if (
         type(adaptive) is not bool
         or type(marks_down) is not bool
+        or type(one_back) is not bool
         or type(seasons) not in (SeasonView, type(None))
         or type(allowance_floor) is not bool
         or type(keep_stocked) is not bool
@@ -235,7 +240,7 @@ def decide(
     markdown = 0
     if marks_down and s.recorded > 0 and s.days_since_sale >= habits.markdown_after_days:
         markdown = markdown_of(key, habits)
-    target = _target(s, terms, review_days, adaptive, allowance_floor, habits, seasons)
+    target = _target(s, terms, review_days, adaptive, allowance_floor, habits, seasons, one_back)
     # Zero recorded sales may reflect an empty shelf throughout the window.
     if keep_stocked:
         target = max(1, target)

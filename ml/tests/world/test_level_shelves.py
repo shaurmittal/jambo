@@ -21,13 +21,15 @@ from jambo_ml.simulate.world.level_shelves import (
     clearing_cents,
     is_cleared,
     level_shelves,
+    puts_one_back,
     start_cents,
     usual_depth,
 )
-from jambo_ml.simulate.world.merchant import Snapshot, Terms
+from jambo_ml.simulate.world.merchant import Snapshot, Terms, decide
 
 D = date(2026, 6, 1)
 START = date(2026, 1, 5)
+SLOW = Terms(100, lead_days=42)
 RULE = LevelShelves(1.0, 56, 20, 30.0)
 
 
@@ -96,6 +98,52 @@ def test_an_impossible_owner_is_refused(wrong: dict) -> None:
         replace(RULE, **wrong)
 
 
+# --- One back after a single sale (one_back) ---
+
+
+def seen(sold: int, recorded: int = 0) -> Snapshot:
+    return Snapshot("s/a/b/7", D, recorded, 0, sold, 3, 1_000_000, 28)
+
+
+def bought(snapshot: Snapshot, **own: bool) -> int:
+    rule = {"review_days": 1, "skip_probability": 0, "adaptive": True}
+    return decide(42, snapshot, SLOW, **rule, **own).order_units
+
+
+def test_half_of_the_owners_put_one_back_whatever_else_they_drew() -> None:
+    stores = [(seed, f"store-{n}") for seed in (42, 7) for n in range(1500)]
+    backs = [puts_one_back(*store) for store in stores]
+    assert sum(backs) / len(backs) == pytest.approx(0.5, abs=0.03)
+    assert backs == [puts_one_back(*store) for store in stores]
+    assert backs[:1500] != backs[1500:]
+    # As often among the owners who open with much money as among the others.
+    rich = [back for back, rule in zip(backs, rules(), strict=True) if rule.start_weeks > 30]
+    assert sum(rich) / len(rich) == pytest.approx(0.5, abs=0.04)
+    with pytest.raises(ValueError, match="store identity"):
+        puts_one_back(42, " ")
+
+
+def test_a_single_sale_brings_one_back_and_not_the_sales_to_come() -> None:
+    assert bought(seen(1)) == 2
+    assert bought(seen(1), one_back=True) == 1
+    # What is there already is enough.
+    assert bought(seen(1, recorded=1)) == 1
+    assert bought(seen(1, recorded=1), one_back=True) == 0
+
+
+@pytest.mark.parametrize("sold", [0, 2, 3, 10])
+def test_nothing_changes_for_what_sold_more_or_not_at_all(sold: int) -> None:
+    assert bought(seen(sold)) == bought(seen(sold), one_back=True) > 0
+
+
+def test_the_plan_asks_the_owner_whether_they_put_one_back() -> None:
+    owner = Buyer(1, 0, 1, 0, adaptive=True)
+    money = {"cash_cents": 1_000_000, "due_cents": 0, "reserved_cents": 0}
+    for policy, units in ((owner, 2), (replace(owner, one_back=True), 1)):
+        orders = plan(42, "s", D, [Line(seen(1), SLOW)], policy, **money).orders
+        assert [order.units for order in orders] == [units]
+
+
 # --- The first buy of a style nobody has seen sell ---
 
 
@@ -131,10 +179,12 @@ def test_a_belief_works_on_it_and_what_the_store_sells_goes_first() -> None:
 
 
 def test_an_owner_without_these_habits_is_the_one_from_before() -> None:
-    assert Buyer(7, 0, 6, 0) == Buyer(7, 0, 6, 0, first_units=None)
-    for wrong in ({"first_units": 2}, {"first_units": Fraction(0)}):
+    assert Buyer(7, 0, 6, 0) == Buyer(7, 0, 6, 0, one_back=False, first_units=None)
+    for wrong in ({"one_back": 1}, {"first_units": 2}, {"first_units": Fraction(0)}):
         with pytest.raises(ValueError, match="invalid buyer policy"):
             Buyer(7, 0, 6, 0, **wrong)
+    with pytest.raises(ValueError, match="invalid policy"):
+        decide(42, seen(1), SLOW, one_back=1)
 
 
 def row(name: str, units: int, cost: int = 100, launch: date = START) -> Variant:

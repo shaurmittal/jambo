@@ -1,5 +1,15 @@
 # Store generator integration
 
+## 28 December, 20:51 IST • One back after a single sale
+
+Branch `shaurya/world`. One setting, **`one_back`**, off by default and not wired: half of the owners buy one back after a
+single sale and no more. Shaurya decided that it is built. [LEVEL-SHELVES.md](LEVEL-SHELVES.md#one-back-after-a-single-sale-one_back)
+has the table and the one line to wire.
+
+- **It costs more than Shaurya was told before the decision.** With every setting on, 18 of 128 stores miss over 30% and not 11, and
+  one is over the 50% that the gate calls broken. The middle store grows 1.09 times from day 85 and not 1.12.
+- **For the founders to judge:** is it still worth it, or should fewer owners do it than half?
+
 ## 28 December, 19:32 IST • Kinds of shoppers, and owners who cancel a late order
 
 Branch `shaurya/world`. Two settings, both off by default and used by nothing yet. Neither needs another setting.
@@ -34,8 +44,7 @@ and `catalog_habits`), in [LEVEL-SHELVES.md](LEVEL-SHELVES.md). And `shop_sizes`
 - **Exceptions:** 7 stores of 100 with under 50 styles and 7 with over 170, as the founders said.
 - 3,204 tests pass, 6 are skipped, both reference fingerprints are unchanged. All trials were computed once.
 
-**For the founders to judge:** should a store hold one back after one sale? It keeps small stores level, and more
-shoppers go without. It is not built. And are 15 and 300 styles the right ends for the exceptions?
+**For the founders to judge:** are 15 and 300 styles the right ends for the exceptions?
 
 **Next here:** `shopper_types` and `late_patience`, in the entry above.
 

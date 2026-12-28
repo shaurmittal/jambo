@@ -50,12 +50,15 @@ class Buyer:
     # Units of each size in a first buy while the owner cannot tell what the store sells, instead of
     # launch_packs (usual_depth in level_shelves.py). None: launch_packs.
     first_units: Fraction | None = None
+    # After a single sale, buy one back and no more (level_shelves.puts_one_back).
+    one_back: bool = False
 
     def __post_init__(self) -> None:
         if (
             type(self.habits) is not OwnerHabits
             or type(self.seasons) not in (SeasonView, type(None))
             or type(self.style_markdowns) not in (StyleMarkdowns, type(None))
+            or type(self.one_back) is not bool
             or type(self.adaptive) is not bool
             or type(self.flexible_launch) is not bool
             or type(self.partial_refills) is not bool
@@ -304,6 +307,7 @@ def plan(
             habits=policy.habits,
             seasons=policy.seasons,
             marks_down=policy.style_markdowns is None,
+            one_back=policy.one_back,
         )
         if proposal.over_budget and not line.dropped:
             capped.append(vid)

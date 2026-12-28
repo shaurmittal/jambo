@@ -32,11 +32,13 @@ from jambo_ml.simulate.core.interfaces import (
     LateEntry,
     Loss,
     Morning,
+    OwnerCancels,
     PlacedOrder,
     PlannedDelivery,
     Request,
     ReturnVisit,
     StoreScenario,
+    TryOn,
     VariantInfo,
     Visible,
 )
@@ -48,6 +50,7 @@ from jambo_ml.simulate.observations.hidden import (
     DeliveryPlan,
     HiddenLog,
     OpeningBalance,
+    OwnerCancellation,
     RangeDrop,
 )
 from jambo_ml.simulate.observations.observed import (
@@ -677,6 +680,48 @@ def test_an_order_put_off_for_lack_of_money_goes_to_the_hidden_layer_only() -> N
     assert other.hidden == replace(result.hidden, deferred_orders=())
 
 
+# The owner gives up on that order before the supplier brings anything.
+CUT_PLAN = replace(PLAN, received=0, cancelled=12)
+CUT = OwnerCancels("po-7", "po-7/final", DAY_THREE, 12, 10, date(2026, 3, 20))
+
+
+def test_an_order_the_owner_will_cancel_is_in_the_hidden_layer_only() -> None:
+    def lived(cancels: tuple[OwnerCancels, ...]) -> RunResult:
+        evening = replace(BUSY_EVENING, planned=(CUT_PLAN,), cancels=cancels)
+        return run(store_with(WrittenOffice(evenings={DAY_ONE: evening})))
+
+    result, other = lived((CUT,)), lived(())
+    assert result.hidden.owner_cancellations == (
+        OwnerCancellation(
+            run_id="run-1",
+            store_id="store-0",
+            event_id=f"evening/{DAY_ONE}",
+            sequence=2,  # after the close
+            at=at(DAY_ONE, 18),
+            day=DAY_ONE,
+            order_id="po-7",
+            delivery_id="po-7/final",
+            cancels_day=DAY_THREE,
+            units=12,
+            supplier_units=10,
+            supplier_day=date(2026, 3, 20),
+        ),
+    )
+    assert other.observed == result.observed
+    assert other.hidden == replace(result.hidden, owner_cancellations=())
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [replace(CUT, order_id="po-8"), replace(CUT, day=DAY_TWO), replace(CUT, units=11)],
+    ids=["another order", "another day", "other units"],
+)
+def test_a_cancellation_that_is_not_in_the_plan_is_refused(wrong: OwnerCancels) -> None:
+    evening = replace(BUSY_EVENING, planned=(CUT_PLAN,), cancels=(wrong,))
+    with pytest.raises(ValueError, match="cancels 'po-[78]'.*no plan"):
+        run(store_with(WrittenOffice(evenings={DAY_ONE: evening})))
+
+
 def test_an_item_dropped_from_the_range_goes_to_the_hidden_layer_only() -> None:
     def lived(dropped: tuple[tuple[str, str], ...]) -> RunResult:
         evening = replace(BUSY_EVENING, dropped=dropped)
@@ -848,6 +893,14 @@ class EverybodyComes:
         pass
 
 
+class OneOfEachKind:
+    """Every day one shopper of a known kind, and one visitor who only tries something on."""
+
+    def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
+        asks = Request(f"{day.day}/visit-1", at(day.day, 17), SIZE_9, kind="exact")
+        return DayDemand(3, (asks,), (TryOn(f"{day.day}/visit-2", day.opens_at, SIZE_8),))
+
+
 def a_run_that_fills_every_table() -> RunResult:
     cheap = normal_morning(
         price_cents={SIZE_8: 9000, SIZE_9: LIST_PRICE},
@@ -858,14 +911,16 @@ def a_run_that_fills_every_table() -> RunResult:
     request = Request("r1", at(DAY_ONE, 11), SIZE_8, return_after_days=1)
 
     def store(store_id: str) -> StoreScenario:
-        evening = replace(BUSY_EVENING, dropped=(("boot", "black"),))
+        evening = replace(
+            BUSY_EVENING, dropped=(("boot", "black"),), planned=(CUT_PLAN,), cancels=(CUT,)
+        )
         last = replace(QUIET_EVENING, closes_for_good=True)
         mornings = {DAY_ONE: cheap, DAY_TWO: cleared(SIZE_8)}
         office = WrittenOffice(mornings, {DAY_ONE: evening, DAY_TWO: last})
         return replace(
             with_catalog(store_with(office, days=2, requests=[request])),
             store=FixtureStore(store_id=store_id),
-            demand=AskedDemand(),
+            demand=OneOfEachKind(),
             memory=EverybodyComes(),
             crowd_loss=CrowdLoss(DAY_TWO, 0.4, 0, None),
             return_visits={"r1": ReturnVisit(timedelta(hours=1), True, "unworn")},
