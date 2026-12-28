@@ -43,6 +43,26 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 21:28 IST: `one_back` costs more than it brings
+
+`shaurya/wire-one-back` `b8a7e9c`, 32 stores on each of the seeds 42, 7, 11 and 23, computed once. The founders have not decided yet whether it is on.
+
+| 128 stores, 365 days, every setting on but `pays_by_record` | Without `one_back` | With it |
+|---|---:|---:|
+| Middle store's stock, day 85 to day 365 | 1.12 times | 1.07 times |
+| Median missed | 18.0% | 19.6% |
+| Missed, average store | 19.2% | 21.0% |
+| **Miss over 30%** | **13** | **21** |
+| **Broken** | **1** | **3** |
+| Closed for good | 2 | 2 |
+| Units sold | 1,519,026 | 1,507,978 |
+
+- **It agrees with the world lane's table of 21:03,** which had two settings fewer on. 66 of the 128 owners do it, and 63 stores are the same in both runs.
+- **The broken stores with it:** 42/5 (37.6% to 50.4%), 42/13 (29.8% to 51.6%) and 42/11. None of them is short of money.
+- **42/11 is broken without it too, at 52.7%.** It always stood at the edge: 50.9% without `level_shelves`, 49.6% with it, 56.1% with `late_patience` as well, 47.4% with `shopper_types` and 52.7% with both. Its owner cancels an order that is 28 days late (280 times in the year, 1,228 units).
+- **`realism/gate.py`:** `level_shelves` is merged (`aa868ff`), read, and on `KNOWN_OPTIONS`. `late_patience` and `shopper_types` follow when they are merged.
+- **Waiting for:** Ishnoor's and Shaurya's word on `one_back`. Then the 1,040 stores.
+
 ## 28 Dec 2026, 20:44 IST: every setting together on 45 stores
 
 `shaurya/wire-late-and-types` `b79065b`, the same 45 stores as at 20:05, computed once.
