@@ -2,6 +2,48 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 29 Dec 2026, 04:50 IST: comes_again attacked, and the late orders are mostly mild trouble
+
+Four seeds, 32 stores each, 480 days, everything of the last entry and `patient_shoppers`, `pays_by_record` and `comes_again` (`shaurya/simulation` `f3bb790` with `shaurya/wire-comes-again` `cfba34c`). Computed once.
+
+| | 42 | 7 | 11 | 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments, points ahead | -1.01 | -1.41 | -1.76 | -1.02 | 1 |
+| **Late orders, points ahead** | 0.9 | **5.9** | **8.2** | **6.7** | 5 |
+| Second choices, average of four samples | -0.003 | -0.006 | -0.004 | +0.001 | 0.01 |
+
+- **Payments now say less than the bill,** which is what `pays_by_record` was made for. Against the order alone they are 0.52, -1.17, -0.50 and 0.04 points ahead.
+- **Lost shoppers hold** in all eight halves, the furthest ahead by 0.006. Nothing shares dice, and nobody looks ahead.
+- **Stores that lose money:** 60 of 128 (47%; 13, 13, 13 and 21), the middle one keeps 0.6%.
+- **First buy after a long pause against later demand:** 0.38, 0.42, 0.30 and 0.25, about as in the last entry.
+
+**The late orders: this check asks for too much, we think.** On three seeds it is over its margin. But it sets the guess by the neighbours against the lateness that is commonest among *all* suppliers. A supplier in mild trouble is one to five days late with everything, so its other boxes are a good guess without any leak, and a buyer knows that too. Nearly all right guesses are of one to nine days.
+
+So `own_day.py` lets every late box draw a day of its own again, in the same trouble, 400 times:
+
+| | Orders | Right | Right if every box has its own day | 95 of 100 draws |
+|---|---:|---:|---:|---|
+| Without `core_styles` | 1,041 | 67 | 63 | 35 to 106 |
+| With `core_styles` | 636 | 59 | 41 | 18 to 72 |
+| And `comes_again`, `patient_shoppers`, `pays_by_record` | 593 | 52 | 35 | 14 to 63 |
+
+- **All three are within luck.** As many or more came up in 36%, 13% and 11% of the draws. The old leak (S3) was right for 79% to 82%.
+- **What this does not say:** the last two lie on the high side, and they are not two independent proofs, since they share seeds. Orders of one store, supplier and day draw one day together, because they may lie in one carton. If each order drew alone, the last run would be 52 against 36, give or take 6.
+- **Nothing in the check is changed,** neither the margin nor what it compares with. **For Shaurya and Ishnoor, as with the bill (A-PAY3):** should the check compare with "every box has its own day"? The 5 points would stay.
+
+```bash
+uv run python -m jambo_ml.simulate.audit.own_day --run <folders of runs>
+```
+
+**Changed in the tools:**
+- **`EVERYTHING` has `comes_again`, `baskets` and `markdown_steps`.** Nothing shares dice with them on (seed 42), but for one case that is meant: the first markdown of a shoe and a deeper one are decided on the same evenings, as `MARKDOWN-STEPS.md` says. Only those two names are let through.
+- **`who_stays_at_home` in `luck.py` knows baskets:** two wishes are one person, who is let down only when both were missed. `card.py` goes on counting wishes, as the data card does.
+- **`luck.py` still refuses `patient_shoppers` and `baskets`.** A luck figure needs a run without them.
+
+**Tests:** all of `tests/audit/` but the look for foresight, which runs with the next four seeds. The whole suite was not run here.
+
+**Running:** the same four seeds with `baskets` and `markdown_steps` as well.
+
 ## 29 Dec 2026, 03:34 IST: core_styles attacked, four samples decide, and one person counts once
 
 Four seeds, 32 stores each, 480 days, everything of the last entry and `core_styles` (`ishnoor/notices-core` `9d08a54`, so without its three later mends). Computed once.

@@ -13,6 +13,7 @@ This makes a few stores and writes down every name and the place in the code tha
 
 import argparse
 import random
+import re
 import sys
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
@@ -85,6 +86,9 @@ EVERYTHING: Final = replace(
     core_styles=True,
     patient_shoppers=True,
     pays_by_record=True,
+    comes_again=True,
+    baskets=True,
+    markdown_steps=True,
 )
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
@@ -108,6 +112,16 @@ SHARED_WITH_HABITS: Final[Mapping[str, str]] = {
 SHARED_WITH_SHOPS: Final[Mapping[str, str]] = {
     "supplier-credit-v1": "a supplier is as patient with every store that pays late",
 }
+
+# Two places that throw the same dice on purpose, by how the names end that they may share.
+SAME_LOOK: Final = frozenset(
+    {
+        "simulate.world.markdown_steps.deeper",
+        "simulate.world.style_markdowns.markdowns_by_shoe",
+    }
+)
+# An owner looks at a shoe on the same evenings, for a first markdown and for a deeper one.
+OF_ONE_LOOK: Final = re.compile(r"^style-markdown-v1/.*/(phase|skip/[0-9-]+)$")
 
 # With fewer stores, two may never put something on offer on the same day, and then dice they
 # share there are not seen.
@@ -190,6 +204,8 @@ def used_in_two_places(stores: Sequence[Dice]) -> dict[tuple[Place, ...], str]:
     found: dict[tuple[Place, ...], str] = {}
     for dice in stores:
         for name, places in sorted(dice.items()):
+            if places == SAME_LOOK and OF_ONE_LOOK.match(name):
+                continue
             if len(places) > 1:
                 found.setdefault(tuple(sorted(places)), name)
     return found

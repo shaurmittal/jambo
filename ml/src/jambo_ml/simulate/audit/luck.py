@@ -35,7 +35,7 @@ from jambo_ml.experiments.synthetic_baselines import find_run, load_run, morning
 from jambo_ml.simulate.assembly import WorldDemand, _calendar, _conditions
 from jambo_ml.simulate.audit.ceiling import store_settings
 from jambo_ml.simulate.audit.habits import size_forecasts
-from jambo_ml.simulate.audit.tables import Export, Truth, first_asks
+from jambo_ml.simulate.audit.tables import Export, Truth, first_wishes
 from jambo_ml.simulate.export import export_run
 from jambo_ml.simulate.truth import daily_true_demand
 from jambo_ml.simulate.world.choice import prepare_kinds
@@ -219,18 +219,19 @@ def _posted(export: Export, store_id: str) -> Discounts:
 def who_stays_at_home(shoppers: WorldDemand, truth: Truth) -> Chance | None:
     """The chance on each day, worked out again from who had left with nothing until then.
 
-    The store's shoppers remember each person once, also one who comes again for what was gone.
+    The store's shoppers remember each person once, also one who comes again for what was gone or
+    who wanted two things.
     """
     if not shoppers.options.lost_shoppers:
         return None
     here = pl.col("store_id") == shoppers.store.store_id
     zone = shoppers.store.timezone
     came = (
-        first_asks(truth.table("outcomes").filter(here))
+        first_wishes(truth.table("outcomes").filter(here))
         .group_by(day=pl.col("at").dt.convert_time_zone(zone).dt.date())
         .agg(
             asked=pl.len().cast(pl.Int64),
-            let_down=pl.col("fulfilled_variant").is_null().sum().cast(pl.Int64),
+            let_down=pl.col("nothing").sum().cast(pl.Int64),
         )
     )
     days = (

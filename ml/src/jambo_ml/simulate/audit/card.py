@@ -25,7 +25,7 @@ Read = Callable[[str], pl.DataFrame]
 
 
 def first_choices(outcomes: pl.DataFrame, stores: pl.DataFrame) -> pl.DataFrame:
-    """One row per person, with the store's own day and whether the first choice was missed."""
+    """One row per wish, with the store's own day and whether the first choice was missed."""
     got = pl.col("fulfilled_variant")
     return with_local_day(first_asks(outcomes), stores).with_columns(
         missed=got.ne_missing(pl.col("first_choice")), nothing=got.is_null()

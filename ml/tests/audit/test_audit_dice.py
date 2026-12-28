@@ -87,6 +87,14 @@ def test_with_every_habit_on_nothing_else_is_shared() -> None:
     assert dice.SHARED_WITH_HABITS.keys() <= effects
 
 
+def test_only_the_evening_of_a_look_may_be_shared_by_two_markdowns() -> None:
+    both = set(dice.SAME_LOOK)
+    shoe = "style-markdown-v1/42/store-0/style-21/grey"
+    assert dice.used_in_two_places([{f"{shoe}/phase": both, f"{shoe}/skip/2026-01-05": both}]) == {}
+    assert dice.used_in_two_places([{f"{shoe}/whole": both}])
+    assert dice.used_in_two_places([{f"{shoe}/phase": both | {"another"}}])
+
+
 def test_the_wider_shops_share_nothing_else_either() -> None:
     made = dice.dice_of_stores(42, dice.STORES, dice.DAYS, MONDAY, dice.EVERYTHING)
     assert dice.shared_by_stores(made, 42) == {}
