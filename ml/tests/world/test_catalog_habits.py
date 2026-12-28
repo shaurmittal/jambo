@@ -312,7 +312,7 @@ def test_a_store_opens_with_the_weeks_it_wants_of_the_shoppers_it_expects() -> N
     for i, habits in enumerate(HABITS):
         weekly = _weekly_requests(42, shop(42, i))
         expected = weekly * habits.traffic_guess * habits.cover_weeks
-        if drawn_range(42, shop(42, i)).styles >= 12:
+        if drawn_range(42, shop(42, i), habits=habits).styles >= 12:
             ratios.append(sum(row.opening_units for row in rows_of(42, i)) / expected)
     assert len(ratios) > 100
     # The same luck as today: a few deep and shallow styles, and sizes that are empty.
@@ -464,9 +464,12 @@ def test_a_store_has_its_own_number_of_colours_from_a_longer_list() -> None:
 
 
 def test_everything_else_about_a_style_is_as_it_was() -> None:
-    """The same luck: how many styles, their sizes and their launches do not move."""
+    """With the same traffic guess and colours, style sizes and launch dates stay fixed."""
     for i in range(60):
-        usual, own = rows_of(42, i, USUAL), rows_of(42, i, replace(HABITS[i], colors_most=None))
+        usual, own = (
+            rows_of(42, i, USUAL),
+            rows_of(42, i, replace(HABITS[i], colors_most=None, traffic_guess=1.0)),
+        )
         for a, b in zip(usual, own, strict=True):
             changed = {
                 "supplier_id": a.supplier_id,
@@ -489,7 +492,7 @@ def test_the_rules_of_a_catalog_hold_whatever_a_store_draws() -> None:
             assert rows[: len(opening)] == opening
             names = list(styles_of(rows))
             assert names == [f"style-{n}" for n in range(len(names))]
-            assert len(styles_of(opening)) == drawn_range(seed, store).styles
+            assert len(styles_of(opening)) == drawn_range(seed, store, habits=habits).styles
             assert len({row.variant_id for row in rows}) == len(rows)
             for row in rows:
                 assert type(row.cost_cents) is int and type(row.price_cents) is int
