@@ -192,6 +192,33 @@ The visitors who buy and the missed first choices were counted twice, with two p
 
 **What to watch:** `one_back` cost missed shoppers because it never lets a fast size grow. Rule 2 should win a part of that back. Nobody has measured it.
 
+## How many small shops lose money (Ishnoor, 28 Dec 2026, told to the cloud session, posted at 22:57 IST)
+
+The question was whether 2 in 5 is realistic for small shoe shops. **His words:** "yes. between 1-2". The cloud session reads it as 1 to 2
+shops in 5, so 20% to 40%. It counted 57 of 128 stores (45%) with every setting on but the reordering ones, once. That is over his
+range. Nothing is changed for it: his answer is a check on the simulator and not a source for its numbers.
+
+## How long suppliers give a shop to pay (Ishnoor, 28 Dec 2026, told to the cloud session, posted at 23:00 IST)
+
+**His words:** "usually it is 30-60 days."
+
+- **Ours are shorter.** `supplier_habits` draws 0 to 60 days evenly. The cloud session counted 48% of 966 suppliers under 30 days, 52% at 30
+  to 60 and none above, once. The span fits his answer and "usually" does not.
+- **For the founders to decide:** should most suppliers give 30 to 60 days, a few less and a few more? It changes draws that exist, so it
+  would be a setting of its own, off by default, in the world lane's file. Nothing is changed and nobody has measured what it does.
+- **Asked again, posted at 23:06 IST:** "Should most suppliers give shops 30–60 days, with a few giving less or more?" **His words:** "keep a mix".
+  The cloud session reads it as mostly 30 to 60 with exceptions on both sides, has told him so, and says he can correct it.
+- **What he meant by the mix, told to this lane at 23:12 IST:** "mix as in some suppliers are strict and want payment in less than 30 days. others
+  allow 30-60 day range". **This corrects the reading above:** some under 30 days, the others 30 to 60, and nobody he spoke of waits longer
+  than 60. How many are strict he did not say. Today it is 48% of our suppliers, and nothing goes over 60, so the span we have fits.
+- **He was not asked** how far ahead an owner spends (`weeks_ahead`, 1 to 8 weeks). That stays our assumption.
+
+## The first dataset may go ahead without core and seasonal shoes (Ishnoor, 28 Dec 2026, 23:28 IST)
+
+We asked: "Can the first dataset go ahead without core and seasonal shoes if they aren't ready in time?" **His answer:** "Yes, go ahead". The
+data card then has to say that they are missing. It is a decision about the order of work and no final go-ahead for the dataset or for
+training. Those still wait for the last leak check and both founders.
+
 ## Still open
 
 - Questions 6 to 14, and how many of 100 pairs sold are brought back.

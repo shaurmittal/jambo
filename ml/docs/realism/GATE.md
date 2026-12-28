@@ -8,6 +8,12 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <four run folders> --out 
 
 It writes `gate.md` and ends with an error unless every row passes on every run, and the runs are seeds 42, 7, 11 and 23 made with the same committed code, options and dates. Every run needs 1,000 stores and a year. Fewer runs can be judged too, and then it still ends with an error. A row that the records cannot answer is "not judged", and that is not a pass.
 
+
+**Row 6 changed on 28 December 2026, 23:27 IST.** Shaurya decided that up to 2 stores in 100 may miss over half of their first choices.
+Ishnoor was told and had not answered yet. It was asked after 7 of 1,040 stores did so. Before, one such store was enough to fail. The second
+half of the row is as strict as it was: no other store may miss over 30% while it is short of money on 90% of its ordering evenings. The
+verdicts further down were given under the older row. Nothing in the simulator was changed for it.
+
 ## 28 December: 1,040 stores with everything on, and two rows fail
 
 Thirteen runs judged as one, seeds 101 to 113, 80 stores each, 365 days, from the committed code `b54205b` with every setting that was wired then (`fixed_costs` and `lost_shoppers` were not). Every figure below was counted twice, by two readers with their own code.
