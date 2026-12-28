@@ -45,7 +45,7 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 
 ## 28 Dec 2026, 20:21 IST: two stores in five lose money, and rent and wages close stores
 
-The four seeds 42, 7, 11 and 23, computed once (`-neither`, `-both`, `-three`, `-shelves`).
+The four seeds 42, 7, 11 and 23, counted by two programs that agree (`-neither`, `-both`, `-three`, `-shelves`).
 
 | 128 stores, 480 days | Neither | Rent, wages and lost shoppers | And the three | And `level_shelves` |
 |---|---:|---:|---:|---:|
@@ -57,8 +57,8 @@ The four seeds 42, 7, 11 and 23, computed once (`-neither`, `-both`, `-three`, `
 | Of these, still open on the last day | 1 | 32 | 42 | 45 |
 | Stores with less in the bank than on the first day | 31 | 73 | 86 | 87 |
 
-- **The stores that close cannot carry their rent and wages.** In 6 of the 7 these take 60% to 103% of sales. In the middle open store they take 29%.
-- **What is left** is sales less refunds, less the cost of what was sold, rent, wages, loan payments, card fees and freight. Thefts, goods still on the shelf and the loss on goods cleared out are not in it, so real profit is a little lower.
+- **The stores that close cannot carry their rent and wages.** In 6 of the 7 these take 60% to 103% of sales. In the middle open store they take 29%. **The seventh, 42/3, closes with a small profit on its trade** (3% of sales). We have not looked for its cause.
+- **What is left** is sales less refunds, less the cost of what was sold, rent, wages, loan payments, card fees and freight. Thefts, goods still on the shelf and the loss on goods cleared out are not in it, so real profit is a little lower. Loan payments count in full, also what pays the loan back. Without them 47 stores lose money and not 51.
 - **We set no pass mark and know no real figure.** Two in five stores losing money over 16 months may be too many or not.
 
 ## 28 Dec 2026, 20:05 IST: `level_shelves` mends the broken stores
