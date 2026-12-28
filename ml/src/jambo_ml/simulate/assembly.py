@@ -28,6 +28,7 @@ from jambo_ml.simulate.demand.arrivals import arrival_times
 from jambo_ml.simulate.troubles import DrawnTroubles
 from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.catalog import Variant, catalog, drawn_range, usual_range
+from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
 from jambo_ml.simulate.world.choice import prepare
 from jambo_ml.simulate.world.collections import collection_rule, collections_in_run
 from jambo_ml.simulate.world.environment import Conditions, environment
@@ -96,6 +97,11 @@ class WorldOptions:
     # records list such a style from the day the store hears of it. All of it is an assumption and
     # comes from no real store. Off, every style is on sale by day 60 of a run and none comes later.
     collections: bool = False
+    # Each store is cheap or dear, prices in its own way, buys from 1 to 6 of the run's 40
+    # suppliers, and buys as deep and judges a style as well as its own owner does
+    # (ml/docs/world/CATALOG-HABITS.md). All of it is an assumption and comes from no real store.
+    # Off, all stores share one way of working these out, and four suppliers serve them all.
+    catalog_habits: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -235,6 +241,16 @@ def _collections_settings(
     }
 
 
+def _catalog_settings(habits: CatalogHabits) -> dict[str, object]:
+    """The store's catalog habits as plain lists and numbers. Hidden truth, manifest only."""
+    settings = {
+        name: list(value) if isinstance(value, tuple) else value
+        for name, value in asdict(habits).items()
+    }
+    settings["suppliers"] = [list(supplier) for supplier in habits.suppliers or ()]
+    return settings
+
+
 def _conditions(seed: int, store: Store, day: date, options: WorldOptions) -> Conditions:
     """What is special about this day. The shoppers and the runtime both ask here."""
     return conditions(seed, store, day) if options.conditions else Conditions()
@@ -369,6 +385,9 @@ def world_store(
     range_rule = {"informed_opening": informed_opening}
     if options.store_range:
         range_rule["own_range"] = True
+    habits = catalog_habits(seed, store.store_id) if options.catalog_habits else None
+    if habits is not None:
+        range_rule["habits"] = habits
     closed = closed_days(seed, store, first_day, days, options)
     opening = catalog(seed, store, first_day, options.styles, **range_rule)
     rows = opening
@@ -407,6 +426,8 @@ def world_store(
         resolved["collections"] = _collections_settings(
             seed, store, resolved["styles"], first_day, days_of_news
         )
+    if habits is not None:
+        resolved["catalog_habits"] = _catalog_settings(habits)
     rules = _traffic_rules(seed, store, options)
     if rules is not None:
         resolved["traffic_rules"] = asdict(rules)
@@ -468,6 +489,7 @@ def world_store(
             sold_is_established=options.sold_is_established,
             cartons=options.cartons,
             supplier_bills=options.supplier_bills,
+            catalog_habits=habits,
             listed_later=listed_later(variants, first_day, closed),
         )
         resolved |= back_office.settings()

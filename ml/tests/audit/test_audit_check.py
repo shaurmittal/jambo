@@ -6,8 +6,10 @@ from pathlib import Path
 import pytest
 
 from jambo_ml.simulate.assembly import WorldOptions, world_store
+from jambo_ml.simulate.audit.attacks import small_seed
 from jambo_ml.simulate.audit.check import as_table, attack_run, main
-from jambo_ml.simulate.audit.tables import Result
+from jambo_ml.simulate.audit.tables import Export, Result
+from jambo_ml.simulate.export import export_run
 from jambo_ml.simulate.storage.parquet import run_to_disk
 
 THIRTEEN = dict.fromkeys(
@@ -73,3 +75,21 @@ def test_the_command_says_that_something_leaks(
 def test_an_unknown_run_is_refused() -> None:
     with pytest.raises(SystemExit):
         main(["--run", "no-such-run"])
+
+
+def test_a_small_seed_is_found_when_stores_have_habits_and_new_styles(tmp_path: Path) -> None:
+    """Forty suppliers, prices of the store's own and styles that came later hide no seed."""
+    options = WorldOptions(**THIRTEEN, collections=True, catalog_habits=True)
+    monday = date(2026, 1, 5)
+    run_dir = run_to_disk(
+        run_id="habits",
+        seed=42,
+        scenarios=[world_store(42, index, monday, 140, options) for index in (3, 22)],
+        root=tmp_path / "runs",
+        code_revision="test",
+    )
+    export = Export(export_run(run_dir, tmp_path / "export"))
+    opening = export.table("opening_stock")["variant_id"].n_unique()
+    assert export.table("catalog")["variant_id"].n_unique() > opening
+    assert small_seed(export, tries=100).score == 1
+    assert small_seed(export, tries=42).score == 0

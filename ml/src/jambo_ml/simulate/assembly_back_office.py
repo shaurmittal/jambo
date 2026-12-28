@@ -42,6 +42,7 @@ from jambo_ml.simulate.world.cartons import (
     carton_offer,
 )
 from jambo_ml.simulate.world.catalog import Variant
+from jambo_ml.simulate.world.catalog_habits import CatalogHabits, believed_appeal
 from jambo_ml.simulate.world.commitments import PurchaseLedger
 from jambo_ml.simulate.world.finance import Kind, Posting
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
@@ -127,6 +128,9 @@ class WorldBackOffice:
     sold_is_established: bool = False
     cartons: bool = False
     supplier_bills: bool = False
+    # How well this owner judges a style before it sells. Hidden, like what follows from it. None:
+    # the owner has no opinion, and every first buy is the usual number of packs.
+    catalog_habits: CatalogHabits | None = None
     # The variants the store hears of during the run, with the day its records list them. The
     # owner knows nothing of one before that day, and all of rows counts as known without this.
     listed_later: Mapping[str, date] = field(default_factory=dict)
@@ -138,6 +142,8 @@ class WorldBackOffice:
     # By variant: the supplier's carton for its style and colour. Empty when there are no cartons.
     carton_offers: dict[str, CartonOffer] = field(init=False)
     book: PurchaseLedger = field(init=False)
+    # What the owner thinks of each style and colour before it sells. Empty without an opinion.
+    _beliefs: dict[tuple[str, str], float] = field(init=False)
     # How each supplier makes out its bills, by id. Empty when every bill is right. The owner may
     # not know this.
     billing: dict[str, BillingRules] = field(init=False)
@@ -181,6 +187,7 @@ class WorldBackOffice:
             flexible_launch=self.flexible_launch,
             partial_refills=self.partial_refills,
         )
+        self._beliefs = self._judge_the_styles()
         self.book = PurchaseLedger(self.store_id, self.currency, self.opening_cash)
         self._row = {row.variant_id: row for row in self.rows}
         self._first_campaign_day = first_campaign_day(self.seed, self.store_id)
@@ -198,6 +205,22 @@ class WorldBackOffice:
             if self.supplier_bills
             else {}
         )
+
+    def _judge_the_styles(self) -> dict[tuple[str, str], float]:
+        """The belief behind the first buys, the same one that shaped the opening stock.
+
+        An owner with a poor eye stays close to the usual packs, so the eye is the pull as well.
+        """
+        habits = self.catalog_habits
+        if habits is None or habits.eye is None:
+            return {}
+        self.policy = replace(self.policy, belief_pull=habits.eye)
+        return {
+            (style, color): believed_appeal(
+                self.seed, self.store_id, style, color, habits.eye, spread=habits.appeal_spread
+            )
+            for style, color in sorted({(row.style_id, row.color) for row in self.rows})
+        }
 
     def _ask_for_cartons(self) -> dict[str, CartonOffer]:
         """What the suppliers sell in cartons: one for each style and colour, with all its sizes."""
@@ -557,6 +580,7 @@ class WorldBackOffice:
             self.terms[variant_id],
             announced_launch=announced_launch,
             launch_ordered=variant_id in self._first_buy,
+            belief=self._beliefs.get((row.style_id, row.color)),
         )
 
     def _place(self, order: Order) -> tuple[PlacedOrder, list[PlannedDelivery]]:

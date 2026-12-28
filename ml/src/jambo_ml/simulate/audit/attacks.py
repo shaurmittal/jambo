@@ -403,28 +403,42 @@ def small_seed(export: Export, tries: int = 100_000) -> Result:
     """Is the run's seed among the first numbers somebody would try?
 
     One product is enough to throw out nearly every wrong seed. What is left is compared with
-    the whole catalog of that store.
+    the whole opening range of that store. A style that came later is drawn in another way. Every
+    seed is tried both ways a store can draw: as all stores do, and with catalog habits.
     """
     from random import Random
 
-    catalog = export.table("catalog")
-    row = catalog.filter(pl.col("style_id") == "style-0").sort("store_id").row(0, named=True)
-    cost, supplier, store_id = row["cost_cents"], row["supplier_id"], row["store_id"]
+    from jambo_ml.simulate.world.catalog_habits import USUAL, CatalogHabits, catalog_habits
+
+    catalog = export.table("catalog").join(
+        export.table("opening_stock").select("store_id", "variant_id"),
+        on=["store_id", "variant_id"],
+        how="semi",
+    )
+    store_id = catalog.filter(pl.col("style_id") == "style-0")["store_id"].min()
     styles = (
         catalog.filter(pl.col("store_id") == store_id)
         .select("style_id", "supplier_id", "cost_cents")
         .unique()
+        .sort(pl.col("style_id") != "style-0", "style_id")
         .rows()
     )
 
-    def fits(seed: int, style: str, supplier: str, cost: int) -> bool:
-        rng = Random(f"catalog-v1/{seed}/{store_id}/{style.removeprefix('style-')}")
-        return f"supplier-{rng.randrange(4)}" == supplier and rng.randint(500, 12000) == cost
+    def fits(seed: int, habits: CatalogHabits) -> bool:
+        for style, supplier, cost in styles:
+            key = f"catalog-v1/{seed}/{store_id}/{style.removeprefix('style-')}"
+            rng = Random(key)
+            usual = f"supplier-{rng.randrange(4)}"
+            if habits.cost(rng.randint(500, 12000)) != cost:
+                return False
+            if habits.supplier(key, usual) != supplier:
+                return False
+        return True
 
     found = [
         seed
         for seed in range(tries)
-        if fits(seed, "style-0", supplier, cost) and all(fits(seed, *style) for style in styles)
+        if fits(seed, USUAL) or fits(seed, catalog_habits(seed, store_id))
     ]
     return count_result(
         "trying seeds",
