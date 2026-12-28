@@ -8,7 +8,7 @@ The fifteen attacks on the four `fbs` runs, code `7a52b60`. **No new kind of lea
 |---|---:|---:|---:|---:|
 | Payments against orders, points over an honest guess (margin 1) | 0.69 | -0.05 | 0.41 | **1.19** |
 | A supplier's bad fortnight, points (margin 5) | 2.4 | **6.9** | -7.7 | **8.1** |
-| Second choices, AUC over an honest guess (margin 0.02) | 0.005 | **0.041** | 0.003 | 0.002 |
+| Second choices, AUC over an honest guess (margin 0.01) | 0.005 | **0.041** | 0.003 | 0.002 |
 
 Over the four seeds the bad fortnight is right in 64 of 751 cases, and an honest guess in 21. Second choices went over on seed 7 before (0.027 on the `all` runs), so this may be more than chance. The seed is found by trying, as expected. No margin was moved.
 
