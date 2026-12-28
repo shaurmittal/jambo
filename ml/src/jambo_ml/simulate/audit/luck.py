@@ -111,6 +111,9 @@ def _check(shoppers: WorldDemand, at_home: Chance | None) -> None:
     if shoppers.options.lost_shoppers and at_home is None:
         # Who stays at home goes by who was let down before, and that is not in the demand.
         raise ValueError("With lost_shoppers this has to be told how many stay at home")
+    if shoppers.options.baskets:
+        # Whether a second wish is asked goes by the shelf, and two wishes come and go together.
+        raise ValueError("This takes a request for a person, and this run has baskets")
 
 
 def _day(shoppers: WorldDemand, day: date, *, loss_as_of: date) -> Conditions:
