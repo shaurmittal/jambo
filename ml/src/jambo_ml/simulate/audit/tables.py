@@ -68,6 +68,22 @@ def first_asks(outcomes: pl.DataFrame) -> pl.DataFrame:
     return outcomes.filter(~pl.col("event_id").str.contains(r"/again-\d+$"))
 
 
+def first_wishes(outcomes: pl.DataFrame) -> pl.DataFrame:
+    """One row per person: the first thing they came for. nothing: they left without anything.
+
+    With baskets somebody can want two things, and the id of the second ends in /2. Who got one of
+    the two did not leave with nothing.
+    """
+    person = pl.col("event_id").str.strip_suffix("/2")
+    return (
+        first_asks(outcomes)
+        .with_columns(
+            nothing=pl.col("fulfilled_variant").is_null().all().over("store_id", person),
+        )
+        .filter(pl.col("event_id") == person)
+    )
+
+
 Verdict = Literal["leaks", "holds", "nothing to test"]
 
 

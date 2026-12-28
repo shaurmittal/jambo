@@ -454,6 +454,18 @@ def late_orders(export: Export, *, only_goods: bool = True) -> pl.DataFrame:
     return pl.DataFrame(answers, schema=kinds)
 
 
+def marked_late_orders(export: Export, truth: Truth, *, only_goods: bool = True) -> pl.DataFrame:
+    """Both guesses of late_orders, with the days it was really late."""
+    plans = truth.table("delivery_plans")
+    if only_goods:
+        plans = plans.filter(pl.col("units_to_receive") > 0)
+    plans = plans.group_by("store_id", "order_id").agg(arrives=pl.col("arrives_day").min())
+    guess = late_orders(export, only_goods=only_goods)
+    return guess.join(plans, on=["store_id", "order_id"]).with_columns(
+        days=(pl.col("arrives") - pl.col("promised_day")).dt.total_days()
+    )
+
+
 def when_a_late_order_comes(export: Export, truth: Truth) -> Result:
     """Do the neighbours of a late order give away the exact day it will come?
 
@@ -462,17 +474,10 @@ def when_a_late_order_comes(export: Export, truth: Truth) -> Result:
     was coming too, decided until 28 Dec 2026 and is still in the detail.
     """
 
-    def marked_orders(only_goods: bool) -> pl.DataFrame:
-        plans = truth.table("delivery_plans")
-        if only_goods:
-            plans = plans.filter(pl.col("units_to_receive") > 0)
-        plans = plans.group_by("store_id", "order_id").agg(arrives=pl.col("arrives_day").min())
-        guess = late_orders(export, only_goods=only_goods)
-        return guess.join(plans, on=["store_id", "order_id"]).with_columns(
-            days=(pl.col("arrives") - pl.col("promised_day")).dt.total_days()
-        )
-
-    marked, older = marked_orders(True), marked_orders(False)
+    marked, older = (
+        marked_late_orders(export, truth),
+        marked_late_orders(export, truth, only_goods=False),
+    )
 
     def right(rows: pl.DataFrame, column: str) -> int:
         return int((rows[column] == rows["days"]).sum())
