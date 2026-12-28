@@ -2,6 +2,70 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 28 Dec 2026, 10:04 IST: back after five hours without power, the world is Codex's again, and one question on scoring for the founders
+
+**Shaurya's Mac ran out of battery at about 04:30 IST and woke on its charger at 09:56, and this session with it.** Nothing was built or merged here in those hours. The checks lane stood in from 09:28 and wired the catalog and demand habits into the runs on branches of its own, with this session's unfinished wiring of the owner and supplier habits on top. Codex came back at 09:34, so the world's folders are its own again and this session no longer edits them.
+
+**Merged and pushed since 03:05, each tested on a clean copy first** (whole suite, ruff, the reference fingerprint `eb5db267` unchanged every time, and from `d91b9d5` on also the fingerprint of the thirteen settings, `5ac9bc26`):
+
+| Commit | What | Tests |
+| --- | --- | --- |
+| `961a2e3` | `ishnoor/checks` `e464a98` and the audit lane `843cdc9` | pass |
+| `f033dd8` | new collections with their final rule, and demand habits per store, world side (`shaurya/world-night2`) | 2,353 pass, 6 skipped |
+| `5baac62` | four sentences of the data card that the audit lane found wrong | 32 pass (the data card's own tests) |
+| `7abdbe4` | `ishnoor/checks` `53915bf` and the audit lane `4f5a338` | pass |
+| `d91b9d5` | catalog habits per store, world side (`shaurya/world-catalog-habits`) | 2,451 pass, 6 skipped |
+| `d437b2d` | `ishnoor/checks` `0e41c7c` and the audit lane's last commit `48f4cab` | 2,457 pass, 6 skipped |
+| this merge | a test that stores two fingerprints, and these notes | see the commit message |
+
+**Where each new setting stands.** All are off by default. "In a run" means `generate` has a flag for it and the rows change.
+
+| Setting | What it varies | World side | In a run |
+| --- | --- | --- | --- |
+| `collections` | new styles arrive through the year | merged | yes, `--collections` |
+| `owner_habits` | when and how deep an owner marks down, how they reorder, changes by hand | merged | wired on `ishnoor/wire-habits`, being tested by the checks lane |
+| `supplier_habits` | delivery time, lateness, packs, bills, credits per supplier | merged | wired on `ishnoor/wire-habits`, being tested by the checks lane |
+| `demand_habits`, `drawn_spells` | spread of appeal, ageing, trends on no grid, late returns | merged | wired on `ishnoor/wire-demand`, being tested by the checks lane |
+| `catalog_habits` | price level, how prices end, weeks of opening stock, the buyer's eye, 40 suppliers, 12 colours | merged | wired on `ishnoor/wire-catalog`, being tested by the checks lane |
+| `store_calendar` | Christmas, Black Friday, back to school, closed holidays, seven weekday factors, good and bad months, a size mix per style | built on `shaurya/world-calendar` `55029ba`, **not merged: offered to Codex** | not yet |
+| Codex's two | the range from the owner's guess of the traffic with at most about a year of opening stock, and the share of stores that react to a markdown | on `ishnoor/simulation` `2ececae`, in the next merge | wired on `ishnoor/wire-codex`, unfinished |
+
+**What the builders measured, each computed once by the agent that built it.** None of this is the checks lane's verdict.
+
+- **Collections** (four seeds of 32 stores, thirteen settings, off against on): 146, 260, 158 and 181 styles added. Launches after the first quarter go from 0 to 229, 454, 221 and 269. First choices not met after day 90 rise from 11.6% to 12.2%, from 13.2% to 15.0%, from 8.1% to 8.4% and from 9.4% to 9.5%. The checks lane recomputed the breadth row on 128 stores and 480 days: the largest gap to the real stores falls from 13.5 times to 9.8 times.
+- **Demand habits** (seeds 42 and 7): the share of threefold moves that fall on the old 14-day grid goes from 10.3% to 2.7% and from 7.1% to 1.9%. Returns now come after 31, 60 and 90 days too (9.0%, 1.1% and 0.3% of returns).
+- **Calendar** (seeds 42 and 7, on top of the demand habits): 1 to 24 December against October goes from 2% lower to 35% higher, and from 5% to 36% higher. Stores that sell on 25 December go from 29 to 2 and from 29 to 0, of 32. Requests rise 13% to 15%, mostly because a wider range now draws more visitors. First choices not met rise from 13.4% to 15.2% and from 14.7% to 16.3%. **A gap the builder names: owners do not see December coming**, so they do not buy for it.
+- **Catalog habits** (800 drawn stores): how well the opening stock gives away the hidden demand level falls from a correlation of 0.974 to 0.827. 73% of prices end in .99, .95 or .00, against 3% today. A 32-store run uses 32 to 37 of 40 suppliers.
+
+**The checks lane measured the owner and supplier habits at `feea9cd`** (128 stores, 480 days, recomputed; `ml/docs/realism/HABITS.md` and `LEAKS.md`). First choices missed: 13.5% without, 14.0% with owner habits, 14.3% with supplier habits, 15.2% with both. With supplier habits the exact day of a late box can be guessed 1% to 7% of the time, against 80% without, so the checks lane wants `supplier_habits` in the training data. It found three things. Two are fixed on `shaurya/wire-habits`: a box could be 157 days late (now at most 120 in all), and the manifest held numbers for habits that could do nothing. The third is open: with supplier habits one store (seed 23, store 13) misses about half of its first choices in its first quarter.
+
+**The audit lane has finished its brief** (`shaurya/audit` `48f4cab`, merged). Findings are in `ml/docs/audit/FINDINGS.md`.
+
+- **T1, the one that matters most and a decision for the founders.** On the daily score the leaderboard uses (WRMSSE), a forecast that knows everything except the later dice beats a one-line rule by only 6% to 12%. A sale of one size on one day is mostly chance, so that score cannot tell a good model from a plain one. On 28-day totals per item the same forecast halves the miss (from about 40% to about 20%). The audit lane proposes three things before any training: a 28-day per-item score, that ceiling shown beside every result, and the one-line weekend rule as an eleventh baseline. **Not done by this session: it changes how every result is scored, so it waits for Shaurya.**
+- **52 faults were planted one at a time and 45 made a test fail.** The other seven share one cause, a random draw that stores or effects share by mistake. A new check finds them: `uv run python -m jambo_ml.simulate.audit.dice`.
+- **A new setting that uses chance must be added to `FOR_TRAINING` in `audit/dice.py`.** The audit session has ended. The checks lane runs its tools from now on and has already corrected `small_seed` in `audit/attacks.py`, which assumed four suppliers. Shaurya's session does not edit that folder and reads those diffs at the merge.
+- **A stored fingerprint was asked for and is now a test:** `tests/integration/test_sim_stored_fingerprint.py` makes a run of 3 stores and 120 days twice, with no settings and with the thirteen, and compares each with a stored fingerprint.
+
+**Who has what now** (issue #1, comments of 09:28 to 09:58):
+
+1. **The checks lane** (now a cloud session) holds the wiring branches until it writes that `ishnoor/wire-codex` is tested: all tests, one run with everything off against the stored fingerprints, four runs of 32 stores for 480 days with everything on, and the leak check. Shaurya's session then tests it merged on a clean copy and merges it.
+2. **Codex** holds the world: `world/catalog.py` and the markdown share. It is asked on issue #1 whether the calendar may be merged as it is, and whether it wants the first-buy piece (a first buy sized from the store's own sales of that size, on `shaurya/world-first-buys`).
+3. **Shaurya's session** merges, keeps these notes, and builds only in its own lane. Its two agents are stopped. Still wanted in the world and now Codex's to build or to hand back: the owner who drops slow items (`range_drops`), a markdown for a whole shoe and not for one size, and an owner who buys for a season.
+
+**The checks lane's first numbers with the new settings in a run** (128 stores: four seeds of 32, 480 days, thirteen settings plus `collections`; counted once by the checks lane, not recounted): first choices missed 14.3%, with `catalog_habits` 13.3%, with `demand_habits` and `drawn_spells` as well 12.3%. No store over 30%. **None of the three closes the largest gap: items still sell about ten times as often as in the real stores.**
+
+**What this session's wiring agent found before it was stopped** (`shaurya/wire-habits` `9d1c279`, sent to the checks lane on issue #1 at 10:01):
+
+- **A fault:** with the habits wired, two world tests fail (`tests/world/test_policy_replay.py`), because the runtime always passes `habits=` to a function that the world's trials replace with one of their own. The fix is one line in `assembly_back_office.py` and is in `9d1c279`. The checks lane's branches still had the faulty line at 10:00.
+- **With both habits off the two reference fingerprints are unchanged.**
+- **Four seeds of 32 stores, 365 days, thirteen settings, computed once:** requests not met over the year are 15.0% without habits, 15.3% with owner habits, 15.4% with supplier habits and 16.0% with both. The worst store goes from 26.9% to 40.2% with owner habits. No stock or money mismatch in any of the 16 runs. The stores that miss most have owners from the ends of the ranges (a review every 21 days, a 14-day look back, almost no spare stock).
+
+**A rule from Ishnoor, relayed by the checks lane at 09:34:** a session that waits on a silent one for about an hour takes the piece over on a branch of its own, without asking. It says Shaurya agrees. This session has not heard that from Shaurya and asks him in `docs/STATUS.md`.
+
+**Ishnoor, two questions that are yours to judge:** (1) About 40% of first choices are missed in a new style's first month, because a first buy is about six units a size whatever the demand. Is that too high for an independent shop? (2) Is any end of a range in `ml/docs/world/OWNER-HABITS.md`, `SUPPLIER-HABITS.md`, `CALENDAR.md` or `CATALOG-HABITS.md` impossible? Every range is our assumption.
+
+**No model has been trained. VN2 is unopened.**
+
 ## 28 Dec 2026, 03:05 IST: four merges, the fourth verdict, owner and supplier habits in the world, and the first numbers on collections
 
 **Merged and pushed since 02:14, each tested on a clean copy first** (whole suite, ruff, reference fingerprint `eb5db267` unchanged every time):
