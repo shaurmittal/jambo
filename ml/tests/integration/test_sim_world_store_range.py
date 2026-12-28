@@ -61,6 +61,7 @@ LATER = (
     "level_shelves",
     "late_patience",
     "one_back",
+    "owner_types",
     "shopper_types",
     "lost_shoppers",
     "record_habits",

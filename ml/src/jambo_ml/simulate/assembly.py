@@ -62,6 +62,7 @@ from jambo_ml.simulate.world.lost_shoppers import (
 from jambo_ml.simulate.world.markdown import markdown_profile
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.other_costs import other_costs
+from jambo_ml.simulate.world.owner_types import owner_type
 from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.season_view import season_view
@@ -211,6 +212,12 @@ class WorldOptions:
     # shoppers go without (ml/docs/world/LEVEL-SHELVES.md). An assumption that comes from no real
     # store. It works alone and is meant to go with level_shelves.
     one_back: bool = False
+    # Each owner is more or less careful, and the habits that are their own lean with it, so that
+    # they come in bundles (ml/docs/world/OWNER-TYPES.md). It works on the habits of owner_habits,
+    # late_patience, range_drops, level_shelves and season_view, whichever are on, and with none of
+    # them it changes nothing. How much a habit leans is an assumption and comes from no real
+    # store. Off, no habit of an owner knows of another. It means nothing without buying.
+    owner_types: bool = False
     # The owner marks down a style in a colour, with one discount for its sizes, and not each size
     # by itself (ml/docs/world/STYLE-MARKDOWNS.md). Each store draws how many of its sizes have to
     # be stuck and how often all of them are reduced. Both ranges are assumptions and come from no
@@ -796,6 +803,7 @@ def world_store(
     )
     back_office = None
     if options.buying:
+        owner = owner_type(seed, store.store_id) if options.owner_types else None
         # Both are worked out from the opening range, before stock_multiplier, so that asking about
         # another opening stock does not change what is in the bank or what suppliers agreed to.
         # A style that arrives later is not there yet when the store opens its account.
@@ -806,7 +814,7 @@ def world_store(
             resolved["opening_cash_floor_cents"] = floor
         shelves = first_units = None
         if options.level_shelves:
-            shelves = level_shelves(seed, store.store_id)
+            shelves = level_shelves(seed, store.store_id, owner)
             first_units = usual_depth(opening, first_day)
             expected = store.weekly_visits * shoppers.conversion * habits.traffic_guess
             start = start_cents(shelves, opening, first_day, expected)
@@ -827,7 +835,7 @@ def world_store(
                 others = other_costs(seed, store.store_id, margin)
         view = None
         if options.season_view:
-            view = season_view(seed, store, _calendar(seed, store, options))
+            view = season_view(seed, store, _calendar(seed, store, options), owner)
         back_office = WorldBackOffice(
             seed=seed,
             store_id=store.store_id,
@@ -856,6 +864,7 @@ def world_store(
             style_markdowns=options.style_markdowns,
             level_shelves=shelves,
             one_back=options.one_back,
+            owner=owner,
             first_units=first_units,
             fixed_costs=costs,
             other_costs=others,
