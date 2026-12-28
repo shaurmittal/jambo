@@ -232,6 +232,41 @@ class RangeDrop:
     color: str
 
 
+@dataclass(frozen=True)
+class StoreClosing:
+    """The evening on which a store closed for good, because its rent or wages stayed unpaid.
+
+    It is the store's last evening in every table. The days after it have no rows, because a store
+    that is gone has no days without a sale. The store's own records only show that they stop. Only
+    a run with fixed_costs on (WorldOptions) can have these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    day: date  # the store's own day
+
+
+@dataclass(frozen=True)
+class StayedHome:
+    """How many people did not come on one day because the store had let shoppers down lately.
+
+    They are in no other table: the traffic is of those who came, and the outcomes of those of
+    them who asked. Only a run with lost_shoppers on (WorldOptions) has these, one for every day.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    day: date  # the store's own day
+    visits: int  # everyone who stayed at home
+    requests: int  # those of them who would have asked for something
+
+
 # A table marked with this has a file only in a run that has a row for it. A table that came with a
 # setting is marked, so that a run without the setting keeps the files and the fingerprint it had.
 ONLY_WITH_ROWS = {"only_with_rows": True}
@@ -251,6 +286,8 @@ class HiddenLog:
     receipt_errors: tuple[ReceiptError, ...] = ()
     late_entries: tuple[SaleEnteredLate, ...] = ()
     range_drops: tuple[RangeDrop, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    closings: tuple[StoreClosing, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    stayed_home: tuple[StayedHome, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.

@@ -2,6 +2,51 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 28 Dec 2026, 17:58 IST: every built setting is in a run, the scope of the first dataset is fixed, and what is left before the freeze
+
+**Merged and pushed since 12:25, each tested on a clean copy first** (whole suite, ruff, both reference fingerprints unchanged every time):
+
+| Commit | What | Tests |
+| --- | --- | --- |
+| `9bd216e`, `5d9a9c8`, `6b91f25` | World lane: `fixed_costs`, `lost_shoppers`, `shop_sizes`, `many_suppliers`, world side. Checks lane: the owner's answers and `realism.shops` | 2,806 to 2,835 pass, 6 skipped |
+| `ed5c3a4` | `shaurya/record-habits`: `--record-habits` | 2,929 pass, 6 skipped |
+| `ae0ac1c` | `shaurya/wire-drops`: `--range-drops`, `--style-markdowns`, hidden table `range_drops` | 3,004 pass, 6 skipped |
+| `660c83b` | `ishnoor/wire-breadth`: `--shop-sizes`, `--many-suppliers` | 3,020 pass, 6 skipped |
+| `da379ef` | `shaurya/four-week-score`: the four-week miss, the yardstick, an eleventh baseline. Codex's first audit fix | 3,072 pass, 6 skipped |
+| `e5e4273` | Codex's later audit work, checks notes | 3,083 pass, 6 skipped |
+| `7a6783a` | `shaurya/wire-lost-shoppers`: `--fixed-costs`, `--lost-shoppers`, hidden tables `closings` and `stayed_home`. The payment check that reads the bill | 3,156 pass, 6 skipped |
+| `28aa76b` | The gate for stores that close, and the decisions below | 3,159 pass, 6 skipped |
+
+**What the checks lane measured** (128 stores, 480 days, everything on unless it says otherwise):
+
+- **Breadth:** a size sells 1.9 times as often as in the 40 real stores, where it was 11.4 times. The worst store misses 35% in its first year, where it was 57%.
+- **Everything on, without rent, wages and lost shoppers:** 14.1% of first choices missed. No recorded number of any weight is the same in every store.
+- **With rent, wages and lost shoppers:** 4 stores close, units sold fall by about 4%, and 17.1% is missed when shoppers kept at home count (14.2% of those who came). The worst store is at 49.1%, just under the gate's 50%.
+- **The gate on 1,040 stores** (seeds 101 to 113, before rent and wages): two rows fail. A limit cuts the range of very quiet stores, and four stores are broken.
+- **Leaks:** payments hold on all four seeds now that the honest guess reads the bill. A supplier's bad fortnight is over its margin on seed 11 and second choices warn on seed 7, both old and small.
+
+**Decided today** (`docs/DECISIONS.md`):
+
+- **Shaurya:** two scores side by side, and the weekend baseline learns from every day so far. The payment check compares with an owner who reads the bill.
+- **Ishnoor:** smaller and mid-sized shops first, 65% and 35%, with 50 to 100 and 85 to 170 styles. No floor on the opening stock. The weekends stay as they are. A shop owner's answer checks a range and never sets one.
+- **Both:** of the six known gaps, `shopper_types` and owners who cancel a late order are built, and four are accepted for the first dataset and named in the data card.
+
+**The shelves that fill up.** The wiring lane logged every order (16 stores a seed, four seeds, computed once) and the checks lane counted 1,040 stores twice: from day 85 the middle store grows 1.36 times, and it is the range more than the depth. Sizes with stock grow 1.27 times and units per size 1.08 times. A limit on the money in stock starves the shop. The order agreed on issue #1: first the range turns over and what is dropped is cleared out, then it is measured, and only then the buying rules in their gentler form, with their cost in missed first choices put to the founders.
+
+**Who has what now:**
+
+| Session | Doing |
+| --- | --- |
+| Shaurya's Mac (the integrator) | Tests and merges, one job at a time |
+| Shaurya's web Claude in Chrome (the world lane) | The limit on quiet stores, then the shelves, the four broken stores, `shopper_types`, owners who cancel |
+| Shaurya's web Claude in Safari (the wiring lane) | The command that makes the final dataset, then wiring what the world lane pushes |
+| Ishnoor's Claude on his Mac (the checks lane) | The gate on about 1,000 stores again once the fixes are pushed |
+| Ishnoor's Claude in the cloud | Holds the audit on `ishnoor/audit-cloud` while Codex is out of usage |
+
+**Parked, not in the first dataset:** a third box for one order (the patch is in the wiring lane's comment of 17:43), `pays_by_record`, baskets, shoppers who wait for a size, habits that come in bundles.
+
+**Left before the freeze:** the three must-fix rows, the two pieces to build, the gate and the leak checks on about 1,000 stores with everything on, the founders' list of settings, the final data card, then about 50 runs of 80 stores. No model has been trained.
+
 ## 28 Dec 2026, 12:48 IST: the Mac crashed and now only merges, a wiring lane on the web, and three more settings in a run
 
 **Shaurya's Mac crashed at about 12:15 IST with a full disk.** It was running three builders, two test runs and a merge round at once. No committed work was lost. The Mac now only tests and merges, one heavy job at a time, and what it was building went to a second Claude Code session on the web.

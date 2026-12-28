@@ -908,8 +908,9 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
         run_id="run-1", seed=SEED, scenarios=scenarios, root=tmp_path / "a", code_revision="test"
     )
     for log, read in ((result.observed, read_observed), (result.hidden, read_hidden)):
-        # One table comes with range_drops. test_sim_world_range_drops.py saves and reads that one.
-        names = {table.name for table in fields(log)} - {"range_drops"}
+        # Three tables come with a setting. The tests of range_drops, fixed_costs and lost_shoppers
+        # each save and read their own.
+        names = {table.name for table in fields(log)} - {"range_drops", "closings", "stayed_home"}
         assert all(getattr(log, name) for name in names), "every table has rows"
         assert read(streamed) == log
     saved_whole = write_run(result, tmp_path / "b")

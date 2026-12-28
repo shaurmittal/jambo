@@ -43,6 +43,40 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 18:45 IST: Ishnoor's 26 reasons why shops struggle
+
+- [`WHY-SHOPS-STRUGGLE.md`](WHY-SHOPS-STRUGGLE.md) holds each against the code: 4 are in, 10 partly, 12 not.
+- **Three proposed before the first dataset:** suppliers who cut the credit, money that leaks away, a lasting loss of customers. **Ishnoor said yes at 18:52.** This Mac builds them on `ishnoor/wire-struggles`, off by default. They go in after `level_shelves`, one at a time.
+
+## 28 Dec 2026, 18:34: the four broken stores
+
+- **Cause found:** too little opening money in the two busy stores, and too wide a range with early buying of the wrong stock in the two slow ones. Table in [`GATE.md`](GATE.md), where our first reading is corrected.
+- **We do not build the fix.** The world lane has it in `level_shelves`. Our trial (`opening_money`) is finished with 10 tests of its own but stays on this Mac, on `ishnoor/wire-broken-stores`, not pushed. The full test suite was not run on it.
+- **Next:** when `level_shelves` is pushed, make the four stores again with `fixed_costs` and `lost_shoppers` on, then 42 stores that open with little money and little cover, then the 1,040.
+- **18:38, 42 stores drawn at random, with and without `fixed_costs` and `lost_shoppers`:** 2 miss over 30% without them and 9 with them. A fifth broken store turns up, seed 110 store-79, and it closes on day 357. So the final data needs the fix more than the 1,040 stores show. These 42 are the "before" for `level_shelves`.
+- **Counted twice:** the table in `GATE.md`, and seed 110 store-79 and seed 102 store-32 with and without the two settings. The totals over the 42 stores were counted once.
+
+## 28 Dec 2026, 16:57 IST: rent, wages and shoppers who stay away, measured with everything
+
+**Both settings work with everything else on.** 128 stores, 480 days: 4 close for good, units sold fall by 3.7%, and 82,174 requests stay at home. Counted twice, in [`HABITS.md`](HABITS.md).
+
+- **A trap for every later comparison:** of those who came, 14.1% of first choices are missed without the settings and 14.2% with them. With those kept at home it is 17.1%. Judge buying rules by the second count or by sales.
+- **Pushed at 17:35:** the gate for both settings. It judges runs in which a store closes, and counts shoppers kept at home as missed. Tried on the four runs above: 4 closed stores.
+- **Pushed at 18:06:** the gate never shows a secret seed. Without `--together` it wrote the seed of every run into its report. It takes seeds of 128 bits. `realism.forms` still prints seeds, so do not run it on the final data.
+- **Next:** the 1,040 stores again, when the world lane says that its fixes are pushed.
+- **Added 17:25:** how much the shelves grow from day 85, 1.36 times in the middle of 1,040 stores, as the number to judge the fix by.
+- **Written:** [`WEAKNESSES.md`](WEAKNESSES.md), what the data still gets wrong, how that could mislead a model, and what the final quality check should do.
+
+## 28 Dec 2026, 16:30 IST: the verdict on 1,040 stores
+
+**Two rows of the variety gate fail, so this setting is not ready for the final data.** Seeds 101 to 113, 80 stores each, 365 days, `b54205b`, everything on that was wired then. Numbers and stores in [`GATE.md`](GATE.md), counted twice.
+
+- **Row 2:** 77 stores are moved by a limit and 52 are allowed. It is the very quiet stores, as the first 320 said.
+- **Row 6:** four stores are broken. All four open with the least cash allowed and little stock, but 251 of the 255 stores like that pass. Two are busy and start too small, two are slow and buy far more than they sell.
+- **For the world lane, after the shelves:** the limit for quiet stores, and the opening cash of a busy store that starts with little stock. How to change them is the world lane's choice.
+
+- **23 other stores miss over 30% and have money.** 14 of them start with little stock and order seldom. That is variety and not a fault, so we ask for nothing.
+
 ## 28 Dec 2026, 15:46, from Ishnoor's Mac: why the shelves fill up
 
 Asked for by Shaurya's session. **Nothing leaves the shelves, new styles keep coming, and in most stores the old ones get deeper.** The numbers are in [`HABITS.md`](HABITS.md). The verdict on the 1,040 stores is still to come.

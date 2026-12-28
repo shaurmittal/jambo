@@ -34,6 +34,7 @@ from jambo_ml.simulate.realism.variety import (
     same_catalogs,
     store_traits,
 )
+from jambo_ml.simulate.truth import closing_days
 from jambo_ml.simulate.weekly import observed_table
 from jambo_ml.simulate.world.business import business
 from jambo_ml.simulate.world.catalog import drawn_range, sized_range, usual_range
@@ -85,12 +86,12 @@ KNOWN_OPTIONS: Final = frozenset(
         "partial_refills sold_is_established flat_weekends_27 collections "
         "owner_habits supplier_habits catalog_habits demand_habits drawn_spells "
         "markdown_response_share store_calendar season_view first_buys_by_sales range_drops "
-        "record_habits shop_sizes many_suppliers style_markdowns"
+        "record_habits shop_sizes many_suppliers style_markdowns fixed_costs lost_shoppers"
     ).split()
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
-ANNOUNCED_OPTIONS: Final = frozenset(("fixed_costs", "lost_shoppers"))
+ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset()
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",
@@ -190,21 +191,30 @@ def carried_styles(run_dir: Path, stores: list[dict]) -> list[int]:
 
     The catalog also lists the styles of later collections, and the manifest says how many they
     are. The rows on the range judge what was drawn for a store of its size, which is the
-    opening range.
+    opening range. A store that closed never listed the collections after that day, so there the
+    styles of its first day have to be right, and no more in all than were planned.
     """
-    counted = dict(
-        observed_table(run_dir, "catalog")
-        .group_by("store_id")
-        .agg(pl.col("style_id").n_unique())
-        .collect()
-        .iter_rows()
-    )
+    catalog = observed_table(run_dir, "catalog")
+
+    def count(rows: pl.LazyFrame) -> dict[str, int]:
+        styles = rows.group_by("store_id").agg(pl.col("style_id").n_unique())
+        return dict(styles.collect().iter_rows())
+
+    counted, closed = count(catalog), closing_days(run_dir)
+    first_day = {}
+    if closed:
+        first_day = count(catalog.filter(pl.col("at") == pl.col("at").min().over("store_id")))
     opened, wrong = [], []
     for store in stores:
         resolved = store["source"]["resolved"]
         added = (resolved.get("collections") or {}).get("styles_added", 0)
-        if counted.get(store["store_id"]) != resolved["styles"] + added:
-            wrong.append(store["store_id"])
+        name, planned = store["store_id"], resolved["styles"] + added
+        if name in closed:
+            right = first_day.get(name) == resolved["styles"] and counted[name] <= planned
+        else:
+            right = counted.get(name) == planned
+        if not right:
+            wrong.append(name)
         opened.append(resolved["styles"])
     if wrong:
         raise ValueError(f"{len(wrong)} stores have another catalog than recorded: {wrong[:3]}")
@@ -311,7 +321,20 @@ def troubles(run_dir: Path) -> pl.DataFrame:
     evenings = pl.concat([put_off, ordered]).group_by("store_id", "day").agg(pl.col("short").max())
     short = evenings.group_by("store_id").agg(pl.col("short").mean())
     met = pl.col("first_choice").eq_missing(pl.col("fulfilled_variant"))
-    missed = hidden("outcomes").group_by("store_id").agg(missed=1 - met.mean())
+    asked = hidden("outcomes").select("store_id", asked=pl.lit(1), missed=1 - met.cast(pl.Int64))
+    if (run_dir / "hidden" / "synthetic_hidden_stayed_home.parquet").is_file():
+        # With lost_shoppers. They stay away because they were let down before, so without them
+        # the worst stores would look better than they are.
+        kept_away = hidden("stayed_home").select(
+            "store_id", asked=pl.col("requests"), missed=pl.col("requests")
+        )
+        asked = pl.concat([asked, kept_away], how="vertical_relaxed")
+    missed = (
+        asked.group_by("store_id")
+        .agg(pl.col("asked", "missed").sum())
+        .filter(pl.col("asked") > 0)
+        .select("store_id", missed=pl.col("missed") / pl.col("asked"))
+    )
     return (
         stores.join(short, on="store_id", how="left")
         .join(missed, on="store_id", how="left")
@@ -321,10 +344,11 @@ def troubles(run_dir: Path) -> pl.DataFrame:
     )
 
 
-def none_broken(stores: pl.DataFrame, expected: int) -> Verdict:
+def none_broken(stores: pl.DataFrame, expected: int, closed: int = 0) -> Verdict:
     """Row 6. A store nobody asked anything of is broken too.
 
     One that never wanted to order counts as short of money, so what it misses decides.
+    A store that closed for good is judged on the days it was there. How many did is only shown.
     """
     if stores.height != expected:
         return Verdict(None, f"{stores.height} of {expected} stores are in the tables")
@@ -337,6 +361,8 @@ def none_broken(stores: pl.DataFrame, expected: int) -> Verdict:
         f"{often_short.sum()} short of money in all, and the most any store misses is "
         f"{missed.max():.0%}"
     )
+    if closed:
+        found += f"; {closed} closed for good"
     return Verdict(poor == 0 and missing == 0, found)
 
 
@@ -350,7 +376,8 @@ def not_comparable(manifests: list[dict], together: bool = False) -> list[str]:
         if len(set(seeds)) < FEWEST_SEEDS:
             problems.append(f"{len(set(seeds))} seeds, and the gate asks for {FEWEST_SEEDS}")
     elif seeds != sorted(SEEDS):
-        problems.append(f"the seeds are {seeds}, and the gate asks for {sorted(SEEDS)} once each")
+        # Never the seeds themselves: those of the final data are secret.
+        problems.append(f"the seeds are not {sorted(SEEDS)}, once each")
     versions = {manifest.get("code_revision") for manifest in manifests}
     if len(versions) > 1:
         problems.append("the runs were made by different versions of the code")
@@ -400,10 +427,12 @@ def same_run(run_dir: Path, manifest: dict) -> None:
         .collect()
     )
     found = {store: (str(first), str(last), days) for store, first, last, days in covered.rows()}
-    said = {}
+    said, closed = {}, closing_days(run_dir)
     for store in manifest["scenario"]["stores"]:
-        last = date.fromisoformat(store["first_day"]) + timedelta(days=store["days"] - 1)
-        said[store["store_id"]] = (store["first_day"], str(last), store["days"])
+        first = date.fromisoformat(store["first_day"])
+        # A store that went out of business has no rows after its last evening.
+        last = closed.get(store["store_id"], first + timedelta(days=store["days"] - 1))
+        said[store["store_id"]] = (str(first), str(last), (last - first).days + 1)
     if found != said:
         raise ValueError(f"{run_dir}: the stores have other days than the manifest says")
 
@@ -469,7 +498,9 @@ def judge_together(runs: Sequence[tuple[Path, dict]]) -> dict[str, Verdict]:
         "3b": range_not_size(styles, requests, SIZE_BANDS),
         "4": forms,
         "5": no_copies(traits.select("store_id", *TRAITS), repeated, len(stores)),
-        "6": none_broken(_of_all(runs, troubles), len(stores)),
+        "6": none_broken(
+            _of_all(runs, troubles), len(stores), sum(len(closing_days(run)) for run, _ in runs)
+        ),
     }
 
 
@@ -517,7 +548,11 @@ def main(arguments: Sequence[str] | None = None) -> None:
         verdicts = {f"{len(runs)} runs together": judge_together(runs)}
     else:
         # Two folders can have one name, so the whole path tells the runs apart.
-        verdicts = {f"seed {made['seed']}, {run}": judge(run, made) for run, made in runs}
+        # Only a development seed is named, because those of the final data are secret.
+        verdicts = {
+            f"seed {made['seed']}, {run}" if made["seed"] in SEEDS else str(run): judge(run, made)
+            for run, made in runs
+        }
     problems = not_comparable(manifests, chosen.together)
     text = markdown(verdicts, problems)
     (chosen.out / "gate.md").write_text(text, encoding="utf-8")

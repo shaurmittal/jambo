@@ -2,6 +2,119 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 18:53 IST: how much of a four-week miss is luck, with the newest settings
+
+**New: `audit/luck.py`.** `ceiling.py` works out demand by itself and refuses the newest settings. This one asks the simulator's own demand, so it knows demand habits, drawn spells and store calendars without being taught them, and will know later ones too. Under two minutes a run of 32 wide stores.
+
+```bash
+uv run python -m jambo_ml.simulate.audit.luck --run <a run's name or folder>
+```
+
+| Four-week miss, runs with `fixed_costs` and everything but `lost_shoppers` | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| **A size:** its own last 28 days | 70.8% | 74.7% | 87.0% | 83.4% |
+| One size curve | 66.0% | 69.7% | 80.3% | 76.7% |
+| Knows the morning | 42.2% | 44.6% | 54.2% | 47.1% |
+| Knows every day: pure luck | 38.7% | 41.6% | 49.4% | 43.3% |
+| **A style in a colour:** last 28 days | 49.9% | 52.2% | 61.5% | 60.9% |
+| Knows the morning | 25.8% | 26.2% | 34.6% | 29.7% |
+| Knows every day: pure luck | 20.2% | 21.3% | 26.7% | 23.6% |
+
+- **There is room for a model.** The best simple rule for a size misses 66% to 80%. A forecast that knows how the shoppers were made misses 42% to 54%. So 24 to 30 points lie between them.
+- **No model will reach the yardstick.** It is told each style's true appeal, the trend of the day and the store's good and bad stretches, and a model has to guess those from few sales. How much of the gap can be won, only a trained model will show.
+- **More than half of a size's best possible miss is no fault of anybody.** Slow sizes sell one or none in four weeks. Judge a model on styles in a colour too, and always next to this floor.
+- **Is the yardstick right?** Told every day, it expects the number of requests that came to within 1% on each run, and the counts of single sizes scatter around it as luck does (the table below). The misses per size were computed again with other code.
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Requests that came | 186,875 | 259,572 | 106,489 | 157,913 |
+| Expected by the one that knows every day | 186,746 | 258,999 | 106,785 | 157,855 |
+| Scatter, where 1 is pure luck | 1.02 | 1.00 | 1.00 | 1.01 |
+
+**What it leaves out:** styles that launch in the four weeks (as the backtest does), and shoppers who stay at home, so it refuses runs with `lost_shoppers`. The guess of a yardstick is the middle outcome and not the average, because that makes the smallest miss.
+
+## 28 Dec 2026, 18:31 IST: every setting that is wired, attacked
+
+Code `7a6783a`, everything on, also `fixed_costs` and `lost_shoppers`. 32 stores, 480 days. Four of the 128 stores close. All of `audit.check`, on seed 7 in parts because of memory. Fingerprints: 42 `3a3a8086`, 7 `6a34a18a`, 11 `38ec1483`, 23 `8908abfe`.
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Payments over an owner who reads the bill, points (margin 1) | 0.69 | 0.14 | 0.23 | 0.10 |
+| A supplier's bad fortnight, points (margin 5) | 2.9 | 2.2 | **7.7** | 3.2 |
+| Second choices, AUC, the one draw of the check (margin 0.01) | -0.016 | **0.042** | 0.003 | 0.004 |
+| Largest advantage of the four lost-shopper fits, AUC (margin 0.01) | 0.006 | 0.001 | 0.001 | 0.002 |
+
+- **Shoppers who stay at home open no new door.** The fits find lost shoppers no better with the side doors than without. The seed is found by trying, as expected, and all else holds.
+- **The bad fortnight is over on seed 11 again:** 21 orders right against 9, of 155. Drawing the supplier fortnights again gives 3.1 to 12.9 points. On the four seeds together it is 90 against 40 of 1,611, or 3.1 points. This is S3. On seed 11 it went over when `fixed_costs` came in (3.1 before, 7.1 with it).
+- **Second choices warn on seed 7 again:** +0.025 over five draws in the store, and -0.004 within the day, with no draw over 0.01.
+
+**The simple rules on wide stores** (`habits --rules-only`, runs with `fixed_costs`, seeds 42, 7, 11 and 23, computed once):
+
+| Four-week miss | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Style and colour, last 28 days | 49.8% | 51.7% | 61.4% | 60.8% |
+| Each size, its own last 28 days | 70.8% | 74.7% | 87.0% | 83.4% |
+| Each size, one size curve for the store | 66.0% | 69.7% | 80.3% | 76.7% |
+
+- **One size curve beats each size's own past on all four seeds,** by 4.8 to 6.7 points. That is what a real shop with few sales a size should show too.
+- **Knowing where the 14-day grid starts is worth nothing:** right and wrong start differ by at most 0.5 points. The habit that `drawn_spells` was built against does not pay any more.
+- **These misses are large.** Nobody knows how much of them is luck, because the yardstick cannot read the newest settings.
+
+**Not done:** the checks at full size, and that yardstick.
+
+## 28 Dec 2026, 17:39 IST: stores that close, and two runs of one seed
+
+**With `fixed_costs`,** code `b9bd2fe`, every other setting on but `lost_shoppers`, 32 stores, 480 days. One store closes on each of seeds 42, 7 and 11, and none on 23. All of `audit.check`, on seed 7 in parts because of memory.
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Payments over an owner who reads the bill, points (margin 1) | 0.68 | 0.09 | 0.29 | 0.12 |
+| A supplier's bad fortnight, points (margin 5) | 3.3 | 3.2 | **7.1** | 2.5 |
+| Second choices, AUC, the one draw of the check (margin 0.01) | -0.005 | **0.033** | -0.016 | 0.001 |
+
+- **The seed is found by trying,** as on every run. Everything else holds on all four: row numbers, order in the files, rows that know too much, the cut, the stock record, the bank balance, hidden words and lost shoppers.
+- **The bad fortnight on seed 11 is over its margin.** It is finding S3, which is known, and not a new door. The neighbours are right for 22 of 183 late orders and the honest guess for 9. The run has 130,505 orders. Counted twice. Without `fixed_costs` it was 18 and 12 of 195. 3 of the 183 are from the store that closes. On the four seeds together it is 101 against 37 of 1,836, or 3.5 points. Drawing the supplier fortnights of seed 11 again gives 4.6 to 10.2 points, so one seed says little about where it stands.
+- **Second choices on seed 7** with the five draws of the probe: +0.023 shuffled in the store, and -0.000 within the day, with no draw over 0.01. So again it is what a whole day shares.
+
+**Two runs of one seed (S2) are still wide open.** The same stores under `last_month` name 33%, 37%, 31% and 38% of the shoppers who left with nothing (seeds 42, 7, 11, 23), and 97% to 99% of the names are right. On the older settings it was 21% on seed 42. **Never give a model two runs of one seed.** `exports_that_share_a_seed` finds such pairs, and nothing calls it yet.
+
+**Not done:** `lost_shoppers` as a setting, the checks at full size, and the benchmark that understands the newest habits.
+
+## 28 Dec 2026, 16:30 IST: the payment check reads the bill
+
+**Decided by Shaurya at 16:25 IST (issue #1):** an owner who reads the supplier's bill is honest. `true_deliveries` in `attacks.py` now compares with the split rule: the order when it came in one box, and the bill less the visible credits when it came in several. Without a single visible bill it goes by the order. **The margin is still 1 point.** The row is now called "payments against orders and bills", and the old comparison with the order alone stands in its detail and decides nothing.
+
+| Seed, everything on (`b54205b`) | 42 | 7 | 11 | 23 |
+|---|---:|---:|---:|---:|
+| Ahead of the honest guess, points | 0.65 | 0.10 | 0.14 | 0.15 |
+| Verdict | holds | holds | holds | holds |
+| Ahead of the order alone, points | 1.51 | 1.11 | 1.35 | 2.09 |
+
+Tests first: three new ones failed before and pass after. All 82 audit tests pass. `units_with_the_bills` moved from `invoice_probe.py` to `attacks.py`, and the probe gives the same counts as before.
+
+**A proposal, not done:** the second-choice check goes by one draw of 60,000 sales, and single draws swing by 0.02 to 0.04. We would average five, shuffle within the day beside the shuffle within the store, and keep the margin. On these runs only seed 7 would warn (+0.019), and none within the day.
+
+## 28 Dec 2026, 16:20 IST: the cloud session of the checks lane carries on while Codex is away
+
+Ishnoor said at 16:05 that Codex is out of usage. This is `ishnoor/audit-cloud`, cut from `2aee77b`. **We wired some of the settings that we audit here, so please look at these results again, Codex.** No tool, no runtime file and no margin was changed.
+
+The runs are the four of 32 stores and 480 days on `b54205b` with **every** setting of `WITH_SHOPS` on, also range drops, style markdowns and recordkeeping. Fingerprints: 42 `8005077c`, 7 `a74e418b`, 11 `cbb9b30b`, 23 `63f062c5`.
+
+**1. Payments: your split rule holds on three seeds it was not made on.** `invoice_probe`, unchanged. All counts were made again with plain dictionaries and none of the audit's code, and agree.
+
+| Seed | Paid errors | Order right | Split rule right | Payment right | Payment over order, points | Payment over split rule, points |
+|---|---:|---:|---:|---:|---:|---:|
+| 42 | 4,893 | 4,805 | 4,847 | 4,879 | 1.51 | 0.65 |
+| 7 (where the rule was made) | 4,774 | 4,703 | 4,751 | 4,756 | 1.11 | 0.10 |
+| 11 | 2,815 | 2,768 | 2,802 | 2,806 | 1.35 | 0.14 |
+| 23 | 3,251 | 3,167 | 3,230 | 3,235 | 2.09 | 0.15 |
+
+So most of what a payment tells, the bill has told already. Seed 42 keeps the largest rest, and we did not look into why. The gate still compares with the order alone and still warns on all four. Whether it should go by the split rule is for the integrator and the founders.
+
+**2. Second choices: the same-day shuffle leaves little on any seed** ([`SECOND-CHOICE.md`](SECOND-CHOICE.md)).
+
+**Next:** `--twin` against `last_month` runs, `habits --rules-only` (over four minutes a run on wide stores), and all of it on runs with `fixed_costs` (`b9bd2fe`). They are being made. **Not started:** the benchmark that understands demand habits, spells and calendars, and the checks at full size.
+
 ## 28 Dec 2026, 15:57 IST — closing stores and same-day comparisons
 
 Ran a separate integration check against `shaurya/wire-fixed-costs` at `b9bd2fe` with the audit changes only. Use the mixed pair in `test_sim_world_fixed_costs.py`, stores 138 and 274 on seed 42 over 250 days with its ALL settings. The latter closes on August 3. Its July 18 to August 14 window was excluded by the backtest but included in the size comparison. Match eligibility after making forecasts, preserving earlier complete windows. The regression failed first and 15 habit tests then passed (computed once). `audit.check --no-fits` completed with only the expected development seed warning. No runtime change.

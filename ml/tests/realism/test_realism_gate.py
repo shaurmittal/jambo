@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import asdict
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -126,6 +126,30 @@ def test_styles_are_counted_in_the_catalog(tmp_path: Path) -> None:
 
     assert carried_styles(tmp_path, recorded(2, 1)) == [2, 1]
     for wrong in (recorded(1, 2), recorded(2, 1, 1)):  # exchanged, and one without a catalog
+        with pytest.raises(ValueError, match="another catalog"):
+            carried_styles(tmp_path, wrong)
+
+
+def test_a_closed_store_never_lists_its_last_collections(tmp_path: Path) -> None:
+    (tmp_path / "observed").mkdir()
+    (tmp_path / "hidden").mkdir()
+    # Three styles on the first day and one a month later. Two more were planned.
+    listed = [datetime(2026, 1, 5, 18, tzinfo=UTC)] * 3 + [datetime(2026, 2, 5, 18, tzinfo=UTC)]
+    pl.DataFrame(
+        {"store_id": ["store-0"] * 4, "style_id": ["a", "b", "c", "d"], "at": listed}
+    ).write_parquet(tmp_path / "observed" / "synthetic_observed_catalog.parquet")
+
+    def store(opening: int, added: int) -> list[dict]:
+        resolved = {"styles": opening, "collections": {"styles_added": added}}
+        return [{"store_id": "store-0", "source": {"resolved": resolved}}]
+
+    with pytest.raises(ValueError, match="another catalog"):  # it is open, so all must be there
+        carried_styles(tmp_path, store(3, 3))
+    pl.DataFrame({"store_id": ["store-0"], "day": [date(2026, 3, 1)]}).write_parquet(
+        tmp_path / "hidden" / "synthetic_hidden_closings.parquet"
+    )
+    assert carried_styles(tmp_path, store(3, 3)) == [3]
+    for wrong in (store(2, 3), store(4, 3), store(3, 0)):  # the opening range, and one too many
         with pytest.raises(ValueError, match="another catalog"):
             carried_styles(tmp_path, wrong)
 
@@ -308,6 +332,15 @@ def test_troubles_from_a_run(tmp_path: Path) -> None:
         {"store_id": "a", "missed": 0.5, "short": 0.5},
         {"store_id": "b", "missed": None, "short": None},
     ]
+    # Four more with a wish stayed at home because of the empty shelf. Whoever
+    # is kept away was let down too, or the worst stores would look better than they are.
+    pl.DataFrame({"store_id": ["a", "a"], "requests": [3, 1]}).write_parquet(
+        tmp_path / "hidden" / "synthetic_hidden_stayed_home.parquet"
+    )
+    assert troubles(tmp_path).rows(named=True) == [
+        {"store_id": "a", "missed": 0.75, "short": 0.5},
+        {"store_id": "b", "missed": None, "short": None},
+    ]
 
 
 @pytest.mark.parametrize(("stores", "days"), [(32, 365), (1000, 90)])
@@ -372,6 +405,32 @@ def test_one_row_of_one_run_is_enough_to_end_with_an_error(
     assert ("FAILED" if verdict is False else "NOT JUDGED") in text
 
 
+@pytest.mark.parametrize("together", [False, True])
+def test_a_secret_seed_is_never_shown(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    together: bool,
+) -> None:
+    """The final data has large random seeds. Whoever reads one could make its stores again."""
+    secret = 2**127 + 12345
+    folders = []
+    for name, seed in (("part-1", secret), ("part-2", 42)):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "manifest.json").write_text(json.dumps(manifest(seed)))
+        folders.append(str(tmp_path / name))
+    fine = {row: Verdict(True, "fine") for row in gate.ROWS}
+    monkeypatch.setattr(gate, "judge", lambda *_: fine)
+    monkeypatch.setattr(gate, "judge_together", lambda _: fine)
+    with pytest.raises(SystemExit) as stopped:
+        gate.main(["--runs", *folders, "--out", str(tmp_path / "out"), *["--together"] * together])
+    shown = "".join(capsys.readouterr()) + str(stopped.value.code)
+    shown += (tmp_path / "out" / "gate.md").read_text(encoding="utf-8")
+    assert str(secret) not in shown
+    if not together:
+        assert "part-1" in shown and "seed 42" in shown
+
+
 def test_an_earlier_verdict_is_not_overwritten(tmp_path: Path) -> None:
     # It stops before it opens the run, which is not there.
     with pytest.raises(FileExistsError):
@@ -425,6 +484,36 @@ def test_tables_of_another_run_are_refused(tmp_path: Path) -> None:
     ):
         with pytest.raises(ValueError, match=said):
             same_run(tmp_path, wrong)
+
+
+def record_closing(folder: Path, made: dict, day: date) -> dict:
+    """The run again, with a record that its store closed for good on that day."""
+    (folder / "hidden").mkdir(exist_ok=True)
+    name = "hidden/synthetic_hidden_closings.parquet"
+    row = {"run_id": made["run_id"], "store_id": "store-0", "day": day}
+    pl.DataFrame([row]).write_parquet(folder / name)
+    return made | {"tables": made["tables"] | {name: 1}}
+
+
+def test_a_store_that_closed_has_days_until_it_closed(tmp_path: Path) -> None:
+    made = small_run(tmp_path)
+    store = made["scenario"]["stores"][0]
+    planned = made | {"scenario": {"stores": [store | {"days": 365}]}}
+    with pytest.raises(ValueError, match="other days"):
+        same_run(tmp_path, planned)
+    same_run(tmp_path, record_closing(tmp_path, planned, date(2026, 1, 7)))
+    # Rows that stop on another evening than the one the store closed on are not that store's.
+    for day in (date(2026, 1, 6), date(2026, 1, 8)):
+        with pytest.raises(ValueError, match="other days"):
+            same_run(tmp_path, record_closing(tmp_path, planned, day))
+
+
+def test_closed_stores_are_named_and_decide_nothing() -> None:
+    fine = pl.DataFrame({"store_id": ["a", "b"], "missed": [0.1, 0.2], "short": [0.0, 0.1]})
+    assert "closed" not in none_broken(fine, 2).found
+    verdict = none_broken(fine, 2, closed=1)
+    assert verdict.passed
+    assert verdict.found.endswith("1 closed for good")
 
 
 def test_rules_have_to_be_the_ones_drawn_for_the_store() -> None:
