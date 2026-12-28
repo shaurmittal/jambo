@@ -75,8 +75,7 @@ people stay at home as without the setting.
 
 ## What the runtime has to change to switch it on
 
-All of it is wired, as `--comes-again`, but for three things: the dice in point 9 are the audit lane's to add, some counters of the checks and
-the audit still count asks (point 5), and `baskets` (point 7) is not merged yet. The points below are as they were written before. Where each one is now:
+All of it is wired, as `--comes-again`, but for the dice in point 9, which are the audit lane's to add. It is joined with `baskets` (point 7). The points below are as they were written before. Where each one is now:
 
 | Point | Where |
 | --- | --- |
@@ -111,8 +110,8 @@ Nobody has measured what this does to a score. In the trial above 2,544 of 447,9
 5. **Count persons.** The id ends in `/again-1`, `/again-2` or `/again-3`. The checks lane decided that one person who comes three times for one pair is
    one missed wish. Whoever counts missed first choices leaves these ids out, and so does the demand that a forecast is scored against.
 6. **No id like that in anything a store sees.** A sale to somebody who came again looks like any other.
-7. **With `baskets`:** only somebody who left with nothing at all. For the wish that ends in `/2` the id is `.../2/again-1`, so nobody has to
-   guess which one it was.
+7. **With `baskets`:** only somebody who left with nothing at all, and they come again for their first wish only. Nobody comes again for a second
+   wish, spoken or not.
 8. **Hidden truth.** `resolved["comes_again"]` holds the five numbers of the draw. None of it is ever a feature.
 9. **Papers.** The data card, and the dice in `simulate/audit/dice.py`: `comes-again-v1/`, `comes-again-shopper-v1/`, `comes-again-gap-v1/` and
    `comes-again-called-v1/`.

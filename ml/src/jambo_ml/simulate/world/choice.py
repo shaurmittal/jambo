@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from hashlib import blake2b
-from itertools import accumulate
+from itertools import accumulate, pairwise
 from math import exp, log
 from random import Random
 
@@ -38,6 +38,11 @@ class SizeMenu:
 
         pairs = zip(self.ids, self.replay_weights, strict=True)
         return [vid for vid, _ in sorted(pairs, key=time)]
+
+    def wanted(self) -> tuple[tuple[str, float], ...]:
+        """Everything in this size, and how wanted each is beside the others."""
+        scores = (now - before for before, now in pairwise((0.0, *self.cumulative)))
+        return tuple(zip(self.ids, scores, strict=True))
 
 
 @dataclass(frozen=True, slots=True)

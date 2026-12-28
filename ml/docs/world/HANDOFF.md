@@ -1,5 +1,15 @@
 # Store generator integration
 
+## 29 December, 04:20 IST • Shoppers who choose from what is there
+
+Branch `shaurya/world`. One setting, **`on_the_wall`**, off by default and used by nothing yet, in [ON-THE-WALL.md](ON-THE-WALL.md), and
+`SizeMenu.wanted()` in `choice.py`, which changes no answer.
+
+- **30% of the missed first choices were for a shoe that the shop did not have in any size** (12 stores with `core_styles`, computed once).
+- **With it the average store misses 26.5% and not 29.7%,** and sells 1.9% more (32 stores, computed once).
+- **What they wanted is kept beside what they asked for.** A forecast is scored on the first, and the gate should print both.
+- **Open for the founders:** of 10 people who leave because the shop does not have it, how many asked for a shoe that was not on the wall?
+
 ## 29 December, 03:20 IST • When a shoe is marked down, and what follows
 
 Branch `shaurya/world`. One setting, **`markdown_steps`**, off by default and used by nothing yet, in [MARKDOWN-STEPS.md](MARKDOWN-STEPS.md). It needs

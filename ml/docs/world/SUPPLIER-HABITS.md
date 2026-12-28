@@ -116,8 +116,8 @@ list is kept as the record. In `assembly_back_office.py`:
   `/partial` and one `/final` and refuses any other event. `match_invoice` and `bill_for_receipt`
   check for the same two names. So a first box is still followed by exactly one more event, though
   that event may now say that nothing more comes.
-- **One run has four suppliers.** The catalog draws from four supplier ids, the same four in every
-  store of a seed. One run therefore shows four sets of habits. Variety comes from many seeds.
+- **Without `catalog_habits` one run has four suppliers,** the same four in every store. With it a store buys from
+  1 to 6 of 40, and with `many_suppliers` too from 1 to 60 of 400.
 - **Bad fortnights start on the same day for every supplier,** and the shared delay is drawn from
   3 to 35 days for all of them.
 - **Habits do not change during a run,** and no habit goes with another: a supplier that is often
