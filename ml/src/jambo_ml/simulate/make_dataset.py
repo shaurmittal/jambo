@@ -301,7 +301,7 @@ def _make_one(
     export_run(run_dir, export)
     note = _read(export / "export.json")
     return {
-        "fingerprint": run_fingerprint(run_dir, jobs),
+        "fingerprint": report["fingerprint"],
         "export_fingerprint": note["fingerprint"],
         "export_files": _code_of_files(export),
         "seconds": report["seconds"],

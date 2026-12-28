@@ -16,7 +16,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from jambo_ml.simulate import make_dataset
+from jambo_ml.simulate import generate, make_dataset
 from jambo_ml.simulate.assembly import WorldOptions
 from jambo_ml.simulate.export import export_run, exports_that_share_a_seed
 from jambo_ml.simulate.generate import Settings
@@ -220,6 +220,23 @@ def test_no_value_that_a_store_could_see_has_a_seed_in_it(made: Bench) -> None:
                 assert not values.str.contains(form, literal=True).any(), (path, name)
             looked_at += 1
     assert looked_at > 3 * 50
+
+
+def test_a_fingerprint_is_worked_out_once_for_each_run(
+    bench: Bench, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It is the slowest step after making the stores: 7 minutes for 32 wide ones on one core."""
+    asked = []
+
+    def counted(run_dir: Path, jobs: int = 1) -> str:
+        asked.append(run_dir.name)
+        return run_fingerprint(run_dir, jobs)
+
+    for module in (generate, make_dataset):
+        monkeypatch.setattr(module, "run_fingerprint", counted)
+    bench.call("plan", *TINY)
+    bench.call("make")
+    assert asked == ["run-001", "run-002", "run-003"]
 
 
 def test_a_finished_dataset_is_left_as_it_is(made: Bench) -> None:
