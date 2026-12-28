@@ -55,6 +55,7 @@ What this gives up: a model tuned on a store's own data would probably fit that 
 The only honest test of a forecasting model is a **backtest**: pretend it is some date in the past, give the model only what was known then, forecast the following weeks, and compare with what happened. Repeat for several dates. Two rules:
 
 - **No peeking.** A feature computed with data from after the forecast date makes a model look brilliant in testing and fail in real use. This mistake, called leakage, is the most common one in forecasting. There must be an automated test for it.
+- **Look at two scores, by the day and by four weeks** (decided Dec 28, 2026). One size of one shoe sells 0 or 1 on a day, and which of the two is mostly chance, so a daily score is mostly chance too. On our simulated stores a forecast that knew everything except the later chance beat a one-line rule by only 6% to 12% on the daily score. On the total of each item over 28 days it cut the miss from about 40% to about 20%. So a good model can show itself there, and four weeks of one item is close to what an owner has to know to reorder. The daily score stays, because it shows whether the busy days are in the right place.
 - **Always compare with baselines.** In the M5 forecasting competition (Walmart data, about 5,500 teams), only about 7.5% of teams beat a simple exponential-smoothing benchmark. Beating baselines is hard and is the first real milestone.
 
 ## The data
@@ -195,7 +196,7 @@ Goal: a working, tested forecasting pipeline and a founder who understands it.
        features/    feature building, with the no-peeking guarantee
        models/      baselines and LightGBM
        backtest/    rolling-origin evaluation
-       metrics/     MASE, WRMSSE, pinball loss, bias
+       metrics/     MASE, WRMSSE, four-week miss, pinball loss, bias
        simulate/    the stockout simulator and the inventory simulation
      tests/
      notebooks/     for looking at data only
@@ -205,8 +206,8 @@ Goal: a working, tested forecasting pipeline and a founder who understands it.
 
 2. **Load M5** and look at it: plot a few products, count the zeros, see the weekly and yearly patterns. Start with one store and one department so everything runs in seconds on a laptop.
 3. **Build the backtest harness** first, before any model. Rolling origin: several cut-off dates, a 28-day horizon to match M5, the same folds for every model.
-4. **Baselines:** seasonal naive (same day last week, same week last year), moving average, exponential smoothing, and Croston or TSB for intermittent series. The `statsforecast` library has fast versions.
-5. **Metrics:** MASE (error relative to a naive forecast, so it compares across items), WRMSSE (the M5 metric, to check against published results), bias (do we forecast too high or too low overall), and pinball loss for ranges.
+4. **Baselines:** seasonal naive (same day last week, same week last year), moving average, exponential smoothing, and Croston or TSB for intermittent series. The `statsforecast` library has fast versions. Since Dec 28, 2026 there is an eleventh: the last 28 days, with one number per store for how much busier or quieter its weekends are. Without it, a model that has learned only that weekends differ would look like progress.
+5. **Metrics:** MASE (error relative to a naive forecast, so it compares across items), WRMSSE (the M5 metric, to check against published results), bias (do we forecast too high or too low overall), and pinball loss for ranges. Added on Dec 28, 2026: the **four-week miss**. For each item, take the units forecast for 28 days and the units that happened. Add up the sizes of all the misses, and divide by all the units that happened. 0% is perfect, and forecasting nothing gives 100%. It is written to `results/four_week_scores.csv`, next to the leaderboard. On simulated stores the results can also show the **yardstick**: the score of a forecast that was told everything about the store but the later chance. It is not a method and no model is expected to beat it. The distance between it and the best baseline is what there is to win.
 6. **First real model: LightGBM**, the method the top M5 teams used. One global model across all series, with features such as recent sales (lags and rolling averages), calendar and events, price and price changes, and item, department and store identifiers. Use a Tweedie objective for the many zeros.
 7. **Ranges:** train quantile versions (for example the 10th, 50th and 90th percentiles).
 8. **The stockout simulator.** M5 has no stock data, so create the problem on purpose: pick items and periods, pretend they sold out (set sales to zero from a random day), and keep the true sales aside. Then test methods for recovering true demand: excluding out-of-stock days, filling them from the item's usual pattern, and estimating from similar items. Because the truth is known, each method can be scored. This is direct practice for Jambo's core problem and a good thing to show investors.
@@ -308,7 +309,7 @@ Only A may be called "trained on simulation alone". D may not, because the open 
 
 - **Order of work:** train and choose settings on simulated stores, keeping some simulated stores back to check on. Freeze the model. Test it on the real development sets. When the simulator, the model and the scores are all frozen, open the closed dataset once for the final test.
 - **Compare on the same rolling forecast dates** with recent averages, a seasonal baseline where the history is long enough, Croston-style forecasts, and an open pretrained model whose licence allows it, used frozen (C).
-- **Scores, by store and by sales volume:** the size of the errors in units (the median or the mean absolute error), bias, quantile loss (how good the forecast range is, the same thing as pinball loss) and interval coverage (how often the real number falls inside the range). Weeks that were in stock are scored separately.
+- **Scores, by store and by sales volume:** the four-week miss next to the daily score, the size of the errors in units (the median or the mean absolute error), bias, quantile loss (how good the forecast range is, the same thing as pinball loss) and interval coverage (how often the real number falls inside the range). Weeks that were in stock are scored separately.
 - **Use only what a real dataset has.** The Mendeley set has no size column, so sizes are not tested on it. Never make up a missing field. Check each dataset's licence, its fields and when each value would have been known before testing on it.
 - **Kinds of model for A, cheapest first:** a LightGBM model trained on simulated stores with features worked out from each series' own history (runs on a laptop), then a model trained from scratch in the style of ForecastPFN. Move to the second only when the cheaper one has been tried.
 - **Tasks, in order:** weekly sales per style and color; recovering demand hidden by stockouts; size shares; markdown response; what customers buy instead; supplier lead times. Hourly traffic comes last. A good weekly sales result says nothing about markdowns, lost demand or staffing. Each of those needs its own test.
