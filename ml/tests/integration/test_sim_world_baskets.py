@@ -19,6 +19,8 @@ from test_sim_world_quarter import rows_of
 from test_sim_world_shopper_types import ALL as WITH_SHOPPER_TYPES
 
 from jambo_ml.simulate.assembly import WorldOptions, world_store
+from jambo_ml.simulate.audit.ceiling import expected_requests
+from jambo_ml.simulate.audit.luck import knows_every_day
 from jambo_ml.simulate.core.clock import business_days
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.export import export_run
@@ -178,6 +180,15 @@ def test_what_was_never_said_is_saved_and_in_no_export_and_no_demand(tmp_path: P
     exported = export_run(run_dir, tmp_path / "export")
     assert not [*exported.rglob("*wish*")]
     assert weekly_true_demand(run_dir)["first_choice_requests"].sum() == len(hidden.outcomes)
+
+
+def test_the_yardsticks_that_take_a_request_for_a_person_say_so() -> None:
+    options = replace(ON, store_traffic_rules=True, store_product_rules=True)
+    demand = world_store(SEED, OFTEN, MONDAY, 30, options).demand
+    with pytest.raises(ValueError, match="this run has baskets"):
+        expected_requests(demand, MONDAY, 7, MONDAY)
+    with pytest.raises(ValueError, match="this run has baskets"):
+        knows_every_day(demand, [MONDAY], lambda day: {})
 
 
 # --- The command ---

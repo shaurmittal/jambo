@@ -36,6 +36,7 @@ from jambo_ml.simulate.observations.features import FEATURE_ALLOWLIST
 from jambo_ml.simulate.observations.hidden import TrafficDay
 from jambo_ml.simulate.observations.observed import (
     ObservedAdjustment,
+    ObservedLog,
     ObservedSale,
     StockSnapshot,
 )
@@ -400,6 +401,23 @@ def test_a_store_sees_no_difference_between_a_wish_missed_and_one_never_spoken()
     unspoken = run(units(0, 0, two_wishes(SIZE_8, SIZE_9)))
     missed = run(units(0, 0, two_wishes(SIZE_8, SIZE_9, anyway=True)))
     assert nobody.observed == unspoken.observed == missed.observed
+
+
+@pytest.mark.parametrize("late", [False, True], ids=["in time", "keyed in late"])
+def test_a_second_wish_met_alone_looks_like_any_other_sale(late: bool) -> None:
+    """Or it would say that this shopper had asked for something else and did not get it."""
+
+    def seen(shopper: Request, name: str) -> ObservedLog:
+        back = {name: ReturnVisit(timedelta(hours=1), True, "unworn")}
+        slow = {shopper.request_id: LateEntry(timedelta(minutes=30), "connection down")}
+        entries = slow if late else {}
+        scenario = units(0, 1, shopper, days=3, return_visits=back, late_entries=entries)
+        return run(scenario).observed
+
+    both = two_wishes(SIZE_8, SIZE_9, anyway=True, return_after_days=1)
+    alone = seen(Request("g1", both.at, SIZE_9, return_after_days=1), "g1")
+    assert len(alone.sales) == len(alone.returns) == 1
+    assert seen(both, "g1/2") == alone
 
 
 def test_one_of_the_two_can_be_brought_back() -> None:

@@ -58,4 +58,4 @@ We asked Ishnoor how many of 100 buyers take two things or more. His answer goes
 - **The second thing is in the same size.** A person buys for themselves, and never for a child.
 - **How many buy two things is the same all year,** also before a holiday and during an offer.
 - **`audit/luck.py` and `audit/ceiling.py` take every request for a person of its own.** With baskets sales swing more
-  than they say.
+  than they say, so both refuse such a run until they have been taught.
