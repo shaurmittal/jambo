@@ -38,8 +38,10 @@ Thirteen runs judged as one, seeds 101 to 113, 80 stores each, 365 days, from th
 (Received and sold are units, counted once.) The median store misses 14.8% over the year, and 20, 13, 11 and 11% by quarter. So ordinary stores recover after the start and these do not.
 
 - **What the four share:** they open with the least cash the rules allow (`opening_cash_floor_cents`) and are drawn with under 7 weeks of cover (`cover_weeks`, which sets the opening stock only). 255 of the 1,040 stores have both, and 251 of those pass. None of the other 785 fails. So it is needed here and not enough alone.
-- **Why, found on 28 Dec at 18:20 (this replaces our first reading).** We wrote that the two busy stores sell most of what they receive and that full shelves have little to do with it. That was wrong: in all four the stock at cost grows 4 to 6 times in the year. They open with too little money for their size, and what they earn goes into stock, too little of it into the sizes people ask for. The world lane found the same on its own, and one thing more: the two slow stores buy 5 or 6 of every size of their first launches before they know what sells.
-- **More opening cash repairs them, computed once.** Same stores, `fixed_costs` and `lost_shoppers` on, those kept at home counted as missed:
+- **They are two kinds after all, counted twice on 28 Dec (18:47).** In all four the stock at cost grows 4 to 6 times in the year (without `fixed_costs` and `lost_shoppers`). The median of the 1,040 stores is 2.6.
+  - **Stores 24 and 48, busy: too little money for their size.** Under 3% of the 1,040 stores open with less cash for each request they expect. Their stock is mostly in what people ask for, and there is too little of it.
+  - **Stores 2 and 64, slow: a wide range for few shoppers.** 39% and 54% of their stock value at the end is in sizes nobody asked for all year. The world lane found that they buy too deep before they know what sells.
+- **More opening cash helps all four and does not repair all, counted twice.** Same stores, `fixed_costs` and `lost_shoppers` on, those kept at home counted as missed:
 
   | Opening cash | 113/24 | 106/48 | 107/2 | 106/64 |
   |---|---:|---:|---:|---:|
@@ -48,7 +50,7 @@ Thirteen runs judged as one, seeds 101 to 113, 80 stores each, 365 days, from th
   | 39 weeks, 3 of every size | 46.7% | 30.9% | 28.6% | 13.0% |
   | 52 weeks, 3 of every size | 41.9% | 21.0% | 28.6% | 13.0% |
 
-  The world lane builds the fix, `level_shelves`.
+  The weeks help the busy two, and the three of every size the slow two. Store 24 stays over 40% even with 52 weeks. More money also fills the shelves faster: with 52 weeks the stock of the busy two grows 11 to 12 times. The world lane builds the fix, `level_shelves`.
 - **42 stores miss over 30%,** and 23 of them are short on fewer than a tenth of their evenings. Those are below.
 
 ### Stores that have money and still miss much
