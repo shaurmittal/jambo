@@ -540,6 +540,7 @@ class StoreRun:
             cancelled_units=delivery.cancelled,
         )
         self.rows.receipts.append(seen)
+        self.owner_records.add(seen)
         if typed != delivery.received:
             self.rows.receipt_errors.append(
                 ReceiptError(
