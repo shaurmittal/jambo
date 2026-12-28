@@ -366,6 +366,26 @@ class LastingLossBegun:
     ends_day: date | None  # when they start to come back. None: never
 
 
+@dataclass(frozen=True)
+class WaitingShopper:
+    """Somebody who would have asked at the full price, and went home to wait for a markdown.
+
+    This is no request and no missed demand: the shoe was for sale, and the traffic does not count
+    them on that day. Whoever comes back is an ordinary visit and request of the day they come.
+    Only a run with patient_shoppers on (WorldOptions) can have these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time, when the day is counted
+    day: date  # the day they went home, on the store's own calendar
+    visit_id: str  # the visit it would have been. It is in no other table
+    variant_id: str
+    came_back_day: date | None  # None: not while the run lasted
+
+
 # A table marked with this has a file only in a run that has a row for it. A table that came with a
 # setting is marked, so that a run without the setting keeps the files and the fingerprint it had.
 ONLY_WITH_ROWS = {"only_with_rows": True}
@@ -392,6 +412,7 @@ class HiddenLog:
     tried_on: tuple[TriedOn, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     stayed_home: tuple[StayedHome, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     lasting_losses: tuple[LastingLossBegun, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    waiting_shoppers: tuple[WaitingShopper, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.

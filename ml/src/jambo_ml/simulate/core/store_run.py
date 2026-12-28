@@ -48,6 +48,7 @@ from jambo_ml.simulate.core.checks import (
     check_try_on,
     check_typed_units,
     check_who_comes,
+    check_who_waits,
     offered_on,
 )
 from jambo_ml.simulate.core.clock import BusinessDay, business_days, local_day
@@ -60,6 +61,7 @@ from jambo_ml.simulate.core.interfaces import (
     LateSpell,
     Loss,
     Morning,
+    PatientDemand,
     Request,
     ReturnVisit,
     StoreScenario,
@@ -91,6 +93,7 @@ from jambo_ml.simulate.observations.hidden import (
     StoreClosing,
     TrafficDay,
     TriedOn,
+    WaitingShopper,
 )
 from jambo_ml.simulate.observations.observed import (
     CashBalance,
@@ -154,6 +157,7 @@ class _Rows:
     tried_on: list[TriedOn] = field(default_factory=list)
     stayed_home: list[StayedHome] = field(default_factory=list)
     lasting_losses: list[LastingLossBegun] = field(default_factory=list)
+    waiting_shoppers: list[WaitingShopper] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -233,6 +237,10 @@ class StoreRun:
         self.memory = None if scenario.memory is None else scenario.memory.fresh()
         # Of today's shoppers, who stays at home: everyone, and those who would have asked.
         self.staying_home = (0, 0)
+        self.patience = None if scenario.patience is None else scenario.patience.fresh()
+        # Today's, and for everybody who still waits the place of their row, by their visit.
+        self.patient_day: PatientDemand | None = None
+        self.waiting: dict[str, int] = {}
         # What the till charges today, and the discounts already in those prices.
         self.price_cents = dict(scenario.price_cents)
         self.discount_bps: dict[str, int] = {}
@@ -379,7 +387,7 @@ class StoreRun:
             demand = self.scenario.demand.requests_for(day, dict(self.discount_bps))
             if not self._is_open(day):
                 check_closed_day(self.scenario, demand, day)
-            demand = self._who_comes(day, demand)
+            demand = self._who_waits(day, self._who_comes(day, demand))
             for request in demand.requests:
                 check_request(self.scenario, request, [day])
             for visitor in demand.tried_on:
@@ -397,6 +405,36 @@ class StoreRun:
         check_who_comes(self.scenario, made, came)
         self.staying_home = (made.visits - came.visits, len(made.requests) - len(came.requests))
         return came
+
+    def _who_waits(self, day: BusinessDay, made: DayDemand) -> DayDemand:
+        """These shoppers, less those who go home to wait for a markdown, and with who is back."""
+        self.patient_day = None
+        if self.patience is None or not self._is_open(day):
+            return made
+        said = self.patience.who_waits(day, made, dict(self.discount_bps))
+        rows, back = self.rows.waiting_shoppers, self.waiting.keys() & set(said.comes.values())
+        wanted = {visit_id: rows[self.waiting[visit_id]].variant_id for visit_id in back}
+        check_who_waits(self.scenario, made, said, wanted)
+        self.patient_day = said
+        return said.demand
+
+    def _write_who_waits(self, event: Scheduled, said: PatientDemand) -> None:
+        """Write down who went home today, and put the day in the rows of those who are back."""
+        rows, today = self.rows.waiting_shoppers, self._local_day(event.at)
+        for visit_id in said.comes.values():
+            place = self.waiting.pop(visit_id)
+            rows[place] = replace(rows[place], came_back_day=today)
+        for request in said.waits:
+            self.waiting[request.request_id] = len(rows)
+            rows.append(
+                WaitingShopper(
+                    **self._hidden(event.at, event.key),
+                    day=today,
+                    visit_id=request.request_id,
+                    variant_id=request.first_choice,
+                    came_back_day=None,
+                )
+            )
 
     def _remember(self, outcomes: Sequence[RequestOutcome]) -> None:
         """Tell the shoppers' memory how the day went. These are the day's outcomes."""
@@ -749,6 +787,8 @@ class StoreRun:
                     requests=requests,
                 )
             )
+        if self.patient_day is not None:
+            self._write_who_waits(event, self.patient_day)
 
         loss = self.scenario.crowd_loss
         if loss is not None and loss.begins == self._local_day(event.at):
