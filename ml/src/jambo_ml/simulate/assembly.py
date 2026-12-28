@@ -32,6 +32,7 @@ from jambo_ml.simulate.core.streams import stream
 from jambo_ml.simulate.demand.arrivals import arrival_times
 from jambo_ml.simulate.record_habits import record_habits
 from jambo_ml.simulate.troubles import DrawnTroubles
+from jambo_ml.simulate.world.baskets import Baskets, baskets, second_wish
 from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.calendar import USUAL_CALENDAR, StoreCalendar, store_calendar
 from jambo_ml.simulate.world.catalog import (
@@ -89,7 +90,7 @@ from jambo_ml.simulate.world.patient_shoppers import (
 from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.season_view import season_view
-from jambo_ml.simulate.world.shopper import Preferences
+from jambo_ml.simulate.world.shopper import Intent, Preferences
 from jambo_ml.simulate.world.shopper_types import KINDS, MixedOffers, ShopperTypes, shopper_types
 from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
 from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
@@ -223,6 +224,11 @@ class WorldOptions:
     # And some visitors only try something on. An assumption that comes from no real store. Off,
     # every shopper of a store follows the store's one rule.
     shopper_types: bool = False
+    # Some shoppers want two things in one visit (ml/docs/world/BASKETS.md), and most of them ask
+    # for the second only when they got the first. Each store draws how many. It then has fewer
+    # buyers, so that it wants as many units a week as without. Every range is an assumption and
+    # comes from no real store. Off, a shopper asks for one unit.
+    baskets: bool = False
     # Owners keep the stock about level over a year (ml/docs/world/LEVEL-SHELVES.md). Most drop an
     # item for each that arrives, and what is left of it leaves the store 4 to 26 weeks later for a
     # part of its cost. A first buy is as deep as the store opened while nothing tells what sells,
@@ -718,8 +724,10 @@ class WorldHope:
         back = []
         for one in self.came:
             first, after_opening = self.wanted[one.visit_id]
+            at = _same_time(after_opening, day)
+            # For what they came for the first time. A second wish (baskets) was for that day only.
             back.append(
-                replace(first, request_id=one.ask_id, at=_same_time(after_opening, day)),
+                replace(first, request_id=one.ask_id, at=at, second=None, second_anyway=False)
             )
         return AgainDemand(
             replace(demand, visits=demand.visits + len(back), requests=(*demand.requests, *back)),
@@ -768,6 +776,7 @@ class WorldDemand:
     loss: LastingLoss | None = None  # None: nothing ever happens to the store's street
     types: ShopperTypes | None = None  # None: every shopper follows policy
     seasons: StyleSeasons | None = None  # None: no style is wanted less out of a season
+    baskets: Baskets | None = None  # None: nobody wants two things. policy has it in its buyers
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         seed, store, options = self.seed, self.store, self.options
@@ -814,17 +823,23 @@ class WorldDemand:
                 if tries is not None:
                     tried_on.append(TryOn(visit_id, at, tries))
             else:
-                requests.append(
-                    Request(
-                        request_id=visit_id,
-                        at=at,
-                        first_choice=intent.first,
-                        alternatives=intent.alternatives,
-                        return_after_days=intent.return_after_days,
-                        kind=None if types is None else offers.kind(visit_id),
-                    )
-                )
+                kind = None if types is None else offers.kind(visit_id)
+                request = _request(visit_id, at, intent, kind)
+                if self.baskets is not None:
+                    menu = offers if types is None else offers.offers[kind]
+                    more = second_wish(self.baskets, menu, visit_id, intent)
+                    if more is not None:
+                        request = replace(
+                            request,
+                            second=_request(f"{visit_id}/2", at, more.intent, kind),
+                            second_anyway=more.anyway,
+                        )
+                requests.append(request)
         return DayDemand(len(arrivals), tuple(requests), tuple(tried_on))
+
+
+def _request(name: str, at: datetime, intent: Intent, kind: str | None) -> Request:
+    return Request(name, at, intent.first, intent.alternatives, intent.return_after_days, kind)
 
 
 def world_store_id(seed: int, index: int, options: WorldOptions = WorldOptions()) -> str:
@@ -955,10 +970,16 @@ def world_store(
         resolved["operation_rules"] = asdict(operations)
     if options.record_habits:
         resolved["record_habits"] = troubles.habits_at_work()
+    # Who comes in to buy. Whatever depends on how much the store sells still goes by shoppers.
+    two, buyers = None, shoppers
+    if options.baskets:
+        two = baskets(seed, store)
+        buyers = two.buyers(shoppers)
+        resolved["baskets"] = asdict(two)
     memory = None
     if options.lost_shoppers:
         rule = lost_shoppers(seed, store.store_id)
-        memory = WorldMemory(seed, store.store_id, rule, store.weekly_visits * shoppers.conversion)
+        memory = WorldMemory(seed, store.store_id, rule, store.weekly_visits * buyers.conversion)
         # In a store whose shoppers never stay away nobody asks how long that would last.
         resolved["lost_shoppers"] = asdict(rule) | (
             {} if rule.strength else {"half_life_days": None}
@@ -1054,12 +1075,12 @@ def world_store(
         costs = others = None
         if options.fixed_costs:
             # A share of what the owner expects to earn, so what will not come back counts in full.
-            buyers = shoppers if operations.returns else replace(shoppers, return_probability=0.0)
-            costs = fixed_costs(seed, store, opening, buyers, habits=habits or USUAL_CATALOG)
+            keep = shoppers if operations.returns else replace(shoppers, return_probability=0.0)
+            costs = fixed_costs(seed, store, opening, keep, habits=habits or USUAL_CATALOG)
             # Only now, or suppliers would agree to other packs because of the rent.
             opening_cash += costs.opening_reserve_cents
             if options.other_costs:
-                margin = expected_margin(store, opening, buyers, habits=habits or USUAL_CATALOG)
+                margin = expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
                 others = other_costs(seed, store.store_id, margin)
         view = None
         if options.season_view:
@@ -1135,7 +1156,7 @@ def world_store(
             seed,
             store,
             rows,
-            shoppers,
+            buyers,
             options,
             rules,
             products,
@@ -1144,6 +1165,7 @@ def world_store(
             loss,
             types,
             known_seasons,
+            two,
         ),
         memory=memory,
         patience=patience,

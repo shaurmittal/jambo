@@ -1,6 +1,6 @@
 # Proposal: a shopper who buys two things
 
-**For the integrator, who owns the tables. Nothing here is built.** Written 28 December 2026 by the world lane.
+**Built since, with two changes: see [Baskets](BASKETS.md).** For the integrator, who owns the tables. Written 28 December 2026 by the world lane.
 
 ## What is missing
 

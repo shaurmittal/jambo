@@ -346,11 +346,21 @@ def test_troubles_from_a_run(tmp_path: Path) -> None:
     # Met, another item instead, nothing at all, met.
     pl.DataFrame(
         {
-            "event_id": ["v1", "v2", "v3", "v4", "v3/again-1", "v3/again-2"],
-            "store_id": ["a"] * 6,
+            "event_id": [
+                "v1",
+                "v2",
+                "v3",
+                "v4",
+                "v3/again-1",
+                "v3/again-2",
+                "v1/2",
+                "v1/2/again-1",
+            ],
+            "store_id": ["a"] * 8,
             # With comes_again one person asks up to four times for one pair. It is one missed wish.
-            "first_choice": ["x", "x", "x", "y", "x", "x"],
-            "fulfilled_variant": ["x", "y", None, "y", None, "x"],
+            # With baskets a person can have a second wish. The first one counts.
+            "first_choice": ["x", "x", "x", "y", "x", "x", "z", "z"],
+            "fulfilled_variant": ["x", "y", None, "y", None, "x", None, None],
         }
     ).write_parquet(tmp_path / "hidden" / "synthetic_hidden_outcomes.parquet")
     assert troubles(tmp_path).rows(named=True) == [

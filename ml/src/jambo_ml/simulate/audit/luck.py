@@ -114,6 +114,9 @@ def _check(shoppers: WorldDemand, at_home: Chance | None) -> None:
     if shoppers.options.patient_shoppers:
         # Who goes home to wait, and who is back, goes by the prices so far. This knows neither.
         raise ValueError("The yardstick does not know who waits for a markdown (patient_shoppers)")
+    if shoppers.options.baskets:
+        # Whether a second wish is asked goes by the shelf, and two wishes come and go together.
+        raise ValueError("This takes a request for a person, and this run has baskets")
 
 
 def _day(shoppers: WorldDemand, day: date, *, loss_as_of: date) -> Conditions:

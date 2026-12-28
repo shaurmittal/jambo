@@ -25,6 +25,8 @@ from typing import Protocol
 class ObservedSale:
     """One line on the till: what was sold, never what was first asked for.
 
+    Two lines of a store with the same at are on one receipt (baskets, in WorldOptions).
+
     A sale keyed in late has the time it was made in at and the day it was made in day. Only
     available_at is later. Nothing in the row says why.
     """

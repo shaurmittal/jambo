@@ -4,11 +4,16 @@ This reads the hidden layer, which no real store has. It is for scoring only: a 
 its forecast from the observed layer, and this table then says how close it came to the
 demand that empty shelves hid.
 
+One exception, with the setting baskets: a second wish that a shopper never spoke of, because the
+first was not met, is not in here. So this demand then does depend on the shelf, a little. The
+hidden table unspoken_wishes has what is left out.
+
 It counts persons and not asks. Whoever comes again for what was gone (comes_again) wanted it once,
 on the day they first asked, and their later requests are not counted. If they then get it, the sale
 is on a later day than the demand. So with comes_again the units sold are not those who got their
 first choice and those who took something else: they are the requests, less those who left with
-nothing, plus those who came again and then bought.
+nothing, plus those who came again and then bought. With baskets one person can want two things, and
+each that they asked for is a request of its own here.
 
 Nothing here may become an input of a model. Whether a model may be trained to predict these
 numbers (use them as its "target") is a decision the founders have not made yet. Until they

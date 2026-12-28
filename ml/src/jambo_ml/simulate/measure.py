@@ -239,6 +239,9 @@ class HiddenMeasures:
 
     Everything about requests counts persons. Whoever comes again for what was gone is counted for
     the first time they asked. Only the visits and the conversion are of all who came in.
+
+    With baskets a person can want two things. Each that they asked for is a request here, and one
+    that they never spoke of is in no number. The conversion still counts people.
     """
 
     visits: int | None  # None when the run did not count them
