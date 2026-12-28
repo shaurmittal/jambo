@@ -49,7 +49,7 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 
 - **A trap for every later comparison:** of those who came, 14.1% of first choices are missed without the settings and 14.2% with them. With those kept at home it is 17.1%. Judge buying rules by the second count or by sales.
 - **Waiting:** the gate for both settings (`c68ee58`, on this Mac) is pushed once `shaurya/wire-lost-shoppers` is in `shaurya/simulation`.
-- **Next here:** one page on what the data still gets wrong and how that could mislead a model.
+- **Written:** [`WEAKNESSES.md`](WEAKNESSES.md), what the data still gets wrong, how that could mislead a model, and what the final quality check should do.
 
 ## 28 Dec 2026, 16:30 IST: the verdict on 1,040 stores
 
