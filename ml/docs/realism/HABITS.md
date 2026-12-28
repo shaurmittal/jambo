@@ -1,8 +1,50 @@
 # What the habits of owners and suppliers do
 
+## Owners who see the seasons coming
+
+28 Dec 2026, 11:56 IST, code `ishnoor/wire-calendar` `721d993`. The setting `season_view` on top of everything in the section below. The same 128 stores and 480 days. The misses of the whole period, of October and of December were counted twice. January and February were counted once.
+
+| 128 stores | `store_calendar` alone | + `season_view` |
+|---|---:|---:|
+| First choices missed, all requests | 14.6% | 13.7% |
+| In October | 8.5% | 9.0% |
+| **In December** | **23.1%** | **18.6%** |
+| In January and February 2027 | 9.6% | 10.8% |
+| Stores over 30% in December | 23 | 14 |
+| Worst store, all 480 days | 48.7% | 48.7% |
+| Units per item, times the real figure | 11.2 | 11.0 |
+
+- **It helps where it should.** In December 57 stores miss at least one point less, and 3 at least one point more.
+- **January and February get a little worse,** because owners hold back for a quiet winter. The world lane found the same.
+- **It agrees with the world lane's own trial:** 23.0% to 18.8% there, over 30 November to 27 December.
+- **The three stores over 30% are still there.** Their trouble is the opening stock, and a view of the seasons does not change that.
+- **Off means off** on all four seeds.
+
+## A calendar of their own, and what a wider range brings
+
+28 Dec 2026, 11:40 IST, code `ishnoor/wire-calendar` `b2a9f50`. The same 128 stores and 480 days. **This is newer than the section below it.** `shaurya/simulation` brought two more demand habits: `size_lean` (a style can sell in other sizes than the store does) and `range_pull` (a wider range brings more requests). We wired `range_pull` and the new setting `store_calendar`. Counted twice, and every number agreed.
+
+| 128 stores | Thirteen | Six new settings, first version | The same with the two new demand habits | + `store_calendar` |
+|---|---:|---:|---:|---:|
+| Requests | 2.18 million | 2.10 million | 2.39 million | 2.41 million |
+| First choices missed, all requests | 13.5% | 12.6% | 13.3% | 14.6% |
+| In October | 9.3% | 9.4% | 10.0% | 8.5% |
+| **In December** | 10.5% | 10.9% | 12.0% | **23.1%** |
+| Stores over 30% in December | 0 | 1 | 3 | **23** |
+| Worst store, all 480 days | 25.6% | 47.6% | 44.9% | 48.7% |
+| Stores over 30%, all 480 days | 0 | 4 | 3 | 3 |
+| Units a day, 1 to 24 December against October | -1% | +1% | +2% | **+57%** |
+| Units on Black Friday against a day in October | 0.84 | 0.87 | 0.86 | **1.85** |
+| Stores that sell something on 25 December | 122 | 116 | 118 | **7** |
+
+- **Off means off:** the four fingerprints are the same as before, on this code too.
+- **The calendar does what it says.** There is a holiday season, and nearly every store is shut on Christmas Day.
+- **The owners do not see it coming.** So shoppers miss 23% of first choices in December. Four stores miss over half. Owners who see a season coming (`season_view`) are in the section above.
+- **The badly started stores are the same ones,** store-7 of seed 11 first. See the next section.
+
 ## Everything together
 
-28 Dec 2026, 10:45 IST, code `ishnoor/wire-codex` `2f5eb9b`. Generated data only: seeds 42, 7, 11 and 23, 32 stores each, 480 days from 5 January 2026. Each column adds a setting to the one before it. "Thirteen" is the thirteen settings of the data card. Counted twice, with two separate programs, and every number agreed.
+28 Dec 2026, 10:45 IST, code `ishnoor/wire-codex` `2f5eb9b`. Generated data only: seeds 42, 7, 11 and 23, 32 stores each, 480 days from 5 January 2026. Each column adds a setting to the one before it. "Thirteen" is the thirteen settings of the data card. Counted twice, with two separate programs. They agreed, except on "Stores over 50%, first 13 weeks": the first count cut the weeks by the day in UTC. The row now has the count by each store's own day.
 
 | 128 stores | Thirteen | + `collections` | + `catalog_habits` | + `demand_habits`, `drawn_spells` | + `owner_habits`, `supplier_habits` |
 |---|---:|---:|---:|---:|---:|
@@ -11,7 +53,7 @@
 | The same, after them | 10.4% | 11.3% | 10.5% | 9.3% | 10.2% |
 | Worst store, all 480 days | 25.6% | 27.9% | 25.9% | 27.6% | **47.6%** |
 | Stores over 30%, all 480 days | 0 | 0 | 0 | 0 | **4** |
-| Stores over 50%, first 13 weeks | 1 | 1 | 4 | 3 | 5 |
+| Stores over 50%, first 13 weeks | 0 | 0 | 4 | 4 | 5 |
 | Units per item, times the real figure | 13.5 | 9.8 | 10.2 | 9.9 | 9.4 |
 
 - **Off means off.** With the six new settings off, the four runs have the fingerprints they had before any of this work: `7fbfa85b` (42), `7c13d3c3` (7), `68f5d78a` (11), `2c75e0cd` (23).
