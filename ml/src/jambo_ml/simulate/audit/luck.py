@@ -90,6 +90,8 @@ def _chances(
         products=shoppers.products,
         habits=shoppers.habits,
         opening=shoppers.opening,
+        # The calendar says when a season is, so a forecast made on a morning knows it as well.
+        wishes=None if shoppers.seasons is None else shoppers.seasons.wishes(day),
     )
     chances: dict[str, float] = {}
     for kind, offer in offers.items():
@@ -109,8 +111,6 @@ def _check(shoppers: WorldDemand, at_home: Chance | None) -> None:
     if shoppers.options.lost_shoppers and at_home is None:
         # Who stays at home goes by who was let down before, and that is not in the demand.
         raise ValueError("With lost_shoppers this has to be told how many stay at home")
-    if shoppers.options.core_styles:
-        raise ValueError("This knows no seasons of styles. Use a run without core_styles")
 
 
 def _day(shoppers: WorldDemand, day: date, *, loss_as_of: date) -> Conditions:

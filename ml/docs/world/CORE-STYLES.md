@@ -41,7 +41,7 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
 
 ## What it does not do
 
-- **The audit tools `luck.py` and `ceiling.py` refuse such a run.** They work out demand again and know no seasons of styles.
+- **The audit tool `ceiling.py` refuses such a run.** It works out demand again and knows no seasons of styles. `luck.py` does.
 - **The opening stock is as it was,** also of a store that opens in the middle of a season.
 - **A shoe of a new collection comes back a year later,** unless the owner drops it. A real owner would often take the next model.
 - **The owner does not learn** that a style they called seasonal sells all year.
