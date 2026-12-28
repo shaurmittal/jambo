@@ -69,14 +69,19 @@ class ItemSales:
 
 def careful_refills(seed: int, store_id: str) -> CarefulRefills | None:
     """One owner's draw, the same for the whole run. None: this owner is never careful."""
+    proof = proof_of_fast(seed, store_id)
+    never = Random(f"careful-refills-v1/{seed}/{store_id}/never").random() < NEVER_CAREFUL
+    return None if never else proof
+
+
+def proof_of_fast(seed: int, store_id: str) -> CarefulRefills:
+    """What this owner takes for a fast mover, careful with refills or not."""
     if not isinstance(store_id, str) or not store_id.strip():
         raise ValueError("missing store identity")
 
     def draw(name: str) -> Random:
         return Random(f"careful-refills-v1/{seed}/{store_id}/{name}")
 
-    if draw("never").random() < NEVER_CAREFUL:
-        return None
     least, most, usual = (log(days) for days in PROOF_DAYS)
     return CarefulRefills(
         proof_days=round(exp(draw("proof-days").triangular(least, most, usual))),

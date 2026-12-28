@@ -37,7 +37,8 @@ FADES_DAYS: Final = 21
 SEASON_DAYS: Final = (90, 210)
 # How much of what a season is thought to take the owner buys. Some would rather sell out.
 DEPTH: Final = (0.5, 1.1)
-# At most this share of the seasonal styles is refilled after all. Few is much likelier than many.
+# At most this share of the seasonal items that sell fast is refilled after all. Few is much
+# likelier than many.
 MOST_REFILLED: Final = 0.5
 # Nobody buys for the last two weeks of a season.
 LEAST_DAYS: Final = 14
@@ -53,7 +54,7 @@ class CoreRule:
     wanted_after: float  # as a part of how wanted it is in its season
     season_days: int
     depth: float
-    refilled_share: float  # of the seasonal styles
+    refilled_share: float  # of the seasonal items that sell fast in their season
 
     def __post_init__(self) -> None:
         numbers = (
@@ -131,7 +132,7 @@ def core_styles(
 
 
 def is_refilled(seed: int, store_id: str, rule: CoreRule, style: str, color: str) -> bool:
-    """Whether a seasonal item is one of the exceptions, refilled during its season after all."""
+    """Whether a seasonal item is one of the exceptions, refilled in its season if it sells fast."""
     chance = Random(f"seasonal-refill-v1/{seed}/{store_id}/{style}/{color}").random()
     return chance < rule.refilled_share
 

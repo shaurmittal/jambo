@@ -7,6 +7,7 @@ from datetime import date, timedelta
 import pytest
 from test_sim_world_collections import PROPOSED
 
+from jambo_ml.simulate import assembly_back_office
 from jambo_ml.simulate.assembly import WorldOptions, world_store
 from jambo_ml.simulate.core.run import run_stores
 from jambo_ml.simulate.reconcile import reconcile
@@ -76,6 +77,28 @@ def test_a_seasonal_size_is_bought_once_a_season(monkeypatch: pytest.MonkeyPatch
     core = [o for o in observed.purchase_orders if o.variant_id not in seasonal]
     assert len(core) > len(office._core)
     assert reconcile(observed, hidden) == ()
+
+
+def test_the_exceptions_are_the_seasonal_items_that_sell_fast(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def orders(refilled_share: float) -> tuple[list, int]:
+        rule = replace(NO_EXCEPTIONS, refilled_share=refilled_share)
+        monkeypatch.setattr(core_styles, "core_rule", lambda *_: rule)
+        scenario, observed, _ = lived(replace(ON, cartons=False), 200)
+        seasonal = {
+            row.variant_id
+            for row in scenario.back_office.rows
+            if row.style_id not in scenario.back_office._core
+        }
+        orders = observed.purchase_orders
+        return orders, sum(order.variant_id in seasonal for order in orders)
+
+    none, few = orders(0.0)
+    assert orders(1.0)[1] > few
+    # An owner to whom nothing sells fast makes no exception, however willing.
+    monkeypatch.setattr(assembly_back_office, "fast_items", lambda *_: frozenset())
+    assert orders(1.0)[0] == orders(0.0)[0] == none
 
 
 def test_under_a_simple_rule_shoppers_have_seasons_and_the_owner_does_not() -> None:

@@ -44,6 +44,7 @@ from jambo_ml.simulate.world.careful_refills import (
     careful_refills,
     fast_items,
     most_to_order,
+    proof_of_fast,
 )
 from jambo_ml.simulate.world.carton_habits import carton_deliveries_by_habit
 from jambo_ml.simulate.world.cartons import CartonOffer, CartonQuote, carton_offer
@@ -52,6 +53,7 @@ from jambo_ml.simulate.world.catalog_habits import CatalogHabits, believed_appea
 from jambo_ml.simulate.world.collections import LAUNCH_DAYS
 from jambo_ml.simulate.world.commitments import PurchaseLedger
 from jambo_ml.simulate.world.core_styles import (
+    LEAST_DAYS,
     CoreRule,
     SeasonBuy,
     StyleSeasons,
@@ -270,6 +272,8 @@ class WorldBackOffice:
     _first_buy: dict[str, str] = field(init=False, default_factory=dict)
     # How this owner refills carefully. None: they do not.
     _careful: CarefulRefills | None = field(init=False)
+    # What this owner takes for a fast mover. None: the owner does not ask.
+    _proof: CarefulRefills | None = field(init=False)
     # With it: the units ordered as refills so far and not cancelled, by variant.
     _refilled: Counter[str] = field(init=False, default_factory=Counter)
     # With style_seasons: how this owner goes about core styles, which ones they take for core, and
@@ -352,9 +356,11 @@ class WorldBackOffice:
         self._careful = None
         if self.careful_refills and self.buying_rule == "owner":
             self._careful = careful_refills(self.seed, self.store_id)
+        self._proof = self._careful
         if self.style_seasons is not None and self.buying_rule == "owner":
             known = self.style_seasons
             self._core_rule, self._core = known.rule, known.called_core
+            self._proof = proof_of_fast(self.seed, self.store_id)
             self._seasons_begin = {
                 item: day for item, day in known.begins.items() if item[0] not in self._core
             }
@@ -859,8 +865,8 @@ class WorldBackOffice:
         return orders, planned, deferred
 
     def _what_sells_fast(self, today: date, visible: Visible) -> frozenset[tuple[str, str]]:
-        """The items that a careful owner refills like any other owner tonight."""
-        rule = self._careful
+        """The items that have shown this owner that they sell fast."""
+        rule = self._proof
         if rule is None:
             return frozenset()
         begins = today - timedelta(days=rule.proof_days - 1)
@@ -1159,18 +1165,20 @@ class WorldBackOffice:
         return season_of(begins, self._core_rule.season_days, middle)[0] > middle
 
     def _is_refilled_now(self, rule: CoreRule, row: Variant, today: date) -> bool:
-        """Whether tonight is in the season of a seasonal item that this owner refills after all."""
+        """Whether a seasonal item that sells fast is one that this owner refills, and in time."""
         item = row.style_id, row.color
-        start, _ = season_of(self._seasons_begin[item], rule.season_days, today)
-        return start <= today and is_refilled(self.seed, self.store_id, rule, *item)
+        start, end = season_of(self._seasons_begin[item], rule.season_days, today)
+        comes = today + timedelta(days=self.terms[row.variant_id].lead_days)
+        in_time = start <= today and (end - comes).days + 1 >= LEAST_DAYS
+        return in_time and is_refilled(self.seed, self.store_id, rule, *item)
 
     def _most_to_refill(
         self, row: Variant, today: date, visible: Visible, fast: frozenset[tuple[str, str]]
     ) -> int | None:
         """The limit of a careful owner for one variant tonight. None: there is none."""
         if self._core_rule is not None and row.style_id not in self._core:
-            if not self._is_refilled_now(self._core_rule, row, today):
-                return 0
+            fast_now = (row.style_id, row.color) in fast
+            return None if fast_now and self._is_refilled_now(self._core_rule, row, today) else 0
         if self._careful is None or (row.style_id, row.color) in fast:
             return None
         name = row.variant_id
