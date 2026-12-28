@@ -77,6 +77,13 @@ def check_scenario(scenario: StoreScenario, days: Sequence[BusinessDay]) -> None
         raise ValueError(f"There is a late entry for {unknown[0]!r}, and no such request")
 
 
+def check_who_comes(scenario: StoreScenario, made: DayDemand, came: DayDemand) -> None:
+    """Refuse a memory that brings somebody in. It may only keep people at home."""
+    asked = {request.request_id for request in made.requests}
+    if came.visits > made.visits or any(r.request_id not in asked for r in came.requests):
+        raise ValueError(f"{scenario.store.store_id}: somebody came who was never made")
+
+
 def _check_return_visits(scenario: StoreScenario) -> None:
     """Refuse a hand-written return that no hand-written shopper plans to make."""
     planned = {request.request_id: request.return_after_days for request in scenario.requests}

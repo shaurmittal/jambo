@@ -56,6 +56,7 @@ LATER = (
     "range_drops",
     "style_markdowns",
     "fixed_costs",
+    "lost_shoppers",
     "record_habits",
 )
 

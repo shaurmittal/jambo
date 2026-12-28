@@ -31,7 +31,7 @@ they can react to a price the owner set the evening before, and the owner can on
 to days that have already been.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import date, datetime, timedelta
 
@@ -46,6 +46,7 @@ from jambo_ml.simulate.core.checks import (
     check_return_visit,
     check_scenario,
     check_typed_units,
+    check_who_comes,
     offered_on,
 )
 from jambo_ml.simulate.core.clock import BusinessDay, business_days, local_day
@@ -79,6 +80,7 @@ from jambo_ml.simulate.observations.hidden import (
     RequestOutcome,
     ReturnReason,
     SaleEnteredLate,
+    StayedHome,
     StockLoss,
     StoreClosing,
     TrafficDay,
@@ -137,6 +139,7 @@ class _Rows:
     late_entries: list[SaleEnteredLate] = field(default_factory=list)
     range_drops: list[RangeDrop] = field(default_factory=list)
     closings: list[StoreClosing] = field(default_factory=list)
+    stayed_home: list[StayedHome] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -206,6 +209,9 @@ class StoreRun:
         self.inventory = Inventory(scenario.opening_units)
         self.owner_records = OwnerRecords(self.inventory.record)
         self.back_office = None if scenario.back_office is None else scenario.back_office.fresh()
+        self.memory = None if scenario.memory is None else scenario.memory.fresh()
+        # Of today's shoppers, who stays at home: everyone, and those who would have asked.
+        self.staying_home = (0, 0)
         # What the till charges today, and the discounts already in those prices.
         self.price_cents = dict(scenario.price_cents)
         self.discount_bps: dict[str, int] = {}
@@ -237,6 +243,7 @@ class StoreRun:
             self._process([event for event in adjustments if event.at < day.opens_at])
             self._write_catalog(self.to_list.pop(day.day, ()), day)
             self.late_spell = self._late_spell_of(day)
+            asked_before = len(self.rows.outcomes)
             due = [event for event in adjustments if day.opens_at <= event.at <= day.closes_at]
             adjustments = [event for event in adjustments if event.at > day.closes_at]
             self._process(
@@ -248,6 +255,7 @@ class StoreRun:
                     *self._shoppers_and_close(day),
                 ]
             )
+            self._remember(self.rows.outcomes[asked_before:])
             if self._evening(day):
                 adjustments = []  # of days that this store does not have any more
                 break
@@ -344,12 +352,32 @@ class StoreRun:
             demand = self.scenario.demand.requests_for(day, dict(self.discount_bps))
             if not self._is_open(day):
                 check_closed_day(self.scenario, demand, day)
+            demand = self._who_comes(day, demand)
             for request in demand.requests:
                 check_request(self.scenario, request, [day])
             requests.extend(demand.requests)
             events.append(Scheduled(day.closes_at, EventKind.CLOSE, f"traffic/{day.day}", demand))
         events.extend(Scheduled(r.at, EventKind.REQUEST, r.request_id, r) for r in requests)
         return events
+
+    def _who_comes(self, day: BusinessDay, made: DayDemand) -> DayDemand:
+        """The shoppers the demand source made, less those who stay at home."""
+        if self.memory is None:
+            return made
+        came = self.memory.who_comes(day, made)
+        check_who_comes(self.scenario, made, came)
+        self.staying_home = (made.visits - came.visits, len(made.requests) - len(came.requests))
+        return came
+
+    def _remember(self, outcomes: Sequence[RequestOutcome]) -> None:
+        """Tell the shoppers' memory how the day went. These are the day's outcomes."""
+        if self.memory is None:
+            return
+        self.memory.after_close(
+            asked=len(outcomes),
+            disappointed=sum(outcome.walked_away for outcome in outcomes),
+            stayed_away=self.staying_home[1],
+        )
 
     # --- Processing them ---
 
@@ -641,6 +669,16 @@ class StoreRun:
                 requests=len(demand.requests),
             )
         )
+        if self.memory is not None:
+            visits, requests = self.staying_home
+            self.rows.stayed_home.append(
+                StayedHome(
+                    **self._hidden(event.at, event.key),
+                    day=self._local_day(event.at),
+                    visits=visits,
+                    requests=requests,
+                )
+            )
 
     # --- Before the first opening and after each close ---
 

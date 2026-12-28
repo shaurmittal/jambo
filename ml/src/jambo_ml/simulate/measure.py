@@ -262,6 +262,9 @@ class HiddenMeasures:
     # Left empty for a whole run: a few busy stores would hide how the others began. It is also
     # None for a store without a list of its opening stock. Unknown is not 0.
     opening_stock: OpeningStockMeasures | None
+    # Who did not come and would have asked for something. In no other number here. None when the
+    # run has no such table, which is every run without lost_shoppers.
+    requests_that_stayed_home: int | None = None
 
 
 @dataclass(frozen=True)
@@ -481,6 +484,7 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
     losses = if_there(hidden, "losses", "units")
     receipt_errors = if_there(hidden, "receipt_errors", "observed_event_id", "true_units")
     deferred = if_there(hidden, "deferred_orders", "day")
+    stayed_home = if_there(hidden, "stayed_home", "requests")
     days = _days_open(run_dir, store)
 
     closing = snapshots.join(balances, on=["variant_id", "day"])
@@ -517,6 +521,7 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
                         "units"
                     ].sum(),
                     units_lost=0 if losses is None else losses["units"].sum(),
+                    stayed_home=0 if stayed_home is None else stayed_home["requests"].sum(),
                 ),
                 _count_returns(returns),
                 _count_adjustments(adjustments),
@@ -861,6 +866,7 @@ def _hidden_measures(
         if missing & {"deferred_orders", "purchase_orders"}
         else _deferred_orders(n),
         opening_stock=opening_stock,
+        requests_that_stayed_home=None if "stayed_home" in missing else n["stayed_home"],
     )
 
 
@@ -1075,6 +1081,7 @@ def _markdown(run: RunMeasures) -> str:
         "|---|---:|---|",
         _row("Visits", _number(true.visits), "Everyone who came in"),
         _row("Requests", true.requests, "Shoppers who asked for one product"),
+        *_stayed_home_rows(true),
         _row("Conversion", _percent(true.conversion), "The share of visits that made a request"),
         _row(
             "Took something else",
@@ -1315,6 +1322,20 @@ def _month_lines(months: Sequence[MonthOfRequests]) -> list[str]:
             f"| {_percent(row.walk_away_rate)} |"
             for row in months
         ),
+    ]
+
+
+def _stayed_home_rows(true: HiddenMeasures) -> list[str]:
+    """How many requests never came, or nothing for a run in which everybody always comes."""
+    if true.requests_that_stayed_home is None:
+        return []
+    return [
+        _row(
+            "Stayed at home",
+            true.requests_that_stayed_home,
+            "Shoppers who would have asked, and stayed away because the store had let many down "
+            "lately. They are in no other number here, so the shares below look too good",
+        )
     ]
 
 
