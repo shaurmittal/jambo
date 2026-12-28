@@ -5,13 +5,13 @@ from dataclasses import dataclass, field
 from datetime import date
 from hashlib import blake2b
 from itertools import accumulate
-from math import log
+from math import exp, log
 from random import Random
 
 from .business import Store
 from .catalog import Variant
 from .demand_habits import USUAL, DemandHabits
-from .lifecycle import Market, market, weight
+from .lifecycle import Market, market, range_appeal, size_lean, weight
 from .product import ProductRules
 from .shopper import Intent, Preferences, return_delay
 
@@ -85,6 +85,14 @@ class Offers:
         return Intent(first, tuple(alternatives), delay)
 
 
+def _pull(now: float, opening: float, strength: float) -> float:
+    """How many more visitors ask for something than with the opening range. It levels off."""
+    if not opening:
+        return 1.0
+    times = now / opening
+    return times / (strength + (1 - strength) * times) if times else 0.0
+
+
 def prepare(
     seed: int,
     store: Store,
@@ -99,12 +107,17 @@ def prepare(
     products: ProductRules | None = None,
     habits: DemandHabits = USUAL,
     drawn_spells: bool = False,
+    opening: tuple[float, ...] | None = None,
 ) -> Offers:
     """Build a hidden daily menu. Keep every offered SKU, even at zero stock.
 
     habits are the store's own, and drawn_spells is the same for every store of a run: the
-    region's trends and moods then begin on no fixed grid.
+    region's trends and moods then begin on no fixed grid. opening is the range_appeal of the
+    range on the store's first day, which habits.range_pull compares today's range with. Without
+    it there is no such pull.
     """
+    if opening is not None and len(opening) != len(store.size_weights):
+        raise ValueError("opening needs one number for each size")
     if type(drawn_spells) is not bool:
         raise ValueError("drawn_spells must be a boolean")
     if drawn_spells and state is not None:
@@ -151,6 +164,8 @@ def prepare(
             continue
         i = v.size_index
         w = weight(seed, v, day, state, mix=products.mix if products else None, habits=habits)
+        if habits.size_lean:
+            w *= exp(habits.size_lean * size_lean(seed, v, len(ids)))
         ids[i].append(vid)
         lift = (
             products.multiplier(policy.markdown_response, discount)
@@ -161,10 +176,14 @@ def prepare(
         base[i] += w
     if set(deals) - seen:
         raise ValueError("discount on unknown variant")
+    pulls = [1.0] * len(ids)
+    if habits.range_pull and opening is not None:
+        now = range_appeal(seed, store, rows, day, habits)
+        pulls = [_pull(*pair, habits.range_pull) for pair in zip(now, opening, strict=True)]
     menus = []
-    for options, scores, total in zip(ids, weights, base, strict=True):
+    for options, scores, total, pull in zip(ids, weights, base, pulls, strict=True):
         cumulative = tuple(accumulate(scores))
-        chance = min(1.0, policy.conversion * (cumulative[-1] / total)) if total else 0.0
+        chance = min(1.0, policy.conversion * (cumulative[-1] / total) * pull) if total else 0.0
         menus.append(
             SizeMenu(tuple(options), cumulative, chance, tuple(scores) if price_replay else ())
         )
