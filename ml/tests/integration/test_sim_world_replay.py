@@ -13,6 +13,7 @@ from functools import cache
 from pathlib import Path
 
 import pytest
+from test_sim_world_collections import PROPOSED
 from test_sim_world_quarter import the_money_adds_up
 
 from jambo_ml.simulate import assembly_back_office
@@ -37,7 +38,8 @@ STORES = (0, 2, 3, 5)
 PRICED = (2, 4, 7)
 
 NORMAL = WorldOptions()
-NO_OFFERS = WorldOptions(markdowns=False, campaigns=False)
+# The settings proposed for training, price_replay among them, and habits for everybody.
+WITH_HABITS = replace(PROPOSED, owner_habits=True, supplier_habits=True)
 
 
 @cache
@@ -107,8 +109,15 @@ def test_an_unknown_rule_is_refused_in_plain_words(rule: str) -> None:
 # --- The same world under another rule ---
 
 
+@pytest.mark.parametrize(
+    "options",
+    [NORMAL, replace(NORMAL, owner_habits=True, supplier_habits=True), WITH_HABITS],
+    ids=["usual", "habits", "proposed and habits"],
+)
 @pytest.mark.parametrize("index", STORES)
-def test_the_same_people_ask_for_the_same_things_whatever_rule_buys(index: int) -> None:
+def test_the_same_people_ask_for_the_same_things_whatever_rule_buys(
+    index: int, options: WorldOptions
+) -> None:
     # Without offers, so nothing the owner does can change what anybody wants.
     def asked(result: RunResult) -> list[tuple[object, ...]]:
         return [
@@ -116,12 +125,16 @@ def test_the_same_people_ask_for_the_same_things_whatever_rule_buys(index: int) 
             for o in result.hidden.outcomes
         ]
 
-    results = {rule: by(rule, index, NO_OFFERS) for rule in BUYING_RULES}
+    no_offers = replace(options, markdowns=False, campaigns=False)
+    results = {rule: by(rule, index, no_offers) for rule in BUYING_RULES}
     owner = results["owner"]
     assert len(asked(owner)) > 100
     for rule in SIMPLE:
         assert visits_of(results[rule]) == visits_of(owner)
         assert asked(results[rule]) == asked(owner)
+    # They are also the people who come to owners and suppliers without habits of their own.
+    usual = by("owner", index, replace(no_offers, owner_habits=False, supplier_habits=False))
+    assert (visits_of(usual), asked(usual)) == (visits_of(owner), asked(owner))
     # The rules really are different: no two of them order the same, or serve everyone the same.
     kinds = list(results.values())
     for number, one in enumerate(kinds):

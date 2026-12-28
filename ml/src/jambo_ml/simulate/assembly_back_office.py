@@ -12,7 +12,7 @@ marked INTERIM.
 """
 
 from collections import Counter, deque
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 
@@ -35,67 +35,87 @@ from jambo_ml.simulate.world.billing import (
     scheduled_credit,
 )
 from jambo_ml.simulate.world.buying import Buyer, Line, Plan, buyer, plan
-from jambo_ml.simulate.world.cartons import (
-    CartonOffer,
-    CartonQuote,
-    carton_deliveries,
-    carton_offer,
-)
+from jambo_ml.simulate.world.carton_habits import carton_deliveries_by_habit
+from jambo_ml.simulate.world.cartons import CartonOffer, CartonQuote, carton_offer
 from jambo_ml.simulate.world.catalog import Variant
+from jambo_ml.simulate.world.catalog_habits import CatalogHabits, believed_appeal
 from jambo_ml.simulate.world.commitments import PurchaseLedger
 from jambo_ml.simulate.world.finance import Kind, Posting
+from jambo_ml.simulate.world.habits import USUAL, OwnerHabits
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.promotions import Campaign, campaign, prices
+from jambo_ml.simulate.world.season_view import SeasonView
+from jambo_ml.simulate.world.supplier_habits import SupplierHabits, supplier_habits
 from jambo_ml.simulate.world.suppliers import SupplierTerms, supplier_terms
 from jambo_ml.simulate.world.supply import Fulfillment, Order
 
 # --- INTERIM values: the world has no generator for these yet (see handoff-for-ishnoor.md) ---
 
-# INTERIM: every supplier gives the store 30 days to pay. Orders in cartons have terms of their own.
+# INTERIM: every supplier gives the store 30 days to pay, unless supplier_habits gives each one a
+# number of its own. Orders in cartons have terms of their own.
 NET_DAYS = 30
 
 # INTERIM: the owner thinks about an offer once every 28 days. The world's notes leave this to
 # the caller ("Review frequency belongs to the caller", ml/docs/world/PROMOTIONS.md). It is not
 # the buying review: one owner in four reviews the buying every day, and following that put
-# 94% of a store's sales on offer.
-CAMPAIGN_REVIEW_DAYS = 28
+# 94% of a store's sales on offer. With owner_habits each owner has a number of their own.
+CAMPAIGN_REVIEW_DAYS = USUAL.campaign_review_days
 
-# INTERIM: once a variant is counted, it is not counted again for 28 days. The world asks for a
-# count every evening for stock that has not sold in 28 days, and nobody counts the same slow
-# shelf every morning. A record below zero cannot be right, so that is counted at once.
-RECOUNT_REST_DAYS = 28
-
-# How far back the buying policy looks: 28 calendar days, tonight included. The sales and the
-# days in stock are counted over the same days (ml/docs/world/BUYING.md).
-LOOK_BACK_DAYS = 28
+# The simple buying rules read four weeks of sales, whatever the owner's own habit is.
+SIMPLE_RULE_LOOK_BACK_DAYS = 28
 
 
-def first_campaign_day(seed: int, store_id: str) -> int:
-    """INTERIM: how many days into a run a store first thinks about an offer, from 1 to 28.
+# Habits that can do nothing when another one is 0. They are drawn all the same, so the manifest
+# has None for them and nobody takes them for numbers the store goes by.
+_IDLE_WITHOUT: Mapping[str, tuple[str, ...]] = {
+    "changes_share": ("round_to",),
+    "doubt_share": ("doubt_days",),
+    "late_probability": ("late_days",),
+    "early_probability": ("early_days_most",),
+    "split_probability": ("rest_days", "rest_never_probability"),
+    "trouble_probability": ("trouble_cancel_probability",),
+    "unit_error_share": ("wrong_units_most",),
+    "credit_probability": ("part_credit_probability", "credit_days", "credit_spread_days"),
+    "bill_error_probability": (
+        "unit_error_share",
+        "undercharge_share",
+        "wrong_units_most",
+        "wrong_price_most_bps",
+        "credit_probability",
+        "part_credit_probability",
+        "credit_days",
+        "credit_spread_days",
+    ),
+}
+# What a simple buying rule never asks the owner. All of it is about how much to reorder.
+_IDLE_UNDER_A_SIMPLE_RULE = ("cover_pct", "margin_pct", "doubt_share", "doubt_days")
 
-    Each store has its own, so that the stores do not all start their offers on one day.
-    """
-    return stream(seed, "interim-campaign-day", store_id).randint(1, CAMPAIGN_REVIEW_DAYS)
 
-
-def interim_settings(
-    seed: int, store_id: str, *, cartons: bool = False, supplier_bills: bool = False
-) -> dict[str, object]:
-    """Every INTERIM value and rule behind a store's owner, for the run manifest."""
-    settings: dict[str, object] = {
-        "net_days": NET_DAYS,
-        "payment_rule": ("the undisputed part " if supplier_bills else "")
-        + "in full, from the due day on, once cash covers it, oldest first",
-        "markdown_rule": "every proposal is accepted, from the next morning until the recorded "
-        "units reach 0",
-        "campaign_review_days": CAMPAIGN_REVIEW_DAYS,
-        "first_campaign_day": first_campaign_day(seed, store_id),
-        "recount_rest_days": RECOUNT_REST_DAYS,
+def _written(habits: OwnerHabits | SupplierHabits) -> dict[str, object]:
+    """Somebody's habits for the manifest, with None for what can do nothing."""
+    numbers = {
+        name: list(value) if isinstance(value, tuple) else value
+        for name, value in asdict(habits).items()
     }
-    if cartons:
-        settings["carton_rule"] = CARTON_RULE
-    return settings
+    idle = {n for name, others in _IDLE_WITHOUT.items() if numbers.get(name) == 0 for n in others}
+    return numbers | dict.fromkeys(idle & numbers.keys())
+
+
+def _expected(view: SeasonView) -> dict[str, float]:
+    """What an owner expects of the seasons, for the manifest."""
+    seasons = ("christmas", "black_friday", "boxing_week", "back_to_school", "quiet_winter")
+    names = (*seasons, "christmas_days")
+    return {"sight": view.sight} | {name: getattr(view.believed, name) for name in names}
+
+
+def first_campaign_day(seed: int, store_id: str, review_days: int = CAMPAIGN_REVIEW_DAYS) -> int:
+    """INTERIM: how many days into a run a store first thinks about an offer.
+
+    From 1 to the days between two such decisions. Each store has its own, so that the stores do
+    not all start their offers on one day.
+    """
+    return stream(seed, "interim-campaign-day", store_id).randint(1, review_days)
 
 
 # --- The owner ---
@@ -122,20 +142,38 @@ class WorldBackOffice:
     seen_wait_buying: bool = True
     wait_floor: bool = True
     buying_rule: str = "owner"
+    owner_habits: bool = False
+    supplier_habits: bool = False
+    first_buys_by_sales: bool = False
     flexible_launch: bool = False
     partial_refills: bool = False
     sold_is_established: bool = False
     cartons: bool = False
     supplier_bills: bool = False
+    # How well this owner judges a style before it sells. Hidden, like what follows from it. None:
+    # the owner has no opinion, and every first buy is the usual number of packs, or what
+    # first_buys_by_sales makes of it.
+    catalog_habits: CatalogHabits | None = None
+    # Whether owners of this run may see seasons coming, and what this one expects. Hidden. None:
+    # this one sees none.
+    season_view: bool = False
+    seasons: SeasonView | None = None
+    # The variants the store hears of during the run, with the day its records list them. The
+    # owner knows nothing of one before that day, and all of rows counts as known without this.
+    listed_later: Mapping[str, date] = field(default_factory=dict)
 
     policy: Buyer = field(init=False)
     _row: dict[str, Variant] = field(init=False)
+    # What each supplier is like, by id. None: like every other one. The owner may not know this.
+    habits_of: dict[str, SupplierHabits | None] = field(init=False)
     suppliers: dict[str, SupplierTerms] = field(init=False)  # what each one agreed to, by id
     terms: dict[str, Terms] = field(init=False)  # by variant
     # By variant: the supplier's carton for its style and colour. Empty when there are no cartons.
     carton_offers: dict[str, CartonOffer] = field(init=False)
     book: PurchaseLedger = field(init=False)
-    # How each supplier makes out its bills, by id. Empty when every bill is right. The owner may
+    # What the owner thinks of each style and colour before it sells. Empty without an opinion.
+    _beliefs: dict[tuple[str, str], float] = field(init=False)
+    # How often each supplier's bills go wrong, by id. Empty when every bill is right. The owner may
     # not know this.
     billing: dict[str, BillingRules] = field(init=False)
     # Deliveries on their way, by the day they really come. Nothing may read ahead in this.
@@ -162,14 +200,21 @@ class WorldBackOffice:
     # The evening each variant was last put down for a count.
     _count_asked: dict[str, date] = field(init=False, default_factory=dict)
     _first_campaign_day: int = field(init=False)
-    # The last 28 evenings, each with the variants that had something on the record then. It is
-    # written down once and never changed, also when the record turns out to have been wrong.
-    _in_stock: deque[tuple[date, frozenset[str]]] = field(
-        init=False, default_factory=lambda: deque(maxlen=LOOK_BACK_DAYS)
-    )
+    # The evenings the owner looks back on (28 without owner_habits), each with the variants that
+    # had something on the record then. It is written down once and never changed, also when the
+    # record turns out to have been wrong.
+    _in_stock: deque[tuple[date, frozenset[str]]] = field(init=False)
 
     def __post_init__(self) -> None:
-        self.policy = buyer(self.seed, self.store_id, allowance_floor=self.wait_floor)
+        self.policy = buyer(
+            self.seed,
+            self.store_id,
+            allowance_floor=self.wait_floor,
+            own_habits=self.owner_habits,
+        )
+        if self.buying_rule != "owner":
+            four_weeks = replace(self.policy.habits, look_back_days=SIMPLE_RULE_LOOK_BACK_DAYS)
+            self.policy = replace(self.policy, habits=four_weeks)
         if not self.adaptive_buying:
             # The same owner with the same habits, who orders by the older rule.
             self.policy = replace(self.policy, adaptive=False)
@@ -177,13 +222,31 @@ class WorldBackOffice:
             self.policy,
             flexible_launch=self.flexible_launch,
             partial_refills=self.partial_refills,
+            seasons=self.seasons,
+            first_buy_by_sales=self.first_buys_by_sales,
         )
+        self._beliefs = self._judge_the_styles()
         self.book = PurchaseLedger(self.store_id, self.currency, self.opening_cash)
         self._row = {row.variant_id: row for row in self.rows}
-        self._first_campaign_day = first_campaign_day(self.seed, self.store_id)
-        self.suppliers = {
-            name: supplier_terms(self.seed, name, pack_limit=self.pack_limit)
+        # The sales and the days in stock are counted over the same days, tonight included
+        # (ml/docs/world/BUYING.md).
+        self._in_stock = deque(maxlen=self.policy.habits.look_back_days)
+        self._first_campaign_day = first_campaign_day(
+            self.seed, self.store_id, self.policy.habits.campaign_review_days
+        )
+        self.habits_of = {
+            name: supplier_habits(self.seed, name) if self.supplier_habits else None
             for name in sorted({row.supplier_id for row in self.rows})
+        }
+        self.suppliers = {
+            name: supplier_terms(
+                self.seed,
+                name,
+                pack_limit=self.pack_limit,
+                # The world's trials put a function of their own here that knows no habits.
+                **({} if habits is None else {"habits": habits}),
+            )
+            for name, habits in self.habits_of.items()
         }
         self.terms = {
             row.variant_id: self.suppliers[row.supplier_id].at_cost(row.cost_cents)
@@ -191,17 +254,40 @@ class WorldBackOffice:
         }
         self.carton_offers = self._ask_for_cartons() if self.cartons else {}
         self.billing = (
-            {name: billing_rules(self.seed, name) for name in self.suppliers}
+            {
+                name: billing_rules(self.seed, name, habits=habits)
+                for name, habits in self.habits_of.items()
+            }
             if self.supplier_bills
             else {}
         )
+
+    def _judge_the_styles(self) -> dict[tuple[str, str], float]:
+        """The belief behind the first buys, the same one that shaped the opening stock.
+
+        An owner with a poor eye stays close to the usual packs, so the eye is the pull as well.
+        """
+        habits = self.catalog_habits
+        if habits is None or habits.eye is None:
+            return {}
+        self.policy = replace(self.policy, belief_pull=habits.eye)
+        return {
+            (style, color): believed_appeal(
+                self.seed, self.store_id, style, color, habits.eye, spread=habits.appeal_spread
+            )
+            for style, color in sorted({(row.style_id, row.color) for row in self.rows})
+        }
 
     def _ask_for_cartons(self) -> dict[str, CartonOffer]:
         """What the suppliers sell in cartons: one for each style and colour, with all its sizes."""
         runs: dict[tuple[str, str], list[Variant]] = {}
         for row in self.rows:
             runs.setdefault((row.style_id, row.color), []).append(row)
-        offers = [carton_offer(self.seed, run) for run in runs.values()]
+        # A supplier promises its cartons as soon as anything else.
+        offers = [
+            replace(offer, lead_days=self.suppliers[offer.supplier_id].lead_days)
+            for offer in (carton_offer(self.seed, run) for run in runs.values())
+        ]
         return {variant_id: offer for offer in offers for variant_id, _ in offer.contents}
 
     def fresh(self) -> "WorldBackOffice":
@@ -216,7 +302,12 @@ class WorldBackOffice:
             "opening_pack_limit": self.pack_limit,
             "supplier_terms": {name: asdict(terms) for name, terms in self.suppliers.items()},
         }
-        for name in ("flexible_launch", "partial_refills", "sold_is_established"):
+        for name in (
+            "first_buys_by_sales",
+            "flexible_launch",
+            "partial_refills",
+            "sold_is_established",
+        ):
             if getattr(self, name):
                 settings[name] = True
         if self.cartons:
@@ -232,7 +323,60 @@ class WorldBackOffice:
             }
         if self.supplier_bills:
             settings["billing_rules"] = {name: asdict(r) for name, r in self.billing.items()}
+        if self.owner_habits:
+            # What this owner really goes by, so the look back is 28 days under a simple rule. The
+            # four numbers of the buying routine are drawn with the habits and belong to them.
+            habits = _written(self.policy.habits)
+            if self.buying_rule != "owner":
+                habits |= dict.fromkeys(_IDLE_UNDER_A_SIMPLE_RULE)
+            for name in ("review_days", "skip_probability", "launch_packs", "cash_buffer_bps"):
+                habits[name] = getattr(self.policy, name)
+            settings["owner_habits"] = habits
+        if self.season_view:
+            # A simple buying rule follows no season, whatever its owner expects. Its first buys do
+            # when they are sized by sales, because those ask the owner.
+            follows = self.buying_rule == "owner" or self.first_buys_by_sales
+            view = self.seasons if follows else None
+            settings["season_view"] = None if view is None else _expected(view)
+        drawn = {name: _written(habits) for name, habits in self.habits_of.items() if habits}
+        if drawn:
+            settings["supplier_habits"] = drawn
         return settings
+
+    def interim_settings(self) -> dict[str, object]:
+        """Every INTERIM value and rule this owner goes by, for the run manifest."""
+        settings: dict[str, object] = {
+            "net_days": {name: self._net_days(name) for name in self.habits_of}
+            if self.supplier_habits
+            else NET_DAYS,
+            "payment_rule": ("the undisputed part " if self.supplier_bills else "")
+            + "in full, from the due day on, once cash covers it, oldest first",
+            "markdown_rule": "every proposal is accepted, from the next morning until the "
+            "recorded units reach 0",
+            "campaign_review_days": self.policy.habits.campaign_review_days,
+            "first_campaign_day": self._first_campaign_day,
+            "recount_rest_days": self.policy.habits.recount_rest_days,
+        }
+        if self.cartons:
+            settings["carton_rule"] = CARTON_RULE
+        if self.supplier_bills and self.supplier_habits:
+            settings["low_bill_rule"] = (
+                "a bill that is too low is paid as it is, and nobody asks for the rest"
+            )
+        return settings
+
+    def _net_days(self, supplier_id: str) -> int:
+        """How many days this supplier gives the store to pay. For cartons see their own terms."""
+        habits = self.habits_of[supplier_id]
+        return NET_DAYS if habits is None else habits.net_days
+
+    def _known(self, today: date) -> Sequence[Variant]:
+        """The variants the owner has heard of by today. Nothing else may reach a decision."""
+        if not self.listed_later:
+            return self.rows
+        return [
+            row for row in self.rows if self.listed_later.get(row.variant_id, date.min) <= today
+        ]
 
     # --- Before opening ---
 
@@ -243,7 +387,7 @@ class WorldBackOffice:
         )
         self._maybe_start_a_campaign(today)
         published = prices(
-            self.store_id, today, self.rows, self._campaigns, accepted=self._marked_down
+            self.store_id, today, self._known(today), self._campaigns, accepted=self._marked_down
         )
         recounts, self._to_count = self._to_count, ()
         return Morning(
@@ -279,31 +423,37 @@ class WorldBackOffice:
     def _settle_with_a_bill(
         self, supplier_id: str, order: Order, event: Fulfillment, today: date
     ) -> Posting | None:
-        """Book a delivery in with the bill its supplier sent, which can be too high.
+        """Book a delivery in with the bill its supplier sent, which can be wrong.
 
-        The books hold back what is too much. Whether and when the supplier gives a credit for it
-        is settled here and kept in _credits until that day.
+        The books hold back what is too much. Whether and when the supplier gives a credit for it,
+        and for how much of it, is settled here and kept in _credits until that day.
+
+        INTERIM: a bill that is too low, which only supplier_habits makes, is owed and paid as it
+        is. The owner says nothing, and the supplier never comes back for the difference.
         """
-        rules = self.billing[supplier_id]
-        bill = bill_for_receipt(self.seed, supplier_id, order, event, rules=rules)
+        rules, habits = self.billing[supplier_id], self.habits_of[supplier_id]
+        bill = bill_for_receipt(self.seed, supplier_id, order, event, rules=rules, habits=habits)
         invoice = self.book.settle(order.order_id, event, day=today, bill=bill)
         if invoice is not None:
             match = self.book.invoice_match(invoice.reference)
-            credit = scheduled_credit(self.seed, invoice, match, rules=rules)
+            credit = scheduled_credit(self.seed, invoice, match, rules=rules, habits=habits)
             if credit is not None:
                 self._credits.setdefault(credit.day, []).append(credit)
         return invoice
 
     def _maybe_start_a_campaign(self, today: date) -> None:
-        """INTERIM: every 28 days the owner may put something on offer, from this morning on.
+        """INTERIM: now and then the owner may put something on offer, from this morning on.
+
+        Usually every 28 days, and with owner_habits on a beat of the owner's own.
 
         The day is drawn here and not the evening before, because a campaign starts on the day
         it is drawn for. Drawn after the close, a one-day campaign would never be seen.
         """
         self._campaigns = [offer for offer in self._campaigns if offer.stop > today]
         days_in = (today - self.first_day).days - self._first_campaign_day
-        if self.campaigns and days_in >= 0 and days_in % CAMPAIGN_REVIEW_DAYS == 0:
-            offer = campaign(self.seed, self.store_id, today, self.rows)
+        habits = self.policy.habits
+        if self.campaigns and days_in >= 0 and days_in % habits.campaign_review_days == 0:
+            offer = campaign(self.seed, self.store_id, today, self._known(today), habits=habits)
             if offer is not None:
                 self._campaigns.append(offer)
 
@@ -342,7 +492,8 @@ class WorldBackOffice:
     def _pay_bills(self, today: date) -> None:
         """INTERIM: pay each bill in full from its due day on, once the cash covers it.
 
-        What the store disputes is not paid. It stays owed until the supplier gives a credit.
+        What the store disputes is not paid. It stays owed until the supplier gives a credit, and
+        so does what a credit leaves out. A bill that is too low has nothing to dispute.
         The oldest bill goes first. One the store cannot pay tonight waits, and a smaller one
         after it may still be paid.
         """
@@ -370,7 +521,8 @@ class WorldBackOffice:
         self._marked_down = {
             v: bps for v, bps in self._marked_down.items() if visible.recorded_units(v) > 0
         }
-        decided = self._decide(today, [self._line(row, today, visible) for row in self.rows])
+        lines = [self._line(row, today, visible) for row in self._known(today)]
+        decided = self._decide(today, lines)
         self._to_count = tuple(v for v in decided.recounts if self._count_is_due(v, today, visible))
         self._count_asked |= dict.fromkeys(self._to_count, today)
         if self.markdowns:
@@ -415,7 +567,9 @@ class WorldBackOffice:
             free_cents=whole.available_cents,
         )
         left = whole.available_cents - refilled.cost_cents
-        launches = self._ask_the_world(today, waiting, self.book.reserved_cents, free_cents=left)
+        launches = self._ask_the_world(
+            today, waiting, self.book.reserved_cents, free_cents=left, whole_store=lines
+        )
         return replace(
             whole,
             remaining_cents=launches.remaining_cents,
@@ -427,19 +581,31 @@ class WorldBackOffice:
         )
 
     def _ask_the_world(
-        self, today: date, lines: list[Line], reserved_cents: int, free_cents: int | None = None
+        self,
+        today: date,
+        lines: list[Line],
+        reserved_cents: int,
+        free_cents: int | None = None,
+        whole_store: list[Line] | None = None,
     ) -> Plan:
         """The world's plan for these lines. With free_cents, it has exactly that much to spend.
 
         The world keeps a share of the free money back. Asked a second time in one evening, it
         would keep that share back again, of less, and the two answers together could spend more
         than the owner may. So the second time it is told the sum, and to keep nothing back.
+
+        With first_buys_by_sales a first buy follows what the store sells, and lines that are only
+        the launches do not show that. whole_store is where to read it then: all of tonight's
+        lines. Without it those first buys would be the usual packs, and nothing would say so.
         """
         cash_cents, due_cents = self.book.cash_cents, self.book.due_through(date.max)
         policy = self.policy
         if free_cents is not None:
             policy = replace(policy, cash_buffer_bps=0)
             reserved_cents = max(reserved_cents, cash_cents - due_cents - free_cents)
+        sales = {}
+        if self.first_buys_by_sales and whole_store is not None:
+            sales["sales_from"] = whole_store
         return plan(
             self.seed,
             self.store_id,
@@ -449,6 +615,7 @@ class WorldBackOffice:
             cash_cents=cash_cents,
             due_cents=due_cents,
             reserved_cents=reserved_cents,
+            **sales,
         )
 
     def _note_what_is_in_stock(self, today: date, visible: Visible) -> None:
@@ -459,14 +626,15 @@ class WorldBackOffice:
         """
         in_stock = (
             row.variant_id
-            for row in self.rows
+            for row in self._known(today)
             if row.launch <= today and visible.recorded_units(row.variant_id) > 0
         )
         self._in_stock.append((today, frozenset(in_stock)))
 
     def _in_stock_days(self, variant_id: str, today: date, visible: Visible) -> int | None:
-        """On how many of the last 28 evenings the record said there was something to sell.
+        """On how many evenings of the look back the record said there was something to sell.
 
+        The look back is 28 days without owner_habits, and that is what the numbers here are for.
         In the first 27 days of a run the owner has seen fewer than 28 evenings, and the count
         is over those it has seen. The sales it is set against are from the same evenings,
         because a run has no sales before its first day. (Until Dec 27 this was None for those
@@ -483,7 +651,7 @@ class WorldBackOffice:
         without_a_gap = seen_from == today - timedelta(days=evenings - 1)
         if not without_a_gap:
             return None
-        first_evening = today - timedelta(days=LOOK_BACK_DAYS - 1)
+        first_evening = self._look_back_from(today)
         if seen_from > first_evening:
             sold_unseen = visible.units_sold(
                 variant_id, first_evening, seen_from - timedelta(days=1)
@@ -491,6 +659,10 @@ class WorldBackOffice:
             if sold_unseen:
                 return None
         return sum(variant_id in in_stock for _, in_stock in self._in_stock)
+
+    def _look_back_from(self, today: date) -> date:
+        """The first of the days this owner looks back on. Tonight is the last."""
+        return today - timedelta(days=self.policy.habits.look_back_days - 1)
 
     def _observed_lead_days(self, supplier_id: str) -> int | None:
         """How long this store's orders from a supplier have really taken, on average.
@@ -510,9 +682,15 @@ class WorldBackOffice:
         return max(1, rounded_up)
 
     def _count_is_due(self, variant_id: str, today: date, visible: Visible) -> bool:
-        """INTERIM: whether a count the policy asks for is really made. See RECOUNT_REST_DAYS."""
+        """INTERIM: whether a count the policy asks for is really made.
+
+        Once a variant is counted, it is not counted again for a while: 28 days without
+        owner_habits. The world asks for a count every evening for stock that has not sold for
+        long, and nobody counts the same slow shelf every morning. A record below zero cannot be
+        right, so that is counted at once.
+        """
         asked = self._count_asked.get(variant_id)
-        rested = asked is None or (today - asked).days >= RECOUNT_REST_DAYS
+        rested = asked is None or (today - asked).days >= self.policy.habits.recount_rest_days
         return rested or visible.recorded_units(variant_id) < 0
 
     def _line(self, row: Variant, today: date, visible: Visible) -> Line:
@@ -520,7 +698,6 @@ class WorldBackOffice:
         variant_id = row.variant_id
         last_sale = visible.last_sale_day(variant_id)
         waiting_since = row.launch if last_sale is None else last_sale
-        first_day = today - timedelta(days=LOOK_BACK_DAYS - 1)
         # The launch day stays announced after it has passed. The policy ignores it once
         # the first buy is made. But a first buy can be cancelled, and that news comes at
         # the launch or later, so this is what lets the owner try again.
@@ -535,23 +712,26 @@ class WorldBackOffice:
                 as_of=today,
                 recorded=visible.recorded_units(variant_id),
                 on_order=self.book.on_order(variant_id),
-                sold_28d=visible.units_sold(variant_id, first_day, today),
+                sold_28d=visible.units_sold(variant_id, self._look_back_from(today), today),
                 # Before the launch day this would be below zero.
                 days_since_sale=max(0, (today - waiting_since).days),
                 budget_cents=max(0, self.book.cash_cents),
                 in_stock_days_28d=self._in_stock_days(variant_id, today, visible),
                 observed_lead_days=self._observed_lead_days(row.supplier_id),
+                look_back_days=self.policy.habits.look_back_days,
             ),
             self.terms[variant_id],
             announced_launch=announced_launch,
             launch_ordered=variant_id in self._first_buy,
+            belief=self._beliefs.get((row.style_id, row.color)),
         )
 
     def _place(self, order: Order) -> tuple[PlacedOrder, list[PlannedDelivery]]:
         """Accept one order, and let the supplier make its private plan for it."""
         supplier_id = self._row[order.variant_id].supplier_id
-        self.book.accept(order, supplier_id, net_days=NET_DAYS)
-        return self._expect(order, deliveries(self.seed, supplier_id, order))
+        self.book.accept(order, supplier_id, net_days=self._net_days(supplier_id))
+        schedule = deliveries(self.seed, supplier_id, order, habits=self.habits_of[supplier_id])
+        return self._expect(order, schedule)
 
     def _place_cartons(
         self, quote: CartonQuote, today: date, free_cents: int
@@ -559,7 +739,8 @@ class WorldBackOffice:
         """Accept one carton quote: an order line for every size in it, which come together."""
         lines = self.book.accept_cartons(quote, today, free_cents=free_cents)
         schedule: dict[str, list[Fulfillment]] = {line.order_id: [] for line in lines}
-        for order_id, event in carton_deliveries(self.seed, quote, today):
+        habits = self.habits_of[quote.offer.supplier_id]
+        for order_id, event in carton_deliveries_by_habit(self.seed, quote, today, habits=habits):
             schedule[order_id].append(event)
         return [self._expect(line, schedule[line.order_id]) for line in lines]
 

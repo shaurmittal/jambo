@@ -145,6 +145,13 @@ def parse(argv: Sequence[str] | None = None) -> Arguments:
         default=WorldOptions().buying_rule,
         help="who decides how much to reorder of what already sells",
     )
+    parser.add_argument(
+        "--markdown-response-share",
+        type=float,
+        default=WorldOptions().markdown_response_share,
+        help="the chance from 0 to 1 that a store's shoppers react to a deep discount. Left out, "
+        "the world's own chance",
+    )
     for switch in _SWITCHES:
         parser.add_argument(
             f"--{switch.name.replace('_', '-')}",
@@ -166,6 +173,7 @@ def parse(argv: Sequence[str] | None = None) -> Arguments:
         options = WorldOptions(
             styles=given.styles,
             buying_rule=given.buying_rule,
+            markdown_response_share=given.markdown_response_share,
             **{switch.name: getattr(given, switch.name) for switch in _SWITCHES},
         )
     except ValueError as wrong:  # settings that do not go together
@@ -201,6 +209,8 @@ def default_run_id(settings: Settings) -> str:
         parts.append(f"{options.styles}styles")
     if options.buying_rule != normal.buying_rule:
         parts.append(f"buying-{options.buying_rule.replace('_', '-')}")
+    if options.markdown_response_share is not None:
+        parts.append(f"markdown-share-{options.markdown_response_share:g}")
     changed = [
         f"{'with' if on else 'no'}-{switch.name.replace('_', '-')}"
         for switch in _SWITCHES
@@ -467,6 +477,8 @@ def _in_words(name: str, value: object, own_range: bool = False) -> str:
     """The value of a setting for someone who does not read Python."""
     if name == "styles" and value is None:
         return "drawn for each store" if own_range else "as many as fit how busy each store is"
+    if name == "markdown_response_share" and value is None:
+        return "the world's own"
     return {True: "on", False: "off"}[value] if isinstance(value, bool) else str(value)
 
 

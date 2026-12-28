@@ -10,6 +10,8 @@ Experimental assumptions, deliberately uncalibrated:
 * A timezone is a crude synthetic region. Shared 91-day blocks draw price pressure from 0, 0, −0.5, 0.6 or 1. Appeal scales by (list price in currency units / 100) to the negative pressure power. Fourteen-day blocks select one of eight style groups with a factor drawn from 1, 1, 1, 0.2, 5 or 5. Each shop assigns its styles to hidden groups independently. Styles in the affected group share the regional shock even when their printed numbers differ. These blocks do not model actual historical events.
 * This does not estimate causal discounts, local demand or price sensitivity. Use matched seeds with effects disabled and compare held-out scenarios later.
 
+These are the settings of every store when no habits are given. With [demand habits](DEMAND-HABITS.md) a store draws its own spread, ageing and pull of trends, and with `drawn_spells=True` a region's trends and moods begin on no fixed grid.
+
 ## Bulk menu preparation check
 
 The trend group is a pure function of seed, store ID and style ID. A bounded cache of 8,192 entries reuses that result across colours, sizes and days within a store. Market state and daily weights are still recomputed.

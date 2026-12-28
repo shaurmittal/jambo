@@ -7,9 +7,22 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | Inspect optional assumptions and limitations | [Data card supplement](OPTIONAL-RULES.md) |
 | Replay markdowns for fixed visitors | [Price replay and repeatable audit](PRICE.md) |
 | Change traffic, style mix and store operations | [Store rules](MECHANISMS.md) |
+| Give each supplier its own delivery, billing and payment habits | [Supplier habits](SUPPLIER-HABITS.md) |
+| Give each owner habits of their own | [Owner habits](OWNER-HABITS.md) |
+| Give each store demand habits of its own, and each region trends without a grid | [Demand habits](DEMAND-HABITS.md) |
+| Bring in new styles through the year | [Collections](COLLECTIONS.md) |
+| Give each store seasons, closed holidays, a week and good and bad months | [Calendar](CALENDAR.md) |
+| Let owners see the seasons coming, some well, some badly, some not at all | [Season view](SEASON-VIEW.md) |
+| Let owners drop slow items from the range | [Range drops](RANGE-DROPS.md) |
+| Mark down a whole shoe, and not size by size | [Style markdowns](STYLE-MARKDOWNS.md) |
+| Let stores pay rent and wages | [Fixed costs](FIXED-COSTS.md) |
+| Decide how many products a store carries (a question for the founders) | [Breadth proposal](BREADTH-PROPOSAL.md) |
+| Size first buys by what the store sells | [Catalog habits](CATALOG-HABITS.md#first-buys-that-follow-what-the-store-sells) |
+| Give each store catalog habits of its own: price level, price endings, opening cover, buyer's eye, suppliers, colours | [Catalog habits](CATALOG-HABITS.md) |
 | Evaluate supplier discounts, size surplus and cash | [Carton quotes](SUPPLIERS.md#optional-mixed-size-orders) |
 | Compare first-buy carton policies | [Matched annual trials](CARTON-TRIAL.md) |
 | Match a bill and hold an overcharge | [Purchase commitments](COMMITMENTS.md#optional-supplier-bill-matching) |
+| Audit receipt errors and settlement timing | [Invoice audit](INVOICE-AUDIT.md) |
 | Reproduce the earlier development comparisons | [Results](RESULTS.md) |
 
 **Shaurya and Claude Code** — start with the [V2 integration checklist](V2.md) for mixed promotions, lifecycle weights, shared purchasing budgets, initial buys and supplier shocks. The V1 instructions below remain usable for comparison.

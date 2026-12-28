@@ -12,22 +12,37 @@ import math
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, replace
 from datetime import date, timedelta
+from functools import lru_cache
 
-from jambo_ml.simulate.assembly_back_office import WorldBackOffice, interim_settings
+from jambo_ml.simulate.assembly_back_office import WorldBackOffice
 from jambo_ml.simulate.assembly_buying_rules import BUYING_RULES
 from jambo_ml.simulate.core.clock import BusinessDay
-from jambo_ml.simulate.core.interfaces import DayDemand, Request, StoreScenario, VariantInfo
+from jambo_ml.simulate.core.interfaces import (
+    DayDemand,
+    Request,
+    StoreScenario,
+    VariantInfo,
+    listed_later,
+)
 from jambo_ml.simulate.core.streams import stream
 from jambo_ml.simulate.demand.arrivals import arrival_times
 from jambo_ml.simulate.troubles import DrawnTroubles
 from jambo_ml.simulate.world.business import Store, business
+from jambo_ml.simulate.world.calendar import USUAL_CALENDAR, StoreCalendar, store_calendar
 from jambo_ml.simulate.world.catalog import Variant, catalog, drawn_range, usual_range
+from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
 from jambo_ml.simulate.world.choice import prepare
+from jambo_ml.simulate.world.collections import collection_rule, collections_in_run
+from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
+from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
+from jambo_ml.simulate.world.lifecycle import range_appeal
+from jambo_ml.simulate.world.markdown import markdown_profile
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
-from jambo_ml.simulate.world.product import ProductRules, product_rules
+from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.scenarios import conditions
-from jambo_ml.simulate.world.shopper import Preferences, preferences
+from jambo_ml.simulate.world.season_view import season_view
+from jambo_ml.simulate.world.shopper import Preferences
 from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
 from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
 
@@ -60,8 +75,12 @@ class WorldOptions:
     # has trends at all, which kind of style it has most of, and how its shoppers react to a
     # discount. Off, all stores share one way of working these out.
     store_product_rules: bool = False
+    # The chance, from 0 to 1, that a store's shoppers react to a deep discount at all
+    # (ml/docs/world/MARKDOWN-SHARE.md). None: the world's own chance, which is 37.5% with
+    # store_product_rules and 50% without. Nobody has chosen a number yet.
+    markdown_response_share: float | None = None
     # No store gets fewer shoppers than a small real shop would (the world's floor of 30 to 40
-    # requests a week). Off, a store keeps its first draw, which can be five requests a week.
+    # requests a week). Off, a store keeps its first draw, which can be two requests a week.
     traffic_floor: bool = True
     # That floor is 4 to 6 requests a week, so that quiet stores differ from each other. Off, it
     # is 30 to 40, which lifts a quarter of all stores to about the same traffic. It means nothing
@@ -84,6 +103,53 @@ class WorldOptions:
     # Ishnoor's judgement of Dec 28, 2026, and comes from no real store. Without
     # store_traffic_rules only the 8.75% are flat.
     flat_weekends_27: bool = False
+    # New styles arrive through the year (ml/docs/world/COLLECTIONS.md). Each store draws how many
+    # collections a year it brings in, from none to 6, and how much of its range they renew. Its
+    # records list such a style from the day the store hears of it. All of it is an assumption and
+    # comes from no real store. Off, every style is on sale by day 60 of a run and none comes later.
+    collections: bool = False
+    # Each store is cheap or dear, prices in its own way, buys from 1 to 6 of the run's 40
+    # suppliers, and buys as deep and judges a style as well as its own owner does
+    # (ml/docs/world/CATALOG-HABITS.md). All of it is an assumption and comes from no real store.
+    # Off, all stores share one way of working these out, and four suppliers serve them all.
+    catalog_habits: bool = False
+    # Each store has demand of its own: how unequal its styles are, how fast they age, how far the
+    # region's trends reach it, how often it is shut or has an odd day, what a holiday does, and
+    # when and in what state things are brought back (ml/docs/world/DEMAND-HABITS.md). All of it
+    # is an assumption and comes from no real store. Off, all stores share one way of it.
+    demand_habits: bool = False
+    # A region's trends, and its mood for cheap or dear goods, begin on any day, last as long as
+    # they last and have sizes of their own (same paper). An assumption too. Off, they change on
+    # one fixed grid of days, the same in every region.
+    drawn_spells: bool = False
+    # Each store has a calendar of its own (ml/docs/world/CALENDAR.md): seasons such as the run-up
+    # to Christmas, holidays that close it, a week in which days differ, and good and bad months.
+    # The dates are public facts. Every strength is an assumption and comes from no real store.
+    # Off, no store has a season of the trade and no holiday closes one. It is a part of
+    # conditions, so it means nothing without them.
+    store_calendar: bool = False
+    # Seven owners in ten see their store's seasons coming, some well and some badly, and order
+    # for them (ml/docs/world/SEASON-VIEW.md). An assumption that comes from no real store. Off, an
+    # owner takes every coming month to be like the last weeks. It means nothing without
+    # store_calendar, without buying or with a simple buying_rule.
+    season_view: bool = False
+    # Each owner has habits of their own (ml/docs/world/OWNER-HABITS.md): how far back they look,
+    # when and how deep they mark down, how often they think about an offer, how often they count,
+    # and how often an order is not what the rule says. Every range is an assumption and comes from
+    # no real store. Off, all owners share one set of numbers. It means nothing without buying.
+    owner_habits: bool = False
+    # Each supplier has habits of its own, the same in every store (ml/docs/world/
+    # SUPPLIER-HABITS.md): how soon it promises, how often it is late or early and by how much, how
+    # often it splits or cancels an order, how long a store has to pay and, with supplier_bills, how
+    # its bills go wrong. Every range is an assumption and comes from no real store. Off, all
+    # suppliers are late equally often. It means nothing without buying.
+    supplier_habits: bool = False
+    # The owner sizes the first buy of a launch by what the store has sold of the same size lately,
+    # enough to last until a refill can be there (ml/docs/world/CATALOG-HABITS.md). When nothing of
+    # that size has sold, it is the usual packs. An assumption about owners that comes from no real
+    # store. Off, a first buy is the owner's usual number of packs, the same in a quiet store and
+    # in a busy one. It means nothing without buying.
+    first_buys_by_sales: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -136,7 +202,8 @@ class WorldOptions:
     cartons: bool = False
     # Suppliers send a bill of their own with each delivery, and now and then it is too high
     # (ml/docs/world/COMMITMENTS.md). The owner pays the part that is right, and the supplier may
-    # give a credit for the rest. Off, every bill is for what came at the price agreed.
+    # give a credit for the rest. With supplier_habits a bill can also be too low, and a credit can
+    # be for a part of the mistake. Off, every bill is for what came at the price agreed.
     supplier_bills: bool = False
     # What goes wrong. None of the four needs an owner, but without one nothing is delivered.
     returns: bool = True  # shoppers bring items back and get their money back
@@ -155,6 +222,9 @@ class WorldOptions:
                 f"There is no buying rule called {self.buying_rule!r}. "
                 f"There are: {', '.join(BUYING_RULES)}"
             )
+        share = self.markdown_response_share
+        if share is not None and (type(share) not in (int, float) or not 0 <= share <= 1):
+            raise ValueError(f"A share of stores goes from 0 to 1, so it cannot be {share}")
         if self.store_range and self.styles is not None:
             raise ValueError(
                 "store_range draws a number of styles for each store, so it cannot go with "
@@ -183,7 +253,11 @@ def _profile(seed: int, index: int, options: WorldOptions) -> Store:
 
 
 def _range_settings(
-    seed: int, index: int, store: Store, options: WorldOptions
+    seed: int,
+    index: int,
+    store: Store,
+    options: WorldOptions,
+    habits: CatalogHabits | None,
 ) -> dict[str, object]:
     """What the store's range was set from, and which limits moved the store.
 
@@ -192,7 +266,8 @@ def _range_settings(
     """
     if not (options.store_range or options.low_traffic_floor):
         return {}
-    draw = (drawn_range if options.store_range else usual_range)(seed, store)
+    own = {} if habits is None else {"habits": habits}
+    draw = (drawn_range if options.store_range else usual_range)(seed, store, **own)
     drawn_visits = business(seed, index, traffic_floor=False).weekly_visits
     settings: dict[str, object] = {
         "limits": {
@@ -207,9 +282,64 @@ def _range_settings(
     return settings
 
 
+def _collections_settings(
+    seed: int, store: Store, opening_styles: int, first_day: date, days: int
+) -> dict[str, object]:
+    """The store's habit and what the run lists because of it. Hidden truth, manifest only.
+
+    A day of arrival after the run's last day is a collection the store has heard of by then.
+    """
+    rule = collection_rule(seed, store.store_id)
+    made = collections_in_run(seed, store.store_id, rule, opening_styles, first_day, days)
+    return {
+        "rule": asdict(rule),
+        "arrival_days": [collection.day.isoformat() for collection in made],
+        "styles_added": sum(collection.styles for collection in made),
+    }
+
+
+def _catalog_settings(habits: CatalogHabits) -> dict[str, object]:
+    """The store's catalog habits as plain lists and numbers. Hidden truth, manifest only."""
+    settings = {
+        name: list(value) if isinstance(value, tuple) else value
+        for name, value in asdict(habits).items()
+    }
+    settings["suppliers"] = [list(supplier) for supplier in habits.suppliers or ()]
+    return settings
+
+
+def _demand_habits(seed: int, store: Store, options: WorldOptions) -> DemandHabits:
+    """The store's own demand habits, or what every store has without them."""
+    return demand_habits(seed, store.store_id) if options.demand_habits else USUAL_DEMAND
+
+
+@lru_cache(maxsize=256)
+def _calendar(seed: int, store: Store, options: WorldOptions) -> StoreCalendar:
+    """The store's own calendar, or the one every store has without it."""
+    if not (options.store_calendar and options.conditions):
+        return USUAL_CALENDAR
+    rules = _traffic_rules(seed, store, options)
+    # The traffic rules make every day alike in some stores. The calendar has to know that, or the
+    # week of such a store with a day off would not add up.
+    seen = store if rules is None or rules.weekly else replace(store, weekend_weight=1.0)
+    return store_calendar(seed, seen)
+
+
 def _conditions(seed: int, store: Store, day: date, options: WorldOptions) -> Conditions:
-    """What is special about this day. The shoppers and the runtime both ask here."""
-    return conditions(seed, store, day) if options.conditions else Conditions()
+    """What is special about this day. The shoppers and the runtime both ask here.
+
+    It looks the habits and the calendar up by itself, so that the two can never ask with
+    different ones and shoppers never arrive on a day on which the store is shut.
+    """
+    if not options.conditions:
+        return Conditions()
+    return conditions(
+        seed,
+        store,
+        day,
+        habits=_demand_habits(seed, store, options),
+        calendar=_calendar(seed, store, options),
+    )
 
 
 def _traffic_rules(seed: int, store: Store, options: WorldOptions) -> TrafficRules | None:
@@ -252,6 +382,17 @@ def closed_days(
     return frozenset(closed)
 
 
+def _days_of_news(first_day: date, days: int, closed: frozenset[date]) -> int:
+    """The days of the run up to the last one the store is open.
+
+    News of a closed day is in the records from the next opening. After the last opening of the
+    run there is none, so such news is not part of it.
+    """
+    while days > 1 and first_day + timedelta(days=days - 1) in closed:
+        days -= 1
+    return days
+
+
 @dataclass(frozen=True)
 class WorldDemand:
     """The shoppers of one generated store.
@@ -268,6 +409,10 @@ class WorldDemand:
     options: WorldOptions
     rules: TrafficRules | None = None  # None: traffic is worked out as for every other store
     products: ProductRules | None = None  # None: so are styles, trends and the pull of a discount
+    habits: DemandHabits = USUAL_DEMAND
+    # What there was to want in each size on the first day. Later ranges are compared with it.
+    # None: a wider range brings no more requests.
+    opening: tuple[float, ...] | None = None
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         seed, store, options = self.seed, self.store, self.options
@@ -294,6 +439,9 @@ class WorldDemand:
             trends=options.trends,
             price_replay=options.price_replay,
             products=self.products,
+            habits=self.habits,
+            drawn_spells=options.drawn_spells,
+            opening=self.opening,
         )
         requests = []
         for number, at in enumerate(arrivals, start=1):
@@ -330,7 +478,31 @@ def world_store(
     range_rule = {"informed_opening": informed_opening}
     if options.store_range:
         range_rule["own_range"] = True
-    rows = catalog(seed, store, first_day, options.styles, **range_rule)
+    demand = _demand_habits(seed, store, options)
+    habits = None
+    if options.catalog_habits:
+        # The owner judges the styles the store really has, so the spread between them is one.
+        habits = catalog_habits(seed, store.store_id, appeal_spread=demand.appeal_spread)
+    if habits is not None:
+        range_rule["habits"] = habits
+    closed = closed_days(seed, store, first_day, days, options)
+    opening = catalog(seed, store, first_day, options.styles, **range_rule)
+    rows = opening
+    if options.collections:
+        # The same rows, and after them the styles that the store hears of during the run.
+        days_of_news = _days_of_news(first_day, days, closed)
+        rows = catalog(
+            seed,
+            store,
+            first_day,
+            options.styles,
+            **range_rule,
+            days=days_of_news,
+            collections=True,
+        )
+    opening_appeal = None
+    if options.demand_habits:
+        opening_appeal = range_appeal(seed, store, rows, first_day, demand)
     # What may go wrong in this store: what the run allows, less what its own rules take away.
     operations = OperationRules(
         returns=options.returns,
@@ -340,40 +512,82 @@ def world_store(
     )
     if options.store_operation_rules:
         operations = operation_rules(seed, store.store_id).allowed_by(operations)
-    troubles = DrawnTroubles(seed=seed, store_id=store.store_id, **asdict(operations))
+    troubles = DrawnTroubles(
+        seed=seed,
+        store_id=store.store_id,
+        **asdict(operations),
+        sellable_share=demand.sellable_share,
+    )
     interim = troubles.settings()
     # What the store really got, where the options alone do not say it.
     resolved: dict[str, object] = {
-        "styles": len({row.style_id for row in rows}),
+        # Of the opening range. What collections add is counted apart.
+        "styles": len({row.style_id for row in opening}),
         "informed_opening": informed_opening,
         "trends": options.trends,
         "price_replay": options.price_replay,
-    } | _range_settings(seed, index, store, options)
+    } | _range_settings(seed, index, store, options, habits)
+    if options.collections:
+        resolved["collections"] = _collections_settings(
+            seed, store, resolved["styles"], first_day, days_of_news
+        )
+    if options.demand_habits:
+        resolved["demand_habits"] = asdict(demand)
+    if options.store_calendar and options.conditions:
+        calendar = asdict(_calendar(seed, store, options))
+        resolved["store_calendar"] = {
+            name: list(value) if isinstance(value, tuple) else value
+            for name, value in calendar.items()
+        }
+    if habits is not None:
+        resolved["catalog_habits"] = _catalog_settings(habits)
     rules = _traffic_rules(seed, store, options)
     if rules is not None:
         resolved["traffic_rules"] = asdict(rules)
-    products = product_rules(seed, store.store_id) if options.store_product_rules else None
+    # Drawn together, because both have a say in whether a discount moves anybody.
+    shoppers, products = markdown_profile(
+        seed,
+        store,
+        store_product_rules=options.store_product_rules,
+        markdown_response_share=options.markdown_response_share,
+    )
     if products is not None:
         resolved["product_rules"] = asdict(products) | {"mix": list(products.mix)}
         # Either of the two can take trends away, and this says what the store really got.
         resolved["trends"] = options.trends and products.trends
     if options.store_operation_rules:
         resolved["operation_rules"] = asdict(operations)
+    variants = tuple(
+        VariantInfo(
+            variant_id=row.variant_id,
+            style_id=row.style_id,
+            color=row.color,
+            size=row.size,
+            size_index=row.size_index,
+            supplier_id=row.supplier_id,
+            launch_day=row.launch,
+            cost_cents=row.cost_cents,
+            list_price_cents=row.price_cents,
+            announced_day=row.announced,
+        )
+        for row in rows
+    )
     back_office = None
     if options.buying:
-        interim |= interim_settings(
-            seed, store.store_id, cartons=options.cartons, supplier_bills=options.supplier_bills
-        )
-        # Both are worked out from the catalog, before stock_multiplier, so that asking about
+        # Both are worked out from the opening range, before stock_multiplier, so that asking about
         # another opening stock does not change what is in the bank or what suppliers agreed to.
-        opening_cash = opening_cash_cents(rows)
+        # A style that arrives later is not there yet when the store opens its account.
+        opening_cash = opening_cash_cents(opening)
         if options.cash_for_range:
-            floor = CASH_UNITS_OF_EACH_SIZE * sum(row.cost_cents for row in rows)
+            floor = CASH_UNITS_OF_EACH_SIZE * sum(row.cost_cents for row in opening)
             opening_cash = max(opening_cash, floor)
             resolved["opening_cash_floor_cents"] = floor
         pack_limit = None
         if options.split_packs:
-            pack_limit = opening_pack_limit(rows, first_day, cash_cents=opening_cash)
+            pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
+        view = None
+        if options.season_view:
+            view = season_view(seed, store, _calendar(seed, store, options))
         back_office = WorldBackOffice(
             seed=seed,
             store_id=store.store_id,
@@ -389,13 +603,21 @@ def world_store(
             seen_wait_buying=options.seen_wait_buying,
             wait_floor=options.wait_floor,
             buying_rule=options.buying_rule,
+            owner_habits=options.owner_habits,
+            supplier_habits=options.supplier_habits,
+            first_buys_by_sales=options.first_buys_by_sales,
             flexible_launch=options.flexible_launch,
             partial_refills=options.partial_refills,
             sold_is_established=options.sold_is_established,
             cartons=options.cartons,
             supplier_bills=options.supplier_bills,
+            catalog_habits=habits,
+            season_view=options.season_view,
+            seasons=view,
+            listed_later=listed_later(variants, first_day, closed),
         )
         resolved |= back_office.settings()
+        interim |= back_office.interim_settings()
     source = {
         "generator": "world",
         "seed": seed,
@@ -415,23 +637,12 @@ def world_store(
         },
         price_cents={row.variant_id: row.price_cents for row in rows},
         launch_day={row.variant_id: row.launch for row in rows},
-        demand=WorldDemand(seed, store, rows, preferences(seed, store), options, rules, products),
-        source=source,
-        variants=tuple(
-            VariantInfo(
-                variant_id=row.variant_id,
-                style_id=row.style_id,
-                color=row.color,
-                size=row.size,
-                size_index=row.size_index,
-                supplier_id=row.supplier_id,
-                launch_day=row.launch,
-                cost_cents=row.cost_cents,
-                list_price_cents=row.price_cents,
-            )
-            for row in rows
+        demand=WorldDemand(
+            seed, store, rows, shoppers, options, rules, products, demand, opening_appeal
         ),
+        source=source,
+        variants=variants,
         back_office=back_office,
-        closed_days=closed_days(seed, store, first_day, days, options),
+        closed_days=closed,
         troubles=troubles,
     )

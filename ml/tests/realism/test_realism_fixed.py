@@ -16,6 +16,17 @@ def test_a_number_that_all_stores_share_is_told_from_one_that_differs() -> None:
     }
 
 
+def test_what_each_supplier_does_is_counted_over_all_suppliers() -> None:
+    one = store(7, 0.03, supplier_habits={"supplier-1": {"net_days": 30, "pack": 2}})
+    two = store(7, 0.03, supplier_habits={"supplier-2": {"net_days": 14, "pack": 6}})
+    one["source"]["interim"]["net_days"] = {"supplier-1": 30}
+    two["source"]["interim"]["net_days"] = {"supplier-2": 14}
+    found = values_per_number([one, two])
+    assert found["resolved.supplier_habits.*.net_days"] == (14, 30)
+    assert found["resolved.supplier_habits.*.pack"] == (2, 6)
+    assert found["interim.net_days.*"] == (14, 30)
+
+
 def test_switches_words_and_missing_values_are_no_numbers() -> None:
     stores = [store(7, 0.03, on=True, note="x", nothing=None, steps=[4, 500])] * 2
     assert "resolved.on" not in values_per_number(stores)

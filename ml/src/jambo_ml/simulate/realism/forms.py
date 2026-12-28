@@ -13,7 +13,7 @@ from pathlib import Path
 import polars as pl
 
 from jambo_ml.simulate.realism.variety import profile_as_run
-from jambo_ml.simulate.world.shopper import preferences
+from jambo_ml.simulate.world.markdown import markdown_profile
 
 MIXES = {
     (1, 1, 1, 1): "even",
@@ -64,7 +64,12 @@ def count_forms(manifest: dict) -> pl.DataFrame:
         profile = profile_as_run(source["seed"], source["index"], source["options"])
         if profile.store_id != store["store_id"]:
             raise ValueError(f"{store['store_id']} is not the store of its index")
-        shoppers = preferences(source["seed"], profile)
+        shoppers, _ = markdown_profile(
+            source["seed"],
+            profile,
+            store_product_rules=source["options"].get("store_product_rules", False),
+            markdown_response_share=source["options"].get("markdown_response_share"),
+        )
         forms = acting_forms(source["resolved"], profile.weekend_weight, shoppers.markdown_response)
         requests = source["resolved"]["weekly_requests"]
         rows += [(mechanism, form, requests) for mechanism, form in forms.items()]

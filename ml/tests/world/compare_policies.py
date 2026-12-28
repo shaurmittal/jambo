@@ -21,10 +21,12 @@ from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.buying import Buyer, buyer
 from jambo_ml.simulate.world.catalog import Variant, catalog
 from jambo_ml.simulate.world.choice import Offers, prepare
+from jambo_ml.simulate.world.demand_habits import USUAL, DemandHabits
 from jambo_ml.simulate.world.lifecycle import market
 from jambo_ml.simulate.world.operations import operation_rules
 from jambo_ml.simulate.world.product import ProductRules, product_rules
 from jambo_ml.simulate.world.shopper import Preferences
+from jambo_ml.simulate.world.supplier_habits import SupplierHabits
 from jambo_ml.simulate.world.suppliers import (
     SupplierTerms,
     opening_cash_cents,
@@ -120,12 +122,22 @@ def simulate(case: Case) -> "RunResult":
         cash = opening_cash_cents(rows)
         limit = opening_pack_limit(rows, FIRST, cash_cents=cash)
 
-    def terms(seed: int, supplier_id: str, *, pack_limit: int | None = None) -> SupplierTerms:
-        return supplier_terms(seed, supplier_id, pack_limit=limit)
+    def terms(
+        seed: int,
+        supplier_id: str,
+        *,
+        pack_limit: int | None = None,
+        habits: SupplierHabits | None = None,
+    ) -> SupplierTerms:
+        return supplier_terms(seed, supplier_id, pack_limit=limit, habits=habits)
 
-    def owner(seed: int, store_id: str, *, allowance_floor: bool = False) -> Buyer:
+    def owner(
+        seed: int, store_id: str, *, allowance_floor: bool = False, own_habits: bool = False
+    ) -> Buyer:
         return replace(
-            buyer(seed, store_id), allowance_floor=settings.floor, flexible_launch=settings.flexible
+            buyer(seed, store_id, own_habits=own_habits),
+            allowance_floor=settings.floor,
+            flexible_launch=settings.flexible,
         )
 
     def offers(
@@ -139,7 +151,12 @@ def simulate(case: Case) -> "RunResult":
         price_replay: bool = False,
         products: ProductRules | None = None,
         discounts: Mapping[str, int] | None = None,
+        habits: DemandHabits = USUAL,
+        drawn_spells: bool = False,
+        opening: tuple[float, ...] | None = None,
     ) -> Offers:
+        if drawn_spells:
+            raise ValueError("this experiment sets the market itself, on the fixed grid")
         state = market(
             seed, store.timezone, day, trends=settings.trends, legacy_spikes=settings.legacy_spikes
         )
@@ -153,6 +170,8 @@ def simulate(case: Case) -> "RunResult":
             state=state,
             price_replay=settings.replay,
             products=profile,
+            habits=habits,
+            opening=opening,
         )
 
     # Keep the same settings when the runtime makes a fresh office for replay.
