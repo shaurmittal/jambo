@@ -1,5 +1,26 @@
 # Store generator integration
 
+## 28 December, 19:32 IST • Kinds of shoppers, and owners who cancel a late order
+
+Branch `shaurya/world`. Two settings, both off by default and used by nothing yet. Neither needs another setting.
+
+| Setting | What | Paper |
+| --- | --- | --- |
+| `shopper_types` | Bargain hunters, who wants one exact shoe, who takes something else easily, who brings a lot back, and who only tries on | [SHOPPER-TYPES.md](SHOPPER-TYPES.md) |
+| `late_patience` | Two owners of three cancel what is 7 to 90 days late. One line to wire | [LATE-ORDERS.md](LATE-ORDERS.md) |
+
+- **"Nobody takes another shoe" is true in 8% of stores** and not in 50%.
+- **Owners cancel 11% of orders.** Those who wait up to three weeks cancel one in four and miss 18.1% of first choices
+  and not 14.5%.
+- `choice.prepare` now calls the new `prepare_kinds`. The menus of a store with one policy are the same to the last digit.
+- All trials were computed once, by the session that built this.
+
+**For Ishnoor to judge:** is it right that one owner in three never cancels a late order? And that of the visitors who buy
+nothing, 5% to 60% try a shoe on?
+
+**Open in this lane:** nothing, until a wired piece shows a fault. The checks lane builds the three reasons why shops
+struggle.
+
 ## 28 December, 19:26 IST • Level shelves, the broken stores, and quiet stores
 
 Branch `shaurya/world`. One new setting, off by default and used by nothing yet: **`level_shelves`** (needs `range_drops`
@@ -16,7 +37,7 @@ and `catalog_habits`), in [LEVEL-SHELVES.md](LEVEL-SHELVES.md). And `shop_sizes`
 **For the founders to judge:** should a store hold one back after one sale? It keeps small stores level, and more
 shoppers go without. It is not built. And are 15 and 300 styles the right ends for the exceptions?
 
-**Next here:** `shopper_types` and `late_patience`. Both are written and tested, and their trial is running.
+**Next here:** `shopper_types` and `late_patience`, in the entry above.
 
 ## 28 December, 13:31 IST • Breadth, by Ishnoor's numbers
 
