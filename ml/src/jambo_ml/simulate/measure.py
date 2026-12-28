@@ -1441,7 +1441,8 @@ def _again_rows(true: HiddenMeasures) -> list[str]:
             true.people_who_came_again,
             "Of those who left with nothing. A person counts once here, however often they came. "
             "Every other number about requests is of the first time each person asked, so in those "
-            "these people left with nothing",
+            "these people left with nothing. Only the visits and the conversion are of everybody "
+            "who came in, so the conversion is not the requests divided by the visits",
         ),
         _row(
             "Bought something then",

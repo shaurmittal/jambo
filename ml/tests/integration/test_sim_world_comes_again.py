@@ -15,6 +15,10 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+from sim_fixture import DAY_ONE, DAY_TWO, SIZE_8, SIZE_9, at
+from test_sim_comes_again import box, office
+from test_sim_demand import WrittenDemand
+from test_sim_weekly import boot_store
 from test_sim_world_cartons import SMALL_WORLD
 from test_sim_world_patient_shoppers import ALL as WITH_PATIENT_SHOPPERS
 from test_sim_world_patient_shoppers import prices_of
@@ -63,6 +67,8 @@ LONG = 120
 # a name and some come three times, and its shoppers mind an empty shelf. In the second nobody ever
 # comes again.
 COMES, NOBODY = 125, 1
+# And here some who had waited for a markdown find their size gone when they are back.
+WAITS_TOO = 152
 
 
 def source(index: int, options: WorldOptions = ON) -> Mapping[str, object]:
@@ -226,6 +232,54 @@ def test_who_first_waited_for_a_markdown_can_come_again_too() -> None:
     assert said.demand == DayDemand(5, (*others.requests, later))
     # A run can be made twice from one scenario. The second one begins with nobody.
     assert hope.fresh().waiting == () and hope.fresh().wanted == {}
+
+
+def test_somebody_who_waited_for_a_markdown_comes_again_in_a_real_run() -> None:
+    options = replace(ON, patient_shoppers=True)
+    result = lived(WAITS_TOO, options, 60)
+    asks: dict[str, list] = {}
+    for row in result.hidden.outcomes:
+        if "/waited/" in row.event_id:
+            person, _, time = row.event_id.partition("/again-")
+            asks.setdefault(person, []).append((time, row))
+    came = {person: rows for person, rows in asks.items() if len(rows) > 1}
+    assert max(len(rows) for rows in came.values()) == 4
+    for person, rows in came.items():
+        assert [time for time, _ in rows] == ["", "1", "2", "3"][: len(rows)]
+        assert len({row.first_choice for _, row in rows}) == 1
+        assert all(row.walked_away for _, row in rows[:-1])
+        # The row of the one who waited names the visit before the markdown, and only once.
+        visit = person.partition("/waited/")[2]
+        (home,) = [row for row in result.hidden.waiting_shoppers if row.visit_id == visit]
+        assert home.came_back_day == date.fromisoformat(person[:10])
+    assert reconcile(result.observed, result.hidden) == ()
+
+
+class SeenHope(WorldHope):
+    """The world's own, and a test can look into it after the run."""
+
+    def fresh(self) -> "SeenHope":
+        return self
+
+
+def test_who_comes_again_and_takes_something_else_hopes_no_longer(tmp_path: Path) -> None:
+    """Both sizes are gone on the first day. On the second there is a box of the other one."""
+    always = ComesAgain(share=1.0, names=0.0, gap_days=1, longest_days=60, most_times=3)
+    hope = SeenHope(SEED, "store-0", always)
+    asks = Request("one", at(DAY_ONE, 11), SIZE_8, alternatives=(SIZE_9,))
+    scenario = replace(
+        boot_store(days=7, units=(0, 0), requests=()),
+        demand=WrittenDemand({DAY_ONE: DayDemand(1, (asks,))}),
+        hope=hope,
+        back_office=office({DAY_TWO: (box(DAY_TWO, 5, SIZE_9),)}),
+    )
+    run_dir = run_to_disk(run_id="other", seed=SEED, scenarios=[scenario], root=tmp_path)
+    rows = [(row.event_id, row.fulfilled_variant) for row in read_hidden(run_dir).outcomes]
+    assert rows == [("one", None), ("one/again-1", SIZE_9)]
+    assert (hope.waiting, hope.wanted) == ((), {})
+    hidden = measure_run(run_dir).hidden
+    assert (hidden.people_who_came_again, hidden.people_who_then_bought) == (1, 1)
+    assert (hidden.requests, hidden.walk_aways, hidden.substitutions) == (1, 1, 0)
 
 
 def test_who_comes_again_on_a_shorter_day_is_there_a_minute_before_the_close() -> None:

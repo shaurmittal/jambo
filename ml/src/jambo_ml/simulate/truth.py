@@ -5,7 +5,10 @@ its forecast from the observed layer, and this table then says how close it came
 demand that empty shelves hid.
 
 It counts persons and not asks. Whoever comes again for what was gone (comes_again) wanted it once,
-on the day they first asked, and their later requests are not counted.
+on the day they first asked, and their later requests are not counted. If they then get it, the sale
+is on a later day than the demand. So with comes_again the units sold are not those who got their
+first choice and those who took something else: they are the requests, less those who left with
+nothing, plus those who came again and then bought.
 
 Nothing here may become an input of a model. Whether a model may be trained to predict these
 numbers (use them as its "target") is a decision the founders have not made yet. Until they
@@ -52,6 +55,7 @@ def weekly_true_demand(run_dir: Path) -> pl.DataFrame:
     - took_something_else: those who bought another variant. That may be another style, whose
       sales then went up. The demand still belongs here.
     - left_with_nothing: those who bought nothing that day, also if they came again and got it.
+      That sale is in the week in which they got it, and in none of these columns.
     """
     weeks = weekly_sales_table(run_dir).select(_KEYS)
     counts = (
@@ -81,6 +85,11 @@ def daily_true_demand(run_dir: Path, *, level: Level) -> pl.DataFrame:
 
     A shopper who bought something else still counts for what they asked for first. A shopper
     asks for one unit, so this can be put next to the units sold.
+
+    With comes_again some sales have no demand on their own day. Somebody asks on day 3, comes again
+    on day 20 and buys: here that is 1 on day 3 and 0 on day 20, and the sales have 0 and 1. So a
+    daily score marks a forecast that rightly expects the sale on day 20 as too high. Over several
+    weeks it only matters when the window begins or ends between the two days.
 
     Like everything in this file it is for scoring only, and may never be an input of a model.
     """

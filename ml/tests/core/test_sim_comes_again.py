@@ -5,12 +5,12 @@ The answers here are written by hand. The world's own are tested in tests/integr
 
 from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
 from sim_fixture import DAY_ONE, DAY_THREE, DAY_TWO, SIZE_8, SIZE_9, at, two_size_store
-from test_sim_back_office import WrittenOffice, normal_morning
+from test_sim_back_office import QUIET_EVENING, WrittenOffice, normal_morning
 from test_sim_demand import WrittenDemand
 from test_sim_memory import WrittenMemory
 from test_sim_weekly import boot_store, save
@@ -28,6 +28,7 @@ from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.measure import measure_run
 from jambo_ml.simulate.observations.hidden import demand_totals, is_first_ask
 from jambo_ml.simulate.truth import daily_true_demand, weekly_true_demand
+from jambo_ml.simulate.weekly import daily_sales_table, weekly_sales_table
 
 FIRST = f"{DAY_ONE}/1"  # the first who finds size 8 gone
 AGAIN = f"{FIRST}/again-1"
@@ -87,8 +88,9 @@ def box(day: date, units: int, variant_id: str = SIZE_8, cancelled: int = 0) -> 
     return Delivery(f"box/{day}/{variant_id}", "po-1", variant_id, units, cancelled)
 
 
-def office(boxes: Mapping[date, tuple[Delivery, ...]]) -> WrittenOffice:
-    return WrittenOffice({day: normal_morning(deliveries=came) for day, came in boxes.items()})
+def office(boxes: Mapping[date, tuple[Delivery, ...]], **evenings: object) -> WrittenOffice:
+    mornings = {day: normal_morning(deliveries=came) for day, came in boxes.items()}
+    return WrittenOffice(mornings, **evenings)
 
 
 # --- Which ask of a person it is ---
@@ -207,6 +209,18 @@ def test_a_sale_to_them_has_nothing_to_tell_it_from_another() -> None:
     assert "again" not in repr(observed)
 
 
+def test_a_store_that_closes_for_good_ends_while_somebody_still_hopes() -> None:
+    hope = WrittenHope()
+    last = {DAY_TWO: replace(QUIET_EVENING, closes_for_good=True)}
+    result = run(store(hope, back_office=office({}, evenings=last)))
+    # They meant to come on the third day, and there is none.
+    assert FIRST in hope.wanted
+    assert [day for day, _ in hope.seen] == [DAY_ONE, DAY_TWO]
+    assert [row.day for row in result.observed.store_days] == [DAY_ONE, DAY_TWO]
+    assert [row.day for row in result.hidden.closings] == [DAY_TWO]
+    assert [row.event_id for row in result.hidden.outcomes] == [f"{DAY_ONE}/{n}" for n in range(3)]
+
+
 # --- An answer that does not add up ---
 
 
@@ -282,6 +296,29 @@ def test_one_person_who_comes_three_times_is_one_missed_wish(tmp_path: Path) -> 
     assert days.to_list() == [3, 0, 1, 0, 0, 0, 0]
 
 
+def test_a_later_sale_has_its_demand_on_the_first_day(tmp_path: Path) -> None:
+    """Somebody asks on the first day, and gets it in the next week."""
+    later = DAY_ONE + timedelta(days=8)
+    asks = DayDemand(1, (Request("one", at(DAY_ONE, 11), SIZE_8),))
+    scenario = replace(
+        boot_store(days=14, units=(0, 0), requests=()),
+        demand=WrittenDemand({DAY_ONE: asks}),
+        hope=WrittenHope({later: "one"}),
+        back_office=office({later: (box(later, 1),)}),
+    )
+    run_dir = save(tmp_path, scenario)
+    wanted = daily_true_demand(run_dir, level="variant").filter(series_id=f"store-0|{SIZE_8}")
+    sold = daily_sales_table(run_dir, level="variant").filter(series_id=f"store-0|{SIZE_8}")
+    assert wanted["first_choice_requests"].to_list() == [1] + [0] * 13
+    assert sold["y"].to_list() == [0] * 8 + [1] + [0] * 5
+
+    weeks = weekly_true_demand(run_dir)
+    assert weeks["first_choice_requests"].to_list() == [1, 0]
+    assert weeks["left_with_nothing"].to_list() == [1, 0]
+    assert weeks["got_first_choice"].to_list() == [0, 0]
+    assert weekly_sales_table(run_dir)["y"].to_list() == [0, 1]
+
+
 def test_the_run_report_counts_persons_and_says_who_came_again(tmp_path: Path) -> None:
     demand = WrittenDemand({DAY_ONE: shoppers(DAY_ONE, 3), DAY_THREE: shoppers(DAY_THREE, 1)})
     plain = replace(boot_store(days=7, requests=()), demand=demand)
@@ -298,4 +335,7 @@ def test_the_run_report_counts_persons_and_says_who_came_again(tmp_path: Path) -
     same = {"visits": 0, "conversion": 0, "people_who_came_again": None}
     same["people_who_then_bought"] = None
     assert replace(hidden, **same) == replace(without.hidden, **same)
-    assert "| Came again for what was gone | 1 |" in measure_run(run_dir).to_markdown()
+    said = measure_run(run_dir).to_markdown()
+    assert "| Came again for what was gone | 1 |" in said
+    assert hidden.conversion == (4 + 2) / hidden.visits != hidden.requests / hidden.visits
+    assert "Only the visits and the conversion are of everybody who came in" in said
