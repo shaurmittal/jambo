@@ -129,6 +129,12 @@ class WorldOptions:
     # its bills go wrong. Every range is an assumption and comes from no real store. Off, all
     # suppliers are late equally often. It means nothing without buying.
     supplier_habits: bool = False
+    # The owner sizes the first buy of a launch by what the store has sold of the same size lately,
+    # enough to last until a refill can be there (ml/docs/world/CATALOG-HABITS.md). When nothing of
+    # that size has sold, it is the usual packs. An assumption about owners that comes from no real
+    # store. Off, a first buy is the owner's usual number of packs, the same in a quiet store and
+    # in a busy one. It means nothing without buying.
+    first_buys_by_sales: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -550,6 +556,7 @@ def world_store(
             buying_rule=options.buying_rule,
             owner_habits=options.owner_habits,
             supplier_habits=options.supplier_habits,
+            first_buys_by_sales=options.first_buys_by_sales,
             flexible_launch=options.flexible_launch,
             partial_refills=options.partial_refills,
             sold_is_established=options.sold_is_established,

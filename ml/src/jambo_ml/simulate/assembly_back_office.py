@@ -136,13 +136,15 @@ class WorldBackOffice:
     buying_rule: str = "owner"
     owner_habits: bool = False
     supplier_habits: bool = False
+    first_buys_by_sales: bool = False
     flexible_launch: bool = False
     partial_refills: bool = False
     sold_is_established: bool = False
     cartons: bool = False
     supplier_bills: bool = False
     # How well this owner judges a style before it sells. Hidden, like what follows from it. None:
-    # the owner has no opinion, and every first buy is the usual number of packs.
+    # the owner has no opinion, and every first buy is the usual number of packs, or what
+    # first_buys_by_sales makes of it.
     catalog_habits: CatalogHabits | None = None
     # The variants the store hears of during the run, with the day its records list them. The
     # owner knows nothing of one before that day, and all of rows counts as known without this.
@@ -208,6 +210,7 @@ class WorldBackOffice:
             self.policy,
             flexible_launch=self.flexible_launch,
             partial_refills=self.partial_refills,
+            first_buy_by_sales=self.first_buys_by_sales,
         )
         self._beliefs = self._judge_the_styles()
         self.book = PurchaseLedger(self.store_id, self.currency, self.opening_cash)
@@ -286,7 +289,12 @@ class WorldBackOffice:
             "opening_pack_limit": self.pack_limit,
             "supplier_terms": {name: asdict(terms) for name, terms in self.suppliers.items()},
         }
-        for name in ("flexible_launch", "partial_refills", "sold_is_established"):
+        for name in (
+            "first_buys_by_sales",
+            "flexible_launch",
+            "partial_refills",
+            "sold_is_established",
+        ):
             if getattr(self, name):
                 settings[name] = True
         if self.cartons:
