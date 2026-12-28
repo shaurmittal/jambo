@@ -37,3 +37,21 @@ With recordkeeping off, the first draw reproduces the checks lane's 0.6906 versu
 | Sequence vs regular inputs alone | +0.00624 | +0.00219 | 2/5 | 0/5 |
 
 The same-day shuffle moved about 84% of sampled sequence numbers in both settings (computed once). Exact order within a day gave no consistent advantage. Transaction numbers also track the passage of days and how many entries a shop records. The store-wide shuffle loses that information. It can make the comparison artificially easy. The joint control moves all six fields together, preserving their association with each other and their store and day. With individual recordkeeping on, the five differences were +0.00468, +0.01015, −0.00620, +0.00657 and +0.00839 (computed once). The average advantage is smaller here, but these controls cannot distinguish daily activity from information shared by all sales that day. Keep the warning open pending other seeds. Neither run includes range drops or style markdowns.
+
+## All four seeds, everything on
+
+28 Dec 2026, 16:20 IST, by the checks lane's cloud session on `ishnoor/audit-cloud`. Generator `b54205b`, every setting of `WITH_SHOPS` on, 32 stores, 480 days. Five draws of 60,000 sales for each seed, same command, computed once. Real minus control, in AUC units.
+
+| Input and control | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| All fields vs store shuffle | +0.0017 | **+0.0188** | −0.0101 | −0.0001 |
+| Draws above 0.01 | 0/5 | 3/5 | 0/5 | 0/5 |
+| All fields vs same-store same-day shuffle | −0.0051 | +0.0025 | −0.0021 | +0.0001 |
+| Draws above 0.01 | 0/5 | 2/5 | 0/5 | 0/5 |
+| Sequence vs same-store same-day shuffle | −0.0028 | +0.0057 | −0.0011 | +0.0014 |
+| All fields vs regular inputs alone | +0.0073 | +0.0129 | −0.0113 | +0.0043 |
+
+- **Seed 7 is the only one that warns, and most of it goes when the fields move within one day.** So what is left there is mostly what a whole day shares, such as how busy it was, and not something about one sale.
+- **On the other three the average is under the margin** with both controls.
+- **Single draws swing by 0.02 to 0.04.** The gate looks at one draw. In `audit.check` seeds 42 and 11 were just over (0.011 and 0.012) and seed 7 was not (−0.002). Here it is the other way round. One draw is too few to decide on this question.
+- **We leave the warning open.** On seed 7 two of five draws are still over 0.01 with the stricter control.

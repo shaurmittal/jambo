@@ -6,65 +6,8 @@ from pathlib import Path
 
 import polars as pl
 
-from jambo_ml.simulate.audit.attacks import _delivery_references, true_units_from_the_books
+from jambo_ml.simulate.audit.attacks import units_with_the_bills as estimates
 from jambo_ml.simulate.audit.tables import Export, Truth
-
-
-def estimates(export: Export) -> pl.DataFrame:
-    """Use a single matching invoice already visible by the last observed payment."""
-    keys = ["store_id", "reference"]
-    postings = export.table("postings")
-    paid = (
-        postings.filter(pl.col("kind") == "payment")
-        .group_by(keys)
-        .agg(paid_at=pl.col("available_at").max())
-    )
-    bills = (
-        postings.filter(pl.col("kind") == "invoice")
-        .join(paid, on=keys)
-        .filter(pl.col("available_at") <= pl.col("paid_at"))
-        .group_by(keys)
-        .agg(count=pl.len(), billed=pl.col("cents").first())
-        .filter(pl.col("count") == 1)
-    )
-    credits = (
-        postings.filter(pl.col("kind") == "credit")
-        .join(paid, on=keys)
-        .filter(pl.col("available_at") <= pl.col("paid_at"))
-        .group_by(keys)
-        .agg(credited=pl.col("cents").sum())
-    )
-    units = (
-        _delivery_references(export)
-        # Count all receipts before limiting the comparison to paid, matched ones.
-        .with_columns(split=pl.len().over("store_id", "order_id") > 1)
-        .join(bills, on=keys)
-        .join(credits, on=keys, how="left")
-        .select(
-            "store_id",
-            "split",
-            observed_event_id="event_id",
-            from_net_invoice=(
-                (pl.col("billed") - pl.col("credited").fill_null(0)) / pl.col("unit_cost_cents")
-            )
-            .round()
-            .cast(pl.Int64),
-            from_invoice=(pl.col("billed") / pl.col("unit_cost_cents")).round().cast(pl.Int64),
-        )
-    )
-    joined = true_units_from_the_books(export).join(
-        units, on=["store_id", "observed_event_id"], how="left", validate="1:1"
-    )
-
-    # Retrospective, like the order control. Never choose the rule from hidden errors.
-    return joined.with_columns(
-        from_split_rule=pl.when(pl.col("split"))
-        .then(pl.col("from_net_invoice"))
-        .otherwise(pl.col("from_order")),
-        from_split_gross=pl.when(pl.col("split"))
-        .then(pl.col("from_invoice"))
-        .otherwise(pl.col("from_order")),
-    )
 
 
 def breakdown(matched: pl.DataFrame) -> dict[str, int]:
