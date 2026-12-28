@@ -242,6 +242,8 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
   stays as it is. **Then:** look at N6 to N9.
 - **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`, `baskets`, `pays_by_record`,
   `comes_again`, `markdown_steps`.
+- **`comes_again` is read on `shaurya/world` `be73ced`, rules and paper, and no fault found.** Row 6 counts each person once: ids that end in `/again-1` and so on are left out. It moves to
+  the known options once its wiring is read (`shaurya/wire-comes-again`).
 - **Leak checks that swing between samples** are decided by the average of four samples, for every check and every seed alike, and the margins stay (asked by the cloud session, 02:17).
 - Before the mend, `97aa2cc` was ready as an off switch. Whole suite 3,496 passed, 6 skipped, none failed, both fingerprints unchanged.
   Whether it is switched on for the dataset waits for the founders (below). **Next here:** read that run, and post the new 128.

@@ -341,7 +341,9 @@ def troubles(run_dir: Path) -> pl.DataFrame:
     evenings = pl.concat([put_off, ordered]).group_by("store_id", "day").agg(pl.col("short").max())
     short = evenings.group_by("store_id").agg(pl.col("short").mean())
     met = pl.col("first_choice").eq_missing(pl.col("fulfilled_variant"))
-    asked = hidden("outcomes").select("store_id", asked=pl.lit(1), missed=1 - met.cast(pl.Int64))
+    # With comes_again one person can ask more than once for one pair. The first time counts.
+    first_asks = hidden("outcomes").filter(~pl.col("event_id").str.contains(r"/again-\d+$"))
+    asked = first_asks.select("store_id", asked=pl.lit(1), missed=1 - met.cast(pl.Int64))
     if (run_dir / "hidden" / "synthetic_hidden_stayed_home.parquet").is_file():
         # With lost_shoppers. They stay away because they were let down before, so without them
         # the worst stores would look better than they are.
