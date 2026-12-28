@@ -74,6 +74,20 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**`pays_by_record` is read, run and moved to the known options.** At `shaurya/wire-pay-by-record` `cbdd8a9`, the same 16 stores for a year (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23, without `comes_again`), computed once. No fault found.
+
+- **The gate works out the same range, requests and limits** for 128 stores with and without it. The owner goes by the bill, the agreed price and the units typed in.
+- **It is small:** a part was held back of 441 of 31,723 bills (1.4%). Units sold 101,634 without and 101,613 with it, and as many orders put off for money (481).
+
+**An owner who waits for more evidence before calling a seasonal style core is not clearly better, so the rule stays.** 32 stores (4 to 11 of the same seeds), 480 days, computed once.
+
+| Judged once it would have sold | Rightly core | Wrongly core |
+| --- | ---: | ---: |
+| 8 units, as it is | 40 of 149 | 57 of 2,382 |
+| 16 units | 27 of 149 | 29 of 2,382 |
+
+One store has 26 of the 57 and still 18 of the 29. That is more than chance gives there with 16 units, so the owner's memory of the last season probably plays a part. That was not measured. **For the founders:** how long does it take an owner to notice that a "seasonal" shoe sells all year, and how often are they wrong?
+
 **`comes_again` is read, run and moved to the known options.** The rules, the wiring at `shaurya/wire-comes-again` `3e04634`, and 16 stores for a year with every other wired setting on (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23), computed once. No fault found.
 
 - **The gate works out the same range, requests and limits** for 128 stores with and without it.
@@ -243,15 +257,11 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
   tests. Its whole suite, reference runs and 128 stores run on Ishnoor's Mac. The numbers below are of `97aa2cc`, before that mend.
 - **`ishnoor/sold-out-is-fast` `32909e4` is ready for a round.** Whole suite 3,462 passed, 6 skipped, none failed, both fingerprints unchanged.
 - **`core_styles` is merged** (`5056f74`), off by default. The 3 x 128 stores are read (below).
-- **`ishnoor/notices-core` `9d08a54` is ready for a round** (worktree `~/jambo-ishnoor-seasons`): whole suite 3,631 passed, 6 skipped, none failed, both fingerprints unchanged. It acts only with
-  `core_styles` on, and N4 also with `careful_refills`. Its 128 stores are read (below). Points 1 to 3 of the integrator's review (issue #1, 02:29) are
-  mended in `9556f14`, **which is ready for a round**: whole suite
-  3,670 passed, 6 skipped, none failed, both fingerprints unchanged. 2 x 128 stores (careful alone and with core) run on Ishnoor's Mac.
-- **Owners wrongly take a seasonal style for core more often than rightly:** 57 wrong and 40 right on 32 stores (4 to 11 of seeds 42, 7, 11 and 23, 480 days, computed once), 26 of the wrong
-  ones in one store. The rule has no lean: in the 13 stores with a wrong one, what sold out of season is about the part that the store drew. There were 4,524 looks in all. It is chance, because 8 expected units
-  are few and an owner looks again and again. **Next:** the same stores with 16 instead of 8 run on Ishnoor's Mac (`JUDGES_FROM` in `world/core_styles.py`). Take it if it is clearly better. N5 is counted and
-  stays as it is. **Then:** look at N6 to N9.
-- **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`, `baskets`, `pays_by_record`,
+- **`ishnoor/notices-core` `9556f14` is merged** (`2c153cf`), off by default. 2 x 128 stores with it (careful alone and with core, 480 days) run on Ishnoor's Mac. **Next:** read them, against
+  the 3 x 128 stores (below). N5 stays as it is. **Then:** N6 to N9, which are small.
+- **Owners who take a seasonal style for core:** looked at and left as it is (below).
+- **`pays_by_record` is a known option** (below).
+- **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`, `baskets`,
   `markdown_steps`.
 - **`comes_again` is a known option** (below). Row 6 counts each person once.
 - **`baskets`, decided for row 6:** it goes by the first wish of each person. An unspoken second wish is no second miss, since that person is counted already, and a second wish that was asked
