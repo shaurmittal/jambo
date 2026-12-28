@@ -614,8 +614,9 @@ class WorldDemand:
             "habits": self.habits,
             "drawn_spells": options.drawn_spells,
             "opening": self.opening,
-            "wishes": None if self.seasons is None else self.seasons.wishes(day.day),
         }
+        if self.seasons is not None:
+            known["wishes"] = self.seasons.wishes(day.day)
         if types is None:
             offers = prepare(seed, store, day.day, self.rows, self.policy, **known)
         else:
