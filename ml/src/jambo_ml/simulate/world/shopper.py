@@ -17,6 +17,9 @@ class Preferences:
     markdown_response: float
     substitution: float
     return_probability: float
+    # A discount moves them also in a store where the product rules say that none does. For a
+    # bargain hunter (shopper_types.py): they come for the price.
+    comes_for_the_price: bool = False
 
     def __post_init__(self) -> None:
         if (
@@ -24,6 +27,7 @@ class Preferences:
                 0 <= v <= 1 for v in (self.conversion, self.substitution, self.return_probability)
             )
             or not 0 <= self.markdown_response <= 4
+            or type(self.comes_for_the_price) is not bool
         ):
             raise ValueError("invalid shopper parameters")
 

@@ -9,6 +9,7 @@ import pytest
 from jambo_ml.simulate.world.business import business
 from jambo_ml.simulate.world.catalog import catalog
 from jambo_ml.simulate.world.choice import prepare, prepare_kinds
+from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.shopper import Preferences
 from jambo_ml.simulate.world.shopper_types import (
     BARGAIN,
@@ -167,6 +168,23 @@ def test_a_sale_brings_the_bargain_hunters_and_not_who_wants_one_shoe() -> None:
     assert half[BARGAIN] == pytest.approx(0.36, abs=0.05)
     assert half[EXACT] == pytest.approx(full[EXACT], abs=1e-9)
     assert half[USUAL] > full[USUAL] * 1.3
+
+
+def test_a_bargain_hunter_is_moved_where_the_store_says_that_nobody_is() -> None:
+    off = {row.variant_id: 5000 for row in ROWS}
+    policies = EVERY.policies(POLICY)
+
+    def menus(rule: str, discounts: dict[str, int] | None) -> dict:
+        products = ProductRules(False, None, rule, 3000)  # type: ignore[arg-type]
+        return prepare_kinds(42, STORE, D, ROWS, policies, products=products, discounts=discounts)
+
+    full, half = menus("none", None), menus("none", off)
+    assert half[USUAL].menus == full[USUAL].menus
+    for before, now in zip(full[BARGAIN].menus, half[BARGAIN].menus, strict=True):
+        assert now.conversion == pytest.approx(before.conversion * 3)
+    # Where the store has a rule of its own they go by it, like everybody.
+    low = {row.variant_id: 2000 for row in ROWS}
+    assert menus("threshold", low)[BARGAIN].menus == menus("threshold", None)[BARGAIN].menus
 
 
 def test_who_takes_something_else_and_who_brings_it_back() -> None:

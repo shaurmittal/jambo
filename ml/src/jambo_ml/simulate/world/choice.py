@@ -95,7 +95,7 @@ def _pull(now: float, opening: float, strength: float) -> float:
 
 def _lift(policy: Preferences, products: ProductRules | None, discount: int) -> float:
     """How many times as wanted an item is with this discount."""
-    if products:
+    if products and not (policy.comes_for_the_price and products.response == "none"):
         return products.multiplier(policy.markdown_response, discount)
     return 1 + policy.markdown_response * discount / 10000
 
