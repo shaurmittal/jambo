@@ -70,6 +70,7 @@ from jambo_ml.simulate.world.level_shelves import (
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.other_costs import OtherCosts, other_bills, rent_now
+from jambo_ml.simulate.world.owner_types import OwnerType
 from jambo_ml.simulate.world.promotions import Campaign, campaign, prices
 from jambo_ml.simulate.world.range_drops import (
     LOOKS_BACK_DAYS,
@@ -213,6 +214,9 @@ class WorldBackOffice:
     # Whether this owner may be one who buys one back after a single sale, and no more. The two
     # simple rules know nothing of it.
     one_back: bool = False
+    # How careful this owner is. The habits that are their own lean with it. Hidden. None: no habit
+    # of theirs knows of another. level_shelves and seasons were drawn with the same one.
+    owner: OwnerType | None = None
     # The rent and the wages this store owes, and the store that owes them. None: it owes neither.
     fixed_costs: FixedCosts | None = None
     store: Store | None = None
@@ -318,6 +322,7 @@ class WorldBackOffice:
             self.store_id,
             allowance_floor=self.wait_floor,
             own_habits=self.owner_habits,
+            owner=self.owner,
         )
         if self.buying_rule != "owner":
             four_weeks = replace(self.policy.habits, look_back_days=SIMPLE_RULE_LOOK_BACK_DAYS)
@@ -340,11 +345,15 @@ class WorldBackOffice:
             # An owner who marks nothing down has no way of doing it, and orders as ever.
             by_shoe = style_markdowns(self.seed, self.store_id)
             self.policy = replace(self.policy, style_markdowns=by_shoe)
-        self._patience = late_patience(self.seed, self.store_id) if self.late_patience else None
+        self._patience = (
+            late_patience(self.seed, self.store_id, self.owner) if self.late_patience else None
+        )
         self._careful = None
         if self.careful_refills and self.buying_rule == "owner":
             self._careful = careful_refills(self.seed, self.store_id)
-        self._drop_rule = drop_rule(self.seed, self.store_id) if self.range_drops else None
+        self._drop_rule = (
+            drop_rule(self.seed, self.store_id, self.owner) if self.range_drops else None
+        )
         if self.level_shelves is not None:
             if self._drop_rule is None:
                 raise ValueError("Only an owner who drops items has leftovers to clear out")
@@ -468,6 +477,8 @@ class WorldBackOffice:
             for name in ("review_days", "skip_probability", "launch_packs", "cash_buffer_bps"):
                 habits[name] = getattr(self.policy, name)
             settings["owner_habits"] = habits
+        if self.owner is not None:
+            settings["owner_types"] = asdict(self.owner)
         if self.season_view:
             # A simple buying rule follows no season, whatever its owner expects. Its first buys do
             # when they are sized by sales, because those ask the owner.

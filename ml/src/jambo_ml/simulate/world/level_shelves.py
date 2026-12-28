@@ -20,6 +20,7 @@ from random import Random
 from typing import Final
 
 from .catalog import Variant
+from .owner_types import OwnerType, stream
 
 # How many owners put one back after a single sale. The others buy for the weeks to come, as if it
 # went on like that. A setting of its own (one_back), so that it can be measured alone.
@@ -34,6 +35,10 @@ CLEARING_PCT: Final = (5, 50)
 # Stock and money on the first day, in weeks of the sales the owner expects, at cost. An owner who
 # opens with little on the shelf has the rest of it in the bank.
 START_WEEKS: Final = (20.0, 45.0)
+# Where a careful owner's draw goes when owners come as types (owner_types.py): more goes for each
+# arrival, and they clear sooner. Who never clears is drawn as before (one in ten, so how soon says
+# more), and so is the rest, which is no matter of care.
+LEANS: Final = {"per-arrival": 1, "clears-after": -1}
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,13 +65,17 @@ class LevelShelves:
             raise ValueError(f"impossible way of keeping shelves level: {self!r}")
 
 
-def level_shelves(seed: int, store_id: str) -> LevelShelves:
-    """One store's draw, the same for the whole run. Each part has a stream of its own."""
+def level_shelves(seed: int, store_id: str, owner: OwnerType | None = None) -> LevelShelves:
+    """One store's draw, the same for the whole run. Each part has a stream of its own.
+
+    With an owner's type the parts named in LEANS lean with it.
+    """
     if not isinstance(store_id, str) or not store_id.strip():
         raise ValueError("missing store identity")
 
     def draw(name: str) -> Random:
-        return Random(f"level-shelves-v1/{seed}/{store_id}/{name}")
+        key = f"level-shelves-v1/{seed}/{store_id}/{name}"
+        return stream(key, owner, LEANS.get(name, 0))
 
     def by_ratio(name: str, ends: tuple[float, float]) -> float:
         """Half as much is as likely as twice as much."""

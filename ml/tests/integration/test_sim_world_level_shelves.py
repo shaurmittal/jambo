@@ -46,6 +46,7 @@ from jambo_ml.simulate.world.level_shelves import (
     is_cleared,
     level_shelves,
 )
+from jambo_ml.simulate.world.owner_types import OwnerType
 
 SEED = 42
 MONDAY = date(2026, 1, 5)
@@ -305,8 +306,8 @@ def test_stock_and_money_add_up(index: int, rule: str) -> None:
 
 
 def test_leftovers_that_bring_nothing_are_not_in_the_books(monkeypatch: pytest.MonkeyPatch) -> None:
-    def worthless(seed: int, store_id: str) -> LevelShelves:
-        return replace(level_shelves(seed, store_id), clearing_pct=0)
+    def worthless(seed: int, store_id: str, owner: OwnerType | None = None) -> LevelShelves:
+        return replace(level_shelves(seed, store_id, owner), clearing_pct=0)
 
     monkeypatch.setattr("jambo_ml.simulate.assembly.level_shelves", worthless)
     result = lived.__wrapped__(ARRIVALS)
