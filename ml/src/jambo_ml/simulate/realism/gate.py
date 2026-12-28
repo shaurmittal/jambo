@@ -61,6 +61,8 @@ COPY: Final = 0.02
 CLOSE: Final = 0.10
 MOST_EVENINGS_SHORT: Final = 0.90
 MOST_MISSED: Final = 0.50
+# Shaurya's decision of 28 December 2026, after 7 of 1,040 stores did.
+MOST_THAT_MISS_OVER_HALF: Final = 0.02
 MOST_MISSED_WHEN_SHORT: Final = 0.30
 
 RULE_SETS: Final[dict[str, Callable]] = {
@@ -102,7 +104,8 @@ ROWS: Final[dict[str, str]] = {
     "3b": "The same in each of twenty bands of stores of nearly one size",
     "4": "Every optional form of a mechanism is in 5% to 95% of the stores",
     "5": "No two stores with one catalog, or within 2% of each other on every trait",
-    "6": "No store misses over half, or over 30% while short of money on 90% of order evenings",
+    "6": "At most 2% of the stores miss over half. No other misses over 30% while short of money "
+    "on 90% of order evenings",
 }
 
 
@@ -359,7 +362,9 @@ def troubles(run_dir: Path) -> pl.DataFrame:
 
 
 def none_broken(stores: pl.DataFrame, expected: int, closed: int = 0) -> Verdict:
-    """Row 6. A store nobody asked anything of is broken too.
+    """Row 6. A few stores may miss over half. One that nobody asked anything of is one of them.
+
+    Any other store that is nearly always short of money and misses over 30% fails the row.
 
     One that never wanted to order counts as short of money, so what it misses decides.
     A store that closed for good is judged on the days it was there. How many did is only shown.
@@ -368,16 +373,17 @@ def none_broken(stores: pl.DataFrame, expected: int, closed: int = 0) -> Verdict
         return Verdict(None, f"{stores.height} of {expected} stores are in the tables")
     short, missed = stores["short"].fill_null(1), stores["missed"].fill_null(1)
     often_short = short >= MOST_EVENINGS_SHORT
-    poor = (often_short & (missed > MOST_MISSED_WHEN_SHORT)).sum()
-    missing = (missed > MOST_MISSED).sum()
+    over_half = missed > MOST_MISSED
+    missing = over_half.sum()
+    poor = (often_short & (missed > MOST_MISSED_WHEN_SHORT) & ~over_half).sum()
     found = (
-        f"{poor} short of money and missing over 30%, {missing} missing over half; "
+        f"{missing} of {expected} missing over half; {poor} short of money and missing 30 to 50%; "
         f"{often_short.sum()} short of money in all, and the most any store misses is "
         f"{missed.max():.0%}"
     )
     if closed:
         found += f"; {closed} closed for good"
-    return Verdict(poor == 0 and missing == 0, found)
+    return Verdict(poor == 0 and missing <= MOST_THAT_MISS_OVER_HALF * expected, found)
 
 
 def not_comparable(manifests: list[dict], together: bool = False) -> list[str]:

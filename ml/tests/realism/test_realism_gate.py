@@ -313,6 +313,21 @@ def test_a_broken_store_fails() -> None:
     assert judged(missed=0.31, short=None) is False
 
 
+def test_two_stores_in_a_hundred_may_miss_over_half() -> None:
+    def judged(*wrong: tuple[float, float], stores: int = 100) -> Verdict:
+        rows = [*wrong, *[(0.1, 0.0)] * (stores - len(wrong))]
+        return none_broken(pl.DataFrame(rows, schema=["missed", "short"], orient="row"), stores)
+
+    # Whether such a store has money or not.
+    assert judged((0.6, 0.0), (0.7, 0.95)).passed is True
+    assert "2 of 100 missing over half" in judged((0.6, 0.0), (0.7, 0.95)).found
+    assert "misses is 70%" in judged((0.6, 0.0), (0.7, 0.95)).found
+    assert judged(*[(0.6, 0.0)] * 3).passed is False
+    assert judged((0.6, 0.0), stores=49).passed is False
+    # Nobody has allowed a store that is always short of money and misses over 30%.
+    assert judged((0.4, 0.95)).passed is False
+
+
 def test_troubles_from_a_run(tmp_path: Path) -> None:
     (tmp_path / "observed").mkdir()
     (tmp_path / "hidden").mkdir()
@@ -594,8 +609,8 @@ def test_stores_of_two_runs_with_one_name_stay_apart(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(gate, "troubles", lambda run: missed(run).with_columns(short=pl.lit(0.0)))
     runs = [(Path(name), {"scenario": {"stores": made}}) for name, made in stores.items()]
     judged = gate.judge_together(runs)
-    assert judged["6"].passed is False
-    assert "1 missing over half" in judged["6"].found
+    assert judged["6"].passed is True  # one in a thousand is allowed, and it is still counted
+    assert "1 of 1000 missing over half" in judged["6"].found
     assert "of 1000 stores" in judged["2"].found
     assert judged["3"].passed is not None  # the sales were joined to the right stores
     assert judged["5"].found.startswith("0 repeated catalogs")

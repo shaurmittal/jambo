@@ -71,6 +71,9 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 
 **For the founders:** 7 of 1,040 is 0.7%. Either row 6 allows a few such stores, or the impatient owners change. We propose neither yet and tuned nothing.
 
+**Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
+every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
+
 **`careful_refills` is ready for a round:** `ishnoor/wire-careful-refills` `6dfa21f`, whole suite 3,441 passed, 6 skipped, none failed, both
 fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](codex-recheck-brief.md)).
 
