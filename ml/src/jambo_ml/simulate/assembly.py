@@ -42,7 +42,7 @@ from jambo_ml.simulate.world.catalog import (
 )
 from jambo_ml.simulate.world.catalog_habits import USUAL as USUAL_CATALOG
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
-from jambo_ml.simulate.world.choice import prepare_kinds
+from jambo_ml.simulate.world.choice import prepare, prepare_kinds
 from jambo_ml.simulate.world.collections import collection_rule, collections_in_run
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
@@ -67,7 +67,6 @@ from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.season_view import season_view
 from jambo_ml.simulate.world.shopper import Preferences
 from jambo_ml.simulate.world.shopper_types import KINDS, MixedOffers, ShopperTypes, shopper_types
-from jambo_ml.simulate.world.shopper_types import USUAL as USUAL_SHOPPER
 from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
 from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
 
@@ -594,21 +593,21 @@ class WorldDemand:
         )
         # Sizes that are out of stock stay on offer here. The checkout finds out they are gone.
         types = self.types
-        menus = prepare_kinds(
-            seed,
-            store,
-            day.day,
-            self.rows,
-            {USUAL_SHOPPER: self.policy} if types is None else types.policies(self.policy),
-            discounts=discount_bps or None,
-            trends=options.trends,
-            price_replay=options.price_replay,
-            products=self.products,
-            habits=self.habits,
-            drawn_spells=options.drawn_spells,
-            opening=self.opening,
-        )
-        offers = menus[USUAL_SHOPPER] if types is None else MixedOffers(types, menus)
+        known = {
+            "discounts": discount_bps or None,
+            "trends": options.trends,
+            "price_replay": options.price_replay,
+            "products": self.products,
+            "habits": self.habits,
+            "drawn_spells": options.drawn_spells,
+            "opening": self.opening,
+        }
+        if types is None:
+            offers = prepare(seed, store, day.day, self.rows, self.policy, **known)
+        else:
+            policies = types.policies(self.policy)
+            menus = prepare_kinds(seed, store, day.day, self.rows, policies, **known)
+            offers = MixedOffers(types, menus)
         requests, tried_on = [], []
         for number, at in enumerate(arrivals, start=1):
             visit_id = _visit_id(day, number)
