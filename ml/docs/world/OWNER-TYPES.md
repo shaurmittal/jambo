@@ -16,8 +16,8 @@ of `habits.py`, `buying.py`, `late_orders.py`, `level_shelves.py`, `range_drops.
 function. Without one, each function runs the code it ran before, and the tests that hold
 today's draws (`tests/world/test_owner_golden.py`, `test_plan_golden.py`) pass unchanged.
 
-**It is the world side only.** The runtime does not pass a type yet, so no dataset can have it
-on. What the wiring needs is at the end.
+**The runtime can switch it on** with `--owner-types` (since 29 December 2026). What the wiring
+did is at the end.
 
 ## What it does and what it leaves alone
 
@@ -83,7 +83,7 @@ So only one part leans, and the other is drawn exactly as before:
 
 ## What was measured
 
-At the level of the draws only, because the runtime cannot switch it on yet. The first 1,000
+At the level of the draws only, before the runtime could switch it on. The first 1,000
 stores of each development seed. Each cell is seeds 42 / 7 / 11 / 23. "Goes with care" is the
 correlation of the habit with the owner's hidden number. Computed once, on the commit that
 added this document, on 29 December 2026.
@@ -130,7 +130,7 @@ What the table shows, in the same run:
 **Not measured:** what it does to stock, to first choices missed and to stores that close. A
 careful owner now has a wide margin, frequent reviews and cash kept back together, and a
 careless one has none of the three, so the weak stores may get weaker and the strong ones
-stronger. That needs the wiring, then the four seeds in the runtime.
+stronger. That needs the four seeds in the runtime.
 
 ## How a draw leans
 
@@ -150,7 +150,12 @@ careful and the very careless.
 
 ## What the runtime has to change to switch it on
 
-Not done. The names are those of `assembly.py` and `assembly_back_office.py` at `6e28fdd`.
+Done on 29 December 2026 on `shaurya/wire-owner-types`: steps 1 to 5 and the data card of step 6.
+`world_store` draws the type once per store and hands it to all five draws, and `careful` is in
+the run's manifest under `resolved`, in `owner_types`. A store without an owner (`--no-buying`)
+has no type. **Still open from step 6:** the leak checks have not been run with it on. The list
+stays as the record. Its names are those of `assembly.py` and `assembly_back_office.py` at
+`6e28fdd`.
 
 1. **A setting `owner_types`** in `WorldOptions`, off by default, and `--owner-types`. The
    checks lane has its name already.
