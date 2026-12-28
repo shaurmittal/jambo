@@ -1,5 +1,27 @@
 # Leaks: what a store's records give away
 
+## Everything on, 28 Dec 2026, 10:45 IST
+
+All fifteen attacks on the four runs with the thirteen settings and the six new ones (`collections`, `catalog_habits`, `demand_habits`, `drawn_spells`, `owner_habits`, `supplier_habits`), code `2f5eb9b`. **Twelve hold on every seed. Three do not hold everywhere:**
+
+| Attack | Seed 42 | Seed 7 | Seed 11 | Seed 23 | Margin of the tool |
+|---|---:|---:|---:|---:|---:|
+| **Payments against orders:** the true count of a box, right by the payment | 99.3% | 98.8% | 99.7% | 99.5% | |
+| The same, right by the order | 98.6% | 98.6% | 98.3% | 99.4% | |
+| Difference | 0.62 | 0.15 | **1.42** | 0.19 | 1 point |
+| **A supplier's bad fortnight:** the exact day a late box comes | 9.9% | 6.4% | 8.1% | 6.3% | |
+| The same, by an honest guess | 4.0% | 2.5% | 8.1% | 1.8% | |
+| Difference | **5.9** | 3.8 | 0.0 | 4.4 | 5 points |
+| **The seed, found by trying** | found | found | found | found | |
+
+- **Payments: just over the margin on one seed of four,** as in the runs before (1.05 and 1.19 points then). On seed 11 the payment is right in 1,055 of 1,058 boxes and the order in 1,040. The margin stays where it is. An owner can do this sum too: what was paid, divided by the price of one. So the open question is whether a model should see it. The payment usually comes after the count, so a model that predicts before the bill is paid does not have it.
+- **The bad fortnight stays nearly closed.** Without `supplier_habits` the day was right in 80% of the cases. Now it is 69 of 937 over the four seeds, against 33 for the honest guess. On seed 42 the tool says "leaks" for 20 against 8 of 202 cases.
+- **The seed** is found because development seeds are small numbers. Seeds for training have to be large random ones.
+- **Shared dice:** `audit/dice.py` with all six on, four seeds, 16 stores and 40 days. Stores share only what belongs to a region (trends, the mood about prices) or to a supplier. No two effects share dice.
+- **Counted twice:** the payments and the bad fortnight, with a second program that reads the files itself. All 16 counts agreed. The other rows come from the tool alone.
+
+## The first runs with habits
+
 28 Dec 2026. A leak is something in the records of a store that names an answer which no real owner could know. A model that learns from it looks clever in a test and fails in a real store.
 
 The attacks were written by the audit lane (`simulate/audit/check.py`, fifteen of them). We ran them on runs with `--owner-habits` and `--supplier-habits` (`feea9cd`), four seeds, 32 stores, 480 days, thirteen settings, and on two runs without habits.
