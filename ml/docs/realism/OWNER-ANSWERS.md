@@ -92,7 +92,86 @@ All six guess 52% to 62% of their true traffic, so they did not know the demand.
 - **65% smaller and 35% mid-sized shops** (Ishnoor, 13:01 IST).
 - **Not said:** how far the exceptions go, and how many there are.
 
+## Questions 15 to 24, answered 28 Dec 2026, 15:36 IST
+
+Passed on by Ishnoor in the chat. Ishnoor named the parts in the third column as the owner's own words. The rest may be the owner's or Ishnoor's.
+
+| Question | Answer | Named as the owner's |
+| --- | --- | --- |
+| 15. Christmas and Black Friday | The busiest time, and full the whole day, also one or two days before the festival. The days leading up to it are busier too, because people want to wear or give things on the day | not said |
+| 16. Sold out in the first month | 30% of new styles and sizes. Repeat orders go by how a style did in that month | not said |
+| 17. More of a style you believe in | Yes. It succeeds about half of the time | not said |
+| 18. Styles that run small or large | The shop has to adjust its buying to how each style fits | not said |
+| 19. Prices that differ by size | Yes, that happens | not said |
+| 20. Latest delivery | 15 days. When it is later, they cancel the order | the whole answer |
+| 21. Unsold before a markdown | At least 2 to 3 months | not said |
+| 22. More styles, more sales | Yes, but the growth probably tapers off when there are many | not said |
+| 23. Days of the week | Two weekdays are usually cold. Friday, Saturday and Sunday are usually busier. Every week is different | not said |
+| 24. Growth | About 10% a year | the whole answer, for this shop only |
+
+**Not answered:** whether the shop is closed on 25 December.
+
+### Beside our stores
+
+320 stores with everything on that is wired at `b54205b` (seeds 101 to 104, 365 days). **Counted twice, the second time by a separate agent with its own code. In row 16 the first count was wrong, because it took styles that were on sale before the run for new ones. The second count stands.**
+
+| | The answer | Ours | Holds it? |
+| --- | --- | --- | --- |
+| 16. Sizes of new styles that were sold out on some evening of their first 28 days | 30% | 13.2% of all. By store 1.1% to 62.5%, middle 11.9% | Yes, but most of our stores are far below |
+| 17. How well an owner judges a style (`eye`) | right half of the time | From no idea to good, evenly | Yes |
+| 18. Sizes differ by style (`size_lean`) | yes | yes | Yes |
+| 19. Prices by size | happens | Only the slow sizes are reduced in some markdowns | Yes |
+| 20. Deliveries over 15 days late | none, they are cancelled | **16.6% of boxes.** Of orders, 13.1% go by without a first box for over 15 days. Boxes over 30 days late: 7.0%. The latest: 120 days | **No: no owner of ours ever cancels a late order** |
+| 21. Owners who wait at least 60 days without a sale | yes, 60 to 90 or more | 165 of 320. The other 155 mark down sooner, some after 20 days | Yes, but half are quicker |
+| 22. A wider range brings more visitors (`range_pull`) | yes, tapering | Yes, and never more than 2.5 times | Yes |
+| 23. Friday to Sunday against Monday to Thursday | busier | Over 1.1 times in 133 stores, about equal in 91, **quieter in 96** (a weekday that is always closed counts as 0) | Yes, but quieter weekends are common here |
+| 24. Growth | +10% a year | Stores grow and shrink, and some do neither | Yes |
+
+### How other shops treat a late delivery
+
+Ishnoor asked us to look this up. We read these pages on 28 Dec 2026. **None gives a usual number of days for a small shop,** so this shows how far apart the rules are, and no share can be read from it.
+
+| Who | What it says |
+| --- | --- |
+| [Foot Locker](https://footlocker-inc.com/content/dam/flincfoundation/footlockerinc_documents/vms/Section%2009%20-%20Vendor%20Compliance%20Program%20Chargebacks%20and%20Policies.pdf), a very large chain | Nothing is taken after the cancel date unless a head of buying agrees. A shipment 30 to 59 days late costs the supplier 2% of the order, and from 60 days 5% |
+| [The Boutique Hub](https://theboutiquehub.com/lessons/abcs-of-wholesale/), for small shops | A shop may ask to cancel without a penalty when goods are not shipped in the agreed window. It depends on the supplier's policy |
+| [Allbirds](https://www.allbirds.com/pages/allbirds-terms-of-use-wholesale), a brand | What is still open 90 days after the cancel date is cancelled automatically |
+| [Vuori](https://vuoriclothing.com/pages/wholesale-tc) and [Esska](https://esskashoes.com/pages/wholesale-general-terms), brands | Delivery dates are no promise. Vuori says that a delay gives the shop no right to cancel |
+
+So shop A's 15 days is at the strict end, and "never" is real too, because some contracts do not allow it.
+
+### What we ask for
+
+1. **World lane: owners who cancel late orders.** Proposed name `late_patience`, off by default. Each owner draws how many days after the promise they wait, from about a week to never. Our proposal for the range, not a measured one: 7 to 90 days, and some owners who never cancel. What is cancelled has to show in the observed tables, as an owner sees it, and nothing is paid for it.
+2. **Markdowns: nothing to change** (taken back on 28 Dec 2026). We had asked for fewer owners who mark down quickly, because shop A waits 60 to 90 days or more. That would move our stores towards one owner, and Ishnoor does not want that. The range of 20 to 180 days holds the answer already.
+3. **Weekends: nothing to change.** They are quieter than weekdays in 96 of 320 stores. Ishnoor was asked if that should be rare, and decided on 28 Dec 2026 that it stays as it is. The 27% with flat weekends stays too.
+
+## About customers, answered 28 Dec 2026, 15:46 IST
+
+Passed on by Ishnoor in the chat. **Ishnoor's rule for all of it: this is what one owner sees. Nothing here is set in stone, exceptions are everywhere, and the spread between stores is what a model learns from.** So we look whether our stores reach these numbers and also go well beyond them. No store is moved towards them.
+
+| Question | Answer | Our 128 stores (`b54205b`, everything on, 480 days) | Holds it? |
+| --- | --- | --- | --- |
+| Of 10 people who try a shoe on, how many leave without buying | 7 | 41% of visitors buy. By store 6% to 85%, middle 37%. In 32 stores 25% to 35% buy | Yes |
+| Their size is missing: take another shoe | 3 to 4 of 10 | 30% of all. **In 67 stores nobody ever does,** and 8 stores are between 30% and 40%. The highest is 94% | Yes, but few are near it |
+| Their size is missing: wait for it | about 2 of 10 | **Nobody ever waits.** There are no orders for a customer | **No** |
+| Their size is missing: leave | the others, 4 to 5 of 10 | 70% of all | Yes |
+| Of 100 pairs sold, how many come back | "50% repeat customer" | 15 in the middle store, none in 20 stores, 40 at most | Not answered, see below |
+| Open on 25 December | Open on festivals | 7 of 128 sell on that day | Yes, as an exception |
+| Quieter weekends in 3 of 10 stores | Fine, stay the same | 96 of 320 | Decided |
+
+The visitors who buy and the missed first choices were counted twice, with two programs.
+
+- **We asked about people who try a shoe on, and count people who come in.** Some come in and try nothing, so the share of visitors who buy is below 3 of 10 in this shop.
+- **"50% repeat customer" answers another question:** half of the customers have bought here before. We asked for pairs that are brought back. Our stores know no customer by name, so nothing can be compared yet. It would matter for `lost_shoppers`: an empty shelf costs more when the same people come back.
+
+**What we ask of the world lane, after the shelves. Everything off by default, drawn for each store:**
+
+1. **Customers who wait.** Some ask the shop to order their size and come back for it. From nobody to perhaps 4 of 10 by store, which is an assumption around one answer. A till may show it, as a deposit or an order for a customer, or may not.
+2. **Is it right that nobody takes another shoe in half of the stores?** `preferences` in `world/shopper.py` draws 0 in half of them, and 10% to 95% in the others. We would keep some stores at 0 and make them rare.
+3. **Regular customers** as one of the traits of `shopper_types`, together with those who only try a shoe on.
+
 ## Still open
 
-- Questions 15 to 24.
+- Questions 6 to 14, and how many of 100 pairs sold are brought back.
 - A second and a third shop. One shop does not give a range.
