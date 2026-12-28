@@ -131,12 +131,29 @@ def in_stores(past: pl.DataFrame, **stores: str) -> pl.DataFrame:
     return past.with_columns(store_id=pl.col("series_id").replace_strict(stores))
 
 
-def test_weekends_are_as_much_busier_as_they_were_in_the_last_28_days() -> None:
-    # Four weeks, Monday to Sunday: 10 on a weekday and 30 on a weekend day. The five days of
-    # 1000 before them are out of reach.
-    past = history(boot=[1000] * 5 + ([10] * 5 + [30] * 2) * 4)
+def test_weekends_are_as_much_busier_as_they_were() -> None:
+    # Four weeks, Monday to Sunday: 10 on a weekday and 30 on a weekend day.
+    past = history(boot=([10] * 5 + [30] * 2) * 4)
     result = forecast(MovingAverage28Weekend(), past, 8)["boot"]
     assert result == pytest.approx([10] * 5 + [30] * 2 + [10])
+
+
+def test_the_weekend_comes_from_every_day_so_far_and_the_level_from_the_last_28() -> None:
+    # Four weeks of 10 every day, then four with 30 on a weekend day. Over all eight a weekday sold
+    # 10 and a weekend day 20, so an average day 90/7: a weekday is 7/9 of it and a weekend day
+    # 14/9. How much the boot sells is from the last four weeks alone: 110 a week.
+    past = history(boot=[10] * 28 + ([10] * 5 + [30] * 2) * 4)
+    result = forecast(MovingAverage28Weekend(), past, 7)["boot"]
+    assert result == pytest.approx([110 / 7 * 7 / 9] * 5 + [110 / 7 * 14 / 9] * 2)
+    # So an old level is forgotten, and only the shape of its weeks stays.
+    past = history(boot=([100] * 5 + [300] * 2) * 4 + ([10] * 5 + [30] * 2) * 4)
+    result = forecast(MovingAverage28Weekend(), past, 7)["boot"]
+    assert result == pytest.approx([10] * 5 + [30] * 2)
+
+
+def test_a_store_that_was_shut_for_28_days_keeps_its_weekend_and_sells_nothing() -> None:
+    past = history(boot=([10] * 5 + [30] * 2) * 4 + [0] * 28)
+    assert forecast(MovingAverage28Weekend(), past, 7) == {"boot": [0] * 7}
 
 
 def test_every_item_of_a_store_gets_the_stores_weekend_and_not_its_own() -> None:

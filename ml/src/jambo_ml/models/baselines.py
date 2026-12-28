@@ -156,12 +156,15 @@ class MovingAverage28Weekend:
     """MovingAverage28, with one number per store for how weekends differ from weekdays.
 
     For each store it adds up all its products, and compares an average Saturday or Sunday with
-    an average weekday of the last 28 days. A product's own average is then moved up on the kind
-    of day on which its store is busier, and down on the other. A week of the forecast adds up to
-    seven times the product's average, so over 28 days the total is that of MovingAverage28.
+    an average weekday, over every day so far. A product's own average, of the last 28 days, is
+    then moved up on the kind of day on which its store is busier, and down on the other. A week
+    of the forecast adds up to seven times the product's average, so over 28 days the total is
+    that of MovingAverage28.
 
     One product sells too little to show its own week. A whole store sells enough, and that is
-    all this knows. The numbers come from the 28 days before the cut-off and nothing else.
+    all this knows. How much a product sells changes, so that comes from recent days only. How a
+    store's week looks hardly does, and four weekends say too little about it (Shaurya, Dec 28,
+    2026).
 
     A product with less than 28 days averages the days it has. A store that sold nothing, or
     whose days are all weekend days or all weekdays, gets no such number and is forecast flat.
@@ -175,7 +178,7 @@ class MovingAverage28Weekend:
         self.settings = _settings(
             "polars",
             window_days=28,
-            weekend="Saturday and Sunday, one number per store",
+            weekend="Saturday and Sunday, one number per store, from every day so far",
             store="store_id; one store without that column",
             fallback="average of all days, under 28 days; no weekend number for a store without "
             "sales or without both kinds of day",
@@ -184,13 +187,14 @@ class MovingAverage28Weekend:
     def forecast(self, history: pl.DataFrame, future: pl.DataFrame) -> pl.DataFrame:
         history, cutoff = _prepare(history, future)
         store = "store_id" if "store_id" in history.columns else pl.lit("")
-        recent = _last_days(history, cutoff, 28).select(*KEYS, "y", store=store)
+        history = history.select(*KEYS, "y", store=store)
+        recent = _last_days(history, cutoff, 28)
         average = recent.group_by("series_id", "store").agg(pl.col("y").mean().alias("average"))
 
         is_weekend = pl.col("date").dt.weekday() >= 6  # 6 is Saturday and 7 is Sunday
         # An average Saturday or Sunday, and an average weekday, of the whole store.
         shape = (
-            recent.group_by("store", "date")
+            history.group_by("store", "date")
             .agg(pl.col("y").sum())
             .group_by("store")
             .agg(
