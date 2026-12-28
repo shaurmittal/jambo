@@ -74,6 +74,13 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**`comes_again` is read, run and moved to the known options.** The rules, the wiring at `shaurya/wire-comes-again` `3e04634`, and 16 stores for a year with every other wired setting on (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23), computed once. No fault found.
+
+- **The gate works out the same range, requests and limits** for 128 stores with and without it.
+- **Of 19,688 who left with nothing, 3,292 came again and 1,293 of them then bought something.** Units sold 101,634 without and 102,694 with it.
+- **Missed, each person once: 32.6% without and 32.8% with it.** Counted by ask it would be 34.3%, so the ids have to stay as they are.
+- **Checked on every row:** who comes again had left with nothing before, asks for the same size, and never comes again after buying. No observed row holds a part of such an id.
+
 **The newest part of `core_styles` on 128 stores** (`ishnoor/notices-core` `9d08a54`): owners find out what sells all year, stores open with less out of season, N1 to N4. Against `core` of the 3 x 128 stores at `3d1a1a3`, same seeds and settings, 480 days, computed once.
 
 | | `3d1a1a3` | `9d08a54` |
@@ -245,9 +252,10 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
   are few and an owner looks again and again. **Next:** the same stores with 16 instead of 8 run on Ishnoor's Mac (`JUDGES_FROM` in `world/core_styles.py`). Take it if it is clearly better. N5 is counted and
   stays as it is. **Then:** look at N6 to N9.
 - **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`, `baskets`, `pays_by_record`,
-  `comes_again`, `markdown_steps`.
-- **`comes_again` is read on `shaurya/world` `be73ced`, rules and paper, and no fault found.** Row 6 counts each person once: ids that end in `/again-1` and so on are left out. It moves to
-  the known options once its wiring is read (`shaurya/wire-comes-again`).
+  `markdown_steps`.
+- **`comes_again` is a known option** (below). Row 6 counts each person once.
+- **`baskets`, decided for row 6:** it goes by the first wish of each person. An unspoken second wish is no second miss, since that person is counted already, and a second wish that was asked
+  is left out too, so the row means the same with and without baskets. **Next:** build that when the baskets branch is declared and its ids are final.
 - **Leak checks that swing between samples** are decided by the average of four samples, for every check and every seed alike, and the margins stay (asked by the cloud session, 02:17).
 - Before the mend, `97aa2cc` was ready as an off switch. Whole suite 3,496 passed, 6 skipped, none failed, both fingerprints unchanged.
   Whether it is switched on for the dataset waits for the founders (below). **Next here:** read that run, and post the new 128.
