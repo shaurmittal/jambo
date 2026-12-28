@@ -16,7 +16,9 @@ This file is kept up to date on `shaurya/simulation`. Newest entry first. Read i
 | `7abdbe4` | `ishnoor/checks` `53915bf` and the audit lane `4f5a338` | pass |
 | `d91b9d5` | catalog habits per store, world side (`shaurya/world-catalog-habits`) | 2,451 pass, 6 skipped |
 | `d437b2d` | `ishnoor/checks` `0e41c7c` and the audit lane's last commit `48f4cab` | 2,457 pass, 6 skipped |
-| this merge | a test that stores two fingerprints, and these notes | see the commit message |
+| `ee60459` | Codex's `2ececae` (the markdown share, a range from the owner's guess, a limit on opening stock) and `ishnoor/checks` `d04fdb7` | 2,470 pass, 6 skipped |
+| `dc4f617` | a test that stores two fingerprints, and these notes | 2,473 pass, 6 skipped |
+| `4c9f0b7` | a store's own calendar, world side, and the briefs for the exchange of two lanes | 2,516 pass, 6 skipped |
 
 **Where each new setting stands.** All are off by default. "In a run" means `generate` has a flag for it and the rows change.
 
@@ -27,8 +29,8 @@ This file is kept up to date on `shaurya/simulation`. Newest entry first. Read i
 | `supplier_habits` | delivery time, lateness, packs, bills, credits per supplier | merged | wired on `ishnoor/wire-habits`, being tested by the checks lane |
 | `demand_habits`, `drawn_spells` | spread of appeal, ageing, trends on no grid, late returns | merged | wired on `ishnoor/wire-demand`, being tested by the checks lane |
 | `catalog_habits` | price level, how prices end, weeks of opening stock, the buyer's eye, 40 suppliers, 12 colours | merged | wired on `ishnoor/wire-catalog`, being tested by the checks lane |
-| `store_calendar` | Christmas, Black Friday, back to school, closed holidays, seven weekday factors, good and bad months, a size mix per style | built on `shaurya/world-calendar` `55029ba`, **not merged: offered to Codex** | not yet |
-| Codex's two | the range from the owner's guess of the traffic with at most about a year of opening stock, and the share of stores that react to a markdown | on `ishnoor/simulation` `2ececae`, in the next merge | wired on `ishnoor/wire-codex`, unfinished |
+| `store_calendar` | Christmas, Black Friday, back to school, closed holidays, seven weekday factors, good and bad months, a size mix per style | merged (`4c9f0b7`), after Ishnoor gave the world to Shaurya's side | not yet |
+| Codex's two | the range from the owner's guess of the traffic with at most about a year of opening stock, and the share of stores that react to a markdown | merged (`ee60459`) | wired on `ishnoor/wire-codex`, unfinished |
 
 **What the builders measured, each computed once by the agent that built it.** None of this is the checks lane's verdict.
 
