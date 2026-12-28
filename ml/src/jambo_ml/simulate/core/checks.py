@@ -5,11 +5,13 @@ mistake found here is cheap. The same mistake found in a million finished rows i
 """
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import get_args
 
 from jambo_ml.simulate.core.clock import BusinessDay, is_utc
 from jambo_ml.simulate.core.interfaces import (
+    AgainDemand,
     DayDemand,
     Delivery,
     Evening,
@@ -24,6 +26,7 @@ from jambo_ml.simulate.core.interfaces import (
     StoreScenario,
     TryOn,
 )
+from jambo_ml.simulate.observations.hidden import is_first_ask
 
 
 def check_scenario(scenario: StoreScenario, days: Sequence[BusinessDay]) -> None:
@@ -112,6 +115,36 @@ def check_who_waits(
         or said.demand.tried_on != made.tried_on
     ):
         raise ValueError(f"{scenario.store.store_id}: those who wait for a markdown do not add up")
+
+
+def check_who_comes_again(
+    scenario: StoreScenario, made: DayDemand, said: AgainDemand, let_down: Mapping[str, Request]
+) -> None:
+    """Refuse a day that does not add up: somebody comes again who did not leave with nothing.
+
+    let_down has what each of those first asked for who have not got anything since, by its id.
+    """
+    usual = len(made.requests)
+    back = said.demand.requests[usual:]
+
+    def as_before(request: Request) -> bool:
+        first = let_down.get(said.again.get(request.request_id, ""))
+        return (
+            first is not None
+            and request.request_id.startswith(f"{first.request_id}/")
+            and not is_first_ask(request.request_id)
+            and replace(request, request_id=first.request_id, at=first.at) == first
+        )
+
+    if (
+        said.demand.requests[:usual] != made.requests
+        or not all(as_before(request) for request in back)
+        or len(back) != len(said.again)
+        or len(set(said.again.values())) != len(back)
+        or said.demand.visits != made.visits + len(back)
+        or said.demand.tried_on != made.tried_on
+    ):
+        raise ValueError(f"{scenario.store.store_id}: those who come again do not add up")
 
 
 def _check_return_visits(scenario: StoreScenario) -> None:

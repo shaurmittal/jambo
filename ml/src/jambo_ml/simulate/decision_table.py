@@ -176,6 +176,11 @@ def compare_policies(
             "so two rules do not meet the same people. This table cannot compare them. Use runs "
             "without it"
         )
+    if any(_options(manifest).get("comes_again") for manifest in manifests):
+        raise ValueError(
+            "With comes_again the shoppers whom an owner let down come once more, so two rules do "
+            "not meet the same people. This table cannot compare them. Use runs without it"
+        )
     stores = manifests[0]["scenario"]["stores"]
     traffic = [_traffic(run) for run in runs]
     _check_visits(runs, stores, traffic)

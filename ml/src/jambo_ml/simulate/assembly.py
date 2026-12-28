@@ -9,15 +9,16 @@ other side here and nowhere else.
 """
 
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import asdict, dataclass, field, replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from functools import lru_cache
 
 from jambo_ml.simulate.assembly_back_office import WorldBackOffice
 from jambo_ml.simulate.assembly_buying_rules import BUYING_RULES
 from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import (
+    AgainDemand,
     CrowdLoss,
     DayDemand,
     PatientDemand,
@@ -46,6 +47,14 @@ from jambo_ml.simulate.world.catalog_habits import USUAL as USUAL_CATALOG
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
 from jambo_ml.simulate.world.choice import moved_by_a_discount, prepare, prepare_kinds
 from jambo_ml.simulate.world.collections import LAUNCH_DAYS, collection_rule, collections_in_run
+from jambo_ml.simulate.world.comes_again import (
+    ComesAgain,
+    Hoping,
+    LetDown,
+    comes_again,
+    this_morning,
+    tonight,
+)
 from jambo_ml.simulate.world.core_styles import (
     StyleSeasons,
     style_seasons,
@@ -269,6 +278,13 @@ class WorldOptions:
     # real store. Off, a markdown only ever brings more people. Two buying rules then no longer
     # meet the same shoppers.
     patient_shoppers: bool = False
+    # Some of those who left with nothing come again for the size that was gone
+    # (ml/docs/world/COMES-AGAIN.md). Some look in after some days and do not know whether it is
+    # there. Others left their name, and the store calls them when a box brings it. Each store draws
+    # how many come, how many leave a name, how long all of it lasts and how often they try. Every
+    # range is an assumption and comes from no real store. Off, an empty shelf is always a sale
+    # lost, and never one that comes later. Two buying rules then no longer meet the same shoppers.
+    comes_again: bool = False
     # Each store keeps its records in its own way (record_habits.py): how often a delivery is typed
     # in wrong and by how much, how often and how long sales are late, how much stock vanishes, and
     # why. Every range is an assumption and comes from no real store. Off, all stores share one set
@@ -661,14 +677,72 @@ class WorldPatience:
 
 def _back_for_it(wanted: Request, after_opening: timedelta, day: BusinessDay) -> Request:
     """What somebody who waited asks for today: that one shoe in that size, and nothing else."""
-    at = day.opens_at + after_opening
     return Request(
         request_id=f"{day.day}/waited/{wanted.request_id}",
-        at=at if at < day.closes_at else day.closes_at - BEFORE_CLOSE,
+        at=_same_time(after_opening, day),
         first_choice=wanted.first_choice,
         return_after_days=wanted.return_after_days,
         kind=wanted.kind,
     )
+
+
+def _same_time(after_opening: timedelta, day: BusinessDay) -> datetime:
+    """As long after the opening as on another day, or just before the close of a shorter one."""
+    at = day.opens_at + after_opening
+    return at if at < day.closes_at else day.closes_at - BEFORE_CLOSE
+
+
+@dataclass
+class WorldHope:
+    """Who of one generated store's shoppers still wants a size that was gone, from day to day.
+
+    It hears who left with nothing and what came in, and never what is on the shelf. The request
+    that somebody first made is kept here until they have it or want it no longer.
+    """
+
+    seed: int
+    store_id: str
+    rule: ComesAgain
+    # The two answers of this morning: who comes today, and who still waits. Between two days
+    # nobody comes, and the second one is everybody who hopes.
+    came: tuple[Hoping, ...] = field(init=False, default=())
+    waiting: tuple[Hoping, ...] = field(init=False, default=())
+    # By the id of the first request: the request, and how long after the opening it was.
+    wanted: dict[str, tuple[Request, timedelta]] = field(init=False, default_factory=dict)
+
+    def fresh(self) -> "WorldHope":
+        return replace(self)
+
+    def who_comes_again(self, day: BusinessDay, demand: DayDemand) -> AgainDemand:
+        self.came, self.waiting = this_morning(self.waiting, day.day)
+        back = []
+        for one in self.came:
+            first, after_opening = self.wanted[one.visit_id]
+            back.append(
+                replace(first, request_id=one.ask_id, at=_same_time(after_opening, day)),
+            )
+        return AgainDemand(
+            replace(demand, visits=demand.visits + len(back), requests=(*demand.requests, *back)),
+            again={one.ask_id: one.visit_id for one in self.came},
+        )
+
+    def after_close(
+        self, day: BusinessDay, *, let_down: Sequence[Request], came_in: Set[str]
+    ) -> None:
+        self.waiting = tonight(
+            self.seed,
+            self.store_id,
+            self.rule,
+            self.waiting,
+            self.came,
+            [LetDown(request.request_id, request.first_choice) for request in let_down],
+            came_in,
+            day.day,
+        )
+        self.came = ()
+        # Who came again is here by their first request already, and that is the one to keep.
+        kept = {r.request_id: (r, r.at - day.opens_at) for r in let_down} | self.wanted
+        self.wanted = {one.visit_id: kept[one.visit_id] for one in self.waiting}
 
 
 @dataclass(frozen=True)
@@ -905,6 +979,11 @@ def world_store(
             moved={kind: moved_by_a_discount(rule, products) for kind, rule in kinds.items()},
             launches=tuple(row.launch for row in rows),
         )
+    hope = None
+    if options.comes_again:
+        again = comes_again(seed, store.store_id)
+        resolved["comes_again"] = asdict(again)
+        hope = WorldHope(seed, store.store_id, again)
     loss = lasting_loss(seed, store.store_id, first_day) if options.lasting_loss else None
     if options.lasting_loss:
         # Also when it begins after the run, so that a longer run says the same.
@@ -1068,6 +1147,7 @@ def world_store(
         ),
         memory=memory,
         patience=patience,
+        hope=hope,
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),
         source=source,
         variants=variants,

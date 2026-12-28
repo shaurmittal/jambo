@@ -27,7 +27,7 @@ from typing import Final
 import polars as pl
 
 from jambo_ml.simulate.storage.parquet import read_manifest
-from jambo_ml.simulate.truth import closing_days, hidden_table
+from jambo_ml.simulate.truth import FIRST_ASK, closing_days, hidden_table
 from jambo_ml.simulate.weekly import observed_table, weekly_sales_table
 
 
@@ -235,7 +235,11 @@ class OpeningStockMeasures:
 
 @dataclass(frozen=True)
 class HiddenMeasures:
-    """What really happened. Only the simulator knows."""
+    """What really happened. Only the simulator knows.
+
+    Everything about requests counts persons. Whoever comes again for what was gone is counted for
+    the first time they asked. Only the visits and the conversion are of all who came in.
+    """
 
     visits: int | None  # None when the run did not count them
     requests: int
@@ -270,6 +274,10 @@ class HiddenMeasures:
     # nobody ever waited, which is every run without patient_shoppers.
     requests_that_wait: int | None = None
     requests_that_came_back: int | None = None
+    # Who left with nothing and came again for it, each person once, and who of them then bought
+    # something. None when nobody ever did, which is every run without comes_again.
+    people_who_came_again: int | None = None
+    people_who_then_bought: int | None = None
     # Visitors who only tried something on. None in a run whose stores have no kinds of shoppers.
     only_tried_on: int | None = None
     # Leftovers of dropped items that left in one go, not to a shopper. None when the run has no
@@ -474,12 +482,14 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
         "sales", "variant_id", "day", "units", "paid_cents", "currency", "discount_bps"
     )
     balances = hidden("balances", "variant_id", "day", "physical_units")
-    outcomes = hidden("outcomes", "at", "first_choice", "fulfilled_variant").with_columns(
+    asks = hidden("outcomes", "event_id", "at", "first_choice", "fulfilled_variant").with_columns(
         # Someone who left with nothing did not get their first choice either.
         unmet=pl.col("fulfilled_variant").ne_missing(pl.col("first_choice")),
         # The date on the store's own calendar. The time is in UTC.
         day=pl.col("at").dt.convert_time_zone(store["timezone"]).dt.date(),
     )
+    # One person who comes three times for one pair is one request and one missed wish.
+    outcomes, again = asks.filter(FIRST_ASK), asks.filter(~FIRST_ASK)
     traffic = hidden("traffic", "visits", "requests")
     # What a run made by older code may not have.
     returns = if_there(observed, "returns", "refund_cents", "restocked")
@@ -544,6 +554,10 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
                     stayed_home=0 if stayed_home is None else stayed_home["requests"].sum(),
                     went_to_wait=0 if waiting is None else waiting.height,
                     came_back=0 if waiting is None else waiting["came_back_day"].count(),
+                    # The first ask of somebody is the part before the last slash.
+                    came_again=again["event_id"].str.replace("/[^/]*$", "").n_unique(),
+                    # Nobody comes again who bought something, so nobody is here twice.
+                    then_bought=again["fulfilled_variant"].count(),
                 ),
                 _count_returns(returns),
                 _count_adjustments(adjustments),
@@ -892,6 +906,8 @@ def _hidden_measures(
         requests_that_stayed_home=None if "stayed_home" in missing else n["stayed_home"],
         requests_that_wait=None if "waiting_shoppers" in missing else n["went_to_wait"],
         requests_that_came_back=None if "waiting_shoppers" in missing else n["came_back"],
+        people_who_came_again=n["came_again"] or None,
+        people_who_then_bought=n["then_bought"] if n["came_again"] else None,
         units_cleared=None if "clearances" in missing else n["units_cleared"],
     )
 
@@ -1110,6 +1126,7 @@ def _markdown(run: RunMeasures) -> str:
         *_tried_on_rows(true),
         *_stayed_home_rows(true),
         *_waiting_rows(true),
+        *_again_rows(true),
         _row("Conversion", _percent(true.conversion), "The share of visits that made a request"),
         _row(
             "Took something else",
@@ -1410,6 +1427,27 @@ def _waiting_rows(true: HiddenMeasures) -> list[str]:
             "Came back for one",
             true.requests_that_came_back,
             "Those of them who came while the run lasted. They are among the requests",
+        ),
+    ]
+
+
+def _again_rows(true: HiddenMeasures) -> list[str]:
+    """Who came again for what was gone, or nothing for a run in which nobody ever did."""
+    if true.people_who_came_again is None:
+        return []
+    return [
+        _row(
+            "Came again for what was gone",
+            true.people_who_came_again,
+            "Of those who left with nothing. A person counts once here, however often they came. "
+            "Every other number about requests is of the first time each person asked, so in those "
+            "these people left with nothing. Only the visits and the conversion are of everybody "
+            "who came in, so the conversion is not the requests divided by the visits",
+        ),
+        _row(
+            "Bought something then",
+            true.people_who_then_bought,
+            "Those of them who did not leave with nothing in the end, while the run lasted",
         ),
     ]
 

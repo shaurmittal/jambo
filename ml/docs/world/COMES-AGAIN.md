@@ -7,7 +7,7 @@ another shoe, and never one that comes later. In a real shop some people look in
 **Every number below is our assumption.** None was measured in a store, and none comes from a dataset. Ishnoor is asked how many of 10
 people come back, and whether the shop calls them.
 
-**It is off by default.** No other file of the world uses it, so nothing changes until the runtime calls it.
+**It is off by default.** No other file of the world uses it, and the runtime calls it only with `--comes-again`.
 
 ## How it works
 
@@ -75,7 +75,31 @@ people stay at home as without the setting.
 
 ## What the runtime has to change to switch it on
 
-Nothing here is wired. The names are those of `core/store_run.py` at `dd8a51a`.
+All of it is wired, as `--comes-again`, but for three things: the dice in point 9 are the audit lane's to add, some counters of the checks and
+the audit still count asks (point 5), and `baskets` (point 7) is not merged yet. The points below are as they were written before. Where each one is now:
+
+| Point | Where |
+| --- | --- |
+| 1, 8 | `WorldOptions` and `world_store` in `assembly.py` |
+| 2 | `_who_comes_again` in `core/store_run.py`, right after `_who_waits`. The queue and the first requests are in `WorldHope` in `assembly.py`. `check_who_comes_again` in `core/checks.py` stops a run whose day does not add up |
+| 3 | `_let_hope` in `core/store_run.py`. `_receive` notes what a box really brought, and not what was typed in |
+| 4 | `_remember` in `core/store_run.py`, with `is_first_ask` in `observations/hidden.py` |
+| 5 | `FIRST_ASK` in `truth.py`, used there and in `measure.py`, and `demand_totals` in `observations/hidden.py`. The run report has two lines of its own. `decision_table.py` refuses such runs |
+| 6 | Nothing had to change. `tests/integration/test_sim_world_comes_again.py` looks for the ids in everything a store sees |
+
+There is no new hidden table. Who hopes, and who was called, follows from `outcomes`, `receipts`, `receipt_errors` and the draw, and that test works
+it out again day by day.
+
+**What counting persons does to a score.** Somebody asks on day 3, comes again on day 20 and buys. The answer key has 1 on day 3 and 0 on
+day 20, and the sales have 0 and 1.
+
+- **A daily score is touched.** On day 20 there is a sale without a demand of its own day. A model that rightly expects that sale is marked
+  as too high.
+- **A four-week score is touched only at its edges,** when the window begins or ends between the two days.
+- **It gathers after a restock.** Who is called comes 1 to 4 days after the box.
+- **Units sold** are the requests, less those who left with nothing, plus those who then bought. Without the setting the last part is zero.
+
+Nobody has measured what this does to a score. In the trial above 2,544 of 447,981 units went to people who came again.
 
 1. **A setting `comes_again`** in `WorldOptions`, off by default. It needs no other setting.
 2. **In the morning,** on days the store is open, call `this_morning(hoping, today)`. For each of the first answer bring in one visit and one

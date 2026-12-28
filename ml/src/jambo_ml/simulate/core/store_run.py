@@ -48,6 +48,7 @@ from jambo_ml.simulate.core.checks import (
     check_try_on,
     check_typed_units,
     check_who_comes,
+    check_who_comes_again,
     check_who_waits,
     offered_on,
 )
@@ -241,6 +242,14 @@ class StoreRun:
         # Today's, and for everybody who still waits the place of their row, by their visit.
         self.patient_day: PatientDemand | None = None
         self.waiting: dict[str, int] = {}
+        self.hope = None if scenario.hope is None else scenario.hope.fresh()
+        # Today's requests by their id, and of those who come again the first one they made.
+        self.asked_today: dict[str, Request] = {}
+        self.again_today: Mapping[str, str] = {}
+        # What each of those first asked for who left with nothing and have not got it since.
+        self.let_down: dict[str, Request] = {}
+        # The variants of which a box brought a unit since the last evening the store was open.
+        self.came_in: set[str] = set()
         # What the till charges today, and the discounts already in those prices.
         self.price_cents = dict(scenario.price_cents)
         self.discount_bps: dict[str, int] = {}
@@ -285,6 +294,7 @@ class StoreRun:
                 ]
             )
             self._remember(self.rows.outcomes[asked_before:])
+            self._let_hope(day, self.rows.outcomes[asked_before:])
             if self._evening(day):
                 adjustments = []  # of days that this store does not have any more
                 break
@@ -388,6 +398,8 @@ class StoreRun:
             if not self._is_open(day):
                 check_closed_day(self.scenario, demand, day)
             demand = self._who_waits(day, self._who_comes(day, demand))
+            # After the two above, so that neither sends somebody home who comes again.
+            demand = self._who_comes_again(day, demand)
             for request in demand.requests:
                 check_request(self.scenario, request, [day])
             for visitor in demand.tried_on:
@@ -395,6 +407,7 @@ class StoreRun:
             requests.extend(demand.requests)
             events.append(Scheduled(day.closes_at, EventKind.CLOSE, f"traffic/{day.day}", demand))
         events.extend(Scheduled(r.at, EventKind.REQUEST, r.request_id, r) for r in requests)
+        self.asked_today = {request.request_id: request for request in requests}
         return events
 
     def _who_comes(self, day: BusinessDay, made: DayDemand) -> DayDemand:
@@ -436,10 +449,39 @@ class StoreRun:
                 )
             )
 
+    def _who_comes_again(self, day: BusinessDay, made: DayDemand) -> DayDemand:
+        """These shoppers, and with them those who come again for what was gone."""
+        self.again_today = {}
+        if self.hope is None or not self._is_open(day):
+            return made
+        said = self.hope.who_comes_again(day, made)
+        check_who_comes_again(self.scenario, made, said, self.let_down)
+        self.again_today = said.again
+        return said.demand
+
+    def _let_hope(self, day: BusinessDay, outcomes: Sequence[RequestOutcome]) -> None:
+        """Say who left with nothing today, and what came in. These are the day's outcomes."""
+        if self.hope is None or not self._is_open(day):
+            return
+        for outcome in outcomes:
+            person = self.again_today.get(outcome.event_id, outcome.event_id)
+            if outcome.walked_away:
+                self.let_down.setdefault(person, self.asked_today[outcome.event_id])
+            else:
+                self.let_down.pop(person, None)
+        self.hope.after_close(
+            day,
+            let_down=[self.asked_today[row.event_id] for row in outcomes if row.walked_away],
+            came_in=frozenset(self.came_in),
+        )
+        self.came_in.clear()
+
     def _remember(self, outcomes: Sequence[RequestOutcome]) -> None:
         """Tell the shoppers' memory how the day went. These are the day's outcomes."""
         if self.memory is None:
             return
+        # One person who comes again and again must not spoil the store's name every time.
+        outcomes = [outcome for outcome in outcomes if outcome.first_ask]
         self.memory.after_close(
             asked=len(outcomes),
             disappointed=sum(outcome.walked_away for outcome in outcomes),
@@ -486,6 +528,8 @@ class StoreRun:
         self.inventory.receive(
             delivery.event_id, delivery.variant_id, delivery.received, recorded_units=typed
         )
+        if delivery.received:
+            self.came_in.add(delivery.variant_id)
         seen = ObservedReceipt(
             **self._observed(event.at),
             day=self._local_day(event.at),
