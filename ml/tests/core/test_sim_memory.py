@@ -11,7 +11,7 @@ from sim_fixture import DAY_ONE, DAY_THREE, DAY_TWO, SIZE_8, at, two_size_store
 from test_sim_demand import WrittenDemand
 
 from jambo_ml.simulate.core.clock import BusinessDay
-from jambo_ml.simulate.core.interfaces import DayDemand, Request, StoreScenario
+from jambo_ml.simulate.core.interfaces import DayDemand, Request, StoreScenario, TryOn
 from jambo_ml.simulate.core.run import RunResult, run_batch
 
 DAYS = (DAY_ONE, DAY_TWO, DAY_THREE)
@@ -84,6 +84,17 @@ def test_a_memory_that_brings_somebody_in_is_refused() -> None:
         def who_comes(self, day: BusinessDay, demand: DayDemand) -> DayDemand:
             stranger = Request("stranger", day.opens_at + timedelta(hours=1), SIZE_8)
             return DayDemand(demand.visits, (*demand.requests, stranger)[-demand.visits :])
+
+    with pytest.raises(ValueError, match="somebody came who was never made"):
+        run(store(Crowd()))
+
+
+def test_a_memory_that_brings_in_somebody_who_only_tries_on_is_refused() -> None:
+    @dataclass
+    class Crowd(WrittenMemory):
+        def who_comes(self, day: BusinessDay, demand: DayDemand) -> DayDemand:
+            stranger = TryOn("stranger", day.opens_at + timedelta(hours=1), SIZE_8)
+            return DayDemand(demand.visits, demand.requests, (stranger,) * (demand.visits > 0))
 
     with pytest.raises(ValueError, match="somebody came who was never made"):
         run(store(Crowd()))

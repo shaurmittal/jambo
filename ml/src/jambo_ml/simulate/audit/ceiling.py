@@ -61,6 +61,8 @@ def expected_requests(shoppers: WorldDemand, first: date, days: int, cutoff: dat
         raise ValueError(
             "The yardstick does not know demand_habits, drawn_spells or store_calendar yet"
         )
+    if options.shopper_types:
+        raise ValueError("The yardstick knows one kind of shopper, and this run has shopper_types")
     items = sorted({(v.style_id, v.color) for v in shoppers.rows})
     of = {item: [v for v in shoppers.rows if (v.style_id, v.color) == item] for item in items}
     lead = [of[item][0] for item in items]
