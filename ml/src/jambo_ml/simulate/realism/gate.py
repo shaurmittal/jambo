@@ -34,6 +34,7 @@ from jambo_ml.simulate.realism.variety import (
     same_catalogs,
     store_traits,
 )
+from jambo_ml.simulate.truth import closing_days
 from jambo_ml.simulate.weekly import observed_table
 from jambo_ml.simulate.world.business import business
 from jambo_ml.simulate.world.catalog import drawn_range, sized_range, usual_range
@@ -85,12 +86,12 @@ KNOWN_OPTIONS: Final = frozenset(
         "partial_refills sold_is_established flat_weekends_27 collections "
         "owner_habits supplier_habits catalog_habits demand_habits drawn_spells "
         "markdown_response_share store_calendar season_view first_buys_by_sales range_drops "
-        "record_habits shop_sizes many_suppliers style_markdowns"
+        "record_habits shop_sizes many_suppliers style_markdowns fixed_costs"
     ).split()
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
-ANNOUNCED_OPTIONS: Final = frozenset(("fixed_costs", "lost_shoppers"))
+ANNOUNCED_OPTIONS: Final = frozenset(("lost_shoppers",))
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",
@@ -321,10 +322,11 @@ def troubles(run_dir: Path) -> pl.DataFrame:
     )
 
 
-def none_broken(stores: pl.DataFrame, expected: int) -> Verdict:
+def none_broken(stores: pl.DataFrame, expected: int, closed: int = 0) -> Verdict:
     """Row 6. A store nobody asked anything of is broken too.
 
     One that never wanted to order counts as short of money, so what it misses decides.
+    A store that closed for good is judged on the days it was there. How many did is only shown.
     """
     if stores.height != expected:
         return Verdict(None, f"{stores.height} of {expected} stores are in the tables")
@@ -337,6 +339,8 @@ def none_broken(stores: pl.DataFrame, expected: int) -> Verdict:
         f"{often_short.sum()} short of money in all, and the most any store misses is "
         f"{missed.max():.0%}"
     )
+    if closed:
+        found += f"; {closed} closed for good"
     return Verdict(poor == 0 and missing == 0, found)
 
 
@@ -400,10 +404,12 @@ def same_run(run_dir: Path, manifest: dict) -> None:
         .collect()
     )
     found = {store: (str(first), str(last), days) for store, first, last, days in covered.rows()}
-    said = {}
+    said, closed = {}, closing_days(run_dir)
     for store in manifest["scenario"]["stores"]:
-        last = date.fromisoformat(store["first_day"]) + timedelta(days=store["days"] - 1)
-        said[store["store_id"]] = (store["first_day"], str(last), store["days"])
+        first = date.fromisoformat(store["first_day"])
+        # A store that went out of business has no rows after its last evening.
+        last = closed.get(store["store_id"], first + timedelta(days=store["days"] - 1))
+        said[store["store_id"]] = (str(first), str(last), (last - first).days + 1)
     if found != said:
         raise ValueError(f"{run_dir}: the stores have other days than the manifest says")
 
@@ -469,7 +475,9 @@ def judge_together(runs: Sequence[tuple[Path, dict]]) -> dict[str, Verdict]:
         "3b": range_not_size(styles, requests, SIZE_BANDS),
         "4": forms,
         "5": no_copies(traits.select("store_id", *TRAITS), repeated, len(stores)),
-        "6": none_broken(_of_all(runs, troubles), len(stores)),
+        "6": none_broken(
+            _of_all(runs, troubles), len(stores), sum(len(closing_days(run)) for run, _ in runs)
+        ),
     }
 
 
