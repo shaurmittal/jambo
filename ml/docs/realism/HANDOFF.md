@@ -43,6 +43,14 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 15:39: everything that is wired, measured together
+
+**It holds together** (`b54205b`, now in `shaurya/simulation` `660c83b`). 14.1% of first choices are missed, the worst store misses 35% in its first year, and a size sells 1.9 times the real figure ([`HABITS.md`](HABITS.md)).
+
+1. **Payments are over their margin on all four seeds,** because of `record_habits`. The cause is known and may be no leak at all ([`LEAKS.md`](LEAKS.md)). Somebody has to decide.
+2. **Shelves fill up by 56%** in 480 days.
+3. **Next:** the Mac's rehearsal of the gate, `fixed_costs` and `lost_shoppers` from the wiring lane, then the four runs of 1,000 stores.
+
 ## 28 Dec 2026, 14:37: wider shops are in a run, and most of the largest gap closes
 
 **`ishnoor/wire-breadth` `76fcc08` can be merged.** 2,852 tests pass, 6 are skipped, and off is off. A size sells 1.9 times as often as in the real stores, and 11.4 times without ([`HABITS.md`](HABITS.md)). Leaks: [`LEAKS.md`](LEAKS.md).

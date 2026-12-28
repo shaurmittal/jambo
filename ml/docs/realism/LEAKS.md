@@ -1,5 +1,20 @@
 # Leaks: what a store's records give away
 
+## With everything that is wired, 28 Dec 2026, 15:39 IST
+
+The four `evy` runs, code `b54205b`. Payments and the bad fortnight were counted twice, second choices once. No margin was moved.
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Payments, points over an honest guess (margin 1) | **1.51** | **1.11** | **1.35** | **2.09** |
+| A supplier's bad fortnight, points (margin 5) | 3.5 | 2.8 | 3.1 | 2.5 |
+| Second choices, AUC over an honest guess (margin 0.01) | **0.011** | -0.002 | **0.012** | -0.003 |
+
+- **Payments are over their margin on every seed, and we know why.** The attack did not get better (99.6% right before and after). The honest guess got worse: it goes by the other boxes of the order, and fails when two boxes of one order were both typed in wrong. That happens 270 times in these runs and 136 times without `record_habits`, because a careless store is careless again and again. In all 270 the payment gives the true count, and the honest guess does not.
+- **Is it a leak?** A real supplier's bill also says what really came, so a real store has this knowledge too. We think that the honest guess should be allowed to read the bill. That is for the audit lane and the founders.
+- **Second choices are over by a hair on two seeds, and seed 7 holds this time.** On seed 42 the attack scores 0.493, which is worse than tossing a coin, so there it has learned nothing. The warning moves from seed to seed. Codex is looking for the cause.
+- **Everything else holds** on all four seeds, except that the seed is found by trying, as expected.
+
 ## With the wider shops, 28 Dec 2026, 14:37 IST
 
 The four `wid` runs, code `76fcc08`. **Payments and the supplier's bad fortnight are inside their margins on all four seeds** (both counted twice). Second choices are over theirs on seed 7, for the third time.
