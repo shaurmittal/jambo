@@ -287,6 +287,7 @@ class WorldBackOffice:
     # With style_seasons: how this owner goes about core styles, which ones they take for core, and
     # the first day of one season of every other item.
     _core_rule: CoreRule | None = field(init=False, default=None)
+    _last_season: dict[tuple[str, str], float] = field(init=False, default_factory=dict)
     _core: frozenset[str] = field(init=False, default=frozenset())
     _seasons_begin: dict[tuple[str, str], date] = field(init=False, default_factory=dict)
     # The season each variant was last bought for, and by which order. And what is due tonight.
@@ -387,6 +388,7 @@ class WorldBackOffice:
         if self.other_costs is not None and self.fixed_costs is None:
             raise ValueError("Other costs go with rent and wages: a store closes over them")
         self._beliefs = self._judge_the_styles()
+        self._last_season = self._remember_last_season()
         if self.expected_buying is not None:
             self._weeks_ahead = weeks_ahead(self.seed, self.store_id)
             self._credit_rules = {
@@ -443,6 +445,20 @@ class WorldBackOffice:
                 self.seed, self.store_id, style, color, habits.eye, spread=habits.appeal_spread
             )
             for style, color in sorted({(row.style_id, row.color) for row in self.rows})
+        }
+
+    def _remember_last_season(self) -> dict[tuple[str, str], float]:
+        """How the seasonal items that the store has had before sold in their last season."""
+        rule, habits = self._core_rule, self.catalog_habits
+        if rule is None:
+            return {}
+        own_eye = 0.0 if habits is None or habits.eye is None else habits.eye
+        known = {} if habits is None else {"spread": habits.appeal_spread}
+        eye = max(rule.remembers, own_eye)
+        had = {(row.style_id, row.color) for row in self.rows if row.launch <= self.first_day}
+        return {
+            item: believed_appeal(self.seed, self.store_id, *item, eye, **known)
+            for item in sorted(had & set(self._seasons_begin))
         }
 
     def _ask_for_cartons(self) -> dict[str, CartonOffer]:
@@ -1153,6 +1169,7 @@ class WorldBackOffice:
             at_most=self._most_to_refill(row, today, visible, fast),
             season=self._season_buy(row, today),
             out_of_season=self._sold_out_of_season(row, today),
+            last_season=self._last_season.get((row.style_id, row.color)),
         )
 
     def _season_buy(self, row: Variant, today: date) -> SeasonBuy | None:

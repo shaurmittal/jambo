@@ -31,6 +31,7 @@ RULE = CoreRule(
     season_days=120,
     depth=1.0,
     refilled_share=0.1,
+    remembers=0.9,
 )
 DAY = timedelta(days=1)
 FIRST = date(2026, 1, 5)
@@ -49,6 +50,7 @@ def test_owners_differ_around_four_in_ten() -> None:
     assert all(0.03 <= rule.wanted_after <= 0.3 for rule in rules)
     assert 0.33 < mean(rule.refilled_share for rule in rules) < 0.40
     assert all(0.05 <= rule.refilled_share <= 0.75 for rule in rules)
+    assert all(0.7 <= rule.remembers <= 0.97 for rule in rules)
     assert rules[:20] == [core_rule(42, f"store-{n}") for n in range(20)]
     assert rules[:20] != [core_rule(43, f"store-{n}") for n in range(20)]
     with pytest.raises(ValueError, match="identity"):
@@ -242,6 +244,18 @@ def test_sales_out_of_season_do_not_make_the_next_buy_small() -> None:
     dull = replace(HERE, visible=replace(HERE.visible, sold_28d=0), season=SEASON)
     assert 0 < ordered(dull) < 23
     assert ordered(replace(dull, out_of_season=True)) == 23
+
+
+def test_an_owner_buys_more_of_what_sold_well_last_season() -> None:
+    line = replace(HERE, season=SEASON, out_of_season=True)
+    assert ordered(replace(line, last_season=1.0)) == ordered(line) == 23
+    assert ordered(replace(line, last_season=3.0)) == 73
+    assert ordered(replace(line, last_season=0.5)) == 11
+    # The memory goes before the opinion, and nobody buys more than the guard rail lets them.
+    assert ordered(replace(line, last_season=3.0, belief=0.1)) == 73
+    assert ordered(replace(line, last_season=50.0)) == 148
+    with pytest.raises(ValueError, match="remembers"):
+        replace(line, last_season=0.0)
 
 
 def test_items_out_of_season_do_not_lower_what_is_expected_of_others() -> None:

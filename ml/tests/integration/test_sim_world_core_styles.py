@@ -21,7 +21,7 @@ OFF = replace(
     PROPOSED, collections=True, catalog_habits=True, owner_habits=True, first_buys_by_sales=True
 )
 ON = replace(OFF, core_styles=True)
-NO_EXCEPTIONS = CoreRule(0.4, 0.1, 0.1, 120, 1.0, 0.0)
+NO_EXCEPTIONS = CoreRule(0.4, 0.1, 0.1, 120, 1.0, 0.0, 0.9)
 
 
 def lived(options: WorldOptions, days: int = 90) -> tuple:
@@ -39,6 +39,7 @@ def test_the_manifest_says_what_was_drawn_and_nothing_else_moves() -> None:
     assert on == off
     assert set(drawn) == {
         *("core_share", "mistaken", "wanted_after", "season_days", "depth", "refilled_share"),
+        "remembers",
         *("core", "seasonal", "called_core"),
     }
     assert drawn["core"] and drawn["seasonal"]
@@ -99,6 +100,17 @@ def test_the_exceptions_are_the_seasonal_items_that_sell_fast(
     # An owner to whom nothing sells fast makes no exception, however willing.
     monkeypatch.setattr(assembly_back_office, "fast_items", lambda *_: frozenset())
     assert orders(1.0)[0] == orders(0.0)[0] == none
+
+
+def test_an_owner_remembers_only_the_seasonal_items_they_had_before() -> None:
+    scenario = world_store(SEED, SMALL, MONDAY, 365, ON)
+    office = scenario.back_office
+    launch = {(row.style_id, row.color): row.launch for row in office.rows}
+    assert office._last_season
+    assert set(office._last_season) == {
+        item for item in office._seasons_begin if launch[item] <= MONDAY
+    }
+    assert not world_store(SEED, SMALL, MONDAY, 365, OFF).back_office._last_season
 
 
 def test_under_a_simple_rule_shoppers_have_seasons_and_the_owner_does_not() -> None:

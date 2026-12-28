@@ -17,7 +17,8 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
    over three weeks. The number of shoppers does not change: out of season they ask for other shoes.
 5. **It is bought once for the season,** early enough to be there about two weeks before. It is what the store sells of that size in a
    day, times the days of the season, times how much of that the owner dares to buy, and by the owner's belief in the style. What
-   is there already is taken off. Sales from outside an item's season do not count for it. The first buy of a new collection is
+   is there already is taken off. Sales from outside an item's season do not count for it. For an item that was there before the run, what
+   the owner remembers of its last season goes before the belief. The first buy of a new collection is
    sized in the same way.
 6. **A store that opens in the middle of a season** buys once for the rest of it, as soon as the owner can tell what sells. Nobody
    buys for the last two weeks.
@@ -37,6 +38,7 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
 | How wanted a seasonal item is out of its season | 3 to 30% of in it | Low is likelier | Our assumption. Ishnoor was asked |
 | Length of a season | 90 to 210 days | Evenly | Our assumption |
 | How much of the season is bought | 50 to 110% | Evenly | Our assumption. Some owners would rather sell out |
+| How well the owner remembers how an item sold last season | A correlation of 0.7 to 0.97 with how wanted it really is | Evenly | Our assumption. Their eye for a style they never had is 0 to 0.9 |
 | Seasonal items that sell fast and are refilled | 5 to 75% | 30% is likeliest, 37% on average | **30 to 40% is Ishnoor's.** The range is our assumption |
 
 ## What it does not do
@@ -45,4 +47,6 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
 - **The opening stock is as it was,** also of a store that opens in the middle of a season.
 - **A shoe of a new collection comes back a year later,** unless the owner drops it. A real owner would often take the next model.
 - **The owner does not learn** that a style they called seasonal sells all year.
-- **The owner does not remember what an item sold in its season a year ago.** For the next buy they go by the store and by their belief.
+- **What an owner remembers is of the time before the run.** What they learn in the run itself is only the sales they look back on.
+- **A missed first choice is not always a customer who hears "not in your size".** Shoppers here go on wanting a seasonal shoe that is
+  sold out in every size, and in a real shop it would not be on show any more. That is most of the misses in a season.

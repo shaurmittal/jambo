@@ -41,6 +41,10 @@ DEPTH: Final = (0.5, 1.1)
 # Ishnoor: "30-40% of the seasonal shoes that are hit are then reordered according to then how those
 # shoes are selling". How far owners are from that is OUR ASSUMPTION.
 REFILLED: Final = (0.05, 0.75, 0.3)
+# How well an owner remembers what a style they had before sold in its last season: the eye of
+# believed_appeal, where 1 is exactly. The size of a buy for a style they never had goes by the
+# owner's own eye, which is much worse.
+REMEMBERS: Final = (0.7, 0.97)
 # Nobody buys for the last two weeks of a season.
 LEAST_DAYS: Final = 14
 _STEADY: Final[Mapping[Shape, int]] = {"basic": 1, "slow_start": 0, "fad": -1, "seasonal": -1}
@@ -56,11 +60,12 @@ class CoreRule:
     season_days: int
     depth: float
     refilled_share: float  # of the seasonal items that sell fast in their season
+    remembers: float  # how a style sold last season. 1 is exactly
 
     def __post_init__(self) -> None:
         numbers = (
             *(self.core_share, self.mistaken, self.wanted_after),
-            *(self.depth, self.refilled_share),
+            *(self.depth, self.refilled_share, self.remembers),
         )
         if (
             any(type(number) not in (int, float) or not isfinite(number) for number in numbers)
@@ -69,6 +74,7 @@ class CoreRule:
             or not 0 <= self.wanted_after <= 1
             or self.depth <= 0
             or not 0 <= self.refilled_share <= 1
+            or not 0 <= self.remembers <= 1
             or type(self.season_days) is not int
             or not LEAST_DAYS <= self.season_days <= 365
         ):
@@ -103,6 +109,7 @@ def core_rule(seed: int, store_id: str) -> CoreRule:
         season_days=draw("season-days").randint(*SEASON_DAYS),
         depth=draw("depth").uniform(*DEPTH),
         refilled_share=draw("refilled").triangular(*REFILLED),
+        remembers=draw("remembers").uniform(*REMEMBERS),
     )
 
 

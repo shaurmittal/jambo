@@ -156,6 +156,9 @@ class Line:
     # The sales the owner looks back on were made out of this item's season, so they say nothing of
     # what it sells in one (core_styles.py).
     out_of_season: bool = False
+    # How this item sold in its last season as the owner remembers it, 1 being usual. It goes before
+    # the belief. The owner's private memory. None: the store never had a season of it.
+    last_season: float | None = None
     # The most units a refill may be tonight, for a careful owner (careful_refills.py). None: no
     # limit. A first buy does not go by it.
     at_most: int | None = None
@@ -173,6 +176,9 @@ class Line:
         belief = self.belief
         if belief is not None and (type(belief) not in (int, float) or not 0 < belief < inf):
             raise ValueError("a belief must be a number above 0")
+        last = self.last_season
+        if last is not None and (type(last) not in (int, float) or not 0 < last < inf):
+            raise ValueError("what an owner remembers must be a number above 0")
 
 
 def _size(line: Line) -> str:
@@ -248,7 +254,9 @@ def _bought_again(line: Line, paces: Mapping[str, Fraction], policy: Buyer) -> i
     # The owner has seen this item sell. The less they saw of it, the more they go by what the store
     # sells of the size, and by what they believe of the style.
     seen, times = line.visible, 1.0
-    if line.belief is not None and policy.belief_pull:
+    if line.last_season is not None:
+        times = min(MOST_TIMES_USUAL, line.last_season)
+    elif line.belief is not None and policy.belief_pull:
         times = min(MOST_TIMES_USUAL, line.belief**policy.belief_pull)
     sold, days = seen.sold_28d, seen.exposure_days
     if line.out_of_season or (seen.in_stock_days_28d == 0 and not sold):
