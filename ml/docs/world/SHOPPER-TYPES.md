@@ -72,7 +72,8 @@ A usual shopper asks for what they would without the other kinds beside them.
 
 - **A till does not see it.** The kind of a shopper and who only tried on are hidden truth, never a feature.
 - **Who tries on takes nobody's time.** A real one keeps a busy seller from the next customer.
-- **The kinds do not differ by hour or season.** Bargain hunters do not wait for the sales.
+- **The kinds do not differ by hour or season.** That bargain hunters wait for a markdown is a
+  setting of its own, [`patient_shoppers`](PATIENT-SHOPPERS.md).
 - **The owner does not know.** Their expected sales are made from the store's one rule, and with this setting about 6%
   fewer ask at the full price. The owner's own guess is off by more than that.
 - **Kinds are drawn apart from the price level.** An expensive shop has as many bargain hunters as a cheap one.
