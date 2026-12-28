@@ -49,7 +49,7 @@ A reason is worth building when it changes what is ordered, sold or paid, becaus
 **Before the first dataset, each a small setting that is off by default:**
 
 1. **Suppliers who cut the credit.** A shop that pays late has to pay on delivery, and later gets nothing. And owners buy on credit, which Ishnoor asked for.
-2. **Money that leaks away.** Loan repayments, card fees, freight and a rent that goes up. Most of our shops still get rich, so few orders are hard.
+2. **Money that leaks away.** Loan repayments, card fees, freight and a rent that goes up. Before this, 36 of 128 shops lost money on their trade, and 50 do with all three.
 3. **A lasting loss of customers.** From one day on fewer come, for months or for good: a neighbour leaves, a road is dug up, a brand sells direct. One setting covers all three.
 
 **After the first dataset:** shoppers who learn to wait for discounts, an owner who does not catch wrong bills, and an owner who tires.
