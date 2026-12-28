@@ -2,6 +2,27 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 16:20 IST: the cloud session of the checks lane carries on while Codex is away
+
+Ishnoor said at 16:05 that Codex is out of usage. This is `ishnoor/audit-cloud`, cut from `2aee77b`. **We wired some of the settings that we audit here, so please look at these results again, Codex.** No tool, no runtime file and no margin was changed.
+
+The runs are the four of 32 stores and 480 days on `b54205b` with **every** setting of `WITH_SHOPS` on, also range drops, style markdowns and recordkeeping. Fingerprints: 42 `8005077c`, 7 `a74e418b`, 11 `cbb9b30b`, 23 `63f062c5`.
+
+**1. Payments: your split rule holds on three seeds it was not made on.** `invoice_probe`, unchanged. All counts were made again with plain dictionaries and none of the audit's code, and agree.
+
+| Seed | Paid errors | Order right | Split rule right | Payment right | Payment over order, points | Payment over split rule, points |
+|---|---:|---:|---:|---:|---:|---:|
+| 42 | 4,893 | 4,805 | 4,847 | 4,879 | 1.51 | 0.65 |
+| 7 (where the rule was made) | 4,774 | 4,703 | 4,751 | 4,756 | 1.11 | 0.10 |
+| 11 | 2,815 | 2,768 | 2,802 | 2,806 | 1.35 | 0.14 |
+| 23 | 3,251 | 3,167 | 3,230 | 3,235 | 2.09 | 0.15 |
+
+So most of what a payment tells, the bill has told already. Seed 42 keeps the largest rest, and we did not look into why. The gate still compares with the order alone and still warns on all four. Whether it should go by the split rule is for the integrator and the founders.
+
+**2. Second choices: the same-day shuffle leaves little on any seed** ([`SECOND-CHOICE.md`](SECOND-CHOICE.md)).
+
+**Next:** `--twin` against `last_month` runs, `habits --rules-only` (over four minutes a run on wide stores), and all of it on runs with `fixed_costs` (`b9bd2fe`). They are being made. **Not started:** the benchmark that understands demand habits, spells and calendars, and the checks at full size.
+
 ## 28 Dec 2026, 15:57 IST — closing stores and same-day comparisons
 
 Ran a separate integration check against `shaurya/wire-fixed-costs` at `b9bd2fe` with the audit changes only. Use the mixed pair in `test_sim_world_fixed_costs.py`, stores 138 and 274 on seed 42 over 250 days with its ALL settings. The latter closes on August 3. Its July 18 to August 14 window was excluded by the backtest but included in the size comparison. Match eligibility after making forecasts, preserving earlier complete windows. The regression failed first and 15 habit tests then passed (computed once). `audit.check --no-fits` completed with only the expected development seed warning. No runtime change.
