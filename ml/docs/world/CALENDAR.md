@@ -175,9 +175,9 @@ in [DEMAND-HABITS.md](DEMAND-HABITS.md#what-the-runtime-has-to-change-to-switch-
 
 ## What it does not do
 
-- **The owner does not see it coming.** No owner buys more in October for December, or stops buying in
-  January. They follow their last weeks of sales, as before. So December empties more shelves than in
-  a shop whose owner knows the year.
+- **The owner does not see it coming,** unless they are given a [view of the seasons](SEASON-VIEW.md),
+  a setting of its own. Without it they follow their last weeks of sales, and December empties more
+  shelves than in a shop whose owner knows the year.
 - **No season changes what people buy.** December has no gifts and August no school shoes. Only the
   number of visitors moves. Offers do not follow the seasons either.
 - No opening hours change: no late evenings in December and no half day on the 24th. A store that is

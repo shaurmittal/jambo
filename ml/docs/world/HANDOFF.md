@@ -1,5 +1,36 @@
 # Store generator integration
 
+## 28 December, 11:17 IST • Shaurya's web Claude has the world, and two pieces are ready to wire
+
+Branch `shaurya/world`, cut from `20b9399` and merged with `c1e46be`. The world's folders only. All of it
+is off by default. 2,554 tests pass, 6 are skipped and none fails, ruff is clean, both reference
+fingerprints are `eb5db267` and `5ac9bc26`, and no dice are shared, also with both pieces on.
+
+| Piece | Proposed setting | How it is switched on | Paper |
+| --- | --- | --- | --- |
+| First buys sized by what the store sells of the size | `first_buys_by_sales` | `Buyer.first_buy_by_sales=True`, and `sales_from=lines` in the second call of `plan` | [CATALOG-HABITS.md](CATALOG-HABITS.md#first-buys-that-follow-what-the-store-sells) |
+| An owner who sees the seasons coming | `season_view` | `Buyer.seasons=season_view(seed, store, calendar)`. Needs `store_calendar` | [SEASON-VIEW.md](SEASON-VIEW.md) |
+
+- **First buys by sales help less than their first trial said.** With every habit on, a launch's first 28
+  days miss 38.6% of first choices and not 41.9% (128 stores). The older trial, with the usual owners,
+  had 41.9% against 61.3%. More stores miss a little more (50) than miss fewer (41).
+- **The season view does its work.** 30 November to 27 December: 18.8% missed and not 23.0%. January and
+  February get a little worse, 9.1% and not 7.9%.
+- All of these numbers were computed once, by the session that built the pieces.
+- **New files:** `world/season_view.py`, `tests/world/test_season_view.py`, `test_plan_golden.py` and
+  `test_first_buys_by_sales.py`. Changed: `world/buying.py`, `world/merchant.py`.
+- **`e4dcc47` of `shaurya/world-first-buys` was left out,** as the brief says. Nothing else on that branch
+  is needed.
+
+**For whoever wires.** Set both on the policy in `WorldBackOffice.__post_init__`. A run starts with a
+fresh copy of the owner, and a policy changed later is lost without a word.
+
+**For Ishnoor to judge:** do about 3 in 10 owners of a small shop really order for December as for any
+other month? And does an owner who does plan for it order a few weeks ahead, or already in summer? Here
+nobody orders in summer.
+
+**Next:** an owner who drops slow items (`range_drops`), then a markdown for the whole shoe.
+
 ## 28 December • Invoice-time evidence on the thirteen settings
 
 The shared runtime at `4a1cfc9` includes the weekend switch. The

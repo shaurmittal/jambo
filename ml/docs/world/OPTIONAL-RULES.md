@@ -35,6 +35,8 @@ mechanisms leave other draw keys alone.
 | --- | --- | --- |
 | Carton | Store, supplier and variant | Each size contributes 1, 2 or 3 units with probabilities 50%, 25%, 25%. One style and colour per offer. Minimum of 1, 2 or 3 cartons. |
 | Owner habits | Store | Off by default. Markdown timing and depth, look back, cover, margin, counting, reviews, first buys and cash kept back from ranges, plus orders changed by hand. See the [table](OWNER-HABITS.md#the-ranges). |
+| First buys by sales | None drawn | Off by default. The recorded pace of the size, over the owner's wait and review. See the [rule](CATALOG-HABITS.md#first-buys-that-follow-what-the-store-sells). |
+| Season view | Store | Off by default. 30% of owners see no season coming. The others believe a mix of their own guess and the hidden strength, with a sight of 0 to 0.9. See the [table](SEASON-VIEW.md#what-an-owner-knows). |
 | Discount and terms | Store and supplier | No breaks, 5% from four and 10% from eight, or 10% from six and 15% from twelve. All units receive the qualifying price. Round to nearest cent, ties up, minimum one cent. Net 0, 15, 30 or 60 days from receipt. |
 | Delivery | Supplier, promised fortnight and order | Inherit the supplier's 7, 14 or 28 day lead. Fortnight disruption risk 0%, 8% or 25% by supplier. A disruption adds 3–35 days and a 15% cancellation chance. Otherwise apply ordinary order draws, also used on surviving delayed orders. |
 | Ordinary order draws | Order | 25% chance of 1–28 days extra wait. For more than one carton, 20% chance of a uniform partial shipment from one to one less than the ordered count. Remaining cartons follow 1–14 days later with a 5% chance of cancellation. Unsplit orders face the same 5% chance. |
