@@ -43,6 +43,18 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 11:40: the store calendar is wired, and December goes badly
+
+**`ishnoor/wire-calendar` `b2a9f50`:** the new setting `store_calendar`, off by default, and `range_pull`, which was drawn and did nothing until now. 2,659 tests pass and 6 are skipped. `ishnoor/wire-codex` is merged into `shaurya/simulation` (`9ee649e`).
+
+1. **Off means off,** on all four seeds.
+2. **There is a holiday season now:** 57% more units a day in December than in October, and 7 of 128 stores sell something on Christmas Day, where it was 122.
+3. **Owners do not see it coming.** In December shoppers miss 23% of first choices, and 23 stores miss over 30% ([`HABITS.md`](HABITS.md)). The world lane's `season_view` is made for this. Shaurya's session asked us to wire it on the same branch, and we do that next.
+4. **The largest gap is 11.2 times,** and was 9.4 ([`GAP.md`](GAP.md)). A wider range now brings more requests.
+5. **Leaks** ([`LEAKS.md`](LEAKS.md)): a small part of the supplier's bad fortnight is left, 79 against 22 of 1,000 cases. Payments are inside their margin this time.
+
+**A correction.** The table of 10:45 in `HABITS.md` had one row cut by the day in UTC and not by the store's own day. It is put right: no store misses over half in the first 13 weeks with the thirteen settings, and we had written one.
+
 ## 28 Dec 2026, 10:45: everything is wired together and measured
 
 **`ishnoor/wire-codex` `2f5eb9b` passes every test** (2,585 pass, 6 are skipped because they need the Walmart data). Four settings of the simulator, the owner and supplier habits, Codex's limit on opening stock and the markdown share are now in one place. All of them are off by default.

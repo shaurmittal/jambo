@@ -1,5 +1,22 @@
 # Leaks: what a store's records give away
 
+## With the store calendar, 28 Dec 2026, 11:40 IST
+
+The same fifteen attacks with `store_calendar` and the two new demand habits on top, code `ishnoor/wire-calendar` `b2a9f50`.
+
+| Attack | Seed 42 | Seed 7 | Seed 11 | Seed 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments against orders, difference in points | 0.71 | 0.67 | 0.66 | 0.34 | 1 |
+| A supplier's bad fortnight, difference in points | 4.4 | **6.4** | 2.4 | **6.6** | 5 |
+| Second choices, difference in AUC | 0.006 | **0.027** | -0.006 | -0.004 | 0.01 |
+| The seed, found by trying | found | found | found | found | |
+
+- **Payments are inside the margin on all four seeds.** The rows are different by chance, so this does not close the question below.
+- **The bad fortnight is over its margin on two seeds.** Over all four it is right in 79 of 1,000 cases, and the honest guess in 22. So a small part of this leak is left. Without `supplier_habits` it was right in 80%.
+- **Second choices on seed 7 is not a clear leak.** With ten other samples the difference is 0.008 on average, from -0.007 to 0.021. On seed 42 it is 0.005, from -0.013 to 0.026. Both averages are under the margin, but 15 of the 20 are above zero. **For the audit lane:** this row deserves a stronger test.
+- **All other rows hold,** and `audit/dice.py` finds nothing shared that should not be, on four seeds.
+- **Counted twice:** the payments and the bad fortnight.
+
 ## Everything on, 28 Dec 2026, 10:45 IST
 
 All fifteen attacks on the four runs with the thirteen settings and the six new ones (`collections`, `catalog_habits`, `demand_habits`, `drawn_spells`, `owner_habits`, `supplier_habits`), code `2f5eb9b`. **Twelve hold on every seed. Three do not hold everywhere:**
