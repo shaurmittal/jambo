@@ -26,7 +26,8 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
    the proof of [careful refills](CAREFUL-REFILLS.md), which every owner has here. One that sold fast and then sold out is among them. Of those a share, drawn per store, is refilled
    like a core one, by how it is selling, as long as the box comes two weeks before the end of the season.
 8. **A season begins at the full price,** whatever was left of the last one, and no more is bought of what is being sold off. An owner
-   who looks at the range judges a seasonal item in its season and by it, and never before the season begins.
+   who looks at the range judges a seasonal item in its season and by it. Out of season they go by the last one they saw, and never drop what
+   they have bought for the next. An owner who looks only on the day of the one collection a year still never judges it.
 9. **A season counts as bought when the owner has ordered all they wanted for it,** or has enough. What the money did not cover, or the
    supplier cancelled, is ordered again as soon as it can be, for the days that are left. What is left after the season is sold, marked down or cleared by the
    settings that do so for everything.
