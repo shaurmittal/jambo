@@ -183,10 +183,13 @@ def test_an_honest_owner_reads_the_bill_of_an_order_in_two_boxes(
     assert "against the order alone: 0.0000 honest, 100.00 points ahead" in result.detail
 
 
-def suppliers(late: dict[str, int | None], tmp_path: Path) -> tuple[Export, Truth]:
+def suppliers(
+    late: dict[str, int | None], tmp_path: Path, cancelled: str = ""
+) -> tuple[Export, Truth]:
     """Orders of one supplier, all promised on one day, that come this many days late.
 
-    None: the order has not come by the end, and comes 9 days late in truth.
+    None: the order has not come by the end, and comes 9 days late in truth. The orders named in
+    cancelled end on that day and bring nothing.
     """
     promised = MONDAY + timedelta(days=7)
     orders, boxes, plans = [], [], []
@@ -196,9 +199,19 @@ def suppliers(late: dict[str, int | None], tmp_path: Path) -> tuple[Export, Trut
         orders.append(row(number + 1, at(0), **line, promised_day=due))
         comes = due + timedelta(days=9 if days is None else days)
         if days is not None:
-            box = line | {"delivery_id": name + "/final", "received_units": 1}
+            box = line | {
+                "delivery_id": name + "/final",
+                "received_units": int(name not in cancelled),
+            }
             boxes.append(row(100 + number, at((comes - MONDAY).days), **box))
-        plans.append({"store_id": "store-0", "order_id": name, "arrives_day": comes})
+        plans.append(
+            {
+                "store_id": "store-0",
+                "order_id": name,
+                "arrives_day": comes,
+                "units_to_receive": int(name not in cancelled),
+            }
+        )
     export = write_export(tmp_path / "e", {"purchase_orders": orders, "receipts": boxes})
     return Export(export), Truth(
         write_truth(tmp_path / "r", {"delivery_plans": pl.DataFrame(plans)})
@@ -219,6 +232,19 @@ def test_one_neighbour_on_time_means_no_guess(tmp_path: Path) -> None:
 def test_the_neighbours_are_only_used_once_they_were_seen(tmp_path: Path) -> None:
     export, truth = suppliers({"a": 6, "b": 6, "c": 6, "d": 6}, tmp_path)  # one day too late
     assert attacks.when_a_late_order_comes(export, truth).verdict == "nothing to test"
+
+
+def test_the_day_an_owner_cancels_is_not_the_day_an_order_comes(tmp_path: Path) -> None:
+    # The neighbours came after 4 days, and the owner cancelled the last order after 4 days.
+    export, truth = suppliers({"a": 4, "b": 4, "c": 4, "d": 4}, tmp_path, cancelled="a")
+    result = attacks.when_a_late_order_comes(export, truth)
+    assert result.verdict == "nothing to test"
+    assert "With cancelling counted as coming: 1 and 0 of 1" in result.detail
+
+
+def test_a_neighbour_that_was_cancelled_tells_nothing(tmp_path: Path) -> None:
+    export, _ = suppliers({"a": 4, "b": 4, "c": 4, "d": 4}, tmp_path, cancelled="d")
+    assert attacks.late_orders(export).is_empty()  # two neighbours are too few
 
 
 def test_a_twin_names_the_shoppers_who_left(tmp_path: Path) -> None:

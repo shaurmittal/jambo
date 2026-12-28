@@ -388,18 +388,21 @@ def true_deliveries(export: Export, truth: Truth) -> Result:
 # --- When a late order will come ---
 
 
-def late_orders(export: Export) -> pl.DataFrame:
+def late_orders(export: Export, *, only_goods: bool = True) -> pl.DataFrame:
     """Orders not in by the promised day, with two guesses at how many days late they will be.
 
     honest: the lateness seen most often so far, over all other suppliers and fortnights.
     neighbours: the lateness that most late orders of the same supplier, promised in the same
     fourteen days, have shown so far, in any store. It is only given when none of that
     fortnight's orders came on time, because a supplier in trouble delivers nothing on time.
+    An order comes on the first day it brings goods. With only_goods off, a row that only says that
+    something was cancelled counts as its coming too.
     """
-    firsts = (
-        export.table("receipts")
-        .group_by("store_id", "order_id")
-        .agg(came=pl.col("day").min(), units=pl.col("received_units").sum())
+    receipts = export.table("receipts")
+    if only_goods:
+        receipts = receipts.filter(pl.col("received_units") > 0)
+    firsts = receipts.group_by("store_id", "order_id").agg(
+        came=pl.col("day").min(), units=pl.col("received_units").sum()
     )
     orders = (
         export.table("purchase_orders")
@@ -452,19 +455,30 @@ def late_orders(export: Export) -> pl.DataFrame:
 
 
 def when_a_late_order_comes(export: Export, truth: Truth) -> Result:
-    """Do the neighbours of a late order give away the exact day it will come?"""
-    guess = late_orders(export)
-    plans = (
-        truth.table("delivery_plans")
-        .group_by("store_id", "order_id")
-        .agg(arrives=pl.col("arrives_day").min())
-    )
-    marked = guess.join(plans, on=["store_id", "order_id"]).with_columns(
-        days=(pl.col("arrives") - pl.col("promised_day")).dt.total_days()
-    )
+    """Do the neighbours of a late order give away the exact day it will come?
+
+    Only goods that came count, for the neighbours and for the answer. An owner may cancel every
+    order after a fixed number of days, and knows that rule. The older count, in which cancelling
+    was coming too, decided until 28 Dec 2026 and is still in the detail.
+    """
+
+    def marked_orders(only_goods: bool) -> pl.DataFrame:
+        plans = truth.table("delivery_plans")
+        if only_goods:
+            plans = plans.filter(pl.col("units_to_receive") > 0)
+        plans = plans.group_by("store_id", "order_id").agg(arrives=pl.col("arrives_day").min())
+        guess = late_orders(export, only_goods=only_goods)
+        return guess.join(plans, on=["store_id", "order_id"]).with_columns(
+            days=(pl.col("arrives") - pl.col("promised_day")).dt.total_days()
+        )
+
+    marked, older = marked_orders(True), marked_orders(False)
+
+    def right(rows: pl.DataFrame, column: str) -> int:
+        return int((rows[column] == rows["days"]).sum())
 
     def share(column: str) -> float | None:
-        return (marked[column] == marked["days"]).mean() if marked.height else None
+        return right(marked, column) / marked.height if marked.height else None
 
     return compared(
         "a supplier's bad fortnight",
@@ -474,7 +488,9 @@ def when_a_late_order_comes(export: Export, truth: Truth) -> Result:
         share("honest"),
         0.05,
         f"{marked.height:,} late orders whose late neighbours agree, of "
-        f"{export.table('purchase_orders').height:,} orders",
+        f"{export.table('purchase_orders').height:,} orders: {right(marked, 'neighbours')} right "
+        f"and {right(marked, 'honest')} honest. With cancelling counted as coming: "
+        f"{right(older, 'neighbours')} and {right(older, 'honest')} of {older.height:,}",
     )
 
 

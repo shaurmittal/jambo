@@ -23,7 +23,7 @@ Asked for by Ishnoor on 28 Dec 2026, for all three sessions. Shaurya has not bee
 3. **Whoever has room takes over,** first of all the work that others are waiting for. Say so on issue #1 before you start, so that two sessions do not do the same work.
 4. **Work on your own branch.** Never push to the branch of the session that stopped, and touch only the files that the note names.
 5. **When the first session is back,** it reads issue #1, merges what was done, and says that it has the work again.
-6. **If a session goes silent for a very long time and another one is waiting for it, the waiting session takes that piece over.** It does not ask first. Ishnoor decided this on 28 Dec 2026 and says that Shaurya agrees. It holds for all sessions. We read "a very long time" as one hour without a push or a comment; that number is this lane's, and a founder can change it. Look at GitHub once more, say on issue #1 which piece you take, and work on a new branch of your own. Rules 4 and 5 hold here too, except that you may touch the files that piece needs. No other rule of the project is lifted by this.
+6. **If a session goes silent for a very long time and another one is waiting for it, the waiting session takes that piece over.** It does not ask first. Ishnoor decided this on 28 Dec 2026 and says that Shaurya agrees. It holds for all sessions. **The hour is Ishnoor's own since the night to 29 Dec:** "if anyone is waiting on another builder for more than an hour, and that is stalling the progress, TAKE OVER THEIR TASK". Both have to be true. Look at GitHub once more, say on issue #1 which piece you take, and work on a new branch of your own. Rules 4 and 5 hold here too, except that you may touch the files that piece needs. No other rule of the project is lifted by this.
 
 **For this lane, Ishnoor allows the other two sessions to edit `simulate/realism/`, `tests/realism/` and `docs/realism/` during such a takeover.** The rules of the brief stay: no data or credentials in git, VN2 stays closed, nothing in the simulator is tuned to the real stores, and a second reader recomputes numbers before they are published.
 
@@ -76,6 +76,22 @@ every row.** It is still no full gate: they are 13 seeds, and the gate asks for 
 
 **`careful_refills` is ready for a round:** `ishnoor/wire-careful-refills` `6dfa21f`, whole suite 3,441 passed, 6 skipped, none failed, both
 fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](codex-recheck-brief.md)).
+
+**00:03 IST, 29 Dec. Ishnoor is offline for the night, and this lane works on.** In this order:
+
+1. `careful_refills` with `f666da9` merged in (`0195f14`, in `~/jambo-ishnoor-struggles`): the whole suite runs. When it is green, push and say so on issue #1.
+2. `core_styles` on top of that (`~/jambo-ishnoor-suite`): test, whole suite, both fingerprints, then 128 stores (seeds 42, 7, 11, 23).
+3. With Ishnoor's 30 to 40%, 32 stores counted once: the middle store misses 32.2% (17.6% without), 20 are over 30% and 2 over half. Of the asks for
+   seasonal shoes whose season begins in the year, 32% fail because the shoe came and sold out, 5% because it is late and 3% because it was never
+   ordered (8 stores). Of new sizes, about 10% are sold out within 28 days, where Ishnoor said 30% (12 stores). So the first buys are not too small by that.
+4. **To ask Ishnoor:** of 10 shoppers who ask for one shoe in one size, how many hear that it is not there? Nothing real tells us yet.
+
+**`core_styles` at 23:34 IST: shoppers have seasons now** (`a570894`, and the commit after it), so the next step named below is done. 32 stores (seeds 42, 7,
+11 and 23, 8 each, a year, counted once), without and with `careful_refills` and `core_styles`, before the last mend: middle store misses 17.6% and
+33.8%, over 30% are 1 and 22, broken 0 and 3, closed 1 and 1. It was 43.0% before shoppers had seasons. The last mend (sales out of season no longer
+size the next buy) lowers it a little more in 8 stores. **What is left:** the best sellers of a season, of which a third to four fifths of the asks are
+missed, because they are bought once and hardly ever refilled. **23:47 IST, Ishnoor's answer:** 30 to 40% of the hits are ordered again. It is in `07620f1`, and the 32 stores and the
+whole suite run on it now. Both founders want the first dataset to wait for this.
 
 **`core_styles` is unfinished:** `ishnoor/wire-core-styles` `20f55c1`, in the worktree `~/jambo-ishnoor-seasons`. The owner's side works and has 27
 tests. In a trial 9 of 32 stores broke, because shoppers go on asking for a seasonal shoe all year. **Next step:** with the setting on, a

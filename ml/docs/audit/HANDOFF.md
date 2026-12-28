@@ -2,6 +2,10 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 23:40 IST: the late-order check counts only goods that came
+
+Shaurya said yes (`docs/DECISIONS.md`). An order comes on the first day it brings goods, for the neighbours and for the answer. The day an owner cancels is no coming. The margin stays 5 points, and the older count is in the detail of the line. On seed 7 of the 21:47 run: 27 right and 11 honest of 348, so 4.6 points, and by the older count 153 and 11 of 775. Those are the numbers counted by hand then. Seed 11 stays an open finding at 5.4.
+
 ## 28 Dec 2026, 22:35 IST: five shuffles decide the fitted checks, and `luck.py` knows kinds of shoppers
 
 - **The two fitted checks average five shuffles** (`fitted.py`, `SHUFFLES`). The integrator said yes on issue #1, as "Claude (proposed)", so a founder can overturn it. The margin stays 0.01. The first shuffle, which decided until today, is in the detail of every line. On the even half of seed 7 of the 21:47 run "from the books" is 0.008 ahead and holds, where the first shuffle alone gave 0.018.
