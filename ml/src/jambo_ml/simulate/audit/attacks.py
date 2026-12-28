@@ -404,7 +404,8 @@ def small_seed(export: Export, tries: int = 100_000) -> Result:
 
     One product is enough to throw out nearly every wrong seed. What is left is compared with
     the whole opening range of that store. A style that came later is drawn in another way. Every
-    seed is tried both ways a store can draw: as all stores do, and with catalog habits.
+    seed is tried in every way a store can draw: as all stores do, with catalog habits, and with
+    many suppliers too.
     """
     from random import Random
 
@@ -438,7 +439,11 @@ def small_seed(export: Export, tries: int = 100_000) -> Result:
     found = [
         seed
         for seed in range(tries)
-        if fits(seed, USUAL) or fits(seed, catalog_habits(seed, store_id))
+        if fits(seed, USUAL)
+        or any(
+            fits(seed, catalog_habits(seed, store_id, many_suppliers=many))
+            for many in (False, True)
+        )
     ]
     return count_result(
         "trying seeds",
