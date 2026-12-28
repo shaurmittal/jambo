@@ -1,5 +1,46 @@
 # Leaks: what a store's records give away
 
+## With everything that is wired, 28 Dec 2026, 15:39 IST
+
+The four `evy` runs, code `b54205b`. Payments and the bad fortnight were counted twice, second choices once. No margin was moved.
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Payments, points over an honest guess (margin 1) | **1.51** | **1.11** | **1.35** | **2.09** |
+| A supplier's bad fortnight, points (margin 5) | 3.5 | 2.8 | 3.1 | 2.5 |
+| Second choices, AUC over an honest guess (margin 0.01) | **0.011** | -0.002 | **0.012** | -0.003 |
+
+- **Payments are over their margin on every seed, and we know why.** The attack did not get better (99.6% right before and after). The honest guess got worse: it goes by the other boxes of the order, and fails when two boxes of one order were both typed in wrong. That happens 270 times in these runs and 136 times without `record_habits`, because a careless store is careless again and again. In all 270 the payment gives the true count, and the honest guess does not.
+- **Is it a leak?** A real supplier's bill also says what really came, so a real store has this knowledge too. We think that the honest guess should be allowed to read the bill. That is for the audit lane and the founders.
+- **Second choices are over by a hair on two seeds, and seed 7 holds this time.** On seed 42 the attack scores 0.493, which is worse than tossing a coin, so there it has learned nothing. The warning moves from seed to seed. Codex is looking for the cause.
+- **Everything else holds** on all four seeds, except that the seed is found by trying, as expected.
+
+## With the wider shops, 28 Dec 2026, 14:37 IST
+
+The four `wid` runs, code `76fcc08`. **Payments and the supplier's bad fortnight are inside their margins on all four seeds** (both counted twice). Second choices are over theirs on seed 7, for the third time.
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Payments, points over an honest guess (margin 1) | 0.46 | 0.66 | 0.29 | 0.92 |
+| A supplier's bad fortnight, points (margin 5) | 3.2 | 3.5 | 2.9 | 3.4 |
+| Second choices, AUC over an honest guess (margin 0.01) | 0.003 | **0.020** | 0.004 | -0.002 |
+
+- **The bad fortnight** is right in 118 of 2,095 cases, and an honest guess in 48.
+- **Seed 7 is too large for this machine in one piece,** so it was attacked in parts. "Lost shoppers" was done on half of the stores at a time, and holds on both halves. Everything else on that seed holds, except the seed itself, which is found by trying as expected.
+- **Two checks at once on 32 wide stores need more than 15 GB.** One alone took up to 11 GB, and seed 7 more.
+
+## With first buys sized by sales, 28 Dec 2026, 13:12 IST
+
+The fifteen attacks on the four `fbs` runs, code `7a52b60`. **No new kind of leak, but three old ones are over their margin on some seeds.** Payments and the bad fortnight were counted twice, second choices once.
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Payments against orders, points over an honest guess (margin 1) | 0.69 | -0.05 | 0.41 | **1.19** |
+| A supplier's bad fortnight, points (margin 5) | 2.4 | **6.9** | -7.7 | **8.1** |
+| Second choices, AUC over an honest guess (margin 0.01) | 0.005 | **0.041** | 0.003 | 0.002 |
+
+Over the four seeds the bad fortnight is right in 64 of 751 cases, and an honest guess in 21. Second choices went over on seed 7 before (0.027 on the `all` runs), so this may be more than chance. The seed is found by trying, as expected. No margin was moved.
+
 ## With owners who see the seasons coming, 28 Dec 2026, 11:56 IST
 
 The fifteen attacks once more, with `season_view` on top, code `721d993`. **Nothing new leaks.** Payments are inside their margin on all four seeds (0.24 to 0.69 points), and so are second choices. A supplier's bad fortnight is over its margin on seeds 7 and 23 (7.3 and 7.1 points, margin 5). Over all four seeds it is right in 71 of 848 cases, and an honest guess in 22. The seed is found by trying, as expected. Payments and the bad fortnight were counted twice.

@@ -1,5 +1,94 @@
 # What the habits of owners and suppliers do
 
+## Shelves that fill up, 28 Dec 2026, 15:46 IST
+
+**Why the shelves fill up** (four runs of 80 stores, seeds 101 to 104, 365 days, `b54205b`, everything on; counted twice, by two readers).
+
+| Units on the shelves, 320 stores | Day 1 | Day 365 |
+| --- | ---: | ---: |
+| Styles on sale on the first day | 1,110,125 | 1,082,238 |
+| Styles that launch in the next 60 days | 0 | 505,637 |
+| Styles that launch later | 0 | 345,810 |
+| **All** | **1,110,125** | **1,933,685** |
+
+The median store ends with 2.6 times its first day (lowest tenth 1.2, highest tenth 4.9). 287 stores end over 1.2 times, and 11 under 0.8.
+
+1. **Part of it is the opening range still arriving.** Launches of the first 60 days are counted as new here, and on day 1 their stock is not there yet. From day 61, 6 March, the median store still grows to 1.5 times.
+2. **Nothing leaves.** The median store has stock of 69 styles on the first day and 110 on the last. Of the first-day styles, 69 at the start and 69.5 at the end.
+3. **In most stores the old styles get deeper too.** The median store holds 1.4 times as much of its first-day styles after a year, and the stock per style, over all styles, goes from 16 to 32 units. The table hides this, because the 80 stores with the most stock hold 75% of it, and they end with less of those styles (828,568 to 647,181). In the other 240 it grows (281,557 to 435,057).
+4. **What had not sold for 91 days at the end:** 366,036 units of first-day styles and 325,827 of later ones. 42,292 of the later ones are of sizes that launched less than 91 days before.
+
+## Everything that is wired, together
+
+28 Dec 2026, 15:39 IST, code `ishnoor/wire-breadth` `b54205b`. `range_drops`, `style_markdowns` and `record_habits` on top of the section below. The same 128 stores and 480 days. Rows marked * were counted twice. `fixed_costs` and `lost_shoppers` are not in.
+
+| 128 stores | Wider shops | Everything |
+|---|---:|---:|
+| Units per item in 46 weeks, times the real figure * | 1.9 | 1.9 |
+| Stores inside the real range of weeks without a sale * | 23 | 24 |
+| First choices missed, all requests * | 13.8% | 14.1% |
+| In the first 13 weeks | 23.3% | 23.3% |
+| In December | 18.5% | 18.8% |
+| Stores over 30%, all 480 days * | 2 | 1 |
+| Worst store in its first year | 35% | 35% |
+| Units on the shelves, last day (first day 569,000) | 905,000 | 886,000 |
+
+- **Nothing breaks.** 22 stores miss at least one point more and 2 at least one point less. That fits: shoppers go on asking for what an owner dropped.
+- **Shelves still fill up,** by 56% in 480 days, and by 59% without. `range_drops` changes little of it. New styles still bring in more than is sold. No shop was asked whether that is usual.
+- **No recorded number of any weight is the same in every store any more** (`realism.fixed`). One is left, `range.factor`, which is always 1 with `shop_sizes` and says nothing.
+- **Off means off** on four seeds, and the dice are clean on four seeds with everything on.
+
+## Wider shops: most of the largest gap closes
+
+28 Dec 2026, 14:37 IST, code `ishnoor/wire-breadth` `76fcc08`. `shop_sizes` and `many_suppliers` on top of everything in the section below. The same 128 stores and 480 days. Rows marked * were counted twice.
+
+| 128 stores | Without | With |
+|---|---:|---:|
+| **Units per item in 46 weeks, times the real figure** * | 11.4 | **1.9** |
+| Weeks without a sale, middle store * | 60% | 85% |
+| Stores inside the real range of that (93% to 97%) * | 1 | **23** |
+| First choices missed, all requests * | 13.5% | 13.8% |
+| In the first 28 days of a launch | 38.6% | 40.2% |
+| In the first 13 weeks | 21.9% | 23.3% |
+| In December | 18.7% | 18.5% |
+| Stores over 30%, all 480 days * | 3 | 2 |
+| Worst store in its first year | 57% | 35% |
+| Units on the shelves, first day and last | 565,000 and 493,000 | 569,000 and 905,000 |
+| Rows with one size and one day | 12.8M | 65.6M |
+
+**Beside the shop owner** (`realism.shops`, counted once; a style counts when it is on sale on the first day):
+
+| | The owner | Middle store | A tenth below | A tenth above |
+|---|---:|---:|---:|---:|
+| Units of a normal size | 2 | **2** | 1 | 12 |
+| Units of the best item, its 3 deepest sizes | 15 or more | **17** | 1.3 | 129 |
+| Styles | 50 to 170 | 65 | 34 | 125 |
+| Suppliers | 30 to 40 | 8 | 2 | 29 |
+| Styles that sell nearly every week | 50% to 60% | **20%** | 0% | 84% |
+
+- **Styles:** with the launches of the first weeks counted too, 103 of 128 stores have 50 to 170. Of the 107 stores that are no exception 26 are mid-sized, where 65 and 35 would give 37. The world lane counts 35.3% over 6,000 stores, so this is most likely chance.
+- **Fewer styles sell nearly every week than the owner said.** That owner has a far larger and busier shop, so the two are hard to compare. A second owner, with a smaller shop, would help.
+- **Shelves fill up,** by 59% in 480 days. `range_drops` should help, and is not in this run.
+- **67 stores miss at least one point more and 40 at least one point less.**
+- **Off means off:** four seeds with the thirteen settings, and seed 42 with every habit, are as before.
+- **Report only.** No number was chosen from the real stores, and none should be moved to close the rest.
+
+## First buys sized by sales
+
+28 Dec 2026, 13:12 IST, code `7a52b60`. `first_buys_by_sales` on top of everything in the section below, on the same 128 stores and 480 days. The misses of the whole period were counted twice, the other rows once.
+
+| 128 stores | Without | With |
+|---|---:|---:|
+| First choices missed, all requests | 13.7% | 13.5% |
+| In the first 28 days of a launch | 43.8% | **38.6%** |
+| In December | 18.6% | 18.7% |
+| Stores over 30%, all 480 days | 3 | 3 |
+| Units per item, times the real figure | 11.0 | 11.4 |
+
+- **New shoes are missed less often, and busier stores carry that gain.** Of 126 stores with launches, 40 miss at least one point less there and 47 at least one point more. The world lane found the same (41.9% to 38.6%).
+- **Over the whole period little moves:** 16 stores are a point better and 21 a point worse.
+- **Store-7 of seed 11 misses 57% in its first year,** and 49% over 480 days. This is the store Shaurya's session asked about (55.4% there). The setting did not cause it: without it the year is 57% as well. Its owner guesses 55% of the traffic, opens with 3 weeks of stock, and has two suppliers who need 30 and 39 days. By Ishnoor's answer such an opening may happen. **But row 6 of the gate fails when one store misses over half,** so a full run with such a store does not pass. We do not move the limit.
+
 ## Owners who see the seasons coming
 
 28 Dec 2026, 11:56 IST, code `ishnoor/wire-calendar` `721d993`. The setting `season_view` on top of everything in the section below. The same 128 stores and 480 days. The misses of the whole period, of October and of December were counted twice. January and February were counted once.
@@ -82,7 +171,7 @@ We made the four stores again and left out one setting each time. The table is c
 - **The rest differs by store.** Store-7 has two slow suppliers, who need 30 and 39 days, and it does much better without the supplier habits. Store-5 and store-23 do much better without the owner habits.
 - **Careful:** leaving out a setting also gives a store other suppliers, prices or styles. So this shows which settings matter, and not how much each one adds.
 
-**For the founders:** can an independent shop open with stock for half its customers and miss most of them for months? If not, a floor on the opening stock is needed. Nothing was changed for it here. **For whoever uses the data:** leave out the first 13 weeks. That was already advised, and it matters more now.
+**For the founders:** can an independent shop open with stock for half its customers and miss most of them for months? **Answered by Ishnoor at 12:55 IST: yes, if it does not know the demand or has too little money.** That is so for the stores that miss most ([`OWNER-ANSWERS.md`](OWNER-ANSWERS.md)), so no floor is needed. **For whoever uses the data:** leave out the first 13 weeks. That was already advised, and it matters more now.
 
 **Numbers that are still the same in every store** (`fixed.py`): four of the recorded ones. They are the chance of a wrong count at a delivery, the split of losses into theft and damage (two numbers), and how late an entry can be made. The share of returns that can be sold again now differs from store to store.
 

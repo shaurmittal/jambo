@@ -2,6 +2,63 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 28 Dec 2026, 12:48 IST: the Mac crashed and now only merges, a wiring lane on the web, and three more settings in a run
+
+**Shaurya's Mac crashed at about 12:15 IST with a full disk.** It was running three builders, two test runs and a merge round at once. No committed work was lost. The Mac now only tests and merges, one heavy job at a time, and what it was building went to a second Claude Code session on the web.
+
+**Who has what now:**
+
+| Session | Branch | What it does |
+| --- | --- | --- |
+| Shaurya + Claude Code on his Mac (the integrator) | `shaurya/simulation` | Tests every branch merged on a clean copy, then merges it |
+| Shaurya + Claude Code on the web, in Chrome (the world lane) | `shaurya/world` | Builds the world |
+| Shaurya + a second Claude Code on the web, in Safari (the wiring lane, new) | `shaurya/record-habits`, `shaurya/wire-drops`, `shaurya/four-week-score`, later `shaurya/wire-*` | Connects pieces of the world to a run, and the scoring. Brief: `ml/docs/wiring-session-brief.md` |
+| Ishnoor + Claude Code in the cloud (the checks lane) | `ishnoor/checks` | Measures and attacks every new setting |
+| Ishnoor + Codex (the audit lane) | `ishnoor/audit`, not there yet | Has not picked up `ml/docs/codex-audit-brief.md`. **Ishnoor: please send Codex that brief** |
+
+**Merged and pushed since 10:04, each tested on a clean copy first** (whole suite, ruff, both reference fingerprints unchanged every time):
+
+| Commit | What | Tests |
+| --- | --- | --- |
+| `c1e46be` | Checks lane's notes (`057a821`) | 2,516 pass, 6 skipped |
+| `9ee649e` | `ishnoor/wire-codex` (`a5aa66a`): `--catalog-habits`, `--demand-habits`, `--drawn-spells`, `--owner-habits`, `--supplier-habits`, `--markdown-response-share` in a run | 2,648 pass, 6 skipped |
+| `2d937fc` | World lane (`a9ef081`): first buys by sales and the season view, world side | 2,686 pass, 6 skipped |
+| `7a52b60` | World lane (`68cff11`): range drops, style markdowns, the first `fixed_costs`, the breadth proposal, world side. Checks lane (`e151094`). `shaurya/wire-combined` (`32a5039`): `--store-calendar`, `--season-view`, `--first-buys-by-sales` in a run | 2,788 pass, 6 skipped |
+
+**Where each new setting stands:**
+
+| Setting | World side | In a run | Measured by the checks lane |
+| --- | --- | --- | --- |
+| `collections`, `catalog_habits`, `demand_habits`, `drawn_spells`, `owner_habits`, `supplier_habits` | Merged | Merged | Yes |
+| `store_calendar`, `season_view` | Merged | Merged in `7a52b60` | Yes |
+| `first_buys_by_sales` | Merged | Merged in `7a52b60` | Not yet |
+| `range_drops` | Merged | On `shaurya/wire-drops`, with the wiring lane | Not yet |
+| `style_markdowns` | Merged | The wiring lane is building it | Not yet |
+| `record_habits` (the runtime's own) | None needed | On `shaurya/record-habits`, with the wiring lane | Not yet |
+| `fixed_costs`, `lost_shoppers` | On `shaurya/world` `3184f8b`, in the next round | Not started | Not yet |
+
+**What the builders measured, each computed once** (four seeds of 32 stores, every habit on):
+
+- **`first_buys_by_sales`:** in a launch's first 28 days shoppers miss 29.8% of first choices against 36.3%. Over the year it is 13.1% against 13.4%. Most of the gain is in one seed, and 66 stores miss slightly more while 48 miss fewer.
+- **`season_view`** (checks lane, 128 stores, 480 days): in December shoppers miss 18.6% against 23.1%, and over all days 13.7% against 14.6%.
+- **`range_drops`** (world lane): 79 of 128 stores drop something, 637 of 5,950 items, and shoppers miss 13.8% against 13.6%.
+- **`style_markdowns`** (world lane): two sizes of one shoe have different prices in 6.4% of cases against 68.3%.
+- **`fixed_costs`** (world lane, newest form): half of the owners have no money of their own, and 4 of 128 stores close for good within 480 days.
+- **`lost_shoppers`** (world lane): 3% of requests stay at home and sales fall by 2%. The share of first choices missed then looks better, so with this on two buying rules are compared by units sold or by money.
+- **One store to look at:** with every habit on, seed 11's store 7 misses 55.4% of first choices over the year.
+
+**What is still the same in every store.** The checks lane's count (`realism.fixed`) on a run with the thirteen settings, the collections and the five sets of habits found four numbers: the longest delay of a late entry, the chance of a wrong receipt, and the shares of damage and theft. Two days ago the list had 13 rows. `record_habits` is built against these four.
+
+**Scoring, decided by Shaurya:** a model is scored by the day and by the total of four weeks, side by side, with a yardstick that knows everything but the later chance, and an eleventh baseline. It is on `shaurya/four-week-score`, and Shaurya sees its first table before it is merged.
+
+**Open with the founders:**
+
+1. **Ishnoor:** how many pairs of one size of one shoe does a shop keep, for a normal shoe and for its best seller? The world lane's `BREADTH-PROPOSAL.md` waits for this. It is the largest gap to real stores that is left (units per item are about 10 times a real shop's).
+2. May a shop open with stock for about half of its customers? Three of 128 stores still miss over 30% of first choices because of that.
+3. Are the ends of the habits' ranges believable? They are our assumptions.
+
+**Not done:** four runs of 1,000 stores with everything on, the gate and the leak audit on them, the freeze, the final data card. No model has been trained.
+
 ## 28 Dec 2026, 10:04 IST: back after five hours without power, the world is Codex's again, and one question on scoring for the founders
 
 **Shaurya's Mac ran out of battery at about 04:30 IST and woke on its charger at 09:56, and this session with it.** Nothing was built or merged here in those hours. The checks lane stood in from 09:28 and wired the catalog and demand habits into the runs on branches of its own, with this session's unfinished wiring of the owner and supplier habits on top. Codex came back at 09:34, so the world's folders are its own again and this session no longer edits them.

@@ -247,27 +247,36 @@ def awkward_moment(run_dir: Path) -> datetime:
 # --- What really came in a box that was typed in wrong ---
 
 
+def _delivery_references(export: Export) -> pl.DataFrame:
+    """Match goods by the complete reference. Payroll and rent have no delivery."""
+    orders = export.table("purchase_orders").select(
+        "store_id", "order_id", "supplier_id", "unit_cost_cents", ordered="units"
+    )
+    return (
+        export.table("receipts")
+        .join(orders, on=["store_id", "order_id"])
+        .with_columns(reference=pl.concat_str("supplier_id", "delivery_id", separator="/receipt/"))
+    )
+
+
 def true_units_from_the_books(export: Export) -> pl.DataFrame:
     """What really came, for each delivery that was paid: once from the payment, and once from
     the order: the units ordered, less what was cancelled and what the other boxes brought.
     """
-    orders = export.table("purchase_orders").select(
-        "store_id", "order_id", "unit_cost_cents", ordered="units"
-    )
     paid = (
         export.table("postings")
         .filter(pl.col("kind") == "payment")
-        .group_by("store_id", delivery_id=pl.col("reference").str.split("/receipt/").list[1])
+        .group_by("store_id", "reference")
         .agg(paid=pl.col("cents").sum())
     )
-    boxes = export.table("receipts").join(orders, on=["store_id", "order_id"])
+    boxes = _delivery_references(export)
     whole = ["store_id", "order_id"]
     return (
         boxes.with_columns(
             others=pl.col("received_units").sum().over(whole) - pl.col("received_units"),
             lost=pl.col("cancelled_units").sum().over(whole),
         )
-        .join(paid, on=["store_id", "delivery_id"])
+        .join(paid, on=["store_id", "reference"])
         .select(
             "store_id",
             observed_event_id="event_id",
@@ -404,7 +413,8 @@ def small_seed(export: Export, tries: int = 100_000) -> Result:
 
     One product is enough to throw out nearly every wrong seed. What is left is compared with
     the whole opening range of that store. A style that came later is drawn in another way. Every
-    seed is tried both ways a store can draw: as all stores do, and with catalog habits.
+    seed is tried in every way a store can draw: as all stores do, with catalog habits, and with
+    many suppliers too.
     """
     from random import Random
 
@@ -438,7 +448,11 @@ def small_seed(export: Export, tries: int = 100_000) -> Result:
     found = [
         seed
         for seed in range(tries)
-        if fits(seed, USUAL) or fits(seed, catalog_habits(seed, store_id))
+        if fits(seed, USUAL)
+        or any(
+            fits(seed, catalog_habits(seed, store_id, many_suppliers=many))
+            for many in (False, True)
+        )
     ]
     return count_result(
         "trying seeds",
@@ -481,7 +495,7 @@ def orders_in_cartons(export: Export) -> pl.DataFrame:
     """
     bills = export.table("postings").filter(pl.col("kind") == "invoice")
     odd = bills.filter((pl.col("due_day") - pl.col("day")) != timedelta(days=30)).select(
-        "store_id", delivery_id=pl.col("reference").str.split("/receipt/").list[1]
+        "store_id", "reference"
     )
-    receipts = export.table("receipts").join(odd, on=["store_id", "delivery_id"], how="semi")
+    receipts = _delivery_references(export).join(odd, on=["store_id", "reference"], how="semi")
     return receipts.select("store_id", "order_id").unique().sort("store_id", "order_id")

@@ -571,18 +571,18 @@ def test_the_hidden_layer_cannot_be_read_until_the_last_forecast_is_made(
     methods = tuple(PutsItBack(name, {}) for name in ("first", "last"))
     monkeypatch.setattr(synthetic_baselines, "choose_baselines", lambda only: methods)
 
-    # And when they are read, every forecast is on disk.
+    # And whenever they are read, every forecast is on disk. That is once for each file of scores.
     read = demand_scores.daily_true_demand
     on_disk = []
 
     def looks_first(*arguments: object, **options: object) -> pl.DataFrame:
-        on_disk.extend(sorted(path.stem for path in (run_dir / "predictions").rglob("*.parquet")))
+        on_disk.append(sorted(path.stem for path in (run_dir / "predictions").rglob("*.parquet")))
         return read(*arguments, **options)
 
     monkeypatch.setattr(demand_scores, "daily_true_demand", looks_first)
     command(run_dir, tmp_path / "results", SCORED)
     assert asked == ["first"] * 5 + ["last"] * 5
-    assert on_disk == ["first", "last"]
+    assert on_disk == [["first", "last"]] * 2
     assert read_demand_scores(tmp_path / "results" / "demand_scores.csv").height == 2
 
 

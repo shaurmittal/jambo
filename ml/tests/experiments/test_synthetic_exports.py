@@ -17,6 +17,7 @@ from test_synthetic_demand_scores import Says
 
 from jambo_ml.experiments import demand_scores, synthetic_baselines
 from jambo_ml.experiments.demand_scores import check_answer_key, read_demand_scores
+from jambo_ml.experiments.four_week_scores import read_four_week_scores
 from jambo_ml.experiments.m5_baselines import choose_baselines
 from jambo_ml.experiments.synthetic_baselines import (
     histories_of,
@@ -246,8 +247,14 @@ def test_with_the_right_answer_key_an_export_scores_like_its_run(
     assert one["units_wanted"][0] > one["units_sold"][0] > 0
     for name in numbers:
         assert other[name].to_list() == pytest.approx(one[name].to_list(), rel=1e-12)
-    text = (tmp_path / "other" / "demand_scores.csv").read_text(encoding="utf-8")
-    assert "harbour" not in text
+    one, other = (
+        read_four_week_scores(tmp_path / name / "four_week_scores.csv") for name in ("one", "other")
+    )
+    for name in ("four_week_miss_sales", "four_week_miss_demand"):
+        assert other[name].to_list() == pytest.approx(one[name].to_list(), rel=1e-12)
+    for name in ("demand_scores.csv", "four_week_scores.csv"):
+        text = (tmp_path / "other" / name).read_text(encoding="utf-8")
+        assert "harbour" not in text
 
 
 def test_an_export_of_an_earlier_moment_is_scored_on_the_days_it_forecast(
@@ -329,6 +336,10 @@ def test_a_wrong_answer_key_scores_nothing(
     # It is only looked at when the forecasts are done, so those are there.
     assert len(forecasts(export)) == 4
     assert not (tmp_path / "results" / "demand_scores.csv").exists()
+    # The four-week miss against sales needs no answer key, so it is not lost.
+    rows = read_four_week_scores(tmp_path / "results" / "four_week_scores.csv")
+    assert rows["four_week_miss_sales"].null_count() == 0
+    assert rows["four_week_miss_demand"].null_count() == rows.height == 4
 
 
 def test_the_answer_key_cannot_be_read_until_the_last_forecast_is_saved(

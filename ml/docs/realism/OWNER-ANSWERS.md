@@ -1,0 +1,177 @@
+# What owners told us
+
+Answers to [`OWNER-QUESTIONS.md`](OWNER-QUESTIONS.md), newest last. Each is one person's estimate, not a measurement. **Use an answer to check that a range is wide enough to hold it, and make the range wider than that. Do not set the range to it.**
+
+## Shop A, 28 Dec 2026
+
+Passed on by Ishnoor in the chat, 12:48 IST. The first column says which parts Ishnoor named as the owner's own words. The rest may be the owner's or Ishnoor's. It is a bigger shoe shop in the USA with two showrooms. Its visitors per day were not given. The sizes were given as UK sizes, and Ishnoor asked us to turn them into US ones.
+
+**Added at 12:50 IST:** Ishnoor confirmed 5,000 *styles*, not pairs, and said that a smaller shop has 50 to 100 styles. We do not know if those 50 to 100 come from an owner or from Ishnoor.
+
+| Question | Answer | Named as the owner's |
+| --- | --- | --- |
+| 1. Styles | 5,000 in this shop. 50 to 100 in a smaller one | not said |
+| 1. Colours of a style | Shoes come in 4 to 8. This shop keeps 2 for formal shoes (brown and black) and 3 for sport shoes | the 2 and the 3 |
+| 2. First buy of a style | US men's sizes 7, 8, 9, 10 and 11 (UK 6 to 10), two pairs of each. More large sizes where people are taller | not said |
+| 2. A best seller | About 15 pairs of each of the 3 sizes that sell most, and it can be more | the whole answer |
+| Opening short | A shop may open with stock for half of its customers when it does not know the demand, or has too little money. An owner who knows the demand and could buy for it, and does not, harms their own shop | not said |
+| 3. How many styles sell | 50% to 60% sell nearly every week, the others do not. The owner expects 70% of the stock to sell, and 30% perhaps not, which then goes on sale | the 70% and 30% |
+| 4. Marking down | Usually 40% to 60% off. Deeper for the last colour and size. A new item in fashion then goes quickly, an older one takes some time but sells | not said |
+| 5. Suppliers | 30 to 40 in a year. 10 main ones bring 50% to 70% of the goods | not said |
+
+**On the sizes:** a US men's size is usually the UK size plus 1. We took men's sizes because of the formal shoes in brown and black, and nobody has confirmed that. For women it is usually plus 2, and brands differ. Our shoe stores sell sizes 6 to 12, so both fit.
+
+## Beside our stores
+
+128 stores, seeds 42, 7, 11 and 23, 480 days, every setting of `721d993` on (runs `sea`). Counted once, at the opening except where the row says otherwise. "Nearly every week" is our reading: a sale in at least 80% of the first 26 weeks, for styles that were on sale from the first day.
+
+| | Shop A | Our lowest | Our middle | Our highest | Holds the answer? |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Units of one size, middle size of a store | 2 | 0 | **10** | 203 | At the edge: 18 of 128 stores have 2 or fewer |
+| A best seller beside a normal shoe, per size | 7.5 times (15 and 2) | 1.6 | 3.0 | 12.6 | At the edge: 5 of 104 stores reach 7.5 |
+| Styles | 5,000 | 1 | 11 | 51 | **No** |
+| Styles, a smaller shop | 50 to 100 | 1 | 11 | 51 | **No:** 1 of 128 stores has 50 or more |
+| Colours per style, average of a store | 2 to 3 | 1.0 | 1.7 | 3.0 | Yes |
+| Styles that sell nearly every week | 50% to 60% | 0% | 80% | 100% | Yes, but our middle is higher |
+| Suppliers | 30 to 40 | 1 | 3 | 6 | **No** |
+| Depth of a markdown, all price cuts | 40% to 60% | 5% | 28% | 70% | Yes, but only 20% of our cuts are that deep |
+
+## What we read in it
+
+1. **Shops hold little of each size.** Two pairs, where our middle store has ten. This supports the world lane's proposal (`docs/world/BREADTH-PROPOSAL.md`).
+2. **The smaller shop fits together well.** 50 to 100 styles, 2 to 3 colours, 5 sizes and 2 pairs make 1,000 to 3,000 pairs. 29 of our 128 stores open with that much stock, but with 11 styles in the middle and 45 at most. So the amount of stock can stay, spread over many more shoes. That is what the breadth proposal does.
+3. **5,000 styles is a far larger shop.** By the same sum it is 100,000 to 150,000 pairs over the two showrooms, if all of it is there at once and two of each size is right for every style. It may be the number over a year. It is 42 times the most the settings allow today (120 styles).
+4. **Half of the styles selling nearly every week** is about a style in all its colours and sizes. It says nothing about how often one size sells.
+5. **Suppliers are far too few here,** at most 6. A run has 40 for all its stores together.
+6. **The answers cannot say how many shops react to a markdown** (`--markdown-response-share`), only that this one sees older goods move after one. That is one shop, so no share can be read from it.
+
+7. **Depth differs inside one shop, not only between shops.** Two pairs of a normal shoe and 15 or more of a best seller. In ours the best item has 3 times as many as the middle one, and only 5 of 104 stores reach 7.5 times. We took the three deepest sizes of each style and colour, in stores with at least 8 of them. The breadth proposal draws one depth per store, so it needs a deeper one for the best sellers.
+8. **No floor on the opening stock is needed.** See the next section.
+
+## May a shop open with stock for half of its customers?
+
+**Yes, when it has a reason, and ours do.** Counted once on the same 128 stores. We read "half of its customers" as missing over half of the first choices in the first 13 weeks.
+
+| The owner's guess of the traffic | Stores | Missed in the first 13 weeks, average | Over 30% | Over 50% |
+|---|---:|---:|---:|---:|
+| Under 80% of the truth | 46 | 24.1% | 14 | **6** |
+| 80% to 125% | 34 | 19.8% | 7 | 0 |
+| Over 125% | 48 | 15.8% | 4 | 0 |
+
+All six guess 52% to 62% of their true traffic, so they did not know the demand. No owner with a good guess opens that badly. This does not look at money as a reason on its own.
+
+## Personalities, asked for by Ishnoor
+
+28 Dec 2026, 13:12 IST. Ishnoor wants owners, suppliers and customers of different kinds, and added: **some customers come in only to check their size and see how a shoe looks, and buy it online later.**
+
+| Who | What differs today | What is missing |
+|---|---|---|
+| Owners | About 20 habits each (`owner_habits`), and how well they judge styles, traffic and seasons | Habits are drawn apart from each other, so there is no careful or bold owner as a *type* |
+| Suppliers | 22 habits each (`supplier_habits`) | The same: no careful or careless type |
+| Customers | Each has a size, a taste of their own per item and perhaps a second choice. How strongly discounts pull, how many take something else and how many return things differ by *shop* | **Inside one shop all follow one rule.** No bargain hunter stands beside a loyal customer. Nobody tries a shoe on and leaves |
+
+**What we ask the world lane for:** `shopper_types`, off by default.
+
+1. **Each shop draws its own mix of kinds,** for example: looks for bargains, wants one exact shoe, takes something else easily, returns a lot, only tries on.
+2. **Who only tries on** asks for a shoe in a size and leaves without it, also when it is on the shelf. It is never a sale and never *missed* demand. When the shelf is empty it looks like a lost sale, and is none. The hidden tables have to say so, or every count of missed demand is too high.
+3. **What the store sees does not change:** a till records nothing about such a visit.
+4. **Dice of its own,** so that two buying rules still meet the same people.
+5. **How common each kind is, nobody has told us.** It is an assumption, with a wide range. Some shops should have none.
+
+## Which shops to simulate first
+
+**Decided by Ishnoor, 28 Dec 2026, 12:58 IST: smaller and mid-sized shops first.** Very big shops, with thousands of styles, come later or not at all.
+
+| | Styles | Our 128 stores at the opening today |
+| --- | --- | --- |
+| Smaller shops | around 50 to 100 | 1 has 50 or more |
+| Mid-sized shops | about 1.7 times as many, so around 85 to 170 | none: the most is 51 |
+
+- **With exceptions on both sides,** because stores have to differ. So these are where most stores should lie, and not hard limits.
+- **The guard rail of 120 styles has to go up,** because it cuts off the mid-sized shops.
+- **65% smaller and 35% mid-sized shops** (Ishnoor, 13:01 IST).
+- **Not said:** how far the exceptions go, and how many there are.
+
+## Questions 15 to 24, answered 28 Dec 2026, 15:36 IST
+
+Passed on by Ishnoor in the chat. Ishnoor named the parts in the third column as the owner's own words. The rest may be the owner's or Ishnoor's.
+
+| Question | Answer | Named as the owner's |
+| --- | --- | --- |
+| 15. Christmas and Black Friday | The busiest time, and full the whole day, also one or two days before the festival. The days leading up to it are busier too, because people want to wear or give things on the day | not said |
+| 16. Sold out in the first month | 30% of new styles and sizes. Repeat orders go by how a style did in that month | not said |
+| 17. More of a style you believe in | Yes. It succeeds about half of the time | not said |
+| 18. Styles that run small or large | The shop has to adjust its buying to how each style fits | not said |
+| 19. Prices that differ by size | Yes, that happens | not said |
+| 20. Latest delivery | 15 days. When it is later, they cancel the order | the whole answer |
+| 21. Unsold before a markdown | At least 2 to 3 months | not said |
+| 22. More styles, more sales | Yes, but the growth probably tapers off when there are many | not said |
+| 23. Days of the week | Two weekdays are usually cold. Friday, Saturday and Sunday are usually busier. Every week is different | not said |
+| 24. Growth | About 10% a year | the whole answer, for this shop only |
+
+**Not answered:** whether the shop is closed on 25 December.
+
+### Beside our stores
+
+320 stores with everything on that is wired at `b54205b` (seeds 101 to 104, 365 days). **Counted twice, the second time by a separate agent with its own code. In row 16 the first count was wrong, because it took styles that were on sale before the run for new ones. The second count stands.**
+
+| | The answer | Ours | Holds it? |
+| --- | --- | --- | --- |
+| 16. Sizes of new styles that were sold out on some evening of their first 28 days | 30% | 13.2% of all. By store 1.1% to 62.5%, middle 11.9% | Yes, but most of our stores are far below |
+| 17. How well an owner judges a style (`eye`) | right half of the time | From no idea to good, evenly | Yes |
+| 18. Sizes differ by style (`size_lean`) | yes | yes | Yes |
+| 19. Prices by size | happens | Only the slow sizes are reduced in some markdowns | Yes |
+| 20. Deliveries over 15 days late | none, they are cancelled | **16.6% of boxes.** Of orders, 13.1% go by without a first box for over 15 days. Boxes over 30 days late: 7.0%. The latest: 120 days | **No: no owner of ours ever cancels a late order** |
+| 21. Owners who wait at least 60 days without a sale | yes, 60 to 90 or more | 165 of 320. The other 155 mark down sooner, some after 20 days | Yes, but half are quicker |
+| 22. A wider range brings more visitors (`range_pull`) | yes, tapering | Yes, and never more than 2.5 times | Yes |
+| 23. Friday to Sunday against Monday to Thursday | busier | Over 1.1 times in 133 stores, about equal in 91, **quieter in 96** (a weekday that is always closed counts as 0) | Yes, but quieter weekends are common here |
+| 24. Growth | +10% a year | Stores grow and shrink, and some do neither | Yes |
+
+### How other shops treat a late delivery
+
+Ishnoor asked us to look this up. We read these pages on 28 Dec 2026. **None gives a usual number of days for a small shop,** so this shows how far apart the rules are, and no share can be read from it.
+
+| Who | What it says |
+| --- | --- |
+| [Foot Locker](https://footlocker-inc.com/content/dam/flincfoundation/footlockerinc_documents/vms/Section%2009%20-%20Vendor%20Compliance%20Program%20Chargebacks%20and%20Policies.pdf), a very large chain | Nothing is taken after the cancel date unless a head of buying agrees. A shipment 30 to 59 days late costs the supplier 2% of the order, and from 60 days 5% |
+| [The Boutique Hub](https://theboutiquehub.com/lessons/abcs-of-wholesale/), for small shops | A shop may ask to cancel without a penalty when goods are not shipped in the agreed window. It depends on the supplier's policy |
+| [Allbirds](https://www.allbirds.com/pages/allbirds-terms-of-use-wholesale), a brand | What is still open 90 days after the cancel date is cancelled automatically |
+| [Vuori](https://vuoriclothing.com/pages/wholesale-tc) and [Esska](https://esskashoes.com/pages/wholesale-general-terms), brands | Delivery dates are no promise. Vuori says that a delay gives the shop no right to cancel |
+
+So shop A's 15 days is at the strict end, and "never" is real too, because some contracts do not allow it.
+
+### What we ask for
+
+1. **World lane: owners who cancel late orders.** Proposed name `late_patience`, off by default. Each owner draws how many days after the promise they wait, from about a week to never. Our proposal for the range, not a measured one: 7 to 90 days, and some owners who never cancel. What is cancelled has to show in the observed tables, as an owner sees it, and nothing is paid for it.
+2. **Markdowns: nothing to change** (taken back on 28 Dec 2026). We had asked for fewer owners who mark down quickly, because shop A waits 60 to 90 days or more. That would move our stores towards one owner, and Ishnoor does not want that. The range of 20 to 180 days holds the answer already.
+3. **Weekends: nothing to change.** They are quieter than weekdays in 96 of 320 stores. Ishnoor was asked if that should be rare, and decided on 28 Dec 2026 that it stays as it is. The 27% with flat weekends stays too.
+
+## About customers, answered 28 Dec 2026, 15:46 IST
+
+Passed on by Ishnoor in the chat. **Ishnoor's rule for all of it: this is what one owner sees. Nothing here is set in stone, exceptions are everywhere, and the spread between stores is what a model learns from.** So we look whether our stores reach these numbers and also go well beyond them. No store is moved towards them.
+
+| Question | Answer | Our 128 stores (`b54205b`, everything on, 480 days) | Holds it? |
+| --- | --- | --- | --- |
+| Of 10 people who try a shoe on, how many leave without buying | 7 | 41% of visitors buy. By store 6% to 85%, middle 37%. In 32 stores 25% to 35% buy | Yes |
+| Their size is missing: take another shoe | 3 to 4 of 10 | 30% of all. **In 67 stores nobody ever does,** and 8 stores are between 30% and 40%. The highest is 94% | Yes, but few are near it |
+| Their size is missing: wait for it | about 2 of 10 | **Nobody ever waits.** There are no orders for a customer | **No** |
+| Their size is missing: leave | the others, 4 to 5 of 10 | 70% of all | Yes |
+| Of 100 pairs sold, how many come back | "50% repeat customer" | 15 in the middle store, none in 20 stores, 40 at most | Not answered, see below |
+| Open on 25 December | Open on festivals | 7 of 128 sell on that day | Yes, as an exception |
+| Quieter weekends in 3 of 10 stores | Fine, stay the same | 96 of 320 | Decided |
+
+The visitors who buy and the missed first choices were counted twice, with two programs.
+
+- **We asked about people who try a shoe on, and count people who come in.** Some come in and try nothing, so the share of visitors who buy is below 3 of 10 in this shop.
+- **"50% repeat customer" answers another question:** half of the customers have bought here before. We asked for pairs that are brought back. Our stores know no customer by name, so nothing can be compared yet. It would matter for `lost_shoppers`: an empty shelf costs more when the same people come back.
+
+**What we ask of the world lane, after the shelves. Everything off by default, drawn for each store:**
+
+1. **Customers who wait.** Some ask the shop to order their size and come back for it. From nobody to perhaps 4 of 10 by store, which is an assumption around one answer. A till may show it, as a deposit or an order for a customer, or may not.
+2. **Is it right that nobody takes another shoe in half of the stores?** `preferences` in `world/shopper.py` draws 0 in half of them, and 10% to 95% in the others. We would keep some stores at 0 and make them rare.
+3. **Regular customers** as one of the traits of `shopper_types`, together with those who only try a shoe on.
+
+## Still open
+
+- Questions 6 to 14, and how many of 100 pairs sold are brought back.
+- A second and a third shop. One shop does not give a range.

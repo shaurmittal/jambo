@@ -1,6 +1,19 @@
 # Findings of the audit lane
 
-One row per finding. "Computed once" unless it says otherwise. All runs: 32 stores, 365 days from 2026-01-05, the thirteen settings, seeds 42, 7, 11 and 23 (development seeds, never test seeds).
+One row per finding. "Computed once" unless it says otherwise. Original runs unless specified otherwise: 32 stores, 365 days from 2026-01-05, the thirteen settings, seeds 42, 7, 11 and 23 (development seeds, never test seeds).
+
+## Audit tooling on the wider settings
+
+| ID | Evidence | Owner | State |
+|---|---|---|---|
+| A-CLOSE | Store 274 closed during a forecast window. Its partial requests still contributed to size scores. Excluding that window changed own-size miss from 76.3% to 74.2% and curve miss from 71.9% to 71.0% (computed once). Colour scores unchanged. | Audit, `habits.py` | Fixed and tested against fixed-cost wiring. |
+| A-TILL2 | Moving the six fields together within store and day reduced the mean advantage to +0.00472 with individual records, −0.00373 without. One of ten samples exceeded +0.01 (computed once). | Audit, `second_choice_probe.py` | Seed 7 only. No sign-off on other seeds. |
+| A-PAY2 | Follow-up to A-PAY. With a net invoice on splits and the order on singles, payment wins by only 6 of 4,843 with individual recordkeeping, 13 of 5,023 without. Independently verified on wide seed 7. | Audit and runtime settlement | Exploratory. Original warning retained pending other seeds. |
+| A-WAVE | At minimum valid history no settled days remained for the seasonal fit. The first fold produced non-finite predictions. | Audit, `habits.py` | Weekend fallback until there are enough days. Regression in `test_habit_rules.py`. |
+| A-CEILING | The old hidden yardstick rejects demand habits, variable spells and store calendars. It blocked the visible habit scores as well. | Audit, `ceiling.py` | Open for hidden benchmark. Use explicit `--rules-only` for observed rules. |
+| A-PAY | Payment beat order by 33 of 5,023 mistyped paid receipts with recordkeeping off and 54 of 4,843 with it on. The second exceeds the one-point margin. A matching invoice did worse than the order in both. Seed 7, 480 days, counts independently checked. | Runtime settlement and receipt recording, integrator | Open. See invoice comparison in [handoff](HANDOFF.md). Original control retained. |
+| A-TILL | Seed 7 wide stores, 480 days. All fields vs store shuffle averaged +0.00423 with individual recordkeeping off and +0.01799 on. Sequence alone vs within-day shuffle never crossed +0.01 in ten draws (computed once). | Audit, `fitted.py` and runtime sale records | Open. [Controls and reproduction](SECOND-CHOICE.md). No threshold changed. |
+| A-BILL | Rent and wages have no receipt suffix. Splitting on that suffix crashed the payment and carton checks. In the synthetic payment fixture only 4 units (computed once) belong to the order, even with an unrelated supplier using the same delivery ID. | Audit, `attacks.py` | Fixed in both probes. See `test_bill_scope.py`. Full fixed-cost run pending. |
 
 ## Side doors: an engineer's fix
 

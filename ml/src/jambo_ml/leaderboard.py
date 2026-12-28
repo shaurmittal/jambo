@@ -147,6 +147,25 @@ def check_header(path: Path, columns: Sequence[str]) -> None:
         )
 
 
+def check_can_add(path: Path, columns: Sequence[str]) -> None:
+    """Raise a ValueError if there is a file of scores here with other columns.
+
+    For the files next to the leaderboard, which an older version of the code may have written
+    with fewer. Rows are only ever added to them, so an older one is neither changed nor added to.
+    Call it before the forecasts are made, which takes minutes. It looks at the names of the
+    columns and at nothing else in the file.
+    """
+    if not path.exists():
+        return
+    try:
+        check_header(path, columns)
+    except ValueError as error:
+        raise ValueError(
+            f"{path} does not have the columns that are written now, so an older version probably "
+            "made it. No row can be added to it. Name a new folder with --results-dir"
+        ) from error
+
+
 def _git(*arguments: str) -> str:
     """Ask git a question from the top folder of the repo and return its answer.
 

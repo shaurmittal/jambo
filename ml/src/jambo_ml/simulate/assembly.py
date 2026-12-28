@@ -9,7 +9,7 @@ other side here and nowhere else.
 """
 
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, replace
 from datetime import date, timedelta
 from functools import lru_cache
@@ -26,10 +26,18 @@ from jambo_ml.simulate.core.interfaces import (
 )
 from jambo_ml.simulate.core.streams import stream
 from jambo_ml.simulate.demand.arrivals import arrival_times
+from jambo_ml.simulate.record_habits import record_habits
 from jambo_ml.simulate.troubles import DrawnTroubles
 from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.calendar import USUAL_CALENDAR, StoreCalendar, store_calendar
-from jambo_ml.simulate.world.catalog import Variant, catalog, drawn_range, usual_range
+from jambo_ml.simulate.world.catalog import (
+    RangeDraw,
+    Variant,
+    catalog,
+    drawn_range,
+    sized_range,
+    usual_range,
+)
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
 from jambo_ml.simulate.world.choice import prepare
 from jambo_ml.simulate.world.collections import collection_rule, collections_in_run
@@ -150,6 +158,32 @@ class WorldOptions:
     # store. Off, a first buy is the owner's usual number of packs, the same in a quiet store and
     # in a busy one. It means nothing without buying.
     first_buys_by_sales: bool = False
+    # Most stores are smaller shops with 50 to 100 styles or mid-sized ones with 85 to 170, and hold
+    # a few of each size (ml/docs/world/BREADTH.md). Ishnoor decided those numbers and the mix, and
+    # one store in ten is an exception. It is another way to draw a store's own range, so it means
+    # nothing without store_range. Off, the middle store has 11 styles and ten of every size.
+    shop_sizes: bool = False
+    # A store buys from 1 to 60 suppliers out of 400, and not from 1 to 6 out of 40. An owner said
+    # 30 to 40, and the range is an assumption. It means nothing without catalog_habits.
+    many_suppliers: bool = False
+    # Now and then each owner looks at the range and drops some of what sells least, a style in a
+    # colour at a time (ml/docs/world/RANGE-DROPS.md). A dropped item is never ordered again, and
+    # what is left of it is sold. Each store draws how many go: with collections up to one for each
+    # item that arrives, and without them up to a twentieth of the range every 13 weeks. Every
+    # number is an assumption and comes from no real store. Off, a style stays in the range for
+    # ever. It means nothing without buying.
+    range_drops: bool = False
+    # The owner marks down a style in a colour, with one discount for its sizes, and not each size
+    # by itself (ml/docs/world/STYLE-MARKDOWNS.md). Each store draws how many of its sizes have to
+    # be stuck and how often all of them are reduced. Both ranges are assumptions and come from no
+    # real store. Off, two sizes of one shoe can have different prices. It means nothing without
+    # buying or without markdowns.
+    style_markdowns: bool = False
+    # Each store keeps its records in its own way (record_habits.py): how often a delivery is typed
+    # in wrong and by how much, how often and how long sales are late, how much stock vanishes, and
+    # why. Every range is an assumption and comes from no real store. Off, all stores share one set
+    # of numbers (troubles.py). It never gives a store an effect that is switched off below.
+    record_habits: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -252,6 +286,13 @@ def _profile(seed: int, index: int, options: WorldOptions) -> Store:
     )
 
 
+def _range_draw(options: WorldOptions) -> Callable[..., RangeDraw]:
+    """How a store of this run gets its number of styles."""
+    if not options.store_range:
+        return usual_range
+    return sized_range if options.shop_sizes else drawn_range
+
+
 def _range_settings(
     seed: int,
     index: int,
@@ -267,7 +308,7 @@ def _range_settings(
     if not (options.store_range or options.low_traffic_floor):
         return {}
     own = {} if habits is None else {"habits": habits}
-    draw = (drawn_range if options.store_range else usual_range)(seed, store, **own)
+    draw = _range_draw(options)(seed, store, **own)
     drawn_visits = business(seed, index, traffic_floor=False).weekly_visits
     settings: dict[str, object] = {
         "limits": {
@@ -279,6 +320,8 @@ def _range_settings(
     }
     if options.store_range:
         settings["range"] = {"factor": draw.factor, "wanted": draw.wanted}
+        if draw.shop is not None:
+            settings["range"]["shop"] = draw.shop
     return settings
 
 
@@ -478,11 +521,18 @@ def world_store(
     range_rule = {"informed_opening": informed_opening}
     if options.store_range:
         range_rule["own_range"] = True
+        if options.shop_sizes:
+            range_rule["shop_sizes"] = True
     demand = _demand_habits(seed, store, options)
     habits = None
     if options.catalog_habits:
         # The owner judges the styles the store really has, so the spread between them is one.
-        habits = catalog_habits(seed, store.store_id, appeal_spread=demand.appeal_spread)
+        habits = catalog_habits(
+            seed,
+            store.store_id,
+            appeal_spread=demand.appeal_spread,
+            many_suppliers=options.many_suppliers,
+        )
     if habits is not None:
         range_rule["habits"] = habits
     closed = closed_days(seed, store, first_day, days, options)
@@ -517,6 +567,7 @@ def world_store(
         store_id=store.store_id,
         **asdict(operations),
         sellable_share=demand.sellable_share,
+        habits=record_habits(seed, store.store_id) if options.record_habits else None,
     )
     interim = troubles.settings()
     # What the store really got, where the options alone do not say it.
@@ -557,6 +608,8 @@ def world_store(
         resolved["trends"] = options.trends and products.trends
     if options.store_operation_rules:
         resolved["operation_rules"] = asdict(operations)
+    if options.record_habits:
+        resolved["record_habits"] = troubles.habits_at_work()
     variants = tuple(
         VariantInfo(
             variant_id=row.variant_id,
@@ -611,6 +664,10 @@ def world_store(
             sold_is_established=options.sold_is_established,
             cartons=options.cartons,
             supplier_bills=options.supplier_bills,
+            range_drops=options.range_drops,
+            style_markdowns=options.style_markdowns,
+            renews_its_range=options.collections
+            and collection_rule(seed, store.store_id).a_year > 0,
             catalog_habits=habits,
             season_view=options.season_view,
             seasons=view,

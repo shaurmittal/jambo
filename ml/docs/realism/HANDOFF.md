@@ -43,6 +43,61 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 15:46, from Ishnoor's Mac: why the shelves fill up
+
+Asked for by Shaurya's session. **Nothing leaves the shelves, new styles keep coming, and in most stores the old ones get deeper.** The numbers are in [`HABITS.md`](HABITS.md). The verdict on the 1,040 stores is still to come.
+
+## 28 Dec 2026, 15:39: everything that is wired, measured together
+
+**It holds together** (`b54205b`, now in `shaurya/simulation` `660c83b`). 14.1% of first choices are missed, the worst store misses 35% in its first year, and a size sells 1.9 times the real figure ([`HABITS.md`](HABITS.md)).
+
+1. **Payments are over their margin on all four seeds,** because of `record_habits`. The cause is known and may be no leak at all ([`LEAKS.md`](LEAKS.md)). Somebody has to decide.
+2. **Shelves fill up by 56%** in 480 days.
+3. **Next:** the Mac's rehearsal of the gate, `fixed_costs` and `lost_shoppers` from the wiring lane, then the four runs of 1,000 stores.
+
+## 28 Dec 2026, 15:39, from Ishnoor's Mac: questions 15 to 24 answered, and an early look at the gate
+
+This Mac and our cloud session are one lane now, and each says on issue #1 which piece it takes.
+
+1. **Ishnoor answered questions 15 to 24** ([`OWNER-ANSWERS.md`](OWNER-ANSWERS.md)). Two answers do not fit our stores well:
+   - **Owners cancel what is late.** Shop A does after 15 days. In our stores 16.6% of boxes are later than that, up to 120 days, and no owner ever cancels.
+   - **Owners wait longer with markdowns,** at least 2 to 3 months. 155 of our 320 start before 60 days.
+2. **An early look at the gate with everything on** (`b54205b`, seeds 101 to 104, 320 stores). It is no verdict, because the gate asks for 1,000 stores. **Row 2 would fail:** 25 stores are moved by a limit, and 5% of 320 is 16. In 24 of them the number of styles is cut, because one of every size would last over 40 weeks (`WEEKS_OF_SINGLES` in `world/catalog.py`). All 24 expect fewer than 30 requests a week. The world lane found 6% of stores and we find 7.5%. Row 3b misses narrowly (19 of 20 bands), perhaps because each band has only 16 stores. The other rows would pass.
+3. **Running on this Mac:** nine more sets of 80 stores (seeds 105 to 113), then the gate on all 1,040 with `--together`.
+
+**Next:** the verdict on the 1,040 stores.
+
+## 28 Dec 2026, 14:37: wider shops are in a run, and most of the largest gap closes
+
+**`ishnoor/wire-breadth` `76fcc08` can be merged.** 2,852 tests pass, 6 are skipped, and off is off. A size sells 1.9 times as often as in the real stores, and 11.4 times without ([`HABITS.md`](HABITS.md)). Leaks: [`LEAKS.md`](LEAKS.md).
+
+**Next:** put `range_drops`, `style_markdowns` and `record_habits` on top, since they are ready too, and then the four runs of 1,000 stores with the gate. By our runs those take about 3.5 hours for 1,000 stores on four cores.
+
+## 28 Dec 2026, 13:12: first buys measured, a report for wider shops, and kinds of customers
+
+1. **`first_buys_by_sales` is measured** ([`HABITS.md`](HABITS.md)): misses in a launch's first 28 days fall from 43.8% to 38.6%. Little else moves.
+2. **`realism/shops.py` is new.** It sets a run beside what the shop owner said. It is ready for `shop_sizes`.
+3. **The gate knows `first_buys_by_sales` and `range_drops`,** whose code was read. Six more names are announced.
+4. **Ishnoor asks for kinds of customers,** also people who only try a shoe on ([`OWNER-ANSWERS.md`](OWNER-ANSWERS.md)). That is for the world lane.
+5. **Row 6 of the gate would fail** on a store like store-7 of seed 11 (57% missed in its first year).
+6. **No run of 1,000 stores was made yet.** Breadth is nearly here and changes every number. The gate needs 1,000 stores, so it could not be tried on our 128.
+
+## 28 Dec 2026, 12:58: smaller and mid-sized shops first
+
+**Decided by Ishnoor.** Smaller shops have around 50 to 100 styles, and mid-sized ones about 1.7 times as many (85 to 170), with exceptions on both sides. 65% of the shops are smaller and 35% mid-sized (added at 13:01). Very big shops wait. More in [`OWNER-ANSWERS.md`](OWNER-ANSWERS.md).
+
+## 28 Dec 2026, 12:55: breadth is answered, and no floor on the opening stock
+
+1. **Both ends of the depth are known now:** 2 pairs of a size for a normal shoe, and about 15 or more for a best seller, in its 3 best sizes. Both are true in one shop, so depth has to differ inside a store.
+2. **A shop may open short if it does not know the demand or has too little money.** Our six worst openings are all owners who guess 52% to 62% of their traffic. So nothing has to change, and this question is closed.
+3. **The shop is in the USA.** Its sizes are written as US ones now.
+
+Details in [`OWNER-ANSWERS.md`](OWNER-ANSWERS.md).
+
+## 28 Dec 2026, 12:48: the first shop owner has answered
+
+**[`OWNER-ANSWERS.md`](OWNER-ANSWERS.md) holds the first five answers, beside our stores.** This shop buys two pairs of a size, and our middle store opens with ten. It buys from 30 to 40 suppliers, and ours from at most 6. It has 5,000 styles in two showrooms, and a smaller shop has 50 to 100 (confirmed by Ishnoor at 12:50). Only 1 of our 128 stores has 50 or more. Nothing in the simulator was changed.
+
 ## 28 Dec 2026, 11:56: owners can see a season coming, ready to merge
 
 **`ishnoor/wire-calendar` `721d993` is ready to merge.** It holds `store_calendar`, `range_pull` and `season_view`, all off by default. 2,701 tests pass and 6 are skipped. It has `shaurya/simulation` `9ee649e` and `shaurya/world` `a9ef081` in it, and merges into `2d937fc` without a conflict (that merge was not tested).

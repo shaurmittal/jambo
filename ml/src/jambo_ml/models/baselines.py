@@ -152,6 +152,73 @@ class WeekdayAverage4w:
         )
 
 
+class MovingAverage28Weekend:
+    """MovingAverage28, with one number per store for how weekends differ from weekdays.
+
+    For each store it adds up all its products, and compares an average Saturday or Sunday with
+    an average weekday, over every day so far. A product's own average, of the last 28 days, is
+    then moved up on the kind of day on which its store is busier, and down on the other. A week
+    of the forecast adds up to seven times the product's average, so over 28 days the total is
+    that of MovingAverage28.
+
+    One product sells too little to show its own week. A whole store sells enough, and that is
+    all this knows. How much a product sells changes, so that comes from recent days only. How a
+    store's week looks hardly does, and four weekends say too little about it (Shaurya, Dec 28,
+    2026).
+
+    A product with less than 28 days averages the days it has. A store that sold nothing, or
+    whose days are all weekend days or all weekdays, gets no such number and is forecast flat.
+
+    The store of a product is read from the column store_id. In a table without that column all
+    the products are taken for one store.
+    """
+
+    def __init__(self) -> None:
+        self.name = "moving_average_28_weekend"
+        self.settings = _settings(
+            "polars",
+            window_days=28,
+            weekend="Saturday and Sunday, one number per store, from every day so far",
+            store="store_id; one store without that column",
+            fallback="average of all days, under 28 days; no weekend number for a store without "
+            "sales or without both kinds of day",
+        )
+
+    def forecast(self, history: pl.DataFrame, future: pl.DataFrame) -> pl.DataFrame:
+        history, cutoff = _prepare(history, future)
+        store = "store_id" if "store_id" in history.columns else pl.lit("")
+        history = history.select(*KEYS, "y", store=store)
+        recent = _last_days(history, cutoff, 28)
+        average = recent.group_by("series_id", "store").agg(pl.col("y").mean().alias("average"))
+
+        is_weekend = pl.col("date").dt.weekday() >= 6  # 6 is Saturday and 7 is Sunday
+        # An average Saturday or Sunday, and an average weekday, of the whole store.
+        shape = (
+            history.group_by("store", "date")
+            .agg(pl.col("y").sum())
+            .group_by("store")
+            .agg(
+                weekend=pl.col("y").filter(is_weekend).mean(),
+                weekday=pl.col("y").filter(~is_weekend).mean(),
+            )
+            # An average day of a week that has five of one kind and two of the other.
+            .with_columns(usual=(5 * pl.col("weekday") + 2 * pl.col("weekend")) / 7)
+            .select(
+                "store",
+                # Empty when one of the two is, and when the store sold nothing. It then counts
+                # as 1: every day alike.
+                pl.when(pl.col("usual") > 0).then(pl.col("weekend", "weekday") / pl.col("usual")),
+            )
+        )
+        times = pl.when(is_weekend).then("weekend").otherwise("weekday").fill_null(1.0)
+        return _answer(
+            future.select(KEYS)
+            .join(average, on="series_id")
+            .join(shape, on="store")
+            .with_columns(y_hat=pl.col("average") * times)
+        )
+
+
 class Ses:
     """Simple exponential smoothing: a running average in which recent days count more.
 
@@ -389,6 +456,7 @@ ALL_BASELINES: Final[tuple[Forecaster, ...]] = (
     SeasonalNaive364(),
     MovingAverage28(),
     WeekdayAverage4w(),
+    MovingAverage28Weekend(),
     Ses(),
     AutoEts7(),
     Croston(),
