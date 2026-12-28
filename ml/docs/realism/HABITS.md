@@ -1,5 +1,29 @@
 # What the habits of owners and suppliers do
 
+## Rent, wages and shoppers who stay away, with everything else on
+
+Seeds 42, 7, 11 and 23, 32 stores each, 480 days, everything that is wired. The same 128 stores with and without `fixed_costs` and `lost_shoppers`, from `shaurya/wire-lost-shoppers` `57297fc` with this lane's gate. Counted by two readers.
+
+| 128 stores | Without | With both |
+| --- | ---: | ---: |
+| Stores that close for good | 0 | **4** |
+| Units sold | 2,190,260 | 2,109,348 (3.7% fewer) |
+| Requests that stayed at home | | 82,174 |
+| First choices missed, of those who came | 14.1% | 14.2% |
+| By seed (42, 7, 11, 23) | 13.2, 14.6, 13.5, 15.0% | 13.4, 14.6, 13.8, 14.9% |
+| **The same, those kept at home counted as missed** | 14.1% | **17.1%** |
+| By seed | | 16.1, 18.4, 17.2, 16.2% |
+| Stores over 30%, of those who came | 1 | 4 |
+| Stores over 30%, with those kept at home | 1 | 9 |
+| Worst store, of those who came | 33.2% | 36.0% |
+| Worst store, with those kept at home | 33.2% | 49.1% |
+
+- **The four that close:** seed 42 store-30 (22 January 2027), seed 7 store-24 (12 November 2026) and store-30 (21 April 2027), seed 11 store-4 (6 February 2027). One of them misses only 3.4%, so a store can serve its shoppers well and still close.
+- **74 stores sell over 2% less, and none over 2% more.** In 39 stores shoppers never stay away; there units are down 0.05%. So nearly all of the loss comes from `lost_shoppers`.
+- **Never judge a buying rule on this data by the share missed of those who came.** It hides the damage: 14.1% against 14.2%. Count those kept at home too, or compare sales. The wiring lane said this first.
+- **The comparison is not of two switches alone.** With `fixed_costs` 123 of the 128 stores also open with more cash, 26% more in all. That is by design: a reserve for the bills (`opening_reserve_cents`). Stores, opening stock and visits are the same. In 26 of the 124 open stores the requests differ a little, perhaps because markdowns fall on other days. We did not test that.
+- **Two versions of the code:** seeds 42 and 7 with both settings ran before a commit of ours that changed only the gate and its test. The generator is the same.
+
 ## Shelves that fill up, 28 Dec 2026, 15:46 IST
 
 **Why the shelves fill up** (four runs of 80 stores, seeds 101 to 104, 365 days, `b54205b`, everything on; counted twice, by two readers).

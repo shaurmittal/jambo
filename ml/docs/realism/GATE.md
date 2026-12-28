@@ -8,7 +8,53 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <four run folders> --out 
 
 It writes `gate.md` and ends with an error unless every row passes on every run, and the runs are seeds 42, 7, 11 and 23 made with the same committed code, options and dates. Every run needs 1,000 stores and a year. Fewer runs can be judged too, and then it still ends with an error. A row that the records cannot answer is "not judged", and that is not a pass.
 
-## Today
+## 28 December: 1,040 stores with everything on, and two rows fail
+
+Thirteen runs judged as one, seeds 101 to 113, 80 stores each, 365 days, from the committed code `b54205b` with every setting that was wired then (`fixed_costs` and `lost_shoppers` were not). Every figure below was counted twice, by two readers with their own code.
+
+| Row | Allowed | Found | |
+|---|---|---|---|
+| 1, most stores on one number of styles | 104 | 29 | passed |
+| 2, stores moved by a limit | 52 | **77** (styles 75, traffic floor 11, some both) | **failed** |
+| 3, lowest ratio in a third | at least 2 | 4.21 | passed |
+| 3b, lowest ratio in a band | at least 2 | 2.59 | passed |
+| 4, forms found | 35 | 35 | passed |
+| 5, pairs within 2% | 0 | 0 | passed |
+| 6, broken stores | 0 | **4** | **failed** |
+
+**It could not have been a full pass.** For small runs judged together the gate asks for 50 seeds, and these are 13.
+
+**Row 2 is the very quiet stores.** 73 of the 75 stores whose range is cut expect under 30 requests a week; the two others expect 30.6 and 41.3. Of the 195 stores that quiet, 37% are cut. The limit is `WEEKS_OF_SINGLES` in `world/catalog.py`. We do not move the 5%.
+
+**Row 6 is four stores, all short of money.**
+
+| Store | Requests a week | Misses | By quarter | Evenings short of money | Received, sold | Fails because |
+|---|---:|---:|---|---:|---|---|
+| seed 113, store-24 | 267 | 72.5% | 61, 65, 64, 82% | 98.1% | 8,376, 7,153 | both limits |
+| seed 106, store-48 | 342 | 55.1% | 44, 35, 56, 64% | 89.9% | 23,942, 19,628 | over half |
+| seed 107, store-2 | 45 | 38.0% | 36, 33, 46, 37% | 90.9% | 5,511, 2,369 | over 30% and short |
+| seed 106, store-64 | 16 | 35.4% | 36, 35, 26, 42% | 99.5% | 2,136, 452 | over 30% and short |
+
+(Received and sold are units, counted once.) The median store misses 14.8% over the year, and 20, 13, 11 and 11% by quarter. So ordinary stores recover after the start and these do not.
+
+- **What the four share:** they open with the least cash the rules allow (`opening_cash_floor_cents`) and are drawn with under 7 weeks of cover (`cover_weeks`, which sets the opening stock only). 255 of the 1,040 stores have both, and 251 of those pass. None of the other 785 fails. So it is needed here and not enough alone.
+- **They look like two kinds. This is our reading and not proven.** Stores 24 and 48 are busy and start too small: 3.3 and 3.5 weeks of stock against a median of about 16, and they sell most of what they receive. Stores 2 and 64 are slow with a wide range, and they receive two to five times what they sell. A fix of the shelves that fill up could help the second kind. We would not expect it to help the first.
+- **42 stores miss over 30%,** and 23 of them are short on fewer than a tenth of their evenings. Those are below.
+
+### Stores that have money and still miss much
+
+| Opens with | Owner looks at orders | Stores | Of the 23 | Median missed |
+|---|---|---:|---:|---:|
+| 7 weeks of stock or more | more often than weekly | 446 | 3 | 12.6% |
+| 7 weeks or more | weekly or less often | 244 | 2 | 14.7% |
+| under 7 weeks | more often than weekly | 217 | 4 | 16.0% |
+| **under 7 weeks** | **weekly or less often** | **133** | **14** | **19.3%** |
+
+- **It holds for small and large stores alike,** though the third with the fewest requests has only 3 of the 23. It is not only the start: after the first 13 weeks 17 of the 23 still miss over 30%.
+- **It is a pattern and not a proof.** These are different stores. Only the same stores run again with one habit changed would show the cause. Nine of the 23 are outside the last row, and 119 of the 133 in it are not among the 23.
+- **We ask for no change.** Owners who start small and order seldom are a kind of store the training data should have.
+
+## 27 December, before any of the fixes
 
 The thousand stores of each seed, with the per-store rules off.
 
