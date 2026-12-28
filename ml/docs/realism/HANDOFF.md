@@ -43,6 +43,10 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 12:48: the first shop owner has answered
+
+**[`OWNER-ANSWERS.md`](OWNER-ANSWERS.md) holds the first five answers, beside our stores.** This shop buys two pairs of a size, and our middle store opens with ten. It buys from 30 to 40 suppliers, and ours from at most 6. Its "5,000 styles" does not fit its other answers, so do not use it before Ishnoor has asked. Nothing in the simulator was changed.
+
 ## 28 Dec 2026, 11:56: owners can see a season coming, ready to merge
 
 **`ishnoor/wire-calendar` `721d993` is ready to merge.** It holds `store_calendar`, `range_pull` and `season_view`, all off by default. 2,701 tests pass and 6 are skipped. It has `shaurya/simulation` `9ee649e` and `shaurya/world` `a9ef081` in it, and merges into `2d937fc` without a conflict (that merge was not tested).
