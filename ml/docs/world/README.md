@@ -12,6 +12,8 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | Give each store demand habits of its own, and each region trends without a grid | [Demand habits](DEMAND-HABITS.md) |
 | Bring in new styles through the year | [Collections](COLLECTIONS.md) |
 | Give each store seasons, closed holidays, a week and good and bad months | [Calendar](CALENDAR.md) |
+| Let owners see the seasons coming, some well, some badly, some not at all | [Season view](SEASON-VIEW.md) |
+| Size first buys by what the store sells | [Catalog habits](CATALOG-HABITS.md#first-buys-that-follow-what-the-store-sells) |
 | Give each store catalog habits of its own: price level, price endings, opening cover, buyer's eye, suppliers, colours | [Catalog habits](CATALOG-HABITS.md) |
 | Evaluate supplier discounts, size surplus and cash | [Carton quotes](SUPPLIERS.md#optional-mixed-size-orders) |
 | Compare first-buy carton policies | [Matched annual trials](CARTON-TRIAL.md) |

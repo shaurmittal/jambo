@@ -12,6 +12,7 @@ from random import Random
 
 from .habits import USUAL, HabitDraws, OwnerHabits, owner_habits
 from .merchant import Snapshot, Terms, by_hand, decide
+from .season_view import SeasonView
 from .supply import Order
 
 # No owner buys more than this many times the usual first buy of a style they believe in. A guard
@@ -39,10 +40,14 @@ class Buyer:
     # Size a first buy by what the store sells of the same size, and not by launch_packs. The
     # belief then works on that.
     first_buy_by_sales: bool = False
+    # What the owner expects of the seasons (season_view.py). None: every month is like the last.
+    # It works on refills, and on first buys that are sized by sales.
+    seasons: SeasonView | None = None
 
     def __post_init__(self) -> None:
         if (
             type(self.habits) is not OwnerHabits
+            or type(self.seasons) not in (SeasonView, type(None))
             or type(self.adaptive) is not bool
             or type(self.flexible_launch) is not bool
             or type(self.partial_refills) is not bool
@@ -249,7 +254,12 @@ def plan(
                     # one seen when that is longer, and the days until the next review.
                     wait = (policy.habits.cover_pct * t.lead_days + 99) // 100
                     wait = max(wait, s.observed_lead_days or 0)
-                    enough = pace * (wait + policy.review_days)
+                    days = wait + policy.review_days
+                    enough = pace * days
+                    if policy.seasons is not None:
+                        look_back = policy.habits.look_back_days
+                        percent = policy.seasons.percent(day, look_back, days, launch)
+                        enough = enough * percent / 100
                 lots = policy.first_packs(line.belief, t, enough)
                 # Protect launches still reachable by their announced date.
                 slack = (launch - day).days - t.lead_days
@@ -271,6 +281,7 @@ def plan(
             adaptive=policy.adaptive,
             allowance_floor=policy.allowance_floor,
             habits=policy.habits,
+            seasons=policy.seasons,
         )
         if proposal.over_budget:
             capped.append(vid)
