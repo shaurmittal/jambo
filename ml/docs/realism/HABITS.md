@@ -1,5 +1,21 @@
 # What the habits of owners and suppliers do
 
+## First buys sized by sales
+
+28 Dec 2026, 13:12 IST, code `7a52b60`. `first_buys_by_sales` on top of everything in the section below, on the same 128 stores and 480 days. The misses of the whole period were counted twice, the other rows once.
+
+| 128 stores | Without | With |
+|---|---:|---:|
+| First choices missed, all requests | 13.7% | 13.5% |
+| In the first 28 days of a launch | 43.8% | **38.6%** |
+| In December | 18.6% | 18.7% |
+| Stores over 30%, all 480 days | 3 | 3 |
+| Units per item, times the real figure | 11.0 | 11.4 |
+
+- **New shoes are missed less often, and busier stores carry that gain.** Of 126 stores with launches, 40 miss at least one point less there and 47 at least one point more. The world lane found the same (41.9% to 38.6%).
+- **Over the whole period little moves:** 16 stores are a point better and 21 a point worse.
+- **Store-7 of seed 11 misses 57% in its first year,** and 49% over 480 days. This is the store Shaurya's session asked about (55.4% there). The setting did not cause it: without it the year is 57% as well. Its owner guesses 55% of the traffic, opens with 3 weeks of stock, and has two suppliers who need 30 and 39 days. By Ishnoor's answer such an opening may happen. **But row 6 of the gate fails when one store misses over half,** so a full run with such a store does not pass. We do not move the limit.
+
 ## Owners who see the seasons coming
 
 28 Dec 2026, 11:56 IST, code `ishnoor/wire-calendar` `721d993`. The setting `season_view` on top of everything in the section below. The same 128 stores and 480 days. The misses of the whole period, of October and of December were counted twice. January and February were counted once.

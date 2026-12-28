@@ -1,5 +1,17 @@
 # Leaks: what a store's records give away
 
+## With first buys sized by sales, 28 Dec 2026, 13:12 IST
+
+The fifteen attacks on the four `fbs` runs, code `7a52b60`. **No new kind of leak, but three old ones are over their margin on some seeds.** Payments and the bad fortnight were counted twice, second choices once.
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Payments against orders, points over an honest guess (margin 1) | 0.69 | -0.05 | 0.41 | **1.19** |
+| A supplier's bad fortnight, points (margin 5) | 2.4 | **6.9** | -7.7 | **8.1** |
+| Second choices, AUC over an honest guess (margin 0.01) | 0.005 | **0.041** | 0.003 | 0.002 |
+
+Over the four seeds the bad fortnight is right in 64 of 751 cases, and an honest guess in 21. Second choices went over on seed 7 before (0.027 on the `all` runs), so this may be more than chance. The seed is found by trying, as expected. No margin was moved.
+
 ## With owners who see the seasons coming, 28 Dec 2026, 11:56 IST
 
 The fifteen attacks once more, with `season_view` on top, code `721d993`. **Nothing new leaks.** Payments are inside their margin on all four seeds (0.24 to 0.69 points), and so are second choices. A supplier's bad fortnight is over its margin on seeds 7 and 23 (7.3 and 7.1 points, margin 5). Over all four seeds it is right in 71 of 848 cases, and an honest guess in 22. The seed is found by trying, as expected. Payments and the bad fortnight were counted twice.

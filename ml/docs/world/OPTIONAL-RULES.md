@@ -26,6 +26,8 @@ mechanisms leave other draw keys alone.
 | Store calendar | Store | Off by default. Seasons of the trade, holidays and weekdays on which it is shut, seven weekday factors, and momentum over weeks and years. See the [tables](CALENDAR.md). |
 | Drawn spells | Region | Off by default. Trends of 7 to 42 days and moods of 45 to 180 days, on no grid. See the [table](DEMAND-HABITS.md#a-regions-trends-and-moods). |
 | Catalog habits | Store | Off by default. Price level, price endings, opening cover, traffic guess, buyer's eye, suppliers and colours from ranges. See the [table](CATALOG-HABITS.md#the-ranges). |
+| Shop sizes | Store | Off by default. 65% smaller shops with 50 to 100 styles, 35% mid-sized with 85 to 170, and one store in ten an exception with 15 to 50 or 170 to 300. At least one of every size. See the [table](BREADTH.md#what-a-store-draws). |
+| Many suppliers | Store | Off by default. 1 to 60 suppliers from a pool of 400, half as many as likely as twice as many. |
 | Lost shoppers | Store | Off by default. In one store in three nobody stays away. In the others 0 to 100% of the share that lately left with nothing, half forgotten after 14 to 90 days. See the [table](LOST-SHOPPERS.md#what-a-store-draws). |
 | Fixed tastes | Visitor and variant | Uniform midpoint in one of 2⁵² bins. Rank by negative natural log of the draw divided by the item's score. Keep at most three alternatives in the same size if substitution is allowed. No stock inputs. |
 | Operational eligibility | Store | Returns, shrinkage, receipt errors and late entries each independently enabled with probability 80%. This controls whether the base event process can happen. Actual event rates stay in the runtime. |

@@ -1,5 +1,27 @@
 # Store generator integration
 
+## 28 December, 13:31 IST • Breadth, by Ishnoor's numbers
+
+Branch `shaurya/world`, with `7a52b60` merged. Two settings, both off by default and used by nothing yet. 2,827
+tests pass, 6 are skipped and none fails, ruff is clean, both reference fingerprints are unchanged, and no
+dice are shared.
+
+| Proposed setting | What | Paper |
+| --- | --- | --- |
+| `shop_sizes` (needs `store_range`) | 65% smaller shops with 50 to 100 styles, 35% mid-sized with 85 to 170, one in ten an exception | [BREADTH.md](BREADTH.md) |
+| `many_suppliers` (needs `catalog_habits`) | 1 to 60 suppliers a store | The same |
+
+- One size of the middle store sells 6 times a year and not 37. First choices missed go from 14.1% to 15.0%.
+- The middle store holds 2 of a normal size and 12 of its best shoe. The owner who was asked said 2 and 15. We did not
+  aim at either.
+- **Five times the rows and 4.4 times the time.** Plan the runs of 1,000 stores with that.
+- All numbers were computed once, by the session that built this.
+
+**For Ishnoor to judge:** is one exception in ten right, with 15 to 50 and 170 to 300 styles? And is a busier shop
+more often a mid-sized one?
+
+**Open in this lane:** nothing, until a wired piece shows a fault.
+
 ## 28 December, 12:49 IST • Papers: baskets, the bad fortnight, and both money pieces together
 
 Branch `shaurya/world`. Papers only since the entry below.

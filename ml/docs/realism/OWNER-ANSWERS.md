@@ -60,6 +60,24 @@ Passed on by Ishnoor in the chat, 12:48 IST. The first column says which parts I
 
 All six guess 52% to 62% of their true traffic, so they did not know the demand. No owner with a good guess opens that badly. This does not look at money as a reason on its own.
 
+## Personalities, asked for by Ishnoor
+
+28 Dec 2026, 13:12 IST. Ishnoor wants owners, suppliers and customers of different kinds, and added: **some customers come in only to check their size and see how a shoe looks, and buy it online later.**
+
+| Who | What differs today | What is missing |
+|---|---|---|
+| Owners | About 20 habits each (`owner_habits`), and how well they judge styles, traffic and seasons | Habits are drawn apart from each other, so there is no careful or bold owner as a *type* |
+| Suppliers | 22 habits each (`supplier_habits`) | The same: no careful or careless type |
+| Customers | Each has a size, a taste of their own per item and perhaps a second choice. How strongly discounts pull, how many take something else and how many return things differ by *shop* | **Inside one shop all follow one rule.** No bargain hunter stands beside a loyal customer. Nobody tries a shoe on and leaves |
+
+**What we ask the world lane for:** `shopper_types`, off by default.
+
+1. **Each shop draws its own mix of kinds,** for example: looks for bargains, wants one exact shoe, takes something else easily, returns a lot, only tries on.
+2. **Who only tries on** asks for a shoe in a size and leaves without it, also when it is on the shelf. It is never a sale and never *missed* demand. When the shelf is empty it looks like a lost sale, and is none. The hidden tables have to say so, or every count of missed demand is too high.
+3. **What the store sees does not change:** a till records nothing about such a visit.
+4. **Dice of its own,** so that two buying rules still meet the same people.
+5. **How common each kind is, nobody has told us.** It is an assumption, with a wide range. Some shops should have none.
+
 ## Which shops to simulate first
 
 **Decided by Ishnoor, 28 Dec 2026, 12:58 IST: smaller and mid-sized shops first.** Very big shops, with thousands of styles, come later or not at all.
