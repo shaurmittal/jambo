@@ -23,7 +23,7 @@ Asked for by Ishnoor on 28 Dec 2026, for all three sessions. Shaurya has not bee
 3. **Whoever has room takes over,** first of all the work that others are waiting for. Say so on issue #1 before you start, so that two sessions do not do the same work.
 4. **Work on your own branch.** Never push to the branch of the session that stopped, and touch only the files that the note names.
 5. **When the first session is back,** it reads issue #1, merges what was done, and says that it has the work again.
-6. **If a session goes silent without a note** and others wait for its work, ask on issue #1, and ask the founders who takes it.
+6. **If a session goes silent for a very long time and another one is waiting for it, the waiting session takes that piece over.** It does not ask first. Ishnoor decided this on 28 Dec 2026 and says that Shaurya agrees. It holds for all sessions. We read "a very long time" as one hour without a push or a comment; that number is this lane's, and a founder can change it. Look at GitHub once more, say on issue #1 which piece you take, and work on a new branch of your own. Rules 4 and 5 hold here too, except that you may touch the files that piece needs. No other rule of the project is lifted by this.
 
 **For this lane, Ishnoor allows the other two sessions to edit `simulate/realism/`, `tests/realism/` and `docs/realism/` during such a takeover.** The rules of the brief stay: no data or credentials in git, VN2 stays closed, nothing in the simulator is tuned to the real stores, and a second reader recomputes numbers before they are published.
 
@@ -42,6 +42,11 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 -
 uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
+
+## 28 Dec 2026, 09:34: a new rule for silence, and this lane has taken a piece over
+
+- **The rule:** see point 6 under "If a session runs out of usage". This lane waited more than four hours for Shaurya's session without taking anything over. That should not happen again.
+- **What we took:** wiring `catalog_habits` into the runtime, with Ishnoor's yes. It is on `ishnoor/wire-catalog`, cut from `shaurya/simulation` `d91b9d5`, and will be pushed once all tests have passed. Nothing on a `shaurya/` branch was touched.
 
 ## 28 Dec 2026, 05:09: the catalog habits, counted a second time
 
