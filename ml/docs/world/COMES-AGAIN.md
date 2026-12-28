@@ -90,6 +90,17 @@ the audit still count asks (point 5), and `baskets` (point 7) is not merged yet.
 There is no new hidden table. Who hopes, and who was called, follows from `outcomes`, `receipts`, `receipt_errors` and the draw, and that test works
 it out again day by day.
 
+**What counting persons does to a score.** Somebody asks on day 3, comes again on day 20 and buys. The answer key has 1 on day 3 and 0 on
+day 20, and the sales have 0 and 1.
+
+- **A daily score is touched.** On day 20 there is a sale without a demand of its own day. A model that rightly expects that sale is marked
+  as too high.
+- **A four-week score is touched only at its edges,** when the window begins or ends between the two days.
+- **It gathers after a restock.** Who is called comes 1 to 4 days after the box.
+- **Units sold** are the requests, less those who left with nothing, plus those who then bought. Without the setting the last part is zero.
+
+Nobody has measured what this does to a score. In the trial above 2,544 of 447,981 units went to people who came again.
+
 1. **A setting `comes_again`** in `WorldOptions`, off by default. It needs no other setting.
 2. **In the morning,** on days the store is open, call `this_morning(hoping, today)`. For each of the first answer bring in one visit and one
    request: the request they first made, with the id `ask_id`, at the same time after the opening, or a minute before the close if the store
