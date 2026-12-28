@@ -4,7 +4,7 @@ Answers to [`OWNER-QUESTIONS.md`](OWNER-QUESTIONS.md), newest last. Each is one 
 
 ## Shop A, 28 Dec 2026
 
-Passed on by Ishnoor in the chat, 12:48 IST. The first column says which parts Ishnoor named as the owner's own words. The rest may be the owner's or Ishnoor's. The shop sells shoes in UK sizes. It is a bigger shop with two showrooms. Its country and its visitors per day were not given.
+Passed on by Ishnoor in the chat, 12:48 IST. The first column says which parts Ishnoor named as the owner's own words. The rest may be the owner's or Ishnoor's. It is a bigger shoe shop in the USA with two showrooms. Its visitors per day were not given. The sizes were given as UK sizes, and Ishnoor asked us to turn them into US ones.
 
 **Added at 12:50 IST:** Ishnoor confirmed 5,000 *styles*, not pairs, and said that a smaller shop has 50 to 100 styles. We do not know if those 50 to 100 come from an owner or from Ishnoor.
 
@@ -12,10 +12,14 @@ Passed on by Ishnoor in the chat, 12:48 IST. The first column says which parts I
 | --- | --- | --- |
 | 1. Styles | 5,000 in this shop. 50 to 100 in a smaller one | not said |
 | 1. Colours of a style | Shoes come in 4 to 8. This shop keeps 2 for formal shoes (brown and black) and 3 for sport shoes | the 2 and the 3 |
-| 2. First buy of a style | UK sizes 6, 7, 8, 9 and 10, two pairs of each. More large sizes where people are taller | not said |
+| 2. First buy of a style | US men's sizes 7, 8, 9, 10 and 11 (UK 6 to 10), two pairs of each. More large sizes where people are taller | not said |
+| 2. A best seller | About 15 pairs of each of the 3 sizes that sell most, and it can be more | the whole answer |
+| Opening short | A shop may open with stock for half of its customers when it does not know the demand, or has too little money. An owner who knows the demand and could buy for it, and does not, harms their own shop | not said |
 | 3. How many styles sell | 50% to 60% sell nearly every week, the others do not. The owner expects 70% of the stock to sell, and 30% perhaps not, which then goes on sale | the 70% and 30% |
 | 4. Marking down | Usually 40% to 60% off. Deeper for the last colour and size. A new item in fashion then goes quickly, an older one takes some time but sells | not said |
 | 5. Suppliers | 30 to 40 in a year. 10 main ones bring 50% to 70% of the goods | not said |
+
+**On the sizes:** a US men's size is usually the UK size plus 1. We took men's sizes because of the formal shoes in brown and black, and nobody has confirmed that. For women it is usually plus 2, and brands differ. Our shoe stores sell sizes 6 to 12, so both fit.
 
 ## Beside our stores
 
@@ -24,6 +28,7 @@ Passed on by Ishnoor in the chat, 12:48 IST. The first column says which parts I
 | | Shop A | Our lowest | Our middle | Our highest | Holds the answer? |
 | --- | ---: | ---: | ---: | ---: | --- |
 | Units of one size, middle size of a store | 2 | 0 | **10** | 203 | At the edge: 18 of 128 stores have 2 or fewer |
+| A best seller beside a normal shoe, per size | 7.5 times (15 and 2) | 1.6 | 3.0 | 12.6 | At the edge: 5 of 104 stores reach 7.5 |
 | Styles | 5,000 | 1 | 11 | 51 | **No** |
 | Styles, a smaller shop | 50 to 100 | 1 | 11 | 51 | **No:** 1 of 128 stores has 50 or more |
 | Colours per style, average of a store | 2 to 3 | 1.0 | 1.7 | 3.0 | Yes |
@@ -40,10 +45,23 @@ Passed on by Ishnoor in the chat, 12:48 IST. The first column says which parts I
 5. **Suppliers are far too few here,** at most 6. A run has 40 for all its stores together.
 6. **The answers cannot say how many shops react to a markdown** (`--markdown-response-share`), only that this one sees older goods move after one. That is one shop, so no share can be read from it.
 
+7. **Depth differs inside one shop, not only between shops.** Two pairs of a normal shoe and 15 or more of a best seller. In ours the best item has 3 times as many as the middle one, and only 5 of 104 stores reach 7.5 times. We took the three deepest sizes of each style and colour, in stores with at least 8 of them. The breadth proposal draws one depth per store, so it needs a deeper one for the best sellers.
+8. **No floor on the opening stock is needed.** See the next section.
+
+## May a shop open with stock for half of its customers?
+
+**Yes, when it has a reason, and ours do.** Counted once on the same 128 stores. We read "half of its customers" as missing over half of the first choices in the first 13 weeks.
+
+| The owner's guess of the traffic | Stores | Missed in the first 13 weeks, average | Over 30% | Over 50% |
+|---|---:|---:|---:|---:|
+| Under 80% of the truth | 46 | 24.1% | 14 | **6** |
+| 80% to 125% | 34 | 19.8% | 7 | 0 |
+| Over 125% | 48 | 15.8% | 4 | 0 |
+
+All six guess 52% to 62% of their true traffic, so they did not know the demand. No owner with a good guess opens that badly. This does not look at money as a reason on its own.
+
 ## Still open
 
 - Does Jambo want shops with thousands of styles in the training data? For the founders. Until they say so, 50 to 100 styles is what a usual shop has to hold.
-- How many pairs of one size of the *best seller*? The other end of the range.
-- In which country is the shop? Jambo is for the US and Canada, and sizes, seasons and suppliers may differ.
-- May a shop open with stock for half of its customers? And questions 15 to 24.
+- Questions 15 to 24.
 - A second and a third shop. One shop does not give a range.

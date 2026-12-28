@@ -43,6 +43,14 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 12:55: breadth is answered, and no floor on the opening stock
+
+1. **Both ends of the depth are known now:** 2 pairs of a size for a normal shoe, and about 15 or more for a best seller, in its 3 best sizes. Both are true in one shop, so depth has to differ inside a store.
+2. **A shop may open short if it does not know the demand or has too little money.** Our six worst openings are all owners who guess 52% to 62% of their traffic. So nothing has to change, and this question is closed.
+3. **The shop is in the USA.** Its sizes are written as US ones now.
+
+Details in [`OWNER-ANSWERS.md`](OWNER-ANSWERS.md).
+
 ## 28 Dec 2026, 12:48: the first shop owner has answered
 
 **[`OWNER-ANSWERS.md`](OWNER-ANSWERS.md) holds the first five answers, beside our stores.** This shop buys two pairs of a size, and our middle store opens with ten. It buys from 30 to 40 suppliers, and ours from at most 6. It has 5,000 styles in two showrooms, and a smaller shop has 50 to 100 (confirmed by Ishnoor at 12:50). Only 1 of our 128 stores has 50 or more. Nothing in the simulator was changed.
