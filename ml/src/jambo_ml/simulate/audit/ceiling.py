@@ -55,6 +55,9 @@ def expected_requests(shoppers: WorldDemand, first: date, days: int, cutoff: dat
     if shoppers.rules is None or shoppers.products is None:
         raise ValueError("This needs a run with rules per store (the settings for training data)")
     seed, store, options = shoppers.seed, shoppers.store, shoppers.options
+    if options.demand_habits or options.drawn_spells:
+        # The averages above are those of stores without habits and of trends on the fixed grid.
+        raise ValueError("The yardstick does not know demand_habits or drawn_spells yet")
     items = sorted({(v.style_id, v.color) for v in shoppers.rows})
     of = {item: [v for v in shoppers.rows if (v.style_id, v.color) == item] for item in items}
     lead = [of[item][0] for item in items]

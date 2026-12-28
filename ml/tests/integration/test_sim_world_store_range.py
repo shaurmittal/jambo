@@ -45,6 +45,8 @@ LATER = (
     "sold_is_established",
     "flat_weekends_27",
     "collections",
+    "demand_habits",
+    "drawn_spells",
     "catalog_habits",
 )
 
