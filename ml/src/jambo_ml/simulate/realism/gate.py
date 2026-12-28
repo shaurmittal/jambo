@@ -86,7 +86,8 @@ KNOWN_OPTIONS: Final = frozenset(
         "partial_refills sold_is_established flat_weekends_27 collections "
         "owner_habits supplier_habits catalog_habits demand_habits drawn_spells "
         "markdown_response_share store_calendar season_view first_buys_by_sales range_drops "
-        "record_habits shop_sizes many_suppliers style_markdowns fixed_costs lost_shoppers"
+        "record_habits shop_sizes many_suppliers style_markdowns fixed_costs lost_shoppers "
+        "supplier_credit"
     ).split()
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged

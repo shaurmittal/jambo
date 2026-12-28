@@ -58,6 +58,15 @@ from jambo_ml.simulate.world.range_drops import (
 )
 from jambo_ml.simulate.world.season_view import SeasonView
 from jambo_ml.simulate.world.style_markdowns import style_markdowns
+from jambo_ml.simulate.world.supplier_credit import (
+    Standing,
+    SupplierCredit,
+    credit_cents,
+    is_too_late,
+    standing,
+    supplier_credit,
+    weeks_ahead,
+)
 from jambo_ml.simulate.world.supplier_habits import SupplierHabits, supplier_habits
 from jambo_ml.simulate.world.suppliers import SupplierTerms, supplier_terms
 from jambo_ml.simulate.world.supply import Fulfillment, Order
@@ -171,6 +180,9 @@ class WorldBackOffice:
     # The rent and the wages this store owes, and the store that owes them. None: it owes neither.
     fixed_costs: FixedCosts | None = None
     store: Store | None = None
+    # What the owner expected to buy in a week from each supplier when the store opened, in cents
+    # and by id. The suppliers' limits go by it. None: nobody buys on credit.
+    expected_buying: Mapping[str, int] | None = None
     # Whether the store ever brings in a collection. Only what the owner drops depends on it.
     renews_its_range: bool = False
     # How well this owner judges a style before it sells. Hidden, like what follows from it. None:
@@ -218,6 +230,18 @@ class WorldBackOffice:
     # What the owner could still put in of their own when the store cannot pay its rent or wages.
     # The owner knows it, and no record of the store does.
     _own_money: int = field(init=False, default=0)
+    # With expected_buying: how many weeks of coming sales the owner spends ahead, and how far each
+    # supplier trusts the store. The owner does not know the second.
+    _weeks_ahead: float = field(init=False, default=0.0)
+    _credit_rules: dict[str, SupplierCredit] = field(init=False, default_factory=dict)
+    # The last evening on which a supplier had waited too long for its money, by id.
+    _last_late: dict[str, date] = field(init=False, default_factory=dict)
+    # How each supplier treats the store tonight, by id. Only what is not "credit".
+    _standing: dict[str, Standing] = field(init=False, default_factory=dict)
+    # What the owner may spend tonight on top of the cash.
+    _credit: int = field(init=False, default=0)
+    # Sales less refunds by the evening they were booked, in cents.
+    _takings: Counter[date] = field(init=False, default_factory=Counter)
     # What went into the books today. A bill is posted in the morning and handed over at night.
     _posted: list[Posting] = field(init=False, default_factory=list)
     _marked_down: dict[str, int] = field(init=False, default_factory=dict)
@@ -264,6 +288,12 @@ class WorldBackOffice:
                 raise ValueError("Rent and wages need the store that owes them")
             self._own_money = self.fixed_costs.own_money_cents
         self._beliefs = self._judge_the_styles()
+        if self.expected_buying is not None:
+            self._weeks_ahead = weeks_ahead(self.seed, self.store_id)
+            self._credit_rules = {
+                name: supplier_credit(self.seed, name)
+                for name in sorted({row.supplier_id for row in self.rows})
+            }
         self.book = PurchaseLedger(self.store_id, self.currency, self.opening_cash)
         self._row = {row.variant_id: row for row in self.rows}
         # The sales and the days in stock are counted over the same days, tonight included
@@ -385,6 +415,12 @@ class WorldBackOffice:
             settings["style_markdowns"] = asdict(self.policy.style_markdowns)
         if self.fixed_costs is not None:
             settings["fixed_costs"] = asdict(self.fixed_costs)
+        if self.expected_buying is not None:
+            settings["supplier_credit"] = {
+                "weeks_ahead": self._weeks_ahead,
+                "expected_buying_cents": dict(self.expected_buying),
+                "rules": {name: asdict(rule) for name, rule in self._credit_rules.items()},
+            }
         return settings
 
     def interim_settings(self) -> dict[str, object]:
@@ -520,6 +556,7 @@ class WorldBackOffice:
         self._owe_rent_and_wages(today)
         self._pay_bills(today)
         closes = self._closes_for_good(today)
+        self._ask_who_gives_credit(today)
         # An owner who closes tonight orders nothing any more.
         orders, planned, deferred = ([], [], ()) if closes else self._review(today, visible)
         posted, self._posted = self._posted, []
@@ -538,6 +575,8 @@ class WorldBackOffice:
         posting = Posting(event_id, self.store_id, self.currency, today, kind, reference, cents)
         self.book.post(posting)
         self._posted.append(posting)
+        if kind in ("sale", "refund"):
+            self._takings[today] += cents if kind == "sale" else -cents
 
     def _owe_rent_and_wages(self, today: date) -> None:
         """Post the rent and the wages that fall due today, ahead of what suppliers are owed."""
@@ -556,6 +595,36 @@ class WorldBackOffice:
             return False
         late = [bill.due for bill in self._unpaid if _is_rent_or_wages(bill)]
         return closes_down(self.fixed_costs, today, min(late, default=None))
+
+    def _ask_who_gives_credit(self, today: date) -> None:
+        """How each supplier treats the store tonight, once the bills are paid.
+
+        And so how much the owner may spend before it is in: some weeks of what the store has taken
+        lately, as far as the suppliers that still give credit allow.
+        """
+        if not self._credit_rules:
+            return
+        oldest: dict[str, date] = {}
+        for bill in self._unpaid:
+            if not _is_rent_or_wages(bill):
+                supplier_id = bill.reference.partition("/receipt/")[0]
+                oldest[supplier_id] = min(bill.due, oldest.get(supplier_id, bill.due))
+        self._standing = {}
+        for name, rule in self._credit_rules.items():
+            due = oldest.get(name)
+            now = standing(rule, today, oldest_due=due, last_late=self._last_late.get(name))
+            if now != "credit":
+                self._standing[name] = now
+            if is_too_late(rule, today, due):
+                self._last_late[name] = today
+
+        four_weeks = sum(self._takings[today - timedelta(days=n)] for n in range(28))
+        limits = [
+            int(self._credit_rules[name].limit_weeks * cents)
+            for name, cents in self.expected_buying.items()
+            if name not in self._standing and self._net_days(name) > 0
+        ]
+        self._credit = credit_cents(self._weeks_ahead, four_weeks / 4, limits)
 
     def _pay_bills(self, today: date) -> None:
         """INTERIM: pay each bill in full from its due day on, once the cash covers it.
@@ -702,7 +771,7 @@ class WorldBackOffice:
         the launches do not show that. whole_store is where to read it then: all of tonight's
         lines. Without it those first buys would be the usual packs, and nothing would say so.
         """
-        cash_cents, due_cents = self.book.cash_cents, self.book.due_through(date.max)
+        cash_cents, due_cents = self.book.cash_cents + self._credit, self.book.due_through(date.max)
         if self.fixed_costs is not None:
             # What this owner keeps for the next rent and the next payday is not for stock.
             due_cents += self.fixed_costs.set_aside_cents
@@ -822,7 +891,7 @@ class WorldBackOffice:
                 sold_28d=visible.units_sold(variant_id, self._look_back_from(today), today),
                 # Before the launch day this would be below zero.
                 days_since_sale=max(0, (today - waiting_since).days),
-                budget_cents=max(0, self.book.cash_cents),
+                budget_cents=max(0, self.book.cash_cents + self._credit),
                 in_stock_days_28d=self._in_stock_days(variant_id, today, visible),
                 observed_lead_days=self._observed_lead_days(row.supplier_id),
                 look_back_days=self.policy.habits.look_back_days,
@@ -831,14 +900,18 @@ class WorldBackOffice:
             announced_launch=announced_launch,
             launch_ordered=variant_id in self._first_buy,
             belief=self._beliefs.get((row.style_id, row.color)),
-            dropped=(row.style_id, row.color) in self._dropped,
+            # A supplier that sends nothing gets no orders. Everything else goes on as before.
+            dropped=(row.style_id, row.color) in self._dropped
+            or self._standing.get(row.supplier_id) == "stopped",
             marked_bps=self._marked_down.get(variant_id, 0),
         )
 
     def _place(self, order: Order) -> tuple[PlacedOrder, list[PlannedDelivery]]:
         """Accept one order, and let the supplier make its private plan for it."""
         supplier_id = self._row[order.variant_id].supplier_id
-        self.book.accept(order, supplier_id, net_days=self._net_days(supplier_id))
+        # Who wants cash on delivery is paid on the evening the box is in.
+        net_days = 0 if supplier_id in self._standing else self._net_days(supplier_id)
+        self.book.accept(order, supplier_id, net_days=net_days)
         schedule = deliveries(self.seed, supplier_id, order, habits=self.habits_of[supplier_id])
         return self._expect(order, schedule)
 
@@ -846,6 +919,8 @@ class WorldBackOffice:
         self, quote: CartonQuote, today: date, free_cents: int
     ) -> list[tuple[PlacedOrder, list[PlannedDelivery]]]:
         """Accept one carton quote: an order line for every size in it, which come together."""
+        if quote.offer.supplier_id in self._standing:
+            quote = replace(quote, offer=replace(quote.offer, net_days=0))
         lines = self.book.accept_cartons(quote, today, free_cents=free_cents)
         schedule: dict[str, list[Fulfillment]] = {line.order_id: [] for line in lines}
         habits = self.habits_of[quote.offer.supplier_id]

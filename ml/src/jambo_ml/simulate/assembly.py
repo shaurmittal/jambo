@@ -9,7 +9,7 @@ other side here and nowhere else.
 """
 
 import math
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, timedelta
 from functools import lru_cache
@@ -207,6 +207,12 @@ class WorldOptions:
     # why. Every range is an assumption and comes from no real store. Off, all stores share one set
     # of numbers (troubles.py). It never gives a store an effect that is switched off below.
     record_habits: bool = False
+    # Owners buy on credit: they also spend some weeks of the sales to come, as far as the suppliers
+    # allow. A supplier that waits too long for its money wants cash on delivery, and then sends
+    # nothing until it is paid (ml/docs/world/SUPPLIER-CREDIT.md). Every range is an assumption and
+    # comes from no real store. Off, an owner only orders what the cash covers after all that is
+    # owed and on order, so hardly a bill is ever late. It means nothing without buying.
+    supplier_credit: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -578,6 +584,21 @@ def world_store_id(seed: int, index: int, options: WorldOptions = WorldOptions()
     return _profile(seed, index, options).store_id
 
 
+def _expected_buying(
+    store: Store, opening: Sequence[Variant], shoppers: Preferences, habits: CatalogHabits | None
+) -> dict[str, int]:
+    """What the owner expects to buy in a week from each supplier, at cost and by its id.
+
+    The requests the owner reckons with at the average cost of the opening range, shared out by
+    what each supplier has in it. A supplier that only comes later is not there, and gives none.
+    """
+    weekly = store.weekly_visits * shoppers.conversion * (habits or USUAL_CATALOG).traffic_guess
+    cost: dict[str, int] = {}
+    for row in opening:
+        cost[row.supplier_id] = cost.get(row.supplier_id, 0) + row.cost_cents
+    return {name: int(weekly * cents / len(opening)) for name, cents in sorted(cost.items())}
+
+
 def world_store(
     seed: int, index: int, first_day: date, days: int, options: WorldOptions = WorldOptions()
 ) -> StoreScenario:
@@ -753,6 +774,9 @@ def world_store(
             style_markdowns=options.style_markdowns,
             fixed_costs=costs,
             store=store,
+            expected_buying=_expected_buying(store, opening, shoppers, habits)
+            if options.supplier_credit
+            else None,
             renews_its_range=options.collections
             and collection_rule(seed, store.store_id).a_year > 0,
             catalog_habits=habits,

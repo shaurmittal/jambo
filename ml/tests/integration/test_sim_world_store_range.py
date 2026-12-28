@@ -60,6 +60,7 @@ LATER = (
     "fixed_costs",
     "lost_shoppers",
     "record_habits",
+    "supplier_credit",
 )
 
 # With seed 42: store 0 is above both floors and between the usual limits. Store 14 was drawn 59
