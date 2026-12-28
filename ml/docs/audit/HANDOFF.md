@@ -2,6 +2,22 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 29 Dec 2026, 01:10 IST: no store knows what shoppers will want, and leaning habits in the dice check
+
+- **New test, `test_nothing_a_store_does_depends_on_what_shoppers_will_want`.** From one day on nobody asks for anything. Everything a store wrote before that day has to stay the same: orders, prices, money, counts. It holds in 4 stores with every wired setting on, `owner_types` too, and in the same 4 with `core_styles` (`11fa20b`, run beside it, computed once). So no owner looks ahead, also not before a season.
+- **What it does not test:** what an owner believes of a style from the start. With `core_styles` a buy for a season goes by the memory of the last one, which comes from the true appeal with an error (0.7 to 0.97). A real owner has such a memory. How much the first order then tells of later demand gets measured when `core_styles` is final.
+- **The dice check sees leaning habits apart.** It filed every habit that leans with the owner's type under `_Leaning.__init__`, so two of them on the same dice would have been missed. Mended in `_place`, with a test. With `owner_types` on nothing is shared on seed 42 (the test), and with `core_styles` nothing on 42 and 11 (16 stores each).
+- **Running:** the four seeds with `owner_types` and the mended `shopper_types`, then the leak checks.
+
+**Stores that lose money,** held back until Codex had pushed its own count. 128 stores, 480 days, counted as at 22:57 (sales less refunds, goods sold, rent, wages, loan, card fees and freight), computed once:
+
+| | Lose money | Middle store keeps |
+|---|---:|---:|
+| Without `careful_refills` | 57 of 128 (45%) | 2% of sales |
+| With it | 61 of 128 (48%) | 1% of sales |
+
+Ishnoor's word is 1 to 2 in 5.
+
 ## 29 Dec 2026, 00:03 IST: careful refills, attacked
 
 `ishnoor/wire-careful-refills` `cad3466` with every wired setting on but `one_back` and `pays_by_record`. 32 stores, 480 days, computed once, in parts for memory. **No new leak. Two old findings are over their margin again.** No dice are shared on any seed.
