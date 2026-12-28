@@ -74,6 +74,13 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**`markdown_steps` is read, run and moved to the known options.** The wiring at `shaurya/wire-markdown-steps` `9af22c6`, and 16 stores for a year (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23) with every other wired setting on but `one_back`, so also `baskets`, `comes_again`, `patient_shoppers` and `pays_by_record`. Computed once. No fault found in the wiring.
+
+- **The gate works out the same range, requests and limits** for 128 stores with and without it.
+- **Missed, by the first wish of each person: 30.3% without and 32.0% with it.** 8 stores miss more, 4 less and 4 the same. Units sold 102,921 and 102,662, sales $9.39M and $9.37M. No store closed.
+- **For the world lane, a look at one pair of parts:** an owner who judges each size by itself and orders no more of what is on sale. A size that was quiet for a while is then never refilled while the rest of the shoe sells. Three of the 16 stores have both: 23/1 goes from 31.4% to 38.7% and 7/3 from 37.1% to 40.1%, while 23/0 goes from 44.7% to 38.9%, so three stores do not settle it.
+- No observed row holds the id of a second wish, of who comes again or of who waited.
+
 **`baskets` is read, run and moved to the known options.** At `shaurya/baskets` `126ebd8`, 16 stores for a year (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23, without `comes_again` and `pays_by_record`), computed once. No fault found in what we read: the rules, the runtime and the hidden tables.
 
 - **The gate works out the same range, requests and limits** for 128 stores with and without it.
@@ -295,8 +302,9 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 - **Owners who take a seasonal style for core:** looked at and left as it is (below).
 - **`pays_by_record` is a known option** (below).
 - **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`,
-  `markdown_steps`, `on_the_wall`.
+  `on_the_wall`.
 - **`comes_again` is a known option** (below). Row 6 counts each person once.
+- **`markdown_steps` is a known option** (below).
 - **`baskets` is a known option** (below). Row 6 goes by the first wish of each person.
 - **`on_the_wall`** (world lane, being built): row 6 prints both counts and goes by the stricter one until the founders decide. **Next:** build that when its hidden table is on a branch.
 - **Leak checks that swing between samples** are decided by the average of four samples, for every check and every seed alike, and the margins stay (asked by the cloud session, 02:17).
