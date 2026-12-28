@@ -153,6 +153,9 @@ class Line:
     dropped: bool = False
     # What is taken off the price of this item now, in basis points. A campaign is not in it.
     marked_bps: int = 0
+    # The sales the owner looks back on were made out of this item's season, so they say nothing of
+    # what it sells in one (core_styles.py).
+    out_of_season: bool = False
     # The most units a refill may be tonight, for a careful owner (careful_refills.py). None: no
     # limit. A first buy does not go by it.
     at_most: int | None = None
@@ -194,7 +197,15 @@ def _pace_by_size(lines: Sequence[Line]) -> dict[str, Fraction]:
     and not the middle item, because in a quiet store the middle item of a size often sells
     nothing in four weeks. A size is left out when none of its items has been in stock for a
     week, or when none has sold: the owner cannot tell yet.
+
+    An item out of its season says little of what a size sells, so it is asked only when no other
+    item can tell.
     """
+    now = _pace_of([line for line in lines if not line.out_of_season])
+    return _pace_of(lines) | now if any(line.out_of_season for line in lines) else now
+
+
+def _pace_of(lines: Sequence[Line]) -> dict[str, Fraction]:
     sold: Counter[str] = Counter()
     days: Counter[str] = Counter()
     a_week: set[str] = set()
@@ -239,8 +250,10 @@ def _bought_again(line: Line, paces: Mapping[str, Fraction], policy: Buyer) -> i
     seen, times = line.visible, 1.0
     if line.belief is not None and policy.belief_pull:
         times = min(MOST_TIMES_USUAL, line.belief**policy.belief_pull)
-    days = 0 if seen.in_stock_days_28d == 0 and not seen.sold_28d else seen.exposure_days
-    own = (seen.sold_28d + pace * Fraction(times) * TRUSTS_AFTER) / (days + TRUSTS_AFTER)
+    sold, days = seen.sold_28d, seen.exposure_days
+    if line.out_of_season or (seen.in_stock_days_28d == 0 and not sold):
+        sold = days = 0
+    own = (sold + pace * Fraction(times) * TRUSTS_AFTER) / (days + TRUSTS_AFTER)
     enough = _for_the_season(season, own, seen.as_of, policy)
     wanted = policy.first_packs(None, t, enough) * t.pack
     missing = wanted - line.visible.recorded - line.visible.on_order

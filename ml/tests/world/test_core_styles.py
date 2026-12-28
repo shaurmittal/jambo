@@ -236,6 +236,31 @@ def test_an_owner_who_cannot_tell_what_sells_waits() -> None:
     assert ordered(replace(other, season=SEASON)) == 0
 
 
+def test_sales_out_of_season_do_not_make_the_next_buy_small() -> None:
+    # Nothing sold in 28 days counts, unless they were out of its season. Then the owner goes by
+    # what the store sells of the size: a quarter of a unit a day for 100 days, less the 2 there.
+    dull = replace(HERE, visible=replace(HERE.visible, sold_28d=0), season=SEASON)
+    assert 0 < ordered(dull) < 23
+    assert ordered(replace(dull, out_of_season=True)) == 23
+
+
+def test_items_out_of_season_do_not_lower_what_is_expected_of_others() -> None:
+    new = Line(Snapshot("s/n/x/8", D, 0, 0, 0, 0, 10**7), Terms(100), D + 7 * DAY, season=SEASON)
+    dull = replace(HERE, visible=replace(HERE.visible, sold_28d=0, variant_id="s/d/x/8"))
+
+    def bought(*others: Line) -> int:
+        made = plan(
+            *(1, "s", D, [new, *others], OWNER),
+            **{"cash_cents": 10**7, "due_cents": 0, "reserved_cents": 0},
+        )
+        return sum(o.units for o in made.orders if o.variant_id == "s/n/x/8")
+
+    assert bought(*OTHERS) == bought(*OTHERS, replace(dull, out_of_season=True)) == 25
+    assert bought(*OTHERS, dull) < 25
+    # When no item in season can tell, those out of it are better than nothing.
+    assert bought(*(replace(line, out_of_season=True) for line in OTHERS)) == 25
+
+
 def test_a_launch_of_a_seasonal_item_is_bought_for_its_season() -> None:
     new = Line(Snapshot("s/n/x/8", D, 0, 0, 0, 0, 10**7), Terms(100), D + 7 * DAY)
     assert 0 < ordered(new) < ordered(replace(new, season=SEASON)) == 25

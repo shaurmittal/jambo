@@ -1131,6 +1131,7 @@ class WorldBackOffice:
             marked_bps=self._marked_down.get(variant_id, 0),
             at_most=self._most_to_refill(row, today, visible, fast),
             season=self._season_buy(row, today),
+            out_of_season=self._sold_out_of_season(row, today),
         )
 
     def _season_buy(self, row: Variant, today: date) -> SeasonBuy | None:
@@ -1148,6 +1149,14 @@ class WorldBackOffice:
         if due is not None:
             self._season_due[row.variant_id] = season[0]
         return due
+
+    def _sold_out_of_season(self, row: Variant, today: date) -> bool:
+        """Whether the middle of the days this owner looks back on is outside the item's season."""
+        begins = self._seasons_begin.get((row.style_id, row.color))
+        if self._core_rule is None or begins is None:
+            return False
+        middle = today - timedelta(days=self.policy.habits.look_back_days // 2)
+        return season_of(begins, self._core_rule.season_days, middle)[0] > middle
 
     def _is_refilled_now(self, rule: CoreRule, row: Variant, today: date) -> bool:
         """Whether tonight is in the season of a seasonal item that this owner refills after all."""
