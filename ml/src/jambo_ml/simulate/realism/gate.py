@@ -376,7 +376,8 @@ def not_comparable(manifests: list[dict], together: bool = False) -> list[str]:
         if len(set(seeds)) < FEWEST_SEEDS:
             problems.append(f"{len(set(seeds))} seeds, and the gate asks for {FEWEST_SEEDS}")
     elif seeds != sorted(SEEDS):
-        problems.append(f"the seeds are {seeds}, and the gate asks for {sorted(SEEDS)} once each")
+        # Never the seeds themselves: those of the final data are secret.
+        problems.append(f"the seeds are not {sorted(SEEDS)}, once each")
     versions = {manifest.get("code_revision") for manifest in manifests}
     if len(versions) > 1:
         problems.append("the runs were made by different versions of the code")
@@ -547,7 +548,11 @@ def main(arguments: Sequence[str] | None = None) -> None:
         verdicts = {f"{len(runs)} runs together": judge_together(runs)}
     else:
         # Two folders can have one name, so the whole path tells the runs apart.
-        verdicts = {f"seed {made['seed']}, {run}": judge(run, made) for run, made in runs}
+        # Only a development seed is named, because those of the final data are secret.
+        verdicts = {
+            f"seed {made['seed']}, {run}" if made["seed"] in SEEDS else str(run): judge(run, made)
+            for run, made in runs
+        }
     problems = not_comparable(manifests, chosen.together)
     text = markdown(verdicts, problems)
     (chosen.out / "gate.md").write_text(text, encoding="utf-8")

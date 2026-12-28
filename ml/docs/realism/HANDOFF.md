@@ -49,6 +49,7 @@ uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 
 - **A trap for every later comparison:** of those who came, 14.1% of first choices are missed without the settings and 14.2% with them. With those kept at home it is 17.1%. Judge buying rules by the second count or by sales.
 - **Pushed at 17:35:** the gate for both settings. It judges runs in which a store closes, and counts shoppers kept at home as missed. Tried on the four runs above: 4 closed stores.
+- **Pushed at 18:06:** the gate never shows a secret seed. Without `--together` it wrote the seed of every run into its report. It takes seeds of 128 bits. `realism.forms` still prints seeds, so do not run it on the final data.
 - **Next:** the 1,040 stores again, when the world lane says that its fixes are pushed.
 - **Added 17:25:** how much the shelves grow from day 85, 1.36 times in the middle of 1,040 stores, as the number to judge the fix by.
 - **Written:** [`WEAKNESSES.md`](WEAKNESSES.md), what the data still gets wrong, how that could mislead a model, and what the final quality check should do.
