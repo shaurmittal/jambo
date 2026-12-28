@@ -14,16 +14,18 @@ From runs without `fixed_costs` and `lost_shoppers`. With those two the gate has
 | **Four of 1,040 stores are broken,** all short of money. Two busy ones seem to start too small ([GATE](GATE.md)) | Such histories teach that shoppers are always turned away. They are few | With the world lane |
 | **Very quiet stores have their range cut by a limit:** 73 of the 195 that expect under 30 requests a week ([GATE](GATE.md)) | The smallest shops look more alike than they should, and small independents are who Jambo is for | With the world lane |
 
-## Known gaps that the founders may accept, if they are said out loud
+## Known gaps, decided by both founders
+
+Decided on 28 Dec 2026. Shaurya wrote it on issue #1 at 17:13, and at 17:39 passed on that Ishnoor agrees. **Two are built, and four are accepted for the first dataset and named in the data card.**
 
 | What is wrong | How it could mislead a model | State |
 | --- | --- | --- |
-| **An item sells 1.9 times as often as in the 40 real stores,** and 24 of 128 stores are inside the real range of weeks without a sale. Before the wider shops it was 11.4 times ([HABITS](HABITS.md)) | Items that sell often are easier to forecast. Our own test then looks better than the real one | Much better. The 40 stores are one chain, so we do not steer by them |
-| **No owner cancels a late order** (only suppliers cancel), and 7% of boxes come over 30 days late ([OWNER-ANSWERS](OWNER-ANSWERS.md)) | It trusts that what is ordered will come | Asked for, after the shelves |
-| **Nobody waits for their size,** and in half of the stores nobody takes another shoe | It reads every empty shelf as a sale lost, or as one that moved to another shoe, never as one that comes later | Asked for |
-| **Inside one shop all shoppers follow one rule.** No bargain hunters beside loyal customers | It may read a markdown wrongly: who came for the price, and who would have paid in full | `shopper_types` is asked for, not built |
-| **Every sale is of one item for itself.** No shoes and socks together | It cannot learn what sells together | `baskets` has a written proposal, nothing is built, and it waits for Shaurya's session |
-| **Habits are drawn apart from each other.** There is no careful or careless owner as a type | Real habits come in bundles. Ours hold mixtures that hardly exist, and too few of the usual ones | Nobody has it |
+| **An item sells 1.9 times as often as in the 40 real stores,** and 24 of 128 stores are inside the real range of weeks without a sale. Before the wider shops it was 11.4 times ([HABITS](HABITS.md)) | Items that sell often are easier to forecast. Our own test then looks better than the real one | **Accepted.** Much better. The 40 stores are one chain, so we do not steer by them |
+| **No owner cancels a late order** (only suppliers cancel), and 7% of boxes come over 30 days late ([OWNER-ANSWERS](OWNER-ANSWERS.md)) | It trusts that what is ordered will come | **To be built.** Asked for, after the shelves |
+| **Nobody waits for their size,** and in half of the stores nobody takes another shoe | It reads every empty shelf as a sale lost, or as one that moved to another shoe, never as one that comes later | **Accepted.** Asked for |
+| **Inside one shop all shoppers follow one rule.** No bargain hunters beside loyal customers | It may read a markdown wrongly: who came for the price, and who would have paid in full | **To be built,** with people who try a shoe on and buy it online. `shopper_types` is asked for, not built |
+| **Every sale is of one item for itself.** No shoes and socks together | It cannot learn what sells together | **Accepted.** `baskets` has a written proposal, nothing is built, and it waits for Shaurya's session |
+| **Habits are drawn apart from each other.** There is no careful or careless owner as a type | Real habits come in bundles. Ours hold mixtures that hardly exist, and too few of the usual ones | **Accepted.** Nobody has it |
 
 ## Traps in how a model is judged
 
@@ -32,7 +34,8 @@ From runs without `fixed_costs` and `lost_shoppers`. With those two the gate has
 3. **The first 13 weeks are a start-up period,** with 23.3% missed against 14.1% over the whole run (without rent, wages and lost shoppers). Leave them out of training, or say what they are.
 4. **Stores that close** end early. Leaving them out makes every rule look safer than it is.
 5. **Averages hide small shops.** The busiest quarter of 128 stores has 71% of the requests (counted once). Give each result for quiet, middle and busy stores.
-6. **A secret can leak from the records.** Payments are inside their margin on four seeds, now that the honest guess reads the bill (audit lane, `ishnoor/audit-cloud`, not merged yet). Second choices are not settled. **A seed can be found by trying, so the final seeds have to be large and random** (audit, S1). The checks have to be run again on the final data.
+6. **A secret can leak from the records.** Payments are inside their margin on four seeds, now that the honest guess reads the bill (audit lane). Second choices are not settled. **A seed can be found by trying, so the final seeds have to be large and random** (audit, S1). The checks have to be run again on the final data.
+7. **Two runs of one seed give the answers away.** Under two buying rules they name 31% to 38% of the shoppers who left with nothing, and 97% to 99% of the names are right (audit, 28 Dec 17:39). Never train on such a pair. `exports_that_share_a_seed` can refuse it, and nothing calls it yet, so the loader should.
 
 ## What no check of ours can find
 
@@ -46,7 +49,7 @@ From runs without `fixed_costs` and `lost_shoppers`. With those two the gate has
 2. All leak checks on that same data, not on an earlier version.
 3. The comparison with the 40 stores once more, as a report.
 4. Every range and option against the owners' answers: can our stores do it at all?
-5. This page again: each row fixed, or accepted by both founders in writing.
+5. This page again: each must-fix row fixed, and any new row fixed or accepted by both founders in writing.
 6. Simple rules scored before any model, so that a good number means something.
 
 **For the first model:** hold back whole stores and whole seeds, and one kind of store that training never sees, such as very quiet shops. If it fails there, it will fail on a real shop that is unlike ours.
