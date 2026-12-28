@@ -65,6 +65,20 @@ and wages. Computed once, by the session that built this. All store-years reconc
   home over the year, and in the worst 14%.
 - **58 stores sell over 2% less, and none sells over 2% more.** The worst sells 15% less.
 
+## Together with rent and wages
+
+The same stores for 480 days with [FIXED-COSTS.md](FIXED-COSTS.md) on, without and with this setting (computed once):
+
+| 128 stores | Rent and wages | And shoppers who stay away |
+| --- | ---: | ---: |
+| Stores that close | 4 | 4, the same ones |
+| The days they close | 240, 317, 416, 448 | 240, 317, 372, 148 |
+| Sales | $149.7M | $146.2M |
+| First choices missed, of those who came | 13.7% | 13.4% |
+
+**No more stores go broke, but two of them go sooner,** one of them 300 days sooner (seed 11, store-10). There
+is no landslide.
+
 ## What the runtime has to change to switch it on
 
 Nothing here is wired. The names are those of `assembly.py` and `core/store_run.py` at `2d937fc`.
