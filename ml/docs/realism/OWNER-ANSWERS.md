@@ -60,8 +60,20 @@ Passed on by Ishnoor in the chat, 12:48 IST. The first column says which parts I
 
 All six guess 52% to 62% of their true traffic, so they did not know the demand. No owner with a good guess opens that badly. This does not look at money as a reason on its own.
 
+## Which shops to simulate first
+
+**Decided by Ishnoor, 28 Dec 2026, 12:58 IST: smaller and mid-sized shops first.** Very big shops, with thousands of styles, come later or not at all.
+
+| | Styles | Our 128 stores at the opening today |
+| --- | --- | --- |
+| Smaller shops | around 50 to 100 | 1 has 50 or more |
+| Mid-sized shops | about 1.7 times as many, so around 85 to 170 | none: the most is 51 |
+
+- **With exceptions on both sides,** because stores have to differ. So these are where most stores should lie, and not hard limits.
+- **The guard rail of 120 styles has to go up,** because it cuts off the mid-sized shops.
+- **Not said:** how many shops are small and how many mid-sized, and how far the exceptions go.
+
 ## Still open
 
-- Does Jambo want shops with thousands of styles in the training data? For the founders. Until they say so, 50 to 100 styles is what a usual shop has to hold.
 - Questions 15 to 24.
 - A second and a third shop. One shop does not give a range.
