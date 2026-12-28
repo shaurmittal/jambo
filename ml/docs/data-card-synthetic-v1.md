@@ -82,7 +82,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
 | `record_habits` | `--record-habits` | Off unless asked for. Each store keeps its records in its own way, which it draws once and keeps for the whole run: how often a delivery is typed in wrong, by how much and which way, how often sales are late and by how long, how much stock vanishes, and why. Off, every store goes by the numbers under [What goes wrong](#what-goes-wrong). The ranges are there too. All of them are assumptions and come from no real store. It never gives a store something that `returns`, `shrinkage`, `receipt_errors`, `late_entries` or `store_operation_rules` takes away |
 | `supplier_credit` | `--supplier-credit` | Off unless asked for. Owners buy on credit: on top of the cash they spend up to 8 weeks of the sales to come, as far as their suppliers' limits allow. One owner in five never does. A supplier whose bill is too late wants cash on delivery, and later takes no orders until it is paid. Off, an owner only orders what the cash covers after all that is owed and on order, so hardly a bill is ever late. What the store and its suppliers drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. Without an owner (`--no-buying`) it does nothing. More in `ml/docs/world/SUPPLIER-CREDIT.md` |
 | `lasting_loss` | `--lasting-loss` | Off unless asked for. In three stores of ten fewer people come from one day on, for months or for good, as when a big neighbour leaves or a road is dug up. It begins 60 to 730 days after the run does, so a shorter run has fewer of them. The store's records do not say so. The hidden table `lasting_losses` says which day it begins, and what the store drew is in the manifest under `resolved`. Off, every good or bad stretch turns round by itself. All of it is an assumption and comes from no real store. More in `ml/docs/world/LASTING-LOSS.md` |
-| `other_costs` | `--other-costs` | Off unless asked for, and only together with `fixed_costs`. A store also pays card fees on what it sells, in most stores freight on what it buys, in 40% of stores a loan, and its rent goes up once a year. All of it is paid before any supplier, and a store that stays behind with it closes, as with rent. They are ordinary lines in `postings`, with a `reference` that begins with `bank/` or `carrier/`, so not every invoice there is for goods. Off, what is left after goods, rent and wages stays in the bank. What the store drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. More in `ml/docs/world/OTHER-COSTS.md` |
+| `other_costs` | `--other-costs` | Off unless asked for. It does nothing without `fixed_costs`. A store also pays card fees on what it sells, in most stores freight on what it buys, in 40% of stores a loan, and its rent goes up once a year. All of it is paid before any supplier, and a store that stays behind with it closes, as with rent. They are ordinary lines in `postings`, with a `reference` that begins with `bank/` or `carrier/`, so not every invoice there is for goods. Off, what is left after goods, rent and wages stays in the bank. What the store drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. More in `ml/docs/world/OTHER-COSTS.md` |
 | `stock_multiplier` | Only in code | Multiplies the opening stock, to ask how the same shoppers would have met another shelf |
 | `buying` | `--no-buying` | The owner at work. Without it nothing is ordered, delivered, counted or discounted |
 | `buying_rule` | `--buying-rule last_month` or `weeks_of_stock` | Who decides how much to reorder of what already sells. `owner` unless asked otherwise: the rules under [The owner](#the-owner). The other two are simple rules to compare it with. First buys of a launch, counts and markdowns are the owner's under all three |
@@ -476,10 +476,6 @@ Which store closed for good and when, with the setting `fixed_costs`: its rent o
 |---|---|---|
 | `day` | The last day the store had, on its own calendar | Never |
 
-#### `lasting_losses`
-
-The day from which fewer people come to a store, with the setting `lasting_loss`: how many of them stay away once it is complete (`share_lost`), how many days it takes to get there (`sets_in_days`) and when they start to come back (`ends_day`, empty for never). One row at most for each store, and a file only when a run has one. A loss that begins after the run is not in it, but in the manifest.
-
 #### `stayed_home`
 
 Who did not come on a day because the store had let shoppers down lately, with the setting `lost_shoppers`. One row for every day of every store, also with zeros. These people are in no other table: `traffic` counts those who came, and `outcomes` those of them who asked. This table has a file only in a run with the setting.
@@ -489,6 +485,17 @@ Who did not come on a day because the store had let shoppers down lately, with t
 | `day` | The day, on the store's own calendar | Never |
 | `visits` | Everyone who stayed at home, also those who would only have looked | Never |
 | `requests` | Those of them who would have asked for something | Never |
+
+#### `lasting_losses`
+
+The day from which fewer people come to a store, with the setting `lasting_loss`: how many of them stay away once it is complete (`share_lost`), how many days it takes to get there (`sets_in_days`) and when they start to come back (`ends_day`, empty for never). One row at most for each store, and a file only when a run has one. A loss that begins after the run is not in it, but in the manifest.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `day` | The day it begins, on the store's own calendar | Never |
+| `share_lost` | The share of the usual visitors who stay away once it is complete | Never |
+| `sets_in_days` | How many days that takes. 0: all of it on the first day | Never |
+| `ends_day` | When they start to come back. Empty: never | Never |
 
 ## Where every number comes from
 

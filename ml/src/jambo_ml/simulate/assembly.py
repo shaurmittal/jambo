@@ -223,8 +223,8 @@ class WorldOptions:
     lasting_loss: bool = False
     # A store also pays card fees, freight and perhaps a loan, and its rent goes up once a year
     # (ml/docs/world/OTHER-COSTS.md). All of it comes before the suppliers, as rent and wages do. It
-    # needs fixed_costs. Every range is an assumption and comes from no real store. Off, whatever
-    # is left after goods, rent and wages stays in the bank.
+    # means nothing without fixed_costs. Every range is an assumption and comes from no real
+    # store. Off, whatever is left after goods, rent and wages stays in the bank.
     other_costs: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
@@ -301,8 +301,6 @@ class WorldOptions:
         share = self.markdown_response_share
         if share is not None and (type(share) not in (int, float) or not 0 <= share <= 1):
             raise ValueError(f"A share of stores goes from 0 to 1, so it cannot be {share}")
-        if self.other_costs and not self.fixed_costs:
-            raise ValueError("other_costs goes with fixed_costs: it raises the rent. Turn both on")
         if self.store_range and self.styles is not None:
             raise ValueError(
                 "store_range draws a number of styles for each store, so it cannot go with "

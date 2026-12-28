@@ -1,7 +1,7 @@
 # Money that leaks away
 
-With `other_costs` a store also pays a loan, card fees and freight, and its rent goes up. Off by default, and only
-together with `fixed_costs`. The code is `world/other_costs.py`. Both founders asked for it on 28 December 2026.
+With `other_costs` a store also pays a loan, card fees and freight, and its rent goes up. Off by default. It does
+nothing without `fixed_costs`. The code is `world/other_costs.py`. Both founders asked for it on 28 December 2026.
 
 **Every number is our assumption.** None was measured in a store, and none comes from a dataset.
 

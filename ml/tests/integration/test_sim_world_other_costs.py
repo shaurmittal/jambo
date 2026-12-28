@@ -5,7 +5,6 @@ from collections import defaultdict
 from dataclasses import replace
 from datetime import date
 
-import pytest
 from test_sim_world_collections import PROPOSED
 
 from jambo_ml.simulate.assembly import WorldOptions, world_store
@@ -34,9 +33,10 @@ def with_a_loan() -> int:
     raise AssertionError("no store here has them all")
 
 
-def test_it_needs_rent_and_wages() -> None:
-    with pytest.raises(ValueError, match="goes with fixed_costs"):
-        WorldOptions(other_costs=True)
+def test_without_rent_and_wages_it_does_nothing() -> None:
+    off = replace(OFF, fixed_costs=False)
+    before, after = (lived(options, 3, 40) for options in (off, replace(off, other_costs=True)))
+    assert before == after
 
 
 def test_only_the_new_costs_are_new_in_the_manifest() -> None:
