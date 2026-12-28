@@ -86,7 +86,7 @@ reconciled. Computed once.
 
 ## What the runtime has to change to switch it on
 
-Nothing here is wired. It needs `store_calendar` to be wired first.
+**Done on 28 Dec 2026** as the setting `season_view`. The list is kept as the record.
 
 1. **A setting in `WorldOptions`,** off by default, for example `season_view`. It means nothing without
    `store_calendar` and an owner at work, so it is best refused without the calendar.

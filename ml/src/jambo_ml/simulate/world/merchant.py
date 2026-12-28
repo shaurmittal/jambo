@@ -106,7 +106,7 @@ def _needs_count(s: Snapshot, habits: OwnerHabits) -> bool:
     )
 
 
-def _markdown(key: str, habits: OwnerHabits) -> int:
+def markdown_of(key: str, habits: OwnerHabits) -> int:
     """How much this owner takes off this item, once it is time. 0: it keeps its price."""
     if habits.markdown_bps is None:
         return Random(key + "/markdown").choice((0, 1500, 2500, 4000))
@@ -201,12 +201,17 @@ def decide(
     allowance_floor: bool = False,
     habits: OwnerHabits = USUAL,
     seasons: SeasonView | None = None,
+    marks_down: bool = True,
 ) -> Decision:
-    """Single line. Caller reserves budget and increments on_order on acceptance."""
+    """Single line. Caller reserves budget and increments on_order on acceptance.
+
+    With marks_down=False somebody else decides about markdowns (style_markdowns.py).
+    """
     if s.look_back_days != habits.look_back_days:
         raise ValueError("snapshot does not look back over the days this owner looks at")
     if (
         type(adaptive) is not bool
+        or type(marks_down) is not bool
         or type(seasons) not in (SeasonView, type(None))
         or type(allowance_floor) is not bool
         or type(keep_stocked) is not bool
@@ -228,8 +233,8 @@ def decide(
     if not review or Random(f"{key}/{s.as_of}").random() < skip_probability:
         return Decision(0, 0, recount)
     markdown = 0
-    if s.recorded > 0 and s.days_since_sale >= habits.markdown_after_days:
-        markdown = _markdown(key, habits)
+    if marks_down and s.recorded > 0 and s.days_since_sale >= habits.markdown_after_days:
+        markdown = markdown_of(key, habits)
     target = _target(s, terms, review_days, adaptive, allowance_floor, habits, seasons)
     # Zero recorded sales may reflect an empty shelf throughout the window.
     if keep_stocked:
