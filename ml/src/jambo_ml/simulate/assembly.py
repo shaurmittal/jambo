@@ -38,13 +38,18 @@ from jambo_ml.simulate.world.catalog import (
     catalog,
     drawn_range,
     sized_range,
+    stock_in_season,
     usual_range,
 )
 from jambo_ml.simulate.world.catalog_habits import USUAL as USUAL_CATALOG
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
 from jambo_ml.simulate.world.choice import prepare, prepare_kinds
 from jambo_ml.simulate.world.collections import LAUNCH_DAYS, collection_rule, collections_in_run
-from jambo_ml.simulate.world.core_styles import StyleSeasons, style_seasons
+from jambo_ml.simulate.world.core_styles import (
+    StyleSeasons,
+    style_seasons,
+    wanted_by_the_owner,
+)
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
@@ -839,6 +844,9 @@ def world_store(
             "seasonal": len(styles - known_seasons.core),
             "called_core": len(known_seasons.called_core),
         }
+        # Nobody opens with a full stock of what sells half a year later.
+        rows = stock_in_season(rows, wanted_by_the_owner(known_seasons, first_day))
+        opening = rows[: len(opening)]
     back_office = None
     if options.buying:
         owner = owner_type(seed, store.store_id) if options.owner_types else None

@@ -39,6 +39,9 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
     what it sells at the full price against what it would have sold in its season. Once that would be 8 units, half of them is enough, and the style
     is core from then on. A quiet store takes longer, and one that is sold out finds out nothing. The 8 and the half are our assumptions.
 
+12. **The store opens with little of what is out of season.** Within each size the opening units go to items by how wanted the owner thinks they are on the first
+    day. Each line that would open with something keeps one, as old stock. The units of a size do not change.
+
 ## What an owner draws
 
 | What | Range | Drawn | Whose number |
@@ -56,7 +59,7 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
 
 - **Stock for a new season that comes early sells at the old markdown** until the season begins, about two weeks at most.
 - **The audit tool `ceiling.py` refuses such a run.** It works out demand again and knows no seasons of styles. `luck.py` does.
-- **The opening stock is as it was,** also of a store that opens in the middle of a season.
+- **The opening stock is as large as it was,** also of a store that opens in the middle of a season. Only what it is made of changes.
 - **A shoe of a new collection comes back a year later,** unless the owner drops it. A real owner would often take the next model.
 - **Nobody finds out the other mistake,** a seasonal style taken for core. It is refilled by what it sells, so its orders shrink by themselves.
 - **A missed first choice is not always a customer who hears "not in your size".** Shoppers here go on wanting a seasonal shoe that is

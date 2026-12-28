@@ -7,7 +7,7 @@ from datetime import date, timedelta
 import pytest
 from test_sim_world_collections import PROPOSED
 
-from jambo_ml.simulate import assembly_back_office
+from jambo_ml.simulate import assembly, assembly_back_office
 from jambo_ml.simulate.assembly import WorldOptions, world_store
 from jambo_ml.simulate.core.run import run_stores
 from jambo_ml.simulate.reconcile import reconcile
@@ -218,6 +218,31 @@ def test_an_owner_remembers_the_seasons_they_saw(monkeypatch: pytest.MonkeyPatch
                 units = evenings = 0
             day += timedelta(days=1)
     assert again == Counter((known["sold"], known["evenings"]) for known, _ in looked)
+
+
+def test_a_store_opens_with_little_of_what_is_out_of_season(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def opened(store: int) -> tuple:
+        return world_store(SEED, store, MONDAY, 60, ON).back_office
+
+    after = {store: opened(store) for store in range(6)}
+    monkeypatch.setattr(assembly, "stock_in_season", lambda rows, _: tuple(rows))
+    now = before = 0
+    for store, office in after.items():
+        old = {row.variant_id: row.opening_units for row in opened(store).rows}
+        new = {row.variant_id: row.opening_units for row in office.rows}
+        per_size = Counter(), Counter()
+        for row in office.rows:
+            per_size[0][row.size_index] += old[row.variant_id]
+            per_size[1][row.size_index] += new[row.variant_id]
+            assert (old[row.variant_id] > 0) == (new[row.variant_id] > 0)
+            start = office._season_start(row, MONDAY)
+            if start is not None and start - MONDAY > timedelta(days=30):
+                before += old[row.variant_id]
+                now += new[row.variant_id]
+        assert per_size[0] == per_size[1]
+    assert now < 0.7 * before
 
 
 def test_owners_find_out_what_sells_all_year(monkeypatch: pytest.MonkeyPatch) -> None:

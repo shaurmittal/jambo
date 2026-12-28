@@ -249,6 +249,14 @@ class StyleSeasons:
         }
 
 
+def wanted_by_the_owner(seasons: StyleSeasons, today: date) -> dict[tuple[str, str], float]:
+    """How wanted its owner thinks each item is today. What they call core is always wanted."""
+    return {
+        item: 1.0 if item[0] in seasons.called_core else wanted_now(seasons.rule, begins, today)
+        for item, begins in seasons.begins.items()
+    }
+
+
 def style_seasons(
     seed: int,
     store_id: str,
