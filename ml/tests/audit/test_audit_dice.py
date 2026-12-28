@@ -8,6 +8,7 @@ from types import ModuleType
 import pytest
 
 from jambo_ml.simulate.audit import dice
+from jambo_ml.simulate.world import owner_types
 
 MONDAY = date(2026, 1, 5)
 
@@ -41,6 +42,22 @@ def test_what_stores_share_on_purpose_is_left_out() -> None:
 def test_two_effects_with_one_name_are_found() -> None:
     one = {"chance/42/store-0": {"loss_chance", "late_chance"}, "other/42/store-0": {"loss_chance"}}
     assert dice.used_in_two_places([one]) == {("late_chance", "loss_chance"): "chance/42/store-0"}
+
+
+def test_two_habits_that_lean_with_the_owner_are_told_apart() -> None:
+    owner = owner_types.OwnerType(1.0)
+
+    def waits() -> None:
+        owner_types.stream("habit/42/store-0", owner, 1)
+
+    def counts() -> None:
+        owner_types.stream("habit/42/store-0", owner, -1)
+
+    with dice.written_down([owner_types]) as names:
+        waits()
+        counts()
+    (places,) = names.values()
+    assert {place.rsplit(".", 1)[-1] for place in places} == {"waits", "counts"}
 
 
 @pytest.fixture(scope="module")
