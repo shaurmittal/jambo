@@ -27,7 +27,7 @@ from typing import Final
 import polars as pl
 
 from jambo_ml.simulate.storage.parquet import read_manifest
-from jambo_ml.simulate.truth import hidden_table
+from jambo_ml.simulate.truth import closing_days, hidden_table
 from jambo_ml.simulate.weekly import observed_table, weekly_sales_table
 
 
@@ -262,14 +262,18 @@ class HiddenMeasures:
     # Left empty for a whole run: a few busy stores would hide how the others began. It is also
     # None for a store without a list of its opening stock. Unknown is not 0.
     opening_stock: OpeningStockMeasures | None
+    # Who did not come and would have asked for something. In no other number here. None when the
+    # run has no such table, which is every run without lost_shoppers.
+    requests_that_stayed_home: int | None = None
 
 
 @dataclass(frozen=True)
 class StoreMeasures:
     store_id: str
-    days: int
+    days: int  # fewer than the run's for a store that closed for good
     observed: ObservedMeasures
     hidden: HiddenMeasures
+    closed_for_good: bool = False
 
 
 @dataclass(frozen=True)
@@ -376,19 +380,21 @@ def measure_run(run_dir: Path) -> RunMeasures:
         store_id=pl.col("series_id").str.split("|").list.first()
     )
     parts = [_count_store(run_dir, store, weeks) for store in settings]
+    closed = closing_days(run_dir)
     by_store = tuple(
         StoreMeasures(
             store_id=store["store_id"],
-            days=store["days"],
+            days=part.days,
+            closed_for_good=store["store_id"] in closed,
             observed=_observed_measures([part], part.sizes),
-            hidden=_hidden_measures([part], _opening_stock(part, store["days"])),
+            hidden=_hidden_measures([part], _opening_stock(part, part.days)),
         )
         for store, part in zip(settings, parts, strict=True)
     )
     return RunMeasures(
         run_id=manifest["run_id"],
         stores=len(by_store),
-        days=max((store.days for store in by_store), default=0),
+        days=max((store["days"] for store in settings), default=0),
         observed=_observed_measures(parts, ()),
         hidden=_hidden_measures(parts, None),
         observed_variation=_variation([s.observed for s in by_store], _OBSERVED_COMPARED),
@@ -413,6 +419,7 @@ class _Shelf:
 class _StoreCounts:
     """Plain counts, which can be added up over stores. Shares are only worked out at the end."""
 
+    days: int  # the days this store had. Fewer than the run's when it closed for good
     counts: Counter[str]
     paid_cents: Counter[str]
     recorded: _Shelf
@@ -477,6 +484,8 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
     losses = if_there(hidden, "losses", "units")
     receipt_errors = if_there(hidden, "receipt_errors", "observed_event_id", "true_units")
     deferred = if_there(hidden, "deferred_orders", "day")
+    stayed_home = if_there(hidden, "stayed_home", "requests")
+    days = _days_open(run_dir, store)
 
     closing = snapshots.join(balances, on=["variant_id", "day"])
     opening = None
@@ -488,6 +497,7 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
     store_weeks = weeks.filter(pl.col("store_id") == store_id)
     bought = outcomes["fulfilled_variant"]
     return _StoreCounts(
+        days=days,
         counts=_total(
             [
                 Counter(
@@ -511,11 +521,12 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
                         "units"
                     ].sum(),
                     units_lost=0 if losses is None else losses["units"].sum(),
+                    stayed_home=0 if stayed_home is None else stayed_home["requests"].sum(),
                 ),
                 _count_returns(returns),
                 _count_adjustments(adjustments),
                 _count_buying(orders, receipts),
-                _count_deferred(deferred, orders, store["days"]),
+                _count_deferred(deferred, orders, days),
                 _count_deliveries(receipts, receipt_errors),
                 _count_disagreements(closing),
                 _count_unmet(outcomes, closing, opening),
@@ -540,6 +551,14 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
         else recorded_opening["recorded_units"].sum(),
         missing=frozenset(missing),
     )
+
+
+def _days_open(run_dir: Path, store: Mapping[str, object]) -> int:
+    """How many days the store had until the run ended, or until it closed for good."""
+    closed = closing_days(run_dir).get(store["store_id"])
+    if closed is None:
+        return store["days"]
+    return (closed - date.fromisoformat(store["first_day"])).days + 1
 
 
 def _count_returns(returns: pl.DataFrame | None) -> Counter[str]:
@@ -847,6 +866,7 @@ def _hidden_measures(
         if missing & {"deferred_orders", "purchase_orders"}
         else _deferred_orders(n),
         opening_stock=opening_stock,
+        requests_that_stayed_home=None if "stayed_home" in missing else n["stayed_home"],
     )
 
 
@@ -1015,6 +1035,7 @@ def _markdown(run: RunMeasures) -> str:
         "",
         f"{run.stores} generated stores, {run.days} days each. These numbers describe the "
         "simulator, not real stores.",
+        *_closed_lines(run),
         "",
         "A variant is one style in one colour and one size. The median is the middle value when "
         "all are put in order.",
@@ -1060,6 +1081,7 @@ def _markdown(run: RunMeasures) -> str:
         "|---|---:|---|",
         _row("Visits", _number(true.visits), "Everyone who came in"),
         _row("Requests", true.requests, "Shoppers who asked for one product"),
+        *_stayed_home_rows(true),
         _row("Conversion", _percent(true.conversion), "The share of visits that made a request"),
         _row(
             "Took something else",
@@ -1300,6 +1322,32 @@ def _month_lines(months: Sequence[MonthOfRequests]) -> list[str]:
             f"| {_percent(row.walk_away_rate)} |"
             for row in months
         ),
+    ]
+
+
+def _stayed_home_rows(true: HiddenMeasures) -> list[str]:
+    """How many requests never came, or nothing for a run in which everybody always comes."""
+    if true.requests_that_stayed_home is None:
+        return []
+    return [
+        _row(
+            "Stayed at home",
+            true.requests_that_stayed_home,
+            "Shoppers who would have asked, and stayed away because the store had let many down "
+            "lately. They are in no other number here, so the shares below look too good",
+        )
+    ]
+
+
+def _closed_lines(run: RunMeasures) -> list[str]:
+    """Which stores did not last, or nothing when all of them did."""
+    closed = [f"{s.store_id} on day {s.days}" for s in run.by_store if s.closed_for_good]
+    if not closed:
+        return []
+    return [
+        "",
+        f"Closed for good, because rent or wages stayed unpaid: {', '.join(closed)}. A store has "
+        "no rows after that evening, and every number here is about the days it had.",
     ]
 
 

@@ -9,6 +9,7 @@ numbers (use them as its "target") is a decision the founders have not made yet.
 do, do not use these tables for training either.
 """
 
+from datetime import date
 from pathlib import Path
 from typing import Final
 
@@ -128,6 +129,13 @@ def _first_choices(run_dir: Path) -> pl.LazyFrame:
 def hidden_table(run_dir: Path, table: str) -> pl.LazyFrame:
     """One hidden table of a saved run. For checking and scoring only."""
     return pl.scan_parquet(_hidden_file(run_dir, table))
+
+
+def closing_days(run_dir: Path) -> dict[str, date]:
+    """The last day of every store that closed for good during the run. Usually there is none."""
+    if not _hidden_file(run_dir, "closings").is_file():  # only a run with such a store has it
+        return {}
+    return dict(hidden_table(run_dir, "closings").select("store_id", "day").collect().rows())
 
 
 def _hidden_file(run_dir: Path, table: str) -> Path:
