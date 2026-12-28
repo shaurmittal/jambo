@@ -59,6 +59,7 @@ LATER = (
     "style_markdowns",
     "fixed_costs",
     "level_shelves",
+    "late_patience",
     "lost_shoppers",
     "record_habits",
     "supplier_credit",

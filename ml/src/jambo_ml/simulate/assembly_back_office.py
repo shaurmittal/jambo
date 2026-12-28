@@ -24,6 +24,7 @@ from jambo_ml.simulate.core.interfaces import (
     Delivery,
     Evening,
     Morning,
+    OwnerCancels,
     PlacedOrder,
     PlannedDelivery,
     Visible,
@@ -52,6 +53,7 @@ from jambo_ml.simulate.world.fixed_costs import (
     out_of_pocket,
 )
 from jambo_ml.simulate.world.habits import USUAL, OwnerHabits
+from jambo_ml.simulate.world.late_orders import LatePatience, cancel_late, late_patience
 from jambo_ml.simulate.world.level_shelves import LevelShelves, clearing_cents, is_cleared
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
@@ -186,6 +188,8 @@ class WorldBackOffice:
     cartons: bool = False
     supplier_bills: bool = False
     range_drops: bool = False
+    # Whether this owner may cancel an order that is late. Off, every owner waits for ever.
+    late_patience: bool = False
     style_markdowns: bool = False
     # How this owner keeps the shelves from filling up, and how many units of a size a first buy is
     # while nothing tells what sells. None: what is left of a dropped item stays until it is sold,
@@ -230,6 +234,10 @@ class WorldBackOffice:
     billing: dict[str, BillingRules] = field(init=False)
     # Deliveries on their way, by the day they really come. Nothing may read ahead in this.
     _coming: dict[date, list[tuple[Order, Fulfillment]]] = field(init=False, default_factory=dict)
+    # How long the owner waits for a late order. None without late_patience.
+    _patience: LatePatience | None = field(init=False)
+    # Of tonight's orders, those the owner will cancel. As private as _coming.
+    _cuts: list[OwnerCancels] = field(init=False, default_factory=list)
     # Credits the suppliers will give, by the day they come. As private as _coming.
     _credits: dict[date, list[Posting]] = field(init=False, default_factory=dict)
     # Units that have come in so far, by order.
@@ -308,6 +316,7 @@ class WorldBackOffice:
             # An owner who marks nothing down has no way of doing it, and orders as ever.
             by_shoe = style_markdowns(self.seed, self.store_id)
             self.policy = replace(self.policy, style_markdowns=by_shoe)
+        self._patience = late_patience(self.seed, self.store_id) if self.late_patience else None
         self._drop_rule = drop_rule(self.seed, self.store_id) if self.range_drops else None
         if self.level_shelves is not None:
             if self._drop_rule is None:
@@ -443,6 +452,8 @@ class WorldBackOffice:
             settings["supplier_habits"] = drawn
         if self._drop_rule is not None:
             settings["range_drops"] = asdict(self._drop_rule)
+        if self._patience is not None:
+            settings["late_patience"] = asdict(self._patience)
         if self.level_shelves is not None:
             depth = None if self.first_units is None else float(self.first_units)
             settings["level_shelves"] = asdict(self.level_shelves) | {"first_units": depth}
@@ -601,6 +612,7 @@ class WorldBackOffice:
         # An owner who closes tonight orders nothing any more.
         orders, planned, deferred = ([], [], ()) if closes else self._review(today, visible)
         posted, self._posted = self._posted, []
+        cuts, self._cuts = self._cuts, []
         return Evening(
             cash_cents=self.book.cash_cents,
             payable_cents=self.book.due_through(date.max),
@@ -608,6 +620,7 @@ class WorldBackOffice:
             postings=tuple(BookPosting(p.kind, p.reference, p.cents, p.due) for p in posted)
             + clearings,
             planned=tuple(planned),
+            cancels=tuple(cuts),
             deferred=deferred,
             dropped=tuple(item for item, evening in self._dropped.items() if evening == today),
             closes_for_good=closes,
@@ -1062,6 +1075,8 @@ class WorldBackOffice:
         self, order: Order, schedule: Sequence[Fulfillment]
     ) -> tuple[PlacedOrder, list[PlannedDelivery]]:
         """Write down an accepted order, and put the supplier's plan for it away until it comes."""
+        if self._patience is not None:
+            schedule = self._as_long_as_the_owner_waits(order, schedule)
         row = self._row[order.variant_id]
         if row.launch > self.first_day:
             self._first_buy.setdefault(order.variant_id, order.order_id)
@@ -1080,3 +1095,28 @@ class WorldBackOffice:
             PlannedDelivery(order.order_id, e.event_id, e.due, e.received, e.cancelled)
             for e in schedule
         ]
+
+    def _as_long_as_the_owner_waits(
+        self, order: Order, schedule: Sequence[Fulfillment]
+    ) -> Sequence[Fulfillment]:
+        """The supplier's plan, ended on the last day this owner waits for a late order.
+
+        It is worked out on the evening of the order and tells nobody anything early. The owner
+        reads it on the day, like every other plan in _coming.
+        """
+        until_then = cancel_late(self._patience, order, schedule)
+        # The world leaves the plan as it is when the owner cancels nothing.
+        if until_then != tuple(schedule):
+            last = until_then[-1]
+            never_seen = [event for event in schedule if event not in until_then]
+            self._cuts.append(
+                OwnerCancels(
+                    order_id=order.order_id,
+                    event_id=last.event_id,
+                    day=last.due,
+                    units=last.cancelled,
+                    supplier_units=sum(event.received for event in never_seen),
+                    supplier_day=schedule[-1].due,
+                )
+            )
+        return until_then

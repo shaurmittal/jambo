@@ -910,7 +910,13 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
     for log, read in ((result.observed, read_observed), (result.hidden, read_hidden)):
         # Five tables come with a setting. The tests of range_drops, level_shelves, fixed_costs,
         # lost_shoppers and lasting_loss each save and read their own.
-        with_a_setting = {"range_drops", "clearances", "closings", "stayed_home"}
+        with_a_setting = {
+            "range_drops",
+            "clearances",
+            "owner_cancellations",
+            "closings",
+            "stayed_home",
+        }
         with_a_setting |= {"lasting_losses"}
         names = {table.name for table in fields(log)} - with_a_setting
         assert all(getattr(log, name) for name in names), "every table has rows"

@@ -77,6 +77,7 @@ from jambo_ml.simulate.observations.hidden import (
     HiddenLog,
     LastingLossBegun,
     OpeningBalance,
+    OwnerCancellation,
     PhysicalBalance,
     RangeDrop,
     ReceiptError,
@@ -143,6 +144,7 @@ class _Rows:
     receipt_errors: list[ReceiptError] = field(default_factory=list)
     late_entries: list[SaleEnteredLate] = field(default_factory=list)
     range_drops: list[RangeDrop] = field(default_factory=list)
+    owner_cancellations: list[OwnerCancellation] = field(default_factory=list)
     clearances: list[Clearance] = field(default_factory=list)
     closings: list[StoreClosing] = field(default_factory=list)
     stayed_home: list[StayedHome] = field(default_factory=list)
@@ -859,6 +861,19 @@ class StoreRun:
                     arrives_day=planned.due_day,
                     units_to_receive=planned.received,
                     units_to_cancel=planned.cancelled,
+                )
+            )
+        for cut in evening.cancels:
+            self.rows.owner_cancellations.append(
+                OwnerCancellation(
+                    **self._hidden(day.closes_at, key),
+                    day=day.day,
+                    order_id=cut.order_id,
+                    delivery_id=cut.event_id,
+                    cancels_day=cut.day,
+                    units=cut.units,
+                    supplier_units=cut.supplier_units,
+                    supplier_day=cut.supplier_day,
                 )
             )
         # An order that was not placed leaves no trace in the store's own systems.

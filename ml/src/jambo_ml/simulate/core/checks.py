@@ -284,6 +284,11 @@ def check_evening(scenario: StoreScenario, day: date, evening: Evening) -> None:
                 f"{store}: a supplier plans to deliver {planned.order_id!r}, which was not "
                 f"ordered this evening"
             )
+    plans = {(p.order_id, p.event_id): p for p in evening.planned}
+    for cut in evening.cancels:
+        plan = plans.get((cut.order_id, cut.event_id))
+        if plan is None or (plan.due_day, plan.received, plan.cancelled) != (cut.day, 0, cut.units):
+            raise ValueError(f"{store}: the owner cancels {cut.order_id!r}, and no plan says so")
     for posting in evening.postings:
         if posting.kind not in get_args(PostingKind.__value__):
             raise ValueError(f"{store}: the books have no lines of the kind {posting.kind!r}")

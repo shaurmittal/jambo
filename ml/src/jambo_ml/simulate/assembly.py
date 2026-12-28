@@ -187,6 +187,11 @@ class WorldOptions:
     # number is an assumption and comes from no real store. Off, a style stays in the range for
     # ever. It means nothing without buying.
     range_drops: bool = False
+    # Two owners in three cancel what is still missing of an order some time after the promised day
+    # (ml/docs/world/LATE-ORDERS.md). Each draws how long they wait, from 7 to 90 days. An
+    # assumption that comes from no real store. Off, every owner waits for a late order for as long
+    # as it takes. It means nothing without buying.
+    late_patience: bool = False
     # Owners keep the stock about level over a year (ml/docs/world/LEVEL-SHELVES.md). Most drop an
     # item for each that arrives, and what is left of it leaves the store 4 to 26 weeks later for a
     # part of its cost. A first buy is as deep as the store opened while nothing tells what sells,
@@ -822,6 +827,7 @@ def world_store(
             cartons=options.cartons,
             supplier_bills=options.supplier_bills,
             range_drops=options.range_drops,
+            late_patience=options.late_patience,
             style_markdowns=options.style_markdowns,
             level_shelves=shelves,
             first_units=first_units,

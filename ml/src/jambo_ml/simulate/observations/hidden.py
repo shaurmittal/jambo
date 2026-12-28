@@ -127,6 +127,29 @@ class DeliveryPlan:
 
 
 @dataclass(frozen=True)
+class OwnerCancellation:
+    """An order that the owner, and not the supplier, will end because it is too late.
+
+    Written on the evening of the order, like the DeliveryPlan it cuts short, so it is about the
+    future. The store's records show the cancelled units on the day, and not who cancelled them.
+    Only a run with late_patience on (WorldOptions) can have these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # when the order was placed
+    day: date  # when the order was placed
+    order_id: str
+    delivery_id: str  # the row of the deliveries that has the cancelled units
+    cancels_day: date
+    units: int
+    supplier_units: int  # those of them that would still have come
+    supplier_day: date  # the day of the supplier's last word on the order
+
+
+@dataclass(frozen=True)
 class DeferredOrder:
     """One variant the owner wanted to order on an evening and put off for lack of free money.
 
@@ -326,6 +349,7 @@ class HiddenLog:
     receipt_errors: tuple[ReceiptError, ...] = ()
     late_entries: tuple[SaleEnteredLate, ...] = ()
     range_drops: tuple[RangeDrop, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    owner_cancellations: tuple[OwnerCancellation, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     clearances: tuple[Clearance, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     closings: tuple[StoreClosing, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     stayed_home: tuple[StayedHome, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
