@@ -46,6 +46,8 @@ This file is kept up to date on `shaurya/simulation`. Newest entry first. Read i
 - **A new setting that uses chance must be added to `FOR_TRAINING` in `audit/dice.py`.** The audit session has ended. The checks lane runs its tools from now on and has already corrected `small_seed` in `audit/attacks.py`, which assumed four suppliers. Shaurya's session does not edit that folder and reads those diffs at the merge.
 - **A stored fingerprint was asked for and is now a test:** `tests/integration/test_sim_stored_fingerprint.py` makes a run of 3 stores and 120 days twice, with no settings and with the thirteen, and compares each with a stored fingerprint.
 
+**Two lanes change hands (Ishnoor asked, Shaurya passed it on at about 10:10).** Shaurya's Claude Code on the web builds the world from now on, on a new branch `shaurya/world`. Ishnoor's Codex takes the audit, on a new branch `ishnoor/audit`, after it has written what it leaves in the world at the top of `ml/docs/world/HANDOFF.md`. The briefs are `ml/docs/world-session-brief.md` and `ml/docs/codex-audit-brief.md`. The exchange starts when each session has been given its brief. Until then the list below holds.
+
 **Who has what now** (issue #1, comments of 09:28 to 09:58):
 
 1. **The checks lane** (now a cloud session) holds the wiring branches until it writes that `ishnoor/wire-codex` is tested: all tests, one run with everything off against the stored fingerprints, four runs of 32 stores for 480 days with everything on, and the leak check. Shaurya's session then tests it merged on a clean copy and merges it.
