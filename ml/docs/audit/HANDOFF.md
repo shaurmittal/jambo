@@ -2,6 +2,45 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 20:37 IST: credit, a lasting loss and the money leaks, attacked
+
+`ishnoor/wire-struggles` `d0214cd` with every wired setting on, also `fixed_costs`, `lost_shoppers`, `supplier_credit`, `lasting_loss` and `other_costs`. 32 stores, 480 days. Computed once. **No new leak.**
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Payments against orders and bills, points ahead (margin 1) | 0.70 | 0.17 | 0.15 | 0.13 |
+| A supplier's bad fortnight, points ahead (margin 5) | 2.3 | 1.9 | **9.3** | 2.7 |
+| Orders right out of those tested, attack and honest | 17 and 9 of 342 | 28 and 12 of 830 | 18 and 4 of 151 | 13 and 5 of 295 |
+| Second choices, AUC ahead (margin 0.01) | -0.017 | +0.007 | -0.006 | -0.001 |
+| Lost shoppers, the most any attack is ahead (margin 0.01) | 0.002 | 0.002 | 0.004 | 0.001 |
+| Stores with a lasting loss that began in the run | 6 | 6 | 4 | 7 |
+| Stores that close | 2 | 3 | 2 | 1 |
+
+- **The bad fortnight is still over its margin on seed 11,** as in the two runs before (7.1 and 7.7). All four seeds together: 76 right and 30 honest of 1,618, so 2.8 points. The margin does not move.
+- **Second choices hold on seed 7 this time.** It is one draw, and three earlier runs of that seed warned with five draws each. We do not call it solved.
+- **All the other attacks hold.** Seed 7 was attacked in parts, for memory: lost shoppers in two halves of 16 stores.
+- **"Trying seeds" finds these seeds,** as it has to for development seeds.
+
+**New attack: does anything tell of a lasting loss before it begins?** A store is made with and without `lasting_loss`, and all it wrote about the days before has to be the same. In 8 stores it is (2 a seed, 45,470 to 119,221 rows each). In one of them eight sales have other row numbers: the store was offline, and typed them in the day after, when the loss had begun. The test leaves the numbers out and keeps that store. `tests/audit/test_audit_no_foresight.py`.
+
+**No shared dice** with the five settings on (`audit.dice --shops`, 16 stores on each seed). `supplier-credit-v1` is on the list of things shared on purpose: a supplier has one rule for all its stores.
+
+**`luck.py` now reads all of these.** It works the chance to stay at home out again from who left with nothing, and a test checks that against who stayed. A lasting loss counts for the morning as far as it has got by then.
+
+| Four-week miss | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| **A size:** one size curve | 67.5% | 70.5% | 81.3% | 81.0% |
+| Knows the morning | 42.9% | 45.2% | 55.0% | 49.6% |
+| Knows every day: pure luck | 39.5% | 42.4% | 50.6% | 44.9% |
+| **A style in a colour:** last 28 days | 51.1% | 52.7% | 62.0% | 64.7% |
+| Knows the morning | 26.1% | 26.6% | 34.8% | 31.6% |
+| Knows every day: pure luck | 20.8% | 21.8% | 27.5% | 24.6% |
+| Requests that came | 168,984 | 239,635 | 94,812 | 142,503 |
+| Expected by the one that knows every day | 168,728 | 238,998 | 94,970 | 142,669 |
+| Scatter, where 1 is pure luck | 1.02 | 1.00 | 1.01 | 1.01 |
+
+**So the three settings and lost shoppers leave the room for a model as it was,** 25 to 31 points for a size.
+
 ## 28 Dec 2026, 18:53 IST: how much of a four-week miss is luck, with the newest settings
 
 **New: `audit/luck.py`.** `ceiling.py` works out demand by itself and refuses the newest settings. This one asks the simulator's own demand, so it knows demand habits, drawn spells and store calendars without being taught them, and will know later ones too. Under two minutes a run of 32 wide stores.

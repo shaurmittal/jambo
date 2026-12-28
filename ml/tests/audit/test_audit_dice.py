@@ -76,3 +76,4 @@ def test_the_wider_shops_share_nothing_else_either() -> None:
     assert dice.used_in_two_places(made) == {}
     effects = {dice.effect(name, 42) for names in made for name in names}
     assert {"shop-sizes-v1", "opening-move-v1"} <= effects
+    assert dice.SHARED_WITH_SHOPS.keys() <= effects
