@@ -6,6 +6,7 @@ from math import isqrt
 from random import Random
 
 from .habits import USUAL, OwnerHabits, percent_off
+from .season_view import SeasonView
 
 
 @dataclass(frozen=True)
@@ -105,7 +106,7 @@ def _needs_count(s: Snapshot, habits: OwnerHabits) -> bool:
     )
 
 
-def _markdown(key: str, habits: OwnerHabits) -> int:
+def markdown_of(key: str, habits: OwnerHabits) -> int:
     """How much this owner takes off this item, once it is time. 0: it keeps its price."""
     if habits.markdown_bps is None:
         return Random(key + "/markdown").choice((0, 1500, 2500, 4000))
@@ -159,8 +160,12 @@ def _target(
     adaptive: bool,
     allowance_floor: bool,
     habits: OwnerHabits,
+    seasons: SeasonView | None,
 ) -> int:
-    """Base demand over the wait and review period, plus optional safety stock."""
+    """Base demand over the wait and review period, plus optional safety stock.
+
+    Demand goes on as in the days seen, or changes with the seasons the owner sees coming.
+    """
     # Keep isolated sales from triggering both a longer wait and a safety margin.
     buffered = adaptive and s.sold_28d >= 3
     wait = terms.lead_days
@@ -173,7 +178,11 @@ def _target(
         else:
             wait = max(allowance if allowance_floor else wait, observed)
     exposure = s.exposure_days
-    target = (s.sold_28d * (wait + review_days) + exposure - 1) // exposure
+    percent = 100
+    if seasons is not None and s.sold_28d:
+        percent = seasons.percent(s.as_of, exposure, wait + review_days)
+    shares = 100 * exposure
+    target = (s.sold_28d * (wait + review_days) * percent + shares - 1) // shares
     if buffered and habits.margin_pct:
         # ceil(margin * sqrt(target)) using integer arithmetic. The margin is usually 1.3.
         target += isqrt((habits.margin_pct**2 * target - 1) // 10_000) + 1
@@ -191,12 +200,19 @@ def decide(
     adaptive: bool = False,
     allowance_floor: bool = False,
     habits: OwnerHabits = USUAL,
+    seasons: SeasonView | None = None,
+    marks_down: bool = True,
 ) -> Decision:
-    """Single line. Caller reserves budget and increments on_order on acceptance."""
+    """Single line. Caller reserves budget and increments on_order on acceptance.
+
+    With marks_down=False somebody else decides about markdowns (style_markdowns.py).
+    """
     if s.look_back_days != habits.look_back_days:
         raise ValueError("snapshot does not look back over the days this owner looks at")
     if (
         type(adaptive) is not bool
+        or type(marks_down) is not bool
+        or type(seasons) not in (SeasonView, type(None))
         or type(allowance_floor) is not bool
         or type(keep_stocked) is not bool
         or type(review_days) is not int
@@ -217,9 +233,9 @@ def decide(
     if not review or Random(f"{key}/{s.as_of}").random() < skip_probability:
         return Decision(0, 0, recount)
     markdown = 0
-    if s.recorded > 0 and s.days_since_sale >= habits.markdown_after_days:
-        markdown = _markdown(key, habits)
-    target = _target(s, terms, review_days, adaptive, allowance_floor, habits)
+    if marks_down and s.recorded > 0 and s.days_since_sale >= habits.markdown_after_days:
+        markdown = markdown_of(key, habits)
+    target = _target(s, terms, review_days, adaptive, allowance_floor, habits, seasons)
     # Zero recorded sales may reflect an empty shelf throughout the window.
     if keep_stocked:
         target = max(1, target)

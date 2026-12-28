@@ -1,16 +1,19 @@
 """V2 visible-only purchasing. No private demand, weights, or supplier outcomes."""
 
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from fractions import Fraction
 from itertools import groupby
-from math import inf
+from math import ceil, inf
 from operator import itemgetter
 from random import Random
 
 from .habits import USUAL, HabitDraws, OwnerHabits, owner_habits
 from .merchant import Snapshot, Terms, by_hand, decide
+from .season_view import SeasonView
+from .style_markdowns import StyleMarkdowns, markdowns_by_shoe
 from .supply import Order
 
 # No owner buys more than this many times the usual first buy of a style they believe in. A guard
@@ -35,14 +38,26 @@ class Buyer:
     habits: OwnerHabits = USUAL
     # How far a first buy follows Line.belief: 0 not at all, 1 in full.
     belief_pull: float = 0.0
+    # Size a first buy by what the store sells of the same size, and not by launch_packs. The
+    # belief then works on that.
+    first_buy_by_sales: bool = False
+    # What the owner expects of the seasons (season_view.py). None: every month is like the last.
+    # It works on refills, and on first buys that are sized by sales.
+    seasons: SeasonView | None = None
+    # One markdown for a style in a colour (style_markdowns.py). None: every size has its own.
+    # Every Line then has to say what is marked down now.
+    style_markdowns: StyleMarkdowns | None = None
 
     def __post_init__(self) -> None:
         if (
             type(self.habits) is not OwnerHabits
+            or type(self.seasons) not in (SeasonView, type(None))
+            or type(self.style_markdowns) not in (StyleMarkdowns, type(None))
             or type(self.adaptive) is not bool
             or type(self.flexible_launch) is not bool
             or type(self.partial_refills) is not bool
             or type(self.allowance_floor) is not bool
+            or type(self.first_buy_by_sales) is not bool
             or type(self.launch_buffer_days) is not int
             or self.launch_buffer_days < 0
             or type(self.keep_stocked) is not bool
@@ -58,14 +73,21 @@ class Buyer:
         ):
             raise ValueError("invalid buyer policy")
 
-    def first_packs(self, belief: float | None, terms: Terms) -> int:
+    def first_packs(
+        self, belief: float | None, terms: Terms, enough: Fraction | None = None
+    ) -> int:
         """The packs of each size in the first buy of a launch, and never fewer than are sold.
 
-        The usual number, and more or fewer of them by what the owner believes of the style.
+        The usual number, or as many as hold enough units when the owner knows how many that is.
+        More or fewer of them by what the owner believes of the style.
         """
-        packs = self.launch_packs
+        times: float = 1
         if belief is not None and self.belief_pull:
-            packs = round(packs * min(MOST_TIMES_USUAL, belief**self.belief_pull))
+            times = min(MOST_TIMES_USUAL, belief**self.belief_pull)
+        if enough is None:
+            packs = round(self.launch_packs * times)
+        else:
+            packs = ceil(enough * Fraction(times) / terms.pack)
         return max(packs, (terms.minimum + terms.pack - 1) // terms.pack)
 
 
@@ -114,11 +136,59 @@ class Line:
     # (believed_appeal in catalog_habits.py). It only sizes a first buy, for an owner with a
     # belief_pull. The owner's private judgement: never in a store's records. None: no opinion.
     belief: float | None = None
+    # The owner has dropped this item (range_drops.py) and never orders it again. What is left is
+    # still sold, counted and marked down.
+    dropped: bool = False
+    # What is taken off the price of this item now, in basis points. A campaign is not in it.
+    marked_bps: int = 0
 
     def __post_init__(self) -> None:
+        if type(self.dropped) is not bool:
+            raise ValueError("an item is dropped or it is not")
+        if type(self.marked_bps) is not int or not 0 <= self.marked_bps < 10_000:
+            raise ValueError("a markdown is from 0 to 9,999 basis points")
         belief = self.belief
         if belief is not None and (type(belief) not in (int, float) or not 0 < belief < inf):
             raise ValueError("a belief must be a number above 0")
+
+
+def _size(line: Line) -> str:
+    """The last part of store/style/colour/size."""
+    return line.visible.variant_id.rpartition("/")[2]
+
+
+def _known_to_sell(line: Line) -> bool:
+    """For a launch, the runtime counts days_since_sale from the launch until the first sale.
+
+    A vanished initial shipment alone is not evidence of sell-through.
+    """
+    launch, seen = line.announced_launch, line.visible
+    return launch is None or seen.days_since_sale < (seen.as_of - launch).days
+
+
+def _pace_by_size(lines: Sequence[Line]) -> dict[str, Fraction]:
+    """What one item of a size sells in a day in stock, on average, by the store's own records.
+
+    Of the items known to sell that had stock in the days the owner looks back on. All their
+    sales over all their days, so an item that was there longer counts for more. It is an average
+    and not the middle item, because in a quiet store the middle item of a size often sells
+    nothing in four weeks. A size is left out when none of its items has been in stock for a
+    week, or when none has sold: the owner cannot tell yet.
+    """
+    sold: Counter[str] = Counter()
+    days: Counter[str] = Counter()
+    a_week: set[str] = set()
+    for line in lines:
+        seen = line.visible
+        stocked = seen.in_stock_days_28d
+        if not _known_to_sell(line) or (stocked == 0 and not seen.sold_28d):
+            continue
+        size = _size(line)
+        sold[size] += seen.sold_28d
+        days[size] += seen.exposure_days
+        if stocked is None or stocked >= 7:
+            a_week.add(size)
+    return {size: Fraction(sold[size], days[size]) for size in a_week if sold[size]}
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,8 +219,13 @@ def plan(
     cash_cents: int,
     due_cents: int,
     reserved_cents: int,
+    sales_from: Sequence[Line] | None = None,
 ) -> Plan:
-    """One daily review per store. Due and reservations must be disjoint."""
+    """One daily review per store. Due and reservations must be disjoint.
+
+    An owner with first_buy_by_sales reads what the store sells from sales_from, for a caller
+    that asks about a part of the lines only. None: from lines.
+    """
     if (
         not store_id
         or any(type(v) is not int for v in (cash_cents, due_cents, reserved_cents))
@@ -166,6 +241,9 @@ def plan(
     counts = []
     discounts = []
     seen: set[str] = set()
+    paces = {}
+    if policy.first_buy_by_sales:
+        paces = _pace_by_size(lines if sales_from is None else sales_from)
     for line in lines:
         s, t = line.visible, line.terms
         vid = s.variant_id
@@ -183,8 +261,20 @@ def plan(
             and not line.launch_ordered
             and not (s.recorded or s.on_order or s.sold_28d)
         ):
-            if policy.launch_packs:
-                lots = policy.first_packs(line.belief, t)
+            if policy.launch_packs and not line.dropped:
+                pace, enough = paces.get(_size(line)), None
+                if pace is not None:
+                    # Until the first refill can be there: the wait this owner plans for, or the
+                    # one seen when that is longer, and the days until the next review.
+                    wait = (policy.habits.cover_pct * t.lead_days + 99) // 100
+                    wait = max(wait, s.observed_lead_days or 0)
+                    days = wait + policy.review_days
+                    enough = pace * days
+                    if policy.seasons is not None:
+                        look_back = policy.habits.look_back_days
+                        percent = policy.seasons.percent(day, look_back, days, launch)
+                        enough = enough * percent / 100
+                lots = policy.first_packs(line.belief, t, enough)
                 # Protect launches still reachable by their announced date.
                 slack = (launch - day).days - t.lead_days
                 # A first buy is never called off by hand, or the launch would have nothing.
@@ -194,9 +284,7 @@ def plan(
             continue
         if launch is not None and day < launch:
             continue
-        # For a launch, the runtime counts from launch until the first sale.
-        # A vanished initial shipment alone is not evidence of sell-through.
-        established = launch is None or s.days_since_sale < (day - launch).days
+        established = _known_to_sell(line)
         proposal = decide(
             seed,
             s,
@@ -207,18 +295,35 @@ def plan(
             adaptive=policy.adaptive,
             allowance_floor=policy.allowance_floor,
             habits=policy.habits,
+            seasons=policy.seasons,
+            marks_down=policy.style_markdowns is None,
         )
-        if proposal.over_budget:
+        if proposal.over_budget and not line.dropped:
             capped.append(vid)
         if proposal.recount:
             counts.append(vid)
         if proposal.markdown_bps:
             discounts.append((vid, proposal.markdown_bps))
-        if proposal.order_units:
+        if proposal.order_units and not line.dropped:
             # Protect sellers and first buys before speculative shelf refills.
             priority = 0 if s.sold_28d else 3
             pace = Fraction(s.sold_28d, s.exposure_days)
             candidates.append((priority, -pace, vid, proposal.order_units, t))
+    if policy.style_markdowns is not None:
+        on_sale = [
+            (line.visible, line.marked_bps)
+            for line in lines
+            if line.announced_launch is None or line.announced_launch <= day
+        ]
+        discounts = markdowns_by_shoe(
+            seed,
+            day,
+            on_sale,
+            policy.style_markdowns,
+            policy.habits,
+            review_days=policy.review_days,
+            skip_probability=policy.skip_probability,
+        )
     caps = {line.visible.variant_id: line.visible.budget_cents for line in lines}
     orders = []
     deferred = []

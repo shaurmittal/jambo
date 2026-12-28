@@ -48,6 +48,6 @@ of styles in the store's `catalog` table.
 
 ## What it does not do
 
-- **Nothing is dropped yet.** The range only grows. An owner who drops slow items is the next setting, `range_drops`.
+- **It drops nothing.** The range only grows, unless owners [drop slow items](RANGE-DROPS.md), a setting of its own.
 - **No supplier discontinues a style.**
 - **No size or colour is added later** to a style the store has.
