@@ -247,27 +247,36 @@ def awkward_moment(run_dir: Path) -> datetime:
 # --- What really came in a box that was typed in wrong ---
 
 
+def _delivery_references(export: Export) -> pl.DataFrame:
+    """Match goods by the complete reference. Payroll and rent have no delivery."""
+    orders = export.table("purchase_orders").select(
+        "store_id", "order_id", "supplier_id", "unit_cost_cents", ordered="units"
+    )
+    return (
+        export.table("receipts")
+        .join(orders, on=["store_id", "order_id"])
+        .with_columns(reference=pl.concat_str("supplier_id", "delivery_id", separator="/receipt/"))
+    )
+
+
 def true_units_from_the_books(export: Export) -> pl.DataFrame:
     """What really came, for each delivery that was paid: once from the payment, and once from
     the order: the units ordered, less what was cancelled and what the other boxes brought.
     """
-    orders = export.table("purchase_orders").select(
-        "store_id", "order_id", "unit_cost_cents", ordered="units"
-    )
     paid = (
         export.table("postings")
         .filter(pl.col("kind") == "payment")
-        .group_by("store_id", delivery_id=pl.col("reference").str.split("/receipt/").list[1])
+        .group_by("store_id", "reference")
         .agg(paid=pl.col("cents").sum())
     )
-    boxes = export.table("receipts").join(orders, on=["store_id", "order_id"])
+    boxes = _delivery_references(export)
     whole = ["store_id", "order_id"]
     return (
         boxes.with_columns(
             others=pl.col("received_units").sum().over(whole) - pl.col("received_units"),
             lost=pl.col("cancelled_units").sum().over(whole),
         )
-        .join(paid, on=["store_id", "delivery_id"])
+        .join(paid, on=["store_id", "reference"])
         .select(
             "store_id",
             observed_event_id="event_id",
@@ -486,7 +495,7 @@ def orders_in_cartons(export: Export) -> pl.DataFrame:
     """
     bills = export.table("postings").filter(pl.col("kind") == "invoice")
     odd = bills.filter((pl.col("due_day") - pl.col("day")) != timedelta(days=30)).select(
-        "store_id", delivery_id=pl.col("reference").str.split("/receipt/").list[1]
+        "store_id", "reference"
     )
-    receipts = export.table("receipts").join(odd, on=["store_id", "delivery_id"], how="semi")
+    receipts = _delivery_references(export).join(odd, on=["store_id", "reference"], how="semi")
     return receipts.select("store_id", "order_id").unique().sort("store_id", "order_id")

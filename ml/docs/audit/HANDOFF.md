@@ -1,6 +1,12 @@
-# Handoff from the audit lane (Shaurya + Claude Code on the web)
+# Handoff from the audit lane (Ishnoor + Codex)
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
+
+## 28 Dec 2026, 15:15 IST — audit transferred to Ishnoor + Codex
+
+Working on `ishnoor/audit` from `ae0ac1c`. World work was handed over on issue #1. The checks lane confirmed its audit edits are already in the wiring branch. Keep its many-supplier change in `small_seed` when integrating.
+
+The delivery probes now match the store and the whole receipt reference. Synthetic rent and wage examples crashed both old probes. A different supplier sharing a delivery suffix is also excluded. Audit tests passed (67, computed once). Reproduce with `python -m pytest -q tests/audit/test_bill_scope.py` from ml. This checks the audit tools only. A run with fixed costs switched on is still due.
 
 ## 28 Dec 2026, 04:08: task 5 done, and with it the whole brief
 
