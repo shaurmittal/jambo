@@ -213,11 +213,11 @@ range. Nothing is changed for it: his answer is a check on the simulator and not
   than 60. How many are strict he did not say. Today it is 48% of our suppliers, and nothing goes over 60, so the span we have fits.
 - **He was not asked** how far ahead an owner spends (`weeks_ahead`, 1 to 8 weeks). That stays our assumption.
 
-## The first dataset may go ahead without core and seasonal shoes (Ishnoor, 28 Dec 2026, 23:28 IST)
+## The first dataset waits for core and seasonal shoes (Ishnoor, 28 Dec 2026, 23:29 IST)
 
-We asked: "Can the first dataset go ahead without core and seasonal shoes if they aren't ready in time?" **His answer:** "Yes, go ahead". The
-data card then has to say that they are missing. It is a decision about the order of work and no final go-ahead for the dataset or for
-training. Those still wait for the last leak check and both founders.
+We asked: "Can the first dataset go ahead without core and seasonal shoes if they aren't ready in time?" He first answered "Yes, go ahead", and
+a few minutes later: **"we wait. shaurya says that too".** The later answer holds: the dataset is not frozen before `core_styles` is built, measured
+and merged. That Shaurya says so too is Ishnoor's word, and Shaurya's own session can confirm it.
 
 ## Still open
 
