@@ -57,6 +57,18 @@ WITH_HABITS: Final = replace(
     supplier_habits=True,
 )
 
+# And with everything that is wired. The wider shops draw their range and their suppliers from
+# other dice again.
+WITH_SHOPS: Final = replace(
+    WITH_HABITS,
+    first_buys_by_sales=True,
+    shop_sizes=True,
+    many_suppliers=True,
+    range_drops=True,
+    style_markdowns=True,
+    record_habits=True,
+)
+
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
 SHARED_ON_PURPOSE: Final[Mapping[str, str]] = {
     "weather-v1": "stores in one time zone have the same weather",
@@ -192,8 +204,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--stores", type=int, default=STORES)
     parser.add_argument("--days", type=int, default=DAYS)
     parser.add_argument("--habits", action="store_true", help="switch every habit on")
+    parser.add_argument("--shops", action="store_true", help="the habits, and the wider shops")
     given = parser.parse_args(argv)
-    options = WITH_HABITS if given.habits else FOR_TRAINING
+    options = WITH_SHOPS if given.shops else WITH_HABITS if given.habits else FOR_TRAINING
     dice = dice_of_stores(given.seed, given.stores, given.days, date(2026, 1, 5), options)
     print(f"{len(set().union(*dice)):,} names of dice in {given.stores} stores")
     by_stores, in_places = shared_by_stores(dice, given.seed), used_in_two_places(dice)

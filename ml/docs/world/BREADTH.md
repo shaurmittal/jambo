@@ -77,7 +77,8 @@ that built this. All store-years reconciled.
 
 ## What the runtime has to change to switch it on
 
-Nothing here is wired. The names are those of `assembly.py` at `7a52b60`.
+**Done on 28 Dec 2026, on `ishnoor/wire-breadth`.** `shop_sizes` without `store_range`, and `many_suppliers` without
+`catalog_habits`, mean nothing and are not refused. The dice are looked at with `audit.dice --shops`. The names are those of `assembly.py` at `7a52b60`.
 
 1. **Two settings in `WorldOptions`,** both off by default. `shop_sizes` needs `store_range`. `many_suppliers` needs
    `catalog_habits`.
