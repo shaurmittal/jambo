@@ -10,7 +10,7 @@ From runs without `fixed_costs` and `lost_shoppers`. With those two the gate has
 
 | What is wrong | How it could mislead a model | State |
 | --- | --- | --- |
-| **Shelves fill up.** The median store ends a year with 2.6 times its first day's stock, and 1.5 times counted from 6 March ([HABITS](HABITS.md)) | It learns that old stock never leaves. Then it says too little about clearing, or orders less than a healthy store needs | The wiring lane is looking for the cause |
+| **Shelves fill up.** From day 85, when the opening range has arrived, the median store still grows to 1.36 times by the end of the year ([HABITS](HABITS.md)) | It learns that old stock never leaves. Then it says too little about clearing, or orders less than a healthy store needs | The wiring lane found the cause: new styles come and old ones hardly leave. The world lane builds the fix |
 | **Four of 1,040 stores are broken,** all short of money. Two busy ones seem to start too small ([GATE](GATE.md)) | Such histories teach that shoppers are always turned away. They are few | With the world lane |
 | **Very quiet stores have their range cut by a limit:** 73 of the 195 that expect under 30 requests a week ([GATE](GATE.md)) | The smallest shops look more alike than they should, and small independents are who Jambo is for | With the world lane |
 
