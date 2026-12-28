@@ -26,6 +26,21 @@ For Ishnoor and Shaurya, to ask two or three owners of independent shoe or cloth
 13. Out of a hundred things sold, how many come back?
 14. When you count the stock, how far off is the computer?
 
+## Added in the night of 28 December
+
+What the builders and the audit lane found in our made-up shops, and cannot judge. Ishnoor can answer many of these alone. One word is enough.
+
+15. **How busy is the time before Christmas, and Black Friday?** Is the shop closed on 25 December? (Today we have no such season, and 25 December is among the five best days.)
+16. **When a new style comes in, how often is a size sold out in the first month?** (Today about four in ten shoppers miss their first choice in that month, or more.)
+17. **Do you buy more of a new style that you believe in?** How often are you right?
+18. **Do some styles run small or large, so that other sizes sell?** (Today every style in a shop sells in the same mix of sizes.)
+19. **Can two sizes of the same shoe have different prices on the same day?** (Today they can.)
+20. **What is the latest a delivery ever came?** Do you cancel after some time? (Today it can be 157 days late. This becomes 120.)
+21. **How long does something lie unsold before you mark it down?** (Our range is 20 to 180 days.)
+22. **When you add more styles, do you sell more in all,** or the same number spread over more styles? (Today: the same number.)
+23. **Is every weekday about the same, and is Saturday like Sunday?** (Today they are nearly the same.)
+24. **Did your sales grow or shrink over the last two years, and by how much?** (Today no shop grows or shrinks.)
+
 ## Where each answer goes
 
 | Question | What it sets in the made-up shops |
@@ -36,5 +51,9 @@ For Ishnoor and Shaurya, to ask two or three owners of independent shoe or cloth
 | 5, 8, 9 | How many suppliers there are, how late they are and how often a bill is wrong |
 | 10, 11 | Weekends and seasons |
 | 12, 13, 14 | Other sizes taken instead, returns, and mistakes in the stock count |
+| 15, 23, 24 | `store_calendar`: the season, holidays, weekdays, and shops that grow or shrink |
+| 16, 17, 19 | `catalog_habits`: first orders. Prices per size |
+| 18, 22 | The mix of sizes per style, and whether a wide range brings more sales |
+| 20, 21 | `supplier_habits` and `owner_habits`: the ends of the ranges |
 
 **Two or three owners do not give an average.** Use the lowest and the highest answer to check that our range is wide enough to hold them, and make it wider than that. Write down who said what (shop A, B, C) in `docs/DECISIONS.md`, as an assumption with its source.

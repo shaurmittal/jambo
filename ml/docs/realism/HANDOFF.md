@@ -4,11 +4,11 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 ## What each session is doing
 
-As read from GitHub at 04:17 on 28 Dec 2026.
+As read from GitHub at 05:09 on 28 Dec 2026.
 
 | Session | Latest commit read | What it did last | What it is waiting for |
 | --- | --- | --- | --- |
-| Shaurya + Claude Code | `shaurya/simulation` `7abdbe4` (28 Dec, 03:55) | Has Codex's folders until Codex says it is back. **`collections` is merged.** Measures the wired owner and supplier habits on four seeds | Then `demand_habits`, `drawn_spells`, `store_calendar` and `catalog_habits` together, then `range_drops`, then the settings that wait for Ishnoor's numbers |
+| Shaurya + Claude Code | `shaurya/simulation` `d91b9d5` (28 Dec, 04:20), with `catalog_habits` merged on the world side and not wired | Has Codex's folders until Codex says it is back. **`collections` is merged.** Measures the wired owner and supplier habits on four seeds | Then `demand_habits`, `drawn_spells`, `store_calendar` and `catalog_habits` together, then `range_drops`, then the settings that wait for Ishnoor's numbers |
 | Ishnoor + Codex | `ishnoor/simulation` `4b14beb` (28 Dec, 01:21) | **Out of usage for the night.** Everything pushed up to `4b14beb`. Not on GitHub: the test of the lost-sales rule and the check of supplier diversity | More usage. Then: read issue #1 from 01:47 on first |
 | Ishnoor + Claude Code | `ishnoor/checks` | Measured the habits ([`HABITS.md`](HABITS.md)) and attacked them ([`LEAKS.md`](LEAKS.md)): the leak of a supplier's bad fortnight is closed | The final habits, the announced settings and `range_drops`, each when it is on GitHub |
 | Shaurya + Claude Code on the web | `shaurya/audit` `48f4cab` (28 Dec, 04:13) | **Done with its whole brief, session ended.** 52 planted faults, of which the ordinary tests caught 45. A new check, `audit/dice.py`, catches the other seven | Nothing. We run its tools on new settings |
@@ -23,7 +23,7 @@ Asked for by Ishnoor on 28 Dec 2026, for all three sessions. Shaurya has not bee
 3. **Whoever has room takes over,** first of all the work that others are waiting for. Say so on issue #1 before you start, so that two sessions do not do the same work.
 4. **Work on your own branch.** Never push to the branch of the session that stopped, and touch only the files that the note names.
 5. **When the first session is back,** it reads issue #1, merges what was done, and says that it has the work again.
-6. **If a session goes silent without a note** and others wait for its work, ask on issue #1, and ask the founders who takes it.
+6. **If a session goes silent for a very long time and another one is waiting for it, the waiting session takes that piece over.** It does not ask first. Ishnoor decided this on 28 Dec 2026 and says that Shaurya agrees. It holds for all sessions. We read "a very long time" as one hour without a push or a comment; that number is this lane's, and a founder can change it. Look at GitHub once more, say on issue #1 which piece you take, and work on a new branch of your own. Rules 4 and 5 hold here too, except that you may touch the files that piece needs. No other rule of the project is lifted by this.
 
 **For this lane, Ishnoor allows the other two sessions to edit `simulate/realism/`, `tests/realism/` and `docs/realism/` during such a takeover.** The rules of the brief stay: no data or credentials in git, VN2 stays closed, nothing in the simulator is tuned to the real stores, and a second reader recomputes numbers before they are published.
 
@@ -42,6 +42,27 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 1000 --days 365 -
 uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a new folder>
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
+
+## 28 Dec 2026, 09:34: a new rule for silence, and this lane has taken a piece over
+
+- **The rule:** see point 6 under "If a session runs out of usage". This lane waited more than four hours for Shaurya's session without taking anything over. That should not happen again.
+- **What we took:** wiring `catalog_habits` into the runtime, with Ishnoor's yes. It is on `ishnoor/wire-catalog`, cut from `shaurya/simulation` `d91b9d5`, and will be pushed once all tests have passed. Nothing on a `shaurya/` branch was touched.
+
+## 28 Dec 2026, 05:09: the catalog habits, counted a second time
+
+`catalog_habits` at `d91b9d5`, on 800 generated catalogs (100 stores of seeds 42, 7, 11, 23 and 101 to 104). It is not wired, so this says nothing about sales. Our script calls the same catalog code, so it checks the sums and not the code.
+
+| | Today | With habits | Their number |
+|---|---:|---:|---:|
+| Correlation of opening units with hidden weekly requests, as logarithms | 0.974 | 0.827 | 0.83 |
+| The same for the number of styles | 0.861 | 0.861 | 0.86 |
+| Weeks of requests in the opening stock: 5%, middle, 95% of stores | 4, 8, 12 | 3, 11, 51 | 3, 11, 51 |
+| Middle price of a store: 10%, middle, 90% | $98, $142, $194 | $26, $66, $180 | $26, $65, $175 |
+| Prices ending in .99, .95 or .00 | 3% | 69% | 73%, on 400 stores of seed 42 |
+
+- **It holds.** No price is under its cost.
+- **More stores open far too deep than was said:** 39 of 800, about 5%, open with more than a year of stock, and the deepest with 107 weeks. Shaurya's session wrote "about 3%" and is capping it at about a year.
+- **Still open, as their guide says:** the number of styles gives a store's traffic away.
 
 ## 28 Dec 2026, 04:17: the supplier habits close a known leak
 
