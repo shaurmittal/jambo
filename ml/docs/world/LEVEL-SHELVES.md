@@ -75,18 +75,37 @@ missed. The first column gives the checks lane's own numbers again, apart from s
 | Seed 106 store 64 | 39.0% | **15.9%** | No |
 
 - **The total is level. The middle store still grows by a quarter.** Large stores shrink a little and small ones grow.
-  In a small store one sale is taken for a pace, and the owner buys two or three back.
+  In a small store one sale is taken for a pace. See `one_back` below.
 - **It costs 0.8 points more missed first choices** in the average store.
 - **Two busy stores still miss over 40% with every setting on,** and a store that draws nearer to 20 weeks could still
   break. They are short of money while their demand grows. We leave that: some real
   stores are, and stores that do badly are data too.
 
-## What we tried and left out
+## One back after a single sale (`one_back`)
 
-**Buying one back after a single sale.** In 16 stores, with every owner doing it, it made the middle store grow 1.24
-times and not 1.61, and the average store missed 20.5% and not 15.6%. With half of the owners doing it, in the 128 stores above, 9
-stores missed over 30% and the worst 48%. The wiring lane measured the same cost. It is for the founders to say if a
-level small store is worth that.
+**A setting of its own, off by default.** Shaurya decided on 28 December that it is built. In a small store one sale is
+taken for a pace, and the owner buys two or three back. **With this setting half of the owners buy one back and no more.**
+Each store has a draw of its own. For a size that sold twice or more, and for one that did not sell, nothing changes.
+
+128 stores (32 of each of the seeds 42, 7, 11 and 23) for 365 days, in the wired runtime with every setting on but
+`pays_by_record`, `late_patience` and `shopper_types`. Those who stayed at home count as missed. Computed once.
+
+| | All 128, without | All 128, with | The 66 whose owner does it, without | The same 66, with |
+| --- | ---: | ---: | ---: | ---: |
+| Units on the shelf, day 85 to day 365, middle store | 1.12 times | 1.09 times | 1.09 times | 1.04 times |
+| The same from day 60 | 1.22 times | 1.17 times | 1.26 times | 1.08 times |
+| Stores that end over 1.2 times day 85 | 58 | 52 | 29 | 23 |
+| First choices missed, average store | 18.8% | 20.6% | 18.3% | 22.0% |
+| **Stores that miss over 30%** | **11** | **18** | 7 | 14 |
+| **Stores that miss over 50%, which the gate calls broken** | **0** | **1** | 0 | 1 |
+| Stores that close | 2 | 2 | 1 | 1 |
+| Units sold | 1,613,000 | 1,600,000 | 738,000 | 725,000 |
+
+- **It levels the small stores and it costs more than we first thought.** With fewer settings on, 9 stores missed over
+  30% where 4 did. With all of them on, 18 do where 11 did, and one store breaks: seed 42 store 13, at 52%.
+- **Of the weak stores three do it:** 113/24 goes from 47.0% to 49.7%, 106/48 from 42.4% to 41.2%, and 107/2 from 26.1%
+  to 29.4%.
+- **The total was level before it** (0.96 times from day 85) and falls a little further with it (0.94).
 
 ## What it does not do
 
@@ -96,6 +115,11 @@ level small store is worth that.
 - **Money put in on the first day is not a loan.** `fixed_costs` draws other money on top.
 
 ## What the runtime has to change to switch it on
+
+**`level_shelves` is wired** on `shaurya/wire-level-shelves`. **For `one_back`:** a setting in `WorldOptions`, off by
+default, and `replace(policy, one_back=puts_one_back(seed, store_id))`. It works alone, and is meant to go with
+`level_shelves`. Write the answer into the manifest. Its dice are `level-shelves-v1/.../one-back`. The steps for
+`level_shelves` were:
 
 1. **A setting `level_shelves`** in `WorldOptions`, off by default. It needs `range_drops` and `catalog_habits`. The
    rule is `rule = level_shelves(seed, store_id)`.
