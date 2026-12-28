@@ -195,15 +195,29 @@ def test_the_report_counts_who_only_tried_on(tmp_path: Path) -> None:
     assert measured.hidden.only_tried_on == len(read_hidden(run_dir).tried_on) > 0
 
 
-def test_the_yardsticks_that_know_one_kind_say_so() -> None:
-    demand = world_store(SEED, MIXED, MONDAY, 30, replace(ON, **RULES_PER_STORE)).demand
-    with pytest.raises(ValueError, match="one kind of shopper"):
-        knows_every_day(demand, [MONDAY], lambda day: {})
+RULES_PER_STORE = replace(OFF, store_traffic_rules=True, store_product_rules=True)
+
+
+def test_the_forecast_that_knows_the_shoppers_knows_their_kinds() -> None:
+    """The same visitors come with and without kinds, so chance hardly blurs the comparison."""
+    expected, asked = [], []
+    for options in (RULES_PER_STORE, replace(RULES_PER_STORE, shopper_types=True)):
+        scenario = world_store(SEED, MIXED, MONDAY, 120, options)
+        days = business_days(scenario.store, MONDAY, 120)
+        told = knows_every_day(scenario.demand, [day.day for day in days], lambda day: {})
+        expected.append(sum(told.values()))
+        asked.append(sum(len(scenario.demand.requests_for(day, {}).requests) for day in days))
+    # Who comes for the price buys less at the full price, so fewer ask, and it knows how many.
+    assert asked[1] < 0.95 * asked[0]
+    assert expected[1] / expected[0] == pytest.approx(asked[1] / asked[0], abs=0.02)
+
+
+def test_the_yardstick_that_knows_one_kind_says_so() -> None:
+    options = replace(RULES_PER_STORE, shopper_types=True)
+    demand = world_store(SEED, MIXED, MONDAY, 30, options).demand
     with pytest.raises(ValueError, match="one kind of shopper"):
         expected_requests(demand, MONDAY, 7, MONDAY)
 
-
-RULES_PER_STORE = {"store_traffic_rules": True, "store_product_rules": True}
 
 # --- The command ---
 

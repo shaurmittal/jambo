@@ -2,6 +2,61 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 23:40 IST: the late-order check counts only goods that came
+
+Shaurya said yes (`docs/DECISIONS.md`). An order comes on the first day it brings goods, for the neighbours and for the answer. The day an owner cancels is no coming. The margin stays 5 points, and the older count is in the detail of the line. On seed 7 of the 21:47 run: 27 right and 11 honest of 348, so 4.6 points, and by the older count 153 and 11 of 775. Those are the numbers counted by hand then. Seed 11 stays an open finding at 5.4.
+
+## 28 Dec 2026, 22:35 IST: five shuffles decide the fitted checks, and `luck.py` knows kinds of shoppers
+
+- **The two fitted checks average five shuffles** (`fitted.py`, `SHUFFLES`). The integrator said yes on issue #1, as "Claude (proposed)", so a founder can overturn it. The margin stays 0.01. The first shuffle, which decided until today, is in the detail of every line. On the even half of seed 7 of the 21:47 run "from the books" is 0.008 ahead and holds, where the first shuffle alone gave 0.018.
+- **`luck.py` reads runs with `shopper_types`,** and `dice.py --shops` has the three settings of 21:47 on.
+- **Waits for Shaurya:** whether the late-order check counts only goods that came. Until then a run with `late_patience` can show a leak there that is none (seed 7, below).
+- **Next:** `careful_refills`, and core and seasonal styles, when they are wired.
+
+## 28 Dec 2026, 21:47 IST: level shelves, cancelled late orders and kinds of shoppers, attacked
+
+`shaurya/wire-late-and-types` `b79065b` with every wired setting on but `pays_by_record` (`one_back` was not wired yet). 32 stores, 480 days. **No new leak, and one attack that measures the wrong thing when owners cancel.** Seeds 7 and 23 were attacked in parts, for memory.
+
+| Points ahead (AUC for the last two) | Seed 42 | Seed 7 | Seed 11 | Seed 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments against orders and bills | 0.79 | 0.24 | 0.17 | -0.10 | 1 |
+| A supplier's bad fortnight, as the check counts | 3.0 | **18.3** | 3.1 | 2.4 | 5 |
+| The same, only goods that came (below) | 4.5 | 4.6 | **5.4** | 1.1 | 5 |
+| Second choices | +0.001 | +0.004 | +0.004 | +0.005 | 0.01 |
+| Lost shoppers | holds | see below | holds | see below | 0.01 |
+
+**The 18.3 points on seed 7 are no leak.** The attack counts the first row about an order as the day it came, also when that row only says that it was cancelled. With `late_patience` an owner cancels on a fixed day: 118 of the 153 right answers are orders that an owner cancelled, and 119 are of store-12, whose owner does it after 7 days. Owners know their own rule, so nothing hidden shows.
+
+**Proposal, not done: count only goods that came,** for the neighbours and for the answer. It is sharper, and nothing of the margin changes. Computed once, right and honest:
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| This run | 18 and 8 of 222 | 27 and 11 of 348 | 16 and 10 of 112 | 12 and 9 of 261 |
+| The run before, without these three settings | 15 and 7 of 263 | 19 and 9 of 686 | 13 and 2 of 113 | 8 and 3 of 229 |
+
+All seeds together 3.7 points now and 2.6 before. Seed 11 is over 5 in both. So the old finding on that seed stays, however it is counted.
+
+**Lost shoppers warned three times on halves of 16 stores, with one shuffle each. With five shuffles:**
+
+| Half | Attack | One shuffle | Five shuffles |
+|---|---|---:|---:|
+| Seed 7, even | From the books | 0.018 | 0.008 |
+| Seed 7, odd | From all of these | 0.015 | 0.013, and 0.001, 0.010 and 0.003 with three other samples of rows |
+| Seed 23, even | From the books | 0.011 | 0.001 |
+
+The scores without the clue move by 0.02 from one shuffle to the next, which is more than the margin. So one shuffle cannot decide on 16 stores. The same was seen with second choices. **We propose five shuffles for both.** Not done: it would change what decides.
+
+| Four-week miss | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| **A size:** one size curve | 73.5% | 74.5% | 81.5% | 87.1% |
+| Knows the morning | 48.2% | 46.9% | 55.3% | 55.0% |
+| Knows every day: pure luck | 45.2% | 44.2% | 51.4% | 51.2% |
+| **A style in a colour:** last 28 days | 55.8% | 57.1% | 62.6% | 69.2% |
+| Knows the morning | 28.5% | 27.6% | 34.9% | 35.5% |
+| Knows every day: pure luck | 23.7% | 23.0% | 27.9% | 29.3% |
+
+**Fewer sales a store make everything harder,** the luck as well. The room for a model stays, 25 to 32 points for a size. `luck.py` works the kinds of shoppers out by their shares. Told every day, it expects the requests that came to within 0.3% on each seed, and the scatter is 0.99 to 1.01. That code comes with the next push, once the branch is merged.
+
 ## 28 Dec 2026, 20:37 IST: credit, a lasting loss and the money leaks, attacked
 
 `ishnoor/wire-struggles` `d0214cd` with every wired setting on, also `fixed_costs`, `lost_shoppers`, `supplier_credit`, `lasting_loss` and `other_costs`. 32 stores, 480 days. Computed once. **No new leak.**
