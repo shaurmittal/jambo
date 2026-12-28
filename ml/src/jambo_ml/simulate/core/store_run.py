@@ -94,7 +94,9 @@ from jambo_ml.simulate.observations.hidden import (
     StoreClosing,
     TrafficDay,
     TriedOn,
+    UnspokenWish,
     WaitingShopper,
+    is_first_ask,
 )
 from jambo_ml.simulate.observations.observed import (
     CashBalance,
@@ -159,6 +161,7 @@ class _Rows:
     stayed_home: list[StayedHome] = field(default_factory=list)
     lasting_losses: list[LastingLossBegun] = field(default_factory=list)
     waiting_shoppers: list[WaitingShopper] = field(default_factory=list)
+    unspoken_wishes: list[UnspokenWish] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -243,13 +246,17 @@ class StoreRun:
         self.patient_day: PatientDemand | None = None
         self.waiting: dict[str, int] = {}
         self.hope = None if scenario.hope is None else scenario.hope.fresh()
-        # Today's requests by their id, and of those who come again the first one they made.
-        self.asked_today: dict[str, Request] = {}
+        # Of those who come again today, the id of the first request they made, by today's.
         self.again_today: Mapping[str, str] = {}
         # What each of those first asked for who left with nothing and have not got it since.
         self.let_down: dict[str, Request] = {}
         # The variants of which a box brought a unit since the last evening the store was open.
         self.came_in: set[str] = set()
+        # Of those who came today and asked for the first time: how many people, and how many of
+        # them left with nothing at all.
+        self.asked = self.disappointed = 0
+        # Today's requests of everybody who left with nothing at all, also of who came again.
+        self.empty_handed: list[Request] = []
         # What the till charges today, and the discounts already in those prices.
         self.price_cents = dict(scenario.price_cents)
         self.discount_bps: dict[str, int] = {}
@@ -281,7 +288,8 @@ class StoreRun:
             self._process([event for event in adjustments if event.at < day.opens_at])
             self._write_catalog(self.to_list.pop(day.day, ()), day)
             self.late_spell = self._late_spell_of(day)
-            asked_before = len(self.rows.outcomes)
+            self.asked = self.disappointed = 0
+            self.empty_handed = []
             due = [event for event in adjustments if day.opens_at <= event.at <= day.closes_at]
             adjustments = [event for event in adjustments if event.at > day.closes_at]
             self._process(
@@ -293,8 +301,8 @@ class StoreRun:
                     *self._shoppers_and_close(day),
                 ]
             )
-            self._remember(self.rows.outcomes[asked_before:])
-            self._let_hope(day, self.rows.outcomes[asked_before:])
+            self._remember()
+            self._let_hope(day)
             if self._evening(day):
                 adjustments = []  # of days that this store does not have any more
                 break
@@ -407,7 +415,6 @@ class StoreRun:
             requests.extend(demand.requests)
             events.append(Scheduled(day.closes_at, EventKind.CLOSE, f"traffic/{day.day}", demand))
         events.extend(Scheduled(r.at, EventKind.REQUEST, r.request_id, r) for r in requests)
-        self.asked_today = {request.request_id: request for request in requests}
         return events
 
     def _who_comes(self, day: BusinessDay, made: DayDemand) -> DayDemand:
@@ -459,32 +466,26 @@ class StoreRun:
         self.again_today = said.again
         return said.demand
 
-    def _let_hope(self, day: BusinessDay, outcomes: Sequence[RequestOutcome]) -> None:
-        """Say who left with nothing today, and what came in. These are the day's outcomes."""
+    def _let_hope(self, day: BusinessDay) -> None:
+        """Say who left with nothing at all today, and what came in."""
         if self.hope is None or not self._is_open(day):
             return
-        for outcome in outcomes:
-            person = self.again_today.get(outcome.event_id, outcome.event_id)
-            if outcome.walked_away:
-                self.let_down.setdefault(person, self.asked_today[outcome.event_id])
-            else:
-                self.let_down.pop(person, None)
-        self.hope.after_close(
-            day,
-            let_down=[self.asked_today[row.event_id] for row in outcomes if row.walked_away],
-            came_in=frozenset(self.came_in),
-        )
+        nothing = {request.request_id: request for request in self.empty_handed}
+        for request_id, person in self.again_today.items():
+            if request_id not in nothing:
+                del self.let_down[person]  # they have it now, or something instead of it
+        for request_id, request in nothing.items():
+            self.let_down.setdefault(self.again_today.get(request_id, request_id), request)
+        self.hope.after_close(day, let_down=self.empty_handed, came_in=frozenset(self.came_in))
         self.came_in.clear()
 
-    def _remember(self, outcomes: Sequence[RequestOutcome]) -> None:
-        """Tell the shoppers' memory how the day went. These are the day's outcomes."""
+    def _remember(self) -> None:
+        """Tell the shoppers' memory how the day went."""
         if self.memory is None:
             return
-        # One person who comes again and again must not spoil the store's name every time.
-        outcomes = [outcome for outcome in outcomes if outcome.first_ask]
         self.memory.after_close(
-            asked=len(outcomes),
-            disappointed=sum(outcome.walked_away for outcome in outcomes),
+            asked=self.asked,
+            disappointed=self.disappointed,
             stayed_away=self.staying_home[1],
         )
 
@@ -573,11 +574,37 @@ class StoreRun:
         )
 
     def _serve(self, event: Scheduled, request: Request) -> None:
+        """One shopper, who can want two things. One receipt has both, so both are late or none."""
         late = self._late_entry_of(event)
+        bought = [self._sell(request, late)]
+        if (second := request.second) is not None:
+            self._take_id(second.request_id)
+            if bought[0] or request.second_anyway:
+                bought.append(self._sell(second, late))
+            else:
+                self.rows.unspoken_wishes.append(
+                    UnspokenWish(
+                        **self._hidden(second.at, second.request_id),
+                        first_choice=second.first_choice,
+                        alternatives=second.alternatives,
+                    )
+                )
+        sold = [one for one in bought if one is not None]
+        if late is not None and sold:
+            self._put_off(sold, late)
+        if not sold:
+            self.empty_handed.append(request)
+        # One person who comes again and again must not spoil the store's name every time.
+        if is_first_ask(request.request_id):
+            self.asked += 1
+            self.disappointed += not sold
+
+    def _sell(self, request: Request, late: LateEntry | None) -> _Sold | None:
+        """Answer one wish, and say what was sold. A late sale has no row yet."""
         variant_id = checkout(request, self.inventory, on_record=late is None)
         self.rows.outcomes.append(
             RequestOutcome(
-                **self._hidden(event.at, event.key),
+                **self._hidden(request.at, request.request_id),
                 first_choice=request.first_choice,
                 alternatives=request.alternatives,
                 fulfilled_variant=variant_id,
@@ -587,15 +614,15 @@ class StoreRun:
         )
         if request.kind is not None:
             self.rows.shopper_kinds.append(
-                ShopperKind(**self._hidden(event.at, event.key), kind=request.kind)
+                ShopperKind(**self._hidden(request.at, request.request_id), kind=request.kind)
             )
         if variant_id is None:
-            return
-        day = self._local_day(event.at)
+            return None
+        day = self._local_day(request.at)
         sold = _Sold(
             request_id=request.request_id,
             outcome=len(self.rows.outcomes) - 1,
-            at=event.at,
+            at=request.at,
             day=day,
             variant_id=variant_id,
             paid_cents=self.price_cents[variant_id],
@@ -613,9 +640,8 @@ class StoreRun:
                 )
             )
         if late is None:
-            self._write_sale(sold, available_at=event.at)
-        else:
-            self._put_off(sold, late)
+            self._write_sale(sold, available_at=request.at)
+        return sold
 
     def _late_entry_of(self, event: Scheduled) -> LateEntry | None:
         """How a sale to this shopper would reach the records late, or None if it would not."""
@@ -625,23 +651,25 @@ class StoreRun:
             return self.late_spell.entry
         return None
 
-    def _put_off(self, sold: _Sold, late: LateEntry) -> None:
-        """Put a sale down to be keyed in on the next day the store is open."""
-        day = self._open_day_from(sold.day + A_DAY)
-        check_late_entry(self.scenario, sold.request_id, late, day)
+    def _put_off(self, receipt: Sequence[_Sold], late: LateEntry) -> None:
+        """Put one shopper's receipt down to be keyed in on the next day the store is open."""
+        day = self._open_day_from(receipt[0].day + A_DAY)
         entered_at = day.opens_at + late.after_opening
-        if sold.comes_back is not None and sold.comes_back[0] == day:
-            # Nobody can refund a sale the system does not have. If the buyer is back before the
-            # rest is keyed in, this one is keyed in while they stand there.
-            entered_at = min(entered_at, day.opens_at + sold.comes_back[1].after_opening)
-        self.to_key_in.setdefault(day.day, []).append(
-            Scheduled(
-                entered_at,
-                EventKind.LATE_ENTRY,
-                f"entry/{sold.request_id}",
-                _KeyedIn(sold, late.cause),
+        for sold in receipt:
+            check_late_entry(self.scenario, sold.request_id, late, day)
+            if sold.comes_back is not None and sold.comes_back[0] == day:
+                # Nobody can refund a sale the system does not have. If the buyer is back before the
+                # rest is keyed in, their receipt is keyed in while they stand there.
+                entered_at = min(entered_at, day.opens_at + sold.comes_back[1].after_opening)
+        for sold in receipt:
+            self.to_key_in.setdefault(day.day, []).append(
+                Scheduled(
+                    entered_at,
+                    EventKind.LATE_ENTRY,
+                    f"entry/{sold.request_id}",
+                    _KeyedIn(sold, late.cause),
+                )
             )
-        )
 
     def _key_in(self, event: Scheduled, entry: _KeyedIn) -> None:
         """A late sale reaches the records: it gets its row, and the record goes down."""

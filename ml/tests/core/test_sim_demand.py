@@ -6,7 +6,7 @@ tests/integration/.
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import pytest
 from sim_fixture import (
@@ -25,7 +25,9 @@ from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import (
     Adjustment,
     DayDemand,
+    LateEntry,
     Request,
+    ReturnVisit,
     StoreScenario,
     TryOn,
 )
@@ -34,9 +36,11 @@ from jambo_ml.simulate.observations.features import FEATURE_ALLOWLIST
 from jambo_ml.simulate.observations.hidden import TrafficDay
 from jambo_ml.simulate.observations.observed import (
     ObservedAdjustment,
+    ObservedLog,
     ObservedSale,
     StockSnapshot,
 )
+from jambo_ml.simulate.reconcile import reconcile
 
 
 @dataclass
@@ -331,3 +335,160 @@ def test_a_recount_between_two_days_is_in_the_second_days_snapshot() -> None:
     ]
     # The last one comes after the final close: it is recorded, but no snapshot shows it.
     assert [a.delta_units for a in observed.adjustments] == [1, 1, 5]
+
+
+# --- Shoppers who want two things ---
+
+
+def two_wishes(first: str, second: str, *, anyway: bool = False, **more: object) -> Request:
+    """A shopper at eleven who wants both. more is about the second."""
+    also = Request("g1/2", at(DAY_ONE, 11), second, **more)
+    return Request("g1", also.at, first, second=also, second_anyway=anyway)
+
+
+def units(size_8: int, size_9: int, *shoppers: Request, **changes: object) -> StoreScenario:
+    scenario = two_size_store(requests=shoppers, size_8_units=size_8, size_9_units=size_9)
+    return replace(scenario, **changes)
+
+
+def got(result: RunResult) -> list[tuple[str, str | None]]:
+    return [(row.event_id, row.fulfilled_variant) for row in result.hidden.outcomes]
+
+
+def test_who_gets_the_first_thing_asks_for_the_second() -> None:
+    result = run(units(1, 1, two_wishes(SIZE_8, SIZE_9)))
+    assert got(result) == [("g1", SIZE_8), ("g1/2", SIZE_9)]
+    first, second = result.observed.sales
+    assert (first.variant_id, second.variant_id) == (SIZE_8, SIZE_9)
+    # One receipt: nothing else has the same store and the same moment.
+    assert first.at == second.at == at(DAY_ONE, 11)
+    assert [row.sale_event_id for row in result.hidden.outcomes] == [
+        first.event_id,
+        second.event_id,
+    ]
+    assert result.hidden.unspoken_wishes == ()
+
+
+def test_who_gets_something_instead_of_the_first_thing_asks_for_the_second_too() -> None:
+    wants = replace(two_wishes(SIZE_8, SIZE_9), alternatives=(SIZE_9,))
+    assert got(run(units(0, 2, wants))) == [("g1", SIZE_9), ("g1/2", SIZE_9)]
+    # The substitute was the last one, so the second wish is asked and missed.
+    assert got(run(units(0, 1, wants))) == [("g1", SIZE_9), ("g1/2", None)]
+
+
+def test_who_does_not_get_the_first_thing_never_speaks_of_the_second() -> None:
+    result = run(units(0, 1, two_wishes(SIZE_8, SIZE_9)))
+    assert got(result) == [("g1", None)]
+    assert result.observed.sales == ()
+    (wish,) = result.hidden.unspoken_wishes
+    assert (wish.event_id, wish.at) == ("g1/2", at(DAY_ONE, 11))
+    assert (wish.first_choice, wish.alternatives) == (SIZE_9, ())
+
+
+def test_a_second_wish_that_stands_by_itself_is_asked_anyway() -> None:
+    result = run(units(0, 1, two_wishes(SIZE_8, SIZE_9, anyway=True)))
+    assert got(result) == [("g1", None), ("g1/2", SIZE_9)]
+    assert result.hidden.unspoken_wishes == ()
+
+
+def test_two_of_the_same_take_two_units() -> None:
+    assert got(run(units(2, 0, two_wishes(SIZE_8, SIZE_8)))) == [("g1", SIZE_8), ("g1/2", SIZE_8)]
+    assert got(run(units(1, 0, two_wishes(SIZE_8, SIZE_8)))) == [("g1", SIZE_8), ("g1/2", None)]
+
+
+def test_a_store_sees_no_difference_between_a_wish_missed_and_one_never_spoken() -> None:
+    nobody = run(units(0, 0, Request("g1", at(DAY_ONE, 11), SIZE_8)))
+    unspoken = run(units(0, 0, two_wishes(SIZE_8, SIZE_9)))
+    missed = run(units(0, 0, two_wishes(SIZE_8, SIZE_9, anyway=True)))
+    assert nobody.observed == unspoken.observed == missed.observed
+
+
+@pytest.mark.parametrize("late", [False, True], ids=["in time", "keyed in late"])
+def test_a_second_wish_met_alone_looks_like_any_other_sale(late: bool) -> None:
+    """Or it would say that this shopper had asked for something else and did not get it."""
+
+    def seen(shopper: Request, name: str) -> ObservedLog:
+        back = {name: ReturnVisit(timedelta(hours=1), True, "unworn")}
+        slow = {shopper.request_id: LateEntry(timedelta(minutes=30), "connection down")}
+        entries = slow if late else {}
+        scenario = units(0, 1, shopper, days=3, return_visits=back, late_entries=entries)
+        return run(scenario).observed
+
+    both = two_wishes(SIZE_8, SIZE_9, anyway=True, return_after_days=1)
+    alone = seen(Request("g1", both.at, SIZE_9, return_after_days=1), "g1")
+    assert len(alone.sales) == len(alone.returns) == 1
+    assert seen(both, "g1/2") == alone
+
+
+def test_one_of_the_two_can_be_brought_back() -> None:
+    shopper = two_wishes(SIZE_8, SIZE_9, return_after_days=1)
+    back = {"g1/2": ReturnVisit(timedelta(hours=1), True, "unworn")}
+    result = run(units(1, 1, shopper, days=2, return_visits=back))
+    (returned,) = result.observed.returns
+    assert returned.variant_id == SIZE_9
+    assert returned.sale_id == result.observed.sales[1].event_id
+    assert reconcile(result.observed, result.hidden, opening_units={SIZE_8: 1, SIZE_9: 1}) == ()
+
+
+def test_a_receipt_reaches_the_records_late_as_a_whole() -> None:
+    late = {"g1": LateEntry(timedelta(minutes=30), "connection down")}
+    result = run(units(1, 1, two_wishes(SIZE_8, SIZE_9), days=2, late_entries=late))
+    assert [(row.at, row.available_at) for row in result.observed.sales] == [
+        (at(DAY_ONE, 11), at(DAY_TWO, 10, 30))
+    ] * 2
+    assert reconcile(result.observed, result.hidden, opening_units={SIZE_8: 1, SIZE_9: 1}) == ()
+
+
+def test_who_brings_one_thing_back_early_has_the_whole_receipt_keyed_in() -> None:
+    late = {"g1": LateEntry(timedelta(minutes=30), "connection down")}
+    back = {"g1/2": ReturnVisit(timedelta(minutes=5), True, "unworn")}
+    shopper = two_wishes(SIZE_8, SIZE_9, return_after_days=1)
+    result = run(units(1, 1, shopper, days=2, late_entries=late, return_visits=back))
+    assert [row.available_at for row in result.observed.sales] == [at(DAY_TWO, 10, 5)] * 2
+    assert len(result.observed.returns) == 1
+    assert reconcile(result.observed, result.hidden, opening_units={SIZE_8: 1, SIZE_9: 1}) == ()
+
+
+@dataclass
+class Listener:
+    """A memory that keeps nobody at home and writes down what it is told."""
+
+    told: list[dict[str, int]] = field(default_factory=list)
+
+    def fresh(self) -> "Listener":
+        return self
+
+    def who_comes(self, day: BusinessDay, demand: DayDemand) -> DayDemand:
+        return demand
+
+    def after_close(self, **counts: int) -> None:
+        self.told.append(counts)
+
+
+@pytest.mark.parametrize(
+    ("size_8", "size_9", "anyway", "disappointed"),
+    [(1, 1, False, 0), (1, 0, False, 0), (0, 1, False, 1), (0, 1, True, 0), (0, 0, True, 1)],
+    ids=["both", "the first", "nothing", "only the second", "neither"],
+)
+def test_the_memory_counts_people_and_not_wishes(
+    size_8: int, size_9: int, anyway: bool, disappointed: int
+) -> None:
+    listener = Listener()
+    shopper = two_wishes(SIZE_8, SIZE_9, anyway=anyway)
+    scenario = units(size_8, size_9, demand=WrittenDemand({DAY_ONE: DayDemand(5, (shopper,))}))
+    result = run(replace(scenario, memory=listener))
+    assert listener.told == [{"asked": 1, "disappointed": disappointed, "stayed_away": 0}]
+    (traffic,) = result.hidden.traffic
+    assert (traffic.visits, traffic.requests) == (5, 1)
+
+
+def test_a_second_wish_that_could_not_be_is_refused() -> None:
+    good = two_wishes(SIZE_8, SIZE_9)
+    refused(units(1, 1, two_wishes(SIZE_8, "boot-black-13")), "g1/2.*boot-black-13")
+    later = replace(good.second, at=at(DAY_ONE, 12))
+    refused(units(1, 1, replace(good, second=later)), "g1.*another moment")
+    third = replace(good.second, second=Request("g1/3", good.at, SIZE_8))
+    refused(units(1, 1, replace(good, second=third)), "g1.*with a third")
+    alone = replace(good, second=None, second_anyway=True)
+    refused(units(1, 1, alone), "g1.*no second wish")
+    refused(units(1, 1, good, replace(good.second, request_id="g1/2")), "g1/2.*twice")

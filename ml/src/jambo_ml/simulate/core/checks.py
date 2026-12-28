@@ -110,7 +110,7 @@ def check_who_waits(
         or len(back) != len(said.comes)
         or len(set(said.comes.values())) != len(said.comes)
         or any(waiting.get(said.comes[r.request_id]) != r.first_choice for r in back)
-        or any(request.alternatives for request in back)
+        or any(request.alternatives or request.second for request in back)
         or said.demand.visits != made.visits - len(said.waits) + len(back)
         or said.demand.tried_on != made.tried_on
     ):
@@ -122,18 +122,20 @@ def check_who_comes_again(
 ) -> None:
     """Refuse a day that does not add up: somebody comes again who did not leave with nothing.
 
-    let_down has what each of those first asked for who have not got anything since, by its id.
+    let_down has what each of those first asked for who have not got anything since, by its id. If
+    they wanted two things, they come again for the first one only.
     """
     usual = len(made.requests)
     back = said.demand.requests[usual:]
 
     def as_before(request: Request) -> bool:
         first = let_down.get(said.again.get(request.request_id, ""))
+        today = {"request_id": request.request_id, "at": request.at}
         return (
             first is not None
             and request.request_id.startswith(f"{first.request_id}/")
             and not is_first_ask(request.request_id)
-            and replace(request, request_id=first.request_id, at=first.at) == first
+            and request == replace(first, **today, second=None, second_anyway=False)
         )
 
     if (
@@ -149,7 +151,8 @@ def check_who_comes_again(
 
 def _check_return_visits(scenario: StoreScenario) -> None:
     """Refuse a hand-written return that no hand-written shopper plans to make."""
-    planned = {request.request_id: request.return_after_days for request in scenario.requests}
+    wishes = [w for r in scenario.requests for w in (r, r.second) if w is not None]
+    planned = {wish.request_id: wish.return_after_days for wish in wishes}
     for request_id in scenario.return_visits:
         # A demand source makes its shoppers later, so their ids are not known yet.
         if request_id not in planned and scenario.demand is None:
@@ -215,6 +218,12 @@ def check_request(scenario: StoreScenario, request: Request, days: Sequence[Busi
             f"{name} plans to return the item after {request.return_after_days} days. It has to "
             f"be at least a day"
         )
+    if request.second is not None:
+        if request.second.at != request.at or request.second.second is not None:
+            raise ValueError(f"{name} has a second wish of another moment, or with a third")
+        check_request(scenario, request.second, days)
+    elif request.second_anyway:
+        raise ValueError(f"{name} has no second wish to ask for anyway")
 
 
 def check_try_on(scenario: StoreScenario, visitor: TryOn, day: BusinessDay) -> None:

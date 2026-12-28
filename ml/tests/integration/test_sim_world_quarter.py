@@ -917,7 +917,13 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
             "closings",
             "stayed_home",
         }
-        with_a_setting |= {"lasting_losses", "shopper_kinds", "tried_on", "waiting_shoppers"}
+        with_a_setting |= {
+            "lasting_losses",
+            "shopper_kinds",
+            "tried_on",
+            "unspoken_wishes",
+            "waiting_shoppers",
+        }
         names = {table.name for table in fields(log)} - with_a_setting
         assert all(getattr(log, name) for name in names), "every table has rows"
         assert read(streamed) == log
