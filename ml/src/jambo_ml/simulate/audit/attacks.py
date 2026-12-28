@@ -146,9 +146,9 @@ def the_record_explains_itself(export: Export) -> Result:
         by=VARIANT,
         check_sortedness=False,  # sorted two lines up; polars cannot check it within groups
     )
-    wrong = joined.filter(
-        pl.col("expected").is_null() | (pl.col("expected") != pl.col("recorded_units"))
-    ).height
+    # A style that is listed during the run has no opening stock. Until its first box comes nothing
+    # has moved, and the record has to say 0.
+    wrong = joined.filter(pl.col("expected").fill_null(0) != pl.col("recorded_units")).height
     return count_result(
         "the stock record",
         "Does the closing record ever move for a reason that no visible row gives?",

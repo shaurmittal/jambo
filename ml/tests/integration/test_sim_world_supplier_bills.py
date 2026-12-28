@@ -247,7 +247,7 @@ def office_with(
     """
     monkeypatch.setattr(assembly_back_office, "deliveries", sends_everything)
     monkeypatch.setattr(assembly_back_office, "buyer", lambda *_, **__: Buyer(1, 0, 1, 0))
-    monkeypatch.setattr(assembly_back_office, "billing_rules", lambda *_: rules)
+    monkeypatch.setattr(assembly_back_office, "billing_rules", lambda *_, **__: rules)
     office, _ = small_office(launch=MONDAY + 5 * DAY, pack_limit=1, supplier_bills=True)
     evenings = []
     for number, day in enumerate(days_from(MONDAY, days)):

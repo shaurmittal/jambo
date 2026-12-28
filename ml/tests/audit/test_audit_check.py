@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from jambo_ml.simulate.assembly import WorldOptions, world_store
-from jambo_ml.simulate.audit.attacks import small_seed
+from jambo_ml.simulate.audit.attacks import small_seed, the_record_explains_itself
 from jambo_ml.simulate.audit.check import as_table, attack_run, main
 from jambo_ml.simulate.audit.tables import Export, Result
 from jambo_ml.simulate.export import export_run
@@ -91,5 +91,7 @@ def test_a_small_seed_is_found_when_stores_have_habits_and_new_styles(tmp_path: 
     export = Export(export_run(run_dir, tmp_path / "export"))
     opening = export.table("opening_stock")["variant_id"].n_unique()
     assert export.table("catalog")["variant_id"].n_unique() > opening
+    # New styles have no opening stock, and that is no change without a reason.
+    assert the_record_explains_itself(export).score == 0
     assert small_seed(export, tries=100).score == 1
     assert small_seed(export, tries=42).score == 0

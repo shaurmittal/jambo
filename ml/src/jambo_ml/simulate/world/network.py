@@ -6,7 +6,7 @@ from functools import lru_cache
 from random import Random
 
 from .supplier_habits import SupplierHabits
-from .supply import Fulfillment, Order, supply
+from .supply import LONGEST_DELAY_DAYS, Fulfillment, Order, supply
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,4 +85,26 @@ def deliveries(
         < shock.cancellation_risk
     ):
         return (Fulfillment(order.order_id + "/final", order.promised + delta, 0, order.units),)
-    return tuple(replace(e, due=e.due + delta) for e in events)
+    held = tuple(replace(e, due=e.due + delta) for e in events)
+    return held if habits is None else _within_the_limit(seed, supplier_id, order, held)
+
+
+def _within_the_limit(
+    seed: int, supplier_id: str, order: Order, events: tuple[Fulfillment, ...]
+) -> tuple[Fulfillment, ...]:
+    """No box comes more than LONGEST_DELAY_DAYS after its promise, all causes together.
+
+    A late box, a late rest and a bad fortnight each have a limit of their own, and could add up
+    to far more. Such an order is squeezed as a whole to end within the last 30 days before the
+    limit, on a day of its own, so that no single day stands out and its boxes keep their order.
+    """
+    late = [(event.due - order.promised).days for event in events]
+    if late[-1] <= LONGEST_DELAY_DAYS:
+        return events
+    rng = Random(f"network-habits-limit-v1/{seed}/{supplier_id}/{order.order_id}")
+    last = rng.randint(LONGEST_DELAY_DAYS - 29, LONGEST_DELAY_DAYS)
+    days = [min(day, day * last // late[-1]) for day in late[:-1]]
+    return tuple(
+        replace(event, due=order.promised + timedelta(days=day))
+        for event, day in zip(events, [min(day, last - 1) for day in days] + [last], strict=True)
+    )
