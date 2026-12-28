@@ -264,6 +264,14 @@ class WorldOptions:
     # real store. Off, two sizes of one shoe can have different prices. It means nothing without
     # buying or without markdowns.
     style_markdowns: bool = False
+    # What follows a markdown (ml/docs/world/MARKDOWN-STEPS.md). Most owners judge the whole shoe
+    # and not each size, and most take more off after more days without a sale. Half of them order
+    # no more of a shoe that is on sale, and some put it back to the full price when a delivery of
+    # it is typed in. Every number is an assumption and comes from no real store. Off, a shoe is
+    # marked down once, by one amount, until the last pair is gone. It means nothing without
+    # style_markdowns, without buying or without markdowns. With a simple buying_rule the refills
+    # go on.
+    markdown_steps: bool = False
     # The store owes rent every month and wages every week or two, whether it sells or not
     # (ml/docs/world/FIXED-COSTS.md). Each store draws both as a share of what its owner expects to
     # earn, and opens with some money for them. A store that is behind for too long closes for
@@ -1112,6 +1120,7 @@ def world_store(
             range_drops=options.range_drops,
             late_patience=options.late_patience,
             style_markdowns=options.style_markdowns,
+            markdown_steps=options.markdown_steps,
             careful_refills=options.careful_refills,
             style_seasons=known_seasons,
             level_shelves=shelves,

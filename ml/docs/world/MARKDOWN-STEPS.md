@@ -65,18 +65,27 @@ for. Computed once, by the session that built this.
 
 ## What the runtime has to change to switch it on
 
-Nothing here is wired. The names are those of `assembly_back_office.py` at `980bd26`.
+**All of it is wired** (29 December 2026), but for the list of dice. The setting is still off by default. The names are those of
+`assembly_back_office.py`, and the tests are in `tests/integration/test_sim_world_markdown_steps.py`.
 
-1. **A setting `markdown_steps`** in `WorldOptions`, off by default. It means nothing without `style_markdowns` or with `markdowns` off.
-2. **The owner.** Beside `style_markdowns`, put `markdown_steps=markdown_steps(seed, store_id)` on the policy with `replace`.
-3. **The day of each price tag.** Keep for each variant the day its markdown last changed: new, deeper, gone with the last pair, back to the
-   full price or ended by a new season. `_line` passes `tag_days`, the days since then, or None.
-4. **What came in.** `_line` passes `came_in=True` for a variant of which a box brought units since the last review. **It goes by what was
-   typed in,** because that is what the owner knows. A box that nobody entered puts no shoe back to the full price.
-5. **`Plan.full_price`.** In `_review` take these variants out of `_marked_down` before the discounts of the evening are added.
-6. **Cartons.** A carton can bring a size that nobody ordered, also of a shoe that is to run out. That is as in life.
-7. **The manifest.** `resolved["markdown_steps"]` with the five parts of the draw. Hidden truth, never a feature.
-8. **Papers.** The data card, and the dice in `simulate/audit/dice.py`: `markdown-steps-v1/`.
+1. **The setting `markdown_steps`** is in `WorldOptions` (`assembly.py`), with `--markdown-steps` on the command line. Without
+   `style_markdowns`, without an owner or with `markdowns` off it does nothing and is not refused, like `style_markdowns` itself.
+2. **The owner.** `__post_init__` puts `markdown_steps(seed, store_id)` on the policy, beside `style_markdowns`.
+3. **The day of each price tag.** `_mark_down` is the one place where `_marked_down` changes. It notes in `_tag_changed` the evening on
+   which a tag was changed: new, deeper, gone with the last pair, back to the full price or ended by a new season. `_line` passes
+   `tag_days`, the days since then, or None. The new price is there from the next morning on, so the evening after that it is 1.
+4. **What came in.** `_typed_in` reads the deliveries that were typed in today, and `_line` passes `came_in=True` for those with at least
+   one unit. There is a review every evening, so today is all the time since the last one. A box that nobody entered puts no shoe back.
+5. **`Plan.full_price`.** `_review` takes these variants out before the discounts of the evening are added. The price is back on the next
+   morning, and `price_changes` shows it.
+6. **Cartons.** Nothing was built. A carton can bring a size that nobody ordered, also of a shoe that is to run out. That is as in life.
+7. **The manifest.** `_followed` writes `resolved["markdown_steps"]` with the five parts of the draw. A part that can do nothing is None:
+   the step and the deepest for who never takes more off, and "runs out" under a simple buying rule. Hidden truth, never a feature.
+8. **Papers.** The data card has its rows. **Still to do, by the audit lane:** the dice in `simulate/audit/dice.py`, `markdown-steps-v1/`.
+
+**A simple buying rule refills in its own way,** also a shoe that its owner would let run out. The rest of the setting works under it. Two
+buying rules never had the same prices, because a markdown follows from what was sold, and now one also ends when a box comes. The same
+people walk in all the same, so the policy table (`decision_table.py`) still compares such runs.
 
 ## What it does not do
 
