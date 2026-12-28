@@ -7,7 +7,7 @@ from statistics import mean
 
 import pytest
 
-from jambo_ml.simulate.world.buying import Buyer, Line, Plan, plan
+from jambo_ml.simulate.world.buying import Buyer, Line, Plan, how_a_season_went, plan
 from jambo_ml.simulate.world.core_styles import (
     CoreRule,
     SeasonBuy,
@@ -244,6 +244,24 @@ def test_sales_out_of_season_do_not_make_the_next_buy_small() -> None:
     dull = replace(HERE, visible=replace(HERE.visible, sold_28d=0), season=SEASON)
     assert 0 < ordered(dull) < 23
     assert ordered(replace(dull, out_of_season=True)) == 23
+
+
+def test_a_season_is_remembered_by_what_sold_while_it_was_there() -> None:
+    def went(**change: float) -> float:
+        usual = dict(sold=60, evenings=600, sizes=5, usual=0.1, before=1.0)
+        return how_a_season_went(**(usual | change))
+
+    assert went() == pytest.approx(1)
+    assert went(sold=120) == pytest.approx((1200 + 70) / 670)
+    # Sold out after a third of the season: as good an item, and a little less sure.
+    assert 1.7 < went(sold=40, evenings=200) < went(sold=120)
+    # With little to see the owner stays with what they thought.
+    assert went(sold=0, evenings=1, before=3.0) > 2.9
+    assert went(sold=0, evenings=600, before=3.0) < 0.4
+    assert went(usual=0.0, sold=0, before=2.0) == 2.0
+    for wrong in ({"sizes": 0}, {"sold": -1}, {"before": 0.0}, {"usual": float("nan")}):
+        with pytest.raises(ValueError, match="impossible season"):
+            went(**wrong)
 
 
 def test_an_owner_buys_more_of_what_sold_well_last_season() -> None:

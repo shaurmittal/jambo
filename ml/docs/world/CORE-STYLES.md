@@ -31,6 +31,10 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
    supplier cancelled, is ordered again as soon as it can be, for the days that are left. What is left after the season is sold, marked down or cleared by the
    settings that do so for everything.
 
+10. **An owner remembers the seasons they saw.** When a season is over they look at what the item sold on the evenings on which a size of it
+    was there, against what a size of the other items sold in the same months. It is all in the store's own records, and it takes the
+    place of what they remembered or believed before. The less there was to see, the more the old idea counts.
+
 ## What an owner draws
 
 | What | Range | Drawn | Whose number |
@@ -41,7 +45,7 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
 | How wanted a seasonal item is out of its season | 3 to 30% of in it | Low is likelier | Our assumption. Ishnoor was asked |
 | Length of a season | 90 to 210 days | Evenly | Our assumption |
 | How much of the season is bought | 50 to 110% | Evenly | Our assumption. Some owners would rather sell out |
-| How well the owner remembers how an item sold last season | A correlation of 0.7 to 0.97 with how wanted it really is | Evenly | Our assumption. Their eye for a style they never had is 0 to 0.9 |
+| How well the owner remembers how an item sold last season | A correlation of 0.7 to 0.97 with how wanted it really is | Evenly | Our assumption. Their eye for a style they never had is 0 to 0.9. It is told against the average of the range they had, because what a store sells of a size is an average too |
 | Seasonal items that sell fast and are refilled | 5 to 75% | 30% is likeliest, 37% on average | **30 to 40% is Ishnoor's.** The range is our assumption |
 
 ## What it does not do
@@ -51,6 +55,5 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
 - **The opening stock is as it was,** also of a store that opens in the middle of a season.
 - **A shoe of a new collection comes back a year later,** unless the owner drops it. A real owner would often take the next model.
 - **The owner does not learn** that a style they called seasonal sells all year.
-- **What an owner remembers is of the time before the run.** What they learn in the run itself is only the sales they look back on.
 - **A missed first choice is not always a customer who hears "not in your size".** Shoppers here go on wanting a seasonal shoe that is
   sold out in every size, and in a real shop it would not be on show any more. That is most of the misses in a season.

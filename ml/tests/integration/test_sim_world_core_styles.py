@@ -1,6 +1,6 @@
 """Stores that tell core styles from seasonal ones (ml/docs/world/CORE-STYLES.md)."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import replace
 from datetime import date, timedelta
 
@@ -163,6 +163,61 @@ def a_year_of(store: int, options: WorldOptions) -> tuple:
     scenario = world_store(SEED, store, MONDAY, 480, options)
     ((observed, _),) = run_stores(run_id="synthetic-v1-test", scenarios=[scenario])
     return scenario.back_office, observed
+
+
+def test_the_memory_is_told_against_the_average_of_the_range(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(core_styles, "core_rule", lambda *_: NO_EXCEPTIONS)
+    office = world_store(SEED, SMALL, MONDAY, 365, ON).back_office
+    # All of the range had a season that was over before the run. So all of it is remembered, and
+    # together it is usual. A few hits must not make every item look like a good one.
+    office._seasons_begin = {(r.style_id, r.color): date(2025, 6, 1) for r in office.rows}
+    told = office._remember_last_season()
+    assert set(told) == {(r.style_id, r.color) for r in office.rows if r.launch <= MONDAY}
+    assert max(told.values()) > 1.5
+    assert sum(told.values()) / len(told) == pytest.approx(1)
+
+
+def test_an_owner_remembers_the_seasons_they_saw(monkeypatch: pytest.MonkeyPatch) -> None:
+    went, looked = assembly_back_office.how_a_season_went, []
+
+    def watched(**known: float) -> float:
+        looked.append((known, went(**known)))
+        return looked[-1][1]
+
+    ran, evening = [], assembly_back_office.WorldBackOffice.evening
+
+    def seen(office: assembly_back_office.WorldBackOffice, *args: object) -> object:
+        ran[:] = [office]  # the run works on a copy of its own
+        return evening(office, *args)
+
+    monkeypatch.setattr(assembly_back_office, "how_a_season_went", watched)
+    monkeypatch.setattr(assembly_back_office.WorldBackOffice, "evening", seen)
+    _, observed = a_year_of(SMALL, replace(ON, late_entries=False))
+    office = ran[0]
+    assert len(looked) > 5
+    # Worked out again from the store's tables, for every season that was over in the run.
+    sold = Counter()
+    for sale in observed.sales:
+        sold[sale.variant_id, sale.day] += sale.units
+    there = {(row.variant_id, row.day) for row in observed.snapshots if row.recorded_units > 0}
+    row_of, days = {row.variant_id: row for row in office.rows}, office._core_rule.season_days
+    again = Counter()
+    for item, begins in office._seasons_begin.items():
+        names = [n for n, r in row_of.items() if (r.style_id, r.color) == item]
+        launch = min(row_of[n].launch for n in names)
+        day, units, evenings = MONDAY, 0, 0
+        while day < MONDAY + timedelta(days=480):
+            start, _ = core_styles.season_of(begins, days, day)
+            if start <= day and launch <= day:
+                units += sum(sold[n, day] for n in names)
+                evenings += sum((n, day) in there or sold[n, day] > 0 for n in names)
+            elif evenings >= core_styles.LEAST_DAYS:
+                again[units, evenings] += 1
+                units = evenings = 0
+            day += timedelta(days=1)
+    assert again == Counter((known["sold"], known["evenings"]) for known, _ in looked)
 
 
 def test_a_season_begins_at_the_full_price() -> None:

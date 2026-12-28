@@ -240,6 +240,24 @@ def _pace_of(lines: Sequence[Line]) -> dict[str, Fraction]:
 TRUSTS_AFTER: Final = 14
 
 
+def how_a_season_went(
+    *, sold: int, evenings: int, sizes: int, usual: float, before: float
+) -> float:
+    """How an item sold in a season that is over, 1 being usual, as its owner looks back on it.
+
+    It is by the store's own records: what was sold, over the evenings on which a size was there,
+    against what a size of the other items sold in the same months. So one that sold out early
+    is not taken for a slow one. The less there was to see, the more the owner goes by what they
+    thought before.
+    """
+    if min(sold, evenings) < 0 or sizes < 1 or not usual >= 0 or not 0 < before < inf:
+        raise ValueError("impossible season")
+    if usual == 0:
+        return before
+    known = sizes * TRUSTS_AFTER
+    return (sold / usual + before * known) / (evenings + known)
+
+
 def _for_the_season(season: SeasonBuy, pace: Fraction, day: date, policy: Buyer) -> Fraction:
     """The units of one size that this owner buys for a season, at this pace a day."""
     enough = pace * season.days * Fraction(season.depth)

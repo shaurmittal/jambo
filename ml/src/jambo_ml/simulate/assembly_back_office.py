@@ -37,7 +37,15 @@ from jambo_ml.simulate.world.billing import (
     scheduled_credit,
 )
 from jambo_ml.simulate.world.business import Store
-from jambo_ml.simulate.world.buying import Buyer, Line, Plan, buyer, plan
+from jambo_ml.simulate.world.buying import (
+    MOST_TIMES_USUAL,
+    Buyer,
+    Line,
+    Plan,
+    buyer,
+    how_a_season_went,
+    plan,
+)
 from jambo_ml.simulate.world.careful_refills import (
     CarefulRefills,
     ItemSales,
@@ -292,6 +300,10 @@ class WorldBackOffice:
     # the first day of one season of every other item.
     _core_rule: CoreRule | None = field(init=False, default=None)
     _last_season: dict[tuple[str, str], float] = field(init=False, default_factory=dict)
+    # Of all sizes that are not out of season, so far: units sold, and evenings on which one was
+    # there. And the same two of each item in its season, with what the store had before it.
+    _in_season: tuple[int, int] = field(init=False, default=(0, 0))
+    _season_so_far: dict[tuple[str, str], list[int]] = field(init=False, default_factory=dict)
     _core: frozenset[str] = field(init=False, default=frozenset())
     _seasons_begin: dict[tuple[str, str], date] = field(init=False, default_factory=dict)
     # The season each variant was last bought for, and by which order. And what is due tonight.
@@ -470,10 +482,19 @@ class WorldBackOffice:
         known = {} if habits is None else {"spread": habits.appeal_spread}
         eye = max(rule.remembers, own_eye)
         had = {(row.style_id, row.color) for row in self.rows if self._had_a_season(rule, row)}
-        return {
-            item: believed_appeal(self.seed, self.store_id, *item, eye, **known)
-            for item in sorted(had)
+        # An appeal of 1 is the middle one, and a few hits lift the average far above it. What the
+        # store sells of a size is an average, so the memory is told against the average as well.
+        range_then = {
+            (row.style_id, row.color) for row in self.rows if row.launch <= self.first_day
         }
+        seen = {
+            item: min(
+                MOST_TIMES_USUAL, believed_appeal(self.seed, self.store_id, *item, eye, **known)
+            )
+            for item in sorted(range_then | had)
+        }
+        usual = sum(seen.values()) / len(seen) if seen else 1.0
+        return {item: seen[item] / usual for item in sorted(had)}
 
     def _had_a_season(self, rule: CoreRule, row: Variant) -> bool:
         """Whether a season of this item was over in this store before the run began."""
@@ -1122,6 +1143,48 @@ class WorldBackOffice:
         self._in_stock.append((today, frozenset(in_stock)))
         if self._proof is not None:
             self._had_stock.append(self._in_stock[-1])
+        if self._core_rule is not None:
+            self._look_back_on_seasons(today, visible, self._in_stock[-1][1])
+
+    def _look_back_on_seasons(self, today: date, visible: Visible, there: frozenset[str]) -> None:
+        """Count what each item sells in its season, and remember it when the season is over."""
+        sold_before, evenings_before = self._in_season
+        sold, evenings = sold_before, evenings_before
+        sizes: Counter[tuple[str, str]] = Counter()
+        over = set()
+        for row in self._known(today):
+            if row.launch > today:
+                continue
+            item, start = (row.style_id, row.color), self._season_start(row, today)
+            sizes[item] += 1
+            if start is not None and start > today:
+                over.add(item)
+                continue
+            units = visible.units_sold(row.variant_id, today, today)
+            # The last unit went today, so there was something to sell.
+            seen = int(row.variant_id in there or units > 0)
+            sold, evenings = sold + units, evenings + seen
+            if start is not None:
+                so_far = self._season_so_far.setdefault(item, [0, 0, sold_before, evenings_before])
+                so_far[0] += units
+                so_far[1] += seen
+        self._in_season = sold, evenings
+        for item in sorted(over & set(self._season_so_far)):
+            units, seen, sold_then, evenings_then = self._season_so_far.pop(item)
+            # What the other items sold in the same months.
+            others = evenings_before - evenings_then - seen
+            if seen < LEAST_DAYS or others <= 0:
+                continue
+            before = self._last_season.get(item)
+            if before is None:
+                before = self._beliefs.get(item, 1.0) ** self.policy.belief_pull
+            self._last_season[item] = how_a_season_went(
+                sold=units,
+                evenings=seen,
+                sizes=sizes[item],
+                usual=(sold_before - sold_then - units) / others,
+                before=min(MOST_TIMES_USUAL, before),
+            )
 
     def _in_stock_days(self, variant_id: str, today: date, visible: Visible) -> int | None:
         """On how many evenings of the look back the record said there was something to sell.
