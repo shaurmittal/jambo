@@ -90,7 +90,7 @@ KNOWN_OPTIONS: Final = frozenset(
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
 ANNOUNCED_OPTIONS: Final = frozenset(
-    ("style_markdowns", "record_habits", "fixed_costs", "lost_shoppers")
+    "style_markdowns record_habits fixed_costs lost_shoppers shop_sizes many_suppliers".split()
 )
 
 ROWS: Final[dict[str, str]] = {
