@@ -176,6 +176,12 @@ def compare_policies(
             "so two rules do not meet the same people. This table cannot compare them. Use runs "
             "without it"
         )
+    if any(_options(manifest).get("baskets") for manifest in manifests):
+        raise ValueError(
+            "With baskets a rule that empties the shelves hears of fewer second wishes, so its "
+            "lost sales look better than they are. This table cannot compare them. Use runs "
+            "without it"
+        )
     stores = manifests[0]["scenario"]["stores"]
     traffic = [_traffic(run) for run in runs]
     _check_visits(runs, stores, traffic)

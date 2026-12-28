@@ -81,7 +81,8 @@ def test_the_second_is_in_the_size_of_the_first_and_what_sells_well_is_wanted_mo
         everything = (wanted.first, *wanted.alternatives)
         assert {size[name] for name in everything} == {size[first.first]}
         assert len(set(everything)) == len(everything)
-        assert first.first not in everything
+        # Nor would they take one of these instead of the first, and have it twice.
+        assert not {first.first, *first.alternatives} & {*everything}
         firsts[first.first] += 1
         counts[wanted.first] += 1
     best = [name for name, _ in firsts.most_common(20)]
@@ -90,17 +91,15 @@ def test_the_second_is_in_the_size_of_the_first_and_what_sells_well_is_wanted_mo
 
 
 def test_they_have_their_own_go_at_something_else_and_at_a_return() -> None:
-    more = [m.intent for _, m in wishes(Baskets(1.0, 0.0, 0.0), menu())]
-    first = [one for one, _ in wishes(Baskets(1.0, 0.0, 0.0), menu())]
-    assert sum(bool(w.alternatives) for w in more) / len(more) == pytest.approx(0.5, abs=0.03)
+    both = wishes(Baskets(1.0, 0.0, 0.0), menu())
+    more = [second.intent for _, second in both]
     assert sum(w.return_after_days is not None for w in more) / len(more) == pytest.approx(
         0.1, abs=0.02
     )
-    # As often both as chance makes it, so the dice are not those of the first wish.
-    both = sum(
-        bool(a.alternatives) and bool(b.alternatives) for a, b in zip(first, more, strict=True)
-    )
-    assert both / len(more) == pytest.approx(0.25, abs=0.03)
+    # Half of those who take nothing instead of the first would take something instead of the
+    # second. With the dice of the first wish it would be nobody.
+    strict = [second.intent for first, second in both if not first.alternatives]
+    assert sum(bool(w.alternatives) for w in strict) / len(strict) == pytest.approx(0.5, abs=0.04)
     nothing = replace(POLICY, substitution=0.0, return_probability=0.0)
     for _, one in wishes(Baskets(1.0, 0.0, 0.0), menu(policy=nothing)):
         assert (one.intent.alternatives, one.intent.return_after_days) == ((), None)

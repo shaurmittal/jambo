@@ -439,6 +439,16 @@ def test_a_receipt_reaches_the_records_late_as_a_whole() -> None:
     assert reconcile(result.observed, result.hidden, opening_units={SIZE_8: 1, SIZE_9: 1}) == ()
 
 
+def test_who_brings_one_thing_back_early_has_the_whole_receipt_keyed_in() -> None:
+    late = {"g1": LateEntry(timedelta(minutes=30), "connection down")}
+    back = {"g1/2": ReturnVisit(timedelta(minutes=5), True, "unworn")}
+    shopper = two_wishes(SIZE_8, SIZE_9, return_after_days=1)
+    result = run(units(1, 1, shopper, days=2, late_entries=late, return_visits=back))
+    assert [row.available_at for row in result.observed.sales] == [at(DAY_TWO, 10, 5)] * 2
+    assert len(result.observed.returns) == 1
+    assert reconcile(result.observed, result.hidden, opening_units={SIZE_8: 1, SIZE_9: 1}) == ()
+
+
 @dataclass
 class Listener:
     """A memory that keeps nobody at home and writes down what it is told."""

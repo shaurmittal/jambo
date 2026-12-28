@@ -107,7 +107,7 @@ def check_who_waits(
         or len(back) != len(said.comes)
         or len(set(said.comes.values())) != len(said.comes)
         or any(waiting.get(said.comes[r.request_id]) != r.first_choice for r in back)
-        or any(request.alternatives for request in back)
+        or any(request.alternatives or request.second for request in back)
         or said.demand.visits != made.visits - len(said.waits) + len(back)
         or said.demand.tried_on != made.tried_on
     ):

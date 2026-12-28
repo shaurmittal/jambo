@@ -76,9 +76,10 @@ def baskets(seed: int, store: Store) -> Baskets:
 def second_wish(rule: Baskets, offers: Offers, visit_id: str, first: Intent) -> SecondWish | None:
     """What the shopper who wants first also wants, in the same size. None: nothing more.
 
-    offers is the menu that first was chosen from. Nothing here knows what is on the shelf. How a
-    shopper comes to the second wish is their own: the same discounts pull them, and they have one
-    more go at taking something else and at bringing it back.
+    It is nothing that they would take instead of the first, or they could go home with the same
+    pair twice. offers is the menu that first was chosen from. Nothing here knows what is on the
+    shelf. How a shopper comes to the second wish is their own: the same discounts pull them, and
+    they have one more go at taking something else and at bringing it back.
     """
     key = f"{offers.key}/{visit_id}"
 
@@ -92,7 +93,7 @@ def second_wish(rule: Baskets, offers: Offers, visit_id: str, first: Intent) -> 
     others = [
         (name, weight)
         for name, weight in zip(menu.ids, weights, strict=True)
-        if weight > 0 and name != first.first
+        if weight > 0 and name not in (first.first, *first.alternatives)
     ]
     names, weights = zip(*others, strict=True) if others else ((), ())
     others = replace(menu, ids=names, replay_weights=weights).rank(f"second-wish-v1/{key}")

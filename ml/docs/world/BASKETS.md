@@ -16,8 +16,9 @@ Without it every sale is one unit to one person. Three things that happen in a s
 ## What happens
 
 1. The first wish is what it is today, with the same dice.
-2. Some shoppers have a second wish: another item in the same size, wanted as often as its popularity says. In a clothing
-   store it is now and then the same item again.
+2. Some shoppers have a second wish: another item in the same size, wanted as often as its popularity says. It is nothing
+   that they would take instead of the first, so nobody goes home with one pair twice by accident. In a clothing store
+   it is now and then the same item again.
 3. **Usually it goes with the first,** and they ask only when they got that or something instead of it. Some second
    wishes stand by themselves, and that shopper asks anyway.
 4. Each of the two has its own second choices, and each can be brought back alone.
@@ -48,11 +49,14 @@ We asked Ishnoor how many of 100 buyers take two things or more. His answer goes
   demand, and it is missed when the shelf was empty.
 - **One that was never asked** is in a hidden table of its own, `unspoken_wishes`. It is not in the demand that a
   forecast is scored on. Whoever counts what an empty shelf costs has to add it.
+  **So the demand that a forecast is scored on now depends a little on the shelf.** Two buying rules hear different
+  second wishes from the same people, and `decision_table.py` refuses such runs.
 - **Shoppers who stay away** (`lost_shoppers`) go by people. Who goes home with one of two things is not
   disappointed, and who leaves with nothing is, once.
 
 ## What it does not do
 
+- **A few fewer things are asked for** than without it, as many as are never spoken of.
 - **What goes with what is chance.** No belt belongs to a shoe. Only popular things meet more often. So a model cannot
   learn from this which items sell together.
 - **Who goes home to wait for a markdown** (`patient_shoppers`) goes by the first wish and takes both along. When they

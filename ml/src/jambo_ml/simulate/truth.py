@@ -4,6 +4,10 @@ This reads the hidden layer, which no real store has. It is for scoring only: a 
 its forecast from the observed layer, and this table then says how close it came to the
 demand that empty shelves hid.
 
+One exception, with the setting baskets: a second wish that a shopper never spoke of, because the
+first was not met, is not in here. So this demand then does depend on the shelf, a little. The
+hidden table unspoken_wishes has what is left out.
+
 Nothing here may become an input of a model. Whether a model may be trained to predict these
 numbers (use them as its "target") is a decision the founders have not made yet. Until they
 do, do not use these tables for training either.

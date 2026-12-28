@@ -23,6 +23,7 @@ from jambo_ml.simulate.audit.ceiling import expected_requests
 from jambo_ml.simulate.audit.luck import knows_every_day
 from jambo_ml.simulate.core.clock import business_days
 from jambo_ml.simulate.core.run import RunResult, run_batch
+from jambo_ml.simulate.decision_table import compare_policies
 from jambo_ml.simulate.export import export_run
 from jambo_ml.simulate.generate import Settings, default_run_id, main, make_dataset, parse
 from jambo_ml.simulate.reconcile import reconcile
@@ -54,6 +55,11 @@ def share_of(index: int) -> float:
 
 
 OFTEN = max(range(12), key=share_of)
+# And the one of the shoe stores among them.
+SHOES = max(
+    (i for i in range(12) if world_store(SEED, i, MONDAY, 1).store.segment == "footwear"),
+    key=share_of,
+)
 
 
 def source(index: int, options: WorldOptions = ON) -> Mapping[str, object]:
@@ -189,8 +195,22 @@ def test_two_sales_at_one_moment_are_one_receipt_and_nothing_else_is() -> None:
     sold = [row for row in result.hidden.outcomes if row.sale_event_id is not None]
     names = {row.event_id for row in sold}
     assert len(receipts) == sum(name.removesuffix("/2") in names - {name} for name in names)
-    assert all(len({s.available_at for s in result.observed.sales if s.at == m}) == 1
-               for m, names in list(at.items())[:200] if len(names) > 1)  # fmt: skip
+    # It reaches the records as a whole, also when it is keyed in late.
+    assert len({(sale.at, sale.available_at) for sale in result.observed.sales}) == len(at)
+
+
+@pytest.mark.parametrize("index", [OFTEN, SHOES])
+def test_nobody_goes_home_with_the_same_thing_twice_who_did_not_want_two(index: int) -> None:
+    outcomes = {row.event_id: row for row in lived(index).hidden.outcomes}
+    pairs = [(outcomes[n.removesuffix("/2")], row) for n, row in outcomes.items() if n[-2:] == "/2"]
+    twice = [
+        first.first_choice == second.first_choice
+        for first, second in pairs
+        if first.fulfilled_variant and first.fulfilled_variant == second.fulfilled_variant
+    ]
+    assert len(pairs) > 20
+    assert all(twice)
+    assert bool(twice) == (index != SHOES)  # no shoe store has people who want two pairs of one
 
 
 def test_what_was_never_said_is_saved_and_in_no_export_and_no_demand(tmp_path: Path) -> None:
@@ -210,6 +230,12 @@ def test_the_yardsticks_that_take_a_request_for_a_person_say_so() -> None:
         expected_requests(demand, MONDAY, 7, MONDAY)
     with pytest.raises(ValueError, match="this run has baskets"):
         knows_every_day(demand, [MONDAY], lambda day: {})
+
+
+def test_two_buying_rules_cannot_be_put_side_by_side(tmp_path: Path) -> None:
+    run_dir = make_dataset(Settings(SEED, 2, 14, MONDAY, ON), "on", tmp_path)
+    with pytest.raises(ValueError, match="fewer second wishes"):
+        compare_policies([run_dir, run_dir], labels=["one", "other"])
 
 
 # --- The command ---

@@ -31,7 +31,7 @@ they can react to a price the owner set the evening before, and the owner can on
 to days that have already been.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import date, datetime, timedelta
 
@@ -534,11 +534,11 @@ class StoreRun:
     def _serve(self, event: Scheduled, request: Request) -> None:
         """One shopper, who can want two things. One receipt has both, so both are late or none."""
         late = self._late_entry_of(event)
-        got = self._sell(request, late)
+        bought = [self._sell(request, late)]
         if (second := request.second) is not None:
             self._take_id(second.request_id)
-            if got or request.second_anyway:
-                got = self._sell(second, late) or got
+            if bought[0] or request.second_anyway:
+                bought.append(self._sell(second, late))
             else:
                 self.rows.unspoken_wishes.append(
                     UnspokenWish(
@@ -547,11 +547,14 @@ class StoreRun:
                         alternatives=second.alternatives,
                     )
                 )
+        sold = [one for one in bought if one is not None]
+        if late is not None and sold:
+            self._put_off(sold, late)
         self.asked += 1
-        self.disappointed += not got
+        self.disappointed += not sold
 
-    def _sell(self, request: Request, late: LateEntry | None) -> bool:
-        """Answer one wish. Says whether the shopper got something for it."""
+    def _sell(self, request: Request, late: LateEntry | None) -> _Sold | None:
+        """Answer one wish, and say what was sold. A late sale has no row yet."""
         variant_id = checkout(request, self.inventory, on_record=late is None)
         self.rows.outcomes.append(
             RequestOutcome(
@@ -568,7 +571,7 @@ class StoreRun:
                 ShopperKind(**self._hidden(request.at, request.request_id), kind=request.kind)
             )
         if variant_id is None:
-            return False
+            return None
         day = self._local_day(request.at)
         sold = _Sold(
             request_id=request.request_id,
@@ -592,9 +595,7 @@ class StoreRun:
             )
         if late is None:
             self._write_sale(sold, available_at=request.at)
-        else:
-            self._put_off(sold, late)
-        return True
+        return sold
 
     def _late_entry_of(self, event: Scheduled) -> LateEntry | None:
         """How a sale to this shopper would reach the records late, or None if it would not."""
@@ -604,23 +605,25 @@ class StoreRun:
             return self.late_spell.entry
         return None
 
-    def _put_off(self, sold: _Sold, late: LateEntry) -> None:
-        """Put a sale down to be keyed in on the next day the store is open."""
-        day = self._open_day_from(sold.day + A_DAY)
-        check_late_entry(self.scenario, sold.request_id, late, day)
+    def _put_off(self, receipt: Sequence[_Sold], late: LateEntry) -> None:
+        """Put one shopper's receipt down to be keyed in on the next day the store is open."""
+        day = self._open_day_from(receipt[0].day + A_DAY)
         entered_at = day.opens_at + late.after_opening
-        if sold.comes_back is not None and sold.comes_back[0] == day:
-            # Nobody can refund a sale the system does not have. If the buyer is back before the
-            # rest is keyed in, this one is keyed in while they stand there.
-            entered_at = min(entered_at, day.opens_at + sold.comes_back[1].after_opening)
-        self.to_key_in.setdefault(day.day, []).append(
-            Scheduled(
-                entered_at,
-                EventKind.LATE_ENTRY,
-                f"entry/{sold.request_id}",
-                _KeyedIn(sold, late.cause),
+        for sold in receipt:
+            check_late_entry(self.scenario, sold.request_id, late, day)
+            if sold.comes_back is not None and sold.comes_back[0] == day:
+                # Nobody can refund a sale the system does not have. If the buyer is back before the
+                # rest is keyed in, their receipt is keyed in while they stand there.
+                entered_at = min(entered_at, day.opens_at + sold.comes_back[1].after_opening)
+        for sold in receipt:
+            self.to_key_in.setdefault(day.day, []).append(
+                Scheduled(
+                    entered_at,
+                    EventKind.LATE_ENTRY,
+                    f"entry/{sold.request_id}",
+                    _KeyedIn(sold, late.cause),
+                )
             )
-        )
 
     def _key_in(self, event: Scheduled, entry: _KeyedIn) -> None:
         """A late sale reaches the records: it gets its row, and the record goes down."""
