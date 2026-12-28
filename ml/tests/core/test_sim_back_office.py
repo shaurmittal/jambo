@@ -24,6 +24,7 @@ from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import (
     Adjustment,
     BookPosting,
+    CrowdLoss,
     DayDemand,
     Delivery,
     Evening,
@@ -764,6 +765,7 @@ def a_run_that_fills_every_table() -> RunResult:
             store=FixtureStore(store_id=store_id),
             demand=AskedDemand(),
             memory=EverybodyComes(),
+            crowd_loss=CrowdLoss(DAY_TWO, 0.4, 0, None),
             return_visits={"r1": ReturnVisit(timedelta(hours=1), True, "unworn")},
             losses=(Loss("loss-1", at(DAY_ONE, 12), SIZE_9, 1, "theft"),),
             typed_units={"po-1/final": 6},
