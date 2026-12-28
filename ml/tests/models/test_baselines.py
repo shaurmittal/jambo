@@ -16,6 +16,7 @@ from jambo_ml.models.baselines import (
     AutoEts7,
     Croston,
     MovingAverage28,
+    MovingAverage28Weekend,
     Naive,
     SeasonalNaive7,
     SeasonalNaive364,
@@ -120,6 +121,95 @@ def test_weekday_average_4w_fills_a_weekday_it_never_saw_with_the_overall_averag
     # Friday 1, Saturday 2, Sunday 6. The average of all three is 3, used for Monday to Thursday.
     past = history(boot=[1, 2, 6])
     assert forecast(WeekdayAverage4w(), past, 7) == {"boot": [3, 3, 3, 3, 1, 2, 6]}
+
+
+# --- The last 28 days, with one number per store for weekends ---
+
+
+def in_stores(past: pl.DataFrame, **stores: str) -> pl.DataFrame:
+    """The same history, with the store each product is in."""
+    return past.with_columns(store_id=pl.col("series_id").replace_strict(stores))
+
+
+def test_weekends_are_as_much_busier_as_they_were_in_the_last_28_days() -> None:
+    # Four weeks, Monday to Sunday: 10 on a weekday and 30 on a weekend day. The five days of
+    # 1000 before them are out of reach.
+    past = history(boot=[1000] * 5 + ([10] * 5 + [30] * 2) * 4)
+    result = forecast(MovingAverage28Weekend(), past, 8)["boot"]
+    assert result == pytest.approx([10] * 5 + [30] * 2 + [10])
+
+
+def test_every_item_of_a_store_gets_the_stores_weekend_and_not_its_own() -> None:
+    # The boot sells on weekdays only and the sandal on weekends only. Together the store sells
+    # 2 on a weekday (1 boot of 2) and 4 on a weekend day, so 18 a week: a weekday is 2 / (18/7)
+    # = 7/9 of an average day and a weekend day 14/9.
+    past = history(boot=([2] * 5 + [0] * 2) * 4, sandal=([0] * 5 + [4] * 2) * 4)
+    result = forecast(MovingAverage28Weekend(), past, 7)
+    boot, sandal = 10 / 7, 8 / 7  # a day, on average
+    assert result["boot"] == pytest.approx([boot * 7 / 9] * 5 + [boot * 14 / 9] * 2)
+    assert result["sandal"] == pytest.approx([sandal * 7 / 9] * 5 + [sandal * 14 / 9] * 2)
+
+
+def test_each_store_has_a_weekend_of_its_own() -> None:
+    # The mall is busy on weekends and the office street is closed.
+    past = in_stores(
+        history(boot=([10] * 5 + [30] * 2) * 4, clog=([14] * 5 + [0] * 2) * 4),
+        boot="mall",
+        clog="office",
+    )
+    result = forecast(MovingAverage28Weekend(), past, 7)
+    assert result["boot"] == pytest.approx([10] * 5 + [30] * 2)
+    assert result["clog"] == pytest.approx([14] * 5 + [0] * 2)
+
+
+def test_products_without_a_store_are_taken_for_one_store() -> None:
+    past = history(boot=([10] * 5 + [30] * 2) * 4, clog=([14] * 5 + [0] * 2) * 4)
+    together = in_stores(past, boot="one", clog="one")
+    method = MovingAverage28Weekend()
+    assert forecast(method, past, 7) == forecast(method, together, 7)
+
+
+def test_a_store_that_sold_nothing_is_forecast_at_zero_next_to_one_that_did() -> None:
+    past = in_stores(history(boot=[7] * 28, clog=[0] * 28), boot="open", clog="shut")
+    result = forecast(MovingAverage28Weekend(), past, 7)
+    assert result == {"boot": pytest.approx([7] * 7), "clog": [0] * 7}
+
+
+def test_a_store_without_both_kinds_of_day_gets_no_weekend_number() -> None:
+    # Friday to Sunday has both: 1 on a weekday and 4 on a weekend day, which is 13/7 on an
+    # average day, and the item sold 3 a day. Saturday and Sunday alone do not say how a weekday
+    # is, so every day gets the average.
+    three = forecast(MovingAverage28Weekend(), history(boot=[1, 4, 4]), 7)["boot"]
+    assert three == pytest.approx([3 * 7 / 13] * 5 + [3 * 28 / 13] * 2)
+    assert forecast(MovingAverage28Weekend(), history(boot=[2, 4]), 7) == {"boot": [3] * 7}
+
+
+def test_a_new_item_uses_the_days_it_has_and_the_weekend_of_its_store() -> None:
+    # The store: 9 boots a weekday and 27 a weekend day. The clog is two days old, a Saturday and
+    # a Sunday, and sold none. That moves nothing for the boot.
+    past = history(boot=([9] * 5 + [27] * 2) * 4, clog=[0, 0])
+    result = forecast(MovingAverage28Weekend(), past, 7)
+    assert result["boot"] == pytest.approx([9] * 5 + [27] * 2)
+    assert result["clog"] == [0] * 7
+    # One that sold 3 and 3 has an average of 3, shaped like the week of the store: 9 a weekday
+    # and 27 + 3 / 4 a weekend day, because its two days are two of the store's eight.
+    result = forecast(
+        MovingAverage28Weekend(), history(boot=([9] * 5 + [27] * 2) * 4, clog=[3, 3]), 7
+    )
+    usual = (5 * 9 + 2 * 27.75) / 7
+    assert result["clog"] == pytest.approx([3 * 9 / usual] * 5 + [3 * 27.75 / usual] * 2)
+
+
+def test_over_four_weeks_it_is_the_moving_average() -> None:
+    # The weekend number moves units between the days of a week and never adds any.
+    past = made_up_sales()
+    flat, shaped = (
+        forecast(method, past, 28) for method in (MovingAverage28(), MovingAverage28Weekend())
+    )
+    assert flat.keys() == shaped.keys()
+    for name in flat:
+        assert sum(shaped[name]) == pytest.approx(sum(flat[name]))
+        assert shaped[name] != pytest.approx(flat[name])
 
 
 # --- Exponential smoothing ---
@@ -242,6 +332,7 @@ def test_the_baselines_are_listed_in_the_order_of_the_plan() -> None:
         "seasonal_naive_364",
         "moving_average_28",
         "weekday_average_4w",
+        "moving_average_28_weekend",
         "ses",
         "auto_ets_7",
         "croston",
