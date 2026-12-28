@@ -6,6 +6,25 @@ For Ishnoor and Shaurya, to ask two or three owners of independent shoe or cloth
 
 **Before you start:** say that you want rough numbers, not their files. Do not write down names of customers or staff. Note the kind of shop, its city and roughly how many people come in on a normal day.
 
+## Short version, to paste into a message
+
+28 Dec 2026, for a second and a third shop, best a small one with 50 to 150 styles. Shop A is large. The questions are the ones where our made-up shops are least sure today.
+
+> Hi! We're building a tool for independent shoe and clothing shops and want to get the basics right. Could you answer these from memory? Rough guesses are perfect, and "don't know" is fine too. Please don't send any files or names.
+>
+> 1. About how many styles do you have in the shop, and how many people come in on a normal day?
+> 2. When you buy a new style, how many do you get of a common size, and of a rare one?
+> 3. Out of 10 styles, how many sell nearly every week?
+> 4. What do you do with styles that don't sell? After how long, how much off, and how long until they're gone?
+> 5. When new styles come in, do you drop about as many old ones, or does the range keep growing?
+> 6. How often does money stop you from ordering what you'd like to?
+> 7. How often do you place orders: daily, weekly, monthly?
+> 8. A customer's size is missing. Out of 10, how many take another shoe, wait while you order it, or leave?
+> 9. When a delivery is late, do you cancel it? After how long?
+> 10. Out of 100 things sold, how many come back?
+
+Questions 5, 6 and 7 are new here: they are about shelves that fill up, shops that run short of money, and owners who order seldom ([`WEAKNESSES.md`](WEAKNESSES.md), [`GATE.md`](GATE.md)).
+
 ## The five that matter most
 
 1. **How many different styles do you have in the shop right now?** In how many colours does a usual style come?
