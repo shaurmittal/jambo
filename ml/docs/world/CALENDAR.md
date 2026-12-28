@@ -147,7 +147,8 @@ in memory by a scratch script, and nothing of it is kept. All store-years reconc
 
 ## What the runtime has to change to switch it on
 
-Nothing here is wired. The names are those of `assembly.py` at `e9a249d`. The list for the habits is
+**Done on 28 Dec 2026** as the setting `store_calendar`. `range_pull` is wired too, and acts whenever
+`demand_habits` is on. The list is kept as the record. The names are those of `assembly.py` at `e9a249d`. The list for the habits is
 in [DEMAND-HABITS.md](DEMAND-HABITS.md#what-the-runtime-has-to-change-to-switch-it-on).
 
 1. **A setting in `WorldOptions`,** off by default, for example `store_calendar`. It works with or

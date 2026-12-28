@@ -104,11 +104,12 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
     for index in range(16):
         now = dict(source(index, options))
         listed = dict(now["options"])
-        # These two, and the three that came after. All are listed, as off.
+        # These two, and the five that came after. All are listed, as off.
         names = ("owner_habits", "supplier_habits", "catalog_habits", "demand_habits")
-        assert [listed.pop(name) for name in (*names, "drawn_spells")] == [False] * 5
-        # And later still.
-        assert listed.pop("markdown_response_share") is None
+        names += ("drawn_spells", "store_calendar", "season_view")
+        assert [listed.pop(name) for name in names] == [False] * 7
+        assert listed.pop("markdown_response_share") is None  # later still
+        assert listed.pop("first_buys_by_sales") is False  # and later than that
         assert listed.pop("range_drops") is False
         assert listed.pop("style_markdowns") is False
         said.append(now | {"options": listed})

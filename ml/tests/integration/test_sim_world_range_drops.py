@@ -60,6 +60,9 @@ ALL_BUT = replace(
     drawn_spells=True,
     owner_habits=True,
     supplier_habits=True,
+    store_calendar=True,
+    season_view=True,
+    first_buys_by_sales=True,
 )
 ALL = replace(ALL_BUT, range_drops=True)
 
