@@ -238,7 +238,11 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 - **`core_styles` is merged** (`5056f74`), off by default. The 3 x 128 stores are read (below).
 - **`ishnoor/notices-core` `9d08a54` is ready for a round** (worktree `~/jambo-ishnoor-seasons`): whole suite 3,631 passed, 6 skipped, none failed, both fingerprints unchanged. It acts only with
   `core_styles` on, and N4 also with `careful_refills`. Its 128 stores are read (below). Points 1 to 3 of the integrator's review (issue #1, 02:29) are
-  mended in `9556f14`, **which is not ready before its suite is green.** Suite, reference runs and 2 x 128 stores (careful alone and with core) run on Ishnoor's Mac. **Next:** read them. N5 is counted and
+  mended in `9556f14`, **which is ready for a round**: whole suite
+  3,670 passed, 6 skipped, none failed, both fingerprints unchanged. 2 x 128 stores (careful alone and with core) run on Ishnoor's Mac.
+- **Owners wrongly take a seasonal style for core more often than rightly:** 57 wrong and 40 right on 32 stores (4 to 11 of seeds 42, 7, 11 and 23, 480 days, computed once), 26 of the wrong
+  ones in one store. The rule has no lean: in the 13 stores with a wrong one, what sold out of season is about the part that the store drew. There were 4,524 looks in all. It is chance, because 8 expected units
+  are few and an owner looks again and again. **Next:** the same stores with 16 instead of 8 run on Ishnoor's Mac (`JUDGES_FROM` in `world/core_styles.py`). Take it if it is clearly better. N5 is counted and
   stays as it is. **Then:** look at N6 to N9.
 - **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`, `baskets`, `pays_by_record`,
   `comes_again`, `markdown_steps`.
