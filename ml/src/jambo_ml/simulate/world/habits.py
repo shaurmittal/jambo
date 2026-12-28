@@ -15,6 +15,8 @@ from random import Random
 from types import MappingProxyType
 from typing import Final
 
+from .owner_types import OwnerType, stream
+
 # The lowest and the highest value a store can draw. See ml/docs/world/OWNER-HABITS.md.
 RANGES: Final[Mapping[str, tuple[float, float]]] = MappingProxyType(
     {
@@ -38,6 +40,31 @@ RANGES: Final[Mapping[str, tuple[float, float]]] = MappingProxyType(
         "skip_probability": (0, 0.4),
         "launch_packs": (1, 6),
         "cash_buffer_bps": (0, 4000),
+    }
+)
+# Where a careful owner's draw goes when owners come as types (owner_types.py): 1 is higher or more
+# often, -1 is lower or less often. What is not named is no matter of care and is drawn as before.
+# Where a habit has a part that says whether and a part that says how much, only one of the two
+# leans: the careful are then more often among those who have it, and a second lean would shift
+# how much those have. OUR ASSUMPTION, like the ranges.
+LEANS: Final[Mapping[str, int]] = MappingProxyType(
+    {
+        "markdown_after_days": -1,
+        "full_price_share": -1,
+        "campaign_review_days": -1,
+        "cover_pct": 1,
+        "margin_pct": 1,
+        "quiet_days": -1,
+        "quiet_gaps_pct": -1,
+        "quiet_least_days": -1,
+        "recount_rest_days": -1,
+        # It happens when the stream's number is low, so the careful follow the rule more often.
+        # How much the others change (changes_share) is drawn as before.
+        "follows_the_rule": -1,
+        "review_days": -1,
+        "skip_probability": -1,
+        "launch_packs": -1,
+        "cash_buffer_bps": 1,
     }
 )
 # How many stores in a hundred have an owner who always orders what the rule says.
@@ -141,13 +168,16 @@ class HabitDraws:
 
     seed: int
     store_id: str
+    # The owner's type. None: no habit knows of another, as before.
+    owner: OwnerType | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.store_id, str) or not self.store_id.strip():
             raise ValueError("missing store identity")
 
     def rng(self, name: str) -> Random:
-        return Random(f"owner-habits-v1/{self.seed}/{self.store_id}/{name}")
+        key = f"owner-habits-v1/{self.seed}/{self.store_id}/{name}"
+        return stream(key, self.owner, LEANS.get(name, 0))
 
     def evenly(self, name: str) -> int:
         """A whole number, every one in the range as likely as any other."""
@@ -174,9 +204,12 @@ class HabitDraws:
         return self.rng(name).random() * 100 < pct
 
 
-def owner_habits(seed: int, store_id: str) -> OwnerHabits:
-    """The habits of one store's owner, the same for the whole run."""
-    draws = HabitDraws(seed, store_id)
+def owner_habits(seed: int, store_id: str, owner: OwnerType | None = None) -> OwnerHabits:
+    """The habits of one store's owner, the same for the whole run.
+
+    With an owner's type (owner_types.py) the habits named in LEANS lean with it.
+    """
+    draws = HabitDraws(seed, store_id, owner)
     by_the_rule = draws.happens("follows_the_rule", FOLLOWS_THE_RULE_PCT)
     doubts = not by_the_rule and draws.happens("doubts", DOUBTS_PCT)
     return OwnerHabits(

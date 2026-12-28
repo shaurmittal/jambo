@@ -8,7 +8,15 @@ from statistics import correlation, fmean, pstdev
 
 import pytest
 
+from jambo_ml.simulate.world.business import business
+from jambo_ml.simulate.world.buying import Buyer, buyer
+from jambo_ml.simulate.world.calendar import store_calendar
+from jambo_ml.simulate.world.habits import owner_habits
+from jambo_ml.simulate.world.late_orders import late_patience
+from jambo_ml.simulate.world.level_shelves import level_shelves
 from jambo_ml.simulate.world.owner_types import STRENGTH, OwnerType, owner_type, stream
+from jambo_ml.simulate.world.range_drops import drop_rule
+from jambo_ml.simulate.world.season_view import season_view
 
 STORES = tuple((seed, f"store-{n}") for seed in (42, 7) for n in range(2000))
 
@@ -167,3 +175,188 @@ def test_a_store_stays_close_to_what_it_drew_before() -> None:
     before = drawn("same", 0, DRAWS["random"])
     after = drawn("same", 1, DRAWS["random"])
     assert correlation(before, after) > 0.8
+
+
+# --- The habits of an owner that lean, and those that do not ---
+
+# Where a careful owner's draw goes. 1: higher or more often, -1: lower or less often.
+HABITS = {
+    "markdown_after_days": -1,
+    "full_price_share": -1,
+    "campaign_review_days": -1,
+    "cover_pct": 1,
+    "margin_pct": 1,
+    "quiet_days": -1,
+    "quiet_gaps_pct": -1,
+    "quiet_least_days": -1,
+    "recount_rest_days": -1,
+    "follows_the_rule": 1,
+}
+BUYING = {"review_days": -1, "skip_probability": -1, "launch_packs": -1, "cash_buffer_bps": 1}
+SAME_AS_BEFORE = ("markdown_bps", "campaign_bps", "look_back_days", "doubt_days")
+SHOPS = tuple((seed, f"shop-{n}") for seed in (42, 7) for n in range(1500))
+
+
+@cache
+def types() -> tuple[OwnerType, ...]:
+    return tuple(owner_type(seed, store_id) for seed, store_id in SHOPS)
+
+
+@cache
+def buyers(on: bool) -> tuple[Buyer, ...]:
+    return tuple(
+        buyer(seed, store_id, own_habits=True, owner=owner if on else None)
+        for (seed, store_id), owner in zip(SHOPS, types(), strict=True)
+    )
+
+
+def leans(values: list[float]) -> float:
+    return correlation([owner.careful for owner in types()], values)
+
+
+def same_spread(before: list[float], after: list[float]) -> None:
+    """The same middle and the same width, to within what 3,000 stores can show."""
+    assert fmean(after) == pytest.approx(fmean(before), abs=0.08 * pstdev(before))
+    assert pstdev(after) == pytest.approx(pstdev(before), rel=0.08)
+
+
+def test_without_a_type_the_owner_is_todays() -> None:
+    for seed, store_id in SHOPS[:200]:
+        assert buyer(seed, store_id, own_habits=True) == buyer(
+            seed, store_id, own_habits=True, owner=None
+        )
+        assert owner_habits(seed, store_id) == owner_habits(seed, store_id, None)
+
+
+def test_a_type_alone_changes_no_owner_of_the_short_lists() -> None:
+    # The type leans the owner's own habits. Where those are off there is nothing to lean.
+    for (seed, store_id), owner in zip(SHOPS[:200], types(), strict=False):
+        assert buyer(seed, store_id, owner=owner) == buyer(seed, store_id)
+
+
+@pytest.mark.parametrize("name", sorted(HABITS))
+def test_an_owners_habit_leans_and_keeps_its_spread(name: str) -> None:
+    before = [float(getattr(made.habits, name)) for made in buyers(False)]
+    after = [float(getattr(made.habits, name)) for made in buyers(True)]
+    assert leans(after) * HABITS[name] > 0.2
+    assert abs(leans(before)) < 0.06
+    same_spread(before, after)
+
+
+def test_more_of_the_careful_order_by_the_rule_and_the_others_change_as_much_as_before() -> None:
+    before = [made.habits for made in buyers(False)]
+    after = [made.habits for made in buyers(True)]
+    # Fewer changes over all owners, because more of the careful make none at all.
+    assert leans([habits.changes_share for habits in after]) < -0.1
+    same_spread([h.changes_share for h in before], [h.changes_share for h in after])
+    both = [(was, now) for was, now in zip(before, after, strict=True)]
+    assert all(
+        (was.changes_share, was.round_to) == (now.changes_share, now.round_to)
+        for was, now in both
+        if not was.follows_the_rule
+        and not now.follows_the_rule
+        and was.changes_share
+        and now.changes_share
+    )
+
+
+@pytest.mark.parametrize("name", sorted(BUYING))
+def test_the_buying_routine_leans_and_keeps_its_spread(name: str) -> None:
+    before = [float(getattr(made, name)) for made in buyers(False)]
+    after = [float(getattr(made, name)) for made in buyers(True)]
+    assert leans(after) * BUYING[name] > 0.2
+    same_spread(before, after)
+
+
+@pytest.mark.parametrize("name", SAME_AS_BEFORE)
+def test_what_is_no_matter_of_care_is_drawn_as_before(name: str) -> None:
+    for before, after in zip(buyers(False), buyers(True), strict=True):
+        assert getattr(after.habits, name) == getattr(before.habits, name)
+
+
+def test_fewer_of_the_careful_never_cancel_a_late_order() -> None:
+    before = [late_patience(seed, store_id) for seed, store_id in SHOPS]
+    after = [
+        late_patience(seed, store_id, owner)
+        for (seed, store_id), owner in zip(SHOPS, types(), strict=True)
+    ]
+    assert before[:200] == [late_patience(seed, store_id, None) for seed, store_id in SHOPS[:200]]
+    assert leans([float(patience.days is None) for patience in after]) < -0.2
+    never = [fmean(patience.days is None for patience in drawn) for drawn in (before, after)]
+    assert never[1] == pytest.approx(never[0], abs=0.03)
+    # Who cancels with and without a type waits the same number of days.
+    both = [(was.days, now.days) for was, now in zip(before, after, strict=True)]
+    assert all(was == now for was, now in both if was is not None and now is not None)
+    same_spread(
+        [float(was) for was, _ in both if was is not None],
+        [float(now) for _, now in both if now is not None],
+    )
+
+
+def test_the_careful_keep_their_shelves_level() -> None:
+    before = [level_shelves(seed, store_id) for seed, store_id in SHOPS]
+    after = [
+        level_shelves(seed, store_id, owner)
+        for (seed, store_id), owner in zip(SHOPS, types(), strict=True)
+    ]
+    assert before[:200] == [level_shelves(seed, store_id, None) for seed, store_id in SHOPS[:200]]
+    assert leans([rule.per_arrival for rule in after]) > 0.2
+    same_spread([rule.per_arrival for rule in before], [rule.per_arrival for rule in after])
+    # The same owners never clear. The others clear sooner the more careful they are.
+    for was, now in zip(before, after, strict=True):
+        assert (now.clears_after_days is None) == (was.clears_after_days is None)
+    clears = [
+        (owner.careful, float(was.clears_after_days), float(now.clears_after_days))
+        for owner, was, now in zip(types(), before, after, strict=True)
+        if now.clears_after_days is not None and was.clears_after_days is not None
+    ]
+    care, days_before, days_after = (list(column) for column in zip(*clears, strict=True))
+    assert correlation(care, days_after) < -0.3
+    same_spread(days_before, days_after)
+    # What a clearer pays and what the store opens with are no matter of care.
+    for was, now in zip(before, after, strict=True):
+        assert (now.clearing_pct, now.start_weeks) == (was.clearing_pct, was.start_weeks)
+
+
+def test_the_careful_drop_more_and_go_less_by_their_own_taste() -> None:
+    before = [drop_rule(seed, store_id) for seed, store_id in SHOPS]
+    after = [
+        drop_rule(seed, store_id, owner)
+        for (seed, store_id), owner in zip(SHOPS, types(), strict=True)
+    ]
+    assert before[:200] == [drop_rule(seed, store_id, None) for seed, store_id in SHOPS[:200]]
+    assert leans([rule.per_arrival for rule in after]) > 0.2
+    assert leans([rule.taste for rule in after]) < -0.2
+    same_spread([rule.per_arrival for rule in before], [rule.per_arrival for rule in after])
+    same_spread([rule.taste for rule in before], [rule.taste for rule in after])
+    assert [rule.phase for rule in after] == [rule.phase for rule in before]
+
+
+def test_fewer_of_the_careful_see_no_season_coming() -> None:
+    stores = [(seed, business(seed, index)) for seed in (42, 7) for index in range(1500)]
+    kinds = [owner_type(seed, store.store_id) for seed, store in stores]
+    calendars = [store_calendar(seed, store) for seed, store in stores]
+    before = [
+        season_view(seed, store, calendar)
+        for (seed, store), calendar in zip(stores, calendars, strict=True)
+    ]
+    after = [
+        season_view(seed, store, calendar, owner)
+        for (seed, store), calendar, owner in zip(stores, calendars, kinds, strict=True)
+    ]
+    assert before[:200] == [
+        season_view(seed, store, calendar, None)
+        for (seed, store), calendar in zip(stores[:200], calendars, strict=False)
+    ]
+    care = [owner.careful for owner in kinds]
+    assert correlation(care, [float(view is None) for view in after]) < -0.2
+    blind = [fmean(view is None for view in drawn) for drawn in (before, after)]
+    assert blind[1] == pytest.approx(blind[0], abs=0.03)
+    # Who sees a season with and without a type sees it equally well, and believes the same.
+    both = [(was, now) for was, now in zip(before, after, strict=True) if was and now]
+    assert len(both) > 1000
+    assert all(was == now for was, now in both)
+    same_spread(
+        [view.sight for view in before if view is not None],
+        [view.sight for view in after if view is not None],
+    )
