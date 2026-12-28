@@ -16,7 +16,8 @@ shoes are refilled otherwise than seasonal ones is the second half, and nothing 
    days of proof have two halves, and it has to sell fast in both. One good week is not enough.
 3. **When it slows down the owner is careful again,** on the first evening on which one half is too slow.
 4. **A shoe that sold fast and then sold out has not slowed down.** When half of its sizes or more were gone in the second half,
-   by the store's own records, the first half is enough. The half is our assumption.
+   by the store's own records, the first half is enough. It stays fast until more than half of them are back. A size that was
+   not there in the first half does not count. The half is our assumption.
 
 What is fast is asked of a style in one colour, over all of its sizes. How many to put back is asked of each size. The limit
 only makes an order smaller, never bigger. The supplier's packs and the owner's own hand come after it, so a pack of six

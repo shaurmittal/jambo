@@ -14,10 +14,12 @@ from jambo_ml.simulate.world.core_styles import (
     StyleSeasons,
     core_rule,
     core_styles,
+    is_out_of_season,
     is_refilled,
     season_begins,
     season_buy,
     season_of,
+    sells_all_year,
     style_seasons,
     wanted_now,
 )
@@ -262,6 +264,29 @@ def test_a_season_is_remembered_by_what_sold_while_it_was_there() -> None:
     for wrong in ({"sizes": 0}, {"sold": -1}, {"before": 0.0}, {"usual": float("nan")}):
         with pytest.raises(ValueError, match="impossible season"):
             went(**wrong)
+
+
+def test_well_out_of_its_season_is_three_weeks_from_both() -> None:
+    start, end = season_of(date(2026, 4, 1), 120, date(2026, 5, 1))
+    begins, last = date(2025, 4, 1), end
+    for day, out in (
+        (last, False),
+        (last + 21 * DAY, False),
+        (last + 22 * DAY, True),
+        (date(2027, 4, 1) - 22 * DAY, True),
+        (date(2027, 4, 1) - 21 * DAY, False),
+        (start, False),
+    ):
+        assert is_out_of_season(begins, 120, day) is out
+
+
+def test_half_of_what_it_sold_in_its_season_is_all_year() -> None:
+    assert sells_all_year(9, 7.9) is None
+    assert sells_all_year(4, 8.0) is True
+    assert sells_all_year(3, 8.0) is False
+    for wrong in ((-1, 8.0), (1, -1.0), (1, float("nan"))):
+        with pytest.raises(ValueError, match="impossible sales"):
+            sells_all_year(*wrong)
 
 
 def test_an_owner_buys_more_of_what_sold_well_last_season() -> None:
