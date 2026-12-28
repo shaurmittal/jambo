@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 from test_sim_world_collections import PROPOSED
-from test_sim_world_quarter import rows_of
+from test_sim_world_quarter import QUARTER, rows_of, the_money_adds_up
 
 from jambo_ml.simulate import assembly
 from jambo_ml.simulate.assembly import WorldOptions, world_store
@@ -234,6 +234,16 @@ def test_a_year_with_every_setting_adds_up(rule: str) -> None:
         result = lived(index, options, 365)
         assert reconcile(result.observed, result.hidden) == ()
         assert min(row.cash_cents for row in result.observed.cash) >= 0
+
+
+def test_the_bill_is_for_what_came_however_wrong_it_was_typed_in() -> None:
+    own_mistakes = 0
+    for index in (2, 6, 13):
+        result = lived(index, ON, QUARTER)
+        the_money_adds_up(result, f"store-{index}")
+        wrong_by = {abs(row.typed_units - row.true_units) for row in result.hidden.receipt_errors}
+        own_mistakes += max(wrong_by) > 2
+    assert own_mistakes
 
 
 @pytest.mark.parametrize("too_many", [0.0, 1.0])
