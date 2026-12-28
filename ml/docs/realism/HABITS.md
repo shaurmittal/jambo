@@ -82,7 +82,7 @@ We made the four stores again and left out one setting each time. The table is c
 - **The rest differs by store.** Store-7 has two slow suppliers, who need 30 and 39 days, and it does much better without the supplier habits. Store-5 and store-23 do much better without the owner habits.
 - **Careful:** leaving out a setting also gives a store other suppliers, prices or styles. So this shows which settings matter, and not how much each one adds.
 
-**For the founders:** can an independent shop open with stock for half its customers and miss most of them for months? If not, a floor on the opening stock is needed. Nothing was changed for it here. **For whoever uses the data:** leave out the first 13 weeks. That was already advised, and it matters more now.
+**For the founders:** can an independent shop open with stock for half its customers and miss most of them for months? **Answered by Ishnoor at 12:55 IST: yes, if it does not know the demand or has too little money.** That is so for the stores that miss most ([`OWNER-ANSWERS.md`](OWNER-ANSWERS.md)), so no floor is needed. **For whoever uses the data:** leave out the first 13 weeks. That was already advised, and it matters more now.
 
 **Numbers that are still the same in every store** (`fixed.py`): four of the recorded ones. They are the chance of a wrong count at a delivery, the split of losses into theft and damage (two numbers), and how late an entry can be made. The share of returns that can be sold again now differs from store to store.
 
