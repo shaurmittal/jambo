@@ -43,14 +43,15 @@ from jambo_ml.simulate.world.catalog import (
 from jambo_ml.simulate.world.catalog_habits import USUAL as USUAL_CATALOG
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
 from jambo_ml.simulate.world.choice import prepare, prepare_kinds
-from jambo_ml.simulate.world.collections import collection_rule, collections_in_run
+from jambo_ml.simulate.world.collections import LAUNCH_DAYS, collection_rule, collections_in_run
+from jambo_ml.simulate.world.core_styles import StyleSeasons, style_seasons
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
 from jambo_ml.simulate.world.fixed_costs import expected_margin, fixed_costs
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
 from jambo_ml.simulate.world.level_shelves import level_shelves, start_cents, usual_depth
-from jambo_ml.simulate.world.lifecycle import range_appeal
+from jambo_ml.simulate.world.lifecycle import product_lifecycle, range_appeal
 from jambo_ml.simulate.world.lost_shoppers import (
     LostShoppers,
     Memory,
@@ -212,6 +213,12 @@ class WorldOptions:
     # other number is an assumption, and none comes from a real store. Off, one or two sales are
     # taken for a pace that goes on. It means nothing without buying.
     careful_refills: bool = False
+    # About 4 styles in 10 are core (ml/docs/world/CORE-STYLES.md), and owners refill them all
+    # year. The others are seasonal. Shoppers want those mostly in their season, and owners buy
+    # them once for it and refill few of them. The 4 in 10 and the one buy are Ishnoor's. Every
+    # other number is an assumption, and none comes from a real store. Off, every style is
+    # refilled alike until it is dropped, and wanted at any time of the year.
+    core_styles: bool = False
     # Half of the owners buy one back after a single sale and no more, where the others buy for the
     # weeks to come as if it went on like that. It keeps the shelves of small stores level, and more
     # shoppers go without (ml/docs/world/LEVEL-SHELVES.md). An assumption that comes from no real
@@ -590,6 +597,7 @@ class WorldDemand:
     opening: tuple[float, ...] | None = None
     loss: LastingLoss | None = None  # None: nothing ever happens to the store's street
     types: ShopperTypes | None = None  # None: every shopper follows policy
+    seasons: StyleSeasons | None = None  # None: no style is wanted less out of a season
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         seed, store, options = self.seed, self.store, self.options
@@ -619,6 +627,8 @@ class WorldDemand:
             "drawn_spells": options.drawn_spells,
             "opening": self.opening,
         }
+        if self.seasons is not None:
+            known["wishes"] = self.seasons.wishes(day.day)
         if types is None:
             offers = prepare(seed, store, day.day, self.rows, self.policy, **known)
         else:
@@ -806,6 +816,29 @@ def world_store(
         )
         for row in rows
     )
+    known_seasons = None
+    if options.core_styles:
+        profiles = {
+            (row.style_id, row.color): product_lifecycle(
+                seed,
+                store.store_id,
+                row.style_id,
+                row.color,
+                products.mix if products else None,
+                spread=demand.appeal_spread,
+                pace=demand.ageing_pace,
+            )
+            for row in rows
+        }
+        launches = {(row.style_id, row.color): row.launch for row in rows}
+        until = first_day + timedelta(days=LAUNCH_DAYS)
+        known_seasons = style_seasons(seed, store.store_id, profiles, launches, first_day, until)
+        styles = {style for style, _ in profiles}
+        resolved["core_styles"] = asdict(known_seasons.rule) | {
+            "core": len(known_seasons.core),
+            "seasonal": len(styles - known_seasons.core),
+            "called_core": len(known_seasons.called_core),
+        }
     back_office = None
     if options.buying:
         owner = owner_type(seed, store.store_id) if options.owner_types else None
@@ -868,6 +901,7 @@ def world_store(
             late_patience=options.late_patience,
             style_markdowns=options.style_markdowns,
             careful_refills=options.careful_refills,
+            style_seasons=known_seasons,
             level_shelves=shelves,
             one_back=options.one_back,
             owner=owner,
@@ -918,6 +952,7 @@ def world_store(
             opening_appeal,
             loss,
             types,
+            known_seasons,
         ),
         memory=memory,
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),

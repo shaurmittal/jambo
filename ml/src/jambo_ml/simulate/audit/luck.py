@@ -90,6 +90,8 @@ def _chances(
         products=shoppers.products,
         habits=shoppers.habits,
         opening=shoppers.opening,
+        # The calendar says when a season is, so a forecast made on a morning knows it as well.
+        wishes=None if shoppers.seasons is None else shoppers.seasons.wishes(day),
     )
     chances: dict[str, float] = {}
     for kind, offer in offers.items():
