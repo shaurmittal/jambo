@@ -43,6 +43,84 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 20:44 IST: every setting together on 45 stores
+
+`shaurya/wire-late-and-types` `b79065b`, the same 45 stores as at 20:05, computed once.
+
+| 45 stores, 365 days, with `level_shelves` and the three | Without both | `late_patience` | `shopper_types` | Both |
+|---|---:|---:|---:|---:|
+| Median missed | 19.8% | 21.6% | 18.7% | 21.0% |
+| Miss over 30% | 6 | 6 | 6 | 6 |
+| Broken | 0 | 0 | 0 | 0 |
+| Closed for good | 0 | 0 | 0 | 0 |
+| Units sold | 555,121 | 545,841 | 531,357 | 522,982 (5.8% fewer) |
+
+- **Nothing breaks with everything on together.** The two move the numbers the way the world lane found: cancelling costs missed shoppers, and shopper types costs sales.
+- **A year on 45 stores says little about closing:** with `level_shelves` 5 of the 7 closures on the four seeds came after the first year.
+- **`realism/gate.py`:** we read the code of the three settings. None of them changes how many styles a store carries, so the rows need no change. The names move to `KNOWN_OPTIONS` when `dfc62a2` is merged.
+- **Next:** `one_back` when it is wired, first on these 45 and on the four seeds, then the 1,040.
+
+## 28 Dec 2026, 20:21 IST: two stores in five lose money, and rent and wages close stores
+
+The four seeds 42, 7, 11 and 23, counted by two programs that agree (`-neither`, `-both`, `-three`, `-shelves`).
+
+| 128 stores, 480 days | Neither | Rent, wages and lost shoppers | And the three | And `level_shelves` |
+|---|---:|---:|---:|---:|
+| Margin on what was sold, middle store | 47% | 47% | 47% | 47% |
+| Rent and wages, share of sales, middle store | 0% | 29% | 30% | 30% |
+| Loan, card fees and freight, middle store | 0% | 0% | 7% | 7% |
+| **What is left of sales, middle store** | **47%** | **17%** | **7%** | **6%** |
+| **Stores that lose money on their trade** | **1** | **36** | **50** | **51** |
+| Of these, still open on the last day | 1 | 32 | 42 | 45 |
+| Stores with less in the bank than on the first day | 31 | 73 | 86 | 87 |
+
+- **The stores that close cannot carry their rent and wages.** In 6 of the 7 these take 60% to 103% of sales. In the middle open store they take 29%. **The seventh, 42/3, closes with a small profit on its trade** (3% of sales). **It put its money into stock** (computed once): from the end of January 2026 to the end of January 2027 its stock went from $13,961 to $60,016 at cost, and its cash from $53,813 to $81. From February on it could not pay a rent of $660.
+- **What is left** is sales less refunds, less the cost of what was sold, rent, wages, loan payments, card fees and freight. Thefts, goods still on the shelf and the loss on goods cleared out are not in it, so real profit is a little lower. Loan payments count in full, also what pays the loan back. Without them 47 stores lose money and not 51.
+- **We set no pass mark and know no real figure.** Two in five stores losing money over 16 months may be too many or not.
+
+## 28 Dec 2026, 20:05 IST: `level_shelves` mends the broken stores
+
+A first look at `shaurya/wire-level-shelves` `1745a09`, before the wiring lane declares it ready. Computed once here.
+
+| 45 stores, 365 days | Without `level_shelves` | With it | And with the three settings |
+|---|---:|---:|---:|
+| Median missed | 19.8% | 19.5% | 19.8% |
+| Miss over 30% | 12 | 6 | 6 |
+| **Broken** | **5** | **0** | **0** |
+| **Closed for good** | **2** | **0** | **0** |
+| Units sold | 507,935 | 558,549 | 555,121 |
+| Seed 113 store 24, missed | 74.8% | 47.3% | 47.0% |
+| Seed 106 store 48 | 63.3% | 43.9% | 42.4% |
+| Seed 107 store 2 | 54.6% | 21.4% | 26.1% |
+| Seed 106 store 64 | 39.0% | 15.9% | 15.9% |
+| Seed 110 store 79 | 75.7% | 25.4% | 25.4% |
+| Seed 102 store 32 | 45.5% | 21.1% | 21.1% |
+
+- **The stores:** the 42 drawn at random from the 1,040, and six known weak ones, three of which were among the 42. All with `fixed_costs` and `lost_shoppers`.
+- **The first column is not the 42-store table of before.** The draw of very quiet stores changed with `61c6842`, so a few stores are new, 106/64 among them.
+- **Without the six weak stores** 6 of 39 miss over 30% before and 4 after, and the median goes from 18.8% to 19.0%.
+- **Two busy stores still miss over 40%.** The world lane found the same numbers and leaves them, because some real stores are short of money.
+- **Not measured yet:** the 1,040 stores, once the branch is declared ready.
+
+**Four seeds, added 20:20 IST, counted by two programs that agree** (`-three` against `-shelves`):
+
+| 128 stores, 480 days, everything else on | Without `level_shelves` | With it |
+|---|---:|---:|
+| Median missed | 16.0% | 17.3% |
+| Miss over 30% | 10 | 10 |
+| Broken | 0 | 0 |
+| **Closed for good** | **8** | **7** |
+| Units sold | 2,052,396 | 2,040,858 |
+| Units on the shelves, day 365 over day 85, all stores | +9.4% | -4.2% |
+| **The same, middle store** | **1.23 times** | **1.15 times** |
+| Stores that end over 1.2 times | 64 of 123 | 58 of 126 |
+| Stores that end under 0.8 times | 7 of 123 | 17 of 126 |
+
+- **It mends broken stores and hardly changes who closes.** 6 of the 7 closed without it too. 42/31 and 11/31 stay open now, and 42/3 is new. Most of the 7 miss few shoppers (store 11/4 only 4%), so an empty shelf is not what closes them.
+- **The total is level, the middle store is not.** It still grows by 15% from day 85 to the end of the first year, and by 21% to the same season a year later (day 449).
+- **More shoppers are missed:** 11 stores miss at least 5 points more and 5 at least 5 points less.
+- **Not the same stores throughout.** The draw of very quiet stores changed in between (`61c6842`), so 15 of the 128 are not the same store in both. Among the 113 that are, 8 and 7 close, the median missed goes from 16.5% to 17.2%, the middle store grows 1.19 and 1.10 times, and 4 miss at least 5 points more and 4 less.
+
 ## 28 Dec 2026, 19:34 IST: the three new settings are built and pushed
 
 `ishnoor/wire-struggles` `d0214cd`, all off by default: `supplier_credit`, `lasting_loss`, `other_costs`. At `0434129` the whole suite passed (3,199, and 6 skipped) and both reference fingerprints were unchanged. After the merge of `f8f2aed` only the tests of what it touches were run (146).
@@ -74,7 +152,14 @@ The same 42 stores drawn at random from the 1,040, 365 days, with `fixed_costs` 
 | Money in the bank at the end, US and Canadian dollars added as they stand | 62.3M | 48.2M |
 | Suppliers' bills late, and by ten days | 40 and 8 of 563,983 | 2,816 and 1,583 of 547,894 |
 
-- **Twice as many stores close,** 8 of 128 within 16 months. The 4 that closed before still do, each of them earlier. Of the 8, 2 had a lasting loss, 2 others a loan, and 4 neither: they pay card fees and perhaps freight and a higher rent. Which setting closes a store needs a run with one setting at a time.
+- **Twice as many stores close,** 8 of 128 within 16 months. The 4 that closed before still do, each of them earlier. Of the 8, 2 had a lasting loss, 2 others a loan, and 4 neither: they pay card fees and perhaps freight and a higher rent. Which setting closes a store is in the next table.
+- **It is mostly the three together.** The 8 stores that close, run again with one setting at a time (computed once):
+
+  | The same 8 stores | None | Credit alone | Lasting loss alone | Leaks alone | All three |
+  |---|---:|---:|---:|---:|---:|
+  | Closed within 480 days | 4 | 4 | 4 | 5 | 8 |
+
+  3 of the 4 new closures (42/31, 11/31, 23/2) happen with no single setting, and 7/23 with the leaks alone. **Buying on credit closes the 4 weak stores 30 to 56 days earlier.** The other 120 stores were not run this way, so a store that closes with one setting and not with all three would be missed.
 - **15 stores sell at least 10% less.** 4 miss at least 5 points more and 3 at least 5 points less.
 - **Bills of a closed store that are never paid count as late here,** up to the last day of the run. Counted to each store's own last day it is 31 and none by ten days without the three, and 2,610 and 1,290 with them.
 
