@@ -32,6 +32,7 @@ from jambo_ml.simulate.core.interfaces import (
 from jambo_ml.simulate.core.streams import stream
 from jambo_ml.simulate.world.billing import (
     BillingRules,
+    InvoiceMatch,
     bill_for_receipt,
     billing_rules,
     scheduled_credit,
@@ -192,6 +193,25 @@ def first_campaign_day(seed: int, store_id: str, review_days: int = CAMPAIGN_REV
 # --- The owner ---
 
 
+@dataclass(frozen=True)
+class _Proof:
+    """A supplier shows that it was right about a part of a bill that the owner held back."""
+
+    variant_id: str
+    invoice: Posting
+    cents: int
+
+
+class StoreBooks(PurchaseLedger):
+    """The world's books, in which the owner can also decide what to hold back of a bill."""
+
+    def hold(self, reference: str, cents: int) -> None:
+        """From now on this much of what is still owed for a bill is not paid."""
+        if not 0 <= cents <= self.balance(reference):
+            raise ValueError(f"Cannot hold back {cents} cents of {reference}")
+        self._held[reference] = cents
+
+
 @dataclass
 class WorldBackOffice:
     """One generated store's owner. Everything it does follows from the seed, the store, the
@@ -221,6 +241,7 @@ class WorldBackOffice:
     sold_is_established: bool = False
     cartons: bool = False
     supplier_bills: bool = False
+    pays_by_record: bool = False
     range_drops: bool = False
     # Whether this owner may cancel an order that is late. Off, every owner waits for ever.
     late_patience: bool = False
@@ -271,7 +292,7 @@ class WorldBackOffice:
     terms: dict[str, Terms] = field(init=False)  # by variant
     # By variant: the supplier's carton for its style and colour. Empty when there are no cartons.
     carton_offers: dict[str, CartonOffer] = field(init=False)
-    book: PurchaseLedger = field(init=False)
+    book: StoreBooks = field(init=False)
     # What the owner thinks of each style and colour before it sells. Empty without an opinion.
     _beliefs: dict[tuple[str, str], float] = field(init=False)
     # How often each supplier's bills go wrong, by id. Empty when every bill is right. The owner may
@@ -285,6 +306,17 @@ class WorldBackOffice:
     _cuts: list[OwnerCancels] = field(init=False, default_factory=list)
     # Credits the suppliers will give, by the day they come. As private as _coming.
     _credits: dict[date, list[Posting]] = field(init=False, default_factory=dict)
+    # With pays_by_record: this morning's bills, until the evening shows what was typed in ...
+    _to_compare: list[tuple[str, str, Posting, InvoiceMatch]] = field(
+        init=False, default_factory=list
+    )
+    # ... what suppliers will prove to be right, by the day they do. As private as _coming ...
+    _proofs: dict[date, list[_Proof]] = field(init=False, default_factory=dict)
+    # ... and the bills of which a part was paid while the rest was held back.
+    _part_paid: set[str] = field(init=False, default_factory=set)
+    # The evening a supplier proved to be right about a bill of which the store had paid the rest.
+    # Until then what is left was in dispute, and a supplier does not hold that against a store.
+    _settled_on: dict[str, date] = field(init=False, default_factory=dict)
     # Units that have come in so far, by order.
     _received: Counter[str] = field(init=False, default_factory=Counter)
     # By supplier: how many orders something has come of so far, and the days all of those
@@ -433,7 +465,7 @@ class WorldBackOffice:
                 name: supplier_credit(self.seed, name)
                 for name in sorted({row.supplier_id for row in self.rows})
             }
-        self.book = PurchaseLedger(self.store_id, self.currency, self.opening_cash)
+        self.book = StoreBooks(self.store_id, self.currency, self.opening_cash)
         self._row = {row.variant_id: row for row in self.rows}
         # The sales and the days in stock are counted over the same days, tonight included
         # (ml/docs/world/BUYING.md).
@@ -631,6 +663,12 @@ class WorldBackOffice:
             settings["low_bill_rule"] = (
                 "a bill that is too low is paid as it is, and nobody asks for the rest"
             )
+        if self.supplier_bills and self.pays_by_record:
+            settings["wrong_record_rule"] = (
+                "a bill is compared with the units typed into the stock record. What it asks above "
+                "them is held back, and what the supplier was right about is paid after its usual "
+                "wait for a credit. The item is counted on the morning after that"
+            )
         return settings
 
     def _net_days(self, supplier_id: str) -> int:
@@ -718,10 +756,58 @@ class WorldBackOffice:
         invoice = self.book.settle(order.order_id, event, day=today, bill=bill)
         if invoice is not None:
             match = self.book.invoice_match(invoice.reference)
+            if self.pays_by_record:
+                # What came is not typed in yet, and nobody but the simulator knows the number.
+                self._to_compare.append((supplier_id, order.variant_id, invoice, match))
+                return invoice
             credit = scheduled_credit(self.seed, invoice, match, rules=rules, habits=habits)
             if credit is not None:
                 self._credits.setdefault(credit.day, []).append(credit)
         return invoice
+
+    def _compare_with_the_record(self, today: date, visible: Visible) -> None:
+        """Lay this morning's bills beside what was typed in, and hold back what is too much.
+
+        The owner sees the bill, the price agreed and the units on the record, and nothing else.
+        Who is right is settled here too, as the suppliers know what they sent. What they will do
+        about it is kept until the day they do it.
+
+        INTERIM: a supplier who was right says so after the days it usually takes for a credit, and
+        one who was wrong never gives back more than the owner asked for. An owner who sees nothing
+        wrong asks for nothing.
+        """
+        if not self._to_compare:
+            return
+        typed = {row.delivery_id: row.received_units for row in visible.receipts_on(today)}
+        for supplier_id, variant_id, invoice, match in self._to_compare:
+            on_record = replace(match, received=typed[match.bill.receipt_id])
+            held = max(0, on_record.difference_cents)
+            self.book.hold(invoice.reference, held)
+            if not held:
+                continue
+            rules, habits = self.billing[supplier_id], self.habits_of[supplier_id]
+            credit = scheduled_credit(self.seed, invoice, match, rules=rules, habits=habits)
+            if credit is not None:
+                credit = replace(credit, cents=min(credit.cents, held))
+                self._credits.setdefault(credit.day, []).append(credit)
+            if (owed := held - max(0, match.difference_cents)) > 0:
+                day = today + timedelta(days=rules.credit_days)
+                self._proofs.setdefault(day, []).append(_Proof(variant_id, invoice, owed))
+        self._to_compare = []
+
+    def _hear_from_suppliers(self, today: date) -> tuple[str, ...]:
+        """Take back what was held back for no reason. Answers with the items to count for it."""
+        proofs = self._proofs.pop(today, [])
+        for proof in proofs:
+            reference = proof.invoice.reference
+            self.book.hold(reference, self.book.held_cents(reference) - proof.cents)
+            if proof.invoice not in self._unpaid:
+                # All that was not in dispute is paid, so the supplier waits from tonight on. When
+                # it is not paid, the bill stays as late as it was.
+                self._settled_on[reference] = today
+                self._unpaid.append(proof.invoice)
+                self._unpaid.sort(key=lambda bill: (not _comes_first(bill), bill.day))
+        return tuple(proof.variant_id for proof in proofs)
 
     def _maybe_start_a_campaign(self, today: date) -> None:
         """INTERIM: now and then the owner may put something on offer, from this morning on.
@@ -753,9 +839,11 @@ class WorldBackOffice:
             self._post(f"refund/{back.event_id}", "refund", back.sale_id, back.refund_cents, today)
             if back.restocked:
                 self._refilled[back.variant_id] += 1
+        self._compare_with_the_record(today, visible)
         for credit in self._credits.pop(today, ()):
             self.book.post(credit)
             self._posted.append(credit)
+        record_was_wrong = self._hear_from_suppliers(today)
         clearings = self._sell_the_leftovers(today, visible)
         self._owe_rent_and_wages(today)
         self._pay_bills(today)
@@ -763,6 +851,11 @@ class WorldBackOffice:
         self._ask_who_gives_credit(today)
         # An owner who closes tonight orders nothing any more.
         orders, planned, deferred = ([], [], ()) if closes else self._review(today, visible)
+        if record_was_wrong and not closes:
+            # What leaves the store in the morning is not counted: the record goes to 0 anyway.
+            count = tuple(v for v in record_was_wrong if v not in self._to_clear)
+            self._to_count = tuple(dict.fromkeys(self._to_count + count))
+            self._count_asked |= dict.fromkeys(count, today)
         posted, self._posted = self._posted, []
         cuts, self._cuts = self._cuts, []
         return Evening(
@@ -874,7 +967,8 @@ class WorldBackOffice:
         for bill in self._unpaid:
             if not _comes_first(bill):
                 supplier_id = bill.reference.partition("/receipt/")[0]
-                oldest[supplier_id] = min(bill.due, oldest.get(supplier_id, bill.due))
+                due = max(bill.due, self._settled_on.get(bill.reference, bill.due))
+                oldest[supplier_id] = min(due, oldest.get(supplier_id, due))
         self._standing = {}
         for name, rule in self._credit_rules.items():
             due = oldest.get(name)
@@ -906,9 +1000,15 @@ class WorldBackOffice:
         waiting = []
         for bill in self._unpaid:
             cents = self.book.payable_cents(bill.reference)
-            if bill.due <= today and cents <= self.book.cash_cents:
+            # A bill of which nothing is left to pay is no debt, also when the bank is below 0.
+            if bill.due <= today and cents <= max(0, self.book.cash_cents):
                 key = f"payment/{bill.reference}"
-                self._post(key, "payment", bill.reference, cents, today)
+                if bill.reference in self._part_paid:
+                    key += "/rest"
+                if cents:  # 0 only with pays_by_record, for a box that nobody typed in
+                    self._post(key, "payment", bill.reference, cents, today)
+                    if self.pays_by_record and self.book.held_cents(bill.reference):
+                        self._part_paid.add(bill.reference)
             elif _comes_first(bill) and bill.due == today and cents <= self._own_money:
                 self._own_money -= cents
                 help_out = out_of_pocket(bill)

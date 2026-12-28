@@ -42,6 +42,7 @@ from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.storage.parquet import run_fingerprint
 from jambo_ml.simulate.world.billing import BillingRules, billing_rules
 from jambo_ml.simulate.world.buying import Buyer
+from jambo_ml.simulate.world.fixed_costs import COMES_FIRST
 from jambo_ml.simulate.world.receiving import review_receipts
 
 SEED = 42
@@ -101,8 +102,9 @@ def bills_of(result: RunResult) -> list[Bill]:
             bills.append(
                 Bill(invoice, order, receipt, came[receipt.delivery_id], payments, credits)
             )
-    # Nothing was posted about a bill that does not exist.
-    assert not [key for key in about if key[0] in ("invoice", "payment", "credit")]
+    # Nothing was posted about a bill that does not exist. Rent and wages are of no supplier.
+    others = [key for key in about if not key[1].startswith(COMES_FIRST)]
+    assert not [key for key in others if key[0] in ("invoice", "payment", "credit")]
     return bills
 
 
