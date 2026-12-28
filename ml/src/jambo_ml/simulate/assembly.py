@@ -31,12 +31,14 @@ from jambo_ml.simulate.troubles import DrawnTroubles
 from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.calendar import USUAL_CALENDAR, StoreCalendar, store_calendar
 from jambo_ml.simulate.world.catalog import Variant, catalog, drawn_range, usual_range
+from jambo_ml.simulate.world.catalog_habits import USUAL as USUAL_CATALOG
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
 from jambo_ml.simulate.world.choice import prepare
 from jambo_ml.simulate.world.collections import collection_rule, collections_in_run
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
+from jambo_ml.simulate.world.fixed_costs import fixed_costs
 from jambo_ml.simulate.world.lifecycle import range_appeal
 from jambo_ml.simulate.world.markdown import markdown_profile
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
@@ -164,6 +166,13 @@ class WorldOptions:
     # real store. Off, two sizes of one shoe can have different prices. It means nothing without
     # buying or without markdowns.
     style_markdowns: bool = False
+    # The store owes rent every month and wages every week or two, whether it sells or not
+    # (ml/docs/world/FIXED-COSTS.md). Each store draws both as a share of what its owner expects to
+    # earn, and opens with some money for them. A store that is behind for too long closes for
+    # good, and has no rows after that evening. Every range is an assumption and comes from no real
+    # store. Off, a store pays for goods and for nothing else, and never closes. It means nothing
+    # without buying.
+    fixed_costs: bool = False
     # Each store keeps its records in its own way (record_habits.py): how often a delivery is typed
     # in wrong and by how much, how often and how long sales are late, how much stock vanishes, and
     # why. Every range is an assumption and comes from no real store. Off, all stores share one set
@@ -607,6 +616,13 @@ def world_store(
         pack_limit = None
         if options.split_packs:
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
+        costs = None
+        if options.fixed_costs:
+            # A share of what the owner expects to earn, so what will not come back counts in full.
+            buyers = shoppers if operations.returns else replace(shoppers, return_probability=0.0)
+            costs = fixed_costs(seed, store, opening, buyers, habits=habits or USUAL_CATALOG)
+            # Only now, or suppliers would agree to other packs because of the rent.
+            opening_cash += costs.opening_reserve_cents
         view = None
         if options.season_view:
             view = season_view(seed, store, _calendar(seed, store, options))
@@ -635,6 +651,8 @@ def world_store(
             supplier_bills=options.supplier_bills,
             range_drops=options.range_drops,
             style_markdowns=options.style_markdowns,
+            fixed_costs=costs,
+            store=store,
             renews_its_range=options.collections
             and collection_rule(seed, store.store_id).a_year > 0,
             catalog_habits=habits,

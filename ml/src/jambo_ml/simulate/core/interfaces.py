@@ -281,6 +281,9 @@ class Evening:
     # The items the owner dropped from the range tonight, each a style and a colour. The store's
     # records only show that they are not ordered any more. Hidden layer only.
     dropped: tuple[tuple[str, str], ...] = ()
+    # Whether the store closes for good tonight. The run then ends here for this store: tomorrow
+    # has no shoppers, no owner and no rows.
+    closes_for_good: bool = False
 
 
 class Visible(Protocol):

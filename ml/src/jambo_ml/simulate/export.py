@@ -29,7 +29,7 @@ import json
 import re
 import sys
 from collections.abc import Mapping, Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from hashlib import pbkdf2_hmac, sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -481,10 +481,22 @@ def _check_moment(run_dir: Path, as_of: datetime) -> None:
         raise ValueError(f"The moment has to be a UTC time, not {as_of!r}")
     if observed_table(run_dir, "stores", as_of).head(1).collect().is_empty():
         raise ValueError(f"At {_in_words(as_of)} no store had opened yet, so there is no export")
-    last_openings = (
-        observed_table(run_dir, "store_days").group_by("store_id").agg(pl.col("opens_at").max())
+    last_openings = dict(
+        observed_table(run_dir, "store_days")
+        .group_by("store_id")
+        .agg(pl.struct(pl.col("day", "opens_at").sort_by("day").last()))
+        .collect()
+        .rows()
     )
-    first_to_end = last_openings.select(pl.col("opens_at").min()).collect().item()
+    # A store that closed for good has no rows after that evening, however long the run is, so it
+    # does not limit the moment. The settings of the run say how long it is.
+    lasting = {
+        store["store_id"]
+        for store in read_manifest(run_dir)["scenario"]["stores"]
+        if last_openings[store["store_id"]]["day"]
+        == date.fromisoformat(store["first_day"]) + timedelta(days=store["days"] - 1)
+    }
+    first_to_end = min(last_openings[store_id]["opens_at"] for store_id in lasting or last_openings)
     # A run stops after its last evening. From the next opening on, a store would have rows that
     # the run does not have. Two openings are never less than 23 hours apart, which is what they
     # are on the night the clocks go forward.

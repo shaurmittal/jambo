@@ -16,6 +16,9 @@ order (see ordering.py) and processed once:
 On a day the store is closed nobody comes in, so nothing is sold, brought back or lost. The
 owner's side goes on as usual, and so do the closing rows.
 
+A store can close for good, on an evening its back office says so. Its rows then end as they would
+in a shorter run that stops on that day. What was still on its way never comes.
+
 A late sale happens when it happens: the item leaves the shelf and the shopper's outcome is
 written. Its row, its number and its place on the record wait for the moment it is keyed in, which
 is an event of its own among the others of that day. Until then nothing in the records shows that
@@ -77,6 +80,7 @@ from jambo_ml.simulate.observations.hidden import (
     ReturnReason,
     SaleEnteredLate,
     StockLoss,
+    StoreClosing,
     TrafficDay,
 )
 from jambo_ml.simulate.observations.observed import (
@@ -132,6 +136,7 @@ class _Rows:
     receipt_errors: list[ReceiptError] = field(default_factory=list)
     late_entries: list[SaleEnteredLate] = field(default_factory=list)
     range_drops: list[RangeDrop] = field(default_factory=list)
+    closings: list[StoreClosing] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -243,7 +248,9 @@ class StoreRun:
                     *self._shoppers_and_close(day),
                 ]
             )
-            self._evening(day)
+            if self._evening(day):
+                adjustments = []  # of days that this store does not have any more
+                break
         # What is keyed in after the last day still has its rows. They say when it became
         # available, which is after the run, so nothing in the run ever saw them. That moment is
         # the one it has in a longer run. The numbers of these rows are not: a longer run first
@@ -700,10 +707,13 @@ class StoreRun:
             )
         )
 
-    def _evening(self, day: BusinessDay) -> None:
-        """Write down what the owner did after the close: orders, books and cash."""
+    def _evening(self, day: BusinessDay) -> bool:
+        """Write down what the owner did after the close: orders, books and cash.
+
+        Returns whether this was the store's last evening, because it closes for good.
+        """
         if self.back_office is None:
-            return
+            return False
         evening = self.back_office.evening(day, self.owner_records.view_at(day.closes_at))
         check_evening(self.scenario, day.day, evening)
         key = f"evening/{day.day}"
@@ -771,6 +781,9 @@ class StoreRun:
                     color=color,
                 )
             )
+        if evening.closes_for_good:
+            self.rows.closings.append(StoreClosing(**self._hidden(day.closes_at, key), day=day.day))
+        return evening.closes_for_good
 
     # --- What rows have in common ---
 

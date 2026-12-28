@@ -55,6 +55,7 @@ LATER = (
     "first_buys_by_sales",
     "range_drops",
     "style_markdowns",
+    "fixed_costs",
     "record_habits",
 )
 
