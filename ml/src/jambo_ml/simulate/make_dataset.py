@@ -77,7 +77,8 @@ _ABOUT_THE_PLAN: Final = (
 )
 _ABOUT_THE_INDEX: Final = (
     "This is generated data. No row describes a real store. Do not train or test on the first "
-    "start_up_days of any store. Every part has a store-0, and those are different stores. Load a split with exports_of in jambo_ml.simulate.make_dataset."
+    "start_up_days of any store. Every part has a store-0, and those are different stores. "
+    "Load a split with exports_of in jambo_ml.simulate.make_dataset."
 )
 
 
