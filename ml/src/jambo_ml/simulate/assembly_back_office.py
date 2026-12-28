@@ -548,7 +548,9 @@ class WorldBackOffice:
             free_cents=whole.available_cents,
         )
         left = whole.available_cents - refilled.cost_cents
-        launches = self._ask_the_world(today, waiting, self.book.reserved_cents, free_cents=left)
+        launches = self._ask_the_world(
+            today, waiting, self.book.reserved_cents, free_cents=left, whole_store=lines
+        )
         return replace(
             whole,
             remaining_cents=launches.remaining_cents,
@@ -560,19 +562,31 @@ class WorldBackOffice:
         )
 
     def _ask_the_world(
-        self, today: date, lines: list[Line], reserved_cents: int, free_cents: int | None = None
+        self,
+        today: date,
+        lines: list[Line],
+        reserved_cents: int,
+        free_cents: int | None = None,
+        whole_store: list[Line] | None = None,
     ) -> Plan:
         """The world's plan for these lines. With free_cents, it has exactly that much to spend.
 
         The world keeps a share of the free money back. Asked a second time in one evening, it
         would keep that share back again, of less, and the two answers together could spend more
         than the owner may. So the second time it is told the sum, and to keep nothing back.
+
+        With first_buys_by_sales a first buy follows what the store sells, and lines that are only
+        the launches do not show that. whole_store is where to read it then: all of tonight's
+        lines. Without it those first buys would be the usual packs, and nothing would say so.
         """
         cash_cents, due_cents = self.book.cash_cents, self.book.due_through(date.max)
         policy = self.policy
         if free_cents is not None:
             policy = replace(policy, cash_buffer_bps=0)
             reserved_cents = max(reserved_cents, cash_cents - due_cents - free_cents)
+        sales = {}
+        if self.first_buys_by_sales and whole_store is not None:
+            sales["sales_from"] = whole_store
         return plan(
             self.seed,
             self.store_id,
@@ -582,6 +596,7 @@ class WorldBackOffice:
             cash_cents=cash_cents,
             due_cents=due_cents,
             reserved_cents=reserved_cents,
+            **sales,
         )
 
     def _note_what_is_in_stock(self, today: date, visible: Visible) -> None:

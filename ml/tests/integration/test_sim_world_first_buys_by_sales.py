@@ -196,7 +196,7 @@ def a_small_store(rule: str, sold_a_day: int) -> tuple[Mapping[str, int], Plan, 
     return bought, by_sales, usual
 
 
-@pytest.mark.parametrize("rule", ["owner"])
+@pytest.mark.parametrize("rule", ["owner", *SIMPLE])
 def test_a_busy_store_buys_more_of_a_launch_than_a_quiet_one_under_every_rule(rule: str) -> None:
     units = []
     for sold_a_day in (1, 6):
@@ -205,6 +205,35 @@ def test_a_busy_store_buys_more_of_a_launch_than_a_quiet_one_under_every_rule(ru
         assert bought != {order.variant_id: order.units for order in usual.orders}
         units.append(sum(bought.values()))
     assert units[0] < units[1]
+
+
+@pytest.mark.parametrize("rule", SIMPLE)
+def test_a_simple_rule_shows_the_world_all_of_tonights_lines(
+    rule: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Asked about the launches alone, the world cannot see what sells unless it is shown."""
+    evenings: dict[date, list[tuple[list[Line], Mapping[str, object]]]] = {}
+
+    def watched(
+        seed: int, store: str, day: date, lines: list[Line], policy: Buyer, **more: object
+    ) -> Plan:
+        assert policy.first_buy_by_sales is True
+        evenings.setdefault(day, []).append((lines, more))
+        return plan(seed, store, day, lines, policy, **more)
+
+    monkeypatch.setattr(assembly_back_office, "plan", watched)
+    lived.__wrapped__(3, replace(ON, buying_rule=rule), 30)
+    assert len(evenings) == 30
+    for (everything, _), (waiting, more) in evenings.values():
+        assert len(waiting) < len(everything)
+        assert more["sales_from"] == everything
+
+
+@pytest.mark.parametrize("rule", SIMPLE)
+def test_it_changes_what_a_simple_rule_buys(rule: str) -> None:
+    options = replace(ON, buying_rule=rule)
+    on, off = lived(3, options), lived(3, replace(options, first_buys_by_sales=False))
+    assert on.observed.purchase_orders != off.observed.purchase_orders
 
 
 def test_the_shoppers_who_come_are_the_same() -> None:
