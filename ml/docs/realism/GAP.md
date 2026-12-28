@@ -169,6 +169,8 @@ A separate agent recomputed all of it with its own code. **The final version (`b
 - **One store of 128 is now in the real range for weeks without a sale.** Before it was none.
 - **What is needed has not changed:** stores that carry many more items at one time. That waits for Ishnoor's numbers on styles and sizes. No range may be chosen from this table.
 
+**With the later settings the gap grows a little again** (28 Dec 2026, 11:40 IST, code `b2a9f50`, counted twice). With `range_pull`, which came later, a wider range brings more requests: 14% more in all. So each item sells more. The figure is 10.7 times the real one, 11.2 with `store_calendar`, and 11.0 with `season_view` as well (code `721d993`). Without `range_pull` it was 9.4.
+
 ## Can a classifier tell our products from theirs
 
 **Yes, but selling rarely is enough on its own for most of that.** Shaurya's session ran `tell_apart` on the rows of the 40 stores (handoff of 18:45, computed once). The AUC is the chance that, given one product of each, it ranks the two the right way round. 0.5 is guessing.

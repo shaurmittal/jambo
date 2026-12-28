@@ -47,11 +47,16 @@ HABITS = replace(
     drawn_spells=True,
     owner_habits=True,
     supplier_habits=True,
+    store_calendar=True,
+    season_view=True,
+    first_buys_by_sales=True,
 )
 ALL = replace(HABITS, record_habits=True)
 
-# Stores 0 to 3 for 60 days with HABITS, from before there were record habits (code 9ee649e).
-SMALL_HABITS = "e695858f4ed564bb541b426644610ee604232554579cd55fdd0bd59081c03eec"
+# Stores 0 to 3 for 60 days with HABITS, made by the code without record habits that this was
+# merged with (7a52b60). It replaces the one of 9ee649e, from before the store's calendar was wired
+# in. A change to the simulator that is meant to change these runs changes this too.
+SMALL_HABITS = "c7350d631399729a2260286af4a4d5decc81d29933c3e790828d915a28bb7cc1"
 EFFECTS = ("shrinkage", "receipt_errors", "late_entries")
 IDLE_WITHOUT = {
     "receipt_errors": {"receipt_error_chance", "most_units_wrong", "typed_too_many_share"},

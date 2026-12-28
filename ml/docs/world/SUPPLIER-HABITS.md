@@ -75,7 +75,8 @@ orders and bills, not from a full run.
 
 ## To switch it on in the runtime
 
-Nothing in the runtime uses this yet. In `assembly_back_office.py`:
+**Done on 28 Dec 2026** as the setting `supplier_habits` (`--supplier-habits`, merged in `9ee649e`). The
+list is kept as the record. In `assembly_back_office.py`:
 
 1. Draw `self.habits = {name: supplier_habits(seed, name) for name in suppliers}` behind a new
    option, before `self.suppliers`. With the option off, use `None` for every supplier.

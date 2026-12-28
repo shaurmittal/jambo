@@ -13,6 +13,7 @@ from random import Random
 from .habits import USUAL, HabitDraws, OwnerHabits, owner_habits
 from .merchant import Snapshot, Terms, by_hand, decide
 from .season_view import SeasonView
+from .style_markdowns import StyleMarkdowns, markdowns_by_shoe
 from .supply import Order
 
 # No owner buys more than this many times the usual first buy of a style they believe in. A guard
@@ -43,11 +44,15 @@ class Buyer:
     # What the owner expects of the seasons (season_view.py). None: every month is like the last.
     # It works on refills, and on first buys that are sized by sales.
     seasons: SeasonView | None = None
+    # One markdown for a style in a colour (style_markdowns.py). None: every size has its own.
+    # Every Line then has to say what is marked down now.
+    style_markdowns: StyleMarkdowns | None = None
 
     def __post_init__(self) -> None:
         if (
             type(self.habits) is not OwnerHabits
             or type(self.seasons) not in (SeasonView, type(None))
+            or type(self.style_markdowns) not in (StyleMarkdowns, type(None))
             or type(self.adaptive) is not bool
             or type(self.flexible_launch) is not bool
             or type(self.partial_refills) is not bool
@@ -131,8 +136,17 @@ class Line:
     # (believed_appeal in catalog_habits.py). It only sizes a first buy, for an owner with a
     # belief_pull. The owner's private judgement: never in a store's records. None: no opinion.
     belief: float | None = None
+    # The owner has dropped this item (range_drops.py) and never orders it again. What is left is
+    # still sold, counted and marked down.
+    dropped: bool = False
+    # What is taken off the price of this item now, in basis points. A campaign is not in it.
+    marked_bps: int = 0
 
     def __post_init__(self) -> None:
+        if type(self.dropped) is not bool:
+            raise ValueError("an item is dropped or it is not")
+        if type(self.marked_bps) is not int or not 0 <= self.marked_bps < 10_000:
+            raise ValueError("a markdown is from 0 to 9,999 basis points")
         belief = self.belief
         if belief is not None and (type(belief) not in (int, float) or not 0 < belief < inf):
             raise ValueError("a belief must be a number above 0")
@@ -247,7 +261,7 @@ def plan(
             and not line.launch_ordered
             and not (s.recorded or s.on_order or s.sold_28d)
         ):
-            if policy.launch_packs:
+            if policy.launch_packs and not line.dropped:
                 pace, enough = paces.get(_size(line)), None
                 if pace is not None:
                     # Until the first refill can be there: the wait this owner plans for, or the
@@ -282,18 +296,34 @@ def plan(
             allowance_floor=policy.allowance_floor,
             habits=policy.habits,
             seasons=policy.seasons,
+            marks_down=policy.style_markdowns is None,
         )
-        if proposal.over_budget:
+        if proposal.over_budget and not line.dropped:
             capped.append(vid)
         if proposal.recount:
             counts.append(vid)
         if proposal.markdown_bps:
             discounts.append((vid, proposal.markdown_bps))
-        if proposal.order_units:
+        if proposal.order_units and not line.dropped:
             # Protect sellers and first buys before speculative shelf refills.
             priority = 0 if s.sold_28d else 3
             pace = Fraction(s.sold_28d, s.exposure_days)
             candidates.append((priority, -pace, vid, proposal.order_units, t))
+    if policy.style_markdowns is not None:
+        on_sale = [
+            (line.visible, line.marked_bps)
+            for line in lines
+            if line.announced_launch is None or line.announced_launch <= day
+        ]
+        discounts = markdowns_by_shoe(
+            seed,
+            day,
+            on_sale,
+            policy.style_markdowns,
+            policy.habits,
+            review_days=policy.review_days,
+            skip_probability=policy.skip_probability,
+        )
     caps = {line.visible.variant_id: line.visible.budget_cents for line in lines}
     orders = []
     deferred = []

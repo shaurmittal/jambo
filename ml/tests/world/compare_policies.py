@@ -153,6 +153,7 @@ def simulate(case: Case) -> "RunResult":
         discounts: Mapping[str, int] | None = None,
         habits: DemandHabits = USUAL,
         drawn_spells: bool = False,
+        opening: tuple[float, ...] | None = None,
     ) -> Offers:
         if drawn_spells:
             raise ValueError("this experiment sets the market itself, on the fixed grid")
@@ -170,6 +171,7 @@ def simulate(case: Case) -> "RunResult":
             price_replay=settings.replay,
             products=profile,
             habits=habits,
+            opening=opening,
         )
 
     # Keep the same settings when the runtime makes a fresh office for replay.
