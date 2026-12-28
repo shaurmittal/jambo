@@ -6,6 +6,7 @@ One row per finding. "Computed once" unless it says otherwise. Original runs unl
 
 | ID | Evidence | Owner | State |
 |---|---|---|---|
+| A-TILL | Seed 7 wide stores, 480 days. All fields vs store shuffle averaged +0.00423 with individual recordkeeping off and +0.01799 on. Sequence alone vs within-day shuffle never crossed +0.01 in ten draws (computed once). | Audit, `fitted.py` and runtime sale records | Open. [Controls and reproduction](SECOND-CHOICE.md). No threshold changed. |
 | A-BILL | Rent and wages have no receipt suffix. Splitting on that suffix crashed the payment and carton checks. In the synthetic payment fixture only 4 units (computed once) belong to the order, even with an unrelated supplier using the same delivery ID. | Audit, `attacks.py` | Fixed in both probes. See `test_bill_scope.py`. Full fixed-cost run pending. |
 
 ## Side doors: an engineer's fix

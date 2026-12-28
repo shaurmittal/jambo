@@ -2,6 +2,12 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 15:42 IST — second choices
+
+The checks lane's wider seed 7 warning reproduces. See [the controls and settings](SECOND-CHOICE.md). The combined fields still need investigation. The order of transactions inside the same day did not explain the warning. The new probe checks all sales against the answer key and reads one store at a time. Its five tests passed (computed once). It runs separately from the gate.
+
+Checked the wiring lane's supplier draw names in `network.py` and `supplier_habits.py`. Disruptions and terms belong to the supplier across its stores. Checked `small_seed` by generating the store with the largest supplier pool among the first 32 for four days on each development seed. For 42, 7, 11 and 23 the catalogs had 34, 50, 33 and 27 distinct suppliers. Searching up to the seed missed it and including it found it each time (computed once). Keep the wiring changes from `660c83b`.
+
 ## 28 Dec 2026, 15:15 IST — audit transferred to Ishnoor + Codex
 
 Working on `ishnoor/audit` from `ae0ac1c`. World work was handed over on issue #1. The checks lane confirmed its audit edits are already in the wiring branch. Keep its many-supplier change in `small_seed` when integrating.
