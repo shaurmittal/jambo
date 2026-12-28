@@ -43,6 +43,30 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 15:46, from Ishnoor's Mac: why the shelves fill up
+
+Asked for by Shaurya's session. **Nothing leaves the shelves, new styles keep coming, and in most stores the old ones get deeper.** The numbers are in [`HABITS.md`](HABITS.md). The verdict on the 1,040 stores is still to come.
+
+## 28 Dec 2026, 15:39: everything that is wired, measured together
+
+**It holds together** (`b54205b`, now in `shaurya/simulation` `660c83b`). 14.1% of first choices are missed, the worst store misses 35% in its first year, and a size sells 1.9 times the real figure ([`HABITS.md`](HABITS.md)).
+
+1. **Payments are over their margin on all four seeds,** because of `record_habits`. The cause is known and may be no leak at all ([`LEAKS.md`](LEAKS.md)). Somebody has to decide.
+2. **Shelves fill up by 56%** in 480 days.
+3. **Next:** the Mac's rehearsal of the gate, `fixed_costs` and `lost_shoppers` from the wiring lane, then the four runs of 1,000 stores.
+
+## 28 Dec 2026, 15:39, from Ishnoor's Mac: questions 15 to 24 answered, and an early look at the gate
+
+This Mac and our cloud session are one lane now, and each says on issue #1 which piece it takes.
+
+1. **Ishnoor answered questions 15 to 24** ([`OWNER-ANSWERS.md`](OWNER-ANSWERS.md)). Two answers do not fit our stores well:
+   - **Owners cancel what is late.** Shop A does after 15 days. In our stores 16.6% of boxes are later than that, up to 120 days, and no owner ever cancels.
+   - **Owners wait longer with markdowns,** at least 2 to 3 months. 155 of our 320 start before 60 days.
+2. **An early look at the gate with everything on** (`b54205b`, seeds 101 to 104, 320 stores). It is no verdict, because the gate asks for 1,000 stores. **Row 2 would fail:** 25 stores are moved by a limit, and 5% of 320 is 16. In 24 of them the number of styles is cut, because one of every size would last over 40 weeks (`WEEKS_OF_SINGLES` in `world/catalog.py`). All 24 expect fewer than 30 requests a week. The world lane found 6% of stores and we find 7.5%. Row 3b misses narrowly (19 of 20 bands), perhaps because each band has only 16 stores. The other rows would pass.
+3. **Running on this Mac:** nine more sets of 80 stores (seeds 105 to 113), then the gate on all 1,040 with `--together`.
+
+**Next:** the verdict on the 1,040 stores.
+
 ## 28 Dec 2026, 14:37: wider shops are in a run, and most of the largest gap closes
 
 **`ishnoor/wire-breadth` `76fcc08` can be merged.** 2,852 tests pass, 6 are skipped, and off is off. A size sells 1.9 times as often as in the real stores, and 11.4 times without ([`HABITS.md`](HABITS.md)). Leaks: [`LEAKS.md`](LEAKS.md).

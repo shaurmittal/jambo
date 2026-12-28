@@ -91,6 +91,10 @@ def along_a_wave(last: int, year: float = YEAR) -> Whole:
         return np.stack([np.ones(len(at)), np.cos(turn), np.sin(turn)], axis=1)
 
     def total(days: np.ndarray, units: np.ndarray, ahead: np.ndarray) -> np.ndarray:
+        # The shortest valid history ends on the settling day. With fewer settled days
+        # than coefficients, use the same weekend rule without a seasonal adjustment.
+        if len(days) < SETTLED + 3:
+            return recent_total(last, "weekend")(days, units, ahead)
         # Now and then a day has six times the shoppers. It must not bend the wave.
         sold = np.nansum(units, axis=1)
         calm = np.minimum(sold, np.quantile(sold, 0.97))
@@ -253,7 +257,18 @@ def score_sizes(export: Export, run: LoadedRun, wanted: pl.DataFrame) -> pl.Data
             .group_by(variant_id=pl.col("series_id").str.split("|").list.last())
             .agg(pl.col("wanted").sum())
         )
-        parts.append(size_forecasts(known, items, fold.cutoff).join(asked, on="variant_id"))
+        # Apply the same eligibility as the backtest after producing predictions.
+        # Hidden demand can include a partial window for a store that shut for good.
+        eligible = (
+            run.data.filter(pl.col("date").is_between(fold.cutoff, until))
+            .select("store_id")
+            .unique()
+        )
+        scored_items = items.join(eligible, on="store_id", how="semi").select("variant_id")
+        forecasts = size_forecasts(known, items, fold.cutoff)
+        parts.append(
+            forecasts.join(scored_items, on="variant_id", how="semi").join(asked, on="variant_id")
+        )
     made = pl.concat(parts)
     rows = [
         (name, (made[column] - made["wanted"]).abs().sum() / made["wanted"].sum())
@@ -262,7 +277,7 @@ def score_sizes(export: Export, run: LoadedRun, wanted: pl.DataFrame) -> pl.Data
     return pl.DataFrame(rows, schema=["rule", "four_week_miss"], orient="row")
 
 
-def measure(run_dir: Path) -> tuple[pl.DataFrame, pl.DataFrame]:
+def measure(run_dir: Path, *, rules_only: bool = False) -> tuple[pl.DataFrame, pl.DataFrame]:
     """The scores of every rule on an export of this run: per colour, and per size."""
 
     def wanted(level: str) -> pl.DataFrame:
@@ -274,6 +289,8 @@ def measure(run_dir: Path) -> tuple[pl.DataFrame, pl.DataFrame]:
         run = load_run(place, "style_color")
         colours = score(RULES, run, wanted("style_color"))
         sizes = score_sizes(Export(place), run, wanted("variant"))
+        if rules_only:
+            return colours, sizes
         yardstick = score([KnowsTheShoppers(run_dir)], run, wanted("style_color"))
     return pl.concat([colours, yardstick]), sizes
 
@@ -289,9 +306,17 @@ def as_table(colours: pl.DataFrame, sizes: pl.DataFrame) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="What the simulator's habits are worth.")
     parser.add_argument("--run", required=True, help="the run, with its hidden folder")
+    parser.add_argument(
+        "--rules-only",
+        action="store_true",
+        help="omit the hidden yardstick on settings it cannot model",
+    )
     given = parser.parse_args(argv)
     try:
-        print(as_table(*measure(find_run(given.run))))
+        result = measure(find_run(given.run), rules_only=given.rules_only)
+        if given.rules_only:
+            print("Hidden yardstick omitted (--rules-only).")
+        print(as_table(*result))
     except ValueError as error:
         parser.error(str(error))
     return 0
