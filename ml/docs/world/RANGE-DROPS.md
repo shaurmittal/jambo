@@ -93,6 +93,7 @@ Nothing here is wired. The names are those of `assembly_back_office.py` at `9ee6
   they do for anything that is out of stock. In a run of several years that adds up.
 - **A dropped item never comes back,** and nobody asks the owner to.
 - **No clearance.** A dropped item is marked down when it has been quiet for long, like any other.
+  [`level_shelves`](LEVEL-SHELVES.md) clears what is left.
 - **The range is not refilled.** Dropping makes no room and saves no money for something new. Collections
   bring what they bring.
 - **No supplier discontinues a style.**
