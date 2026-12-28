@@ -44,6 +44,8 @@ RANGES: Final[Mapping[str, tuple[float, float]]] = MappingProxyType(
         "late_return_share": (0.0, 0.15),
         "late_return_days": (10.0, 40.0),
         "sellable_share": (0.5, 1.0),
+        "size_lean": (0.0, 0.6),
+        "range_pull": (0.0, 0.6),
     }
 )
 # Sizes and lengths of time are drawn by ratio: half as much is as likely as twice as much. The
@@ -82,6 +84,8 @@ _POSSIBLE: Final[Mapping[str, tuple[float, float]]] = MappingProxyType(
         "late_return_share": (0, 1),
         "late_return_days": (0.1, 1000),
         "sellable_share": (0, 1),
+        "size_lean": (0, 3),
+        "range_pull": (0, 1),
     }
 )
 # None in these means: today's short list, one draw from it per store or per shock.
@@ -123,6 +127,10 @@ class DemandHabits:
     late_return_days: float = 25.0
     # Returns that can be sold again. Drawn here, used by the runtime.
     sellable_share: float = 0.9
+    # How far styles run small or large, or draw other feet. 0: all sell in the store's one mix.
+    size_lean: float = 0.0
+    # How much a wider range makes more visitors ask for something. 0: not at all, 1: in step.
+    range_pull: float = 0.0
 
     def __post_init__(self) -> None:
         for name, (least, most) in _POSSIBLE.items():
