@@ -26,6 +26,23 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 - `manifest.json` in the run's folder holds the settings, the seed and the code version. For each store the manifest also says what it really got, under `resolved`: its number of styles, whether its opening stock was informed, whether `trends` and `price_replay` were on, its opening cash, what each supplier agreed to and, with `store_traffic_rules`, `store_product_rules` or `store_operation_rules`, its own rules for traffic, for products or for what goes wrong. With `record_habits` it has how the store keeps its records. With `store_range` or `low_traffic_floor` it has whether a limit moved the store's range or its traffic (`limits`) and the requests a week that the range was set from (`weekly_requests`), and with `store_range` also how the range was drawn (`range`: the store's own factor, and the number of styles before the limits). With `collections` it has the store's habit, the launch days of the collections it heard of by the run's last day (some can be after that day) and how many styles they bring together (`collections`), and the number of styles is still that of the opening range. With `cartons` it has each supplier's carton terms (`carton_terms`): the least number of cartons, the price breaks and the days to pay. With `supplier_bills` it has how each supplier makes out its bills (`billing_rules`). A store whose own rule has no trends says that `trends` are off. `run_report.md` says what the run cost and what is in it. From the hidden layer it also shows first choices not met for each calendar month (a month the run only partly covers is marked), why they were not met (shelf and record both empty, stock the record had and the shelf did not, ran out during the day, or no evening before to look at), how many weeks of demand each store's opening stock holds, and how many order lines each store put off for lack of money and on how many evenings. Both hold things a model must never read. With `owner_habits` it has every number the owner drew (`owner_habits`), with `supplier_habits` every number each of the store's suppliers drew (`supplier_habits`), with `range_drops` how the owner drops items (`range_drops`), with `style_markdowns` how the owner marks a shoe down (`style_markdowns`), with `fixed_costs` the rent, the wages and how long the store can go on without paying them (`fixed_costs`), and with `lost_shoppers` how much shoppers mind an empty shelf and for how long (`lost_shoppers`). A habit that can do nothing because another one is 0 is `null` there, such as how long a doubt lasts for an owner who has none. So are the owner's habits that a simple `buying_rule` never asks about.
 - Start on a Monday if you want whole weeks.
 
+### The final dataset
+
+The final dataset is many runs, each from a large random seed of its own and each in one split. One command makes it. The numbers and the settings are the founders', and are set at the freeze:
+
+```bash
+uv run python -m jambo_ml.simulate.make_dataset plan --name <name> --split train=40 --split validation=5 --split test=5 \
+  --stores 80 --days 480 --first-day 2026-01-05 <the settings, as below>
+uv run python -m jambo_ml.simulate.make_dataset make --name <name> --jobs 8
+uv run python -m jambo_ml.simulate.make_dataset check --name <name> --runs 3
+uv run python -m jambo_ml.simulate.make_dataset report --name <name>
+```
+
+- **A model gets `exports/` and never `private/`.** The seeds are in `private/plan.json` and in the private runs. Whoever has a seed can make the hidden layer again.
+- **`make` can be stopped and started again.** It refuses other code than the plan's, a plan that was edited, a run that is not the plan's, and a seed that is there twice. It stops when the disk is nearly full.
+- **Load a split with `exports_of`** in `make_dataset.py`. It refuses a dataset that is unfinished or was changed. It also hands on the start-up days: the first 90 days of a run are neither trained nor tested on, unless the plan says another number.
+- **Every run has a `store-0`.** They are different stores, so a store is known by its export and its `store_id` together.
+
 ### The settings proposed for training data
 
 ```bash
