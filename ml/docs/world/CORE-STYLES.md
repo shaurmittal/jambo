@@ -1,0 +1,59 @@
+# Core styles all year, seasonal ones once
+
+Without this setting an owner refills every style by the same rule until it is dropped. Ishnoor's answers of 28 December 2026 are
+different: "keep in mind the core (evergreen) shoe reordering is different from seasonal ordering", "out of 10 styles, ~40% are
+core. exceptions are always there", and seasonal ones are "mostly bought once before the season, exceptions are always there".
+
+**It is off by default.** The code is `world/core_styles.py`. It works with `careful_refills` and without.
+
+## How it works
+
+1. **Every style is really core or seasonal,** for all its colours and sizes, and it never changes. A shoe that sells steadily is more
+   likely to be core than a fad or one with a best time of the year. The owner has an opinion about each, and is sometimes wrong.
+2. **A core style is refilled all year** by the rule the store has, careful or not.
+3. **A seasonal item has one season a year.** It begins on the date it went on sale. An item that is there from the run's first day has
+   it around the time it sells best, or at any time of the year if it has none.
+4. **Shoppers want a really seasonal item in full in its season and little outside it.** The wish fades over three weeks and comes back
+   over three weeks. The number of shoppers does not change: out of season they ask for other shoes.
+5. **It is bought for the season as a whole,** early enough to be there about two weeks before. It is what the store sells of that size in a
+   day, times the days of the season, times how much of that the owner dares to buy, and by the owner's belief in the style. What
+   is there already is taken off. Sales from outside an item's season do not count for it. For an item whose season was over before the run
+   began, or that was always there, what the owner remembers of its last season goes before the belief. The first buy of a new collection is
+   sized in the same way.
+6. **A store that opens in the middle of a season** buys once for the rest of it, as soon as the owner can tell what sells. Nobody
+   buys for the last two weeks. So does an owner whose first buy of a new item came before they knew what its size sells.
+7. **After that nothing is refilled,** but for the exceptions. They are seasonal items that have sold fast for a while in their season, by
+   the proof of [careful refills](CAREFUL-REFILLS.md), which every owner has here. One that sold fast and then sold out is among them. Of those a share, drawn per store, is refilled
+   like a core one, by how it is selling, as long as the box comes two weeks before the end of the season.
+8. **A season begins at the full price,** whatever was left of the last one, and no more is bought of what is being sold off. An owner
+   who looks at the range judges a seasonal item in its season and by it, and never before the season begins.
+9. **A season counts as bought when the owner has ordered all they wanted for it,** or has enough. What the money did not cover, or the
+   supplier cancelled, is ordered again as soon as it can be, for the days that are left. What is left after the season is sold, marked down or cleared by the
+   settings that do so for everything.
+
+10. **An owner remembers the seasons they saw.** When a season is over they look at what the item sold on the evenings on which a size of it
+    was there, against what a size of the other items sold in the same months. It is all in the store's own records, and it takes the
+    place of what they remembered or believed before. The less there was to see, the more the old idea counts.
+
+## What an owner draws
+
+| What | Range | Drawn | Whose number |
+| --- | --- | --- | --- |
+| Styles that are core | 10 to 80% | 35% is likeliest, 42% on average | **About 40% is Ishnoor's.** The range is our assumption |
+| How often a steady style is core | Its odds are 4 times those of another | The same everywhere | Our assumption |
+| How often the owner is wrong about a style | 0 to 20% | Evenly | Our assumption |
+| How wanted a seasonal item is out of its season | 3 to 30% of in it | Low is likelier | Our assumption. Ishnoor was asked |
+| Length of a season | 90 to 210 days | Evenly | Our assumption |
+| How much of the season is bought | 50 to 110% | Evenly | Our assumption. Some owners would rather sell out |
+| How well the owner remembers how an item sold last season | A correlation of 0.7 to 0.97 with how wanted it really is | Evenly | Our assumption. Their eye for a style they never had is 0 to 0.9. It is told against the average of the range they had, because what a store sells of a size is an average too |
+| Seasonal items that sell fast and are refilled | 5 to 75% | 30% is likeliest, 37% on average | **30 to 40% is Ishnoor's.** The range is our assumption |
+
+## What it does not do
+
+- **Stock for a new season that comes early sells at the old markdown** until the season begins, about two weeks at most.
+- **The audit tool `ceiling.py` refuses such a run.** It works out demand again and knows no seasons of styles. `luck.py` does.
+- **The opening stock is as it was,** also of a store that opens in the middle of a season.
+- **A shoe of a new collection comes back a year later,** unless the owner drops it. A real owner would often take the next model.
+- **The owner does not learn** that a style they called seasonal sells all year.
+- **A missed first choice is not always a customer who hears "not in your size".** Shoppers here go on wanting a seasonal shoe that is
+  sold out in every size, and in a real shop it would not be on show any more. That is most of the misses in a season.
