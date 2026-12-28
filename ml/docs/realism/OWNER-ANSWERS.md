@@ -171,6 +171,21 @@ The visitors who buy and the missed first choices were counted twice, with two p
 2. **Is it right that nobody takes another shoe in half of the stores?** `preferences` in `world/shopper.py` draws 0 in half of them, and 10% to 95% in the others. We would keep some stores at 0 and make them rare.
 3. **Regular customers** as one of the traits of `shopper_types`, together with those who only try a shoe on.
 
+## How an owner reorders (Ishnoor, 28 Dec 2026, about 21:55 IST)
+
+**Ishnoor's words:** "initially the shopkeeper should be sceptical and reorder back in lesser quantities. if it is a fast mover and rhat too for a sustained period, only then does the owner increase reorder number. keep in mind the core (evergreen) shoe reordering is different from seasonal ordering"
+
+**What the code does today** (read at `549ff4d`): `merchant.decide` turns the sales of the days an owner looks back on into a pace, and refills for the weeks to come at that pace. It does not ask how long the pace has held. `one_back` only changes what a single sale does. **No style is core or seasonal:** each is refilled by the same rule until `range_drops` drops it.
+
+**What his answer asks for, as we read it. The numbers are open, and none is his:**
+
+1. **Careful at first.** A style begins with small refills, about what was sold.
+2. **More only after it has sold fast for a while,** several reviews in a row and not one good week. When it slows down the refills get small again.
+3. **Core and seasonal styles.** A core style is refilled all year by rules 1 and 2. A seasonal style is ordered differently. How, he has not said. Our guess is most of it in one buy before the season, few refills or none, and a markdown at the end.
+4. **Drawn for each owner:** how careful, how long "a while" is, and how many styles are core.
+
+**What to watch:** `one_back` cost missed shoppers because it never lets a fast size grow. Rule 2 should win a part of that back. Nobody has measured it.
+
 ## Still open
 
 - Questions 6 to 14, and how many of 100 pairs sold are brought back.

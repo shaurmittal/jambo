@@ -43,6 +43,12 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 21:49 IST: Ishnoor's answer on reordering, and the 1,040 stores are being made
+
+- **Ishnoor's rule replaces the question about `one_back`:** small refills at first, more only for a style that sells fast for a while, and core styles apart from seasonal ones. His words and what is missing in the code are in [OWNER-ANSWERS](OWNER-ANSWERS.md). The world lane is asked to build it.
+- **Running since 21:45:** seeds 101 to 113, 80 stores, 365 days, `e367d86`, every setting on but `one_back` and `pays_by_record`, in `synthetic-v1-seed*-80stores-365days-all`. **They are the "before" for the new rule.**
+- **To do here:** when `shaurya/wire-late-and-types` is merged, merge `shaurya/simulation` and put `late_patience` and `shopper_types` on `KNOWN_OPTIONS`.
+
 ## 28 Dec 2026, 21:28 IST: `one_back` costs more than it brings
 
 `shaurya/wire-one-back` `b8a7e9c`, 32 stores on each of the seeds 42, 7, 11 and 23, computed once. The founders have not decided yet whether it is on.
