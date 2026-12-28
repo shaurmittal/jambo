@@ -286,13 +286,79 @@ def true_units_from_the_books(export: Export) -> pl.DataFrame:
     )
 
 
+def units_with_the_bills(export: Export) -> pl.DataFrame:
+    """The same guesses, and what a single bill says that was visible by the last payment.
+
+    from_split_rule is the honest guess: the order for an order that came in one box, and the bill
+    less the credits that were visible for one that came in several.
+    """
+    keys = ["store_id", "reference"]
+    postings = export.table("postings")
+    paid = (
+        postings.filter(pl.col("kind") == "payment")
+        .group_by(keys)
+        .agg(paid_at=pl.col("available_at").max())
+    )
+    bills = (
+        postings.filter(pl.col("kind") == "invoice")
+        .join(paid, on=keys)
+        .filter(pl.col("available_at") <= pl.col("paid_at"))
+        .group_by(keys)
+        .agg(count=pl.len(), billed=pl.col("cents").first())
+        .filter(pl.col("count") == 1)
+    )
+    credits = (
+        postings.filter(pl.col("kind") == "credit")
+        .join(paid, on=keys)
+        .filter(pl.col("available_at") <= pl.col("paid_at"))
+        .group_by(keys)
+        .agg(credited=pl.col("cents").sum())
+    )
+    units = (
+        _delivery_references(export)
+        # Count all receipts before limiting the comparison to paid, matched ones.
+        .with_columns(split=pl.len().over("store_id", "order_id") > 1)
+        .join(bills, on=keys)
+        .join(credits, on=keys, how="left")
+        .select(
+            "store_id",
+            "split",
+            observed_event_id="event_id",
+            from_net_invoice=(
+                (pl.col("billed") - pl.col("credited").fill_null(0)) / pl.col("unit_cost_cents")
+            )
+            .round()
+            .cast(pl.Int64),
+            from_invoice=(pl.col("billed") / pl.col("unit_cost_cents")).round().cast(pl.Int64),
+        )
+    )
+    joined = true_units_from_the_books(export).join(
+        units, on=["store_id", "observed_event_id"], how="left", validate="1:1"
+    )
+
+    # Retrospective, like the order control. Never choose the rule from hidden errors.
+    return joined.with_columns(
+        from_split_rule=pl.when(pl.col("split"))
+        .then(pl.col("from_net_invoice"))
+        .otherwise(pl.col("from_order")),
+        from_split_gross=pl.when(pl.col("split"))
+        .then(pl.col("from_invoice"))
+        .otherwise(pl.col("from_order")),
+    )
+
+
 def true_deliveries(export: Export, truth: Truth) -> Result:
     """Does what the owner pays give away a count that nobody wrote down?
 
-    Honest: compare the box with the order. The payment is only a side door if it is right more
-    often than that.
+    Honest: an owner who compares the box with the order, and reads the supplier's bill when the
+    order came in several boxes. Shaurya decided on 28 Dec 2026 that reading the bill is honest,
+    because a real store has it in hand. The payment is only a side door if it is right more often
+    than that. How it does against the order alone is in the detail, and decides nothing.
     """
-    guess = true_units_from_the_books(export)
+    guess = units_with_the_bills(export).with_columns(
+        # Without a bill of its own, the order is all there is.
+        honest=pl.coalesce("from_split_rule", "from_order")
+    )
     wrong = guess.join(
         truth.table("receipt_errors").select("store_id", "observed_event_id", "true_units"),
         on=["store_id", "observed_event_id"],
@@ -301,14 +367,21 @@ def true_deliveries(export: Export, truth: Truth) -> Result:
     def share(column: str) -> float | None:
         return (wrong[column] == wrong["true_units"]).mean() if wrong.height else None
 
+    paid, order = share("from_payment"), share("from_order")
+    detail = f"{wrong.height:,} deliveries typed in wrong and paid"
+    if paid is not None and order is not None:
+        detail += (
+            f"; against the order alone: {order:.4f} honest, {100 * (paid - order):.2f} points "
+            "ahead (until 28 Dec 2026 this decided, with the same margin of 1 point)"
+        )
     return compared(
-        "payments against orders",
+        "payments against orders and bills",
         "How many units really came, in a delivery that was typed in wrong?",
         "share exact",
-        share("from_payment"),
-        share("from_order"),
+        paid,
+        share("honest"),
         0.01,
-        f"{wrong.height:,} deliveries typed in wrong and paid",
+        detail,
     )
 
 

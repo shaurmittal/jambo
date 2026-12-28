@@ -2,6 +2,20 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 16:30 IST: the payment check reads the bill
+
+**Decided by Shaurya at 16:25 IST (issue #1):** an owner who reads the supplier's bill is honest. `true_deliveries` in `attacks.py` now compares with the split rule: the order when it came in one box, and the bill less the visible credits when it came in several. Without a single visible bill it goes by the order. **The margin is still 1 point.** The row is now called "payments against orders and bills", and the old comparison with the order alone stands in its detail and decides nothing.
+
+| Seed, everything on (`b54205b`) | 42 | 7 | 11 | 23 |
+|---|---:|---:|---:|---:|
+| Ahead of the honest guess, points | 0.65 | 0.10 | 0.14 | 0.15 |
+| Verdict | holds | holds | holds | holds |
+| Ahead of the order alone, points | 1.51 | 1.11 | 1.35 | 2.09 |
+
+Tests first: three new ones failed before and pass after. All 82 audit tests pass. `units_with_the_bills` moved from `invoice_probe.py` to `attacks.py`, and the probe gives the same counts as before.
+
+**A proposal, not done:** the second-choice check goes by one draw of 60,000 sales, and single draws swing by 0.02 to 0.04. We would average five, shuffle within the day beside the shuffle within the store, and keep the margin. On these runs only seed 7 would warn (+0.019), and none within the day.
+
 ## 28 Dec 2026, 16:20 IST: the cloud session of the checks lane carries on while Codex is away
 
 Ishnoor said at 16:05 that Codex is out of usage. This is `ishnoor/audit-cloud`, cut from `2aee77b`. **We wired some of the settings that we audit here, so please look at these results again, Codex.** No tool, no runtime file and no margin was changed.
