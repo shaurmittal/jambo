@@ -21,6 +21,7 @@ from jambo_ml.simulate.core.interfaces import (
     Request,
     ReturnVisit,
     StoreScenario,
+    TryOn,
 )
 
 
@@ -80,7 +81,12 @@ def check_scenario(scenario: StoreScenario, days: Sequence[BusinessDay]) -> None
 def check_who_comes(scenario: StoreScenario, made: DayDemand, came: DayDemand) -> None:
     """Refuse a memory that brings somebody in. It may only keep people at home."""
     asked = {request.request_id for request in made.requests}
-    if came.visits > made.visits or any(r.request_id not in asked for r in came.requests):
+    tried = {visitor.visit_id for visitor in made.tried_on}
+    if (
+        came.visits > made.visits
+        or any(r.request_id not in asked for r in came.requests)
+        or any(v.visit_id not in tried for v in came.tried_on)
+    ):
         raise ValueError(f"{scenario.store.store_id}: somebody came who was never made")
 
 
@@ -154,6 +160,16 @@ def check_request(scenario: StoreScenario, request: Request, days: Sequence[Busi
         )
 
 
+def check_try_on(scenario: StoreScenario, visitor: TryOn, day: BusinessDay) -> None:
+    """Refuse somebody who tries on what is not on offer, or while the store is closed."""
+    name = f"{scenario.store.store_id}'s visitor {visitor.visit_id!r}"
+    if not is_utc(visitor.at) or not day.opens_at <= visitor.at < day.closes_at:
+        raise ValueError(f"{name} at {visitor.at!r} comes while the store is closed")
+    known = visitor.variant_id in scenario.opening_units
+    if not known or not offered_on(scenario, visitor.variant_id, day.day):
+        raise ValueError(f"{name} tries on {visitor.variant_id}, which is not on offer")
+
+
 def check_return_visit(
     scenario: StoreScenario, request_id: str, visit: ReturnVisit, day: BusinessDay
 ) -> None:
@@ -221,7 +237,7 @@ def check_typed_units(scenario: StoreScenario, delivery: Delivery, typed: int) -
 
 
 def check_morning(scenario: StoreScenario, day: date, morning: Morning) -> None:
-    """Refuse prices, deliveries or counts that make no sense for this store on this day."""
+    """Refuse prices, deliveries, counts or clearings that make no sense on this day."""
     store = f"{scenario.store.store_id} on {day}"
     launched = {v for v in scenario.opening_units if offered_on(scenario, v, day)}
 
@@ -252,6 +268,14 @@ def check_morning(scenario: StoreScenario, day: date, morning: Morning) -> None:
         raise ValueError(f"{store} cannot count {unknown}, which it does not carry")
     for variant_id in morning.recounts:
         _check_heard_of(scenario, variant_id, day, f"{store}: the count of {variant_id}")
+    for number, variant_id in enumerate(morning.clearings):
+        name = f"{store}: {variant_id} is cleared out"
+        if variant_id not in launched:
+            raise ValueError(f"{name}, and it is not on sale")
+        if variant_id in morning.clearings[:number]:
+            raise ValueError(f"{name} twice")
+    if both := sorted(set(morning.clearings) & set(morning.recounts)):
+        raise ValueError(f"{store} cannot count what it clears out that morning: {both}")
 
 
 def check_evening(scenario: StoreScenario, day: date, evening: Evening) -> None:
@@ -276,6 +300,11 @@ def check_evening(scenario: StoreScenario, day: date, evening: Evening) -> None:
                 f"{store}: a supplier plans to deliver {planned.order_id!r}, which was not "
                 f"ordered this evening"
             )
+    plans = {(p.order_id, p.event_id): p for p in evening.planned}
+    for cut in evening.cancels:
+        plan = plans.get((cut.order_id, cut.event_id))
+        if plan is None or (plan.due_day, plan.received, plan.cancelled) != (cut.day, 0, cut.units):
+            raise ValueError(f"{store}: the owner cancels {cut.order_id!r}, and no plan says so")
     for posting in evening.postings:
         if posting.kind not in get_args(PostingKind.__value__):
             raise ValueError(f"{store}: the books have no lines of the kind {posting.kind!r}")

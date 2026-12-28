@@ -1,5 +1,53 @@
 # Store generator integration
 
+## 28 December, 20:51 IST • One back after a single sale
+
+Branch `shaurya/world`. One setting, **`one_back`**, off by default and not wired: half of the owners buy one back after a
+single sale and no more. Shaurya decided that it is built. [LEVEL-SHELVES.md](LEVEL-SHELVES.md#one-back-after-a-single-sale-one_back)
+has the table and the one line to wire.
+
+- **It costs more than Shaurya was told before the decision.** With every setting on, 18 of 128 stores miss over 30% and not 11, and
+  one is over the 50% that the gate calls broken. The middle store grows 1.09 times from day 85 and not 1.12.
+- **For the founders to judge:** is it still worth it, or should fewer owners do it than half?
+
+## 28 December, 19:32 IST • Kinds of shoppers, and owners who cancel a late order
+
+Branch `shaurya/world`. Two settings, both off by default and used by nothing yet. Neither needs another setting.
+
+| Setting | What | Paper |
+| --- | --- | --- |
+| `shopper_types` | Bargain hunters, who wants one exact shoe, who takes something else easily, who brings a lot back, and who only tries on | [SHOPPER-TYPES.md](SHOPPER-TYPES.md) |
+| `late_patience` | Two owners of three cancel what is 7 to 90 days late. One line to wire | [LATE-ORDERS.md](LATE-ORDERS.md) |
+
+- **"Nobody takes another shoe" is true in 8% of stores** and not in 50%.
+- **Owners cancel 11% of orders.** Those who wait up to three weeks cancel one in four and miss 18.1% of first choices
+  and not 14.5%.
+- `choice.prepare` now calls the new `prepare_kinds`. The menus of a store with one policy are the same to the last digit.
+- All trials were computed once, by the session that built this.
+
+**For Ishnoor to judge:** is it right that one owner in three never cancels a late order? And that of the visitors who buy
+nothing, 5% to 60% try a shoe on?
+
+**Open in this lane:** nothing, until a wired piece shows a fault. The checks lane builds the three reasons why shops
+struggle.
+
+## 28 December, 19:26 IST • Level shelves, the broken stores, and quiet stores
+
+Branch `shaurya/world`. One new setting, off by default and used by nothing yet: **`level_shelves`** (needs `range_drops`
+and `catalog_habits`), in [LEVEL-SHELVES.md](LEVEL-SHELVES.md). And `shop_sizes` draws two things differently.
+
+- **The stock of 128 stores ends the year where it was on day 60** (+1%, and +18% without). The middle store still grows
+  by a quarter. The average store misses 15.8% of first choices and not 15.0%.
+- **The broken stores have two causes,** a first buy that eats all the money and an opening with too little money. With
+  every setting on, the five known ones miss 16% to 47% and not 39% to 76%, and none closes.
+- **Quiet stores:** the limit of 40 weeks is a part of the draw now, so no store is cut and none pile up.
+- **Exceptions:** 7 stores of 100 with under 50 styles and 7 with over 170, as the founders said.
+- 3,204 tests pass, 6 are skipped, both reference fingerprints are unchanged. All trials were computed once.
+
+**For the founders to judge:** are 15 and 300 styles the right ends for the exceptions?
+
+**Next here:** `shopper_types` and `late_patience`, in the entry above.
+
 ## 28 December, 13:31 IST • Breadth, by Ishnoor's numbers
 
 Branch `shaurya/world`, with `7a52b60` merged. Two settings, both off by default and used by nothing yet. 2,827

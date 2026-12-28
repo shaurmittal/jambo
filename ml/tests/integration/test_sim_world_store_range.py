@@ -58,9 +58,16 @@ LATER = (
     "range_drops",
     "style_markdowns",
     "fixed_costs",
+    "level_shelves",
+    "late_patience",
+    "one_back",
+    "shopper_types",
     "lost_shoppers",
     "record_habits",
     "pays_by_record",
+    "supplier_credit",
+    "lasting_loss",
+    "other_costs",
 )
 
 # With seed 42: store 0 is above both floors and between the usual limits. Store 14 was drawn 59

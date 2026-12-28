@@ -31,6 +31,8 @@ from jambo_ml.simulate.audit.tables import (
 # Two fits on the same rows differ by about this much with nothing to find. More is a side door.
 MARGIN: Final = 0.01
 _MOST_ROWS: Final = 60_000
+# One shuffle moves the honest score by up to 0.02 in a run of 16 stores, so it is averaged.
+SHUFFLES: Final = 5
 
 HONEST: Final = (
     "sold",
@@ -242,7 +244,9 @@ def _with_and_without(
     the group says.
 
     For the second fit the group's columns are shuffled among the rows of each store. So both
-    fits have equally many columns, and what is left between them is what the columns know.
+    fits have equally many columns, and what is left between them is what the columns know. It is
+    done SHUFFLES times, and the average decides. The first one alone decided until 28 Dec 2026,
+    and is still in the detail.
     """
     if rows["store_id"].n_unique() < 2 or rows["answer"].n_unique() < 2:
         return [compared(name, question, "AUC", None, None, MARGIN) for name in doors]
@@ -251,13 +255,27 @@ def _with_and_without(
     detail = f"{rows.height:,} rows, {rows['answer'].mean():.1%} of them yes."
     results = []
     for name, extra in doors.items():
-        shuffled = rows.with_columns(
-            pl.struct(extra).shuffle(seed=1).over("store_id").struct.unnest()
+        columns = [*honest, *extra]
+        with_door = _fit(rows, columns)
+        without = [
+            _fit(
+                rows.with_columns(
+                    pl.struct(extra).shuffle(seed=seed).over("store_id").struct.unnest()
+                ),
+                columns,
+            )
+            for seed in range(1, SHUFFLES + 1)
+        ]
+        average = float(np.mean(without))
+        if np.isnan(with_door) or np.isnan(average):
+            results.append(compared(name, question, "AUC", None, None, MARGIN, detail))
+            continue
+        spread = (
+            f" Honest is the average of {SHUFFLES} shuffles, from {min(without):.4f} to "
+            f"{max(without):.4f}. The first alone: {without[0]:.4f}, so "
+            f"{with_door - without[0]:+.4f}."
         )
-        with_door, without = _fit(rows, [*honest, *extra]), _fit(shuffled, [*honest, *extra])
-        nothing = np.isnan(with_door) or np.isnan(without)
-        pair = (None, None) if nothing else (with_door, without)
-        results.append(compared(name, question, "AUC", *pair, MARGIN, detail))
+        results.append(compared(name, question, "AUC", with_door, average, MARGIN, detail + spread))
     return results
 
 

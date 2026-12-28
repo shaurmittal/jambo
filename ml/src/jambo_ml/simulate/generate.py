@@ -99,9 +99,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return 2
 
+    report = make_with_reports(
+        settings, run_id, arguments.root, arguments.jobs, check_repeat=arguments.check_repeat
+    )
+    print(summary(arguments.root / run_id, report))
+    return 1 if report["repeat"] and not report["repeat"]["same"] else 0
+
+
+def make_with_reports(
+    settings: Settings, run_id: str, root: Path, jobs: int = 1, *, check_repeat: bool = False
+) -> dict[str, object]:
+    """Make one run and write its two reports next to it. Returns what the reports say."""
     started = perf_counter()
-    jobs = arguments.jobs
-    run_dir = make_dataset(settings, run_id, arguments.root, jobs)
+    run_dir = make_dataset(settings, run_id, root, jobs)
     seconds = perf_counter() - started
     memory_while_generating = peak_memory_bytes()
     # Asked now, before anything else starts a process. It is of the workers and nothing else.
@@ -109,13 +119,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     measures = measure_run(run_dir)
     fingerprint = run_fingerprint(run_dir, jobs)
     cost = Cost(seconds, memory_while_generating, peak_memory_bytes(), jobs, worker_memory)
-    differing = _repeat(settings, run_dir, fingerprint, jobs) if arguments.check_repeat else None
+    differing = _repeat(settings, run_dir, fingerprint, jobs) if check_repeat else None
 
     report = build_report(run_dir, settings, cost, fingerprint, measures, differing)
     _write(run_dir / "run_report.json", json.dumps(report, indent=2) + "\n")
     _write(run_dir / "run_report.md", report_markdown(report, measures))
-    print(summary(run_dir, report))
-    return 1 if differing else 0
+    return report
 
 
 def parse(argv: Sequence[str] | None = None) -> Arguments:
@@ -133,9 +142,41 @@ def parse(argv: Sequence[str] | None = None) -> Arguments:
         required=True,
         help="the first day, for example 2026-01-05. Start on a Monday to get whole weeks",
     )
+    add_settings(parser)
+    parser.add_argument("--run-id", help="the folder's name (made from the settings if left out)")
+    parser.add_argument("--out", type=Path, default=DATA_DIR / "synthetic_v1", help="where to")
+    parser.add_argument(
+        "--check-repeat", action="store_true", help="make it twice and compare the two"
+    )
+    parser.add_argument(
+        "--jobs", type=whole, default=1, help="how many stores to make at the same time"
+    )
+    given = parser.parse_args(argv)
+    try:
+        options = settings_given(given)
+    except ValueError as wrong:  # settings that do not go together
+        parser.error(str(wrong))
+    settings = Settings(
+        seed=given.seed,
+        stores=given.stores,
+        days=given.days,
+        first_day=given.first_day,
+        options=options,
+    )
+    return Arguments(
+        settings=settings,
+        run_id=given.run_id or default_run_id(settings),
+        root=given.out,
+        check_repeat=given.check_repeat,
+        jobs=given.jobs,
+    )
+
+
+def add_settings(parser: argparse.ArgumentParser) -> None:
+    """Give a command an argument for every setting of the world."""
     parser.add_argument(
         "--styles",
-        type=whole,
+        type=_whole_number_above_zero,
         default=WorldOptions().styles,
         help="how many styles every store carries. Left out, a busier store carries more",
     )
@@ -160,37 +201,15 @@ def parse(argv: Sequence[str] | None = None) -> Arguments:
             default=switch.default,
             help=f"this effect is {'on' if switch.default else 'off'} unless you say otherwise",
         )
-    parser.add_argument("--run-id", help="the folder's name (made from the settings if left out)")
-    parser.add_argument("--out", type=Path, default=DATA_DIR / "synthetic_v1", help="where to")
-    parser.add_argument(
-        "--check-repeat", action="store_true", help="make it twice and compare the two"
-    )
-    parser.add_argument(
-        "--jobs", type=whole, default=1, help="how many stores to make at the same time"
-    )
-    given = parser.parse_args(argv)
-    try:
-        options = WorldOptions(
-            styles=given.styles,
-            buying_rule=given.buying_rule,
-            markdown_response_share=given.markdown_response_share,
-            **{switch.name: getattr(given, switch.name) for switch in _SWITCHES},
-        )
-    except ValueError as wrong:  # settings that do not go together
-        parser.error(str(wrong))
-    settings = Settings(
-        seed=given.seed,
-        stores=given.stores,
-        days=given.days,
-        first_day=given.first_day,
-        options=options,
-    )
-    return Arguments(
-        settings=settings,
-        run_id=given.run_id or default_run_id(settings),
-        root=given.out,
-        check_repeat=given.check_repeat,
-        jobs=given.jobs,
+
+
+def settings_given(given: argparse.Namespace) -> WorldOptions:
+    """What add_settings read. A ValueError says which settings do not go together."""
+    return WorldOptions(
+        styles=given.styles,
+        buying_rule=given.buying_rule,
+        markdown_response_share=given.markdown_response_share,
+        **{switch.name: getattr(given, switch.name) for switch in _SWITCHES},
     )
 
 

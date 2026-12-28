@@ -67,6 +67,14 @@ WITH_SHOPS: Final = replace(
     range_drops=True,
     style_markdowns=True,
     record_habits=True,
+    fixed_costs=True,
+    lost_shoppers=True,
+    supplier_credit=True,
+    lasting_loss=True,
+    other_costs=True,
+    level_shelves=True,
+    late_patience=True,
+    shopper_types=True,
 )
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
@@ -85,6 +93,10 @@ SHARED_WITH_HABITS: Final[Mapping[str, str]] = {
     "trend-spell-v1": "stores in one time zone have the same trend",
     "network-habits-v1": "a supplier in trouble is in trouble for all its stores",
     "supplier-habits-v1": "a supplier has the same habits with every store",
+}
+# And with the wider shops as well.
+SHARED_WITH_SHOPS: Final[Mapping[str, str]] = {
+    "supplier-credit-v1": "a supplier is as patient with every store that pays late",
 }
 
 # With fewer stores, two may never put something on offer on the same day, and then dice they
@@ -152,7 +164,7 @@ def shared_by_stores(stores: Sequence[Dice], seed: int) -> dict[str, str]:
     found: dict[str, str] = {}
     for dice in stores:
         for name in sorted(seen & dice.keys()):
-            if effect(name, seed) not in SHARED_ON_PURPOSE | SHARED_WITH_HABITS:
+            if effect(name, seed) not in SHARED_ON_PURPOSE | SHARED_WITH_HABITS | SHARED_WITH_SHOPS:
                 found.setdefault(effect(name, seed), name)
         seen |= dice.keys()
     return found

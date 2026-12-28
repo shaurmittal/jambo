@@ -15,7 +15,8 @@ mid-sized shops with 50 to 170 styles, and hold a few of each size.** The founde
 | --- | --- | --- | --- |
 | A smaller shop | | 50 to 100 styles, 65% of stores | **Ishnoor's decision** |
 | A mid-sized shop | | 85 to 170 styles, 35% of stores | **Ishnoor's decision** |
-| An exception | | One store in ten: half of them 15 to 50 styles, half 170 to 300 | That there are some: Ishnoor. How many and how far: our assumption |
+| Far fewer than usual | | Under 50 styles, down to 15, in 7 stores of 100 | **7 of 100: Shaurya, 28 December.** 15 is our assumption |
+| Far more than usual | | Over 170 styles, up to 300, in 7 stores of 100 | **7 of 100: Shaurya, 28 December.** 300 is our assumption |
 | Which shop is mid-sized | | 15% of quiet stores (under 150 visits a week), 35% of the middle, 55% of busy ones (600 or more) | **That busier shops are more often mid-sized: confirmed by Shaurya on 28 December.** The three shares are our assumption. Together they are 35% |
 | Suppliers | 1 to 6 | 1 to 60, half as many as likely as twice as many | The owner said 30 to 40. The range is ours, and wider |
 
@@ -28,8 +29,11 @@ follow, as the proposal had it. Ishnoor then gave the styles, so now the depth f
    more styles it is thin in a quiet store and deep in a busy one.
 2. **Every size on sale has at least one unit,** apart from the 12% that are sold out on the first day, as before.
    An owner who holds two of a size does not leave out the ends of the size run. Quiet stores hold more in all
-   because of it. If one of every size would last over 40 weeks, the store has fewer styles. That is so in 6% of
-   stores.
+   because of it. No store has so many styles that one of every size would last over 40 weeks. **That is a part
+   of the draw and no cut afterwards:** a store too quiet for a mid-sized range gets a smaller one, and the styles are
+   drawn below the limit. So `moved` is always false, and a count of stores moved by a limit says nothing about
+   styles any more. Look at the pile-up instead: over 10,000 stores the most common number of styles is that of
+   2.1% of stores, and of 4.3% of the quiet ones, which have 15 to 262 styles.
 3. **Best sellers are deep in a shallow store.** An owner moves a part of the stock to what they believe in, as
    large as their eye is good. With a few of each size, rounding took nearly all of that away. Now it does not.
 4. **Collections grow with the range,** because they bring a share of it.
@@ -44,7 +48,9 @@ follow, as the proposal had it. Ishnoor then gave the styles, so now the depth f
 | Units of the best item, in each of its three best sizes | 15 | 1 | **12** | 122 |
 | Suppliers | 30 to 40 | 1 | 7 | 25 |
 
-86% of the stores open with 50 to 170 styles. Over 6,000 stores 35.3% of the usual ones are mid-sized.
+These 256 were made with one exception in ten and the quiet limit as a cut. Now 86 of 100 stores open with 50 to 170
+styles (7.2% under and 6.7% over, 10,000 stores), and 35.4% of the usual ones are mid-sized. The trial below is from
+before that change too.
 
 ## One trial in the real runtime
 
@@ -73,7 +79,7 @@ that built this. All store-years reconciled.
 - **Shelves fill up over the year.** We looked at 24 stores. All of the growth is styles that launch after the first
   day: a third of the opening range in the first 60 days, and then the collections. The stock of what was there on the first day falls
   by 6%, and without this setting by a third, because a wide range keeps one unit of every slow size.
-  `range_drops` is what takes slow items out, and the two belong together.
+  `range_drops` with [`level_shelves`](LEVEL-SHELVES.md) is what keeps the stock about level.
 
 ## What the runtime has to change to switch it on
 

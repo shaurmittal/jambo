@@ -46,6 +46,9 @@ NO_OWN_MONEY: Final = 0.5  # of owners have none to put in
 OWN_MONEY_MONTHS: Final = (1.0, 12.0)
 # A landlord and a staff who are not paid wait this long. Then the store closes for good.
 PATIENCE_DAYS: Final = (30, 90)
+# How the bills begin that are paid before any supplier. The last two only come with
+# other_costs.py.
+COMES_FIRST: Final = ("landlord/", "staff/", "bank/", "carrier/")
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,14 +201,14 @@ def bills(seed: int, store: Store, costs: FixedCosts, day: date) -> tuple[Postin
 
 
 def out_of_pocket(bill: Posting) -> Posting:
-    """The owner pays this rent or these wages with money of their own.
+    """The owner pays this rent, these wages or another bill that cannot wait with their own money.
 
     For a bill that is more than the store's cash and not more than what is left of
     own_money_cents. In the books it is a credit: nothing is owed any more, and the store's cash
     stays as it was.
     """
-    if bill.kind != "invoice" or not bill.reference.startswith(("landlord/", "staff/")):
-        raise ValueError("an owner only helps out with rent and wages")
+    if bill.kind != "invoice" or not bill.reference.startswith(COMES_FIRST):
+        raise ValueError("an owner only helps out with bills that cannot wait")
     return replace(bill, event_id=f"owner/{bill.reference}", kind="credit", due=None)
 
 

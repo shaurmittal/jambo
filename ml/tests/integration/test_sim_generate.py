@@ -287,14 +287,32 @@ def test_another_run_id_makes_a_second_run_next_to_the_first(tmp_path: Path) -> 
 # --- The settings ---
 
 
+# A setting that is refused without others is tried together with them.
+NEEDS = {"level_shelves": ("range_drops", "catalog_habits")}
+
+
 def test_every_effect_of_the_world_can_be_switched_on_and_off() -> None:
     assert {"conditions", "seasonal", "hourly"} <= set(SWITCHES)
     assert parse(WEEK).settings.options == WorldOptions()
     for name in SWITCHES:
         flag = name.replace("_", "-")
         for argument, value in ((f"--{flag}", True), (f"--no-{flag}", False)):
-            arguments = parse([*WEEK, argument])
-            assert arguments.settings.options == replace(WorldOptions(), **{name: value})
+            needed = NEEDS.get(name, ())
+            also = [f"--{other.replace('_', '-')}" for other in needed]
+            arguments = parse([*WEEK, *also, argument])
+            expected = replace(WorldOptions(), **dict.fromkeys(needed, True), **{name: value})
+            assert arguments.settings.options == expected
+
+
+@pytest.mark.parametrize(("name", "needed"), NEEDS.items())
+def test_a_setting_that_needs_others_is_refused_without_them(
+    name: str, needed: tuple[str, ...], capsys: pytest.CaptureFixture[str]
+) -> None:
+    for missing in needed:
+        also = [f"--{other.replace('_', '-')}" for other in needed if other != missing]
+        with pytest.raises(SystemExit):
+            parse([*WEEK, *also, f"--{name.replace('_', '-')}"])
+        assert f"{name} is about" in capsys.readouterr().err
 
 
 def test_a_switched_off_effect_reaches_the_run(tmp_path: Path) -> None:
@@ -309,7 +327,12 @@ def test_runs_with_other_settings_get_other_names() -> None:
     normal = parse(WEEK).settings
     # The other way round from what is usual: most effects are on, and one is off.
     changes = [
-        replace(normal.options, **{name: not getattr(normal.options, name)}) for name in SWITCHES
+        replace(
+            normal.options,
+            **dict.fromkeys(NEEDS.get(name, ()), True),
+            **{name: not getattr(normal.options, name)},
+        )
+        for name in SWITCHES
     ]
     others = [
         *(replace(normal, options=options) for options in changes),

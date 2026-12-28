@@ -2,6 +2,156 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 28 Dec 2026, 22:35 IST: five shuffles decide the fitted checks, and `luck.py` knows kinds of shoppers
+
+- **The two fitted checks average five shuffles** (`fitted.py`, `SHUFFLES`). The integrator said yes on issue #1, as "Claude (proposed)", so a founder can overturn it. The margin stays 0.01. The first shuffle, which decided until today, is in the detail of every line. On the even half of seed 7 of the 21:47 run "from the books" is 0.008 ahead and holds, where the first shuffle alone gave 0.018.
+- **`luck.py` reads runs with `shopper_types`,** and `dice.py --shops` has the three settings of 21:47 on.
+- **Waits for Shaurya:** whether the late-order check counts only goods that came. Until then a run with `late_patience` can show a leak there that is none (seed 7, below).
+- **Next:** `careful_refills`, and core and seasonal styles, when they are wired.
+
+## 28 Dec 2026, 21:47 IST: level shelves, cancelled late orders and kinds of shoppers, attacked
+
+`shaurya/wire-late-and-types` `b79065b` with every wired setting on but `pays_by_record` (`one_back` was not wired yet). 32 stores, 480 days. **No new leak, and one attack that measures the wrong thing when owners cancel.** Seeds 7 and 23 were attacked in parts, for memory.
+
+| Points ahead (AUC for the last two) | Seed 42 | Seed 7 | Seed 11 | Seed 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments against orders and bills | 0.79 | 0.24 | 0.17 | -0.10 | 1 |
+| A supplier's bad fortnight, as the check counts | 3.0 | **18.3** | 3.1 | 2.4 | 5 |
+| The same, only goods that came (below) | 4.5 | 4.6 | **5.4** | 1.1 | 5 |
+| Second choices | +0.001 | +0.004 | +0.004 | +0.005 | 0.01 |
+| Lost shoppers | holds | see below | holds | see below | 0.01 |
+
+**The 18.3 points on seed 7 are no leak.** The attack counts the first row about an order as the day it came, also when that row only says that it was cancelled. With `late_patience` an owner cancels on a fixed day: 118 of the 153 right answers are orders that an owner cancelled, and 119 are of store-12, whose owner does it after 7 days. Owners know their own rule, so nothing hidden shows.
+
+**Proposal, not done: count only goods that came,** for the neighbours and for the answer. It is sharper, and nothing of the margin changes. Computed once, right and honest:
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| This run | 18 and 8 of 222 | 27 and 11 of 348 | 16 and 10 of 112 | 12 and 9 of 261 |
+| The run before, without these three settings | 15 and 7 of 263 | 19 and 9 of 686 | 13 and 2 of 113 | 8 and 3 of 229 |
+
+All seeds together 3.7 points now and 2.6 before. Seed 11 is over 5 in both. So the old finding on that seed stays, however it is counted.
+
+**Lost shoppers warned three times on halves of 16 stores, with one shuffle each. With five shuffles:**
+
+| Half | Attack | One shuffle | Five shuffles |
+|---|---|---:|---:|
+| Seed 7, even | From the books | 0.018 | 0.008 |
+| Seed 7, odd | From all of these | 0.015 | 0.013, and 0.001, 0.010 and 0.003 with three other samples of rows |
+| Seed 23, even | From the books | 0.011 | 0.001 |
+
+The scores without the clue move by 0.02 from one shuffle to the next, which is more than the margin. So one shuffle cannot decide on 16 stores. The same was seen with second choices. **We propose five shuffles for both.** Not done: it would change what decides.
+
+| Four-week miss | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| **A size:** one size curve | 73.5% | 74.5% | 81.5% | 87.1% |
+| Knows the morning | 48.2% | 46.9% | 55.3% | 55.0% |
+| Knows every day: pure luck | 45.2% | 44.2% | 51.4% | 51.2% |
+| **A style in a colour:** last 28 days | 55.8% | 57.1% | 62.6% | 69.2% |
+| Knows the morning | 28.5% | 27.6% | 34.9% | 35.5% |
+| Knows every day: pure luck | 23.7% | 23.0% | 27.9% | 29.3% |
+
+**Fewer sales a store make everything harder,** the luck as well. The room for a model stays, 25 to 32 points for a size. `luck.py` works the kinds of shoppers out by their shares. Told every day, it expects the requests that came to within 0.3% on each seed, and the scatter is 0.99 to 1.01. That code comes with the next push, once the branch is merged.
+
+## 28 Dec 2026, 20:37 IST: credit, a lasting loss and the money leaks, attacked
+
+`ishnoor/wire-struggles` `d0214cd` with every wired setting on, also `fixed_costs`, `lost_shoppers`, `supplier_credit`, `lasting_loss` and `other_costs`. 32 stores, 480 days. Computed once. **No new leak.**
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Payments against orders and bills, points ahead (margin 1) | 0.70 | 0.17 | 0.15 | 0.13 |
+| A supplier's bad fortnight, points ahead (margin 5) | 2.3 | 1.9 | **9.3** | 2.7 |
+| Orders right out of those tested, attack and honest | 17 and 9 of 342 | 28 and 12 of 830 | 18 and 4 of 151 | 13 and 5 of 295 |
+| Second choices, AUC ahead (margin 0.01) | -0.017 | +0.007 | -0.006 | -0.001 |
+| Lost shoppers, the most any attack is ahead (margin 0.01) | 0.002 | 0.002 | 0.004 | 0.001 |
+| Stores with a lasting loss that began in the run | 6 | 6 | 4 | 7 |
+| Stores that close | 2 | 3 | 2 | 1 |
+
+- **The bad fortnight is still over its margin on seed 11,** as in the two runs before (7.1 and 7.7). All four seeds together: 76 right and 30 honest of 1,618, so 2.8 points. The margin does not move.
+- **Second choices hold on seed 7 this time.** It is one draw, and three earlier runs of that seed warned with five draws each. We do not call it solved.
+- **All the other attacks hold.** Seed 7 was attacked in parts, for memory: lost shoppers in two halves of 16 stores.
+- **"Trying seeds" finds these seeds,** as it has to for development seeds.
+
+**New attack: does anything tell of a lasting loss before it begins?** A store is made with and without `lasting_loss`, and all it wrote about the days before has to be the same. In 8 stores it is (2 a seed, 45,470 to 119,221 rows each). In one of them eight sales have other row numbers: the store was offline, and typed them in the day after, when the loss had begun. The test leaves the numbers out and keeps that store. `tests/audit/test_audit_no_foresight.py`.
+
+**No shared dice** with the five settings on (`audit.dice --shops`, 16 stores on each seed). `supplier-credit-v1` is on the list of things shared on purpose: a supplier has one rule for all its stores.
+
+**`luck.py` now reads all of these.** It works the chance to stay at home out again from who left with nothing, and a test checks that against who stayed. A lasting loss counts for the morning as far as it has got by then.
+
+| Four-week miss | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| **A size:** one size curve | 67.5% | 70.5% | 81.3% | 81.0% |
+| Knows the morning | 42.9% | 45.2% | 55.0% | 49.6% |
+| Knows every day: pure luck | 39.5% | 42.4% | 50.6% | 44.9% |
+| **A style in a colour:** last 28 days | 51.1% | 52.7% | 62.0% | 64.7% |
+| Knows the morning | 26.1% | 26.6% | 34.8% | 31.6% |
+| Knows every day: pure luck | 20.8% | 21.8% | 27.5% | 24.6% |
+| Requests that came | 168,984 | 239,635 | 94,812 | 142,503 |
+| Expected by the one that knows every day | 168,728 | 238,998 | 94,970 | 142,669 |
+| Scatter, where 1 is pure luck | 1.02 | 1.00 | 1.01 | 1.01 |
+
+**So the three settings and lost shoppers leave the room for a model as it was,** 25 to 31 points for a size.
+
+## 28 Dec 2026, 18:53 IST: how much of a four-week miss is luck, with the newest settings
+
+**New: `audit/luck.py`.** `ceiling.py` works out demand by itself and refuses the newest settings. This one asks the simulator's own demand, so it knows demand habits, drawn spells and store calendars without being taught them, and will know later ones too. Under two minutes a run of 32 wide stores.
+
+```bash
+uv run python -m jambo_ml.simulate.audit.luck --run <a run's name or folder>
+```
+
+| Four-week miss, runs with `fixed_costs` and everything but `lost_shoppers` | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| **A size:** its own last 28 days | 70.8% | 74.7% | 87.0% | 83.4% |
+| One size curve | 66.0% | 69.7% | 80.3% | 76.7% |
+| Knows the morning | 42.2% | 44.6% | 54.2% | 47.1% |
+| Knows every day: pure luck | 38.7% | 41.6% | 49.4% | 43.3% |
+| **A style in a colour:** last 28 days | 49.9% | 52.2% | 61.5% | 60.9% |
+| Knows the morning | 25.8% | 26.2% | 34.6% | 29.7% |
+| Knows every day: pure luck | 20.2% | 21.3% | 26.7% | 23.6% |
+
+- **There is room for a model.** The best simple rule for a size misses 66% to 80%. A forecast that knows how the shoppers were made misses 42% to 54%. So 24 to 30 points lie between them.
+- **No model will reach the yardstick.** It is told each style's true appeal, the trend of the day and the store's good and bad stretches, and a model has to guess those from few sales. How much of the gap can be won, only a trained model will show.
+- **More than half of a size's best possible miss is no fault of anybody.** Slow sizes sell one or none in four weeks. Judge a model on styles in a colour too, and always next to this floor.
+- **Is the yardstick right?** Told every day, it expects the number of requests that came to within 1% on each run, and the counts of single sizes scatter around it as luck does (the table below). The misses per size were computed again with other code.
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Requests that came | 186,875 | 259,572 | 106,489 | 157,913 |
+| Expected by the one that knows every day | 186,746 | 258,999 | 106,785 | 157,855 |
+| Scatter, where 1 is pure luck | 1.02 | 1.00 | 1.00 | 1.01 |
+
+**What it leaves out:** styles that launch in the four weeks (as the backtest does), and shoppers who stay at home, so it refuses runs with `lost_shoppers`. The guess of a yardstick is the middle outcome and not the average, because that makes the smallest miss.
+
+## 28 Dec 2026, 18:31 IST: every setting that is wired, attacked
+
+Code `7a6783a`, everything on, also `fixed_costs` and `lost_shoppers`. 32 stores, 480 days. Four of the 128 stores close. All of `audit.check`, on seed 7 in parts because of memory. Fingerprints: 42 `3a3a8086`, 7 `6a34a18a`, 11 `38ec1483`, 23 `8908abfe`.
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Payments over an owner who reads the bill, points (margin 1) | 0.69 | 0.14 | 0.23 | 0.10 |
+| A supplier's bad fortnight, points (margin 5) | 2.9 | 2.2 | **7.7** | 3.2 |
+| Second choices, AUC, the one draw of the check (margin 0.01) | -0.016 | **0.042** | 0.003 | 0.004 |
+| Largest advantage of the four lost-shopper fits, AUC (margin 0.01) | 0.006 | 0.001 | 0.001 | 0.002 |
+
+- **Shoppers who stay at home open no new door.** The fits find lost shoppers no better with the side doors than without. The seed is found by trying, as expected, and all else holds.
+- **The bad fortnight is over on seed 11 again:** 21 orders right against 9, of 155. Drawing the supplier fortnights again gives 3.1 to 12.9 points. On the four seeds together it is 90 against 40 of 1,611, or 3.1 points. This is S3. On seed 11 it went over when `fixed_costs` came in (3.1 before, 7.1 with it).
+- **Second choices warn on seed 7 again:** +0.025 over five draws in the store, and -0.004 within the day, with no draw over 0.01.
+
+**The simple rules on wide stores** (`habits --rules-only`, runs with `fixed_costs`, seeds 42, 7, 11 and 23, computed once):
+
+| Four-week miss | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Style and colour, last 28 days | 49.8% | 51.7% | 61.4% | 60.8% |
+| Each size, its own last 28 days | 70.8% | 74.7% | 87.0% | 83.4% |
+| Each size, one size curve for the store | 66.0% | 69.7% | 80.3% | 76.7% |
+
+- **One size curve beats each size's own past on all four seeds,** by 4.8 to 6.7 points. That is what a real shop with few sales a size should show too.
+- **Knowing where the 14-day grid starts is worth nothing:** right and wrong start differ by at most 0.5 points. The habit that `drawn_spells` was built against does not pay any more.
+- **These misses are large.** Nobody knows how much of them is luck, because the yardstick cannot read the newest settings.
+
+**Not done:** the checks at full size, and that yardstick.
+
 ## 28 Dec 2026, 17:39 IST: stores that close, and two runs of one seed
 
 **With `fixed_costs`,** code `b9bd2fe`, every other setting on but `lost_shoppers`, 32 stores, 480 days. One store closes on each of seeds 42, 7 and 11, and none on 23. All of `audit.check`, on seed 7 in parts because of memory.

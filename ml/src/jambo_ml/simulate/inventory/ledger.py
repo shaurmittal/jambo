@@ -2,7 +2,8 @@
 
 physical is what is really on the shelf. recorded is what the store's stock system says.
 They start equal. A delivery raises both, a sale lowers both, and an item that comes back and
-can be sold again raises both. Four things set them apart:
+can be sold again raises both. Leftovers that are cleared out leave both at 0. Four things set
+them apart:
 
 - An adjustment (a recount, or a typing mistake) changes only the record, because writing a
   number down never creates or removes a pair of shoes.
@@ -99,6 +100,13 @@ class Inventory:
             raise ValueError(f"Cannot lose {units} of {variant_id}: there are only {there}")
         self._apply_once(event_id)
         self._physical[variant_id] -= units
+
+    def clear_out(self, event_id: str, variant_id: str) -> tuple[int, int]:
+        """Take away all there is, and set the record to 0. Returns what left, and what it said."""
+        units, said = self.physical(variant_id), self.recorded(variant_id)
+        self._apply_once(event_id)
+        self._physical[variant_id] = self._recorded[variant_id] = 0
+        return units, said
 
     def adjust_record(self, event_id: str, variant_id: str, delta_units: int) -> None:
         """Change the recorded units only. The record may go below zero, as in a real system."""

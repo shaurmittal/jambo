@@ -61,6 +61,8 @@ COPY: Final = 0.02
 CLOSE: Final = 0.10
 MOST_EVENINGS_SHORT: Final = 0.90
 MOST_MISSED: Final = 0.50
+# Shaurya's decision of 28 December 2026, after 7 of 1,040 stores did.
+MOST_THAT_MISS_OVER_HALF: Final = 0.02
 MOST_MISSED_WHEN_SHORT: Final = 0.30
 
 RULE_SETS: Final[dict[str, Callable]] = {
@@ -86,12 +88,14 @@ KNOWN_OPTIONS: Final = frozenset(
         "partial_refills sold_is_established flat_weekends_27 collections "
         "owner_habits supplier_habits catalog_habits demand_habits drawn_spells "
         "markdown_response_share store_calendar season_view first_buys_by_sales range_drops "
-        "record_habits shop_sizes many_suppliers style_markdowns fixed_costs lost_shoppers"
+        "record_habits shop_sizes many_suppliers style_markdowns fixed_costs lost_shoppers "
+        "supplier_credit lasting_loss other_costs "
+        "level_shelves late_patience shopper_types"
     ).split()
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
-ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(("pays_by_record",))
+ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(("one_back", "pays_by_record"))
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",
@@ -100,7 +104,8 @@ ROWS: Final[dict[str, str]] = {
     "3b": "The same in each of twenty bands of stores of nearly one size",
     "4": "Every optional form of a mechanism is in 5% to 95% of the stores",
     "5": "No two stores with one catalog, or within 2% of each other on every trait",
-    "6": "No store misses over half, or over 30% while short of money on 90% of order evenings",
+    "6": "At most 2% of the stores miss over half. No other misses over 30% while short of money "
+    "on 90% of order evenings",
 }
 
 
@@ -192,7 +197,8 @@ def carried_styles(run_dir: Path, stores: list[dict]) -> list[int]:
     The catalog also lists the styles of later collections, and the manifest says how many they
     are. The rows on the range judge what was drawn for a store of its size, which is the
     opening range. A store that closed never listed the collections after that day, so there the
-    styles of its first day have to be right, and no more in all than were planned.
+    styles of its first day have to be right, and no more in all than were planned. A collection it
+    had heard of before the run is on the first day's list too, and is not of the opening range.
     """
     catalog = observed_table(run_dir, "catalog")
 
@@ -203,7 +209,18 @@ def carried_styles(run_dir: Path, stores: list[dict]) -> list[int]:
     counted, closed = count(catalog), closing_days(run_dir)
     first_day = {}
     if closed:
-        first_day = count(catalog.filter(pl.col("at") == pl.col("at").min().over("store_id")))
+        arrivals = [
+            (store["store_id"], date.fromisoformat(day))
+            for store in stores
+            for day in (store["source"]["resolved"].get("collections") or {}).get(
+                "arrival_days", []
+            )
+        ]
+        coming = pl.LazyFrame(
+            arrivals, schema={"store_id": pl.String, "launch_day": pl.Date}, orient="row"
+        )
+        first_list = catalog.filter(pl.col("at") == pl.col("at").min().over("store_id"))
+        first_day = count(first_list.join(coming, on=["store_id", "launch_day"], how="anti"))
     opened, wrong = [], []
     for store in stores:
         resolved = store["source"]["resolved"]
@@ -345,7 +362,9 @@ def troubles(run_dir: Path) -> pl.DataFrame:
 
 
 def none_broken(stores: pl.DataFrame, expected: int, closed: int = 0) -> Verdict:
-    """Row 6. A store nobody asked anything of is broken too.
+    """Row 6. A few stores may miss over half. One that nobody asked anything of is one of them.
+
+    Any other store that is nearly always short of money and misses over 30% fails the row.
 
     One that never wanted to order counts as short of money, so what it misses decides.
     A store that closed for good is judged on the days it was there. How many did is only shown.
@@ -354,16 +373,17 @@ def none_broken(stores: pl.DataFrame, expected: int, closed: int = 0) -> Verdict
         return Verdict(None, f"{stores.height} of {expected} stores are in the tables")
     short, missed = stores["short"].fill_null(1), stores["missed"].fill_null(1)
     often_short = short >= MOST_EVENINGS_SHORT
-    poor = (often_short & (missed > MOST_MISSED_WHEN_SHORT)).sum()
-    missing = (missed > MOST_MISSED).sum()
+    over_half = missed > MOST_MISSED
+    missing = over_half.sum()
+    poor = (often_short & (missed > MOST_MISSED_WHEN_SHORT) & ~over_half).sum()
     found = (
-        f"{poor} short of money and missing over 30%, {missing} missing over half; "
+        f"{missing} of {expected} missing over half; {poor} short of money and missing 30 to 50%; "
         f"{often_short.sum()} short of money in all, and the most any store misses is "
         f"{missed.max():.0%}"
     )
     if closed:
         found += f"; {closed} closed for good"
-    return Verdict(poor == 0 and missing == 0, found)
+    return Verdict(poor == 0 and missing <= MOST_THAT_MISS_OVER_HALF * expected, found)
 
 
 def not_comparable(manifests: list[dict], together: bool = False) -> list[str]:
@@ -376,7 +396,8 @@ def not_comparable(manifests: list[dict], together: bool = False) -> list[str]:
         if len(set(seeds)) < FEWEST_SEEDS:
             problems.append(f"{len(set(seeds))} seeds, and the gate asks for {FEWEST_SEEDS}")
     elif seeds != sorted(SEEDS):
-        problems.append(f"the seeds are {seeds}, and the gate asks for {sorted(SEEDS)} once each")
+        # Never the seeds themselves: those of the final data are secret.
+        problems.append(f"the seeds are not {sorted(SEEDS)}, once each")
     versions = {manifest.get("code_revision") for manifest in manifests}
     if len(versions) > 1:
         problems.append("the runs were made by different versions of the code")
@@ -547,7 +568,11 @@ def main(arguments: Sequence[str] | None = None) -> None:
         verdicts = {f"{len(runs)} runs together": judge_together(runs)}
     else:
         # Two folders can have one name, so the whole path tells the runs apart.
-        verdicts = {f"seed {made['seed']}, {run}": judge(run, made) for run, made in runs}
+        # Only a development seed is named, because those of the final data are secret.
+        verdicts = {
+            f"seed {made['seed']}, {run}" if made["seed"] in SEEDS else str(run): judge(run, made)
+            for run, made in runs
+        }
     problems = not_comparable(manifests, chosen.together)
     text = markdown(verdicts, problems)
     (chosen.out / "gate.md").write_text(text, encoding="utf-8")

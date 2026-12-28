@@ -2,6 +2,53 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 28 Dec 2026, 22:11 IST: every setting the founders asked for is wired, and what the freeze now waits for
+
+**Merged and pushed since 17:58, each tested on a clean copy first** (whole suite, ruff, both reference fingerprints unchanged every time):
+
+| Commit | What | Tests |
+| --- | --- | --- |
+| `8772f1c`, `e9a3a79` | Checks and audit notes, the gate never shows a secret seed | 3,159 and 3,161 pass, 6 skipped |
+| `f8f2aed` | `shaurya/make-dataset`: the command that makes the final dataset. `audit/luck.py`, the room for a model | 3,224 pass, 6 skipped |
+| `551bf8f` | World lane: `level_shelves` and the draw of very quiet stores, world side | 3,240 pass, 6 skipped |
+| `3b50f35` | `ishnoor/wire-struggles`: `--supplier-credit`, `--lasting-loss`, `--other-costs`, hidden table `lasting_losses`. World side of `shopper_types` and `late_patience` | 3,307 pass, 6 skipped |
+| `aa868ff` | `shaurya/wire-level-shelves`: `--level-shelves`, hidden table `clearances`, the kind `clearing` in the books | 3,360 pass, 6 skipped |
+| `549ff4d` | World lane: `one_back`, world side | 3,367 pass, 6 skipped |
+| `596998c` | `shaurya/wire-late-and-types`: `--late-patience`, `--shopper-types`, hidden tables `owner_cancellations`, `shopper_kinds`, `tried_on` | 3,416 pass, 6 skipped |
+
+Two rounds stopped and merged nothing: one on two tests that switched `level_shelves` on alone (fixed in `da8fb19`), and one on a conflict in a line of `realism/gate.py` between two branches.
+
+**What was measured** (each computed once unless it says otherwise; the lane that measured it is named):
+
+- **`level_shelves`, 45 hard stores, a year, rent, wages and lost shoppers on** (checks lane): 5 broken stores become 0, 2 closed become 0, 12 that miss over 30% become 6, and the median stays at 19.8%.
+- **`level_shelves`, four seeds, 480 days** (wiring lane): all units from day 85 to day 365 go from +11.8% to -4.4%, the middle store from 1.25 to 1.14 times, and 1.4 points more first choices are missed.
+- **The three new settings, four seeds, 480 days** (checks lane, counted by two programs): the median missed stays at 16%, 8 stores close and not 4, and 1,583 of 547,894 suppliers' bills are ten days late where 8 were.
+- **Money** (checks lane, counted by two programs): with every setting on, the middle store keeps 6% of its sales and 51 of 128 stores lose money on their trade. The stores that close cannot carry rent and wages.
+- **`one_back`, every setting on** (world lane and checks lane, two tables that agree): the middle store's stock grows 1.07 to 1.09 times and not 1.12, stores that miss over 30% go from 13 to 21 (11 to 18 in the other table), and 1 to 3 stores are broken.
+- **Leaks** (audit): none of the new settings gives anything away. A supplier's bad fortnight stays slightly over its margin on seed 11.
+- **The room for a model** (audit, `audit/luck.py`): for a size the best simple rule misses 74% to 87% over four weeks, a forecast that knows how the shoppers were made 47% to 55%, and pure luck 44% to 51%.
+- **The dataset command on a Mac** (this Mac, run once): 4 runs of 8 stores for 200 days made in 2 min 12 s, one run made again came out the same, and every split loads.
+
+**Decided today since 17:58** (`docs/DECISIONS.md`):
+
+- **Shaurya:** three more reasons why a shop struggles are built before the first dataset. 7 shops in 100 are exceptions on each side. `one_back` is built (whether it is on is open again, see below).
+- **Ishnoor:** owners buy on credit. The numbers in `supplier_credit` are Claude's assumption.
+- **Claude (proposed):** leftovers that are cleared out are no sale. The two fitted leak checks average five shuffles.
+
+**Open with the founders:**
+
+1. **Ishnoor's rule for reordering** (`ml/docs/realism/OWNER-ANSWERS.md`): small refills at first, more after about two weeks of fast sales, 4 styles in 10 core, the others bought once before the season. Claude advises building it before the first dataset as two settings, and `one_back` off. Shaurya has not answered.
+2. **May two stores in five lose money over 16 months,** and may 7 or 8 of 128 close?
+3. **May a small share of stores miss over half** (gate row 6)? One store in 128 stands at the edge because its owner cancels late orders.
+4. **Does the late-order leak check count only goods that came?** The audit lane and Claude advise yes.
+5. **Who cancelled a late order** is hidden for now. A real owner knows it.
+6. **`pays_by_record`** is wired on `shaurya/wire-pay-by-record` and parked.
+7. **The weeks of credit** in `supplier_credit` are an assumption. Ishnoor has been asked.
+
+**Running now:** 1,040 stores (seeds 101 to 113, 80 stores, 365 days) with every setting on but `one_back` and `pays_by_record`, on Ishnoor's Mac, then the gate.
+
+**Before the freeze:** the gate and the leak checks on those stores, the founders' answers above, the final list of settings and the size of the dataset, and the data card. Then `make_dataset` on Ishnoor's Mac, after timing one full-size run there. No model is trained before `docs/06-ml-plan.md` says ML-4 is done.
+
 ## 28 Dec 2026, 17:58 IST: every built setting is in a run, the scope of the first dataset is fixed, and what is left before the freeze
 
 **Merged and pushed since 12:25, each tested on a clean copy first** (whole suite, ruff, both reference fingerprints unchanged every time):

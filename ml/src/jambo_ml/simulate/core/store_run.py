@@ -45,6 +45,7 @@ from jambo_ml.simulate.core.checks import (
     check_request,
     check_return_visit,
     check_scenario,
+    check_try_on,
     check_typed_units,
     check_who_comes,
     offered_on,
@@ -52,6 +53,7 @@ from jambo_ml.simulate.core.checks import (
 from jambo_ml.simulate.core.clock import BusinessDay, business_days, local_day
 from jambo_ml.simulate.core.interfaces import (
     Adjustment,
+    Cleared,
     DayDemand,
     Delivery,
     LateEntry,
@@ -70,20 +72,25 @@ from jambo_ml.simulate.inventory.checkout import checkout
 from jambo_ml.simulate.inventory.ledger import Inventory
 from jambo_ml.simulate.observations.hidden import (
     AdjustmentCause,
+    Clearance,
     DeferredOrder,
     DeliveryPlan,
     HiddenLog,
+    LastingLossBegun,
     OpeningBalance,
+    OwnerCancellation,
     PhysicalBalance,
     RangeDrop,
     ReceiptError,
     RequestOutcome,
     ReturnReason,
     SaleEnteredLate,
+    ShopperKind,
     StayedHome,
     StockLoss,
     StoreClosing,
     TrafficDay,
+    TriedOn,
 )
 from jambo_ml.simulate.observations.observed import (
     CashBalance,
@@ -104,6 +111,8 @@ from jambo_ml.simulate.observations.observed import (
 
 # The hidden cause of a change to the record that came from counting the shelf.
 RECOUNT = "recount"
+# And the one of a change that came from clearing out what was left of an item.
+CLEARED = "cleared"
 
 A_DAY = timedelta(days=1)
 
@@ -138,8 +147,13 @@ class _Rows:
     receipt_errors: list[ReceiptError] = field(default_factory=list)
     late_entries: list[SaleEnteredLate] = field(default_factory=list)
     range_drops: list[RangeDrop] = field(default_factory=list)
+    owner_cancellations: list[OwnerCancellation] = field(default_factory=list)
+    clearances: list[Clearance] = field(default_factory=list)
     closings: list[StoreClosing] = field(default_factory=list)
+    shopper_kinds: list[ShopperKind] = field(default_factory=list)
+    tried_on: list[TriedOn] = field(default_factory=list)
     stayed_home: list[StayedHome] = field(default_factory=list)
+    lasting_losses: list[LastingLossBegun] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -160,6 +174,13 @@ class _NewPrice:
 @dataclass(frozen=True)
 class _Recount:
     """The event of someone counting one variant on the shelf."""
+
+    variant_id: str
+
+
+@dataclass(frozen=True)
+class _ClearOut:
+    """The event of all that is left of one variant leaving the store in one go."""
 
     variant_id: str
 
@@ -311,7 +332,7 @@ class StoreRun:
         return spell
 
     def _mornings_events(self, day: BusinessDay) -> list[Scheduled]:
-        """What the back office has settled for today: deliveries, new prices and counts."""
+        """What the back office has settled for today: deliveries, prices, counts, clearings."""
         if self.back_office is None:
             return []
         visible = self.owner_records.view_at(day.opens_at)
@@ -332,6 +353,12 @@ class StoreRun:
             *(
                 event(EventKind.COUNT, f"recount/{day.day}/{variant_id}", _Recount(variant_id))
                 for variant_id in morning.recounts
+            ),
+            # Somebody goes to the shelf for it, as for a count, so it has the same place in the
+            # order: after a box that comes at the opening, and before every later shopper.
+            *(
+                event(EventKind.COUNT, f"clearing/{day.day}/{variant_id}", _ClearOut(variant_id))
+                for variant_id in morning.clearings
             ),
         ]
 
@@ -355,6 +382,8 @@ class StoreRun:
             demand = self._who_comes(day, demand)
             for request in demand.requests:
                 check_request(self.scenario, request, [day])
+            for visitor in demand.tried_on:
+                check_try_on(self.scenario, visitor, day)
             requests.extend(demand.requests)
             events.append(Scheduled(day.closes_at, EventKind.CLOSE, f"traffic/{day.day}", demand))
         events.extend(Scheduled(r.at, EventKind.REQUEST, r.request_id, r) for r in requests)
@@ -405,6 +434,8 @@ class StoreRun:
                         variant_id
                     )
                     self._adjust(event, variant_id, difference, RECOUNT)
+                case _ClearOut(variant_id):
+                    self._clear_out(event, variant_id)
                 case BusinessDay() as day:
                     self._close(event, day)
                 case DayDemand() as demand:
@@ -472,6 +503,10 @@ class StoreRun:
                 return_after_days=request.return_after_days,
             )
         )
+        if request.kind is not None:
+            self.rows.shopper_kinds.append(
+                ShopperKind(**self._hidden(event.at, event.key), kind=request.kind)
+            )
         if variant_id is None:
             return
         day = self._local_day(event.at)
@@ -622,8 +657,32 @@ class StoreRun:
             )
         )
 
+    def _clear_out(self, event: Scheduled, variant_id: str) -> None:
+        """What is left of this variant leaves the store, and the owner hears how many it was."""
+        units, said = self.inventory.clear_out(event.key, variant_id)
+        if units == said == 0:
+            return
+        seen = self._write_adjustment(event, variant_id, -said, CLEARED) if said else None
+        self.rows.clearances.append(
+            Clearance(
+                **self._hidden(event.at, event.key),
+                day=self._local_day(event.at),
+                variant_id=variant_id,
+                units=units,
+                observed_event_id=None if seen is None else seen.event_id,
+            )
+        )
+        if units:
+            self.owner_records.add_cleared(self._local_day(event.at), Cleared(variant_id, units))
+
     def _adjust(self, event: Scheduled, variant_id: str, delta_units: int, cause: str) -> None:
         self.inventory.adjust_record(event.key, variant_id, delta_units)
+        self._write_adjustment(event, variant_id, delta_units, cause)
+
+    def _write_adjustment(
+        self, event: Scheduled, variant_id: str, delta_units: int, cause: str
+    ) -> ObservedAdjustment:
+        """Write a change to the record down, and why it was made in the hidden layer."""
         seen = ObservedAdjustment(
             **self._observed(event.at),
             day=self._local_day(event.at),
@@ -639,6 +698,7 @@ class StoreRun:
                 cause=cause,
             )
         )
+        return seen
 
     def _close(self, event: Scheduled, day: BusinessDay) -> None:
         for variant_id in self.inventory.variants:
@@ -670,6 +730,16 @@ class StoreRun:
                 requests=len(demand.requests),
             )
         )
+        for visitor in demand.tried_on:
+            self.rows.tried_on.append(
+                TriedOn(
+                    **self._hidden(event.at, event.key),
+                    day=self._local_day(event.at),
+                    visit_id=visitor.visit_id,
+                    tried_at=visitor.at,
+                    variant_id=visitor.variant_id,
+                )
+            )
         if self.memory is not None:
             visits, requests = self.staying_home
             self.rows.stayed_home.append(
@@ -678,6 +748,18 @@ class StoreRun:
                     day=self._local_day(event.at),
                     visits=visits,
                     requests=requests,
+                )
+            )
+
+        loss = self.scenario.crowd_loss
+        if loss is not None and loss.begins == self._local_day(event.at):
+            self.rows.lasting_losses.append(
+                LastingLossBegun(
+                    **self._hidden(event.at, event.key),
+                    day=loss.begins,
+                    share_lost=loss.share_lost,
+                    sets_in_days=loss.sets_in_days,
+                    ends_day=loss.ends,
                 )
             )
 
@@ -801,6 +883,19 @@ class StoreRun:
                     arrives_day=planned.due_day,
                     units_to_receive=planned.received,
                     units_to_cancel=planned.cancelled,
+                )
+            )
+        for cut in evening.cancels:
+            self.rows.owner_cancellations.append(
+                OwnerCancellation(
+                    **self._hidden(day.closes_at, key),
+                    day=day.day,
+                    order_id=cut.order_id,
+                    delivery_id=cut.event_id,
+                    cancels_day=cut.day,
+                    units=cut.units,
+                    supplier_units=cut.supplier_units,
+                    supplier_day=cut.supplier_day,
                 )
             )
         # An order that was not placed leaves no trace in the store's own systems.

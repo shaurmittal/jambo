@@ -66,6 +66,8 @@ class Request:
     # means they keep it. It means nothing if they buy nothing. The day comes from here. How
     # the visit goes is a ReturnVisit.
     return_after_days: int | None = None
+    # What kind of shopper this is, for the hidden output only. None: the store has no kinds.
+    kind: str | None = None
 
 
 @dataclass(frozen=True)
@@ -128,18 +130,45 @@ class LateSpell:
 
 
 @dataclass(frozen=True)
+class CrowdLoss:
+    """From this day on fewer people come. The demand source has it in its crowds already."""
+
+    begins: date
+    share_lost: float
+    sets_in_days: int
+    ends: date | None
+
+
+@dataclass(frozen=True)
+class TryOn:
+    """A visitor who tries something on and wants to buy nothing here.
+
+    It is no request. No unit leaves the shelf, and nobody is let down when the item is not there.
+    """
+
+    visit_id: str
+    at: datetime  # UTC
+    variant_id: str
+
+
+@dataclass(frozen=True)
 class DayDemand:
     """What a demand source made for one day: who came in, and who of them asked for something.
 
-    Most visitors only look. visits counts everyone, so it is never below the requests.
+    Most visitors only look. visits counts everyone, so it is never below the requests and those
+    who only try something on.
     """
 
     visits: int
     requests: tuple[Request, ...] = ()
+    tried_on: tuple[TryOn, ...] = ()
 
     def __post_init__(self) -> None:
-        if self.visits < len(self.requests):
-            raise ValueError(f"{self.visits} visits cannot make {len(self.requests)} requests")
+        if self.visits < len(self.requests) + len(self.tried_on):
+            raise ValueError(
+                f"{self.visits} visits cannot make {len(self.requests)} requests and "
+                f"{len(self.tried_on)} who only try something on"
+            )
 
 
 class DemandSource(Protocol):
@@ -254,6 +283,17 @@ class Morning:
     # Variants the owner counts this morning. The back office only names them. What the count
     # finds is on the shelf, which it cannot see.
     recounts: tuple[str, ...] = ()
+    # Variants of which everything that is left leaves the store this morning, and not to a
+    # shopper. The back office only names them here too.
+    clearings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Cleared:
+    """How many units of a variant left the store in one go, as whoever fetched them counted."""
+
+    variant_id: str
+    units: int
 
 
 @dataclass(frozen=True)
@@ -269,7 +309,8 @@ class PlacedOrder:
     promised_day: date  # when the supplier says it will come, which may not be when it does
 
 
-type PostingKind = Literal["sale", "invoice", "payment", "credit", "refund"]
+# "clearing" is money for leftovers that somebody bought in bulk. It is no sale to a shopper.
+type PostingKind = Literal["sale", "invoice", "payment", "credit", "refund", "clearing"]
 
 
 @dataclass(frozen=True)
@@ -277,9 +318,27 @@ class BookPosting:
     """One line in the store's books."""
 
     kind: PostingKind
-    reference: str  # the sale or the invoice it is about
+    reference: str  # the sale, the invoice or the clearing it is about
     cents: int
     due_day: date | None = None  # for an invoice: the last day to pay it
+
+
+@dataclass(frozen=True)
+class OwnerCancels:
+    """An owner will wait for the rest of an order until a day, and cancel it then.
+
+    It follows from the supplier's plan, so on the evening of the order nobody in the store knows
+    it. The owner finds out by waiting.
+    """
+
+    order_id: str
+    event_id: str  # the delivery without units that ends the order
+    day: date
+    units: int
+    # What the supplier would have done with them: how many would still have come, and the day of
+    # its last word.
+    supplier_units: int
+    supplier_day: date
 
 
 @dataclass(frozen=True)
@@ -303,6 +362,8 @@ class Evening:
     postings: tuple[BookPosting, ...] = ()
     # Not the owner's: the suppliers' private plans for today's orders. Hidden layer only.
     planned: tuple[PlannedDelivery, ...] = ()
+    # Of those plans, the ones the owner cuts short. planned is what will happen, after the cut.
+    cancels: tuple[OwnerCancels, ...] = ()
     # The variants the owner wanted to order tonight and could not pay for with the money that
     # is free. No order was placed, so the store's records do not show it. An owner who may
     # order a part of a refill is here too, for what was ordered in part. Hidden layer only.
@@ -354,6 +415,10 @@ class Visible(Protocol):
 
     def receipts_on(self, day: date) -> "tuple[ObservedReceipt, ...]":
         """The deliveries booked in that day, with the units someone typed in for each."""
+        ...
+
+    def cleared_on(self, day: date) -> tuple[Cleared, ...]:
+        """What left the store that day because the owner cleared it out."""
         ...
 
 
@@ -430,6 +495,9 @@ class StoreScenario:
     demand: DemandSource | None = None
     # Leaves some of those out who lately left with nothing. None: everybody comes, always.
     memory: ShopperMemory | None = None
+    # What the demand source does to the store's crowds, for the hidden layer. The runtime only
+    # writes down the day it begins. None: nothing.
+    crowd_loss: CrowdLoss | None = None
     # The first local day each variant is offered. One that is not listed is offered from the
     # start. Before its launch day a variant has no stock rows and nobody can ask for it.
     launch_day: Mapping[str, date] = field(default_factory=dict)

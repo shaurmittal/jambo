@@ -47,17 +47,25 @@ class Buyer:
     # One markdown for a style in a colour (style_markdowns.py). None: every size has its own.
     # Every Line then has to say what is marked down now.
     style_markdowns: StyleMarkdowns | None = None
+    # Units of each size in a first buy while the owner cannot tell what the store sells, instead of
+    # launch_packs (usual_depth in level_shelves.py). None: launch_packs.
+    first_units: Fraction | None = None
+    # After a single sale, buy one back and no more (level_shelves.puts_one_back).
+    one_back: bool = False
 
     def __post_init__(self) -> None:
         if (
             type(self.habits) is not OwnerHabits
             or type(self.seasons) not in (SeasonView, type(None))
             or type(self.style_markdowns) not in (StyleMarkdowns, type(None))
+            or type(self.one_back) is not bool
             or type(self.adaptive) is not bool
             or type(self.flexible_launch) is not bool
             or type(self.partial_refills) is not bool
             or type(self.allowance_floor) is not bool
             or type(self.first_buy_by_sales) is not bool
+            or type(self.first_units) not in (Fraction, type(None))
+            or (self.first_units is not None and self.first_units <= 0)
             or type(self.launch_buffer_days) is not int
             or self.launch_buffer_days < 0
             or type(self.keep_stocked) is not bool
@@ -84,6 +92,8 @@ class Buyer:
         times: float = 1
         if belief is not None and self.belief_pull:
             times = min(MOST_TIMES_USUAL, belief**self.belief_pull)
+        if enough is None:
+            enough = self.first_units
         if enough is None:
             packs = round(self.launch_packs * times)
         else:
@@ -297,6 +307,7 @@ def plan(
             habits=policy.habits,
             seasons=policy.seasons,
             marks_down=policy.style_markdowns is None,
+            one_back=policy.one_back,
         )
         if proposal.over_budget and not line.dropped:
             capped.append(vid)

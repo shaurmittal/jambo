@@ -26,6 +26,23 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 2 --days 7 --firs
 - `manifest.json` in the run's folder holds the settings, the seed and the code version. For each store the manifest also says what it really got, under `resolved`: its number of styles, whether its opening stock was informed, whether `trends` and `price_replay` were on, its opening cash, what each supplier agreed to and, with `store_traffic_rules`, `store_product_rules` or `store_operation_rules`, its own rules for traffic, for products or for what goes wrong. With `record_habits` it has how the store keeps its records. With `store_range` or `low_traffic_floor` it has whether a limit moved the store's range or its traffic (`limits`) and the requests a week that the range was set from (`weekly_requests`), and with `store_range` also how the range was drawn (`range`: the store's own factor, and the number of styles before the limits). With `collections` it has the store's habit, the launch days of the collections it heard of by the run's last day (some can be after that day) and how many styles they bring together (`collections`), and the number of styles is still that of the opening range. With `cartons` it has each supplier's carton terms (`carton_terms`): the least number of cartons, the price breaks and the days to pay. With `supplier_bills` it has how each supplier makes out its bills (`billing_rules`). A store whose own rule has no trends says that `trends` are off. `run_report.md` says what the run cost and what is in it. From the hidden layer it also shows first choices not met for each calendar month (a month the run only partly covers is marked), why they were not met (shelf and record both empty, stock the record had and the shelf did not, ran out during the day, or no evening before to look at), how many weeks of demand each store's opening stock holds, and how many order lines each store put off for lack of money and on how many evenings. Both hold things a model must never read. With `owner_habits` it has every number the owner drew (`owner_habits`), with `supplier_habits` every number each of the store's suppliers drew (`supplier_habits`), with `range_drops` how the owner drops items (`range_drops`), with `style_markdowns` how the owner marks a shoe down (`style_markdowns`), with `fixed_costs` the rent, the wages and how long the store can go on without paying them (`fixed_costs`), and with `lost_shoppers` how much shoppers mind an empty shelf and for how long (`lost_shoppers`). A habit that can do nothing because another one is 0 is `null` there, such as how long a doubt lasts for an owner who has none. So are the owner's habits that a simple `buying_rule` never asks about.
 - Start on a Monday if you want whole weeks.
 
+### The final dataset
+
+The final dataset is many runs, each from a large random seed of its own and each in one split. One command makes it. The numbers and the settings are the founders', and are set at the freeze:
+
+```bash
+uv run python -m jambo_ml.simulate.make_dataset plan --name <name> --split train=40 --split validation=5 --split test=5 \
+  --stores 80 --days 480 --first-day 2026-01-05 <the settings, as below>
+uv run python -m jambo_ml.simulate.make_dataset make --name <name> --jobs 8
+uv run python -m jambo_ml.simulate.make_dataset check --name <name> --runs 3
+uv run python -m jambo_ml.simulate.make_dataset report --name <name>
+```
+
+- **A model gets `exports/` and never `private/`.** The seeds are in `private/plan.json` and in the private runs. Whoever has a seed can make the hidden layer again.
+- **`make` can be stopped and started again.** It refuses other code than the plan's, a plan that was edited, a run that is not the plan's, and a seed that is there twice. It stops when the disk is nearly full.
+- **Load a split with `exports_of`** in `make_dataset.py`. It refuses a dataset that is unfinished or was changed. It also hands on the start-up days: the first 90 days of a run are neither trained nor tested on, unless the plan says another number.
+- **Every run has a `store-0`.** They are different stores, so a store is known by its export and its `store_id` together.
+
 ### The settings proposed for training data
 
 ```bash
@@ -76,10 +93,17 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
 | `shop_sizes` | `--shop-sizes` | Off unless asked for. Without `--store-range` it does nothing. Most stores are smaller shops with 50 to 100 styles (65%) or mid-sized ones with 85 to 170 (35%), and one in ten is an exception with 15 to 50 or 170 to 300. The stock in units stays about the same, so a store holds a few of each size and more of what its owner believes in. The numbers of styles and the mix were decided by Ishnoor on 28 Dec 2026. The exceptions are an assumption. What a store was drawn as is in the manifest under `resolved`, in `range`. **A run has about five times as many rows of one size and one day.** More in `ml/docs/world/BREADTH.md` |
 | `many_suppliers` | `--many-suppliers` | Off unless asked for. Without `--catalog-habits` it does nothing. A store buys from 1 to 60 suppliers out of 400, and not from 1 to 6 out of 40. A shop owner said 30 to 40, and the range is an assumption and wider than that. More in `ml/docs/world/BREADTH.md` |
 | `range_drops` | `--range-drops` | Off unless asked for. Now and then an owner looks at the range and drops some of what sells least, a style in a colour at a time. A dropped item is never ordered again, under every `buying_rule`. What is on its way still comes, and what is left is sold, counted and marked down as before. Each store draws how many go: none, half as many or as many as a collection brings in, and in a store without collections up to a twentieth of the range every 13 weeks. The owner goes by the store's own sales and a liking of their own, so now and then something goes that shoppers still ask for, and they go on asking. No observed table says that an item was dropped: the orders for it only stop. The hidden table `range_drops` says which item and when, and what the store drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. Without an owner (`--no-buying`) it does nothing. More in `ml/docs/world/RANGE-DROPS.md` |
+| `level_shelves` | `--level-shelves` | Off unless asked for, and it needs `range_drops` and `catalog_habits`. Owners keep the stock about level over a year. Four things change. **What goes:** most owners drop an item for each one that arrives (instead of the draw of `range_drops`). **What is left of it leaves the store** some weeks after the drop, before the store opens, to somebody who buys in bulk. A box or a return that comes later goes the next morning. This is no sale: the stock record gets a row in `adjustments`, and the books a line of the kind `clearing` that evening. In some stores the leftovers stay. **A first buy** is as deep as the store opened, while nothing tells what sells. **The money on the first day** is enough for the weeks of sales the owner drew, or what it was if that is more. The hidden table `clearances` says what left. What the store drew is in the manifest under `resolved`, with that money as `start_money_cents`. All of it is an assumption and comes from no real store. Without an owner (`--no-buying`) it does nothing. More in `ml/docs/world/LEVEL-SHELVES.md` |
+| `one_back` | `--one-back` | Off unless asked for. Half of the owners buy one back after a single sale and no more. The others take one sale for a pace and buy for the weeks to come. It keeps the shelves of small stores level, and more shoppers go without. What the store drew is in the manifest under `resolved`. An assumption that comes from no real store. It changes nothing under the two simple buying rules, and nothing without an owner (`--no-buying`). More in `ml/docs/world/LEVEL-SHELVES.md` |
+| `late_patience` | `--late-patience` | Off unless asked for. Two owners in three cancel what is still missing of an order some time after the promised day, and each draws how long they wait. Nothing is received and nothing is paid for what was cancelled, and a first buy that was cancelled whole is ordered again. `receipts` shows the cancelled units on that day, as when a supplier cancels, and does not say who did it. The hidden table `owner_cancellations` does. An owner would know, so our records show a little less here than a real store's: a column for it would have changed every run made so far. What the store drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. Without an owner (`--no-buying`) it does nothing. More in `ml/docs/world/LATE-ORDERS.md` |
+| `shopper_types` | `--shopper-types` | Off unless asked for. Most stores have shoppers of different kinds: the usual one, one who comes for the price, one who wants one exact shoe, one who takes something else easily, and one who brings a lot back. And some visitors who ask for nothing try a shoe on, to buy it online or not at all. A till sees neither, so both are in hidden tables only (`shopper_kinds`, `tried_on`). **Who only tried something on is no request, no sale and no missed demand.** What the store drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. Of the audit's two yardsticks that work the shoppers out again, `luck.py` knows the kinds, and `ceiling.py` knows one kind only and refuses such a run. More in `ml/docs/world/SHOPPER-TYPES.md` |
 | `style_markdowns` | `--style-markdowns` | Off unless asked for. An owner marks down the shoe and not the size: a style in a colour gets one discount, and a size that comes back into stock gets the tag of the others. Each store draws how many of the sizes in stock have to be stuck first (30% to 100% of them), and how often all sizes are then reduced (for 50% to 100% of its shoes) and not only the stuck ones. When a size counts as stuck and how deep the discount is stay as they are. Off, each size has a discount of its own, so size 8 can be 40% off while size 9 of the same shoe keeps its price. What the store drew is in the manifest under `resolved`. Both ranges are assumptions and come from no real store. Without an owner (`--no-buying`) or with `--no-markdowns` it does nothing. More in `ml/docs/world/STYLE-MARKDOWNS.md` |
 | `fixed_costs` | `--fixed-costs` | Off unless asked for. The store owes rent every month and wages every week or two, whether it sells or not. Each store draws both as a share of what its owner expects to earn, and opens with some money for them on top of the money for stock. Rent and wages are paid before any supplier. When the cash does not cover one, some owners pay it with money of their own. In the others it stays owed, and **a store that is behind for 30 to 90 days closes for good.** It has no rows after that evening, in any table, and the hidden table `closings` says which day it was. The owner also keeps some of the next rent and payday out of the money for stock. The rent and the wages are ordinary lines in `postings`, with a `reference` that begins with `landlord/` or `staff/`, so not every invoice there is for goods. What the store drew is in the manifest under `resolved`, and `opening_cash_cents` there has the extra money in it. All of it is an assumption and comes from no real store. Off, a store pays for goods and for nothing else, and never closes. Without an owner (`--no-buying`) it does nothing. More in `ml/docs/world/FIXED-COSTS.md` |
 | `lost_shoppers` | `--lost-shoppers` | Off unless asked for. An empty shelf costs more than the one sale: when many shoppers have lately left with nothing, some of the store's shoppers stay at home for a while. Each store draws how much they mind (not at all in one store of three) and how long it lasts. The day's crowd is made as before, and each of them has one throw of the dice for staying at home, so those who come keep their time, their wishes and their names. The hidden table `stayed_home` says how many did not come. It goes by who left with nothing, and never by the shelf. What the store drew is in the manifest under `resolved`. **Never compare two buying rules by the share of first choices missed with this on:** the worse one keeps the people away whom it would have let down, and looks better for it. The table that compares buying rules refuses such runs. Both ranges are assumptions and come from no real store. Off, just as many people come whatever happened to them. More in `ml/docs/world/LOST-SHOPPERS.md` |
 | `record_habits` | `--record-habits` | Off unless asked for. Each store keeps its records in its own way, which it draws once and keeps for the whole run: how often a delivery is typed in wrong, by how much and which way, how often sales are late and by how long, how much stock vanishes, and why. Off, every store goes by the numbers under [What goes wrong](#what-goes-wrong). The ranges are there too. All of them are assumptions and come from no real store. It never gives a store something that `returns`, `shrinkage`, `receipt_errors`, `late_entries` or `store_operation_rules` takes away |
+| `supplier_credit` | `--supplier-credit` | Off unless asked for. Owners buy on credit: on top of the cash they spend up to 8 weeks of the sales to come, as far as their suppliers' limits allow. One owner in five never does. A supplier whose bill is too late wants cash on delivery, and later takes no orders until it is paid. Off, an owner only orders what the cash covers after all that is owed and on order, so hardly a bill is ever late. What the store and its suppliers drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. Without an owner (`--no-buying`) it does nothing. More in `ml/docs/world/SUPPLIER-CREDIT.md` |
+| `lasting_loss` | `--lasting-loss` | Off unless asked for. In three stores of ten fewer people come from one day on, for months or for good, as when a big neighbour leaves or a road is dug up. It begins 60 to 730 days after the run does, so a shorter run has fewer of them. The store's records do not say so. The hidden table `lasting_losses` says which day it begins, and what the store drew is in the manifest under `resolved`. Off, every good or bad stretch turns round by itself. All of it is an assumption and comes from no real store. More in `ml/docs/world/LASTING-LOSS.md` |
+| `other_costs` | `--other-costs` | Off unless asked for. It does nothing without `fixed_costs`. A store also pays card fees on what it sells, in most stores freight on what it buys, in 40% of stores a loan, and its rent goes up once a year. All of it is paid before any supplier, and a store that stays behind with it closes, as with rent. They are ordinary lines in `postings`, with a `reference` that begins with `bank/` or `carrier/`, so not every invoice there is for goods. Off, what is left after goods, rent and wages stays in the bank. What the store drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. More in `ml/docs/world/OTHER-COSTS.md` |
 | `stock_multiplier` | Only in code | Multiplies the opening stock, to ask how the same shoppers would have met another shelf |
 | `buying` | `--no-buying` | The owner at work. Without it nothing is ordered, delivered, counted or discounted |
 | `buying_rule` | `--buying-rule last_month` or `weeks_of_stock` | Who decides how much to reorder of what already sells. `owner` unless asked otherwise: the rules under [The owner](#the-owner). The other two are simple rules to compare it with. First buys of a launch, counts and markdowns are the owner's under all three |
@@ -196,7 +220,7 @@ What the stock system said at closing time, for every variant that has launched,
 
 #### `adjustments`
 
-A change someone made to the stock record, for example after counting the shelf.
+A change someone made to the stock record, for example after counting the shelf. With `level_shelves` also the row that sets an item to 0 when its leftovers leave the store. The books have a line of the kind `clearing` for the same item and day, when it brought money.
 
 | Column | What it means | May a model see it? |
 |---|---|---|
@@ -275,8 +299,8 @@ One line in the store's books.
 | Column | What it means | May a model see it? |
 |---|---|---|
 | `day` | The day it was booked | To find rows |
-| `kind` | A sale, invoice, payment, credit or refund. A refund is posted on the evening an item comes back. A credit takes a mistake off a supplier's bill and only happens with `supplier_bills`. An invoice is what the bill says, which with that setting can be more than what came, and with `supplier_habits` also less | Not on the list |
-| `reference` | The sale or the invoice it is about | Never |
+| `kind` | A sale, invoice, payment, credit, refund or clearing. A clearing is money for leftovers that somebody bought in bulk, only with `level_shelves`, and never a sale to a shopper. A refund is posted on the evening an item comes back. A credit takes a mistake off a supplier's bill and only happens with `supplier_bills`. An invoice is what the bill says, which with that setting can be more than what came, and with `supplier_habits` also less | Not on the list |
+| `reference` | The sale, the invoice or the clearing it is about | Never |
 | `cents` | The amount | Not on the list |
 | `due_day` | The last day to pay. Only an invoice has one | Not on the list |
 
@@ -368,7 +392,7 @@ Why the stock record was changed.
 |---|---|---|
 | `variant_id` | The variant | Never |
 | `observed_event_id` | The row of the adjustments table this explains | Never |
-| `cause` | The true reason, for example a recount | Never |
+| `cause` | The true reason: a recount, or `cleared` for leftovers that left the store | Never |
 
 #### `traffic`
 
@@ -392,7 +416,7 @@ What was really on the shelf before the first shopper. It has the same variants 
 
 #### `delivery_plans`
 
-What a supplier will really do about an order. It is written when the order is placed, so it is about the future. Some rows are about days after the run ended.
+What a supplier will really do about an order. It is written when the order is placed, so it is about the future. Some rows are about days after the run ended. With `late_patience` it is what will really happen, so an order the owner cancels ends there (`owner_cancellations`).
 
 | Column | What it means | May a model see it? |
 |---|---|---|
@@ -466,6 +490,31 @@ Which item the owner dropped from the range on which evening, with the setting `
 | `style_id` | The style | Never |
 | `color` | The colour of it that was dropped, in all its sizes | Never |
 
+#### `owner_cancellations`
+
+An order that the owner, and not the supplier, ends because it is too late, with the setting `late_patience`. The row is written on the evening of the order, like the row of `delivery_plans` that it cuts short, so it is about the future. This table has a file only in a run with at least one such row.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `day` | The day of the order | Never |
+| `order_id` | The order | Never |
+| `delivery_id` | The row of `receipts` with the cancelled units | Never |
+| `cancels_day` | The last day the owner waits | Never |
+| `units` | The units cancelled | Never |
+| `supplier_units` | How many of those the supplier would still have sent | Never |
+| `supplier_day` | The day of the supplier's last word on the order, if the owner had waited | Never |
+
+#### `clearances`
+
+What was left of one variant of a dropped item and left the store in one go, with the setting `level_shelves`. It happens at the opening, before the first shopper. This table has a file only in a run with at least one such row.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `day` | The day it left, on the store's own calendar | Never |
+| `variant_id` | The variant | Never |
+| `units` | What was really there. The change in `adjustments` is what the record said, which can be another number | Never |
+| `observed_event_id` | That row of `adjustments`. Empty when the record said 0 already | Never |
+
 #### `closings`
 
 Which store closed for good and when, with the setting `fixed_costs`: its rent or wages had stayed unpaid for as long as the landlord or the staff would wait. It is the store's last evening in every table. Only a late sale of that day can still be keyed in after it, as at the end of any run. What was on its way never comes, and what the store owes stays owed. This table has a file only in a run with at least one such store.
@@ -473,6 +522,25 @@ Which store closed for good and when, with the setting `fixed_costs`: its rent o
 | Column | What it means | May a model see it? |
 |---|---|---|
 | `day` | The last day the store had, on its own calendar | Never |
+
+#### `shopper_kinds`
+
+What kind of shopper made each request, with the setting `shopper_types`: `usual`, `bargain`, `exact`, `easy` or `returner`. One row for every request, with the same `event_id` as in `outcomes`. This table has a file only in a run with the setting.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `kind` | The kind | Never |
+
+#### `tried_on`
+
+A visitor who only tried something on and left, with the setting `shopper_types`. It is no request, whether or not the item was on the shelf, and `traffic` counts them among the visits. This table has a file only in a run with at least one such row.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `day` | The day, on the store's own calendar | Never |
+| `visit_id` | The visit | Never |
+| `tried_at` | When they came in, in UTC. `at` is the closing time, when the day is counted | Never |
+| `variant_id` | What they tried on. It is on offer, and may be out of stock | Never |
 
 #### `stayed_home`
 
@@ -483,6 +551,17 @@ Who did not come on a day because the store had let shoppers down lately, with t
 | `day` | The day, on the store's own calendar | Never |
 | `visits` | Everyone who stayed at home, also those who would only have looked | Never |
 | `requests` | Those of them who would have asked for something | Never |
+
+#### `lasting_losses`
+
+The day from which fewer people come to a store, with the setting `lasting_loss`: how many of them stay away once it is complete (`share_lost`), how many days it takes to get there (`sets_in_days`) and when they start to come back (`ends_day`, empty for never). One row at most for each store, and a file only when a run has one. A loss that begins after the run is not in it, but in the manifest.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `day` | The day it begins, on the store's own calendar | Never |
+| `share_lost` | The share of the usual visitors who stay away once it is complete | Never |
+| `sets_in_days` | How many days that takes. 0: all of it on the first day | Never |
+| `ends_day` | When they start to come back. Empty: never | Never |
 
 ## Where every number comes from
 
@@ -582,6 +661,14 @@ These are the numbers without `owner_habits`. With it each owner draws their own
 | Items dropped for each one a collection brings, with `range_drops` | One of 0, a half or 1 per store. The owner looks on the evening the collection goes on sale | Assumption (world), `range_drops.py` |
 | Items dropped without collections, with `range_drops` | 0, 2.5% or 5% of the range at each look, every 13 weeks, on days of the store's own | Assumption (world), `range_drops.py` |
 | Which items go, with `range_drops` | Those that sold least a day in the last 13 weeks, times the owner's liking of the item, which can count for up to 2.7 times. Nothing in its first eight weeks, nothing from the better half of the range, and never the last 6 | Assumption (world), `range_drops.py` |
+| Items dropped for each one that arrives, with `level_shelves` | None in 10% of stores, a half in 30%, one in 60%, instead of the row above. A store without collections drops up to a twentieth of its range every 13 weeks by the same number | Assumption (world), `level_shelves.py` |
+| When leftovers leave, with `level_shelves` | 28 to 182 days after the drop, half as long as likely as twice as long, one value per store. Never in 10% of stores. They leave the morning after the owner decides, which is the runtime's choice | Assumption (world), `level_shelves.py`. The morning: assumption (runtime) |
+| What leftovers bring, with `level_shelves` | 5% to 50% of what they cost, evenly, one value per store | Assumption (world), `level_shelves.py` |
+| A first buy while nothing tells what sells, with `level_shelves` | As many of a size as the store opened with, on average, of what was on sale on the first day | Assumption (world), `level_shelves.py` |
+| Who buys one back after a single sale, with `one_back` | Half of the stores | Assumption (world), `level_shelves.py` |
+| How long an owner waits for a late order, with `late_patience` | One owner in three never cancels. The others wait 7 to 90 days after the promised day, half as long as likely as twice as long, one value per store | Assumption (world), `late_orders.py` |
+| Kinds of shoppers, with `shopper_types` | 15% of stores have the usual kind only. In the others it is 20 to 90% of the shoppers, evenly, and the other four kinds share the rest in any split. A shopper who comes for the price buys 10 to 60% as often at the full price, and a discount pulls them with a strength of 2 to 4. 60 to 100% of them and of those who take something else easily take another item. Who brings a lot back does so with 30 to 80% of what they buy | Assumption (world), `shopper_types.py` |
+| Who only tries on, with `shopper_types` | 5 to 60% of the visitors who ask for nothing, evenly, one value per store. Nobody in 25% of stores | Assumption (world), `shopper_types.py` |
 
 ### Suppliers and money
 
@@ -593,10 +680,14 @@ These are the numbers without `supplier_habits`. With it each supplier draws its
 | Pack size | One of 1, 6 or 12 per supplier. The smallest order is one pack. Each store has a limit: its opening units per item on offer, or the number of times its opening cash buys one of everything on offer, whichever is less, and at least 1. A supplier whose pack is larger splits it into equal parts that fit | Assumption (world), `suppliers.py` |
 | Time to pay a bill | 30 days. It is paid in full from the due day on, once there is cash, oldest first | Interim assumption (runtime), `assembly_back_office.py` |
 | Opening cash | Half the cost of the opening stock, plus four weeks of sales if that stock sold at list price in 13 weeks | Assumption (world), `suppliers.py` |
+| Opening cash, with `level_shelves` | Stock and money together last 20 to 45 weeks of the sales the owner expects, at cost, half as many as likely as twice as many, or the row above if that is more. `cash_for_range` can still raise it, and the money for rent and wages comes on top | Assumption (world), `level_shelves.py` |
 | Rent, with `fixed_costs` | None in 10% of stores. In the others 5% to 45% of the gross margin the owner expects, due on the 1st in 70% of them and on the 2nd to the 28th in the rest | Assumption (world), `fixed_costs.py` |
 | Wages, with `fixed_costs` | None in 25% of stores. In the others 5% to 55% of the same margin, every 7 or 14 days, and each payday up to 10% more or less | Assumption (world), `fixed_costs.py` |
 | Money for them, with `fixed_costs` | In the bank on the first day: 0 to 6 months of both, on top of the opening cash above. Kept out of the money for stock: 0 to all of the next rent and payday. The owner's own: none in half of the stores, else 1 to 12 months of both | Assumption (world), `fixed_costs.py` |
 | When a store closes, with `fixed_costs` | When the oldest unpaid rent or wages are 30 to 90 days late, one value per store. It orders nothing on that evening | Assumption (world), `fixed_costs.py`. That it orders nothing is the runtime's, `assembly_back_office.py` |
+| Buying on credit, with `supplier_credit` | None in 20% of stores. In the others 1 to 8 weeks of coming sales, up to 4 to 16 weeks of expected buying per supplier. Cash on delivery once a bill is 5 to 45 days late, no more orders 10 to 60 days after that, and credit again after 30 to 180 days without a bill that late | Assumption (Ishnoor's checks lane), `supplier_credit.py` |
+| A lasting loss of customers, with `lasting_loss` | None in 70% of stores. In the others 15% to 60% fewer people from a day 60 to 730 days into the run. Half of these are complete on the first day, and the others after 14 to 120. Half last for good, and in the others people come back from 60 to 365 days after it began | Assumption (Ishnoor's checks lane), `lasting_loss.py` |
+| Money that leaks away, with `other_costs` | Card fees of 1% to 3.5% of sales. Freight of 1% to 8% of what the goods cost, none in 30% of stores. A loan in 40% of stores: 3% to 20% of the margin the owner expects, a month, for 6 to 60 more months. A rent that goes up by 1% to 10% a year, and stays in 20% of stores | Assumption (Ishnoor's checks lane), `other_costs.py` |
 | Smallest carton order, with `cartons` | One of 1, 2 or 3 cartons per supplier and store | Assumption (world), `cartons.py` |
 | What is in a carton, with `cartons` | Every size the store carries of one style and colour. Of each size 1 unit (half of the time), 2 or 3 (a quarter each) | Assumption (world), `cartons.py` |
 | Price breaks for cartons, with `cartons` | One of three per supplier and store: none, 5% off from 4 cartons and 10% from 8, or 10% off from 6 and 15% from 12. Every unit of the order gets the lower price, rounded to a cent | Assumption (world), `cartons.py` |
@@ -661,7 +752,8 @@ Everything random starts from the seed. Each use of chance has its own stream of
 - **A shopper whose size the store does not carry looks like someone who only came to browse.** They are in the visits and not in the requests, so the hidden demand is too low for sizes left out of the range.
 - **Shoppers have no memory** without `lost_shoppers`. Someone who finds an empty shelf comes back no less often, and nobody tells a friend. With it a store that lets many down loses some of its crowd for a while. No single person remembers anything, all sizes count alike, and a store that never lets anybody down gains nobody.
 - **A shopper who switches only switches within the same size.** Nobody takes half a size up.
-- **Without `range_drops` no product is ever retired, and without `collections` none launches after day 60.** In a run of a year the range gets old. With `collections` alone the range only grows. With `range_drops` shoppers go on asking for what was dropped, and no supplier ever stops making a style.
+- **Without `range_drops` no product is ever retired, and without `collections` none launches after day 60.** In a run of a year the range gets old. With `collections` alone the range only grows. With `range_drops` shoppers go on asking for what was dropped, also after `level_shelves` cleared it out, and no supplier ever stops making a style.
+- **Leftovers leave in one morning**, with `level_shelves`. There is no closing sale for them, nobody hears of it beforehand, and no owner learns to buy less from it.
 - **Costs and list prices never change**, and there is no tax. Without `fixed_costs` only bills for stock and refunds to shoppers ever leave the bank account. With it rent and wages do too. They never rise, nobody is hired or let go, and no owner takes a salary out. A shopper who brings something back is always paid, so a store that is nearly out of money can end a day a little below zero. In four runs of 32 stores over 480 days that happened on three evenings, by 82.70 Canadian dollars at most.
 - **A store that closes just stops**, with `fixed_costs`. There is no sale of the last stock and no news of it beforehand. A table of days must not fill the time after it with zeros: the store is gone, and that is not a day without demand. The baselines forecast a store only in the windows of 28 days that it saw to the end, so its last weeks are in no score.
 - **The weather, holidays and shocks are not in the observed layer.** A real store could look those up.

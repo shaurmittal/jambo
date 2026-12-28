@@ -43,12 +43,234 @@ uv run python -m jambo_ml.simulate.realism.gate --runs <the four runs> --out <a 
 uv run python -m jambo_ml.simulate.realism.forms --runs <the four runs>
 ```
 
+## 28 Dec 2026, 23:21 IST: 1,040 stores judged, careful refills ready, seasonal shoes need shoppers with seasons
+
+**1,040 stores with everything wired but the reordering rules:** 13 seeds (101 to 113), 80 stores each, a year from 5 January 2026, made at `e367d86`. Off: `one_back`, `careful_refills`, `core_styles` and `pays_by_record`. This is the "before" for Ishnoor's rule. **Counted by two separate programs, and they agree on every number of the first table.**
+
+| | 1,040 stores |
+| --- | ---: |
+| First choices missed, middle store | 18.3% |
+| Stores that miss over 30% | 103 |
+| Stores that miss over half (broken by row 6) | 7 |
+| Closed for good | 13 |
+| Stock on day 365 against day 85, middle store | 1.20 times |
+| The same for all open stores together | 1.01 times |
+
+**The variety gate, `--together`: every row passes but row 6,** for those 7 stores. Its money rule catches nobody. The gate first refused the runs, which was a fault of the gate and is mended in `fa8084a`: a store that closed had heard of a collection before its first day.
+
+**What the 7 have in common** (counted once): their owners cancel a late order after 7 to 28 days.
+
+| The owner cancels a late order | Stores | Miss over 30% | Miss over half |
+| --- | ---: | ---: | ---: |
+| Never | 338 | 23 | 0 |
+| After 14 days or less | 199 | 32 | 5 |
+| After 15 to 30 days | 204 | 25 | 2 |
+| After more than 30 days | 299 | 23 | 0 |
+
+An impatient owner whose suppliers are often late gets 14 to 46% of the units cancelled, orders again and waits once more. It is not the only reason: most impatient owners do fine, and stores that open with little stock miss more as well.
+
+**For the founders:** 7 of 1,040 is 0.7%. Either row 6 allows a few such stores, or the impatient owners change. We propose neither yet and tuned nothing.
+
+**Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
+every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
+
+**`careful_refills` is ready for a round:** `ishnoor/wire-careful-refills` `6dfa21f`, whole suite 3,441 passed, 6 skipped, none failed, both
+fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](codex-recheck-brief.md)).
+
+**`core_styles` is unfinished:** `ishnoor/wire-core-styles` `20f55c1`, in the worktree `~/jambo-ishnoor-seasons`. The owner's side works and has 27
+tests. In a trial 9 of 32 stores broke, because shoppers go on asking for a seasonal shoe all year. **Next step:** with the setting on, a
+style that is really seasonal is wanted mostly in its season (`world/lifecycle.py`, `weight` and `range_appeal`), the owner's eye goes by that
+truth, and `luck.py` and `ceiling.py` follow it or refuse such a run. Ishnoor was asked at 23:16 how many still ask out of season. The world
+lane was asked at the same time whether it wants the demand side. Then the page `docs/world/CORE-STYLES.md`, the whole suite, and 128 stores.
+
+## 28 Dec 2026, 22:56 IST: careful refills are built and measured, and a plan for core and seasonal shoes
+
+**Rules 1 and 2 of Ishnoor's answer are the setting `careful_refills`,** off by default, on `ishnoor/wire-careful-refills` (`cad3466` and
+a page after it). 1,147 related tests passed and both reference fingerprints are unchanged. **The whole suite is running and has
+not finished.** The page is `docs/world/CAREFUL-REFILLS.md` on that branch.
+
+128 stores (seeds 42, 7, 11 and 23, a year, every setting but `pays_by_record`), computed once:
+
+| | Neither | `one_back` | `careful_refills` |
+| --- | ---: | ---: | ---: |
+| First choices missed, middle store | 18.0% | 19.6% | 19.9% |
+| Stores that miss over 30% | 13 | 21 | 26 |
+| Broken by row 6 | 1 | 3 | 1 |
+| Closed | 2 | 2 | 2 |
+| Stock on day 365 against day 85, middle store | 1.12 | 1.07 | 1.07 |
+
+**Rules 3 and 4 are not built.** [CORE-AND-SEASONAL-PLAN.md](CORE-AND-SEASONAL-PLAN.md) says how we would do it and what can go wrong.
+The world lane was offered them at 22:16 and 22:39 and has not answered. This Mac begins once `careful_refills` is ready for a
+round, unless somebody else has said by then that they take them.
+
+**Still running:** the 1,040 stores without the new rule, 10 of 13 seeds done at 22:50. Script and flags as in the entry below.
+
+## 28 Dec 2026, 21:49 IST: Ishnoor's answer on reordering, and the 1,040 stores are being made
+
+- **Ishnoor's rule replaces the question about `one_back`:** small refills at first, more only for a style that sells fast for a while, and core styles apart from seasonal ones. His words and what is missing in the code are in [OWNER-ANSWERS](OWNER-ANSWERS.md). The world lane is asked to build it.
+- **Running since 21:45:** seeds 101 to 113, 80 stores, 365 days, `e367d86`, every setting on but `one_back` and `pays_by_record`, in `synthetic-v1-seed*-80stores-365days-all`. **They are the "before" for the new rule.**
+- **To do here:** when `shaurya/wire-late-and-types` is merged, merge `shaurya/simulation` and put `late_patience` and `shopper_types` on `KNOWN_OPTIONS`.
+
+## 28 Dec 2026, 21:28 IST: `one_back` costs more than it brings
+
+`shaurya/wire-one-back` `b8a7e9c`, 32 stores on each of the seeds 42, 7, 11 and 23, computed once. The founders have not decided yet whether it is on.
+
+| 128 stores, 365 days, every setting on but `pays_by_record` | Without `one_back` | With it |
+|---|---:|---:|
+| Middle store's stock, day 85 to day 365 | 1.12 times | 1.07 times |
+| Median missed | 18.0% | 19.6% |
+| Missed, average store | 19.2% | 21.0% |
+| **Miss over 30%** | **13** | **21** |
+| **Broken** | **1** | **3** |
+| Closed for good | 2 | 2 |
+| Units sold | 1,519,026 | 1,507,978 |
+
+- **It agrees with the world lane's table of 21:03,** which had two settings fewer on. 66 of the 128 owners do it, and 63 stores are the same in both runs.
+- **The broken stores with it:** 42/5 (37.6% to 50.4%), 42/13 (29.8% to 51.6%) and 42/11. None of them is short of money.
+- **42/11 is broken without it too, at 52.7%.** It always stood at the edge: 50.9% without `level_shelves`, 49.6% with it, 56.1% with `late_patience` as well, 47.4% with `shopper_types` and 52.7% with both. Its owner cancels an order that is 28 days late (280 times in the year, 1,228 units).
+- **`realism/gate.py`:** `level_shelves` is merged (`aa868ff`), read, and on `KNOWN_OPTIONS`. `late_patience` and `shopper_types` follow when they are merged.
+- **Waiting for:** Ishnoor's and Shaurya's word on `one_back`. Then the 1,040 stores.
+
+## 28 Dec 2026, 20:44 IST: every setting together on 45 stores
+
+`shaurya/wire-late-and-types` `b79065b`, the same 45 stores as at 20:05, computed once.
+
+| 45 stores, 365 days, with `level_shelves` and the three | Without both | `late_patience` | `shopper_types` | Both |
+|---|---:|---:|---:|---:|
+| Median missed | 19.8% | 21.6% | 18.7% | 21.0% |
+| Miss over 30% | 6 | 6 | 6 | 6 |
+| Broken | 0 | 0 | 0 | 0 |
+| Closed for good | 0 | 0 | 0 | 0 |
+| Units sold | 555,121 | 545,841 | 531,357 | 522,982 (5.8% fewer) |
+
+- **Nothing breaks with everything on together.** The two move the numbers the way the world lane found: cancelling costs missed shoppers, and shopper types costs sales.
+- **A year on 45 stores says little about closing:** with `level_shelves` 5 of the 7 closures on the four seeds came after the first year.
+- **`realism/gate.py`:** we read the code of the three settings. None of them changes how many styles a store carries, so the rows need no change. The names move to `KNOWN_OPTIONS` when `dfc62a2` is merged.
+- **Next:** `one_back` when it is wired, first on these 45 and on the four seeds, then the 1,040.
+
+## 28 Dec 2026, 20:21 IST: two stores in five lose money, and rent and wages close stores
+
+The four seeds 42, 7, 11 and 23, counted by two programs that agree (`-neither`, `-both`, `-three`, `-shelves`).
+
+| 128 stores, 480 days | Neither | Rent, wages and lost shoppers | And the three | And `level_shelves` |
+|---|---:|---:|---:|---:|
+| Margin on what was sold, middle store | 47% | 47% | 47% | 47% |
+| Rent and wages, share of sales, middle store | 0% | 29% | 30% | 30% |
+| Loan, card fees and freight, middle store | 0% | 0% | 7% | 7% |
+| **What is left of sales, middle store** | **47%** | **17%** | **7%** | **6%** |
+| **Stores that lose money on their trade** | **1** | **36** | **50** | **51** |
+| Of these, still open on the last day | 1 | 32 | 42 | 45 |
+| Stores with less in the bank than on the first day | 31 | 73 | 86 | 87 |
+
+- **The stores that close cannot carry their rent and wages.** In 6 of the 7 these take 60% to 103% of sales. In the middle open store they take 29%. **The seventh, 42/3, closes with a small profit on its trade** (3% of sales). **It put its money into stock** (computed once): from the end of January 2026 to the end of January 2027 its stock went from $13,961 to $60,016 at cost, and its cash from $53,813 to $81. From February on it could not pay a rent of $660.
+- **What is left** is sales less refunds, less the cost of what was sold, rent, wages, loan payments, card fees and freight. Thefts, goods still on the shelf and the loss on goods cleared out are not in it, so real profit is a little lower. Loan payments count in full, also what pays the loan back. Without them 47 stores lose money and not 51.
+- **We set no pass mark and know no real figure.** Two in five stores losing money over 16 months may be too many or not.
+
+## 28 Dec 2026, 20:05 IST: `level_shelves` mends the broken stores
+
+A first look at `shaurya/wire-level-shelves` `1745a09`, before the wiring lane declares it ready. Computed once here.
+
+| 45 stores, 365 days | Without `level_shelves` | With it | And with the three settings |
+|---|---:|---:|---:|
+| Median missed | 19.8% | 19.5% | 19.8% |
+| Miss over 30% | 12 | 6 | 6 |
+| **Broken** | **5** | **0** | **0** |
+| **Closed for good** | **2** | **0** | **0** |
+| Units sold | 507,935 | 558,549 | 555,121 |
+| Seed 113 store 24, missed | 74.8% | 47.3% | 47.0% |
+| Seed 106 store 48 | 63.3% | 43.9% | 42.4% |
+| Seed 107 store 2 | 54.6% | 21.4% | 26.1% |
+| Seed 106 store 64 | 39.0% | 15.9% | 15.9% |
+| Seed 110 store 79 | 75.7% | 25.4% | 25.4% |
+| Seed 102 store 32 | 45.5% | 21.1% | 21.1% |
+
+- **The stores:** the 42 drawn at random from the 1,040, and six known weak ones, three of which were among the 42. All with `fixed_costs` and `lost_shoppers`.
+- **The first column is not the 42-store table of before.** The draw of very quiet stores changed with `61c6842`, so a few stores are new, 106/64 among them.
+- **Without the six weak stores** 6 of 39 miss over 30% before and 4 after, and the median goes from 18.8% to 19.0%.
+- **Two busy stores still miss over 40%.** The world lane found the same numbers and leaves them, because some real stores are short of money.
+- **Not measured yet:** the 1,040 stores, once the branch is declared ready.
+
+**Four seeds, added 20:20 IST, counted by two programs that agree** (`-three` against `-shelves`):
+
+| 128 stores, 480 days, everything else on | Without `level_shelves` | With it |
+|---|---:|---:|
+| Median missed | 16.0% | 17.3% |
+| Miss over 30% | 10 | 10 |
+| Broken | 0 | 0 |
+| **Closed for good** | **8** | **7** |
+| Units sold | 2,052,396 | 2,040,858 |
+| Units on the shelves, day 365 over day 85, all stores | +9.4% | -4.2% |
+| **The same, middle store** | **1.23 times** | **1.15 times** |
+| Stores that end over 1.2 times | 64 of 123 | 58 of 126 |
+| Stores that end under 0.8 times | 7 of 123 | 17 of 126 |
+
+- **It mends broken stores and hardly changes who closes.** 6 of the 7 closed without it too. 42/31 and 11/31 stay open now, and 42/3 is new. Most of the 7 miss few shoppers (store 11/4 only 4%), so an empty shelf is not what closes them.
+- **The total is level, the middle store is not.** It still grows by 15% from day 85 to the end of the first year, and by 21% to the same season a year later (day 449).
+- **More shoppers are missed:** 11 stores miss at least 5 points more and 5 at least 5 points less.
+- **Not the same stores throughout.** The draw of very quiet stores changed in between (`61c6842`), so 15 of the 128 are not the same store in both. Among the 113 that are, 8 and 7 close, the median missed goes from 16.5% to 17.2%, the middle store grows 1.19 and 1.10 times, and 4 miss at least 5 points more and 4 less.
+
+## 28 Dec 2026, 19:34 IST: the three new settings are built and pushed
+
+`ishnoor/wire-struggles` `d0214cd`, all off by default: `supplier_credit`, `lasting_loss`, `other_costs`. At `0434129` the whole suite passed (3,199, and 6 skipped) and both reference fingerprints were unchanged. After the merge of `f8f2aed` only the tests of what it touches were run (146).
+
+**Buying on credit was missing altogether.** Of 563,983 suppliers' bills in 128 stores 31 were paid late, because owners only ordered what the cash covered.
+
+The same 42 stores drawn at random from the 1,040, 365 days, with `fixed_costs` and `lost_shoppers`, computed once:
+
+| Added one by one | Median missed | Miss over 30% | Broken | Closed | Bills 10 days late |
+|---|---:|---:|---:|---:|---:|
+| Before | 19.2% | 9 | 2 | 2 | 0 |
+| Buying on credit | 19.2% | 7 | 2 | 1 | 0 |
+| And a lasting loss (6 stores within the year) | 18.9% | 6 | 2 | 1 | 3 |
+| And money that leaks away | 19.2% | 9 | 2 | 2 | 166 of 149,568 |
+
+- **Suppliers cut the credit of 3 of the 42 stores** with all three on.
+- **Every range is our assumption,** also the 8 weeks of coming sales. Ishnoor has not been asked about them.
+- **Next:** `level_shelves` (`shaurya/world` `61c6842`, not wired yet) with these three, the four broken stores, the 42 and the 1,040.
+
+**Four seeds, 32 stores each, 480 days, all three settings on together** (written 19:46 IST, counted by two programs that agree). Both columns have `fixed_costs` and `lost_shoppers`:
+
+| 128 stores | Without the three | With the three |
+|---|---:|---:|
+| Median missed | 16.3% | 16.0% |
+| Miss over 30% | 9 | 10 |
+| Broken | 0 | 0 |
+| **Closed for good** | **4** | **8** |
+| Units sold | 2,109,348 | 2,052,396 (2.7% fewer) |
+| Money in the bank at the end, US and Canadian dollars added as they stand | 62.3M | 48.2M |
+| Suppliers' bills late, and by ten days | 40 and 8 of 563,983 | 2,816 and 1,583 of 547,894 |
+
+- **Twice as many stores close,** 8 of 128 within 16 months. The 4 that closed before still do, each of them earlier. Of the 8, 2 had a lasting loss, 2 others a loan, and 4 neither: they pay card fees and perhaps freight and a higher rent. Which setting closes a store is in the next table.
+- **It is mostly the three together.** The 8 stores that close, run again with one setting at a time (computed once):
+
+  | The same 8 stores | None | Credit alone | Lasting loss alone | Leaks alone | All three |
+  |---|---:|---:|---:|---:|---:|
+  | Closed within 480 days | 4 | 4 | 4 | 5 | 8 |
+
+  3 of the 4 new closures (42/31, 11/31, 23/2) happen with no single setting, and 7/23 with the leaks alone. **Buying on credit closes the 4 weak stores 30 to 56 days earlier.** The other 120 stores were not run this way, so a store that closes with one setting and not with all three would be missed.
+- **15 stores sell at least 10% less.** 4 miss at least 5 points more and 3 at least 5 points less.
+- **Bills of a closed store that are never paid count as late here,** up to the last day of the run. Counted to each store's own last day it is 31 and none by ten days without the three, and 2,610 and 1,290 with them.
+
+## 28 Dec 2026, 18:45 IST: Ishnoor's 26 reasons why shops struggle
+
+- [`WHY-SHOPS-STRUGGLE.md`](WHY-SHOPS-STRUGGLE.md) holds each against the code: 4 are in, 10 partly, 12 not.
+- **Three proposed before the first dataset:** suppliers who cut the credit, money that leaks away, a lasting loss of customers. **Ishnoor said yes at 18:52.** This Mac builds them on `ishnoor/wire-struggles`, off by default. They are ready before `level_shelves`, so the integrator merges them first.
+
+## 28 Dec 2026, 18:34: the four broken stores
+
+- **Cause found:** too little opening money in the two busy stores, and too wide a range with early buying of the wrong stock in the two slow ones. Table in [`GATE.md`](GATE.md), where our first reading is corrected.
+- **We do not build the fix.** The world lane has it in `level_shelves`. Our trial (`opening_money`) is finished with 10 tests of its own but stays on this Mac, on `ishnoor/wire-broken-stores`, not pushed. The full test suite was not run on it.
+- **Next:** when `level_shelves` is pushed, make the four stores again with `fixed_costs` and `lost_shoppers` on, then 42 stores that open with little money and little cover, then the 1,040.
+- **18:38, 42 stores drawn at random, with and without `fixed_costs` and `lost_shoppers`:** 2 miss over 30% without them and 9 with them. A fifth broken store turns up, seed 110 store-79, and it closes on day 357. So the final data needs the fix more than the 1,040 stores show. These 42 are the "before" for `level_shelves`.
+- **Counted twice:** the table in `GATE.md`, and seed 110 store-79 and seed 102 store-32 with and without the two settings. The totals over the 42 stores were counted once.
+
 ## 28 Dec 2026, 16:57 IST: rent, wages and shoppers who stay away, measured with everything
 
 **Both settings work with everything else on.** 128 stores, 480 days: 4 close for good, units sold fall by 3.7%, and 82,174 requests stay at home. Counted twice, in [`HABITS.md`](HABITS.md).
 
 - **A trap for every later comparison:** of those who came, 14.1% of first choices are missed without the settings and 14.2% with them. With those kept at home it is 17.1%. Judge buying rules by the second count or by sales.
 - **Pushed at 17:35:** the gate for both settings. It judges runs in which a store closes, and counts shoppers kept at home as missed. Tried on the four runs above: 4 closed stores.
+- **Pushed at 18:06:** the gate never shows a secret seed. Without `--together` it wrote the seed of every run into its report. It takes seeds of 128 bits. `realism.forms` still prints seeds, so do not run it on the final data.
 - **Next:** the 1,040 stores again, when the world lane says that its fixes are pushed.
 - **Added 17:25:** how much the shelves grow from day 85, 1.36 times in the middle of 1,040 stores, as the number to judge the fix by.
 - **Written:** [`WEAKNESSES.md`](WEAKNESSES.md), what the data still gets wrong, how that could mislead a model, and what the final quality check should do.

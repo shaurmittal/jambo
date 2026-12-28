@@ -11,7 +11,7 @@ From runs without `fixed_costs` and `lost_shoppers`. With those two the gate has
 | What is wrong | How it could mislead a model | State |
 | --- | --- | --- |
 | **Shelves fill up.** From day 85, when the opening range has arrived, the median store still grows to 1.36 times by the end of the year ([HABITS](HABITS.md)) | It learns that old stock never leaves. Then it says too little about clearing, or orders less than a healthy store needs | The wiring lane found the cause: new styles come and old ones hardly leave. The world lane builds the fix |
-| **Four of 1,040 stores are broken,** all short of money. Two busy ones seem to start too small ([GATE](GATE.md)) | Such histories teach that shoppers are always turned away. They are few | With the world lane |
+| **Four of 1,040 stores are broken,** all short of money. Two busy ones open with too little for their size, and two slow ones have too wide a range for their few shoppers. With rent and lost shoppers there are more ([GATE](GATE.md)) | Such histories teach that shoppers are always turned away. They are few | The fix, `level_shelves`, is built (`shaurya/world`) and not wired. We measure it after that |
 | **Very quiet stores have their range cut by a limit:** 73 of the 195 that expect under 30 requests a week ([GATE](GATE.md)) | The smallest shops look more alike than they should, and small independents are who Jambo is for | With the world lane |
 
 ## Known gaps, decided by both founders
@@ -21,15 +21,15 @@ Decided on 28 Dec 2026. Shaurya wrote it on issue #1 at 17:13, and at 17:39 pass
 | What is wrong | How it could mislead a model | State |
 | --- | --- | --- |
 | **An item sells 1.9 times as often as in the 40 real stores,** and 24 of 128 stores are inside the real range of weeks without a sale. Before the wider shops it was 11.4 times ([HABITS](HABITS.md)) | Items that sell often are easier to forecast. Our own test then looks better than the real one | **Accepted.** Much better. The 40 stores are one chain, so we do not steer by them |
-| **No owner cancels a late order** (only suppliers cancel), and 7% of boxes come over 30 days late ([OWNER-ANSWERS](OWNER-ANSWERS.md)) | It trusts that what is ordered will come | **To be built.** Asked for, after the shelves |
+| **No owner cancels a late order** (only suppliers cancel), and 7% of boxes come over 30 days late ([OWNER-ANSWERS](OWNER-ANSWERS.md)) | It trusts that what is ordered will come | **Built,** not wired (`late_patience`) |
 | **Nobody waits for their size,** and in half of the stores nobody takes another shoe | It reads every empty shelf as a sale lost, or as one that moved to another shoe, never as one that comes later | **Accepted.** Asked for |
-| **Inside one shop all shoppers follow one rule.** No bargain hunters beside loyal customers | It may read a markdown wrongly: who came for the price, and who would have paid in full | **To be built,** with people who try a shoe on and buy it online. `shopper_types` is asked for, not built |
+| **Inside one shop all shoppers follow one rule.** No bargain hunters beside loyal customers | It may read a markdown wrongly: who came for the price, and who would have paid in full | **Built,** with people who try a shoe on and buy it online. `shopper_types` is not wired yet |
 | **Every sale is of one item for itself.** No shoes and socks together | It cannot learn what sells together | **Accepted.** `baskets` has a written proposal, nothing is built, and it waits for Shaurya's session |
 | **Habits are drawn apart from each other.** There is no careful or careless owner as a type | Real habits come in bundles. Ours hold mixtures that hardly exist, and too few of the usual ones | **Accepted.** Nobody has it |
 
 ## Traps in how a model is judged
 
-1. **The daily score measures luck more than skill** (audit, T1). With the thirteen settings of that time a perfect forecast beat a rule of one line by only 6% to 12%. Nobody has measured it with the newest settings, because the yardstick cannot read them yet. The four-week score was added for this. Read both.
+1. **The daily score measures luck more than skill** (audit, T1). With the thirteen settings of that time a perfect forecast beat a rule of one line by only 6% to 12%. The daily score is not measured with the newest settings. The four-week score was added for this. **With the newest settings pure luck alone misses 39% to 49% of a size's four weeks, and the best simple rule 66% to 80%** (audit, A-LUCK, four seeds, without `lost_shoppers`). A model can only win what lies between. Read both scores.
 2. **The share missed of those who came hides damage** when let-down shoppers stay away: 14.1% without and 14.2% with, and 17.1% when those kept at home count ([HABITS](HABITS.md)). Compare sales, or count them.
 3. **The first 13 weeks are a start-up period,** with 23.3% missed against 14.1% over the whole run (without rent, wages and lost shoppers). Leave them out of training, or say what they are.
 4. **Stores that close** end early. Leaving them out makes every rule look safer than it is.

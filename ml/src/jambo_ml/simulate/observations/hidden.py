@@ -127,6 +127,29 @@ class DeliveryPlan:
 
 
 @dataclass(frozen=True)
+class OwnerCancellation:
+    """An order that the owner, and not the supplier, will end because it is too late.
+
+    Written on the evening of the order, like the DeliveryPlan it cuts short, so it is about the
+    future. The store's records show the cancelled units on the day, and not who cancelled them.
+    Only a run with late_patience on (WorldOptions) can have these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # when the order was placed
+    day: date  # when the order was placed
+    order_id: str
+    delivery_id: str  # the row of the deliveries that has the cancelled units
+    cancels_day: date
+    units: int
+    supplier_units: int  # those of them that would still have come
+    supplier_day: date  # the day of the supplier's last word on the order
+
+
+@dataclass(frozen=True)
 class DeferredOrder:
     """One variant the owner wanted to order on an evening and put off for lack of free money.
 
@@ -233,6 +256,26 @@ class RangeDrop:
 
 
 @dataclass(frozen=True)
+class Clearance:
+    """What was left of one variant and left the store in one go, not to a shopper.
+
+    An owner clears an item out some time after dropping it. The store's records show a change to
+    the record, as after a count, and the money in the books as a line of the kind "clearing". Only
+    a run with level_shelves on (WorldOptions) can have these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # that day's opening
+    day: date  # the store's own day
+    variant_id: str
+    units: int  # what was really there. 0: the record said there was some, or less than none
+    observed_event_id: str | None  # the change to the record. None: it said 0 already
+
+
+@dataclass(frozen=True)
 class StoreClosing:
     """The evening on which a store closed for good, because its rent or wages stayed unpaid.
 
@@ -247,6 +290,42 @@ class StoreClosing:
     sequence: int
     at: datetime  # closing time
     day: date  # the store's own day
+
+
+@dataclass(frozen=True)
+class ShopperKind:
+    """What kind of shopper made one request, for example one who comes for the price.
+
+    There is one for every request, in the order of the outcomes. A till does not see it. Only a
+    run with shopper_types on (WorldOptions) has these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str  # the request's id
+    sequence: int
+    at: datetime
+    kind: str
+
+
+@dataclass(frozen=True)
+class TriedOn:
+    """A visitor who only tried something on, to buy it somewhere else or not at all.
+
+    This is no request: no sale and no missed demand, whether or not the item was on the shelf.
+    The outcomes do not have them, and the traffic counts them among the visits. Only a run with
+    shopper_types on (WorldOptions) can have these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time, when the day is counted
+    day: date
+    visit_id: str
+    tried_at: datetime  # UTC
+    variant_id: str
 
 
 @dataclass(frozen=True)
@@ -265,6 +344,26 @@ class StayedHome:
     day: date  # the store's own day
     visits: int  # everyone who stayed at home
     requests: int  # those of them who would have asked for something
+
+
+@dataclass(frozen=True)
+class LastingLossBegun:
+    """The day from which fewer people come to a store, for months or for good.
+
+    Nothing in the store's own records says so, or why. Only a run with lasting_loss on
+    (WorldOptions) can have these, one at most for each store, and none for a loss that begins
+    after the run or after the store closed for good.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    day: date  # the store's own day, also when it is shut
+    share_lost: float  # of the people who would have come, once it is complete
+    sets_in_days: int  # 0: all of it from the first day
+    ends_day: date | None  # when they start to come back. None: never
 
 
 # A table marked with this has a file only in a run that has a row for it. A table that came with a
@@ -286,8 +385,13 @@ class HiddenLog:
     receipt_errors: tuple[ReceiptError, ...] = ()
     late_entries: tuple[SaleEnteredLate, ...] = ()
     range_drops: tuple[RangeDrop, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    owner_cancellations: tuple[OwnerCancellation, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    clearances: tuple[Clearance, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     closings: tuple[StoreClosing, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    shopper_kinds: tuple[ShopperKind, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    tried_on: tuple[TriedOn, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     stayed_home: tuple[StayedHome, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    lasting_losses: tuple[LastingLossBegun, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.

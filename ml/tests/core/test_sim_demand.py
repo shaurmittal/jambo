@@ -27,6 +27,7 @@ from jambo_ml.simulate.core.interfaces import (
     DayDemand,
     Request,
     StoreScenario,
+    TryOn,
 )
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.observations.features import FEATURE_ALLOWLIST
@@ -158,6 +159,59 @@ def test_fewer_visits_than_requests_is_refused() -> None:
         DayDemand(visits=0, requests=(one,))
 
 
+# --- Kinds of shoppers, and visitors who only try something on ---
+
+
+def test_the_kind_of_a_shopper_is_in_the_hidden_layer_only() -> None:
+    plain = (Request("g1", at(DAY_ONE, 11), SIZE_8), Request("g2", at(DAY_ONE, 12), SIZE_9))
+    kinds = [replace(request, kind=k) for request, k in zip(plain, ("easy", "exact"), strict=True)]
+    without, result = run(store_with(plain)), run(store_with(kinds))
+    assert [(row.event_id, row.kind) for row in result.hidden.shopper_kinds] == [
+        ("g1", "easy"),
+        ("g2", "exact"),
+    ]
+    assert result.observed == without.observed
+    assert replace(result.hidden, shopper_kinds=()) == without.hidden
+    assert without.hidden.shopper_kinds == ()
+
+
+def test_who_only_tries_something_on_takes_nothing_and_asks_for_nothing() -> None:
+    tries = TryOn("g3", at(DAY_ONE, 11), SIZE_8)
+    asks = Request("g1", at(DAY_ONE, 12), SIZE_8)
+    without = run(store_with([asks]))
+    result = run(
+        replace(
+            store_with(), demand=WrittenDemand({DAY_ONE: DayDemand(9, (asks,), (tries, tries))})
+        )
+    )
+    assert result.observed == without.observed
+    assert replace(result.hidden, tried_on=()) == without.hidden
+    (row, _) = result.hidden.tried_on
+    assert (row.visit_id, row.tried_at, row.variant_id) == ("g3", tries.at, SIZE_8)
+    assert (row.day, row.at, row.event_id) == (DAY_ONE, at(DAY_ONE, 18), f"traffic/{DAY_ONE}")
+
+
+@pytest.mark.parametrize(
+    ("wrong", "why"),
+    [
+        (TryOn("g3", at(DAY_ONE, 20), SIZE_8), "while the store is closed"),
+        (TryOn("g3", at(DAY_ONE, 11), "boot/black/8"), "not on offer"),
+        (TryOn("g3", at(DAY_ONE, 11), SIZE_9), "not on offer"),
+    ],
+    ids=["in the night", "what the store never had", "before it comes in"],
+)
+def test_who_tries_on_what_nobody_can_try_on_is_refused(wrong: TryOn, why: str) -> None:
+    scenario = store_with(launch_day={SIZE_9: DAY_TWO})
+    with pytest.raises(ValueError, match=why):
+        run(replace(scenario, demand=WrittenDemand({DAY_ONE: DayDemand(3, (), (wrong,))})))
+
+
+def test_who_tries_on_is_one_of_the_visits() -> None:
+    tries = TryOn("g3", at(DAY_ONE, 11), SIZE_8)
+    with pytest.raises(ValueError, match="1 visits cannot make 0 requests and 2 who"):
+        DayDemand(1, (), (tries, tries))
+
+
 def test_the_wish_to_return_reaches_the_hidden_outcome_and_nothing_a_store_sees() -> None:
     keeps = Request("g1", at(DAY_ONE, 11), SIZE_8)
     returns = replace(keeps, return_after_days=12)
@@ -172,6 +226,7 @@ def test_nothing_about_shoppers_is_a_name_a_store_or_a_model_can_see() -> None:
     kinds = (ObservedSale, StockSnapshot, ObservedAdjustment)
     seen = {f.name for kind in kinds for f in fields(kind)} | set(FEATURE_ALLOWLIST)
     hidden = {"visits", "requests", "return_after_days", "first_choice", "alternatives"}
+    hidden |= {"visit_id", "tried_at"}
     assert not seen & hidden
 
 

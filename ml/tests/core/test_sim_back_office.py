@@ -24,30 +24,38 @@ from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import (
     Adjustment,
     BookPosting,
+    Cleared,
+    CrowdLoss,
     DayDemand,
     Delivery,
     Evening,
     LateEntry,
     Loss,
     Morning,
+    OwnerCancels,
     PlacedOrder,
     PlannedDelivery,
     Request,
     ReturnVisit,
     StoreScenario,
+    TryOn,
     VariantInfo,
     Visible,
 )
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.observations.hidden import (
+    AdjustmentCause,
+    Clearance,
     DeferredOrder,
     DeliveryPlan,
     HiddenLog,
     OpeningBalance,
+    OwnerCancellation,
     RangeDrop,
 )
 from jambo_ml.simulate.observations.observed import (
     CashBalance,
+    ObservedAdjustment,
     ObservedLog,
     ObservedOrder,
     ObservedPosting,
@@ -55,6 +63,7 @@ from jambo_ml.simulate.observations.observed import (
     OpeningStock,
     PriceChange,
 )
+from jambo_ml.simulate.reconcile import reconcile
 
 LIST_PRICE = 12000
 LIST_PRICES = {SIZE_8: LIST_PRICE, SIZE_9: LIST_PRICE}
@@ -211,6 +220,102 @@ def test_an_impossible_delivery_is_refused(delivery: Delivery, message: str) -> 
     office = WrittenOffice({DAY_ONE: normal_morning(deliveries=(delivery,))})
     with pytest.raises(ValueError, match=message):
         run(store_with(office))
+
+
+# --- Leftovers that leave the store ---
+
+
+def cleared(*variants: str) -> Morning:
+    return normal_morning(clearings=variants)
+
+
+def test_leftovers_leave_the_shelf_and_the_record_before_the_first_shopper() -> None:
+    first = Request("r1", at(DAY_TWO, 11), SIZE_8)
+    office = WrittenOffice({DAY_TWO: cleared(SIZE_8)})
+    result = run(store_with(office, size_8_units=3, days=3, requests=[first]))
+    left = {DAY_ONE: 3, DAY_TWO: 0, DAY_THREE: 0}
+    assert on_the_shelf(result) == recorded(result)
+    assert {day: recorded(result)[day, SIZE_8] for day in left} == left
+    assert {day: recorded(result)[day, SIZE_9] for day in left} == dict.fromkeys(left, 1)
+    assert [o.fulfilled_variant for o in result.hidden.outcomes] == [None]
+    assert result.observed.sales == ()
+    assert reconcile(result.observed, result.hidden, opening_units={SIZE_8: 3, SIZE_9: 1}) == ()
+
+
+def test_the_records_show_a_change_and_the_hidden_layer_says_what_it_was() -> None:
+    office = WrittenOffice({DAY_TWO: cleared(SIZE_8)})
+    # The record says 3 and one was stolen, so two leave. The record goes to 0 all the same.
+    scenario = store_with(office, size_8_units=3, days=2)
+    result = run(replace(scenario, losses=(Loss("loss-1", at(DAY_ONE, 12), SIZE_8, 1, "theft"),)))
+    opening = at(DAY_TWO, 10)
+    (seen,) = result.observed.adjustments
+    assert seen == ObservedAdjustment(
+        run_id="run-1",
+        store_id="store-0",
+        event_id=seen.event_id,
+        sequence=seen.sequence,
+        at=opening,
+        available_at=opening,
+        day=DAY_TWO,
+        variant_id=SIZE_8,
+        delta_units=-3,
+    )
+    key = f"clearing/{DAY_TWO}/{SIZE_8}"
+    (cause,) = result.hidden.adjustment_causes
+    (row,) = result.hidden.clearances
+    common = {
+        **{"run_id": "run-1", "store_id": "store-0", "event_id": key, "sequence": row.sequence},
+        **{"at": opening, "variant_id": SIZE_8, "observed_event_id": seen.event_id},
+    }
+    assert cause == AdjustmentCause(**common, cause="cleared")
+    assert row == Clearance(**common, day=DAY_TWO, units=2)
+    assert reconcile(result.observed, result.hidden, opening_units={SIZE_8: 3, SIZE_9: 1}) == ()
+
+
+def test_the_owner_hears_how_many_left_and_nothing_of_an_empty_shelf() -> None:
+    heard = {}
+
+    def look(name: str, day: BusinessDay, visible: Visible) -> None:
+        heard[name, day.day] = visible.cleared_on(DAY_TWO)
+
+    office = WrittenOffice({DAY_TWO: cleared(SIZE_8, SIZE_9)}, look=look)
+    result = run(store_with(office, size_8_units=2, size_9_units=0, days=2))
+    assert heard == {
+        ("morning", DAY_ONE): (),
+        ("evening", DAY_ONE): (),
+        ("morning", DAY_TWO): (),
+        ("evening", DAY_TWO): (Cleared(SIZE_8, 2),),
+    }
+    # Of a size that was not there and not on the record nothing is written at all.
+    assert [row.variant_id for row in result.hidden.clearances] == [SIZE_8]
+    assert [row.variant_id for row in result.observed.adjustments] == [SIZE_8]
+
+
+def test_a_box_of_the_same_morning_leaves_with_the_rest() -> None:
+    morning = normal_morning(deliveries=(boxes_of_8(5),), clearings=(SIZE_8,))
+    result = run(store_with(WrittenOffice({DAY_TWO: morning}), size_8_units=2, days=2))
+    assert [row.units for row in result.hidden.clearances] == [7]
+
+
+@pytest.mark.parametrize(
+    ("morning", "message"),
+    [
+        (cleared("boot-black-13"), "boot-black-13"),
+        (cleared(SIZE_8, SIZE_8), "twice"),
+        (normal_morning(clearings=(SIZE_8,), recounts=(SIZE_8,)), "count.*boot-black-8"),
+    ],
+    ids=["a variant not carried", "twice", "cleared and counted"],
+)
+def test_an_impossible_clearing_is_refused(morning: Morning, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        run(store_with(WrittenOffice({DAY_ONE: morning})))
+
+
+def test_what_is_not_on_sale_yet_cannot_be_cleared() -> None:
+    morning = Morning(price_cents={SIZE_8: LIST_PRICE}, clearings=(SIZE_9,))
+    scenario = store_with(WrittenOffice({DAY_ONE: morning}))
+    with pytest.raises(ValueError, match="boot-black-9.*not on sale"):
+        run(replace(scenario, launch_day={SIZE_9: DAY_TWO}))
 
 
 # --- Prices ---
@@ -431,7 +536,7 @@ def test_the_view_offers_seven_questions_and_no_way_to_the_shelf() -> None:
         public = {name for name in dir(view) if not name.startswith("_")}
         assert public == {
             *("recorded_units", "units_sold", "last_sale_day", "sales_on", "returns_on"),
-            *("sales_entered_since", "receipts_on"),
+            *("sales_entered_since", "receipts_on", "cleared_on"),
         }
         with pytest.raises(KeyError, match="boot-black-13"):
             view.recorded_units("boot-black-13")
@@ -593,6 +698,48 @@ def test_an_order_put_off_for_lack_of_money_goes_to_the_hidden_layer_only() -> N
     other = run(store_with(WrittenOffice(evenings={DAY_ONE: none})))
     assert other.observed == result.observed
     assert other.hidden == replace(result.hidden, deferred_orders=())
+
+
+# The owner gives up on that order before the supplier brings anything.
+CUT_PLAN = replace(PLAN, received=0, cancelled=12)
+CUT = OwnerCancels("po-7", "po-7/final", DAY_THREE, 12, 10, date(2026, 3, 20))
+
+
+def test_an_order_the_owner_will_cancel_is_in_the_hidden_layer_only() -> None:
+    def lived(cancels: tuple[OwnerCancels, ...]) -> RunResult:
+        evening = replace(BUSY_EVENING, planned=(CUT_PLAN,), cancels=cancels)
+        return run(store_with(WrittenOffice(evenings={DAY_ONE: evening})))
+
+    result, other = lived((CUT,)), lived(())
+    assert result.hidden.owner_cancellations == (
+        OwnerCancellation(
+            run_id="run-1",
+            store_id="store-0",
+            event_id=f"evening/{DAY_ONE}",
+            sequence=2,  # after the close
+            at=at(DAY_ONE, 18),
+            day=DAY_ONE,
+            order_id="po-7",
+            delivery_id="po-7/final",
+            cancels_day=DAY_THREE,
+            units=12,
+            supplier_units=10,
+            supplier_day=date(2026, 3, 20),
+        ),
+    )
+    assert other.observed == result.observed
+    assert other.hidden == replace(result.hidden, owner_cancellations=())
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [replace(CUT, order_id="po-8"), replace(CUT, day=DAY_TWO), replace(CUT, units=11)],
+    ids=["another order", "another day", "other units"],
+)
+def test_a_cancellation_that_is_not_in_the_plan_is_refused(wrong: OwnerCancels) -> None:
+    evening = replace(BUSY_EVENING, planned=(CUT_PLAN,), cancels=(wrong,))
+    with pytest.raises(ValueError, match="cancels 'po-[78]'.*no plan"):
+        run(store_with(WrittenOffice(evenings={DAY_ONE: evening})))
 
 
 def test_an_item_dropped_from_the_range_goes_to_the_hidden_layer_only() -> None:
@@ -766,6 +913,14 @@ class EverybodyComes:
         pass
 
 
+class OneOfEachKind:
+    """Every day one shopper of a known kind, and one visitor who only tries something on."""
+
+    def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
+        asks = Request(f"{day.day}/visit-1", at(day.day, 17), SIZE_9, kind="exact")
+        return DayDemand(3, (asks,), (TryOn(f"{day.day}/visit-2", day.opens_at, SIZE_8),))
+
+
 def a_run_that_fills_every_table() -> RunResult:
     cheap = normal_morning(
         price_cents={SIZE_8: 9000, SIZE_9: LIST_PRICE},
@@ -776,14 +931,18 @@ def a_run_that_fills_every_table() -> RunResult:
     request = Request("r1", at(DAY_ONE, 11), SIZE_8, return_after_days=1)
 
     def store(store_id: str) -> StoreScenario:
-        evening = replace(BUSY_EVENING, dropped=(("boot", "black"),))
+        evening = replace(
+            BUSY_EVENING, dropped=(("boot", "black"),), planned=(CUT_PLAN,), cancels=(CUT,)
+        )
         last = replace(QUIET_EVENING, closes_for_good=True)
-        office = WrittenOffice({DAY_ONE: cheap}, {DAY_ONE: evening, DAY_TWO: last})
+        mornings = {DAY_ONE: cheap, DAY_TWO: cleared(SIZE_8)}
+        office = WrittenOffice(mornings, {DAY_ONE: evening, DAY_TWO: last})
         return replace(
             with_catalog(store_with(office, days=2, requests=[request])),
             store=FixtureStore(store_id=store_id),
-            demand=AskedDemand(),
+            demand=OneOfEachKind(),
             memory=EverybodyComes(),
+            crowd_loss=CrowdLoss(DAY_TWO, 0.4, 0, None),
             return_visits={"r1": ReturnVisit(timedelta(hours=1), True, "unworn")},
             losses=(Loss("loss-1", at(DAY_ONE, 12), SIZE_9, 1, "theft"),),
             typed_units={"po-1/final": 6},

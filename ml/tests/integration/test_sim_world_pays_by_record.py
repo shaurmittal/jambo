@@ -26,9 +26,9 @@ from test_sim_world_supplier_bills import Bill, bills_of
 
 from jambo_ml.simulate import assembly_back_office
 from jambo_ml.simulate.assembly import WorldOptions, world_store
-from jambo_ml.simulate.assembly_back_office import NET_DAYS
+from jambo_ml.simulate.assembly_back_office import NET_DAYS, WorldBackOffice
 from jambo_ml.simulate.audit.dice import WITH_SHOPS
-from jambo_ml.simulate.core.interfaces import Evening, Morning
+from jambo_ml.simulate.core.interfaces import Evening, Morning, Visible
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.generate import Settings, make_dataset, parse
 from jambo_ml.simulate.observations.observed import ObservedReceipt
@@ -36,6 +36,8 @@ from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.storage.parquet import run_fingerprint
 from jambo_ml.simulate.world.billing import BillingRules
 from jambo_ml.simulate.world.buying import Buyer
+from jambo_ml.simulate.world.fixed_costs import COMES_FIRST
+from jambo_ml.simulate.world.supplier_credit import SupplierCredit
 
 SEED = 42
 MONDAY = date(2026, 1, 5)
@@ -79,6 +81,8 @@ class Seen(WrittenView):
 class Story:
     mornings: list[Morning]
     evenings: list[Evening]
+    # How the supplier treats the store, evening by evening. Always "credit" without its rule.
+    standings: list[str]
 
     @property
     def came(self) -> int:
@@ -102,6 +106,7 @@ def one_delivery(
     typed: int,
     rules: BillingRules = HONEST,
     cash: dict[int, int] | None = None,
+    **changes: object,
 ) -> Story:
     """A store orders 4 units at 1000 cents once. They come on time, and someone types a number.
 
@@ -111,11 +116,11 @@ def one_delivery(
     monkeypatch.setattr(assembly_back_office, "buyer", lambda *_, **__: Buyer(1, 0, 4, 0))
     monkeypatch.setattr(assembly_back_office, "billing_rules", lambda *_, **__: rules)
     office, row = small_office(
-        launch=MONDAY + 5 * DAY, pack_limit=1, supplier_bills=True, pays_by_record=True
+        launch=MONDAY + 5 * DAY, pack_limit=1, supplier_bills=True, pays_by_record=True, **changes
     )
     # The launch buy is the only one: the record says that the shelf is full from then on. A unit
     # sells every fifth day, because what stops selling is counted for that reason alone.
-    view, mornings, evenings, came = Seen(), [], [], None
+    view, mornings, evenings, standings, came = Seen(), [], [], [], None
     for number, day in enumerate(days_from(MONDAY, 100)):
         morning = office.morning(day, view)
         for box in morning.deliveries:
@@ -132,7 +137,8 @@ def one_delivery(
             office.book.cash_cents = cash[number - came]
         mornings.append(morning)
         evenings.append(office.evening(day, view))
-    return Story(mornings, evenings)
+        standings.append(office._standing.get(row.supplier_id, "credit"))
+    return Story(mornings, evenings, standings)
 
 
 def test_a_bill_that_agrees_with_the_record_is_paid(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -227,6 +233,48 @@ def test_a_mistake_that_is_never_credited_stays_owed(monkeypatch: pytest.MonkeyP
     assert story.evenings[-1].payable_cents == 1000
 
 
+def test_what_leaves_the_store_in_the_morning_is_not_counted_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With level_shelves an item can be cleared out on the morning after the supplier's answer."""
+
+    def everything(self: WorldBackOffice, today: date, visible: Visible) -> tuple[str, ...]:
+        return tuple(row.variant_id for row in self.rows)
+
+    monkeypatch.setattr(WorldBackOffice, "_leftovers", everything)
+    story = one_delivery(monkeypatch, typed=3)
+    assert all(row.clearings for row in story.mornings[1:])
+    assert story.counts() == []
+
+
+def on_credit(monkeypatch: pytest.MonkeyPatch, typed: int, cash: dict[int, int]) -> list[str]:
+    """How a supplier treats the store who answers after 45 days and waits 5 days for its money,
+    evening by evening from the delivery on.
+    """
+    rule = SupplierCredit(limit_weeks=4.0, cash_after=5, stop_after=10, trust_days=30)
+    monkeypatch.setattr(assembly_back_office, "supplier_credit", lambda *_: rule)
+    supplier_id = small_office(launch=MONDAY)[1].supplier_id
+    late = BillingRules("none", 0, 0, 45)
+    story = one_delivery(monkeypatch, typed, late, cash, expected_buying={supplier_id: 1000})
+    return story.standings[story.came :]
+
+
+def test_the_supplier_waits_from_its_answer_on_and_not_from_the_day_the_bill_was_due(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    standings = on_credit(monkeypatch, typed=3, cash={45: 999, 52: 1000})
+    assert set(standings[:50]) == {"credit"}
+    assert set(standings[50:60]) == {"cash"}
+
+
+def test_a_bill_of_which_nothing_is_left_to_pay_is_not_late(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Nobody typed the box in, and refunds have taken the bank below 0 when the bill is due."""
+    standings = on_credit(monkeypatch, typed=0, cash={NET_DAYS - 1: -5, 45: 4000})
+    assert set(standings) == {"credit"}
+
+
 # --- Whole stores ---
 
 
@@ -256,6 +304,11 @@ def test_what_the_books_owe_is_what_is_not_paid_or_credited(
     result = lived(index, options)
     bills = bills_of(result)
     owed = sum(b.invoice.cents - sum(row.cents for row in [*b.payments, *b.credits]) for b in bills)
+    # And the rent, the wages and the like that are not paid yet.
+    signs = {"invoice": 1, "payment": -1}
+    others = [r for r in result.observed.postings if r.reference.startswith(COMES_FIRST)]
+    owed += sum(signs[row.kind] * row.cents for row in others)
+    assert bool(others) == options.fixed_costs
     assert result.observed.cash[-1].payable_cents == owed
 
 
