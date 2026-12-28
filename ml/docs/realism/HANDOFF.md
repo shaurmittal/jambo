@@ -127,8 +127,10 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 **00:37 IST, 29 Dec: where the night stands.** `careful_refills` `0195f14` is in the integrator's round. `core_styles` is `97aa2cc` (worktree
 `~/jambo-ishnoor-seasons`), with owners who remember last season and two mends of the world lane. Its whole suite, the reference runs and 128 stores run.
 
-- **`core_styles` `97aa2cc` is ready for a round as an off switch.** Whole suite 3,496 passed, 6 skipped, none failed, both fingerprints unchanged.
-  Whether it is switched on for the dataset waits for the founders (below). **Nothing of ours is unfinished** but answers to findings.
+- **`core_styles` is now `11fa20b`, and not ready yet:** the integrator's helper found that a season's only buy could be used up by too little. Mended, with
+  tests. Its whole suite, reference runs and 128 stores run on Ishnoor's Mac. The numbers below are of `97aa2cc`, before that mend.
+- Before the mend, `97aa2cc` was ready as an off switch. Whole suite 3,496 passed, 6 skipped, none failed, both fingerprints unchanged.
+  Whether it is switched on for the dataset waits for the founders (below). **Next here:** read that run, and post the new 128.
 - 128 stores before the two mends (`1f31301`, counted once): the middle store misses 30.2%, 67 are over 30%, **6 over half** (10 before owners remembered), 5 closed.
 - Without the asks for a shoe that is sold out in every size: 21.2%, 20 over 30% and **1 over half.** The gate counts every ask, so row 6 fails as it stands (4.7%, and
   2% are allowed). **Founders decide** which of the two the row should count. We propose nothing before the new 128 are in, and change nothing by ourselves.
