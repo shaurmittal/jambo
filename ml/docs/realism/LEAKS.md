@@ -1,5 +1,19 @@
 # Leaks: what a store's records give away
 
+## With the wider shops, 28 Dec 2026, 14:37 IST
+
+The four `wid` runs, code `76fcc08`. **Payments and the supplier's bad fortnight are inside their margins on all four seeds** (both counted twice). Second choices are over theirs on seed 7, for the third time.
+
+| | Seed 42 | Seed 7 | Seed 11 | Seed 23 |
+|---|---:|---:|---:|---:|
+| Payments, points over an honest guess (margin 1) | 0.46 | 0.66 | 0.29 | 0.92 |
+| A supplier's bad fortnight, points (margin 5) | 3.2 | 3.5 | 2.9 | 3.4 |
+| Second choices, AUC over an honest guess (margin 0.01) | 0.003 | **0.020** | 0.004 | -0.002 |
+
+- **The bad fortnight** is right in 118 of 2,095 cases, and an honest guess in 48.
+- **Not finished:** seed 7 is too large for this machine in one piece, so it was attacked in parts. "Lost shoppers" on seed 7 did not finish. It holds on the other three. The cut at an awkward moment was still running when this was written.
+- **Two checks at once on 32 wide stores need more than 15 GB.** One alone took up to 11 GB, and seed 7 more.
+
 ## With first buys sized by sales, 28 Dec 2026, 13:12 IST
 
 The fifteen attacks on the four `fbs` runs, code `7a52b60`. **No new kind of leak, but three old ones are over their margin on some seeds.** Payments and the bad fortnight were counted twice, second choices once.
