@@ -45,3 +45,22 @@ are always there".
 
 The owner's view and the season first, as pure functions with tests. Then the one buy. Then the opening stock and the cash. Then
 four seeds against `careful_refills` alone, 128 stores, and the leak check.
+
+## Added at 23:30 IST: shoppers need the season too
+
+The owner's side is built on `ishnoor/wire-core-styles` (`20f55c1`), without a change to the opening stock: a store in the middle of a season
+buys once for the rest of it. 9 of 32 stores broke, because shoppers go on asking for a seasonal shoe all year. So, still under the one
+setting `core_styles`:
+
+1. **What a style really is comes first, and the owner's opinion after it.** About 4 in 10 styles are really core, by a share drawn per
+   store. The owner calls a style wrong with a chance of their own, from never to about 1 in 5. Today it is the other way round: the
+   opinion leans on the shape of the demand.
+2. **A really seasonal style is wanted in full in its season and little outside it.** How little is drawn per store, around what Ishnoor
+   says (asked at 23:16). It rises and falls over about three weeks, so that no date gives the season away.
+3. **The number of shoppers stays.** The weight of a style only decides which shoe is asked for, so in winter more of them ask for winter
+   shoes and core ones.
+4. **Where:** `weight` and `range_appeal` in `world/lifecycle.py`, and the place in `world/choice.py` that calls them. The season's dates are
+   those of `season_begins` in `world/core_styles.py`, the same for shopper and owner.
+5. **The audit tools that work demand out again** (`luck.py`, `ceiling.py`) refuse such a run until they know of it, as they did with
+   `shopper_types`.
+6. **Then measure again:** the same 32 stores, and 128 if they look right. No number is changed to make them look right.
