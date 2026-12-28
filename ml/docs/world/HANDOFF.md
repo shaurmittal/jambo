@@ -1,5 +1,18 @@
 # Store generator integration
 
+## 29 December, 01:10 IST • Shoppers who wait for a markdown
+
+Branch `shaurya/world`. One setting, **`patient_shoppers`**, off by default and used by nothing yet, in
+[PATIENT-SHOPPERS.md](PATIENT-SHOPPERS.md). It has to be wired **after** `lost_shoppers`.
+
+- **Sales fall by 1% over 32 stores,** by 5 to 11% in four of them, and in 22 nobody waits. Computed once.
+- **`shopper_types` was mended:** a discount moves bargain hunters in every store. Stores where no discount moves anybody go from
+  32% to 10%, and not to the 8% that the paper said.
+- **`one_back` stays off** in the first dataset. `careful_refills` (built by the checks lane) does what Ishnoor described.
+- **Everything else of this lane is wired** in `shaurya/simulation`.
+
+**Open for the founders:** more than half of the shelf carries a sale price on an ordinary day from June on. Is that right?
+
 ## 28 December, 20:51 IST • One back after a single sale
 
 Branch `shaurya/world`. One setting, **`one_back`**, off by default and not wired: half of the owners buy one back after a
