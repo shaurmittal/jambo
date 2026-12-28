@@ -1,5 +1,16 @@
 # Store generator integration
 
+## 29 December, 02:00 IST • Shoppers who come back for their size
+
+Branch `shaurya/world`. One setting, **`comes_again`**, off by default and used by nothing yet, in [COMES-AGAIN.md](COMES-AGAIN.md).
+
+- **6 in 100 of those who left with nothing buy it later** (32 stores, computed once). Sales rise by 0.4%.
+- **Count persons and not asks,** as the checks lane decided. `lost_shoppers` must hear of each person once.
+- **Open for Ishnoor:** of 10 people whose size is gone, how many come back, and does the shop call them? The ranges are wide until then.
+
+**Found in `core_styles`** (the checks lane's branch) and mended there: a markdown went on into the next season, styles were dropped
+with their next season already bought, and owners remembered against the middle shoe and not the average one.
+
 ## 29 December, 01:10 IST • Shoppers who wait for a markdown
 
 Branch `shaurya/world`. One setting, **`patient_shoppers`**, off by default and used by nothing yet, in

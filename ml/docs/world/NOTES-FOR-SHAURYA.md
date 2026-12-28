@@ -5,6 +5,7 @@ issue #1 if you want it otherwise.
 
 | When (IST) | What I decided | Why | To undo it |
 | --- | --- | --- | --- |
+| 29 Dec, 01:36 | **I built shoppers who come back for their size** (`comes_again`) before Ishnoor's answer, off by default | It was the last gap in how shoppers behave that nobody had. The answer can still change the numbers | Leave the setting off |
 | 29 Dec, 01:10 | **At most half of the full-price shoppers wait for a sale,** in a store where everything is always on sale. I first had 80% | With 80% one store lost half of its full-price shoppers, which looked too much | `STRENGTH` in `patient_shoppers.py` |
 | 29 Dec, 00:50 | **Bargain hunters are now moved by a discount in every store.** Before, in a quarter of the stores they were not, by my mistake | A bargain hunter who ignores a sale is none. Stores where no sale moves anybody go from 32% to 10% | Take `comes_for_the_price` out of `shopper_types.py` |
 | 29 Dec, 00:25 | **Next I build shoppers who learn to wait for a sale** (`patient_shoppers`), off by default | The integrator on your Mac listed it as free, and nobody else had begun | Leave the setting off |
@@ -14,4 +15,5 @@ issue #1 if you want it otherwise.
 
 1. On an ordinary day, about how many shoes of 10 in a small shop carry a sale price? In our stores it is more than 5 from June on.
 2. Does an owner ever put a marked-down shoe back to the full price?
-3. How many suppliers want their money in less than 30 days?
+3. Out of 10 people whose size is not there, how many come back for it later? Does the shop note their name and call them?
+4. How many suppliers want their money in less than 30 days?
