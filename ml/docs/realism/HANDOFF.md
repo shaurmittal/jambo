@@ -281,6 +281,8 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
   read (below). Nothing of `core_styles` is open here but the founders' questions.
 - **A rehearsal of the whole gate runs on Ishnoor's Mac since 03:25:** 4 x 250 stores (seeds 42, 7, 11 and 23), 365 days, `2c153cf` with `ishnoor/checks` in it, every wired setting on but `one_back`
   and `pays_by_record` (`patient_shoppers` is on). No dataset, it stays in the scratch folder `gate1000/`. About 90 minutes. **Next:** read `gate1000/verdict/gate.md`. If it is gone, make it again.
+- **Taken by Ishnoor's Mac, after the rehearsal: which stores lose money, and on what.** The cloud session counts 62 of 128 (48%) with `core_styles`, and Ishnoor said 1 to 2 in 5. The 1,000 stores
+  of the rehearsal can say by size and by kind of cost where it goes. It is for the founders. Nothing is tuned.
 - **Owners who take a seasonal style for core:** looked at and left as it is (below).
 - **`pays_by_record` is a known option** (below).
 - **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`, `baskets`,
