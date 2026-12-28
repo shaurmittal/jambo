@@ -72,6 +72,9 @@ WITH_SHOPS: Final = replace(
     supplier_credit=True,
     lasting_loss=True,
     other_costs=True,
+    level_shelves=True,
+    late_patience=True,
+    shopper_types=True,
 )
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
