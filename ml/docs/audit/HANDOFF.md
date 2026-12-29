@@ -2,6 +2,34 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 29 Dec 2026, 22:37 IST: the 128 for the founders, with new openings: every leak check holds
+
+Four seeds, 32 stores each, 480 days, from `b37b5b4`, everything on with `new_openings` and with owners who take nothing in a loss, without `one_back`, `wrong_boxes` and `smallest_order`. Computed once.
+
+| | 42 | 7 | 11 | 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments, points ahead | -1.4 | -1.4 | -1.5 | -1.4 | 1 |
+| Late orders, points ahead | 0.2 | -0.2 | -5.0 | -1.8 | 5 |
+| Second choices, average of four samples | 0.006 | 0.004 | -0.003 | -0.001 | 0.01 |
+
+- **Everything else holds too,** lost shoppers in all eight halves by at most 0.006, and nobody looks ahead (6 tests). "Trying seeds" says leaks, as always on a development seed.
+- **Late orders:** 2,439 of 7,310 are right. If every box had its own day 2,299 would be, and 1,985 to 2,653 in 95 of 100 draws (as many or more in 20%). Luck can explain it.
+
+**The shops, counted as the gate counts them.** The checks lane has the same from runs of its own.
+
+| | Exist already | New openings | All |
+|---|---:|---:|---:|
+| Stores | 97 | 31 | 128 |
+| Close within 480 days | 16 | 8 | 24 (4, 7, 7, 6) |
+| Rent of 100 dollars sold, middle payer | 6.4 | 16.5 | 7.5 |
+| Staff of 100 dollars sold, middle payer | 16.4 | 17.2 | 16.7 |
+| First wishes missed, average store | 41.8% | 47.4% | 43.2% |
+| Stores that miss more than half | 24 | 10 | 34 |
+| Order evenings short of money, average store | 29% | 42% | 32% |
+
+- 47 of 128 lose money before the owner's pay, and the middle store keeps 10 of 100 dollars.
+- **The missed wishes are the open point.** The world lane's trial on 32 stores of seeds 7 and 23 says the owner's pay makes 6.5 points of it, and has a question for the founders. So I do not repeat my trial of four.
+
 ## 29 Dec 2026, 21:05 IST: every leak check holds with the new rent, and why so many shoppers go without
 
 Four seeds, 32 stores each, 480 days, everything on except `one_back` and `new_openings`, from `0508f70`. Seed 23 has the one-line mend of the owner's own payment. Computed once.
