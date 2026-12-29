@@ -7,7 +7,8 @@ import polars as pl
 import pytest
 
 from jambo_ml.simulate.audit import fitted
-from jambo_ml.simulate.audit.second_choice_probe import comparisons, permute, samples
+from jambo_ml.simulate.audit.second_choice_probe import comparisons, labelled, permute, samples
+from jambo_ml.simulate.audit.tables import Truth
 
 
 def toy() -> pl.DataFrame:
@@ -53,8 +54,8 @@ def test_partitioning_preserves_every_feature_and_label(tmp_path: Path) -> None:
     from datetime import date
 
     from jambo_ml.simulate.assembly import world_store
-    from jambo_ml.simulate.audit.second_choice_probe import evidence, labelled
-    from jambo_ml.simulate.audit.tables import Export, Truth
+    from jambo_ml.simulate.audit.second_choice_probe import evidence
+    from jambo_ml.simulate.audit.tables import Export
     from jambo_ml.simulate.export import export_run
     from jambo_ml.simulate.storage.parquet import run_to_disk
 
@@ -107,3 +108,36 @@ def test_day_control_preserves_daily_range_and_breaks_order() -> None:
     bundle = ["store_id", "day_number", *fitted.TILL_DOORS]
     assert joint.select(bundle).sort(keys).equals(rows.select(bundle).sort(keys))
     assert not joint["sequence"].equals(rows["sequence"])
+
+
+class RungWrong(Truth):
+    """Three sales in one store. The second left as M and is in the books as L."""
+
+    def __init__(self, listed: tuple[str, ...]) -> None:
+        self.listed = listed
+        self.table = self._read
+
+    def _read(self, name: str) -> pl.DataFrame:
+        if name == "outcomes":
+            return pl.DataFrame(
+                {
+                    "store_id": ["a"] * 3,
+                    "sale_event_id": ["1", "2", "3"],
+                    "first_choice": ["S", "M", "S"],
+                    "fulfilled_variant": ["S", "M", "M"],
+                }
+            )
+        if name == "wrong_rings" and self.listed:
+            return pl.DataFrame(
+                {"store_id": ["a"] * len(self.listed), "observed_event_id": self.listed}
+            )
+        raise FileNotFoundError(name)
+
+
+def test_a_pair_that_was_rung_up_wrong_is_no_second_choice() -> None:
+    books = {"store_id": ["a"] * 3, "event_id": ["1", "2", "3"], "variant_id": ["S", "L", "M"]}
+    rows = pl.DataFrame(books)
+    assert labelled(rows, RungWrong(("2",)))["answer"].to_list() == [0, 0, 1]
+    for listed in ((), ("1",), ("1", "2")):  # one too few or too many is still a mistake
+        with pytest.raises(ValueError, match="disagree"):
+            labelled(rows, RungWrong(listed))
