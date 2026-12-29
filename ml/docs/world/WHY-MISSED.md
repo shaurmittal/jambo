@@ -62,6 +62,10 @@ run, if the owner could tell by then what that size sells. Computed once.
   its quiet winter, which this owner does not see coming, and in March half of its shoppers went elsewhere for two months. That is `collections`, the calendar and `lasting_loss`
   on top of each other, each as written. It is not a fault.
 - **In the other 31 the season takes two thirds of what the owner thought,** and part of the rest is what ran out: a size was there on 85% of the days.
+- **The integrator's Mac counted it a second time,** with a program of its own, and the six rows hold. It adds three things. Units bought are units *ordered*, and in the middle store 13% of
+  them never came. Of the sizes that were out on some day (53.5%) a good third had not arrived when the season began. And in all the owners' guess is about right, 25,944 wanted against 26,434
+  thought, but it goes to the wrong shoes: seven in ten new shoes are below the average, because a few hits lift it.
+- **The belief in a new shoe was told against the wrong shoe.** That was a fault, and [`fair_beliefs`](FAIR-BELIEFS.md) mends it. It is a small part of this.
 - **For the founders:** of ten pairs bought for a season, how many are left when it ends?
 
 ## How it was counted

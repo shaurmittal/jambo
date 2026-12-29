@@ -2,6 +2,12 @@
 
 from dataclasses import dataclass
 from random import Random
+from typing import Final
+
+HAPPENS_IN: Final = 0.8  # of stores, each of the four
+# Of stores, how many take nothing back in a run with exchanges. OUR ASSUMPTION, after a founder
+# who knows shoe shops said that it is about three in ten.
+FINAL_SALE: Final = 0.3
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,16 +32,20 @@ class OperationRules:
         )
 
 
-def operation_rules(seed: int, store_id: str) -> OperationRules:
-    """Synthetic stress scenarios. Actual event rates stay in the shared runtime."""
+def operation_rules(seed: int, store_id: str, *, swaps: bool = False) -> OperationRules:
+    """Synthetic stress scenarios. Actual event rates stay in the shared runtime.
+
+    swaps is for a run with exchanges.py, where a shop that swaps no size takes nothing back at
+    all. It then has more such shops: the same ones as without it, and some more.
+    """
     if not isinstance(store_id, str) or not store_id.strip():
         raise ValueError("missing store identity")
 
-    def enabled(event: str) -> bool:
-        return Random(f"operations-v1/{seed}/{store_id}/{event}").random() < 0.8
+    def enabled(event: str, share: float = HAPPENS_IN) -> bool:
+        return Random(f"operations-v1/{seed}/{store_id}/{event}").random() < share
 
     return OperationRules(
-        returns=enabled("returns"),
+        returns=enabled("returns", 1 - FINAL_SALE if swaps else HAPPENS_IN),
         shrinkage=enabled("shrinkage"),
         receipt_errors=enabled("receipt_errors"),
         late_entries=enabled("late_entries"),
