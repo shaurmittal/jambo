@@ -374,6 +374,14 @@ class WorldOptions:
     # for ever. It is about the wages of fixed_costs and is refused without them. Two buying rules
     # then no longer pay the same wages.
     cuts_hours: bool = False
+    # Whether an owner's belief in a new shoe is told against the average shoe of the range, and not
+    # against the middle one (ml/docs/world/FAIR-BELIEFS.md). A buy that goes by what the store
+    # sells goes by an average, and a few hits lift that far above the middle, so they counted
+    # twice and an owner bought too much of nearly everything. A shoe that comes back was put right
+    # already.
+    # No number is drawn and none is assumed. It means nothing without the beliefs of
+    # catalog_habits and is refused without them.
+    fair_beliefs: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -468,6 +476,11 @@ class WorldOptions:
             raise ValueError(
                 "cuts_hours is about the wages a store owes, and without them there is nothing to "
                 "cut. It needs fixed_costs"
+            )
+        if self.fair_beliefs and not self.catalog_habits:
+            raise ValueError(
+                "fair_beliefs is about what an owner believes of a shoe before it has sold, and "
+                "without catalog_habits no owner believes anything. It needs catalog_habits"
             )
         if self.store_range and self.styles is not None:
             raise ValueError(
@@ -1383,6 +1396,7 @@ def world_store(
             fixed_costs=costs,
             other_costs=others,
             cuts_hours=options.cuts_hours,
+            fair_beliefs=options.fair_beliefs,
             store=store,
             expected_buying=_expected_buying(store, opening, shoppers, habits)
             if options.supplier_credit

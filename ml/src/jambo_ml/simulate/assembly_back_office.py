@@ -300,6 +300,9 @@ class WorldBackOffice:
     other_costs: OtherCosts | None = None
     # Whether this owner may be one who pays for fewer hours after a loss. It needs fixed_costs.
     cuts_hours: bool = False
+    # Whether what this owner believes of a shoe is told against the average shoe of the range
+    # (FAIR-BELIEFS.md). Off: against the middle one, as it was. It needs catalog_habits.
+    fair_beliefs: bool = False
     # What the owner expected to buy in a week from each supplier when the store opened, in cents
     # and by id. The suppliers' limits go by it. None: nobody buys on credit.
     expected_buying: Mapping[str, int] | None = None
@@ -573,12 +576,33 @@ class WorldBackOffice:
         if habits is None or habits.eye is None:
             return {}
         self.policy = replace(self.policy, belief_pull=habits.eye)
-        return {
+        beliefs = {
             (style, color): believed_appeal(
                 self.seed, self.store_id, style, color, habits.eye, spread=habits.appeal_spread
             )
             for style, color in sorted({(row.style_id, row.color) for row in self.rows})
         }
+        if self.fair_beliefs:
+            # Over the range that the store's sales come from on the first day, the same one that
+            # a last season is told against (_remember_last_season).
+            there = sorted(
+                {(row.style_id, row.color) for row in self.rows if row.launch <= self.first_day}
+            )
+            average = self.policy.average_times(beliefs[item] for item in there)
+            self.policy = replace(self.policy, average_belief=average)
+        return beliefs
+
+    def _believed_times(self, item: tuple[str, str]) -> float:
+        """How many times the usual buy the owner made of a shoe they have no season of to remember.
+
+        It is where the memory of its first season starts from. That memory is laid beside what an
+        average shoe sold, so with fair_beliefs it is told against the average belief, as the buy
+        was. An owner without an opinion of the shoe took it for an average one.
+        """
+        believed = self._beliefs.get(item, 1.0) ** self.policy.belief_pull
+        if item not in self._beliefs or self.policy.average_belief == 1.0:
+            return believed
+        return min(MOST_TIMES_USUAL, believed) / self.policy.average_belief
 
     def _remember_last_season(self) -> dict[tuple[str, str], float]:
         """How the seasonal items that the store has had before sold in their last season."""
@@ -700,6 +724,9 @@ class WorldBackOffice:
             settings["other_costs"] = asdict(self.other_costs)
         if self._hours_rule is not None:
             settings["cuts_hours"] = _hours(self._hours_rule)
+        if self.fair_beliefs:
+            # It follows from what the styles really are, so it is as hidden as they are.
+            settings["fair_beliefs"] = {"average_belief": self.policy.average_belief}
         if self.expected_buying is not None:
             settings["supplier_credit"] = {
                 "weeks_ahead": self._weeks_ahead,
@@ -1488,7 +1515,7 @@ class WorldBackOffice:
                 continue
             before = self._last_season.get(item)
             if before is None:
-                before = self._beliefs.get(item, 1.0) ** self.policy.belief_pull
+                before = self._believed_times(item)
             self._last_season[item] = how_a_season_went(
                 sold=units,
                 evenings=seen,
