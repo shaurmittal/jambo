@@ -42,11 +42,13 @@ Without this a brand sends one pair of one size whenever somebody asks. One orde
 - **More new styles stay away,** 376 and not 238. Most of that is the number of pairs a style, which is too much for a small shop.
 - **My first try was worse, and I changed it.** There the owner could only take more of the sizes they were ordering already. In the one store I tried it on, sales fell by a quarter. No owner fills an order up like that.
 
+**Two things were decided after this count** (29 December, 21:37 IST, on a question of the integrator). My trial let an owner fill an order up with seasonal shoes they do not buy again, and every new size counted for the pairs of its style anew. Both are mended below. The integrator tried the first on 8 stores: 35.3% missed and not 34.5%, and 36.9% without the setting.
+
 ## What the runtime has to change to switch it on
 
 1. **`WorldOptions.smallest_order`,** off by default. `resolved["smallest_order"]` holds `smallest_order(seed, supplier_id, shoes=segment != "apparel")` of each brand and `takes_more(seed, store_id)`. The first is on the brand's price list, so the owner knows it. The second is hidden.
-2. **In `_review`, after `_decide` and before cartons are looked at:** `large_enough(...)` with `decided.orders`, and `decided.remaining_cents` as `free_cents`. `new` are the lines with an `announced_launch` that is not ordered yet.
-3. **`sells`** are tonight's lines that are on sale, not dropped, not marked down and not out of season: `a_week` is `7 * sold_28d / exposure_days`, `there` is `recorded + on_order`.
+2. **In `_review`, after `_decide` and before cartons are looked at:** `large_enough(...)` with `decided.orders`, and `decided.remaining_cents` as `free_cents`. `new` are the lines with an `announced_launch` of a style **of which no size was ordered yet**. Once some of it is ordered, the rest is a refill for the brand, or a last size could never come.
+3. **`sells`** are tonight's lines that are on sale and that **this owner buys again** (their own limit for tonight is not 0), not dropped, not marked down and not out of season: `a_week` is `7 * sold_28d / exposure_days`, `there` is `recorded + on_order`.
 4. **What comes back** replaces `orders`. What was left joins `deferred` and leaves `trimmed`, and `remaining_cents` goes by what the orders cost now.
 5. **Dice:** `smallest-order-v1/` (shared by a brand's shops on purpose) and `takes-more-v1/`.
 
