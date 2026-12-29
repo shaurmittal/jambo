@@ -81,8 +81,8 @@ lived = lru_cache(maxsize=16)(live)
 
 # With seed 42, all small shops. In a world with these settings and no other, the owner of store 0
 # has a steady pay and takes home what is over in January, the one of store 1 does so at the end of
-# May, and the one of store 3 takes money as it comes.
-TAKES_IT_EARLY, TAKES_IT_LATE, AS_IT_COMES = 0, 1, 3
+# May, and the one of store 56 takes money as it comes.
+TAKES_IT_EARLY, TAKES_IT_LATE, AS_IT_COMES = 0, 1, 56
 # With every setting on, the owners of these two put what is over into stock. The one of store 312
 # also cuts their own pay from day 26 until day 78, and the one of store 388 begins nothing.
 CUTS_THEIR_PAY, BUYS_DEEPER = 312, 388
