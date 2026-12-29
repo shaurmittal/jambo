@@ -232,8 +232,8 @@ class DeferredOrders:
     A refill that costs more than all the money in the bank is not counted. The buying policy
     drops it without saying so, so for a store with next to nothing these numbers are too low.
 
-    With smallest_order a line that is too small an order for its brand is put off as well, and
-    these numbers do not tell the two apart.
+    What was too small an order for its brand (smallest_order) is not counted either. Money was not
+    the reason for that.
     """
 
     lines_put_off: int
@@ -1839,8 +1839,7 @@ def _deferred_lines(run: RunMeasures) -> list[str]:
         "every time. The share is of all the lines an owner wanted: put off and ordered "
         "together. For all stores, the evenings of every store are added up. A refill that costs "
         "more than everything in the bank is not counted, because the buying rule drops it "
-        "without a word. With `smallest_order` a line that is too small an order for its brand is "
-        "put off too, and is counted here like one that there was no money for.",
+        "without a word.",
         "",
         "| Store | Order lines put off | Order lines placed | Share put off "
         "| Evenings with a line put off |",

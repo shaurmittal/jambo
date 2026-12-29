@@ -604,10 +604,21 @@ def test_a_supplier_that_will_come_late_or_not_at_all_looks_like_any_other(tmp_p
     assert not same_until(tmp_path / "later", store, cancelled, at(DAY_THREE, 10, 1))
 
 
-def test_an_order_put_off_for_lack_of_money_is_nowhere_in_an_export(tmp_path: Path) -> None:
+@pytest.mark.parametrize("put_off", [{"deferred": ()}, {"too_small": ((SIZE_9, "sum"),)}], ids=str)
+def test_an_order_put_off_is_nowhere_in_an_export(
+    put_off: dict[str, tuple[tuple[str, str], ...]], tmp_path: Path
+) -> None:
+    """For lack of money, or because it was too small for the brand."""
     store = the_store()
     office = store.back_office
-    evening = replace(office.evenings[DAY_ONE], deferred=())
+    evening = replace(office.evenings[DAY_ONE], **{"deferred": ()} | put_off)
+    if put_off == {"deferred": ()}:
+        assert office.evenings[DAY_ONE].deferred
+    else:
+        before = replace(evening, too_small=())
+        store = replace(
+            store, back_office=replace(office, evenings={**office.evenings, DAY_ONE: before})
+        )
     nothing = replace(
         store, back_office=replace(office, evenings={**office.evenings, DAY_ONE: evening})
     )
