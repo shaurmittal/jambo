@@ -74,6 +74,13 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**`exchanges` is read, run and moved to the known options.** `shaurya/wire-exchanges` `4b06fb7`, 16 stores for a year (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23), with and without it, every other wired setting on but `one_back` and `cuts_hours`. Computed once. No fault found. The gate works out the same range, requests and limits for 128 stores.
+
+- **Checked on every row:** each ask for another size follows a thing of the same shoe that was brought back at that moment, bought by the same person before. Nobody exchanges twice, and no observed row says that it was an exchange.
+- 17,673 things came back, 2,867 people asked for another size and 2,281 got it (80%). Units sold 107,373 without and 109,269 with it.
+- First wishes missed, as row 6 counts them but without who stays away and by what was asked: 23.1% without and 23.6% with it, since a pair given out in an exchange is not there for the next person. As many stores lose money, 4 of 16. The world lane's 32 stores had 16 and 11, so the two do not settle it.
+- **For whoever trains or scores later:** the refund and the new sale have the very same time, so the records do show an exchange to whoever looks. That is for the founders, as the wiring lane says.
+
 **Second rehearsal of the gate, 1,000 stores with everything on: every row passes but row 6, as in the first.** 250 stores on each of seeds 42, 7, 11 and 23, 365 days from 5 January 2026, `b98280e` with `ishnoor/checks` in it. Every setting wired at that time but `one_back`; so none of `cuts_hours`, `exchanges` and `supplier_stock`. The first rehearsal lacked `comes_again`, `pays_by_record`, `baskets`, `markdown_steps`, `next_size` and `on_the_wall`. **Counted twice, by two programs, where marked *.** Nothing was tuned.
 
 | Of 1,000 stores | First | Second |
@@ -393,7 +400,7 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 - **`core_styles` is merged** (`5056f74`), off by default. The 3 x 128 stores are read (below).
 - **`ishnoor/notices-core` `9556f14` is merged** (`2c153cf`), off by default. Its 128 stores and N5 to N9 are
   read (below). Nothing of `core_styles` is open here but the founders' questions.
-- **The second rehearsal is done** (above). **Next:** read and run `exchanges` and `supplier_stock` once they are wired. A third rehearsal only when the founders have said which of the new rules are on.
+- **The second rehearsal is done** (above). **Next:** read and run `supplier_stock` once it is wired. A third rehearsal only when the founders have said which of the new rules are on.
 - The first rehearsal ended at 04:54 and its result is above. What was running: 4 x 250 stores (seeds 42, 7, 11 and 23), 365 days, `2c153cf` with `ishnoor/checks` in it, every wired setting on but `one_back`
   and `pays_by_record` (`patient_shoppers` is on). No dataset, it stays in the scratch folder `gate1000/`. About 90 minutes. **Next:** read `gate1000/verdict/gate.md`. If it is gone, make it again.
 - **Taken by Ishnoor's Mac, after the rehearsal: which stores lose money, and on what.** The cloud session counts 62 of 128 (48%) with `core_styles`, and Ishnoor said 1 to 2 in 5. The 1,000 stores
@@ -401,7 +408,7 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 - **Owners who take a seasonal style for core:** looked at and left as it is (below).
 - **`pays_by_record` is a known option** (below).
 - **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`,
-  `exchanges`, `supplier_stock`.
+  `supplier_stock`.
 - **`comes_again` is a known option** (below). Row 6 counts each person once.
 - **`markdown_steps` is a known option** (below).
 - **`baskets` is a known option** (below). Row 6 goes by the first wish of each person.
