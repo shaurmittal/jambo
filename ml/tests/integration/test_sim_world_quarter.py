@@ -922,6 +922,7 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
             "shopper_kinds",
             "tried_on",
             "unspoken_wishes",
+            "not_on_the_wall",
             "waiting_shoppers",
         }
         names = {table.name for table in fields(log)} - with_a_setting

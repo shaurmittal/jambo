@@ -70,6 +70,8 @@ LATER = (
     "lost_shoppers",
     "patient_shoppers",
     "comes_again",
+    "next_size",
+    "on_the_wall",
     "record_habits",
     "pays_by_record",
     "supplier_credit",
