@@ -6,6 +6,8 @@ It is here to be read beside the list in that paper. Do not merge it: it switche
 
 `stock-counts-runtime.diff` is for [STOCK-COUNTS.md](../STOCK-COUNTS.md) and [WRONG-RINGS.md](../WRONG-RINGS.md). It is made on commit `1da19d5` of `shaurya/world`, where the others are wired already.
 
+`one-shipment-runtime.diff` is for [SHIPMENTS.md](../SHIPMENTS.md), on `49f309a` of `shaurya/wire-order-days`.
+
 `order-days-runtime.diff` was made on `7ef7537` and has the ones for `rescues` and `owner_pay` in it. It adds `order_days` (`OD`) and the money that stays for the shelves (`SH`, `_short`).
 
 `owner-pay-runtime.diff` is the same for the trial of [OWNER-PAY.md](../OWNER-PAY.md), also on `7ef7537`. It has the first one in it, and `smallest_shop`, `largest_shop` and `nearest_box` in a short form.
