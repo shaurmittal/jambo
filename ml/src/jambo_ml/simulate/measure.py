@@ -27,7 +27,7 @@ from typing import Final
 import polars as pl
 
 from jambo_ml.simulate.storage.parquet import read_manifest
-from jambo_ml.simulate.truth import FIRST_ASK, closing_days, first_wishes, hidden_table
+from jambo_ml.simulate.truth import FIRST_ASK, IN_EXCHANGE, closing_days, first_wishes, hidden_table
 from jambo_ml.simulate.weekly import observed_table, weekly_sales_table
 
 
@@ -284,6 +284,11 @@ class HiddenMeasures:
     # something. None when nobody ever did, which is every run without comes_again.
     people_who_came_again: int | None = None
     people_who_then_bought: int | None = None
+    # Who brought something back and asked for another size of it, and who of them got that. In no
+    # other number here about requests. None when nobody ever did, which is every run without
+    # exchanges.
+    asked_for_an_exchange: int | None = None
+    got_the_exchange: int | None = None
     # Of the substitutions, those who took another size of the shoe they came for. None when nobody
     # ever did, which is every run without next_size.
     took_another_size: int | None = None
@@ -505,7 +510,9 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
         day=pl.col("at").dt.convert_time_zone(store["timezone"]).dt.date(),
     )
     # One person who comes three times for one pair is one request and one missed wish.
-    outcomes, again = asks.filter(FIRST_ASK), asks.filter(~FIRST_ASK)
+    # And who brings it back and asks for another size is no new person.
+    outcomes, exchanged = asks.filter(FIRST_ASK), asks.filter(IN_EXCHANGE)
+    again = asks.filter(~FIRST_ASK, ~IN_EXCHANGE)
     traffic = hidden("traffic", "visits", "requests")
     # What a run made by older code may not have.
     returns = if_there(observed, "returns", "refund_cents", "restocked")
@@ -591,6 +598,8 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
                     came_again=again["event_id"].str.replace("/[^/]*$", "").n_unique(),
                     # Nobody comes again who bought something, so nobody is here twice.
                     then_bought=again["fulfilled_variant"].count(),
+                    exchanges_asked=exchanged.height,
+                    exchanges_made=exchanged["fulfilled_variant"].count(),
                 ),
                 _count_returns(returns),
                 _count_adjustments(adjustments),
@@ -951,6 +960,8 @@ def _hidden_measures(
         requests_that_came_back=None if "waiting_shoppers" in missing else n["came_back"],
         people_who_came_again=n["came_again"] or None,
         people_who_then_bought=n["then_bought"] if n["came_again"] else None,
+        asked_for_an_exchange=n["exchanges_asked"] or None,
+        got_the_exchange=n["exchanges_made"] if n["exchanges_asked"] else None,
         units_cleared=None if "clearances" in missing else n["units_cleared"],
     )
 
@@ -1170,6 +1181,7 @@ def _markdown(run: RunMeasures) -> str:
         *_stayed_home_rows(true),
         *_waiting_rows(true),
         *_again_rows(true),
+        *_exchange_rows(true),
         _row("Conversion", _percent(true.conversion), "The share of visits that made a request"),
         _row(
             "Took something else",
@@ -1533,6 +1545,25 @@ def _again_rows(true: HiddenMeasures) -> list[str]:
             "Bought something then",
             true.people_who_then_bought,
             "Those of them who did not leave with nothing in the end, while the run lasted",
+        ),
+    ]
+
+
+def _exchange_rows(true: HiddenMeasures) -> list[str]:
+    """Who wanted another size of what they brought back, or nothing for a run without any."""
+    if true.asked_for_an_exchange is None:
+        return []
+    return [
+        _row(
+            "Brought it back and asked for another size",
+            true.asked_for_an_exchange,
+            "Shoppers who had their money back first. They are nobody new, so they are in no other "
+            "number here about visits or requests, met or not",
+        ),
+        _row(
+            "Got the other size",
+            _of(true.got_the_exchange, _share(true.got_the_exchange, true.asked_for_an_exchange)),
+            "Those of them for whom it was there. Each is a sale of its own, after the refund",
         ),
     ]
 
