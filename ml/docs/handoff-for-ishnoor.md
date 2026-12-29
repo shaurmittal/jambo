@@ -2,6 +2,16 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 30 Dec 2026, 03:40 IST: a steady start and season orders are wired, and what the night found
+
+- **Branch and commit:** `shaurya/simulation` at `c5305bc`, pushed. `uv run pytest` 5,243 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in five tested rounds since the entry below:** `e993eaf` (`ishnoor/checks` `3d2ede1`), `f326b45` (`shaurya/runs-small-by-visit` `6f49489`, `ishnoor/checks` `c40d829`), `62ea5a7` (`ishnoor/wire-everything` `5e1408a`, `ishnoor/checks` `dac1760`) and `c5305bc` (`shaurya/wire-steady-start` `48cf3ab`, `shaurya/wire-season-orders` `40e13a9`, `shaurya/world` `aee4631`, `ishnoor/checks` `27ef668`), each with the docs of its hour. One clash between the two wirings, in how the manifest lists a shop's collections; the form that reads them from the catalog's rows was kept.
+- **Interface changes:** `WorldOptions.steady_start` (needs `collections`) and `WorldOptions.season_orders` (needs `core_styles`), both off by default. With `steady_start` the manifest has `resolved["styles_drawn"]` beside `resolved["styles"]`, since a small shop can open without a whole style. With `season_orders` it has `resolved["season_orders"]`. No new table or column, no change to the core.
+- **Your answers recorded** (`docs/DECISIONS.md`, Dec 30): the four layers of what owners do when money is short, and 2 to 3 of 10 styles running small or large.
+- **What the night found** is in the top paragraph of `docs/STATUS.md`, with who counted it and on how many stores.
+- **Failures:** none in the five rounds. One round ran slower because a builder's trial shared the Mac with its first minutes.
+- **Next dependency:** one more round with `ishnoor/checks` `a48fda9`, then the audit session's 128 stores on that commit.
+
 ## 30 Dec 2026, 01:21 IST: price rises and shoes that run small are wired, and your answer about money is recorded
 
 - **Branch and commit:** `shaurya/simulation` at `30f4e84`, pushed. `uv run pytest` 5,145 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
