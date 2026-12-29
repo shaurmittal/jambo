@@ -19,6 +19,7 @@ from jambo_ml.simulate.world.owner_pay import (
     over_cents,
     owner_pay,
     pay_tonight,
+    shelves_short_cents,
     weekly_spending,
 )
 
@@ -180,9 +181,15 @@ def test_a_week_is_what_was_paid_and_before_that_what_was_planned() -> None:
         weekly_spending(1, 92, planned_cents=1)
 
 
-def over(rule: OwnerPay, cash: int) -> int:
+def over(rule: OwnerPay, cash: int, shelves: int = 0) -> int:
     return over_cents(
-        rule, cash_cents=cash, late_cents=50, owed_cents=200, on_order_cents=300, a_week_cents=100
+        rule,
+        cash_cents=cash,
+        late_cents=50,
+        owed_cents=200,
+        on_order_cents=300,
+        a_week_cents=100,
+        shelves_cents=shelves,
     )
 
 
@@ -194,6 +201,35 @@ def test_the_cushion_and_all_that_is_promised_stay_in_the_bank() -> None:
         over_cents(
             STEADY, cash_cents=1, late_cents=2, owed_cents=1, on_order_cents=0, a_week_cents=1
         )
+
+
+def test_what_the_shelves_are_short_of_is_not_over() -> None:
+    assert shelves_short_cents(goods_cents=100, stock_cents=1500) == 500
+    assert shelves_short_cents(goods_cents=100, stock_cents=2500) == 0
+    assert over(STEADY, 1000, 60) == over(INTO_STOCK, 1000, 60) == 40
+    assert over(AS_IT_COMES, 1000, 60) == 550
+    with pytest.raises(ValueError, match="impossible bills"):
+        over(STEADY, 1000, -1)
+    with pytest.raises(ValueError, match="a week costs"):
+        shelves_short_cents(goods_cents=-1, stock_cents=0)
+
+
+@pytest.mark.parametrize("stock", [0, 100_000, 900_000])
+def test_of_the_opening_money_only_what_christmas_left_is_over(stock: int) -> None:
+    def over_on(first_day: date) -> int:
+        a_week = {"goods_cents": 20_000, "stock_cents": stock}
+        return over_cents(
+            STEADY,
+            cash_cents=opening_cents(STEADY, first_day, bills_cents=5_000, **a_week),
+            late_cents=0,
+            owed_cents=0,
+            on_order_cents=0,
+            a_week_cents=25_000,
+            shelves_cents=shelves_short_cents(**a_week),
+        )
+
+    assert over_on(date(2026, 6, 1)) == 0
+    assert over_on(date(2026, 1, 5)) == round(STEADY.cushion_weeks * 0.7 * 25_000)
 
 
 def test_it_goes_home_on_the_owners_own_days_of_every_year() -> None:

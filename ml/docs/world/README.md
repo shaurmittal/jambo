@@ -29,6 +29,7 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | What an owner takes out of the shop to live on | [Owner pay](OWNER-PAY.md) |
 | The smallest and the largest shop of the world | [Shop limits](SHOP-LIMITS.md) |
 | How many boxes an owner buys | [Nearest box](NEAREST-BOX.md) |
+| On which evenings an owner orders | [Order days](ORDER-DAYS.md) |
 | A landlord who takes less rent for a time | [Lower rent](LOWER-RENT.md) |
 | Why shoppers do not get what they wanted: a count | [Why missed](WHY-MISSED.md) |
 | Bring a pair back for another size | [Exchanges](EXCHANGES.md) |
