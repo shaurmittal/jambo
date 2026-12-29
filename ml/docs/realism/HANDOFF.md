@@ -2,6 +2,14 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 29 Dec 2026, 13:20 IST: `smallest_shop` and `nearest_box` announced
+
+- **`smallest_shop`:** no shop under about 120,000 US dollars of sales a year. The line is drawn once per run, 100,000 to 140,000, divided by 0.7 since a shop sells less than it is made to. A shop under it is drawn again under a number of its own (`store-1000007` for number 7).
+- **`nearest_box`:** a first buy goes to the nearest number of boxes, at least one.
+- **When `smallest_shop` is wired, look first at the numbers:** the gate and `forms.py` draw each store again from `source["index"]`, so that has to be the new number and not the place in the run. Then rows 1, 3 and 3b, since a third of the shops is replaced by larger ones.
+- **The largest shop** sells about 3 to 5 million a year, says Ishnoor. 6 of our 128 stores are over 3 million. The world lane is asked for it, and Shaurya has not been asked yet.
+- **Both are read and tested like the others:** 16 stores with and without. For `smallest_shop` the stores above the line have to stay the same to the letter.
+
 ## 29 Dec 2026, 12:55 IST: the season count with the mend, and Ishnoor's answers on money and rent
 
 **What is left of a season's buy, with and without `fair_beliefs`.** 128 stores, 32 on each of seeds 42, 7, 11 and 23, a year, settings of `scripts/flags.txt`, both from `4fad70e`. Counted as on the 1,000 stores in the entry of 28 Dec, 23:21. **"Bought" and "sold" are counted twice, by two programs that agree to the pair.** The second one took the list of sizes and their seasons from the first. The other rows are computed once.

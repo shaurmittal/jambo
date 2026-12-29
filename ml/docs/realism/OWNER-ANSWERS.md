@@ -310,6 +310,10 @@ A written text that names a payroll source nobody here has looked up. Middles of
 
 A shop thinks it will sell 14 pairs of a shoe, and the box holds 12. **"1 box. 2 boxes rarely and only for evergreen staples."** **Shaurya agrees** (12:59 IST: "yes go with 120k and one box"). Our owners always round up, so they buy two. The world lane is asked for a setting that goes to the nearest number of boxes, and at least one. What an owner does who needs a third of a pair of one size is not answered.
 
+## The largest shop (Ishnoor, 29 Dec 2026, about 13:20 IST)
+
+**About 3 to 5 million US dollars of sales a year.** Of our 128 stores 6 sell more than 3 million in a year and 3 more than 5 million (counted twice). The largest sells 13.0 million. Shaurya has not been asked yet.
+
 ## Still open
 
 - Questions 6 to 14, and how many of 100 pairs sold are brought back.
