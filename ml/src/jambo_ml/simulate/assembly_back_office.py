@@ -113,6 +113,18 @@ from jambo_ml.simulate.world.range_drops import (
     drops,
     is_review,
 )
+from jambo_ml.simulate.world.rescues import (
+    HARD,
+    QUICK,
+    Effort,
+    Rescues,
+    Trouble,
+    look,
+    looks_at_the_bank,
+    rescues,
+    weekly_cents,
+    weeks_left,
+)
 from jambo_ml.simulate.world.season_view import SeasonView
 from jambo_ml.simulate.world.style_markdowns import style_markdowns
 from jambo_ml.simulate.world.supplier_credit import (
@@ -196,6 +208,26 @@ def _hours(rule: CutsHours) -> dict[str, object]:
     """How an owner sets the hours, for the manifest, with None for what does nothing."""
     idle = ("step_bps", "least_bps") if rule.look_every_days is None else ()
     return asdict(rule) | dict.fromkeys(idle)
+
+
+# The numbers of each effort. Who never tries it has them drawn all the same, and they do nothing.
+_ONLY_WITH_THE_EFFORT: Mapping[Effort, tuple[str, ...]] = {
+    "own pay": ("own_pay",),
+    "loan": ("loan_months", "loan_payments", "loan_interest"),
+    "sale": ("sale_bps", "sale_days"),
+    "clear": ("clears_after_days", "clearing_bps"),
+    "narrow": ("narrows_by",),
+    "light season": ("season_cut",),
+}
+
+
+def _tries(rule: Rescues) -> dict[str, object]:
+    """How an owner tries to save the shop, for the manifest, with None for what does nothing."""
+    never = [effort for effort in (*QUICK, *HARD) if effort not in rule.efforts]
+    idle = [name for effort in never for name in _ONLY_WITH_THE_EFFORT.get(effort, ())]
+    if not rule.closes_on_purpose:
+        idle += ["closing_bps", "closing_days"]
+    return asdict(rule) | {"efforts": list(rule.efforts)} | dict.fromkeys(idle)
 
 
 def _expected(view: SeasonView) -> dict[str, float]:
@@ -300,6 +332,8 @@ class WorldBackOffice:
     other_costs: OtherCosts | None = None
     # Whether this owner may be one who pays for fewer hours after a loss. It needs fixed_costs.
     cuts_hours: bool = False
+    # Whether this owner tries to save the shop when the money runs out. It needs fixed_costs.
+    rescues: bool = False
     # Whether what this owner believes of a shoe is told against the average shoe of the range
     # (FAIR-BELIEFS.md). Off: against the middle one, as it was. It needs catalog_habits.
     fair_beliefs: bool = False
@@ -436,6 +470,13 @@ class WorldBackOffice:
     _owed_to_staff: int = field(init=False, default=0)
     # What they said when the owner last looked to set the hours (cuts_hours). None: never yet.
     _hours_looked: Books | None = field(init=False, default=None)
+    # With rescues: how this owner tries to save the shop, how bad they think it is with what they
+    # have begun, and what the books said at their own last look. All three are hidden.
+    _rescue_rule: Rescues | None = field(init=False, default=None)
+    _trouble: Trouble = field(init=False, default_factory=Trouble)
+    _trouble_looked: Books | None = field(init=False, default=None)
+    # What they began and stopped tonight.
+    _rescue_steps: list[tuple[str, str]] = field(init=False, default_factory=list)
     # What went into the books today. A bill is posted in the morning and handed over at night.
     _posted: list[Posting] = field(init=False, default_factory=list)
     _marked_down: dict[str, int] = field(init=False, default_factory=dict)
@@ -525,6 +566,10 @@ class WorldBackOffice:
             if self.fixed_costs is None:
                 raise ValueError("Who cuts the hours of the staff needs the wages to cut")
             self._hours_rule = cuts_hours(self.seed, self.store_id)
+        if self.rescues:
+            if self.fixed_costs is None:
+                raise ValueError("Who saves a shop from its bills needs the bills")
+            self._rescue_rule = rescues(self.seed, self.store_id, self.owner)
         self._beliefs = self._judge_the_styles()
         self._last_season = self._remember_last_season()
         if self.expected_buying is not None:
@@ -727,6 +772,8 @@ class WorldBackOffice:
             settings["other_costs"] = asdict(self.other_costs)
         if self._hours_rule is not None:
             settings["cuts_hours"] = _hours(self._hours_rule)
+        if self._rescue_rule is not None:
+            settings["rescues"] = _tries(self._rescue_rule)
         if self.fair_beliefs:
             # It follows from what the styles really are, so it is as hidden as they are.
             settings["fair_beliefs"] = {"average_belief": self.policy.average_belief}
@@ -952,6 +999,7 @@ class WorldBackOffice:
         clearings = self._sell_the_leftovers(today, visible)
         self._owe_rent_and_wages(today)
         self._pay_bills(today)
+        self._look_at_trouble(today)
         closes = self._closes_for_good(today)
         self._ask_who_gives_credit(today)
         # An owner who closes tonight orders nothing any more.
@@ -963,6 +1011,7 @@ class WorldBackOffice:
             self._count_asked |= dict.fromkeys(count, today)
         posted, self._posted = self._posted, []
         cuts, self._cuts = self._cuts, []
+        steps, self._rescue_steps = self._rescue_steps, []
         return Evening(
             cash_cents=self.book.cash_cents,
             payable_cents=self.book.due_through(date.max),
@@ -973,6 +1022,7 @@ class WorldBackOffice:
             cancels=tuple(cuts),
             deferred=deferred,
             dropped=tuple(item for item, evening in self._dropped.items() if evening == today),
+            rescue_steps=tuple(steps),
             closes_for_good=closes,
         )
 
@@ -1094,6 +1144,39 @@ class WorldBackOffice:
             )
             for name, cents in due
         ]
+
+    def _look_at_trouble(self, today: date) -> None:
+        """Whether the shop runs out of money, and what the owner begins tonight to save it.
+
+        The owner has the store's own records and nothing else: the bank balance, the bills, and
+        what was earned and owed since they last looked. Asked after tonight's payments.
+        """
+        rule = self._rescue_rule
+        if rule is None or not looks_at_the_bank(rule, self.first_day, today):
+            return
+        late_cents = sum(
+            self.book.payable_cents(bill.reference) for bill in self._unpaid if bill.due <= today
+        )
+        weeks = weeks_left(
+            cash_cents=self.book.cash_cents,
+            late_cents=late_cents,
+            a_week_cents=weekly_cents(self._costs_now(today), self._to_the_bank_cents()),
+        )
+        books = self.books_since(self._trouble_looked)
+        self._trouble_looked = self.books_so_far()
+        was = self._trouble
+        self._trouble, begins = look(
+            rule, was, today, weeks=weeks, left_cents=books.earned_cents - books.owed_cents
+        )
+        self._rescue_steps += [(effort, "begins") for effort in begins]
+        self._rescue_steps += [(effort, "ends") for effort in sorted(was.on - self._trouble.on)]
+
+    def _to_the_bank_cents(self) -> int:
+        """What the store pays back to a bank in a month, as long as something is left to pay."""
+        others = self.other_costs
+        if others is None or self._loan_bills >= others.loan_payments:
+            return 0
+        return others.loan_cents
 
     def _closes_for_good(self, today: date) -> bool:
         """Whether the landlord or the staff have waited long enough. Asked after the payments."""
