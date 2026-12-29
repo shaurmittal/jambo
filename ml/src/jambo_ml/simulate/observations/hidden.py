@@ -206,6 +206,9 @@ class DeferredOrder:
     With partial_refills on (WorldOptions) there is also a row for a refill that was ordered for
     fewer units than wanted. That variant then has an order on the same evening.
 
+    With smallest_order on there is a row as well for what was too small an order for its brand.
+    Money was then not the reason, and nothing in the row says which of the two it was.
+
     One kind is not here: a refill that costs more than all the money in the bank. The world's
     buying policy drops it without saying so (decide in world/merchant.py).
     """

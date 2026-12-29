@@ -5,6 +5,7 @@ issue #1 if you want it otherwise.
 
 | When (IST) | What I decided | Why | To undo it |
 | --- | --- | --- | --- |
+| 29 Dec, 20:25 | **Brands have a smallest order** (`smallest_order`), off by default | Ishnoor's numbers. Before, one order in three was smaller than a brand would take. How much more an owner takes to get an order through is my guess | Leave the setting off |
 | 29 Dec, 19:38 | **Tills are wrong from the first day, and pairs end up in the wrong box** (`wrong_boxes`), off by default | Ishnoor said that 35 to 65 of 100 records are wrong when a shop counts everything. Ours were wrong on 10. Now it is 56 in a shop that has not counted for a year. How often a pair goes into the wrong box is my guess | Leave the setting off |
 | 29 Dec, 19:00 | **New shops begin like new shops** (`new_openings`), off by default: fewer people know them, the owner takes no pay for a while, and guesses badly. Whoever has had a shop for years knows how many come | You both said the shops are a mix of the two. The numbers are my guesses, since nobody gave any. 3 of 8 new shops close now, and 2 of 24 others | Leave the setting off |
 | 29 Dec, 19:00 | **3 of 4 owners take nothing once the last three months lost money** | Ishnoor said that an owner of a losing shop often takes nothing. Ours went on taking a pay until the shop closed | Do not ask `takes_nothing` |

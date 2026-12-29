@@ -1,5 +1,9 @@
 # Store generator integration
 
+## 29 December, 20:25 IST • `smallest_order`, to be wired
+
+Branch `shaurya/world`. Off by default ([SMALLEST-ORDER.md](SMALLEST-ORDER.md)). Most brands send nothing below a sum, and some want a number of pairs of a new style. Owners fill an order up with what sells, or wait. The middle order goes from 479 to 754 dollars, and the average store misses as much as before.
+
 ## 29 December, 19:38 IST • `wrong_boxes`, to be wired
 
 Branch `shaurya/world`. Off by default ([WRONG-BOXES.md](WRONG-BOXES.md)). Pairs go back into the wrong box, and a shop that exists already begins with a till that is wrong. In shops that last counted everything about a year ago 56 of 100 records are wrong on the first day, and the founders said 35 to 65. `Inventory` has to learn that the record can start at another number than the shelf.
