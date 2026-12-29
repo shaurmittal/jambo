@@ -229,6 +229,9 @@ def test_the_command_takes_it_repeats_it_and_says_who_stayed_at_home(tmp_path: P
         path = exported / "observed" / f"synthetic_observed_{table}.parquet"
         assert pl.read_parquet(path).columns == list(columns)
 
-    # Two buying rules would not meet the same people, so nobody may put them side by side.
-    with pytest.raises(ValueError, match="do not meet the same people"):
-        compare_policies([run_dir, run_dir], labels=["one", "other"])
+    # Two buying rules can be put side by side. Those who stayed at home have their own line.
+    table = compare_policies([run_dir, run_dir], labels=["one", "other"])
+    at_home = sum(row.requests for row in read_hidden(run_dir).stayed_home)
+    for at in (0, 1):
+        rows = [money[at] for money in table.currencies.values()]
+        assert sum(row.stayed_home_requests for row in rows) == at_home > 0

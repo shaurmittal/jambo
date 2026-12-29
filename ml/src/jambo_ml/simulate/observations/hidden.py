@@ -288,7 +288,7 @@ class RangeDrop:
 
     From that evening on it is never ordered again. What is on its way still comes, and what is
     left is still sold. The store's own systems have no row for it: they only show that orders
-    for it stop. Only a run with range_drops on (WorldOptions) can have these.
+    for it stop. Only a run with range_drops or rescues on (WorldOptions) can have these.
     """
 
     run_id: str
@@ -323,7 +323,8 @@ class Clearance:
 
 @dataclass(frozen=True)
 class StoreClosing:
-    """The evening on which a store closed for good, because its rent or wages stayed unpaid.
+    """The evening on which a store closed for good, because its rent or wages stayed unpaid, or on
+    purpose (rescue_steps says which).
 
     It is the store's last evening in every table. The days after it have no rows, because a store
     that is gone has no days without a sale. The store's own records only show that they stop. Only
@@ -336,6 +337,28 @@ class StoreClosing:
     sequence: int
     at: datetime  # closing time
     day: date  # the store's own day
+
+
+@dataclass(frozen=True)
+class RescueStep:
+    """Something an owner began or stopped on an evening, to save a shop that runs out of money.
+
+    The store's own records show what comes of it: a loan in the books, a price, an order that is
+    not placed. They never say why. An effort that is done in one evening or ends by itself, such as
+    a sale, has no row for its end. One that the owner still goes on with has none either. "close"
+    begins with the last sale, and ends on the evening on which the shop closes on purpose. A store
+    without that second row that closed for good did not do so on purpose. Only a run with rescues
+    on (WorldOptions) can have these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    day: date  # the store's own day
+    effort: str  # as in world/rescues.py, for example "loan"
+    step: str  # "begins" or "ends"
 
 
 @dataclass(frozen=True)
@@ -494,6 +517,7 @@ class HiddenLog:
     owner_cancellations: tuple[OwnerCancellation, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     clearances: tuple[Clearance, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     closings: tuple[StoreClosing, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    rescue_steps: tuple[RescueStep, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     shopper_kinds: tuple[ShopperKind, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     tried_on: tuple[TriedOn, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     stayed_home: tuple[StayedHome, ...] = field(default=(), metadata=ONLY_WITH_ROWS)

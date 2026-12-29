@@ -2,6 +2,74 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 29 Dec 2026, 13:20 IST: `smallest_shop` and `nearest_box` announced
+
+- **`smallest_shop`:** no shop under about 120,000 US dollars of sales a year. The line is drawn once per run, 100,000 to 140,000, divided by 0.7 since a shop sells less than it is made to. A shop under it is drawn again under a number of its own (`store-1000007` for number 7).
+- **`nearest_box`:** a first buy goes to the nearest number of boxes, at least one.
+- **When `smallest_shop` is wired, look first at the numbers:** the gate and `forms.py` draw each store again from `source["index"]`, so that has to be the new number and not the place in the run. Then rows 1, 3 and 3b, since a third of the shops is replaced by larger ones.
+- **The largest shop** sells about 3 to 5 million a year, says Ishnoor. 6 of our 128 stores are over 3 million. It is a setting of its own, `largest_shop`, announced at 13:30: one line for each run between 3 and 5 million, by what a shop is made to sell. Shaurya agrees, by way of Ishnoor.
+- **Both are read and tested like the others:** 16 stores with and without. For `smallest_shop` the stores above the line have to stay the same to the letter.
+
+## 29 Dec 2026, 12:55 IST: the season count with the mend, and Ishnoor's answers on money and rent
+
+**What is left of a season's buy, with and without `fair_beliefs`.** 128 stores, 32 on each of seeds 42, 7, 11 and 23, a year, settings of `scripts/flags.txt`, both from `4fad70e`. Counted as on the 1,000 stores in the entry of 28 Dec, 23:21. **"Bought" and "sold" are counted twice, by two programs that agree to the pair.** The second one took the list of sizes and their seasons from the first. The other rows are computed once.
+
+| 128 stores | Without | With |
+| --- | ---: | ---: |
+| Bought for the season | 252,883 | 240,426 |
+| Sold in the season, refills included | 149,216 | 146,190 |
+| First wishes for them | 162,059 | 161,910 |
+| Sold, of what was bought, all together | 59.0% | 60.8% |
+| The same, middle store | 48% | 50% |
+| Sizes that sold nothing, average store | 36.7% | 36.6% |
+| Sizes that were out on some day, average store | 51.6% | 52.8% |
+
+- **Each store beside itself:** the share that sells goes up by a point or more in 36 of 128 stores, down in 1, and moves by less in 91. On average it goes up by 1.5 points. 93 stores buy less, 6 more and 29 the same.
+- **So the mend is right and small,** as the world lane says. About half of a season's buy is still left in the middle store.
+- **Row 6 by the new rule:** 2 of 128 stores miss over half, with and without the mend. 45 miss over 30% without it, and 48 with it. Lost regulars are 4% in the average store and 23% in the worst (24% with it). If they counted, 6 would miss over half. This is no full gate, which needs 1,000 stores.
+
+**Ishnoor answered two questions,** and [`OWNER-ANSWERS.md`](OWNER-ANSWERS.md) has both beside our stores: a typical shop could pay everything for 3 to 6 weeks from its bank, and ours for 28 on the first day (middle store). And what shops pay in rent, where our middle fits and our ends do not.
+
+**Decided by both founders: shops too small to pay a normal rent are left out.** The world lane builds it. **The line is about 120,000 US dollars of sales a year,** and 44 of our 128 stores are under it. Both founders agree.
+
+**One box and not two** when 14 pairs are expected and a box holds 12, and two rarely, for everyday shoes. Both founders agree. The world lane is asked for a setting.
+
+**Ishnoor also answered the world lane's three questions** on shops in trouble (1 to 3 of 10 earn again within a year), the owner's pay and the landlord. All in `OWNER-ANSWERS.md`.
+
+**The third rehearsal waits for five things:** `rescues` (being wired), the new `owner_pay` with less money on the first day, the size of the smallest shop, the rounding of boxes, and the founders' word on which of them are on.
+
+**What this lane does when each is wired:**
+1. Announce the name of the setting for the smallest shop as soon as it has one. `rescues` and `owner_pay` are announced.
+2. Read each, run the 16 stores with and without it (`scripts/fair.txt`, which takes the name of a setting), and move it to the known options.
+3. For `rescues`: how many shops in trouble try something, how many earn again in months 10 to 12 after their first effort, as Ishnoor's answer counts it, and how many of the same shops earn again without it.
+4. For `owner_pay`: the weeks of spending in the bank by month (`scripts/money.txt`, then `money2.txt`).
+
+**New scripts,** as text: `runs128.txt` makes the 128 stores (about 30 minutes on 4 cores), `season128.txt` and `second.txt` count the season, `tests.txt` runs the whole suite four files at a time in about 10 minutes. Put a folder in place of `SCRATCH`.
+
+## 29 Dec 2026, 12:05 IST: `fair_beliefs` is read and known, `owner_pay` announced
+
+**`fair_beliefs`:** I read the wiring at `4fad70e` and found no fault. 16 stores for a year with and without it (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23, with the settings in `scripts/flags.txt`). Computed once.
+
+| 16 stores together | Without | With |
+| --- | ---: | ---: |
+| Pairs ordered | 173,283 | 171,179 |
+| Pairs that came | 137,808 | 135,860 |
+| Pairs sold | 107,373 | 107,177 |
+| First wishes | 102,248 | 102,220 |
+| Of these, missed | 28,449 | 28,427 |
+| Closed for good | 0 | 0 |
+
+- **Every one of the 128 stores draws the same limits and requests with it,** and nothing else that a store starts with changes but the new number `average_belief`.
+- **It is small.** 13 of the 16 stores order less, and three a little more. 11 miss a little more, 3 less and 2 the same. The largest change is store 0 of seed 11: 19.1% to 20.4%.
+- **For 11 of 128 owners the average belief is below 1,** so they buy a little more and not less. The lowest is 0.95. The highest is 1.97.
+- **Wishes move by 28,** as they should: whom a store let down stays at home (`lost_shoppers`), and that changes with what is on the shelf.
+
+**`owner_pay` is announced** (owners take money out of the shop to live on, from the world lane's note of 11:35). The gate refuses a run with it until it is read.
+
+**Decided by both founders now:** `cuts_hours`, `exchanges` and `supplier_stock` on, `one_back` off, and lost regulars apart from the missed.
+
+**Running:** the season count on 32 stores of each of the four seeds, without and with the mend, both from `4fad70e`. **On this machine 32 stores for a year take about 27 minutes on one core,** so 1,000 stores take three to four hours here.
+
 ## 29 Dec 2026, 11:20 IST: row 6 no longer counts who stopped coming
 
 - **Decided by Ishnoor:** missed is who came in, wanted to buy and left without it. Who stays at home (`lost_shoppers`) is left out of row 6, above and below the line. Shaurya has not been asked, as far as we know.

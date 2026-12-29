@@ -99,10 +99,10 @@ from jambo_ml.simulate.world.level_shelves import (
     is_cleared,
     puts_one_back,
 )
-from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, markdown_steps
+from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, Tagged, markdown_steps
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
-from jambo_ml.simulate.world.other_costs import OtherCosts, other_bills, rent_now
+from jambo_ml.simulate.world.other_costs import LAST_LOAN_DAY, OtherCosts, other_bills, rent_now
 from jambo_ml.simulate.world.owner_types import OwnerType
 from jambo_ml.simulate.world.promotions import Campaign, campaign, prices
 from jambo_ml.simulate.world.range_drops import (
@@ -112,6 +112,26 @@ from jambo_ml.simulate.world.range_drops import (
     drop_rule,
     drops,
     is_review,
+)
+from jambo_ml.simulate.world.rescues import (
+    A_MONTH,
+    HARD,
+    QUICK,
+    Effort,
+    Rescues,
+    Trouble,
+    bank_says_yes,
+    cleared,
+    closing_sale,
+    loan,
+    look,
+    looks_at_the_bank,
+    narrowed,
+    rescues,
+    sale_on_everything,
+    weekly_cents,
+    weeks_left,
+    what_to_buy,
 )
 from jambo_ml.simulate.world.season_view import SeasonView
 from jambo_ml.simulate.world.style_markdowns import style_markdowns
@@ -196,6 +216,26 @@ def _hours(rule: CutsHours) -> dict[str, object]:
     """How an owner sets the hours, for the manifest, with None for what does nothing."""
     idle = ("step_bps", "least_bps") if rule.look_every_days is None else ()
     return asdict(rule) | dict.fromkeys(idle)
+
+
+# The numbers of each effort. Who never tries it has them drawn all the same, and they do nothing.
+_ONLY_WITH_THE_EFFORT: Mapping[Effort, tuple[str, ...]] = {
+    "own pay": ("own_pay",),
+    "loan": ("loan_months", "loan_payments", "loan_interest"),
+    "sale": ("sale_bps", "sale_days"),
+    "clear": ("clears_after_days", "clearing_bps"),
+    "narrow": ("narrows_by",),
+    "light season": ("season_cut",),
+}
+
+
+def _tries(rule: Rescues) -> dict[str, object]:
+    """How an owner tries to save the shop, for the manifest, with None for what does nothing."""
+    never = [effort for effort in (*QUICK, *HARD) if effort not in rule.efforts]
+    idle = [name for effort in never for name in _ONLY_WITH_THE_EFFORT.get(effort, ())]
+    if not rule.closes_on_purpose:
+        idle += ["closing_bps", "closing_days"]
+    return asdict(rule) | {"efforts": list(rule.efforts)} | dict.fromkeys(idle)
 
 
 def _expected(view: SeasonView) -> dict[str, float]:
@@ -300,6 +340,8 @@ class WorldBackOffice:
     other_costs: OtherCosts | None = None
     # Whether this owner may be one who pays for fewer hours after a loss. It needs fixed_costs.
     cuts_hours: bool = False
+    # Whether this owner tries to save the shop when the money runs out. It needs fixed_costs.
+    rescues: bool = False
     # Whether what this owner believes of a shoe is told against the average shoe of the range
     # (FAIR-BELIEFS.md). Off: against the middle one, as it was. It needs catalog_habits.
     fair_beliefs: bool = False
@@ -436,6 +478,18 @@ class WorldBackOffice:
     _owed_to_staff: int = field(init=False, default=0)
     # What they said when the owner last looked to set the hours (cuts_hours). None: never yet.
     _hours_looked: Books | None = field(init=False, default=None)
+    # With rescues: how this owner tries to save the shop, how bad they think it is with what they
+    # have begun, and what the books said at their own last look. All three are hidden.
+    _rescue_rule: Rescues | None = field(init=False, default=None)
+    _trouble: Trouble = field(init=False, default_factory=Trouble)
+    _trouble_looked: Books | None = field(init=False, default=None)
+    # The loan they got: the evening it came in, what is due each month, and how many payments are
+    # left. And its line in tonight's books.
+    _new_loan: tuple[date, int] | None = field(init=False, default=None)
+    _new_loan_left: int = field(init=False, default=0)
+    _lent: list[BookPosting] = field(init=False, default_factory=list)
+    # What they began and stopped tonight.
+    _rescue_steps: list[tuple[str, str]] = field(init=False, default_factory=list)
     # What went into the books today. A bill is posted in the morning and handed over at night.
     _posted: list[Posting] = field(init=False, default_factory=list)
     _marked_down: dict[str, int] = field(init=False, default_factory=dict)
@@ -525,6 +579,10 @@ class WorldBackOffice:
             if self.fixed_costs is None:
                 raise ValueError("Who cuts the hours of the staff needs the wages to cut")
             self._hours_rule = cuts_hours(self.seed, self.store_id)
+        if self.rescues:
+            if self.fixed_costs is None:
+                raise ValueError("Who saves a shop from its bills needs the bills")
+            self._rescue_rule = rescues(self.seed, self.store_id, self.owner)
         self._beliefs = self._judge_the_styles()
         self._last_season = self._remember_last_season()
         if self.expected_buying is not None:
@@ -727,6 +785,8 @@ class WorldBackOffice:
             settings["other_costs"] = asdict(self.other_costs)
         if self._hours_rule is not None:
             settings["cuts_hours"] = _hours(self._hours_rule)
+        if self._rescue_rule is not None:
+            settings["rescues"] = _tries(self._rescue_rule)
         if self.fair_beliefs:
             # It follows from what the styles really are, so it is as hidden as they are.
             settings["fair_beliefs"] = {"average_belief": self.policy.average_belief}
@@ -765,6 +825,12 @@ class WorldBackOffice:
                 "a bill is compared with the units typed into the stock record. What it asks above "
                 "them is held back, and what the supplier was right about is paid after its usual "
                 "wait for a credit. The item is counted on the morning after that"
+            )
+        if self.rescues:
+            settings["loan_rule"] = (
+                "every bill that is late is paid with a new loan on the evening it comes in. The "
+                f"loan is billed on the same day of each month, or on day {LAST_LOAN_DAY} when it "
+                "came later in the month"
             )
         return settings
 
@@ -952,6 +1018,7 @@ class WorldBackOffice:
         clearings = self._sell_the_leftovers(today, visible)
         self._owe_rent_and_wages(today)
         self._pay_bills(today)
+        self._look_at_trouble(today, visible)
         closes = self._closes_for_good(today)
         self._ask_who_gives_credit(today)
         # An owner who closes tonight orders nothing any more.
@@ -963,16 +1030,20 @@ class WorldBackOffice:
             self._count_asked |= dict.fromkeys(count, today)
         posted, self._posted = self._posted, []
         cuts, self._cuts = self._cuts, []
+        steps, self._rescue_steps = self._rescue_steps, []
+        lent, self._lent = self._lent, []
         return Evening(
             cash_cents=self.book.cash_cents,
             payable_cents=self.book.due_through(date.max),
             orders=tuple(orders),
             postings=tuple(BookPosting(p.kind, p.reference, p.cents, p.due) for p in posted)
-            + clearings,
+            + clearings
+            + tuple(lent),
             planned=tuple(planned),
             cancels=tuple(cuts),
             deferred=deferred,
             dropped=tuple(item for item, evening in self._dropped.items() if evening == today),
+            rescue_steps=tuple(steps),
             closes_for_good=closes,
         )
 
@@ -1011,6 +1082,7 @@ class WorldBackOffice:
         for bill in (
             *bills(self.seed, self.store, self._costs_now(today), today),
             *self._others(today),
+            *self._back_to_the_bank(today),
         ):
             self.book.post(bill)
             self._posted.append(bill)
@@ -1095,10 +1167,138 @@ class WorldBackOffice:
             for name, cents in due
         ]
 
+    def _look_at_trouble(self, today: date, visible: Visible) -> None:
+        """Whether the shop runs out of money, and what the owner begins tonight to save it.
+
+        The owner has the store's own records and nothing else: the bank balance, the bills, and
+        what was earned and owed since they last looked. Asked after tonight's payments.
+        """
+        rule = self._rescue_rule
+        if rule is None or not looks_at_the_bank(rule, self.first_day, today):
+            return
+        late_cents = sum(
+            self.book.payable_cents(bill.reference) for bill in self._unpaid if bill.due <= today
+        )
+        weeks = weeks_left(
+            cash_cents=self.book.cash_cents,
+            late_cents=late_cents,
+            a_week_cents=weekly_cents(self._costs_now(today), self._to_the_bank_cents()),
+        )
+        books = self.books_since(self._trouble_looked)
+        self._trouble_looked = self.books_so_far()
+        was = self._trouble
+        self._trouble, begins = look(
+            rule,
+            was,
+            today,
+            weeks=weeks,
+            left_cents=books.earned_cents - books.owed_cents,
+            cannot=self._would_do_nothing(today, visible),
+        )
+        for effort in begins:
+            self._begin(effort, today, late=late_cents > 0)
+        self._rescue_steps += [(effort, "begins") for effort in begins]
+        self._rescue_steps += [(effort, "ends") for effort in sorted(was.on - self._trouble.on)]
+
+    def _would_do_nothing(self, today: date, visible: Visible) -> frozenset[Effort]:
+        """What the owner passes over tonight, for in this shop it would change nothing.
+
+        Who began such a thing would wait weeks for it to help, and may not try it again for half
+        a year. Passed over, it is still on their list for a later look.
+        """
+        # INTERIM: nobody is asked for time or written to yet, and own pay waits for owner_pay.
+        idle: set[Effort] = {"own pay", "ask for time", "win back"}
+        if not self.campaigns:
+            idle.add("sale")
+        if not self.markdowns:
+            idle.add("clear")
+        rule = self._rescue_rule
+        if "narrow" in rule.efforts:
+            # By the range as it is now. What the range look drops later tonight is not known yet.
+            items = self._range_items(today, visible, self._on_sale(today))
+            if not narrowed(rule, items):
+                idle.add("narrow")
+        return frozenset(idle)
+
+    def _to_the_bank_cents(self) -> int:
+        """What the store pays back to a bank in a month, as long as something is left to pay."""
+        others = self.other_costs
+        cents = 0
+        if others is not None and self._loan_bills < others.loan_payments:
+            cents = others.loan_cents
+        if self._new_loan is not None and self._new_loan_left:
+            cents += self._new_loan[1]
+        return cents
+
+    def _begin(self, effort: Effort, today: date, *, late: bool) -> None:
+        """Do what is done on the evening on which an effort begins. late: some bill is late.
+
+        A run without campaigns has no offers of any kind, so there an owner has no way to hold a
+        sale.
+        """
+        match effort:
+            case "loan":
+                self._ask_the_bank(today, late=late)
+            case "sale" if self.campaigns:
+                sale = sale_on_everything(self._rescue_rule, self.store_id, today)
+                self._campaigns.append(sale)
+            case "close" if self.campaigns:
+                # _closes_for_good asks for the day of the end.
+                self._campaigns.append(closing_sale(self._rescue_rule, self.store_id, today))
+            case "ask for time" | "win back":
+                pass  # Not wired yet: nobody is asked for time, and nobody is written to.
+            case "own pay":
+                pass  # It waits for owner_pay: without it no owner takes any pay home.
+            # The others are asked for in tonight's review and in those after it: "narrow" in
+            # _make_the_range_smaller, "freeze" and "light season" in _what_they_still_buy and
+            # _is_refilled_now, and "clear" in _sell_off.
+
+    def _ask_the_bank(self, today: date, *, late: bool) -> None:
+        """Ask for a loan. The money is there tonight, and what is late is paid with it.
+
+        In the books it is a line of a kind of its own, as for what was cleared out: to the world's
+        books it is money that came in, and the store's records never call it a sale.
+
+        INTERIM: the bills are paid tonight and not tomorrow. Else a landlord whose patience ends
+        tonight would close a shop that has the money for the rent.
+        """
+        rule = self._rescue_rule
+        a_month = weekly_cents(self._costs_now(today)) / 7 * A_MONTH
+        lent, monthly_cents = loan(rule, a_month)
+        # A shop without rent and wages has nothing to borrow for.
+        if lent == 0 or not bank_says_yes(self.seed, self.store_id, today, late=late):
+            return
+        name = f"bank/new-loan/{today}"
+        self.book.post(Posting(name, self.store_id, self.currency, today, "sale", name, lent))
+        self._lent.append(BookPosting("loan", name, lent))
+        self._new_loan, self._new_loan_left = (today, monthly_cents), rule.loan_payments
+        self._pay_bills(today)
+
+    def _back_to_the_bank(self, today: date) -> list[Posting]:
+        """The bill for this month of the loan that the owner got. It comes first, like rent.
+
+        INTERIM: it is due on the day of the month on which the money came, or on the last day that
+        every month has.
+        """
+        if self._new_loan is None or self._new_loan_left == 0:
+            return []
+        since, cents = self._new_loan
+        if today == since or today.day != min(since.day, LAST_LOAN_DAY):
+            return []
+        self._new_loan_left -= 1
+        name = f"bank/new-loan/{today}"
+        return [Posting(name, self.store_id, self.currency, today, "invoice", name, cents, today)]
+
     def _closes_for_good(self, today: date) -> bool:
-        """Whether the landlord or the staff have waited long enough. Asked after the payments."""
+        """Whether the landlord or the staff have waited long enough. Asked after the payments.
+
+        Or whether tonight is the evening on which the owner said they would close on purpose.
+        """
         if self.fixed_costs is None:
             return False
+        if self.rescues and self._trouble.closes == today:
+            self._rescue_steps.append(("close", "ends"))
+            return True
         late = [bill.due for bill in self._unpaid if _comes_first(bill)]
         return closes_down(self.fixed_costs, today, min(late, default=None))
 
@@ -1181,9 +1381,12 @@ class WorldBackOffice:
             {v: bps for v, bps in self._marked_down.items() if visible.recorded_units(v) > 0}, today
         )
         self._look_at_the_range(today, visible)
+        self._make_the_range_smaller(today, visible)
         fast = frozenset(item for item in self._fast if item not in self._dropped)
         came_in = self._typed_in(today, visible)
         lines = [self._line(row, today, visible, fast, came_in) for row in self._known(today)]
+        if self.rescues:
+            lines = self._what_they_still_buy(lines)
         decided = self._decide(today, lines)
         self._to_clear = self._leftovers(today, visible)
         self._to_count = tuple(
@@ -1195,7 +1398,14 @@ class WorldBackOffice:
         marked = {v: bps for v, bps in self._marked_down.items() if v not in decided.full_price}
         if self.markdowns:
             # INTERIM: the owner accepts every markdown the policy proposes.
-            marked |= dict(decided.discounts)
+            proposed = dict(decided.discounts)
+            if any(effort == "clear" for effort, _ in self._trouble.begun):
+                # But not one that would take a tag back up: what this owner cleared is cheaper
+                # than that, and stays so when the clearing ends.
+                proposed = {v: max(bps, marked.get(v, 0)) for v, bps in proposed.items()}
+            marked |= proposed
+            if "clear" in self._trouble.on:
+                marked |= self._sell_off(today, lines, marked)
         # A season begins at the full price, whatever was left of the last one.
         self._mark_down(
             {
@@ -1220,6 +1430,36 @@ class WorldBackOffice:
         orders = [order for order, _ in placed]
         planned = [event for _, schedule in placed for event in schedule]
         return orders, planned, deferred
+
+    def _what_they_still_buy(self, lines: Sequence[Line]) -> list[Line]:
+        """Tonight's lines for an owner whose efforts are on: some of it they do not buy now."""
+        on, closing = self._trouble.on, self._trouble.closes is not None
+        still = []
+        for line in lines:
+            now = what_to_buy(self._rescue_rule, on, line, closing=closing)
+            if now.season is None:
+                # Whatever is ordered of it tonight is no buy for the season that is due.
+                self._season_due.pop(line.visible.variant_id, None)
+            still.append(now)
+        return still
+
+    def _sell_off(
+        self, today: date, lines: Sequence[Line], marked: Mapping[str, int]
+    ) -> dict[str, int]:
+        """What an owner who clears old stock marks down further than it is marked already."""
+        on_sale = [line for line in lines if self._row[line.visible.variant_id].launch <= today]
+        return cleared(
+            self._rescue_rule,
+            [
+                Tagged(
+                    line.visible,
+                    marked.get(line.visible.variant_id, 0),
+                    line.tag_days,
+                    line.came_in,
+                )
+                for line in on_sale
+            ],
+        )
 
     def _read_the_answers(self, today: date, visible: Visible) -> None:
         """Note what suppliers said today about orders they could not fill.
@@ -1322,11 +1562,7 @@ class WorldBackOffice:
         """Drop some of what sells least, on an evening when this owner looks at the range."""
         if self._drop_rule is None:
             return
-        launch: dict[tuple[str, str], date] = {}  # of every item on sale that is not dropped
-        for row in self._known(today):
-            item = row.style_id, row.color
-            if row.launch <= today and item not in self._dropped:
-                launch[item] = min(row.launch, launch.get(item, today))
+        launch = self._on_sale(today)
         arrived = None
         if self.renews_its_range:
             # What launches before that is the opening range and no collection.
@@ -1334,6 +1570,31 @@ class WorldBackOffice:
             arrived = sum(day == today for day in launch.values()) if started else 0
         if not is_review(self._drop_rule, today, arrived=arrived):
             return
+        items = self._range_items(today, visible, launch)
+        gone = drops(self.seed, self.store_id, today, self._drop_rule, items, arrived=arrived)
+        self._dropped |= dict.fromkeys(gone, today)
+
+    def _make_the_range_smaller(self, today: date, visible: Visible) -> None:
+        """Drop a part of the range at once, on the evening an owner in trouble decides to."""
+        if ("narrow", today) not in self._trouble.begun:
+            return
+        items = self._range_items(today, visible, self._on_sale(today))
+        self._dropped |= dict.fromkeys(narrowed(self._rescue_rule, items), today)
+
+    def _on_sale(self, today: date) -> dict[tuple[str, str], date]:
+        """Every item on sale that is not dropped, with the day it went on sale."""
+        launch: dict[tuple[str, str], date] = {}
+        for row in self._known(today):
+            item = row.style_id, row.color
+            if row.launch <= today and item not in self._dropped:
+                launch[item] = min(row.launch, launch.get(item, today))
+        return launch
+
+    def _range_items(
+        self, today: date, visible: Visible, on_sale: Mapping[tuple[str, str], date]
+    ) -> list[RangeItem]:
+        """What the store's records say tonight of each item on sale, to judge the range by."""
+        launch = dict(on_sale)
         looks_from = max(self.first_day, today - timedelta(days=LOOKS_BACK_DAYS - 1))
         seasons: dict[tuple[str, str], tuple[int, int]] = {}
         bought: set[tuple[str, str]] = set()
@@ -1364,8 +1625,7 @@ class WorldBackOffice:
             if days and item not in bought:
                 part = min(days, LOOKS_BACK_DAYS)
                 items.append(RangeItem(*item, part, round(units * part / days)))
-        gone = drops(self.seed, self.store_id, today, self._drop_rule, items, arrived=arrived)
-        self._dropped |= dict.fromkeys(gone, today)
+        return items
 
     def _leftovers(self, today: date, visible: Visible) -> tuple[str, ...]:
         """The variants of which everything leaves the store before it opens tomorrow.
@@ -1726,12 +1986,16 @@ class WorldBackOffice:
         return season_of(begins, self._core_rule.season_days, middle)[0] > middle
 
     def _is_refilled_now(self, rule: CoreRule, row: Variant, today: date) -> bool:
-        """Whether a seasonal item that sells fast is one that this owner refills, and in time."""
+        """Whether a seasonal item that sells fast is one that this owner refills, and in time.
+
+        Who bought less for the season (rescues) refills every one that does.
+        """
         item = row.style_id, row.color
         start, end = season_of(self._seasons_begin[item], rule.season_days, today)
         comes = today + timedelta(days=self.terms[row.variant_id].lead_days)
         in_time = start <= today and (end - comes).days + 1 >= LEAST_DAYS
-        return in_time and is_refilled(self.seed, self.store_id, rule, *item)
+        bought_less = "light season" in self._trouble.on
+        return in_time and (bought_less or is_refilled(self.seed, self.store_id, rule, *item))
 
     def _most_to_refill(
         self, row: Variant, today: date, visible: Visible, fast: frozenset[tuple[str, str]]

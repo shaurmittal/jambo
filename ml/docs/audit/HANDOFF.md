@@ -2,6 +2,27 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 29 Dec 2026, 13:20 IST: everything holds, on all four seeds
+
+Four seeds, 32 stores each, 480 days, every setting in `EVERYTHING`, now with `fair_beliefs` (`4869c6b`, whose simulator is the same as in `1c6b22b`). It has the mend of A-EXCH and the shops with final sale. `one_back` is not in it, nor the wider `baskets` of `1ac34d1`. Computed once.
+
+| | 42 | 7 | 11 | 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments, points ahead | -1.1 | -1.4 | -1.3 | -0.9 | 1 |
+| Late orders, points ahead | 2.0 | 4.4 | 0.0 | 3.4 | 5 |
+| Second choices, average of four samples | 0.000 | 0.000 | -0.002 | 0.000 | 0.01 |
+
+- **A-EXCH is closed.** The clock of a sale says nothing any more: 0.000 ahead on seed 23, where it was 0.016 before the mend.
+- **Late orders:** 33 of 560 right, and 32 would be if every box had its own day (12 to 62 in 95 of 100 draws).
+- **Lost shoppers hold** in all eight halves, the furthest ahead by 0.006. Nothing shares dice, and nobody looks ahead (6 tests).
+- **"Trying seeds" says leaks, as always** on a development seed. See S1.
+- **Stores that lose money:** 53 of 128 (41%; 9, 11, 13 and 20), and the middle one keeps 2.8%. The same as without `fair_beliefs`.
+- **Still too much on sale:** 36% of the stock in the middle store from July on, and 25% of the stores lie in Ishnoor's 10 to 25%. `fair_beliefs` does not change it.
+
+**Tests** on `1c6b22b` with `fair_beliefs` in `EVERYTHING`: 110 in `tests/audit/`, the 6 on looking ahead with the run, and the 178 in the eight files outside this folder that take the list. Ruff is clean. The whole suite was not run here.
+
+**This is not a sign-off for the data.** Every new rule needs the same again: the wider `baskets`, `rescues`, `owner_pay`, `smallest_shop` and `nearest_box`.
+
 ## 29 Dec 2026, 11:55 IST: suppliers that run out, with everything else on
 
 Four seeds, 32 stores each, 480 days, every setting in `EVERYTHING`, now with `supplier_stock` (`120cc7a`). `one_back` is not in it, and neither are the mends of A-EXCH and of the owner's belief, which came later. Computed once.

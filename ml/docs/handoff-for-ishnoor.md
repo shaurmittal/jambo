@@ -2,6 +2,29 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 29 Dec 2026, 12:36 IST: `fair_beliefs`, final-sale shops, the policy table on the newer settings, and the repository is public
+
+- **Branch and commit:** `shaurya/simulation` at `1c6b22b`, pushed. `uv run pytest` 4,285 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in tested rounds since the entry below:**
+
+  | Commit | What came in | Tests |
+  | --- | --- | --- |
+  | `403c56a` | The checks lane's notes; status notes | 4,202 passed |
+  | `5f5e2c5` | The sale of an exchange is no longer on a whole second; final-sale shops with `exchanges`; the audit's `EVERYTHING` with `cuts_hours`, `exchanges` and `supplier_stock`; row 6 of the gate without lost regulars | 4,211 passed |
+  | `9f4c03a` | `fair_beliefs` wired; the books from the first day; `world/asks_for_time.py` and `world/wins_back.py` (nothing calls them yet); the founders' three decisions | 4,267 passed |
+  | `1c6b22b` | The policy table takes six newer settings and stores that closed; the gate knows `fair_beliefs` | 4,285 passed |
+
+- **Interface changes:**
+  - `WorldOptions.fair_beliefs` (`--fair-beliefs`), refused without `catalog_habits`. The manifest has `fair_beliefs: {average_belief}` per store when it is on.
+  - With `exchanges`: `operation_rules(seed, store_id, swaps=True)` and a run-wide draw named `final-sale-v1/{seed}`. A sale made in an exchange has a part of a second (`DrawnTroubles.to_the_moment`).
+  - `WorldBackOffice.books_so_far()` and `books_since(then)`: one set of sums from the first day, for every rule that looks at the books.
+  - The gate's `troubles()` has a new column `stayed_home`; `missed` no longer counts who stayed at home.
+  - `decision_table`: takes `lost_shoppers`, `patient_shoppers`, `comes_again`, `baskets`, `on_the_wall`, `cuts_hours`, the same in every run of one table; a `LeftOut` block and a count row for stores that closed; a line for lost regulars. `truth.who_set_out`, `truth.has_hidden`.
+  - A draw that all stores of a run share needs a name family of its own and a line in the audit's `SHARED_WITH_SHOPS`.
+- **Failures:** one round stopped (1 failed, 4,228 passed) and merged nothing: `tests/audit/test_audit_dice.py::test_the_wider_shops_share_nothing_else_either`, because the share of final-sale shops was drawn under `operations-v1`. The world session renamed it and the audit added its line.
+- **GitHub:** the repository is public since Dec 29, and Actions are on again after being off that morning. The ML workflow was cancelled at its 15-minute limit on every push. Its limit is now an hour, and it runs the tests on four workers as the rounds do (`.github/workflows/ml.yml`). A cancelled ML run from before says nothing about the code.
+- **Next dependency:** the world session's `rescues` and `owner_pay`; the wiring session connects `asks_for_time` and `wins_back`, this Mac the rest. Then the audit's line for `rescues-shares-v1`, the checks lane's count, and the founders' word on whether both go into the third rehearsal.
+
 ## 29 Dec 2026, 10:19 IST: every built rule is wired, and owners buy twice what a new seasonal shoe takes
 
 - **Branch and commit:** `shaurya/simulation` at `70305e3`, pushed. `uv run pytest` 4,202 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.

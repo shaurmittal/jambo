@@ -37,7 +37,7 @@ from typing import Final
 
 import polars as pl
 
-from jambo_ml.simulate.observations.hidden import EXCHANGE, LATER_ASK
+from jambo_ml.simulate.observations.hidden import ASKED_AGAIN, EXCHANGE, LATER_ASK
 from jambo_ml.simulate.storage.parquet import read_manifest
 from jambo_ml.simulate.weekly import (
     Level,
@@ -49,6 +49,10 @@ from jambo_ml.simulate.weekly import (
 
 # Of the rows of outcomes: whether somebody asks for the first time (is_first_ask in hidden.py).
 FIRST_ASK: Final = ~pl.col("event_id").str.contains(LATER_ASK)
+# Whether somebody comes again for what was gone (comes_again).
+ASKED_THEN: Final = pl.col("event_id").str.contains(ASKED_AGAIN)
+# What the second wish of a visit has behind the id of the first (baskets).
+SECOND_WISH: Final = "/2"
 # And whether somebody who brings an item back asks for another size of it (exchanges).
 IN_EXCHANGE: Final = pl.col("event_id").str.ends_with(EXCHANGE)
 
@@ -212,6 +216,56 @@ def first_wishes(run_dir: Path) -> pl.LazyFrame:
     )
 
 
+def who_set_out(run_dir: Path) -> pl.DataFrame:
+    """For every store and day the people who set out for it, before the owner had a say in it.
+
+    visits is all of them, and requests those who wanted something. In a run without settings that
+    let people answer to what the owner did, both are the traffic. With lost_shoppers those who
+    stayed at home are in them too. With patient_shoppers so is who went home to wait for a
+    markdown, on the day they went and not on the day they came back. With comes_again nobody is
+    here for the second time. So two owners of one world have the same visits here. Their requests
+    can still differ, because a discount wins some over. With on_the_wall who left without a word
+    wanted something too.
+    """
+    keys = ["store_id", "day"]
+    parts = [hidden_table(run_dir, "traffic").select(*keys, "visits", "requests")]
+
+    def also(people: pl.LazyFrame, count: int) -> None:
+        """Each row is one person who wanted something. They count, or are taken off again."""
+        one = pl.lit(count, dtype=pl.Int64)
+        parts.append(people.select(*keys, visits=one, requests=one))
+
+    if has_hidden(run_dir, "stayed_home"):
+        parts.append(hidden_table(run_dir, "stayed_home").select(*keys, "visits", "requests"))
+    if has_hidden(run_dir, "waiting_shoppers"):
+        waiting = hidden_table(run_dir, "waiting_shoppers")
+        also(waiting, 1)
+        back = waiting.filter(pl.col("came_back_day").is_not_null())
+        also(back.with_columns(day="came_back_day"), -1)
+    again = hidden_table(run_dir, "outcomes").filter(ASKED_THEN)
+    also(again.with_columns(day=_local_day(run_dir)), -1)
+    if has_hidden(run_dir, "not_on_the_wall"):
+        # The visits have whoever left without a word, but the requests do not, unless that person
+        # asked for a second thing (baskets), which has the same id with /2 behind it.
+        silent = hidden_table(run_dir, "not_on_the_wall").filter(pl.col("asked_for").is_null())
+        first = silent.filter(~pl.col("event_id").str.ends_with(SECOND_WISH))
+        spoke = [hidden_table(run_dir, "outcomes").select("store_id", "event_id")]
+        if has_hidden(run_dir, "waiting_shoppers"):  # it has them already
+            waiting = hidden_table(run_dir, "waiting_shoppers")
+            spoke.append(waiting.select("store_id", event_id="visit_id"))
+        spoke = pl.concat(spoke).with_columns(pl.col("event_id").str.strip_suffix(SECOND_WISH))
+        unheard = first.join(spoke, on=["store_id", "event_id"], how="anti")
+        rows = unheard.with_columns(day=_local_day(run_dir))
+        parts.append(rows.select(*keys, visits=pl.lit(0, pl.Int64), requests=pl.lit(1, pl.Int64)))
+    everybody = pl.concat(parts, how="vertical_relaxed")
+    return everybody.group_by(keys).agg(pl.col("visits", "requests").sum()).sort(keys).collect()
+
+
+def has_hidden(run_dir: Path, table: str) -> bool:
+    """Whether the run has this hidden table. Some have a file only when there is a row for it."""
+    return _hidden_file(run_dir, table).is_file()
+
+
 def hidden_table(run_dir: Path, table: str) -> pl.LazyFrame:
     """One hidden table of a saved run. For checking and scoring only."""
     return pl.scan_parquet(_hidden_file(run_dir, table))
@@ -222,6 +276,15 @@ def closing_days(run_dir: Path) -> dict[str, date]:
     if not _hidden_file(run_dir, "closings").is_file():  # only a run with such a store has it
         return {}
     return dict(hidden_table(run_dir, "closings").select("store_id", "day").collect().rows())
+
+
+def closed_on_purpose(run_dir: Path) -> frozenset[str]:
+    """The stores whose owners closed them for good, and not the landlord or the staff."""
+    if not has_hidden(run_dir, "rescue_steps"):  # only a run with an owner who tried something
+        return frozenset()
+    steps = hidden_table(run_dir, "rescue_steps")
+    ended = steps.filter(pl.col("effort") == "close", pl.col("step") == "ends")
+    return frozenset(ended.select("store_id").collect()["store_id"])
 
 
 def _hidden_file(run_dir: Path, table: str) -> Path:

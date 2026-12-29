@@ -26,7 +26,7 @@ from jambo_ml.models.baselines import SeasonalNaive7
 from jambo_ml.simulate import assembly_back_office
 from jambo_ml.simulate.assembly import WorldOptions, world_store
 from jambo_ml.simulate.core.run import RunResult, run_batch
-from jambo_ml.simulate.decision_table import compare_policies
+from jambo_ml.simulate.decision_table import compare_policies, table_markdown
 from jambo_ml.simulate.export import EXPORTED, export_run
 from jambo_ml.simulate.generate import Settings, default_run_id, main, make_dataset, parse
 from jambo_ml.simulate.measure import measure_run
@@ -37,9 +37,11 @@ from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.storage.parquet import (
     read_hidden,
     read_manifest,
+    read_observed,
     run_fingerprint,
     run_to_disk,
 )
+from jambo_ml.simulate.truth import closing_days
 from jambo_ml.simulate.weekly import daily_sales_table
 from jambo_ml.simulate.world.catalog import catalog
 from jambo_ml.simulate.world.fixed_costs import FixedCosts, bills, fixed_costs
@@ -395,14 +397,59 @@ def test_the_report_counts_the_days_the_store_had(run_dir: Path) -> None:
     assert f"unpaid: store-{CLOSES} on day {days}. " in measures.to_markdown()
 
 
-def test_the_policy_table_refuses_a_run_with_a_closed_store(run_dir: Path, tmp_path: Path) -> None:
-    scenarios = [
-        world_store(SEED, index, MONDAY, LONG, replace(ALL, buying_rule="weeks_of_stock"))
-        for index in (FINE, CLOSES)
+def test_the_policy_table_leaves_a_closed_store_out_and_says_so(
+    run_dir: Path, tmp_path: Path
+) -> None:
+    def other(name: str, *indexes: int) -> Path:
+        options = replace(ALL, buying_rule="weeks_of_stock")
+        scenarios = [world_store(SEED, index, MONDAY, LONG, options) for index in indexes]
+        return run_to_disk(run_id=name, seed=SEED, scenarios=scenarios, root=tmp_path)
+
+    both = other("other", FINE, CLOSES)
+    table = compare_policies([run_dir, both], labels=["owner", "weeks"])
+    ruined = {policy: closing_days(run) for policy, run in (("owner", run_dir), ("weeks", both))}
+    assert ruined["owner"] == {f"store-{CLOSES}": closed_on(lived(CLOSES))}
+
+    # Only the other store is in the money, and that is what a run of it alone would say.
+    ((owner, weeks),) = table.currencies.values()
+    assert (table.stores, table.store_days, owner.stores) == (1, LONG, 1)
+    # They are in two currencies, so the one that closed has no table, and is in the list above.
+    assert (owner.closed_stores, weeks.closed_stores) == (0, 0)
+    revenue = [
+        sum(s.paid_cents for s in read_observed(run).sales if s.store_id == f"store-{FINE}")
+        for run in (run_dir, both)
     ]
-    other = run_to_disk(run_id="other", seed=SEED, scenarios=scenarios, root=tmp_path)
-    with pytest.raises(ValueError, match=f"store-{CLOSES} closed for good on"):
-        compare_policies([run_dir, other])
+    assert [owner.revenue_cents, weeks.revenue_cents] == revenue
+
+    # What the other one did is in a block of its own, for every policy.
+    assert [(row.store_id, row.policy) for row in table.left_out] == [
+        (f"store-{CLOSES}", "owner"),
+        (f"store-{CLOSES}", "weeks"),
+    ]
+    for row, run in zip(table.left_out, (run_dir, both), strict=True):
+        sales = [s for s in read_observed(run).sales if s.store_id == f"store-{CLOSES}"]
+        assert row.revenue_cents == sum(s.paid_cents for s in sales) > 0
+        assert row.closed_on == ruined[row.policy].get(f"store-{CLOSES}")
+        assert row.until == (row.closed_on or MONDAY + timedelta(days=LONG - 1))
+
+    text = table_markdown(table)
+    day = closed_on(lived(CLOSES))
+    assert f"- **owner**: 1. store-{CLOSES} on {day}" in text.split("| Number |")[0]
+    assert "must not be compared line by line" in text
+
+
+def test_the_policy_table_refuses_runs_of_which_no_store_is_left(tmp_path: Path) -> None:
+    runs = [
+        run_to_disk(
+            run_id=name,
+            seed=SEED,
+            scenarios=[world_store(SEED, CLOSES, MONDAY, LONG, options)],
+            root=tmp_path,
+        )
+        for name, options in (("one", ALL), ("two", replace(ALL, buying_rule="last_month")))
+    ]
+    with pytest.raises(ValueError, match=f"[Ee]very store closed.*store-{CLOSES} closed for good"):
+        compare_policies(runs)
 
 
 # --- The command ---
