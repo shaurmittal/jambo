@@ -561,7 +561,8 @@ class Evening:
     cancels: tuple[OwnerCancels, ...] = ()
     # The variants the owner wanted to order tonight and could not pay for with the money that
     # is free. No order was placed, so the store's records do not show it. An owner who may
-    # order a part of a refill is here too, for what was ordered in part. Hidden layer only.
+    # order a part of a refill is here too, for what was ordered in part, and so is what was too
+    # small an order for its brand to send. Hidden layer only.
     deferred: tuple[str, ...] = ()
     # The items the owner dropped from the range tonight, each a style and a colour. The store's
     # records only show that they are not ordered any more. Hidden layer only.

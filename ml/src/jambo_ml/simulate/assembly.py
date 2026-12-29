@@ -120,6 +120,7 @@ from jambo_ml.simulate.world.shopper_types import (
     ShopperTypes,
     shopper_types,
 )
+from jambo_ml.simulate.world.smallest_order import smallest_order
 from jambo_ml.simulate.world.stock_counts import stock_counts
 from jambo_ml.simulate.world.supplier_stock import (
     SupplierStock,
@@ -431,6 +432,16 @@ class WorldOptions:
     # its own, and only the first buys then wait for that evening. Every range is an assumption and
     # comes from no real store. Off, each size of each shoe has an evening of its own.
     order_days: bool = False
+    # Most brands send nothing below a certain sum, and some no new style below so many pairs of it
+    # (ml/docs/world/SMALLEST-ORDER.md). An owner who needs less fills the order up with what sells
+    # of that brand and will run out first, by the store's own records. When that is more than this
+    # owner takes, the order waits for another evening, and a new style may never come. The brand
+    # says what it wants, and how much more an owner takes is drawn for each. The founders named the
+    # sums and the pairs, and the rest is an assumption. None comes from a real store. It needs no
+    # other setting: every store has brands. It does most with order_days, because only what is
+    # ordered on one evening is one order. An order that becomes a carton is not looked at again.
+    # Off, a brand sends one pair of one size.
+    smallest_order: bool = False
     # What a store orders from a supplier on one evening travels together
     # (ml/docs/world/SHIPMENTS.md): in one box, and one later box for what was missing in it. Some
     # suppliers send a part of the sizes apart, and most bring nothing on a weekend. How often a
@@ -1788,6 +1799,12 @@ def world_store(
             fair_beliefs=options.fair_beliefs,
             nearest_box=options.nearest_box,
             order_days=options.order_days,
+            smallest_orders={
+                name: smallest_order(seed, name, shoes=store.segment != "apparel")
+                for name in sorted({row.supplier_id for row in rows})
+            }
+            if options.smallest_order
+            else None,
             one_shipment=options.one_shipment,
             stock_counts=options.stock_counts,
             store=store,

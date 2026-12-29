@@ -2,6 +2,36 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 29 Dec 2026, 21:05 IST: every leak check holds with the new rent, and why so many shoppers go without
+
+Four seeds, 32 stores each, 480 days, everything on except `one_back` and `new_openings`, from `0508f70`. Seed 23 has the one-line mend of the owner's own payment. Computed once.
+
+| | 42 | 7 | 11 | 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments, points ahead | -1.3 | -1.4 | -1.4 | -1.6 | 1 |
+| Late orders, points ahead | -2.2 | 0.1 | -8.7 | -0.4 | 5 |
+| Second choices, average of four samples | -0.005 | 0.003 | -0.001 | -0.003 | 0.01 |
+
+- **Everything else holds too,** lost shoppers in all eight halves by at most 0.003, and nobody looks ahead (6 tests). "Trying seeds" says leaks, as always on a development seed.
+- **Late orders have far more cases now** (7,621, there were 535), because boxes are cut up. 2,698 are right. If every box had its own day 2,471 would be, and 2,140 to 2,826 in 95 of 100 draws (as many or more in 10%). Luck can explain it.
+
+**The shops, counted the way the gate counts them.** The checks lane has the same numbers from runs of its own.
+
+| | `rescues` only | With the owner's pay | With the new rent too |
+|---|---:|---:|---:|
+| Rent of 100 dollars sold, middle payer | 15.0 | 20.8 | **7.3** |
+| Staff of 100 dollars sold, middle payer | 17.7 | 21.5 | 16.2 |
+| Stores that close | 5 | 32 | **22** |
+| Stores that lose money, without the owner's pay | 54 | 67 | **43** |
+| First wishes missed, average store | 31.9% | 41.3% | **41.8%** |
+| Stores that miss more than half | 5 | 33 | **31** |
+| Order evenings short of money, average store | 3% | 35% | 29% |
+
+- **The missed wishes came with the second column, before the new rent.** `costs_of_sales`, `order_days`, `stock_counts`, `wrong_rings` and `one_shipment` came after it. Together they hardly moved it.
+- **In the trial of seed 42 it is `owner_pay`.** With it the average store misses 36.8% and is short of money on 30% of its order evenings, without it 31.1% and 4%. 11 of 32 stores are short on half of those evenings only with the pay. They miss 48% with it and 32% without. The 20 that are short on fewer than half with it miss 30% either way.
+- One seed with one setting off. The world lane's trial on seeds 7 and 23 is the better proof.
+- First choices missed were 29% and 36% in the entries below. Those count every request, and this counts one first wish for each person, with those who saw that it was not there.
+
 ## 29 Dec 2026, 18:02 IST: the owner's pay is what closes the shops
 
 Seed 42, 32 stores, 480 days, on `49f309a` with `order_days` off. Computed once.
