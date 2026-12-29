@@ -1081,9 +1081,10 @@ def _same_time(after_opening: timedelta, day: BusinessDay) -> datetime:
     return at if at < day.closes_at else day.closes_at - BEFORE_CLOSE
 
 
-def _first_id(request_id: str) -> str:
-    """The id of the request that somebody first made, whether they waited or came again since."""
-    return re.sub(ASKED_AGAIN, "", request_id.rpartition(WAITED)[2])
+def _visit_of(request_id: str) -> str:
+    """The visit on which somebody first wanted something, whichever of two things it was, and
+    whether they waited or came again since."""
+    return re.sub(ASKED_AGAIN, "", request_id.rpartition(WAITED)[2]).removesuffix("/2")
 
 
 @dataclass(frozen=True)
@@ -1102,7 +1103,8 @@ class WorldFits:
     def asks_for(self, request_id: str, wanted: str) -> Asks:
         """wanted is the shoe they like, in their own size."""
         fit = self.fits[wanted]
-        name = _first_id(request_id)
+        # By the visit, so that one person has one foot all day, also for a second thing.
+        name = _visit_of(request_id)
         return asks_for(self.seed, self.store_id, self.rule, fit, name, wanted, self.beside)
 
 
@@ -1308,13 +1310,12 @@ class WorldDemand:
                     # From the menu of their own size, whichever size of the first they ask for.
                     more = second_wish(self.baskets, menu, visit_id, intent)
                     if more is not None:
-                        second_id = f"{visit_id}/2"
-                        # They go the same way for both, up or down, so both go by the visit. But
-                        # each thing they try on fits or not by itself.
-                        also = self._makes_do(visit_id, self._that_fits(second_id, more.intent))
+                        # It is one person with one foot, who goes the same way for both, up or
+                        # down. So both go by the visit.
+                        also = self._makes_do(visit_id, self._that_fits(visit_id, more.intent))
                         request = replace(
                             request,
-                            second=_request(second_id, at, also, kind),
+                            second=_request(f"{visit_id}/2", at, also, kind),
                             second_anyway=more.anyway,
                         )
                 requests.append(request)
@@ -1371,11 +1372,11 @@ class WorldDemand:
                     wishes[item] = wishes.get(item, 1.0) * wanted
         return wishes
 
-    def _that_fits(self, request_id: str, intent: Intent) -> Intent:
+    def _that_fits(self, visit_id: str, intent: Intent) -> Intent:
         """The same shoe in the size they ask for, and when they are back if it does not fit."""
         if self.fits is None:
             return intent
-        asks = self.fits.asks_for(request_id, intent.first)
+        asks = self.fits.asks_for(visit_id, intent.first)
         back = asks.back_after_days
         return Intent(
             asks.size,
