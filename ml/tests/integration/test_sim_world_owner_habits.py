@@ -138,6 +138,9 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
         assert listed.pop("cuts_hours") is False
         assert listed.pop("fair_beliefs") is False
         assert listed.pop("rescues") is False
+        assert listed.pop("nearest_box") is False
+        assert listed.pop("smallest_shop") is False
+        assert listed.pop("largest_shop") is False
         assert listed.pop("owner_pay") is False
         said.append(now | {"options": listed})
     assert sha256(json.dumps(said).encode()).hexdigest() == SOURCES[options]

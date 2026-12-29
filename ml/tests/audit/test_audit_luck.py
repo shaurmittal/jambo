@@ -26,6 +26,7 @@ OPTIONS = replace(
     baskets=False,
     exchanges=False,
     supplier_stock=False,
+    rescues=False,
 )
 MONDAY = date(2026, 1, 5)
 FIRST = MONDAY + timedelta(days=210)
@@ -120,6 +121,12 @@ def test_it_refuses_shoppers_who_ask_for_another_size() -> None:
 def test_it_refuses_shoes_that_are_not_made_any_more() -> None:
     store = shoppers(0, replace(OPTIONS, supplier_stock=True))
     with pytest.raises(ValueError, match="supplier_stock"):
+        luck.knows_every_day(store, WEEKS, lambda day: {})
+
+
+def test_it_refuses_owners_who_win_people_back() -> None:
+    store = shoppers(0, replace(OPTIONS, rescues=True))
+    with pytest.raises(ValueError, match="rescues"):
         luck.knows_every_day(store, WEEKS, lambda day: {})
 
 

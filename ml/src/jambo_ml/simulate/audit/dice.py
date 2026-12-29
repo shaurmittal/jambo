@@ -95,6 +95,7 @@ EVERYTHING: Final = replace(
     exchanges=True,
     supplier_stock=True,
     fair_beliefs=True,
+    rescues=True,
 )
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
@@ -119,6 +120,7 @@ SHARED_WITH_SHOPS: Final[Mapping[str, str]] = {
     "supplier-credit-v1": "a supplier is as patient with every store that pays late",
     "supplier-stock-v1": "a supplier runs out as often for every store",
     "final-sale-v1": "each run has its own share of shops with final sale",
+    "rescues-shares-v1": "each run has its own share of anxious, early and late owners",
 }
 
 # Two places that throw the same dice on purpose, by how the names end that they may share.

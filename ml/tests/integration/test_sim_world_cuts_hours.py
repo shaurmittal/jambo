@@ -435,6 +435,7 @@ def test_stock_and_money_add_up(index: int) -> None:
     assert reconcile(result.observed, result.hidden) == ()
     opening = source(index)["resolved"]["opening_cash_cents"]
     signs = {"sale": 1, "refund": -1, "payment": -1, "invoice": 0, "credit": 0, "clearing": 1}
+    signs["loan"] = 1  # what a bank lent an owner in trouble, with rescues
     moved = sum(signs[row.kind] * row.cents for row in result.observed.postings)
     assert result.observed.cash[-1].cash_cents == opening + moved
 
