@@ -281,6 +281,15 @@ def closing_days(run_dir: Path) -> dict[str, date]:
     return dict(hidden_table(run_dir, "closings").select("store_id", "day").collect().rows())
 
 
+def closed_on_purpose(run_dir: Path) -> frozenset[str]:
+    """The stores whose owners closed them for good, and not the landlord or the staff."""
+    if not has_hidden(run_dir, "rescue_steps"):  # only a run with an owner who tried something
+        return frozenset()
+    steps = hidden_table(run_dir, "rescue_steps")
+    ended = steps.filter(pl.col("effort") == "close", pl.col("step") == "ends")
+    return frozenset(ended.select("store_id").collect()["store_id"])
+
+
 def _hidden_file(run_dir: Path, table: str) -> Path:
     return run_dir / "hidden" / f"synthetic_hidden_{table}.parquet"
 

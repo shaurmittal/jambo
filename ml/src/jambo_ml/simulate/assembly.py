@@ -382,6 +382,15 @@ class WorldOptions:
     # No number is drawn and none is assumed. It means nothing without the beliefs of
     # catalog_habits and is refused without them.
     fair_beliefs: bool = False
+    # Owners whose shop runs out of money try to save it (ml/docs/world/RESCUES.md). Each looks at
+    # the bank balance and the books every so often. When it is bad, some at once and some far too
+    # late, they try a few things of a list of their own: a loan, a sale on everything, no new
+    # shoes, old stock marked down, a smaller range, less for a season. One owner in five closes on
+    # purpose when nothing helped. Every range is an assumption and comes from no real store. Off,
+    # an owner goes on as before until the landlord or the staff have waited too long. It is about
+    # the bills of fixed_costs and is refused without them. Two buying rules then no longer have
+    # the same sales on everything.
+    rescues: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -476,6 +485,11 @@ class WorldOptions:
             raise ValueError(
                 "cuts_hours is about the wages a store owes, and without them there is nothing to "
                 "cut. It needs fixed_costs"
+            )
+        if self.rescues and not self.fixed_costs:
+            raise ValueError(
+                "rescues is about what an owner does when the money for the bills runs out, and "
+                "without rent and wages it hardly ever does. It needs fixed_costs"
             )
         if self.fair_beliefs and not self.catalog_habits:
             raise ValueError(
@@ -1429,6 +1443,7 @@ def world_store(
             other_costs=others,
             expected_margin=margin,
             cuts_hours=options.cuts_hours,
+            rescues=options.rescues,
             fair_beliefs=options.fair_beliefs,
             store=store,
             expected_buying=_expected_buying(store, opening, shoppers, habits)

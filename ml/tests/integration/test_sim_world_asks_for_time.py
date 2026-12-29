@@ -1,7 +1,7 @@
 """Owners who ask the landlord and their suppliers for more time (ml/docs/world/ASKS-FOR-TIME.md).
 
-When an owner does it belongs to the rescues, which are not wired yet. So the owners here ask on
-every evening on which a bill is late, through the same method that the rescues will use.
+When an owner does it belongs to the rescues (test_sim_world_rescue_efforts.py). The owners here do
+not wait for that: they ask on every evening.
 """
 
 from collections import Counter, defaultdict
@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
 import pytest
+from test_sim_world_rescues import RULE
 from test_sim_world_supplier_credit import OFF as CREDIT_OFF
 from test_sim_world_supplier_credit import SEED, STRICT, poor
 
@@ -21,23 +22,26 @@ from jambo_ml.simulate.world.asks_for_time import LANDLORD, asks_for_time
 MONDAY = date(2026, 1, 5)
 DAY = timedelta(days=1)
 # Its owner spends weeks of sales ahead, so suppliers and landlord wait for money again and again.
-OPTIONS = replace(CREDIT_OFF, supplier_credit=True)
+OFF = replace(CREDIT_OFF, supplier_credit=True)
+OPTIONS = replace(OFF, rescues=True)
+BOTH = replace(RULE, efforts=("ask for time", "win back"))
 SHORT = 3  # a small store that is late with three suppliers and its landlord, and then closes
 DAYS = 200
 
 
 @dataclass
 class Quiet(WorldBackOffice):
-    """An owner who may try to save the shop, and does nothing yet."""
+    """An owner who has both efforts on their list, and never comes to them."""
 
-    rescues: bool = True
+    def _look_at_trouble(self, *_: object) -> None:
+        pass
 
 
 @dataclass
 class Asks(Quiet):
     """And one who asks on every evening on which somebody waits for money."""
 
-    def _look_at_trouble(self, today: date) -> None:
+    def _look_at_trouble(self, today: date, *_: object) -> None:
         self._ask_for_time(today)
 
 
@@ -71,6 +75,7 @@ def lived(
     with patch.context() as m:
         poor(m)
         m.setattr(assembly, "WorldBackOffice", owner)
+        m.setattr(assembly_back_office, "rescues", lambda *_: BOTH)
         m.setattr(assembly_back_office, "weeks_ahead", lambda *_: 12.0)
         m.setattr(assembly_back_office, "supplier_credit", lambda *_: STRICT)
         if answers is not None:
@@ -102,17 +107,18 @@ def bills_of(observed: object) -> dict[str, list[tuple[str, date, date | None]]]
 def test_the_draws_change_nothing_until_an_owner_does_something(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    before, observed, hidden = lived(monkeypatch, WorldBackOffice)
+    before, observed, hidden = lived(monkeypatch, WorldBackOffice, options=OFF)
     drawn, same, also = lived(monkeypatch, Quiet)
     assert (observed, hidden) == (same, also)
     assert "asks_for_time" not in before
+    assert drawn.pop("rescues")["efforts"] == list(BOTH.efforts)
     rule = drawn.pop("asks_for_time")
     assert set(rule) == set(asks_for_time(SEED, f"store-{SHORT}").__slots__)
     assert {name: drawn[name] for name in before} == before
 
 
 def test_an_owner_who_only_hears_no_pays_as_before(monkeypatch: pytest.MonkeyPatch) -> None:
-    _, before, _ = lived(monkeypatch, WorldBackOffice)
+    _, before, _ = lived(monkeypatch, WorldBackOffice, options=OFF)
     answers = Answers(None)
     _, after, _ = lived(monkeypatch, Asks, answers)
     assert answers.calls
@@ -289,7 +295,7 @@ def test_no_bill_is_ever_on_the_list_twice(monkeypatch: pytest.MonkeyPatch) -> N
             proved.extend(name for name in names if name in self._put_off)
             return super()._hear_from_suppliers(today)
 
-        def _look_at_trouble(self, today: date) -> None:
+        def _look_at_trouble(self, today: date, *_: object) -> None:
             super()._look_at_trouble(today)
             names = [bill.reference for bill in self._unpaid]
             assert len(names) == len(set(names))
@@ -297,10 +303,3 @@ def test_no_bill_is_ever_on_the_list_twice(monkeypatch: pytest.MonkeyPatch) -> N
     # In this store it happens. In most it does not, because few bills are both.
     lived(monkeypatch, Kept, Answers(40), options, index=53)
     assert proved
-
-
-def test_an_owner_who_owes_no_rent_and_no_wages_has_nothing_to_save(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    with pytest.raises(ValueError, match="nothing to save"):
-        lived(monkeypatch, Quiet, options=replace(CREDIT_OFF, fixed_costs=False), days=1)

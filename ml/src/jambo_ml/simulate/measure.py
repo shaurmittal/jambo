@@ -27,7 +27,14 @@ from typing import Final
 import polars as pl
 
 from jambo_ml.simulate.storage.parquet import read_manifest
-from jambo_ml.simulate.truth import FIRST_ASK, IN_EXCHANGE, closing_days, first_wishes, hidden_table
+from jambo_ml.simulate.truth import (
+    FIRST_ASK,
+    IN_EXCHANGE,
+    closed_on_purpose,
+    closing_days,
+    first_wishes,
+    hidden_table,
+)
 from jambo_ml.simulate.weekly import observed_table, weekly_sales_table
 from jambo_ml.simulate.world.business import business
 from jambo_ml.simulate.world.fixed_costs import FixedCosts, bills
@@ -334,6 +341,8 @@ class StoreMeasures:
     observed: ObservedMeasures
     hidden: HiddenMeasures
     closed_for_good: bool = False
+    # Whether the owner closed it, and not the landlord or the staff. None in a run without rescues.
+    closed_on_purpose: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -359,7 +368,12 @@ class RunMeasures:
     by_store: tuple[StoreMeasures, ...]
 
     def to_json(self) -> str:
-        return json.dumps(asdict(self), indent=2)
+        said = asdict(self)
+        for store in said["by_store"]:
+            if store["closed_on_purpose"] is None:
+                # A run without rescues keeps the report it always had.
+                del store["closed_on_purpose"]
+        return json.dumps(said, indent=2)
 
     def to_markdown(self) -> str:
         """A short report, with one sentence on what each number means."""
@@ -440,12 +454,15 @@ def measure_run(run_dir: Path) -> RunMeasures:
         store_id=pl.col("series_id").str.split("|").list.first()
     )
     parts = [_count_store(run_dir, manifest["seed"], store, weeks) for store in settings]
-    closed = closing_days(run_dir)
+    closed, on_purpose = closing_days(run_dir), closed_on_purpose(run_dir)
     by_store = tuple(
         StoreMeasures(
             store_id=store["store_id"],
             days=part.days,
             closed_for_good=store["store_id"] in closed,
+            closed_on_purpose=store["store_id"] in on_purpose
+            if "rescues" in store.get("source", {}).get("resolved", {})
+            else None,
             observed=_observed_measures([part], part.sizes),
             hidden=_hidden_measures([part], _opening_stock(part, part.days)),
         )
@@ -1751,13 +1768,20 @@ def _exchange_rows(true: HiddenMeasures) -> list[str]:
 
 def _closed_lines(run: RunMeasures) -> list[str]:
     """Which stores did not last, or nothing when all of them did."""
-    closed = [f"{s.store_id} on day {s.days}" for s in run.by_store if s.closed_for_good]
+    closed = [s for s in run.by_store if s.closed_for_good]
     if not closed:
         return []
+    unpaid = [f"{s.store_id} on day {s.days}" for s in closed if not s.closed_on_purpose]
+    gave_up = [f"{s.store_id} on day {s.days}" for s in closed if s.closed_on_purpose]
+    said = []
+    if unpaid:
+        said.append(f"Closed for good, because rent or wages stayed unpaid: {', '.join(unpaid)}.")
+    if gave_up:
+        said.append(f"Closed for good on purpose: {', '.join(gave_up)}.")
     return [
         "",
-        f"Closed for good, because rent or wages stayed unpaid: {', '.join(closed)}. A store has "
-        "no rows after that evening, and every number here is about the days it had.",
+        f"{' '.join(said)} A store has no rows after that evening, and every number here is about "
+        "the days it had.",
     ]
 
 

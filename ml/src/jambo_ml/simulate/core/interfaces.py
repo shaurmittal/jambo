@@ -473,8 +473,9 @@ class PlacedOrder:
     promised_day: date  # when the supplier says it will come, which may not be when it does
 
 
-# "clearing" is money for leftovers that somebody bought in bulk. It is no sale to a shopper.
-type PostingKind = Literal["sale", "invoice", "payment", "credit", "refund", "clearing"]
+# "clearing" is money for leftovers that somebody bought in bulk, and "loan" is money that a bank
+# lends. Neither is a sale to a shopper.
+type PostingKind = Literal["sale", "invoice", "payment", "credit", "refund", "clearing", "loan"]
 
 
 @dataclass(frozen=True)
@@ -482,7 +483,7 @@ class BookPosting:
     """One line in the store's books."""
 
     kind: PostingKind
-    reference: str  # the sale, the invoice or the clearing it is about
+    reference: str  # the sale, the invoice, the clearing or the loan it is about
     cents: int
     due_day: date | None = None  # for an invoice: the last day to pay it
 
@@ -535,6 +536,10 @@ class Evening:
     # The items the owner dropped from the range tonight, each a style and a colour. The store's
     # records only show that they are not ordered any more. Hidden layer only.
     dropped: tuple[tuple[str, str], ...] = ()
+    # What the owner began tonight to save the shop, and what they stopped: each the name of the
+    # effort, and "begins" or "ends". The store's records only show what comes of it. Hidden layer
+    # only.
+    rescue_steps: tuple[tuple[str, str], ...] = ()
     # Whether the store closes for good tonight. The run then ends here for this store: tomorrow
     # has no shoppers, no owner and no rows.
     closes_for_good: bool = False

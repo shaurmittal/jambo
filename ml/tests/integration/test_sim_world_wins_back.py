@@ -1,7 +1,7 @@
 """Owners who try to win shoppers back (ml/docs/world/WINS-BACK.md).
 
-When an owner does it belongs to the rescues, which are not wired yet. So the owners here start and
-stop on written days, through the same method that the rescues will use.
+When an owner does it belongs to the rescues (test_sim_world_rescue_efforts.py). The owners here do
+not wait for that: they start and stop on written days.
 """
 
 from dataclasses import dataclass, replace
@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
-from test_sim_world_asks_for_time import Quiet, lived
+from test_sim_world_asks_for_time import BOTH, Quiet, lived
 from test_sim_world_collections import PROPOSED
 
 from jambo_ml.simulate import assembly, assembly_back_office
@@ -29,7 +29,8 @@ DAYS = 130
 # Many come for it, so there is something to see within weeks. A tenth more is the most.
 WORKS = WinsBack(cost_cents=20_000, most_more=0.1, builds_days=14, fades_days=20)
 IN_VAIN = replace(WORKS, most_more=0.0)
-OPTIONS = replace(PROPOSED, fixed_costs=True, other_costs=True, owner_habits=True)
+OFF = replace(PROPOSED, fixed_costs=True, other_costs=True, owner_habits=True)
+OPTIONS = replace(OFF, rescues=True)
 BUSY = 0
 
 
@@ -37,7 +38,7 @@ BUSY = 0
 class Writes(Quiet):
     """An owner who writes to the shoppers from one evening on, and stops on another."""
 
-    def _look_at_trouble(self, today: date) -> None:
+    def _look_at_trouble(self, today: date, *_: object) -> None:
         # What is decided tonight holds from tomorrow on.
         began = STARTS + DAY if today >= STARTS else None
         self._win_back(began, STOPS + DAY if today >= STOPS else None)
@@ -51,6 +52,7 @@ def year(
 ) -> tuple:
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(assembly, "WorldBackOffice", owner)
+        patch.setattr(assembly_back_office, "rescues", lambda *_: BOTH)
         patch.setattr(assembly_back_office, "wins_back", lambda *_: rule)
         scenario = world_store(SEED, index, MONDAY, DAYS, options)
         ((observed, hidden),) = run_stores(run_id="synthetic-v1-test", scenarios=[scenario])
@@ -68,7 +70,7 @@ def busy() -> tuple:
 
 
 def test_the_draw_changes_nothing_until_an_owner_does_something(quiet: tuple) -> None:
-    before, observed, hidden = year(WorldBackOffice)
+    before, observed, hidden = year(WorldBackOffice, options=OFF)
     drawn, same, also = quiet
     assert (observed, hidden) == (same, also)
     assert not hidden.won_back
@@ -175,6 +177,7 @@ def owner() -> WorldBackOffice:
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(assembly, "WorldBackOffice", Kept)
+        patch.setattr(assembly_back_office, "rescues", lambda *_: BOTH)
         patch.setattr(assembly_back_office, "wins_back", lambda *_: WORKS)
         world_store(SEED, BUSY, MONDAY, 1, OPTIONS)
     return made[0]
@@ -207,6 +210,7 @@ def test_the_effort_is_as_large_as_the_shop(monkeypatch: pytest.MonkeyPatch) -> 
         return WORKS
 
     monkeypatch.setattr(assembly, "WorldBackOffice", Quiet)
+    monkeypatch.setattr(assembly_back_office, "rescues", lambda *_: BOTH)
     monkeypatch.setattr(assembly_back_office, "wins_back", draw)
     for index in (0, 1):
         for others in (False, True):
@@ -236,6 +240,7 @@ def test_who_set_out_is_the_same_whether_the_owner_does_it_or_not(tmp_path: Path
     def people(owner: type[WorldBackOffice]) -> object:
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(assembly, "WorldBackOffice", owner)
+            patch.setattr(assembly_back_office, "rescues", lambda *_: BOTH)
             patch.setattr(assembly_back_office, "wins_back", lambda *_: WORKS)
             run_dir = run_to_disk(
                 run_id="run",
@@ -251,10 +256,11 @@ def test_who_set_out_is_the_same_whether_the_owner_does_it_or_not(tmp_path: Path
 def test_a_store_that_is_short_can_do_both(monkeypatch: pytest.MonkeyPatch) -> None:
     @dataclass
     class Both(Writes):
-        def _look_at_trouble(self, today: date) -> None:
+        def _look_at_trouble(self, today: date, *_: object) -> None:
             super()._look_at_trouble(today)
             self._ask_for_time(today)
 
+    monkeypatch.setattr(assembly_back_office, "rescues", lambda *_: BOTH)
     monkeypatch.setattr(assembly_back_office, "wins_back", lambda *_: WORKS)
     _, observed, hidden = lived(monkeypatch, Both)
     assert hidden.won_back

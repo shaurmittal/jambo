@@ -58,6 +58,7 @@ def with_a_file(layer: str) -> dict[str, type]:
         "shopper_kinds",
         "tried_on",
         "closings",
+        "rescue_steps",
         "stayed_home",
         "won_back",
         "lasting_losses",
