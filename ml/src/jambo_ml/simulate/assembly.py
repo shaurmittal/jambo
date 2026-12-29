@@ -1596,8 +1596,8 @@ def world_store(
     opening = catalog(seed, store, first_day, options.styles, **range_rule)
     # With steady_start a small shop has fewer shoes for the same money, and a whole style can be
     # missing from its range (catalog.py, _for_the_same_money). The others keep their numbers and
-    # the collections are numbered and sized as before. So the styles are counted in the range as
-    # it was drawn, which is the one without the setting.
+    # the collections are numbered and sized by the styles that were drawn. That number is the
+    # one of the range without the setting.
     drawn = opening
     if options.steady_start:
         drawn = catalog(
@@ -1643,15 +1643,16 @@ def world_store(
     # What the store really got, where the options alone do not say it.
     resolved: dict[str, object] = {
         # Of the opening range. What collections add is counted apart.
-        "styles": len({row.style_id for row in drawn}),
+        "styles": len({row.style_id for row in opening}),
         "informed_opening": informed_opening,
         "trends": options.trends,
         "price_replay": options.price_replay,
     } | _range_settings(seed, index, store, options, habits)
+    styles_drawn = len({row.style_id for row in drawn})
     if options.steady_start:
-        # How many of those styles the shop does not have at all, for the same money.
-        there = len({row.style_id for row in opening})
-        resolved["steady_start"] = {"styles_left_out": resolved["styles"] - there}
+        # The styles of the range as it was drawn. The shop opens with "styles" of them, and a
+        # style number below this one is of the opening range.
+        resolved["styles_drawn"] = styles_drawn
     if options.smallest_shop or options.largest_shop:
         resolved["shop_limits"] = {
             "smallest_year_cents": smallest_year_cents(seed) if options.smallest_shop else None,
@@ -1663,7 +1664,7 @@ def world_store(
         resolved["collections"] = _collections_settings(
             seed,
             store,
-            resolved["styles"],
+            styles_drawn,
             first_day,
             days_of_news,
             steady_start=options.steady_start,

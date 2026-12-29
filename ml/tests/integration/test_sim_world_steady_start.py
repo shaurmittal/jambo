@@ -75,7 +75,8 @@ lived = lru_cache(maxsize=16)(live)
 
 def own_collections(scenario: StoreScenario, days: int = LONG) -> dict[date, int]:
     """The shop's own collections that it hears of in the run, by the world: styles by day."""
-    name, styles = scenario.store.store_id, scenario.source["resolved"]["styles"]
+    # By the styles that were drawn, as catalog() does, and not by those the shop opens with.
+    name, styles = scenario.store.store_id, scenario.source["resolved"]["styles_drawn"]
     rule = collection_rule(SEED, name)
     made = collections_in_run(SEED, name, rule, styles, MONDAY, days, steady_start=True)
     return {one.day: one.styles for one in made}
@@ -148,7 +149,8 @@ def test_the_whole_opening_range_is_there_and_what_comes_later_is_the_shops_own(
         scenario = store_at(index, options)
         without = store_at(index, replace(options, steady_start=False))
         assert scenario.store == without.store
-        styles = scenario.source["resolved"]["styles"]
+        # The styles that were drawn, by which the collections are numbered and sized.
+        styles = scenario.source["resolved"]["styles_drawn"]
         assert styles == without.source["resolved"]["styles"]
         launches: dict[date, set[str]] = {}
         there = set()
@@ -159,10 +161,10 @@ def test_the_whole_opening_range_is_there_and_what_comes_later_is_the_shops_own(
             else:
                 launches.setdefault(row.launch_day, set()).add(row.style_id)
         # For the same money a small shop has fewer shoes, so a whole style can be missing. The
-        # others keep their numbers, and the manifest says how many are not there.
-        left_out = scenario.source["resolved"]["steady_start"]["styles_left_out"]
-        assert left_out == styles - len(there)
-        assert "steady_start" not in without.source["resolved"]
+        # others keep their numbers, and the manifest says how many the shop opens with.
+        assert scenario.source["resolved"]["styles"] == len(there)
+        left_out = styles - len(there)
+        assert "styles_drawn" not in without.source["resolved"]
         mine = own_collections(scenario)
         assert {day: len(names) for day, names in launches.items()} == mine
         said = scenario.source["resolved"]["collections"]
