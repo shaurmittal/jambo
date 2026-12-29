@@ -5,6 +5,7 @@ issue #1 if you want it otherwise.
 
 | When (IST) | What I decided | Why | To undo it |
 | --- | --- | --- | --- |
+| 29 Dec, 06:10 | **I built owners who pay for fewer hours after a loss** (`cuts_hours`), off by default | 460 of 1,000 stores lose money in the checks lane's rehearsal, and our owners never did anything about it. **It makes fewer stores lose money, so only you and Ishnoor should switch it on** | Leave the setting off |
 | 29 Dec, 04:45 | **A shoe on sale goes back to the full price only when at least half of its sizes come in,** and not after one refilled pair | One small store changed its tags 208 times in a year. No owner does that | The line with `there[shoe]` in `markdown_steps.py` |
 | 29 Dec, 04:15 | **I built shoppers who take the next size** (`next_size`), off by default | Our data card said that nobody does, and in a shoe shop it is the first thing a seller offers | Leave the setting off |
 | 29 Dec, 03:50 | **Shoppers no longer ask for a shoe that is nowhere in the shop,** unless they came for it (`on_the_wall`), off by default | 3 in 10 of our "missed" sales were for such a shoe. In a real shop most people would not know it existed. **It makes the miss rate look better, so please look at it** | Leave the setting off |
@@ -23,3 +24,4 @@ issue #1 if you want it otherwise.
 4. How many suppliers want their money in less than 30 days?
 5. Of 10 people who leave because the shop does not have it, how many asked for a shoe that was not on the wall at all?
 6. When a size is gone, how many people of 10 take the next size of the same shoe?
+7. When a shop loses money for some months, what does the owner do first: fewer hours for the staff, less stock, more work of their own, or nothing?

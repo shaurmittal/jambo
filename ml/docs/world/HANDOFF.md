@@ -1,5 +1,14 @@
 # Store generator integration
 
+## 29 December, 06:10 IST • Owners who look at the books
+
+Branch `shaurya/world`. **`cuts_hours`**, off by default and used by nothing yet, in [CUTS-HOURS.md](CUTS-HOURS.md). It needs `fixed_costs`.
+
+- **After a loss most owners pay for fewer hours.** Opening times stay, so it is a cost and nothing else.
+- **16 of 32 stores lose money without it and 13 with it. 3 close without it and 1 with it** (computed once, too few stores to settle it).
+- **Only the founders switch it on:** it changes how many stores lose money.
+- **Open for the founders:** when a shop loses money for some months, what does the owner do first?
+
 ## 29 December, 05:15 IST • The next size, and tags that went up and down
 
 Branch `shaurya/world`. **`next_size`**, off by default and used by nothing yet, in [NEXT-SIZE.md](NEXT-SIZE.md), and a mend of `markdown_steps`.
