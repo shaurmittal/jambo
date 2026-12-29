@@ -1,5 +1,15 @@
 # Store generator integration
 
+## 29 December, 14:17 IST • Shop limits, one box, a lower rent, and `owner_pay` once more
+
+Branch `shaurya/world`. All of it is off by default. Each paper ends with its list for the runtime.
+
+- **`smallest_shop` and `largest_shop`** ([SHOP-LIMITS.md](SHOP-LIMITS.md)) and **`nearest_box`** ([NEAREST-BOX.md](NEAREST-BOX.md)): decided by both founders. The audit lane wires them.
+- **`owner_pay`** ([OWNER-PAY.md](OWNER-PAY.md)) is new from the ground up: a pay to live on that comes last, three kinds of owner, a realistic bank on the first day. The integrator wires it.
+- **`lower_rent`** ([LOWER-RENT.md](LOWER-RENT.md)) is a part of `ask for time`. The wiring lane has it.
+- **`rescues`** is wired. `cannot`, `acting_since` and the order of closing on purpose are new since then.
+- **Open, for the founders:** with `owner_pay` 7 of 32 shops close within 16 months and 15 lose money. Nothing was tuned.
+
 ## 29 December, 12:35 IST • `owner_pay` and `rescues`, to be wired
 
 Branch `shaurya/world`. Both are off by default, and nothing uses them yet. The lists for the runtime are at the end of [OWNER-PAY.md](OWNER-PAY.md) and [RESCUES.md](RESCUES.md).

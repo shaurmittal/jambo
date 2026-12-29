@@ -5,6 +5,11 @@ issue #1 if you want it otherwise.
 
 | When (IST) | What I decided | Why | To undo it |
 | --- | --- | --- | --- |
+| 29 Dec, 14:17 | **I built `owner_pay` again, by Ishnoor's answer,** off by default. It replaces the one of 12:35 | The middle shop now has 3 to 6 weeks of all it spends in the bank, as Ishnoor said, and not 26. **It gets harder for shops:** 7 of 32 close and not 2, 15 lose money and not 11, and one first choice in three is missed. You two should say whether that is too dark | Leave the setting off |
+| 29 Dec, 14:17 | **The smallest and the largest shop** (`smallest_shop`, `largest_shop`), off by default. Each run draws its own lines, near 120,000 dollars and between 3 and 5 million | You and Ishnoor decided it. 45 of our 128 shops are drawn again as other shops. None is lifted to the line | Leave the settings off |
+| 29 Dec, 14:17 | **One box and not two** (`nearest_box`), off by default. An owner still takes a second one for 0 to 20 of 100 everyday shoes | You and Ishnoor decided it. How rare "rarely" is, is my guess. 8% less is bought, 2% less is sold | Leave the setting off, or change `ONE_MORE` in `nearest_box.py` |
+| 29 Dec, 14:17 | **A landlord may take less rent for a time,** rarely, and only from a shop that has paid late | Ishnoor's answer. How often is my guess: 6 of 100 after one late rent, 18 after three | `YES_PER_LATE` in `lower_rent.py` |
+| 29 Dec, 14:17 | **Nobody closes a shop on purpose that has money,** or before they have tried for half a year | The session that wired it found a shop closed with 159,600 dollars in the bank | `TRIES_FOR_DAYS` in `rescues.py` |
 | 29 Dec, 12:35 | **I built owners who pay themselves** (`owner_pay`), off by default | No owner in our world ever took a cent out of the shop. So the middle shop had 29 weeks of its sales in the bank on the first day and 15 at the end, and hardly any owner had to choose what to buy. **It is a big change:** with it the middle shop ends with less than 2 weeks, 5 of 32 shops close and not 1, and misses go from 25.9 to 28.4%. Please see questions 14 and 15 | Leave the setting off |
 | 29 Dec, 12:35 | **I built owners who try to save the shop** (`rescues`), off by default. Ishnoor asked for it | Each owner tries a few things: less pay, a loan, a sale, fewer new shoes. **It helps little:** 4 of 32 shops close and not 5, and none of the 17 in trouble earned money again. That may be too dark now | Leave the setting off |
 | 29 Dec, 12:35 | **More buyers in clothes shops want two things:** in the middle shop 33 of 100 receipts and not 21 | Ishnoor said 35 to 55 in most shops, and nearly all of ours were below that | The line `SECOND_WISH` in `baskets.py` |
@@ -40,7 +45,9 @@ issue #1 if you want it otherwise.
 10. Of 10 pairs that come back, how many are for the size, and how many of those people take another size on the spot? Does the till book that as one exchange, or as a return and a new sale?
 11. When a shoe was bought once for the season, how soon is the first size gone in a real shop, and how many sizes are gone by the middle of the season?
 12. Of ten pairs that a shop buys for a season, how many are left when it ends? In our middle store it is between four and five.
-13. A shop thinks it will sell 14 pairs of a size in a season, and the box holds 12. One box or two? And a size of which it may sell one pair in three seasons: does it buy one?
-14. On an ordinary day, about how many weeks could a small shop pay everything (goods, rent, staff) from what is in the bank?
-15. What does an owner take for themselves in a month, and what do they do with money that is left over: take it home, or leave it in the shop?
-16. When a shop is in trouble, does a landlord ever lower the rent, or only wait? Of 10 shops that try to save themselves, how many earn money again?
+13. (Answered: one box.) A shop thinks it will sell 14 pairs of a size in a season, and the box holds 12. One box or two? And a size of which it may sell one pair in three seasons: does it buy one?
+14. (Answered: 3 to 6 weeks.) On an ordinary day, about how many weeks could a small shop pay everything (goods, rent, staff) from what is in the bank?
+15. (Answered: 3,500 to 6,500 dollars a month.) What does an owner take for themselves in a month, and what do they do with money that is left over: take it home, or leave it in the shop?
+16. (Answered: they rather wait, and 1 to 3 of 10.) When a shop is in trouble, does a landlord ever lower the rent, or only wait? Of 10 shops that try to save themselves, how many earn money again?
+17. An owner expects to sell a third of a pair of one size in a season. Do they buy that size at all?
+18. With owners who live on their shop, 7 of 32 shops close within 16 months. Is that too many for shops that sell 120,000 dollars a year or more?
