@@ -225,7 +225,7 @@ def who_set_out(run_dir: Path) -> pl.DataFrame:
     markdown, on the day they went and not on the day they came back. With comes_again nobody is
     here for the second time. So two owners of one world have the same visits here. Their requests
     can still differ, because a discount wins some over. With on_the_wall who left without a word
-    wanted something too.
+    wanted something too. Who only came because the owner tried to win shoppers back is not here.
     """
     keys = ["store_id", "day"]
     parts = [hidden_table(run_dir, "traffic").select(*keys, "visits", "requests")]
@@ -257,6 +257,9 @@ def who_set_out(run_dir: Path) -> pl.DataFrame:
         unheard = first.join(spoke, on=["store_id", "event_id"], how="anti")
         rows = unheard.with_columns(day=_local_day(run_dir))
         parts.append(rows.select(*keys, visits=pl.lit(0, pl.Int64), requests=pl.lit(1, pl.Int64)))
+    if has_hidden(run_dir, "won_back"):
+        won = hidden_table(run_dir, "won_back")
+        parts.append(won.select(*keys, visits=-pl.col("visits"), requests=-pl.col("requests")))
     everybody = pl.concat(parts, how="vertical_relaxed")
     return everybody.group_by(keys).agg(pl.col("visits", "requests").sum()).sort(keys).collect()
 

@@ -714,6 +714,14 @@ def _visit_id(day: BusinessDay, number: int) -> str:
     return f"{day.day}/visit-{number:05d}"
 
 
+def _won_id(day: BusinessDay, number: int) -> str:
+    """The same for one who only comes because the owner tried to win shoppers back.
+
+    They are counted apart, so the others keep the numbers that they have without them.
+    """
+    return f"{day.day}/won/visit-{number:05d}"
+
+
 @dataclass
 class WorldMemory:
     """What the shoppers of one generated store remember of the days so far.
@@ -1016,6 +1024,21 @@ class WorldDemand:
     )
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
+        dice = stream(self.seed, "arrivals", self.store.store_id, day.day.isoformat())
+        arrivals = arrival_times(dice, day.opens_at, self._traffic(day))
+        return self._shoppers(day, discount_bps, arrivals, _visit_id)
+
+    def more_requests(
+        self, day: BusinessDay, discount_bps: Mapping[str, int], share: float
+    ) -> DayDemand:
+        """People like all the others: the same offers, wishes and ways, with dice of their own."""
+        dice = stream(self.seed, "won-back-arrivals", self.store.store_id, day.day.isoformat())
+        expected = tuple(visits * share for visits in self._traffic(day))
+        arrivals = arrival_times(dice, day.opens_at, expected)
+        return self._shoppers(day, discount_bps, arrivals, _won_id)
+
+    def _traffic(self, day: BusinessDay) -> tuple[float, ...]:
+        """How many people this day can expect in each hour, before the dice."""
         seed, store, options = self.seed, self.store, self.options
         calendar = _conditions(seed, store, day.day, options)
         if self.loss is not None:
@@ -1027,15 +1050,20 @@ class WorldDemand:
             traffic = environment(seed, store, day.day, calendar, **effects)
         else:
             traffic = traffic_day(seed, store, day.day, self.rules, calendar, **effects)
-        arrivals = arrival_times(
-            stream(seed, "arrivals", store.store_id, day.day.isoformat()),
-            day.opens_at,
-            traffic.expected_visits,
-        )
+        return traffic.expected_visits
+
+    def _shoppers(
+        self,
+        day: BusinessDay,
+        discount_bps: Mapping[str, int],
+        arrivals: Sequence[datetime],
+        name: Callable[[BusinessDay, int], str],
+    ) -> DayDemand:
+        """What each of these visitors wants. name gives them their ids, which their dice go by."""
         types, offers = self.types, self._offers(day.day, discount_bps)
         requests, tried_on = [], []
         for number, at in enumerate(arrivals, start=1):
-            visit_id = _visit_id(day, number)
+            visit_id = name(day, number)
             intent = offers.choose(visit_id)
             if intent is None:  # this visitor only looked around, or tried something on
                 tries = None if types is None else offers.tries_on(visit_id)
@@ -1387,7 +1415,7 @@ def world_store(
         pack_limit = None
         if options.split_packs:
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
-        costs = others = takes = None
+        costs = others = takes = margin = None
         planned_week_cents = 0.0
         if options.fixed_costs:
             # A share of what the owner expects to earn, so what will not come back counts in full.
@@ -1395,8 +1423,7 @@ def world_store(
             costs = fixed_costs(seed, store, opening, keep, habits=habits or USUAL_CATALOG)
             # Only now, or suppliers would agree to other packs because of the rent.
             opening_cash += costs.opening_reserve_cents
-            if options.other_costs or options.owner_pay:
-                margin = expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
+            margin = expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
             if options.other_costs:
                 others = other_costs(seed, store.store_id, margin)
             if options.owner_pay:
@@ -1460,6 +1487,7 @@ def world_store(
             first_units=first_units,
             fixed_costs=costs,
             other_costs=others,
+            expected_margin=margin,
             cuts_hours=options.cuts_hours,
             rescues=options.rescues,
             owner_pay=takes,
