@@ -1,0 +1,188 @@
+--- a/ml/src/jambo_ml/simulate/assembly_back_office.py
++++ b/ml/src/jambo_ml/simulate/assembly_back_office.py
+@@ -231,6 +231,17 @@
+     cents: int
+ 
+ 
++from .world import rescues as RS
++from .world.markdown_steps import Tagged as _Tagged
++from .world import owner_pay as OP, asks_for_time as AT
++from .world.fixed_costs import expected_margin as _EM
++PAY=[None]
++TAKEN=[0,0]
++ON = [None]
++LOG = []
++HIST = []
++
++
+ class StoreBooks(PurchaseLedger):
+     """The world's books, in which the owner can also decide what to hold back of a bill."""
+ 
+@@ -922,7 +933,9 @@
+         clearings = self._sell_the_leftovers(today, visible)
+         self._owe_rent_and_wages(today)
+         self._pay_bills(today)
+-        closes = self._closes_for_good(today)
++        self._try_to_save_it(today)
++        self._pay_the_owner(today)
++        closes = self._closes_for_good(today) or (ON[0] is not None and self._tr.closes == today)
+         self._ask_who_gives_credit(today)
+         # An owner who closes tonight orders nothing any more.
+         orders, planned, deferred = ([], [], ()) if closes else self._review(today, visible)
+@@ -949,6 +962,8 @@
+     def _post(self, event_id: str, kind: Kind, reference: str, cents: int, today: date) -> None:
+         posting = Posting(event_id, self.store_id, self.currency, today, kind, reference, cents)
+         self.book.post(posting)
++        if kind=="payment":
++            P=self.__dict__.setdefault("_paid",{}); P[today]=P.get(today,0)+cents
+         self._posted.append(posting)
+         if kind in ("sale", "refund"):
+             self._takings[today] += cents if kind == "sale" else -cents
+@@ -980,8 +995,10 @@
+             return
+         for bill in (
+             *bills(self.seed, self.store, self._costs_now(today), today),
+-            *self._others(today),
++            *self._others(today), *self._my_loan(today),
+         ):
++            if bill.reference.startswith("landlord/") and self.__dict__.get("_rent_later"):
++                bill=replace(bill,due=today+timedelta(days=self._rent_later)); self._rent_later=0
+             self.book.post(bill)
+             self._posted.append(bill)
+             self._unpaid.append(bill)
+@@ -1003,8 +1020,73 @@
+             return
+         books = Books(self._earned, self._owed, self._owed_to_staff)
+         self._hours_bps = hours_from_now_on(rule, self._hours_bps, books)
++        self.__dict__.setdefault("_gone",[0,0]); self._gone[0]+=self._earned; self._gone[1]+=self._owed
+         self._earned = self._owed = self._owed_to_staff = 0
+ 
++    def _pay_the_owner(self, today):
++        rule=PAY[0]
++        if rule is None: return
++        tr=self.__dict__.get("_tr"); cuts=tr is not None and "own pay" in tr.on
++        late=sum(self.book.payable_cents(b.reference) for b in self._unpaid if b.due<=today)
++        c=OP.pay_tonight(rule,today,cash_cents=self.book.cash_cents,late_cents=late,owed_cents=max(late,sum(self.book.payable_cents(b.reference) for b in self._unpaid)),share=ON[0].own_pay if cuts else 1.0)
++        TAKEN[0]+=c; self._take(f"owner/pay/{today}",c,today)
++        if tr is not None and (tr.acting or tr.closes): return
++        owed=sum(self.book.payable_cents(b.reference) for b in self._unpaid)+self.book.reserved_cents
++        out=sum(v for d,v in self.__dict__.get("_paid",{}).items() if (today-d).days<OP.LOOKS_BACK_DAYS)
++        c=OP.home_tonight(rule,self.first_day,today,free_cents=self.book.cash_cents-owed,paid_out_cents=out)
++        TAKEN[1]+=c; self._take(f"owner/home/{today}",c,today)
++
++    def _take(self, name, cents, today):
++        if cents<=0: return
++        self.book.post(Posting(name,self.store_id,self.currency,today,"invoice",name,cents,today))
++        self.book.post(Posting("payment/"+name,self.store_id,self.currency,today,"payment",name,cents))
++
++    def _ask_for_time(self, today):
++        rule=AT.asks_for_time(self.seed,self.store_id); asked=self.__dict__.setdefault("_asked",{}); L=self.__dict__.setdefault("_latebills",{})
++        parties={}
++        for b in self._unpaid:
++            who="landlord" if b.reference.startswith("landlord/") else None if _comes_first(b) else b.reference.partition("/receipt/")[0]
++            if who and not b.reference.startswith("events/"): parties.setdefault(who,[]).append(b)
++        parties.setdefault("landlord",[])
++        for who in sorted(parties):
++            days=AT.more_days(self.seed,self.store_id,rule,who,today,late=[d for d in L.get(who,{}).values()],last_asked=asked.get(who)); asked[who]=today
++            LOG.append((today.toordinal(),"asked "+who.split("/")[0][:9],days or 0,(),()))
++            if days is None: continue
++            mine=parties[who]
++            if not mine: self._rent_later=days; continue
++            self._unpaid=[replace(b,due=AT.due_now(b.due,today,days)) if b in mine else b for b in self._unpaid]
++
++    def _try_to_save_it(self, today):
++        L=self.__dict__.setdefault("_latebills",{})
++        for b in self._unpaid:
++            if b.due<=today:
++                who="landlord" if b.reference.startswith("landlord/") else None if _comes_first(b) else b.reference.partition("/receipt/")[0]
++                if who: L.setdefault(who,{})[b.reference]=b.due
++        self.__dict__.setdefault("_gone",[0,0])
++        tot=(self._gone[0]+self._earned, self._gone[1]+self._owed)
++        HIST.append((today.toordinal(), tot[0]-tot[1], self.book.cash_cents))
++        rule=ON[0]
++        if rule is None: return
++        if "_tr" not in self.__dict__: self._tr=RS.Trouble(); self._last=(0,0); self._rl=(0,0,0); self._narrow=False
++        if not RS.looks_at_the_bank(rule, self.first_day, today): return
++        late=sum(self.book.payable_cents(b.reference) for b in self._unpaid if b.due<=today)
++        costs=self._costs_now(today); monthly=(self.other_costs.loan_cents if self.other_costs and self._loan_bills<self.other_costs.loan_payments else 0)+(self._rl[0] if self._rl[2] else 0)
++        week=RS.weekly_cents(costs, monthly)
++        weeks=RS.weeks_left(cash_cents=self.book.cash_cents, late_cents=late, a_week_cents=week)
++        left=(tot[0]-self._last[0])-(tot[1]-self._last[1]); self._last=tot
++        was=self._tr
++        self._tr, begins = RS.look(rule, was, today, weeks=weeks, left_cents=left)
++        LOG.append((today.toordinal(), round(max(-99,min(weeks,999)),2), left, begins, tuple(self._tr.on)))
++        for e in begins:
++            if e=="loan" and RS.bank_says_yes(self.seed,self.store_id,today,late=late>0):
++                lent,due=RS.loan(rule, RS.weekly_cents(costs)/7*RS.A_MONTH)
++                if lent:
++                    name=f"loan/{today}"; self.book.post(Posting(name,self.store_id,self.currency,today,"sale",name,lent)); self._rl=(due,min(today.day,28),rule.loan_payments); LOG.append((today.toordinal(),"bank lends",lent,(),()))
++            if e=="sale": self._campaigns.append(RS.sale_on_everything(rule,self.store_id,today))
++            if e=="close": self._campaigns.append(RS.closing_sale(rule,self.store_id,today))
++            if e=="narrow": self._narrow=True
++            if e=="ask for time": self._ask_for_time(today)
++
+     def _costs_now(self, today: date) -> FixedCosts:
+         """Rent and wages as they are by now, with every rise of the rent and the hours paid for."""
+         costs = self.fixed_costs
+@@ -1013,6 +1095,12 @@
+             costs = replace(costs, rent_cents=rent)
+         return with_hours(costs, self._hours_bps)
+ 
++    def _my_loan(self, today):
++        due,day,n=self.__dict__.get("_rl",(0,0,0))
++        if not n or today.day!=day: return []
++        self._rl=(due,day,n-1); name=f"bank/rescue/{today}"
++        return [Posting(name,self.store_id,self.currency,today,"invoice",name,due,today)]
++
+     def _others(self, today: date) -> list[Posting]:
+         """What the bank and the carrier want today."""
+         if self.other_costs is None:
+@@ -1130,6 +1218,8 @@
+         fast = frozenset(item for item in self._fast if item not in self._dropped)
+         came_in = self._typed_in(today, visible)
+         lines = [self._line(row, today, visible, fast, came_in) for row in self._known(today)]
++        if ON[0] is not None:
++            tr=self._tr; lines=[RS.what_to_buy(ON[0], tr.on, l, closing=tr.closes is not None) for l in lines]
+         decided = self._decide(today, lines)
+         self._to_clear = self._leftovers(today, visible)
+         self._to_count = tuple(
+@@ -1142,6 +1232,9 @@
+         if self.markdowns:
+             # INTERIM: the owner accepts every markdown the policy proposes.
+             marked |= dict(decided.discounts)
++        if ON[0] is not None and "clear" in self._tr.on:
++            sizes=[_Tagged(l.visible, l.marked_bps, l.tag_days, l.came_in) for l in lines if self._row[l.visible.variant_id].launch<=today]
++            marked |= {v:b for v,b in RS.cleared(ON[0], sizes).items() if b>marked.get(v,0)}
+         # A season begins at the full price, whatever was left of the last one.
+         self._mark_down(
+             {
+@@ -1278,7 +1371,8 @@
+             # What launches before that is the opening range and no collection.
+             started = (today - self.first_day).days > LAUNCH_DAYS
+             arrived = sum(day == today for day in launch.values()) if started else 0
+-        if not is_review(self._drop_rule, today, arrived=arrived):
++        narrow = self.__dict__.get("_narrow", False)
++        if not is_review(self._drop_rule, today, arrived=arrived) and not narrow:
+             return
+         looks_from = max(self.first_day, today - timedelta(days=LOOKS_BACK_DAYS - 1))
+         seasons: dict[tuple[str, str], tuple[int, int]] = {}
+@@ -1310,7 +1404,9 @@
+             if days and item not in bought:
+                 part = min(days, LOOKS_BACK_DAYS)
+                 items.append(RangeItem(*item, part, round(units * part / days)))
+-        gone = drops(self.seed, self.store_id, today, self._drop_rule, items, arrived=arrived)
++        gone = drops(self.seed, self.store_id, today, self._drop_rule, items, arrived=arrived) if is_review(self._drop_rule, today, arrived=arrived) else ()
++        if narrow:
++            self._narrow=False; more=RS.narrowed(ON[0], items); LOG.append((today.toordinal(),"narrowed",len(more),(),())); gone=tuple({*gone,*more})
+         self._dropped |= dict.fromkeys(gone, today)
+ 
+     def _leftovers(self, today: date, visible: Visible) -> tuple[str, ...]:
+@@ -1677,7 +1773,7 @@
+         start, end = season_of(self._seasons_begin[item], rule.season_days, today)
+         comes = today + timedelta(days=self.terms[row.variant_id].lead_days)
+         in_time = start <= today and (end - comes).days + 1 >= LEAST_DAYS
+-        return in_time and is_refilled(self.seed, self.store_id, rule, *item)
++        return in_time and (is_refilled(self.seed, self.store_id, rule, *item) or (ON[0] is not None and "light season" in self._tr.on))
+ 
+     def _most_to_refill(
+         self, row: Variant, today: date, visible: Visible, fast: frozenset[tuple[str, str]]
