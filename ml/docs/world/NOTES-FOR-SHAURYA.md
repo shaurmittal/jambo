@@ -5,6 +5,7 @@ issue #1 if you want it otherwise.
 
 | When (IST) | What I decided | Why | To undo it |
 | --- | --- | --- | --- |
+| 30 Dec, 02:10 | **I found a fault in how a run begins and built the mend** (`steady_start`), off by default. Every shop had to buy a third of its range in its first 60 days, also shops that never buy anything new | It made small shops run out of money in January: 51 of 100 order evenings, and 16 with the mend. It does not save them for the rest of the year | Leave the setting off |
 | 30 Dec, 01:21 | **Orders for a season go out 4 to 8 months ahead** (`season_orders`), off by default. Shops sell 1 of 100 less with it and 7 of 32 close, not 5 | Ishnoor's answer. How much an owner dares to order ahead is my guess | Leave the setting off |
 | 30 Dec, 00:03 | **Some shoes run small or large** (`runs_small`), off by default. About 4 more of 100 such pairs come back | Without it returns have no reason that a model could find. All numbers are my guess, see question 25 | Leave the setting off |
 | 29 Dec, 23:39 | **I did not build owners who cut their pay for stock,** though I had said I would | I tried it on 32 stores and it changes next to nothing. See question 24 | Nothing to undo |

@@ -10,6 +10,7 @@ from jambo_ml.simulate.world.supplier_credit import (
     WEEKS_AHEAD,
     SupplierCredit,
     credit_cents,
+    sales_of_a_week,
     standing,
     supplier_credit,
     weeks_ahead,
@@ -79,3 +80,15 @@ def test_impossible_terms_are_refused(wrong: dict[str, float]) -> None:
     right = {"limit_weeks": 4.0, "cash_after": 10, "stop_after": 30, "trust_days": 60}
     with pytest.raises(ValueError, match="impossible supplier credit"):
         SupplierCredit(**right | wrong)
+
+
+def test_a_week_of_sales_goes_by_the_plan_for_the_days_before_the_run() -> None:
+    assert sales_of_a_week(2_800, 28, planned_cents=9_999) == pytest.approx(700)
+    assert sales_of_a_week(0, 0, planned_cents=700) == pytest.approx(700)
+    # One good day of 380, and 27 of the planned 100.
+    assert sales_of_a_week(380, 1, planned_cents=700) == pytest.approx((380 + 2_700) / 4)
+    # More refunds than sales is possible.
+    assert sales_of_a_week(-280, 28, planned_cents=0) == pytest.approx(-70)
+    for days, planned in ((29, 1.0), (-1, 1.0), (1, -1.0), (1, float("inf"))):
+        with pytest.raises(ValueError, match="impossible sales"):
+            sales_of_a_week(1, days, planned_cents=planned)

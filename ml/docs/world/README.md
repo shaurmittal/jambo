@@ -33,6 +33,7 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | How often stock is counted | [Stock counts](STOCK-COUNTS.md) |
 | Rent and staff as shares of what is sold, and which shops are new | [Costs of sales](COSTS-OF-SALES.md) |
 | How a new shop begins | [New openings](NEW-OPENINGS.md) |
+| A range that is on the shelf when the run begins | [Steady start](STEADY-START.md) |
 | Orders for a season, months ahead | [Season orders](SEASON-ORDERS.md) |
 | Shoes that run small or large | [Runs small](RUNS-SMALL.md) |
 | Prices that go up with a new list | [Price rises](PRICE-RISES.md) |
