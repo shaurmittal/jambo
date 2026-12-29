@@ -96,7 +96,9 @@ KNOWN_OPTIONS: Final = frozenset(
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
-ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(("one_back", "cuts_hours", "supplier_stock"))
+ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
+    ("one_back", "cuts_hours", "exchanges", "supplier_stock")
+)
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",
@@ -344,8 +346,9 @@ def troubles(run_dir: Path) -> pl.DataFrame:
         return 1 - pl.col(wish).eq_missing(pl.col("fulfilled_variant")).cast(pl.Int64)
 
     # One person counts once, by their first wish: with comes_again they can ask again for it, and
-    # with baskets they can want a second thing.
-    later = pl.col("event_id").str.contains(r"/(2|again-\d+)$")
+    # with baskets they can want a second thing. With exchanges they can bring something back and
+    # ask for another size.
+    later = pl.col("event_id").str.contains(r"/(2|again-\d+|exchange)$")
     first_asks = hidden("outcomes").filter(~later)
     if on_the_wall:
         # Who sees that a shoe is not there asks for another one, or for nothing. They still did not
