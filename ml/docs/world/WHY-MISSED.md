@@ -90,7 +90,7 @@ run, if the owner could tell by then what that size sells. Computed once.
 
 **Of 100 first wishes, everything on:** in the 10 shops that are short of money on half of their order evenings 40.5 are missed because the size ran out, 4.9 because it never came and 6.1 because the shoe never came. In the 22 others it is 33.5, 1.8 and 1.2.
 
-**It is the kind of owner.** The first column is everything on, the second without `owner_pay`:
+**By kind of owner. This split does not hold on more stores.** The checks lane has it on 128 stores of all four seeds: as it comes 43.4%, steady 42.2%, into stock 46.3%. So the kind of owner is **not** why wishes are missed. What it does change is who runs out of money (50% of the order evenings against 27%) and who closes (10 of 29 against 14 of 99). In these 32:
 
 | Kind | Stores | Missed | Without `owner_pay` |
 | --- | ---: | ---: | ---: |
@@ -98,7 +98,7 @@ run, if the owner could tell by then what that size sells. Computed once.
 | Into stock | 3 | 55.2% | 42.0% |
 | **As it comes** | 10 | **45.7%** | **32.6%** |
 
-**What would help those 10,** each run once:
+**What would help the 10 who take it as it comes,** each run once:
 
 | | Missed | Order evenings short | Closed | Units sold | Taken home, dollars |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -108,4 +108,5 @@ run, if the owner could tell by then what that size sells. Computed once.
 
 - **It is too late once the shelves are empty.** What waits for money costs little next to what has gone home already.
 - **Owners with a steady pay who cut it for stock change nothing either:** 41.2% in all, and 41.1% when 80 of 100 do. So no such rule was built.
-- **It is no reason to change a number.** Ishnoor told us that such owners exist. How many of 100 they are (20 here) is our assumption, and these 32 stores have 10 by chance.
+- **It is no reason to change a number.** Ishnoor told us that such owners exist. How many of 100 they are (20 here) is our assumption.
+- **What stands:** without `owner_pay` the average store misses 6.5 points less, and 2.3 of them are the bank of the first day. **What does not:** any reason I gave for the other 4. The checks lane now runs the 128 without `owner_pay`.
