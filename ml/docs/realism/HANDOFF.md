@@ -74,6 +74,27 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**What is left of a season's buy, on the 1,000 stores of the second rehearsal.** Computed once. It agrees with the world lane's 32 stores: about half is left.
+
+**Counted:** every size of a shoe that came into the range after the first day, that its owner took for seasonal at the start, and whose season began and ended within the 365 days. That is 249,340 sizes of 52,688 shoes. "Bought" is what arrived of orders placed before the season began, "sold" is all that was sold in the season, refills included, and "wanted" is every first wish for that size in the season, by what was wanted and spoken of or not.
+
+| | Middle store | Quarter to three quarters of the stores |
+| --- | ---: | ---: |
+| Sold, of what was bought | 51% | 34 to 79% |
+| Sold, counting no more of a size than was bought before the season | 41% | 29 to 56% |
+| **Wanted, of what was bought** | **55%** | 35 to 89% |
+| Sizes that sold nothing | 37% | 17 to 59% |
+| Sizes that were out on some day | 50% | 41 to 60% |
+| Days on which a size was there | 88% | 83 to 91% |
+
+All stores together: 1,792,000 bought, 511,000 refilled in the season, 1,127,000 sold, 1,243,000 wanted.
+
+- **Here owners do buy too much for the seasons.** Nobody's first wish was for 45% of the sizes, and those hold 21% of the units. Empty shelves explain little of it: all first wishes together are 69% of what was bought.
+- **It is the wrong shoes more than the wrong sizes.** 61% of the units are more than were wanted of their size. Added up over all sizes of a shoe it is still 57%. So a perfect spread over the sizes would mend little of what is left over.
+- **And too little of others at the same time:** 44% of the wishes are beyond what was bought of that size before the season.
+- **Not one store's doing:** the ten largest buyers hold 10% of the units. Store 7 of seed 23 has 5,109 here, since its November shoes had not ended their season after 365 days.
+- **Not in it:** what the owner expected, so this does not say why they expect too much. Seasons at the end of the year are left out.
+
 **`supplier_stock` is read, run and moved to the known options.** `shaurya/wire-supplier-stock` `9e681e3`, 16 stores for a year (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23), with and without it, every other wired setting on but `one_back`, `cuts_hours` and `exchanges`. Computed once. No fault found. The gate works out the same range, requests and limits for 128 stores.
 
 | 16 stores | Without | With |
