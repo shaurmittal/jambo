@@ -1061,6 +1061,15 @@ class OneOfEachKind:
         return DayDemand(1)
 
 
+class AnotherBoxForAn8:
+    """Whenever there is an 8 left, one of them goes into the box of a 9."""
+
+    def put_back_as(
+        self, request_id: str, asked_for: str, shelf: Mapping[str, int]
+    ) -> tuple[str, str] | None:
+        return (SIZE_8, SIZE_9) if shelf[SIZE_8] else None
+
+
 class AlwaysTheOtherSize:
     """Every sale is rung up as the other size."""
 
@@ -1111,10 +1120,12 @@ def a_run_that_fills_every_table() -> RunResult:
             patience=TheFirstDayWaits(),
             crowd_loss=CrowdLoss(DAY_TWO, 0.4, 0, None),
             return_visits={"r1": ReturnVisit(timedelta(hours=1), True, "unworn")},
-            losses=(Loss("loss-1", at(DAY_ONE, 12), SIZE_9, 1, "theft"),),
+            # Both pairs in the boxes of a 9: the 9, and the 8 that went into another box.
+            losses=(Loss("loss-1", at(DAY_ONE, 12), SIZE_9, 2, "theft"),),
             typed_units={"po-1/final": 6},
             late_entries={"r1": LateEntry(timedelta(minutes=30), "connection down")},
             till=AlwaysTheOtherSize(),
+            floor=AnotherBoxForAn8(),
         )
 
     return run(store("store-0"), store("store-1"))

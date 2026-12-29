@@ -87,6 +87,7 @@ LATER = (
     "one_shipment",
     "stock_counts",
     "wrong_rings",
+    "wrong_boxes",
     "costs_of_sales",
     "new_openings",
     "smallest_shop",

@@ -47,6 +47,9 @@ def check_scenario(scenario: StoreScenario, days: Sequence[BusinessDay]) -> None
     if unknown:
         raise ValueError(f"{store_id} has a launch day for {unknown}, which it does not offer")
 
+    if scenario.opening_record is not None:
+        _check_opening_record(scenario, scenario.opening_record)
+
     if scenario.variants:
         _check_catalog(scenario)
 
@@ -257,6 +260,22 @@ def check_rung_up(scenario: StoreScenario, request: Request, bought: str, rung_u
         )
 
 
+def check_put_back(scenario: StoreScenario, request: Request, pair: str, box: str) -> None:
+    """Refuse a mix-up of two things that nobody could put into each other's box."""
+    day = local_day(request.at, scenario.store.timezone)
+    if (
+        pair == box
+        or not {pair, box} <= set(scenario.opening_units)
+        or not all(offered_on(scenario, name, day) for name in (pair, box))
+        # Without a catalog nobody can tell what is a size of what.
+        or (scenario.variants and scenario.shoes[pair] != scenario.shoes[box])
+    ):
+        raise ValueError(
+            f"After {request.request_id!r} a pair of {pair} is in the box of {box}, which is no "
+            "other size of the same shoe that is on sale"
+        )
+
+
 def _check_return_visits(scenario: StoreScenario) -> None:
     """Refuse a hand-written return that no hand-written shopper plans to make."""
     wishes = [w for r in scenario.requests for w in (r, r.second) if w is not None]
@@ -269,6 +288,21 @@ def _check_return_visits(scenario: StoreScenario) -> None:
             raise ValueError(
                 f"There is a return visit for {request_id!r}, whose request has no plan to return"
             )
+
+
+def _check_opening_record(scenario: StoreScenario, record: Mapping[str, int]) -> None:
+    """Refuse a first record that no stock system could have."""
+    store_id, there = scenario.store.store_id, scenario.opening_units
+    if record.keys() != there.keys():
+        raise ValueError(
+            f"{store_id} needs a first record of exactly the variants it offers. Check: "
+            f"{sorted(record.keys() ^ there.keys())}"
+        )
+    if wrong := sorted(v for v, units in record.items() if type(units) is not int or units < 0):
+        raise ValueError(f"{store_id} needs a first record in whole units, 0 or more: {wrong}")
+    apart = (v for v, units in record.items() if units != there[v])
+    if early := sorted(v for v in apart if not offered_on(scenario, v, scenario.first_day)):
+        raise ValueError(f"{store_id} has a wrong first record of {early}, not on sale yet")
 
 
 def _check_catalog(scenario: StoreScenario) -> None:

@@ -26,7 +26,7 @@ from jambo_ml.simulate.core.interfaces import (
     Visible,
 )
 from jambo_ml.simulate.core.run import RunResult, run_batch
-from jambo_ml.simulate.observations.hidden import WrongRing
+from jambo_ml.simulate.observations.hidden import WrongBox, WrongRing
 from jambo_ml.simulate.observations.observed import ObservedReceipt
 from jambo_ml.simulate.reconcile import Mismatch, reconcile
 
@@ -379,3 +379,54 @@ def test_a_hidden_row_of_a_sale_that_is_not_there_is_reported_and_explains_nothi
 
 def test_the_same_hidden_row_twice_is_reported() -> None:
     assert wrong_rings_after(lambda rows: rows * 2) != []
+
+
+# --- A pair in the box of another size ---
+
+
+def wrong_boxes_after(rows: tuple[WrongBox, ...]) -> list[tuple[object, ...]]:
+    """What the check says of 2 of each size and no shopper, with an 8 in the box of a 9 since the
+    afternoon of day two."""
+    scenario = plain_store(size_8_units=2, size_9_units=2, days=3, requests=[])
+    result = run(scenario)
+    off = {SIZE_8: -1, SIZE_9: 1}
+    balances = tuple(
+        row
+        if row.day == DAY_ONE
+        else replace(row, physical_units=row.physical_units + off[row.variant_id])
+        for row in result.hidden.balances
+    )
+    result = in_hidden(result, balances=balances, wrong_boxes=rows)
+    problems = reconcile(result.observed, result.hidden, opening_units=scenario.opening_units)
+    return [(p.variant_id, p.day, p.ledger, p.problem, p.expected, p.found) for p in problems]
+
+
+AN_8_IN_A_9 = WrongBox("run-1", "store-0", "r1", 99, at(DAY_TWO, 15), SIZE_8, SIZE_9)
+
+
+def test_a_pair_in_the_box_of_another_size_adds_up_with_its_hidden_row() -> None:
+    assert wrong_boxes_after((AN_8_IN_A_9,)) == []
+
+
+@pytest.mark.parametrize(
+    ("rows", "off"),
+    [
+        ((), 1),
+        ((replace(AN_8_IN_A_9, pair=SIZE_9, box=SIZE_8),), 2),
+        ((AN_8_IN_A_9, AN_8_IN_A_9), -1),
+    ],
+    ids=["missing", "the wrong way round", "twice"],
+)
+def test_a_hidden_row_of_a_box_that_is_not_right_is_reported_for_both_sizes(
+    rows: tuple[WrongBox, ...], off: int
+) -> None:
+    said = [(*row[:4], row[5] - row[4]) for row in wrong_boxes_after(rows)]
+    assert said == [
+        (SIZE_8, DAY_TWO, "physical", "does not add up", -off),
+        (SIZE_9, DAY_TWO, "physical", "does not add up", off),
+    ]
+
+
+def test_a_hidden_row_of_a_box_on_the_wrong_day_is_reported_on_both_days() -> None:
+    early = replace(AN_8_IN_A_9, at=at(DAY_ONE, 15))
+    assert {row[1] for row in wrong_boxes_after((early,))} == {DAY_ONE, DAY_TWO}
