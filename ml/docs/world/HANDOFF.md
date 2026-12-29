@@ -1,5 +1,12 @@
 # Store generator integration
 
+## 29 December, 07:50 IST • Why shoppers do not get what they wanted
+
+Branch `shaurya/world`. No code. A count on 48 stores with every wired setting on but `one_back`, in [WHY-MISSED.md](WHY-MISSED.md), computed once.
+
+- **Three quarters of the misses are a shoe that is there with that one size gone.** A tenth are for a shoe that was dropped or whose season is over.
+- **41% are a seasonal shoe that the owner buys once, and 41% a size that is on order.** Hardly any come from money or wrong records.
+
 ## 29 December, 07:10 IST • Shoppers who exchange a pair for another size
 
 Branch `shaurya/world`. **`exchanges`**, off by default and used by nothing yet, in [EXCHANGES.md](EXCHANGES.md).
