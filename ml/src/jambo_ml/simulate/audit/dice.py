@@ -117,6 +117,7 @@ SHARED_WITH_HABITS: Final[Mapping[str, str]] = {
 SHARED_WITH_SHOPS: Final[Mapping[str, str]] = {
     "supplier-credit-v1": "a supplier is as patient with every store that pays late",
     "supplier-stock-v1": "a supplier runs out as often for every store",
+    "final-sale-v1": "each run has its own share of shops with final sale",
 }
 
 # Two places that throw the same dice on purpose, by how the names end that they may share.
