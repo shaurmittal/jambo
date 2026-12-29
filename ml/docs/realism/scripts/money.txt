@@ -1,0 +1,10 @@
+import json,glob,sys,polars as pl
+P=pl.col; R=[]; ROOT=sys.argv[1]
+for f in sorted(glob.glob(f"SCRATCH/{ROOT}/seed*/*/manifest.json")):
+    m=json.load(open(f)); d=f.rsplit("/",1)[0]; o=lambda n: pl.read_parquet(f"{d}/observed/synthetic_observed_{n}.parquet")
+    if not R:
+        print(o("cash").head(3)); print(o("sales").schema); po=o("postings"); print(po.head(4)); print(po.select(c for c in po.columns if po[c].n_unique()<30).unique().head(30))
+    for s in m["scenario"]["stores"]:
+        c=s["source"]["resolved"]["fixed_costs"]; R.append((m["seed"],s["store_id"],s["currency"],(c or {}).get("rent_cents",0),(c or {}).get("wages_cents",0),(c or {}).get("pay_every",7),s["source"]["resolved"]["opening_cash_cents"]))
+T=pl.DataFrame(R,schema=["seed","store_id","cur","rent","wages","every","cash0"],orient="row"); T.write_parquet("SCRATCH/money.parquet")
+for (c,),g in T.group_by("cur"): r=g.filter(P("rent")>0)["rent"]/100; print(c,g.height,"no rent",g.height-len(r),"rent a month: lowest %d, quarter %d, middle %d, three quarters %d, highest %d"%tuple(r.quantile(q,"nearest") for q in (0,.25,.5,.75,1)))

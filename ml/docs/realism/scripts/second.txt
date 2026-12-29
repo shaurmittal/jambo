@@ -1,0 +1,21 @@
+"""Second count of bought and sold, in plain Python: only the list of sizes and their seasons is taken from season.py."""
+import sys,polars as pl
+from collections import defaultdict
+S="SCRATCH/"; out={}
+for root in ("base","mend"):
+    V=pl.read_parquet(f"{S}{root}/season.parquet"); tot=defaultdict(lambda:[0,0,0]); n=0
+    for seed in (42,7,11,23):
+        d=f"{S}{root}/seed{seed}/gate-{seed}/observed/synthetic_observed_"
+        span={(a,b):(c,e) for a,b,c,e in V.filter(pl.col("seed")==seed).select("store_id","variant_id","begins","ends").iter_rows()}
+        got=defaultdict(int)
+        for st,o,u in pl.read_parquet(d+"receipts.parquet").select("store_id","order_id","received_units").iter_rows(): got[st,o]+=u
+        for st,o,v,day in pl.read_parquet(d+"purchase_orders.parquet").select("store_id","order_id","variant_id","day").iter_rows():
+            w=span.get((st,v))
+            if w and day<w[0]: tot[seed,st][0]+=got[st,o]
+        for st,v,day,u in pl.read_parquet(d+"sales.parquet").select("store_id","variant_id","day","units").iter_rows():
+            w=span.get((st,v))
+            if w and w[0]<=day<=w[1]: tot[seed,st][1]+=u
+    out[root]=tot; r=sorted(b/a for a,b,_ in tot.values()); print("second count",root,"bought",sum(a for a,_,_ in tot.values()),"sold",sum(b for _,b,_ in tot.values()),"stores",len(r),"middle",round((r[63]+r[64])/2,3))
+B,M=out["base"],out["mend"]; k=B.keys()&M.keys(); d={x:M[x][1]/M[x][0]-B[x][1]/B[x][0] for x in k}
+print("share sold of bought: up by a point or more",sum(v>=.01 for v in d.values()),"down",sum(v<=-.01 for v in d.values()),"within",sum(abs(v)<.01 for v in d.values()),"average change",round(sum(d.values())/len(d),4)); print("bought fewer",sum(M[x][0]<B[x][0] for x in k),"more",sum(M[x][0]>B[x][0] for x in k),"same",sum(M[x][0]==B[x][0] for x in k))
+print("sold fewer",sum(M[x][1]<B[x][1] for x in k),"more",sum(M[x][1]>B[x][1] for x in k))

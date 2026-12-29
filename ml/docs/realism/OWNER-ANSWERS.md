@@ -237,6 +237,79 @@ answer is not true of all. The amount follows what the shoe is selling. The rang
 
 **Not answered yet:** how many shoppers still ask for a seasonal shoe after its season. We use 3 to 30% of the wish in season, low is likelier.
 
+## How much money is in the bank, and what the owner does with the rest (Ishnoor, 29 Dec 2026, about 12:36 IST)
+
+A written text. It calls its table illustrative and mentions surveys that nobody here has looked up. **Every number is the middle of a range, with exceptions on both sides,** as Ishnoor said of all these answers. No range is fitted to it.
+
+| Shop | For how many weeks the bank pays everything (goods, rent, staff) if no money comes in | The same, if it buys no new goods |
+| --- | ---: | ---: |
+| Tight | 1 to 3 | 2.5 to 6.5 |
+| Typical | 3 to 6 | 6.5 to 13 |
+| Well off | 8 to 12 or more | 18 or more, and a credit line |
+
+- **These are weeks of what a shop spends,** not of what it sells. Lay our stores beside them in the same unit.
+- **It swings with the year:** 6 to 10 weeks or more after a peak season, 2 to 3 a few weeks later, when the bills for the next season come.
+- **An example of what is spent:** 55% goods, 25% staff, 20% rent and the rest.
+- **Most owners do some of both with the rest:** a modest steady pay, a cushion for staff, rent, the next orders and taxes, and what is over goes home once or twice a year, after the holidays or after taxes.
+- **Many put it back into stock,** also in shops that earn: more sizes, a new brand, less credit.
+- **Some take money out whenever they need it,** or when the balance looks large, and forget next month's supplier bill. That breaks weak shops.
+- **Taxes are owed on the profit** whether it goes home or not.
+
+**Beside our stores.** 128 stores, 32 on each of seeds 42, 7, 11 and 23, a year, settings of the second rehearsal, so without `owner_pay`. Weeks of all that the store paid in the year: goods, staff, rent and the rest. Computed once, and the first row for seed 7 a second time by another program.
+
+| Cash in the bank, in weeks of spending | Middle store | Stores under 6 weeks | Stores over 12 weeks |
+| --- | ---: | ---: | ---: |
+| First day | 28 | 0 of 128 | 121 |
+| After half a year | 22 | 6 of 128 | 103 |
+| Last day | 21 | 17 of the 124 still open | 90 |
+
+So the answer's typical shop, with 3 to 6 weeks, is hardly in our world. The richest shops of the answer are our poorest on the first day.
+
+## What a shop pays in rent (Ishnoor, 29 Dec 2026, about 12:37 IST)
+
+A document on asking rents in late 2026, for a shop of 1,200 to 1,500 square feet, with taxes and upkeep. It names brokers and listings that nobody here has looked up. **It is laid beside our stores and sets no range:** real public data never does (`.claude/rules/ml.md`). What follows from it is for both founders to say.
+
+| Where | A month, all in, in US dollars |
+| --- | ---: |
+| San Francisco | 4,456 to 5,463 |
+| San Jose, Silicon Valley | 4,953 to 5,353 |
+| Oakland, Berkeley | 3,656 to 4,056 |
+| Toronto | 3,134 to 4,248 |
+| Suburbs of Toronto | 2,646 to 2,995 |
+| Waterloo, Kitchener | 1,950 to 3,621 |
+
+**Beside our stores,** the same 128. 111 pay rent, and Canadian rents are turned into US dollars at the document's 1.4359. Computed once.
+
+| Sales in a year, US dollars | Stores that pay rent | Under $1,950 a month | $1,950 to $5,463 | Over $5,463 |
+| --- | ---: | ---: | ---: | ---: |
+| Under $100,000 | 37 | 34 | 3 | 0 |
+| $100,000 to $1 million | 55 | 16 | 22 | 17 |
+| Over $1 million | 19 | 0 | 2 | 17 |
+| All | 111 | 50 | 27 | 34 |
+
+- **Our middle rent is $2,179 a month,** inside the document's range. The ends are not: the lowest is about $7 a month and the highest about $198,000.
+- **The reason is in the rule and not in the draw:** `fixed_costs` takes 5 to 45% of the margin that the owner expects, and knows no floor space. So a tiny shop has a tiny rent.
+- **Some of our shops are too small to be shops.** 42 of 128 sell less than $100,000 in a year, 19 less than $50,000 and 8 less than $25,000. In life the rent alone would close most of those, unless the owner owns the building.
+- A dearer street, a larger shop or a mall can cost far more than the document's range, so a rent above it is not wrong by itself.
+
+**Decided by both founders (Ishnoor at about 12:42 IST, Shaurya at 12:46): shops that are too small to pay a normal rent are left out.** **Where the line is:** Shaurya said about 35,000 US dollars of sales a year (12:48 IST), and 13 of our 128 stores are under that (counted once). Ishnoor first said 250,000, which is 73 of the 128 (counted twice), and took it back at about 13:00: "no wait. shops doing under 250k should stay. dont remove them!!" Whether those under 35,000 go is asked of Ishnoor. The world lane builds it. A shop that fails stays in: the line goes by what a shop is made to sell, and not by what it sold.
+
+## Shops in trouble, the owner's pay and the landlord (Ishnoor, 29 Dec 2026, about 12:46 IST)
+
+A written text that names a payroll source nobody here has looked up. Middles of ranges, with nothing fitted to them.
+
+| Question | Answer |
+| --- | --- |
+| Of 10 shops in trouble that try to save themselves, how many earn again within a year | About 1 to 3, mostly after 9 to 12 months |
+| What an owner takes home in a month | 3,500 to 6,500 US dollars in a healthy shop, with a wide spread, and more after a good year. Often nothing in a shop that loses money |
+| Does a landlord lower the rent | They would rather wait. They lower it when an empty shop costs them more: for a time, or for more years on the lease, or as a share of the sales for a while |
+
+**Beside our stores:** 0 of 17 earned again in the world lane's trial of `rescues` (computed once, by the world lane). By chance that happens in 17 of 100 cases if 1 in 10 recovers, and in 2 of 100 if 2 in 10 do. **The two are not measured alike:** ours looks at the last 120 days of a run, whenever the owner began, and the answer is about a year from the first effort. This lane counts it as the answer does when `rescues` is wired, with the same shops without it beside it.
+
+## One box or two (Ishnoor, 29 Dec 2026, about 12:50 IST)
+
+A shop thinks it will sell 14 pairs of a shoe, and the box holds 12. **"1 box. 2 boxes rarely and only for evergreen staples."** Our owners always round up, so they buy two. The world lane is asked for a setting that goes to the nearest number of boxes, and at least one. What an owner does who needs a third of a pair of one size is not answered.
+
 ## Still open
 
 - Questions 6 to 14, and how many of 100 pairs sold are brought back.
