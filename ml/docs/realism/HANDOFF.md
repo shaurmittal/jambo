@@ -22,9 +22,9 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 **Ishnoor answered two questions,** and [`OWNER-ANSWERS.md`](OWNER-ANSWERS.md) has both beside our stores: a typical shop could pay everything for 3 to 6 weeks from its bank, and ours for 28 on the first day (middle store). And what shops pay in rent, where our middle fits and our ends do not.
 
-**Decided by both founders: shops too small to pay a normal rent are left out.** The world lane builds it. **The line is Shaurya's, about 35,000 US dollars of sales a year,** and 13 of our 128 stores are under it. Ishnoor named 250,000 first and took it back: those shops stay. Whether the ones under 35,000 go is asked of Ishnoor, and the setting stays off until then.
+**Decided by both founders: shops too small to pay a normal rent are left out.** The world lane builds it. **The line is about 120,000 US dollars of sales a year,** and 44 of our 128 stores are under it. Both founders agree.
 
-**One box and not two** when 14 pairs are expected and a box holds 12, says Ishnoor, and two rarely, for everyday shoes. The world lane is asked for a setting.
+**One box and not two** when 14 pairs are expected and a box holds 12, and two rarely, for everyday shoes. Both founders agree. The world lane is asked for a setting.
 
 **Ishnoor also answered the world lane's three questions** on shops in trouble (1 to 3 of 10 earn again within a year), the owner's pay and the landlord. All in `OWNER-ANSWERS.md`.
 

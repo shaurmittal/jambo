@@ -292,7 +292,7 @@ A document on asking rents in late 2026, for a shop of 1,200 to 1,500 square fee
 - **Some of our shops are too small to be shops.** 42 of 128 sell less than $100,000 in a year, 19 less than $50,000 and 8 less than $25,000. In life the rent alone would close most of those, unless the owner owns the building.
 - A dearer street, a larger shop or a mall can cost far more than the document's range, so a rent above it is not wrong by itself.
 
-**Decided by both founders (Ishnoor at about 12:42 IST, Shaurya at 12:46): shops that are too small to pay a normal rent are left out.** **Where the line is:** Shaurya said about 35,000 US dollars of sales a year (12:48 IST), and 13 of our 128 stores are under that (counted once). Ishnoor first said 250,000, which is 73 of the 128 (counted twice), and took it back at about 13:00: "no wait. shops doing under 250k should stay. dont remove them!!" Whether those under 35,000 go is asked of Ishnoor. The world lane builds it. A shop that fails stays in: the line goes by what a shop is made to sell, and not by what it sold.
+**Decided by both founders (Ishnoor at about 12:42 IST, Shaurya at 12:46): shops that are too small to pay a normal rent are left out.** **Where the line is:** Ishnoor says about 120,000 US dollars of sales a year, "the absolute minimum viable floor" (12:58 IST). 44 of our 128 stores are under that (counted twice). Before it Ishnoor had said 250,000 and took it back, since those shops should stay. Shaurya had said about 35,000 (12:48), which is 13 of the 128, and agrees on 120,000 now (12:59). The world lane builds it. A shop that fails stays in: the line goes by what a shop is made to sell, and not by what it sold.
 
 ## Shops in trouble, the owner's pay and the landlord (Ishnoor, 29 Dec 2026, about 12:46 IST)
 
@@ -308,7 +308,7 @@ A written text that names a payroll source nobody here has looked up. Middles of
 
 ## One box or two (Ishnoor, 29 Dec 2026, about 12:50 IST)
 
-A shop thinks it will sell 14 pairs of a shoe, and the box holds 12. **"1 box. 2 boxes rarely and only for evergreen staples."** Our owners always round up, so they buy two. The world lane is asked for a setting that goes to the nearest number of boxes, and at least one. What an owner does who needs a third of a pair of one size is not answered.
+A shop thinks it will sell 14 pairs of a shoe, and the box holds 12. **"1 box. 2 boxes rarely and only for evergreen staples."** **Shaurya agrees** (12:59 IST: "yes go with 120k and one box"). Our owners always round up, so they buy two. The world lane is asked for a setting that goes to the nearest number of boxes, and at least one. What an owner does who needs a third of a pair of one size is not answered.
 
 ## Still open
 
