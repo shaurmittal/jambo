@@ -357,7 +357,7 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 - **Owners who take a seasonal style for core:** looked at and left as it is (below).
 - **`pays_by_record` is a known option** (below).
 - **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`,
-  `on_the_wall`, `next_size`, `cuts_hours`.
+  `on_the_wall`, `next_size`, `cuts_hours`, `supplier_stock`.
 - **`comes_again` is a known option** (below). Row 6 counts each person once.
 - **`markdown_steps` is a known option** (below).
 - **`baskets` is a known option** (below). Row 6 goes by the first wish of each person.
