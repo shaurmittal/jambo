@@ -1,0 +1,13 @@
+"""Row 6 on 128 stores: who misses how much, old openings and new. row6.py ROOT"""
+import sys,glob,json,polars as pl
+from pathlib import Path
+from jambo_ml.simulate.realism.gate import troubles
+P=pl.col; R=[]
+for f in sorted(glob.glob(f"SCRATCH/{sys.argv[1]}/seed*/*/manifest.json")):
+    m=json.load(open(f)); new=[z["store_id"] for z in m["scenario"]["stores"] if (z["source"]["resolved"].get("costs_of_sales") or {}).get("new_opening")]
+    p=Path(f).parent/"hidden/synthetic_hidden_closings.parquet"; c=pl.read_parquet(p)["store_id"].to_list() if p.is_file() else []
+    R.append(troubles(Path(f).parent).with_columns(seed=pl.lit(m["seed"]),new=P("store_id").is_in(new),closed=P("store_id").is_in(c)))
+A=pl.concat(R)
+for n,g in (("all",A),("existing",A.filter(~P("new"))),("new",A.filter("new")),("stayed open",A.filter(~P("closed"))),("closed",A.filter("closed"))):
+    if g.height: print(n,g.height,"missed: average %.1f, over 30: %d, over half: %d, worst %.1f | short of money on order evenings: average %.1f, over 90: %d | stayed home: average %.1f, worst %.1f"%(100*g["missed"].mean(),(g["missed"]>.3).sum(),(g["missed"]>.5).sum(),100*g["missed"].max(),100*g["short"].mean(),(g["short"]>.9).sum(),100*g["stayed_home"].mean(),100*g["stayed_home"].max()))
+print("over half:",A.filter(P("missed")>.5).sort("missed",descending=True).select("seed","store_id",P("missed").round(3),"new","closed").rows())
