@@ -1213,6 +1213,8 @@ class WorldBackOffice:
         if not self.markdowns:
             idle.add("clear")
         rule = self._rescue_rule
+        if self._a_loan(today)[0] == 0:
+            idle.add("loan")  # a shop without rent and wages has nothing to borrow for
         if "narrow" in rule.efforts:
             # By the range as it is now. What the range look drops later tonight is not known yet.
             items = self._range_items(today, visible, self._on_sale(today))
@@ -1263,9 +1265,7 @@ class WorldBackOffice:
         tonight would close a shop that has the money for the rent.
         """
         rule = self._rescue_rule
-        a_month = weekly_cents(self._costs_now(today)) / 7 * A_MONTH
-        lent, monthly_cents = loan(rule, a_month)
-        # A shop without rent and wages has nothing to borrow for.
+        lent, monthly_cents = self._a_loan(today)
         if lent == 0 or not bank_says_yes(self.seed, self.store_id, today, late=late):
             return
         name = f"bank/new-loan/{today}"
@@ -1273,6 +1273,11 @@ class WorldBackOffice:
         self._lent.append(BookPosting("loan", name, lent))
         self._new_loan, self._new_loan_left = (today, monthly_cents), rule.loan_payments
         self._pay_bills(today)
+
+    def _a_loan(self, today: date) -> tuple[int, int]:
+        """What a bank would lend this shop tonight, and what would be due each month for it."""
+        a_month = weekly_cents(self._costs_now(today)) / 7 * A_MONTH
+        return loan(self._rescue_rule, a_month)
 
     def _back_to_the_bank(self, today: date) -> list[Posting]:
         """The bill for this month of the loan that the owner got. It comes first, like rent.
