@@ -404,7 +404,7 @@ def test_the_answer_key_and_the_report_go_by_what_they_should(
 
 
 def test_the_gate_reads_the_table(run_dir: Path, result: RunResult) -> None:
-    """Its row on misses counts everybody by their first wish, and who never asked with them."""
+    """Its row on misses counts who came by their first wish, and who never asked with them."""
     found = {row["store_id"]: row for row in troubles(run_dir).to_dicts()}
     changed = {(row.store_id, row.event_id): row for row in result.hidden.not_on_the_wall}
     home = Counter()
@@ -426,11 +426,13 @@ def test_the_gate_reads_the_table(run_dir: Path, result: RunResult) -> None:
             (name, row.event_id) in changed or row.fulfilled_variant != row.first_choice
             for row in people
         )
-        kept = home[name]
-        all_of_them = len(people) + len(silent) + kept
-        assert found[name]["missed"] == pytest.approx((missed + len(silent) + kept) / all_of_them)
+        # Who stayed at home is no missed shopper: a lost regular, counted apart (decided by
+        # Ishnoor on Dec 29). Missed is who came, wanted something and left without it.
+        came = len(people) + len(silent)
+        assert found[name]["missed"] == pytest.approx((missed + len(silent)) / came)
         refused = sum(row.fulfilled_variant != row.first_choice for row in people)
-        assert found[name]["missed_asked"] == pytest.approx((refused + kept) / (len(people) + kept))
+        assert found[name]["missed_asked"] == pytest.approx(refused / len(people))
+        assert found[name]["stayed_home"] == pytest.approx(home[name] / (came + home[name]))
 
 
 @pytest.mark.parametrize("baskets", [False, True], ids=["alone", "with baskets"])
