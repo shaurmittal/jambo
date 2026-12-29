@@ -5,6 +5,7 @@ issue #1 if you want it otherwise.
 
 | When (IST) | What I decided | Why | To undo it |
 | --- | --- | --- | --- |
+| 29 Dec, 23:39 | **I did not build owners who cut their pay for stock,** though I had said I would | I tried it on 32 stores and it changes next to nothing. What counts is whether an owner looks at the bills to come. See question 24 | Nothing to undo |
 | 29 Dec, 23:21 | **Most shops count everything once or twice a year now.** Before, one in five never did | Ishnoor's answer | Put `TIMES_A_YEAR` back in `stock_counts.py` |
 | 29 Dec, 23:00 | **Brands raise their prices once or twice a year** (`price_rises`), off by default | Ishnoor's numbers. One year in five is a year of tariffs, and that is my guess | Leave the setting off |
 | 29 Dec, 20:25 | **Brands have a smallest order** (`smallest_order`), off by default | Ishnoor's numbers. Before, one order in three was smaller than a brand would take. How much more an owner takes to get an order through is my guess | Leave the setting off |
@@ -68,5 +69,5 @@ issue #1 if you want it otherwise.
 21. (Answered on 29 December.) Does a brand ask for a smallest order, in dollars or in pairs, before it sends anything?
 22. (Answered on 29 December.) How often does a small shop count all of its stock, and when? And of 100 sizes that are counted, for how many is the number in the till wrong?
 23. Of 1,000 pairs sold, how many are rung up as the wrong size or colour?
-24. **(The one that matters most now.)** A small shop has too little money to order again what has run out. What does the owner do with their own pay? (a) Most cut it or skip it until the shelves are filled. (b) Most take it all the same, and the shelves wait. (c) About half and half. I build (c) until you say otherwise.
+24. **(The one that matters most now. It replaces an earlier one.)** Some owners of small shops take money out whenever they need it and forget the bills that are still to come. Of 10 owners, how many are like that (we have 2)? And do they stay that way, or do they learn to look at the bills first after the money has run out once? I leave 2 of 10 who stay that way until you say otherwise. See the end of WHY-MISSED.md.
 25. Of ten styles in a shoe shop, how many run small or large?
