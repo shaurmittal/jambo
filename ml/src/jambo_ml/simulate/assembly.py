@@ -536,6 +536,17 @@ class WorldOptions:
     # and every cent stays in the shop. It goes by what the bills leave and is refused without
     # fixed_costs.
     owner_pay: bool = False
+    # Most shops have a card or a credit line for when they are short
+    # (ml/docs/world/CREDIT-LINE.md). A bill that is due and that the bank does not cover is paid
+    # with it that evening, before the owner's savings and long before the loan of rescues. Its
+    # limit is a quarter to one and a half months of all that the shop pays. What is open costs
+    # interest once a month, what comes in pays it back first, and after one to two months in debt
+    # the owner takes no more until all of it is paid back. Some owners count on it when they order,
+    # and what is open is owed for the owner's pay. The store's books have what was taken, paid back
+    # and billed. Who has a line, its limit and how the owner uses it are hidden. Every range is an
+    # assumption and comes from no real store. Off, a shop has no such money. It goes by what the
+    # owner plans to pay in a month, which is worked out for owner_pay, and is refused without it.
+    credit_line: bool = False
     # Rent and staff are shares of what a shop sells, and no longer of what its owner hopes to keep
     # (ml/docs/world/COSTS-OF-SALES.md): rent mostly 5 to 12 of 100 dollars sold and staff 15 to 25,
     # which the founders named, with some shops outside. A shop that exists already pays a rent
@@ -659,6 +670,12 @@ class WorldOptions:
             raise ValueError(
                 "rescues is about what an owner does when the money for the bills runs out, and "
                 "without rent and wages it hardly ever does. It needs fixed_costs"
+            )
+        if self.credit_line and not (self.owner_pay and self.fixed_costs):
+            raise ValueError(
+                "credit_line is about bills that the bank does not cover, and its limit goes by "
+                "all that the owner plans to pay in a month. It needs owner_pay, and that needs "
+                "fixed_costs"
             )
         if self.owner_pay and not self.fixed_costs:
             raise ValueError(
@@ -1999,6 +2016,7 @@ def world_store(
             new_opening=begins,
             planned_week_cents=planned_week_cents,
             planned_goods_cents=goods,
+            credit_line=options.credit_line,
             fair_beliefs=options.fair_beliefs,
             nearest_box=options.nearest_box,
             order_days=options.order_days,

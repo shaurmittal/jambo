@@ -84,6 +84,17 @@ from jambo_ml.simulate.world.core_styles import (
     season_of,
     sells_all_year,
 )
+from jambo_ml.simulate.world.credit_line import (
+    NO_DEBT,
+    CreditLine,
+    Debt,
+    after,
+    credit_line,
+    interest_cents,
+    orders_with_cents,
+    pays_back_cents,
+    takes_cents,
+)
 from jambo_ml.simulate.world.cuts_hours import ALL as ALL_HOURS
 from jambo_ml.simulate.world.cuts_hours import (
     Books,
@@ -448,6 +459,9 @@ class WorldBackOffice:
     owner_pay: OwnerPay | None = None
     planned_week_cents: float = 0.0
     planned_goods_cents: float = 0.0
+    # Whether this shop may have a card or a credit line for bills that the bank does not cover. It
+    # needs owner_pay, for the limit goes by planned_week_cents.
+    credit_line: bool = False
     # How a shop begins that opens on first_day, for what its owner takes out at first. None: the
     # shop exists already. It does nothing without owner_pay.
     new_opening: NewOpening | None = None
@@ -603,6 +617,10 @@ class WorldBackOffice:
     # What the owner could still put in of their own when the store cannot pay its rent or wages.
     # The owner knows it, and no record of the store does.
     _own_money: int = field(init=False, default=0)
+    # With credit_line: the shop's line and how its owner uses it, which is hidden, and what is open
+    # on it. None: it has none.
+    _line_of_credit: CreditLine | None = field(init=False, default=None)
+    _debt: Debt = field(init=False, default=NO_DEBT)
     # With expected_buying: how many weeks of coming sales the owner spends ahead, and how far each
     # supplier trusts the store. The owner does not know the second.
     _weeks_ahead: float = field(init=False, default=0.0)
@@ -798,6 +816,15 @@ class WorldBackOffice:
             self._takes_more = takes_more(self.seed, self.store_id)
         if self.owner_pay is not None and self.fixed_costs is None:
             raise ValueError("What an owner may take home needs the bills that come first")
+        if self.credit_line:
+            if self.owner_pay is None:
+                raise ValueError("A credit line needs the plan of what the shop pays in a month")
+            self._line_of_credit = credit_line(
+                self.seed,
+                self.store_id,
+                self.planned_week_cents * A_MONTH / 7,
+                is_new=self.new_opening is not None,
+            )
         self._beliefs = self._judge_the_styles()
         self._last_season = self._remember_last_season()
         if self.expected_buying is not None:
@@ -1045,6 +1072,10 @@ class WorldBackOffice:
             settings["rescues"] = _tries(self._rescue_rule)
         if self.owner_pay is not None:
             settings["owner_pay"] = _takes_out(self.owner_pay)
+        if self.credit_line:
+            # None for a shop that has none.
+            line = self._line_of_credit
+            settings["credit_line"] = None if line is None else asdict(line)
         if self._time_rule is not None:
             settings["asks_for_time"] = asdict(self._time_rule)
             if self.fixed_costs.rent_cents:
@@ -1333,6 +1364,7 @@ class WorldBackOffice:
         clearings = self._sell_the_leftovers(today, visible)
         self._owe_rent_and_wages(today)
         self._pay_bills(today)
+        self._pay_the_line_back(today)
         self._look_at_trouble(today, visible)
         self._pay_the_owner(today, visible)
         closes = self._closes_for_good(today)
@@ -1410,6 +1442,7 @@ class WorldBackOffice:
             *bills(self.seed, self.store, self._costs_billed(today), today),
             *self._others(today),
             *self._back_to_the_bank(today),
+            *self._interest(today),
             *self._efforts(today),
         ):
             self.book.post(bill)
@@ -1544,6 +1577,71 @@ class WorldBackOffice:
             if who is not None and due < today:
                 self._paid_late.setdefault(who, set()).add((bill.reference, due))
 
+    def _late_cents(self, today: date) -> int:
+        """All bills that should have been paid by tonight and are not."""
+        return sum(
+            self.book.payable_cents(bill.reference)
+            for bill in self._unpaid
+            if self._due(bill) <= today
+        )
+
+    # --- A card or a credit line ---
+
+    def _interest(self, today: date) -> list[Posting]:
+        """The interest on what is open, once a month. A bill that comes first, as for a loan."""
+        rule = self._line_of_credit
+        cents = 0 if rule is None else interest_cents(rule, self._debt, today)
+        return self._bills_of_today([("bank/line", cents)] if cents else [], today)
+
+    def _uses_the_line(self, bill_cents: int, today: date) -> bool:
+        """Take what the bank lacks for a bill that is due, if the owner can and will.
+
+        In the books it is money that a bank lends, as for a loan. A line of its own for each bill,
+        for that is when the money moves.
+        """
+        rule = self._line_of_credit
+        if rule is None:
+            return False
+        cents = takes_cents(
+            rule, self._debt, today, bill_cents=bill_cents, cash_cents=self.book.cash_cents
+        )
+        if cents == 0:
+            return False
+        self._debt = after(self._debt, today, taken_cents=cents)
+        name = f"bank/line-taken/{today}/{len(self._lent) + 1}"
+        self.book.post(Posting(name, self.store_id, self.currency, today, "sale", name, cents))
+        self._lent.append(BookPosting("loan", name, cents))
+        return True
+
+    def _pay_the_line_back(self, today: date) -> None:
+        """Pay back what the bank has tonight over what is late and the owner's cushion.
+
+        In the books it is a bill that is paid at once, for no other line lets money go back to a
+        bank. It is no cost of the shop: what was bought with it was one already. So it is not in
+        books_so_far, and not in what the shop pays in a week. The interest is in both.
+        """
+        rule = self._line_of_credit
+        if rule is None:
+            return
+        cents = pays_back_cents(
+            rule,
+            self._debt,
+            cash_cents=self.book.cash_cents,
+            late_cents=self._late_cents(today),
+            a_week_cents=self.planned_week_cents,
+        )
+        if cents == 0:
+            return
+        self._debt = after(self._debt, today, paid_back_cents=cents)
+        name = f"bank/line-back/{today}"
+        about = self.store_id, self.currency, today
+        for line in (
+            Posting(name, *about, "invoice", name, cents, today),
+            Posting(f"payment/{name}", *about, "payment", name, cents),
+        ):
+            self.book.post(line)
+            self._posted.append(line)
+
     # --- What an owner in trouble can do ---
 
     def _look_at_trouble(self, today: date, visible: Visible) -> None:
@@ -1555,11 +1653,7 @@ class WorldBackOffice:
         rule = self._rescue_rule
         if rule is None or not looks_at_the_bank(rule, self.first_day, today):
             return
-        late_cents = sum(
-            self.book.payable_cents(bill.reference)
-            for bill in self._unpaid
-            if self._due(bill) <= today
-        )
+        late_cents = self._late_cents(today)
         weeks = weeks_left(
             cash_cents=self.book.cash_cents,
             late_cents=late_cents,
@@ -1697,7 +1791,8 @@ class WorldBackOffice:
             (self._due(bill), self.book.payable_cents(bill.reference)) for bill in self._unpaid
         ]
         late_cents = sum(cents for due, cents in unpaid if due <= today)
-        owed_cents = sum(cents for _, cents in unpaid)
+        # What is open on a credit line is owed as well, and never late.
+        owed_cents = sum(cents for _, cents in unpaid) + self._debt.open_cents
         a_week = weekly_cents(self._costs_now(today), self._to_the_bank_cents())
         days = min((today - self.first_day).days + 1, SPENDING_DAYS)
         in_a_loss = takes_nothing(rule, days, self._left_lately_cents(today))
@@ -1886,7 +1981,12 @@ class WorldBackOffice:
 
         And so how much the owner may spend before it is in: some weeks of what the store has taken
         lately, as far as the suppliers that still give credit allow.
+
+        An owner with a credit line counts on their part of it too, less what is open on it. That
+        can be below 0.
         """
+        rule = self._line_of_credit
+        self._credit = 0 if rule is None else orders_with_cents(rule, self._debt, today)
         if not self._credit_rules:
             return
         oldest: dict[str, date] = {}
@@ -1914,7 +2014,7 @@ class WorldBackOffice:
             for name, cents in self.expected_buying.items()
             if name not in self._standing and self._net_days(name) > 0
         ]
-        self._credit = credit_cents(self._weeks_ahead, a_week, limits)
+        self._credit += credit_cents(self._weeks_ahead, a_week, limits)
 
     def _pay_bills(self, today: date) -> None:
         """INTERIM: pay each bill in full from its due day on, once the cash covers it.
@@ -1924,15 +2024,18 @@ class WorldBackOffice:
         The oldest bill goes first. One the store cannot pay tonight waits, and a smaller one
         after it may still be paid.
 
+        With a credit line the owner takes what the cash lacks for a bill, all of it or nothing.
+
         Rent and wages are the exception. When the cash does not cover one on the day it falls due,
-        the owner pays it with money of their own, if they still have that much.
+        nor a line, the owner pays it with money of their own, if they still have that much.
         """
         self._note_what_is_late(today)
         waiting = []
         for bill in self._unpaid:
             cents = self.book.payable_cents(bill.reference)
             # A bill of which nothing is left to pay is no debt, also when the bank is below 0.
-            if self._due(bill) <= today and cents <= max(0, self.book.cash_cents):
+            covered = cents <= max(0, self.book.cash_cents)
+            if self._due(bill) <= today and (covered or self._uses_the_line(cents, today)):
                 key = f"payment/{bill.reference}"
                 if bill.reference in self._part_paid:
                     key += "/rest"
