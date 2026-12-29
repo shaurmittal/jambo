@@ -288,7 +288,7 @@ class RangeDrop:
 
     From that evening on it is never ordered again. What is on its way still comes, and what is
     left is still sold. The store's own systems have no row for it: they only show that orders
-    for it stop. Only a run with range_drops on (WorldOptions) can have these.
+    for it stop. Only a run with range_drops or rescues on (WorldOptions) can have these.
     """
 
     run_id: str

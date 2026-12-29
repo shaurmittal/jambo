@@ -10,7 +10,7 @@ setting off nothing moves.
 
 import json
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import date, timedelta
 from functools import lru_cache
@@ -23,6 +23,7 @@ from test_sim_world_quarter import WrittenView, days_from, rows_of, small_office
 
 from jambo_ml.simulate import assembly_back_office
 from jambo_ml.simulate.assembly import WorldOptions, world_store
+from jambo_ml.simulate.assembly_back_office import WorldBackOffice
 from jambo_ml.simulate.audit.dice import EVERYTHING
 from jambo_ml.simulate.core.interfaces import Evening
 from jambo_ml.simulate.core.run import RunResult, run_batch
@@ -33,16 +34,23 @@ from jambo_ml.simulate.observations.features import FEATURE_ALLOWLIST
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.storage.parquet import read_hidden, run_fingerprint, write_run
 from jambo_ml.simulate.world.business import business
+from jambo_ml.simulate.world.buying import Line, Plan
+from jambo_ml.simulate.world.catalog import Variant
+from jambo_ml.simulate.world.core_styles import CoreRule, SeasonBuy, is_refilled
 from jambo_ml.simulate.world.finance import Posting
 from jambo_ml.simulate.world.fixed_costs import COMES_FIRST, FixedCosts, bills
+from jambo_ml.simulate.world.markdown_steps import Tagged
 from jambo_ml.simulate.world.other_costs import OtherCosts
 from jambo_ml.simulate.world.owner_types import owner_type
+from jambo_ml.simulate.world.range_drops import RangeItem
 from jambo_ml.simulate.world.rescues import (
     Rescues,
     Trouble,
+    cleared,
     loan,
     look,
     looks_at_the_bank,
+    narrowed,
     rescues,
     weekly_cents,
     weeks_left,
@@ -425,6 +433,43 @@ def test_a_shop_that_its_landlord_closes_first_did_not_close_on_purpose(
     assert found.steps == [(10, "loan", "begins"), (30, "close", "begins")]
 
 
+# --- Old stock marked down, by hand ---
+
+
+def clears(monkeypatch: pytest.MonkeyPatch, **changes: object) -> Lived:
+    """The owner clears old stock from day 10 until day 40, when two looks in a row were good.
+
+    Their own way with a shoe that does not sell is 25% off, and they think of it every evening.
+    """
+    rule = replace(RULE, bad_looks=1, efforts=("clear",))
+    owed = assembly_back_office.bills
+
+    def until_day_20(seed: int, store: object, costs: FixedCosts, day: date) -> tuple:
+        return owed(seed, store, costs, day) if day <= MONDAY + 20 * DAY else ()
+
+    def a_quarter_off(
+        seed: int, store_id: str, day: date, lines: list[Line], *_: object, **__: int
+    ) -> Plan:
+        return Plan(0, 0, (), (), (), ((lines[0].visible.variant_id, 2500),))
+
+    monkeypatch.setattr(assembly_back_office, "bills", until_day_20)
+    monkeypatch.setattr(assembly_back_office, "plan", a_quarter_off)
+    return lives(monkeypatch, rule, 60, opening_cash=10_000_000, **changes)
+
+
+def test_what_is_quiet_is_marked_down_and_the_tag_stays_when_it_ends(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    found = clears(monkeypatch)
+    assert found.steps == [(10, "clear", "begins"), (40, "clear", "ends")]
+    # The shoe has not sold for 15 days on day 15, and its tag is changed the next morning.
+    assert found.off == dict.fromkeys(range(1, 16), 2500) | dict.fromkeys(range(16, 60), 5000)
+
+
+def test_an_owner_who_marks_nothing_down_clears_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert clears(monkeypatch, markdowns=False).off == {}
+
+
 # --- In whole stores ---
 
 
@@ -571,7 +616,174 @@ def test_without_the_setting_the_report_says_nothing_of_it(tmp_path: Path) -> No
     assert "purpose" not in measures.to_json() + measures.to_markdown()
 
 
-@pytest.mark.parametrize("index", [TRIES_A_LOT, BUYS_LESS, BORROWER])
+def ordered(result: RunResult, days: Collection[date]) -> dict[date, set[str]]:
+    """What was ordered on the evenings of these days, by day."""
+    found = {}
+    for row in result.observed.purchase_orders:
+        if row.day in days:
+            found.setdefault(row.day, set()).add(row.variant_id)
+    return found
+
+
+def nights_of(result: RunResult, effort: str) -> list[date]:
+    """The evenings on which this lasting effort was on, from the one on which it began."""
+    began = None
+    nights = []
+    steps = {(day, name, step) for day, name, step in tried(result)}
+    for row in result.observed.cash:
+        if (row.day, effort, "begins") in steps:
+            began = row.day
+        if (row.day, effort, "ends") in steps:
+            began = None
+        if began is not None:
+            nights.append(row.day)
+    return nights
+
+
+# With seed 42 the owner of store 65 freezes the buying from day 60 until day 80.
+FREEZES = 65
+
+
+def test_who_froze_the_buying_orders_only_what_sold_lately() -> None:
+    on, off = lived(FREEZES, ON, 100), lived(FREEZES, OFF, 100)
+    nights = nights_of(on, "freeze")
+    assert len(nights) == 20
+
+    def not_sold_lately(result: RunResult) -> list[tuple[date, str]]:
+        sold = {(row.variant_id, row.day) for row in result.observed.sales}
+        return [
+            (day, name)
+            for day, names in ordered(result, nights).items()
+            for name in names
+            if not any((name, day - n * DAY) in sold for n in range(28))
+        ]
+
+    assert ordered(on, nights)
+    assert not_sold_lately(on) == []
+    # The same owner without it does order such a thing on those evenings.
+    assert not_sold_lately(off)
+
+
+def test_who_closes_buys_nothing_from_the_evening_they_say_so() -> None:
+    on, off = (live(GAVE_UP, options, 71, seed=GIVES_UP_SEED) for options in (ON, OFF))
+    ((said, *_),) = [step for step in tried(on) if step[1:] == ("close", "begins")]
+    last_weeks = {said + n * DAY for n in range((LAST_DAY - said).days + 1)}
+    assert ordered(on, last_weeks) == {}
+    assert ordered(off, last_weeks)
+
+
+def test_a_light_season_is_bought_for_and_what_sells_fast_is_refilled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rule = source(BUYS_LESS)["resolved"]["rescues"]
+    asked, wants, refilled = {}, {}, set()
+    seasons, may = WorldBackOffice._season_buy, WorldBackOffice._is_refilled_now
+    planned = assembly_back_office.plan
+
+    def season_buy(self: WorldBackOffice, row: Variant, today: date) -> SeasonBuy | None:
+        asked[today, row.variant_id] = seasons(self, row, today)
+        return asked[today, row.variant_id]
+
+    def is_refilled_now(self: WorldBackOffice, core: CoreRule, row: Variant, today: date) -> bool:
+        if (answer := may(self, core, row, today)) and not is_refilled(
+            SEED, self.store_id, core, row.style_id, row.color
+        ):
+            refilled.add(today)
+        return answer
+
+    def plan(
+        seed: int, name: str, day: date, lines: list[Line], *rest: object, **cents: int
+    ) -> Plan:
+        wants.update({(day, line.visible.variant_id): line.season for line in lines})
+        return planned(seed, name, day, lines, *rest, **cents)
+
+    monkeypatch.setattr(WorldBackOffice, "_season_buy", season_buy)
+    monkeypatch.setattr(WorldBackOffice, "_is_refilled_now", is_refilled_now)
+    monkeypatch.setattr(assembly_back_office, "plan", plan)
+    result = live(BUYS_LESS, ALL, 150)
+    nights = set(nights_of(result, "light season"))
+    due = {key: season for key, season in asked.items() if season is not None}
+    assert {day in nights for day, _ in due} == {True, False}
+    for (day, name), season in due.items():
+        less = rule["season_cut"] if day in nights else 1
+        assert wants[day, name] == replace(season, depth=season.depth * less)
+    # Shoes that this owner lets run out at any other time.
+    assert refilled
+    assert refilled <= nights
+
+
+# A shoe has to be on the records for eight weeks before anybody drops it, so a range that is made
+# smaller before that stays as it is. The owner of store 145 of seed 11 does it on day 56, and the
+# one of store 16 for the second time on day 234. The first of the two clears old stock as well.
+@pytest.mark.parametrize(
+    ("options", "seed", "index", "days"),
+    [(ON, 11, 145, 105), (ALL, SEED, BORROWER, 260)],
+    ids=["alone", "with everything"],
+)
+def test_a_smaller_range_drops_what_sells_least(
+    options: WorldOptions, seed: int, index: int, days: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    told = []
+
+    def listening(rule: Rescues, items: list[RangeItem]) -> tuple[tuple[str, str], ...]:
+        told.append((items, narrowed(rule, items)))
+        return told[-1][1]
+
+    monkeypatch.setattr(assembly_back_office, "narrowed", listening)
+    result = live(index, options, days, seed=seed)
+    items, gone = told[-1]
+    evenings = [day for day, effort, _ in tried(result) if effort == "narrow"]
+    assert len(evenings) == len(told)
+    evening = evenings[-1]
+    dropped = {(row.style_id, row.color): row.day for row in result.hidden.range_drops}
+    assert gone
+    assert {dropped[item] for item in gone} == {evening}
+    # Who drops items anyway may have dropped more that evening, and never the same one again.
+    before = {item for item, day in dropped.items() if day <= evening and item not in gone}
+    assert not before & {(item.style_id, item.color) for item in items}
+    item_of = {row.variant_id: (row.style_id, row.color) for row in result.observed.catalog}
+    if options == ON:
+        assert dropped.keys() == set(gone)
+        sold = Counter(item_of[r.variant_id] for r in result.observed.sales if r.day <= evening)
+        on_sale = {r.day: set() for r in result.observed.snapshots}
+        for row in result.observed.snapshots:
+            on_sale[row.day].add(item_of[row.variant_id])
+        assert {(i.style_id, i.color): i.units_sold for i in items} == {
+            item: sold[item] for item in on_sale[evening]
+        }
+    # From that evening on nobody orders any of it.
+    later = [row for row in result.observed.purchase_orders if row.day >= evening]
+    assert later
+    assert not {item_of[row.variant_id] for row in later} & set(gone)
+
+
+@pytest.mark.parametrize(
+    ("options", "seed", "index"),
+    [(ON, 11, 145), (ALL, SEED, TRIES_A_LOT)],
+    ids=["alone", "with everything"],
+)
+def test_what_an_owner_clears_is_at_least_that_cheap(
+    options: WorldOptions, seed: int, index: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    named = []
+
+    def listening(rule: Rescues, sizes: list[Tagged]) -> dict[str, int]:
+        named.append((sizes[0].seen.as_of, cleared(rule, sizes)))
+        return named[-1][1]
+
+    monkeypatch.setattr(assembly_back_office, "cleared", listening)
+    result = live(index, options, 90, seed=seed)
+    nights = nights_of(result, "clear")
+    assert [day for day, _ in named] == nights
+    assert sum(len(names) for _, names in named) > 5
+    off = off_each_day(result)
+    for day, names in named:
+        for name, bps in names.items():
+            if day + DAY in off:
+                assert off[day + DAY][name] >= bps
+
+
+@pytest.mark.parametrize("index", [TRIES_A_LOT, BUYS_LESS, BORROWER, FREEZES])
 @pytest.mark.parametrize("options", [ON, ALL], ids=["alone", "with everything"])
 def test_stock_and_money_add_up(index: int, options: WorldOptions) -> None:
     result = lived(index, options, 120)

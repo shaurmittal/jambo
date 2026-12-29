@@ -99,7 +99,7 @@ from jambo_ml.simulate.world.level_shelves import (
     is_cleared,
     puts_one_back,
 )
-from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, markdown_steps
+from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, Tagged, markdown_steps
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.other_costs import LAST_LOAN_DAY, OtherCosts, other_bills, rent_now
@@ -121,14 +121,17 @@ from jambo_ml.simulate.world.rescues import (
     Rescues,
     Trouble,
     bank_says_yes,
+    cleared,
     closing_sale,
     loan,
     look,
     looks_at_the_bank,
+    narrowed,
     rescues,
     sale_on_everything,
     weekly_cents,
     weeks_left,
+    what_to_buy,
 )
 from jambo_ml.simulate.world.season_view import SeasonView
 from jambo_ml.simulate.world.style_markdowns import style_markdowns
@@ -1221,6 +1224,9 @@ class WorldBackOffice:
                 pass  # Not wired yet: nobody is asked for time, and nobody is written to.
             case "own pay":
                 pass  # It waits for owner_pay: without it no owner takes any pay home.
+            # The others are asked for in tonight's review and in those after it: "narrow" in
+            # _make_the_range_smaller, "freeze" and "light season" in _what_they_still_buy and
+            # _is_refilled_now, and "clear" in _sell_off.
 
     def _ask_the_bank(self, today: date, *, late: bool) -> None:
         """Ask for a loan. The money is there tonight, and what is late is paid with it.
@@ -1350,9 +1356,12 @@ class WorldBackOffice:
             {v: bps for v, bps in self._marked_down.items() if visible.recorded_units(v) > 0}, today
         )
         self._look_at_the_range(today, visible)
+        self._make_the_range_smaller(today, visible)
         fast = frozenset(item for item in self._fast if item not in self._dropped)
         came_in = self._typed_in(today, visible)
         lines = [self._line(row, today, visible, fast, came_in) for row in self._known(today)]
+        if self.rescues:
+            lines = self._what_they_still_buy(lines)
         decided = self._decide(today, lines)
         self._to_clear = self._leftovers(today, visible)
         self._to_count = tuple(
@@ -1364,7 +1373,13 @@ class WorldBackOffice:
         marked = {v: bps for v, bps in self._marked_down.items() if v not in decided.full_price}
         if self.markdowns:
             # INTERIM: the owner accepts every markdown the policy proposes.
-            marked |= dict(decided.discounts)
+            proposed = dict(decided.discounts)
+            if self.rescues:
+                # But not one that would take a tag back up. What was cleared is cheaper than that.
+                proposed = {v: max(bps, marked.get(v, 0)) for v, bps in proposed.items()}
+            marked |= proposed
+            if "clear" in self._trouble.on:
+                marked |= self._sell_off(today, lines, marked)
         # A season begins at the full price, whatever was left of the last one.
         self._mark_down(
             {
@@ -1389,6 +1404,36 @@ class WorldBackOffice:
         orders = [order for order, _ in placed]
         planned = [event for _, schedule in placed for event in schedule]
         return orders, planned, deferred
+
+    def _what_they_still_buy(self, lines: Sequence[Line]) -> list[Line]:
+        """Tonight's lines for an owner whose efforts are on: some of it they do not buy now."""
+        on, closing = self._trouble.on, self._trouble.closes is not None
+        still = []
+        for line in lines:
+            now = what_to_buy(self._rescue_rule, on, line, closing=closing)
+            if now.season is None:
+                # Whatever is ordered of it tonight is no buy for the season that is due.
+                self._season_due.pop(line.visible.variant_id, None)
+            still.append(now)
+        return still
+
+    def _sell_off(
+        self, today: date, lines: Sequence[Line], marked: Mapping[str, int]
+    ) -> dict[str, int]:
+        """What an owner who clears old stock marks down further than it is marked already."""
+        on_sale = [line for line in lines if self._row[line.visible.variant_id].launch <= today]
+        return cleared(
+            self._rescue_rule,
+            [
+                Tagged(
+                    line.visible,
+                    marked.get(line.visible.variant_id, 0),
+                    line.tag_days,
+                    line.came_in,
+                )
+                for line in on_sale
+            ],
+        )
 
     def _read_the_answers(self, today: date, visible: Visible) -> None:
         """Note what suppliers said today about orders they could not fill.
@@ -1491,11 +1536,7 @@ class WorldBackOffice:
         """Drop some of what sells least, on an evening when this owner looks at the range."""
         if self._drop_rule is None:
             return
-        launch: dict[tuple[str, str], date] = {}  # of every item on sale that is not dropped
-        for row in self._known(today):
-            item = row.style_id, row.color
-            if row.launch <= today and item not in self._dropped:
-                launch[item] = min(row.launch, launch.get(item, today))
+        launch = self._on_sale(today)
         arrived = None
         if self.renews_its_range:
             # What launches before that is the opening range and no collection.
@@ -1503,6 +1544,31 @@ class WorldBackOffice:
             arrived = sum(day == today for day in launch.values()) if started else 0
         if not is_review(self._drop_rule, today, arrived=arrived):
             return
+        items = self._range_items(today, visible, launch)
+        gone = drops(self.seed, self.store_id, today, self._drop_rule, items, arrived=arrived)
+        self._dropped |= dict.fromkeys(gone, today)
+
+    def _make_the_range_smaller(self, today: date, visible: Visible) -> None:
+        """Drop a part of the range at once, on the evening an owner in trouble decides to."""
+        if ("narrow", today) not in self._trouble.begun:
+            return
+        items = self._range_items(today, visible, self._on_sale(today))
+        self._dropped |= dict.fromkeys(narrowed(self._rescue_rule, items), today)
+
+    def _on_sale(self, today: date) -> dict[tuple[str, str], date]:
+        """Every item on sale that is not dropped, with the day it went on sale."""
+        launch: dict[tuple[str, str], date] = {}
+        for row in self._known(today):
+            item = row.style_id, row.color
+            if row.launch <= today and item not in self._dropped:
+                launch[item] = min(row.launch, launch.get(item, today))
+        return launch
+
+    def _range_items(
+        self, today: date, visible: Visible, on_sale: Mapping[tuple[str, str], date]
+    ) -> list[RangeItem]:
+        """What the store's records say tonight of each item on sale, to judge the range by."""
+        launch = dict(on_sale)
         looks_from = max(self.first_day, today - timedelta(days=LOOKS_BACK_DAYS - 1))
         seasons: dict[tuple[str, str], tuple[int, int]] = {}
         bought: set[tuple[str, str]] = set()
@@ -1533,8 +1599,7 @@ class WorldBackOffice:
             if days and item not in bought:
                 part = min(days, LOOKS_BACK_DAYS)
                 items.append(RangeItem(*item, part, round(units * part / days)))
-        gone = drops(self.seed, self.store_id, today, self._drop_rule, items, arrived=arrived)
-        self._dropped |= dict.fromkeys(gone, today)
+        return items
 
     def _leftovers(self, today: date, visible: Visible) -> tuple[str, ...]:
         """The variants of which everything leaves the store before it opens tomorrow.
@@ -1895,12 +1960,16 @@ class WorldBackOffice:
         return season_of(begins, self._core_rule.season_days, middle)[0] > middle
 
     def _is_refilled_now(self, rule: CoreRule, row: Variant, today: date) -> bool:
-        """Whether a seasonal item that sells fast is one that this owner refills, and in time."""
+        """Whether a seasonal item that sells fast is one that this owner refills, and in time.
+
+        Who bought less for the season (rescues) refills every one that does.
+        """
         item = row.style_id, row.color
         start, end = season_of(self._seasons_begin[item], rule.season_days, today)
         comes = today + timedelta(days=self.terms[row.variant_id].lead_days)
         in_time = start <= today and (end - comes).days + 1 >= LEAST_DAYS
-        return in_time and is_refilled(self.seed, self.store_id, rule, *item)
+        bought_less = "light season" in self._trouble.on
+        return in_time and (bought_less or is_refilled(self.seed, self.store_id, rule, *item))
 
     def _most_to_refill(
         self, row: Variant, today: date, visible: Visible, fast: frozenset[tuple[str, str]]
