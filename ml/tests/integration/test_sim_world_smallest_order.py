@@ -36,9 +36,11 @@ from jambo_ml.simulate.realism.gate import troubles
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.storage.parquet import read_hidden, read_observed, run_fingerprint
 from jambo_ml.simulate.world.business import business
-from jambo_ml.simulate.world.buying import Plan
+from jambo_ml.simulate.world.buying import Line, Plan
+from jambo_ml.simulate.world.careful_refills import CarefulRefills
 from jambo_ml.simulate.world.cartons import CartonOffer
 from jambo_ml.simulate.world.catalog import Variant, catalog
+from jambo_ml.simulate.world.core_styles import CoreRule, StyleSeasons
 from jambo_ml.simulate.world.smallest_order import (
     SmallestOrder,
     TakesMore,
@@ -406,6 +408,55 @@ def test_what_an_owner_does_not_buy_again_fills_no_order(
     assert third not in found and sum(found.values()) == 24
 
 
+@pytest.mark.parametrize(
+    ("core", "fast", "refilled", "again"),
+    [(True, False, 0.0, True), (False, False, 1.0, False), (False, True, 0.0, False),
+     (False, True, 1.0, True)],
+    ids=["core", "seasonal", "a hit that is not refilled", "a hit that is refilled"],
+)  # fmt: skip
+def test_a_shoe_that_is_bought_once_for_its_season_fills_no_order(
+    core: bool, fast: bool, refilled: float, again: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """There is less of it than of the other one that could fill the order up."""
+    rows = (*sizes(2), *(replace(row, launch=MONDAY) for row in new_style(1)))
+    first, second, other = (row.variant_id for row in rows)
+    item, begins = (rows[2].style_id, rows[2].color), MONDAY - 40 * DAY
+    called = frozenset({rows[0].style_id} | ({rows[2].style_id} if core else set()))
+    seasons = StyleSeasons(
+        CoreRule(0.4, 0.1, 0.1, 120, 1.0, refilled, 0.9), called, called, {item: begins}
+    )
+    monkeypatch.setattr(
+        WorldBackOffice, "_what_sells_fast", lambda *_: frozenset({item} if fast else ())
+    )
+    office = an_office(
+        monkeypatch, rows, SmallestOrder(24_000, 0), TakesMore(100, 0), style_seasons=seasons
+    )
+    office._season_bought[other] = begins  # and the buy for this season was made
+    view = WrittenView({first: 0, second: 20, other: 12}, sold(rows, 1))
+    found = units_of(office.evening(days_from(MONDAY, 1)[0], view))
+    assert sum(found.values()) == 24
+    assert (other in found) is again
+
+
+def test_a_careful_owner_still_buys_again_what_they_need_none_of_tonight(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Their limit is about tonight. They have not decided against the shoe."""
+    rows = sizes(3)
+    first, second, third = (row.variant_id for row in rows)
+    monkeypatch.setattr(
+        assembly_back_office, "careful_refills", lambda *_: CarefulRefills(14, 4.0, 2.5)
+    )
+    office = an_office(
+        monkeypatch, rows, SmallestOrder(24_000, 0), TakesMore(100, 0), careful_refills=True
+    )
+    office._refilled[third] = 9  # more than was sold
+    view = WrittenView({first: 0, second: 20, third: 12}, sold(rows, 1))
+    today = days_from(MONDAY, 1)[0]
+    assert office._line(rows[2], today.day, view).at_most == 0
+    assert third in units_of(office.evening(today, view))
+
+
 def test_nobody_spends_more_than_is_free(monkeypatch: pytest.MonkeyPatch) -> None:
     """The bank has enough for what is needed. For what the brand wants on top it may not have."""
     rows = sizes(1)
@@ -693,6 +744,36 @@ def test_the_rule_is_told_what_the_records_of_the_store_say(options: WorldOption
                 assert (order.variant_id in asked.told["new"]) == is_new
                 first_buys += is_new
     assert looked > 1000 and first_buys > 50
+
+
+@pytest.mark.parametrize("options", BOTH, ids=IDS)
+def test_in_a_whole_store_no_shoe_that_is_bought_once_fills_an_order(
+    options: WorldOptions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ask = WorldBackOffice._as_large_as_the_brands_want
+    counts: Counter[str] = Counter()
+
+    def watched(office: WorldBackOffice, today: date, lines: list[Line], *more: object) -> tuple:
+        decided = more[0]
+        then, _ = answer = ask(office, today, lines, *more)
+        before = {order.variant_id: order.units for order in decided.orders}
+        line_of = {line.visible.variant_id: line for line in lines}
+        for order in then.orders:
+            name = order.variant_id
+            line = line_of[name]
+            if order.units <= before.get(name, 0):
+                continue
+            seasonal = name.split("/")[1] not in office._core
+            # What is ordered tonight as a buy for a season, or for a launch, can be made larger.
+            once = line.season is not None or line.announced_launch is not None
+            counts["core" if not seasonal else "a larger buy" if once else "refilled"] += 1
+            assert not seasonal or once or line.at_most is None
+        return answer
+
+    monkeypatch.setattr(WorldBackOffice, "_as_large_as_the_brands_want", watched)
+    for index in STORES:
+        lived.__wrapped__(index, options)
+    assert counts["core"] > 20
 
 
 @pytest.mark.parametrize("options", BOTH, ids=IDS)

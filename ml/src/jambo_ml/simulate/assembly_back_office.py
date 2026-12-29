@@ -1841,7 +1841,7 @@ class WorldBackOffice:
         if self.rescues:
             lines = self._what_they_still_buy(lines)
         decided, too_small = self._as_large_as_the_brands_want(
-            today, lines, self._decide(today, lines)
+            today, lines, self._decide(today, lines), fast
         )
         self._to_clear = self._leftovers(today, visible)
         self._to_count = tuple(
@@ -2149,13 +2149,20 @@ class WorldBackOffice:
         )
 
     def _as_large_as_the_brands_want(
-        self, today: date, lines: Sequence[Line], decided: Plan
+        self,
+        today: date,
+        lines: Sequence[Line],
+        decided: Plan,
+        fast: frozenset[tuple[str, str]] = frozenset(),
     ) -> tuple[Plan, tuple[tuple[str, TooSmall], ...]]:
         """Tonight's orders, once those that are too small for the brand are filled up or wait.
 
         The owner knows what each brand wants. They fill an order up with what they still buy, sell
         at the full price and see selling, by the store's records and its open orders. What waits is
         in no book, so on another evening the policy wants it again.
+
+        What they still buy is what they would refill: not a seasonal shoe that they bought once for
+        its season. A careful owner who needs none of a size tonight does still buy the shoe.
 
         The second answer is what waits only because it is too small. The money comes first: what it
         did not cover is off the plan before any brand is asked, and a refill that it cut short is
@@ -2183,6 +2190,7 @@ class WorldBackOffice:
                 for line in lines
                 # What is not on sale yet has sold nothing, and the world leaves that out.
                 if not (line.dropped or line.marked_bps or line.out_of_season)
+                and self._is_bought_again(self._row[line.visible.variant_id], today, fast)
             ],
             more=self._takes_more,
         )
@@ -2547,13 +2555,19 @@ class WorldBackOffice:
         bought_less = "light season" in self._trouble.on
         return in_time and (bought_less or is_refilled(self.seed, self.store_id, rule, *item))
 
+    def _is_bought_again(self, row: Variant, today: date, fast: frozenset[tuple[str, str]]) -> bool:
+        """Whether this owner refills the item. A seasonal one is mostly bought once a season."""
+        if self._core_rule is None or row.style_id in self._core:
+            return True
+        fast_now = (row.style_id, row.color) in fast
+        return fast_now and self._is_refilled_now(self._core_rule, row, today)
+
     def _most_to_refill(
         self, row: Variant, today: date, visible: Visible, fast: frozenset[tuple[str, str]]
     ) -> int | None:
         """The limit of a careful owner for one variant tonight. None: there is none."""
-        if self._core_rule is not None and row.style_id not in self._core:
-            fast_now = (row.style_id, row.color) in fast
-            return None if fast_now and self._is_refilled_now(self._core_rule, row, today) else 0
+        if not self._is_bought_again(row, today, fast):
+            return 0
         if self._careful is None or (row.style_id, row.color) in fast:
             return None
         name = row.variant_id
