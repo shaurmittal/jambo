@@ -2,9 +2,44 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 01:05 IST: the Mac has the lane again
+
+Ishnoor said "back to original". The cloud session stops with this push. Its two recurring checks are deleted, and nothing of it runs on. The last comment it read on issue #1 is 8197399954.
+
+**What to do first, in this order:**
+1. **`runs_small`:** wired on `shaurya/join-28` (`454bae1`) and in the integrator's round. The code is read, no fault found. **The 16 stores with and without are not run.** `scripts/one_setting_with.txt` does it with the name of the setting behind it, and `scripts/flags_30_dec.txt` holds the settings it switches on. When it holds, move the name to `KNOWN_OPTIONS`.
+2. **The next merge of `shaurya/simulation` may clash on the line of `ANNOUNCED_OPTIONS`.** Keep ours: `one_back` and `runs_small`.
+3. **`season_orders`:** not ready to be wired. The world lane counts January and February with it on 32 stores. Its first form did not mend the shortage of money. When it is wired, announce it, read it, and run the 16 stores.
+4. **The question about money in small shops is on hold** until that count is in. The lanes agreed that nobody puts it to a founder before, and that the others read it first. The questions about owners who cut their pay, and about how many forget the bills, are withdrawn.
+5. **The wiring lane** looks at the 11 stores that miss over half without `owner_pay`. The list is on issue #1.
+
+**Still in force:** no 1,000 stores and no dataset before both founders have looked at the 128 and said so. Without hurry for the founders: of ten styles in a shoe shop, how many run small or large.
+
+## 30 Dec 2026, 01:00 IST: what the owners' money does to the missed wishes
+
+**The same 128 stores with `owner_pay` and without it** (`b37b5b4`, seeds 42, 7, 11 and 23, 480 days, all else the same, `scripts/owner.txt` and `scripts/when.txt`), computed once:
+
+| Stores | Number | Missed with | Missed without | Over half | Closed | Units sold |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| All | 128 | 43.2 | 35.5 | 34 to 11 | 24 to 0 | 1,900,821 to 2,038,248 |
+| Short of money on under a tenth of their order evenings | 69 | 35.9 | 36.0 | 7 to 8 | 0 to 0 | 1,549,353 to 1,547,426 |
+| On a tenth to a half | 16 | 35.2 | 32.2 | 0 to 0 | 1 to 0 | 187,817 to 193,750 |
+| **On half and more** | 43 | 58.0 | 36.0 | 27 to 3 | 23 to 0 | 163,651 to 297,072 |
+
+- **It is all in the shops that run short.** The kind of owner does not decide it: steady 42.2 to 35.9, into stock 46.3 to 37.9, as it comes 43.4 to 32.7.
+- **It starts early.** 36 of the 43 are short for the first time in January or February.
+- **They start with $2.0 million together, and with $8.2 million without `owner_pay`.** $1.2 million goes to their owners in the run. A larger first bank alone wins less than half of it back (the world lane's trial on 32 stores).
+- **They do not start poor by the founders' words.** The existing ones among them have, in the middle, 8.6 weeks of all they pay out in that run, and 3 to 6 is typical. So no bank is to be raised.
+- **Without `owner_pay` a third is still missed and 11 of 128 are over half.** Row 6 would not pass then either.
+- **This corrects the entry of 23:15 below:** pay before stock is not the reason. The world lane built owners who cut their pay for stock, and it changed nothing. That question is withdrawn.
+- **Why so early:** in the first eight weeks the middle shop that runs short wants to order 14.1 weeks of all it pays out, and its bank covers 6.4 (30 existing shops; the 67 others 13.0 and 17.8). Two thirds of that is for styles still to come. The cushion is counted in average weeks, and the first orders are a season's (`scripts/spring.txt`). `season_orders`, which the world lane builds, may mend it.
+- **No question goes to a founder** before `season_orders` is counted. My draft on issue #1 waits.
+
+**`price_rises` on 16 stores for a year, with and without** (`4219a76`, stores 0, 1, 3 and 5 of each seed, all wired settings on but `one_back`), computed once: missed 35.2 of 100 both times, sold 159,000 and 158,953, ordered 241,110 and 240,773, one closes both times. The gate draws the same shops and reads no price that moves. **It is known now.**
+
 ## 29 Dec 2026, 23:15 IST: `smallest_order` is known, and what the founders are asked
 
-**Why so many first wishes are missed is settled** by the world lane's trial and the audit lane's: owners take their money before the shelves are filled again (`owner_pay`). The question for the founders is what the owner of a small shop does with their own pay when there is too little money to order again: most skip it, most take it, or about half and half. One answer stands for both. Nothing is tuned to the gate.
+**Not so, see the entry above.** Why so many first wishes are missed was thought settled by the world lane's trial and the audit lane's: owners take their money before the shelves are filled again (`owner_pay`). The question for the founders is what the owner of a small shop does with their own pay when there is too little money to order again: most skip it, most take it, or about half and half. One answer stands for both. Nothing is tuned to the gate.
 
 **The three columns of the 128** below stand with two counts made apart, this lane's and the audit lane's.
 
