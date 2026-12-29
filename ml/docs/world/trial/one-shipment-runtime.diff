@@ -1,0 +1,19 @@
+--- a/ml/src/jambo_ml/simulate/assembly_back_office.py
++++ b/ml/src/jambo_ml/simulate/assembly_back_office.py
+@@ -182,6 +182,7 @@
+ # the caller ("Review frequency belongs to the caller", ml/docs/world/PROMOTIONS.md). It is not
+ # the buying review: one owner in four reviews the buying every day, and following that put
+ # 94% of a store's sales on offer. With owner_habits each owner has a number of their own.
++SH = [0]
+ CAMPAIGN_REVIEW_DAYS = USUAL.campaign_review_days
+ 
+ # The simple buying rules read four weeks of sales, whatever the owner's own habit is.
+@@ -2376,7 +2377,7 @@
+         if (said := self._none_left(order)) is not None:
+             self._answers[order.order_id] = said
+             return self._expect(order, refused(self.seed, order))
+-        schedule = deliveries(self.seed, supplier_id, order, habits=self.habits_of[supplier_id])
++        schedule = deliveries(self.seed, supplier_id, order, habits=self.habits_of[supplier_id], one_shipment=bool(SH[0]))
+         return self._expect(order, schedule)
+ 
+     def _none_left(self, order: Order) -> NoneLeft | None:

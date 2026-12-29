@@ -1,5 +1,9 @@
 # Store generator integration
 
+## 29 December, 17:41 IST • `one_shipment`, to be wired
+
+Branch `shaurya/world`. Off by default. What a store orders from a supplier on one evening now comes in one box, and one later box for what was missing ([SHIPMENTS.md](SHIPMENTS.md)). It is one argument of `deliveries`. 59 of 100 larger orders come on one day, and not 10. The odds of a single size are as before, but for boxes that would have come on a weekend.
+
 ## 29 December, 16:53 IST • `stock_counts` and `wrong_rings`, to be wired
 
 Branch `shaurya/world`. Both are off by default.
