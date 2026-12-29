@@ -212,6 +212,39 @@ def first_wishes(run_dir: Path) -> pl.LazyFrame:
     )
 
 
+def who_set_out(run_dir: Path) -> pl.DataFrame:
+    """For every store and day the people who set out for it, before the owner had a say in it.
+
+    visits is all of them, and requests those who wanted something. In a run without settings that
+    let people answer to what the owner did, both are the traffic. With lost_shoppers those who
+    stayed at home are in them too. With patient_shoppers so is who went home to wait for a
+    markdown, on the day they went and not on the day they came back. So two owners of one world
+    have the same visits here. Their requests can still differ, because a discount wins some over.
+    """
+    keys = ["store_id", "day"]
+    parts = [hidden_table(run_dir, "traffic").select(*keys, "visits", "requests")]
+
+    def also(people: pl.LazyFrame, count: int) -> None:
+        """Each row is one person who wanted something. They count, or are taken off again."""
+        one = pl.lit(count, dtype=pl.Int64)
+        parts.append(people.select(*keys, visits=one, requests=one))
+
+    if has_hidden(run_dir, "stayed_home"):
+        parts.append(hidden_table(run_dir, "stayed_home").select(*keys, "visits", "requests"))
+    if has_hidden(run_dir, "waiting_shoppers"):
+        waiting = hidden_table(run_dir, "waiting_shoppers")
+        also(waiting, 1)
+        back = waiting.filter(pl.col("came_back_day").is_not_null())
+        also(back.with_columns(day="came_back_day"), -1)
+    everybody = pl.concat(parts, how="vertical_relaxed")
+    return everybody.group_by(keys).agg(pl.col("visits", "requests").sum()).sort(keys).collect()
+
+
+def has_hidden(run_dir: Path, table: str) -> bool:
+    """Whether the run has this hidden table. Some have a file only when there is a row for it."""
+    return _hidden_file(run_dir, table).is_file()
+
+
 def hidden_table(run_dir: Path, table: str) -> pl.LazyFrame:
     """One hidden table of a saved run. For checking and scoring only."""
     return pl.scan_parquet(_hidden_file(run_dir, table))

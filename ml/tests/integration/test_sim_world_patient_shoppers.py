@@ -366,10 +366,14 @@ def test_the_same_seed_makes_the_same_files_twice(tmp_path: Path) -> None:
     assert "| Went home to wait for a markdown |" in measures.to_markdown()
 
 
-def test_two_owners_do_not_meet_the_same_people_so_nobody_may_compare_them(tmp_path: Path) -> None:
-    run_dir = make_dataset(Settings(SEED, 1, 30, MONDAY, ON), "on", tmp_path)
-    with pytest.raises(ValueError, match="do not meet the same people"):
-        compare_policies([run_dir, run_dir], labels=["one", "other"])
+def test_the_policy_table_has_those_who_waited_in_lines_of_their_own(tmp_path: Path) -> None:
+    run_dir = make_dataset(Settings(SEED, 8, 120, MONDAY, ON), "on", tmp_path)
+    table = compare_policies([run_dir, run_dir], labels=["one", "other"])
+    waited = read_hidden(run_dir).waiting_shoppers
+    ones = [one for one, _ in table.currencies.values()]
+    assert sum(money.waited_requests for money in ones) == len(waited) > 0
+    back = [row for row in waited if row.came_back_day is not None]
+    assert sum(money.waited_back_requests for money in ones) == len(back) > 0
 
 
 def test_a_day_without_waiting_is_a_day_of_the_demand_source() -> None:
