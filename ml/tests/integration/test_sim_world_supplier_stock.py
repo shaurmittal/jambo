@@ -66,7 +66,8 @@ FILE = "synthetic_observed_supplier_answers.parquet"
 OFF = WorldOptions(on_the_wall=True)
 ON = replace(OFF, supplier_stock=True)
 # With every setting beside it that is wired.
-ALL_BUT = replace(EVERYTHING, next_size=True, on_the_wall=True)
+# The audit's list can have supplier_stock in it, so it is switched off here and not left to the list.
+ALL_BUT = replace(EVERYTHING, next_size=True, on_the_wall=True, supplier_stock=False)
 ALL = replace(ALL_BUT, supplier_stock=True)
 SEASONS = replace(ON, core_styles=True)
 CASES = [(ON, index) for index in STORES] + [(ALL, index) for index in STORES]
