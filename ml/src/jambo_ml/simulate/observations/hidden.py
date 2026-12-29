@@ -16,23 +16,36 @@ from typing import Final
 # How the id of a request ends when somebody asks again for what was gone the first time. What comes
 # before it is the id of the request they first made. Only a run with comes_again has such ids.
 ASKED_AGAIN: Final = "/again-[0-9]+$"
+# And when somebody who brings an item back asks for another size of it. What comes before it is the
+# id of the request they bought it with. Only a run with exchanges has such ids.
+EXCHANGE: Final = "/exchange"
+# Both of them: everything that somebody asks for after the visit on which they first came for it.
+LATER_ASK: Final = f"{ASKED_AGAIN}|{EXCHANGE}$"
 
 
 def is_first_ask(request_id: str) -> bool:
     """Whether this is the first time that somebody asks for something, and not a later one.
 
     One person who comes three times for one pair is one missed wish. So whoever counts missed first
-    choices, or what was wanted, counts first asks only. The second thing that somebody wants in one
-    visit (/2, with baskets) is another wish, and asking for it is a first ask.
+    choices, or people, counts first asks only. The second thing that somebody wants in one visit
+    (/2, with baskets) is another wish, and asking for it is a first ask. Who brings an item back
+    and asks for another size of it (exchanges) is no new person and has no new wish.
     """
-    return re.search(ASKED_AGAIN, request_id) is None
+    return re.search(LATER_ASK, request_id) is None
+
+
+def is_asked_again(request_id: str) -> bool:
+    """Whether somebody comes again for what was gone, with comes_again."""
+    return re.search(ASKED_AGAIN, request_id) is not None
 
 
 @dataclass(frozen=True)
 class RequestOutcome:
     """What one shopper asked for and what happened. Every request has exactly one.
 
-    Somebody who comes again for what was gone has one for each time they ask (first_ask).
+    Somebody who comes again for what was gone has one for each time they ask (first_ask). So has
+    somebody who brings an item back and asks for another size of it, with /exchange behind the id
+    of the request they bought it with.
 
     With baskets on (WorldOptions) a shopper can ask for two things. Then they have two of these, at
     the same moment, and the id of the second is that of the first with /2 behind it.
@@ -519,7 +532,8 @@ class DemandTotals:
 def demand_totals(outcomes: Iterable[RequestOutcome]) -> DemandTotals:
     """Add up what shoppers asked for and what became of it, each person once: the first time.
 
-    With on_the_wall that is not all that they wanted. truth.py adds that up.
+    So who asks for another size of what they bring back is not in it. With on_the_wall it is not
+    all that people wanted. truth.py adds that up.
     """
     outcomes = [outcome for outcome in outcomes if outcome.first_ask]
     substitutions = sum(outcome.substituted for outcome in outcomes)
