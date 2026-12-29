@@ -22,8 +22,9 @@ from typing import Final
 
 from .merchant import Snapshot
 
-# How often a year the whole shop is counted, by the share of owners.
-TIMES_A_YEAR: Final[Mapping[int, float]] = MappingProxyType({0: 0.2, 1: 0.5, 2: 0.2, 4: 0.1})
+# How often a year the whole shop is counted, by the share of owners. The founders said once or
+# twice (29 Dec 2026), and 7 in 100 on each side are the exceptions.
+TIMES_A_YEAR: Final[Mapping[int, float]] = MappingProxyType({0: 0.07, 1: 0.5, 2: 0.36, 4: 0.07})
 # After Christmas the shelves are emptiest and the shop is quiet: this share begins between these
 # two days, and the others on any day.
 AFTER_CHRISTMAS: Final = 0.6

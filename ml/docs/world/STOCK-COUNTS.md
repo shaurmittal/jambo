@@ -10,7 +10,7 @@ Every number is our assumption. We asked the founders how often a small shop cou
 
 | What | Range | Why this range |
 | --- | --- | --- |
-| The whole shop is counted (`TIMES_A_YEAR`) | Once a year in 50 of 100 shops, twice in 20, four times in 10, never in 20 | A year's end needs a count, and not everybody makes it |
+| The whole shop is counted (`TIMES_A_YEAR`) | Once a year in 50 of 100 shops, twice in 36, four times in 7, never in 7 | **The founders said once or twice** (29 December), with 7 in 100 on each side as exceptions. Before that answer it was 50, 20, 10 and 20, and the numbers below are from then |
 | It begins (`AFTER_CHRISTMAS`, `QUIET_DAYS`) | Between 2 January and 28 February for 60 of 100, on any day for the others | The shelves are emptiest then, and the shop is quiet |
 | Sizes counted before the shop opens (`SIZES_A_MORNING`) | 150 to 1,500 | One person with a list, or four with a scanner. A big shop takes several mornings |
 | Odd items looked into on an evening (`ODD_A_NIGHT`) | None for 30 of 100 owners (`NEVER_LOOKS`), 1 to 20 for the others, and few look into many | What sold best until it stopped comes first |
