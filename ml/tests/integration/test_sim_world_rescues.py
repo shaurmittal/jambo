@@ -339,6 +339,19 @@ def test_what_a_run_has_no_way_to_do_is_passed_over(
     assert steps_of(evenings) == [(30, "freeze", "begins")]
 
 
+def test_a_shop_without_rent_and_wages_does_not_ask_a_bank_for_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The loan is so many months of rent and wages, and this shop has neither. What it owes is an
+    # older loan, 400 dollars on the 15th of each month, so the look of day 10 is a bad one.
+    rule = replace(RULE, short_weeks=0.0, bad_looks=1, efforts=("loan", "freeze"))
+    nothing_fixed = replace(COSTS, wages_cents=0)
+    older = OtherCosts(0, 0, 40_000, 15, 12, 0, 1)
+    _, evenings = by_hand(monkeypatch, rule, 21, fixed_costs=nothing_fixed, other_costs=older)
+    assert steps_of(evenings) == [(10, "freeze", "begins")]
+    assert not [line for line in from_the_bank(evenings) if "new-loan" in line[2]]
+
+
 # --- A loan, by hand ---
 
 # The first look is bad enough, and a loan is all this owner thinks of. Day 10 is January 15.
