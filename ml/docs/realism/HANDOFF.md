@@ -12,7 +12,7 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 **The mend, two lines in `assembly.py`:** record the number that was drawn as `resolved["styles_drawn"]`, taken before anything is left out, and give that number to `_collections_settings`. `resolved["styles"]` stays the number the store really opens with. The gate already reads `styles_drawn` with `steady_start` on and refuses a wrong one.
 
-`steady_start` stays announced until that is in. Next: read it then, and move it to known.
+**Tried in a copy, not in anybody's branch:** with it the count is wrong in 0 of the 64, and the gate reads all 64. I took the drawn number from `catalog()` without `steady_start`. `steady_start` stays announced until that is in. Next: read it then, and move it to known.
 
 ## 30 Dec 2026, 02:50 IST: how soon a cancelled box is ordered again
 
