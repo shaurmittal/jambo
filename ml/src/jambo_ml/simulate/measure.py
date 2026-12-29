@@ -18,7 +18,7 @@ import json
 from calendar import monthrange
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date, timedelta
 from pathlib import Path
 from statistics import mean, median
@@ -29,6 +29,8 @@ import polars as pl
 from jambo_ml.simulate.storage.parquet import read_manifest
 from jambo_ml.simulate.truth import FIRST_ASK, closing_days, first_wishes, hidden_table
 from jambo_ml.simulate.weekly import observed_table, weekly_sales_table
+from jambo_ml.simulate.world.business import business
+from jambo_ml.simulate.world.fixed_costs import FixedCosts, bills
 
 
 @dataclass(frozen=True)
@@ -138,6 +140,8 @@ class ObservedMeasures:
     units_sold_at_a_discount: int
     discounted_share: float | None  # of the units sold
     cash: dict[str, Cash]  # per currency. Empty when nobody kept the books
+    # What the staff were owed over the run, per currency. None in a run without cuts_hours.
+    wages_cents: dict[str, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -299,6 +303,10 @@ class HiddenMeasures:
     # Leftovers of dropped items that left in one go, not to a shopper. None when the run has no
     # such table, which is every run without level_shelves.
     units_cleared: int | None = None
+    # Stores with a payday for fewer hours than usual, and stores with one for more hours than the
+    # payday before it. None in a run without cuts_hours.
+    stores_that_cut_hours: int | None = None
+    stores_that_gave_hours_back: int | None = None
 
 
 @dataclass(frozen=True)
@@ -413,7 +421,7 @@ def measure_run(run_dir: Path) -> RunMeasures:
     weeks = weekly_sales_table(run_dir).with_columns(
         store_id=pl.col("series_id").str.split("|").list.first()
     )
-    parts = [_count_store(run_dir, store, weeks) for store in settings]
+    parts = [_count_store(run_dir, manifest["seed"], store, weeks) for store in settings]
     closed = closing_days(run_dir)
     by_store = tuple(
         StoreMeasures(
@@ -467,9 +475,12 @@ class _StoreCounts:
     months: dict[date, Counter[str]]  # by the first day of the month
     opening_units: int | None  # on the record. None when the store has no such list
     missing: frozenset[str]  # tables this run does not have, because older code made it
+    wages_cents: Counter[str] | None  # None for a store that has nobody who can cut the hours
 
 
-def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame) -> _StoreCounts:
+def _count_store(
+    run_dir: Path, seed: int, store: Mapping[str, object], weeks: pl.DataFrame
+) -> _StoreCounts:
     # The returns and cash tables have no currency column. A store has one currency and knows it,
     # so taking it from the run's settings gives nothing hidden away.
     store_id, currency = store["store_id"], store["currency"]
@@ -534,6 +545,14 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
         wishes = first_wishes(run_dir).filter(pl.col("store_id") == store_id)
         wishes = wishes.select("first_choice", "fulfilled_variant").collect()
     days = _days_open(run_dir, store)
+    paydays = None
+    if "cuts_hours" in store.get("source", {}).get("resolved", {}):
+        paydays = (
+            observed("postings", "day", "kind", "reference", "cents")
+            .filter(pl.col("kind") == "invoice", pl.col("reference").str.starts_with("staff/"))
+            .sort("day")
+            .select("day", "cents")
+        )
 
     closing = snapshots.join(balances, on=["variant_id", "day"])
     opening = None
@@ -599,6 +618,7 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
                 _count_deliveries(receipts, receipt_errors),
                 _count_disagreements(closing),
                 _count_unmet(outcomes, closing, opening),
+                _count_hours(seed, store, paydays),
             ]
         ),
         paid_cents=Counter(
@@ -619,6 +639,7 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
         if recorded_opening is None or recorded_opening.is_empty()
         else recorded_opening["recorded_units"].sum(),
         missing=frozenset(missing),
+        wages_cents=None if paydays is None else Counter({currency: paydays["cents"].sum()}),
     )
 
 
@@ -628,6 +649,31 @@ def _days_open(run_dir: Path, store: Mapping[str, object]) -> int:
     if closed is None:
         return store["days"]
     return (closed - date.fromisoformat(store["first_day"])).days + 1
+
+
+def _count_hours(
+    seed: int, store: Mapping[str, object], paydays: pl.DataFrame | None
+) -> Counter[str]:
+    """Whether the staff were ever paid for fewer hours than usual, and for more again after that.
+
+    Each wage bill is laid beside the one that the usual hours would have made on that day. Both
+    are in whole cents, so nothing is counted that rounding could have done.
+    """
+    if paydays is None:
+        return Counter()
+    source = store["source"]
+    usual = replace(FixedCosts(**source["resolved"]["fixed_costs"]), rent_cents=0)
+    owes = business(seed, source["index"])
+    hours = []  # of each payday, as a share of the usual ones: at least and at most
+    for day, cents in paydays.rows():
+        (full,) = bills(seed, owes, usual, day)
+        hours.append(((cents - 2) / full.cents, (cents + 2) / full.cents))
+    return Counter(
+        cut_hours=any(most < 1 for _, most in hours),
+        gave_hours_back=any(
+            least > most for (_, most), (least, _) in zip(hours, hours[1:], strict=False)
+        ),
+    )
 
 
 def _count_returns(returns: pl.DataFrame | None) -> Counter[str]:
@@ -860,7 +906,15 @@ def _observed_measures(
         units_sold_at_a_discount=n["units_sold_at_a_discount"],
         discounted_share=_share(n["units_sold_at_a_discount"], n["units_sold"]),
         cash=_cash_together([part.cash for part in parts]),
+        wages_cents=_money([part.wages_cents for part in parts if part.wages_cents is not None])
+        if _anybody_cuts_hours(parts)
+        else None,
     )
+
+
+def _anybody_cuts_hours(parts: Sequence[_StoreCounts]) -> bool:
+    """Whether these stores were made with cuts_hours, also when no owner ever cut any."""
+    return any(part.wages_cents is not None for part in parts)
 
 
 def _buying(n: Counter[str], parts: Sequence[_StoreCounts]) -> Buying:
@@ -909,6 +963,7 @@ def _hidden_measures(
     n = _total([part.counts for part in parts])
     missing = frozenset().union(*(part.missing for part in parts))
     unmet = n["substitutions"] + n["walk_aways"]
+    cuts_hours = _anybody_cuts_hours(parts)
     return HiddenMeasures(
         visits=n["visits"] if n["days_with_traffic"] else None,
         requests=n["requests"],
@@ -952,6 +1007,8 @@ def _hidden_measures(
         people_who_came_again=n["came_again"] or None,
         people_who_then_bought=n["then_bought"] if n["came_again"] else None,
         units_cleared=None if "clearances" in missing else n["units_cleared"],
+        stores_that_cut_hours=n["cut_hours"] if cuts_hours else None,
+        stores_that_gave_hours_back=n["gave_hours_back"] if cuts_hours else None,
     )
 
 
@@ -1156,6 +1213,14 @@ def _markdown(run: RunMeasures) -> str:
             _percent(seen.discounted_share),
             "The share of units sold for less than the list price",
         ),
+        *(
+            _row(
+                f"Wages, {currency}",
+                _dollars(cents),
+                "What the staff were owed for the hours they worked, paid or not",
+            )
+            for currency, cents in (seen.wages_cents or {}).items()
+        ),
         *_cash_rows(seen.cash),
         "",
         "### What really happened (hidden)",
@@ -1191,6 +1256,7 @@ def _markdown(run: RunMeasures) -> str:
         *_stockout_rows(true.stockouts, "the shelf was really empty"),
         *_stock_error_rows(true.stock_errors),
         *_cleared_rows(true),
+        *_hours_rows(true),
         _row(
             "Not met, with stock on the record",
             _of(true.unmet_with_stock_on_record, true.unmet_with_stock_on_record_share),
@@ -1427,6 +1493,25 @@ def _cleared_rows(true: HiddenMeasures) -> list[str]:
             "What was left of dropped items and went to somebody who buys in bulk. They are in no "
             "sale and in no count of the shelf",
         )
+    ]
+
+
+def _hours_rows(true: HiddenMeasures) -> list[str]:
+    """How many stores cut the hours, or nothing for a run in which no owner does that."""
+    if true.stores_that_cut_hours is None:
+        return []
+    return [
+        _row(
+            "Stores that cut the hours of their staff",
+            true.stores_that_cut_hours,
+            "At least one payday was for fewer hours than usual, because the store had lost money. "
+            "Nobody was served differently",
+        ),
+        _row(
+            "Stores that gave hours back",
+            true.stores_that_gave_hours_back,
+            "Those of them with a payday for more hours than the one before",
+        ),
     ]
 
 

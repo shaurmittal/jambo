@@ -193,6 +193,12 @@ def compare_policies(
             "there, so its lost sales look better than they are. This table cannot compare them. "
             "Use runs without it"
         )
+    if any(_options(manifest).get("cuts_hours") for manifest in manifests):
+        raise ValueError(
+            "With cuts_hours a rule that earns more keeps more staff, so two rules do not pay the "
+            "same wages, and the money left at the end differs by more than the buying. This table "
+            "cannot compare them. Use runs without it"
+        )
     stores = manifests[0]["scenario"]["stores"]
     traffic = [_traffic(run) for run in runs]
     _check_visits(runs, stores, traffic)
