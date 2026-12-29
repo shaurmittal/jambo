@@ -43,6 +43,7 @@ from jambo_ml.simulate.core.checks import (
     check_late_spell,
     check_loss,
     check_morning,
+    check_put_back,
     check_request,
     check_return_visit,
     check_rung_up,
@@ -103,6 +104,7 @@ from jambo_ml.simulate.observations.hidden import (
     UnspokenWish,
     WaitingShopper,
     WonBack,
+    WrongBox,
     WrongRing,
     is_first_ask,
 )
@@ -176,6 +178,7 @@ class _Rows:
     unspoken_wishes: list[UnspokenWish] = field(default_factory=list)
     not_on_the_wall: list[NotOnTheWall] = field(default_factory=list)
     wrong_rings: list[WrongRing] = field(default_factory=list)
+    wrong_boxes: list[WrongBox] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -258,7 +261,7 @@ class StoreRun:
         self.day_of = {day.day: day for day in self.days}
         check_scenario(scenario, self.days)
         # The stock is set up once, here. After this only events change it.
-        self.inventory = Inventory(scenario.opening_units)
+        self.inventory = Inventory(scenario.opening_units, scenario.opening_record)
         self.owner_records = OwnerRecords(self.inventory.record)
         self.back_office = None if scenario.back_office is None else scenario.back_office.fresh()
         self.memory = None if scenario.memory is None else scenario.memory.fresh()
@@ -763,6 +766,7 @@ class StoreRun:
         # With a till the record waits a moment: until it is known what the till was told.
         variant_id = checkout(request, self.inventory, on_record=late is None and till is None)
         self._look_for_it(request, variant_id)
+        self._put_back(request)
         self.rows.outcomes.append(
             RequestOutcome(
                 **self._hidden(request.at, request.request_id),
@@ -814,6 +818,25 @@ class StoreRun:
         if late is None:
             self._write_sale(sold, available_at=request.at)
         return sold
+
+    def _put_back(self, request: Request) -> None:
+        """What they tried on goes back into its box, or now and then into that of another size.
+
+        INTERIM: this is after each wish. Who has two wishes is still in the store after the first.
+        """
+        if self.scenario.floor is None:
+            return
+        mixed = self.scenario.floor.put_back_as(
+            request.request_id, request.first_choice, self.inventory.shelf
+        )
+        if mixed is None:
+            return
+        check_put_back(self.scenario, request, *mixed)
+        pair, box = mixed
+        self.inventory.mix_up(f"box/{request.request_id}", pair, box)
+        self.rows.wrong_boxes.append(
+            WrongBox(**self._hidden(request.at, request.request_id), pair=pair, box=box)
+        )
 
     def _look_for_it(self, request: Request, got: str | None) -> None:
         """Whoever serves a shopper finds the shelf empty of what the record says is there.

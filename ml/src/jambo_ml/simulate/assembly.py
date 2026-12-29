@@ -12,7 +12,7 @@ import math
 from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta
-from functools import lru_cache
+from functools import lru_cache, partial
 from itertools import count
 
 from jambo_ml.simulate.assembly_back_office import WorldBackOffice
@@ -33,7 +33,7 @@ from jambo_ml.simulate.core.interfaces import (
 from jambo_ml.simulate.core.streams import stream
 from jambo_ml.simulate.demand.arrivals import arrival_times
 from jambo_ml.simulate.record_habits import record_habits
-from jambo_ml.simulate.troubles import DrawnTroubles
+from jambo_ml.simulate.troubles import DrawnTroubles, daily_loss_chance
 from jambo_ml.simulate.world.baskets import Baskets, baskets, second_wish
 from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.calendar import USUAL_CALENDAR, StoreCalendar, store_calendar
@@ -120,6 +120,7 @@ from jambo_ml.simulate.world.shopper_types import (
     ShopperTypes,
     shopper_types,
 )
+from jambo_ml.simulate.world.stock_counts import stock_counts
 from jambo_ml.simulate.world.supplier_stock import (
     SupplierStock,
     still_wanted,
@@ -128,6 +129,12 @@ from jambo_ml.simulate.world.supplier_stock import (
 )
 from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
 from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
+from jambo_ml.simulate.world.wrong_boxes import (
+    put_back_as,
+    weeks_since_a_count,
+    wrong_at_first,
+    wrong_box_share,
+)
 from jambo_ml.simulate.world.wrong_rings import Alike, all_alike, rung_up_as, wrong_share
 
 
@@ -444,6 +451,18 @@ class WorldOptions:
     # never happens. Every range is an assumption and comes from no real store. Off, the till
     # always knows what went out of the door.
     wrong_rings: bool = False
+    # Now and then a pair goes back into the box of the size beside it
+    # (ml/docs/world/WRONG-BOXES.md). By its boxes the shop then has one pair less of the one and
+    # one more of the other, and the till knows of neither until somebody counts. Each store draws
+    # how often. In some it never happens, and with clothes less often. A shop that exists already
+    # has done this since it last counted everything, so its record is wrong on the first day. What
+    # is really there that day stays as it was drawn, and a new opening begins with a right record.
+    # With owner_pay the money for empty shelves goes by the record, which is all an owner knows.
+    # When a shop was counted last is the owner's habit of stock_counts, and which shops are new is
+    # drawn by costs_of_sales, so it is refused without either. Every range is an assumption and
+    # comes from no real store. Off, every pair is in its own box and every shop begins with a
+    # record that is right.
+    wrong_boxes: bool = False
     # No shop is made to sell less in a year than a real storefront needs, about 120,000 US dollars
     # (ml/docs/world/SHOP-LIMITS.md). A smaller one is drawn again as another shop with a number and
     # an id of its own, and every other shop is the one it is without the setting. Each run draws
@@ -586,6 +605,14 @@ class WorldOptions:
             raise ValueError(
                 "owner_pay is about what an owner takes home once rent and wages are paid, and "
                 "without those a shop can pay anybody anything. It needs fixed_costs"
+            )
+        if self.wrong_boxes and not (
+            self.stock_counts and self.costs_of_sales and self.fixed_costs
+        ):
+            raise ValueError(
+                "wrong_boxes is about what has gone wrong in a shop since it was counted last, and "
+                "a new opening has no such time. It needs stock_counts for the first and "
+                "costs_of_sales, with fixed_costs, for the second"
             )
         if self.new_openings and not (self.costs_of_sales and self.fixed_costs):
             raise ValueError(
@@ -1043,6 +1070,23 @@ class WorldTill:
         return rung_up_as(self.share, self.seed, self.store_id, request_id, bought, self.alike)
 
 
+@dataclass(frozen=True)
+class WorldFloor:
+    """Into which box a pair goes that a shopper of one generated store has tried on."""
+
+    seed: int
+    store_id: str
+    share: float  # of those who ask, after whom a pair is in the wrong one
+    alike: Mapping[str, Alike]  # of every variant, the sizes beside it
+
+    def put_back_as(
+        self, request_id: str, asked_for: str, shelf: Mapping[str, int]
+    ) -> tuple[str, str] | None:
+        return put_back_as(
+            self.share, self.seed, self.store_id, request_id, asked_for, self.alike, shelf
+        )
+
+
 @dataclass
 class WorldHope:
     """Who of one generated store's shoppers still wants a size that was gone, from day to day.
@@ -1361,6 +1405,37 @@ def _goods_a_week(opening: Sequence[Variant], first_day: date, units: float) -> 
     return units * sum(on_sale) / len(on_sale) if on_sale else 0.0
 
 
+def _record_at_first(
+    seed: int,
+    store: Store,
+    first_day: date,
+    on_sale: Sequence[Variant],
+    units: Mapping[str, int],
+    share: float,
+    *,
+    asks_a_week: float,
+    lost_a_day: float,
+) -> dict[str, int]:
+    """What the stock system of a shop that exists already says on the first day.
+
+    The numbers are the store's own. Only that they are wrong is hidden, and by how much.
+
+    on_sale is what the shop has had until then, and units what is really there. share is that of
+    its wrong boxes. What is not on sale yet nobody has touched, so there the record is right.
+    """
+    says = wrong_at_first(
+        share,
+        seed,
+        store.store_id,
+        {row.variant_id: units[row.variant_id] for row in on_sale},
+        all_alike(on_sale),
+        weeks=weeks_since_a_count(stock_counts(seed, store.store_id), first_day),
+        asks_a_week=asks_a_week,
+        lost_a_day=lost_a_day,
+    )
+    return {**units, **says}
+
+
 def world_store(
     seed: int, index: int, first_day: date, days: int, options: WorldOptions = WorldOptions()
 ) -> StoreScenario:
@@ -1516,6 +1591,11 @@ def world_store(
         share = wrong_share(seed, store.store_id)
         resolved["wrong_rings"] = share
         till = WorldTill(seed, store.store_id, share, all_alike(rows))
+    shop_floor = opening_record = None
+    if options.wrong_boxes:
+        share = wrong_box_share(seed, store.store_id, shoes=store.segment != "apparel")
+        resolved["wrong_boxes"] = share
+        shop_floor = WorldFloor(seed, store.store_id, share, all_alike(rows))
     loss = lasting_loss(seed, store.store_id, first_day) if options.lasting_loss else None
     if options.lasting_loss:
         # Also when it begins after the run, so that a longer run says the same.
@@ -1568,6 +1648,32 @@ def world_store(
         }
         last_day = first_day + timedelta(days=days - 1)
         resolved["supplier_stock"] = _stock_settings(seed, stock_of, rows, last_day)
+    # What is really there on the first morning, and what the record says of it.
+    opening_units = {
+        row.variant_id: round(row.opening_units * options.stock_multiplier) for row in rows
+    }
+    # The owner's side goes by the stock as it was drawn, before stock_multiplier.
+    counted = {row.variant_id: row.opening_units for row in rows}
+    if options.wrong_boxes and not is_new_opening(seed, store.store_id):
+        lost_a_day = 0.0  # what never vanishes in the run has not vanished before it
+        if operations.shrinkage:
+            lost_a_day = (
+                record_habits(seed, store.store_id).daily_loss_chance
+                if options.record_habits
+                else daily_loss_chance(seed, store.store_id)
+            )
+        says = partial(
+            _record_at_first,
+            seed,
+            store,
+            first_day,
+            [row for row in rows if row.launch <= first_day],
+            share=shop_floor.share,
+            asks_a_week=store.weekly_visits * shoppers.conversion,
+            lost_a_day=lost_a_day,
+        )
+        opening_record = says(opening_units)
+        counted = opening_record if counted == opening_units else says(counted)
     back_office = None
     if options.buying:
         owner = owner_type(seed, store.store_id) if options.owner_types else None
@@ -1624,8 +1730,9 @@ def world_store(
                     first_day,
                     goods_cents=goods,
                     bills_cents=bills,
+                    # By the record, for an owner knows nothing else.
                     stock_cents=sum(
-                        row.opening_units * row.cost_cents
+                        counted[row.variant_id] * row.cost_cents
                         for row in opening
                         if row.launch <= first_day
                     ),
@@ -1731,9 +1838,8 @@ def world_store(
         store=store,
         first_day=first_day,
         days=days,
-        opening_units={
-            row.variant_id: round(row.opening_units * options.stock_multiplier) for row in rows
-        },
+        opening_units=opening_units,
+        opening_record=opening_record,
         price_cents={row.variant_id: row.price_cents for row in rows},
         launch_day={row.variant_id: row.launch for row in rows},
         demand=wants,
@@ -1743,6 +1849,7 @@ def world_store(
         hope=hope,
         exchanges=swaps,
         till=till,
+        floor=shop_floor,
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),
         source=source,
         variants=variants,

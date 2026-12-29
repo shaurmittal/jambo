@@ -286,6 +286,23 @@ class WrongRing:
 
 
 @dataclass(frozen=True)
+class WrongBox:
+    """A pair that was put back into the box of another size. See world/wrong_boxes.py.
+
+    From then on the shop has one pair less of the one and one more of the other, by its boxes.
+    Nobody saw it, so no observed row and no number of the store's records goes with it.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str  # the id of the request after which it happened
+    sequence: int
+    at: datetime  # when that request was made
+    pair: str  # the variant that the shelf has one less of
+    box: str  # the variant that it has one more of
+
+
+@dataclass(frozen=True)
 class SaleEnteredLate:
     """Why a sale reached the records late. The observed row only shows that it did."""
 
@@ -565,6 +582,7 @@ class HiddenLog:
     unspoken_wishes: tuple[UnspokenWish, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     not_on_the_wall: tuple[NotOnTheWall, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     wrong_rings: tuple[WrongRing, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    wrong_boxes: tuple[WrongBox, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.

@@ -66,6 +66,29 @@ def test_an_item_can_come_back_on_the_record_as_another_than_it_is() -> None:
     stock.take_back("return/r2", SIZE_8)
 
 
+def test_a_record_can_start_apart_from_the_shelf() -> None:
+    stock = Inventory({SIZE_8: 2, SIZE_9: 1}, {SIZE_8: 1, SIZE_9: 4})
+    assert (both(stock, SIZE_8), both(stock, SIZE_9)) == ((2, 1), (1, 4))
+    stock.sell("r1", SIZE_8)
+    assert both(stock, SIZE_8) == (1, 0)
+
+
+def test_a_pair_in_the_box_of_another_size_moves_the_shelf_and_not_the_record() -> None:
+    stock = Inventory({SIZE_8: 1, SIZE_9: 1})
+    stock.mix_up("box/r1", SIZE_8, SIZE_9)
+    assert (both(stock, SIZE_8), both(stock, SIZE_9)) == ((0, 1), (2, 1))
+    # What cannot be is refused, and then nothing has moved.
+    with pytest.raises(ValueError, match="none on the shelf"):
+        stock.mix_up("box/r2", SIZE_8, SIZE_9)
+    with pytest.raises(KeyError, match="boot-black-13"):
+        stock.mix_up("box/r2", SIZE_9, "boot-black-13")
+    with pytest.raises(ValueError, match="already applied"):
+        stock.mix_up("box/r1", SIZE_9, SIZE_8)
+    assert (both(stock, SIZE_8), both(stock, SIZE_9)) == ((0, 1), (2, 1))
+    stock.mix_up("box/r2", SIZE_9, SIZE_8)
+    assert (both(stock, SIZE_8), both(stock, SIZE_9)) == ((1, 1), (1, 1))
+
+
 def test_a_variant_the_store_does_not_carry_is_refused() -> None:
     stock = one_of_each()
     with pytest.raises(KeyError, match="boot-black-13"):
