@@ -84,6 +84,7 @@ from jambo_ml.simulate.world.next_size import Beside, NextSize, makes_do, next_s
 from jambo_ml.simulate.world.on_the_wall import OnTheWall, Wants, on_the_wall, what_they_ask
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.other_costs import other_costs
+from jambo_ml.simulate.world.owner_pay import opening_cents, owner_pay
 from jambo_ml.simulate.world.owner_types import owner_type
 from jambo_ml.simulate.world.patient_shoppers import (
     PatientShoppers,
@@ -93,6 +94,7 @@ from jambo_ml.simulate.world.patient_shoppers import (
     patient_shoppers,
 )
 from jambo_ml.simulate.world.product import ProductRules
+from jambo_ml.simulate.world.rescues import A_MONTH, weekly_cents
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.season_view import season_view
 from jambo_ml.simulate.world.shopper import Intent, Preferences
@@ -391,6 +393,15 @@ class WorldOptions:
     # the bills of fixed_costs and is refused without them. Two buying rules then no longer have
     # the same sales on everything.
     rescues: bool = False
+    # Owners live on their shop (ml/docs/world/OWNER-PAY.md). Most pay themselves a steady sum every
+    # month once the bills are paid, some put what is over into more stock, and some take money
+    # whenever they need it. What is over goes home once or twice a year. And the bank is as full on
+    # the first day as this owner likes it. That takes the place of the opening cash, of the money
+    # for the shelves (level_shelves) and of that for rent and wages, but suppliers still make up
+    # their packs by the older sum. What an owner takes is no cost of the shop. Every range is an
+    # assumption and comes from no real store. Off, no owner is ever paid and every cent stays in
+    # the shop. It goes by what the bills leave and is refused without fixed_costs.
+    owner_pay: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -490,6 +501,11 @@ class WorldOptions:
             raise ValueError(
                 "rescues is about what an owner does when the money for the bills runs out, and "
                 "without rent and wages it hardly ever does. It needs fixed_costs"
+            )
+        if self.owner_pay and not self.fixed_costs:
+            raise ValueError(
+                "owner_pay is about what an owner takes home once rent and wages are paid, and "
+                "without those a shop can pay anybody anything. It needs fixed_costs"
             )
         if self.fair_beliefs and not self.catalog_habits:
             raise ValueError(
@@ -1136,6 +1152,13 @@ def _expected_buying(
     return {name: int(weekly * cents / len(opening)) for name, cents in sorted(cost.items())}
 
 
+def _goods_a_week(opening: Sequence[Variant], first_day: date, units: float) -> float:
+    """What the goods cost that the owner expects to sell in a week: so many units, each at what
+    the sizes on sale on the first day cost on average."""
+    on_sale = [row.cost_cents for row in opening if row.launch <= first_day]
+    return units * sum(on_sale) / len(on_sale) if on_sale else 0.0
+
+
 def world_store(
     seed: int, index: int, first_day: date, days: int, options: WorldOptions = WorldOptions()
 ) -> StoreScenario:
@@ -1364,16 +1387,40 @@ def world_store(
         pack_limit = None
         if options.split_packs:
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
-        costs = others = None
+        costs = others = takes = None
+        planned_week_cents = 0.0
         if options.fixed_costs:
             # A share of what the owner expects to earn, so what will not come back counts in full.
             keep = shoppers if operations.returns else replace(shoppers, return_probability=0.0)
             costs = fixed_costs(seed, store, opening, keep, habits=habits or USUAL_CATALOG)
             # Only now, or suppliers would agree to other packs because of the rent.
             opening_cash += costs.opening_reserve_cents
-            if options.other_costs:
+            if options.other_costs or options.owner_pay:
                 margin = expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
+            if options.other_costs:
                 others = other_costs(seed, store.store_id, margin)
+            if options.owner_pay:
+                # Rent, wages and the loan of a usual week, and the goods of one.
+                bills = weekly_cents(costs, 0 if others is None else others.loan_cents)
+                guess = (habits or USUAL_CATALOG).traffic_guess
+                goods = _goods_a_week(
+                    opening, first_day, store.weekly_visits * shoppers.conversion * guess
+                )
+                takes = owner_pay(seed, store.store_id, (margin - bills) / 7 * A_MONTH)
+                # All that is in the bank, in the place of every sum above. The packs that
+                # suppliers agreed to were worked out before, or they would go by the owner's pay.
+                opening_cash = opening_cents(
+                    takes,
+                    first_day,
+                    goods_cents=goods,
+                    bills_cents=bills,
+                    stock_cents=sum(
+                        row.opening_units * row.cost_cents
+                        for row in opening
+                        if row.launch <= first_day
+                    ),
+                )
+                planned_week_cents = goods + bills
         view = None
         if options.season_view:
             view = season_view(seed, store, _calendar(seed, store, options), owner)
@@ -1415,6 +1462,8 @@ def world_store(
             other_costs=others,
             cuts_hours=options.cuts_hours,
             rescues=options.rescues,
+            owner_pay=takes,
+            planned_week_cents=planned_week_cents,
             fair_beliefs=options.fair_beliefs,
             store=store,
             expected_buying=_expected_buying(store, opening, shoppers, habits)

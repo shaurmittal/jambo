@@ -113,6 +113,7 @@ from jambo_ml.simulate.weekly import observed_table
 HOLDING_RATE: Final = Decimal("0.20")  # a year. An assumption of the founders, not a measurement
 DEAD_AFTER_DAYS: Final = 90
 TO_STAFF: Final = "staff/"  # how the reference of a wage bill begins (fixed_costs)
+TO_THE_OWNER: Final = "owner"  # the kind of a line about what the owner took (owner_pay)
 
 _WARNING: Final = (
     "Generated data. No number here describes a real store. This file holds hidden numbers, so a "
@@ -158,6 +159,7 @@ class PolicyMoney:
     unspoken_requests: int | None = None  # baskets, and the next one
     unspoken_cents: int | None = None
     wages_cents: int | None = None  # cuts_hours
+    owner_took_cents: int | None = None  # owner_pay
     closed_stores: int | None = None  # None: no store closed under any of the policies
 
 
@@ -650,6 +652,9 @@ def _count_store(
             pl.col("kind") == "invoice", pl.col("reference").str.starts_with(TO_STAFF)
         )
         counts["wages_cents"] = of_store(bills, "cents")["cents"].sum()
+    if "owner_pay" in settings:
+        taken = observed_table(run, "postings").filter(pl.col("kind") == TO_THE_OWNER)
+        counts["owner_took_cents"] = of_store(taken, "cents")["cents"].sum()
     return counts, shelf["cents"].sum()
 
 
@@ -822,6 +827,11 @@ _SETTINGS: Final[Mapping[str, str]] = {
     "stock marked down, no new shoes, a loan. What they try goes by how their shop does, so two "
     "rules do not have the same sales and markdowns, and one can stop buying where the other goes "
     "on. The difference between two rules has that in it. Money from a loan is in no line.",
+    "owner_pay": "Owners take money out of the shop to live on, and a rule that earns more leaves "
+    "its owner more to take. That is no cost of the shop. **So nothing above has it taken off:** "
+    "gross margin is what a rule earned, also when all of it went home, and the line on it says "
+    "how much did. It does come back in another way: what went home is not there to buy with, so "
+    "an owner who takes a lot orders less later on, and that is in the sales.",
 }
 _MORE_LINES: Final = (
     _Line(
@@ -926,6 +936,14 @@ _MORE_LINES: Final = (
         "All wage bills of the run, paid by its last day or not. With fewer hours the shop is open "
         "as long and serves nobody worse, so in these stores a lower wage bill costs no sale. That "
         "is an assumption, and it flatters an owner who had to cut.",
+    ),
+    _Line(
+        "owner_pay",
+        "Taken out by the owner",
+        "owner_took_cents",
+        _dollars,
+        "What the owner paid themselves, and what was over and went home. It is a part of what the "
+        "rule earned and of what was in the bank before, and must not be taken off the margin.",
     ),
 )
 

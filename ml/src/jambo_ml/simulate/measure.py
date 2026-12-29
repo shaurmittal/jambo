@@ -155,6 +155,8 @@ class ObservedMeasures:
     shoes_not_made_any_more: int | None = None
     # What the staff were owed over the run, per currency. None in a run without cuts_hours.
     wages_cents: dict[str, int] | None = None
+    # What the owners took out of their shops, per currency. None in a run without owner_pay.
+    owner_took_cents: dict[str, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -365,6 +367,10 @@ class RunMeasures:
 
     def to_json(self) -> str:
         said = asdict(self)
+        for part in (said, *said["by_store"]):
+            if part["observed"]["owner_took_cents"] is None:
+                # A run without owner_pay keeps the report it always had.
+                del part["observed"]["owner_took_cents"]
         for store in said["by_store"]:
             if store["closed_on_purpose"] is None:
                 # A run without rescues keeps the report it always had.
@@ -507,6 +513,7 @@ class _StoreCounts:
     opening_units: int | None  # on the record. None when the store has no such list
     missing: frozenset[str]  # tables this run does not have, because older code made it
     wages_cents: Counter[str] | None  # None for a store that has nobody who can cut the hours
+    owner_took_cents: Counter[str] | None  # None for a store without owner_pay
 
 
 def _count_store(
@@ -587,6 +594,10 @@ def _count_store(
             .sort("day")
             .select("day", "cents")
         )
+
+    taken = None
+    if "owner_pay" in store.get("source", {}).get("resolved", {}):
+        taken = observed("postings", "kind", "cents").filter(pl.col("kind") == "owner")
 
     closing = snapshots.join(balances, on=["variant_id", "day"])
     opening = None
@@ -682,6 +693,7 @@ def _count_store(
         else recorded_opening["recorded_units"].sum(),
         missing=frozenset(missing),
         wages_cents=None if paydays is None else Counter({currency: paydays["cents"].sum()}),
+        owner_took_cents=None if taken is None else Counter({currency: taken["cents"].sum()}),
     )
 
 
@@ -970,6 +982,11 @@ def _observed_measures(
         },
         wages_cents=_money([part.wages_cents for part in parts if part.wages_cents is not None])
         if _anybody_cuts_hours(parts)
+        else None,
+        owner_took_cents=_money(
+            [part.owner_took_cents for part in parts if part.owner_took_cents is not None]
+        )
+        if any(part.owner_took_cents is not None for part in parts)
         else None,
     )
 
@@ -1286,6 +1303,15 @@ def _markdown(run: RunMeasures) -> str:
                 "What the staff were owed for the hours they worked, paid or not",
             )
             for currency, cents in (seen.wages_cents or {}).items()
+        ),
+        *(
+            _row(
+                f"Taken out by the owners, {currency}",
+                _dollars(cents),
+                "What they paid themselves and took home. It is no cost of the shop, but the cash "
+                "below is less by it",
+            )
+            for currency, cents in (seen.owner_took_cents or {}).items()
         ),
         *_cash_rows(seen.cash),
         "",

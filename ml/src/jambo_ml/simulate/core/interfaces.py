@@ -460,8 +460,11 @@ class PlacedOrder:
 
 
 # "clearing" is money for leftovers that somebody bought in bulk, and "loan" is money that a bank
-# lends. Neither is a sale to a shopper.
-type PostingKind = Literal["sale", "invoice", "payment", "credit", "refund", "clearing", "loan"]
+# lends. Neither is a sale to a shopper. "owner" is money that the owner takes out of the shop to
+# live on. It is no bill and no payment, so whoever adds up what a shop costs never has it in there.
+type PostingKind = Literal[
+    "sale", "invoice", "payment", "credit", "refund", "clearing", "loan", "owner"
+]
 
 
 @dataclass(frozen=True)

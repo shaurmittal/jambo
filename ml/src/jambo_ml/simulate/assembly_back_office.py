@@ -103,6 +103,17 @@ from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, Tagged, markdo
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.other_costs import LAST_LOAN_DAY, OtherCosts, other_bills, rent_now
+from jambo_ml.simulate.world.owner_pay import (
+    LOOKS_BACK_DAYS as SPENDING_DAYS,
+)
+from jambo_ml.simulate.world.owner_pay import (
+    OwnerPay,
+    goes_home,
+    more_for_a_season,
+    over_cents,
+    pay_tonight,
+    weekly_spending,
+)
 from jambo_ml.simulate.world.owner_types import OwnerType
 from jambo_ml.simulate.world.promotions import Campaign, campaign, prices
 from jambo_ml.simulate.world.range_drops import (
@@ -238,6 +249,17 @@ def _tries(rule: Rescues) -> dict[str, object]:
     return asdict(rule) | {"efforts": list(rule.efforts)} | dict.fromkeys(idle)
 
 
+def _takes_out(rule: OwnerPay) -> dict[str, object]:
+    """What an owner takes for themselves, for the manifest, with None for what does nothing."""
+    idle = []
+    if rule.kind == "as it comes" or rule.pay_cents == 0:
+        idle.append("pay_day")
+    if rule.kind != "into stock":
+        idle.append("more_stock")
+    home_on = [list(day) for day in rule.home_on]
+    return asdict(rule) | {"home_on": home_on} | dict.fromkeys(idle)
+
+
 def _expected(view: SeasonView) -> dict[str, float]:
     """What an owner expects of the seasons, for the manifest."""
     seasons = ("christmas", "black_friday", "boxing_week", "back_to_school", "quiet_winter")
@@ -342,6 +364,11 @@ class WorldBackOffice:
     cuts_hours: bool = False
     # Whether this owner tries to save the shop when the money runs out. It needs fixed_costs.
     rescues: bool = False
+    # What this owner takes out of the shop to live on. Hidden. None: nothing, ever. It needs
+    # fixed_costs. And what the shop pays in a week by the owner's own plan of the first day: goods,
+    # rent, wages and the loan, in cents.
+    owner_pay: OwnerPay | None = None
+    planned_week_cents: float = 0.0
     # Whether what this owner believes of a shoe is told against the average shoe of the range
     # (FAIR-BELIEFS.md). Off: against the middle one, as it was. It needs catalog_habits.
     fair_beliefs: bool = False
@@ -490,6 +517,12 @@ class WorldBackOffice:
     _lent: list[BookPosting] = field(init=False, default_factory=list)
     # What they began and stopped tonight.
     _rescue_steps: list[tuple[str, str]] = field(init=False, default_factory=list)
+    # What the shop paid each evening, in cents, without what the owner took.
+    _paid_out: Counter[date] = field(init=False, default_factory=Counter)
+    # With owner_pay: what is in the bank tonight beyond what this owner likes to have there, once
+    # they have taken theirs, and the lines of what they took.
+    _over: int = field(init=False, default=0)
+    _taken: list[BookPosting] = field(init=False, default_factory=list)
     # What went into the books today. A bill is posted in the morning and handed over at night.
     _posted: list[Posting] = field(init=False, default_factory=list)
     _marked_down: dict[str, int] = field(init=False, default_factory=dict)
@@ -583,6 +616,8 @@ class WorldBackOffice:
             if self.fixed_costs is None:
                 raise ValueError("Who saves a shop from its bills needs the bills")
             self._rescue_rule = rescues(self.seed, self.store_id, self.owner)
+        if self.owner_pay is not None and self.fixed_costs is None:
+            raise ValueError("What an owner may take home needs the bills that come first")
         self._beliefs = self._judge_the_styles()
         self._last_season = self._remember_last_season()
         if self.expected_buying is not None:
@@ -787,6 +822,8 @@ class WorldBackOffice:
             settings["cuts_hours"] = _hours(self._hours_rule)
         if self._rescue_rule is not None:
             settings["rescues"] = _tries(self._rescue_rule)
+        if self.owner_pay is not None:
+            settings["owner_pay"] = _takes_out(self.owner_pay)
         if self.fair_beliefs:
             # It follows from what the styles really are, so it is as hidden as they are.
             settings["fair_beliefs"] = {"average_belief": self.policy.average_belief}
@@ -1019,6 +1056,7 @@ class WorldBackOffice:
         self._owe_rent_and_wages(today)
         self._pay_bills(today)
         self._look_at_trouble(today, visible)
+        self._pay_the_owner(today)
         closes = self._closes_for_good(today)
         self._ask_who_gives_credit(today)
         # An owner who closes tonight orders nothing any more.
@@ -1032,13 +1070,15 @@ class WorldBackOffice:
         cuts, self._cuts = self._cuts, []
         steps, self._rescue_steps = self._rescue_steps, []
         lent, self._lent = self._lent, []
+        taken, self._taken = self._taken, []
         return Evening(
             cash_cents=self.book.cash_cents,
             payable_cents=self.book.due_through(date.max),
             orders=tuple(orders),
             postings=tuple(BookPosting(p.kind, p.reference, p.cents, p.due) for p in posted)
             + clearings
-            + tuple(lent),
+            + tuple(lent)
+            + tuple(taken),
             planned=tuple(planned),
             cancels=tuple(cuts),
             deferred=deferred,
@@ -1055,6 +1095,8 @@ class WorldBackOffice:
             self._takings[today] += cents if kind == "sale" else -cents
         if kind == "sale":
             self._sold_unbilled += cents
+        if kind == "payment":
+            self._paid_out[today] += cents
 
     def _sell_the_leftovers(self, today: date, visible: Visible) -> tuple[BookPosting, ...]:
         """Book the money for what was cleared out this morning, as a line of a kind of its own.
@@ -1206,8 +1248,10 @@ class WorldBackOffice:
         Who began such a thing would wait weeks for it to help, and may not try it again for half
         a year. Passed over, it is still on their list for a later look.
         """
-        # INTERIM: nobody is asked for time or written to yet, and own pay waits for owner_pay.
-        idle: set[Effort] = {"own pay", "ask for time", "win back"}
+        # INTERIM: nobody is asked for time or written to yet.
+        idle: set[Effort] = {"ask for time", "win back"}
+        if self.owner_pay is None or self.owner_pay.pay_cents == 0:
+            idle.add("own pay")
         if not self.campaigns:
             idle.add("sale")
         if not self.markdowns:
@@ -1249,9 +1293,8 @@ class WorldBackOffice:
                 self._campaigns.append(closing_sale(self._rescue_rule, self.store_id, today))
             case "ask for time" | "win back":
                 pass  # Not wired yet: nobody is asked for time, and nobody is written to.
-            case "own pay":
-                pass  # It waits for owner_pay: without it no owner takes any pay home.
-            # The others are asked for in tonight's review and in those after it: "narrow" in
+            # The others are asked for tonight and on the evenings after it: "own pay" in
+            # _pay_the_owner, and the rest in the review: "narrow" in
             # _make_the_range_smaller, "freeze" and "light season" in _what_they_still_buy and
             # _is_refilled_now, and "clear" in _sell_off.
 
@@ -1293,6 +1336,63 @@ class WorldBackOffice:
         self._new_loan_left -= 1
         name = f"bank/new-loan/{today}"
         return [Posting(name, self.store_id, self.currency, today, "invoice", name, cents, today)]
+
+    def _pay_the_owner(self, today: date) -> None:
+        """What the owner takes out of the shop tonight, once all bills that can be paid are paid.
+
+        They have the bank balance, the bills and the orders, all from the store's own records. What
+        they take is no cost of the shop, so the books that say how it does never have it
+        (books_so_far). An owner who tries to save the shop, or who closes it, takes home nothing
+        but the pay.
+        """
+        rule = self.owner_pay
+        if rule is None:
+            return
+        unpaid = [(bill.due, self.book.payable_cents(bill.reference)) for bill in self._unpaid]
+        late_cents = sum(cents for due, cents in unpaid if due <= today)
+        owed_cents = sum(cents for _, cents in unpaid)
+        a_week = weekly_cents(self._costs_now(today), self._to_the_bank_cents())
+        pay = pay_tonight(
+            rule,
+            self.seed,
+            self.store_id,
+            today,
+            cash_cents=self.book.cash_cents,
+            late_cents=late_cents,
+            owed_cents=owed_cents,
+            a_month_cents=a_week * A_MONTH / 7,
+            share=self._rescue_rule.own_pay if "own pay" in self._trouble.on else 1.0,
+        )
+        self._take_out("pay", pay, today)
+        days = min((today - self.first_day).days + 1, SPENDING_DAYS)
+        paid_out = sum(self._paid_out[today - timedelta(days=ago)] for ago in range(days))
+        self._over = over_cents(
+            rule,
+            cash_cents=self.book.cash_cents,
+            late_cents=late_cents,
+            owed_cents=owed_cents,
+            on_order_cents=self.book.reserved_cents,
+            a_week_cents=weekly_spending(paid_out, days, planned_cents=self.planned_week_cents),
+        )
+        if self._trouble.acting or self._trouble.closes is not None:
+            self._over = 0
+        if goes_home(rule, today):
+            self._take_out("home", self._over, today)
+            self._over = 0
+
+    def _take_out(self, what: str, cents: int, today: date) -> None:
+        """Book what the owner takes, as a line of a kind of its own.
+
+        The world's books have no such kind. To them it is a bill that is paid at once, and the
+        store's records never call it one: it would look like a cost of the shop.
+        """
+        if cents == 0:
+            return
+        name = f"owner/{what}/{today}"
+        about = self.store_id, self.currency, today
+        self.book.post(Posting(name, *about, "invoice", name, cents, today))
+        self.book.post(Posting(f"payment/{name}", *about, "payment", name, cents))
+        self._taken.append(BookPosting("owner", name, cents))
 
     def _closes_for_good(self, today: date) -> bool:
         """Whether the landlord or the staff have waited long enough. Asked after the payments.
@@ -1390,6 +1490,8 @@ class WorldBackOffice:
         fast = frozenset(item for item in self._fast if item not in self._dropped)
         came_in = self._typed_in(today, visible)
         lines = [self._line(row, today, visible, fast, came_in) for row in self._known(today)]
+        if self.owner_pay is not None:
+            lines = [more_for_a_season(self.owner_pay, line, self._over) for line in lines]
         if self.rescues:
             lines = self._what_they_still_buy(lines)
         decided = self._decide(today, lines)
