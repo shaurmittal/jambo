@@ -304,3 +304,40 @@ def test_a_vancouver_evening_is_not_tomorrow() -> None:
     stores = pl.DataFrame({"store_id": ["store-0"], "timezone": ["America/Vancouver"]})
     rows = pl.DataFrame({"store_id": ["store-0"], "at": [at(0, 12)]})  # 03:00 UTC on Tuesday
     assert with_local_day(rows, stores)["day"].to_list() == [MONDAY]
+
+
+# --- A table that is there only once it has a row ---
+
+
+def a_week_with_a_rise() -> dict[str, list[dict]]:
+    """The quiet week, and the shoe is dearer at the brand from the third day on."""
+    dearer = {"variant_id": SHOE, "cost_cents": 1050, "list_price_cents": 2625}
+    return a_quiet_week() | {"price_list_changes": [row(16, at(2), **dearer)]}
+
+
+@pytest.mark.parametrize("attack", STRUCTURAL)
+def test_a_new_price_list_holds(attack: Callable[[Export], Result], tmp_path: Path) -> None:
+    result = attacked(attack, a_week_with_a_rise(), tmp_path)
+    assert (result.score, result.verdict) == (0, "holds"), result.detail
+
+
+def test_the_numbers_of_a_price_list_count_too(tmp_path: Path) -> None:
+    week = a_week_with_a_rise()
+    week["price_list_changes"][0] |= {"sequence": 17, "event_id": "obs-000017"}
+    assert attacked(attacks.skipped_numbers, week, tmp_path).score == 1
+
+
+def test_a_price_list_without_a_row_says_that_one_will_come(tmp_path: Path) -> None:
+    week = a_week_with_a_rise() | {"price_list_changes": []}
+    result = attacked(attacks.words_from_the_hidden_layer, week, tmp_path)
+    assert (result.score, result.detail) == (1, "empty table price_list_changes")
+
+
+def test_a_cut_before_the_first_price_list_has_no_such_table(tmp_path: Path) -> None:
+    whole = Export(write_export(tmp_path / "whole", a_week_with_a_rise()))
+    before = Export(write_export(tmp_path / "before", a_quiet_week()))
+    assert attacks.cut_at_a_moment(whole, before, at(2)).score == 0
+    # A moment later the row belongs in the cut, and without it the past is not whole.
+    assert attacks.cut_at_a_moment(whole, before, at(2, 1)).score == 1
+    # And a cut must not have a table that the longer export has not.
+    assert attacks.cut_at_a_moment(before, whole, at(3)).score == 1

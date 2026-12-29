@@ -69,7 +69,10 @@ ON = replace(OFF, smallest_order=True)
 # Every setting that is wired. The audit's list can have this one in it one day, so it is switched
 # off here and not left to the list. These tests ask a store for its id: with the shop limits it can
 # be drawn again as another one.
-ALL_BUT = replace(EVERYTHING, new_openings=True, wrong_boxes=True, smallest_order=False)
+# Without price_rises: Records below has one cost for a shoe, and it is that of the first day.
+ALL_BUT = replace(
+    EVERYTHING, new_openings=True, wrong_boxes=True, price_rises=False, smallest_order=False
+)
 ALL = replace(ALL_BUT, smallest_order=True)
 BOTH, IDS = [ON, ALL], ["alone", "with everything"]
 # Among them a store of clothes and a busy one with 23 brands.

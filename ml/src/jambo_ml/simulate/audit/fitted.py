@@ -28,6 +28,7 @@ from jambo_ml.simulate.audit.tables import (
     compared,
     with_local_day,
 )
+from jambo_ml.simulate.weekly import on_the_list
 from jambo_ml.simulate.world.supplier_stock import ANSWERS_IN_DAYS
 
 # Two fits on the same rows differ by about this much with nothing to find. More is a side door.
@@ -129,10 +130,10 @@ def empty_shelf_days(export: Export) -> pl.DataFrame:
     adjusted = (
         export.table("adjustments").group_by(VARIANT_DAY).agg(adjusted=pl.col("delta_units").sum())
     )
+    # Cost and full price are those of the day. With price_rises the catalog's are of the first one.
     ordered = (
-        export.table("purchase_orders")
+        _on_the_list(export, export.table("purchase_orders"))
         .with_columns(order_place=pl.int_range(pl.len()).over("store_id", "day"))
-        .join(catalog.select(*VARIANT, "cost_cents"), on=VARIANT)
         .group_by(VARIANT_DAY)
         .agg(
             ordered_tonight=pl.col("units").sum(),
@@ -165,9 +166,11 @@ def empty_shelf_days(export: Export) -> pl.DataFrame:
             how="left",
         )
     )
+    snapshots = export.table("snapshots").select(
+        *VARIANT_DAY, record="recorded_units", count_number="sequence"
+    )
     days = (
-        export.table("snapshots")
-        .select(*VARIANT_DAY, record="recorded_units", count_number="sequence")
+        _on_the_list(export, snapshots)
         .join(
             catalog.select(
                 *VARIANT,
@@ -175,7 +178,6 @@ def empty_shelf_days(export: Export) -> pl.DataFrame:
                 "color",
                 "size_index",
                 "launch_day",
-                "list_price_cents",
                 "place_in_catalog",
             ),
             on=VARIANT,
@@ -228,6 +230,10 @@ def empty_shelf_days(export: Export) -> pl.DataFrame:
         )
         .filter((pl.col("record") <= 0) | (pl.col("record_before") <= 0))
     )
+
+
+def _on_the_list(export: Export, rows: pl.DataFrame) -> pl.DataFrame:
+    return on_the_list(export.folder, rows.lazy()).collect()
 
 
 def _fit(rows: pl.DataFrame, columns: Sequence[str], folds: int = 4) -> float:
