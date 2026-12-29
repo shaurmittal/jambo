@@ -5,7 +5,7 @@ issue #1 if you want it otherwise.
 
 | When (IST) | What I decided | Why | To undo it |
 | --- | --- | --- | --- |
-| 30 Dec, 02:10 | **I found a fault in how a run begins and built the mend** (`steady_start`), off by default. Every shop had to buy a third of its range in its first 60 days, also shops that never buy anything new | It made small shops run out of money in January: 51 of 100 order evenings, and 16 with the mend. It does not save them for the rest of the year | Leave the setting off |
+| 30 Dec, 02:10 | **I found a fault in how a run begins and built the mend** (`steady_start`), off by default. Every shop had to buy a third of its range in its first 60 days, also shops that never buy anything new | It takes money from small shops in January that they do not have. My first version also made small shops start richer, by mistake; the checks lane found it and it is mended. The trial runs again | Leave the setting off |
 | 30 Dec, 01:21 | **Orders for a season go out 4 to 8 months ahead** (`season_orders`), off by default. Shops sell 1 of 100 less with it and 7 of 32 close, not 5 | Ishnoor's answer. How much an owner dares to order ahead is my guess | Leave the setting off |
 | 30 Dec, 00:03 | **Some shoes run small or large** (`runs_small`), off by default. About 4 more of 100 such pairs come back | Without it returns have no reason that a model could find. All numbers are my guess, see question 25 | Leave the setting off |
 | 29 Dec, 23:39 | **I did not build owners who cut their pay for stock,** though I had said I would | I tried it on 32 stores and it changes next to nothing. See question 24 | Nothing to undo |
@@ -73,4 +73,4 @@ issue #1 if you want it otherwise.
 22. (Answered on 29 December.) How often does a small shop count all of its stock, and when? And of 100 sizes that are counted, for how many is the number in the till wrong?
 23. Of 1,000 pairs sold, how many are rung up as the wrong size or colour?
 24. (Please wait with this one.) What an owner does with their own pay when money for stock is short. I asked it three times in one evening, each time with a reason that did not hold on more stores. The checks lane counts all 128 stores first, and then you get one question with its number beside it.
-25. Of ten styles in a shoe shop, how many run small or large?
+25. (Answered on 30 December: 2 to 3 of 10, as it was.) Of ten styles in a shoe shop, how many run small or large?

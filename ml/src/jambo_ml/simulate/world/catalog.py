@@ -350,6 +350,33 @@ def _style_rows(
     return rows
 
 
+def _for_the_same_money(
+    opening: tuple[Variant, ...], before: tuple[Variant, ...], start: date
+) -> tuple[Variant, ...]:
+    """A steady start for what the store's opening stock costs without one.
+
+    Shoes in a small store hold one pair of a size and cannot get thinner. So for the same money
+    its owner has fewer shoes, and not more stock: of those that would have come in the first 60
+    days some are not in the range at all.
+    """
+
+    def worth(rows: tuple[Variant, ...]) -> int:
+        return sum(row.opening_units * row.cost_cents for row in rows)
+
+    late: dict[tuple[str, str], int] = {}
+    for row, old in zip(opening, before, strict=True):
+        if old.launch > start:
+            shoe = row.style_id, row.color
+            late[shoe] = late.get(shoe, 0) + row.opening_units * row.cost_cents
+    over = worth(opening) - worth(before)
+    gone = set()
+    for shoe in reversed(late):
+        if 0 < late[shoe] < 2 * over:  # without it the store is nearer to what it had
+            over -= late[shoe]
+            gone.add(shoe)
+    return tuple(row for row in opening if (row.style_id, row.color) not in gone)
+
+
 def catalog(
     seed: int,
     store: Store,
@@ -377,8 +404,8 @@ def catalog(
 
     Without steady_start a third of the opening range goes on sale within the first 60 days, in
     every store, and nothing else is new until then. With it the whole opening range is there on
-    the first day, and what is new after it comes with the store's own collections, also in the
-    first 60 days.
+    the first day, for the same money, and what is new after it comes with the store's own
+    collections, also in the first 60 days.
 
     habits are the store's own (catalog_habits.py): how dear it is, how it prices, whom it buys
     from, and how deep and how well it buys. They hold for the styles of collections too.
@@ -420,28 +447,36 @@ def catalog(
     if len(labels) != len(store.size_weights):
         raise ValueError("size count mismatch")
     mix = _buying_weights(seed, store)
-    typical = _opening_depth(seed, store, weekly, styles if adaptive else 24, habits, steady_start)
-    result = []
-    for i in range(styles):
-        key = f"catalog-v1/{seed}/{store.store_id}/{i}"
-        rows = _style_rows(
-            key,
-            store,
-            start,
-            i,
-            labels,
-            typical,
-            mix,
-            habits,
-            one_of_each=shop_sizes,
-            steady_start=steady_start,
-        )
-        result.extend(rows)
-    if habits.cover_weeks is not None:
-        result = _limit_opening(seed, store, weekly, result, keep=int(shop_sizes))
-    opening = tuple(result)
-    if informed_opening:
-        opening = _informed_opening(seed, result, habits, shallow=shop_sizes)
+
+    def opening_range(steady: bool) -> tuple[float, tuple[Variant, ...]]:
+        typical = _opening_depth(seed, store, weekly, styles if adaptive else 24, habits, steady)
+        result = []
+        for i in range(styles):
+            key = f"catalog-v1/{seed}/{store.store_id}/{i}"
+            rows = _style_rows(
+                key,
+                store,
+                start,
+                i,
+                labels,
+                typical,
+                mix,
+                habits,
+                one_of_each=shop_sizes,
+                steady_start=steady,
+            )
+            result.extend(rows)
+        if habits.cover_weeks is not None:
+            result = _limit_opening(seed, store, weekly, result, keep=int(shop_sizes))
+        if informed_opening:
+            return typical, _informed_opening(seed, result, habits, shallow=shop_sizes)
+        return typical, tuple(result)
+
+    typical, opening = opening_range(False)
+    if steady_start:
+        before = opening
+        typical, opening = opening_range(True)
+        opening = _for_the_same_money(opening, before, start)
     if not collections:
         return opening
     rule = collection_rule(seed, store.store_id)
