@@ -66,6 +66,7 @@ FORGETFUL = replace(
     comes_again=False,
     baskets=False,
     on_the_wall=False,
+    supplier_stock=False,  # it is refused without the wall
 )
 
 # With seed 42 and every setting, all small and quick. The owner of store 211 loses money in the
