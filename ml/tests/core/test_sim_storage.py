@@ -60,6 +60,7 @@ def with_a_file(layer: str) -> dict[str, type]:
         "lasting_losses",
         "waiting_shoppers",
         "unspoken_wishes",
+        "not_on_the_wall",
     )
     without = {ONLY_WITH_ROWS} | {("hidden", name) for name in others}
     return {name: row for name, row in row_types(layer).items() if (layer, name) not in without}

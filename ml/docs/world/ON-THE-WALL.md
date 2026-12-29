@@ -73,7 +73,7 @@ such runs,** as it does for `lost_shoppers`, or compare units, margin or money. 
 
 ## What the runtime has to change to switch it on
 
-Nothing here is wired. The names are those of `core/store_run.py` and `assembly.py` at `9b010aa`.
+**Wired on 29 December 2026,** as described here, but for the dice of point 10, which are the audit lane's. The names are those of `core/store_run.py` and `assembly.py` at `9b010aa`.
 
 1. **A setting `on_the_wall`** in `WorldOptions`, off by default. It needs no other setting.
 2. **When:** once a day, on days the store is open, for the requests that the demand source made. After `_who_comes` (`lost_shoppers`) and before `_who_waits`
