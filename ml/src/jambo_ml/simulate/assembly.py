@@ -344,6 +344,14 @@ class WorldOptions:
     # means nothing without fixed_costs. Every range is an assumption and comes from no real
     # store. Off, whatever is left after goods, rent and wages stays in the bank.
     other_costs: bool = False
+    # Some owners lay what the store earned beside what it owed every few weeks, and pay for fewer
+    # hours of their staff after a loss (ml/docs/world/CUTS-HOURS.md). The hours come back once the
+    # store could pay for them. Each store draws whether its owner looks, how often, how much one
+    # step is and the least. The shop is open as long as before and nobody is served differently.
+    # Every range is an assumption and comes from no real store. Off, a store owes the same wages
+    # for ever. It is about the wages of fixed_costs and is refused without them. Two buying rules
+    # then no longer pay the same wages.
+    cuts_hours: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -428,6 +436,11 @@ class WorldOptions:
             raise ValueError(
                 "level_shelves is about what owners drop, and what they think they will sell. It "
                 "needs range_drops and catalog_habits"
+            )
+        if self.cuts_hours and not self.fixed_costs:
+            raise ValueError(
+                "cuts_hours is about the wages a store owes, and without them there is nothing to "
+                "cut. It needs fixed_costs"
             )
         if self.store_range and self.styles is not None:
             raise ValueError(
@@ -1282,6 +1295,7 @@ def world_store(
             first_units=first_units,
             fixed_costs=costs,
             other_costs=others,
+            cuts_hours=options.cuts_hours,
             store=store,
             expected_buying=_expected_buying(store, opening, shoppers, habits)
             if options.supplier_credit
