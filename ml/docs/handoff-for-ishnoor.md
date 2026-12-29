@@ -2,6 +2,32 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 29 Dec 2026, 07:05 IST: `on_the_wall` and `next_size` are wired, and the rehearsal can be made again
+
+- **Branch and commit:** `shaurya/simulation` at `51c67ea`, pushed. `uv run pytest` 4,039 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in tested rounds since the entry below** (each round ran the whole suite and both fingerprints on a clean copy first):
+
+  | Commit | What came in | Tests |
+  | --- | --- | --- |
+  | `daae5f5` | `on_the_wall`, world side (`shaurya/world` `f383d18`) | 3,923 passed |
+  | `f6452a7` | Night notes, checks notes | 3,923 passed |
+  | `887fecc` | Audit and checks notes, and a `conftest.py` so that the tests of `tests/integration` run by themselves | 3,929 passed |
+  | `c059cb9` | The mend to `markdown_steps` and `next_size`, world side (`shaurya/world` `80eddad`), with two tests following it | 3,945 passed |
+  | `366d883` | `cuts_hours`, world side, two changed papers, audit notes, the gate's announced names | 3,953 passed |
+  | `51c67ea` | The wiring of `next_size` and `on_the_wall` (`shaurya/wire-next-size-and-wall` `b98280e`) | 4,039 passed |
+
+- **Interface changes:**
+  - `WorldOptions.next_size` and `WorldOptions.on_the_wall` (`--next-size`, `--on-the-wall`), both off. The draws are in `resolved["next_size"]` and `resolved["on_the_wall"]`.
+  - `StoreScenario.wall` with `who_asks(day, demand, discount_bps, last_there)`, called after `_who_comes` and before `_who_waits` and `_who_comes_again`. `StoreScenario.shoes` says of each variant which shoe it is a size of.
+  - Hidden table `not_on_the_wall` (`event_id`, `wanted`, `asked_for`, which is empty for who left without a word), written only when it has rows.
+  - `truth.first_wishes(run_dir)`: what everybody wanted. The answer key goes by it, and `demand_totals` goes by what was asked.
+  - Somebody who says nothing of the first thing can ask for the second alone. Its id still ends in `/2`, and no row has the id before that.
+  - The policy table refuses a run with `on_the_wall` and takes one with `next_size`.
+  - New report lines: "Took another size of the same shoe", "Asked for another shoe", "Left without a word", "Did not get what they wanted".
+- **Failures:** none in these rounds. Two tests of `markdown_steps` had to follow the world session's mend, by its own patch.
+- **For the checks lane before any run with the two:** both names have to move to the gate's known options. The hand check of `unspoken_wishes` needs `not_on_the_wall` beside `outcomes`.
+- **Next dependency:** the rehearsal of the gate on 1,000 stores with every setting (checks lane) and every leak check with everything on (audit lane). Then the founders look at the numbers. `cuts_hours` is built and not wired, and waits for that.
+
 ## 29 Dec 2026, 04:44 IST: every setting built in the night is merged, and what is still being built and measured
 
 - **Branch and commit:** `shaurya/simulation` at `0aacac5`, pushed. `uv run pytest` 3,911 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
