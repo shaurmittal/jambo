@@ -1,5 +1,14 @@
 # Store generator integration
 
+## 29 December, 16:53 IST • `stock_counts` and `wrong_rings`, to be wired
+
+Branch `shaurya/world`. Both are off by default.
+
+- **`stock_counts`** ([STOCK-COUNTS.md](STOCK-COUNTS.md)): the whole shop is counted once a year or so, and a few odd sizes in between. Before, every quiet size was counted again and again, so the till was nearly always right. Now it is wrong on 3.7 of 100 days in the middle store, and not on 1.
+- **`wrong_rings`** ([WRONG-RINGS.md](WRONG-RINGS.md)): now and then a pair is rung up as another size or colour of the same shoe.
+- **`lower_rent`:** `asks_for_less` says when an owner asks, and a rent never becomes 0. The wiring lane has to use the first.
+- **`owner_pay`:** an owner who takes money as it comes has none lying there for the shelves on the first day. The runtime needs nothing.
+
 ## 29 December, 15:39 IST • `order_days`, and money for the shelves stays in the shop
 
 Branch `shaurya/world`. Off by default.
