@@ -6,12 +6,13 @@ own for whoever never got to ask. Each case here is one store with a handful of 
 generated stores are in tests/integration/test_sim_decision_table_rules.py.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from sim_fixture import DAY_ONE, DAY_THREE, DAY_TWO, SIZE_8, SIZE_9, at
+from sim_fixture import DAY_ONE, DAY_THREE, DAY_TWO, SIZE_8, SIZE_9, FixtureStore, at
 from test_sim_comes_again import WrittenHope, box, office
 from test_sim_decision_table import saved, shop
 from test_sim_measure import add_rows, ordered
@@ -26,6 +27,7 @@ from jambo_ml.simulate.decision_table import (
     compare_policies,
     table_markdown,
 )
+from jambo_ml.simulate.observations.hidden import StoreClosing
 from jambo_ml.simulate.observations.observed import ObservedPosting
 from jambo_ml.simulate.truth import who_set_out
 
@@ -59,7 +61,7 @@ def test_a_table_without_any_of_them_says_nothing_of_them(tmp_path: Path) -> Non
 # --- lost_shoppers ---
 
 
-def test_who_stayed_at_home_set_out_and_counts_as_missed(tmp_path: Path) -> None:
+def test_who_stayed_at_home_is_counted_apart_and_not_as_missed(tmp_path: Path) -> None:
     """Two of the five stay at home under one owner, and nobody does under the other."""
     memory = WrittenMemory(at_home=frozenset({"r4", "r5"}))
     one = replace(on("lost_shoppers"), memory=memory)
@@ -72,11 +74,18 @@ def test_who_stayed_at_home_set_out_and_counts_as_missed(tmp_path: Path) -> None
     assert (both["one"].lost_requests, both["other"].lost_requests) == (0, 2)
     assert (both["one"].lost_sales_cents, both["other"].lost_sales_cents) == (0, 24000)
     assert (both["one"].stayed_home_requests, both["other"].stayed_home_requests) == (2, 0)
-    # The three who did not get their first choice are three either way.
-    assert both["one"].first_choices_missed_share == 3 / 5
+    # Missed is who came and left without it. So the owner who let two stay away looks better there,
+    # and the rows right under it say why.
+    assert both["one"].first_choices_missed_share == 1 / 3
     assert both["other"].first_choices_missed_share == 3 / 5
+    assert (both["one"].stayed_home_share, both["other"].stayed_home_share) == (2 / 5, 0)
     text = table_markdown(table)
-    assert "| Would have asked, and stayed at home | 2 | 0 |" in text
+    rows = text.splitlines()
+    at_missed = rows.index("| First choices missed | 33.3% | 60.0% |")
+    assert rows[at_missed + 1 : at_missed + 3] == [
+        "| Lost regulars, who stayed at home | 2 | 0 |",
+        "| Lost regulars, as a share of those who would have come | 40.0% | 0.0% |",
+    ]
     assert "no money is put on them" in text
     assert "before the owner had a say in it" in text
 
@@ -326,3 +335,54 @@ def test_the_wages_have_a_line_and_the_margin_is_before_them(tmp_path: Path) -> 
     text = table_markdown(table)
     assert "| Wages that fell due | 1,300.00 | 0.00 |" in text
     assert "Gross margin is before wages" in text
+
+
+# --- Stores that closed for good ---
+
+
+def two_stores(root: Path, name: str, *, closes: bool) -> Path:
+    """Two stores in dollars of one currency. The second one can close on the third day."""
+    stores = (shop(options={}, store=FixtureStore(f"store-{n}"), days=5) for n in range(2))
+    result = run(*stores)
+    if not closes:
+        return saved(root, name, result)
+    row = StoreClosing("run-1", "store-1", "closed", 0, at(DAY_THREE, 22), DAY_THREE)
+
+    def until_then(rows: Sequence[object]) -> tuple[object, ...]:
+        return tuple(r for r in rows if r.store_id != "store-1" or r.day <= DAY_THREE)
+
+    hidden = replace(
+        result.hidden,
+        closings=(row,),
+        traffic=until_then(result.hidden.traffic),
+        balances=until_then(result.hidden.balances),
+    )
+    return saved(root, name, replace(result, hidden=hidden))
+
+
+def test_a_store_that_closed_under_one_policy_is_in_the_money_of_none(tmp_path: Path) -> None:
+    runs = [two_stores(tmp_path, name, closes=name == "ruins") for name in ("ruins", "keeps")]
+    table = compare_policies(runs, labels=["ruins", "keeps"])
+    ruins, keeps = table.currencies["CAD"]
+    assert (table.stores, ruins.stores, keeps.stores, table.store_days) == (1, 1, 1, 5)
+    assert (ruins.closed_stores, keeps.closed_stores) == (1, 0)
+    assert ruins.revenue_cents == keeps.revenue_cents == 3 * 12000  # of the first store alone
+    assert [(row.policy, row.closed_on, row.until) for row in table.left_out] == [
+        ("ruins", DAY_THREE, DAY_THREE),
+        ("keeps", None, DAY_ONE + timedelta(days=4)),
+    ]
+    assert {row.store_id for row in table.left_out} == {"store-1"}
+    assert {row.revenue_cents for row in table.left_out} == {3 * 12000}
+    assert {row.gross_margin_cents for row in table.left_out} == {3 * (12000 - 5000)}
+    text = table_markdown(table)
+    assert text.split("|---|", 1)[1].splitlines()[1] == "| Stores that closed for good | 1 | 0 |"
+    assert f"- **ruins**: 1. store-1 on {DAY_THREE}\n- **keeps**: 0.\n" in text
+    assert f'"closed_on": "{DAY_THREE}"' in table.to_json()
+
+
+def test_the_other_store_says_nothing_of_it_when_none_closed(tmp_path: Path) -> None:
+    runs = [two_stores(tmp_path, name, closes=False) for name in ("one", "other")]
+    table = compare_policies(runs, labels=["one", "other"])
+    assert table.stores == 2
+    assert "closed" not in table.to_json()
+    assert "closed for good" not in table_markdown(table)

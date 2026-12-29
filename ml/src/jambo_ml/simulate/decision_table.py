@@ -13,6 +13,16 @@ visits on every day: who walks in must not depend on what the owner decided. Any
 refused. What shoppers ask for may differ, because a discount wins some of them over. So the
 store-days with another number of requests are counted and reported.
 
+Some settings of the world let people answer to what the owner did: they stay at home, wait for a
+markdown, come again, or do not ask for what is gone. It is still one world. So the check goes by
+who set out for the store before the owner had a say in it (who_set_out in truth.py), and what
+the setting changes has lines of its own in the table, which are only there when it is on. What
+they mean is in _SETTINGS and _MORE_LINES below, and under the table.
+
+A store that closed for good under any policy is left out of the money of all of them. The first
+row counts those stores, the page names them, and a block at its end has what happened in them.
+Runs of which no store is left are refused.
+
 US and Canadian dollars are never added together. All money is in whole cents until it is
 written down. A share and a rate are not money.
 
@@ -76,8 +86,8 @@ import argparse
 import json
 import sys
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass, fields
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import asdict, dataclass, fields, replace
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
@@ -135,7 +145,8 @@ class PolicyMoney:
     end_stock_cents: int
     requests: int
     # From here on None, and in no table, unless the setting that a number belongs to is on.
-    stayed_home_requests: int | None = None  # lost_shoppers
+    stayed_home_requests: int | None = None  # lost_shoppers, and the next one
+    stayed_home_share: float | None = None  # None too when nobody wanted anything
     waited_requests: int | None = None  # patient_shoppers, and the next two
     waited_back_requests: int | None = None
     waited_gone_cents: int | None = None
@@ -147,6 +158,21 @@ class PolicyMoney:
     unspoken_requests: int | None = None  # baskets, and the next one
     unspoken_cents: int | None = None
     wages_cents: int | None = None  # cuts_hours
+    closed_stores: int | None = None  # None: no store closed under any of the policies
+
+
+@dataclass(frozen=True)
+class LeftOut:
+    """What one policy did in a store that closed for good, under this policy or another one."""
+
+    store_id: str
+    policy: str
+    currency: str
+    closed_on: date | None  # None: not under this policy
+    until: date  # that day, or the last day of the run
+    revenue_cents: int
+    gross_margin_cents: int
+    delivered_cents: int
 
 
 @dataclass(frozen=True)
@@ -160,7 +186,7 @@ class Policy:
 @dataclass(frozen=True)
 class PolicyTable:
     seed: int
-    stores: int
+    stores: int  # without those that are left out
     holding_rate: Decimal
     policies: tuple[Policy, ...]
     store_days: int  # of one run
@@ -168,19 +194,24 @@ class PolicyTable:
     stores_with_other_products: int  # not the same variants, costs, prices and launch days
     currencies: dict[str, tuple[PolicyMoney, ...]]  # each in the order of the policies
     settings: tuple[str, ...] = ()  # those of _SETTINGS that are on, in every run
+    # Stores that closed for good under some policy. They are in no number above but closed_stores.
+    left_out: tuple[LeftOut, ...] = ()
 
     def to_json(self) -> str:
         about = {"about": _WARNING, "holding_rate_is": "an assumption, as a share of cost a year"}
         numbers = asdict(self) | {"holding_rate": float(self.holding_rate)}
         shown = {line.field for line in _more_lines(self.settings)}
         hidden = {line.field for line in _MORE_LINES} - shown
+        if not self.left_out:
+            hidden.add("closed_stores")
+            del numbers["left_out"]
         numbers["currencies"] = {
             currency: [{name: n for name, n in row.items() if name not in hidden} for row in rows]
             for currency, rows in numbers["currencies"].items()
         }
         if not self.settings:
             del numbers["settings"]
-        return json.dumps(about | numbers, indent=2)
+        return json.dumps(about | numbers, indent=2, default=date.isoformat)
 
 
 def compare_policies(
@@ -200,32 +231,58 @@ def compare_policies(
     policies = _policies(manifests, labels)
     _check_settings(runs, manifests)
     settings = _settings(runs, manifests)
-    _check_nobody_closed(runs)
-    stores = manifests[0]["scenario"]["stores"]
+    everybody = manifests[0]["scenario"]["stores"]
+    closed = [closing_days(run) for run in runs]
     traffic = [who_set_out(run) for run in runs]
-    _check_visits(runs, stores, traffic, "people who set out" if settings else "visits")
+    _check_visits(runs, everybody, closed, traffic, "people who set out" if settings else "visits")
+    gone = {store_id for days in closed for store_id in days}
+    stores = [store for store in everybody if store["store_id"] not in gone]
+    if not stores:
+        raise _nothing_left(runs, closed)
+    by_label = dict(zip((policy.label for policy in policies), runs, strict=True))
     counts = {
-        policy.label: _count_run(run, stores, settings)
-        for policy, run in zip(policies, runs, strict=True)
+        label: _count_run(run, stores, settings, set_out)
+        for (label, run), set_out in zip(by_label.items(), traffic, strict=True)
     }
-    return PolicyTable(
+    rate = Fraction(holding_rate)
+    table = PolicyTable(
         seed=manifests[0]["seed"],
         stores=len(stores),
         holding_rate=holding_rate,
         policies=policies,
-        store_days=traffic[0].height,
+        store_days=sum(store["days"] for store in stores),
         store_days_with_other_requests=_differing_rows(
-            [rows.drop("visits") for rows in traffic], ["store_id", "day"]
+            [rows.drop("visits").filter(_not_in(gone)) for rows in traffic], ["store_id", "day"]
         ),
-        stores_with_other_products=_differing_rows([_products(run) for run in runs], ["store_id"]),
+        stores_with_other_products=_differing_rows(
+            [_products(run).filter(_not_in(gone)) for run in runs], ["store_id"]
+        ),
         currencies={
             currency: tuple(
-                _money(label, currency, by_currency[currency], Fraction(holding_rate), settings)
+                _money(label, currency, by_currency[currency], rate, settings)
                 for label, by_currency in counts.items()
             )
             for currency in sorted({store["currency"] for store in stores})
         },
         settings=settings,
+    )
+    if not gone:
+        return table
+    left_out = [store for store in everybody if store["store_id"] in gone]
+    return replace(
+        table,
+        left_out=tuple(
+            _left_out(label, run, store, days.get(store["store_id"]))
+            for store in left_out
+            for (label, run), days in zip(by_label.items(), closed, strict=True)
+        ),
+        currencies={
+            currency: tuple(
+                replace(money, closed_stores=_how_many(left_out, currency, days))
+                for money, days in zip(rows, closed, strict=True)
+            )
+            for currency, rows in table.currencies.items()
+        },
     )
 
 
@@ -331,29 +388,71 @@ def _settings(runs: Sequence[Path], manifests: Sequence[Mapping[str, object]]) -
     return tuple(name for name in _SETTINGS if first.get(name))
 
 
-def _check_nobody_closed(runs: Sequence[Path]) -> None:
-    """Refuse runs in which a store closed for good.
+# --- Stores that closed for good ---
 
-    A store that is gone has no stock and pays for nothing, so a policy that ruins it would look
-    cheap here. How to count such a store is a decision nobody has made yet.
-    """
-    for run in runs:
-        for store_id, day in sorted(closing_days(run).items()):
-            raise ValueError(
-                f"{store_id} closed for good on {day} in {run}. This table cannot compare a store "
-                "that is gone with one that is not. Use runs without fixed_costs"
-            )
+
+def _not_in(gone: Collection[str]) -> pl.Expr:
+    return ~pl.col("store_id").is_in(list(gone))
+
+
+def _nothing_left(runs: Sequence[Path], closed: Sequence[Mapping[str, date]]) -> ValueError:
+    """A store that is gone has no stock and pays for nothing, so its rule would look cheap."""
+    run, store_id, day = next(
+        (run, *min(days.items())) for run, days in zip(runs, closed, strict=True) if days
+    )
+    return ValueError(
+        "Every store closed for good under one policy or another, so there is none left to "
+        f"compare: {store_id} closed for good on {day} in {run}. Use more stores, or fewer days"
+    )
+
+
+def _how_many(
+    left_out: Sequence[Mapping[str, object]], currency: str, closed: Mapping[str, date]
+) -> int:
+    """The stores with this currency that closed under one policy."""
+    return sum(store["currency"] == currency for store in left_out if store["store_id"] in closed)
+
+
+def _left_out(
+    label: str, run: Path, store: Mapping[str, object], closed_on: date | None
+) -> LeftOut:
+    """What the store did until it closed, or until the run ended."""
+    n, _ = _count_store(run, store, settings=())
+    return LeftOut(
+        store_id=store["store_id"],
+        policy=label,
+        currency=store["currency"],
+        closed_on=closed_on,
+        until=closed_on or _days_of(store)[-1],
+        revenue_cents=n["revenue_cents"],
+        gross_margin_cents=_margin(n),
+        delivered_cents=n["delivered_cents"],
+    )
 
 
 def _check_visits(
     runs: Sequence[Path],
     stores: Sequence[Mapping[str, object]],
+    closed: Sequence[Mapping[str, date]],
     traffic: Sequence[pl.DataFrame],
     counted_as: str,
 ) -> None:
-    """Refuse runs in which other numbers of people set out. It names the first difference."""
+    """Refuse runs in which other numbers of people set out. It names the first difference.
+
+    Of a store that closed under some policy only the days on which all of them had it are looked
+    at. Nobody walks in after that.
+    """
+    last: dict[str, date] = {}  # the first of the days on which the store closed
+    for store_id, day in sorted((name, day) for some in closed for name, day in some.items()):
+        last.setdefault(store_id, day)
     days = pl.concat(
-        [pl.DataFrame({"store_id": store["store_id"], "day": _days_of(store)}) for store in stores]
+        pl.DataFrame(
+            {
+                "store_id": store["store_id"],
+                "day": [d for d in _days_of(store) if d <= last.get(store["store_id"], d)],
+            }
+        )
+        for store in stores
     )
     keys = ["store_id", "day"]
     verb = "walks in" if counted_as == "visits" else "sets out"
@@ -420,14 +519,19 @@ class _Counts:
 
 
 def _count_run(
-    run: Path, stores: Sequence[Mapping[str, object]], settings: Sequence[str]
+    run: Path,
+    stores: Sequence[Mapping[str, object]],
+    settings: Sequence[str],
+    set_out: pl.DataFrame,
 ) -> dict[str, _Counts]:
     """Every currency's counts, read one store at a time."""
+    wanted = dict(set_out.group_by("store_id").agg(pl.col("requests").sum()).rows())
     together: dict[str, _Counts] = {}
     for store in stores:
         added = together.setdefault(store["currency"], _Counts(Counter(), Fraction(0), 0, True))
         counts, stock_cent_days = _count_store(run, store, settings)
         added.whole.update(counts)
+        added.whole["wanted_something"] += wanted[store["store_id"]]
         added.average_stock_cents += Fraction(stock_cent_days, store["days"])
         added.stock_cent_days += stock_cent_days
         added.knows_dead_stock &= store["days"] >= DEAD_AFTER_DAYS
@@ -570,12 +674,16 @@ def _joined(rows: pl.DataFrame, others: pl.DataFrame, key: str, name: str) -> pl
 def _missed(n: Counter[str]) -> float | None:
     """The share of first choices that were missed. Only here is it said who counts.
 
-    Who stayed at home counts, and as missed. Without them the rule that let more people down would
-    look better, because fewer are left to be let down. Row 6 of the gate counts the same way, and
-    whether it should is a question for the founders.
+    Who stayed at home (lost_shoppers) is not in it, above or below the line. Missed is who came,
+    wanted to buy and left without it. Who stays away is a lost regular, and has two rows of their
+    own right under this one. So a rule that drives its people away does not look better unseen.
     """
-    at_home = n["stayed_home_requests"]
-    return _share(n["lost_requests"] + n["substitutes"] + at_home, n["requests"] + at_home)
+    return _share(n["lost_requests"] + n["substitutes"], n["requests"])
+
+
+def _margin(n: Counter[str]) -> int:
+    earned = n["revenue_cents"] - n["refund_cents"]
+    return earned - n["cost_of_sales_cents"] + n["restocked_cents"]
 
 
 def _money(
@@ -587,9 +695,7 @@ def _money(
 ) -> PolicyMoney:
     """The numbers of the table. Only here is anything rounded, to the nearest cent."""
     n = counts.whole
-    margin = (
-        n["revenue_cents"] - n["refund_cents"] - n["cost_of_sales_cents"] + n["restocked_cents"]
-    )
+    margin = _margin(n)
     # The average x the days is what all the closes add up to.
     holding = round(counts.stock_cent_days * holding_rate / 365)
     return PolicyMoney(
@@ -612,7 +718,13 @@ def _money(
         units_sold=n["units_sold"],
         end_stock_cents=n["end_stock_cents"],
         requests=n["requests"],
-        **{line.field: n[line.field] for line in _more_lines(settings)},
+        **{line.field: n[line.field] for line in _more_lines(settings)}
+        | (
+            # Of the people who wanted something. Each is one, also with two wishes.
+            {"stayed_home_share": _share(n["stayed_home_requests"], n["wanted_something"])}
+            if "lost_shoppers" in settings
+            else {}
+        ),
     )
 
 
@@ -675,16 +787,16 @@ class _Line:
     setting: str
     name: str
     field: str
-    write: Callable[[int], str]
+    write: Callable[[int | float | None], str]
     meaning: str
 
 
 # What each of them does to the rows above. They have to be the same in every run.
 _SETTINGS: Final[Mapping[str, str]] = {
-    "lost_shoppers": "Who was let down too often stays at home for a while. They set out like the "
-    "others, and asked for nothing. **First choices missed counts them, as missed.** So it is not "
-    "the two counts above it as a share of the requests. Sales lost to empty shelves does not have "
-    "them, because no table says what they wanted.",
+    "lost_shoppers": "Who was let down too often stays at home for a while. They are lost regulars "
+    "and not missed first choices, because they never came. **So First choices missed leaves them "
+    "out, and the two rows right under it say how many they were.** Read the three together: a "
+    "rule that drives its people away has fewer left to let down.",
     "patient_shoppers": "Who sees many markdowns may go home and wait for one. They set out like "
     "the others and are no request on that day. They are no missed demand either, because what "
     "they wanted was for sale. Who comes back is a request of the day they come, and can find it "
@@ -710,12 +822,20 @@ _SETTINGS: Final[Mapping[str, str]] = {
 _MORE_LINES: Final = (
     _Line(
         "lost_shoppers",
-        "Would have asked, and stayed at home",
+        "Lost regulars, who stayed at home",
         "stayed_home_requests",
         _count,
-        "Shoppers who stayed away because the store had let many down lately. Nobody knows what "
-        "they would have bought, so no money is put on them here. What the store earned without "
-        "them is in the revenue and the margin.",
+        "Shoppers who would have asked for something that day, and stayed away because the store "
+        "had let many down lately. Nobody knows what they would have bought, so no money is put on "
+        "them here. What the store earned without them is in the revenue and the margin.",
+    ),
+    _Line(
+        "lost_shoppers",
+        "Lost regulars, as a share of those who would have come",
+        "stayed_home_share",
+        _percent,
+        "Of everybody who set out that day and wanted something. A person is counted once here, "
+        "also with two wishes. Who only wanted to look is not in it.",
     ),
     _Line(
         "patient_shoppers",
@@ -806,6 +926,20 @@ _MORE_LINES: Final = (
 )
 
 
+def _rows_of(table: PolicyTable) -> list[tuple[str, str, Callable[..., str]]]:
+    """The rows of this table. Lost regulars stand right under the missed first choices."""
+    more = [(line.setting, (line.name, line.field, line.write)) for line in _MORE_LINES]
+    lost = [row for setting, row in more if setting == "lost_shoppers"]
+    others = [row for setting, row in more if setting != "lost_shoppers"]
+    under = [field for _, field, _ in _ROWS].index("first_choices_missed_share") + 1
+    shown = {line.field for line in _more_lines(table.settings)}
+    rows = [*_ROWS[:under], *lost, *_ROWS[under:], *others]
+    rows = [row for row in rows if row in _ROWS or row[1] in shown]
+    if table.left_out:
+        rows.insert(0, ("Stores that closed for good", "closed_stores", _count))
+    return rows
+
+
 def _more_lines(settings: Sequence[str]) -> list[_Line]:
     return [line for line in _MORE_LINES if line.setting in settings]
 
@@ -826,7 +960,7 @@ def _about_the_settings(table: PolicyTable) -> list[str]:
 
 def table_markdown(table: PolicyTable) -> str:
     """The table for people, with what was checked above it and what each number is below it."""
-    rows_of_all = [*_ROWS, *((x.name, x.field, x.write) for x in _more_lines(table.settings))]
+    rows_of_all = _rows_of(table)
     came = "people walking in every day."
     checked = "The number of visits is the same"
     if table.settings:
@@ -847,6 +981,7 @@ def table_markdown(table: PolicyTable) -> str:
             f"{policy.code_revision or _NOT_RECORDED}."
             for policy in table.policies
         ),
+        *_who_closed(table),
     ]
     for currency, rows in table.currencies.items():
         labels = [money.policy.replace("|", "\\|") for money in rows]
@@ -884,8 +1019,61 @@ def table_markdown(table: PolicyTable) -> str:
         "",
         _definitions(),
         *_about_the_settings(table),
+        *_what_they_did(table),
     ]
     return "\n".join(lines) + "\n"
+
+
+def _who_closed(table: PolicyTable) -> list[str]:
+    """Which store closed under which policy, for the top of the page. Nothing when none did."""
+    if not table.left_out:
+        return []
+    stores = len({row.store_id for row in table.left_out})
+    lines = []
+    for policy in table.policies:
+        ruined = [
+            f"{row.store_id} on {row.closed_on}"
+            for row in table.left_out
+            if row.policy == policy.label and row.closed_on is not None
+        ]
+        lines.append(f"- **{policy.label}**: {len(ruined)}. {', '.join(ruined)}".rstrip())
+    return [
+        "",
+        "## Stores that closed for good",
+        "",
+        *lines,
+        "",
+        "Rent or wages stayed unpaid there. A store that is gone has no stock and pays for "
+        "nothing, so the policy that ruined it would look cheap. **So a store that closed under "
+        f"any policy is left out of the money of all of them.** Left out here: {stores}. Every "
+        "number of the tables is without them, but the count of those that closed. What each "
+        "policy did in them is at the end of this page. A currency in which no store is left has "
+        "no table, so the counts here are the whole ones.",
+    ]
+
+
+def _what_they_did(table: PolicyTable) -> list[str]:
+    """The stores that were left out, so that nothing that happened is missing from the page."""
+    if not table.left_out:
+        return []
+    return [
+        "",
+        "## What happened in the stores that were left out",
+        "",
+        "**These lines are not over the same days, and must not be compared line by line.** Each "
+        "is up to the day the store closed, or to the last day of the run.",
+        "",
+        "| Store | Policy | Closed | Until | Revenue | Gross margin | Cost of stock delivered |",
+        "|---|---|---|---|---:|---:|---:|",
+        *(
+            f"| {row.store_id} | {row.policy.replace('|', '\\|')} | "
+            f"{'yes' if row.closed_on else 'no'} | {row.until} | "
+            f"{_dollars(row.revenue_cents)} {row.currency} | "
+            f"{_dollars(row.gross_margin_cents)} {row.currency} | "
+            f"{_dollars(row.delivered_cents)} {row.currency} |"
+            for row in table.left_out
+        ),
+    ]
 
 
 def _in_words(options: Mapping[str, object]) -> str:
@@ -978,6 +1166,12 @@ def summary(table: PolicyTable, out: Path) -> str:
             ),
             f"  Requests differ on {table.store_days_with_other_requests:,} of "
             f"{table.store_days:,} store-days. {came} are the same on all of them.",
+            *(
+                f"  {row.store_id} closed for good on {row.closed_on} under {row.policy}, and is "
+                "left out of the money of every policy."
+                for row in table.left_out
+                if row.closed_on is not None
+            ),
             f"  Folder: {out}. It holds hidden numbers, so a model must never read it.",
         ]
     )
