@@ -8,7 +8,7 @@ Without this every shop renews a third of its range in the first 60 days of a ru
 - In a whole year a shop's collections bring 10 to 80 of 100 as many styles as it opens with. The first 60 days bring as much as that in two months.
 - A shop pays for all of it in January, and the money it opens with ([`owner_pay`](OWNER-PAY.md)) was never meant for it.
 
-**The setting is `steady_start`, off by default and not wired yet.** The code is in `world/catalog.py` and `world/collections.py`.
+**The setting is `steady_start`, off by default.** The code is in `world/catalog.py` and `world/collections.py`.
 
 ## How it works
 
@@ -29,7 +29,25 @@ No number is drawn that was not drawn before, but one: which sizes of those shoe
 
 ## What it does
 
-**The trial with the stock held runs, and its numbers come here.** An earlier table was of the first version, in which small shops started richer. It does not count.
+The first 8 stores of the seeds 42, 7, 11 and 23, 480 days, everything on (`b2f3afd` and the stock held as in `119d9f7`), computed once. The shops are the same ones in every column.
+
+| 32 stores | As it is | Credit of the first weeks alone | `steady_start` | Both |
+| --- | ---: | ---: | ---: | ---: |
+| Stock on day one, dollars, average | 261,493 | 261,493 | 255,622 | 255,622 |
+| Bank on day one | 186,341 | 186,341 | 187,111 | 187,111 |
+| Order evenings short of money, first 8 weeks | 25% | 24% | **6%** | 5% |
+| The same, whole run | 33% | 33% | 26% | 26% |
+| First wishes missed, average store | 42.0% | 41.9% | **40.8%** | 40.8% |
+| Stores that miss over half | 6 | 7 | **8** | 8 |
+| Closed | 5 | 4 | 5 | 5 |
+| Units sold | 444,967 | 444,945 | 414,160 | 414,045 |
+
+- **It mends January:** the 11 shops that were short on half of their order evenings are short on 15 and not 51 of 100 evenings in their first 8 weeks, with the same stock and the same bank on day one.
+- **It does not mend the rest of the year.** Those 11 are short on 64 of 100 evenings over the run (83 without), and miss 48.6 and not 55.4 of 100. A part of that is that they were picked for being the worst: the other 21 go from 35.0 to 36.6.
+- **What gets worse:** two shops more miss over half, and 7 of 100 fewer pairs are sold, since less is new.
+- **The credit of the first four weeks does nearly nothing.** It is right all the same.
+
+An older table of this paper was of the first version, in which small shops started richer. It does not count.
 
 ## What the runtime has to change to switch it on
 
