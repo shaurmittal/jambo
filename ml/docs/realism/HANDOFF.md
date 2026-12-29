@@ -2,6 +2,26 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 02:17 IST: the misses apart, and a test with endless money
+
+**`python -m jambo_ml.simulate.realism.misses_apart <run folder> ...`** counts row 6's misses apart: evergreen shoes, seasonal ones in the first two thirds of their season, in the last third, and out of season, and how many left with nothing. Ishnoor asked for it. It judges nothing, and row 6 and its limit are as they were. It needs `core_styles`.
+
+**On the 1,000 stores of the second rehearsal** (`b98280e`, 365 days, without `owner_pay`, so few are short of money, and without the newest settings):
+
+| First wishes for | Of all wishes | Missed, all together | Missed, average store | Left with nothing | Stores that miss over half of these |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| evergreen | 56% | 22% | 24% | 13% | 22 of 1000 |
+| seasonal, main weeks | 25% | 28% | 27% | 17% | 43 of 1000 |
+| seasonal, last third | 11% | 38% | 36% | 23% | 169 of 1000 |
+| seasonal, out of season | 8% | 41% | 38% | 24% | 215 of 1000 |
+| all first wishes | 100% | 27% | 27% | 16% | 23 of 1000 |
+
+- **How we count is not what makes the number high here.** With only evergreen shoes and the main weeks the average store misses 25 instead of 27, and 16 stores over half instead of 23.
+- **Evergreen shoes are missed too often even where money is not the trouble,** if Ishnoor's guide of about 10 to 15 is near the truth: 214 of 1,000 stores are at 15 or below, 243 are over 30. It is a guide without a source, not a target.
+- **Checked:** every store misses the same share here as in the gate. The seasons are worked out again, and for 24 stores (6,199 variants) they are the ones the generator used. The split itself is computed once.
+
+**Endless money, 4 stores only, too few to conclude from** (`6f49489`, everything on, first store of seeds 42, 7, 11 and 23; the second arm has endless cash and no `owner_pay`), missed of 100: 33 to 32, 58 to 55, 25 to 30, 55 to 37. So money is most of the trouble in one and nearly none in another. **`seed 7, store-0` misses 55 with endless money: the case to open for what is not money.** The third misses more with money, not explained yet. The 16 stores wait for the charger (`scripts/money_never_runs_out.txt`), and so do the 16 with `runs_small`.
+
 ## 30 Dec 2026, 01:45 IST: a third of the range arrives in the first 60 days
 
 **The third of the range that arrives in the first 60 days: tried to disprove, and it stands.** On the 1,000 stores of the second rehearsal (`b98280e`, seeds 42, 7, 11 and 23, 250 each, 365 days from 5 January, without `owner_pay`), computed once:
