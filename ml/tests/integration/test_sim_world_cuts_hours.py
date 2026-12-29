@@ -55,7 +55,8 @@ LONG = 250
 OFF = WorldOptions(fixed_costs=True)
 ON = replace(OFF, cuts_hours=True)
 # Every setting that is wired, but not cuts_hours.
-ALL_BUT = replace(EVERYTHING, next_size=True, on_the_wall=True)
+# The audit's list can have cuts_hours in it, so it is switched off here and not left to the list.
+ALL_BUT = replace(EVERYTHING, next_size=True, on_the_wall=True, cuts_hours=False)
 ALL = replace(ALL_BUT, cuts_hours=True)
 # The same without what makes shoppers go by what the store did to them before.
 FORGETFUL = replace(
@@ -65,6 +66,7 @@ FORGETFUL = replace(
     comes_again=False,
     baskets=False,
     on_the_wall=False,
+    supplier_stock=False,  # it is refused without the wall
 )
 
 # With seed 42 and every setting, all small and quick. The owner of store 211 loses money in the

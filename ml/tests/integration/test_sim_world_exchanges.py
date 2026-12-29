@@ -148,10 +148,12 @@ def test_nobody_brings_back_more_than_before_and_everybody_wants_what_they_wante
     """Without an owner nothing answers to the sales, so until the first exchange all is equal."""
     for index in range(STORES):
         off, on = (lived(index, replace(options, buying=False)) for options in (OFF, ON))
-        begun = min(row.at for row in exchanged(on))
+        begun = min(row.at for row in exchanged(on)).replace(microsecond=0)
         for table in ("outcomes", "return_reasons"):
+            # With it a return has a part of a second on its time, and is the same return.
             before = [
-                [row for row in getattr(one.hidden, table) if row.at < begun] for one in (off, on)
+                [replace(row, at=row.at.replace(microsecond=0)) for row in rows if row.at < begun]
+                for rows in (getattr(one.hidden, table) for one in (off, on))
             ]
             assert before[0] == before[1] and before[0]
         first = [row for row in on.hidden.outcomes if is_first_ask(row.event_id)]
@@ -332,6 +334,29 @@ def test_nothing_of_it_is_in_an_observed_row_an_export_or_a_feature(
         path = exported / "observed" / f"synthetic_observed_{table}.parquet"
         assert pl.read_parquet(path).columns == list(columns)
     assert not own & set(FEATURE_ALLOWLIST)
+
+
+def test_a_sale_in_an_exchange_has_a_part_of_a_second_as_any_other_sale_has(
+    result: RunResult,
+) -> None:
+    """It is made at the moment of the refund. On the whole second every time, it would be the one
+    kind of sale that a look at the clock tells apart (the audit's A-EXCH)."""
+    # A store numbers its own rows, so the number alone is not one sale.
+    swapped = {(row.store_id, row.sale_event_id) for row in exchanged(result) if row.sale_event_id}
+    sales = result.observed.sales
+    in_exchange = [sale for sale in sales if (sale.store_id, sale.event_id) in swapped]
+    others = [sale for sale in sales if (sale.store_id, sale.event_id) not in swapped]
+    assert len(in_exchange) == len(swapped) > 20
+    for some in (in_exchange, others):
+        assert sum(sale.at.microsecond == 0 for sale in some) <= len(some) / 1000
+    # The refund is at that moment, and so the two are still one visit to whoever looks.
+    refunds = {(row.store_id, row.at) for row in result.observed.returns}
+    assert all((sale.store_id, sale.at) in refunds for sale in in_exchange)
+
+
+def test_without_it_a_refund_is_on_the_whole_second_as_it_was() -> None:
+    assert all(row.at.microsecond == 0 for row in lived(0, OFF).observed.returns)
+    assert lived(0, OFF).observed.returns
 
 
 # --- The command ---
