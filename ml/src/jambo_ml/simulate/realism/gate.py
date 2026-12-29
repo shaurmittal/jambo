@@ -40,6 +40,7 @@ from jambo_ml.simulate.weekly import observed_table
 from jambo_ml.simulate.world.business import business
 from jambo_ml.simulate.world.catalog import drawn_range, sized_range, usual_range
 from jambo_ml.simulate.world.catalog_habits import catalog_habits
+from jambo_ml.simulate.world.new_openings import new_opening, what_the_owner_knows
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.product import product_rules
 from jambo_ml.simulate.world.shopper import preferences
@@ -95,12 +96,12 @@ KNOWN_OPTIONS: Final = frozenset(
         "patient_shoppers comes_again pays_by_record baskets markdown_steps next_size on_the_wall "
         "cuts_hours exchanges supplier_stock fair_beliefs "
         "rescues owner_pay smallest_shop largest_shop nearest_box "
-        "order_days stock_counts wrong_rings one_shipment costs_of_sales"
+        "order_days stock_counts wrong_rings one_shipment costs_of_sales new_openings"
     ).split()
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
-ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(("one_back", "new_openings", "wrong_boxes"))
+ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(("one_back", "wrong_boxes", "smallest_order"))
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",
@@ -157,11 +158,13 @@ def drawn_stores(stores: list[dict]) -> list[Drawn] | None:
         seed, index = source["seed"], source["index"]
         profile = profile_as_run(seed, index, options)
         # An owner who guesses the traffic wrong also carries more styles, or fewer.
-        own = (
-            {"habits": catalog_habits(seed, profile.store_id)}
-            if options.get("catalog_habits")
-            else {}
-        )
+        own = {}
+        if options.get("catalog_habits"):
+            habits = catalog_habits(seed, profile.store_id)
+            if options.get("new_openings"):
+                # Who has a shop already is seldom far off with that guess.
+                habits = what_the_owner_knows(new_opening(seed, profile.store_id), habits)
+            own["habits"] = habits
         draw = usual_range
         if options.get("store_range"):
             draw = sized_range if options.get("shop_sizes") else drawn_range
