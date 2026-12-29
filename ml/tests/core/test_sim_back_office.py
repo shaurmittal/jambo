@@ -53,6 +53,7 @@ from jambo_ml.simulate.observations.hidden import (
     DeliveryPlan,
     HiddenLog,
     OpeningBalance,
+    OrderTooSmall,
     OwnerCancellation,
     RangeDrop,
 )
@@ -812,6 +813,57 @@ def test_an_order_put_off_for_lack_of_money_goes_to_the_hidden_layer_only() -> N
     assert other.hidden == replace(result.hidden, deferred_orders=())
 
 
+def test_an_order_too_small_for_its_brand_has_a_hidden_table_of_its_own() -> None:
+    order = replace(ORDER, variant_id=SIZE_9)
+    evening = replace(BUSY_EVENING, orders=(order,), deferred=(), too_small=((SIZE_8, "pairs"),))
+    result = run(store_with(WrittenOffice(evenings={DAY_ONE: evening})))
+    assert result.hidden.orders_too_small == (
+        OrderTooSmall(
+            run_id="run-1",
+            store_id="store-0",
+            event_id=f"evening/{DAY_ONE}",
+            sequence=2,  # after the close
+            at=at(DAY_ONE, 18),
+            day=DAY_ONE,
+            variant_id=SIZE_8,
+            too_small="pairs",
+        ),
+    )
+    assert result.hidden.deferred_orders == ()
+    # Without it the evening leaves exactly the same records behind.
+    none = replace(evening, too_small=())
+    other = run(store_with(WrittenOffice(evenings={DAY_ONE: none})))
+    assert other.observed == result.observed
+    assert other.hidden == replace(result.hidden, orders_too_small=())
+
+
+@pytest.mark.parametrize(
+    ("too_small", "message"),
+    [
+        (((SIZE_9, "sum"),), "9.*put off twice"),  # for want of money already
+        (((SIZE_8, "sum"),), "8.*ordered"),
+        ((("boot-black-7", "sum"),), "7.*does not carry"),
+        ((("boot-black-10", "sum"), ("boot-black-10", "pairs")), "10.*put off twice"),
+        ((("boot-black-10", "money"),), "10.*'money'"),
+    ],
+)
+def test_an_impossible_order_that_is_too_small_is_refused(
+    too_small: tuple[tuple[str, str], ...], message: str
+) -> None:
+    evening = replace(BUSY_EVENING, too_small=too_small)
+    store = store_with(WrittenOffice(evenings={DAY_ONE: evening}))
+    ten = {"boot-black-10": 1}
+    prices = {**LIST_PRICES, "boot-black-10": LIST_PRICE}
+    store = replace(
+        store,
+        opening_units={**store.opening_units, **ten},
+        price_cents=prices,
+        back_office=WrittenOffice({DAY_ONE: Morning(price_cents=prices)}, {DAY_ONE: evening}),
+    )
+    with pytest.raises(ValueError, match=message):
+        run(store)
+
+
 # The owner gives up on that order before the supplier brings anything.
 CUT_PLAN = replace(PLAN, received=0, cancelled=12)
 CUT = OwnerCancels("po-7", "po-7/final", DAY_THREE, 12, 10, date(2026, 3, 20))
@@ -1108,7 +1160,12 @@ def a_run_that_fills_every_table() -> RunResult:
             BUSY_EVENING, dropped=(("boot", "black"),), planned=(CUT_PLAN,), cancels=(CUT,)
         )
         gives_up = (("close", "ends"),)
-        last = replace(QUIET_EVENING, closes_for_good=True, rescue_steps=gives_up)
+        last = replace(
+            QUIET_EVENING,
+            closes_for_good=True,
+            rescue_steps=gives_up,
+            too_small=((SIZE_9, "sum"),),
+        )
         mornings = {DAY_ONE: cheap, DAY_TWO: cleared(SIZE_8)}
         office = WrittenOffice(mornings, {DAY_ONE: evening, DAY_TWO: last})
         return replace(
