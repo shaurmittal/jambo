@@ -2,6 +2,30 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 29 Dec 2026, 08:10 IST: everything on, with the wall and the next size
+
+Four seeds, 32 stores each, 480 days, every setting in `EVERYTHING`, now with `next_size` and `on_the_wall` (`b98280e`). `one_back`, `cuts_hours`, `exchanges` and `supplier_stock` are not in it. Computed once.
+
+| | 42 | 7 | 11 | 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments, points ahead | -1.2 | -1.7 | -1.6 | -0.7 | 1 |
+| **Late orders, points ahead** | 3.1 | **6.1** | 2.5 | **6.8** | 5 |
+| Second choices, average of four samples | -0.004 | -0.004 | -0.008 | +0.006 | 0.01 |
+
+- **Two labels changed.** Second choices and lost shoppers now go by what the shopper *wanted*, not by what they asked for. So these two do not compare one to one with the entries below.
+- **Lost shoppers hold** in all eight halves. One came to the margin: seed 23, odd stores, all columns together, +0.0100. So that half was run again on twelve samples instead of four: +0.003 on all twelve, and 0.000 on the eight new ones. Luck of the sample, not a leak.
+- **Late orders:** over the margin on seeds 7 and 23, and 5.1 points ahead on the four together (53 against 19 of 669). If every box had its own day, 39 would be right, and 18 to 68 in 95 of 100 draws (as many or more in 14%). See A-LATE3.
+- **Nothing shares dice** on any of the four seeds, and nobody looks ahead (6 tests).
+- **"Trying seeds" says leaks, as always** on a development seed. See S1.
+- **Stores that lose money:** 62 of 128 (48%; 11, 15, 15 and 21), and the middle one keeps 0.8% of its sales. It was 65 before the two settings.
+- **First buy after a long pause against later demand:** 0.36, 0.40, 0.34 and 0.25, as before.
+
+**Tests:** 114 in `tests/audit/` pass on `shaurya/simulation` `ff1d0fb`, ruff is clean. The whole suite was not run here.
+
+**Waiting for:** `cuts_hours`, `exchanges` and `supplier_stock` to be wired, then the same checks with them.
+
+**For the founders, still open:** may the late-order check compare with "every box has its own day"? The margin of 5 points would stay. Nothing changes until they say.
+
 ## 29 Dec 2026, 05:45 IST: baskets and markdown_steps attacked
 
 Four seeds, 32 stores each, 480 days, everything of the last entry and `baskets` and `markdown_steps` (`9af22c6`, so before the mend of `markdown_steps` in `80eddad`). Computed once.
