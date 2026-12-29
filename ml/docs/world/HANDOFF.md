@@ -1,5 +1,14 @@
 # Store generator integration
 
+## 29 December, 07:10 IST • Shoppers who exchange a pair for another size
+
+Branch `shaurya/world`. **`exchanges`**, off by default and used by nothing yet, in [EXCHANGES.md](EXCHANGES.md).
+
+- **One return in five now ends in an ask for the size beside it,** and 87% of those get it (32 stores, computed once).
+- **Fewer stores lose money with it, 11 and not 16,** because part of the returns are no longer a sale undone. That is a side effect to know about.
+- **`on_the_wall` and `next_size` are wired** (`shaurya/wire-next-size-and-wall`, read by this lane). By what people *wanted* stores miss as much with them as without.
+- **Open for the founders:** of 10 pairs that come back, how many are for the size? Does the till book an exchange as one thing or as two?
+
 ## 29 December, 06:45 IST • Suppliers who have none left
 
 Branch `shaurya/world`. **`supplier_stock`**, off by default and used by nothing yet, in [SUPPLIER-STOCK.md](SUPPLIER-STOCK.md).
