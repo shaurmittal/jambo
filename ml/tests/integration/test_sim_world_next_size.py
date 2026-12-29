@@ -27,6 +27,7 @@ from jambo_ml.simulate.export import EXPORTED, export_run
 from jambo_ml.simulate.generate import Settings, default_run_id, main, make_dataset, parse
 from jambo_ml.simulate.measure import measure_run
 from jambo_ml.simulate.observations.features import FEATURE_ALLOWLIST
+from jambo_ml.simulate.observations.hidden import EXCHANGE
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.storage.parquet import (
     read_hidden,
@@ -193,6 +194,11 @@ def test_who_comes_again_would_still_take_the_next_size_and_who_waited_would_not
         result = lived(index, options)
         first = {row.event_id: row for row in result.hidden.outcomes}
         for row in result.hidden.outcomes:
+            if row.event_id.endswith(EXCHANGE):
+                # Who came again, bought, and brings it back for another size asks for that size
+                # alone. It is no second visit for the first wish, though its name holds one.
+                assert row.alternatives == ()
+                continue
             person, more, _ = row.event_id.partition("/again-")
             if more:
                 assert row.alternatives == first[person].alternatives
