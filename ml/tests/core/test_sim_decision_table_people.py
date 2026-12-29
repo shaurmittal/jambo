@@ -11,9 +11,12 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
-from sim_fixture import DAY_ONE, DAY_THREE, SIZE_8, at
+from sim_fixture import DAY_ONE, DAY_THREE, DAY_TWO, SIZE_8, SIZE_9, at
+from test_sim_comes_again import WrittenHope, box, office
 from test_sim_decision_table import saved, shop
+from test_sim_measure import add_rows, ordered
 from test_sim_memory import WrittenMemory
+from test_sim_on_the_wall import WrittenWall
 from test_sim_weekly import run
 
 from jambo_ml.simulate.core.clock import BusinessDay
@@ -152,3 +155,103 @@ def test_who_set_out_is_the_same_on_the_day_they_go_and_the_day_they_are_back(
     run_dir = saved(tmp_path, "one", replace(on("patient_shoppers", days=3), patience=waiters))
     plain = saved(tmp_path, "plain", shop(days=3))
     assert who_set_out(run_dir).equals(who_set_out(plain))
+
+
+# --- comes_again ---
+
+
+def with_a_box(root: Path, name: str, scenario: StoreScenario, variant: str = SIZE_8) -> Path:
+    """The run of this store with one more unit of it, which comes in on the second morning."""
+    boxes = office({DAY_TWO: (box(DAY_TWO, 1, variant),)})
+    result = run(replace(scenario, back_office=boxes))
+    return saved(root, name, add_rows(result, ordered("po-1", day=0, promised=1, units=1)))
+
+
+def test_who_comes_again_is_one_person_and_the_table_says_what_they_bought_in_the_end(
+    tmp_path: Path,
+) -> None:
+    """r4 comes again on the third day. Under one owner there is an 8 by then."""
+    one, other = (replace(on("comes_again"), hope=WrittenHope({DAY_THREE: "r4"})) for _ in "ab")
+    runs = [with_a_box(tmp_path, "one", one), saved(tmp_path, "other", other)]
+    table = compare_policies(runs, labels=["one", "other"])
+    both = {money.policy: money for money in table.currencies["CAD"]}
+    # Five people asked, and r4 and r5 left with nothing the first time, under both.
+    for money in both.values():
+        assert (money.requests, money.lost_requests, money.lost_sales_cents) == (5, 2, 24000)
+        assert money.first_choices_missed_share == 3 / 5
+    came = [
+        (row.came_again_requests, row.bought_again_requests, row.bought_again_cents)
+        for row in both.values()
+    ]
+    assert came == [(1, 1, 12000), (1, 0, 0)]
+    assert both["one"].units_sold == both["other"].units_sold + 1
+    text = table_markdown(table)
+    assert "| Came again for what was gone | 1 | 1 |" in text
+    assert "| Left with something that time | 1 | 0 |" in text
+    assert "| List price of what these had wanted | 120.00 | 0.00 |" in text
+
+
+def test_who_comes_again_did_not_set_out_a_second_time(tmp_path: Path) -> None:
+    """They come on a day of their own under each owner, or never. It is one world all the same."""
+    twice = WrittenHope({DAY_TWO: "r4", DAY_THREE: "r4"})
+    runs = [
+        saved(tmp_path, name, replace(on("comes_again", days=3), hope=hope))
+        for name, hope in (("twice", twice), ("never", WrittenHope({})))
+    ]
+    first, second = map(who_set_out, runs)
+    assert first.equals(second)
+    twice_came, never = compare_policies(runs, labels=["twice", "never"]).currencies["CAD"]
+    # One person who came two times more is one person.
+    assert (twice_came.came_again_requests, never.came_again_requests) == (1, 0)
+
+
+# --- on_the_wall ---
+
+
+def two_shoes(*names: str, **changes: object) -> StoreScenario:
+    """The size 9 is another shoe here, for the wall shows shoes. The one they want costs 200."""
+    plain = shop(options=dict.fromkeys(names, True), **changes)
+    wanted, other = plain.variants
+    variants = (replace(wanted, list_price_cents=20000), replace(other, style_id="another"))
+    return replace(plain, variants=variants, price_cents={SIZE_8: 20000, SIZE_9: 12000})
+
+
+def test_what_counts_is_what_they_wanted_and_not_what_they_asked_for(tmp_path: Path) -> None:
+    """There is no size 8. Under one owner everybody sees that, and under the other all ask."""
+
+    def sees_it(wants: Request) -> Request | None:
+        """r1 and r2 ask for a 9 instead, r4 leaves without a word, and the others ask anyway."""
+        if wants.request_id in ("r1", "r2"):
+            return replace(wants, first_choice=SIZE_9)
+        return None if wants.request_id == "r4" else wants
+
+    one = replace(two_shoes("on_the_wall", units=(0, 1)), wall=WrittenWall(sees_it))
+    other = replace(two_shoes("on_the_wall", units=(0, 1)), wall=WrittenWall())
+    table, both = side_by_side(tmp_path, one=one, other=other)
+    assert table.store_days_with_other_requests == 0
+    # One gets the only 9, and four leave with nothing. That is so whether they say a word or not.
+    for money in both.values():
+        assert (money.requests, money.lost_requests, money.substitutes) == (5, 4, 1)
+        assert money.lost_sales_cents == 4 * 20000
+        assert money.first_choices_missed_share == 1
+    seen = [(row.asked_instead_requests, row.silent_requests) for row in both.values()]
+    assert seen == [(2, 1), (0, 0)]
+    text = table_markdown(table)
+    assert "| Asked for another shoe than they wanted | 2 | 0 |" in text
+    assert "| Left without a word | 1 | 0 |" in text
+
+
+def test_who_comes_again_for_the_other_shoe_had_wanted_the_first(tmp_path: Path) -> None:
+    """r2 wants the 8, asks for the 9 when the last one is just sold, and gets one later.
+
+    So the money is that of the 8 both times, and not that of the shoe they went home with.
+    """
+    asks = WrittenWall(lambda wants: replace(wants, first_choice=SIZE_9))
+    wants = (Request("r1", at(DAY_ONE, 11), SIZE_8), Request("r2", at(DAY_ONE, 12), SIZE_8))
+    scenario = two_shoes("comes_again", "on_the_wall", units=(0, 1), shoppers=wants, days=3)
+    scenario = replace(scenario, wall=asks, hope=WrittenHope({DAY_THREE: "r2"}))
+    run_dir = with_a_box(tmp_path, "one", scenario, SIZE_9)
+    money, _ = compare_policies([run_dir, run_dir], labels=["one", "other"]).currencies["CAD"]
+    assert (money.requests, money.substitutes) == (2, 1)
+    assert (money.lost_requests, money.lost_sales_cents) == (1, 20000)
+    assert (money.came_again_requests, money.bought_again_cents) == (1, 20000)

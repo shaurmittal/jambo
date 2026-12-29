@@ -294,8 +294,8 @@ def test_with_everything_on_a_shorter_run_is_the_start_of_a_longer_one(
 # --- What cannot be compared ---
 
 
-@pytest.mark.parametrize("name", ["comes_again", "baskets", "on_the_wall"])
-def test_each_of_the_three_has_its_own_word_when_two_rules_are_compared(
+@pytest.mark.parametrize("name", ["baskets"])
+def test_each_of_the_two_has_its_own_word_when_two_rules_are_compared(
     name: str, tmp_path: Path
 ) -> None:
     options = replace(WorldOptions(), **{name: True})

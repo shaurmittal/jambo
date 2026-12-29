@@ -543,10 +543,13 @@ def test_the_command_takes_it_and_names_the_run_after_it() -> None:
     assert on.run_id == f"{default_run_id(usual.settings)}-with-on-the-wall"
 
 
-def test_two_owners_do_not_hear_the_same_requests_so_nobody_may_compare_them(
-    tmp_path: Path,
-) -> None:
+def test_the_policy_table_counts_what_they_wanted(tmp_path: Path) -> None:
     scenario = world_store(SEED, 1, MONDAY, 30, ON)
     made = run_to_disk(run_id="on", seed=SEED, scenarios=[scenario], root=tmp_path)
-    with pytest.raises(ValueError, match="^With on_the_wall "):
-        compare_policies([made, made], labels=["one", "other"])
+    table = compare_policies([made, made], labels=["one", "other"])
+    ((money, _),) = table.currencies.values()
+    hidden = read_hidden(made)
+    silent = [row for row in hidden.not_on_the_wall if row.asked_for is None]
+    assert money.silent_requests == len(silent) > 0
+    assert money.asked_instead_requests == len(hidden.not_on_the_wall) - len(silent) > 0
+    assert money.requests == len(hidden.outcomes) + len(silent)

@@ -87,10 +87,12 @@ from typing import Final
 import polars as pl
 
 from jambo_ml.simulate.assembly import WorldOptions
+from jambo_ml.simulate.observations.hidden import ASKED_AGAIN
 from jambo_ml.simulate.storage.parquet import read_manifest
 from jambo_ml.simulate.truth import (
-    IN_EXCHANGE,
+    ASKED_THEN,
     closing_days,
+    first_wishes,
     has_hidden,
     hidden_table,
     who_set_out,
@@ -135,6 +137,11 @@ class PolicyMoney:
     waited_requests: int | None = None  # patient_shoppers, and the next two
     waited_back_requests: int | None = None
     waited_gone_cents: int | None = None
+    came_again_requests: int | None = None  # comes_again, and the next two
+    bought_again_requests: int | None = None
+    bought_again_cents: int | None = None
+    asked_instead_requests: int | None = None  # on_the_wall, and the next one
+    silent_requests: int | None = None
 
 
 @dataclass(frozen=True)
@@ -189,22 +196,11 @@ def compare_policies(
     _check_settings(runs, manifests)
     settings = _settings(runs, manifests)
     _check_nobody_closed(runs)
-    if any(_options(manifest).get("comes_again") for manifest in manifests):
-        raise ValueError(
-            "With comes_again the shoppers whom an owner let down come once more, so two rules do "
-            "not meet the same people. This table cannot compare them. Use runs without it"
-        )
     if any(_options(manifest).get("baskets") for manifest in manifests):
         raise ValueError(
             "With baskets a rule that empties the shelves hears of fewer second wishes, so its "
             "lost sales look better than they are. This table cannot compare them. Use runs "
             "without it"
-        )
-    if any(_options(manifest).get("on_the_wall") for manifest in manifests):
-        raise ValueError(
-            "With on_the_wall nobody asks a rule that empties the shelves for much of what is not "
-            "there, so its lost sales look better than they are. This table cannot compare them. "
-            "Use runs without it"
         )
     if any(_options(manifest).get("cuts_hours") for manifest in manifests):
         raise ValueError(
@@ -472,9 +468,9 @@ def _count_store(
         of_store(hidden_table(run, "balances"), "variant_id", "day", "physical_units")
     ).with_columns(cents=pl.col("physical_units") * pl.col("cost_cents"))
     asked = with_product(
-        of_store(
-            hidden_table(run, "outcomes").filter(~IN_EXCHANGE), "first_choice", "fulfilled_variant"
-        ).rename({"first_choice": "variant_id"})
+        of_store(first_wishes(run), "event_id", "first_choice", "fulfilled_variant").rename(
+            {"first_choice": "variant_id"}
+        )
     )
     orders = of_store(observed_table(run, "purchase_orders"), "order_id", "unit_cost_cents")
     boxes = _joined(
@@ -528,6 +524,22 @@ def _count_store(
         counts["waited_requests"] = waited.height
         counts["waited_back_requests"] = waited.height - gone.height
         counts["waited_gone_cents"] = gone["list_price_cents"].sum()
+    if "comes_again" in settings:
+        asks = of_store(
+            hidden_table(run, "outcomes").filter(ASKED_THEN), "event_id", "fulfilled_variant"
+        ).with_columns(pl.col("event_id").str.replace(ASKED_AGAIN, ""))
+        # Whoever asks a second time has the id of their first wish, with /again-1 behind it.
+        came_again = asked.join(asks, on="event_id", how="semi")
+        bought = asked.join(asks.drop_nulls("fulfilled_variant"), on="event_id", how="semi")
+        counts["came_again_requests"] = came_again.height
+        counts["bought_again_requests"] = bought.height
+        counts["bought_again_cents"] = bought["list_price_cents"].sum()
+    if "on_the_wall" in settings and has_hidden(run, "not_on_the_wall"):
+        changed = of_store(hidden_table(run, "not_on_the_wall"), "event_id", "asked_for")
+        # Who saw another shoe and went home to wait for that one never asked, and is in no line.
+        seen = asked.join(changed, on="event_id", how="inner")
+        counts["silent_requests"] = seen["asked_for"].null_count()
+        counts["asked_instead_requests"] = seen["asked_for"].count()
     return counts, shelf["cents"].sum()
 
 
@@ -660,6 +672,14 @@ _SETTINGS: Final[Mapping[str, str]] = {
     "the others and are no request on that day. They are no missed demand either, because what "
     "they wanted was for sale. Who comes back is a request of the day they come, and can find it "
     "gone.",
+    "comes_again": "Some of those who left with nothing come again for it. They are one person, "
+    "so every count of requests has them once, with what became of their first ask. What they buy "
+    "in the end is in the revenue, and what they wanted is still in the sales lost to empty "
+    "shelves. The line on its list price says how much of those lost sales that is.",
+    "on_the_wall": "Some shoppers see that a shoe is gone and do not ask for it. A rule that "
+    "empties the shelves would hear less of what it misses, and look better for it. So every "
+    "count here goes by what they wanted, also when they asked for another shoe or left without a "
+    "word. Who got the other shoe they asked for ended in a substitute.",
 }
 _MORE_LINES: Final = (
     _Line(
@@ -693,6 +713,44 @@ _MORE_LINES: Final = (
         "The list price of what those who had not come back by the last day wanted. It was for "
         "sale, so it is not in the sales lost to empty shelves. Some would still have come after "
         "the last day. If they wanted a second thing too, that is written nowhere.",
+    ),
+    _Line(
+        "comes_again",
+        "Came again for what was gone",
+        "came_again_requests",
+        _count,
+        "How many of those who had left with nothing came again. Who came three times is one.",
+    ),
+    _Line(
+        "comes_again",
+        "Left with something that time",
+        "bought_again_requests",
+        _count,
+        "How many of them then bought what they had wanted, or something instead of it.",
+    ),
+    _Line(
+        "comes_again",
+        "List price of what these had wanted",
+        "bought_again_cents",
+        _dollars,
+        "Take it off the sales lost to empty shelves to have what was never sold to them.",
+    ),
+    _Line(
+        "on_the_wall",
+        "Asked for another shoe than they wanted",
+        "asked_instead_requests",
+        _count,
+        "They saw that theirs was gone. Whatever they asked for, the counts above have them for "
+        "what they wanted. With `patient_shoppers` some go home to wait for that other shoe, and "
+        "those are only in the lines about who waits.",
+    ),
+    _Line(
+        "on_the_wall",
+        "Left without a word",
+        "silent_requests",
+        _count,
+        "They saw that theirs was gone and asked nobody. They are requests that ended with "
+        "nothing, and the store never heard of them.",
     ),
 )
 

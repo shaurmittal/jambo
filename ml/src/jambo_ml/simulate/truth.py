@@ -37,7 +37,7 @@ from typing import Final
 
 import polars as pl
 
-from jambo_ml.simulate.observations.hidden import EXCHANGE, LATER_ASK
+from jambo_ml.simulate.observations.hidden import ASKED_AGAIN, EXCHANGE, LATER_ASK
 from jambo_ml.simulate.storage.parquet import read_manifest
 from jambo_ml.simulate.weekly import (
     Level,
@@ -49,6 +49,10 @@ from jambo_ml.simulate.weekly import (
 
 # Of the rows of outcomes: whether somebody asks for the first time (is_first_ask in hidden.py).
 FIRST_ASK: Final = ~pl.col("event_id").str.contains(LATER_ASK)
+# Whether somebody comes again for what was gone (comes_again).
+ASKED_THEN: Final = pl.col("event_id").str.contains(ASKED_AGAIN)
+# What the second wish of a visit has behind the id of the first (baskets).
+SECOND_WISH: Final = "/2"
 # And whether somebody who brings an item back asks for another size of it (exchanges).
 IN_EXCHANGE: Final = pl.col("event_id").str.ends_with(EXCHANGE)
 
@@ -218,8 +222,10 @@ def who_set_out(run_dir: Path) -> pl.DataFrame:
     visits is all of them, and requests those who wanted something. In a run without settings that
     let people answer to what the owner did, both are the traffic. With lost_shoppers those who
     stayed at home are in them too. With patient_shoppers so is who went home to wait for a
-    markdown, on the day they went and not on the day they came back. So two owners of one world
-    have the same visits here. Their requests can still differ, because a discount wins some over.
+    markdown, on the day they went and not on the day they came back. With comes_again nobody is
+    here for the second time. So two owners of one world have the same visits here. Their requests
+    can still differ, because a discount wins some over. With on_the_wall who left without a word
+    wanted something too.
     """
     keys = ["store_id", "day"]
     parts = [hidden_table(run_dir, "traffic").select(*keys, "visits", "requests")]
@@ -236,6 +242,21 @@ def who_set_out(run_dir: Path) -> pl.DataFrame:
         also(waiting, 1)
         back = waiting.filter(pl.col("came_back_day").is_not_null())
         also(back.with_columns(day="came_back_day"), -1)
+    again = hidden_table(run_dir, "outcomes").filter(ASKED_THEN)
+    also(again.with_columns(day=_local_day(run_dir)), -1)
+    if has_hidden(run_dir, "not_on_the_wall"):
+        # The visits have whoever left without a word, but the requests do not, unless that person
+        # asked for a second thing (baskets), which has the same id with /2 behind it.
+        silent = hidden_table(run_dir, "not_on_the_wall").filter(pl.col("asked_for").is_null())
+        first = silent.filter(~pl.col("event_id").str.ends_with(SECOND_WISH))
+        spoke = [hidden_table(run_dir, "outcomes").select("store_id", "event_id")]
+        if has_hidden(run_dir, "waiting_shoppers"):  # it has them already
+            waiting = hidden_table(run_dir, "waiting_shoppers")
+            spoke.append(waiting.select("store_id", event_id="visit_id"))
+        spoke = pl.concat(spoke).with_columns(pl.col("event_id").str.strip_suffix(SECOND_WISH))
+        unheard = first.join(spoke, on=["store_id", "event_id"], how="anti")
+        rows = unheard.with_columns(day=_local_day(run_dir))
+        parts.append(rows.select(*keys, visits=pl.lit(0, pl.Int64), requests=pl.lit(1, pl.Int64)))
     everybody = pl.concat(parts, how="vertical_relaxed")
     return everybody.group_by(keys).agg(pl.col("visits", "requests").sum()).sort(keys).collect()
 
