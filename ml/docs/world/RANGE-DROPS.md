@@ -97,4 +97,4 @@ Nothing here is wired. The names are those of `assembly_back_office.py` at `9ee6
   [`level_shelves`](LEVEL-SHELVES.md) clears what is left.
 - **The range is not refilled.** Dropping makes no room and saves no money for something new. Collections
   bring what they bring.
-- **No supplier discontinues a style.**
+- **No supplier discontinues a style** without [`supplier_stock`](SUPPLIER-STOCK.md).

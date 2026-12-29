@@ -1,5 +1,15 @@
 # Store generator integration
 
+## 29 December, 06:45 IST • Suppliers who have none left
+
+Branch `shaurya/world`. **`supplier_stock`**, off by default and used by nothing yet, in [SUPPLIER-STOCK.md](SUPPLIER-STOCK.md).
+
+- **An order for a size that the supplier has none of is refused,** today and tomorrow, until there is more. Some shoes are stopped for good.
+- **It makes stores miss more:** 31.5% of first choices and not 25.7% (32 stores, computed once). 4.6 of the 5.8 points come from stopped shoes that
+  shoppers go on asking for. So it goes with `on_the_wall` only, and has to be measured again together with it.
+- **Open for the founders:** of 10 times that a shop orders a size again, how often does the supplier have none? Of 10 shoes, how many can still be ordered
+  next year?
+
 ## 29 December, 06:10 IST • Owners who look at the books
 
 Branch `shaurya/world`. **`cuts_hours`**, off by default and used by nothing yet, in [CUTS-HOURS.md](CUTS-HOURS.md). It needs `fixed_costs`.

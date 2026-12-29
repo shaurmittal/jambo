@@ -5,6 +5,7 @@ issue #1 if you want it otherwise.
 
 | When (IST) | What I decided | Why | To undo it |
 | --- | --- | --- | --- |
+| 29 Dec, 06:45 | **I built suppliers who have none of a size for a while, or stop making a shoe** (`supplier_stock`), off by default | Until now a refused order was filled the next day as if nothing had happened. "Order this again" is what Jambo will say most, and the answer is often no. **It makes stores miss more** (25.7% to 31.5% in 32 stores), so it must not go in without `on_the_wall` | Leave the setting off |
 | 29 Dec, 06:10 | **I built owners who pay for fewer hours after a loss** (`cuts_hours`), off by default | 460 of 1,000 stores lose money in the checks lane's rehearsal, and our owners never did anything about it. **It makes fewer stores lose money, so only you and Ishnoor should switch it on** | Leave the setting off |
 | 29 Dec, 04:45 | **A shoe on sale goes back to the full price only when at least half of its sizes come in,** and not after one refilled pair | One small store changed its tags 208 times in a year. No owner does that | The line with `there[shoe]` in `markdown_steps.py` |
 | 29 Dec, 04:15 | **I built shoppers who take the next size** (`next_size`), off by default | Our data card said that nobody does, and in a shoe shop it is the first thing a seller offers | Leave the setting off |
@@ -25,3 +26,5 @@ issue #1 if you want it otherwise.
 5. Of 10 people who leave because the shop does not have it, how many asked for a shoe that was not on the wall at all?
 6. When a size is gone, how many people of 10 take the next size of the same shoe?
 7. When a shop loses money for some months, what does the owner do first: fewer hours for the staff, less stock, more work of their own, or nothing?
+8. Of 10 times that a shop orders a size again, how often does the supplier say it has none?
+9. Of 10 shoes a shop has this year, how many can it still order next year?
