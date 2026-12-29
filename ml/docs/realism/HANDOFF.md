@@ -2,6 +2,26 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 01:45 IST: a third of the range arrives in the first 60 days
+
+**The third of the range that arrives in the first 60 days: tried to disprove, and it stands.** On the 1,000 stores of the second rehearsal (`b98280e`, seeds 42, 7, 11 and 23, 250 each, 365 days from 5 January, without `owner_pay`), computed once:
+
+| | |
+| --- | ---: |
+| Shoes (style and colour) of the opening range that go on sale on days 1 to 60, all stores together | 32.9% |
+| The same, half of the stores lie between | 30.4 and 35.3% |
+| New ones in 60 days after that, on average, as a share of the same range | 6.1% |
+| Stores that bring nothing new after day 60 | 225 |
+| **Of those, how many still get new ones on days 1 to 60** | **225** |
+| Orders a week in the first 8 weeks, against the weeks after, average store | 2.6 times |
+| Of the money ordered in the first 8 weeks, for shoes not yet on sale on day one, all stores together | 69% |
+
+- **It is no habit of an owner.** 225 shops never renew afterwards and every one of them renews a third at the start. The 1,000 differ very little in it, while they differ widely in everything later.
+- **What this does not show:** that it is the cause of the shortage. These stores had no `owner_pay`, so few were short. And a spring buy in January is real, so some of the 2.6 belongs there. The trial and the 128 decide.
+- I agree with the integrator's doubt: say what a shop is worth on day one in each column.
+
+**`season_orders` and `steady_start` are announced** in the gate, not judged. **The 16 stores with `runs_small`** are set up on this Mac and wait for its charger.
+
 ## 30 Dec 2026, 01:05 IST: the Mac has the lane again
 
 Ishnoor said "back to original". The cloud session stops with this push. Its two recurring checks are deleted, and nothing of it runs on. The last comment it read on issue #1 is 8197399954.
