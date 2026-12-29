@@ -165,6 +165,13 @@ from jambo_ml.simulate.world.rescues import (
 )
 from jambo_ml.simulate.world.season_view import SeasonView
 from jambo_ml.simulate.world.shipments import ships
+from jambo_ml.simulate.world.smallest_order import (
+    Sells,
+    SmallestOrder,
+    TakesMore,
+    large_enough,
+    takes_more,
+)
 from jambo_ml.simulate.world.stock_counts import StockCounts, counts_tonight, stock_counts
 from jambo_ml.simulate.world.style_markdowns import style_markdowns
 from jambo_ml.simulate.world.supplier_credit import (
@@ -291,6 +298,10 @@ def _takes_out(rule: OwnerPay) -> dict[str, object]:
         idle.append("more_stock")
     home_on = [list(day) for day in rule.home_on]
     return asdict(rule) | {"home_on": home_on} | dict.fromkeys(idle)
+
+
+def _cents(orders: Iterable[Order]) -> int:
+    return sum(order.units * order.terms.unit_cents for order in orders)
 
 
 def _expected(view: SeasonView) -> dict[str, float]:
@@ -427,6 +438,9 @@ class WorldBackOffice:
     # Whether what is ordered from a supplier on one evening travels together (SHIPMENTS.md). It
     # needs supplier_habits.
     one_shipment: bool = False
+    # What each brand sends at least, by id (SMALLEST-ORDER.md). It is on the brand's price list, so
+    # the owner knows it. None: every brand sends any order.
+    smallest_orders: Mapping[str, SmallestOrder] | None = None
     # Whether this owner counts in a way of their own (STOCK-COUNTS.md). Off: every size that the
     # buying routine would like to have counted is counted.
     stock_counts: bool = False
@@ -622,6 +636,9 @@ class WorldBackOffice:
     _to_count: tuple[str, ...] = field(init=False, default=())
     # With stock_counts: this owner's way to count. Hidden. None: everything that is due.
     _counts_rule: StockCounts | None = field(init=False, default=None)
+    # With smallest_orders: how much more than they need this owner takes to get an order through.
+    # Hidden. None: no brand asks for that.
+    _takes_more: TakesMore | None = field(init=False, default=None)
     # The evening each variant was last put down for a count.
     _count_asked: dict[str, date] = field(init=False, default_factory=dict)
     _first_campaign_day: int = field(init=False)
@@ -713,6 +730,8 @@ class WorldBackOffice:
                 self._win_rule = wins_back(self.seed, self.store_id, self.expected_margin)
         if self.stock_counts:
             self._counts_rule = stock_counts(self.seed, self.store_id)
+        if self.smallest_orders is not None:
+            self._takes_more = takes_more(self.seed, self.store_id)
         if self.owner_pay is not None and self.fixed_costs is None:
             raise ValueError("What an owner may take home needs the bills that come first")
         self._beliefs = self._judge_the_styles()
@@ -943,6 +962,11 @@ class WorldBackOffice:
             settings["order_days"] = _orders_on(self.policy.order_days)
         if self._counts_rule is not None:
             settings["stock_counts"] = _counts(self._counts_rule)
+        if self._takes_more is not None:
+            settings["smallest_order"] = {
+                "brands": {name: asdict(rule) for name, rule in self.smallest_orders.items()},
+                "takes_more": asdict(self._takes_more),
+            }
         if self.expected_buying is not None:
             settings["supplier_credit"] = {
                 "weeks_ahead": self._weeks_ahead,
@@ -1787,8 +1811,9 @@ class WorldBackOffice:
         """Ask the buying policy what to do, and do it.
 
         The last of the three answers is what the policy wanted to order and the free money did
-        not cover, or with partial_refills not all of. Nothing more is done about it: a variant
-        still wanted tomorrow is asked for again.
+        not cover, or with partial_refills not all of, and what was too small an order for the
+        brand (smallest_orders). Nothing more is done about it: a variant still wanted tomorrow is
+        asked for again.
         """
         self._read_the_answers(today, visible)
         self._note_what_is_in_stock(today, visible)
@@ -1805,7 +1830,7 @@ class WorldBackOffice:
             lines = [more_for_a_season(self.owner_pay, line, self._over) for line in lines]
         if self.rescues:
             lines = self._what_they_still_buy(lines)
-        decided = self._decide(today, lines)
+        decided = self._as_large_as_the_brands_want(today, lines, self._decide(today, lines))
         self._to_clear = self._leftovers(today, visible)
         self._to_count = tuple(
             v
@@ -2106,6 +2131,49 @@ class WorldBackOffice:
             # These were about the owner's refills, and nobody asked for them.
             capped_refills=(),
             trimmed=launches.trimmed,
+        )
+
+    def _as_large_as_the_brands_want(
+        self, today: date, lines: Sequence[Line], decided: Plan
+    ) -> Plan:
+        """Tonight's orders, once those that are too small for the brand are filled up or wait.
+
+        The owner knows what each brand wants. They fill an order up with what they still buy, sell
+        at the full price and see selling, by the store's records and its open orders. What waits is
+        in no book, so on another evening the policy wants it again.
+        """
+        if self.smallest_orders is None:
+            return decided
+        orders, waits = large_enough(
+            today,
+            decided.orders,
+            {line.visible.variant_id: line.supplier_id for line in lines},
+            self.smallest_orders,
+            new=frozenset(
+                line.visible.variant_id
+                for line in lines
+                if line.announced_launch is not None and not line.launch_ordered
+            ),
+            sells=[
+                Sells(
+                    line.visible.variant_id,
+                    7 * line.visible.sold_28d / line.visible.exposure_days,
+                    line.visible.recorded + line.visible.on_order,
+                    line.terms,
+                )
+                for line in lines
+                # What is not on sale yet has sold nothing, and the world leaves that out.
+                if not (line.dropped or line.marked_bps or line.out_of_season)
+            ],
+            more=self._takes_more,
+            free_cents=decided.remaining_cents,
+        )
+        return replace(
+            decided,
+            orders=orders,
+            remaining_cents=decided.remaining_cents + _cents(decided.orders) - _cents(orders),
+            deferred=decided.deferred + waits,
+            trimmed=tuple(name for name in decided.trimmed if name not in waits),
         )
 
     def _ask_the_world(
