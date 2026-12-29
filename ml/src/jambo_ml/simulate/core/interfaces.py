@@ -227,7 +227,8 @@ class WallDemand:
     """
 
     # Who asks for something, and for what. Whoever leaves without a word is still a visit. When
-    # they also want a second thing whatever becomes of the first, that is the request they make.
+    # they also want a second thing whatever becomes of the first, that is the request they make,
+    # with its own id, which ends in /2.
     demand: DayDemand
     # What everybody wanted whose request is not the one the demand source made: that request as it
     # was, by its id.

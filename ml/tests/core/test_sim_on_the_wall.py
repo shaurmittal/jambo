@@ -21,11 +21,16 @@ from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import DayDemand, Request, StoreScenario, WallDemand
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.measure import measure_run
-from jambo_ml.simulate.observations.hidden import NotOnTheWall
+from jambo_ml.simulate.observations.hidden import NotOnTheWall, demand_totals
 from jambo_ml.simulate.storage.parquet import read_hidden
 from jambo_ml.simulate.truth import daily_true_demand, weekly_true_demand
 
 ONE = f"{DAY_ONE}/one"
+OTHER = "shoe-red-8"  # a third shoe, in the tests that need one
+THREE = {
+    "opening_units": {SIZE_8: 0, SIZE_9: 1, OTHER: 2},
+    "price_cents": dict.fromkeys((SIZE_8, SIZE_9, OTHER), 12000),
+}
 
 
 def wish(
@@ -261,6 +266,20 @@ def test_who_left_without_a_word_has_not_met_their_first_wish(anyway: bool) -> N
     assert result.hidden.traffic[0].requests == anyway
 
 
+def test_who_only_speaks_of_the_second_wish_is_one_person_who_asked() -> None:
+    """It is gone too when they ask. So one person was told no, and may come again for that."""
+    memory, hope = WrittenMemory(), WrittenHope({DAY_TWO: TWO})
+    early = Request("early", at(DAY_ONE, 10), SIZE_9)
+    wall = WrittenWall(second_too(None, SIZE_9))
+    wants = wish(second=SIZE_9, anyway=True)
+    result = run(store(wall, wants, requests=(early,), memory=memory, hope=hope))
+    assert memory.told[0] == (2, 1, 0)  # with the one who came early
+    assert outcomes(result)[1:] == [(TWO, SIZE_9, None), (f"{TWO}/again-1", SIZE_9, None)]
+    # Each of the two wishes counts once, and the first was never asked for.
+    assert demand_totals(result.hidden.outcomes).first_choice_demand == {SIZE_9: 2}
+    assert changed(result) == [(ONE, SIZE_8, None)]
+
+
 @pytest.mark.parametrize(("size_9", "anyway"), [(1, False), (0, True), (0, False)])
 def test_a_second_wish_that_is_not_there_is_silent_only_when_its_turn_comes(
     size_9: int, anyway: bool
@@ -278,17 +297,44 @@ def test_a_second_wish_that_is_not_there_is_silent_only_when_its_turn_comes(
 
 def test_a_second_wish_for_another_shoe_has_a_row_of_its_own() -> None:
     wants = wish(first=SIZE_9, second=SIZE_8)
-    result = run(store(WrittenWall(second_too(SIZE_9, SIZE_9)), wants, size_9=2))
-    assert outcomes(result) == [(ONE, SIZE_9, SIZE_9), (TWO, SIZE_9, SIZE_9)]
-    assert changed(result) == [(TWO, SIZE_8, SIZE_9)]
+    result = run(store(WrittenWall(second_too(SIZE_9, OTHER)), wants, **THREE))
+    assert outcomes(result) == [(ONE, SIZE_9, SIZE_9), (TWO, OTHER, OTHER)]
+    assert changed(result) == [(TWO, SIZE_8, OTHER)]
+
+
+def test_who_wanted_two_of_one_thing_asks_for_two_of_another() -> None:
+    wants = wish(second=SIZE_8)
+    result = run(store(WrittenWall(second_too(OTHER, OTHER)), wants, **THREE))
+    assert outcomes(result) == [(ONE, OTHER, OTHER), (TWO, OTHER, OTHER)]
+    assert changed(result) == [(ONE, SIZE_8, OTHER), (TWO, SIZE_8, OTHER)]
+
+
+def test_a_second_choice_that_is_in_the_first_wish_already_comes_out() -> None:
+    """The second wish is the one it was, so it has no row. It only has fewer second choices."""
+    wants = wish(second=SIZE_9)
+    wants = replace(wants, second=replace(wants.second, alternatives=(OTHER, SIZE_8)))
+
+    def answer(whole: Request) -> Request:
+        also = replace(whole.second, alternatives=(SIZE_8,))
+        return replace(whole, first_choice=OTHER, second=also)
+
+    result = run(store(WrittenWall(answer), wants, **THREE))
+    assert outcomes(result) == [(ONE, OTHER, OTHER), (TWO, SIZE_9, SIZE_9)]
+    assert result.hidden.outcomes[1].alternatives == (SIZE_8,)
+    assert changed(result) == [(ONE, SIZE_8, OTHER)]
+    # When their turn does not come, what is written down is all that they wanted.
+    early = tuple(Request(f"early {n}", at(DAY_ONE, 10), OTHER) for n in range(2))
+    result = run(store(WrittenWall(answer), wants, requests=early, **THREE))
+    (left,) = result.hidden.unspoken_wishes
+    assert (left.first_choice, left.alternatives) == (SIZE_9, (OTHER, SIZE_8))
 
 
 def test_a_second_wish_never_spoken_is_written_as_it_was_wanted() -> None:
     """The one size 9 went before they came, so they never get to the second wish."""
     early = Request("early", at(DAY_ONE, 10), SIZE_9)
     wants = wish(first=SIZE_9, second=SIZE_8)
-    wall = WrittenWall(second_too(SIZE_9, SIZE_9))
-    result = run(store(wall, wants, requests=(early,)))
+    wall = WrittenWall(second_too(SIZE_9, OTHER))
+    result = run(store(wall, wants, requests=(early,), **THREE))
     assert [(w.event_id, w.first_choice) for w in result.hidden.unspoken_wishes] == [(TWO, SIZE_8)]
     assert changed(result) == []
 
@@ -350,6 +396,26 @@ def test_an_answer_that_does_not_add_up_is_refused(
 
     with pytest.raises(ValueError, match="what is on the wall"):
         run(store(Wrong(), wish(second=SIZE_9)))
+
+
+@pytest.mark.parametrize(
+    ("second", "answer"),
+    [
+        # They would go home with one pair twice.
+        (OTHER, lambda w: replace(w, **NINE, second=replace(w.second, **NINE))),
+        (OTHER, lambda w: replace(w, **NINE, second=replace(w.second, alternatives=(SIZE_9,)))),
+        # They wanted two of one thing, and would now ask for two different ones, or for one.
+        (SIZE_8, lambda w: replace(w, **NINE, second=replace(w.second, first_choice=OTHER))),
+        (SIZE_8, lambda w: replace(w, **NINE)),
+        (SIZE_8, lambda w: only_first(replace(w, **NINE))),
+        (SIZE_8, lambda w: w.second),
+    ],
+)
+def test_two_wishes_of_one_person_have_to_go_together(second: str, answer: Answer) -> None:
+    wants = wish(second=second, anyway=True)
+    wants = replace(wants, second=replace(wants.second, alternatives=(SIZE_9,)))
+    with pytest.raises(ValueError, match="what is on the wall"):
+        run(store(WrittenWall(answer), wants, **THREE))
 
 
 @pytest.mark.parametrize("answer", [takes(SIZE_9), nothing])

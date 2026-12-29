@@ -771,18 +771,24 @@ def _both_wishes(wants: Request, asks: Callable[[Request], Request | None]) -> R
     """What somebody asks for who may want two things. asks says it of one wish.
 
     Who does not speak of the first has not met it. So they speak of the second only if they want
-    that whatever becomes of the first, and then it is all they ask for.
+    that whatever becomes of the first, and then it is all they ask for. Nobody goes home with one
+    pair twice, but for those who wanted two of it from the start.
     """
     first, second = asks(wants), wants.second
     if second is None:
         return first
+    if second.first_choice == wants.first_choice:  # two of the same: one answer for both
+        if first is None or first.first_choice == wants.first_choice:
+            return first
+        also = replace(second, first_choice=first.first_choice, alternatives=first.alternatives)
+        return replace(first, second=also)
     if first is None:
         return asks(second) if wants.second_anyway else None
-    also = asks(second)
-    if also is not None and also.first_choice == first.first_choice:
-        # Two of the same is only for who wanted that. Nobody picks what they ask for already.
-        if (first.first_choice, also.first_choice) != (wants.first_choice, second.first_choice):
-            also = None
+    also, taken = asks(second), (first.first_choice, *first.alternatives)
+    if also is not None and also.first_choice in taken:
+        also = None
+    if also is not None:
+        also = replace(also, alternatives=tuple(v for v in also.alternatives if v not in taken))
     return replace(first, second=also, second_anyway=wants.second_anyway and also is not None)
 
 
@@ -922,10 +928,11 @@ class WorldDemand:
                     menu = offers if types is None else offers.offers[kind]
                     more = second_wish(self.baskets, menu, visit_id, intent)
                     if more is not None:
-                        name = f"{visit_id}/2"
+                        # They go the same way for both, up or down, so both go by the visit.
+                        also = self._makes_do(visit_id, more.intent)
                         request = replace(
                             request,
-                            second=_request(name, at, self._makes_do(name, more.intent), kind),
+                            second=_request(f"{visit_id}/2", at, also, kind),
                             second_anyway=more.anyway,
                         )
                 requests.append(request)
@@ -968,7 +975,7 @@ class WorldDemand:
         policies = types.policies(self.policy)
         return MixedOffers(types, prepare_kinds(seed, store, day, self.rows, policies, **known))
 
-    def _makes_do(self, name: str, intent: Intent) -> Intent:
+    def _makes_do(self, visit_id: str, intent: Intent) -> Intent:
         """The same wish, and before what else they would take the next size, if they would."""
         if self.next_size is None:
             return intent
@@ -976,7 +983,7 @@ class WorldDemand:
             self.seed,
             self.store.store_id,
             self.next_size,
-            name,
+            visit_id,
             intent.first,
             intent.alternatives,
             self.beside,

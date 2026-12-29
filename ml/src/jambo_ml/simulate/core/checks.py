@@ -99,7 +99,8 @@ def check_who_asks(
     scenario: StoreScenario, made: DayDemand, said: WallDemand, there: Set[str]
 ) -> None:
     """Refuse a day that does not add up: somebody whose shoe is there asks for another or for
-    nothing, somebody asks for a shoe that is not there instead, or nobody says what they wanted.
+    nothing, somebody asks for a shoe that is not there instead, nobody says what they wanted, or
+    somebody could go home with one pair twice who did not want two of it.
 
     there has the variants with a unit at the opening.
     """
@@ -109,33 +110,45 @@ def check_who_asks(
     def is_there(variant_id: str) -> bool:
         return shoes.get(variant_id) in on_the_wall
 
-    def may_ask(wish: Request, ask: Request) -> bool:
-        """Whether somebody with this wish may ask for this. A second wish is looked at apart."""
+    def may_ask(wish: Request, ask: Request, taken: Sequence[str] = ()) -> bool:
+        """Whether somebody with this wish may ask for this. A second wish is looked at apart.
+
+        taken is all that they may go home with already, and nobody asks for that a second time.
+        """
+        rest = tuple(one for one in wish.alternatives if one not in taken)
         changes = {"first_choice": ask.first_choice, "alternatives": ask.alternatives}
         same = {"second": ask.second, "second_anyway": ask.second_anyway}
-        return ask == replace(wish, **same) or (
-            ask == replace(wish, **changes, **same)
-            and not is_there(wish.first_choice)
-            and is_there(ask.first_choice)
-            and set(ask.alternatives) <= set(wish.alternatives)
-        )
+        if ask != replace(wish, **changes, **same) or ask.first_choice in taken:
+            return False
+        if ask.first_choice == wish.first_choice:
+            return ask.alternatives == rest
+        gone = not is_there(wish.first_choice) and is_there(ask.first_choice)
+        return gone and set(ask.alternatives) <= set(rest)
 
     def adds_up(wants: Request, ask: Request | None, alone: Request | None) -> bool:
         """ask is what they ask for, or None. alone is a second wish asked without the first."""
         second = wants.second
+        two_of_it = second is not None and second.first_choice == wants.first_choice
         if ask is None:
-            if is_there(wants.first_choice) or second is None or not wants.second_anyway:
-                return not is_there(wants.first_choice) and alone is None
+            if is_there(wants.first_choice):
+                return False
+            if second is None or two_of_it or not wants.second_anyway:
+                return alone is None
             return may_ask(second, alone) if alone else not is_there(second.first_choice)
         if ask == wants or alone is not None or not may_ask(wants, ask):
             return False
-        if second is None or ask.second is None:
-            # It can fall away because they asked for that very thing instead of the first.
-            picked = second is not None and second.first_choice == ask.first_choice
-            silent = second is None or not is_there(second.first_choice)
-            changed = ask.first_choice != wants.first_choice
-            return ask.second is None and not ask.second_anyway and (silent or picked and changed)
-        return ask.second_anyway == wants.second_anyway and may_ask(second, ask.second)
+        if second is None:
+            return ask.second is None and not ask.second_anyway
+        taken = (ask.first_choice, *ask.alternatives)
+        if ask.second is None:
+            why = second.first_choice in taken or not is_there(second.first_choice)
+            return why and not two_of_it and not ask.second_anyway
+        if two_of_it:
+            answer = {"first_choice": ask.first_choice, "alternatives": ask.alternatives}
+            right = ask.second == replace(second, **answer)
+        else:
+            right = may_ask(second, ask.second, taken)
+        return right and ask.second_anyway == wants.second_anyway
 
     asks = {request.request_id: request for request in said.demand.requests}
     expected, right = [], True

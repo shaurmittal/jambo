@@ -131,11 +131,12 @@ def test_the_world_says_who_would_take_which_size_and_nothing_else_changes(
                     if was is None:
                         assert wish is None
                         continue
+                    # One person has one direction, so both of their wishes go by the visit.
                     would = makes_do(
                         SEED,
                         scenario.store.store_id,
                         rule,
-                        was.request_id,
+                        before.request_id,
                         was.first_choice,
                         was.alternatives,
                         beside,

@@ -11,7 +11,7 @@ import json
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import asdict, replace
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
@@ -20,7 +20,7 @@ import pytest
 from test_sim_world_cartons import SMALL_WORLD
 from test_sim_world_quarter import rows_of
 
-from jambo_ml.simulate.assembly import WorldOptions, world_store
+from jambo_ml.simulate.assembly import WorldOptions, _both_wishes, world_store
 from jambo_ml.simulate.audit.dice import EVERYTHING
 from jambo_ml.simulate.core.clock import business_days
 from jambo_ml.simulate.core.interfaces import Request
@@ -57,6 +57,8 @@ ALL_BUT = replace(EVERYTHING, next_size=True)
 ALL = replace(ALL_BUT, on_the_wall=True)
 # With seed 42 many of those who left with nothing in this store come again.
 COMES = 125
+# And between them these four have everything that two wishes of one person can come to.
+OF_EVERY_KIND = (1, 2, 7, 10)
 
 
 def shoe(variant_id: str) -> str:
@@ -139,7 +141,7 @@ def test_the_manifest_has_the_three_numbers_the_store_drew() -> None:
 def test_the_world_says_who_asks_for_what(options: WorldOptions) -> None:
     """Work out every day again, from the rows of the run and the world's functions."""
     kinds: Counter[str] = Counter()
-    for index in range(STORES):
+    for index in OF_EVERY_KIND:
         result, scenario = lived(index, options), world_store(SEED, index, MONDAY, LONG, options)
         name, demand = scenario.store.store_id, scenario.demand
         rule = on_the_wall(SEED, name)
@@ -196,19 +198,28 @@ def test_the_world_says_who_asks_for_what(options: WorldOptions) -> None:
                 if second is None:
                     continue
 
-                # The second wish: is it their turn, and what do they say then?
-                also, name_2 = says(second), second.request_id
+                # The second wish: is it their turn, and what do they say then? Whoever wanted two
+                # of one thing says it once. Nobody else asks for what is in the first wish already.
+                name_2, twin = second.request_id, second.first_choice == wants.first_choice
+                if twin and not changes:
+                    also = Asks(second.first_choice, second.alternatives)
+                else:
+                    also = first if twin else says(second)
                 met = asked is not None and asked.fulfilled_variant is not None
                 turn = met or wants.second_anyway
-                same = first is not None and also is not None and first.first == also.first
-                falls = same and (changes or also.first != second.first_choice)
+                taken = () if first is None or twin else (first.first, *first.alternatives)
+                falls = also is not None and also.first in taken
+                kinds["two of one"] += twin and changes
                 asked, row = outcomes.pop(name_2, None), table.pop(name_2, None)
                 left = unspoken.pop(name_2, None)
                 if not turn or (falls and shoe(second.first_choice) not in gone):
                     kinds["falls away"] += turn
                     kinds["unspoken after silence"] += first is None
                     assert asked is None and row is None
-                    assert left.first_choice == second.first_choice
+                    assert (left.first_choice, left.alternatives) == (
+                        second.first_choice,
+                        second.alternatives,
+                    )
                 elif also is None or falls:
                     kinds["second silent"] += 1
                     assert asked is None and left is None
@@ -216,11 +227,64 @@ def test_the_world_says_who_asks_for_what(options: WorldOptions) -> None:
                 else:
                     kinds["second alone"] += first is None
                     assert left is None and asked.first_choice == also.first
+                    rest = tuple(one for one in also.alternatives if one not in taken)
+                    kinds["fewer second choices"] += rest != also.alternatives
+                    assert asked.alternatives == rest
                     assert (row is not None) is (also.first != second.first_choice)
         assert not outcomes and not table and not unspoken  # nobody else asked, or is written down
     assert kinds["silent"] and kinds["another"] and kinds["by name"]
     if options.baskets:
         assert kinds["second silent"] and kinds["second alone"] and kinds["unspoken after silence"]
+        assert kinds["two of one"]
+    if options == WITH_BASKETS:  # rare: the other set of options has none in these four stores
+        assert kinds["fewer second choices"]
+
+
+def test_two_wishes_of_one_person_go_together() -> None:
+    """By hand: a, b and c are on the wall, and x and y are not."""
+
+    def two(first: str, second: str, anyway: bool = False) -> Request:
+        """The letters are the first choice and the second choices of each wish."""
+        at = datetime(2026, 1, 5, 17, tzinfo=UTC)
+        also = Request("v/2", at, second[0], tuple(second[1:]))
+        return Request("v", at, first[0], tuple(first[1:]), second=also, second_anyway=anyway)
+
+    def says(wishes: Request, **answers: str) -> tuple[str, ...] | None:
+        """What they ask for, when the wall turns a wish (its first letter) into another one."""
+
+        def asks(wish: Request) -> Request | None:
+            turned = answers.get(wish.request_id.replace("v/2", "second").replace("v", "first"))
+            if turned is None:
+                return wish
+            return replace(wish, first_choice=turned[0], alternatives=tuple(turned[1:]))
+
+        def or_nothing(wish: Request) -> Request | None:
+            answer = asks(wish)
+            return None if answer.first_choice == "-" else answer
+
+        said = _both_wishes(wishes, or_nothing)
+        if said is None:
+            return None
+        parts = [said] if said.second is None else [said, said.second]
+        assert said.second_anyway is (wishes.second_anyway and len(parts) == 2)
+        return (said.request_id, *(p.first_choice + "".join(p.alternatives) for p in parts))
+
+    assert says(two("a", "bc")) == ("v", "a", "bc")
+    # What the first wish has now comes out of the second, its second choices too.
+    assert says(two("x", "abc"), first="b") == ("v", "b", "ac")
+    assert says(two("xbc", "acb"), first="bc") == ("v", "bc", "a")
+    # It falls away when that takes its choice, whether it was there or is a pick itself.
+    assert says(two("x", "ab", anyway=True), first="a") == ("v", "a")
+    assert says(two("a", "y"), second="a") == ("v", "a")
+    assert says(two("ab", "y"), second="b") == ("v", "ab")
+    # Two of one thing stay two of one thing, and those who ask by name keep their second choices.
+    assert says(two("x", "x"), first="b", second="c") == ("v", "b", "b")
+    assert says(two("x", "xc")) == ("v", "x", "xc")
+    assert says(two("x", "x", anyway=True), first="-", second="c") is None
+    # Whoever says nothing of the first wish.
+    assert says(two("x", "ab"), first="-") is None
+    assert says(two("x", "ab", anyway=True), first="-") == ("v/2", "ab")
+    assert says(two("x", "y", anyway=True), first="-", second="-") is None
 
 
 @pytest.fixture(scope="module")

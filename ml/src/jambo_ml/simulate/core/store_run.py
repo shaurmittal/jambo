@@ -254,13 +254,12 @@ class StoreRun:
         self.staying_home = (0, 0)
         # The last day on which each variant had a unit at the opening, for who goes by the wall.
         self.last_there: dict[str, date] = {}
-        # Today's: the shoes that are there, who leaves unheard, what was wanted by the id of a
-        # wish that is asked for something else, and by the id of a request the whole of what
-        # somebody wanted who does not speak of their second wish.
+        # Today's: the shoes that are there, who leaves unheard, what everybody wanted whose request
+        # is another one now, by its id, and each wish that is asked for another shoe, by its own.
         self.on_the_wall: set[tuple[str, ...]] = set()
         self.unheard: list[_LeavesUnheard] = []
+        self.wanted_today: Mapping[str, Request] = {}
         self.wanted_instead: dict[str, Request] = {}
-        self.without_second: dict[str, Request] = {}
         self.patience = None if scenario.patience is None else scenario.patience.fresh()
         # Today's, and for everybody who still waits the place of their row, by their visit.
         self.patient_day: PatientDemand | None = None
@@ -455,7 +454,7 @@ class StoreRun:
 
     def _who_asks(self, day: BusinessDay, made: DayDemand) -> DayDemand:
         """These shoppers with what they ask for, now that they see which shoes are there."""
-        self.unheard, self.wanted_instead, self.without_second = [], {}, {}
+        self.unheard, self.wanted_today, self.wanted_instead = [], {}, {}
         if self.scenario.wall is None:
             return made
         there = self._there_at_the_opening()
@@ -466,6 +465,7 @@ class StoreRun:
             day, made, dict(self.discount_bps), dict(self.last_there)
         )
         check_who_asks(self.scenario, made, said, there)
+        self.wanted_today = said.wanted
         self.on_the_wall = {self.scenario.shoes[variant_id] for variant_id in there}
         asks = {request.request_id: request for request in said.demand.requests}
         for name, wants in said.wanted.items():
@@ -477,8 +477,6 @@ class StoreRun:
                 also = ask.second
                 if ask.first_choice != wants.first_choice:
                     self.wanted_instead[name] = wants
-                if second is not None and also is None:
-                    self.without_second[name] = wants
             if also is not None and also.first_choice != second.first_choice:
                 self.wanted_instead[second.request_id] = second
         return said.demand
@@ -647,13 +645,14 @@ class StoreRun:
         """One shopper, who can want two things. One receipt has both, so both are late or none."""
         late = self._late_entry_of(event)
         bought = [self._sell(request, late)]
+        wants = self.wanted_today.get(request.request_id, request)
         if (second := request.second) is not None:
             self._take_id(second.request_id)
             if bought[0] or request.second_anyway:
                 bought.append(self._sell(second, late))
             else:
-                self._write_unspoken(self.wanted_instead.get(second.request_id, second))
-        elif (wants := self.without_second.get(request.request_id)) is not None:
+                self._write_unspoken(wants.second)
+        elif wants.second is not None:
             self._keep_quiet(wants.second, its_turn=bool(bought[0]) or wants.second_anyway)
         sold = [one for one in bought if one is not None]
         if late is not None and sold:
@@ -678,8 +677,8 @@ class StoreRun:
     def _keep_quiet(self, second: Request, *, its_turn: bool) -> None:
         """Write down a second wish that is not asked for because of what is on the wall.
 
-        its_turn: they would have come to it. One that is there is what they asked for already
-        instead of the first, so it falls away like one whose turn never came.
+        its_turn: they would have come to it. One that is there is in what they ask for instead of
+        the first, so it falls away like one whose turn never came.
         """
         self._take_id(second.request_id)
         if its_turn and self.scenario.shoes[second.first_choice] not in self.on_the_wall:

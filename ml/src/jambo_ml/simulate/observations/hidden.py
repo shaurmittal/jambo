@@ -37,7 +37,9 @@ class RequestOutcome:
     With baskets on (WorldOptions) a shopper can ask for two things. Then they have two of these, at
     the same moment, and the id of the second is that of the first with /2 behind it.
 
-    With on_the_wall on it is not always what they came for: see NotOnTheWall.
+    With on_the_wall on it is not always what they came for: see NotOnTheWall. And whoever says
+    nothing of the first thing can ask for the second alone. Its id still has /2 behind it, and
+    there is no row with the id before that.
     """
 
     run_id: str
@@ -345,8 +347,9 @@ class UnspokenWish:
     scored on either. It is what an empty shelf costs on top of the first sale. Only a run with
     baskets on (WorldOptions) can have these.
 
-    With on_the_wall on this is what they wanted, there or not. It can also be a thing that they
-    asked for already, instead of a first one that was not there, and do not ask for twice.
+    With on_the_wall on this is what they wanted, there or not. It can also be a thing that is in
+    what they asked for instead of the first, and nobody asks for that twice. And they can have left
+    without a word of the first, and are then in not_on_the_wall and in no outcome.
     """
 
     run_id: str
