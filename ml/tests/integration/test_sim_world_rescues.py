@@ -155,6 +155,26 @@ def test_without_an_owner_it_changes_nothing() -> None:
     assert source(0, on)["resolved"] == source(0, nobody)["resolved"]
 
 
+# With seed 42 the owner of store 0 begins nothing in 150 days, with every setting on. The one of
+# store 5 begins "own pay" on day 120 and nothing else, and that effort waits for owner_pay.
+CALM, ONLY_OWN_PAY = 0, 5
+
+
+@pytest.mark.parametrize("index", [CALM, ONLY_OWN_PAY])
+def test_an_owner_who_begins_nothing_that_is_wired_has_the_shop_they_would_have_without_it(
+    index: int,
+) -> None:
+    """The setting moves a shop only through what its owner does, never by being switched on."""
+    on, off = live(index, ALL, 150), live(index, ALL_BUT, 150)
+    with_it, without = rows_of(on, f"store-{index}"), rows_of(off, f"store-{index}")
+    begun = {effort for _, effort, _ in tried(on)}
+    assert begun == (set() if index == CALM else {"own pay"})
+    assert with_it.keys() == without.keys()
+    assert {name for name in with_it if with_it[name] != without[name]} == (
+        set() if index == CALM else {"rescue_steps"}
+    )
+
+
 # --- Written down ---
 
 

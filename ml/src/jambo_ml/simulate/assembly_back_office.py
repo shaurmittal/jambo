@@ -1374,8 +1374,9 @@ class WorldBackOffice:
         if self.markdowns:
             # INTERIM: the owner accepts every markdown the policy proposes.
             proposed = dict(decided.discounts)
-            if self.rescues:
-                # But not one that would take a tag back up. What was cleared is cheaper than that.
+            if any(effort == "clear" for effort, _ in self._trouble.begun):
+                # But not one that would take a tag back up: what this owner cleared is cheaper
+                # than that, and stays so when the clearing ends.
                 proposed = {v: max(bps, marked.get(v, 0)) for v, bps in proposed.items()}
             marked |= proposed
             if "clear" in self._trouble.on:
