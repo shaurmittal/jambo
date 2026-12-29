@@ -19,8 +19,10 @@ shop orders a size again, how often does the supplier say it has none? Of 10 sho
 2. **Stopped.** Some shoes are not made any more from one day on, in all sizes at once.
 3. **An order for such an item is refused as a whole, 1 to 5 days later.** The supplier says from which day there is more, or that there will be none.
 4. **The owner goes by that answer and by nothing else.** Until that day they do not ask again. They hear nothing before they order.
-5. **A first buy is always filled.** Shops order that ahead, and the supplier makes it for them.
-6. **It goes by the supplier, the item and the day alone,** and never by what a store sells or orders. Late boxes, split boxes and the usual
+5. **Fewer and fewer people want a shoe that is stopped.** There is a newer one, and nobody advertises the old one. It goes by the day, so what is left of it sells more slowly
+   too. They want something else then, so no store has fewer shoppers for it.
+6. **A first buy is always filled.** Shops order that ahead, and the supplier makes it for them.
+7. **It goes by the supplier, the item and the day alone,** and never by what a store sells or orders. Late boxes, split boxes and the usual
    cancellations stay as they are, on top.
 
 ## What a supplier draws
@@ -29,6 +31,7 @@ shop orders a size again, how often does the supplier say it has none? Of 10 sho
 | --- | --- | --- | --- | --- |
 | Runs that are sold out before the next one (`runs_out`) | None | 0 to 60% | Evenly | From a brand with a full warehouse to one that makes little and sells it all |
 | Shoes stopped in a year (`stops_a_year`) | None | 0 to 40% | Evenly | From a maker of the same boots for twenty years to one with a new version of most models |
+| Days until half as many want a stopped shoe (`half_life_days`) | | 60 to 365 | Evenly by ratio | From last season's fashion to a boot that people ask for a year later |
 | Days between two runs of one size | | 42 to 182 | Shorter ones are likelier | From six weeks to half a year |
 | Part of that time without any, if it is sold out | | 5 to 50% | Evenly | From a few days to three months |
 | Days until the supplier answers | | 1 to 5 | Evenly | An email |
@@ -37,26 +40,28 @@ So the average supplier has none of an item 8% of the time.
 
 ## One trial
 
-8 stores of each of the seeds 42, 7, 11 and 23 for 480 days from 5 January 2026, at `1e10fc0`, with the settings of the trial in
-[CUTS-HOURS.md](CUTS-HOURS.md) but not `cuts_hours`, and **without `on_the_wall`.** A script outside the repository did what the last section asks for.
-Computed once, by the session that built this.
+8 stores of each of the seeds 42, 7, 11 and 23 for 480 days from 5 January 2026, at `2f93430`, with every wired setting on but `one_back`, so with
+[`on_the_wall`](ON-THE-WALL.md) and `next_size`. A script outside the repository did what the last section asks for. Computed once, by the session that built this.
 
-| 32 stores | Without | Sold out for a while only | With both |
-| --- | ---: | ---: | ---: |
-| Orders refused | 0 | 3.6% | 5.2% |
-| First choices missed, average store | 25.7% | 26.9% | 31.5% |
-| Stores that miss over 30% | 7 | 8 | 18 |
-| Stores that miss over 50% | 1 | 1 | 1 |
-| Left with nothing | 58,512 | 61,622 | 74,802 |
-| Units sold | 407,999 | 403,101 | 382,730 |
-| Stores that lose money | 16 | 16 | 17 |
-| Closed for good | 3 | 3 | 3 |
+| 32 stores | Without | With |
+| --- | ---: | ---: |
+| Orders refused | 0 | 5.1% |
+| First choices missed, by what was wanted, average store | 25.9% | 29.7% |
+| Of those, wishes for a shoe that is stopped | 0 | 4.2 points |
+| First choices missed, by what was asked | 22.4% | 25.9% |
+| Stores that miss over 30%, by what was wanted | 7 | 13 |
+| Stores that miss over 50% | 1 | 1 |
+| Left with nothing, of those who asked | 45,588 | 54,045 |
+| Units sold | 422,565 | 408,757 |
+| Stores that lose money | 14 | 15 |
+| Closed for good | 3 | 3 |
 
-- **It makes stores miss more.** That is what it is for, and it moves row 6 of the gate the wrong way.
-- **Most of that comes from the shoes that are stopped,** 4.6 of the 5.8 points. Shoppers go on asking for a shoe that no shop can buy any more, for ever.
-  In life they forget it. [`on_the_wall`](ON-THE-WALL.md) is what lets them. **So this setting should not be switched on without `on_the_wall`,** and the two
-  have to be measured together before anybody decides.
-- **We changed no number after seeing this.**
+- **It makes stores miss more,** and moves row 6 of the gate the wrong way.
+- **All of that is wishes for shoes that nobody makes any more.** The rest stays where it was (25.5 and 25.9%). No buying rule can save those. Whether row 6 should count
+  them is the same question as for a shoe that the owner has dropped ([why missed](WHY-MISSED.md)).
+- **The first version had no forgetting,** and there the answer key counted a stopped shoe for ever: 32.1% missed and 8.4 points of it for stopped shoes. A shoe with
+  a newer model does lose its shoppers, so it got a half-life. The range was set before the run and was not changed after it.
+- **Without `on_the_wall`** and without forgetting it was 31.5% against 25.7% by what was asked. Being sold out for a while made 1.2 points of that.
 
 ## What the store knows, and what stays hidden
 
@@ -77,18 +82,20 @@ Nothing here is wired. The names are those of `assembly_back_office.py` at `366d
 
 1. **A setting `supplier_stock`** in `WorldOptions`, off by default. The runtime should refuse it without `on_the_wall`.
 2. **Once per supplier:** `supplier_stock(seed, supplier_id)`. Like the habits, it is the same in every store.
-3. **In `_place`,** for each order that is not a first buy (the item was there on the first day of the run, or is in `_first_buy` already): if
+3. **What people want.** `still_wanted(seed, rule, row, day)` for each shoe, once a day. `WorldDemand` multiplies it into `wishes`, the numbers that
+   `core_styles` gives for its seasons, and makes them where there are none. The owner is not told.
+4. **In `_place`,** for each order that is not a first buy (the item was there on the first day of the run, or is in `_first_buy` already): if
    `none_left(seed, rule, row, order.placed)` answers something, the schedule is `refused(seed, order)`. In `_place_cartons` one such size refuses the
    whole carton.
-4. **When that event is settled,** and not before, the owner hears `back`. With a day: this item is not ordered until then. With `None`: the shoe is not
+5. **When that event is settled,** and not before, the owner hears `back`. With a day: this item is not ordered until then. With `None`: the shoe is not
    ordered again in any size. `Line.dropped` does that already for a supplier that sends nothing (`_standing`), so the same line serves.
-5. **A buy for a season** ([core styles](CORE-STYLES.md)) that is refused leaves the season open, as every cancelled one does. The owner tries again on the day that was
+6. **A buy for a season** ([core styles](CORE-STYLES.md)) that is refused leaves the season open, as every cancelled one does. The owner tries again on the day that was
    said.
-6. **An observed row for the answer,** as above. **The hidden days go nowhere but the private manifest:** `resolved["supplier_stock"]` with the two numbers of
+7. **An observed row for the answer,** as above. **The hidden days go nowhere but the private manifest:** `resolved["supplier_stock"]` with the three numbers of
    each supplier, and which shoes were stopped and when.
-7. **Checks that compare cancelled orders with chance.** Refusals come in runs: whoever is refused today would be refused tomorrow. That is honest and
+8. **Checks that compare cancelled orders with chance.** Refusals come in runs: whoever is refused today would be refused tomorrow. That is honest and
    no leak, but a check that takes cancellations for separate throws has to leave refused orders out.
-8. **Papers.** The data card says today that no supplier ever stops making a style. The dice in `simulate/audit/dice.py`: `supplier-stock-v1/`,
+9. **Papers.** The data card says today that no supplier ever stops making a style. The dice in `simulate/audit/dice.py`: `supplier-stock-v1/`,
    `supplier-stock-run-v1/`, `supplier-stock-stops-v1/`, `supplier-stock-answer-v1/` and `supplier-stock-spells-v1/`.
 
 ## With other settings
