@@ -2,6 +2,25 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 29 Dec 2026, 10:19 IST: every built rule is wired, and owners buy twice what a new seasonal shoe takes
+
+- **Branch and commit:** `shaurya/simulation` at `70305e3`, pushed. `uv run pytest` 4,202 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in tested rounds since the entry below:**
+
+  | Commit | What came in | Tests |
+  | --- | --- | --- |
+  | `f5af7ae` | The second rehearsal's notes; `cuts_hours` known to the gate; status notes | 4,100 passed |
+  | `55d2d65` | The wiring of `exchanges` (`shaurya/wire-exchanges` `4b06fb7`); the gate knows it | 4,139 passed |
+  | `70305e3` | The wiring of `supplier_stock` (`shaurya/wire-supplier-stock` `bad3441`); the gate knows it; the world's mend of "never" | 4,202 passed |
+
+- **Interface changes:**
+  - `WorldOptions.exchanges` (`--exchanges`). A request with the id `<request id>/exchange`; `LATER_ASK` and `is_first_ask` in `observations/hidden.py` know it; the answer key has a new column `exchange_requests` (0 without the setting), and `experiments/demand_scores.py` adds it to what was wanted. The policy table takes such runs.
+  - `WorldOptions.supplier_stock` (`--supplier-stock`), refused without `on_the_wall`. New observed table `supplier_answers` (`order_id`, `variant_id`, `day`, `more_from_day`, empty for "never again"), written only with rows, in no export, on no list of features. `Delivery.answer`, `Visible.answers_on`, `ONLY_WITH_ROWS` now lives in `observations/observed.py`. `cartons_instead` has a third argument, `none_left`.
+- **Failures:** the round with `supplier_stock` stopped once (3 failed, 4,199 passed) and merged nothing. A replay test took the first row of every observed table, and the new one is empty without the setting; a trial script in `tests/world` put a two-argument stand-in in place of `cartons_instead`. Both mended in the tests (`bad3441`).
+- **For the audit lane:** `EVERYTHING` and the dice for the three new rules; `luck.py:94`, `ceiling.py:58-69`, `fitted.py:86` and `:118` need to know `supplier_stock`; `tables.py` `first_asks` needs to leave `/exchange` out.
+- **The seasonal buy:** the numbers are at the top of `docs/STATUS.md`, in `ml/docs/world/WHY-MISSED.md` and in `ml/docs/realism/HANDOFF.md`. The second count's script and results are in a scratch folder on Shaurya's Mac, outside the repository.
+- **Next dependency:** the world session's mend of the owner's belief in a new shoe, which this Mac wires; then the founders say which of `cuts_hours`, `exchanges` and `supplier_stock` are on, and the checks lane makes the third rehearsal.
+
 ## 29 Dec 2026, 08:58 IST: the second rehearsal is in, `cuts_hours` is wired, and what the founders have to decide
 
 - **Branch and commit:** `shaurya/simulation` at `70e53b3`, pushed. `uv run pytest` 4,100 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
