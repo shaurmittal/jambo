@@ -9,7 +9,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from jambo_ml.simulate.assembly import WorldOptions
+from jambo_ml.simulate.assembly import WorldOptions, world_store
 from jambo_ml.simulate.realism import gate, variety
 from jambo_ml.simulate.realism.gate import (
     ANNOUNCED_OPTIONS,
@@ -201,6 +201,19 @@ def test_an_announced_option_is_not_judged_before_it_is_looked_at() -> None:
     for option in ANNOUNCED_OPTIONS:
         assert drawn_stores([manifest_store(0, **{option: True})]) is None
         assert drawn_stores([manifest_store(0, **{option: False})]) is not None
+
+
+def test_a_shop_that_was_drawn_again_is_found_by_its_new_number() -> None:
+    limits = WorldOptions(smallest_shop=True, largest_shop=True, store_range=True)
+    made = [world_store(42, place, date(2026, 1, 5), 1, limits).source for place in range(8)]
+    # Some are too small, and others stand in their places.
+    assert [source["index"] % 1_000_000 for source in made] == list(range(8))
+    assert sum(source["index"] >= 1_000_000 for source in made) >= 1
+    assert drawn_stores([{"source": source} for source in made]) is not None
+    # With the number of its place it would be the shop that was left out.
+    moved = next(source for source in made if source["index"] >= 1_000_000)
+    wrong = moved | {"index": moved["index"] % 1_000_000}
+    assert drawn_stores([{"source": wrong}]) is None
 
 
 def test_the_widest_tenth_is_set_against_the_narrowest() -> None:

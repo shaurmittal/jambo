@@ -1,0 +1,14 @@
+"""Rows 1 to 3b on 1,000 drawn stores, not run. rows.py SEED FLAGSFILE"""
+import sys
+from datetime import date
+from pathlib import Path
+import polars as pl
+import jambo_ml.simulate.realism.gate as G
+from jambo_ml.simulate.assembly import world_store
+from jambo_ml.simulate.generate import parse
+G.KNOWN_OPTIONS=G.KNOWN_OPTIONS|set("rescues owner_pay nearest_box smallest_shop largest_shop".split())
+s=int(sys.argv[1]); F=Path(sys.argv[2]).read_text().split(); a,b=int(sys.argv[3]),int(sys.argv[4])
+o=parse(["--seed",str(s),"--stores","1000","--days","365","--first-day","2026-01-05",*F]).settings.options
+st=[{"source":dict(world_store(s,i,date(2026,1,5),1,o).source)} for i in range(a,b)]
+d=G.drawn_stores(st); assert d is not None
+pl.DataFrame({"seed":s,"i":[x["source"]["index"] for x in st],"styles":[x["source"]["resolved"]["styles"] for x in st],"requests":[x.requests for x in d],"moved":[any(x.limits.values()) for x in d]}).write_parquet(sys.argv[5])

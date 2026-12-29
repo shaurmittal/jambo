@@ -1,0 +1,47 @@
+"""Who earns again after trouble, with rescues and in the same shops without. recover.py WITH WITHOUT"""
+import sys, json, glob
+from datetime import date, timedelta
+import polars as pl
+P=pl.col; S="SCRATCH/"; T=timedelta
+def books(root):
+    """Per store and day: margin of what was sold less all bills but the goods, the owner and the bank's new loan. And who closed when, and the efforts."""
+    days,closed,steps,info=[],{},{},{}
+    for f in sorted(glob.glob(f"{S}{root}/seed*/*/manifest.json")):
+        d=f.rsplit("/",1)[0]; m=json.load(open(f)); s=m["seed"]
+        o=lambda n: pl.read_parquet(f"{d}/observed/synthetic_observed_{n}.parquet")
+        c=o("catalog").select("store_id","variant_id","cost_cents").unique(["store_id","variant_id"])
+        a=o("sales").join(c,on=["store_id","variant_id"]).select("store_id","day",x=P("paid_cents")-P("cost_cents")*P("units"),sold=P("paid_cents"))
+        r=o("returns").join(c,on=["store_id","variant_id"]).select("store_id","day",x=pl.when("restocked").then("cost_cents").otherwise(0)-P("refund_cents"),sold=-P("refund_cents"))
+        p=o("postings").filter((P("kind")=="invoice")&~P("reference").str.starts_with("supplier-")&~P("reference").str.starts_with("bank/new-loan"))
+        b=p.select("store_id","day",x=-P("cents"),sold=pl.lit(0,pl.Int64))
+        days.append(pl.concat([a,r,b],how="vertical_relaxed").group_by("store_id","day").sum().with_columns(seed=pl.lit(s)))
+        info|={(s,x["store_id"]):x["source"]["resolved"].get("rescues") or {} for x in m["scenario"]["stores"]}
+        try: closed|={(s,i):t for i,t in pl.read_parquet(d+"/hidden/synthetic_hidden_closings.parquet").select("store_id","day").rows()}
+        except FileNotFoundError: pass
+        try: st=pl.read_parquet(d+"/hidden/synthetic_hidden_rescue_steps.parquet").sort("day")
+        except FileNotFoundError: continue
+        for i,t,e,w in st.select("store_id","day","effort","step").rows(): steps.setdefault((s,i),[]).append((t,e,w))
+    return pl.concat(days),closed,steps,info
+A,CA,ST,I=books(sys.argv[1]); B,CB,_,I2=books(sys.argv[2]); assert set(I)==set(I2)
+last=date(2026,1,5)+T(int(sys.argv[3]) if len(sys.argv)>3 else 480)
+def cut(D): return {k:g for k,g in D.partition_by(["seed","store_id"],as_dict=True).items()}
+a,b=cut(A),cut(B)
+def left(g,x,y): return 0 if g is None else g.filter(P("day").is_between(x,y,closed="left"))["x"].sum()
+R=[]
+for k in sorted(I):
+    f=next((t for t,e,w in ST.get(k,()) if w=="begins"),None)
+    if f is None: continue
+    before=left(a.get(k),max(date(2026,1,5),f-T(91)),f); x,y=f+T(274),f+T(365); full=y<=last
+    def end(g,c): return "closed" if k in c and c[k]<y else "earns" if left(g,x,y)>0 else "loses"
+    R.append((k,I[k].get("temper"),f,before<0,full,end(a.get(k),CA) if full else None,end(b.get(k),CB) if full else None))
+print("stores",len(I),"began something",len(R),"by temper",{t:sum(r[1]==t for r in R) for t in {r[1] for r in R}})
+print("closed with",len(CA),"without",len(CB),"saved",len(set(CB)-set(CA)),"closed only with",len(set(CA)-set(CB)),"on purpose",sum(any(e=="close" and w=="ends" for _,e,w in v) for v in ST.values()))
+def table(rows,name):
+    print(name,len(rows))
+    for w in ("earns","loses","closed"): print("  with",w,[(v,sum(r[5]==w and r[6]==v for r in rows)) for v in ("earns","loses","closed")],"(without)")
+table([r for r in R if r[4]],"all who began in time to see months 10 to 12:"); table([r for r in R if r[4] and r[3]],"of them, lost money in the 91 days before:")
+from collections import Counter
+print("efforts",Counter(e for v in ST.values() for _,e,w in v if w=="begins"))
+def year(D,C): 
+    t={k:g["x"].sum() for k,g in cut(D).items()}; return sum(v<0 for v in t.values())
+print("lose money over the whole run: with",year(A,CA),"without",year(B,CB))
