@@ -256,6 +256,25 @@ def test_a_landlord_who_waits_does_not_close_the_shop_meanwhile(
     assert yes.closings[0].day == date(2026, 7, 5)  # a month later
 
 
+def test_an_owner_can_pay_a_rent_that_was_put_off_with_their_own_money(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The help is in the books on the evening it is given, and not on the day of the bill."""
+
+    @dataclass
+    class HelpsOut(Asks):
+        def _pay_bills(self, today: date) -> None:
+            if any(party(name) == LANDLORD for name in self._put_off):
+                self._own_money = 10**9
+            super()._pay_bills(today)
+
+    _, observed, _ = lived(monkeypatch, HelpsOut, Answers(20))
+    due = {p.reference: p.due_day for p in observed.postings if p.kind == "invoice"}
+    helped = [p for p in observed.postings if p.kind == "credit" and party(p.reference) == LANDLORD]
+    assert any(p.day > due[p.reference] for p in helped)
+    assert [p.day for p in observed.postings] == sorted(p.day for p in observed.postings)
+
+
 def test_a_supplier_who_agreed_to_wait_does_not_stop_sending_for_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

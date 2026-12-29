@@ -46,8 +46,11 @@ OFF = WorldOptions(owner_habits=True, store_operation_rules=True)
 ON = replace(OFF, stock_counts=True)
 # Every setting that is wired. The audit's list can have this one in it one day, so it is switched
 # off here and not left to the list. With the shop limits a store can be drawn again and has
-# another number then, and these tests ask for stores by their number.
-ALL_BUT = replace(EVERYTHING, stock_counts=False, smallest_shop=False, largest_shop=False)
+# another number then, and these tests ask for stores by their number. A pair that is rung up wrong
+# moves the record of a size that nobody asked for, and is tested in its own file.
+ALL_BUT = replace(
+    EVERYTHING, stock_counts=False, smallest_shop=False, largest_shop=False, wrong_rings=False
+)
 ALL = replace(ALL_BUT, stock_counts=True)
 
 
@@ -286,7 +289,7 @@ def asked_for_and_gone(result: RunResult) -> dict[date, set[str]]:
 
 
 @pytest.mark.parametrize(
-    ("index", "options", "least"), [(2, ON, 10), (1, ALL, 1)], ids=["alone", "with everything"]
+    ("index", "options", "least"), [(2, ON, 10), (4, ALL, 10)], ids=["alone", "with everything"]
 )
 def test_the_owner_goes_by_the_records_and_by_what_somebody_asked_for(
     index: int, options: WorldOptions, least: int, monkeypatch: pytest.MonkeyPatch

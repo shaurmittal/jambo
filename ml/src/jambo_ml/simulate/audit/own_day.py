@@ -54,7 +54,9 @@ class OwnDay:
         )
 
 
-def own_day(marked: pl.DataFrame, seed: int, *, draws: int = DRAWS) -> OwnDay:
+def own_day(
+    marked: pl.DataFrame, seed: int, *, draws: int = DRAWS, one_shipment: bool = False
+) -> OwnDay:
     """marked: marked_late_orders with each order's supplier_id. For runs with supplier_habits."""
     chance = [0] * draws
     for (_, supplier, promised), box in marked.group_by(*BOX, maintain_order=True):
@@ -63,10 +65,14 @@ def own_day(marked: pl.DataFrame, seed: int, *, draws: int = DRAWS) -> OwnDay:
         for n in range(draws):
             # Another order, so another draw, in the same trouble. Its size does not matter here.
             terms = Terms(100, 1, 1, 14)
-            order = Order(f"own-day-{n}/{name}", "any", promised - timedelta(days=14), 6, terms)
+            # With one_shipment a box goes by the store that the size names, and the evening.
+            size = f"own-day-{n}-{name.replace('/', '-')}/any"
+            order = Order(f"own-day-{n}/{name}", size, promised - timedelta(days=14), 6, terms)
             came = [
                 (box.due - promised).days
-                for box in deliveries(seed, supplier, order, habits=habits)
+                for box in deliveries(
+                    seed, supplier, order, habits=habits, one_shipment=one_shipment
+                )
                 if box.received
             ]
             # The guess is only made for what is not in by the promised day.
@@ -92,7 +98,9 @@ def of_run(run_dir: Path) -> OwnDay:
         marked = marked_late_orders(export, Truth(run_dir)).join(
             orders, on=["store_id", "order_id"], maintain_order="left"
         )
-    return own_day(marked, source["seed"])
+    return own_day(
+        marked, source["seed"], one_shipment=source["options"].get("one_shipment", False)
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
