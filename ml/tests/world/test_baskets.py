@@ -43,7 +43,9 @@ def test_every_store_draws_its_own_and_shoe_stores_sell_two_things_less_often(se
     ]
     least, most, usual = SECOND_WISH[segment]
     shares = [one.second_wish for one in drawn]
-    assert least <= min(shares) < least + 0.02 and most - 0.02 < max(shares) <= most
+    # The ends of a wide range are rarer than those of a narrow one.
+    near = 0.05 * (most - least)
+    assert least <= min(shares) < least + near and most - near < max(shares) <= most
     assert sum(shares) / len(shares) == pytest.approx((least + most + usual) / 3, abs=0.01)
     assert all(0 <= one.anyway <= 0.5 for one in drawn)
     if segment == "footwear":
