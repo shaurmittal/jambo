@@ -2,6 +2,17 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 29 Dec 2026, 20:12 IST: the crash is mended, and new openings are wired
+
+- **Branch and commit:** `shaurya/simulation` at `b37b5b4`, pushed. `uv run pytest` 4,867 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in one tested round since the entry below** (`shaurya/join-20` `0aa9cad`): the mend of the owner's own payment (`0db3841`, and the audit session's `9c4d836` with the same line), `ishnoor/wire-everything` `9c4d836`, `shaurya/wire-new-openings` `cf8f05c`, `ishnoor/checks` `ff2d6b8`, `shaurya/world` `f0f3edf`. One clash, on the mended line, where both sides had the same code and another comment.
+- **The fault:** `_pay_bills` in `assembly_back_office.py` posted the owner's own payment with the day on the bill. After a landlord gave time that day was weeks back and the books raised `invalid date order or amount`. The line now has the day it is paid. Without a bill that was put off nothing changes.
+- **New in the runtime:** `new_openings` in `WorldOptions` (off by default, refused without `costs_of_sales`); `resolved.new_openings` in the manifest (null for a shop that exists already, hidden); `WorldDemand.begins` and `first_day`; `WorldBackOffice.new_opening`. With `owner_pay`, owners who take nothing while the store's own books show a loss over 91 evenings (no setting).
+- **For the checks session:** the new owner's habits are set in `_range_rule` directly after the `catalog_habits(...)` draw. `realism/gate.py` draws the habits again and needs the same call; it matters only without `shop_sizes`.
+- **For the audit session:** `EVERYTHING` has no `new_openings` yet, so the second 128 switch it on by hand. `audit/attacks.py` draws `catalog_habits` again without `what_the_owner_knows`; nobody has run that attack with the setting on.
+- **Failures:** none in the round.
+- **Next dependency:** the second 128 stores from `b37b5b4`, then the founders read the three columns. `wrong_boxes` is being wired on `shaurya/wire-wrong-boxes` and changes the core (`Inventory` can start with a record apart from the shelf, a `Floor` hook after a request, hidden table `wrong_boxes`, one more term in `reconcile`).
+
 ## 29 Dec 2026, 19:08 IST: rent and staff to the founders' numbers, and six more rules wired
 
 - **Branch and commit:** `shaurya/simulation` at `1e40364`, pushed. `uv run pytest` 4,776 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
