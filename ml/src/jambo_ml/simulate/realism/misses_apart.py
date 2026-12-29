@@ -112,6 +112,14 @@ def first_wishes(run_dir: Path) -> pl.DataFrame:
     )
 
 
+def opening_until(store: dict) -> date:
+    """The last day on which a launch still belongs to the opening range, as the world has it."""
+    first = date.fromisoformat(store["first_day"])
+    if store["source"]["options"].get("steady_start"):
+        return first
+    return first + timedelta(days=LAUNCH_DAYS)
+
+
 def agrees(seasons: StyleSeasons, recorded: Mapping[str, float], styles: int) -> bool:
     """Whether the manifest can have come from these seasons.
 
@@ -154,8 +162,7 @@ def shoes_of(run_dir: Path, manifest: dict) -> pl.DataFrame:
             )
             for item in launches
         }
-        until = first + timedelta(days=LAUNCH_DAYS)
-        seasons = style_seasons(seed, name, profiles, launches, first, until)
+        seasons = style_seasons(seed, name, profiles, launches, first, opening_until(store))
         styles = {style for style, _ in launches}
         if not agrees(seasons, resolved["core_styles"], len(styles)):
             raise ValueError(f"{name}: the manifest has other evergreen styles than worked out")
