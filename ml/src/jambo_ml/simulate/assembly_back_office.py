@@ -428,11 +428,14 @@ class WorldBackOffice:
     # now on, of the usual ones. The first is hidden, and only the wage bills show the second.
     _hours_rule: CutsHours | None = field(init=False, default=None)
     _hours_bps: int = field(init=False, default=ALL_HOURS)
-    # What the books say since the owner last looked, in cents: sales less refunds and less what
-    # the goods had cost, all bills but those for goods, and the part of them for the staff.
+    # What the books say from the first day on, in cents: sales less refunds and less what the
+    # goods had cost, all bills but those for goods, and the part of them for the staff. They are
+    # never set back: whoever reads them keeps what they said at their own last look.
     _earned: int = field(init=False, default=0)
     _owed: int = field(init=False, default=0)
     _owed_to_staff: int = field(init=False, default=0)
+    # What they said when the owner last looked to set the hours (cuts_hours). None: never yet.
+    _hours_looked: Books | None = field(init=False, default=None)
     # What went into the books today. A bill is posted in the morning and handed over at night.
     _posted: list[Posting] = field(init=False, default_factory=list)
     _marked_down: dict[str, int] = field(init=False, default_factory=dict)
@@ -1028,9 +1031,33 @@ class WorldBackOffice:
         rule = self._hours_rule
         if rule is None or not looks_tonight(rule, self.first_day, today):
             return
-        books = Books(self._earned, self._owed, self._owed_to_staff)
-        self._hours_bps = hours_from_now_on(rule, self._hours_bps, books)
-        self._earned = self._owed = self._owed_to_staff = 0
+        self._hours_bps = hours_from_now_on(
+            rule, self._hours_bps, self.books_since(self._hours_looked)
+        )
+        self._hours_looked = self.books_so_far()
+
+    def books_so_far(self) -> Books:
+        """What the store's own books say of all the days until now, this evening's lines included.
+
+        Only what an owner can add up from the till and the bills. A rule that looks every so often
+        keeps this, and asks books_since with it the next time.
+        """
+        return Books(self._earned, self._owed, self._owed_to_staff)
+
+    def books_since(self, then: Books | None) -> Books:
+        """What the books say of the days since they said then. None: since the first day.
+
+        Every rule has a last look of its own, so two that look on other days read the same books
+        and take nothing from each other.
+        """
+        now = self.books_so_far()
+        if then is None:
+            return now
+        return Books(
+            now.earned_cents - then.earned_cents,
+            now.owed_cents - then.owed_cents,
+            now.wages_cents - then.wages_cents,
+        )
 
     def _costs_now(self, today: date) -> FixedCosts:
         """Rent and wages as they are by now, with every rise of the rent and the hours paid for."""
