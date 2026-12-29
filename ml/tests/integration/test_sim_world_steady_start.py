@@ -134,7 +134,8 @@ def test_the_range_is_made_that_way_wherever_it_is_made(monkeypatch: pytest.Monk
     told = listen_to_the_world(monkeypatch)
     world_store(SEED, EXISTS, MONDAY, 30, ALL)
     # Place 5 is drawn again, so its range was made at least twice before the shop itself was.
-    assert len(told["catalog"]) >= 4 and all(told["catalog"])
+    # All but one: the styles of the range are counted as it was drawn, without the setting.
+    assert len(told["catalog"]) >= 5 and told["catalog"].count(False) == 1
     assert told["collections_in_run"] == [True]
 
 
@@ -150,11 +151,18 @@ def test_the_whole_opening_range_is_there_and_what_comes_later_is_the_shops_own(
         styles = scenario.source["resolved"]["styles"]
         assert styles == without.source["resolved"]["styles"]
         launches: dict[date, set[str]] = {}
+        there = set()
         for row in scenario.variants:
             if int(row.style_id.removeprefix("style-")) < styles:
                 assert row.launch_day <= MONDAY
+                there.add(row.style_id)
             else:
                 launches.setdefault(row.launch_day, set()).add(row.style_id)
+        # For the same money a small shop has fewer shoes, so a whole style can be missing. The
+        # others keep their numbers, and the manifest says how many are not there.
+        left_out = scenario.source["resolved"]["steady_start"]["styles_left_out"]
+        assert left_out == styles - len(there)
+        assert "steady_start" not in without.source["resolved"]
         mine = own_collections(scenario)
         assert {day: len(names) for day, names in launches.items()} == mine
         said = scenario.source["resolved"]["collections"]
@@ -167,11 +175,13 @@ def test_the_whole_opening_range_is_there_and_what_comes_later_is_the_shops_own(
             row.style_id for row in scenario.variants if scenario.opening_units[row.variant_id]
         }
         assert on_the_shelf <= {f"style-{number}" for number in range(styles)}
-        late["empty at first"] += styles - len(on_the_shelf)
+        late["empty at first"] += len(there) - len(on_the_shelf)
+        late["left out"] += left_out
         late["styles"] += styles
         json.dumps(scenario.source["resolved"])
     assert late["before"] >= 11 and 0 < late["new"] < 6
     assert late["empty at first"] < late["styles"] / 20
+    assert 0 < late["left out"] < late["styles"] / 5, late
 
 
 def test_what_launches_after_the_first_day_is_no_part_of_the_opening_range(

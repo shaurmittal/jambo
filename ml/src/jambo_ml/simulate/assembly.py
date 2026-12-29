@@ -1594,6 +1594,15 @@ def world_store(
     informed_opening, demand, habits, range_rule = _range_rule(seed, store, options)
     closed = closed_days(seed, store, first_day, days, options)
     opening = catalog(seed, store, first_day, options.styles, **range_rule)
+    # With steady_start a small shop has fewer shoes for the same money, and a whole style can be
+    # missing from its range (catalog.py, _for_the_same_money). The others keep their numbers and
+    # the collections are numbered and sized as before. So the styles are counted in the range as
+    # it was drawn, which is the one without the setting.
+    drawn = opening
+    if options.steady_start:
+        drawn = catalog(
+            seed, store, first_day, options.styles, **(range_rule | {"steady_start": False})
+        )
     rows = opening
     if options.collections:
         # The same rows, and after them the styles that the store hears of during the run.
@@ -1634,11 +1643,15 @@ def world_store(
     # What the store really got, where the options alone do not say it.
     resolved: dict[str, object] = {
         # Of the opening range. What collections add is counted apart.
-        "styles": len({row.style_id for row in opening}),
+        "styles": len({row.style_id for row in drawn}),
         "informed_opening": informed_opening,
         "trends": options.trends,
         "price_replay": options.price_replay,
     } | _range_settings(seed, index, store, options, habits)
+    if options.steady_start:
+        # How many of those styles the shop does not have at all, for the same money.
+        there = len({row.style_id for row in opening})
+        resolved["steady_start"] = {"styles_left_out": resolved["styles"] - there}
     if options.smallest_shop or options.largest_shop:
         resolved["shop_limits"] = {
             "smallest_year_cents": smallest_year_cents(seed) if options.smallest_shop else None,
