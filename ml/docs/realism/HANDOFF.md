@@ -2,6 +2,42 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 29 Dec 2026, 12:55 IST: the season count with the mend, and Ishnoor's answers on money and rent
+
+**What is left of a season's buy, with and without `fair_beliefs`.** 128 stores, 32 on each of seeds 42, 7, 11 and 23, a year, settings of `scripts/flags.txt`, both from `4fad70e`. Counted as on the 1,000 stores in the entry of 28 Dec, 23:21. **"Bought" and "sold" are counted twice, by two programs that agree to the pair.** The second one took the list of sizes and their seasons from the first. The other rows are computed once.
+
+| 128 stores | Without | With |
+| --- | ---: | ---: |
+| Bought for the season | 252,883 | 240,426 |
+| Sold in the season, refills included | 149,216 | 146,190 |
+| First wishes for them | 162,059 | 161,910 |
+| Sold, of what was bought, all together | 59.0% | 60.8% |
+| The same, middle store | 48% | 50% |
+| Sizes that sold nothing, average store | 36.7% | 36.6% |
+| Sizes that were out on some day, average store | 51.6% | 52.8% |
+
+- **Each store beside itself:** the share that sells goes up by a point or more in 36 of 128 stores, down in 1, and moves by less in 91. On average it goes up by 1.5 points. 93 stores buy less, 6 more and 29 the same.
+- **So the mend is right and small,** as the world lane says. About half of a season's buy is still left in the middle store.
+- **Row 6 by the new rule:** 2 of 128 stores miss over half, with and without the mend. 45 miss over 30% without it, and 48 with it. Lost regulars are 4% in the average store and 23% in the worst (24% with it). If they counted, 6 would miss over half. This is no full gate, which needs 1,000 stores.
+
+**Ishnoor answered two questions,** and [`OWNER-ANSWERS.md`](OWNER-ANSWERS.md) has both beside our stores: a typical shop could pay everything for 3 to 6 weeks from its bank, and ours for 28 on the first day (middle store). And what shops pay in rent, where our middle fits and our ends do not.
+
+**Decided by both founders: shops too small to pay a normal rent are left out.** The world lane builds it. **The line is Shaurya's, about 35,000 US dollars of sales a year,** and 13 of our 128 stores are under it. Ishnoor named 250,000 first and took it back: those shops stay. Whether the ones under 35,000 go is asked of Ishnoor, and the setting stays off until then.
+
+**One box and not two** when 14 pairs are expected and a box holds 12, says Ishnoor, and two rarely, for everyday shoes. The world lane is asked for a setting.
+
+**Ishnoor also answered the world lane's three questions** on shops in trouble (1 to 3 of 10 earn again within a year), the owner's pay and the landlord. All in `OWNER-ANSWERS.md`.
+
+**The third rehearsal waits for five things:** `rescues` (being wired), the new `owner_pay` with less money on the first day, the size of the smallest shop, the rounding of boxes, and the founders' word on which of them are on.
+
+**What this lane does when each is wired:**
+1. Announce the name of the setting for the smallest shop as soon as it has one. `rescues` and `owner_pay` are announced.
+2. Read each, run the 16 stores with and without it (`scripts/fair.txt`, which takes the name of a setting), and move it to the known options.
+3. For `rescues`: how many shops in trouble try something, how many earn again in months 10 to 12 after their first effort, as Ishnoor's answer counts it, and how many of the same shops earn again without it.
+4. For `owner_pay`: the weeks of spending in the bank by month (`scripts/money.txt`, then `money2.txt`).
+
+**New scripts,** as text: `runs128.txt` makes the 128 stores (about 30 minutes on 4 cores), `season128.txt` and `second.txt` count the season, `tests.txt` runs the whole suite four files at a time in about 10 minutes. Put a folder in place of `SCRATCH`.
+
 ## 29 Dec 2026, 12:05 IST: `fair_beliefs` is read and known, `owner_pay` announced
 
 **`fair_beliefs`:** I read the wiring at `4fad70e` and found no fault. 16 stores for a year with and without it (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23, with the settings in `scripts/flags.txt`). Computed once.

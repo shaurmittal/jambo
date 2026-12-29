@@ -1,0 +1,7 @@
+#!/bin/bash
+# Full suite, one process a file, four at a time, slow folders first. Ends with one summary line.
+export S=SCRATCH UV_SYSTEM_CERTS=1; cd ${1:-/home/user/jambo/ml}; rm -rf $S/f $S/tests.done; mkdir -p $S/f
+{ ls -S tests/integration/test_*.py; ls -S tests/audit/test_*.py tests/core/test_*.py; find tests -name 'test_*.py' | grep -vE 'tests/(integration|audit|core)/'; } |
+ xargs -P4 -I{} sh -c 'n=$(echo {} | tr / _); uv run --no-sync pytest -q -p no:cacheprovider {} > $S/f/$n 2>&1; echo $? > $S/f/$n.code'
+W=$(find tests -name 'test_*.py' | wc -l); echo "files $W, ended $(ls $S/f/*.code | wc -l), good $(grep -lx 0 $S/f/*.code | wc -l), passed $(grep -ohE '[0-9]+ passed' $S/f/* | awk '{s+=$1}END{print s}'), skipped $(grep -ohE '[0-9]+ skipped' $S/f/* | awk '{s+=$1}END{print s}')" | tee $S/tests.done
+grep -Lx 0 $S/f/*.code
