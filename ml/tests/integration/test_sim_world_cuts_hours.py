@@ -59,7 +59,10 @@ ON = replace(OFF, cuts_hours=True)
 # The audit's list can have cuts_hours in it, so it is switched off here and not left to the list.
 # The stores below were chosen by their numbers, so none of them is drawn again.
 NOT_AGAIN = {"smallest_shop": False, "largest_shop": False}
-ALL_BUT = replace(EVERYTHING, **NOT_AGAIN, next_size=True, on_the_wall=True, cuts_hours=False)
+# Nor does an owner take a pay: they were chosen for when they run short of money without it.
+ALL_BUT = replace(
+    EVERYTHING, **NOT_AGAIN, next_size=True, on_the_wall=True, owner_pay=False, cuts_hours=False
+)
 ALL = replace(ALL_BUT, cuts_hours=True)
 # The same without what makes shoppers go by what the store did to them before.
 FORGETFUL = replace(
