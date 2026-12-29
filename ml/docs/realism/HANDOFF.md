@@ -85,7 +85,7 @@ every row.** It is still no full gate: they are 13 seeds, and the gate asks for 
 | First wishes missed, all stores together * | 29.6% | 29.6% |
 | Closed for good | 21 | 22 |
 | **Lose money** * | **460** | **440** |
-| Lose money if lost and cleared stock is charged too * | 547 | 523 |
+| Lose money if lost and cleared stock is charged too (computed once) | 547 | 523 |
 | The middle store keeps, of its sales * | 2.7% | 4.3% |
 
 - **18 of the 41 are over half only because of who stays away** (`lost_shoppers`). They are lost customers, so row 6 counts them, and each of them counts as somebody who missed.
