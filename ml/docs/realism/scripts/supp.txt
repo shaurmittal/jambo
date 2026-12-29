@@ -1,0 +1,48 @@
+import re
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
+from datetime import date
+from pathlib import Path
+import jambo_ml.simulate.realism.gate as G
+from jambo_ml.simulate.assembly import world_store
+from jambo_ml.simulate.core.run import run_stores
+from jambo_ml.simulate.generate import parse
+S="SCRATCH/"
+A3=["--fixed-costs","--lost-shoppers","--supplier-credit","--lasting-loss","--other-costs","--level-shelves","--late-patience","--shopper-types","--careful-refills","--owner-types","--core-styles","--patient-shoppers","--comes-again","--pays-by-record","--baskets","--markdown-steps","--next-size","--on-the-wall"]
+G.KNOWN_OPTIONS=G.KNOWN_OPTIONS|{"patient_shoppers","comes_again","pays_by_record","baskets","markdown_steps","next_size","on_the_wall","cuts_hours","exchanges","supplier_stock"}
+def opts(s): return parse(["--seed",str(s),"--stores","32","--days","365","--first-day","2026-01-05",*Path(S+"full.flags").read_text().split(),*A3]).settings.options
+def draws(s):
+    o=opts(s); r=[[{"source":dict(world_store(s,i,date(2026,1,5),1,q).source)} for i in range(32)] for q in (o,replace(o,supplier_stock=True))]
+    a,b=map(G.drawn_stores,r); diff={k for x,y in zip(*r) for k in y["source"]["resolved"] if x["source"]["resolved"].get(k)!=y["source"]["resolved"][k]}
+    return s,a is not None and a==b,sorted(diff)
+def words(x):
+    if isinstance(x,str): yield x
+    elif hasattr(x,"__dataclass_fields__"):
+        for k in x.__dataclass_fields__: yield from words(getattr(x,k))
+    elif isinstance(x,(tuple,list)):
+        for y in x: yield from words(y)
+def one(j):
+    s,i=j; o=opts(s); out=[]; E=re.compile(r"/(2|again-\d+|exchange)$"); again=early=0
+    for q in (o,replace(o,supplier_stock=True)):
+        sc=world_store(s,i,date(2026,1,5),365,q); ((ob,hi),)=run_stores(run_id="synthetic-v1-try",scenarios=[sc])
+        A=getattr(ob,"supplier_answers",()); po={x.order_id:x for x in ob.purchase_orders}; rc={}
+        for r in ob.receipts: rc.setdefault(r.order_id,[]).append(r)
+        for a in A:
+            p=po[a.order_id]; assert p.variant_id==a.variant_id and p.day<=a.day; rr=[r for r in rc[a.order_id] if r.variant_id==a.variant_id]
+            assert sum(r.received_units for r in rr)==0 and sum(r.cancelled_units for r in rr)==p.units,(a,p,rr)
+            for x in ob.purchase_orders:
+                if x.variant_id==a.variant_id and x.day>a.day:
+                    if a.more_from_day is None: again+=1
+                    elif x.day<a.more_from_day: early+=1
+        W={x.event_id:x for x in hi.not_on_the_wall}; f=[x for x in hi.outcomes if not E.search(x.event_id)]; q2=[w for w in W.values() if w.asked_for is None and not E.search(w.event_id)]
+        want=lambda x: W[x.event_id].wanted if x.event_id in W else x.first_choice
+        out.append((len(f)+len(q2),sum(want(x)!=x.fulfilled_variant for x in f)+len(q2),len(ob.purchase_orders),len(A),sum(a.more_from_day is None for a in A),sum(x.units for x in ob.sales),len(hi.closings)))
+    return j,out,(again,early)
+if __name__=="__main__":
+    with ProcessPoolExecutor(5) as p:
+        for x in p.map(draws,(42,7,11,23)): print("same draw",x)
+        T=[[0]*7 for _ in range(2)]; Z=[0,0]
+        for j,o,k in p.map(one,[(s,i) for s in (42,7,11,23) for i in (0,1,3,5)]):
+            print(j,"%.3f -> %.3f"%(o[0][1]/o[0][0],o[1][1]/o[1][0]),o[0],o[1],k); T=[[x+y for x,y in zip(c,a)] for c,a in zip(T,o)]; Z=[a+b for a,b in zip(Z,k)]
+        print("off",T[0]); print("on",T[1],"ordered after never / before the day",Z)
