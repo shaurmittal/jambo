@@ -2,6 +2,28 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 29 Dec 2026, 23:15 IST: `smallest_order` is known, and what the founders are asked
+
+**Why so many first wishes are missed is settled** by the world lane's trial and the audit lane's: owners take their money before the shelves are filled again (`owner_pay`). The question for the founders is what the owner of a small shop does with their own pay when there is too little money to order again: most skip it, most take it, or about half and half. One answer stands for both. Nothing is tuned to the gate.
+
+**The three columns of the 128** below stand with two counts made apart, this lane's and the audit lane's.
+
+**`smallest_order` on 16 stores for a year, with and without** (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23, all other settings on but `one_back`, from `f904eff`, `scripts/one_setting.txt` with these names, computed once):
+
+| | Without | With |
+| --- | ---: | ---: |
+| First wishes missed, of 100 | 35.3 | 35.0 |
+| Sold | 158,403 | 159,254 |
+| Ordered | 237,609 | 241,117 |
+| New styles that never came, of 1,129 | 41 | 78 |
+| Evenings with an order given up for want of money | 1,098 | 1,240 |
+| Lines that waited, being too small an order | 0 | 9,506 |
+| Stores that close | 1 | 1 |
+
+- On average nothing is lost. **Shop by shop it is not even:** 10 miss less, 5 more. The worst is seed 7 store-3, which sells 1,417 pairs instead of 1,626, and 23 of its 65 new styles never come instead of 10.
+- `deferred_orders` holds only orders there was no money for, since `orders_too_small` is a table of its own. So row 6 reads it rightly. **The setting is known to the gate now,** which draws the same shops.
+- `price_rises` and `runs_small` are announced. The world lane has written them, and their trials run.
+
 ## 29 Dec 2026, 22:35 IST: who earns again, and `wrong_boxes` is known
 
 **Who earns again,** on the 128 of `b37b5b4` with `rescues` and the same without, 480 days (`scripts/recover.txt`), computed once:
