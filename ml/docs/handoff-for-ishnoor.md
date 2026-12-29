@@ -22,7 +22,7 @@ This file is kept up to date on `shaurya/simulation`. Newest entry first. Read i
 - **Not through a round yet:** `shaurya/owner-pay-put-off` (`9b6a915`): two tests (a bill that was put off is not late for the owner's pay until its new day; a whole store with `rescues` and `owner_pay` adds up and is the same twice) and one comment.
 - **For the audit session:** `the_cash_explains_itself` needs `"loan": 1` and `"owner": -1`; the list of dice and `luck.py` / `ceiling.py` need the new dice and `won_back`. The audit session said it does both on `ishnoor/wire-everything`, with the tests that chose a store by its number.
 - **For the checks session:** leave lines of kind `owner` out of who loses money, and do not count a loan as income.
-- **Next dependency:** `ishnoor/wire-everything`; the world session's `order_days`; the wiring session's `lower_rent`; then the founders' word on what is on in the third rehearsal. Shaurya's own word on the largest shop is still open.
+- **Next dependency:** `ishnoor/wire-everything`; the world session's `order_days`; the wiring session's `lower_rent`; then the founders' word on what is on in the third rehearsal. The largest shop is decided since 15:42 ($3 to 5 million a year, both founders).
 
 ## 29 Dec 2026, 14:13 IST: `rescues` is wired, the smallest shop and one box are decided, GitHub's ML check goes through
 
