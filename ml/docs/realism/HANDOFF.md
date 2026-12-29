@@ -2,6 +2,33 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 29 Dec 2026, 17:45 IST: five settings read and known, and the first rows on the new shops
+
+**Nobody was here from 13:46 to 17:31.** The ten-minute check had stopped by itself. The integrator added `order_days`, `stock_counts` and `wrong_rings` to the announced options meanwhile (`shaurya/gate-names`). They are taken over as they are, with `one_shipment` and `costs_of_sales` (rent and staff to the founders' numbers), which the world lane named. `order_days` and `stock_counts` are read on their branches (`49f309a`, `497c591`) without a fault, and become known once they are merged and tested. The other three are not read yet.
+
+**Known from now on:** `rescues` with all its efforts and `lower_rent`, `owner_pay`, `smallest_shop`, `largest_shop` and `nearest_box`, read at `dc5a0c2`. No fault found.
+- **The gate draws the same shops as the world** (`scripts/draws.txt`, 128 stores drawn and not run). `rescues`, `owner_pay` and `nearest_box` move no traffic, range or limit, and in the manifest they touch only what is theirs.
+- **45 of the 128 are drawn again,** as the world lane counted, and the other 83 are drawn as before. A test makes sure that a shop is looked up by its new number.
+
+**Rows 1 to 3b on 1,000 stores a seed, drawn and not run** (`scripts/rows.txt`, computed once):
+
+| New shops (before) | 42 | 7 | 11 | 23 |
+| --- | ---: | ---: | ---: | ---: |
+| 1: most stores with one number of styles, 100 allowed | 22 (25) | 24 (24) | 20 (22) | 22 (20) |
+| 2: moved by a floor or a ceiling, 50 allowed | 0 (16) | 0 (11) | 0 (9) | 0 (13) |
+| 3: lowest of the thirds, has to be 2 | 4.47 (4.70) | 4.90 (5.31) | 4.95 (4.90) | 5.13 (5.46) |
+| 3b: lowest of the twenty bands, has to be 2 | 3.65 (2.98) | 3.49 (3.04) | 3.64 (3.21) | 3.28 (3.03) |
+| Requests a week, middle store | 221 (104) | 196 (107) | 221 (101) | 193 (106) |
+| Drawn again | 419 | 370 | 391 | 400 |
+
+All four rows pass. **About 4 shops in 10 are drawn again,** so the shops of the third rehearsal are other ones than those of the second, and the middle one is twice as large. Do not lay the two beside each other row by row.
+
+**`rescues` on 16 stores** (`e0db142` with the rules of `99d2809`, before the join, computed once): 11 owners began nothing and their counts are the same with and without. 5 began something, and for 3 of them nothing came of it. Nobody closed.
+
+**Under way:** 128 stores for 480 days with all of it, with `rescues` and without, to count who earns again in months 10 to 12 (`scripts/recover.txt`). The rent is about twice too high there (audit lane, 17:19), so it says how the pieces work together and nothing final. **The 1,000 stores wait for the rent.**
+
+**Ready for `costs_of_sales`:** `scripts/shares.txt` counts rent and staff of 100 dollars sold beside the founders' 5 to 12 and 15 to 25. Tried on the 128 stores with `fair_beliefs` of this morning, without the new shops: rent 31 below, 33 inside and 64 above, staff 66, 26 and 36. All 4 stores that closed were above on both. Computed once.
+
 ## 29 Dec 2026, 13:20 IST: `smallest_shop` and `nearest_box` announced
 
 - **`smallest_shop`:** no shop under about 120,000 US dollars of sales a year. The line is drawn once per run, 100,000 to 140,000, divided by 0.7 since a shop sells less than it is made to. A shop under it is drawn again under a number of its own (`store-1000007` for number 7).
