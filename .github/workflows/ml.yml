@@ -26,7 +26,9 @@ jobs:
   check:
     name: Lint and tests (Python)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The simulator's tests need far more than the 15 minutes this had: every
+    # run was cancelled at the limit. An hour leaves room on GitHub's machines.
+    timeout-minutes: 60
     # Every command below runs inside ml/.
     defaults:
       run:
@@ -51,4 +53,7 @@ jobs:
       - run: uv run ruff format --check
 
       # There are no datasets here, so tests marked "needs_data" are skipped.
-      - run: uv run pytest
+      # Four workers at once, as in the tested rounds before every merge. One
+      # after another the tests do not end within the hour. pytest-xdist is
+      # fetched for this run only and is not a dependency of the project.
+      - run: uv run --with pytest-xdist pytest -q -n 4
