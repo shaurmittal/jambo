@@ -5,6 +5,7 @@ issue #1 if you want it otherwise.
 
 | When (IST) | What I decided | Why | To undo it |
 | --- | --- | --- | --- |
+| 30 Dec, 01:21 | **Orders for a season go out 4 to 8 months ahead** (`season_orders`), off by default. Shops sell 1 of 100 less with it and 7 of 32 close, not 5 | Ishnoor's answer. How much an owner dares to order ahead is my guess | Leave the setting off |
 | 30 Dec, 00:03 | **Some shoes run small or large** (`runs_small`), off by default. About 4 more of 100 such pairs come back | Without it returns have no reason that a model could find. All numbers are my guess, see question 25 | Leave the setting off |
 | 29 Dec, 23:39 | **I did not build owners who cut their pay for stock,** though I had said I would | I tried it on 32 stores and it changes next to nothing. See question 24 | Nothing to undo |
 | 29 Dec, 23:21 | **Most shops count everything once or twice a year now.** Before, one in five never did | Ishnoor's answer | Put `TIMES_A_YEAR` back in `stock_counts.py` |

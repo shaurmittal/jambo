@@ -1,5 +1,9 @@
 # Store generator integration
 
+## 30 December, 01:21 IST • `season_orders`, to be wired
+
+Branch `shaurya/world`. Off by default, needs `core_styles` ([SEASON-ORDERS.md](SEASON-ORDERS.md)). Orders for a season go out 4 to 8 months ahead, before the brand closes its book. It touches the owner's evening in several places, so it is more than one call.
+
 ## 30 December, 00:03 IST • `runs_small`, to be wired
 
 Branch `shaurya/world`. Off by default ([RUNS-SMALL.md](RUNS-SMALL.md)). A quarter of the shoe styles run small or large, so they sell larger or smaller sizes than the others and come back more often. `WorldDemand._shoppers` and `WorldExchanges.asks_instead` each need one call.
