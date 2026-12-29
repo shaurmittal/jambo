@@ -448,12 +448,14 @@ class WorldOptions:
     largest_shop: bool = False
     # Owners live on their shop (ml/docs/world/OWNER-PAY.md). Most pay themselves a steady sum every
     # month once the bills are paid, some put what is over into more stock, and some take money
-    # whenever they need it. What is over goes home once or twice a year. And the bank is as full on
-    # the first day as this owner likes it. That takes the place of the opening cash, of the money
-    # for the shelves (level_shelves) and of that for rent and wages, but suppliers still make up
-    # their packs by the older sum. What an owner takes is no cost of the shop. Every range is an
-    # assumption and comes from no real store. Off, no owner is ever paid and every cent stays in
-    # the shop. It goes by what the bills leave and is refused without fixed_costs.
+    # whenever they need it. What is over goes home once or twice a year. Three in four of the first
+    # two kinds take neither while the store's own books show a loss over the last 91 days. And the
+    # bank is as full on the first day as this owner likes it. That takes the place of the opening
+    # cash, of the money for the shelves (level_shelves) and of that for rent and wages, but
+    # suppliers still make up their packs by the older sum. What an owner takes is no cost of the
+    # shop. Every range is an assumption and comes from no real store. Off, no owner is ever paid
+    # and every cent stays in the shop. It goes by what the bills leave and is refused without
+    # fixed_costs.
     owner_pay: bool = False
     # Rent and staff are shares of what a shop sells, and no longer of what its owner hopes to keep
     # (ml/docs/world/COSTS-OF-SALES.md): rent mostly 5 to 12 of 100 dollars sold and staff 15 to 25,

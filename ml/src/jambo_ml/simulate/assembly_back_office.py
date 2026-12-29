@@ -129,6 +129,7 @@ from jambo_ml.simulate.world.owner_pay import (
     over_cents,
     pay_tonight,
     shelves_short_cents,
+    takes_nothing,
     weekly_spending,
 )
 from jambo_ml.simulate.world.owner_types import OwnerType
@@ -578,6 +579,8 @@ class WorldBackOffice:
     # With owner_pay: what is in the bank tonight beyond what this owner likes to have there, once
     # they have taken theirs, and the lines of what they took.
     _over: int = field(init=False, default=0)
+    # What the books said on each of the evenings that such an owner still looks back to.
+    _books_on: dict[date, Books] = field(init=False, default_factory=dict)
     _taken: list[BookPosting] = field(init=False, default_factory=list)
     # How those who are owed money answer an owner who asks for more time, for an owner with
     # rescues who has that on their list. Hidden.
@@ -1517,7 +1520,7 @@ class WorldBackOffice:
         They have the bank balance, the bills, the orders and the stock, all from the store's own
         records. What they take is no cost of the shop, so the books that say how it does never
         have it (books_so_far). An owner who tries to save the shop, or who closes it, takes home
-        nothing but the pay.
+        nothing but the pay. And most take neither while those books show a loss.
         """
         rule = self.owner_pay
         if rule is None:
@@ -1529,6 +1532,8 @@ class WorldBackOffice:
         late_cents = sum(cents for due, cents in unpaid if due <= today)
         owed_cents = sum(cents for _, cents in unpaid)
         a_week = weekly_cents(self._costs_now(today), self._to_the_bank_cents())
+        days = min((today - self.first_day).days + 1, SPENDING_DAYS)
+        in_a_loss = takes_nothing(rule, days, self._left_lately_cents(today))
         pay = pay_tonight(
             rule,
             self.seed,
@@ -1540,8 +1545,7 @@ class WorldBackOffice:
             a_month_cents=a_week * A_MONTH / 7,
             share=self._rescue_rule.own_pay if "own pay" in self._trouble.on else 1.0,
         )
-        self._take_out("pay", pay, today)
-        days = min((today - self.first_day).days + 1, SPENDING_DAYS)
+        self._take_out("pay", 0 if in_a_loss else pay, today)
         paid_out = sum(self._paid_out[today - timedelta(days=ago)] for ago in range(days))
         self._over = over_cents(
             rule,
@@ -1554,9 +1558,20 @@ class WorldBackOffice:
         )
         if self._trouble.acting or self._trouble.closes is not None:
             self._over = 0
-        if goes_home(rule, today):
+        if goes_home(rule, today) and not in_a_loss:
             self._take_out("home", self._over, today)
             self._over = 0
+
+    def _left_lately_cents(self, today: date) -> int:
+        """What the last SPENDING_DAYS days left by the store's own books, or as many as there were.
+
+        It is what the shop earned less what it owed for rent, wages and the like, tonight's lines
+        included. To be asked once an evening: it also keeps what the books say tonight.
+        """
+        self._books_on[today] = self.books_so_far()
+        # Before that many days have passed there is no such evening, and all days count.
+        books = self.books_since(self._books_on.pop(today - timedelta(days=SPENDING_DAYS), None))
+        return books.earned_cents - books.owed_cents
 
     def _shelves_short_cents(self, today: date, visible: Visible, days: int) -> int:
         """What it would still cost to fill the shelves, by the sales of so many days."""
