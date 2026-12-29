@@ -83,6 +83,7 @@ LATER = (
     "fair_beliefs",
     "rescues",
     "nearest_box",
+    "order_days",
     "smallest_shop",
     "largest_shop",
     "owner_pay",

@@ -110,6 +110,7 @@ from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, Tagged, markdo
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.nearest_box import one_more_share
 from jambo_ml.simulate.world.network import deliveries
+from jambo_ml.simulate.world.order_days import OrderDays, order_days
 from jambo_ml.simulate.world.other_costs import LAST_LOAN_DAY, OtherCosts, other_bills, rent_now
 from jambo_ml.simulate.world.owner_pay import (
     LOOKS_BACK_DAYS as SPENDING_DAYS,
@@ -259,6 +260,11 @@ def _tries(rule: Rescues) -> dict[str, object]:
     return asdict(rule) | {"efforts": list(rule.efforts)} | dict.fromkeys(idle)
 
 
+def _orders_on(rule: OrderDays) -> dict[str, object]:
+    """When an owner orders, for the manifest, with None for what does nothing."""
+    return asdict(rule) | ({} if rule.on_fixed_days else {"every_days": None})
+
+
 def _takes_out(rule: OwnerPay) -> dict[str, object]:
     """What an owner takes for themselves, for the manifest, with None for what does nothing."""
     idle = []
@@ -396,6 +402,8 @@ class WorldBackOffice:
     fair_beliefs: bool = False
     # Whether this owner buys the nearest number of boxes and not always up (NEAREST-BOX.md).
     nearest_box: bool = False
+    # Whether this owner may be one who orders from a brand on fixed evenings (ORDER-DAYS.md).
+    order_days: bool = False
     # What the owner expected to buy in a week from each supplier when the store opened, in cents
     # and by id. The suppliers' limits go by it. None: nobody buys on credit.
     expected_buying: Mapping[str, int] | None = None
@@ -617,6 +625,11 @@ class WorldBackOffice:
             and self.buying_rule == "owner"
             and puts_one_back(self.seed, self.store_id),
             nearest_box=one_more_share(self.seed, self.store_id) if self.nearest_box else None,
+            # Also under a simple rule: it refills on its own days, but the first buys stay the
+            # owner's.
+            order_days=order_days(self.seed, self.store_id, self.policy.review_days)
+            if self.order_days
+            else None,
         )
         if self.style_markdowns and self.markdowns:
             # An owner who marks nothing down has no way of doing it, and orders as ever.
@@ -881,6 +894,8 @@ class WorldBackOffice:
             settings["fair_beliefs"] = {"average_belief": self.policy.average_belief}
         if self.nearest_box:
             settings["nearest_box"] = {"one_more_share": self.policy.nearest_box}
+        if self.order_days:
+            settings["order_days"] = _orders_on(self.policy.order_days)
         if self.expected_buying is not None:
             settings["supplier_credit"] = {
                 "weeks_ahead": self._weeks_ahead,
@@ -2237,6 +2252,7 @@ class WorldBackOffice:
             self.terms[variant_id],
             announced_launch=announced_launch,
             launch_ordered=variant_id in self._first_buy,
+            supplier_id=row.supplier_id,
             belief=self._beliefs.get((row.style_id, row.color)),
             # A supplier that sends nothing gets no orders, and neither does one that has said it
             # has none. Everything else goes on as before.

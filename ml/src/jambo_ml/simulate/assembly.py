@@ -408,6 +408,14 @@ class WorldOptions:
     # (first_buys_by_sales, or level_shelves). A refill still goes up to a whole box. Off, every buy
     # goes up: 14 pairs expected and 12 in the box are 2 boxes.
     nearest_box: bool = False
+    # Most owners sit down on a day and order everything from a brand at once
+    # (ml/docs/world/ORDER-DAYS.md). Some have one evening for all brands, others one for each
+    # brand, and a few order whenever they notice something. How often follows from the habit that
+    # an owner has already, in whole weeks. What sells fast is looked at every week. A new shoe goes
+    # on the brand's next order when it still comes in time. A simple buying_rule refills on days of
+    # its own, and only the first buys then wait for that evening. Every range is an assumption and
+    # comes from no real store. Off, each size of each shoe has an evening of its own.
+    order_days: bool = False
     # No shop is made to sell less in a year than a real storefront needs, about 120,000 US dollars
     # (ml/docs/world/SHOP-LIMITS.md). A smaller one is drawn again as another shop with a number and
     # an id of its own, and every other shop is the one it is without the setting. Each run draws
@@ -1565,6 +1573,7 @@ def world_store(
             planned_goods_cents=goods,
             fair_beliefs=options.fair_beliefs,
             nearest_box=options.nearest_box,
+            order_days=options.order_days,
             store=store,
             expected_buying=_expected_buying(store, opening, shoppers, habits)
             if options.supplier_credit
