@@ -295,7 +295,7 @@ def asked_for_and_gone(result: RunResult) -> dict[date, set[str]]:
 
 
 @pytest.mark.parametrize(
-    ("index", "options", "least"), [(2, ON, 10), (4, ALL, 10)], ids=["alone", "with everything"]
+    ("index", "options", "least"), [(2, ON, 10), (7, ALL, 10)], ids=["alone", "with everything"]
 )
 def test_the_owner_goes_by_the_records_and_by_what_somebody_asked_for(
     index: int, options: WorldOptions, least: int, monkeypatch: pytest.MonkeyPatch

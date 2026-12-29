@@ -4,6 +4,7 @@ The two are different classes on purpose. The first half of an attack is handed 
 nothing else, so a good score can only come from what a store's own systems show.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -11,6 +12,7 @@ from typing import Final, Literal
 
 import polars as pl
 
+from jambo_ml.simulate.export import EXPORTED, EXPORTED_WITH_ROWS
 from jambo_ml.simulate.observations.hidden import LATER_ASK
 from jambo_ml.simulate.truth import hidden_table
 from jambo_ml.simulate.weekly import observed_table
@@ -36,6 +38,12 @@ class Export:
         """Every table in the folder, also one that nobody expected."""
         files = sorted((self.folder / "observed").iterdir())
         return [file.stem.removeprefix("synthetic_observed_") for file in files]
+
+    def expected(self) -> dict[str, Sequence[str]]:
+        """The tables an export has, and their columns. Some are there only when they have a row."""
+        there = self.names()
+        more = {name: columns for name, columns in EXPORTED_WITH_ROWS.items() if name in there}
+        return {**EXPORTED, **more}
 
 
 class Truth:

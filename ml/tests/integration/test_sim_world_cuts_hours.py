@@ -65,6 +65,8 @@ NOT_AGAIN = {
     "costs_of_sales": False,
     "new_openings": False,
     "wrong_boxes": False,
+    # looks() below goes by the costs in the catalog, and those are of the first day.
+    "price_rises": False,
 }
 # Nor does an owner take a pay: they were chosen for when they run short of money without it.
 ALL_BUT = replace(

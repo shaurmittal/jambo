@@ -30,7 +30,7 @@ from jambo_ml.simulate.core.interfaces import NoneToSend, StoreScenario
 from jambo_ml.simulate.core.owner_view import OwnerView
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.decision_table import compare_policies
-from jambo_ml.simulate.export import EXPORTED, LEFT_OUT, export_run
+from jambo_ml.simulate.export import EXPORTED, EXPORTED_WITH_ROWS, LEFT_OUT, export_run
 from jambo_ml.simulate.generate import Settings, default_run_id, main, make_dataset, parse
 from jambo_ml.simulate.measure import measure_run
 from jambo_ml.simulate.observations.features import FEATURE_ALLOWLIST, daily_features
@@ -663,7 +663,9 @@ def test_no_export_and_no_feature_has_the_answers_and_nothing_shows_they_are_lef
         path = exported / "observed" / f"synthetic_observed_{table}.parquet"
         assert pl.read_parquet(path).columns == list(columns)
     # The numbers of the rows have no gap where an answer was.
-    numbered = [t for t in EXPORTED if t not in ("opening_stock", "stores", "store_days")]
+    there = {path.stem.removeprefix("synthetic_observed_") for path in exported.rglob("*.parquet")}
+    listed = [*EXPORTED, *(table for table in EXPORTED_WITH_ROWS if table in there)]
+    numbered = [t for t in listed if t not in ("opening_stock", "stores", "store_days")]
     for store_id in ("store-0", "store-1"):
         found = []
         for table in numbered:

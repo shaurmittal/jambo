@@ -6,7 +6,7 @@ from pathlib import Path
 
 import polars as pl
 
-from jambo_ml.simulate.export import EXPORTED
+from jambo_ml.simulate.export import EXPORTED, EXPORTED_WITH_ROWS
 
 OPENS = datetime(2026, 1, 5, 15, tzinfo=UTC)
 MONDAY = date(2026, 1, 5)
@@ -49,9 +49,13 @@ def row(number: int, when: datetime, seen: datetime | None = None, **values: obj
 
 
 def write_export(folder: Path, tables: Mapping[str, Sequence[dict]]) -> Path:
-    """An export folder with these rows. A table that is not named is there and empty."""
+    """An export folder with these rows. A table that is not named is there and empty.
+
+    One that an export has only with rows is there when it is named.
+    """
     (folder / "observed").mkdir(parents=True)
-    for name, columns in EXPORTED.items():
+    more = {name: columns for name, columns in EXPORTED_WITH_ROWS.items() if name in tables}
+    for name, columns in {**EXPORTED, **more}.items():
         rows = [{c: r.get(c) for c in columns} for r in tables.get(name, ())]
         table = pl.DataFrame(rows, schema={c: kind(c) for c in columns})
         table.write_parquet(folder / "observed" / f"synthetic_observed_{name}.parquet")

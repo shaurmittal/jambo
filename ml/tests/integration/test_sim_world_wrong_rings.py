@@ -46,8 +46,14 @@ ON = replace(OFF, wrong_rings=True)
 # off here and not left to the list. With the shop limits a store can be drawn again and has
 # another number then, and these tests ask for stores by their number.
 # wrong_boxes uses the same table of what looks alike, and is tested in its own file.
+# Nor runs_small: who asks for another size goes by the rule of exchanges alone here.
 ALL_BUT = replace(
-    EVERYTHING, wrong_rings=False, wrong_boxes=False, smallest_shop=False, largest_shop=False
+    EVERYTHING,
+    wrong_rings=False,
+    wrong_boxes=False,
+    runs_small=False,
+    smallest_shop=False,
+    largest_shop=False,
 )
 ALL = replace(ALL_BUT, wrong_rings=True)
 BOTH, IDS = [ON, ALL], ["alone", "with everything"]
