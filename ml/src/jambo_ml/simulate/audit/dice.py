@@ -94,6 +94,7 @@ EVERYTHING: Final = replace(
     cuts_hours=True,
     exchanges=True,
     supplier_stock=True,
+    fair_beliefs=True,
 )
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
