@@ -79,7 +79,7 @@ when the bills for the next season come. In a healthy shop an owner takes home 3
 
 ## Mended after the wiring: money for the shelves stays
 
-A shop opens with money to fill its shelves. **The integrator's helper found that an owner with a day in January took it home:** $95,742 of $141,093 on day 12. Now an owner keeps back what 20 weeks of goods cost, less what is there and on order. Who takes money as it comes still does not think of it.
+A shop opens with money to fill its shelves. **The integrator's helper found that an owner with a day in January took it home:** $95,742 of $141,093 on day 12. Now an owner keeps back what 20 weeks of goods cost, less what is there and on order. Who takes money as it comes still does not think of it. **So such an owner has none of it on the first day either** (since 29 December, 16:55 IST): the integrator's look found one who opened with 1.6 million dollars and took 1.4 million home within 240 days. That was money for shelves which this kind of owner never fills.
 
 The same 32 stores, with `rescues`, computed once:
 
