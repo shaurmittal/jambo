@@ -235,7 +235,7 @@ code are not touched by that.
   `drawn_range` and in the runtime, which asks it a second time for the manifest.
 - **First buys by sales do not look at the price or the kind of style.** A launch is taken for an average
   item of its size. Hits in the range make that average high, and an owner with a belief takes 1 for a
-  usual style, so the two together lean to buying more.
+  usual style, so the two together lean to buying more. [`fair_beliefs`](FAIR-BELIEFS.md) puts that right.
 - **A dear store has no fewer shoppers,** and no segment is dearer than another: shoes and clothes draw
   from the same ranges.
 - **Endings do not change demand.** A price of 49.99 is worth one cent less than 50.00 and no more.

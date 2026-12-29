@@ -51,7 +51,7 @@ five rows on returns, asks, units sold and closed stores. The other rows were co
 - **It makes stores earn more, and that is a side effect to know about.** A return used to be a sale undone. Now part of them end in a sale. **So fewer
   stores lose money, 11 and not 16,** without a single shopper more. Whoever weighs the number of stores that lose money has to know whether this was on.
 - **First choices missed do not move,** and those who ask for another size are not in that number.
-- **6 of the 32 stores take nothing back,** so nothing changes there.
+- **6 of the 32 stores take nothing back,** so nothing changes there. This trial had 2 such shops in 10, and not the 3 in 10 of point 8 below.
 
 ## What the records show
 
@@ -65,7 +65,7 @@ shelf, as for every return today. So the number of such asks is not quite equal,
 
 ## What the runtime has to change to switch it on
 
-**Wired on 29 December 2026,** as described here, but for the dice of point 8, which are the audit lane's. The names are those of `core/store_run.py` at `366d883`.
+**Wired on 29 December 2026,** as described here, but for the dice of point 9 and for point 8 itself, which are the audit lane's. The names are those of `core/store_run.py` at `366d883`.
 Three things that the points leave open:
 
 - **The refund and the sale have the very same time.** So whoever looks for it finds every exchange that worked out.
@@ -83,7 +83,10 @@ Three things that the points leave open:
 6. **No other rule hears of it:** not `comes_again`, `on_the_wall`, `next_size`, `patient_shoppers` or `lost_shoppers`.
 7. **Hidden truth.** `return_reasons` could say `size` for all who bring something back for the size. The world only says who asks for another, so this needs one more
    answer of the world if somebody wants it. `resolved["exchanges"]` holds the three numbers of the draw. None of it is ever a feature.
-8. **Papers.** The data card, which says today that nobody exchanges, and the dice in `simulate/audit/dice.py`: `exchanges-v1/` and `exchanges-shopper-v1/`.
+8. **More shops with final sale** (`FINAL_SALE` in `operations.py`, 29 December). Ishnoor: a shop that does not swap gives no money back either ("No, final sale"), and of ten
+   shops about three are like that, give or take. So each run draws a share of its own, 20 to 40%. Without this setting it is two in ten. So where `store_operation_rules` is on: `operation_rules(seed, store_id, swaps=options.exchanges)`.
+   The shops that take nothing back today stay so, and more join them, none to one in five. No other event of the four changes. **Not wired yet.**
+9. **Papers.** The data card, which says today that nobody exchanges, and the dice in `simulate/audit/dice.py`: `exchanges-v1/` and `exchanges-shopper-v1/`.
 
 ## What it does not do
 

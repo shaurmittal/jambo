@@ -2,6 +2,47 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 29 Dec 2026, 11:55 IST: suppliers that run out, with everything else on
+
+Four seeds, 32 stores each, 480 days, every setting in `EVERYTHING`, now with `supplier_stock` (`120cc7a`). `one_back` is not in it, and neither are the mends of A-EXCH and of the owner's belief, which came later. Computed once.
+
+| | 42 | 7 | 11 | 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments, points ahead | -1.1 | -1.4 | -1.5 | -0.9 | 1 |
+| Late orders, points ahead | 3.0 | 4.7 | -1.4 | 3.2 | 5 |
+| **Second choices, average of four samples** | +0.005 | +0.007 | +0.007 | **+0.014** | 0.01 |
+
+- **`supplier_stock` gives nothing away that I can find.** Every other check holds on all four seeds.
+- **Second choices on seed 23 are A-EXCH again,** the whole seconds of a size swap. Without those 12,209 sales it is +0.001, and seed 11 is +0.002. This run was made before the mend.
+- **Late orders are inside the margin on all four seeds,** for the first time since `core_styles`. 35 of 587 right, and 30 would be if every box had its own day (11 to 58 in 95 of 100 draws).
+- **Lost shoppers hold** in all eight halves, the furthest ahead by 0.007. Nothing shares dice, and nobody looks ahead (6 tests).
+- **Stores that lose money:** 53 of 128 (41%; 10, 11, 13 and 19), and the middle one keeps 3.1%. It was 52 without `supplier_stock`.
+
+**New in `dice.py`:** `final-sale-v1` may be shared by the stores of a run, on purpose: each run has its own share of shops with final sale.
+
+**Tests:** 110 in `tests/audit/` pass on `shaurya/books-from-day-one` with this line in it. The 6 on looking ahead were not run there. On this branch alone `test_the_wider_shops_share_nothing_else_either` fails until that branch is merged: it wants every listed name to be thrown, and the draw is not here yet.
+
+**Next:** when `fair_beliefs` is in `shaurya/simulation`, it goes into `EVERYTHING` and all of it runs once more, with A-EXCH mended.
+
+## 29 Dec 2026, 10:36 IST: cuts_hours and exchanges attacked, and one small thing found
+
+Four seeds, 32 stores each, 480 days, everything of the last entry and `cuts_hours` and `exchanges` (`4f80e15`). `one_back` and `supplier_stock` are not in it. Computed once.
+
+| | 42 | 7 | 11 | 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments, points ahead | -1.2 | -1.7 | -1.7 | -0.7 | 1 |
+| **Late orders, points ahead** | 2.6 | **6.0** | **7.5** | 2.9 | 5 |
+| **Second choices, average of four samples** | +0.004 | +0.006 | +0.003 | **+0.013** | 0.01 |
+
+- **Found: a sale of an exchange has no fraction of a second (A-EXCH).** It is made at the moment of the refund, and refunds are at whole seconds. All 12,977 such sales of seed 23 are, and not one of the other 380,473. So the clock of a sale says "this was an exchange", and an exchange is never a second choice. Without those sales seed 23 is at +0.005, and seed 7 falls from +0.006 to -0.004. It gives away little: the refund at the same moment says the same. No real till does it, so it should be mended before the data is made.
+- **Late orders:** 55 of 825 right, and 39 would be if every box had its own day (16 to 74 in 95 of 100 draws, as many or more in 13%). As before.
+- **Lost shoppers hold** in all eight halves, the furthest ahead by 0.004. Nothing shares dice, and nobody looks ahead (6 tests).
+- **Stores that lose money:** 52 of 128 (41%; 9, 11, 13 and 19), and the middle one keeps 3.6%. It was 62 without the two.
+
+**Ready for `supplier_stock`:** `EVERYTHING` has it, no dice are shared on the four seeds, and `luck.py` and `ceiling.py` refuse it. An order that the supplier calls off within 5 days is left out of the column `cancelled`: the owner is told, and it comes in runs.
+
+**Waiting for:** the mend of the owner's belief (world lane) and of A-EXCH. Then everything once more.
+
 ## 29 Dec 2026, 08:10 IST: everything on, with the wall and the next size
 
 Four seeds, 32 stores each, 480 days, every setting in `EVERYTHING`, now with `next_size` and `on_the_wall` (`b98280e`). `one_back`, `cuts_hours`, `exchanges` and `supplier_stock` are not in it. Computed once.

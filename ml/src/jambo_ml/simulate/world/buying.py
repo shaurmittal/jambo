@@ -1,12 +1,12 @@
 """V2 visible-only purchasing. No private demand, weights, or supplier outcomes."""
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from fractions import Fraction
 from itertools import groupby
-from math import ceil, inf
+from math import ceil, fsum, inf
 from operator import itemgetter
 from random import Random
 from typing import Final
@@ -49,6 +49,10 @@ class Buyer:
     habits: OwnerHabits = USUAL
     # How far a first buy follows Line.belief: 0 not at all, 1 in full.
     belief_pull: float = 0.0
+    # What the belief makes of a first buy on average over the range (average_times). What a store
+    # sells of a size is an average too, so a buy that goes by it is told against this. 1: the
+    # belief counts from the middle style, as it does for a buy of the usual packs.
+    average_belief: float = 1.0
     # Size a first buy by what the store sells of the same size, and not by launch_packs. The
     # belief then works on that.
     first_buy_by_sales: bool = False
@@ -94,6 +98,8 @@ class Buyer:
             or not 0 <= self.skip_probability <= 1
             or type(self.belief_pull) not in (int, float)
             or not 0 <= self.belief_pull <= 1
+            or type(self.average_belief) not in (int, float)
+            or not 0 < self.average_belief < inf
         ):
             raise ValueError("invalid buyer policy")
 
@@ -105,16 +111,31 @@ class Buyer:
         The usual number, or as many as hold enough units when the owner knows how many that is.
         More or fewer of them by what the owner believes of the style.
         """
-        times: float = 1
-        if belief is not None and self.belief_pull:
-            times = min(MOST_TIMES_USUAL, belief**self.belief_pull)
+        times = self._times(belief)
         if enough is None:
             enough = self.first_units
+        elif belief is not None:
+            times /= self.average_belief
         if enough is None:
             packs = round(self.launch_packs * times)
         else:
             packs = ceil(enough * Fraction(times) / terms.pack)
         return max(packs, (terms.minimum + terms.pack - 1) // terms.pack)
+
+    def _times(self, belief: float | None) -> float:
+        """How many times the buy of the middle style this owner buys of one they believe so in."""
+        if belief is None or not self.belief_pull:
+            return 1
+        return min(MOST_TIMES_USUAL, belief**self.belief_pull)
+
+    def average_times(self, beliefs: Iterable[float]) -> float:
+        """What a belief does to a buy on average over these styles, for average_belief.
+
+        A belief of 1 is the middle style. A few hits lift the average far above it, for an owner
+        who sees them coming. Pass the beliefs in the range that the store's sales come from.
+        """
+        times = [self._times(belief) for belief in beliefs]
+        return fsum(times) / len(times) if times else 1.0
 
 
 def buyer(
@@ -301,7 +322,7 @@ def _bought_again(line: Line, paces: Mapping[str, Fraction], policy: Buyer) -> i
     if line.last_season is not None:
         times = min(MOST_TIMES_USUAL, line.last_season)
     elif line.belief is not None and policy.belief_pull:
-        times = min(MOST_TIMES_USUAL, line.belief**policy.belief_pull)
+        times = policy._times(line.belief) / policy.average_belief
     sold, days = seen.sold_28d, seen.exposure_days
     if line.out_of_season or (seen.in_stock_days_28d == 0 and not sold):
         sold = days = 0

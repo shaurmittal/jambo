@@ -117,6 +117,11 @@ def _check(shoppers: WorldDemand, at_home: Chance | None) -> None:
     if shoppers.options.baskets:
         # Whether a second wish is asked goes by the shelf, and two wishes come and go together.
         raise ValueError("This takes a request for a person, and this run has baskets")
+    if shoppers.options.exchanges:
+        # Who brings a pair back and asks for another size goes by what was sold to them.
+        raise ValueError("The yardstick does not know who asks for another size (exchanges)")
+    if shoppers.options.supplier_stock:
+        raise ValueError("The yardstick does not know that a stopped shoe fades (supplier_stock)")
 
 
 def _day(shoppers: WorldDemand, day: date, *, loss_as_of: date) -> Conditions:

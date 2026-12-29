@@ -20,6 +20,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 from functools import cache
+from inspect import signature
 from math import isclose
 from pathlib import Path
 from typing import Final
@@ -97,7 +98,7 @@ KNOWN_OPTIONS: Final = frozenset(
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
-ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(("one_back",))
+ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(("one_back", "fair_beliefs", "rescues"))
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",
@@ -106,8 +107,8 @@ ROWS: Final[dict[str, str]] = {
     "3b": "The same in each of twenty bands of stores of nearly one size",
     "4": "Every optional form of a mechanism is in 5% to 95% of the stores",
     "5": "No two stores with one catalog, or within 2% of each other on every trait",
-    "6": "At most 2% of the stores miss over half. No other misses over 30% while short of money "
-    "on 90% of order evenings",
+    "6": "At most 2% of the stores miss over half of those who came in. No other "
+    "misses over 30% while short of money on 90% of order evenings",
 }
 
 
@@ -375,34 +376,28 @@ def troubles(run_dir: Path) -> pl.DataFrame:
     )
     if unspoken is not None:
         asked = pl.concat([asked, unspoken], how="vertical_relaxed")
-    if (run_dir / "hidden" / "synthetic_hidden_stayed_home.parquet").is_file():
-        # With lost_shoppers. They stay away because they were let down before, so without them
-        # the worst stores would look better than they are.
-        kept_away = hidden("stayed_home").select(
-            "store_id",
-            asked=pl.col("requests"),
-            missed=pl.col("requests"),
-            said=pl.col("requests"),
-            refused=pl.col("requests"),
-        )
-        asked = pl.concat([asked, kept_away], how="vertical_relaxed")
     missed = (
         asked.group_by("store_id")
         .agg(pl.col("asked", "missed", "said", "refused").sum())
-        .filter(pl.col("asked") > 0)
         .select(
             "store_id",
+            "asked",
             missed=pl.col("missed") / pl.col("asked"),
             missed_asked=pl.when(pl.col("said") > 0).then(pl.col("refused") / pl.col("said")),
         )
     )
-    return (
-        stores.join(short, on="store_id", how="left")
-        .join(missed, on="store_id", how="left")
-        .select("store_id", "missed", "short", *(["missed_asked"] if on_the_wall else []))
-        .sort("store_id")
-        .collect(engine="streaming")
-    )
+    found = stores.join(short, on="store_id", how="left").join(missed, on="store_id", how="left")
+    columns = ["store_id", "missed", "short", *(["missed_asked"] if on_the_wall else [])]
+    if (run_dir / "hidden" / "synthetic_hidden_stayed_home.parquet").is_file():
+        # With lost_shoppers. Missed is who came and left without it. Who stays away after being
+        # let down is a lost regular and is counted apart (Ishnoor, 29 December 2026).
+        lost = hidden("stayed_home").group_by("store_id").agg(lost=pl.col("requests").sum())
+        everybody = pl.col("asked").fill_null(0) + pl.col("lost").fill_null(0)
+        found = found.join(lost, on="store_id", how="left").with_columns(
+            stayed_home=pl.when(everybody > 0).then(pl.col("lost").fill_null(0) / everybody)
+        )
+        columns.append("stayed_home")
+    return found.select(columns).sort("store_id").collect(engine="streaming")
 
 
 def none_broken(stores: pl.DataFrame, expected: int, closed: int = 0) -> Verdict:
@@ -412,6 +407,7 @@ def none_broken(stores: pl.DataFrame, expected: int, closed: int = 0) -> Verdict
 
     One that never wanted to order counts as short of money, so what it misses decides.
     A store that closed for good is judged on the days it was there. How many did is only shown.
+    So are the lost regulars, or a store that drives people away would look better unseen.
     """
     if stores.height != expected:
         return Verdict(None, f"{stores.height} of {expected} stores are in the tables")
@@ -428,6 +424,14 @@ def none_broken(stores: pl.DataFrame, expected: int, closed: int = 0) -> Verdict
     if "missed_asked" in stores.columns:
         said = (stores["missed_asked"].fill_null(1) > MOST_MISSED).sum()
         found += f"; {said} missing over half by what they asked for"
+    if "stayed_home" in stores.columns:
+        away = stores["stayed_home"].fill_null(0)
+        with_them = (missed * (1 - away) + away > MOST_MISSED).sum()
+        found += (
+            f"; lost regulars, who are not counted, are {away.mean():.0%} of those who would have "
+            f"asked in the average store and {away.max():.0%} in the worst, and with them "
+            f"{with_them} would miss over half"
+        )
     if closed:
         found += f"; {closed} closed for good"
     return Verdict(poor == 0 and missing <= MOST_THAT_MISS_OVER_HALF * expected, found)
@@ -511,7 +515,9 @@ def own_rules(store: dict) -> bool:
     for rule_set, draw in RULE_SETS.items():
         drawn = None
         if options.get(f"store_{rule_set}"):
-            rules = draw(seed, name)
+            # With exchanges more stores take nothing back. A world from before that has no swaps.
+            swaps = options.get("exchanges") and "swaps" in signature(draw).parameters
+            rules = draw(seed, name, swaps=True) if swaps else draw(seed, name)
             if rule_set == "operation_rules":
                 rules = rules.allowed_by(OperationRules(*(options[e] for e in EVENTS)))
             drawn = json.loads(json.dumps(asdict(rules)))

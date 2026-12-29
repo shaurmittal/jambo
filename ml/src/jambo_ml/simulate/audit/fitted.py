@@ -28,6 +28,7 @@ from jambo_ml.simulate.audit.tables import (
     compared,
     with_local_day,
 )
+from jambo_ml.simulate.world.supplier_stock import ANSWERS_IN_DAYS
 
 # Two fits on the same rows differ by about this much with nothing to find. More is a side door.
 MARGIN: Final = 0.01
@@ -109,13 +110,20 @@ def empty_shelf_days(export: Export) -> pl.DataFrame:
         sales_numbers_span=pl.col("sequence").max() - pl.col("sequence").min() - pl.len(),
         store_last_micro=(pl.col("at").dt.microsecond() % 1000).last(),
     )
+    # A supplier that has none left says so within days, for weeks on end (supplier_stock). The
+    # owner knows that, so it is no side door. Other orders are called off around the promised day.
+    placed = export.table("purchase_orders").select("store_id", "order_id", placed="day")
+    answered = (pl.col("day") - pl.col("placed")).dt.total_days() <= ANSWERS_IN_DAYS[1]
     came = (
         export.table("receipts")
+        .join(placed, on=["store_id", "order_id"], how="left")
         .group_by(VARIANT_DAY)
         .agg(
             came_in=pl.col("received_units").sum(),
             part_box=pl.col("delivery_id").str.ends_with("/partial").any().cast(pl.Int64),
-            cancelled=pl.col("cancelled_units").sum(),
+            cancelled=pl.col("cancelled_units")
+            .filter(~answered.fill_null(False) | (pl.col("received_units") > 0))
+            .sum(),
         )
     )
     adjusted = (

@@ -9,7 +9,7 @@ is served differently, and with the setting off nothing moves.
 
 import json
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, fields, replace
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -22,6 +22,7 @@ from test_sim_world_quarter import WrittenView, asked, days_from, rows_of, small
 
 from jambo_ml.simulate import assembly_back_office
 from jambo_ml.simulate.assembly import WorldOptions, world_store
+from jambo_ml.simulate.assembly_back_office import WorldBackOffice
 from jambo_ml.simulate.audit.dice import EVERYTHING
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.decision_table import compare_policies
@@ -55,7 +56,8 @@ LONG = 250
 OFF = WorldOptions(fixed_costs=True)
 ON = replace(OFF, cuts_hours=True)
 # Every setting that is wired, but not cuts_hours.
-ALL_BUT = replace(EVERYTHING, next_size=True, on_the_wall=True)
+# The audit's list can have cuts_hours in it, so it is switched off here and not left to the list.
+ALL_BUT = replace(EVERYTHING, next_size=True, on_the_wall=True, cuts_hours=False)
 ALL = replace(ALL_BUT, cuts_hours=True)
 # The same without what makes shoppers go by what the store did to them before.
 FORGETFUL = replace(
@@ -65,6 +67,7 @@ FORGETFUL = replace(
     comes_again=False,
     baskets=False,
     on_the_wall=False,
+    supplier_stock=False,  # it is refused without the wall
 )
 
 # With seed 42 and every setting, all small and quick. The owner of store 211 loses money in the
@@ -225,11 +228,13 @@ def by_hand(
     sales: Mapping[int, tuple[int, int]],
     returns: Mapping[int, tuple[int, int, bool]],
     days: int = 62,
+    also: Callable[[WorldBackOffice, int], None] | None = None,
 ) -> list[Books]:
     """What the owner of a store with one shoe reads at each look. The shoe cost 1,000 cents.
 
     sales has by the number of the day on which it was entered: the day it was made, and what was
     paid. returns has the day of the sale's entry, what was given back, and if it can be sold again.
+    also is called with the office after each evening, and the number of the day.
     """
     monkeypatch.setattr(assembly_back_office, "cuts_hours", lambda *_: RULE)
     read = []
@@ -261,10 +266,12 @@ def by_hand(
         entered={MONDAY + n * DAY: (sale(n, *what),) for n, what in sales.items()},
         back={MONDAY + n * DAY: (refund(n, *what),) for n, what in returns.items()},
     )
-    for day in days_from(MONDAY, days):
+    for number, day in enumerate(days_from(MONDAY, days)):
         view.today = day.day
         office.morning(day, view)
         office.evening(day, view)
+        if also is not None:
+            also(office, number)
     return read
 
 
@@ -290,6 +297,33 @@ def test_the_books_have_every_bill_since_the_last_look(monkeypatch: pytest.Monke
     # Nothing was sold, so from the next day on a fifth of the hours is gone.
     less = with_hours(COSTS, 8000)
     assert second.wages_cents == second.owed_cents == due(less, range(31, 61)) > 0
+
+
+def test_another_rule_has_a_last_look_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The books are counted from the first day on, and whoever reads them takes what was added
+    since their own last look. So a rule that looks on other days is not robbed by this one."""
+    store, seen = business(SEED, 1), {}
+    sales = {3: (3, 2600), 31: (30, 5000), 40: (40, 9000)}
+
+    def reads(office: WorldBackOffice, day: int) -> None:
+        if day in (9, 44):
+            seen[day] = office.books_so_far()
+        if day == 44:
+            seen["between"] = office.books_since(seen[9])
+
+    first, second = by_hand(monkeypatch, sales, {}, also=reads)
+
+    def due(costs: FixedCosts, days: range) -> int:
+        return sum(b.cents for n in days for b in bills(SEED, store, costs, MONDAY + n * DAY))
+
+    assert seen[9] == Books(2600 - 1000, due(COSTS, range(10)), due(COSTS, range(10)))
+    # The look on day 30 that set the hours is between the two, and took nothing away.
+    owed = due(COSTS, range(10, 31)) + due(with_hours(COSTS, 8000), range(31, 45))
+    assert seen["between"] == Books((5000 - 1000) + (9000 - 1000), owed, owed)
+    assert seen[44].earned_cents == seen[9].earned_cents + seen["between"].earned_cents
+    # And the looks that set the hours read what they read before.
+    assert (first.earned_cents, second.earned_cents) == (2600 - 1000, 5000 - 1000 + 9000 - 1000)
+    assert first.owed_cents == due(COSTS, range(31))
 
 
 # --- In a whole store ---

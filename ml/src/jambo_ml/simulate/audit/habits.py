@@ -27,6 +27,7 @@ import numpy as np
 import polars as pl
 
 from jambo_ml.backtest.run import Forecaster, run_backtest
+from jambo_ml.experiments.demand_scores import Level, wanted_by_day
 from jambo_ml.experiments.synthetic_baselines import (
     WRMSSE_LEVELS,
     LoadedRun,
@@ -38,7 +39,6 @@ from jambo_ml.metrics.evaluate import evaluate
 from jambo_ml.simulate.audit.ceiling import KnowsTheShoppers
 from jambo_ml.simulate.audit.tables import Export
 from jambo_ml.simulate.export import export_run
-from jambo_ml.simulate.truth import daily_true_demand
 
 YEAR = 365.2425
 # A new store sells little while it finds its feet, so the wave is drawn through later days.
@@ -280,9 +280,8 @@ def score_sizes(export: Export, run: LoadedRun, wanted: pl.DataFrame) -> pl.Data
 def measure(run_dir: Path, *, rules_only: bool = False) -> tuple[pl.DataFrame, pl.DataFrame]:
     """The scores of every rule on an export of this run: per colour, and per size."""
 
-    def wanted(level: str) -> pl.DataFrame:
-        asked = pl.col("first_choice_requests").cast(pl.Float64)
-        return daily_true_demand(run_dir, level=level).select("series_id", "date", wanted=asked)
+    def wanted(level: Level) -> pl.DataFrame:
+        return wanted_by_day(run_dir, level=level)
 
     with TemporaryDirectory(prefix="habits-") as folder:
         place = export_run(run_dir, Path(folder) / "whole")
