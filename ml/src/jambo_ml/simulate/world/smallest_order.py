@@ -118,7 +118,8 @@ def large_enough(
 
     orders is what they would send if any order were large enough, and new the variants among them
     of a style of which nothing was ever ordered. sells is what is on sale and what this owner buys
-    again, and free_cents what is left to spend after orders. A brand that is not in rules wants nothing.
+    again, and free_cents what is left to spend after orders. A brand that is not in rules wants
+    nothing.
     """
     if type(free_cents) is not int or free_cents < 0:
         raise ValueError("impossible money")
