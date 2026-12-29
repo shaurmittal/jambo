@@ -178,8 +178,13 @@ def drawn_stores(stores: list[dict]) -> list[Drawn] | None:
         }
         requests = profile.weekly_visits * preferences(seed, profile).conversion
         recorded = resolved.get("weekly_requests", requests)
+        said = resolved["styles"]
+        if options.get("steady_start"):
+            # For the same money a small store opens with fewer styles than were drawn for it.
+            said = resolved.get("styles_drawn", said)
         if (
-            given != resolved["styles"]
+            given != said
+            or resolved["styles"] > said
             or resolved.get("limits", limits) != limits
             or type(recorded) not in (int, float)
             or not isclose(recorded, requests)

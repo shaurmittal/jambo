@@ -79,6 +79,26 @@ def test_what_is_not_known_is_not_guessed() -> None:
     assert few_limited(None).passed is None
 
 
+def test_a_steady_start_may_leave_out_styles_and_has_to_say_how_many_were_drawn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(gate, "KNOWN_OPTIONS", KNOWN_OPTIONS | {"steady_start"})
+
+    def store(steady: bool, fewer: int, **recorded: int) -> dict:
+        made = manifest_store(0, steady_start=steady)
+        styles = made["source"]["resolved"]["styles"]
+        more = {name: styles + off for name, off in recorded.items()}
+        made["source"]["resolved"] |= {"styles": styles - fewer} | more
+        return made
+
+    assert drawn_stores([store(True, 0)]) is not None
+    assert drawn_stores([store(True, 2, styles_drawn=0)]) is not None
+    assert drawn_stores([store(True, 2)]) is None  # it does not say so
+    assert drawn_stores([store(True, 2, styles_drawn=1)]) is None  # another number was drawn
+    assert drawn_stores([store(True, -1, styles_drawn=0)]) is None  # more than were drawn
+    assert drawn_stores([store(False, 2, styles_drawn=0)]) is None  # nothing is left out then
+
+
 def right_record(index: int) -> dict:
     store = manifest_store(index, store_range=True)
     drawn = drawn_stores([store])[0]
