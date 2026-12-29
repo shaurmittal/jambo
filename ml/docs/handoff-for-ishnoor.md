@@ -2,6 +2,32 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 29 Dec 2026, 19:08 IST: rent and staff to the founders' numbers, and six more rules wired
+
+- **Branch and commit:** `shaurya/simulation` at `1e40364`, pushed. `uv run pytest` 4,776 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in tested rounds since the entry below:**
+
+  | Commit | What came in | Tests |
+  | --- | --- | --- |
+  | `b4bbffa` | Notes; two tests of `owner_pay` with `rescues` | 4,551 passed |
+  | `bf7fd4c` | The audit's `EVERYTHING` with `owner_pay`, `nearest_box` and the shop limits (`ishnoor/wire-everything`); the largest shop's decision | 4,552 passed |
+  | `dc5a0c2` | `lower_rent` wired by the wiring session | 4,563 passed |
+  | `fc80868` | Three names in the gate's announced list; the founders' decisions on rent, staff and the mix of shops | 4,563 passed |
+  | `8579ebe` | `order_days`, the shelves mend of `owner_pay`, `stock_counts`, the later asking for less rent | 4,676 passed |
+  | `fa9d6f5` | `wrong_rings`, with the audit's two places that read what was really bought | 4,726 passed |
+  | `1e40364` | `costs_of_sales`, `one_shipment`, the gate knows `rescues`, `owner_pay`, the shop limits and `nearest_box`, the audit's `EVERYTHING` with `order_days` and `stock_counts` | 4,776 passed |
+
+- **Interface changes:**
+  - New settings, each off by default: `order_days` (`--order-days`), `stock_counts` (`--stock-counts`), `wrong_rings` (`--wrong-rings`), `one_shipment` (`--one-shipment`, refused without `supplier_habits`), `costs_of_sales` (`--costs-of-sales`, refused without `fixed_costs`). `lower_rent` is a part of `ask for time` and no setting.
+  - `Visible.found_empty_on(day)`: the sizes somebody asked for that day when the record said there was some and the shelf had none. Built in `StoreRun._look_for_it`. The owner's view has ten questions now.
+  - `reconcile`: one more term in the shelf line, from the new hidden table `wrong_rings` (`bought`, `rung_up`, `observed_event_id`), written only with rows. `Inventory.take_back(..., recorded_as=None)`. `StoreScenario.till` and a `Till` protocol in core.
+  - `_pay_the_owner(today, visible)`; `planned_goods_cents`; `_shelves_short_cents`.
+  - `resolved` has `order_days`, `stock_counts`, `wrong_rings`, `one_shipment`, `lower_rent` and `costs_of_sales` (`new_opening`), all hidden. With `costs_of_sales` the rent and the wages under `fixed_costs` are the new ones.
+  - Dice: `order-days-v1/`, `stock-counts-v1`, `stock-counts-empty-v1`, `wrong-rings-v1/`, `wrong-ring-v1/`, `ships-v1` (shared by the stores of a supplier on purpose), `shipment-v1`, `shipment-line-v1`, `lower-rent-*`, `new-openings-v1/`, `new-opening-v1/`, `costs-of-sales-v1/`.
+- **Failures:** no round stopped. Two tests that chose a store by its number had to move when the world changed under them (`owner_pay` to store 56, `lower_rent` to store 873).
+- **Decided by both founders today** (`docs/DECISIONS.md`): one founder's answer stands for both; the largest shop; rent 5 to 12 and staff 15 to 25 of 100 dollars sold; a mix of existing shops and new openings; no 1,000 stores before the founders have looked at the 128.
+- **Next dependency:** the 128 stores with `costs_of_sales` (audit and checks sessions, running); `ishnoor/wire-everything` with the new settings in `EVERYTHING`; the world session's `new_openings`; then the founders look.
+
 ## 29 Dec 2026, 15:35 IST: `owner_pay`, the shop limits, the nearest box and every effort of `rescues` are wired
 
 - **Branch and commit:** `shaurya/simulation` at `2bf3f77`, pushed. `uv run pytest` 4,548 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
