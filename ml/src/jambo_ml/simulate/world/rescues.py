@@ -284,9 +284,7 @@ def look(
         # It is over. What was tried is not forgotten.
         stopped = day if was.on else was.stopped
         return Trouble(calm_looks=calm, begun=was.begun, stopped=stopped), ()
-    begins = _next(rule, was, day, cannot)
-    if begins == ("close",) and weeks >= rule.short_weeks:
-        begins = ()
+    begins = _next(rule, was, day, cannot, short=weeks < rule.short_weeks)
     return Trouble(
         bad_looks=bad,
         acting=was.acting or bool(begins),
@@ -298,7 +296,9 @@ def look(
     ), begins
 
 
-def _next(rule: Rescues, was: Trouble, day: date, cannot: Collection[Effort]) -> tuple[Effort, ...]:
+def _next(
+    rule: Rescues, was: Trouble, day: date, cannot: Collection[Effort], *, short: bool
+) -> tuple[Effort, ...]:
     """What comes next on this owner's list, if they have waited long enough for the last."""
     if was.begun and (day - was.begun[-1][1]).days < rule.waits_days:
         return ()
@@ -312,12 +312,17 @@ def _next(rule: Rescues, was: Trouble, day: date, cannot: Collection[Effort]) ->
         again = effort != "loan" and (day - last.get(effort, day)).days >= AGAIN_AFTER_DAYS
         return effort not in last or again
 
-    if todo := [effort for effort in rule.efforts if can_begin(effort)]:
+    # What they never tried comes before what did not help the last time.
+    todo = sorted(filter(can_begin, rule.efforts), key=last.__contains__)
+    tried = was.acting_since is not None and (day - was.acting_since).days >= TRIES_FOR_DAYS
+    if rule.closes_on_purpose and short and tried and all(effort in last for effort in todo):
+        # They have been through the whole list, and do not begin it again.
+        return ("close",)
+    if todo:
         return tuple(todo[: 1 if was.acting else rule.at_once])
     if 0 < sales < MOST_SALES and "sale" not in cannot:
         return ("sale",)
-    tried = was.acting_since is not None and (day - was.acting_since).days >= TRIES_FOR_DAYS
-    return ("close",) if rule.closes_on_purpose and tried else ()
+    return ()
 
 
 # --- What each effort does ---

@@ -95,7 +95,7 @@ Written against `assembly_back_office.py` at `1f1b3cd`. A changed copy of it did
    - `late_cents` is every bill whose day has come and that is not paid, suppliers included, as `payable_cents` has it.
    - `weeks_left(cash_cents=..., late_cents=..., a_week_cents=weekly_cents(costs of today, what the bank gets a month))`.
    - `look(rule, trouble, today, weeks=..., left_cents=..., cannot=...)` answers with the new `Trouble` and what begins tonight. `cannot` is what would do nothing tonight, and the owner may come back to it later: `narrow` while
-     `narrowed(rule, items)` is empty (as in the first eight weeks of a run), `clear` without markdowns, `sale` without campaigns, `own pay` for an owner who has none.
+     `narrowed(rule, items)` is empty (as in the first eight weeks of a run), `clear` without markdowns, `sale` without campaigns, `loan` for a shop without rent and wages, `own pay` for an owner who has none.
 5. **What begins tonight:**
    - **`loan`:** `bank_says_yes(...)`, then `loan(rule, monthly_cents)`. The money comes in tonight, with a line of a kind of its own in the books (like `clearing`), never as a sale. The bill of each month begins
      with `bank/`, so that it comes first, for `loan_payments` months. It counts in `weekly_cents` from then on.
@@ -107,7 +107,7 @@ Written against `assembly_back_office.py` at `1f1b3cd`. A changed copy of it did
    long as it is on. A tag stays when it ends. With `light season`, a seasonal shoe that sells fast is refilled as if it were one of the exceptions (`is_refilled`). With `win back`, `win_back_bills` and `visits_factor`, with
    the two days of `trouble.since("win back")`;
    while an older one fades, the larger of the two factors. With `own pay`, `pay_tonight(..., share=rule.own_pay)`.
-7. **The end on purpose** comes only while money is short, and half a year after the first effort at the earliest (`TRIES_FOR_DAYS`). The store closes for good on the evening of `trouble.closes`, like one whose landlord has waited too long.
+7. **The end on purpose** comes only while money is short, and half a year after the first effort at the earliest (`TRIES_FOR_DAYS`). It comes before the list begins again. The store closes for good on the evening of `trouble.closes`, like one whose landlord has waited too long.
 8. **What the records show:** the loan, the bills and the sale are in the store's own books and prices. **Why** is hidden: `Trouble`, the draw, and who closed on purpose. None of it is ever a feature.
 9. **Papers.** The gate, the dice in `simulate/audit/dice.py` (`rescues-v1/`, `rescues-bank-v1/`, `rescues-shares-v1/`, which every store of a run throws alike on purpose, and those of the two other files), and the policy table: what an owner tries goes by how their shop does, so
    two buying rules no longer have the same sales and markdowns, and with `win back` not the same shoppers.

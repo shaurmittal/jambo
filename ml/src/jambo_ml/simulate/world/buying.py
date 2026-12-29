@@ -22,6 +22,7 @@ from .markdown_steps import (
     shoe_of,
 )
 from .merchant import Snapshot, Terms, by_hand, decide
+from .nearest_box import nearest_boxes, takes_one_more
 from .owner_types import OwnerType
 from .season_view import SeasonView
 from .style_markdowns import StyleMarkdowns, markdowns_by_shoe
@@ -70,6 +71,9 @@ class Buyer:
     first_units: Fraction | None = None
     # After a single sale, buy one back and no more (level_shelves.puts_one_back).
     one_back: bool = False
+    # A buy goes to the nearest number of boxes and not always up (nearest_box.py). The number is
+    # for how many of the everyday shoes this owner still rounds up. None: always up.
+    nearest_box: float | None = None
 
     def __post_init__(self) -> None:
         if (
@@ -79,6 +83,8 @@ class Buyer:
             or type(self.markdown_steps) not in (MarkdownSteps, type(None))
             or (self.markdown_steps is not None and self.style_markdowns is None)
             or type(self.one_back) is not bool
+            or type(self.nearest_box) not in (int, float, type(None))
+            or (self.nearest_box is not None and not 0 <= self.nearest_box <= 1)
             or type(self.adaptive) is not bool
             or type(self.flexible_launch) is not bool
             or type(self.partial_refills) is not bool
@@ -104,12 +110,18 @@ class Buyer:
             raise ValueError("invalid buyer policy")
 
     def first_packs(
-        self, belief: float | None, terms: Terms, enough: Fraction | None = None
+        self,
+        belief: float | None,
+        terms: Terms,
+        enough: Fraction | None = None,
+        *,
+        one_more: bool = True,
     ) -> int:
         """The packs of each size in the first buy of a launch, and never fewer than are sold.
 
         The usual number, or as many as hold enough units when the owner knows how many that is.
-        More or fewer of them by what the owner believes of the style.
+        More or fewer of them by what the owner believes of the style. one_more is False for an
+        owner who goes to the nearest number of boxes. The minimum still makes it one at least.
         """
         times = self._times(belief)
         if enough is None:
@@ -118,8 +130,10 @@ class Buyer:
             times /= self.average_belief
         if enough is None:
             packs = round(self.launch_packs * times)
-        else:
+        elif one_more:
             packs = ceil(enough * Fraction(times) / terms.pack)
+        else:
+            packs = nearest_boxes(enough * Fraction(times), terms.pack)
         return max(packs, (terms.minimum + terms.pack - 1) // terms.pack)
 
     def _times(self, belief: float | None) -> float:
@@ -328,8 +342,14 @@ def _bought_again(line: Line, paces: Mapping[str, Fraction], policy: Buyer) -> i
         sold = days = 0
     own = (sold + pace * Fraction(times) * TRUSTS_AFTER) / (days + TRUSTS_AFTER)
     enough = _for_the_season(season, own, seen.as_of, policy)
-    wanted = policy.first_packs(None, t, enough) * t.pack
-    missing = wanted - line.visible.recorded - line.visible.on_order
+    there = line.visible.recorded + line.visible.on_order
+    if policy.nearest_box is not None:
+        # Whoever has some left lets a small rest go. Whoever has none buys one box at least.
+        boxes = nearest_boxes(enough - there, t.pack) if there < enough else 0
+        if not boxes and there:
+            return 0
+        return max(boxes, ceil(Fraction(t.minimum, t.pack))) * t.pack
+    missing = policy.first_packs(None, t, enough) * t.pack - there
     if missing <= 0:
         return 0
     return max(ceil(Fraction(missing, t.pack)), ceil(Fraction(t.minimum, t.pack))) * t.pack
@@ -426,7 +446,11 @@ def plan(
                         look_back = policy.habits.look_back_days
                         percent = policy.seasons.percent(day, look_back, days, launch)
                         enough = enough * percent / 100
-                lots = policy.first_packs(line.belief, t, enough)
+                more = policy.nearest_box is None or (
+                    line.season is None
+                    and takes_one_more(seed, vid.rpartition("/")[0], policy.nearest_box)
+                )
+                lots = policy.first_packs(line.belief, t, enough, one_more=more)
                 # Protect launches still reachable by their announced date.
                 slack = (launch - day).days - t.lead_days
                 # A first buy is never called off by hand, or the launch would have nothing.
