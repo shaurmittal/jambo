@@ -13,6 +13,11 @@ was typed in wrong. "Units put back" are returns that could be sold again. A ret
 not was written off on the spot, so it moves nothing. "Units sold" goes by when a sale was made
 and "sales entered" by when it reached the records, which can be a day or more later.
 
+Both of them, and the units put back, are of the variant on the row. When the till was told
+another size or colour than the one that was sold, the record really did move for that one, so
+the second line has no more to say. The shelf did not. There the hidden row of that sale, and
+only that, puts the unit on the variant that was bought.
+
 The shelf and the record are checked apart. Counting the shelf corrects the record and never
 creates a unit, so a count is a term of the second line only. A loss is one of the first line
 only: nobody wrote it down. Leftovers that are cleared out are a term of the first line, and in
@@ -57,7 +62,7 @@ class _Movement(Protocol):
 
 @dataclass(frozen=True)
 class _Entry:
-    """A sale reaching the records: a movement of the record at the moment it is keyed in."""
+    """A movement that has no row of its own, such as a sale reaching the records."""
 
     at: datetime
     variant_id: str
@@ -101,7 +106,10 @@ def reconcile(
     sold = [(row, -row.units) for row in observed.sales]
     entered = [(_Entry(row.available_at, row.variant_id), -row.units) for row in observed.sales]
     corrected = [(row, row.delta_units) for row in observed.adjustments]
-    shelf_changes = _by_close(instants, typed_in, not_typed_in, put_back, sold, lost, cleared)
+    really_bought = _really_bought(observed, hidden)
+    shelf_changes = _by_close(
+        instants, typed_in, not_typed_in, put_back, sold, really_bought, lost, cleared
+    )
     record_changes = _by_close(instants, typed_in, put_back, entered, corrected)
 
     problems = [
@@ -116,6 +124,7 @@ def reconcile(
             for (day, variant_id), units in shelf_found.items()
             if units < 0
         ),
+        *_check_wrong_rings(store_id, days, instants, observed, hidden),
         *_check_orders(store_id, observed, hidden),
     ]
     return tuple(sorted(problems, key=lambda p: (p.day, p.variant_id, p.ledger, p.problem)))
@@ -148,6 +157,51 @@ def _opening(
     if shelf or record:
         raise ValueError("This store wrote down its own opening stock. Leave out opening_units")
     return given, given
+
+
+def _really_bought(observed: ObservedLog, hidden: HiddenLog) -> list[tuple[_Entry, int]]:
+    """What the shelf did when a sale was rung up as something else, on top of what its rows say.
+
+    The unit comes off what was bought and not off what was rung up. If it is put back, the other
+    way round. A hidden row of no sale explains nothing: see _check_wrong_rings.
+    """
+    if not hidden.wrong_rings:
+        return []
+    moves = [(row.event_id, row.at, -row.units) for row in observed.sales]
+    moves += [(row.sale_id, row.at, 1) for row in observed.returns if row.restocked]
+    of_sale: dict[str, list[tuple[datetime, int]]] = {}
+    for sale_id, at, units in moves:
+        of_sale.setdefault(sale_id, []).append((at, units))
+    return [
+        (_Entry(at, variant_id), change)
+        for ring in hidden.wrong_rings
+        for at, units in of_sale.get(ring.observed_event_id, ())
+        for variant_id, change in ((ring.bought, units), (ring.rung_up, -units))
+    ]
+
+
+def _check_wrong_rings(
+    store_id: str,
+    days: Sequence[date],
+    instants: Sequence[datetime],
+    observed: ObservedLog,
+    hidden: HiddenLog,
+) -> Iterable[Mismatch]:
+    """Every hidden row of a sale that was rung up wrong is of a sale that is there."""
+    if not hidden.wrong_rings:
+        return
+    sales = {row.event_id for row in observed.sales}
+    for ring in hidden.wrong_rings:
+        if ring.observed_event_id not in sales:
+            yield Mismatch(
+                store_id,
+                ring.rung_up,
+                days[min(bisect_left(instants, ring.at), len(days) - 1)],
+                "physical",
+                f"no sale {ring.observed_event_id} was rung up wrong",
+                1,
+                0,
+            )
 
 
 def _by_close(instants: Sequence[datetime], *terms: Iterable[tuple[_Movement, int]]) -> _Changes:

@@ -16,6 +16,7 @@ from sim_fixture import DAY_ONE, SIZE_8, SIZE_9, FixtureStore, at
 from test_sim_demand import WrittenDemand
 from test_sim_measure import add_rows, box, came_back, mistyped, ordered, with_closes
 from test_sim_weekly import boot_store, buy, in_days, run
+from test_sim_wrong_rings import UNWORN, WrittenTill
 
 from jambo_ml.simulate import decision_table
 from jambo_ml.simulate.core.interfaces import DayDemand, Request, StoreScenario
@@ -177,6 +178,33 @@ def test_a_sale_in_the_last_90_days_keeps_a_variant_from_being_dead(tmp_path: Pa
     within = policies(compare_policies(runs, labels=["two", "twice"]))
     assert before["one"].dead_stock_cents == 10000  # one of each size
     assert within["two"].dead_stock_cents == 5000  # the size 8 only
+
+
+def rung_up_wrong(back: int | None = None) -> StoreScenario:
+    """An 8 is sold on day 50 and rung up as a 9. The 8 costs the store 50 dollars, the 9 costs 70.
+
+    back: after how many days it is brought back.
+    """
+    wants = Request("r1", at(in_days(50), 12), SIZE_8, return_after_days=back)
+    scenario = shop(units=(2, 3), shoppers=[wants])
+    eight, nine = scenario.variants
+    return replace(
+        scenario,
+        variants=(eight, replace(nine, cost_cents=7000)),
+        till=WrittenTill({"r1": SIZE_9}),
+        return_visits={"r1": UNWORN},
+    )
+
+
+def test_what_a_sale_cost_and_what_is_dead_go_by_what_really_left_the_shelf(tmp_path: Path) -> None:
+    both = compare(tmp_path, rung_up_wrong(), rung_up_wrong(back=2))
+    one, back = both["one"], both["other"]
+    assert one.revenue_cents == back.revenue_cents == 12000
+    assert back.refund_cents == 12000
+    # The 8 cost 50 dollars, whatever the books say. If it comes back the store has lost nothing.
+    assert (one.gross_margin_cents, back.gross_margin_cents) == (7000, 0)
+    # Nobody bought a 9 in 100 days. All three are dead, at 70 dollars, and the 8s are not.
+    assert one.dead_stock_cents == back.dead_stock_cents == 21000
 
 
 def test_a_variant_is_old_enough_to_be_dead_after_90_days_on_offer(tmp_path: Path) -> None:

@@ -93,25 +93,14 @@ KNOWN_OPTIONS: Final = frozenset(
         "supplier_credit lasting_loss other_costs "
         "level_shelves late_patience shopper_types careful_refills owner_types core_styles "
         "patient_shoppers comes_again pays_by_record baskets markdown_steps next_size on_the_wall "
-        "cuts_hours exchanges supplier_stock fair_beliefs"
+        "cuts_hours exchanges supplier_stock fair_beliefs "
+        "rescues owner_pay smallest_shop largest_shop nearest_box"
     ).split()
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
 ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
-    (
-        "one_back",
-        "rescues",
-        "owner_pay",
-        "smallest_shop",
-        "largest_shop",
-        "nearest_box",
-        # Named by the integrator on Dec 29 under the takeover rule, so that their wiring can go
-        # through a round. This lane has not read them yet. The list and nothing else was changed.
-        "order_days",
-        "stock_counts",
-        "wrong_rings",
-    )
+    ("one_back", "order_days", "stock_counts", "wrong_rings", "one_shipment", "costs_of_sales")
 )
 
 ROWS: Final[dict[str, str]] = {

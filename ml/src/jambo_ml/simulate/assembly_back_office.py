@@ -162,6 +162,7 @@ from jambo_ml.simulate.world.rescues import (
     what_to_buy,
 )
 from jambo_ml.simulate.world.season_view import SeasonView
+from jambo_ml.simulate.world.shipments import ships
 from jambo_ml.simulate.world.stock_counts import StockCounts, counts_tonight, stock_counts
 from jambo_ml.simulate.world.style_markdowns import style_markdowns
 from jambo_ml.simulate.world.supplier_credit import (
@@ -418,6 +419,9 @@ class WorldBackOffice:
     nearest_box: bool = False
     # Whether this owner may be one who orders from a brand on fixed evenings (ORDER-DAYS.md).
     order_days: bool = False
+    # Whether what is ordered from a supplier on one evening travels together (SHIPMENTS.md). It
+    # needs supplier_habits.
+    one_shipment: bool = False
     # Whether this owner counts in a way of their own (STOCK-COUNTS.md). Off: every size that the
     # buying routine would like to have counted is counted.
     stock_counts: bool = False
@@ -883,6 +887,12 @@ class WorldBackOffice:
         drawn = {name: _written(habits) for name, habits in self.habits_of.items() if habits}
         if drawn:
             settings["supplier_habits"] = drawn
+        if self.one_shipment:
+            settings["one_shipment"] = {
+                name: {"apart": rule.apart, "no_box_on": list(rule.no_box_on)}
+                for name in self.habits_of
+                for rule in [ships(self.seed, name)]
+            }
         if self._drop_rule is not None:
             settings["range_drops"] = asdict(self._drop_rule)
         if self._patience is not None:
@@ -2431,7 +2441,13 @@ class WorldBackOffice:
         if (said := self._none_left(order)) is not None:
             self._answers[order.order_id] = said
             return self._expect(order, refused(self.seed, order))
-        schedule = deliveries(self.seed, supplier_id, order, habits=self.habits_of[supplier_id])
+        schedule = deliveries(
+            self.seed,
+            supplier_id,
+            order,
+            habits=self.habits_of[supplier_id],
+            one_shipment=self.one_shipment,
+        )
         return self._expect(order, schedule)
 
     def _none_left(self, order: Order) -> NoneLeft | None:

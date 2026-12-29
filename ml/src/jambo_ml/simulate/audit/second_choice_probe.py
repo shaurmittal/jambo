@@ -59,14 +59,18 @@ def labelled(rows: pl.DataFrame, truth: Truth) -> pl.DataFrame:
         .select("store_id", "first_choice", event_id="sale_event_id", fulfilled="fulfilled_variant")
     )
     joined = rows.join(asked, on=["store_id", "event_id"], validate="1:1", maintain_order="left")
+    # A pair that was rung up as another one: its row names what nobody bought.
+    another = joined.filter(pl.col("fulfilled").ne_missing(pl.col("variant_id")))
+    wrong = truth.rung_up_wrong().rename({"observed_event_id": "event_id"})
+    keys = ["store_id", "event_id"]
     if (
         joined.height != rows.height
         or asked.height != rows.height
-        or not joined["fulfilled"].equals(joined["variant_id"])
+        or not another.select(keys).sort(keys).equals(wrong.sort(keys))
     ):
         raise ValueError("export and answer key disagree")
     return joined.with_columns(
-        answer=(pl.col("first_choice") != pl.col("variant_id")).cast(pl.Int64)
+        answer=(pl.col("first_choice") != pl.col("fulfilled")).cast(pl.Int64)
     ).drop("first_choice", "fulfilled")
 
 

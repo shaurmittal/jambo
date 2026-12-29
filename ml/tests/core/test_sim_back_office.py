@@ -1061,6 +1061,13 @@ class OneOfEachKind:
         return DayDemand(1)
 
 
+class AlwaysTheOtherSize:
+    """Every sale is rung up as the other size."""
+
+    def rung_up_as(self, request_id: str, bought: str) -> str:
+        return SIZE_9 if bought == SIZE_8 else SIZE_8
+
+
 class TheThirdSaysNothing:
     """On the second day, when no size of the boot is there. The other one asks by name."""
 
@@ -1107,6 +1114,7 @@ def a_run_that_fills_every_table() -> RunResult:
             losses=(Loss("loss-1", at(DAY_ONE, 12), SIZE_9, 1, "theft"),),
             typed_units={"po-1/final": 6},
             late_entries={"r1": LateEntry(timedelta(minutes=30), "connection down")},
+            till=AlwaysTheOtherSize(),
         )
 
     return run(store("store-0"), store("store-1"))

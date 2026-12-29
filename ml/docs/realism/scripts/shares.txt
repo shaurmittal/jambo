@@ -1,0 +1,17 @@
+"""Rent and staff of 100 dollars sold, from the stores' own tables. shares.py ROOT"""
+import sys,json,glob,polars as pl
+P=pl.col; S="SCRATCH/"; R=[]; seen=set()
+for f in sorted(glob.glob(f"{S}{sys.argv[1]}/seed*/*/manifest.json")):
+    d=f.rsplit("/",1)[0]; m=json.load(open(f)); o=lambda n: pl.read_parquet(f"{d}/observed/synthetic_observed_{n}.parquet")
+    po=o("postings"); bills=po.filter((P("kind")=="invoice")&~P("reference").str.starts_with("supplier-")).with_columns(who=P("reference").str.extract(r"^([a-z\-]+)"))
+    seen|=set(bills["who"].unique()); g=bills.group_by("store_id").agg(rent=P("cents").filter(P("who")=="landlord").sum(),staff=P("cents").filter(P("who").is_in(["staff","wages","payroll"])).sum())
+    s=o("sales").group_by("store_id").agg(sold=P("paid_cents").sum()); r=o("returns").group_by("store_id").agg(back=P("refund_cents").sum())
+    try: c=set(pl.read_parquet(d+"/hidden/synthetic_hidden_closings.parquet")["store_id"])
+    except FileNotFoundError: c=set()
+    x=o("store_days").select("store_id").unique().join(s,on="store_id",how="left").join(r,on="store_id",how="left").join(g,on="store_id",how="left").fill_null(0).with_columns(seed=pl.lit(m["seed"]),closed=P("store_id").is_in(list(c)))
+    R.append(x)
+A=pl.concat(R).with_columns(net=P("sold")-P("back")); print("bills are from",sorted(map(str,seen)))
+for n,(lo,hi) in {"rent":(5,12),"staff":(15,25)}.items():
+    v=A.with_columns(s=100*P(n)/P("sold")); w=v["s"]; pay=v.filter(P(n)>0)["s"]
+    print(f"{n}: stores {len(w)}, none {(A[n]==0).sum()}, below {lo}: {(w<lo).sum()}, inside {w.is_between(lo,hi).sum()}, above {hi}: {(w>hi).sum()}; of those who pay: quarter %.1f middle %.1f three quarters %.1f most %.1f"%tuple(pay.quantile(q,"nearest") for q in (.25,.5,.75,1)), "| closed",[(k,v.filter(e)["closed"].sum()) for k,e in (("below",P("s")<lo),("inside",P("s").is_between(lo,hi)),("above",P("s")>hi))])
+print("all together: rent %.1f staff %.1f of 100 sold; closed %d"%(100*A["rent"].sum()/A["sold"].sum(),100*A["staff"].sum()/A["sold"].sum(),A["closed"].sum()))

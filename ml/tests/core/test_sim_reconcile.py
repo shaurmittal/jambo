@@ -6,7 +6,7 @@ breaks one thing and looks for exactly that in the answer.
 
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from sim_fixture import DAY_ONE, DAY_THREE, DAY_TWO, SIZE_8, SIZE_9, FixtureStore, at
@@ -20,11 +20,13 @@ from jambo_ml.simulate.core.interfaces import (
     Morning,
     PlacedOrder,
     Request,
+    ReturnVisit,
     StoreScenario,
     VariantInfo,
     Visible,
 )
 from jambo_ml.simulate.core.run import RunResult, run_batch
+from jambo_ml.simulate.observations.hidden import WrongRing
 from jambo_ml.simulate.observations.observed import ObservedReceipt
 from jambo_ml.simulate.reconcile import Mismatch, reconcile
 
@@ -279,3 +281,101 @@ def test_a_delivery_nobody_ordered_is_reported() -> None:
     assert receipts_after(lambda rows: (rows[0], replace(rows[1], order_id="po-2"))) == [
         (SIZE_9, DAY_THREE, "orders", "more of po-2 came than was ordered", 0, 6)
     ]
+
+
+# --- A sale that was rung up as another size ---
+
+
+def rung_up_wrong(result: RunResult) -> RunResult:
+    """The same days, but the till was told that the 8 of day one was a 9.
+
+    The row of the sale and that of the return say 9, and so does the record: one 9 too few and one
+    8 too many from the sale until the 9 is put back. The shelf is what it was, and the hidden row
+    says why.
+    """
+    (sale,), (back,) = result.observed.sales, result.observed.returns
+    off = {SIZE_8: 1, SIZE_9: -1}
+    return in_hidden(
+        in_observed(
+            result,
+            sales=(replace(sale, variant_id=SIZE_9),),
+            returns=(replace(back, variant_id=SIZE_9),),
+            snapshots=tuple(
+                replace(row, recorded_units=row.recorded_units + off[row.variant_id])
+                if row.day < DAY_THREE or not back.restocked
+                else row
+                for row in result.observed.snapshots
+            ),
+        ),
+        wrong_rings=(
+            WrongRing("run-1", "store-0", "r1", 99, sale.at, SIZE_8, SIZE_9, sale.event_id),
+        ),
+    )
+
+
+def wrong_rings_after(
+    change: Callable[[tuple[WrongRing, ...]], tuple[WrongRing, ...]], *, worn: bool = False
+) -> list[tuple[object, ...]]:
+    """What the check says of 2 of each size, an 8 sold on day one and brought back on day three."""
+    scenario = replace(
+        plain_store(
+            size_8_units=2,
+            size_9_units=2,
+            days=3,
+            requests=[Request("r1", at(DAY_ONE, 11), SIZE_8, return_after_days=2)],
+        ),
+        return_visits={"r1": ReturnVisit(timedelta(hours=2), sellable=not worn, reason="any")},
+    )
+    result = rung_up_wrong(run(scenario))
+    result = in_hidden(result, wrong_rings=change(result.hidden.wrong_rings))
+    problems = reconcile(result.observed, result.hidden, opening_units=scenario.opening_units)
+    return [(p.variant_id, p.day, p.ledger, p.problem, p.expected, p.found) for p in problems]
+
+
+# At the sale, and once more when it comes back. The record is not in it: it is as the till says.
+NOT_EXPLAINED = [
+    (SIZE_8, DAY_ONE, "physical", "does not add up", 2, 1),
+    (SIZE_9, DAY_ONE, "physical", "does not add up", 1, 2),
+    (SIZE_8, DAY_THREE, "physical", "does not add up", 1, 2),
+    (SIZE_9, DAY_THREE, "physical", "does not add up", 3, 2),
+]
+
+
+def test_a_sale_rung_up_as_another_size_adds_up_with_its_hidden_row() -> None:
+    assert wrong_rings_after(lambda rows: rows) == []
+    # One that comes back worn goes back on neither.
+    assert wrong_rings_after(lambda rows: rows, worn=True) == []
+
+
+def test_without_its_hidden_row_it_is_reported_for_both_sizes() -> None:
+    assert wrong_rings_after(lambda rows: ()) == NOT_EXPLAINED
+
+
+@pytest.mark.parametrize("wrong", [{"bought": SIZE_9}, {"rung_up": SIZE_8}])
+def test_a_hidden_row_that_names_the_wrong_size_is_reported(wrong: dict[str, str]) -> None:
+    assert wrong_rings_after(lambda rows: (replace(rows[0], **wrong),)) == NOT_EXPLAINED
+
+
+def test_a_hidden_row_the_wrong_way_round_is_reported_twice_as_far_off() -> None:
+    turned = wrong_rings_after(lambda rows: (replace(rows[0], bought=SIZE_9, rung_up=SIZE_8),))
+    assert [(*row[:4], row[5] - row[4]) for row in turned] == [
+        (SIZE_8, DAY_ONE, "physical", "does not add up", -2),
+        (SIZE_9, DAY_ONE, "physical", "does not add up", 2),
+        (SIZE_8, DAY_THREE, "physical", "does not add up", 2),
+        (SIZE_9, DAY_THREE, "physical", "does not add up", -2),
+    ]
+
+
+def test_a_hidden_row_of_a_sale_that_is_not_there_is_reported_and_explains_nothing() -> None:
+    lost = wrong_rings_after(lambda rows: (replace(rows[0], observed_event_id="no-such-sale"),))
+    no_sale = (SIZE_9, DAY_ONE, "physical", "no sale no-such-sale was rung up wrong", 1, 0)
+    assert sorted(lost, key=str) == sorted([*NOT_EXPLAINED, no_sale], key=str)
+    # Also beside the right one, where every unit is explained.
+    both = wrong_rings_after(
+        lambda rows: (*rows, replace(rows[0], observed_event_id="no-such-sale"))
+    )
+    assert both == [no_sale]
+
+
+def test_the_same_hidden_row_twice_is_reported() -> None:
+    assert wrong_rings_after(lambda rows: rows * 2) != []

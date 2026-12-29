@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 from math import isfinite
 from typing import get_args
 
-from jambo_ml.simulate.core.clock import BusinessDay, is_utc
+from jambo_ml.simulate.core.clock import BusinessDay, is_utc, local_day
 from jambo_ml.simulate.core.interfaces import (
     AgainDemand,
     DayDemand,
@@ -239,6 +239,21 @@ def check_exchange(
         raise ValueError(
             f"Request {request.request_id!r} asks for {asks} in exchange for {bought}, which is no "
             "other size of the same shoe"
+        )
+
+
+def check_rung_up(scenario: StoreScenario, request: Request, bought: str, rung_up: str) -> None:
+    """Refuse a sale that goes into the books as something nobody could mistake it for."""
+    style = {variant.variant_id: variant.style_id for variant in scenario.variants}
+    if (
+        rung_up not in scenario.opening_units
+        or not offered_on(scenario, rung_up, local_day(request.at, scenario.store.timezone))
+        # Without a catalog nobody can tell what is a size of what.
+        or style.get(rung_up) != style.get(bought)
+    ):
+        raise ValueError(
+            f"The sale to {request.request_id!r} of {bought} is rung up as {rung_up}, which is no "
+            "other size or colour of the same shoe that is on sale"
         )
 
 

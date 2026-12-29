@@ -2,6 +2,22 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 29 Dec 2026, 18:02 IST: the owner's pay is what closes the shops
+
+Seed 42, 32 stores, 480 days, on `49f309a` with `order_days` off. Computed once.
+
+| | Lose money | Close | First choices missed, average store |
+|---|---:|---:|---:|
+| Everything | 13 | **8** | 32% |
+| Without `owner_pay` | 11 | **2** | 27% |
+| Without `nearest_box` | 14 | 8 | 32% |
+| Without the shop limits | 13 | 10 | 38% |
+
+- **Of the 8 shops that close, 6 stay open without the pay.** All six were weak already: without it they keep between -78 and 0 of 100 dollars that they sell.
+- **The rent is about twice what the founders say,** in all four runs. After `costs_of_sales` the same four run again.
+
+**Ready for `wrong_rings`:** the two checks of second choices go by what a shopper took home, and `labelled` allows a row of the till to name another size only where the hidden table says so. On seed 11 the result is the same as before.
+
 ## 29 Dec 2026, 17:03 IST: owners' pay, saving a shop, the shop limits and the nearest box, all together
 
 Four seeds, 32 stores each, 480 days, every setting in `EVERYTHING` as it is in `37bb7a7`, on the simulator of `038c5f1`. Not in it: the shelves mend of `owner_pay`, `order_days`, `lower_rent`, `stock_counts` and `one_back`. Computed once.
