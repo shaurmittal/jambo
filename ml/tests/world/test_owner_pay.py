@@ -3,39 +3,85 @@
 from collections import Counter
 from dataclasses import replace
 from datetime import date, timedelta
-from statistics import mean
+from statistics import mean, median
 
 import pytest
 
-from jambo_ml.simulate.world.owner_pay import OwnerPay, home_tonight, owner_pay, pay_tonight
+from jambo_ml.simulate.world.buying import Line
+from jambo_ml.simulate.world.core_styles import SeasonBuy
+from jambo_ml.simulate.world.merchant import Snapshot, Terms
+from jambo_ml.simulate.world.owner_pay import (
+    KINDS,
+    OwnerPay,
+    goes_home,
+    more_for_a_season,
+    opening_cents,
+    over_cents,
+    owner_pay,
+    pay_tonight,
+    weekly_spending,
+)
 
 D = date(2026, 1, 5)
-RULE = OwnerPay(
-    pay_cents=300_000, pay_day=10, minds_the_bills=True, home_every_days=91, cushion_weeks=4.0
+STEADY = OwnerPay(
+    kind="steady",
+    pay_cents=300_000,
+    pay_day=10,
+    home_on=((1, 20), (5, 1)),
+    cushion_weeks=4.0,
+    more_stock=1.0,
 )
+AS_IT_COMES = replace(STEADY, kind="as it comes")
+INTO_STOCK = replace(STEADY, kind="into stock", home_on=(), more_stock=1.5)
 OWNERS = [owner_pay(seed, f"store-{n}", 1_000_000) for seed in range(20) for n in range(200)]
+YEARS = [D + timedelta(n) for n in range(3650)]
 
 
-def test_an_owner_lives_on_what_their_plan_leaves() -> None:
-    pays = [owner.pay_cents for owner in OWNERS if owner.pay_cents]
-    assert 1 - len(pays) / len(OWNERS) == pytest.approx(0.1, abs=0.02)
-    assert 300_000 <= min(pays) < 310_000 and 990_000 < max(pays) <= 1_000_000
-    assert mean(pays) == pytest.approx(650_000, abs=10_000)
+# --- Who the owners are ---
+
+
+def test_an_owner_takes_what_a_person_lives_on() -> None:
+    rich = [owner_pay(seed, f"store-{n}", 1e9) for seed in range(20) for n in range(200)]
+    pays = [owner.pay_cents for owner in rich if owner.pay_cents]
+    assert 1 - len(pays) / len(rich) == pytest.approx(0.1, abs=0.02)
+    assert 99_000 <= min(pays) < 101_000 and 1_490_000 < max(pays) <= 1_500_000
+    # Half take less than 3,900 dollars a month.
+    assert median(pays) == pytest.approx(387_000, rel=0.05)
     assert all(cents % 1000 == 0 for cents in pays)
-    # Twice the plan is twice the pay, and a plan that leaves nothing pays nobody.
+    # It does not grow with the shop, and never is more than the plan leaves.
+    assert [owner.pay_cents for owner in rich[:200]] == [
+        owner_pay(0, f"store-{n}", 5e9).pay_cents for n in range(200)
+    ]
+    for owner, small in zip(rich, OWNERS, strict=True):
+        assert small.pay_cents == min(owner.pay_cents, 1_000_000)
     assert owner_pay(42, "store-1", 0).pay_cents == owner_pay(42, "store-1", -5e6).pay_cents == 0
-    one, two = (owner_pay(42, "store-1", cents).pay_cents for cents in (1e6, 2e6))
-    assert one and two == pytest.approx(2 * one, abs=1000)
 
 
-def test_some_take_the_rest_home_too_and_each_keeps_a_cushion_of_their_own() -> None:
-    every = Counter(owner.home_every_days for owner in OWNERS)
-    assert every[None] / len(OWNERS) == pytest.approx(0.2, abs=0.02)
-    for days in (91, 182, 364):
-        assert every[days] / len(OWNERS) == pytest.approx(0.8 / 3, abs=0.03)
+def test_there_are_three_kinds_and_each_does_as_it_says() -> None:
+    kinds = Counter(owner.kind for owner in OWNERS)
+    for kind, share in KINDS.items():
+        assert kinds[kind] / len(OWNERS) == pytest.approx(share, abs=0.03)
+    for owner in OWNERS:
+        stock = owner.kind == "into stock"
+        assert (owner.home_on == ()) == stock
+        assert 1.1 <= owner.more_stock <= 1.6 if stock else owner.more_stock == 1
+
+
+def test_what_is_over_goes_home_once_or_twice_a_year() -> None:
+    homes = [owner.home_on for owner in OWNERS if owner.home_on]
+    assert mean(len(days) == 2 for days in homes) == pytest.approx(0.25, abs=0.03)
+    days = [day for one in homes for day in one]
+    holidays = [day for day in days if day <= (2, 28)]
+    taxes = [day for day in days if day > (2, 28)]
+    assert (min(holidays), max(holidays)) == ((1, 10), (2, 28))
+    assert (min(taxes), max(taxes)) == ((4, 16), (5, 31))
+    assert len(holidays) / len(homes) == pytest.approx(0.75, abs=0.03)
+
+
+def test_half_of_the_owners_keep_less_than_four_weeks() -> None:
     cushions = [owner.cushion_weeks for owner in OWNERS]
-    assert 4 <= min(cushions) < 4.1 and 25.9 < max(cushions) <= 26
-    assert mean(cushions) == pytest.approx(15, abs=0.3)
+    assert 1 <= min(cushions) < 1.05 and 15.5 < max(cushions) <= 16
+    assert median(cushions) == pytest.approx(4, abs=0.3)
     assert {owner.pay_day for owner in OWNERS} == set(range(1, 29))
 
 
@@ -48,67 +94,142 @@ def test_an_owner_is_the_same_all_run() -> None:
         owner_pay(42, "store-1", float("nan"))
 
 
-def paid(day: date, cash: int, rule: OwnerPay = RULE, share: float = 1.0) -> int:
-    """With 1,000 dollars owed, 200 of them late."""
+# --- The first day ---
+
+
+def test_the_first_day_has_the_cushion_and_what_the_shelves_are_short_of() -> None:
+    def opens(stock: int, day: date = date(2026, 7, 1)) -> int:
+        return opening_cents(STEADY, day, goods_cents=100, bills_cents=50, stock_cents=stock)
+
+    # Four weeks of 150. Twenty weeks of goods are 2,000.
+    assert opens(2000) == opens(9999) == 600
+    assert opens(500) == 600 + 1500
+    # After the holidays the bank is fuller, and only the bank.
+    assert opens(500, D) == 1020 + 1500
+    fuller = [day for day in YEARS[:365] if opens(2000, day) == 1020]
+    assert min(fuller) == D and date(2026, 2, 15) in fuller and date(2026, 12, 26) in fuller
+    assert date(2026, 2, 16) not in fuller and date(2026, 12, 25) not in fuller
+    with pytest.raises(ValueError, match="a week costs"):
+        opening_cents(STEADY, D, goods_cents=-1, bills_cents=0, stock_cents=0)
+
+
+# --- The pay ---
+
+
+def paid(day: date, cash: int, rule: OwnerPay = STEADY, share: float = 1.0, name: str = "s") -> int:
+    """600 dollars are owed, 200 of them late, and a month of rent and wages is 400."""
     return pay_tonight(
-        rule, day, cash_cents=cash, late_cents=20_000, owed_cents=100_000, share=share
+        rule,
+        42,
+        name,
+        day,
+        cash_cents=cash,
+        late_cents=20_000,
+        owed_cents=60_000,
+        a_month_cents=40_000,
+        share=share,
     )
 
 
-def test_the_pay_comes_once_a_month_and_only_from_what_is_there() -> None:
-    days = [D + timedelta(n) for n in range(365)]
-    on = [day for day in days if paid(day, 10**9)]
+@pytest.mark.parametrize("rule", [STEADY, INTO_STOCK])
+def test_a_steady_pay_comes_once_a_month_and_comes_last(rule: OwnerPay) -> None:
+    on = [day for day in YEARS[:365] if paid(day, 10**9, rule)]
     assert len(on) == 12 and {day.day for day in on} == {10}
     day = date(2026, 3, 10)
-    assert paid(day, 400_000) == paid(day, 400_001) == 300_000
-    assert paid(day, 101_234) == 1_234
-    assert paid(day, 100_000) == paid(day, -1) == 0
+    assert paid(day, 400_000, rule) == paid(day, 400_001, rule) == 300_000
+    assert paid(day, 101_234, rule) == 1_234
+    assert paid(day, 100_000, rule) == paid(day, -1, rule) == 0
 
 
-def test_some_look_at_the_balance_and_not_at_the_bills_to_come() -> None:
-    day, balance = date(2026, 3, 10), replace(RULE, minds_the_bills=False)
-    assert paid(day, 100_000, balance) == 80_000
-    assert paid(day, 20_000, balance) == 0
-    assert mean(owner.minds_the_bills for owner in OWNERS) == pytest.approx(0.7, abs=0.02)
-    with pytest.raises(ValueError, match="impossible pay or bills"):
-        pay_tonight(RULE, day, cash_cents=1, late_cents=2, owed_cents=1)
+def test_who_takes_it_as_it_comes_takes_more_and_forgets_the_bills() -> None:
+    taken = {day: cents for day in YEARS if (cents := paid(day, 10**9, AS_IT_COMES))}
+    assert len(taken) / len(YEARS) == pytest.approx(1 / 30, abs=0.01)
+    assert 90_000 <= min(taken.values()) and max(taken.values()) <= 750_000
+    assert mean(taken.values()) == pytest.approx(300_000 * 1.4, rel=0.1)
+    assert len({day.day for day in taken}) > 20
+    day = max(taken, key=taken.__getitem__)
+    assert paid(day, 100_000, AS_IT_COMES) == 80_000
+    assert paid(day, 20_000, AS_IT_COMES) == 0
+    # Another shop has other days.
+    assert taken.keys() != {day for day in YEARS if paid(day, 10**9, AS_IT_COMES, name="t")}
 
 
 def test_who_cuts_their_pay_gets_that_much_less() -> None:
     day = date(2026, 3, 10)
     assert paid(day, 10**9, share=0.4) == 120_000
     assert paid(day, 10**9, share=0) == 0
+    whole, half = (
+        sum(paid(day, 10**9, AS_IT_COMES, share) for day in YEARS) for share in (1.0, 0.5)
+    )
+    assert half == pytest.approx(whole / 2, rel=0.001)
     with pytest.raises(ValueError, match="impossible pay or bills"):
         paid(day, 1, share=1.1)
+    with pytest.raises(ValueError, match="impossible pay or bills"):
+        pay_tonight(STEADY, 1, "s", day, cash_cents=1, late_cents=2, owed_cents=1, a_month_cents=0)
 
 
-def test_what_is_over_the_cushion_goes_home() -> None:
-    def home(days: int, free: int, rule: OwnerPay = RULE) -> int:
-        return home_tonight(rule, D, D + timedelta(days), free_cents=free, paid_out_cents=1_300_000)
+# --- What is over ---
 
-    # 13,000 dollars in 13 weeks are 1,000 a week, and four of those stay.
-    assert home(91, 1_000_000) == 600_000
-    assert home(91, 400_000) == home(91, -5) == 0
-    assert [n for n in range(365) if home(n, 1_000_000)] == [91, 182, 273, 364]
-    assert home(364, 1_000_000, replace(RULE, home_every_days=None)) == 0
-    assert home(91, 1_000_000, replace(RULE, cushion_weeks=0.0)) == 1_000_000
-    with pytest.raises(ValueError, match="less than nothing"):
-        home_tonight(RULE, D, D, free_cents=0, paid_out_cents=-1)
+
+def test_a_week_is_what_was_paid_and_before_that_what_was_planned() -> None:
+    assert weekly_spending(1300, 91, planned_cents=999) == pytest.approx(100)
+    assert weekly_spending(0, 0, planned_cents=70) == pytest.approx(70)
+    # 13 days of 20 a day, and 78 of the planned 10.
+    assert weekly_spending(260, 13, planned_cents=70) == pytest.approx((260 + 780) / 13)
+    with pytest.raises(ValueError, match="impossible spending"):
+        weekly_spending(1, 92, planned_cents=1)
+
+
+def over(rule: OwnerPay, cash: int) -> int:
+    return over_cents(
+        rule, cash_cents=cash, late_cents=50, owed_cents=200, on_order_cents=300, a_week_cents=100
+    )
+
+
+def test_the_cushion_and_all_that_is_promised_stay_in_the_bank() -> None:
+    assert over(STEADY, 1000) == over(INTO_STOCK, 1000) == 100
+    assert over(STEADY, 900) == over(STEADY, -900) == 0
+    assert over(AS_IT_COMES, 1000) == 550
+    with pytest.raises(ValueError, match="impossible bills"):
+        over_cents(
+            STEADY, cash_cents=1, late_cents=2, owed_cents=1, on_order_cents=0, a_week_cents=1
+        )
+
+
+def test_it_goes_home_on_the_owners_own_days_of_every_year() -> None:
+    days = [day for day in YEARS[:730] if goes_home(STEADY, day)]
+    assert days == [date(year, *day) for year in (2026, 2027) for day in ((1, 20), (5, 1))]
+    assert not any(goes_home(INTO_STOCK, day) for day in YEARS[:365])
+
+
+def test_or_into_a_deeper_buy_for_a_season() -> None:
+    line = Line(Snapshot("s/a", D, 2, 0, 8, 0, 10**6), Terms(100))
+    seasonal = replace(line, season=SeasonBuy(D + timedelta(40), 90, 0.8))
+    more = more_for_a_season(INTO_STOCK, seasonal, 1)
+    assert more.season.depth == pytest.approx(1.2)
+    assert replace(more, season=seasonal.season) == seasonal
+    # Not without money, not by others, and not for a refill.
+    assert more_for_a_season(INTO_STOCK, seasonal, 0) == seasonal
+    assert more_for_a_season(STEADY, seasonal, 1) == seasonal
+    assert more_for_a_season(INTO_STOCK, line, 1) == line
 
 
 @pytest.mark.parametrize(
     "wrong",
     [
+        {"kind": "rich"},
         {"pay_cents": -1},
         {"pay_cents": 1.5},
         {"pay_day": 0},
         {"pay_day": 29},
-        {"minds_the_bills": 1},
-        {"home_every_days": 90},
+        {"home_on": ((13, 1),)},
+        {"home_on": ((1, 0),)},
         {"cushion_weeks": -1.0},
         {"cushion_weeks": float("inf")},
+        {"more_stock": 0.9},
+        {"more_stock": True},
     ],
 )
 def test_what_cannot_be_is_refused(wrong: dict[str, object]) -> None:
     with pytest.raises(ValueError, match="impossible pay"):
-        replace(RULE, **wrong)
+        replace(STEADY, **wrong)
