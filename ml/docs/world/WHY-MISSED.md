@@ -30,6 +30,8 @@ repository. **These are our made-up stores.** The numbers follow from our assump
 
 - **Shoes that nobody can want any more are not the reason.** I had expected them to be. Without (a) the average store misses 25.2%, 12 of the 48 stores and not 18
   miss over 30%, and the one that misses over half still does. In two stores (a) is large, 20 and 14 points.
+- **A shoe that the owner dropped is wanted for ever** (`range_drops`): most of (a). A shoe that the supplier stopped is not, because [`supplier_stock`](SUPPLIER-STOCK.md) lets people
+  forget it. The founders should see the two side by side when they say what row 6 counts.
 - **The 18 stores that miss over 30%** miss more of everything. The season's shoe makes the largest difference: 16.5 points there and 7.9 in the others.
 - **Two things make up four fifths of the misses.** The season's shoe was bought once and one size of it ran out, or the order went out too late for the supplier's wait.
   The first is about how many of each size to buy, the second about when to order. **Both are what Jambo is for.**
