@@ -13,7 +13,7 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 | That, and suppliers never run out (`supplier_stock` off) | **31.7** | 25 | 34 | 1 |
 | That, and nobody cancels a late order (`late_patience` off, `supplier_stock` on) | 33.8 | 28 | 36 | 1 |
 
-- **Money is about 5 of the 41 points on average,** nearly all of it in five or six of the 16 stores. In 7 of 16 it changes less than 2 points.
+- **Money is about 5 of the 41 points on average,** nearly all of it in five of the 16 stores. In 8 of 16 it changes less than 2 points.
 - **Suppliers that run out are about 4 more,** and it is better without in 15 of 16.
 - **Owners who cancel late orders are 1.6 on average,** and much more for the impatient: store-3 of seed 11 waits 9 days, is never short of money, and goes from 47.7 to 39.2.
 - **What is left is about 32, evergreen 25.** Ishnoor's guide for evergreen is 10 to 15, without a source, so it is no target.
