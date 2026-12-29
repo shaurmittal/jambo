@@ -1018,7 +1018,7 @@ class WorldBackOffice:
         clearings = self._sell_the_leftovers(today, visible)
         self._owe_rent_and_wages(today)
         self._pay_bills(today)
-        self._look_at_trouble(today)
+        self._look_at_trouble(today, visible)
         closes = self._closes_for_good(today)
         self._ask_who_gives_credit(today)
         # An owner who closes tonight orders nothing any more.
@@ -1167,7 +1167,7 @@ class WorldBackOffice:
             for name, cents in due
         ]
 
-    def _look_at_trouble(self, today: date) -> None:
+    def _look_at_trouble(self, today: date, visible: Visible) -> None:
         """Whether the shop runs out of money, and what the owner begins tonight to save it.
 
         The owner has the store's own records and nothing else: the bank balance, the bills, and
@@ -1188,12 +1188,37 @@ class WorldBackOffice:
         self._trouble_looked = self.books_so_far()
         was = self._trouble
         self._trouble, begins = look(
-            rule, was, today, weeks=weeks, left_cents=books.earned_cents - books.owed_cents
+            rule,
+            was,
+            today,
+            weeks=weeks,
+            left_cents=books.earned_cents - books.owed_cents,
+            cannot=self._would_do_nothing(today, visible),
         )
         for effort in begins:
             self._begin(effort, today, late=late_cents > 0)
         self._rescue_steps += [(effort, "begins") for effort in begins]
         self._rescue_steps += [(effort, "ends") for effort in sorted(was.on - self._trouble.on)]
+
+    def _would_do_nothing(self, today: date, visible: Visible) -> frozenset[Effort]:
+        """What the owner passes over tonight, for in this shop it would change nothing.
+
+        Who began such a thing would wait weeks for it to help, and may not try it again for half
+        a year. Passed over, it is still on their list for a later look.
+        """
+        # INTERIM: nobody is asked for time or written to yet, and own pay waits for owner_pay.
+        idle: set[Effort] = {"own pay", "ask for time", "win back"}
+        if not self.campaigns:
+            idle.add("sale")
+        if not self.markdowns:
+            idle.add("clear")
+        rule = self._rescue_rule
+        if "narrow" in rule.efforts:
+            # By the range as it is now. What the range look drops later tonight is not known yet.
+            items = self._range_items(today, visible, self._on_sale(today))
+            if not narrowed(rule, items):
+                idle.add("narrow")
+        return frozenset(idle)
 
     def _to_the_bank_cents(self) -> int:
         """What the store pays back to a bank in a month, as long as something is left to pay."""

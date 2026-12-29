@@ -213,10 +213,16 @@ def by_hand(
     seen = []
 
     def looking(
-        rule: Rescues, was: Trouble, day: date, *, weeks: float, left_cents: int
+        rule: Rescues,
+        was: Trouble,
+        day: date,
+        *,
+        weeks: float,
+        left_cents: int,
+        cannot: Collection[str] = (),
     ) -> tuple[Trouble, tuple[str, ...]]:
         seen.append((day, weeks, left_cents))
-        return look(rule, was, day, weeks=weeks, left_cents=left_cents)
+        return look(rule, was, day, weeks=weeks, left_cents=left_cents, cannot=cannot)
 
     monkeypatch.setattr(assembly_back_office, "look", looking)
     settings = {"fixed_costs": COSTS, "opening_cash": 650_000, **changes}
@@ -296,6 +302,41 @@ def test_what_the_owner_begins_and_stops_is_told_that_evening(
         (70, "clear", "ends"),
         (70, "freeze", "ends"),
     ]
+
+
+# --- What would do nothing tonight is passed over ---
+
+# Bad at the third look, on day 30, and the money is not short.
+LOSES = replace(RULE, short_weeks=0.0)
+
+
+def test_an_effort_that_is_not_wired_yet_is_passed_over(monkeypatch: pytest.MonkeyPatch) -> None:
+    # own pay waits for owner_pay, and nobody is asked for time or written to yet. An owner who
+    # began one of them would lose weeks on something that does nothing.
+    rule = replace(LOSES, efforts=("own pay", "ask for time", "win back", "freeze"))
+    _, evenings = by_hand(monkeypatch, rule, 41, opening_cash=10_000_000)
+    assert steps_of(evenings) == [(30, "freeze", "begins")]
+
+
+def test_a_smaller_range_that_would_drop_nothing_is_passed_over(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # One shoe is the whole range, and the last few always stay.
+    rule = replace(LOSES, efforts=("narrow", "freeze"))
+    _, evenings = by_hand(monkeypatch, rule, 41, opening_cash=10_000_000)
+    assert steps_of(evenings) == [(30, "freeze", "begins")]
+
+
+@pytest.mark.parametrize(("effort", "needs"), [("clear", "markdowns"), ("sale", "campaigns")])
+def test_what_a_run_has_no_way_to_do_is_passed_over(
+    monkeypatch: pytest.MonkeyPatch, effort: str, needs: str
+) -> None:
+    rule = replace(LOSES, efforts=(effort, "freeze"))
+    ways = {"markdowns": True, "campaigns": True, "opening_cash": 10_000_000}
+    _, evenings = by_hand(monkeypatch, rule, 41, **ways)
+    assert steps_of(evenings)[0] == (30, effort, "begins")
+    _, evenings = by_hand(monkeypatch, rule, 41, **ways | {needs: False})
+    assert steps_of(evenings) == [(30, "freeze", "begins")]
 
 
 # --- A loan, by hand ---
