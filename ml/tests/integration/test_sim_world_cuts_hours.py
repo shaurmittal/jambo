@@ -57,7 +57,9 @@ OFF = WorldOptions(fixed_costs=True)
 ON = replace(OFF, cuts_hours=True)
 # Every setting that is wired, but not cuts_hours.
 # The audit's list can have cuts_hours in it, so it is switched off here and not left to the list.
-ALL_BUT = replace(EVERYTHING, next_size=True, on_the_wall=True, cuts_hours=False)
+# The stores below were chosen by their numbers, so none of them is drawn again.
+NOT_AGAIN = {"smallest_shop": False, "largest_shop": False}
+ALL_BUT = replace(EVERYTHING, **NOT_AGAIN, next_size=True, on_the_wall=True, cuts_hours=False)
 ALL = replace(ALL_BUT, cuts_hours=True)
 # The same without what makes shoppers go by what the store did to them before.
 FORGETFUL = replace(

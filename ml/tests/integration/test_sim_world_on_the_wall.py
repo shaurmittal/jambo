@@ -56,7 +56,9 @@ WITH_BASKETS = replace(ON, baskets=True)
 # With every setting beside it that is wired and that the audit goes by. The audit's list can have
 # on_the_wall in it, so it is set here.
 # supplier_stock is refused without the wall, so it goes off with it.
-ALL_BUT = replace(EVERYTHING, next_size=True, on_the_wall=False, supplier_stock=False)
+# The stores below were chosen by their numbers, so none of them is drawn again.
+NOT_AGAIN = {"smallest_shop": False, "largest_shop": False}
+ALL_BUT = replace(EVERYTHING, **NOT_AGAIN, next_size=True, on_the_wall=False, supplier_stock=False)
 ALL = replace(ALL_BUT, on_the_wall=True)
 # With seed 42 many of those who left with nothing in this store come again.
 COMES = 125

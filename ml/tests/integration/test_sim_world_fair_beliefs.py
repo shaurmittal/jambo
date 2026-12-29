@@ -46,7 +46,9 @@ ON = replace(OFF, fair_beliefs=True)
 SEASONS = replace(OFF, core_styles=True, season_view=True, collections=True)
 # With every setting beside it that is wired. The audit's list can have fair_beliefs in it one day,
 # so it is switched off here and not left to the list.
-ALL_BUT = replace(EVERYTHING, next_size=True, on_the_wall=True, fair_beliefs=False)
+# The stores below were chosen by their numbers, so none of them is drawn again.
+NOT_AGAIN = {"smallest_shop": False, "largest_shop": False}
+ALL_BUT = replace(EVERYTHING, **NOT_AGAIN, next_size=True, on_the_wall=True, fair_beliefs=False)
 ALL = replace(ALL_BUT, fair_beliefs=True)
 
 
