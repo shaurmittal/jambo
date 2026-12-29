@@ -355,12 +355,15 @@ def test_troubles_from_a_run(tmp_path: Path) -> None:
                 "v3/again-2",
                 "v1/2",
                 "v1/2/again-1",
+                "v4/exchange",
+                "v1/2/exchange",
             ],
-            "store_id": ["a"] * 8,
+            "store_id": ["a"] * 10,
             # With comes_again one person asks up to four times for one pair. It is one missed wish.
             # With baskets a person can have a second wish. The first one counts.
-            "first_choice": ["x", "x", "x", "y", "x", "x", "z", "z"],
-            "fulfilled_variant": ["x", "y", None, "y", None, "x", None, None],
+            # With exchanges they can ask for another size when they bring something back.
+            "first_choice": ["x", "x", "x", "y", "x", "x", "z", "z", "z", "z"],
+            "fulfilled_variant": ["x", "y", None, "y", None, "x", None, None, None, None],
         }
     ).write_parquet(tmp_path / "hidden" / "synthetic_hidden_outcomes.parquet")
     assert troubles(tmp_path).rows(named=True) == [
