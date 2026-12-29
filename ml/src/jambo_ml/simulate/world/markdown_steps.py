@@ -10,6 +10,7 @@ measured in a store or taken from a dataset. docs/world/MARKDOWN-STEPS.md says w
 is.
 """
 
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date
@@ -22,7 +23,7 @@ from .merchant import Snapshot
 Refills = Literal[
     "tag stays",  # it is refilled, and the new pairs get the lower price too. As without this file
     "runs out",  # nobody orders more of it until the marked-down pairs are gone
-    "full price",  # it is refilled, and when a box comes the shoe goes back to the full price
+    "full price",  # it is refilled, and goes back to the full price when many sizes come at once
 ]
 REFILLS: Final[dict[Refills, float]] = {"tag stays": 0.3, "runs out": 0.5, "full price": 0.2}
 BY_SHOE: Final = 0.8  # of owners ask when the shoe last sold, and not when each of its sizes did
@@ -112,13 +113,21 @@ def as_one_shoe(sizes: Sequence[Tagged]) -> list[Tagged]:
 
 
 def back_to_full_price(sizes: Sequence[Tagged], rule: MarkdownSteps) -> frozenset[str]:
-    """The shoes that get their full price back tonight, because a box brought more of them."""
+    """The shoes that get their full price back tonight, because so many of them are new again.
+
+    At least half of the sizes that are there have to come in at once. One pair of one size is a
+    refill of a shoe on sale, and no reason to change every tag.
+    """
     if rule.refills != "full price":
         return frozenset()
     marked = {shoe_of(size.seen.variant_id) for size in sizes if size.bps}
-    return frozenset(
-        shoe for size in sizes if size.came_in and (shoe := shoe_of(size.seen.variant_id)) in marked
-    )
+    there, came = Counter[str](), Counter[str]()
+    for size in sizes:
+        shoe = shoe_of(size.seen.variant_id)
+        if shoe in marked and size.seen.recorded > 0:
+            there[shoe] += 1
+            came[shoe] += size.came_in
+    return frozenset(shoe for shoe, new in came.items() if 2 * new >= there[shoe])
 
 
 def deeper(

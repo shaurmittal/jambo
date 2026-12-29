@@ -124,7 +124,7 @@ def test_a_size_that_comes_back_gets_the_tag_of_the_others() -> None:
 def test_with_new_pairs_the_shoe_goes_back_to_the_full_price() -> None:
     marked = {"8": 2000, "9": 2000, "10": 2000}
     other = shoe(style=1, tag_days=5)
-    result = tonight(shoe(marked=marked, came_in=("7",)) + other, FULL_PRICE)
+    result = tonight(shoe(marked=marked, came_in=("7", "8")) + other, FULL_PRICE)
     assert result.full_price == tuple(sorted(f"s/style-0/blue/{n}" for n in marked))
     # Nothing is marked down in the same evening, neither the new size nor deeper.
     assert not result.discounts
@@ -132,8 +132,21 @@ def test_with_new_pairs_the_shoe_goes_back_to_the_full_price() -> None:
     assert marks(shoe(), FULL_PRICE) == marks(shoe())
 
 
+def test_a_refill_of_one_size_changes_no_tag() -> None:
+    """At least half of the sizes that are there have to be new, or tags go up and down for ever."""
+    one = shoe(tag_days=5, came_in=("7",))
+    assert not tonight(one, FULL_PRICE).full_price
+    # Of two sizes that are left one is half, and what is gone does not count, new or not.
+    left = shoe(tag_days=5, came_in=("7",), stock={"8": 0, "9": 0})
+    assert tonight(left, FULL_PRICE).full_price
+    assert not tonight(shoe(tag_days=5, came_in=("7",), stock={"7": 0}), FULL_PRICE).full_price
+    # The new pairs of another shoe do not help.
+    both = one + shoe(tag_days=5, came_in=("7", "8"), style=1)
+    assert {vid.split("/")[1] for vid in tonight(both, FULL_PRICE).full_price} == {"style-1"}
+
+
 def test_new_pairs_of_a_shoe_that_is_not_on_sale_change_nothing() -> None:
-    lines = shoe(marked={}, tag_days=None, came_in=("7",))
+    lines = shoe(marked={}, tag_days=None, came_in=("7", "8", "9"))
     assert marks(lines, FULL_PRICE) == marks(lines, OFF)
     assert len(marks(lines, FULL_PRICE)) == 4
 

@@ -187,6 +187,12 @@ def compare_policies(
             "lost sales look better than they are. This table cannot compare them. Use runs "
             "without it"
         )
+    if any(_options(manifest).get("on_the_wall") for manifest in manifests):
+        raise ValueError(
+            "With on_the_wall nobody asks a rule that empties the shelves for much of what is not "
+            "there, so its lost sales look better than they are. This table cannot compare them. "
+            "Use runs without it"
+        )
     stores = manifests[0]["scenario"]["stores"]
     traffic = [_traffic(run) for run in runs]
     _check_visits(runs, stores, traffic)

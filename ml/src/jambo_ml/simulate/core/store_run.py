@@ -47,6 +47,7 @@ from jambo_ml.simulate.core.checks import (
     check_scenario,
     check_try_on,
     check_typed_units,
+    check_who_asks,
     check_who_comes,
     check_who_comes_again,
     check_who_waits,
@@ -80,6 +81,7 @@ from jambo_ml.simulate.observations.hidden import (
     DeliveryPlan,
     HiddenLog,
     LastingLossBegun,
+    NotOnTheWall,
     OpeningBalance,
     OwnerCancellation,
     PhysicalBalance,
@@ -162,6 +164,7 @@ class _Rows:
     lasting_losses: list[LastingLossBegun] = field(default_factory=list)
     waiting_shoppers: list[WaitingShopper] = field(default_factory=list)
     unspoken_wishes: list[UnspokenWish] = field(default_factory=list)
+    not_on_the_wall: list[NotOnTheWall] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -217,6 +220,14 @@ class _BroughtBack:
 
 
 @dataclass(frozen=True)
+class _LeavesUnheard:
+    """The event of somebody who sees that their shoe is not there and asks nobody for it."""
+
+    wants: Request
+    asks_for_second: bool  # their second wish is a request of its own today
+
+
+@dataclass(frozen=True)
 class _KeyedIn:
     """The event of a late sale reaching the records."""
 
@@ -241,6 +252,14 @@ class StoreRun:
         self.memory = None if scenario.memory is None else scenario.memory.fresh()
         # Of today's shoppers, who stays at home: everyone, and those who would have asked.
         self.staying_home = (0, 0)
+        # The last day on which each variant had a unit at the opening, for who goes by the wall.
+        self.last_there: dict[str, date] = {}
+        # Today's: the shoes that are there, who leaves unheard, what everybody wanted whose request
+        # is another one now, by its id, and each wish that is asked for another shoe, by its own.
+        self.on_the_wall: set[tuple[str, ...]] = set()
+        self.unheard: list[_LeavesUnheard] = []
+        self.wanted_today: Mapping[str, Request] = {}
+        self.wanted_instead: dict[str, Request] = {}
         self.patience = None if scenario.patience is None else scenario.patience.fresh()
         # Today's, and for everybody who still waits the place of their row, by their visit.
         self.patient_day: PatientDemand | None = None
@@ -257,6 +276,7 @@ class StoreRun:
         self.asked = self.disappointed = 0
         # Today's requests of everybody who left with nothing at all, also of who came again.
         self.empty_handed: list[Request] = []
+        self.morning: Morning | None = None  # today's, of the back office
         # What the till charges today, and the discounts already in those prices.
         self.price_cents = dict(scenario.price_cents)
         self.discount_bps: dict[str, int] = {}
@@ -364,6 +384,7 @@ class StoreRun:
         visible = self.owner_records.view_at(day.opens_at)
         morning = self.back_office.morning(day, visible)
         check_morning(self.scenario, day.day, morning)
+        self.morning = morning
 
         def event(kind: EventKind, key: str, payload: object) -> Scheduled:
             return Scheduled(day.opens_at, kind, key, payload)
@@ -405,9 +426,14 @@ class StoreRun:
             demand = self.scenario.demand.requests_for(day, dict(self.discount_bps))
             if not self._is_open(day):
                 check_closed_day(self.scenario, demand, day)
-            demand = self._who_waits(day, self._who_comes(day, demand))
-            # After the two above, so that neither sends somebody home who comes again.
+            demand = self._who_asks(day, self._who_comes(day, demand))
+            demand = self._who_waits(day, demand)
+            # After those above, so that none sends somebody home or to the wall who comes again.
             demand = self._who_comes_again(day, demand)
+            for person in self.unheard:
+                check_request(self.scenario, person.wants, [day])
+                key = person.wants.request_id
+                events.append(Scheduled(person.wants.at, EventKind.REQUEST, key, person))
             for request in demand.requests:
                 check_request(self.scenario, request, [day])
             for visitor in demand.tried_on:
@@ -425,6 +451,43 @@ class StoreRun:
         check_who_comes(self.scenario, made, came)
         self.staying_home = (made.visits - came.visits, len(made.requests) - len(came.requests))
         return came
+
+    def _who_asks(self, day: BusinessDay, made: DayDemand) -> DayDemand:
+        """These shoppers with what they ask for, now that they see which shoes are there."""
+        self.unheard, self.wanted_today, self.wanted_instead = [], {}, {}
+        if self.scenario.wall is None:
+            return made
+        there = self._there_at_the_opening()
+        self.last_there |= dict.fromkeys(there, day.day)
+        if not self._is_open(day):
+            return made
+        said = self.scenario.wall.who_asks(
+            day, made, dict(self.discount_bps), dict(self.last_there)
+        )
+        check_who_asks(self.scenario, made, said, there)
+        self.wanted_today = said.wanted
+        self.on_the_wall = {self.scenario.shoes[variant_id] for variant_id in there}
+        asks = {request.request_id: request for request in said.demand.requests}
+        for name, wants in said.wanted.items():
+            ask, second = asks.get(name), wants.second
+            if ask is None:
+                also = None if second is None else asks.get(second.request_id)
+                self.unheard.append(_LeavesUnheard(wants, asks_for_second=also is not None))
+            else:
+                also = ask.second
+                if ask.first_choice != wants.first_choice:
+                    self.wanted_instead[name] = wants
+            if also is not None and also.first_choice != second.first_choice:
+                self.wanted_instead[second.request_id] = second
+        return said.demand
+
+    def _there_at_the_opening(self) -> set[str]:
+        """The variants with a unit when the doors open today, once the boxes are in."""
+        there = {v for v, units in self.inventory.shelf.items() if units > 0}
+        if self.morning is not None:
+            there |= {box.variant_id for box in self.morning.deliveries if box.received}
+            there -= set(self.morning.clearings)
+        return there
 
     def _who_waits(self, day: BusinessDay, made: DayDemand) -> DayDemand:
         """These shoppers, less those who go home to wait for a markdown, and with who is back."""
@@ -455,6 +518,9 @@ class StoreRun:
                     came_back_day=None,
                 )
             )
+            if (wanted := self.wanted_instead.get(request.request_id)) is not None:
+                # They saw another shoe first, and it is that one that they wait for.
+                self._write_not_on_the_wall(wanted, request.first_choice)
 
     def _who_comes_again(self, day: BusinessDay, made: DayDemand) -> DayDemand:
         """These shoppers, and with them those who come again for what was gone."""
@@ -503,6 +569,8 @@ class StoreRun:
                     self._take_back(event, back)
                 case Request() as request:
                     self._serve(event, request)
+                case _LeavesUnheard() as person:
+                    self._leave_unheard(person)
                 case _KeyedIn() as entry:
                     self._key_in(event, entry)
                 case Loss() as loss:
@@ -577,18 +645,15 @@ class StoreRun:
         """One shopper, who can want two things. One receipt has both, so both are late or none."""
         late = self._late_entry_of(event)
         bought = [self._sell(request, late)]
+        wants = self.wanted_today.get(request.request_id, request)
         if (second := request.second) is not None:
             self._take_id(second.request_id)
             if bought[0] or request.second_anyway:
                 bought.append(self._sell(second, late))
             else:
-                self.rows.unspoken_wishes.append(
-                    UnspokenWish(
-                        **self._hidden(second.at, second.request_id),
-                        first_choice=second.first_choice,
-                        alternatives=second.alternatives,
-                    )
-                )
+                self._write_unspoken(wants.second)
+        elif wants.second is not None:
+            self._keep_quiet(wants.second, its_turn=bool(bought[0]) or wants.second_anyway)
         sold = [one for one in bought if one is not None]
         if late is not None and sold:
             self._put_off(sold, late)
@@ -598,6 +663,46 @@ class StoreRun:
         if is_first_ask(request.request_id):
             self.asked += 1
             self.disappointed += not sold
+
+    def _leave_unheard(self, person: _LeavesUnheard) -> None:
+        """Somebody sees that their shoe is not there and says nothing. Their first wish is not met.
+
+        Nobody told them no, so neither the memory of the shoppers nor their hope hears of them.
+        """
+        wants = person.wants
+        self._write_not_on_the_wall(wants, None)
+        if wants.second is not None and not person.asks_for_second:
+            self._keep_quiet(wants.second, its_turn=wants.second_anyway)
+
+    def _keep_quiet(self, second: Request, *, its_turn: bool) -> None:
+        """Write down a second wish that is not asked for because of what is on the wall.
+
+        its_turn: they would have come to it. One that is there is in what they ask for instead of
+        the first, so it falls away like one whose turn never came.
+        """
+        self._take_id(second.request_id)
+        if its_turn and self.scenario.shoes[second.first_choice] not in self.on_the_wall:
+            self._write_not_on_the_wall(second, None)
+        else:
+            self._write_unspoken(second)
+
+    def _write_unspoken(self, second: Request) -> None:
+        self.rows.unspoken_wishes.append(
+            UnspokenWish(
+                **self._hidden(second.at, second.request_id),
+                first_choice=second.first_choice,
+                alternatives=second.alternatives,
+            )
+        )
+
+    def _write_not_on_the_wall(self, wanted: Request, asked_for: str | None) -> None:
+        self.rows.not_on_the_wall.append(
+            NotOnTheWall(
+                **self._hidden(wanted.at, wanted.request_id),
+                wanted=wanted.first_choice,
+                asked_for=asked_for,
+            )
+        )
 
     def _sell(self, request: Request, late: LateEntry | None) -> _Sold | None:
         """Answer one wish, and say what was sold. A late sale has no row yet."""
@@ -612,6 +717,8 @@ class StoreRun:
                 return_after_days=request.return_after_days,
             )
         )
+        if (wanted := self.wanted_instead.get(request.request_id)) is not None:
+            self._write_not_on_the_wall(wanted, request.first_choice)
         if request.kind is not None:
             self.rows.shopper_kinds.append(
                 ShopperKind(**self._hidden(request.at, request.request_id), kind=request.kind)
