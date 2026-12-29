@@ -1,12 +1,17 @@
 # Store generator integration
 
+## 29 December, 09:50 IST • `supplier_stock` mended: nobody says "never" of a shoe that is still made
+
+Branch `shaurya/world`. It was found by the helper who wired it. A size was out, the shoe would stop before its next run, and the supplier said "never" at once. So the owner stopped
+ordering all the other sizes weeks too early. Now the supplier names the next run, and says "never" from the day the shoe stops. One function changed, `none_left`, and the runtime needs nothing.
+
 ## 29 December, 09:20 IST • Half of a season's buy is left, and `exchanges` mended in its paper
 
 Branch `shaurya/world`. No behaviour changed.
 
-- **Half of what is bought for a season is left when it ends** (32 stores, computed once), while half of the sizes run out at some time. See [WHY-MISSED.md](WHY-MISSED.md).
+- **In the middle store 46% of what is bought for a season is left when it ends** (32 stores, computed once), while half of the sizes run out at some time. See [WHY-MISSED.md](WHY-MISSED.md).
 - **The wired `exchanges` gives what my trial gives,** once my script lets these sales be keyed in late too. The table in [EXCHANGES.md](EXCHANGES.md) is corrected.
-- **Next:** why a season takes so much less than its owner thought.
+- **One store of the 32 made four tenths of the units and half of the gap** between what owners thought and what sold. It has a column of its own now. No fault was found.
 
 ## 29 December, 07:50 IST • Why shoppers do not get what they wanted
 

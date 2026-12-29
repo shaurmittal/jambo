@@ -43,22 +43,25 @@ repository. **These are our made-up stores.** The numbers follow from our assump
 ## And at the same time half of a season's buy is left
 
 A second count, of the buys for a season: 32 stores (0 to 7 of each seed), 480 days, the same settings. Every first buy of a new seasonal size whose season ended within the
-run, if the owner could tell by then what that size sells: 5,897 buys. Computed once.
+run, if the owner could tell by then what that size sells. Computed once.
 
-| Units, all 32 stores together | |
-| --- | ---: |
-| What the owner thought the season would take | 43,000 |
-| What they meant to buy of it (most buy less than all of it) | 34,700 |
-| The same in whole packs, and at least what the supplier sells at once | 44,300 |
-| Bought, with what the owner believes of the style | 47,300 |
-| **Sold in the season** | **24,700** |
+| Units | 31 stores | Store 7 of seed 23 |
+| --- | ---: | ---: |
+| Buys | 4,809 | 1,088 |
+| What the owner thought the season would take | 26,200 | 16,800 |
+| What they meant to buy of it (most buy less than all of it) | 19,000 | 15,700 |
+| The same in whole packs, and at least what the supplier sells at once | 25,400 | 18,900 |
+| Bought, with what the owner believes of the style | 27,900 | 19,500 |
+| **Sold in the season** | **17,800** | **6,900** |
 
-- **Half of what was bought is left when the season ends,** before the markdowns that come after it. In the middle store 53% is sold by then. The stores run from 24% to all of it,
-  and a few sell more, because they refill.
-- **A third of the sizes sell nothing in their season, and half of them run out at some time in it.** So it is not that owners buy too little. They buy the wrong sizes of the
-  wrong shoes, which is what a buyer in real life says too.
-- **Packs add a quarter.** A supplier here sells 2.6 of one size at a time on average, and small stores need one.
-- **The season takes less than the owner thought,** 24,700 and not 43,000. Part of that is what ran out. The rest I cannot explain yet.
+- **In the middle store 54% of what was bought is sold when the season ends.** The stores run from 24% to all of it, and a few sell more, because they refill.
+- **A third of the sizes sell nothing in their season, and half of them run out at some time in it** (the average of the stores). So the misses do not come from buying too little,
+  but from the wrong sizes of the wrong shoes.
+- **Packs add a third.** A supplier here sells 2.6 of one size at a time on average, and small stores need one.
+- **One store stands apart, so it has a column of its own.** It renews 71% of its range on one day in November, and bought for that by what it sold in its busy autumn. Then came
+  its quiet winter, which this owner does not see coming, and in March half of its shoppers went elsewhere for two months. That is `collections`, the calendar and `lasting_loss`
+  on top of each other, each as written. It is not a fault.
+- **In the other 31 the season takes two thirds of what the owner thought,** and part of the rest is what ran out: a size was there on 85% of the days.
 - **For the founders:** of ten pairs bought for a season, how many are left when it ends?
 
 ## How it was counted
