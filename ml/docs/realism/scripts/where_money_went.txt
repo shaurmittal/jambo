@@ -1,0 +1,26 @@
+"""Where the money went in the stores that closed, and in those that did not. why.py ROOT"""
+import sys,json,glob,polars as pl
+P=pl.col; pl.Config.set_tbl_rows(80); pl.Config.set_tbl_cols(30); pl.Config.set_tbl_width_chars(300); pl.Config.set_tbl_hide_dataframe_shape(True); pl.Config.set_tbl_hide_column_data_types(True)
+root=sys.argv[1]; R=[]
+for f in sorted(glob.glob(f"SCRATCH/{root}/seed*/*/manifest.json")):
+    d=f.rsplit("/",1)[0]; m=json.load(open(f)); o=lambda n: pl.read_parquet(f"{d}/observed/synthetic_observed_{n}.parquet"); h=lambda n: pl.read_parquet(f"{d}/hidden/synthetic_hidden_{n}.parquet")
+    po=o("postings").with_columns(who=P("reference").str.extract(r"^([a-z\-]+)"))
+    c=lambda e,n: P("cents").filter(e).sum().alias(n)
+    g=po.group_by("store_id").agg(c(P("kind")=="sale","sold"),c(P("kind")=="refund","back"),c((P("kind")=="invoice")&(P("who")=="supplier-"),"goods"),c((P("kind")=="credit")&(P("who")=="supplier-"),"credit"),c(P("kind")=="clearing","clearing"),
+        c((P("kind")=="invoice")&(P("who")=="landlord"),"rent"),c((P("kind")=="invoice")&(P("who")=="staff"),"staff"),c((P("kind")=="invoice")&(P("who")=="bank"),"bank"),c((P("kind")=="invoice")&P("who").is_in(["carrier","events"]),"other"),c(P("kind")=="owner","owner"),c(P("kind")=="loan","loan"),
+        P("day").filter(P("kind")=="owner").min().alias("first_owner"),P("day").max().alias("last"),P("day").min().alias("first"))
+    k=o("cash").sort("store_id","sequence").group_by("store_id",maintain_order=True).agg(end=P("cash_cents").last(),low=P("day").filter(P("cash_cents")<200000).first())
+    info=pl.DataFrame([{"store_id":z["store_id"],"open":z["source"]["resolved"]["opening_cash_cents"],"new":z["source"]["resolved"]["costs_of_sales"]["new_opening"],"kind":(z["source"]["resolved"]["owner_pay"] or {}).get("kind"),"pay":(z["source"]["resolved"]["owner_pay"] or {}).get("pay_cents")} for z in m["scenario"]["stores"]])
+    cl=h("closings").select("store_id",closed=P("day"))
+    R.append(g.join(k,on="store_id",how="left").join(info,on="store_id",how="left").join(cl,on="store_id",how="left").with_columns(seed=pl.lit(m["seed"])))
+A=pl.concat(R).with_columns(months=((P("last")-P("first")).dt.total_days()+1)/30.4).with_columns(net=P("sold")-P("back"))
+A=A.with_columns(kept=P("net")+P("clearing")-P("goods")+P("credit")-P("rent")-P("staff")-P("bank")-P("other")+P("loan"))
+k=lambda n: (P(n)/100000).round(1)
+T=A.select("seed","store_id","new","closed","low","kind",k("open"),*(k(n) for n in ("net","goods","rent","staff","bank","kept","owner","end")),pay_m=k("pay"),owner_m=(P("owner")/P("months")/100000).round(1),mo=P("months").round(1),goods_of=(100*(P("goods")-P("credit"))/P("net")).round(0),owner_of=(100*P("owner")/P("net")).round(0))
+print("in 1,000 dollars"); print(T.filter(P("closed").is_not_null()).sort("closed"))
+def s(g,n):
+    v=lambda x:100*g[x].sum()/g["net"].sum()
+    print(n,g.height,"of 100 net sold: goods %.0f rent %.1f staff %.1f bank %.1f kept %.1f owner takes %.1f"%(v("goods")-v("credit"),v("rent"),v("staff"),v("bank"),v("kept"),v("owner")),"| owner a month: quarter %.0f middle %.0f three quarters %.0f most %.0f dollars"%tuple((g["owner"]/g["months"]/100).quantile(q,"nearest") for q in (.25,.5,.75,1)),"| takes more than the shop keeps:",(g["owner"]>g["kept"]).sum())
+for n,g in (("all",A),("closed",A.filter(P("closed").is_not_null())),("open",A.filter(P("closed").is_null()))): s(g,n)
+for kind in sorted(set(A["kind"].drop_nulls())): g=A.filter(P("kind")==kind); s(g,kind+" (closed %d)"%g["closed"].is_not_null().sum())
+A.write_parquet(f"SCRATCH/why_{root}.parquet")

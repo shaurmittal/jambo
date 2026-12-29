@@ -2,6 +2,31 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 29 Dec 2026, 21:05 IST: the second 128 stores, and the gate knows `new_openings`
+
+**Three columns.** Seeds 42, 7, 11 and 23, 32 stores each, 480 days from 5 January 2026. The second and the third are the same shops. In the first, 45 of the 128 are other shops, from before `smallest_shop` and `largest_shop`. Computed once by this lane. The audit lane counts the same runs with its own programs. Nothing was tuned between them.
+
+| | This morning | New rent (`0508f70`) | With `new_openings` (`b37b5b4`) |
+| --- | ---: | ---: | ---: |
+| Rent of 100 sold, middle payer | 14.0 | 7.3 | 7.6 |
+| Staff of 100 sold, middle payer | 18.8 | 16.3 | 16.7 |
+| Shops that exist and close | 4 of 128 | 18 of 97 | **16 of 97** (17 of 100, could be 10 to 25) |
+| New openings that close | none drawn | 4 of 31 | **8 of 31** (26 of 100, could be 14 to 43) |
+| First wishes missed, average store | 27.7 | 41.8 | **43.2** |
+| Stores that miss more than half | 2 | 31 | **34** |
+| Owner's money a month, middle, dollars | not counted | 6,034 | 4,063 |
+
+- **The founders said** rent 5 to 12, staff 15 to 25, 11 to 14 of 100 existing shops and 16 to 27 or more of new ones. All of it fits by now, within what chance allows.
+- **What does not fit is who goes without.** Gate row 6 allows 2 stores of 100 over half, and there are 34 of 128. It does not pass.
+- **Most of that is money.** Of the 83 shops that are in the first two columns both, the 28 that are short on half of their order evenings miss 55.8 instead of 29.6, and 16 of them are over half. Those never short miss 35.9 instead of 27.3 (`scripts/same_shops.txt`). The world lane switches the settings off one at a time to find which of them does it.
+- **The owner takes more out than comes in,** in cash and with stock counted as spent, in 101 of 128 shops (`scripts/where_money_went.txt`).
+
+**A fault this run found:** an owner who paid a rent from their own pocket after the landlord had agreed to wait was booked on the old day, and the run stopped (seed 23, store-15). Three sessions found it apart from each other, and it is mended in `b37b5b4`.
+
+**`new_openings` is known to the gate.** Who has a shop already guesses its traffic better, so the gate draws the range with `what_the_owner_knows`. Without `shop_sizes` the old way refused 53 of 80 stores. With it no range moves. `wrong_boxes` is read as wired and `smallest_order` as rules. Both are announced.
+
+**Next:** the same 128 without `rescues`, for who earns again, and 16 stores with `wrong_boxes`.
+
 ## 29 Dec 2026, 19:15 IST: five more settings known, `new_openings` announced
 
 **Known:** `order_days`, `stock_counts`, `wrong_rings`, `one_shipment` and `costs_of_sales`, read as they are wired. No fault found, and the gate draws the same shops with each of them.
