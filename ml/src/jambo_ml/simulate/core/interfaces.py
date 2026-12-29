@@ -194,6 +194,17 @@ class DemandSource(Protocol):
         """
         ...
 
+    def more_requests(
+        self, day: "BusinessDay", discount_bps: Mapping[str, int], share: float
+    ) -> DayDemand:
+        """Only the people who come on top of those of requests_for, as this share of them.
+
+        They come because the owner tried to win shoppers back (Morning.more_visits). The others
+        must be the same people with and without them, so these have dice and visits of their own.
+        It is only asked on a day on which the owner's effort brings somebody.
+        """
+        ...
+
 
 class ShopperMemory(Protocol):
     """Which of the day's shoppers stay at home, because of how the days before went.
@@ -436,6 +447,9 @@ class Morning:
     # Variants of which everything that is left leaves the store this morning, and not to a
     # shopper. The back office only names them here too.
     clearings: tuple[str, ...] = ()
+    # How many more people come today because the owner tried to win shoppers back, as a share of
+    # the usual visits. 0: nobody. The owner does not know it.
+    more_visits: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -460,8 +474,11 @@ class PlacedOrder:
 
 
 # "clearing" is money for leftovers that somebody bought in bulk, and "loan" is money that a bank
-# lends. Neither is a sale to a shopper.
-type PostingKind = Literal["sale", "invoice", "payment", "credit", "refund", "clearing", "loan"]
+# lends. Neither is a sale to a shopper. "owner" is money that the owner takes out of the shop to
+# live on. It is no bill and no payment, so whoever adds up what a shop costs never has it in there.
+type PostingKind = Literal[
+    "sale", "invoice", "payment", "credit", "refund", "clearing", "loan", "owner"
+]
 
 
 @dataclass(frozen=True)

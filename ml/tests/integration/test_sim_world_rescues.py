@@ -63,8 +63,8 @@ DAY = timedelta(days=1)
 OFF = WorldOptions(fixed_costs=True)
 ON = replace(OFF, rescues=True)
 # Every setting that is wired, but not rescues. The audit's list can have it in it one day, so it is
-# switched off here and not left to the list.
-ALL_BUT = replace(EVERYTHING, fair_beliefs=True, rescues=False)
+# switched off here and not left to the list. So is owner_pay: without it nobody has a pay to cut.
+ALL_BUT = replace(EVERYTHING, fair_beliefs=True, owner_pay=False, rescues=False)
 ALL = replace(ALL_BUT, rescues=True)
 
 # 1,000 dollars of wages every Monday, less or more by chance. No rent, and no money of their own.
@@ -120,8 +120,9 @@ GIVES_UP_SEED, GAVE_UP, LAST_DAY = 11, 145, MONDAY + 245 * DAY
 # Long enough to show that nothing comes after it.
 UNTIL_AFTER = 255
 
-# What an owner may have on their list and nobody can begin yet.
-NOT_WIRED = {"own pay", "ask for time", "win back"}
+# What an owner may have on their list and nobody can begin in a world without owner_pay
+# (test_sim_world_owner_pay.py has the worlds with it).
+NOT_WIRED = {"own pay"}
 
 
 def tried(result: RunResult) -> list[tuple[date, str, str]]:
@@ -195,7 +196,11 @@ def test_the_manifest_has_the_draw_and_the_first_day_is_as_it_was(options: World
         assert (written["loan_months"] is None) == ("loan" not in drawn.efforts)
         assert (written["season_cut"] is None) == ("light season" not in drawn.efforts)
         assert (written["closing_days"] is None) == (not drawn.closes_on_purpose)
-        assert says == source(index, replace(options, rescues=False))["resolved"]
+        # How others answer is drawn for the owners who can come to it (each has tests of its own).
+        assert ("asks_for_time" in says) == ("ask for time" in drawn.efforts)
+        assert ("wins_back" in says) == ("win back" in drawn.efforts)
+        without = {name: says[name] for name in says if name not in ("asks_for_time", "wins_back")}
+        assert without == source(index, replace(options, rescues=False))["resolved"]
     json.dumps(source(0, options))
 
 
@@ -310,12 +315,22 @@ def test_what_the_owner_begins_and_stops_is_told_that_evening(
 LOSES = replace(RULE, short_weeks=0.0)
 
 
-def test_an_effort_that_is_not_wired_yet_is_passed_over(monkeypatch: pytest.MonkeyPatch) -> None:
-    # own pay waits for owner_pay, and nobody is asked for time or written to yet. An owner who
-    # began one of them would lose weeks on something that does nothing.
-    rule = replace(LOSES, efforts=("own pay", "ask for time", "win back", "freeze"))
+def test_an_effort_that_nobody_can_begin_is_passed_over(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Without owner_pay nobody has a pay to cut. An owner who began to cut it would lose weeks
+    # on something that does nothing.
+    rule = replace(LOSES, efforts=("own pay", "freeze"))
     _, evenings = by_hand(monkeypatch, rule, 41, opening_cash=10_000_000)
     assert steps_of(evenings) == [(30, "freeze", "begins")]
+
+
+def test_who_has_nobody_to_ask_for_time_passes_over_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    rule = replace(LOSES, efforts=("ask for time", "freeze"))
+    _, evenings = by_hand(monkeypatch, rule, 41, opening_cash=10_000_000)
+    assert steps_of(evenings) == [(30, "freeze", "begins")]
+    # With a rent there is a landlord to ask, also while all of it is paid.
+    rents = replace(COSTS, rent_cents=50_000)
+    _, evenings = by_hand(monkeypatch, rule, 41, opening_cash=10_000_000, fixed_costs=rents)
+    assert steps_of(evenings) == [(30, "ask for time", "begins")]
 
 
 def test_a_smaller_range_that_would_drop_nothing_is_passed_over(
@@ -634,7 +649,11 @@ def on_the_records(result: RunResult, day: date, gone: Collection[object]) -> li
     [(SEED, TRIES_A_LOT, 120), (SEED, BUYS_LESS, 120), (GIVES_UP_SEED, GAVE_UP, UNTIL_AFTER)],
 )
 def test_an_owner_acts_on_what_the_stores_own_tables_say(seed: int, index: int, days: int) -> None:
-    """The looks, worked out again from the tables a store can show, give the same efforts."""
+    """The looks, worked out again from the tables a store can show, give the same efforts.
+
+    All three pay a rent, so there is somebody to ask for time. Nobody says yes to them, so every
+    bill is late by the day that is on it.
+    """
     result, rule = lived(index, ON, days, seed), rescues(seed, f"store-{index}")
     resolved = world_store(seed, index, MONDAY, 1, ON).source["resolved"]
     costs = FixedCosts(**resolved["fixed_costs"])
@@ -719,7 +738,7 @@ def test_a_shop_that_closes_on_purpose_sells_nothing_after_that_day() -> None:
     said = LAST_DAY - rule.closing_days * DAY
     assert tried(result)[-2:] == [(said, "close", "begins"), (LAST_DAY, "close", "ends")]
     assert said - tried(result)[0][0] >= 182 * DAY
-    # Their list begins with something that nobody can do yet, and they never began it.
+    # Their list begins with their own pay, which nobody has in this world, and they never began it.
     assert rule.efforts[0] == "own pay"
     assert {effort for _, effort, _ in tried(result)} == {"clear", "narrow", "close"}
     # It has customers until the last days, all of it is on sale, and nothing comes after.
