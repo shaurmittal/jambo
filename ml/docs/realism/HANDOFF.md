@@ -2,6 +2,10 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 05:10 IST: `hits_again` is announced, and the 128 are being made
+
+The wiring lane writes the big hits as `hits_again` (`shaurya/hits-again`). It is announced in the gate and not judged. The audit lane began the 128 of `7e64d73` in the cloud at about 05:03 IST and expects them around 07:00, so this Mac does not make them. **Next here:** `misses_apart` on those 128, or its result from the audit lane, then `supplier_kinds` and `hits_again` with 16 stores each when they are wired.
+
 ## 30 Dec 2026, 05:06 IST: `credit_line` is judged
 
 **`credit_line` (`c8f684d`): no fault, judged.** 16 stores (0, 1, 3 and 5 of each seed), 365 days, everything on with `steady_start` and `season_orders`, computed once:
