@@ -2,6 +2,42 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 02:50 IST: how soon a cancelled box is ordered again
+
+The four stores whose runs I kept (`6f49489`, everything on, their money as it is), computed once. Boxes that the owner cancelled with at least 60 days of the run left:
+
+| Store | Cancelled | Shelf empty that evening | Same size ordered again that evening | Within 7 days | Within 30 | Never in the run |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| seed 11, store-3 | 905 | 71% | 48% | 65% | 78% | 14% |
+| seed 23, store-0 | 398 | 83% | 51% | 56% | 75% | 19% |
+| seed 11, store-1 | 206 | 63% | 44% | 52% | 69% | 12% |
+| seed 23, store-5 | 535 | 61% | 51% | 59% | 69% | 17% |
+
+- **About half are ordered again the same evening,** so mostly it does not cost two review rounds. But 22 to 31 of 100 wait longer than 30 days or never come back, and the shelf is already empty in 61 to 83 of 100.
+- **The larger cost is likely the wait that starts again from the front:** a new order goes to a supplier that is often late. Not measured apart.
+- **Not a sin in itself:** some of the never are shoes whose season was over or that the owner dropped. I did not split them. Three of the four stores were picked because little came.
+
+Asked by the integrator. Script: `ordered_again.txt`.
+
+## 30 Dec 2026, 02:50 IST: a few runaway hits that nobody orders again
+
+**`seed 7, store-0` with endless money misses 55 of 100, and four shoes make 40 of the 55.** All four are seasonal to the owner, bought once or nearly, and gone within weeks (`6f49489`, 365 days, computed once):
+
+| Shoe | On sale from | Wanted in the year | Pairs bought | Missed |
+| --- | --- | ---: | ---: | ---: |
+| style-3 white | 17 Feb | 1,246 | 152 | 1,145 |
+| style-19 brown | 29 Jan | 1,238 | 135 | 1,127 |
+| style-21 red | 5 Jan | 848 | 96, and 12 on day one | 780 |
+| style-30 navy | 2 Sep | 862 | 110 | 762 |
+
+**The same in the 16 stores of the last entry, with endless money.** A runaway is a seasonal shoe (to its owner) that was wanted at least 3 times as often in the year as there were pairs, and at least 30 times. The 3 is my line, not a finding.
+- 51 runaways in 13 of 16 stores, a few shoes in each. **They make 21 of 100 misses, 7.2 of the 35 points in the average store,** and from 0 to 40 by store. That is more than money (5) or suppliers that run out (4).
+- The other seasonal shoes make 40 of 100 misses, evergreen ones 38, and evergreen runaways 2.
+
+**Likely why, from reading the code:** whether a seasonal hit is filled up again is one throw per shoe (`is_refilled`, 15 to 68 of 100 in these owners). **How big the hit is does not count.** A shoe that is gone in four weeks with twenty to go is left alone as often as one that sells a little faster than planned. The share itself is Ishnoor's answer, 30 to 40 of 100 hits, and stays as it is.
+
+**Asked of Ishnoor:** does an owner nearly always try to get more of a shoe like that? Until then nothing changes. `shaurya/wire-steady-start` (`48cf3ab`) is read, no fault. Script: `runaway_hits.txt`.
+
 ## 30 Dec 2026, 02:45 IST: how much is money, and `runs_small` is judged
 
 16 stores (0, 1, 3 and 5 of the seeds 42, 7, 11 and 23), 365 days, `6f49489`, everything on but `runs_small`, `season_orders` and `steady_start`, computed once. Missed first wishes of 100, average store:
