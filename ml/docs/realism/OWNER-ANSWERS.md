@@ -312,7 +312,7 @@ A shop thinks it will sell 14 pairs of a shoe, and the box holds 12. **"1 box. 2
 
 ## The largest shop (Ishnoor, 29 Dec 2026, about 13:20 IST)
 
-**About 3 to 5 million US dollars of sales a year.** Of our 128 stores 6 sell more than 3 million in a year and 3 more than 5 million (counted twice). The largest sells 13.0 million. Shaurya has not been asked yet.
+**About 3 to 5 million US dollars of sales a year.** Of our 128 stores 6 sell more than 3 million in a year and 3 more than 5 million (counted twice). The largest sells 13.0 million. Shaurya agrees (told by Ishnoor).
 
 ## Still open
 
