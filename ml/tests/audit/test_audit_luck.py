@@ -20,7 +20,12 @@ from jambo_ml.simulate.world.lost_shoppers import lost_shoppers
 
 # Everything on that the yardstick knows. Who stays at home needs a run, and has a test of its own.
 OPTIONS = replace(
-    EVERYTHING, lost_shoppers=False, patient_shoppers=False, baskets=False, exchanges=False
+    EVERYTHING,
+    lost_shoppers=False,
+    patient_shoppers=False,
+    baskets=False,
+    exchanges=False,
+    supplier_stock=False,
 )
 MONDAY = date(2026, 1, 5)
 FIRST = MONDAY + timedelta(days=210)
@@ -109,6 +114,12 @@ def test_it_refuses_shoppers_who_want_two_things() -> None:
 def test_it_refuses_shoppers_who_ask_for_another_size() -> None:
     store = shoppers(0, replace(OPTIONS, exchanges=True))
     with pytest.raises(ValueError, match="exchanges"):
+        luck.knows_every_day(store, WEEKS, lambda day: {})
+
+
+def test_it_refuses_shoes_that_are_not_made_any_more() -> None:
+    store = shoppers(0, replace(OPTIONS, supplier_stock=True))
+    with pytest.raises(ValueError, match="supplier_stock"):
         luck.knows_every_day(store, WEEKS, lambda day: {})
 
 
