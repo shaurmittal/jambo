@@ -40,6 +40,27 @@ repository. **These are our made-up stores.** The numbers follow from our assump
 - **Money is not the reason,** and neither are wrong records.
 - **It is not a reason to change a number.** Which misses row 6 should count, and how many are realistic, is for the founders.
 
+## And at the same time half of a season's buy is left
+
+A second count, of the buys for a season: 32 stores (0 to 7 of each seed), 480 days, the same settings. Every first buy of a new seasonal size whose season ended within the
+run, if the owner could tell by then what that size sells: 5,897 buys. Computed once.
+
+| Units, all 32 stores together | |
+| --- | ---: |
+| What the owner thought the season would take | 43,000 |
+| What they meant to buy of it (most buy less than all of it) | 34,700 |
+| The same in whole packs, and at least what the supplier sells at once | 44,300 |
+| Bought, with what the owner believes of the style | 47,300 |
+| **Sold in the season** | **24,700** |
+
+- **Half of what was bought is left when the season ends,** before the markdowns that come after it. In the middle store 53% is sold by then. The stores run from 24% to all of it,
+  and a few sell more, because they refill.
+- **A third of the sizes sell nothing in their season, and half of them run out at some time in it.** So it is not that owners buy too little. They buy the wrong sizes of the
+  wrong shoes, which is what a buyer in real life says too.
+- **Packs add a quarter.** A supplier here sells 2.6 of one size at a time on average, and small stores need one.
+- **The season takes less than the owner thought,** 24,700 and not 43,000. Part of that is what ran out. The rest I cannot explain yet.
+- **For the founders:** of ten pairs bought for a season, how many are left when it ends?
+
 ## How it was counted
 
 - **There in the morning:** the true stock at the last closing, and the boxes of that morning. A shoe that sold its last pair at noon is there.

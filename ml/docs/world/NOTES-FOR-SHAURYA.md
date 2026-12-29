@@ -5,6 +5,7 @@ issue #1 if you want it otherwise.
 
 | When (IST) | What I decided | Why | To undo it |
 | --- | --- | --- | --- |
+| 29 Dec, 09:20 | **I counted what is left of the shoes that our stores buy for a season: half of them.** At the same time half of the sizes run out. Nothing was changed | It is the other side of the missed sizes, and you two can say whether it looks like a real shop | Nothing to undo |
 | 29 Dec, 07:50 | **I counted why shoppers in our stores do not get what they wanted.** Nothing was changed. 41% of the misses: a seasonal shoe was bought once, as Ishnoor said owners do, and one size ran out. Another 41%: the size was on order and not there yet | The gate fails on how much stores miss, and you two have to decide what it should count. See [WHY-MISSED.md](WHY-MISSED.md) | Nothing to undo |
 | 29 Dec, 07:10 | **I built shoppers who bring a pair back and take another size** (`exchanges`), off by default | Our data card said that nobody exchanges. In a shoe shop it is an everyday thing, and it makes sales by size misleading. **It also makes fewer stores lose money** (11 and not 16 of 32), since a return is then not always a lost sale | Leave the setting off |
 | 29 Dec, 06:45 | **I built suppliers who have none of a size for a while, or stop making a shoe** (`supplier_stock`), off by default | Until now a refused order was filled the next day as if nothing had happened. "Order this again" is what Jambo will say most, and the answer is often no. **It makes stores miss more** (25.9% to 29.7% in 32 stores, by what people wanted), and all of that is for shoes that nobody makes any more | Leave the setting off |
@@ -32,3 +33,4 @@ issue #1 if you want it otherwise.
 9. Of 10 shoes a shop has this year, how many can it still order next year?
 10. Of 10 pairs that come back, how many are for the size, and how many of those people take another size on the spot? Does the till book that as one exchange, or as a return and a new sale?
 11. When a shoe was bought once for the season, how soon is the first size gone in a real shop, and how many sizes are gone by the middle of the season?
+12. Of ten pairs that a shop buys for a season, how many are left when it ends? In our stores it is about five.

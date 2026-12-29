@@ -1,5 +1,13 @@
 # Store generator integration
 
+## 29 December, 09:20 IST • Half of a season's buy is left, and `exchanges` mended in its paper
+
+Branch `shaurya/world`. No behaviour changed.
+
+- **Half of what is bought for a season is left when it ends** (32 stores, computed once), while half of the sizes run out at some time. See [WHY-MISSED.md](WHY-MISSED.md).
+- **The wired `exchanges` gives what my trial gives,** once my script lets these sales be keyed in late too. The table in [EXCHANGES.md](EXCHANGES.md) is corrected.
+- **Next:** why a season takes so much less than its owner thought.
+
 ## 29 December, 07:50 IST • Why shoppers do not get what they wanted
 
 Branch `shaurya/world`. No code. A count on 48 stores with every wired setting on but `one_back`, in [WHY-MISSED.md](WHY-MISSED.md), computed once.
