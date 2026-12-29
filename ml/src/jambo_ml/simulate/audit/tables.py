@@ -66,6 +66,16 @@ class Truth:
         )
         return pl.concat([asked, silent], how="diagonal")
 
+    def rung_up_wrong(self) -> pl.DataFrame:
+        """The sales whose row names another size or colour than the one that left the shop."""
+        ids = ["store_id", "observed_event_id"]
+        try:
+            return self.table("wrong_rings").select(ids)
+        except FileNotFoundError:  # only a run with such a sale has the table
+            return (
+                self.table("outcomes").select("store_id", observed_event_id="sale_event_id").clear()
+            )
+
 
 def with_local_day(rows: pl.DataFrame, stores: pl.DataFrame) -> pl.DataFrame:
     """Add the store's own day of `at`. An evening in Vancouver is already tomorrow in UTC."""

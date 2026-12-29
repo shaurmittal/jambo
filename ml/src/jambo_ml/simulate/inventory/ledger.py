@@ -2,7 +2,7 @@
 
 physical is what is really on the shelf. recorded is what the store's stock system says.
 They start equal. A delivery raises both, a sale lowers both, and an item that comes back and
-can be sold again raises both. Leftovers that are cleared out leave both at 0. Four things set
+can be sold again raises both. Leftovers that are cleared out leave both at 0. Five things set
 them apart:
 
 - An adjustment (a recount, or a typing mistake) changes only the record, because writing a
@@ -11,6 +11,8 @@ them apart:
 - A delivery booked in wrong raises the shelf by what came and the record by what was typed.
 - A sale that is keyed in late lowers the shelf at once and the record only then. If someone
   counts in between, the record goes down twice, and the next count puts that right.
+- A sale that is rung up as another size or colour lowers the shelf of the one and the record of
+  the other. If the item comes back, each goes up again where it went down.
 """
 
 from collections.abc import Mapping
@@ -84,12 +86,16 @@ class Inventory:
         self._apply_once(event_id)
         self._recorded[variant_id] -= 1
 
-    def take_back(self, event_id: str, variant_id: str) -> None:
-        """Put one returned unit back on the shelf and on the record, to be sold again."""
+    def take_back(self, event_id: str, variant_id: str, *, recorded_as: str | None = None) -> None:
+        """Put one returned unit back on the shelf and on the record, to be sold again.
+
+        recorded_as is the variant that its sale was rung up as, when that was another one.
+        """
+        on_record = self._known(variant_id if recorded_as is None else recorded_as)
         self._known(variant_id)
         self._apply_once(event_id)
         self._physical[variant_id] += 1
-        self._recorded[variant_id] += 1
+        self._recorded[on_record] += 1
 
     def lose(self, event_id: str, variant_id: str, units: int) -> None:
         """Take units off the shelf that nobody knows are gone. The record does not move."""

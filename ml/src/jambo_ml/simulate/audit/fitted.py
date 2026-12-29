@@ -409,11 +409,14 @@ def sales_at_the_till(export: Export) -> pl.DataFrame:
 
 def second_choices(export: Export, truth: Truth) -> list[Result]:
     """Does a line on the till show that the shopper had wanted something else?"""
-    asked = truth.wishes().select("store_id", "wanted", event_id="sale_event_id")
+    # What they took home, and not what the till says: a pair can be rung up as another one.
+    asked = truth.wishes().select(
+        "store_id", "wanted", took="fulfilled_variant", event_id="sale_event_id"
+    )
     rows = (
         sales_at_the_till(export)
         .join(asked, on=["store_id", "event_id"])
-        .with_columns(answer=(pl.col("wanted") != pl.col("variant_id")).cast(pl.Int64))
+        .with_columns(answer=(pl.col("wanted") != pl.col("took")).cast(pl.Int64))
     )
     return _with_and_without(
         rows,
