@@ -2,6 +2,19 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## Moving to the cloud, 29 Dec 2026, about 10:35
+
+Ishnoor travels and this Mac is shut. The work of this Mac goes on in a cloud session. **When Ishnoor says "go back to original", the lane goes back to the Mac:** the cloud session pushes what it has, says so on issue #1 and stops, and the session on the Mac starts its 10-minute check again.
+
+- **Nothing is unfinished.** Every wired setting is read and known to the gate, but `one_back`, which stays off.
+- **Next, 1:** the world lane builds the mend of what an owner believes of a new shoe (its comment of 10:16). Announce its name in `ANNOUNCED_OPTIONS` of `gate.py` as soon as it is known, since the wiring branch cannot pass without it. When it is wired: read it, run 16 stores for a year with and without it (stores 0, 1, 3, 5 of seeds 42, 7, 11, 23), check that nothing else changes, move it to the known options.
+- **Next, 2:** what is left of a season's buy, with and without the mend, by `season.txt`.
+- **A third rehearsal of 1,000 stores waits** for the mend and for the founders, who say which of `cuts_hours`, `exchanges` and `supplier_stock` are on.
+- **Every 10 minutes:** fetch, read the new comments on issue #1, do what fits `checks-session-brief.md` and the three realism folders, put the rest to Ishnoor, and look at the usage as "If a session runs out of usage" says. An hour of waiting for a quiet builder that stalls the work: take the piece over, on a branch of our own.
+- **Scripts:** `docs/realism/scripts/`, as text. `supp.txt` is the 16-store test, `losers2.txt`, `why.txt`, `away.txt` and `season.txt` count a rehearsal. Put a folder in place of `SCRATCH`. `flags.txt` has the settings of the second rehearsal.
+- **Stays on the Mac:** the 1,000 stores of both rehearsals, in `~/jambo-checks-kept`. They can be made again from the seeds.
+- **The audit lane is another cloud session** and goes on with its own work. Do not do its work twice.
+
 ## What each session is doing
 
 As read from GitHub at 10:35 on 28 Dec 2026.

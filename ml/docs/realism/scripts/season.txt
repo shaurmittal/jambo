@@ -1,0 +1,45 @@
+"""What is left of a season's buy: every size of a new shoe that the owner takes for seasonal, launched after the first day, whose season ended in the run."""
+import sys, re, polars as pl
+from datetime import date, timedelta
+from pathlib import Path
+from concurrent.futures import ProcessPoolExecutor
+S="SCRATCH/"; ROOT="gate1000b"; P=pl.col; D0=date(2026,1,5); END=D0+timedelta(days=364)
+FL=(Path(S+"full.flags").read_text()+" "+Path(S+ROOT+"/more.flags").read_text()).split()
+def rules(j):
+    s,i=j
+    import jambo_ml.simulate.assembly as A
+    from jambo_ml.simulate.generate import parse
+    if not hasattr(A,"kept_s"): A.kept_s=A.style_seasons
+    got=[]
+    def see(*a,**k): x=A.kept_s(*a,**k); got.append(x); return x
+    A.style_seasons=see
+    o=parse(["--seed",str(s),"--stores","250","--days","365","--first-day","2026-01-05",*FL]).settings.options
+    A.world_store(s,i,D0,365,o); x=got[-1]
+    return [(s,f"store-{i}",st,c,b,x.rule.season_days,st in x.core) for (st,c),b in x.begins.items() if st not in x.called_core and b>D0 and b+timedelta(days=x.rule.season_days-1)<=END]
+def one(s,R):
+    B=f"{S}{ROOT}/seed{s}/synthetic-v1-gate-{s}/"; h=lambda n: pl.scan_parquet(f"{B}hidden/synthetic_hidden_{n}.parquet"); o=lambda n: pl.scan_parquet(f"{B}observed/synthetic_observed_{n}.parquet")
+    K=["store_id","variant_id"]
+    V=o("catalog").select(*K,"style_id","color","launch_day").unique(K).collect().join(R.filter(P("seed")==s),on=["store_id","style_id","color"]).filter(P("launch_day")==P("begins")).with_columns(ends=P("begins")+pl.duration(days=P("length")-1))
+    rc=o("receipts").group_by("store_id","order_id").agg(got=P("received_units").sum())
+    po=o("purchase_orders").select(*K,"order_id",ordered="day",units="units").join(rc,on=["store_id","order_id"],how="left").join(V.lazy().select(*K,"begins","ends"),on=K).collect(engine="streaming")
+    first=po.filter(P("ordered")<P("begins")).group_by(K).agg(bought=P("got").fill_null(0).sum()); more=po.filter(P("ordered")>=P("begins"),P("ordered")<=P("ends")).group_by(K).agg(refilled=P("got").fill_null(0).sum())
+    inn=lambda t,d="day": t.join(V.lazy().select(*K,"begins","ends"),on=K).filter(P(d).is_between(P("begins"),P("ends")))
+    sold=inn(o("sales")).group_by(K).agg(sold=P("units").sum()).collect(engine="streaming")
+    out=inn(h("balances")).group_by(K).agg(days=pl.len(),there=(P("physical_units")>0).sum()).collect(engine="streaming")
+    later=P("event_id").str.contains(r"/(2|again-\d+|exchange)$"); E=["store_id","event_id"]; w=h("not_on_the_wall").filter(~later)
+    f=h("outcomes").filter(~later).select(*E,"at","first_choice").join(w.select(*E,"wanted"),on=E,how="left").select("store_id","at",variant_id=pl.coalesce("wanted","first_choice"))
+    f=pl.concat([f,w.filter(P("asked_for").is_null()).select("store_id","at",variant_id="wanted")]).join(V.lazy().select(K),on=K,how="semi").collect(engine="streaming")
+    tz=dict(o("stores").select("store_id","timezone").collect().rows())
+    f=pl.concat([g.with_columns(day=P("at").dt.convert_time_zone(tz[k[0]]).dt.date()).drop("at") for k,g in f.group_by("store_id")])
+    want=inn(f.lazy()).group_by(K).agg(wanted=pl.len()).collect()
+    for t in (first,more,sold,out,want): V=V.join(t,on=K,how="left")
+    return V.with_columns(P("bought","refilled","sold","days","there","wanted").fill_null(0)).filter(P("bought")>0)
+if __name__=="__main__":
+    seeds=[int(x) for x in sys.argv[1:]]
+    with ProcessPoolExecutor(6) as p: R=[r for x in p.map(rules,[(s,i) for s in seeds for i in range(250)],chunksize=5) for r in x]
+    R=pl.DataFrame(R,schema=["seed","store_id","style_id","color","begins","length","really_core"],orient="row"); V=pl.concat([one(s,R) for s in seeds]); V.write_parquet(S+ROOT+"/season.parquet")
+    print("sizes",V.height,"stores",V.select("seed","store_id").n_unique(),V.select(P("bought","refilled","sold","wanted").sum()).row(0,named=True),"really core",V["really_core"].mean())
+    G=V.with_columns(own=pl.min_horizontal("sold","bought")).group_by("seed","store_id").agg(P("bought","sold","own","wanted","refilled").sum(),n=pl.len(),none=(P("sold")==0).mean(),out=(P("there")<P("days")).mean(),there=P("there").sum()/P("days").sum()).with_columns(r=P("sold")/P("bought"),ro=P("own")/P("bought"),w=P("wanted")/P("bought"))
+    for c in ("r","ro","w","none","out","there"): print(c,"middle",round(G[c].median(),3),"mean",round(G[c].mean(),3),"quarter/three quarters",round(G[c].quantile(.25),3),round(G[c].quantile(.75),3))
+    T=G["bought"].sum(); top=G.sort("bought",descending=True).head(10); print("ten largest hold",round(top["bought"].sum()/T,3),"stores with 50+ bought",G.filter(P("bought")>=50).height,"middle r there",round(G.filter(P("bought")>=50)["r"].median(),3))
+    print("by size of the wish:",V.with_columns(k=P("wanted").clip(0,5)).group_by("k").agg(n=pl.len(),bought=P("bought").sum(),sold=P("sold").sum()).sort("k").rows())

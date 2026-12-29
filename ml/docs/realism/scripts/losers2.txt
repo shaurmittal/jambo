@@ -1,0 +1,58 @@
+"""Which stores lose money on their trade, and on what. Same definition as profit.py."""
+import sys,json
+import polars as pl
+from datetime import date
+from pathlib import Path
+from concurrent.futures import ProcessPoolExecutor
+S="SCRATCH/"; ROOT=sys.argv[1] if len(sys.argv)>1 else "gate1000b"; P=pl.col; D0=date(2026,1,5)
+A3=(Path(S+"full.flags").read_text()+" "+Path(S+ROOT+"/more.flags").read_text()).split()
+def hoped(j):
+    s,i=j
+    import jambo_ml.simulate.assembly as A
+    from jambo_ml.simulate.generate import parse
+    if not hasattr(A,"kept"): A.kept=A.expected_margin
+    got=[]
+    def see(*a,**k): x=A.kept(*a,**k); got.append(x); return x
+    A.expected_margin=see
+    o=parse(["--seed",str(s),"--stores","250","--days","365","--first-day","2026-01-05",*A3]).settings.options
+    r=A.world_store(s,i,D0,1,o).source["resolved"]
+    return s,f"store-{i}",got[-1],float(r["weekly_requests"])
+def one(s):
+    f=lambda n: pl.scan_parquet(f"{S}{ROOT}/seed{s}/synthetic-v1-gate-{s}/observed/synthetic_observed_{n}.parquet"); K=["store_id","variant_id"]
+    cat=f("catalog").select(*K,"cost_cents",price_cents=P("list_price_cents")).unique(K,keep="first")
+    sa=f("sales").join(cat,on=K).group_by("store_id").agg(sale=P("paid_cents").sum(),cogs=(P("units")*P("cost_cents")).sum(),full=(P("units")*P("price_cents")).sum())
+    re=f("returns").join(cat,on=K).group_by("store_id").agg(refund=P("refund_cents").abs().sum(),back=P("cost_cents").filter(P("restocked")).sum(),waste=P("cost_cents").filter(~P("restocked")).sum())
+    r=P("reference"); g=lambda p: P("cents").filter((P("kind")=="invoice")&r.str.contains("^("+p+")")).abs().sum()
+    po=f("postings").group_by("store_id").agg(rent=g("landlord"),wages=g("staff"),bank=g("bank"),carrier=g("carrier"))
+    h=pl.scan_parquet(f"{S}{ROOT}/seed{s}/synthetic-v1-gate-{s}/hidden/synthetic_hidden_outcomes.parquet").group_by("store_id").agg(asks=pl.len(),served=P("fulfilled_variant").count())
+    un=f("sales").group_by("store_id").agg(units=P("units").sum())
+    ca=f("cash").group_by("store_id").agg(days=P("day").n_unique())
+    return sa.join(re,on="store_id",how="left").join(po,on="store_id").join(ca,on="store_id").join(h,on="store_id",how="left").join(un,on="store_id").with_columns(pl.col("refund","back","waste").fill_null(0),seed=pl.lit(s)).collect()
+if __name__=="__main__":
+    seeds=[int(x) for x in sys.argv[2:]]; D=pl.concat([one(s) for s in seeds])
+    with ProcessPoolExecutor(2) as p: H=pl.DataFrame(list(p.map(hoped,[(s,i) for s in seeds for i in range(250)],chunksize=10)),schema=["seed","store_id","hope","weekly"],orient="row")
+    D=D.with_columns(seed=P("seed").cast(pl.Int64)).join(H,on=["seed","store_id"]); print("stores",D.height)
+    D=D.with_columns(net=P("sale")-P("refund"),hoped=P("hope")*P("days")/7,costs=P("rent")+P("wages")+P("bank")+P("carrier")).with_columns(gross=P("net")-P("cogs")+P("back")).with_columns(profit=P("gross")-P("costs"),plan=P("hoped")-P("costs"))
+    D=D.with_columns(keeps=P("profit")/P("net"),got=P("gross")/P("hoped"),lose=P("profit")<0); D.write_parquet(S+ROOT+"/losers.parquet")
+    L=lambda e:e.median().round(3)
+    print("lose",D["lose"].sum(),"would by the owner's plan",(D["plan"]<0).sum(),"middle keeps",round(D["keeps"].median(),4),"middle earns of what was hoped",round(D["got"].median(),3))
+    pl.Config.set_tbl_cols(20); pl.Config.set_tbl_width_chars(200)
+    agg=dict(n=pl.len(),losers=P("lose").sum(),keeps=L(P("keeps")),got=L(P("got")),gross=L(P("gross")/P("net")),rent=L(P("rent")/P("net")),wages=L(P("wages")/P("net")),bank=L(P("bank")/P("net")),carrier=L(P("carrier")/P("net")),off=L(1-P("sale")/P("full")),refunds=L(P("refund")/P("sale")))
+    print(D.group_by("lose").agg(**agg).sort("lose")); q=D["weekly"].qcut(4,labels=["1 smallest","2","3","4 largest"]).cast(pl.String)
+    print(D.with_columns(size=q).group_by("size").agg(**agg).sort("size"))
+    pc=((P("rent")+P("wages"))/P("hoped")); print(D.with_columns(plan_share=pc.cut([.25,.5,.75],labels=["under 25%","25-50%","50-75%","over 75%"]).cast(pl.String)).group_by("plan_share").agg(**agg).sort("keeps",descending=True))
+    for name,cut in (("no loan, card fees or freight",P("bank")+P("carrier")),("no rent",P("rent")),("no wages",P("wages"))): print(name,"-> lose",D.select((P("profit")+cut<0).sum()).item())
+
+    # hoped = weekly buyers expected x (1-returns) x margin a unit. The gap as a product of ratios.
+    D=D.with_columns(r_come=P("asks")/(P("weekly")*P("days")/7),r_served=P("served")/P("asks"),r_price=(P("sale")-P("cogs"))/(P("full")-P("cogs")),unit_full=(P("full")-P("cogs"))/P("units"))
+    print(D.select(L(P("r_come")).alias("asked, of what the store draws"),L(P("r_served")).alias("served"),L(P("r_price")).alias("margin left after money off"),L(P("gross")/(P("sale")-P("cogs"))).alias("margin left after returns")))
+    for c in ("r_come","r_served","r_price"): print(c,"if it were 1, lose:",D.select((P("gross")/P(c)-P("costs")<0).sum()).item())
+    print("got over 1:",(D["got"]>1).sum())
+    from jambo_ml.simulate.world.catalog_habits import catalog_habits
+    D=D.with_columns(guess=pl.Series([catalog_habits(int(a),b).traffic_guess for a,b in D.select("seed","store_id").iter_rows()]))
+    print("guess quantiles",[round(D["guess"].quantile(x),2) for x in (.05,.25,.5,.75,.95)])
+    print(D.with_columns(g=P("guess").cut([.8,1.25],labels=["1 too low by over 20%","2 about right","3 too high by over 25%"]).cast(pl.String)).group_by("g").agg(n=pl.len(),losers=P("lose").sum(),keeps=L(P("keeps")),got=L(P("got")),costs=L(P("costs")/P("net"))).sort("g"))
+    fair=(P("rent")+P("wages")+P("bank"))/P("guess")+P("carrier")
+    print("costs by the true traffic -> lose",D.select((P("gross")-fair<0).sum()).item(),"| and costs as they are, all that was guessed came -> lose",D.select((P("gross")*P("guess").clip(1)-P("costs")<0).sum()).item())
+    print("costs by the true traffic and nobody left with nothing",D.select((P("gross")/P("r_served")-fair<0).sum()).item())
+    D.write_parquet(S+ROOT+"/losers.parquet")

@@ -1,0 +1,45 @@
+"""Missed first wishes on the 1,000 stores: dropped / gone in every size / that one size gone, and what was on order."""
+import sys, polars as pl
+from pathlib import Path
+S="SCRATCH/"; P=pl.col; ONE=pl.duration(days=1)
+def one(s, root):
+    R=f"{S}{root}/seed{s}/synthetic-v1-gate-{s}/"
+    h=lambda n: pl.scan_parquet(f"{R}hidden/synthetic_hidden_{n}.parquet"); o=lambda n: pl.scan_parquet(f"{R}observed/synthetic_observed_{n}.parquet")
+    later=P("event_id").str.contains(r"/(2|again-\d+|exchange)$"); K=["store_id","event_id"]
+    f=h("outcomes").filter(~later).select(*K,"at","first_choice","fulfilled_variant")
+    if Path(f"{R}hidden/synthetic_hidden_not_on_the_wall.parquet").is_file():
+        w=h("not_on_the_wall").filter(~later)
+        f=f.join(w.select(*K,"wanted"),on=K,how="left").with_columns(wanted=pl.coalesce("wanted","first_choice"))
+        silent=w.filter(P("asked_for").is_null()).select(*K,"at",first_choice="wanted",fulfilled_variant=pl.lit(None,pl.String),wanted="wanted")
+        f=pl.concat([f,silent],how="vertical_relaxed")
+    else: f=f.with_columns(wanted=P("first_choice"))
+    f=f.with_columns(miss=~P("wanted").eq_missing(P("fulfilled_variant"))).collect(engine="streaming")
+    n=f.group_by("store_id").agg(n=pl.len(),m=P("miss").sum())
+    tz=dict(o("stores").select("store_id","timezone").collect().rows())
+    m=f.filter("miss"); m=pl.concat([g.with_columns(day=P("at").dt.convert_time_zone(tz[k[0]]).dt.date()) .drop("at") for k,g in m.group_by("store_id")])
+    m=m.group_by("store_id","day",variant_id="wanted").len()
+    cat=o("catalog").select("store_id","variant_id",shoe=P("style_id")+"|"+P("color")).unique(["store_id","variant_id"]).collect()
+    m=m.join(cat,on=["store_id","variant_id"],how="left"); assert m["shoe"].null_count()==0
+    need=m.select("store_id","shoe","day").unique()
+    C=cat.lazy()
+    last=pl.concat([h(t).filter(P("physical_units")>0).select("store_id","variant_id",day=P("day")+(ONE if t=="balances" else pl.duration(days=0))) for t in ("balances","opening_balances")]+[o("receipts").filter(P("received_units")>0).select("store_id","variant_id","day")],how="vertical_relaxed")
+    there=last.join(C,on=["store_id","variant_id"]).select("store_id","shoe",P("day").cast(pl.Date)).join(need.lazy(),on=["store_id","shoe","day"],how="semi").unique().with_columns(there=pl.lit(True)).collect(engine="streaming")
+    drop=h("range_drops").select("store_id",shoe=P("style_id")+"|"+P("color"),dropped="day").group_by("store_id","shoe").agg(P("dropped").min()).collect()
+    m=m.join(there,on=["store_id","shoe","day"],how="left").join(drop,on=["store_id","shoe"],how="left").with_columns(P("there").fill_null(False),gone=(P("dropped")<P("day")).fill_null(False))
+    end=o("receipts").group_by("store_id","order_id").agg(units=(P("received_units")+P("cancelled_units")).sum(),last=P("day").max())
+    po=o("purchase_orders").select("store_id","order_id","variant_id",ordered="day",promised="promised_day",want="units").join(end,on=["store_id","order_id"],how="left").with_columns(done=pl.when(P("units")>=P("want")).then(P("last"))).collect(engine="streaming")
+    x=m.select("store_id","variant_id","day").unique().join(po,on=["store_id","variant_id"]).filter((P("ordered")<P("day"))&(P("done").is_null()|(P("done")>=P("day")))).group_by("store_id","variant_id","day").agg(late=(P("promised")<P("day")).all())
+    m=m.join(x,on=["store_id","variant_id","day"],how="left")
+    m=m.with_columns(shelf=pl.when(~P("there")&P("gone")).then(pl.lit("a dropped, gone in every size")).when(~P("there")).then(pl.lit("b gone in every size")).otherwise(pl.lit("c only that size gone")),
+        order=pl.when(~P("there")&P("gone")).then(pl.lit("-")).when(P("late").is_null()).then(pl.lit("nothing on order")).when(P("late")).then(pl.lit("ordered, late")).otherwise(pl.lit("ordered, not late yet")))
+    return n.with_columns(seed=pl.lit(s)), m.group_by("store_id","shelf","order").agg(P("len").sum()).with_columns(seed=pl.lit(s))
+if __name__=="__main__":
+    root=sys.argv[1]; Z=[one(int(s),root) for s in sys.argv[2:]]; N=pl.concat([z[0] for z in Z]); M=pl.concat([z[1] for z in Z]); k=N.height
+    N=N.with_columns(r=P("m")/P("n")); print("stores",k,"first wishes",N["n"].sum(),"missed, average store",round(N["r"].mean(),4),"over half",(N["r"]>.5).sum())
+    M=M.join(N,on=["seed","store_id"]).with_columns(p=P("len")/P("n")); assert M["len"].sum()==N["m"].sum()
+    for c in (["shelf"],["order"],["shelf","order"]):
+        t=M.group_by(c).agg(points=100*P("p").sum()/k,all=P("len").sum()/N["m"].sum()).sort(c)
+        for r in t.rows(): print(c,[round(v,3) if isinstance(v,float) else v for v in r],"of misses, average-store basis",round(r[-2]/100/N["r"].mean(),3))
+    M.write_parquet(S+root+"/why.parquet"); N.write_parquet(S+root+"/why_n.parquet")
+    q=M.filter(P("shelf")!="a dropped, gone in every size").group_by("seed","store_id").agg(P("len").sum()); a=M.filter(P("shelf").str.starts_with("a")).group_by("seed","store_id").agg(a=P("len").sum())
+    y=N.join(a,on=["seed","store_id"],how="left").with_columns(P("a").fill_null(0)).with_columns(r2=(P("m")-P("a"))/(P("n")-P("a"))); print("without wishes for dropped shoes: over half",(y["r2"]>.5).sum(),"average",round(y["r2"].mean(),4))

@@ -1,0 +1,8 @@
+import polars as pl
+S="SCRATCH/"; P=pl.col
+for root in ("gate1000","gate1000b"):
+    N=pl.read_parquet(S+root+"/why_n.parquet"); h=pl.concat([pl.scan_parquet(f"{S}{root}/seed{s}/synthetic-v1-gate-{s}/hidden/synthetic_hidden_stayed_home.parquet").group_by("store_id").agg(h=P("requests").sum()).collect().with_columns(seed=pl.lit(s)) for s in (42,7,11,23)])
+    D=N.join(h,on=["seed","store_id"],how="left").with_columns(P("h").fill_null(0)).with_columns(w=(P("m")+P("h"))/(P("n")+P("h")),o=P("m")/P("n"))
+    L=pl.read_parquet(S+(root+"/" if root.endswith("b") else "")+"losers.parquet").select("seed","store_id","lose","weekly"); D=D.with_columns(P("seed").cast(pl.Int64)).join(L.with_columns(P("seed").cast(pl.Int64)),on=["seed","store_id"])
+    f=lambda c:(D.filter(P(c)>.5).height,D.filter(P(c)>.3).height,round(D[c].mean(),4)); b=D.filter(P("w")>.5)
+    print(root,"with away",f("w"),"without",f("o"),"pooled",(D["m"].sum()+D["h"].sum())/(D["n"].sum()+D["h"].sum()),D["m"].sum()/D["n"].sum(),"away",D["h"].sum(),"per seed",b.group_by("seed").len().sort("seed").rows(),"lose too",b["lose"].sum(),"by size",b.join(D.with_columns(q=(P("weekly").rank("ordinal")-1)//250).select("seed","store_id","q"),on=["seed","store_id"]).group_by("q").len().sort("q").rows())
