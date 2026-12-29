@@ -2,6 +2,15 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 03:14 IST: `steady_start` is judged
+
+Read and tried at `shaurya/join-32` `bb7b419`:
+- **128 stores (32 of each seed), everything on:** the catalog holds the number of styles the manifest says in all 128, and the gate can read all 128.
+- **8 stores of seed 7 for a year, written to files:** `carried_styles`, `drawn_stores`, `troubles` and `misses_apart` all read them. Six of the 8 open with fewer styles than were drawn.
+- **It says nothing about row 6.** These 8 miss 43 of 100 and 3 are over half, but seed 7 is the hardest of the four and there is no run beside it without the setting. The world lane's trial and the next 128 decide that.
+
+Moved to `KNOWN_OPTIONS`. Announced now: `one_back` and `season_orders`. Next here: `season_orders` when it is wired.
+
 ## 30 Dec 2026, 03:01 IST: the mended `steady_start` holds the money, and the manifest has to follow
 
 **The money is right now.** 256 stores, 64 of each seed, `catalog()` alone, computed once: opening stock at cost with the setting by without, middle store of each quarter 1.00, 1.00, 1.00 and 0.99, no store above 1.006, the lowest 0.85. It agrees with the world lane's count.

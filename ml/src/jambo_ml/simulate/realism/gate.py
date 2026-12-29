@@ -97,12 +97,13 @@ KNOWN_OPTIONS: Final = frozenset(
         "cuts_hours exchanges supplier_stock fair_beliefs "
         "rescues owner_pay smallest_shop largest_shop nearest_box "
         "order_days stock_counts wrong_rings one_shipment costs_of_sales new_openings "
-        "wrong_boxes smallest_order price_rises runs_small"
+        "wrong_boxes smallest_order price_rises runs_small "
+        "steady_start"
     ).split()
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
-ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(("one_back", "season_orders", "steady_start"))
+ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(("one_back", "season_orders"))
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",
