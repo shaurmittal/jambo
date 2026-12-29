@@ -1,0 +1,8 @@
+#!/bin/bash
+set -eu
+# runs.sh OUTDIR [extra flags]: 32 stores of each development seed, a year, one core each
+S=SCRATCH; O=$1; shift; cd ${CODE:-$S/sim/ml}
+F=$(cat $S/flags.txt); [ -n "$F" ]; mkdir -p $O
+for s in 42 7 11 23; do
+ uv run --no-sync python -m jambo_ml.simulate.generate --seed $s --stores 32 --days 365 --first-day 2026-01-05 $F "$@" --run-id gate-$s --out $O/seed$s --jobs 1 > $O/log$s 2>&1 &
+done; wait; tail -n 2 $O/log*; ls -d $O/seed*/*

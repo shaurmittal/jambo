@@ -1,0 +1,21 @@
+import sys,glob,json,polars as pl
+from datetime import date,timedelta
+P=pl.col; S="SCRATCH/"; T=pl.read_parquet(S+"money.parquet"); A=[]
+for d in sorted(glob.glob(f"{S}{sys.argv[1]}/seed*/*/")):
+    seed=int(d.rstrip("/").rsplit("-",1)[1]); o=lambda n: pl.read_parquet(f"{d}observed/synthetic_observed_{n}.parquet")
+    sa=o("sales").group_by("store_id").agg(sales=P("paid_cents").sum(),units=P("units").sum())
+    po=o("postings"); print(seed,po.group_by("kind").agg(P("cents").sum(),n=pl.len()).sort("kind").rows()) if seed==42 else None
+    pay=po.filter(P("kind")=="payment").group_by("store_id").agg(paid=P("cents").abs().sum())
+    c=o("cash"); x=T.filter(P("seed")==seed).join(sa,on="store_id",how="left").join(pay,on="store_id",how="left").join(c.group_by("store_id").agg(days=pl.len()),on="store_id")
+    for n,day in ((60,60),(120,120),(180,180),(270,270),(364,364)):
+        x=x.join(c.filter(P("day")==date(2026,1,5)+timedelta(n)).select("store_id",P("cash_cents").alias(f"c{n}")),on="store_id",how="left")
+    A.append(x)
+A=pl.concat(A).with_columns(week=P("paid")/P("days")*7); A.write_parquet(S+"money2.parquet")
+q=lambda s:[round(float(s.drop_nulls().quantile(k,"nearest")),2) for k in (0,.1,.25,.5,.75,.9,1)]
+print("stores",A.height,"closed early",A.filter(P("days")<365).height)
+print("sales a year $",q(A["sales"]/100/A["days"]*365)); print("units a year",q(A["units"]))
+r=A.filter(P("rent")>0); print("rent % of sales",q(100*r["rent"]*12/(r["sales"]/r["days"]*365)),"n",r.height)
+for n in ("cash0","c60","c120","c180","c270","c364"): w=A[n]/A["week"]; print("weeks of all payments in the bank",n,q(w),"under 3:",(w<3).sum(),"3-6:",w.is_between(3,6).sum(),"over 12:",(w>12).sum())
+usd=pl.when(P("cur")=="CAD").then(P("rent")/1.4359).otherwise(P("rent"))/100
+r=r.with_columns(u=usd); print("rent USD/month under 1950:",(r["u"]<1950).sum(),"1950-5463:",r["u"].is_between(1950,5463).sum(),"over 5463:",(r["u"]>5463).sum(),"under 500:",(r["u"]<500).sum(),"over 30000",(r["u"]>30000).sum())
+print(r.sort("u").select("seed","store_id","cur","u","sales","units").head(4),r.sort("u").select("seed","store_id","cur","u","sales","units").tail(4))
