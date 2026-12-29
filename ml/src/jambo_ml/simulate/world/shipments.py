@@ -84,12 +84,18 @@ def shipped(
     *,
     hold_days: int = 0,
     cancelled: bool = False,
+    short_boxes: float | None = None,
 ) -> tuple[Fulfillment, ...]:
     """What the supplier does with one line of an evening's order. Use it instead of supply.
 
     hold_days is how long a bad fortnight holds up the whole box, and cancelled is whether it costs
     this line (network.py). At most two events, as in supply.
+
+    short_boxes is in how many of its boxes something is missing (supplier_kinds.py). Only in such a
+    box is there a throw for each size. None: there is one in every box.
     """
+    if short_boxes is not None and not 0 <= short_boxes <= 1:
+        raise ValueError("impossible share of short boxes")
     rule = ships(seed, supplier_id)
 
     def line(name: str) -> Random:
@@ -100,6 +106,7 @@ def shipped(
     if line("apart").random() < rule.apart:
         box += f"/{order.order_id}"
     first, rest = _days(box, order, habits, hold_days)
+    is_short = short_boxes is None or Random(f"short-box-v1/{box}").random() < short_boxes
     first_day, rest_day = (
         on_a_box_day(rule, order.promised + timedelta(days=late), order.placed)
         for late in (first, rest)
@@ -109,7 +116,7 @@ def shipped(
     called_off = line("cancel").random() < habits.cancel_probability
     split, units = line("split"), order.units
     events = []
-    if units > 1 and split.random() < habits.split_probability:
+    if units > 1 and is_short and split.random() < habits.split_probability:
         in_the_first = split.randint(1, units - 1)
         events.append(Fulfillment(order.order_id + "/partial", first_day, in_the_first, 0))
         units -= in_the_first

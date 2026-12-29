@@ -91,6 +91,7 @@ LATER = (
     "season_orders",
     "credit_line",
     "one_shipment",
+    "supplier_kinds",
     "stock_counts",
     "wrong_rings",
     "wrong_boxes",

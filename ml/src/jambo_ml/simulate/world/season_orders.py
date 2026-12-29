@@ -143,8 +143,9 @@ def ahead_terms(
 def not_counted_yet(rule: OrdersAhead, coming: Iterable[tuple[Order, int]], today: date) -> int:
     """How many cents of the orders that are out this owner does not count yet, for a box far away.
 
-    coming has every order that is out and how many units of it are still to come. Take it off what
-    is on order when working out what may be spent tonight.
+    coming has every order ahead that is out, and how many units of it are still to come. An
+    everyday order is not one of them, however long it takes. Take the cents off what is on order
+    when working out what may be spent tonight.
     """
     far = today + timedelta(days=rule.counts_days)
     cents = 0

@@ -56,11 +56,12 @@ def deliveries(
     cancel_probability: float = 0.05,
     habits: SupplierHabits | None = None,
     one_shipment: bool = False,
+    short_boxes: float | None = None,
 ) -> tuple[Fulfillment, ...]:
     """Use instead of supply. Never expose the future schedule to the merchant.
 
     With one_shipment all that a store orders from a supplier on one evening travels together
-    (shipments.py). It needs the supplier's habits.
+    (shipments.py). It needs the supplier's habits. short_boxes is for such a box only.
     """
     if not supplier_id:
         raise ValueError("missing supplier")
@@ -75,7 +76,10 @@ def deliveries(
             habits,
             hold_days=shock.hold_days,
             cancelled=shock.shutdown or _lost_to(shock, seed, supplier_id, order),
+            short_boxes=short_boxes,
         )
+    if short_boxes is not None:
+        raise ValueError("a box is only short as a whole with one_shipment")
     events = supply(
         seed,
         order,

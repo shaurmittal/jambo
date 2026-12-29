@@ -209,6 +209,7 @@ from jambo_ml.simulate.world.supplier_credit import (
     weeks_ahead,
 )
 from jambo_ml.simulate.world.supplier_habits import SupplierHabits, supplier_habits
+from jambo_ml.simulate.world.supplier_kinds import SupplierKind, supplier_kind
 from jambo_ml.simulate.world.supplier_stock import NoneLeft, SupplierStock, none_left, refused
 from jambo_ml.simulate.world.suppliers import SupplierTerms, supplier_terms
 from jambo_ml.simulate.world.supply import Fulfillment, Order
@@ -478,6 +479,9 @@ class WorldBackOffice:
     # Whether what is ordered from a supplier on one evening travels together (SHIPMENTS.md). It
     # needs supplier_habits.
     one_shipment: bool = False
+    # Whether each brand is established, small or badly run, and has its lateness from that
+    # (SUPPLIER-KINDS.md). It needs supplier_habits and one_shipment.
+    supplier_kinds: bool = False
     # What each brand sends at least, by id (SMALLEST-ORDER.md). It is on the brand's price list, so
     # the owner knows it. None: every brand sends any order.
     smallest_orders: Mapping[str, SmallestOrder] | None = None
@@ -524,7 +528,10 @@ class WorldBackOffice:
     # What each pair that was sold cost on the day of its sale, by the sale, until it is back.
     _cost_of_sale: dict[str, int] = field(init=False, default_factory=dict)
     # What each supplier is like, by id. None: like every other one. The owner may not know this.
+    # With supplier_kinds these are the habits that fit its kind.
     habits_of: dict[str, SupplierHabits | None] = field(init=False)
+    # The kind of each brand, by id. Hidden too. Empty: brands are of no kind.
+    _kinds: dict[str, SupplierKind] = field(init=False, default_factory=dict)
     suppliers: dict[str, SupplierTerms] = field(init=False)  # what each one agreed to, by id
     terms: dict[str, Terms] = field(init=False)  # by variant
     # By variant: the supplier's carton for its style and colour. Empty when there are no cartons.
@@ -847,6 +854,15 @@ class WorldBackOffice:
             name: supplier_habits(self.seed, name) if self.supplier_habits else None
             for name in sorted({row.supplier_id for row in self.rows})
         }
+        if self.supplier_kinds:
+            if not (self.supplier_habits and self.one_shipment):
+                raise ValueError("A kind of brand is about its habits and its boxes")
+            # Before anything below reads the habits.
+            self._kinds = {
+                name: supplier_kind(self.seed, name, habits)
+                for name, habits in self.habits_of.items()
+            }
+            self.habits_of = {name: kind.habits for name, kind in self._kinds.items()}
         self.suppliers = {
             name: supplier_terms(
                 self.seed,
@@ -1044,6 +1060,12 @@ class WorldBackOffice:
                 name: {"apart": rule.apart, "no_box_on": list(rule.no_box_on)}
                 for name in self.habits_of
                 for rule in [ships(self.seed, name)]
+            }
+        if self._kinds:
+            # The rest of a kind is in the numbers of supplier_habits above.
+            settings["supplier_kinds"] = {
+                name: {"kind": kind.kind, "short_boxes": kind.short_boxes}
+                for name, kind in self._kinds.items()
             }
         if self._drop_rule is not None:
             settings["range_drops"] = asdict(self._drop_rule)
@@ -1593,25 +1615,47 @@ class WorldBackOffice:
         cents = 0 if rule is None else interest_cents(rule, self._debt, today)
         return self._bills_of_today([("bank/line", cents)] if cents else [], today)
 
-    def _uses_the_line(self, bill_cents: int, today: date) -> bool:
-        """Take what the bank lacks for a bill that is due, if the owner can and will.
+    def _paid_with_the_line(self, today: date) -> frozenset[str]:
+        """Take what the bank lacks for tonight's bills. Says which bills it is for.
 
-        In the books it is money that a bank lends, as for a loan. A line of its own for each bill,
-        for that is when the money moves.
+        The owner goes through the bills as _pay_bills does, and moves the money for all of them at
+        once and before any is paid, so the bank never pays with what it does not have. In the
+        books it is money that a bank lends, as for a loan.
         """
         rule = self._line_of_credit
         if rule is None:
-            return False
-        cents = takes_cents(
-            rule, self._debt, today, bill_cents=bill_cents, cash_cents=self.book.cash_cents
-        )
+            return frozenset()
+        cash_cents, debt, helped = self.book.cash_cents, self._debt, set()
+        for bill in self._unpaid:
+            cents = self.book.payable_cents(bill.reference)
+            if self._due(bill) > today:
+                continue
+            taken = takes_cents(rule, debt, today, bill_cents=cents, cash_cents=cash_cents)
+            if taken:
+                debt = after(debt, today, taken_cents=taken)
+                helped.add(bill.reference)
+            if taken or cents <= max(0, cash_cents):
+                cash_cents += taken - cents
+        self._move_from_the_line(debt.open_cents - self._debt.open_cents, today)
+        self._debt = debt
+        return frozenset(helped)
+
+    def _move_from_the_line(self, cents: int, today: date) -> None:
+        """Book the transfer. The store's records have one line for all of an evening.
+
+        When a loan came in tonight the bills are gone through once more, and the line may be used
+        again. The world's books take that as a line of its own, for no line in them ever changes.
+        """
         if cents == 0:
-            return False
-        self._debt = after(self._debt, today, taken_cents=cents)
-        name = f"bank/line-taken/{today}/{len(self._lent) + 1}"
-        self.book.post(Posting(name, self.store_id, self.currency, today, "sale", name, cents))
-        self._lent.append(BookPosting("loan", name, cents))
-        return True
+            return
+        name, before = f"bank/line-taken/{today}", 0
+        for line in self._lent:
+            if line.reference == name:
+                before = line.cents
+        event = f"{name}/more" if before else name
+        self.book.post(Posting(event, self.store_id, self.currency, today, "sale", event, cents))
+        self._lent = [line for line in self._lent if line.reference != name]
+        self._lent.append(BookPosting("loan", name, before + cents))
 
     def _pay_the_line_back(self, today: date) -> None:
         """Pay back what the bank has tonight over what is late and the owner's cushion.
@@ -2030,12 +2074,13 @@ class WorldBackOffice:
         nor a line, the owner pays it with money of their own, if they still have that much.
         """
         self._note_what_is_late(today)
+        by_line = self._paid_with_the_line(today)
         waiting = []
         for bill in self._unpaid:
             cents = self.book.payable_cents(bill.reference)
             # A bill of which nothing is left to pay is no debt, also when the bank is below 0.
             covered = cents <= max(0, self.book.cash_cents)
-            if self._due(bill) <= today and (covered or self._uses_the_line(cents, today)):
+            if self._due(bill) <= today and (covered or bill.reference in by_line):
                 key = f"payment/{bill.reference}"
                 if bill.reference in self._part_paid:
                     key += "/rest"
@@ -2966,12 +3011,14 @@ class WorldBackOffice:
         if (said := self._none_left(order)) is not None:
             self._answers[order.order_id] = said
             return self._expect(order, refused(self.seed, order))
+        kind = self._kinds.get(supplier_id)
         schedule = deliveries(
             self.seed,
             supplier_id,
             order,
             habits=self.habits_of[supplier_id],
             one_shipment=self.one_shipment,
+            short_boxes=None if kind is None else kind.short_boxes,
         )
         return self._expect(order, schedule)
 
@@ -3003,6 +3050,8 @@ class WorldBackOffice:
             return self._refuse_the_carton(lines, said)
         schedule: dict[str, list[Fulfillment]] = {line.order_id: [] for line in lines}
         habits = self.habits_of[quote.offer.supplier_id]
+        if (kind := self._kinds.get(quote.offer.supplier_id)) is not None:
+            habits = kind.carton_habits
         for order_id, event in carton_deliveries_by_habit(self.seed, quote, today, habits=habits):
             schedule[order_id].append(event)
         return [self._expect(line, schedule[line.order_id]) for line in lines]
