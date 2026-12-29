@@ -196,10 +196,11 @@ def test_who_panics_does_several_things_at_once_and_then_one_by_one() -> None:
 def test_a_sale_comes_three_times_at_most_and_then_some_give_up() -> None:
     begun, trouble = looks(RULE, [(1, -1)] * 15)
     assert [effort for one in begun for effort in one] == [
-        "sale", "loan", "freeze", "sale", "sale", "close",
+        "sale", "loan", "freeze", "sale", "close",
     ]  # fmt: skip
-    assert begun[10] == ("close",) and begun[11:] == [()] * 4
-    assert trouble.closes == D + timedelta(10 * 28 + 35)
+    # The list is spent after the fourth, but nobody closes a shop before half a year is over.
+    assert begun[8] == ("close",) and begun[9:] == [()] * 6
+    assert trouble.closes == D + timedelta(8 * 28 + 35)
     # Most go on until the landlord has waited too long.
     goes_on = replace(RULE, closes_on_purpose=False)
     begun, trouble = looks(goes_on, [(1, -1)] * 15)
@@ -250,6 +251,15 @@ def test_nobody_closes_a_shop_that_has_money_or_that_was_doing_well_until_now() 
     # The books are bad, but there is money for more weeks than this owner worries about.
     rich, begins = look(nothing_left, tried, D, weeks=RULE.short_weeks, left_cents=-1)
     assert begins == () and rich.closes is None and rich.acting
+    # So they begin the list again, which who is short of money does not.
+    again = replace(tried, begun=(("freeze", D - timedelta(182)),))
+    freezes = replace(RULE, efforts=("freeze",))
+    assert look(freezes, again, D, weeks=99.0, left_cents=-1)[1] == ("freeze",)
+    assert look(freezes, again, D, weeks=1.0, left_cents=-1)[1] == ("close",)
+    # What they never tried comes first, unless it would do nothing.
+    more = replace(RULE, efforts=("freeze", "narrow"))
+    assert look(more, again, D, weeks=1.0, left_cents=-1)[1] == ("narrow",)
+    assert look(more, again, D, weeks=1.0, left_cents=-1, cannot={"narrow"})[1] == ("close",)
     late = replace(tried, acting_since=D - timedelta(181))
     assert look(nothing_left, late, D, weeks=1.0, left_cents=-1)[1] == ()
     # After good months the count begins anew.
@@ -267,6 +277,9 @@ def test_what_would_do_nothing_tonight_is_passed_over_and_comes_later() -> None:
     assert begins == ("loan",)
     _, begins = look(order, trouble, D + timedelta(28), weeks=1.0, left_cents=-1)
     assert begins == ("narrow",)
+    # Who can do nothing at all has not begun to save the shop.
+    idle, begins = look(order, Trouble(), D, weeks=1.0, left_cents=-1, cannot={"narrow", "loan"})
+    assert begins == () and idle.acting_since is None and not idle.acting
     # The sale at the end of the list too.
     sales = Trouble(acting=True, acting_since=D, begun=(("sale", D - timedelta(60)),))
     empty = replace(RULE, efforts=(), closes_on_purpose=False)
