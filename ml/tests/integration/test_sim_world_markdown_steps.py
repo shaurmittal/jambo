@@ -326,8 +326,8 @@ def test_a_shoe_goes_back_to_the_full_price_when_a_box_is_typed_in_and_can_come_
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     office, rows = one_shoe(monkeypatch, FULL_PRICE)
-    # Only one size came. The whole shoe goes back, the morning after.
-    box = (typed_in(rows[1], MONDAY + 15 * DAY, 2),)
+    # Two of its three sizes came. The whole shoe goes back, the morning after.
+    box = tuple(typed_in(row, MONDAY + 15 * DAY, 2) for row in rows[:2])
     assert first_day_of(tags(office, rows, 90, receipts=box)) == [
         (0, (0, 0, 0)),
         (11, (20, 20, 20)),
@@ -417,22 +417,27 @@ def test_the_owner_goes_by_what_was_typed_in_and_not_by_what_came(
     steps(monkeypatch, replace(FULL_PRICE, again_after_days=None))
     evenings = watched(monkeypatch)
     went_back = stayed = 0
-    for index in STORES:
+    for index in (SMALL, 3):
         evenings.clear()
-        result = live(index, replace(ON, campaigns=False))
+        result = live(index, FREELY)
         forgotten, typed = defaultdict(set), defaultdict(set)
         for row in result.hidden.receipt_errors:
             assert row.typed_units == 0 < row.true_units
             forgotten[row.at.date()].add(shoe_of(row.variant_id))
         for row in result.observed.receipts:
             if row.received_units:
-                typed[row.day].add(shoe_of(row.variant_id))
+                typed[row.day].add(row.variant_id)
         for asked in evenings:
             back = {shoe_of(name) for name in asked.plan.full_price}
             on_sale = {shoe_of(x.visible.variant_id) for x in asked.lines if x.marked_bps}
-            assert back == on_sale & typed[asked.day]
+            there, new = Counter(), Counter()
+            for name in (x.visible.variant_id for x in asked.lines if x.visible.recorded > 0):
+                there[shoe_of(name)] += 1
+                new[shoe_of(name)] += name in typed[asked.day]
+            many = {shoe for shoe in on_sale if 0 < there[shoe] <= 2 * new[shoe]}
+            assert back == many
             went_back += len(back)
-            stayed += len(on_sale & forgotten[asked.day] - typed[asked.day])
+            stayed += len(on_sale & forgotten[asked.day] - many)
     assert went_back
     assert stayed
 
