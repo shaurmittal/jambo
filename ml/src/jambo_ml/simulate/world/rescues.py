@@ -152,7 +152,21 @@ class Trouble:
     acting: bool = False  # they began something, and it is not over yet
     begun: tuple[tuple[Effort, date], ...] = ()  # in the whole run, in order
     on: frozenset[Effort] = frozenset()  # of the lasting ones
+    stopped: date | None = None  # the last evening on which they stopped all that was on
     closes: date | None = None  # the evening on which the shop closes on purpose
+
+    def since(self, effort: Effort) -> tuple[date | None, date | None]:
+        """The first day of the last time this was tried, and the first day after it.
+
+        What an owner decides in the evening holds from the next morning on. None and None: never
+        tried. The second is None while a lasting effort goes on, and for one that ends by itself.
+        """
+        began = max((day for name, day in self.begun if name == effort), default=None)
+        if began is None:
+            return None, None
+        ends = effort in LASTING and self.stopped is not None and self.stopped > began
+        morning = timedelta(days=1)
+        return began + morning, self.stopped + morning if ends else None
 
 
 def shares(seed: int) -> dict[Temper, float]:
@@ -257,13 +271,15 @@ def look(
         if calm < CALM_LOOKS:
             return replace(was, bad_looks=bad, calm_looks=calm), ()
         # It is over. What was tried is not forgotten.
-        return Trouble(calm_looks=calm, begun=was.begun), ()
+        stopped = day if was.on else was.stopped
+        return Trouble(calm_looks=calm, begun=was.begun, stopped=stopped), ()
     begins = _next(rule, was, day)
     return Trouble(
         bad_looks=bad,
         acting=was.acting or bool(begins),
         begun=(*was.begun, *((effort, day) for effort in begins)),
         on=was.on | (LASTING & set(begins)),
+        stopped=was.stopped,
         closes=day + timedelta(days=rule.closing_days) if "close" in begins else None,
     ), begins
 

@@ -219,7 +219,26 @@ def test_two_good_looks_end_it() -> None:
     _, half = looks(order, [(9, 5), (9, -5), (9, 5)], trouble)
     assert half.on == {"freeze", "clear"}
     _, over = looks(order, [(9, 5), (9, 5)], trouble)
-    assert over == Trouble(calm_looks=2, begun=trouble.begun)
+    assert over == Trouble(calm_looks=2, begun=trouble.begun, stopped=D + timedelta(28))
+
+
+def test_the_days_an_effort_begins_and_ends_are_the_mornings_after() -> None:
+    order = replace(RULE, efforts=("narrow", "win back"), waits_days=28)
+    _, trouble = looks(order, [(1, -1)] * 2)
+    second = D + timedelta(28)
+    assert trouble.since("win back") == (second + timedelta(1), None)
+    assert trouble.since("freeze") == (None, None)
+    for days, left in ((56, 5), (84, 5), (112, 5), (140, 5)):
+        trouble, _ = look(order, trouble, D + timedelta(days), weeks=9.0, left_cents=left)
+    # It ended on the second good look, and the later ones change nothing.
+    assert trouble.since("win back") == (second + timedelta(1), D + timedelta(85))
+    # A smaller range is made in one evening and does not end.
+    assert trouble.since("narrow") == (D + timedelta(1), None)
+    # The second time is a time of its own.
+    for days in (250, 278):
+        trouble, _ = look(order, trouble, D + timedelta(days), weeks=1.0, left_cents=-1)
+    assert trouble.since("win back") == (D + timedelta(279), None)
+    assert trouble.stopped == D + timedelta(84)
 
 
 def test_nobody_tries_the_same_again_for_half_a_year_and_no_bank_is_asked_twice() -> None:

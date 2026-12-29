@@ -100,9 +100,11 @@ Written against `assembly_back_office.py` at `1f1b3cd`. A changed copy of it did
      with `bank/`, so that it comes first, for `loan_payments` months. It counts in `weekly_cents` from then on.
    - **`sale`:** `sale_on_everything(...)` joins the campaigns. **`close`:** `closing_sale(...)` does.
    - **`narrow`:** `narrowed(rule, items)` tonight, with the items that `range_drops` goes by. What it names is dropped like anything else.
-   - **`ask for time`:** `more_days` for the landlord and for each supplier that is owed something. A yes is for all unpaid bills of that party, and for the next rent if the landlord is owed nothing.
+   - **`ask for time`:** `more_days` for everybody with a late bill, the oldest first, and always for the landlord. A yes is for all unpaid bills of that party, and for the next rent if the landlord is owed nothing. A bill counts as late
+     here if its day was before today.
 6. **While it is on** (`trouble.on`): `what_to_buy(rule, on, line, closing=trouble.closes is not None)` for every line before `plan`. With `clear`, what `cleared(rule, sizes)` names is marked down at least that much, for as
-   long as it is on. A tag stays when it ends. With `light season`, a seasonal shoe that sells fast is refilled as if it were one of the exceptions (`is_refilled`). With `win back`, `win_back_bills` and `visits_factor`;
+   long as it is on. A tag stays when it ends. With `light season`, a seasonal shoe that sells fast is refilled as if it were one of the exceptions (`is_refilled`). With `win back`, `win_back_bills` and `visits_factor`, with
+   the two days of `trouble.since("win back")`;
    while an older one fades, the larger of the two factors. With `own pay`, `pay_tonight(..., share=rule.own_pay)`.
 7. **The end on purpose:** the store closes for good on the evening of `trouble.closes`, like one whose landlord has waited too long.
 8. **What the records show:** the loan, the bills and the sale are in the store's own books and prices. **Why** is hidden: `Trouble`, the draw, and who closed on purpose. None of it is ever a feature.
