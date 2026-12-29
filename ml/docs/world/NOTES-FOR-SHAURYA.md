@@ -5,6 +5,10 @@ issue #1 if you want it otherwise.
 
 | When (IST) | What I decided | Why | To undo it |
 | --- | --- | --- | --- |
+| 29 Dec, 12:35 | **I built owners who pay themselves** (`owner_pay`), off by default | No owner in our world ever took a cent out of the shop. So the middle shop had 29 weeks of its sales in the bank on the first day and 15 at the end, and hardly any owner had to choose what to buy. **It is a big change:** with it the middle shop ends with less than 2 weeks, 5 of 32 shops close and not 1, and misses go from 25.9 to 28.4%. Please see questions 14 and 15 | Leave the setting off |
+| 29 Dec, 12:35 | **I built owners who try to save the shop** (`rescues`), off by default. Ishnoor asked for it | Each owner tries a few things: less pay, a loan, a sale, fewer new shoes. **It helps little:** 4 of 32 shops close and not 5, and none of the 17 in trouble earned money again. That may be too dark now | Leave the setting off |
+| 29 Dec, 12:35 | **More buyers in clothes shops want two things:** in the middle shop 33 of 100 receipts and not 21 | Ishnoor said 35 to 55 in most shops, and nearly all of ours were below that | The line `SECOND_WISH` in `baskets.py` |
+| 29 Dec, 12:35 | **About three shops in ten take nothing back** where the others swap sizes, and each run draws its own share (20 to 40%) | Ishnoor's answer: a shop that does not swap is final sale | `FINAL_SALE` in `operations.py` |
 | 29 Dec, 10:55 | **I found a fault in how owners buy new shoes, and mended it as a setting that is off.** They bought too much of nearly everything they had never sold. The mend is small: 6% fewer for a season | The other sessions asked why half of a season's buy is left. Most of it has two other reasons: owners always round up to whole boxes, and nobody can tell which new shoe will be the hit | Leave `fair_beliefs` off |
 | 29 Dec, 09:50 | **I mended a small fault in the suppliers who have none left.** They said "never again" of a shoe that they still made. Also: my first count of what is left of a season was pulled by one large store, so I corrected it | The session that wired it found the fault | Undo the commit "Nobody says never of a shoe that is still made" |
 | 29 Dec, 09:20 | **I counted what is left of the shoes that our stores buy for a season: half of them.** At the same time half of the sizes run out. Nothing was changed | It is the other side of the missed sizes, and you two can say whether it looks like a real shop | Nothing to undo |
@@ -37,3 +41,6 @@ issue #1 if you want it otherwise.
 11. When a shoe was bought once for the season, how soon is the first size gone in a real shop, and how many sizes are gone by the middle of the season?
 12. Of ten pairs that a shop buys for a season, how many are left when it ends? In our middle store it is between four and five.
 13. A shop thinks it will sell 14 pairs of a size in a season, and the box holds 12. One box or two? And a size of which it may sell one pair in three seasons: does it buy one?
+14. On an ordinary day, about how many weeks could a small shop pay everything (goods, rent, staff) from what is in the bank?
+15. What does an owner take for themselves in a month, and what do they do with money that is left over: take it home, or leave it in the shop?
+16. When a shop is in trouble, does a landlord ever lower the rent, or only wait? Of 10 shops that try to save themselves, how many earn money again?
