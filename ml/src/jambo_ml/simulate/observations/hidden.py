@@ -36,6 +36,8 @@ class RequestOutcome:
 
     With baskets on (WorldOptions) a shopper can ask for two things. Then they have two of these, at
     the same moment, and the id of the second is that of the first with /2 behind it.
+
+    With on_the_wall on it is not always what they came for: see NotOnTheWall.
     """
 
     run_id: str
@@ -342,6 +344,9 @@ class UnspokenWish:
     They left, so nobody asked and it is in no outcome. It is not in the demand that a forecast is
     scored on either. It is what an empty shelf costs on top of the first sale. Only a run with
     baskets on (WorldOptions) can have these.
+
+    With on_the_wall on this is what they wanted, there or not. It can also be a thing that they
+    asked for already, instead of a first one that was not there, and do not ask for twice.
     """
 
     run_id: str
@@ -351,6 +356,29 @@ class UnspokenWish:
     at: datetime  # UTC
     first_choice: str
     alternatives: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class NotOnTheWall:
+    """A wish for a shoe that was there in no size that morning, and that was not asked for.
+
+    They saw that it was not there, and asked for another one or for nothing. The outcomes have what
+    was asked for. What was wanted is here and in no other table, and the answer key (truth.py) goes
+    by it. Who asked for the missing shoe by its name has no row. Nobody who comes back for a
+    markdown or comes again for a size is here on that day. Only a run with on_the_wall on
+    (WorldOptions) can have these.
+
+    Whoever saw another shoe and then went home to wait for a markdown of it (WaitingShopper) has a
+    row here, and none in the outcomes.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str  # the id of the request, or the one it would have had
+    sequence: int
+    at: datetime  # UTC, when they came
+    wanted: str  # the variant they would have asked for
+    asked_for: str | None  # the one they asked for instead. None: they left without a word of it
 
 
 @dataclass(frozen=True)
@@ -426,7 +454,7 @@ class WaitingShopper:
     sequence: int
     at: datetime  # closing time, when the day is counted
     day: date  # the day they went home, on the store's own calendar
-    visit_id: str  # the visit it would have been. It is in no other table
+    visit_id: str  # the visit it would have been. It is in no other table but not_on_the_wall
     variant_id: str
     came_back_day: date | None  # None: not while the run lasted
 
@@ -459,6 +487,7 @@ class HiddenLog:
     lasting_losses: tuple[LastingLossBegun, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     waiting_shoppers: tuple[WaitingShopper, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     unspoken_wishes: tuple[UnspokenWish, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    not_on_the_wall: tuple[NotOnTheWall, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.
@@ -485,7 +514,10 @@ class DemandTotals:
 
 
 def demand_totals(outcomes: Iterable[RequestOutcome]) -> DemandTotals:
-    """Add up what shoppers wanted and what became of it, each person once: the first time."""
+    """Add up what shoppers asked for and what became of it, each person once: the first time.
+
+    With on_the_wall that is not all that they wanted. truth.py adds that up.
+    """
     outcomes = [outcome for outcome in outcomes if outcome.first_ask]
     substitutions = sum(outcome.substituted for outcome in outcomes)
     walk_aways = sum(outcome.walked_away for outcome in outcomes)

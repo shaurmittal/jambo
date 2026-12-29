@@ -220,6 +220,45 @@ class ShopperMemory(Protocol):
 
 
 @dataclass(frozen=True)
+class WallDemand:
+    """One day, once those who came in saw which shoes are there.
+
+    A shoe is a style in one colour (StoreScenario.shoes). It is there when any size of it is.
+    """
+
+    # Who asks for something, and for what. Whoever leaves without a word is still a visit. When
+    # they also want a second thing whatever becomes of the first, that is the request they make.
+    demand: DayDemand
+    # What everybody wanted whose request is not the one the demand source made: that request as it
+    # was, by its id.
+    wanted: Mapping[str, Request] = field(default_factory=dict)
+
+
+class WallShoppers(Protocol):
+    """What the day's shoppers ask for when they see which shoes are there.
+
+    This is the one part that goes by the shelf, and only by whether something is there at the
+    opening. It keeps nothing from one day to the next.
+    """
+
+    def who_asks(
+        self,
+        day: "BusinessDay",
+        demand: DayDemand,
+        discount_bps: Mapping[str, int],
+        last_there: Mapping[str, date],
+    ) -> WallDemand:
+        """One day. It is only asked on those the store is open.
+
+        demand is everybody who comes in and does not know yet what is there. discount_bps is what
+        the demand source was given. last_there has the last day on which each variant had a unit
+        at the opening, the boxes of that morning included. For one that has a unit now that is
+        today, and one that never had any since the run began is not in it.
+        """
+        ...
+
+
+@dataclass(frozen=True)
 class PatientDemand:
     """One day, once some went home to wait for a markdown and some of earlier days came for one."""
 
@@ -246,7 +285,8 @@ class ShopperPatience(Protocol):
     ) -> PatientDemand:
         """One day. It is asked in the order of the days, and only on those the store is open.
 
-        demand is everybody who would come in today, without those who stay at home (ShopperMemory).
+        demand is everybody who would come in today, without those who stay at home (ShopperMemory)
+        and with what they ask for once they see what is there (WallShoppers).
         discount_bps is what the demand source was given.
         """
         ...
@@ -576,6 +616,9 @@ class StoreScenario:
     demand: DemandSource | None = None
     # Leaves some of those out who lately left with nothing. None: everybody comes, always.
     memory: ShopperMemory | None = None
+    # Has some of the others ask for something else when a shoe is not there, or for nothing. None:
+    # everybody asks for what they came for.
+    wall: WallShoppers | None = None
     # Sends some of the others home to wait for a markdown, and brings some back. None: nobody
     # waits.
     patience: ShopperPatience | None = None
@@ -610,6 +653,12 @@ class StoreScenario:
     late_entries: Mapping[str, LateEntry] = field(default_factory=dict)
     # Draws more of the four, on top of the ones written by hand.
     troubles: Troubles | None = None
+
+    @cached_property
+    def shoes(self) -> Mapping[str, tuple[str, ...]]:
+        """Of each variant the shoe it is a size of. Without a catalog each is a shoe of its own."""
+        known = {v.variant_id: (v.style_id, v.color) for v in self.variants}
+        return {name: known.get(name, (name,)) for name in self.opening_units}
 
     @cached_property
     def listed_later(self) -> Mapping[str, date]:

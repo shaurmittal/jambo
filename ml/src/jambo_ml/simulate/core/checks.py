@@ -4,7 +4,7 @@ Each check stops the run with a sentence that names the store and the thing that
 mistake found here is cheap. The same mistake found in a million finished rows is not.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import get_args
@@ -25,6 +25,7 @@ from jambo_ml.simulate.core.interfaces import (
     ReturnVisit,
     StoreScenario,
     TryOn,
+    WallDemand,
 )
 from jambo_ml.simulate.observations.hidden import is_first_ask
 
@@ -92,6 +93,70 @@ def check_who_comes(scenario: StoreScenario, made: DayDemand, came: DayDemand) -
         or any(v.visit_id not in tried for v in came.tried_on)
     ):
         raise ValueError(f"{scenario.store.store_id}: somebody came who was never made")
+
+
+def check_who_asks(
+    scenario: StoreScenario, made: DayDemand, said: WallDemand, there: Set[str]
+) -> None:
+    """Refuse a day that does not add up: somebody whose shoe is there asks for another or for
+    nothing, somebody asks for a shoe that is not there instead, or nobody says what they wanted.
+
+    there has the variants with a unit at the opening.
+    """
+    shoes = scenario.shoes
+    on_the_wall = {shoes[variant_id] for variant_id in there}
+
+    def is_there(variant_id: str) -> bool:
+        return shoes.get(variant_id) in on_the_wall
+
+    def may_ask(wish: Request, ask: Request) -> bool:
+        """Whether somebody with this wish may ask for this. A second wish is looked at apart."""
+        changes = {"first_choice": ask.first_choice, "alternatives": ask.alternatives}
+        same = {"second": ask.second, "second_anyway": ask.second_anyway}
+        return ask == replace(wish, **same) or (
+            ask == replace(wish, **changes, **same)
+            and not is_there(wish.first_choice)
+            and is_there(ask.first_choice)
+            and set(ask.alternatives) <= set(wish.alternatives)
+        )
+
+    def adds_up(wants: Request, ask: Request | None, alone: Request | None) -> bool:
+        """ask is what they ask for, or None. alone is a second wish asked without the first."""
+        second = wants.second
+        if ask is None:
+            if is_there(wants.first_choice) or second is None or not wants.second_anyway:
+                return not is_there(wants.first_choice) and alone is None
+            return may_ask(second, alone) if alone else not is_there(second.first_choice)
+        if ask == wants or alone is not None or not may_ask(wants, ask):
+            return False
+        if second is None or ask.second is None:
+            # It can fall away because they asked for that very thing instead of the first.
+            picked = second is not None and second.first_choice == ask.first_choice
+            silent = second is None or not is_there(second.first_choice)
+            changed = ask.first_choice != wants.first_choice
+            return ask.second is None and not ask.second_anyway and (silent or picked and changed)
+        return ask.second_anyway == wants.second_anyway and may_ask(second, ask.second)
+
+    asks = {request.request_id: request for request in said.demand.requests}
+    expected, right = [], True
+    for wants in made.requests:
+        if wants.request_id not in said.wanted:
+            expected.append(wants)
+            continue
+        ask = asks.get(wants.request_id)
+        alone = None if wants.second is None else asks.get(wants.second.request_id)
+        expected.extend(one for one in (ask, alone) if one is not None)
+        right &= said.wanted[wants.request_id] == wants and adds_up(wants, ask, alone)
+    if (
+        not right
+        or tuple(expected) != said.demand.requests
+        or not said.wanted.keys() <= {request.request_id for request in made.requests}
+        or said.demand.visits != made.visits
+        or said.demand.tried_on != made.tried_on
+    ):
+        raise ValueError(
+            f"{scenario.store.store_id}: what they ask for and what is on the wall do not add up"
+        )
 
 
 def check_who_waits(

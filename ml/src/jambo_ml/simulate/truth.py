@@ -15,6 +15,12 @@ first choice and those who took something else: they are the requests, less thos
 nothing, plus those who came again and then bought. With baskets one person can want two things, and
 each that they asked for is a request of its own here.
 
+It goes by what people wanted, and not by what they asked for. With on_the_wall somebody who sees
+that their shoe is not there in any size asks for another one, or leaves without a word. Both count
+here for the shoe they wanted, which they did not get. So the requests here are then more than the
+rows of outcomes, and got_first_choice is less than what those rows say. Who saw another shoe and
+went home to wait for a markdown of it (patient_shoppers) is not here, like everybody who waits.
+
 Nothing here may become an input of a model. Whether a model may be trained to predict these
 numbers (use them as its "target") is a decision the founders have not made yet. Until they
 do, do not use these tables for training either.
@@ -55,8 +61,8 @@ def weekly_true_demand(run_dir: Path) -> pl.DataFrame:
     It has exactly the rows of weekly_sales_table (without a cutoff), so the two can be joined
     on series_id and week_start. The columns:
 
-    - first_choice_requests: shoppers who asked for this style and colour first.
-    - got_first_choice: those who bought exactly what they asked for.
+    - first_choice_requests: shoppers who wanted this style and colour first.
+    - got_first_choice: those who bought exactly what they wanted.
     - took_something_else: those who bought another variant. That may be another style, whose
       sales then went up, or with next_size another size of this one, whose sales are here too. The
       demand still belongs here.
@@ -131,13 +137,12 @@ def has_answer_key(run_dir: Path) -> bool:
 
 
 def _first_choices(run_dir: Path) -> pl.LazyFrame:
-    """Every first ask with what the catalog says about its first choice, and its local day."""
+    """Every first wish with what the catalog says about it, and its local day."""
     catalog = observed_table(run_dir, "catalog").select(
         "store_id", "variant_id", "style_id", "color", "launch_day"
     )
     wanted = (
-        hidden_table(run_dir, "outcomes")
-        .filter(FIRST_ASK)
+        first_wishes(run_dir)
         .with_columns(variant_id="first_choice")
         .join(catalog, on=["store_id", "variant_id"], how="left")
     )
@@ -147,6 +152,28 @@ def _first_choices(run_dir: Path) -> pl.LazyFrame:
             f"{unknown[0]['store_id']}. The answer key needs a run whose stores have a catalog"
         )
     return wanted.with_columns(day=_local_day(run_dir))
+
+
+def first_wishes(run_dir: Path) -> pl.LazyFrame:
+    """What everybody wanted and what they left with: the outcomes of every first ask.
+
+    With on_the_wall first_choice is what they wanted, also when they asked for another shoe.
+    Whoever left without a word is here too. They have no row in the outcomes, so all that comes
+    from one is empty, and so is what they left with.
+    """
+    asked = hidden_table(run_dir, "outcomes").filter(FIRST_ASK)
+    if not _hidden_file(run_dir, "not_on_the_wall").is_file():  # only a run with a row has it
+        return asked
+    changed, person = hidden_table(run_dir, "not_on_the_wall"), ["store_id", "event_id"]
+    instead = asked.join(changed.select(*person, "wanted"), on=person, how="left")
+    silent = changed.filter(pl.col("asked_for").is_null())
+    return pl.concat(
+        [
+            instead.with_columns(first_choice=pl.coalesce("wanted", "first_choice")).drop("wanted"),
+            silent.select(*person, "sequence", "at", first_choice="wanted"),
+        ],
+        how="diagonal",
+    )
 
 
 def hidden_table(run_dir: Path, table: str) -> pl.LazyFrame:

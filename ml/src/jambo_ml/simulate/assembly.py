@@ -26,6 +26,7 @@ from jambo_ml.simulate.core.interfaces import (
     StoreScenario,
     TryOn,
     VariantInfo,
+    WallDemand,
     listed_later,
 )
 from jambo_ml.simulate.core.streams import stream
@@ -46,7 +47,7 @@ from jambo_ml.simulate.world.catalog import (
 )
 from jambo_ml.simulate.world.catalog_habits import USUAL as USUAL_CATALOG
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
-from jambo_ml.simulate.world.choice import moved_by_a_discount, prepare, prepare_kinds
+from jambo_ml.simulate.world.choice import Offers, moved_by_a_discount, prepare, prepare_kinds
 from jambo_ml.simulate.world.collections import LAUNCH_DAYS, collection_rule, collections_in_run
 from jambo_ml.simulate.world.comes_again import (
     ComesAgain,
@@ -77,7 +78,9 @@ from jambo_ml.simulate.world.lost_shoppers import (
     stays_away,
 )
 from jambo_ml.simulate.world.markdown import markdown_profile
+from jambo_ml.simulate.world.markdown_steps import shoe_of
 from jambo_ml.simulate.world.next_size import Beside, NextSize, makes_do, next_size, sizes_beside
+from jambo_ml.simulate.world.on_the_wall import OnTheWall, Wants, on_the_wall, what_they_ask
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.other_costs import other_costs
 from jambo_ml.simulate.world.owner_types import owner_type
@@ -92,7 +95,13 @@ from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.season_view import season_view
 from jambo_ml.simulate.world.shopper import Intent, Preferences
-from jambo_ml.simulate.world.shopper_types import KINDS, MixedOffers, ShopperTypes, shopper_types
+from jambo_ml.simulate.world.shopper_types import (
+    EXACT,
+    KINDS,
+    MixedOffers,
+    ShopperTypes,
+    shopper_types,
+)
 from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
 from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
 
@@ -307,6 +316,13 @@ class WorldOptions:
     # takes another shoe in their own size. What shoppers want and would take does not depend on the
     # shelf, so two buying rules still meet the same shoppers.
     next_size: bool = False
+    # Most shoppers choose from what they see (ml/docs/world/ON-THE-WALL.md). Who wants a shoe that
+    # is there in no size asks for it by name, or for another one, or leaves without a word. The
+    # longer it is gone, the fewer ask for it. Each store draws how many. Every range is an
+    # assumption and comes from no real store. Off, a shoe that is gone is asked for like any other
+    # for as long as the run lasts. What people want stays what it is, and what they ask for goes by
+    # the shelf. So two buying rules no longer hear the same requests.
+    on_the_wall: bool = False
     # Each store keeps its records in its own way (record_habits.py): how often a delivery is typed
     # in wrong and by how much, how often and how long sales are late, how much stock vanishes, and
     # why. Every range is an assumption and comes from no real store. Off, all stores share one set
@@ -697,6 +713,79 @@ class WorldPatience:
         )
 
 
+@dataclass(frozen=True)
+class WorldWall:
+    """What one generated store's shoppers ask for once they see which shoes are there.
+
+    Each has throws of their own, and nothing is kept from one day to the next.
+    """
+
+    seed: int
+    store_id: str
+    rule: OnTheWall
+    demand: "WorldDemand"  # for the menu that a shopper chose from
+
+    def who_asks(
+        self,
+        day: BusinessDay,
+        demand: DayDemand,
+        discount_bps: Mapping[str, int],
+        last_there: Mapping[str, date],
+    ) -> WallDemand:
+        gone_days = self._gone_days(day.day, last_there)
+
+        def asks(wish: Request) -> Request | None:
+            if shoe_of(wish.first_choice) not in gone_days:
+                return wish
+            said = what_they_ask(
+                self.seed,
+                self.store_id,
+                self.rule,
+                Wants(wish.request_id, wish.first_choice, wish.alternatives, wish.kind == EXACT),
+                gone_days,
+                self.demand.menu_of(day.day, discount_bps, wish),
+            )
+            if said is None:
+                return None
+            return replace(wish, first_choice=said.first, alternatives=said.alternatives)
+
+        said = [(wants, _both_wishes(wants, asks)) for wants in demand.requests]
+        return WallDemand(
+            replace(demand, requests=tuple(ask for _, ask in said if ask is not None)),
+            wanted={wants.request_id: wants for wants, ask in said if ask != wants},
+        )
+
+    def _gone_days(self, today: date, last_there: Mapping[str, date]) -> dict[str, int]:
+        """Every launched shoe that is not there in any size, and for how many days it is not."""
+        last: dict[str, date] = {}
+        for row in self.demand.rows:
+            if row.launch <= today:
+                shoe = shoe_of(row.variant_id)
+                seen = max(row.launch, last_there.get(row.variant_id, row.launch))
+                last[shoe] = max(seen, last.get(shoe, seen))
+        there = {shoe_of(name) for name, seen in last_there.items() if seen == today}
+        return {shoe: (today - seen).days for shoe, seen in last.items() if shoe not in there}
+
+
+def _both_wishes(wants: Request, asks: Callable[[Request], Request | None]) -> Request | None:
+    """What somebody asks for who may want two things. asks says it of one wish.
+
+    Who does not speak of the first has not met it. So they speak of the second only if they want
+    that whatever becomes of the first, and then it is all they ask for.
+    """
+    first, second = asks(wants), wants.second
+    if second is None:
+        return first
+    if first is None:
+        return asks(second) if wants.second_anyway else None
+    also = asks(second)
+    if also is not None and also.first_choice == first.first_choice:
+        # Two of the same is only for who wanted that. Nobody picks what they ask for already.
+        if (first.first_choice, also.first_choice) != (wants.first_choice, second.first_choice):
+            also = None
+    return replace(first, second=also, second_anyway=wants.second_anyway and also is not None)
+
+
 def _back_for_it(wanted: Request, after_opening: timedelta, day: BusinessDay) -> Request:
     """What somebody who waited asks for today: that one shoe in that size, and nothing else."""
     return Request(
@@ -795,6 +884,10 @@ class WorldDemand:
     baskets: Baskets | None = None  # None: nobody wants two things. policy has it in its buyers
     next_size: NextSize | None = None  # None: nobody takes a size up or down
     beside: Mapping[str, Beside] = field(default_factory=dict)  # of every variant, for next_size
+    # The menu of the day that was asked for last. It only saves making it twice.
+    _last: dict[object, Offers | MixedOffers] = field(
+        init=False, repr=False, compare=False, default_factory=dict
+    )
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         seed, store, options = self.seed, self.store, self.options
@@ -813,25 +906,7 @@ class WorldDemand:
             day.opens_at,
             traffic.expected_visits,
         )
-        # Sizes that are out of stock stay on offer here. The checkout finds out they are gone.
-        types = self.types
-        known = {
-            "discounts": discount_bps or None,
-            "trends": options.trends,
-            "price_replay": options.price_replay,
-            "products": self.products,
-            "habits": self.habits,
-            "drawn_spells": options.drawn_spells,
-            "opening": self.opening,
-        }
-        if self.seasons is not None:
-            known["wishes"] = self.seasons.wishes(day.day)
-        if types is None:
-            offers = prepare(seed, store, day.day, self.rows, self.policy, **known)
-        else:
-            policies = types.policies(self.policy)
-            menus = prepare_kinds(seed, store, day.day, self.rows, policies, **known)
-            offers = MixedOffers(types, menus)
+        types, offers = self.types, self._offers(day.day, discount_bps)
         requests, tried_on = [], []
         for number, at in enumerate(arrivals, start=1):
             visit_id = _visit_id(day, number)
@@ -855,6 +930,43 @@ class WorldDemand:
                         )
                 requests.append(request)
         return DayDemand(len(arrivals), tuple(requests), tuple(tried_on))
+
+    def menu_of(
+        self, day: date, discount_bps: Mapping[str, int], wish: Request
+    ) -> tuple[tuple[str, float], ...]:
+        """Everything of this shopper's size that is on sale that day, and how wanted each is."""
+        offers = self._offers(day, discount_bps)
+        if self.types is not None:
+            offers = offers.offers[wish.kind]
+        return next(menu for menu in offers.menus if wish.first_choice in menu.ids).wanted()
+
+    def _offers(self, day: date, discount_bps: Mapping[str, int]) -> Offers | MixedOffers:
+        """What there is to want on a day. The shelf has no say in it."""
+        key = (day, frozenset(discount_bps.items()))
+        if key not in self._last:
+            offers = self._prepare(day, discount_bps)
+            self._last.clear()
+            self._last[key] = offers
+        return self._last[key]
+
+    def _prepare(self, day: date, discount_bps: Mapping[str, int]) -> Offers | MixedOffers:
+        seed, store, options, types = self.seed, self.store, self.options, self.types
+        # Sizes that are out of stock stay on offer here. The checkout finds out they are gone.
+        known = {
+            "discounts": discount_bps or None,
+            "trends": options.trends,
+            "price_replay": options.price_replay,
+            "products": self.products,
+            "habits": self.habits,
+            "drawn_spells": options.drawn_spells,
+            "opening": self.opening,
+        }
+        if self.seasons is not None:
+            known["wishes"] = self.seasons.wishes(day)
+        if types is None:
+            return prepare(seed, store, day, self.rows, self.policy, **known)
+        policies = types.policies(self.policy)
+        return MixedOffers(types, prepare_kinds(seed, store, day, self.rows, policies, **known))
 
     def _makes_do(self, name: str, intent: Intent) -> Intent:
         """The same wish, and before what else they would take the next size, if they would."""
@@ -1014,6 +1126,10 @@ def world_store(
     if options.next_size:
         makes_do_with = next_size(seed, store)
         resolved["next_size"] = asdict(makes_do_with)
+    wall_rule = None
+    if options.on_the_wall:
+        wall_rule = on_the_wall(seed, store.store_id)
+        resolved["on_the_wall"] = asdict(wall_rule)
     memory = None
     if options.lost_shoppers:
         rule = lost_shoppers(seed, store.store_id)
@@ -1182,6 +1298,23 @@ def world_store(
     if interim:
         note = "INTERIM: chosen by the runtime until simulate/world/ generates them"
         source["interim"] = {"note": note, **interim}
+    wants = WorldDemand(
+        seed,
+        store,
+        rows,
+        buyers,
+        options,
+        rules,
+        products,
+        demand,
+        opening_appeal,
+        loss,
+        types,
+        known_seasons,
+        two,
+        next_size=makes_do_with,
+        beside={} if makes_do_with is None else sizes_beside(rows),
+    )
     return StoreScenario(
         store=store,
         first_day=first_day,
@@ -1191,24 +1324,9 @@ def world_store(
         },
         price_cents={row.variant_id: row.price_cents for row in rows},
         launch_day={row.variant_id: row.launch for row in rows},
-        demand=WorldDemand(
-            seed,
-            store,
-            rows,
-            buyers,
-            options,
-            rules,
-            products,
-            demand,
-            opening_appeal,
-            loss,
-            types,
-            known_seasons,
-            two,
-            next_size=makes_do_with,
-            beside={} if makes_do_with is None else sizes_beside(rows),
-        ),
+        demand=wants,
         memory=memory,
+        wall=None if wall_rule is None else WorldWall(seed, store.store_id, wall_rule, wants),
         patience=patience,
         hope=hope,
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),

@@ -27,7 +27,7 @@ from typing import Final
 import polars as pl
 
 from jambo_ml.simulate.storage.parquet import read_manifest
-from jambo_ml.simulate.truth import FIRST_ASK, closing_days, hidden_table
+from jambo_ml.simulate.truth import FIRST_ASK, closing_days, first_wishes, hidden_table
 from jambo_ml.simulate.weekly import observed_table, weekly_sales_table
 
 
@@ -242,6 +242,9 @@ class HiddenMeasures:
 
     With baskets a person can want two things. Each that they asked for is a request here, and one
     that they never spoke of is in no number. The conversion still counts people.
+
+    With on_the_wall these are of what people asked for, as a shop hears it. The two numbers named
+    wishes are of what they wanted, and so is the answer key (truth.py).
     """
 
     visits: int | None  # None when the run did not count them
@@ -284,6 +287,13 @@ class HiddenMeasures:
     # Of the substitutions, those who took another size of the shoe they came for. None when nobody
     # ever did, which is every run without next_size.
     took_another_size: int | None = None
+    # Whose shoe was there in no size: who asked for another one, and who asked for nothing. One
+    # person with two wishes can be in both. None when there was nobody, which is every run without
+    # on_the_wall. So are the two below: the requests, and those not met, by what was wanted.
+    asked_for_another_shoe: int | None = None
+    left_without_a_word: int | None = None
+    wishes: int | None = None
+    wishes_not_met: int | None = None
     # Visitors who only tried something on. None in a run whose stores have no kinds of shoppers.
     only_tried_on: int | None = None
     # Leftovers of dropped items that left in one go, not to a shopper. None when the run has no
@@ -519,6 +529,10 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
     stayed_home = if_there(hidden, "stayed_home", "requests")
     tried_on = if_there(hidden, "tried_on", "visit_id")
     waiting = if_there(hidden, "waiting_shoppers", "came_back_day")
+    unasked = if_there(hidden, "not_on_the_wall", "asked_for")
+    if unasked is not None:
+        wishes = first_wishes(run_dir).filter(pl.col("store_id") == store_id)
+        wishes = wishes.select("first_choice", "fulfilled_variant").collect()
     days = _days_open(run_dir, store)
 
     closing = snapshots.join(balances, on=["variant_id", "day"])
@@ -564,6 +578,12 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
                     units_lost=0 if losses is None else losses["units"].sum(),
                     units_cleared=0 if clearances is None else clearances["units"].sum(),
                     tried_on=0 if tried_on is None else tried_on.height,
+                    asked_for_another=0 if unasked is None else unasked["asked_for"].count(),
+                    without_a_word=0 if unasked is None else unasked["asked_for"].null_count(),
+                    wishes=0 if unasked is None else wishes.height,
+                    wishes_not_met=0
+                    if unasked is None
+                    else wishes["fulfilled_variant"].ne_missing(wishes["first_choice"]).sum(),
                     stayed_home=0 if stayed_home is None else stayed_home["requests"].sum(),
                     went_to_wait=0 if waiting is None else waiting.height,
                     came_back=0 if waiting is None else waiting["came_back_day"].count(),
@@ -916,6 +936,15 @@ def _hidden_measures(
         else _deferred_orders(n),
         opening_stock=opening_stock,
         took_another_size=n["another_size"] or None,
+        **{
+            name: None if "not_on_the_wall" in missing else n[counted]
+            for name, counted in (
+                ("asked_for_another_shoe", "asked_for_another"),
+                ("left_without_a_word", "without_a_word"),
+                ("wishes", "wishes"),
+                ("wishes_not_met", "wishes_not_met"),
+            )
+        },
         only_tried_on=None if "tried_on" in missing else n["tried_on"],
         requests_that_stayed_home=None if "stayed_home" in missing else n["stayed_home"],
         requests_that_wait=None if "waiting_shoppers" in missing else n["went_to_wait"],
@@ -1158,6 +1187,7 @@ def _markdown(run: RunMeasures) -> str:
             _percent(true.unmet_first_choice_share),
             "The two above added together",
         ),
+        *_wall_rows(true),
         *_stockout_rows(true.stockouts, "the shelf was really empty"),
         *_stock_error_rows(true.stock_errors),
         *_cleared_rows(true),
@@ -1397,6 +1427,32 @@ def _cleared_rows(true: HiddenMeasures) -> list[str]:
             "What was left of dropped items and went to somebody who buys in bulk. They are in no "
             "sale and in no count of the shelf",
         )
+    ]
+
+
+def _wall_rows(true: HiddenMeasures) -> list[str]:
+    """Who saw that their shoe was not there, or nothing for a run in which nobody goes by that."""
+    if true.wishes_not_met is None:
+        return []
+    return [
+        _row(
+            "Asked for another shoe",
+            true.asked_for_another_shoe,
+            "The one they wanted was there in no size, so they asked for one that was. The rows "
+            "above have what they asked for. Some then went home to wait for a markdown",
+        ),
+        _row(
+            "Left without a word",
+            true.left_without_a_word,
+            "Wishes for a shoe that was there in no size and that nobody spoke of. They are in no "
+            "row above but the visits",
+        ),
+        _row(
+            "Did not get what they wanted",
+            _of(true.wishes_not_met, _share(true.wishes_not_met, true.wishes)),
+            "First choices not met once more, with those two by what they wanted and not by what "
+            "they asked for. The demand that a forecast is scored against counts this way",
+        ),
     ]
 
 
