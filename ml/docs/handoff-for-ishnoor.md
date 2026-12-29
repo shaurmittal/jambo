@@ -2,6 +2,15 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 29 Dec 2026, 20:46 IST: wrong boxes are wired
+
+- **Branch and commit:** `shaurya/simulation` at `021bcb0`, pushed. `uv run pytest` 4,930 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in one tested round since the entry below** (`shaurya/join-21` `2ba2189`): `shaurya/wire-wrong-boxes` `616ebf0`, `shaurya/docs-20` `a7ac790`, and the name `wrong_boxes` in the gate's announced list (the checks session allowed it).
+- **Interface changes:** `Floor` protocol and `StoreScenario.floor`, `StoreScenario.opening_record`, `Inventory(opening_units, opening_record=None)` and `Inventory.mix_up`, hidden table `wrong_boxes` (`pair`, `box`; a file only when it has rows), one more term in the shelf line of `reconcile`, `resolved.wrong_boxes` in the manifest (hidden). **Observed `opening_stock` can now differ from hidden `opening_balances`:** the first is the record, the second the shelf.
+- **For the audit session:** `EVERYTHING` has neither `wrong_boxes` nor `new_openings`. New dice `wrong-boxes-v1`, `wrong-box-v1`, `wrong-at-first-v1`. Any check that takes the first record for the true shelf is wrong with this on.
+- **Failures:** none in the round.
+- **Next dependency:** the second 128 stores from `b37b5b4` (without `wrong_boxes`), the world session's measurement of why more first choices are missed, and the wiring of `smallest_order` on `shaurya/wire-smallest-order`.
+
 ## 29 Dec 2026, 20:12 IST: the crash is mended, and new openings are wired
 
 - **Branch and commit:** `shaurya/simulation` at `b37b5b4`, pushed. `uv run pytest` 4,867 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
