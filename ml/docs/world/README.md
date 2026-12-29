@@ -23,7 +23,10 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | Take the next size of the same shoe | [Next size](NEXT-SIZE.md) |
 | Cut the hours of the staff after a loss | [Cuts hours](CUTS-HOURS.md) |
 | A belief that is told against the average shoe | [Fair beliefs](FAIR-BELIEFS.md) |
-| Owners who try to save the shop: a design, not built yet | [Rescues](RESCUES.md) |
+| Owners who try to save the shop: what they see, what they try, and how it fails | [Rescues](RESCUES.md) |
+| Asking the landlord and the suppliers for more time | [Asks for time](ASKS-FOR-TIME.md) |
+| Winning shoppers back with messages and events | [Wins back](WINS-BACK.md) |
+| What an owner takes out of the shop to live on | [Owner pay](OWNER-PAY.md) |
 | Why shoppers do not get what they wanted: a count | [Why missed](WHY-MISSED.md) |
 | Bring a pair back for another size | [Exchanges](EXCHANGES.md) |
 | Suppliers that have none left, or stop making a shoe | [Supplier stock](SUPPLIER-STOCK.md) |

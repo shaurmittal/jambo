@@ -28,11 +28,15 @@ Without it every sale is one unit to one person. Three things that happen in a s
 
 | What | Shoe stores | Clothing stores | Why |
 | --- | --- | --- | --- |
-| Buyers with a second wish | 0 to 30%, 10% the likeliest | 5 to 50%, 20% the likeliest | Few people buy two pairs of shoes, and many buy two shirts |
+| Buyers with a second wish | 0 to 30%, 10% the likeliest | 5 to 75%, 40% the likeliest | Few people buy two pairs of shoes, and many buy two shirts |
 | Of these, the same item again | None | 0 to 30%, evenly | Plain shirts |
 | Of these, wishes that stand by themselves | 0 to 50%, evenly | 0 to 50%, evenly | From "it goes with the dress" to "I also need" |
 
-We asked Ishnoor how many of 100 buyers take two things or more. His answer goes here when he gives it.
+**Ishnoor's answer (29 December), a guide and no fixed value:** of 100 buyers, 10 to 18 take two things in most shoe shops and 35 to 55 in most clothes shops. The range for shoes fits.
+The one for clothes was 5 to 50% with 20% the likeliest, so most of our clothes shops lay below what Ishnoor calls usual. It is 5 to 75% with 40% the likeliest now, and there are still shops on both sides of Ishnoor's.
+
+In the 13 clothes shops among 32 (8 of each of seeds 42, 7, 11 and 23, 480 days, computed once) 9 to 34 of 100 receipts had two things, 21 in the middle shop. Now it is 17 to 52, and 33 in the middle one. That is less than
+the wish, because the second thing may be gone or never asked for. Units sold go from 89,998 to 89,482, and first choices missed from 25.7 to 25.8%.
 
 ## Two changes against the proposal
 
@@ -57,7 +61,8 @@ We asked Ishnoor how many of 100 buyers take two things or more. His answer goes
 ## What it does to a run
 
 128 stores (32 each of seeds 42, 7, 11 and 23), 480 days, with the settings of `WITH_SHOPS` on 29 December 2026 and
-`careful_refills`, without `core_styles`. All stores together. Computed once, and by one program only.
+`careful_refills`, without `core_styles`. All stores together. Computed once, and by one program only. The range for clothes
+was the older one.
 
 | | Without | With |
 | --- | ---: | ---: |

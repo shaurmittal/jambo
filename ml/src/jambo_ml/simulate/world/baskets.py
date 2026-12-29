@@ -25,7 +25,7 @@ from .shopper import Intent, Preferences, return_delay
 # Of the shoppers who want something, how many also want a second thing: the least, the most and
 # the likeliest share, by what the store sells. Few people buy two pairs of shoes.
 SECOND_WISH: Final[Mapping[str, tuple[float, float, float]]] = MappingProxyType(
-    {"footwear": (0.0, 0.3, 0.1), "apparel": (0.05, 0.5, 0.2)}
+    {"footwear": (0.0, 0.3, 0.1), "apparel": (0.05, 0.75, 0.4)}
 )
 # Of the second wishes, how many are for the same item again. In a shoe store none are.
 SAME_AGAIN: Final[Mapping[str, tuple[float, float]]] = MappingProxyType(
