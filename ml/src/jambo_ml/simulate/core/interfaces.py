@@ -335,6 +335,22 @@ class ShopperHope(Protocol):
         ...
 
 
+class ShopperExchanges(Protocol):
+    """Who brings an item back because of its size, and which size they want then.
+
+    It never hears what is on the shelf. Whether the other size is there is for the checkout.
+    """
+
+    def asks_instead(self, request_id: str, came_for: str, bought: str) -> str | None:
+        """The variant that somebody asks for right after the refund of bought. None: they only
+        take their money.
+
+        request_id: the request they bought it with. came_for: what they asked for first then. It
+        is asked once for every item that comes back and can be sold again.
+        """
+        ...
+
+
 @dataclass(frozen=True)
 class VariantInfo:
     """One line of a store's catalog: what a variant is, as the store itself knows it.
@@ -625,6 +641,9 @@ class StoreScenario:
     patience: ShopperPatience | None = None
     # Brings some of those back who left with nothing. None: they are lost for good.
     hope: ShopperHope | None = None
+    # Has some of those who bring an item back ask for another size of it. None: everybody only
+    # takes their money.
+    exchanges: ShopperExchanges | None = None
     # What the demand source does to the store's crowds, for the hidden layer. The runtime only
     # writes down the day it begins. None: nothing.
     crowd_loss: CrowdLoss | None = None

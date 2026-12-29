@@ -65,6 +65,7 @@ from jambo_ml.simulate.world.core_styles import (
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
+from jambo_ml.simulate.world.exchanges import Exchanges, asks_instead, exchanges
 from jambo_ml.simulate.world.fixed_costs import expected_margin, fixed_costs
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
 from jambo_ml.simulate.world.level_shelves import level_shelves, start_cents, usual_depth
@@ -323,6 +324,13 @@ class WorldOptions:
     # for as long as the run lasts. What people want stays what it is, and what they ask for goes by
     # the shelf. So two buying rules no longer hear the same requests.
     on_the_wall: bool = False
+    # Some of those who bring a pair back want the size beside it (ml/docs/world/EXCHANGES.md). They
+    # ask for it right after the refund, and get it if it is there. Each store draws how much of
+    # what comes back is for the size, how much of that was too small, and how many ask for another
+    # size and do not only take their money. Every range is an assumption and comes from no real
+    # store. Off, every return is money back, and no size comes back more than another. It means
+    # nothing in a store that takes nothing back. Two buying rules still meet the same shoppers.
+    exchanges: bool = False
     # Each store keeps its records in its own way (record_habits.py): how often a delivery is typed
     # in wrong and by how much, how often and how long sales are late, how much stock vanishes, and
     # why. Every range is an assumption and comes from no real store. Off, all stores share one set
@@ -822,6 +830,21 @@ def _same_time(after_opening: timedelta, day: BusinessDay) -> datetime:
     return at if at < day.closes_at else day.closes_at - BEFORE_CLOSE
 
 
+@dataclass(frozen=True)
+class WorldExchanges:
+    """Which size somebody of one generated store wants who brings a pair back."""
+
+    seed: int
+    store_id: str
+    rule: Exchanges
+    beside: Mapping[str, Beside]  # of every variant, the sizes the store has of the same shoe
+
+    def asks_instead(self, request_id: str, came_for: str, bought: str) -> str | None:
+        return asks_instead(
+            self.seed, self.store_id, self.rule, request_id, came_for, bought, self.beside
+        )
+
+
 @dataclass
 class WorldHope:
     """Who of one generated store's shoppers still wants a size that was gone, from day to day.
@@ -1179,6 +1202,11 @@ def world_store(
         again = comes_again(seed, store.store_id)
         resolved["comes_again"] = asdict(again)
         hope = WorldHope(seed, store.store_id, again)
+    swaps = None
+    if options.exchanges:
+        for_the_size = exchanges(seed, store)
+        resolved["exchanges"] = asdict(for_the_size)
+        swaps = WorldExchanges(seed, store.store_id, for_the_size, sizes_beside(rows))
     loss = lasting_loss(seed, store.store_id, first_day) if options.lasting_loss else None
     if options.lasting_loss:
         # Also when it begins after the run, so that a longer run says the same.
@@ -1350,6 +1378,7 @@ def world_store(
         wall=None if wall_rule is None else WorldWall(seed, store.store_id, wall_rule, wants),
         patience=patience,
         hope=hope,
+        exchanges=swaps,
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),
         source=source,
         variants=variants,

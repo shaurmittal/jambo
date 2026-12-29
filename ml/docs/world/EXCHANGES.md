@@ -10,7 +10,7 @@ sales by size sees one 9 too many. And when the 10 is not there, the shop loses 
 back, how many are for the size, and how many of those people take another size on the spot? Does the till book it as one exchange, or as a return and a
 new sale?
 
-**It is off by default.** No other file of the world uses it, so nothing changes until the runtime calls it.
+**It is off by default.** `--exchanges` switches it on.
 
 ## How it works
 
@@ -53,8 +53,8 @@ new sale?
 
 ## What the records show
 
-**A refund and a sale, minutes apart, with nothing that links them.** A real till may book the two as one exchange. If the founders say that it does, the link
-is something the store can see, and it needs a column of its own. Until then a model has to do without it, which is the harder case.
+**A refund and a sale at the same moment, with nothing else that links them.** A real till may book the two as one exchange. If the founders say that it does, the link
+is something the store can see, and it needs a column of its own. Until then only the shared time gives them away.
 
 ## What stays equal between two buying rules, and what does not
 
@@ -63,7 +63,12 @@ shelf, as for every return today. So the number of such asks is not quite equal,
 
 ## What the runtime has to change to switch it on
 
-Nothing here is wired. The names are those of `core/store_run.py` at `366d883`.
+**Wired on 29 December 2026,** as described here, but for the dice of point 8, which are the audit lane's. The names are those of `core/store_run.py` at `366d883`.
+Three things that the points leave open:
+
+- **The refund and the sale have the very same time.** So whoever looks for it finds every exchange that worked out.
+- **The answer key has these asks in a column of their own,** `exchange_requests`. A score against demand adds them to what people asked for first.
+- **The policy table takes runs with it.** It leaves the asks out of its requests and lost sales, and has what came of them in the money.
 
 1. **A setting `exchanges`** in `WorldOptions`, off by default. It means nothing where `operation_rules` allow no returns.
 2. **Once per store:** `exchanges(seed, store)`, and `sizes_beside(rows)` of `next_size.py`.

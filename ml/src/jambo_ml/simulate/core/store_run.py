@@ -38,6 +38,7 @@ from datetime import date, datetime, timedelta
 from jambo_ml.simulate.core.checks import (
     check_closed_day,
     check_evening,
+    check_exchange,
     check_late_entry,
     check_late_spell,
     check_loss,
@@ -75,6 +76,7 @@ from jambo_ml.simulate.core.owner_view import OwnerRecords
 from jambo_ml.simulate.inventory.checkout import checkout
 from jambo_ml.simulate.inventory.ledger import Inventory
 from jambo_ml.simulate.observations.hidden import (
+    EXCHANGE,
     AdjustmentCause,
     Clearance,
     DeferredOrder,
@@ -835,12 +837,13 @@ class StoreRun:
         # The item and the money are those of the sale: what was really bought, at the price
         # that was really paid. By now the sale has its row, also if it was late: see _put_off.
         sold, visit = back.sold, back.visit
+        with_what = self.rows.outcomes[sold.outcome]  # the request they bought it with
         if visit.sellable:
             self.inventory.take_back(event.key, sold.variant_id)
         seen = ObservedReturn(
             **self._observed(event.at),
             day=self._local_day(event.at),
-            sale_id=self.rows.outcomes[sold.outcome].sale_event_id,
+            sale_id=with_what.sale_event_id,
             variant_id=sold.variant_id,
             refund_cents=sold.paid_cents,
             restocked=visit.sellable,
@@ -856,6 +859,26 @@ class StoreRun:
                 reason=visit.reason,
             )
         )
+        if visit.sellable and self.scenario.exchanges is not None:
+            self._exchange(event.at, sold, with_what.first_choice)
+
+    def _exchange(self, at: datetime, back: _Sold, came_for: str) -> None:
+        """Somebody has their money back, and may ask for another size of the same shoe.
+
+        They ask at once, and what they brought back is on the shelf by then. They would keep it, so
+        nobody exchanges twice. They are nobody new: no visit is counted, and neither the memory of
+        the shoppers nor their hope hears whether they got it.
+        """
+        asks = self.scenario.exchanges.asks_instead(back.request_id, came_for, back.variant_id)
+        if asks is None:
+            return
+        request = Request(f"{back.request_id}{EXCHANGE}", at, asks)
+        check_exchange(self.scenario, request, back.variant_id, self.day_of[self._local_day(at)])
+        self._take_id(request.request_id)
+        late = self._late_entry_of(Scheduled(at, EventKind.REQUEST, request.request_id))
+        sold = self._sell(request, late)
+        if sold is not None and late is not None:
+            self._put_off([sold], late)
 
     def _lose(self, event: Scheduled, loss: Loss) -> None:
         """Take units off the shelf. The hidden row is the only trace of it."""
