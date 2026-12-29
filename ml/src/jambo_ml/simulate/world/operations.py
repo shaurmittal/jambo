@@ -54,4 +54,4 @@ def operation_rules(seed: int, store_id: str, *, swaps: bool = False) -> Operati
 
 def final_sale(seed: int) -> float:
     """The share of the stores of this run that take nothing back, where the others swap sizes."""
-    return Random(f"operations-v1/{seed}/final-sale").uniform(*FINAL_SALE)
+    return Random(f"final-sale-v1/{seed}").uniform(*FINAL_SALE)
