@@ -6,6 +6,8 @@ It is here to be read beside the list in that paper. Do not merge it: it switche
 
 `stock-counts-runtime.diff` is for [STOCK-COUNTS.md](../STOCK-COUNTS.md) and [WRONG-RINGS.md](../WRONG-RINGS.md). It is made on commit `1da19d5` of `shaurya/world`, where the others are wired already.
 
+`new-openings-runtime.diff` is for [NEW-OPENINGS.md](../NEW-OPENINGS.md) and for the pay in a loss, on `8579ebe`. It has `costs_of_sales` in it.
+
 `costs-of-sales-runtime.diff` is for [COSTS-OF-SALES.md](../COSTS-OF-SALES.md), on `49f309a` too.
 
 `one-shipment-runtime.diff` is for [SHIPMENTS.md](../SHIPMENTS.md), on `49f309a` of `shaurya/wire-order-days`.
