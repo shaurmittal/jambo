@@ -60,7 +60,7 @@ second choice. So the policy table can go on comparing buying rules with this se
 3. **For each request that the demand source makes,** replace `alternatives` by the answer of `makes_do(...)`, with the id of the visit, its first
    choice and its alternatives. Nothing else changes. All sizes of a shoe come out on one day, so what it adds is always on offer.
 4. **Before `on_the_wall`,** which leaves out what is not there. When a shoe is gone in every size, so is the next size.
-5. **With `baskets`** the second wish goes through the same call, with `/2` after the visit id.
+5. **With `baskets`** the second wish goes through the same call with the same visit id, without `/2`. So one person has one direction for both things.
 6. **With `patient_shoppers` and `comes_again`** a returning shopper is as before: the first asks for one thing only, and the second keeps the alternatives
    of the first request, the next size among them.
 7. **Hidden truth.** The sale is a row like any other, and only `outcomes` says what they came for. `resolved["next_size"]` holds the two
