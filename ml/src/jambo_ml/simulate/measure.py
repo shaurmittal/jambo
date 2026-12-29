@@ -281,6 +281,9 @@ class HiddenMeasures:
     # something. None when nobody ever did, which is every run without comes_again.
     people_who_came_again: int | None = None
     people_who_then_bought: int | None = None
+    # Of the substitutions, those who took another size of the shoe they came for. None when nobody
+    # ever did, which is every run without next_size.
+    took_another_size: int | None = None
     # Visitors who only tried something on. None in a run whose stores have no kinds of shoppers.
     only_tried_on: int | None = None
     # Leftovers of dropped items that left in one go, not to a shopper. None when the run has no
@@ -479,7 +482,7 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
             missing.add(table)
             return None
 
-    catalog = observed("catalog", "variant_id", "size_index", "size")
+    catalog = observed("catalog", "variant_id", "style_id", "color", "size_index", "size")
     snapshots = observed("snapshots", "variant_id", "day", "recorded_units")
     sales = observed(
         "sales", "variant_id", "day", "units", "paid_cents", "currency", "discount_bps"
@@ -523,6 +526,12 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
     if recorded_opening is not None and physical_opening is not None:
         opening = recorded_opening.join(physical_opening, on=["variant_id", "day"])
     waits = _waits(orders, receipts)
+    shoes = catalog.select("variant_id", shoe=pl.struct("style_id", "color"))
+    swapped = (
+        outcomes.filter(pl.col("fulfilled_variant") != pl.col("first_choice"))
+        .join(shoes, left_on="first_choice", right_on="variant_id")
+        .join(shoes, left_on="fulfilled_variant", right_on="variant_id", suffix="_taken")
+    )
 
     sold = sales.filter(pl.col("units") > 0).select("variant_id", "day").unique()
     store_weeks = weeks.filter(pl.col("store_id") == store_id)
@@ -547,6 +556,7 @@ def _count_store(run_dir: Path, store: Mapping[str, object], weeks: pl.DataFrame
                     requests=outcomes.height,
                     substitutions=(bought != outcomes["first_choice"]).sum(),
                     walk_aways=bought.null_count(),
+                    another_size=swapped.filter(pl.col("shoe") == pl.col("shoe_taken")).height,
                     sales=sales.height,
                     units_sold_at_a_discount=sales.filter(pl.col("discount_bps") > 0)[
                         "units"
@@ -905,6 +915,7 @@ def _hidden_measures(
         if missing & {"deferred_orders", "purchase_orders"}
         else _deferred_orders(n),
         opening_stock=opening_stock,
+        took_another_size=n["another_size"] or None,
         only_tried_on=None if "tried_on" in missing else n["tried_on"],
         requests_that_stayed_home=None if "stayed_home" in missing else n["stayed_home"],
         requests_that_wait=None if "waiting_shoppers" in missing else n["went_to_wait"],
@@ -1136,6 +1147,7 @@ def _markdown(run: RunMeasures) -> str:
             _percent(true.substitution_rate),
             "The share of requests that ended in the sale of another variant",
         ),
+        *_another_size_rows(true),
         _row(
             "Left with nothing",
             _percent(true.walk_away_rate),
@@ -1384,6 +1396,20 @@ def _cleared_rows(true: HiddenMeasures) -> list[str]:
             true.units_cleared,
             "What was left of dropped items and went to somebody who buys in bulk. They are in no "
             "sale and in no count of the shelf",
+        )
+    ]
+
+
+def _another_size_rows(true: HiddenMeasures) -> list[str]:
+    """Who took another size of the same shoe, or nothing for a run in which nobody ever does."""
+    if true.took_another_size is None:
+        return []
+    return [
+        _row(
+            "Took another size of the same shoe",
+            _of(true.took_another_size, _share(true.took_another_size, true.requests)),
+            "The part of the row above who left with the style and colour they came for, a size up "
+            "or down. The others took another style or colour",
         )
     ]
 

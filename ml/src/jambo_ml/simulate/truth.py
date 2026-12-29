@@ -58,7 +58,8 @@ def weekly_true_demand(run_dir: Path) -> pl.DataFrame:
     - first_choice_requests: shoppers who asked for this style and colour first.
     - got_first_choice: those who bought exactly what they asked for.
     - took_something_else: those who bought another variant. That may be another style, whose
-      sales then went up. The demand still belongs here.
+      sales then went up, or with next_size another size of this one, whose sales are here too. The
+      demand still belongs here.
     - left_with_nothing: those who bought nothing that day, also if they came again and got it.
       That sale is in the week in which they got it, and in none of these columns.
     """

@@ -77,6 +77,7 @@ from jambo_ml.simulate.world.lost_shoppers import (
     stays_away,
 )
 from jambo_ml.simulate.world.markdown import markdown_profile
+from jambo_ml.simulate.world.next_size import Beside, NextSize, makes_do, next_size, sizes_beside
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.other_costs import other_costs
 from jambo_ml.simulate.world.owner_types import owner_type
@@ -299,6 +300,13 @@ class WorldOptions:
     # range is an assumption and comes from no real store. Off, an empty shelf is always a sale
     # lost, and never one that comes later. Two buying rules then no longer meet the same shoppers.
     comes_again: bool = False
+    # Some shoppers take the next size of the same shoe when theirs is gone, before they look at any
+    # other shoe (ml/docs/world/NEXT-SIZE.md). Each store draws how many would, and how many of them
+    # go a size up and not down. What they came for stays their first choice, so it is still missed.
+    # Both ranges are assumptions and come from no real store. Off, whoever takes something else
+    # takes another shoe in their own size. What shoppers want and would take does not depend on the
+    # shelf, so two buying rules still meet the same shoppers.
+    next_size: bool = False
     # Each store keeps its records in its own way (record_habits.py): how often a delivery is typed
     # in wrong and by how much, how often and how long sales are late, how much stock vanishes, and
     # why. Every range is an assumption and comes from no real store. Off, all stores share one set
@@ -785,6 +793,8 @@ class WorldDemand:
     types: ShopperTypes | None = None  # None: every shopper follows policy
     seasons: StyleSeasons | None = None  # None: no style is wanted less out of a season
     baskets: Baskets | None = None  # None: nobody wants two things. policy has it in its buyers
+    next_size: NextSize | None = None  # None: nobody takes a size up or down
+    beside: Mapping[str, Beside] = field(default_factory=dict)  # of every variant, for next_size
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         seed, store, options = self.seed, self.store, self.options
@@ -832,18 +842,34 @@ class WorldDemand:
                     tried_on.append(TryOn(visit_id, at, tries))
             else:
                 kind = None if types is None else offers.kind(visit_id)
-                request = _request(visit_id, at, intent, kind)
+                request = _request(visit_id, at, self._makes_do(visit_id, intent), kind)
                 if self.baskets is not None:
                     menu = offers if types is None else offers.offers[kind]
                     more = second_wish(self.baskets, menu, visit_id, intent)
                     if more is not None:
+                        name = f"{visit_id}/2"
                         request = replace(
                             request,
-                            second=_request(f"{visit_id}/2", at, more.intent, kind),
+                            second=_request(name, at, self._makes_do(name, more.intent), kind),
                             second_anyway=more.anyway,
                         )
                 requests.append(request)
         return DayDemand(len(arrivals), tuple(requests), tuple(tried_on))
+
+    def _makes_do(self, name: str, intent: Intent) -> Intent:
+        """The same wish, and before what else they would take the next size, if they would."""
+        if self.next_size is None:
+            return intent
+        others = makes_do(
+            self.seed,
+            self.store.store_id,
+            self.next_size,
+            name,
+            intent.first,
+            intent.alternatives,
+            self.beside,
+        )
+        return replace(intent, alternatives=others)
 
 
 def _request(name: str, at: datetime, intent: Intent, kind: str | None) -> Request:
@@ -984,6 +1010,10 @@ def world_store(
         two = baskets(seed, store)
         buyers = two.buyers(shoppers)
         resolved["baskets"] = asdict(two)
+    makes_do_with = None
+    if options.next_size:
+        makes_do_with = next_size(seed, store)
+        resolved["next_size"] = asdict(makes_do_with)
     memory = None
     if options.lost_shoppers:
         rule = lost_shoppers(seed, store.store_id)
@@ -1175,6 +1205,8 @@ def world_store(
             types,
             known_seasons,
             two,
+            next_size=makes_do_with,
+            beside={} if makes_do_with is None else sizes_beside(rows),
         ),
         memory=memory,
         patience=patience,

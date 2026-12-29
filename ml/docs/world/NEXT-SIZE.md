@@ -53,7 +53,7 @@ second choice. So the policy table can go on comparing buying rules with this se
 
 ## What the runtime has to change to switch it on
 
-Nothing here is wired. The names are those of `assembly.py` at `daae5f5`.
+**Wired on 29 December 2026,** as described here, but for the dice of point 9, which are the audit lane's. The names are those of `assembly.py` at `daae5f5`.
 
 1. **A setting `next_size`** in `WorldOptions`, off by default. It needs no other setting.
 2. **Once per store:** `next_size(seed, store)` and `sizes_beside(rows)`, with all rows of the store, also those of later collections.
