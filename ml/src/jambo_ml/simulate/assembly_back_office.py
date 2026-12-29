@@ -198,6 +198,7 @@ from jambo_ml.simulate.world.supplier_credit import (
     weeks_ahead,
 )
 from jambo_ml.simulate.world.supplier_habits import SupplierHabits, supplier_habits
+from jambo_ml.simulate.world.supplier_kinds import SupplierKind, supplier_kind
 from jambo_ml.simulate.world.supplier_stock import NoneLeft, SupplierStock, none_left, refused
 from jambo_ml.simulate.world.suppliers import SupplierTerms, supplier_terms
 from jambo_ml.simulate.world.supply import Fulfillment, Order
@@ -464,6 +465,9 @@ class WorldBackOffice:
     # Whether what is ordered from a supplier on one evening travels together (SHIPMENTS.md). It
     # needs supplier_habits.
     one_shipment: bool = False
+    # Whether each brand is established, small or badly run, and has its lateness from that
+    # (SUPPLIER-KINDS.md). It needs supplier_habits and one_shipment.
+    supplier_kinds: bool = False
     # What each brand sends at least, by id (SMALLEST-ORDER.md). It is on the brand's price list, so
     # the owner knows it. None: every brand sends any order.
     smallest_orders: Mapping[str, SmallestOrder] | None = None
@@ -510,7 +514,10 @@ class WorldBackOffice:
     # What each pair that was sold cost on the day of its sale, by the sale, until it is back.
     _cost_of_sale: dict[str, int] = field(init=False, default_factory=dict)
     # What each supplier is like, by id. None: like every other one. The owner may not know this.
+    # With supplier_kinds these are the habits that fit its kind.
     habits_of: dict[str, SupplierHabits | None] = field(init=False)
+    # The kind of each brand, by id. Hidden too. Empty: brands are of no kind.
+    _kinds: dict[str, SupplierKind] = field(init=False, default_factory=dict)
     suppliers: dict[str, SupplierTerms] = field(init=False)  # what each one agreed to, by id
     terms: dict[str, Terms] = field(init=False)  # by variant
     # By variant: the supplier's carton for its style and colour. Empty when there are no cartons.
@@ -820,6 +827,15 @@ class WorldBackOffice:
             name: supplier_habits(self.seed, name) if self.supplier_habits else None
             for name in sorted({row.supplier_id for row in self.rows})
         }
+        if self.supplier_kinds:
+            if not (self.supplier_habits and self.one_shipment):
+                raise ValueError("A kind of brand is about its habits and its boxes")
+            # Before anything below reads the habits.
+            self._kinds = {
+                name: supplier_kind(self.seed, name, habits)
+                for name, habits in self.habits_of.items()
+            }
+            self.habits_of = {name: kind.habits for name, kind in self._kinds.items()}
         self.suppliers = {
             name: supplier_terms(
                 self.seed,
@@ -1017,6 +1033,12 @@ class WorldBackOffice:
                 name: {"apart": rule.apart, "no_box_on": list(rule.no_box_on)}
                 for name in self.habits_of
                 for rule in [ships(self.seed, name)]
+            }
+        if self._kinds:
+            # The rest of a kind is in the numbers of supplier_habits above.
+            settings["supplier_kinds"] = {
+                name: {"kind": kind.kind, "short_boxes": kind.short_boxes}
+                for name, kind in self._kinds.items()
             }
         if self._drop_rule is not None:
             settings["range_drops"] = asdict(self._drop_rule)
@@ -2863,12 +2885,14 @@ class WorldBackOffice:
         if (said := self._none_left(order)) is not None:
             self._answers[order.order_id] = said
             return self._expect(order, refused(self.seed, order))
+        kind = self._kinds.get(supplier_id)
         schedule = deliveries(
             self.seed,
             supplier_id,
             order,
             habits=self.habits_of[supplier_id],
             one_shipment=self.one_shipment,
+            short_boxes=None if kind is None else kind.short_boxes,
         )
         return self._expect(order, schedule)
 
@@ -2900,6 +2924,8 @@ class WorldBackOffice:
             return self._refuse_the_carton(lines, said)
         schedule: dict[str, list[Fulfillment]] = {line.order_id: [] for line in lines}
         habits = self.habits_of[quote.offer.supplier_id]
+        if (kind := self._kinds.get(quote.offer.supplier_id)) is not None:
+            habits = kind.carton_habits
         for order_id, event in carton_deliveries_by_habit(self.seed, quote, today, habits=habits):
             schedule[order_id].append(event)
         return [self._expect(line, schedule[line.order_id]) for line in lines]

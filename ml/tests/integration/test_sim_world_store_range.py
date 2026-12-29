@@ -90,6 +90,7 @@ LATER = (
     "price_rises",
     "season_orders",
     "one_shipment",
+    "supplier_kinds",
     "stock_counts",
     "wrong_rings",
     "wrong_boxes",

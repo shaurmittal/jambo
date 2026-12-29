@@ -492,6 +492,15 @@ class WorldOptions:
     # in cartons travels as it did. Every range is an assumption and comes from no real store. Off,
     # each size on an order is late, early or cut in two by itself.
     one_shipment: bool = False
+    # Brands are established, small or badly run (ml/docs/world/SUPPLIER-KINDS.md), and each is the
+    # same for all its stores. The kind says how many of a brand's boxes are late, all causes
+    # together, how many of those by more than two weeks, and how much never comes. That is shared
+    # out to the causes as the brand's own habits have them, so it is refused without
+    # supplier_habits. And a box is short as a whole, by one throw for the box, so it is refused
+    # without one_shipment. A badly run brand stays as every brand is without this. A founder named
+    # how many come on time, and the rest is an assumption. None comes from a real store. Off, half
+    # of what is ordered comes after the day that was promised.
+    supplier_kinds: bool = False
     # Most owners count the whole shop now and then, and between those they look into a few odd
     # sizes an evening, the oddest first (ml/docs/world/STOCK-COUNTS.md). Some do neither. And when
     # somebody asks for a size that the record has and the shelf has not, the staff often put that
@@ -692,6 +701,11 @@ class WorldOptions:
             raise ValueError(
                 "season_orders is about what is bought for a season, months ahead, and without "
                 "core_styles no shoe has one. It needs core_styles"
+            )
+        if self.supplier_kinds and not (self.supplier_habits and self.one_shipment):
+            raise ValueError(
+                "supplier_kinds is about how late a supplier's boxes are, all causes together, and "
+                "how many of them are short. It needs supplier_habits and one_shipment"
             )
         if self.one_shipment and not self.supplier_habits:
             raise ValueError(
@@ -2009,6 +2023,7 @@ def world_store(
             if options.smallest_order
             else None,
             one_shipment=options.one_shipment,
+            supplier_kinds=options.supplier_kinds,
             stock_counts=options.stock_counts,
             store=store,
             expected_buying=_expected_buying(store, opening, shoppers, habits)
