@@ -91,6 +91,10 @@ class DrawnTroubles:
     # The store's own way of keeping its records. None: the numbers at the top of this file. They
     # say how often and how much, and never whether: that is what the four switches are for.
     habits: RecordHabits | None = None
+    # A return is at a whole second. With exchanges a sale can be made at that very moment, and
+    # no till makes its sales on the whole second. So the return then gets a part of a second,
+    # from dice of its own: every other draw stays as it was.
+    to_the_moment: bool = False
 
     def return_visit(self, request_id: str, day: BusinessDay) -> ReturnVisit | None:
         """When this buyer walks in with the item, and whether it can be sold again.
@@ -102,6 +106,9 @@ class DrawnTroubles:
             return None
         rng = stream(self.seed, "return", self.store_id, request_id)
         after_opening = _during(rng, day)
+        if self.to_the_moment:
+            part = stream(self.seed, "return-moment", self.store_id, request_id)
+            after_opening += timedelta(microseconds=part.randrange(1_000_000))
         sellable = rng.random() < self.sellable_share
         reason = SELLABLE_REASON if sellable else rng.choice(UNSELLABLE_REASONS)
         return ReturnVisit(after_opening, sellable, reason)
