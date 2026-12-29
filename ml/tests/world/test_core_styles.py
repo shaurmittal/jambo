@@ -211,12 +211,13 @@ HERE = Line(Snapshot("s/a/x/8", D, 2, 0, 7, 0, 10**7, in_stock_days_28d=28), Ter
 SEASON = SeasonBuy(D + 7 * DAY, 100, 1.0)
 
 
-def planned(line: Line) -> Plan:
-    return plan(1, "s", D, [line, *OTHERS], OWNER, cash_cents=10**7, due_cents=0, reserved_cents=0)
+def planned(line: Line, owner: Buyer = OWNER) -> Plan:
+    return plan(1, "s", D, [line, *OTHERS], owner, cash_cents=10**7, due_cents=0, reserved_cents=0)
 
 
-def ordered(line: Line) -> int:
-    return sum(o.units for o in planned(line).orders if o.variant_id == line.visible.variant_id)
+def ordered(line: Line, owner: Buyer = OWNER) -> int:
+    made = planned(line, owner).orders
+    return sum(o.units for o in made if o.variant_id == line.visible.variant_id)
 
 
 def test_one_buy_lasts_for_the_season() -> None:
@@ -287,6 +288,16 @@ def test_half_of_what_it_sold_in_its_season_is_all_year() -> None:
     for wrong in ((-1, 8.0), (1, -1.0), (1, float("nan"))):
         with pytest.raises(ValueError, match="impossible sales"):
             sells_all_year(*wrong)
+
+
+def test_a_belief_in_what_is_bought_again_is_told_against_the_average() -> None:
+    line = replace(HERE, season=SEASON, out_of_season=True, belief=2.0)
+    sure = replace(OWNER, belief_pull=1.0)
+    assert ordered(line, sure) == 48
+    assert ordered(line, replace(sure, average_belief=2.0)) == 23
+    # What the owner remembers of its last season is told against the average already.
+    known = replace(line, last_season=1.0)
+    assert ordered(known, replace(sure, average_belief=2.0)) == 23
 
 
 def test_an_owner_buys_more_of_what_sold_well_last_season() -> None:

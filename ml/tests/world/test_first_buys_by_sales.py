@@ -7,6 +7,7 @@ from fractions import Fraction
 from functools import partial
 from math import ceil
 from random import Random
+from statistics import mean
 
 import pytest
 
@@ -124,6 +125,42 @@ def test_a_belief_works_on_top_of_what_the_store_sells() -> None:
     buys = {b: first_buy(new("9", belief=b), others, owner) for b in (0.01, 0.5, 1.0, 2.0, 80.0)}
     assert buys == {0.01: 1, 0.5: 7, 1.0: 14, 2.0: 28, 80.0: MOST_TIMES_USUAL * 14}
     assert first_buy(new("9", belief=2.0), others) == 14  # an owner without a pull
+
+
+def test_what_a_belief_does_on_average_is_taken_off_a_buy_by_sales() -> None:
+    """Sales are those of the average style, and a belief of 1 is the middle one."""
+    others = [item("9", 28)]
+    owner = replace(OWNER, belief_pull=1.0, average_belief=2.0)
+    buys = {b: first_buy(new("9", belief=b), others, owner) for b in (0.01, 1.0, 2.0, 4.0, 80.0)}
+    assert buys == {0.01: 1, 1.0: 7, 2.0: 14, 4.0: 28, 80.0: MOST_TIMES_USUAL * 7}
+    # A style the owner has no opinion of is taken for the average one.
+    assert first_buy(new("9"), others, owner) == 14
+    # Where no sale tells, the usual packs are for the middle style, and nothing is taken off.
+    assert first_buy(new("9", belief=2.0), [], owner) == 4
+
+
+def test_a_store_with_hits_buys_for_all_its_new_styles_what_they_will_sell() -> None:
+    beliefs = [0.25, 0.5, 1.0, 1.0, 2.0, 4.0]
+    owner = replace(OWNER, belief_pull=1.0)
+    average = owner.average_times(beliefs)
+    assert average == pytest.approx(8.75 / 6)
+    others = [item("9", 2800)]  # so many that whole pairs do not matter
+    fair = replace(owner, average_belief=average)
+    bought = [first_buy(new("9", belief=b), others, fair) for b in beliefs]
+    assert mean(bought) == pytest.approx(1400, abs=1)
+    assert mean(first_buy(new("9", belief=b), others, owner) for b in beliefs) > 2000
+
+
+def test_the_average_belief_follows_the_pull_and_the_guard_rail() -> None:
+    beliefs = [0.25, 1.0, 400.0]
+    assert OWNER.average_times(beliefs) == 1  # no pull
+    half = replace(OWNER, belief_pull=0.5)
+    assert half.average_times(beliefs) == pytest.approx((0.5 + 1 + MOST_TIMES_USUAL) / 3)
+    assert half.average_times([]) == 1
+    assert OWNER.average_belief == 1
+    for wrong in (0, -1.0, float("nan"), float("inf"), "1", True):
+        with pytest.raises(ValueError, match="invalid buyer policy"):
+            replace(OWNER, average_belief=wrong)
 
 
 def test_an_owner_who_makes_no_first_buys_still_makes_none() -> None:
