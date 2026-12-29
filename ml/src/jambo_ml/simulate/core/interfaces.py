@@ -392,9 +392,10 @@ class Floor(Protocol):
 
 @dataclass(frozen=True)
 class NewPrice:
-    """What a variant costs and what its tag says from one day on: a line of a new price list.
+    """What a variant costs and its full price from one day on: a line of a brand's new price list.
 
-    Nothing in the store may act on it before that day.
+    Nothing in the store may act on it before that day. The owner may leave the tag of a shoe that
+    is sold at less as it is, and give it the new price when it is back at the full one.
     """
 
     day: date

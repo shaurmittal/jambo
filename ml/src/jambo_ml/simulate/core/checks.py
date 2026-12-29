@@ -464,8 +464,16 @@ def check_typed_units(scenario: StoreScenario, delivery: Delivery, typed: int) -
         )
 
 
-def check_morning(scenario: StoreScenario, day: date, morning: Morning) -> None:
-    """Refuse prices, deliveries, counts or clearings that make no sense on this day."""
+def check_morning(
+    scenario: StoreScenario,
+    day: date,
+    morning: Morning,
+    dropped: Set[tuple[str, ...]] = frozenset(),
+) -> None:
+    """Refuse prices, deliveries, counts or clearings that make no sense on this day.
+
+    dropped has the shoes that the owner dropped from the range on an evening before.
+    """
     store = f"{scenario.store.store_id} on {day}"
     launched = {v for v in scenario.opening_units if offered_on(scenario, v, day)}
 
@@ -482,11 +490,18 @@ def check_morning(scenario: StoreScenario, day: date, morning: Morning) -> None:
                 f"launched variant, above 0 and below 10000 (100%)"
             )
     for variant in scenario.variants:
-        # Only for what gets a new price: without one nothing can be out of date.
+        # Only for what gets a new price: without one no tag can be out of date. Whoever sells a
+        # shoe at less may leave its tag as it was when a new list came, so only a shoe at its full
+        # price has to have the one of today. One that was dropped may keep any it has had.
         name = variant.variant_id
         if not variant.new_prices or name not in launched or name in morning.discount_bps:
             continue
-        if (cents := variant.on_day(day).list_price_cents) != morning.price_cents[name]:
+        cents = variant.on_day(day).list_price_cents
+        right = {cents}
+        if (variant.style_id, variant.color) in dropped:
+            before = (new.list_price_cents for new in variant.new_prices if new.day <= day)
+            right |= {variant.list_price_cents, *before}
+        if morning.price_cents[name] not in right:
             raise ValueError(
                 f"{store} sells {name} for {morning.price_cents[name]} cents and names no "
                 f"discount. Its list price is {cents}"

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 from sim_fixture import DAY_ONE, DAY_THREE, DAY_TWO, SIZE_8, SIZE_9, at, two_size_store
-from test_sim_back_office import WrittenOffice, normal_morning
+from test_sim_back_office import QUIET_EVENING, WrittenOffice, normal_morning
 from test_sim_catalog import boot
 
 from jambo_ml.simulate.core.interfaces import (
@@ -276,3 +276,32 @@ def test_a_tag_that_does_not_follow_the_new_list_is_refused() -> None:
         written(OLD)()
     # A discount explains another price. How it is worked out is the owner's business.
     assert (DAY_TWO, SIZE_8, 9375) in new_tags(written(9375, discount_bps={SIZE_8: 2500})())
+
+
+def test_a_shoe_on_sale_at_less_has_its_line_that_day_and_its_new_tag_when_the_sale_ends() -> None:
+    less = normal_morning(price_cents={SIZE_8: 9000, SIZE_9: OLD}, discount_bps={SIZE_8: 2500})
+    result = run(store(DEARER, days=4, mornings={DAY_ONE: less, DAY_TWO: less, DAY_THREE: less}))
+    assert new_lines(result) == [(DAY_TWO, SIZE_8, 5200, NEW)]
+    assert new_tags(result) == [(DAY_ONE, SIZE_8, 9000), (DAY_FOUR, SIZE_8, NEW)]
+
+
+def dropped(on: date, price_cents: int) -> Callable[[], RunResult]:
+    """Size 8 is dropped on this evening, and has this price from the second day on."""
+    tags = normal_morning(price_cents={SIZE_8: price_cents, SIZE_9: OLD})
+    made = store(DEARER, mornings={DAY_TWO: tags, DAY_THREE: tags})
+    eight, nine = made.variants
+    made.back_office.evenings = {on: replace(QUIET_EVENING, dropped=(("boot", "black"),))}
+    return lambda: run(replace(made, variants=(eight, replace(nine, style_id="shoe"))))
+
+
+def test_a_dropped_shoe_may_keep_a_tag_that_it_had_and_no_other() -> None:
+    result = dropped(DAY_ONE, OLD)()
+    assert new_lines(result) == [(DAY_TWO, SIZE_8, 5200, NEW)]
+    assert new_tags(result) == []
+    # The new one is right as well: it can be dropped after its tag was changed.
+    assert new_tags(dropped(DAY_TWO, NEW)()) == [(DAY_TWO, SIZE_8, NEW)]
+    with pytest.raises(ValueError, match=f"{SIZE_8}.*{NEW}"):
+        dropped(DAY_ONE, OLD - 100)()
+    # On the morning of the second day it was not dropped yet.
+    with pytest.raises(ValueError, match=f"on {DAY_TWO} .*{SIZE_8}.*{NEW}"):
+        dropped(DAY_TWO, OLD)()

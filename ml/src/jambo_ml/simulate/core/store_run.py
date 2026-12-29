@@ -307,6 +307,8 @@ class StoreRun:
         for variant in scenario.variants:
             for new in variant.new_prices:
                 self.new_prices.setdefault(new.day, []).append(variant)
+        # The shoes that the owner dropped from the range, each a style and a colour.
+        self.dropped: set[tuple[str, ...]] = set()
         # Items that will come back, by the day they do. Known here from the moment of the
         # sale, and to nobody in the store before that day.
         self.coming_back: dict[date, list[Scheduled]] = {}
@@ -411,7 +413,7 @@ class StoreRun:
             return []
         visible = self.owner_records.view_at(day.opens_at)
         morning = self.back_office.morning(day, visible)
-        check_morning(self.scenario, day.day, morning)
+        check_morning(self.scenario, day.day, morning, self.dropped)
         self.morning = morning
 
         def event(kind: EventKind, key: str, payload: object) -> Scheduled:
@@ -1309,6 +1311,7 @@ class StoreRun:
                 )
             )
         # Nor does a decision not to order an item any more.
+        self.dropped.update(evening.dropped)
         for style_id, color in evening.dropped:
             self.rows.range_drops.append(
                 RangeDrop(

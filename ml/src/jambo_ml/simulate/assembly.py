@@ -22,6 +22,7 @@ from jambo_ml.simulate.core.interfaces import (
     AgainDemand,
     CrowdLoss,
     DayDemand,
+    NewPrice,
     PatientDemand,
     Request,
     StoreScenario,
@@ -101,6 +102,7 @@ from jambo_ml.simulate.world.patient_shoppers import (
     one_day,
     patient_shoppers,
 )
+from jambo_ml.simulate.world.price_rises import Rise, cost_on, price_on, rises
 from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.rescues import A_MONTH, weekly_cents
 from jambo_ml.simulate.world.scenarios import conditions
@@ -442,6 +444,14 @@ class WorldOptions:
     # ordered on one evening is one order. An order that becomes a carton is not looked at again.
     # Off, a brand sends one pair of one size.
     smallest_order: bool = False
+    # Brands raise their prices with a new season's list, once or twice a year
+    # (ml/docs/world/PRICE-RISES.md). Some styles are then 3 to 7% dearer, to the shop and on its
+    # tag, and nothing gets cheaper again. The store learns of it on the morning the list is good.
+    # What is on its way keeps its old cost, and a shoe on sale keeps its tag until it is back at
+    # the full price. It needs no other setting. Without an owner (buying) nobody orders or writes
+    # a tag, and it does nothing. The founders named how much and how often, and the rest is an
+    # assumption. None comes from a real store. Off, a style costs the same on every day of a run.
+    price_rises: bool = False
     # What a store orders from a supplier on one evening travels together
     # (ml/docs/world/SHIPMENTS.md): in one box, and one later box for what was missing in it. Some
     # suppliers send a part of the sizes apart, and most bring nothing on a weekend. How often a
@@ -1447,6 +1457,34 @@ def _record_at_first(
     return {**units, **says}
 
 
+def _new_price_lists(
+    seed: int, store: Store, rows: Sequence[Variant], first_day: date, days: int
+) -> dict[str, tuple[Rise, ...]]:
+    """Every time that a style of this store gets dearer in the run, by style. Hidden."""
+    # A style carries on once the shops have it, so the first of its colours says when that is.
+    launch: dict[tuple[str, str], date] = {}
+    for row in rows:
+        style = row.style_id, row.supplier_id
+        launch[style] = min(row.launch, launch.get(style, row.launch))
+    drawn = {
+        style: rises(seed, store.store_id, style, brand, day, first_day=first_day, days=days)
+        for (style, brand), day in sorted(launch.items())
+    }
+    return {style: found for style, found in drawn.items() if found}
+
+
+def _new_prices(row: Variant, found: Sequence[Rise], habits: CatalogHabits) -> tuple[NewPrice, ...]:
+    """What one variant costs, and what its tag says, from each of these days on."""
+    return tuple(
+        NewPrice(
+            rise.day,
+            cost_on(row.cost_cents, found, rise.day),
+            price_on(row.price_cents, found, rise.day, habits),
+        )
+        for rise in found
+    )
+
+
 def world_store(
     seed: int, index: int, first_day: date, days: int, options: WorldOptions = WorldOptions()
 ) -> StoreScenario:
@@ -1611,6 +1649,13 @@ def world_store(
     if options.lasting_loss:
         # Also when it begins after the run, so that a longer run says the same.
         resolved["lasting_loss"] = None if loss is None else _written_loss(loss)
+    dearer: dict[str, tuple[Rise, ...]] = {}
+    if options.price_rises and options.buying:
+        dearer = _new_price_lists(seed, store, rows, first_day, days)
+        resolved["price_rises"] = {
+            style: [{"day": rise.day.isoformat(), "bps": rise.bps} for rise in found]
+            for style, found in dearer.items()
+        }
     variants = tuple(
         VariantInfo(
             variant_id=row.variant_id,
@@ -1623,6 +1668,7 @@ def world_store(
             cost_cents=row.cost_cents,
             list_price_cents=row.price_cents,
             announced_day=row.announced,
+            new_prices=_new_prices(row, dearer.get(row.style_id, ()), habits or USUAL_CATALOG),
         )
         for row in rows
     )
@@ -1818,6 +1864,7 @@ def world_store(
             seasons=view,
             stock_of=stock_of,
             listed_later=listed_later(variants, first_day, closed),
+            new_prices={v.variant_id: v.new_prices for v in variants if v.new_prices},
         )
         resolved |= back_office.settings()
         interim |= back_office.interim_settings()
@@ -1834,6 +1881,7 @@ def world_store(
     wants = WorldDemand(
         seed,
         store,
+        # At the prices of the first day: no shopper minds a new list (PRICE-RISES.md).
         rows,
         buyers,
         options,
