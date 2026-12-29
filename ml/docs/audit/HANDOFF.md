@@ -2,6 +2,35 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 29 Dec 2026, 17:03 IST: owners' pay, saving a shop, the shop limits and the nearest box, all together
+
+Four seeds, 32 stores each, 480 days, every setting in `EVERYTHING` as it is in `37bb7a7`, on the simulator of `038c5f1`. Not in it: the shelves mend of `owner_pay`, `order_days`, `lower_rent`, `stock_counts` and `one_back`. Computed once.
+
+| | 42 | 7 | 11 | 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments, points ahead | -1.4 | -1.6 | -1.8 | -0.7 | 1 |
+| Late orders, points ahead | 4.4 | **6.8** | 2.7 | **8.0** | 5 |
+| Second choices, average of four samples | -0.002 | 0.000 | 0.002 | 0.002 | 0.01 |
+
+- **Late orders are over the margin on seeds 7 and 23.** On the four together 51 of 535 are right. If every box had its own day 32 would be, and 7 to 71 in 95 of 100 draws (as many or more in 14%). So luck can explain it, and it does not prove that nothing is there. The runs before were also a little above their average, but they have the same seeds and many of the same boxes, so they are no new evidence.
+- **Everything else holds,** lost shoppers in all eight halves by at most 0.003. Nothing shares dice, nobody looks ahead (6 tests), and the bank balance adds up with loans and with what owners take home.
+- **"Trying seeds" says leaks, as always** on a development seed. See S1.
+
+**The shops do much worse than before.** It is no leak, and the founders have to see it. "Before" is the run with `rescues` and without the four others.
+
+| | Before | Now |
+|---|---:|---:|
+| Stores that lose money, without the owner's pay | 54 of 128 | **67 of 128** (14, 14, 15, 24) |
+| Stores that close within 480 days | 5 | **32** (9, 5, 7, 11) |
+| What the middle store keeps of 100 dollars | 4 | **-2** |
+| Rent of 100 dollars sold, middle store | 15 | **22** |
+| Staff of 100 dollars sold, middle store | 16 | 19 |
+| First choices missed, average store | 29% | **36%** |
+
+- **Rent goes with it.** Of the 55 stores that pay more than 25 of 100 dollars for rent, 46 lose money and 27 close. Of the 73 others, 21 and 5.
+- **What came first is not shown.** A store with empty shelves sells less, and its rent is then a larger part.
+- **Four settings changed at once,** and so did 45 stores. This run cannot say which one did it.
+
 ## 29 Dec 2026, 13:20 IST: everything holds, on all four seeds
 
 Four seeds, 32 stores each, 480 days, every setting in `EVERYTHING`, now with `fair_beliefs` (`4869c6b`, whose simulator is the same as in `1c6b22b`). It has the mend of A-EXCH and the shops with final sale. `one_back` is not in it, nor the wider `baskets` of `1ac34d1`. Computed once.

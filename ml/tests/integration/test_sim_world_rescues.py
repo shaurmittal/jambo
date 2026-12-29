@@ -201,7 +201,8 @@ def test_the_manifest_has_the_draw_and_the_first_day_is_as_it_was(options: World
         # How others answer is drawn for the owners who can come to it (each has tests of its own).
         assert ("asks_for_time" in says) == ("ask for time" in drawn.efforts)
         assert ("wins_back" in says) == ("win back" in drawn.efforts)
-        without = {name: says[name] for name in says if name not in ("asks_for_time", "wins_back")}
+        answers = ("asks_for_time", "lower_rent", "wins_back")
+        without = {name: says[name] for name in says if name not in answers}
         assert without == source(index, replace(options, rescues=False))["resolved"]
     json.dumps(source(0, options))
 
