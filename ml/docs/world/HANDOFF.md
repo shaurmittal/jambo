@@ -1,5 +1,14 @@
 # Store generator integration
 
+## 29 December, 05:15 IST • The next size, and tags that went up and down
+
+Branch `shaurya/world`. **`next_size`**, off by default and used by nothing yet, in [NEXT-SIZE.md](NEXT-SIZE.md), and a mend of `markdown_steps`.
+
+- **1.7% of all sales are now of the size beside the one that somebody came for** (32 stores, computed once). First choices missed hardly move.
+- **`markdown_steps`:** one refilled pair put a whole shoe back to the full price, 208 times a year in one small store. Now at least half of the
+  sizes that are there have to come at once.
+- **Open for the founders:** when a size is gone, how many people of 10 take the next size of the same shoe?
+
 ## 29 December, 04:20 IST • Shoppers who choose from what is there
 
 Branch `shaurya/world`. One setting, **`on_the_wall`**, off by default and used by nothing yet, in [ON-THE-WALL.md](ON-THE-WALL.md), and

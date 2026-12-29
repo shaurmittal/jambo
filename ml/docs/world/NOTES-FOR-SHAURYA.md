@@ -5,6 +5,8 @@ issue #1 if you want it otherwise.
 
 | When (IST) | What I decided | Why | To undo it |
 | --- | --- | --- | --- |
+| 29 Dec, 04:45 | **A shoe on sale goes back to the full price only when at least half of its sizes come in,** and not after one refilled pair | One small store changed its tags 208 times in a year. No owner does that | The line with `there[shoe]` in `markdown_steps.py` |
+| 29 Dec, 04:15 | **I built shoppers who take the next size** (`next_size`), off by default | Our data card said that nobody does, and in a shoe shop it is the first thing a seller offers | Leave the setting off |
 | 29 Dec, 03:50 | **Shoppers no longer ask for a shoe that is nowhere in the shop,** unless they came for it (`on_the_wall`), off by default | 3 in 10 of our "missed" sales were for such a shoe. In a real shop most people would not know it existed. **It makes the miss rate look better, so please look at it** | Leave the setting off |
 | 29 Dec, 02:55 | **Owners now judge a shoe as a whole before a markdown** (`markdown_steps`), off by default | I found that a third of the shoes marked down had just sold a pair. No shopkeeper does that | Leave the setting off |
 | 29 Dec, 01:36 | **I built shoppers who come back for their size** (`comes_again`) before Ishnoor's answer, off by default | It was the last gap in how shoppers behave that nobody had. The answer can still change the numbers | Leave the setting off |
@@ -20,3 +22,4 @@ issue #1 if you want it otherwise.
 3. Out of 10 people whose size is not there, how many come back for it later? Does the shop note their name and call them?
 4. How many suppliers want their money in less than 30 days?
 5. Of 10 people who leave because the shop does not have it, how many asked for a shoe that was not on the wall at all?
+6. When a size is gone, how many people of 10 take the next size of the same shoe?
