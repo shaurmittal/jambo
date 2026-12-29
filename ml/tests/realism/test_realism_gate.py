@@ -216,6 +216,19 @@ def test_a_shop_that_was_drawn_again_is_found_by_its_new_number() -> None:
     assert drawn_stores([{"source": wrong}]) is None
 
 
+def test_the_range_is_drawn_with_what_a_new_owner_knows(monkeypatch: pytest.MonkeyPatch) -> None:
+    named = "store_range catalog_habits fixed_costs costs_of_sales new_openings".split()
+    options = WorldOptions(**dict.fromkeys(named, True))
+    made = [
+        {"source": world_store(42, place, date(2026, 1, 5), 1, options).source}
+        for place in range(4)
+    ]
+    assert drawn_stores(made) is not None
+    # Who has a shop already guesses its traffic better. With the first guess it is another range.
+    monkeypatch.setattr(gate, "what_the_owner_knows", lambda rule, habits: habits)
+    assert drawn_stores(made) is None
+
+
 def test_the_widest_tenth_is_set_against_the_narrowest() -> None:
     # Two bands of ten stores: styles 1 to 10, then ten stores with 5 styles each.
     styles = [*range(1, 11), *[5] * 10]
