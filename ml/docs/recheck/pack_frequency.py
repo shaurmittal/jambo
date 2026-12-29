@@ -4,12 +4,12 @@ From ml run python docs/recheck/pack_frequency.py. Only the first order of an ex
 before the store's first possible fast decision is eligible. Ignore multi-line style-colour
 orders because those may be cartons. Return sales are intentionally not subtracted.
 """
+
 import json
 from collections import Counter
 from pathlib import Path
 
 import polars as pl
-
 from recount import SEEDS, START, check_run
 
 
@@ -40,14 +40,17 @@ def measure(folder: Path) -> Counter:
             & (pl.col("sizes") == 1)
             & pl.col("store_id").is_in(list(rules))
         )
-        .join(table("store_days").select("store_id", "day", "closes_at"),
-              on=["store_id", "day"], validate="m:1")
+        .join(
+            table("store_days").select("store_id", "day", "closes_at"),
+            on=["store_id", "day"],
+            validate="m:1",
+        )
         .select(*key, "day", "order_id", "supplier_id", "closes_at", "units")
     )
     sales = table("sales").select(*key, "available_at", sold="units")
     eligible = (
         lines.join(sales, on=key)
-        .filter(pl.col("available_at") <= pl.col("closes_at"))
+        .filter(pl.col("available_at") < pl.col("closes_at"))
         .group_by("store_id", "order_id", "supplier_id", "day", "units")
         .agg(pl.col("sold").sum())
         .filter(pl.col("sold") == 1)
@@ -71,5 +74,9 @@ if __name__ == "__main__":
     print("effective_pack eligible_lines over_one at_least_six")
     for size in sorted({1, 6, 12} | {p for p, _ in total}):
         buckets = [(n, c) for (p, n), c in total.items() if p == size]
-        print(size, sum(c for n, c in buckets), sum(c for n, c in buckets if n > 1),
-              sum(c for n, c in buckets if n >= 6))
+        print(
+            size,
+            sum(c for n, c in buckets),
+            sum(c for n, c in buckets if n > 1),
+            sum(c for n, c in buckets if n >= 6),
+        )

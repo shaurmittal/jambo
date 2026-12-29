@@ -51,11 +51,11 @@ The [blind count](https://github.com/shaurmittal/jambo/commit/6bcbc5f378d178da0f
 
 ## Job 2, does the owner wait for sustained sales?
 
-Review completed 29 December 2026, 00:46 IST. The empirical pack count remains pending.
+Updated 29 December 2026, 10:43 IST. Both readers now agree on the pack count.
 
 **Partly.** The owner waits for a full observation period. Once that period has elapsed, the rule can treat a short burst as sustained demand. A separate buying step can also turn a small request into a large order.
 
-I read the pinned code, including all four requested methods. I ran the independent arithmetic cases in `edge_cases.js` in a JavaScript runtime. They can be repeated with `node docs/recheck/edge_cases.js`. These are controlled examples and a check of the logic, not a replay of the Python methods. The execution workspace went offline after the eight runs and both counts finished.
+After the workspace reconnected, I tested the pinned Python functions directly in `test_refill_cases.py`. They reproduced the two-day burst and pack examples. The purchase counter passed 244 constructed paths using the real order and receipt methods with a stubbed invoice ledger. The actual late-cancellation function passed 110 deadline cases. Both counting tests and all four policy tests passed. The earlier independent arithmetic check is also reproducible with `node docs/recheck/edge_cases.js`.
 
 ### 1. Two consecutive days can qualify as two weeks of evidence
 
@@ -81,7 +81,19 @@ For a desired gap of two, an owner capped at one and an uncapped owner both orde
 
 A carton can even add a size whose requested quantity was zero. At ten dollars per unit, five sizes needing 12 each cost 600 dollars. Six cartons of sizes in proportions 2,2,2,2,2,1 give 66 units at a 10% discount for 594 dollars. The price test accepts that quote, including six of the sixth size. Each accepted line enters `_expect` at its actual quantity. This is a constructed example, not an observed incident.
 
-**Still unmeasured:** how frequently this occurred in the simulated stores. The controlled grid does not estimate prevalence. I added `pack_frequency.py` to count a conservative subset once the saved runs are available. It looks at the first order of a size already on sale, before the owner can classify anything as fast, after one visible unit sold. It excludes multi-line style-colour orders that could be cartons. It has not been run or validated. It cannot establish the counterfactual quantity on an individual line.
+**What actually happened in the saved runs.** Of 3,062 qualifying first orders, 1,338 (43.7%) bought more than one unit and 192 (6.3%) bought six or more. Every qualifying line at a six- or twelve-unit pack bought at least six, but those two packs accounted for only 60 of the 3,062 lines (2.0%). Other pack sizes and owner adjustments matter too.
+
+| Effective pack | Qualifying lines | Above one | Six or more |
+|---|---:|---:|---:|
+| 1 | 1,911 | 187 | 0 |
+| 6 | 57 | 57 | 57 |
+| 12 | 3 | 3 | 3 |
+| Other | 1,091 | 1,091 | 132 |
+| All | 3,062 | 1,338 | 192 |
+
+The sample covers 107 of the 113 careful owners across all four seeds. The other six had no qualifying orders. I counted the first purchase order for a size available at opening, before the first possible fast classification, after one unit sold and visible strictly before closing. I excluded orders involving multiple sizes of the same style and colour that evening because those could be cartons. This measures quantities actually ordered, not what each owner would have ordered without caution. A line is one order for one size, not a whole store or an order opportunity that was turned down.
+
+Run `python docs/recheck/pack_frequency.py` and `python docs/recheck/verify_packs.py` on the four with-rule folders. The two implementations agreed on every pack and quantity bucket for each seed. Of 619, 906, 646 and 891 qualifying lines for seeds 42, 7, 11 and 23 respectively, 261, 350, 277 and 450 were above one.
 
 ### 3. Cancellations and launches
 
