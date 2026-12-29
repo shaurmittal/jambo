@@ -20,6 +20,7 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | Mark down a whole shoe, and not size by size | [Style markdowns](STYLE-MARKDOWNS.md) |
 | Judge the shoe and not its sizes, take more off later, or let it run out | [Markdown steps](MARKDOWN-STEPS.md) |
 | Choose from what is there, and not ask for a shoe that is gone | [On the wall](ON-THE-WALL.md) |
+| Take the next size of the same shoe | [Next size](NEXT-SIZE.md) |
 | Let shoppers stay away after an empty shelf | [Lost shoppers](LOST-SHOPPERS.md) |
 | Let shoppers learn to wait for a markdown | [Patient shoppers](PATIENT-SHOPPERS.md) |
 | Let shoppers come back for a size that was gone | [Comes again](COMES-AGAIN.md) |
