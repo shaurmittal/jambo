@@ -16,7 +16,7 @@ RENEWED_SHARE = (0.10, 0.80)
 # How many days before a collection's first day the store hears of it.
 NOTICE_DAYS = (30, 120)
 # The opening range has launches of its own in a run's first 60 days (catalog.py). Collections
-# start after them.
+# start after them. With a steady start it has none, and collections come from the first day on.
 LAUNCH_DAYS = 60
 
 DAYS_OF_A_YEAR = 365
@@ -70,9 +70,11 @@ def collection_rule(seed: int, store_id: str) -> CollectionRule:
     )
 
 
-def _calendar(rule: CollectionRule, first_day: date, days: int) -> list[tuple[date, int]]:
+def _calendar(
+    rule: CollectionRule, first_day: date, days: int, steady_start: bool
+) -> list[tuple[date, int]]:
     """Each collection of the run: its day, and which one of the store's year it is."""
-    after = first_day + timedelta(days=LAUNCH_DAYS)
+    after = first_day + timedelta(days=0 if steady_start else LAUNCH_DAYS)
     # The store hears of this one on the run's last day.
     last = first_day + timedelta(days=days - 1 + rule.notice_days)
     found = []
@@ -89,18 +91,28 @@ def _calendar(rule: CollectionRule, first_day: date, days: int) -> list[tuple[da
     return sorted(found)
 
 
-def arrival_days(rule: CollectionRule, first_day: date, days: int) -> tuple[date, ...]:
+def arrival_days(
+    rule: CollectionRule, first_day: date, days: int, *, steady_start: bool = False
+) -> tuple[date, ...]:
     """The days of the collections that the store hears of by the last day of the run.
 
     They fall on the same dates every year, whatever day the run starts on. None is in the first
-    60 days after the run's first day. The last ones can be after its last day: the store knows
-    then what is coming. So a run is the beginning of any longer one.
+    60 days after the run's first day, but with a steady start (catalog.py). The last ones can be
+    after its last day: the store knows then what is coming. So a run is the beginning of any
+    longer one.
     """
-    return tuple(day for day, _ in _calendar(rule, first_day, days))
+    return tuple(day for day, _ in _calendar(rule, first_day, days, steady_start))
 
 
 def collections_in_run(
-    seed: int, store_id: str, rule: CollectionRule, opening_styles: int, first_day: date, days: int
+    seed: int,
+    store_id: str,
+    rule: CollectionRule,
+    opening_styles: int,
+    first_day: date,
+    days: int,
+    *,
+    steady_start: bool = False,
 ) -> tuple[Collection, ...]:
     """The collections of arrival_days that bring at least one style, first to last.
 
@@ -114,6 +126,6 @@ def collections_in_run(
     one_more = set(_draw(seed, store_id, "left-over").sample(range(rule.a_year), left_over))
     made = [
         Collection(day, each + (number in one_more))
-        for day, number in _calendar(rule, first_day, days)
+        for day, number in _calendar(rule, first_day, days, steady_start)
     ]
     return tuple(collection for collection in made if collection.styles)
