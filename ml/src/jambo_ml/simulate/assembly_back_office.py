@@ -31,6 +31,13 @@ from jambo_ml.simulate.core.interfaces import (
     Visible,
 )
 from jambo_ml.simulate.core.streams import stream
+from jambo_ml.simulate.world.asks_for_time import (
+    LANDLORD,
+    AsksForTime,
+    asks_for_time,
+    due_now,
+    more_days,
+)
 from jambo_ml.simulate.world.billing import (
     BillingRules,
     InvoiceMatch,
@@ -210,6 +217,14 @@ def _comes_first(bill: Posting) -> bool:
     return bill.reference.startswith(COMES_FIRST)
 
 
+def _waits_for_money(bill: Posting) -> str | None:
+    """Whom an owner would ask for more time to pay this bill. None: nobody who can be asked."""
+    if bill.reference.startswith("landlord/"):
+        return LANDLORD
+    supplier_id, receipt, _ = bill.reference.partition("/receipt/")
+    return supplier_id if receipt else None
+
+
 def first_campaign_day(seed: int, store_id: str, review_days: int = CAMPAIGN_REVIEW_DAYS) -> int:
     """INTERIM: how many days into a run a store first thinks about an offer.
 
@@ -300,6 +315,9 @@ class WorldBackOffice:
     other_costs: OtherCosts | None = None
     # Whether this owner may be one who pays for fewer hours after a loss. It needs fixed_costs.
     cuts_hours: bool = False
+    # Whether this owner may try to save the shop, which needs fixed_costs. INTERIM: no option of
+    # the world sets it yet, and _try_to_save_the_shop does nothing.
+    rescues: bool = False
     # Whether what this owner believes of a shoe is told against the average shoe of the range
     # (FAIR-BELIEFS.md). Off: against the middle one, as it was. It needs catalog_habits.
     fair_beliefs: bool = False
@@ -436,6 +454,15 @@ class WorldBackOffice:
     _owed_to_staff: int = field(init=False, default=0)
     # What they said when the owner last looked to set the hours (cuts_hours). None: never yet.
     _hours_looked: Books | None = field(init=False, default=None)
+    # With rescues: how those who are owed money answer an owner who asks for more time. Hidden.
+    _time_rule: AsksForTime | None = field(init=False, default=None)
+    # The new day of each bill that was put off, by its reference. The bill itself never changes:
+    # it stays in the books as it was written, and _due says when it has to be paid.
+    _put_off: dict[str, date] = field(init=False, default_factory=dict)
+    # Of the landlord and each supplier, the bills that were not paid on their day, each with that
+    # day. And the last evening on which the owner asked them for time, whatever they said.
+    _paid_late: dict[str, set[tuple[str, date]]] = field(init=False, default_factory=dict)
+    _asked_for_time: dict[str, date] = field(init=False, default_factory=dict)
     # What went into the books today. A bill is posted in the morning and handed over at night.
     _posted: list[Posting] = field(init=False, default_factory=list)
     _marked_down: dict[str, int] = field(init=False, default_factory=dict)
@@ -521,6 +548,10 @@ class WorldBackOffice:
             self._own_money = self.fixed_costs.own_money_cents
         if self.other_costs is not None and self.fixed_costs is None:
             raise ValueError("Other costs go with rent and wages: a store closes over them")
+        if self.rescues:
+            if self.fixed_costs is None:
+                raise ValueError("An owner who owes no rent and no wages has nothing to save")
+            self._time_rule = asks_for_time(self.seed, self.store_id)
         if self.cuts_hours:
             if self.fixed_costs is None:
                 raise ValueError("Who cuts the hours of the staff needs the wages to cut")
@@ -727,6 +758,8 @@ class WorldBackOffice:
             settings["other_costs"] = asdict(self.other_costs)
         if self._hours_rule is not None:
             settings["cuts_hours"] = _hours(self._hours_rule)
+        if self._time_rule is not None:
+            settings["asks_for_time"] = asdict(self._time_rule)
         if self.fair_beliefs:
             # It follows from what the styles really are, so it is as hidden as they are.
             settings["fair_beliefs"] = {"average_belief": self.policy.average_belief}
@@ -952,6 +985,7 @@ class WorldBackOffice:
         clearings = self._sell_the_leftovers(today, visible)
         self._owe_rent_and_wages(today)
         self._pay_bills(today)
+        self._try_to_save_the_shop(today)
         closes = self._closes_for_good(today)
         self._ask_who_gives_credit(today)
         # An owner who closes tonight orders nothing any more.
@@ -1095,11 +1129,76 @@ class WorldBackOffice:
             for name, cents in due
         ]
 
+    def _due(self, bill: Posting) -> date:
+        """The day this bill has to be paid by now.
+
+        That is the day on the bill, or a later one: when a dispute about it was settled, or when
+        whoever waits for the money gave the owner more time.
+        """
+        reference = bill.reference
+        return max(
+            bill.due,
+            self._settled_on.get(reference, bill.due),
+            self._put_off.get(reference, bill.due),
+        )
+
+    def _note_what_is_late(self, today: date) -> None:
+        """Those who are owed money remember every bill that was not paid on its day.
+
+        Asked before tonight's payments, so a bill that is paid a day late is here too. One that
+        falls due tonight is not late yet, and one that was put off is late once the new day is
+        over.
+        """
+        if self._time_rule is None:
+            return
+        for bill in self._unpaid:
+            who, due = _waits_for_money(bill), self._due(bill)
+            if who is not None and due < today:
+                self._paid_late.setdefault(who, set()).add((bill.reference, due))
+
+    # --- What an owner in trouble can do ---
+
+    def _try_to_save_the_shop(self, today: date) -> None:
+        """What the owner does tonight to save the shop. Nothing yet: that comes with rescues.
+
+        It is asked once tonight's bills are paid, so it is known what is late. The store has not
+        closed yet, so whoever gives time tonight can still keep it open.
+        """
+
+    def _ask_for_time(self, today: date) -> None:
+        """Ask everybody who should have had their money by tonight for more time.
+
+        The one who waits longest is asked first. A yes is for all of their bills that are not paid
+        yet, also those that are not due. The owner has no more money to order with after it: what
+        is owed is kept back for its day, whichever that is.
+        """
+        waits: dict[str, date] = {}
+        for bill in self._unpaid:
+            who, due = _waits_for_money(bill), self._due(bill)
+            if who is not None and due <= today:
+                waits[who] = min(due, waits.get(who, due))
+        for who in sorted(waits, key=lambda name: (waits[name], name)):
+            days = more_days(
+                self.seed,
+                self.store_id,
+                self._time_rule,
+                who,
+                today,
+                late=[due for _, due in self._paid_late.get(who, ())],
+                last_asked=self._asked_for_time.get(who),
+            )
+            self._asked_for_time[who] = today
+            if days is None:
+                continue
+            for bill in self._unpaid:
+                if _waits_for_money(bill) == who:
+                    self._put_off[bill.reference] = due_now(self._due(bill), today, days)
+
     def _closes_for_good(self, today: date) -> bool:
         """Whether the landlord or the staff have waited long enough. Asked after the payments."""
         if self.fixed_costs is None:
             return False
-        late = [bill.due for bill in self._unpaid if _comes_first(bill)]
+        late = [self._due(bill) for bill in self._unpaid if _comes_first(bill)]
         return closes_down(self.fixed_costs, today, min(late, default=None))
 
     def _ask_who_gives_credit(self, today: date) -> None:
@@ -1114,7 +1213,7 @@ class WorldBackOffice:
         for bill in self._unpaid:
             if not _comes_first(bill):
                 supplier_id = bill.reference.partition("/receipt/")[0]
-                due = max(bill.due, self._settled_on.get(bill.reference, bill.due))
+                due = self._due(bill)
                 oldest[supplier_id] = min(due, oldest.get(supplier_id, due))
         self._standing = {}
         for name, rule in self._credit_rules.items():
@@ -1144,11 +1243,12 @@ class WorldBackOffice:
         Rent and wages are the exception. When the cash does not cover one on the day it falls due,
         the owner pays it with money of their own, if they still have that much.
         """
+        self._note_what_is_late(today)
         waiting = []
         for bill in self._unpaid:
             cents = self.book.payable_cents(bill.reference)
             # A bill of which nothing is left to pay is no debt, also when the bank is below 0.
-            if bill.due <= today and cents <= max(0, self.book.cash_cents):
+            if self._due(bill) <= today and cents <= max(0, self.book.cash_cents):
                 key = f"payment/{bill.reference}"
                 if bill.reference in self._part_paid:
                     key += "/rest"
@@ -1156,7 +1256,7 @@ class WorldBackOffice:
                     self._post(key, "payment", bill.reference, cents, today)
                     if self.pays_by_record and self.book.held_cents(bill.reference):
                         self._part_paid.add(bill.reference)
-            elif _comes_first(bill) and bill.due == today and cents <= self._own_money:
+            elif _comes_first(bill) and self._due(bill) == today and cents <= self._own_money:
                 self._own_money -= cents
                 help_out = out_of_pocket(bill)
                 self.book.post(help_out)
