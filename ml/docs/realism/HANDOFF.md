@@ -74,6 +74,33 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**Second rehearsal of the gate, 1,000 stores with everything on: every row passes but row 6, as in the first.** 250 stores on each of seeds 42, 7, 11 and 23, 365 days from 5 January 2026, `b98280e` with `ishnoor/checks` in it. Every setting wired at that time but `one_back`; so none of `cuts_hours`, `exchanges` and `supplier_stock`. The first rehearsal lacked `comes_again`, `pays_by_record`, `baskets`, `markdown_steps`, `next_size` and `on_the_wall`. **Counted twice, by two programs, where marked *.** Nothing was tuned.
+
+| Of 1,000 stores | First | Second |
+| --- | ---: | ---: |
+| **Miss over half (row 6, 20 allowed)** * | **43** | **41** |
+| The same without people who stay away because they were let down before * | 23 | 23 |
+| The same by what was asked and not by what was wanted, with those who stay away * | | 22 |
+| Miss over 30% * | 456 | 465 (466 in the second program) |
+| First wishes missed, all stores together * | 29.6% | 29.6% |
+| Closed for good | 21 | 22 |
+| **Lose money** * | **460** | **440** |
+| Lose money if lost and cleared stock is charged too * | 547 | 523 |
+| The middle store keeps, of its sales * | 2.7% | 4.3% |
+
+- **18 of the 41 are over half only because of who stays away** (`lost_shoppers`). They are lost customers, so row 6 counts them, and each of them counts as somebody who missed.
+- **What was wrong with the shoe,** of the 27.4 points that the average store misses without them *: dropped by the owner and gone 1.6, carried and gone in every size 4.7, **there and that one size gone 21.1 (77%)**. The world lane had 75% in 48 stores. The first rehearsal had 78%.
+- **What was on order,** computed once: nothing 14.4 points, a box that is not late yet 8.0, a late one 3.5.
+- **Losers by size, smallest quarter first** *: 142, 110, 104 and 84 of 250. By seed 115, 121, 102 and 102. Of the 460, 37 no longer lose money, and 17 others now do.
+- **Why real margins are smaller than hoped,** computed once: money off 42% of the usual gap, people who left with nothing 35%, as before.
+
+**For the founders, what is left of row 6:**
+1. Do people who stay away count? With them 41 stores fail, without them 23, and 20 are allowed.
+2. Do wishes for a shoe that the owner dropped count? Without those and without who stays away, 21 (computed once).
+3. How soon is the first size gone when a shoe is bought once for the season? That is the largest cause.
+
+The two programs differ by one store at 30%: the second also counts 3,403 people who went home to wait for a markdown.
+
 **`cuts_hours` is read, run and moved to the known options.** `shaurya/wire-cuts-hours` `fa4c826`, 16 stores for a year (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23), with and without it, every other wired setting on but `one_back`. Computed once. No fault found: the owner goes by recorded sales, refunds and posted bills only. The gate works out the same range, requests and limits for 128 stores.
 
 - Wages fall by 1.3% in all ($1.91M to $1.89M). Of the 12 stores that pay wages, 8 pay less and 4 pay the same; none pays more.
@@ -366,7 +393,7 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 - **`core_styles` is merged** (`5056f74`), off by default. The 3 x 128 stores are read (below).
 - **`ishnoor/notices-core` `9556f14` is merged** (`2c153cf`), off by default. Its 128 stores and N5 to N9 are
   read (below). Nothing of `core_styles` is open here but the founders' questions.
-- **The second rehearsal runs on Ishnoor's Mac since 07:04:** 4 x 250 stores, `b98280e` with `ishnoor/checks` in it, every setting on but `one_back`. Files in `gate1000b` in the scratch folder of this session, then `verdict/gate.md`. **Next:** read it, count who loses money again (`losers.py`), and post both.
+- **The second rehearsal is done** (above). **Next:** read and run `exchanges` and `supplier_stock` once they are wired. A third rehearsal only when the founders have said which of the new rules are on.
 - The first rehearsal ended at 04:54 and its result is above. What was running: 4 x 250 stores (seeds 42, 7, 11 and 23), 365 days, `2c153cf` with `ishnoor/checks` in it, every wired setting on but `one_back`
   and `pays_by_record` (`patient_shoppers` is on). No dataset, it stays in the scratch folder `gate1000/`. About 90 minutes. **Next:** read `gate1000/verdict/gate.md`. If it is gone, make it again.
 - **Taken by Ishnoor's Mac, after the rehearsal: which stores lose money, and on what.** The cloud session counts 62 of 128 (48%) with `core_styles`, and Ishnoor said 1 to 2 in 5. The 1,000 stores
