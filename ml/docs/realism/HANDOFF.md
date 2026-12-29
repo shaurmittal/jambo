@@ -2,6 +2,23 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 02:50 IST: how soon a cancelled box is ordered again
+
+The four stores whose runs I kept (`6f49489`, everything on, their money as it is), computed once. Boxes that the owner cancelled with at least 60 days of the run left:
+
+| Store | Cancelled | Shelf empty that evening | Same size ordered again that evening | Within 7 days | Within 30 | Never in the run |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| seed 11, store-3 | 905 | 71% | 48% | 65% | 78% | 14% |
+| seed 23, store-0 | 398 | 83% | 51% | 56% | 75% | 19% |
+| seed 11, store-1 | 206 | 63% | 44% | 52% | 69% | 12% |
+| seed 23, store-5 | 535 | 61% | 51% | 59% | 69% | 17% |
+
+- **About half are ordered again the same evening,** so mostly it does not cost two review rounds. But 22 to 31 of 100 wait longer than 30 days or never come back, and the shelf is already empty in 61 to 83 of 100.
+- **The larger cost is likely the wait that starts again from the front:** a new order goes to a supplier that is often late. Not measured apart.
+- **Not a sin in itself:** some of the never are shoes whose season was over or that the owner dropped. I did not split them. Three of the four stores were picked because little came.
+
+Asked by the integrator. Script: `ordered_again.txt`.
+
 ## 30 Dec 2026, 02:50 IST: a few runaway hits that nobody orders again
 
 **`seed 7, store-0` with endless money misses 55 of 100, and four shoes make 40 of the 55.** All four are seasonal to the owner, bought once or nearly, and gone within weeks (`6f49489`, 365 days, computed once):
