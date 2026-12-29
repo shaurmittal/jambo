@@ -50,8 +50,9 @@ STORES = 4
 OFF = WorldOptions()
 ON = WorldOptions(exchanges=True)
 # With every setting beside it that is wired and that the audit goes by.
-# The stores below were chosen by their numbers, so none of them is drawn again.
-NOT_AGAIN = {"smallest_shop": False, "largest_shop": False}
+# The stores below were chosen by their numbers, so none of them is drawn again. And the rows of the
+# till are laid beside what was really sold, so nothing is rung up wrong.
+NOT_AGAIN = {"smallest_shop": False, "largest_shop": False, "wrong_rings": False}
 ALL_BUT = replace(EVERYTHING, **NOT_AGAIN, next_size=True, on_the_wall=True, exchanges=False)
 ALL = replace(ALL_BUT, exchanges=True)
 BOTH = [ON, ALL]

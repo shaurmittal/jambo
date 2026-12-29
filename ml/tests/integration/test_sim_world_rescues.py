@@ -64,8 +64,9 @@ OFF = WorldOptions(fixed_costs=True)
 ON = replace(OFF, rescues=True)
 # Every setting that is wired, but not rescues. The audit's list can have it in it one day, so it is
 # switched off here and not left to the list. So is owner_pay: without it nobody has a pay to cut.
-# The stores below were chosen by their numbers, so none of them is drawn again.
-NOT_AGAIN = {"smallest_shop": False, "largest_shop": False}
+# The stores below were chosen by their numbers and by when they run short of money, so none of them
+# is drawn again or gets other bills.
+NOT_AGAIN = {"smallest_shop": False, "largest_shop": False, "costs_of_sales": False}
 ALL_BUT = replace(EVERYTHING, **NOT_AGAIN, fair_beliefs=True, owner_pay=False, rescues=False)
 ALL = replace(ALL_BUT, rescues=True)
 
