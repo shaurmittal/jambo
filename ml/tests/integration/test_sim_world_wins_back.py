@@ -15,6 +15,7 @@ from test_sim_world_collections import PROPOSED
 from jambo_ml.simulate import assembly, assembly_back_office
 from jambo_ml.simulate.assembly import WorldOptions, world_store
 from jambo_ml.simulate.assembly_back_office import WorldBackOffice
+from jambo_ml.simulate.core.clock import business_days
 from jambo_ml.simulate.core.run import run_stores
 from jambo_ml.simulate.storage.parquet import run_to_disk
 from jambo_ml.simulate.truth import who_set_out
@@ -133,6 +134,17 @@ def test_the_others_are_the_same_people(quiet: tuple, busy: tuple) -> None:
         return [row for row in run[2].outcomes if row.event_id < str(STARTS + DAY)]
 
     assert before(quiet) == before(busy)
+
+
+def test_they_have_dice_of_their_own() -> None:
+    """Even with as many as the day has of its own, nobody comes in at the moment of another."""
+    scenario = world_store(SEED, BUSY, MONDAY, 1, OPTIONS)
+    (day,) = business_days(scenario.store, MONDAY, 1)
+    own = scenario.demand.requests_for(day, {})
+    more = scenario.demand.more_requests(day, {}, 1.0)
+    assert len(more.requests) > 3
+    assert not {r.at for r in own.requests} & {r.at for r in more.requests}
+    assert not {r.request_id for r in own.requests} & {r.request_id for r in more.requests}
 
 
 def test_an_effort_in_vain_only_costs_money() -> None:

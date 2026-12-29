@@ -22,8 +22,7 @@ MONDAY = date(2026, 1, 5)
 DAY = timedelta(days=1)
 # Its owner spends weeks of sales ahead, so suppliers and landlord wait for money again and again.
 OPTIONS = replace(CREDIT_OFF, supplier_credit=True)
-SHORT = 3  # a small store that is late with its landlord and with three suppliers
-CLOSES = 274  # and one that closes, because its rent stays unpaid
+SHORT = 3  # a small store that is late with three suppliers and its landlord, and then closes
 DAYS = 200
 
 
@@ -237,54 +236,45 @@ def test_an_owner_without_a_landlord_asks_none(monkeypatch: pytest.MonkeyPatch) 
 def test_a_landlord_who_waits_does_not_close_the_shop_meanwhile(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    no, yes = Answers(None), Answers(45)
-    (_, _, closed), (_, _, later) = (lived(monkeypatch, Asks, a, index=CLOSES) for a in (no, yes))
-    (closed,) = closed.closings
-    assert not later.closings or later.closings[0].day > closed.day
+    """Only the landlord says yes, so the store has no more money for the rent than without it."""
+
+    class OnlyTheLandlord(Answers):
+        def __call__(self, seed, store_id, rule, who, day, **known):  # noqa: ANN001, ANN003, ANN204
+            days = super().__call__(seed, store_id, rule, who, day, **known)
+            return days if who == LANDLORD else None
+
+    (_, _, no), (_, _, yes) = (
+        lived(monkeypatch, Asks, answers) for answers in (Answers(None), OnlyTheLandlord(60))
+    )
+    assert no.closings[0].day == date(2026, 6, 5)
+    assert yes.closings[0].day == date(2026, 7, 5)  # a month later
 
 
 def test_a_supplier_who_agreed_to_wait_does_not_stop_sending_for_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def evenings(answers: Answers) -> tuple[list, dict[str, list]]:
-        """Each evening with the suppliers who send nothing any more, and all bills by party."""
-        stood = []
+    stood = []
 
-        @dataclass
-        class Looked(Asks):
-            def _ask_who_gives_credit(self, today: date) -> None:
-                super()._ask_who_gives_credit(today)
-                stopped = {who for who, how in self._standing.items() if how == "stopped"}
-                stood.append((today, stopped, [bill.reference for bill in self._unpaid]))
+    @dataclass
+    class Looked(Asks):
+        def _ask_who_gives_credit(self, today: date) -> None:
+            super()._ask_who_gives_credit(today)
+            theirs = defaultdict(list)
+            for bill in self._unpaid:
+                theirs[party(bill.reference)].append(bill)
+            for who in self._credit_rules:
+                unpaid = theirs[who]
+                stands_open = max(((today - bill.due).days for bill in unpaid), default=0)
+                agreed = all(self._put_off.get(b.reference, b.due) >= today for b in unpaid)
+                if stands_open >= STRICT.stop_after:
+                    stood.append((agreed, self._standing.get(who)))
 
-        _, observed, _ = lived(monkeypatch, Looked, answers)
-        return stood, bills_of(observed)
-
-    yes = Answers(30)
-    stood, theirs = evenings(yes)
-    late_on = {who: day for who, day in yes.given.items() if who != LANDLORD}
-    days_of = {name: due for bills in theirs.values() for name, due, _ in bills}
-
-    def only_the_old_ones(who: str, unpaid: list[str], day: date) -> bool:
-        """Whether every bill of theirs that is due by now was put off."""
-        due = [n for n in unpaid if party(n) == who and days_of[n] <= day]
-        return bool(due) and all(days_of[name] <= late_on[who] for name in due)
-
-    waited = [
-        (who, who in stopped)
-        for day, stopped, unpaid in stood
-        for who, asked in late_on.items()
-        if asked <= day < asked + 30 * DAY and only_the_old_ones(who, unpaid, day)
-    ]
-    assert waited and not any(stopped for _, stopped in waited)
-    # And without a yes the same suppliers do stop within those days.
-    without, _ = evenings(Answers(None))
-    assert any(
-        who in stopped
-        for day, stopped, _ in without
-        for who, asked in late_on.items()
-        if asked <= day < asked + 30 * DAY
-    )
+    lived(monkeypatch, Looked, Answers(30))
+    # They stop for a bill that has been open for as long, and not when it was put off. Once the
+    # new day is over it takes them as long again, so then some only want cash for now.
+    assert "stopped" in {how for agreed, how in stood if not agreed}
+    agreed = [how for agreed, how in stood if agreed]
+    assert len(agreed) > 10 and "stopped" not in agreed
 
 
 def test_no_bill_is_ever_on_the_list_twice(monkeypatch: pytest.MonkeyPatch) -> None:
