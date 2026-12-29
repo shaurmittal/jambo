@@ -446,6 +446,40 @@ def test_who_has_no_pay_passes_over_cutting_it(
     assert steps_of(by_hand(41, rescues=True)) == [(30, "own pay", "begins")]
 
 
+def test_a_bill_that_was_put_off_is_not_late_for_the_pay_until_its_new_day(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Who takes money as it comes only takes off what is late, so they show the difference."""
+    # A rent of 1,000 dollars from day 27 on, and never the money for it. The owner asks on day 30.
+    costs = replace(COSTS, rent_cents=100_000, wages_cents=0)
+    rule = replace(LOSES, bad_looks=None, efforts=("ask for time",))
+    pay = replace(STEADY, kind="as it comes", pay_cents=20_000, home_on=())
+    # The dice let this owner think of it on these days, and with nothing late they take this much.
+    wanted = [(5, 9_821), (38, 21_565), (52, 44_127)]
+    told = {}
+
+    def asking(*about: object, **sums: float) -> int:
+        told[(about[3] - MONDAY).days] = sums["late_cents"]
+        return pay_tonight(*about, **sums)
+
+    def took(more_days: int | None) -> list[tuple[int, int]]:
+        monkeypatch.setattr(assembly_back_office, "more_days", lambda *_, **__: more_days)
+        evenings = by_hand(55, fixed_costs=costs, rescues=True, owner_pay=pay, opening_cash=90_000)
+        assert steps_of(evenings) == [(30, "ask for time", "begins")]
+        return [(day, cents) for day, _, cents in taken(evenings)]
+
+    monkeypatch.setattr(assembly_back_office, "rescues", lambda *_: rule)
+    monkeypatch.setattr(assembly_back_office, "pay_tonight", asking)
+    # The landlord waits until day 45. On day 38 the day on the bill is over and that one is not,
+    # and on day 52 both are.
+    assert took(15) == wanted[:2]
+    assert [day for day, late in told.items() if late] == [27, 28, 29, *range(45, 55)]
+    assert {told[day] for day in (27, 45)} == {100_000}
+    # One who waits until day 60 is not in the way on day 52 either, and one who says no always is.
+    assert took(30) == wanted
+    assert took(None) == wanted[:1]
+
+
 # --- In whole stores ---
 
 
@@ -562,6 +596,22 @@ def test_what_is_over_buys_deeper_for_a_season(monkeypatch: pytest.MonkeyPatch) 
         assert wants[day, name] == replace(season, depth=season.depth * times)
 
 
+def the_money_adds_up(result: RunResult, opening_cents: int) -> None:
+    """The bank and the unpaid bills, on every evening, from the lines in the books alone."""
+    assert reconcile(result.observed, result.hidden) == ()
+    signs = {"sale": 1, "refund": -1, "payment": -1, "invoice": 0, "credit": 0}
+    signs |= {"clearing": 1, "loan": 1, "owner": -1}
+    cash, owed = Counter(), Counter()
+    for row in result.observed.postings:
+        cash[row.day] += signs[row.kind] * row.cents
+        owed[row.day] += {"invoice": 1, "payment": -1, "credit": -1}.get(row.kind, 0) * row.cents
+    bank, payable = opening_cents, 0
+    for row in result.observed.cash:
+        bank += cash[row.day]
+        payable += owed[row.day]
+        assert (row.cash_cents, row.payable_cents) == (bank, payable)
+
+
 @pytest.mark.parametrize(
     ("index", "options"),
     [
@@ -574,18 +624,34 @@ def test_what_is_over_buys_deeper_for_a_season(monkeypatch: pytest.MonkeyPatch) 
 def test_stock_and_money_add_up(index: int, options: WorldOptions) -> None:
     result = lived(index, options, 150 if options == ON else 120)
     assert what_they_took(result)
-    assert reconcile(result.observed, result.hidden) == ()
-    signs = {"sale": 1, "refund": -1, "payment": -1, "invoice": 0, "credit": 0}
-    signs |= {"clearing": 1, "loan": 1, "owner": -1}
-    cash, owed = Counter(), Counter()
-    for row in result.observed.postings:
-        cash[row.day] += signs[row.kind] * row.cents
-        owed[row.day] += {"invoice": 1, "payment": -1, "credit": -1}.get(row.kind, 0) * row.cents
-    opening, payable = store_at(index, options)["opening_cash_cents"], 0
-    for row in result.observed.cash:
-        opening += cash[row.day]
-        payable += owed[row.day]
-        assert (row.cash_cents, row.payable_cents) == (opening, payable)
+    the_money_adds_up(result, store_at(index, options)["opening_cash_cents"])
+
+
+# Two small shops of seed 7 whose owners try to save them and take their pay. In the first the
+# landlord waits 22 days for the rent of March, and the owner writes to the shoppers. In the second
+# the bank lends and the owner writes to the shoppers too, and nobody gives them time.
+@pytest.mark.parametrize(("index", "lent", "waited"), [(109, 0, 22), (332, 1, 0)])
+def test_with_all_that_an_owner_tries_the_money_adds_up_and_twice_is_the_same(
+    index: int, lent: int, waited: int
+) -> None:
+    options = replace(ON, rescues=True)
+    scenario = world_store(7, index, MONDAY, 110, options)
+    one, two = (
+        run_batch(run_id="run-1", seed=7, scenarios=[scenario], code_revision="test")
+        for _ in range(2)
+    )
+    assert one == two
+    the_money_adds_up(one, scenario.source["resolved"]["opening_cash_cents"])
+    rows = one.observed.postings
+    assert {"ask for time", "win back"} <= {row.effort for row in one.hidden.rescue_steps}
+    assert what_they_took(one)
+    assert sum(row.kind == "loan" for row in rows) == lent
+    # Writing to the shoppers is a bill like any other, and it is paid.
+    letters = [row for row in rows if row.reference.startswith("events/win-back/")]
+    assert {row.kind for row in letters} == {"invoice", "payment"}
+    due = {row.reference: row.due_day for row in rows if row.kind == "invoice"}
+    rents = [r for r in rows if r.kind == "payment" and r.reference.startswith("landlord/")]
+    assert max((row.day - due[row.reference]).days for row in rents) == waited
 
 
 def test_one_scenario_run_twice_is_the_same_both_times() -> None:
