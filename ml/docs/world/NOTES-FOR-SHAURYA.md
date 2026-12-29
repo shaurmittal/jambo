@@ -77,3 +77,4 @@ issue #1 if you want it otherwise.
 24. (Please wait with this one.) What an owner does with their own pay when money for stock is short. I asked it three times in one evening, each time with a reason that did not hold on more stores. The checks lane counts all 128 stores first, and then you get one question with its number beside it.
 25. (Answered on 30 December: 2 to 3 of 10, as it was.) Of ten styles in a shoe shop, how many run small or large?
 26. Of 10 small shops, how many have a card or a credit line that they really use when money is tight, and for about how much, in weeks of what the shop spends? We assume 7 of 10, and 1 to 6 weeks
+27. Of 10 brands in a shop, how many are large and reliable, how many small, and how many really badly run? We assume 5 to 6, 4 and about half of one
