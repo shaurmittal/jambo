@@ -2,6 +2,28 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 29 Dec 2026, 11:55 IST: suppliers that run out, with everything else on
+
+Four seeds, 32 stores each, 480 days, every setting in `EVERYTHING`, now with `supplier_stock` (`120cc7a`). `one_back` is not in it, and neither are the mends of A-EXCH and of the owner's belief, which came later. Computed once.
+
+| | 42 | 7 | 11 | 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments, points ahead | -1.1 | -1.4 | -1.5 | -0.9 | 1 |
+| Late orders, points ahead | 3.0 | 4.7 | -1.4 | 3.2 | 5 |
+| **Second choices, average of four samples** | +0.005 | +0.007 | +0.007 | **+0.014** | 0.01 |
+
+- **`supplier_stock` gives nothing away that I can find.** Every other check holds on all four seeds.
+- **Second choices on seed 23 are A-EXCH again,** the whole seconds of a size swap. Without those 12,209 sales it is +0.001, and seed 11 is +0.002. This run was made before the mend.
+- **Late orders are inside the margin on all four seeds,** for the first time since `core_styles`. 35 of 587 right, and 30 would be if every box had its own day (11 to 58 in 95 of 100 draws).
+- **Lost shoppers hold** in all eight halves, the furthest ahead by 0.007. Nothing shares dice, and nobody looks ahead (6 tests).
+- **Stores that lose money:** 53 of 128 (41%; 10, 11, 13 and 19), and the middle one keeps 3.1%. It was 52 without `supplier_stock`.
+
+**New in `dice.py`:** `final-sale-v1` may be shared by the stores of a run, on purpose: each run has its own share of shops with final sale.
+
+**Tests:** 110 in `tests/audit/` pass on `shaurya/books-from-day-one` with this line in it. The 6 on looking ahead were not run there. On this branch alone `test_the_wider_shops_share_nothing_else_either` fails until that branch is merged: it wants every listed name to be thrown, and the draw is not here yet.
+
+**Next:** when `fair_beliefs` is in `shaurya/simulation`, it goes into `EVERYTHING` and all of it runs once more, with A-EXCH mended.
+
 ## 29 Dec 2026, 10:36 IST: cuts_hours and exchanges attacked, and one small thing found
 
 Four seeds, 32 stores each, 480 days, everything of the last entry and `cuts_hours` and `exchanges` (`4f80e15`). `one_back` and `supplier_stock` are not in it. Computed once.
