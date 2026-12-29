@@ -1,0 +1,30 @@
+"""The same shops with the owners' money taken out and without it. owner.py WITH WITHOUT"""
+import sys,glob,json,polars as pl
+from pathlib import Path
+from jambo_ml.simulate.realism.gate import troubles
+P=pl.col; root="/path/to/runs/"; LATER=r"/(2|again-\d+|exchange)$"
+def load(name):
+    R=[];M=[]
+    for f in sorted(glob.glob(f"{root}{name}/seed*/*/manifest.json")):
+        m=json.load(open(f)); d=Path(f).parent; h=lambda n: pl.read_parquet(d/f"hidden/synthetic_hidden_{n}.parquet"); o=lambda n: pl.read_parquet(d/f"observed/synthetic_observed_{n}.parquet"); s=pl.lit(m["seed"]).alias("seed")
+        i=pl.DataFrame([{"store_id":z["store_id"],"kind":(z["source"]["resolved"].get("owner_pay") or {}).get("kind"),"new":z["source"]["resolved"]["costs_of_sales"]["new_opening"],"bank":z["source"]["resolved"]["opening_cash_cents"]/100} for z in m["scenario"]["stores"]],schema_overrides={"kind":pl.String})
+        c=h("closings")["store_id"].to_list() if (d/"hidden/synthetic_hidden_closings.parquet").exists() else []; sold=o("sales").group_by("store_id").agg(sold=P("paid_cents").sum()/100,units=P("units").sum()); days=o("store_days").group_by("store_id").agg(days=pl.len())
+        R.append(troubles(d).join(i,on="store_id").join(sold,on="store_id",how="left").join(days,on="store_id").with_columns(s,closed=P("store_id").is_in(c)))
+        w=h("not_on_the_wall").filter(~P("event_id").str.contains(LATER)); a=h("outcomes").filter(~P("event_id").str.contains(LATER))
+        x=a.join(w.select("store_id","event_id","wanted"),on=["store_id","event_id"],how="left").select("store_id",mo=P("at").dt.truncate("1mo").dt.date(),miss=(pl.coalesce("wanted","first_choice").ne_missing(P("fulfilled_variant"))).cast(pl.Int64))
+        y=w.filter(P("asked_for").is_null()).select("store_id",mo=P("at").dt.truncate("1mo").dt.date(),miss=pl.lit(1,pl.Int64))
+        M.append(pl.concat([x,y]).group_by("store_id","mo").agg(n=pl.len(),miss=P("miss").sum()).with_columns(s))
+    return pl.concat(R),pl.concat(M)
+(a,ma),(b,mb)=load(sys.argv[1]),load(sys.argv[2])
+J=a.join(b.drop("kind","new"),on=("seed","store_id"),suffix="_b"); print("same shops",J.height,"of",a.height,b.height)
+def s(n,g):
+    if g.height: print(f"{n:32} {g.height:4} missed %.1f -> %.1f | over half %d -> %d | short evenings %.1f -> %.1f | closed %d -> %d | units sold %d -> %d"%(100*g["missed"].mean(),100*g["missed_b"].mean(),(g["missed"]>.5).sum(),(g["missed_b"]>.5).sum(),100*g["short"].mean(),100*g["short_b"].mean(),g["closed"].sum(),g["closed_b"].sum(),g["units"].sum(),g["units_b"].sum()))
+s("all",J)
+for v in (False,True): s("new openings" if v else "exist",J.filter(P("new")==v))
+for k in ("steady","into stock","as it comes"): s(k,J.filter(P("kind")==k))
+for q in (42,7,11,23): s(f"seed {q}",J.filter(P("seed")==q))
+yr=P("sold")/P("days")*365
+for lo,hi in ((0,12e4),(12e4,25e4),(25e4,1e6),(1e6,1e12)): s(f"sells {lo:.0f}-{hi:.0f} a year",J.filter(yr.is_between(lo,hi,closed="left")))
+for lo,hi in ((0,.1),(.1,.5),(.5,1.01)): s(f"short with it {lo}-{hi}",J.filter(P("short").is_between(lo,hi,closed="left")))
+D=ma.join(mb,on=("seed","store_id","mo"),suffix="_b").with_columns(x=P("miss")/P("n"),y=P("miss_b")/P("n_b"))
+for t,g in D.sort("mo").group_by("mo",maintain_order=True): print(t[0],g.height,"average store missed %.1f -> %.1f"%(100*g["x"].mean(),100*g["y"].mean()))
