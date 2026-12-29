@@ -1,5 +1,13 @@
 # Store generator integration
 
+## 30 December, 00:03 IST • `runs_small`, to be wired
+
+Branch `shaurya/world`. Off by default ([RUNS-SMALL.md](RUNS-SMALL.md)). A quarter of the shoe styles run small or large, so they sell larger or smaller sizes than the others and come back more often. `WorldDemand._shoppers` and `WorldExchanges.asks_instead` each need one call.
+
+## 29 December, 23:00 IST • `price_rises`, to be wired
+
+Branch `shaurya/world`. Off by default ([PRICE-RISES.md](PRICE-RISES.md)). Brands send a new list once or twice a year, and some styles are 3 to 7% dearer on it, cost and tag together. The `catalog` table needs a day from which a price is good.
+
 ## 29 December, 20:25 IST • `smallest_order`, to be wired
 
 Branch `shaurya/world`. Off by default ([SMALLEST-ORDER.md](SMALLEST-ORDER.md)). Most brands send nothing below a sum, and some want a number of pairs of a new style. Owners fill an order up with what sells, or wait. The middle order goes from 479 to 754 dollars, and the average store misses as much as before.
