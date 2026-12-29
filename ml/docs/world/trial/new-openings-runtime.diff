@@ -1,0 +1,124 @@
+--- a/ml/src/jambo_ml/simulate/assembly.py
++++ b/ml/src/jambo_ml/simulate/assembly.py
+@@ -81,6 +81,7 @@
+ )
+ from jambo_ml.simulate.world.markdown import markdown_profile
+ from jambo_ml.simulate.world.markdown_steps import shoe_of
++from jambo_ml.simulate.world.new_openings import new_opening, share_that_knows, what_the_owner_knows
+ from jambo_ml.simulate.world.next_size import Beside, NextSize, makes_do, next_size, sizes_beside
+ from jambo_ml.simulate.world.on_the_wall import OnTheWall, Wants, on_the_wall, what_they_ask
+ from jambo_ml.simulate.world.operations import OperationRules, operation_rules
+@@ -123,6 +124,9 @@
+ from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
+ 
+ 
++CO = [0]
++NO = [0]
++
+ @dataclass(frozen=True)
+ class WorldOptions:
+     """Which of the world's effects are on, and how much stock the store starts with."""
+@@ -1079,6 +1083,9 @@
+         """How many people this day can expect in each hour, before the dice."""
+         seed, store, options = self.seed, self.store, self.options
+         calendar = _conditions(seed, store, day.day, options)
++        if NO[0]:
++            knows = share_that_knows(new_opening(seed, store.store_id), date.fromisoformat('2026-01-05'), day.day)
++            calendar = replace(calendar, calendar_factor=calendar.calendar_factor * knows)
+         if self.loss is not None:
+             comes = share_that_comes(self.loss, day.day)
+             calendar = replace(calendar, calendar_factor=calendar.calendar_factor * comes)
+@@ -1214,11 +1221,12 @@
+             many_suppliers=options.many_suppliers,
+         )
+     if habits is not None:
++        if NO[0]:
++            habits = what_the_owner_knows(new_opening(seed, store.store_id), habits)
+         range_rule["habits"] = habits
+     return informed_opening, demand, habits, range_rule
+ 
+ 
+-@lru_cache(maxsize=1024)
+ def _number_of_the_shop(seed: int, index: int, first_day: date, options: WorldOptions) -> int:
+     """The number of the shop in this place of the run: the place itself, or the one drawn for it.
+ 
+@@ -1506,6 +1514,9 @@
+             # A share of what the owner expects to earn, so what will not come back counts in full.
+             keep = shoppers if operations.returns else replace(shoppers, return_probability=0.0)
+             costs = fixed_costs(seed, store, opening, keep, habits=habits or USUAL_CATALOG)
++            if CO[0]:
++                from jambo_ml.simulate.world.costs_of_sales import costs_of_sales
++                costs = costs_of_sales(seed, store, costs, opening, keep, habits=habits or USUAL_CATALOG)
+             # Only now, or suppliers would agree to other packs because of the rent.
+             opening_cash += costs.opening_reserve_cents
+             margin = expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
+@@ -1526,6 +1537,7 @@
+                     first_day,
+                     goods_cents=goods,
+                     bills_cents=bills,
++                    is_new=bool(NO[0]) and new_opening(seed, store.store_id) is not None,
+                     stock_cents=sum(
+                         row.opening_units * row.cost_cents
+                         for row in opening
+--- a/ml/src/jambo_ml/simulate/assembly_back_office.py
++++ b/ml/src/jambo_ml/simulate/assembly_back_office.py
+@@ -115,6 +115,7 @@
+ )
+ from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, Tagged, markdown_steps
+ from jambo_ml.simulate.world.merchant import Snapshot, Terms
++from jambo_ml.simulate.world.new_openings import new_opening, takes_a_pay, takes_home
+ from jambo_ml.simulate.world.nearest_box import one_more_share
+ from jambo_ml.simulate.world.network import deliveries
+ from jambo_ml.simulate.world.order_days import OrderDays, order_days
+@@ -128,6 +129,7 @@
+     more_for_a_season,
+     over_cents,
+     pay_tonight,
++    takes_nothing,
+     shelves_short_cents,
+     weekly_spending,
+ )
+@@ -189,6 +191,9 @@
+ # the caller ("Review frequency belongs to the caller", ml/docs/world/PROMOTIONS.md). It is not
+ # the buying review: one owner in four reviews the buying every day, and following that put
+ # 94% of a store's sales on offer. With owner_habits each owner has a number of their own.
++ST = [0]
++NO = [0]
++TOLD = []
+ CAMPAIGN_REVIEW_DAYS = USUAL.campaign_review_days
+ 
+ # The simple buying rules read four weeks of sales, whatever the owner's own habit is.
+@@ -1512,6 +1517,12 @@
+         rule = self.owner_pay
+         if rule is None:
+             return
++        if not hasattr(self, '_books_on'):
++            self._books_on = {}
++        self._books_on[today] = self.books_so_far()
++        had = min((today - self.first_day).days + 1, SPENDING_DAYS)
++        since = self.books_since(self._books_on.get(today - timedelta(days=had)))
++        nothing = bool(ST[0]) and takes_nothing(rule, had, since.earned_cents - since.owed_cents)
+         # By the day a bill has to be paid by now: one that was put off is not late.
+         unpaid = [
+             (self._due(bill), self.book.payable_cents(bill.reference)) for bill in self._unpaid
+@@ -1530,6 +1541,11 @@
+             a_month_cents=a_week * A_MONTH / 7,
+             share=self._rescue_rule.own_pay if "own pay" in self._trouble.on else 1.0,
+         )
++        if nothing and pay:
++            TOLD.append(("pay", today, pay)); pay = 0
++        new = new_opening(self.seed, self.store_id) if NO[0] else None
++        if not takes_a_pay(new, self.first_day, today):
++            pay = 0
+         self._take_out("pay", pay, today)
+         days = min((today - self.first_day).days + 1, SPENDING_DAYS)
+         paid_out = sum(self._paid_out[today - timedelta(days=ago)] for ago in range(days))
+@@ -1544,7 +1560,7 @@
+         )
+         if self._trouble.acting or self._trouble.closes is not None:
+             self._over = 0
+-        if goes_home(rule, today):
++        if goes_home(rule, today) and not nothing and takes_home(new, self.first_day, today):
+             self._take_out("home", self._over, today)
+             self._over = 0
+ 
