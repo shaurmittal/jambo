@@ -109,7 +109,8 @@ def test_the_manifest_has_the_way_of_each_owner_and_nothing_else_moves(
     for index in range(20):
         off = world_store(SEED, index, MONDAY, 1, options)
         on = world_store(SEED, index, MONDAY, 1, replace(options, order_days=True))
-        drawn = order_days(SEED, f"store-{index}", off.back_office.policy.review_days)
+        # By the store's own id: with the shop limits a store can be drawn again as another one.
+        drawn = order_days(SEED, on.store.store_id, off.back_office.policy.review_days)
         # How often is no number that somebody could go by for an owner without such evenings.
         fixed = drawn.kind != "as they notice"
         says = {"kind": drawn.kind, "every_days": drawn.every_days if fixed else None}
