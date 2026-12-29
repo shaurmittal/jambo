@@ -5,6 +5,7 @@ issue #1 if you want it otherwise.
 
 | When (IST) | What I decided | Why | To undo it |
 | --- | --- | --- | --- |
+| 30 Dec, 03:55 | **A card or credit line for shops that are short** (`credit_line`), off by default. From Ishnoor's answer on what owners do when money is short | It buys a shop two to six months and saves none: 6 of 24 used it, and all 6 got stuck in the debt | Leave the setting off |
 | 30 Dec, 02:10 | **I found a fault in how a run begins and built the mend** (`steady_start`), off by default. Every shop had to buy a third of its range in its first 60 days, also shops that never buy anything new | It takes money from small shops in January that they do not have. My first version also made small shops start richer, by mistake; the checks lane found it and it is mended. In 32 shops: short of money in January on 6 of 100 evenings and not 25. First wishes missed 40.8 and not 42.0. Two shops more miss over half, and 7 of 100 fewer pairs are sold | Leave the setting off |
 | 30 Dec, 01:21 | **Orders for a season go out 4 to 8 months ahead** (`season_orders`), off by default. Shops sell 1 of 100 less with it and 7 of 32 close, not 5 | Ishnoor's answer. How much an owner dares to order ahead is my guess | Leave the setting off |
 | 30 Dec, 00:03 | **Some shoes run small or large** (`runs_small`), off by default. About 4 more of 100 such pairs come back | Without it returns have no reason that a model could find. All numbers are my guess, see question 25 | Leave the setting off |
@@ -74,3 +75,4 @@ issue #1 if you want it otherwise.
 23. Of 1,000 pairs sold, how many are rung up as the wrong size or colour?
 24. (Please wait with this one.) What an owner does with their own pay when money for stock is short. I asked it three times in one evening, each time with a reason that did not hold on more stores. The checks lane counts all 128 stores first, and then you get one question with its number beside it.
 25. (Answered on 30 December: 2 to 3 of 10, as it was.) Of ten styles in a shoe shop, how many run small or large?
+26. Of 10 small shops, how many have a card or a credit line that they really use when money is tight, and for about how much, in weeks of what the shop spends? We assume 7 of 10, and 1 to 6 weeks

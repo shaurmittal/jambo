@@ -295,6 +295,7 @@ NEEDS = {
     "cuts_hours": ("fixed_costs",),
     "rescues": ("fixed_costs",),
     "owner_pay": ("fixed_costs",),
+    "credit_line": ("fixed_costs", "owner_pay"),
     "costs_of_sales": ("fixed_costs",),
     "new_openings": ("fixed_costs", "costs_of_sales"),
     "wrong_boxes": ("stock_counts", "fixed_costs", "costs_of_sales"),
