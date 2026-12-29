@@ -488,8 +488,8 @@ def test_the_stores_habit_is_in_the_manifest_and_nowhere_in_the_records() -> Non
     columns = {
         column.name
         for table in fields(ObservedLog)
-        for rows_of_it in [getattr(lived(BUSY).observed, table.name)]
-        for column in fields(rows_of_it[0])
+        for row in getattr(lived(BUSY).observed, table.name)[:1]
+        for column in fields(row)
     }
     hidden = {column.name for column in fields(CollectionRule)}
     assert not columns & (hidden | {"announced", "announced_day", "collection"})
