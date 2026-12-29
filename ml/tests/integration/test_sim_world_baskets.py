@@ -232,10 +232,14 @@ def test_the_yardsticks_that_take_a_request_for_a_person_say_so() -> None:
         knows_every_day(demand, [MONDAY], lambda day: {})
 
 
-def test_two_buying_rules_cannot_be_put_side_by_side(tmp_path: Path) -> None:
-    run_dir = make_dataset(Settings(SEED, 2, 14, MONDAY, ON), "on", tmp_path)
-    with pytest.raises(ValueError, match="fewer second wishes"):
-        compare_policies([run_dir, run_dir], labels=["one", "other"])
+def test_the_policy_table_counts_the_second_wishes_that_nobody_heard(tmp_path: Path) -> None:
+    run_dir = make_dataset(Settings(SEED, 2, 30, MONDAY, ON), "on", tmp_path)
+    table = compare_policies([run_dir, run_dir], labels=["one", "other"])
+    ones = [one for one, _ in table.currencies.values()]
+    hidden = read_hidden(run_dir)
+    assert sum(money.unspoken_requests for money in ones) == len(hidden.unspoken_wishes) > 0
+    wishes = len(hidden.outcomes) + len(hidden.unspoken_wishes)
+    assert sum(money.requests for money in ones) == wishes
 
 
 # --- The command ---

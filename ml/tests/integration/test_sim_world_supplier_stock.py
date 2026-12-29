@@ -721,9 +721,14 @@ def test_the_command_takes_it_and_names_the_run_after_it(tmp_path: Path) -> None
     assert main([*SMALL_RUN, *flags]) == 0
 
 
-def test_the_policy_table_refuses_such_runs_because_of_on_the_wall(tmp_path: Path) -> None:
-    """What each supplier has stays equal between two owners, but this cannot run by itself."""
-    scenario = scenario_of(1, ON, 30)
-    made = run_to_disk(run_id="on", seed=SEED, scenarios=[scenario], root=tmp_path)
-    with pytest.raises(ValueError, match="^With on_the_wall "):
-        compare_policies([made, made], labels=["one", "other"])
+def test_the_policy_table_takes_such_runs(tmp_path: Path) -> None:
+    """What each supplier has stays equal between two owners, and so does who sets out."""
+    runs = []
+    for rule in ("owner", "last_month"):
+        scenario = scenario_of(1, replace(ON, buying_rule=rule), 90)
+        runs.append(run_to_disk(run_id=rule, seed=SEED, scenarios=[scenario], root=tmp_path))
+    table = compare_policies(runs)
+    assert table.settings == ("on_the_wall",)
+    assert table.stores_with_other_products == 0
+    ((owner, last_month),) = table.currencies.values()
+    assert min(owner.requests, last_month.requests) > 0

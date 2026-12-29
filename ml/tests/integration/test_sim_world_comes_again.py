@@ -412,7 +412,12 @@ def test_the_same_seed_makes_the_same_files_twice_and_the_report_counts_persons(
     assert wanted == len(first)
 
 
-def test_two_owners_do_not_meet_the_same_people_so_nobody_may_compare_them(tmp_path: Path) -> None:
-    run_dir = make_dataset(Settings(SEED, 1, 30, MONDAY, ON), "on", tmp_path)
-    with pytest.raises(ValueError, match="do not meet the same people"):
-        compare_policies([run_dir, run_dir], labels=["one", "other"])
+def test_the_policy_table_has_each_of_them_once(tmp_path: Path) -> None:
+    run_dir = make_dataset(Settings(SEED, 8, 60, MONDAY, ON), "on", tmp_path)
+    table = compare_policies([run_dir, run_dir], labels=["one", "other"])
+    ones = [one for one, _ in table.currencies.values()]
+    rows = read_hidden(run_dir).outcomes
+    later = [(row.store_id, row.event_id) for row in rows if "/again-" in row.event_id]
+    people = {(store_id, name.split("/again-")[0]) for store_id, name in later}
+    assert sum(money.came_again_requests for money in ones) == len(people) > 0
+    assert sum(money.requests for money in ones) == len(rows) - len(later)

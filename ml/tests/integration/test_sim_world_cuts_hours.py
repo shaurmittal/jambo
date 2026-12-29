@@ -531,19 +531,27 @@ def test_nothing_the_store_can_show_has_what_the_owner_drew(run_dir: Path, tmp_p
 # --- Two buying rules side by side ---
 
 
-def test_the_policy_table_refuses_it(tmp_path: Path) -> None:
-    """A rule that earns more would pay its staff more, and look worse for it."""
+def test_the_policy_table_has_the_wages_of_each_rule(tmp_path: Path) -> None:
+    """A rule that earns more pays its staff more, so the wages stand beside the margin."""
 
     def run(options: WorldOptions, rule: str) -> Path:
         settings = Settings(SEED, 2, 60, MONDAY, replace(options, buying_rule=rule))
         return make_dataset(settings, f"{rule}-{options.cuts_hours}", tmp_path)
 
     owner, last_month = run(OFF, "owner"), run(OFF, "last_month")
-    assert len(compare_policies([owner, last_month]).policies) == 2
-    with_it = run(ON, "last_month")
-    for runs in ([run(ON, "owner"), with_it], [owner, with_it]):
-        with pytest.raises(ValueError, match="With cuts_hours .* the same wages.*without it"):
-            compare_policies(runs)
+    assert "wages_cents" not in compare_policies([owner, last_month]).to_json()
+    with_it = [run(ON, "owner"), run(ON, "last_month")]
+    table = compare_policies(with_it)
+    for at, run_dir in enumerate(with_it):
+        in_the_books = sum(
+            row.cents
+            for row in read_observed(run_dir).postings
+            if row.kind == "invoice" and row.reference.startswith("staff/")
+        )
+        rows = [money[at] for money in table.currencies.values()]
+        assert sum(row.wages_cents for row in rows) == in_the_books > 0
+    with pytest.raises(ValueError, match="same world.*cuts_hours is on in"):
+        compare_policies([owner, with_it[1]])
 
 
 # --- The command ---
