@@ -112,3 +112,43 @@ A sale followed by a return still contributes one to sales. With no refill yet, 
 A theft that leaves the recorded count at one has no immediate effect on a zero-sales limit. Once a count shows zero, the limit becomes one if nothing is coming. Finding a unit or having one on order removes that exception. A negative recorded count is blocked separately in the merchant decision. I found no reason to change the refill counter for a stock adjustment alone.
 
 **Decision for the owners of the rule:** decide whether two adjacent sales should ever justify larger orders and whether the limit means a desired quantity or a hard limit on what actually arrives. No simulator settings were changed.
+
+## Job 3, independent seasonal pilot, 29 December 2026, 10:48 IST
+
+**The first 20 pairs raise a concern. Another 108 pairs remain.** With the seasonal setting on, 19 stores missed a larger share of first choices and one improved. Sales fell by 19,528 units (9.87%). The setting affects what shoppers want as well as how owners order. This comparison cannot tell us how much of the change came from each.
+
+| First five stores in each of four seeds | Off | On |
+|---|---:|---:|
+| Median first choices missed | 19.0614% | 29.8179% |
+| Stores missing more than 30% | 3 | 10 |
+| Stores meeting the broken-store test | 0 | 0 |
+| Closed before day 365 | 1 | 1 |
+| Units sold before returns | 197,933 | 178,405 |
+| Median day 365 stock divided by day 85 stock | 1.202086 | 1.408369 |
+| Stores included in growth | 19 | 19 |
+| Missed requests across all stores | 42,032 of 223,512 | 75,361 of 222,638 |
+
+The median gives each store equal weight. The last row pools requests, giving busy shops more weight. Both readers agreed on every store. These are paired synthetic years, 5 January 2026 through 4 January 2027, at `97aa2cccfc660115ee56396b8211dfb1dfcdf2a0`. Both sides use careful refills and the settings in recount.py. Only core_styles changes. Stores were generated separately using the original seed and store index. No comparison with the other team’s seasonal results yet.
+
+### Calendar finding for the owner of world/core_styles.py
+
+For a season beginning 29 February 2024 and lasting 90 days, season_of puts the next leap-year season on 29 February through 28 May 2028. But wanted_now always substitutes 28 February. With off-season demand set to 16%, shopper interest is already at 100% on 28 February and falls to 96% on 28 May, the final selling day. Shoppers still have some interest outside the season. The mismatch concerns the dates of **full** interest. This cannot explain the 2026 pilot.
+
+With lengths 90 through 210 days and years 2025 through 2032, 484 of 3,872 boundary checks for the leap-day start disagreed. There were no disagreements for 1 January, 28 February or 31 December starts. All 123,904 purchase timing checks passed. Use one anniversary calculation for both sides when the simulator owner addresses this.
+
+### Ordering checks for the owner of assembly_back_office.py
+
+I called the actual order methods with small examples, substituting a mock invoice book for payment processing. In 44 cases covering new and existing sizes and orders of 1, 6 and 12, a full cancellation allowed a new seasonal purchase. If one of six arrived and five were cancelled, the season still counted as bought. A normal refill is a separate decision. This is worth confirming as intended.
+
+Across eight combinations of delivery times and advance ordering, repeat seasonal buys were blocked in the same season, allowed the next year, and blocked for dropped items. A markdown blocked the seasonal buy from opening day onward but allowed it before opening. Fast seasonal items eligible for refills passed the limit with 14 selling days left upon arrival and were blocked at 13. Fast core items did not have that cutoff. These checks isolate the ordering rules. They do not guarantee that the store can pay or that a supplier delivers.
+
+### Repeating the check
+
+From ml with Python 3.13, the recheck scripts and the pinned seasonal simulator on PYTHONPATH, run the commands below. Use a clean local cache on first use. Replace 5 with 32 in both commands for the full 128 pairs. The generator reuses finished runs. The second script checks the recorded settings and compares two independent readings of each store before pooling.
+
+```sh
+python docs/recheck/core_pairs.py --stores 5 --jobs 4
+python docs/recheck/core_summary.py --stores 5
+python docs/recheck/season_edges.py
+python docs/recheck/owner_edges.py
+```
