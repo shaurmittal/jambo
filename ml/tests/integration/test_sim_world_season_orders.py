@@ -616,9 +616,14 @@ def test_no_refill_goes_out_ahead_and_a_pace_is_read_from_the_whole_store() -> N
     office, lines, wanted = an_evening()
     # Every shelf is empty and nothing has sold, so nobody can tell what a size sells. The first
     # buy of a new style goes by what the owner believes, so only what is on sale is asked about.
+    # The usual limit on a refill is off, as for a shoe that sells fast in its season.
     office.policy = replace(office.policy, review_days=1, skip_probability=0.0, keep_stocked=True)
     empty = [
-        replace(line, visible=replace(line.visible, sold_28d=0, recorded=0, on_order=0))
+        replace(
+            line,
+            visible=replace(line.visible, sold_28d=0, recorded=0, on_order=0),
+            at_most=None,
+        )
         for line in lines
         if line.announced_launch is None
     ]
@@ -634,6 +639,7 @@ def test_an_owner_buys_deeper_or_lighter_or_not_at_all_for_the_next_season_too()
     line = next(line for line in lines if line.visible.variant_id in wanted)
     office._over, office._trouble = 0, Trouble()
     usual = office._line_ahead(line, MONDAY).season.depth
+    assert office._line_ahead(replace(line, dropped=True), MONDAY) is None
     office.owner_pay, office._over = replace(office.owner_pay, more_stock=1.5), 1
     assert office._line_ahead(line, MONDAY).season.depth == pytest.approx(1.5 * usual)
     office._over, office._trouble = 0, Trouble(on=frozenset({"light season"}))
@@ -644,16 +650,49 @@ def test_an_owner_buys_deeper_or_lighter_or_not_at_all_for_the_next_season_too()
         assert office._line_ahead(line, MONDAY) is None
 
 
+class Records:
+    """The books of a store that has sold nothing and has nothing."""
+
+    def units_sold(self, *_: object) -> int:
+        return 0
+
+    def recorded_units(self, _: str) -> int:
+        return 0
+
+
+def test_an_order_for_the_next_season_is_not_for_the_one_that_is_due_tonight() -> None:
+    office, name, starts = some_office()
+    office._season_due[name], office._season_wants[name] = MONDAY, 12
+    order_ahead(office, name, starts)
+    assert name not in office._season_bought and name not in office._season_orders
+
+
+def test_a_shoe_that_is_bought_for_its_next_season_is_not_judged_while_one_is_on() -> None:
+    office = some_office()[0]
+    length = office.style_seasons.rule.season_days
+    row, end = next(
+        (row, end)
+        for row in office.rows
+        if (begins := office._seasons_begin.get((row.style_id, row.color))) is not None
+        and row.launch <= MONDAY
+        for start, end in [season_of(begins, length, MONDAY)]
+        if start <= MONDAY < end
+    )
+    item = row.style_id, row.color
+    on_sale = {(row.style_id, row.color): row.launch for row in office.rows if row.launch <= MONDAY}
+
+    def judged() -> set[tuple[str, str]]:
+        found = office._range_items(MONDAY, Records(), on_sale)
+        return {(one.style_id, one.color) for one in found}
+
+    before = judged()
+    assert item in before
+    office._bought_ahead.add((row.variant_id, next_season(office, row.variant_id, MONDAY)))
+    assert judged() == before - {item}
+
+
 def test_a_careful_owner_counts_only_what_is_near() -> None:
     """A shoe became core after its order for a season went out, and its shelf is empty."""
-
-    class Records:
-        def units_sold(self, *_: object) -> int:
-            return 0
-
-        def recorded_units(self, _: str) -> int:
-            return 0
-
     office, name, starts = some_office()
     row = office._row[name]
     assert office._careful is not None
