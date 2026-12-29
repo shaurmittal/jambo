@@ -18,7 +18,13 @@ from test_sim_memory import WrittenMemory
 from test_sim_weekly import boot_store, save
 
 from jambo_ml.simulate.core.clock import BusinessDay
-from jambo_ml.simulate.core.interfaces import DayDemand, Request, StoreScenario, WallDemand
+from jambo_ml.simulate.core.interfaces import (
+    DayDemand,
+    PatientDemand,
+    Request,
+    StoreScenario,
+    WallDemand,
+)
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.measure import measure_run
 from jambo_ml.simulate.observations.hidden import NotOnTheWall, demand_totals
@@ -278,6 +284,44 @@ def test_who_only_speaks_of_the_second_wish_is_one_person_who_asked() -> None:
     # Each of the two wishes counts once, and the first was never asked for.
     assert demand_totals(result.hidden.outcomes).first_choice_demand == {SIZE_9: 2}
     assert changed(result) == [(ONE, SIZE_8, None)]
+
+
+@dataclass
+class WaitsADay(EverybodyWaits):
+    """On the first day everybody goes home to wait. On the second they are back."""
+
+    left: tuple[Request, ...] = ()
+
+    def who_waits(
+        self, day: BusinessDay, demand: DayDemand, discount_bps: Mapping[str, int]
+    ) -> PatientDemand:
+        if day.day == DAY_ONE:
+            self.left = demand.requests
+            gone = replace(demand, visits=demand.visits - len(self.left), requests=())
+            return PatientDemand(gone, waits=self.left)
+        if day.day != DAY_TWO:
+            return PatientDemand(demand)
+        comes = {f"{DAY_TWO}/waited/{one.request_id}": one for one in self.left}
+        back = tuple(
+            Request(name, at(DAY_TWO, 12), one.first_choice) for name, one in comes.items()
+        )
+        return PatientDemand(
+            replace(demand, visits=demand.visits + len(back), requests=(*demand.requests, *back)),
+            comes={name: one.request_id for name, one in comes.items()},
+        )
+
+
+def test_who_only_wants_the_second_thing_can_wait_for_its_markdown() -> None:
+    """The first wish counts on the day it was missed, and the second on the day they are back."""
+    memory, wall = WrittenMemory(), WrittenWall(second_too(None, SIZE_9))
+    wants = wish(second=SIZE_9, anyway=True)
+    result = run(store(wall, wants, memory=memory, patience=WaitsADay()))
+    (waits,) = result.hidden.waiting_shoppers
+    assert (waits.visit_id, waits.variant_id, waits.came_back_day) == (TWO, SIZE_9, DAY_TWO)
+    assert outcomes(result) == [(f"{DAY_TWO}/waited/{TWO}", SIZE_9, SIZE_9)]
+    assert changed(result) == [(ONE, SIZE_8, None)]
+    assert result.hidden.unspoken_wishes == ()
+    assert memory.told[:2] == [(0, 0, 0), (1, 0, 0)]
 
 
 @pytest.mark.parametrize(("size_9", "anyway"), [(1, False), (0, True), (0, False)])
