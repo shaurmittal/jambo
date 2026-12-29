@@ -25,6 +25,7 @@ from jambo_ml.simulate.core.interfaces import (
     Delivery,
     Evening,
     Morning,
+    NewPrice,
     NoneToSend,
     OwnerCancels,
     PlacedOrder,
@@ -136,7 +137,7 @@ from jambo_ml.simulate.world.owner_pay import (
     weekly_spending,
 )
 from jambo_ml.simulate.world.owner_types import OwnerType
-from jambo_ml.simulate.world.promotions import Campaign, campaign, prices
+from jambo_ml.simulate.world.promotions import Campaign, Prices, campaign, prices
 from jambo_ml.simulate.world.range_drops import (
     LOOKS_BACK_DAYS,
     DropRule,
@@ -465,9 +466,20 @@ class WorldBackOffice:
     # The variants the store hears of during the run, with the day its records list them. The
     # owner knows nothing of one before that day, and all of rows counts as known without this.
     listed_later: Mapping[str, date] = field(default_factory=dict)
+    # What costs something else from a day on, by variant, with its new amounts (PRICE-RISES.md).
+    # As private as _coming: the owner learns of one on the morning of its day.
+    new_prices: Mapping[str, tuple[NewPrice, ...]] = field(default_factory=dict)
 
     policy: Buyer = field(init=False)
+    # The range by variant as it was drawn, and then with the costs and the prices of today, twice.
+    # rows never changes: an owner who starts over begins with it.
+    _as_drawn: dict[str, Variant] = field(init=False)
+    _rows_today: tuple[Variant, ...] = field(init=False)
     _row: dict[str, Variant] = field(init=False)
+    # The full price that the tag goes by, of what gets a new price during the run and is on sale.
+    _full_price: dict[str, int] = field(init=False, default_factory=dict)
+    # What each pair that was sold cost on the day of its sale, by the sale, until it is back.
+    _cost_of_sale: dict[str, int] = field(init=False, default_factory=dict)
     # What each supplier is like, by id. None: like every other one. The owner may not know this.
     habits_of: dict[str, SupplierHabits | None] = field(init=False)
     suppliers: dict[str, SupplierTerms] = field(init=False)  # what each one agreed to, by id
@@ -745,7 +757,8 @@ class WorldBackOffice:
                 for name in sorted({row.supplier_id for row in self.rows})
             }
         self.book = StoreBooks(self.store_id, self.currency, self.opening_cash)
-        self._row = {row.variant_id: row for row in self.rows}
+        self._rows_today = self.rows
+        self._as_drawn = self._row = {row.variant_id: row for row in self.rows}
         # The sales and the days in stock are counted over the same days, tonight included
         # (ml/docs/world/BUYING.md).
         self._in_stock = deque(maxlen=self.policy.habits.look_back_days)
@@ -767,11 +780,7 @@ class WorldBackOffice:
             )
             for name, habits in self.habits_of.items()
         }
-        self.terms = {
-            row.variant_id: self.suppliers[row.supplier_id].at_cost(row.cost_cents)
-            for row in self.rows
-        }
-        self.carton_offers = self._ask_for_cartons() if self.cartons else {}
+        self._ask_what_it_costs()
         self.billing = (
             {
                 name: billing_rules(self.seed, name, habits=habits)
@@ -850,10 +859,48 @@ class WorldBackOffice:
         # Its first season began when it went on sale. Is that over, the next one is still to come.
         return season_of(begins, rule.season_days, self.first_day)[0] > self.first_day
 
+    def _todays_prices(self, today: date) -> Prices:
+        """The price on every tag this morning, and the discount in it.
+
+        A shoe that is sold at less, for a markdown or for an offer of a few days, keeps the full
+        price it had, and the discount is a share of that. It gets the price of the new list when
+        it is back at its full price. One that was dropped never does (PRICE-RISES.md).
+        """
+        published = prices(
+            self.store_id, today, self._known(today), self._campaigns, accepted=self._marked_down
+        )
+        behind = []
+        for name in self.new_prices:
+            if name not in published.cents:
+                continue  # it is not on sale yet
+            row = self._row[name]
+            stays = name in published.discounts or (row.style_id, row.color) in self._dropped
+            full_cents = self._full_price.get(name, row.price_cents) if stays else row.price_cents
+            self._full_price[name] = full_cents
+            if full_cents != row.price_cents:
+                behind.append(replace(row, price_cents=full_cents))
+        if not behind:
+            return published
+        names = {row.variant_id for row in behind}
+        marked = {name: bps for name, bps in self._marked_down.items() if name in names}
+        tags = prices(self.store_id, today, behind, self._campaigns, accepted=marked)
+        return replace(published, cents={**published.cents, **tags.cents})
+
+    def _ask_what_it_costs(self) -> None:
+        """Get every supplier's terms, by the piece and in cartons, at the costs of today.
+
+        An order that is out has terms of its own, so nothing here changes what it costs.
+        """
+        self.terms = {
+            row.variant_id: self.suppliers[row.supplier_id].at_cost(row.cost_cents)
+            for row in self._rows_today
+        }
+        self.carton_offers = self._ask_for_cartons() if self.cartons else {}
+
     def _ask_for_cartons(self) -> dict[str, CartonOffer]:
         """What the suppliers sell in cartons: one for each style and colour, with all its sizes."""
         runs: dict[tuple[str, str], list[Variant]] = {}
-        for row in self.rows:
+        for row in self._rows_today:
             runs.setdefault((row.style_id, row.color), []).append(row)
         # A supplier promises its cartons as soon as anything else.
         offers = [
@@ -1021,10 +1068,30 @@ class WorldBackOffice:
     def _known(self, today: date) -> Sequence[Variant]:
         """The variants the owner has heard of by today. Nothing else may reach a decision."""
         if not self.listed_later:
-            return self.rows
+            return self._rows_today
         return [
-            row for row in self.rows if self.listed_later.get(row.variant_id, date.min) <= today
+            row
+            for row in self._rows_today
+            if self.listed_later.get(row.variant_id, date.min) <= today
         ]
+
+    def _on_the_list_of(self, row: Variant, day: date) -> Variant:
+        """A row of the range, as it was drawn, with its cost and its price of this day."""
+        for new in reversed(self.new_prices.get(row.variant_id, ())):
+            if new.day <= day:
+                return replace(row, cost_cents=new.cost_cents, price_cents=new.list_price_cents)
+        return row
+
+    def _read_the_new_lists(self, today: date) -> None:
+        """From this morning on buy at the costs of the lists that are good from today.
+
+        What the tags say is another matter: see _todays_prices.
+        """
+        if not any(new.day == today for lines in self.new_prices.values() for new in lines):
+            return
+        self._rows_today = tuple(self._on_the_list_of(row, today) for row in self.rows)
+        self._row = {row.variant_id: row for row in self._rows_today}
+        self._ask_what_it_costs()
 
     # --- Before opening ---
 
@@ -1033,10 +1100,9 @@ class WorldBackOffice:
         arrived = tuple(
             self._settle(order, event, today) for order, event in self._coming.pop(today, ())
         )
+        self._read_the_new_lists(today)
         self._maybe_start_a_campaign(today)
-        published = prices(
-            self.store_id, today, self._known(today), self._campaigns, accepted=self._marked_down
-        )
+        published = self._todays_prices(today)
         recounts, self._to_count = self._to_count, ()
         clearings, self._to_clear = self._to_clear, ()
         return Morning(
@@ -1179,8 +1245,11 @@ class WorldBackOffice:
         # Not only today's sales: one keyed in late is posted on the evening it is in the records.
         for sale in visible.sales_entered_since(self._booked_until):
             self._post(f"sale/{sale.event_id}", "sale", sale.event_id, sale.paid_cents, today)
-            # One line on the till is one unit.
-            cost_cents = self._row[sale.variant_id].cost_cents
+            # One line on the till is one unit. It takes off what the shoe cost on the list of the
+            # day it was sold, whatever this pair was bought for.
+            drawn = self._as_drawn[sale.variant_id]
+            cost_cents = self._on_the_list_of(drawn, sale.day).cost_cents
+            self._cost_of_sale[sale.event_id] = cost_cents
             self._earned += sale.paid_cents - cost_cents
             self._goods_sold[today] += cost_cents
         self._booked_until = day.closes_at
@@ -1190,7 +1259,7 @@ class WorldBackOffice:
             self._post(f"refund/{back.event_id}", "refund", back.sale_id, back.refund_cents, today)
             self._earned -= back.refund_cents
             if back.restocked:
-                self._earned += self._row[back.variant_id].cost_cents
+                self._earned += self._cost_of_sale.pop(back.sale_id)
                 self._refilled[back.variant_id] += 1
         self._compare_with_the_record(today, visible)
         for credit in self._credits.pop(today, ()):

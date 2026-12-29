@@ -10,7 +10,7 @@ at the wrong file there learns the answers. So a model is given an export and ne
     <out>/observed/synthetic_observed_<table>.parquet
 
 - An export has the rows that were available strictly before the moment, and only the columns in
-  EXPORTED. Without a moment it has every row of the run.
+  EXPORTED and EXPORTED_WITH_ROWS. Without a moment it has every row of the run.
 - It has no hidden table, no manifest and no run report. Nothing in it says how the stores were
   made or which run they come from. The usual name of a run has the seed in it, and with the
   seed anybody who has this code can make the hidden layer again. So the name is printed on the
@@ -246,6 +246,22 @@ EXPORTED: Final[Mapping[str, Sequence[str]]] = {
     ),
 }
 
+# The same for tables that came with a setting. An export has a file for one only when it had a row
+# by that moment. An empty file would say that rows are still to come.
+EXPORTED_WITH_ROWS: Final[Mapping[str, Sequence[str]]] = {
+    "price_list_changes": (
+        "store_id",
+        "event_id",
+        "sequence",
+        "at",
+        "available_at",
+        "day",
+        "variant_id",
+        "cost_cents",
+        "list_price_cents",
+    ),
+}
+
 # The observed columns that an export leaves out on purpose. To leave out a whole table, name
 # all its columns here.
 #
@@ -264,6 +280,7 @@ LEFT_OUT: Final[Mapping[str, Sequence[str]]] = {
     "returns": ("run_id",),
     "stores": ("run_id",),
     "store_days": ("run_id",),
+    "price_list_changes": ("run_id",),
     # The whole table. What a supplier says is usually an email and in no till system, and the
     # founders have not decided whether Jambo would be told. Its rows have the numbers of rows in
     # receipts, so nothing in an export shows that a table is missing.
@@ -303,7 +320,8 @@ def export_run(run_dir: Path, out: Path, *, as_of: datetime | None = None) -> Pa
     with TemporaryDirectory(prefix=".unfinished-export-", dir=out.parent) as folder:
         work = Path(folder) / "export"
         (work / "observed").mkdir(parents=True)
-        for table, columns in EXPORTED.items():
+        tables = {**EXPORTED, **_with_rows_by(run_dir, as_of)}
+        for table, columns in tables.items():
             observed_table(run_dir, table, as_of).select(columns).sink_parquet(_path(work, table))
         note = {
             "about": _ABOUT,
@@ -313,7 +331,7 @@ def export_run(run_dir: Path, out: Path, *, as_of: datetime | None = None) -> Pa
             "fingerprint": export_fingerprint(work),
             "tables": {
                 table: {"rows": pq.read_metadata(_path(work, table)).num_rows, "columns": columns}
-                for table, columns in EXPORTED.items()
+                for table, columns in tables.items()
             },
         }
         (work / _NOTE).write_text(json.dumps(note, indent=2) + "\n", encoding="utf-8")
@@ -328,7 +346,8 @@ def export_fingerprint(export_dir: Path) -> str:
     with the version of the library that wrote it.
     """
     whole = sha256()
-    for table in EXPORTED:
+    more = [table for table in EXPORTED_WITH_ROWS if _path(export_dir, table).is_file()]
+    for table in [*EXPORTED, *more]:
         with pq.ParquetFile(_path(export_dir, table)) as file:
             whole.update((json.dumps([table, file.schema_arrow.names]) + "\n").encode())
             for batch in file.iter_batches():
@@ -474,10 +493,29 @@ def _stands_in(name: str, path: str) -> bool:
     return re.search(rf"(?<![a-z0-9]){re.escape(name)}(?![a-z0-9])", path) is not None
 
 
+def _with_rows_by(run_dir: Path, as_of: datetime | None) -> dict[str, Sequence[str]]:
+    """The tables that came with a setting and that had a row by this moment."""
+    return {
+        table: columns
+        for table, columns in _with_rows(run_dir).items()
+        if not observed_table(run_dir, table, as_of).head(1).collect().is_empty()
+    }
+
+
+def _with_rows(run_dir: Path) -> dict[str, Sequence[str]]:
+    """The tables that came with a setting and that this run has a row for, by its manifest."""
+    listed = read_manifest(run_dir)["tables"]
+    return {
+        table: columns
+        for table, columns in EXPORTED_WITH_ROWS.items()
+        if _path(run_dir, table).relative_to(run_dir).as_posix() in listed
+    }
+
+
 def _check_columns(run_dir: Path) -> None:
     """Refuse a run that lacks something on the list, as one made by older code can."""
     missing = []
-    for table, columns in EXPORTED.items():
+    for table, columns in {**EXPORTED, **_with_rows(run_dir)}.items():
         if not _path(run_dir, table).is_file():
             missing.append(table)
             continue

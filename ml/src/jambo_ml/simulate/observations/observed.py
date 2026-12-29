@@ -199,7 +199,9 @@ class ObservedAnswer:
 class PriceChange:
     """A new price at the till, from the opening of this day until the next change.
 
-    A variant with no row sells at its list price.
+    A variant with no row sells at the list price of its first day on sale. The tag of a shoe that
+    is sold at less is only here: a discount can be a share of an older full price than the one on
+    the brand's list (PriceListChange).
     """
 
     run_id: str
@@ -212,6 +214,28 @@ class PriceChange:
     variant_id: str
     price_cents: int
     discount_bps: int
+
+
+@dataclass(frozen=True)
+class PriceListChange:
+    """A line of a brand's new list: what a variant costs from this day on, and its new full price.
+
+    It is not the tag. A shoe that is sold at less can get its new price later, and PriceChange
+    says when. Both amounts are always there, also when only one of them is new. Without a row the
+    two of the catalog are good. A variant listed on this day or later has the new ones in its
+    catalog row and no row here. Only a run with price_rises on (WorldOptions) can have these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime
+    available_at: datetime
+    day: date
+    variant_id: str
+    cost_cents: int
+    list_price_cents: int
 
 
 @dataclass(frozen=True)
@@ -331,6 +355,7 @@ class ObservedLog:
     stores: tuple[StoreProfile, ...] = ()
     store_days: tuple[StoreDay, ...] = ()
     supplier_answers: tuple[ObservedAnswer, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    price_list_changes: tuple[PriceListChange, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "ObservedLog":
         return self._where(lambda row: row.store_id == store_id)

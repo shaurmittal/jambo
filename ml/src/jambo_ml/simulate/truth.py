@@ -197,7 +197,7 @@ def _with_catalog(run_dir: Path, asks: pl.LazyFrame) -> pl.LazyFrame:
             f"A shopper asked for {unknown[0]['first_choice']}, which is not in the catalog of "
             f"{unknown[0]['store_id']}. The answer key needs a run whose stores have a catalog"
         )
-    return wanted.with_columns(day=_local_day(run_dir))
+    return wanted.with_columns(day=local_day(run_dir))
 
 
 def first_wishes(run_dir: Path) -> pl.LazyFrame:
@@ -249,7 +249,7 @@ def who_set_out(run_dir: Path) -> pl.DataFrame:
         back = waiting.filter(pl.col("came_back_day").is_not_null())
         also(back.with_columns(day="came_back_day"), -1)
     again = hidden_table(run_dir, "outcomes").filter(ASKED_THEN)
-    also(again.with_columns(day=_local_day(run_dir)), -1)
+    also(again.with_columns(day=local_day(run_dir)), -1)
     if has_hidden(run_dir, "not_on_the_wall"):
         # The visits have whoever left without a word, but the requests do not, unless that person
         # asked for a second thing (baskets), which has the same id with /2 behind it.
@@ -261,7 +261,7 @@ def who_set_out(run_dir: Path) -> pl.DataFrame:
             spoke.append(waiting.select("store_id", event_id="visit_id"))
         spoke = pl.concat(spoke).with_columns(pl.col("event_id").str.strip_suffix(SECOND_WISH))
         unheard = first.join(spoke, on=["store_id", "event_id"], how="anti")
-        rows = unheard.with_columns(day=_local_day(run_dir))
+        rows = unheard.with_columns(day=local_day(run_dir))
         parts.append(rows.select(*keys, visits=pl.lit(0, pl.Int64), requests=pl.lit(1, pl.Int64)))
     if has_hidden(run_dir, "won_back"):
         won = hidden_table(run_dir, "won_back")
@@ -300,7 +300,7 @@ def _hidden_file(run_dir: Path, table: str) -> Path:
     return run_dir / "hidden" / f"synthetic_hidden_{table}.parquet"
 
 
-def _local_day(run_dir: Path) -> pl.Expr:
+def local_day(run_dir: Path) -> pl.Expr:
     """The date on the store's own calendar. A request is stored with its UTC time only."""
     stores = read_manifest(run_dir)["scenario"]["stores"]
     return pl.coalesce(

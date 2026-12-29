@@ -5,6 +5,10 @@ issue #1 if you want it otherwise.
 
 | When (IST) | What I decided | Why | To undo it |
 | --- | --- | --- | --- |
+| 30 Dec, 00:03 | **Some shoes run small or large** (`runs_small`), off by default. About 4 more of 100 such pairs come back | Without it returns have no reason that a model could find. All numbers are my guess, see question 25 | Leave the setting off |
+| 29 Dec, 23:39 | **I did not build owners who cut their pay for stock,** though I had said I would | I tried it on 32 stores and it changes next to nothing. See question 24 | Nothing to undo |
+| 29 Dec, 23:21 | **Most shops count everything once or twice a year now.** Before, one in five never did | Ishnoor's answer | Put `TIMES_A_YEAR` back in `stock_counts.py` |
+| 29 Dec, 23:00 | **Brands raise their prices once or twice a year** (`price_rises`), off by default | Ishnoor's numbers. One year in five is a year of tariffs, and that is my guess | Leave the setting off |
 | 29 Dec, 20:25 | **Brands have a smallest order** (`smallest_order`), off by default | Ishnoor's numbers. Before, one order in three was smaller than a brand would take. How much more an owner takes to get an order through is my guess | Leave the setting off |
 | 29 Dec, 19:38 | **Tills are wrong from the first day, and pairs end up in the wrong box** (`wrong_boxes`), off by default | Ishnoor said that 35 to 65 of 100 records are wrong when a shop counts everything. Ours were wrong on 10. Now it is 56 in a shop that has not counted for a year. How often a pair goes into the wrong box is my guess | Leave the setting off |
 | 29 Dec, 19:00 | **New shops begin like new shops** (`new_openings`), off by default: fewer people know them, the owner takes no pay for a while, and guesses badly. Whoever has had a shop for years knows how many come | You both said the shops are a mix of the two. The numbers are my guesses, since nobody gave any. 3 of 8 new shops close now, and 2 of 24 others | Leave the setting off |
@@ -62,7 +66,9 @@ issue #1 if you want it otherwise.
 17. An owner expects to sell a third of a pair of one size in a season. Do they buy that size at all?
 18. With owners who live on their shop, 7 of 32 shops close within 16 months. Is that too many for shops that sell 120,000 dollars a year or more?
 19. Of every 100 dollars that a small shop sells, about how much goes to rent, and how much to staff? In our middle shop it is 18 and 12, and in a quarter of the shops the rent is over 36.
-20. How often does an owner order again from the same brand: every few days, every week, every month? On one fixed day, or whenever a size is gone?
-21. Does a brand ask for a smallest order, in dollars or in pairs, before it sends anything?
-22. How often does a small shop count all of its stock, and when? And of 100 sizes that are counted, for how many is the number in the till wrong?
+20. (Answered on 29 December.) How often does an owner order again from the same brand: every few days, every week, every month? On one fixed day, or whenever a size is gone?
+21. (Answered on 29 December.) Does a brand ask for a smallest order, in dollars or in pairs, before it sends anything?
+22. (Answered on 29 December.) How often does a small shop count all of its stock, and when? And of 100 sizes that are counted, for how many is the number in the till wrong?
 23. Of 1,000 pairs sold, how many are rung up as the wrong size or colour?
+24. (Please wait with this one.) What an owner does with their own pay when money for stock is short. I asked it three times in one evening, each time with a reason that did not hold on more stores. The checks lane counts all 128 stores first, and then you get one question with its number beside it.
+25. Of ten styles in a shoe shop, how many run small or large?

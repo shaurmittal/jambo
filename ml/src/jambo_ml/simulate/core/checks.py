@@ -27,6 +27,7 @@ from jambo_ml.simulate.core.interfaces import (
     StoreScenario,
     TooSmall,
     TryOn,
+    VariantInfo,
     WallDemand,
 )
 from jambo_ml.simulate.observations.hidden import is_asked_again
@@ -327,6 +328,7 @@ def _check_catalog(scenario: StoreScenario) -> None:
             raise ValueError(f"{name} has another launch day than the scenario")
         if type(variant.cost_cents) is not int or variant.cost_cents < 0:
             raise ValueError(f"{name} needs a cost in whole cents, 0 or more")
+        _check_new_prices(scenario, variant, name)
         listed = scenario.listed_later.get(variant.variant_id)
         if listed is None:
             continue
@@ -337,6 +339,23 @@ def _check_catalog(scenario: StoreScenario) -> None:
                 f"{name} has its launch day on {variant.launch_day}, before the store lists it "
                 f"on {listed}"
             )
+
+
+def _check_new_prices(scenario: StoreScenario, variant: VariantInfo, name: str) -> None:
+    """Refuse new prices that are out of order or no amounts, or that nobody puts on a tag."""
+    if variant.new_prices and scenario.back_office is None:
+        raise ValueError(f"{name} gets a new price, and there is nobody to put it on the tag")
+    before = scenario.first_day
+    for new in variant.new_prices:
+        if new.day <= before:
+            raise ValueError(
+                f"{name} needs its new prices after the first day and in the order of their days, "
+                f"and one is on {new.day}"
+            )
+        amounts = (new.cost_cents, new.list_price_cents)
+        if any(type(cents) is not int for cents in amounts) or amounts[0] < 0 or amounts[1] < 1:
+            raise ValueError(f"{name} needs a new cost and a new price in whole cents: {new}")
+        before = new.day
 
 
 def check_request(scenario: StoreScenario, request: Request, days: Sequence[BusinessDay]) -> None:
@@ -445,8 +464,16 @@ def check_typed_units(scenario: StoreScenario, delivery: Delivery, typed: int) -
         )
 
 
-def check_morning(scenario: StoreScenario, day: date, morning: Morning) -> None:
-    """Refuse prices, deliveries, counts or clearings that make no sense on this day."""
+def check_morning(
+    scenario: StoreScenario,
+    day: date,
+    morning: Morning,
+    dropped: Set[tuple[str, ...]] = frozenset(),
+) -> None:
+    """Refuse prices, deliveries, counts or clearings that make no sense on this day.
+
+    dropped has the shoes that the owner dropped from the range on an evening before.
+    """
     store = f"{scenario.store.store_id} on {day}"
     launched = {v for v in scenario.opening_units if offered_on(scenario, v, day)}
 
@@ -461,6 +488,23 @@ def check_morning(scenario: StoreScenario, day: date, morning: Morning) -> None:
             raise ValueError(
                 f"{store} has an impossible discount on {variant_id}: {bps}. It has to be on a "
                 f"launched variant, above 0 and below 10000 (100%)"
+            )
+    for variant in scenario.variants:
+        # Only for what gets a new price: without one no tag can be out of date. Whoever sells a
+        # shoe at less may leave its tag as it was when a new list came, so only a shoe at its full
+        # price has to have the one of today. One that was dropped may keep any it has had.
+        name = variant.variant_id
+        if not variant.new_prices or name not in launched or name in morning.discount_bps:
+            continue
+        cents = variant.on_day(day).list_price_cents
+        right = {cents}
+        if (variant.style_id, variant.color) in dropped:
+            before = (new.list_price_cents for new in variant.new_prices if new.day <= day)
+            right |= {variant.list_price_cents, *before}
+        if morning.price_cents[name] not in right:
+            raise ValueError(
+                f"{store} sells {name} for {morning.price_cents[name]} cents and names no "
+                f"discount. Its list price is {cents}"
             )
 
     for delivery in morning.deliveries:
