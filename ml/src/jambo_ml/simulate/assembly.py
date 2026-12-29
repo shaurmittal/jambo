@@ -1175,7 +1175,10 @@ def world_store(
         late_entries=options.late_entries,
     )
     if options.store_operation_rules:
-        operations = operation_rules(seed, store.store_id).allowed_by(operations)
+        # With exchanges a shop that swaps no size takes nothing back at all, so more of them do
+        # not: the same ones as without it, and some more.
+        own = operation_rules(seed, store.store_id, swaps=options.exchanges)
+        operations = own.allowed_by(operations)
     troubles = DrawnTroubles(
         seed=seed,
         store_id=store.store_id,

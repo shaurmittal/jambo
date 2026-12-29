@@ -39,6 +39,7 @@ from jambo_ml.simulate.storage.parquet import (
 from jambo_ml.simulate.truth import daily_true_demand, weekly_true_demand
 from jambo_ml.simulate.world.exchanges import asks_instead, exchanges
 from jambo_ml.simulate.world.next_size import sizes_beside
+from jambo_ml.simulate.world.operations import FINAL_SALE, HAPPENS_IN
 
 SEED = 42
 MONDAY = date(2026, 1, 5)
@@ -166,6 +167,28 @@ def test_nobody_brings_back_more_than_before_and_everybody_wants_what_they_wante
 def test_a_store_that_takes_nothing_back_has_no_exchanges() -> None:
     result = lived(0, replace(ON, returns=False))
     assert result.observed.returns == () and exchanged(result) == []
+
+
+def test_more_shops_are_final_sale_with_it_and_they_are_the_same_ones_and_some_more() -> None:
+    """A shop that swaps no size takes nothing back at all, so a run with swaps has more such."""
+    rules = replace(OFF, store_operation_rules=True)
+    took_back = [
+        [
+            world_store(SEED, index, MONDAY, 1, options).source["resolved"]["operation_rules"][
+                "returns"
+            ]
+            for index in range(300)
+        ]
+        for options in (rules, replace(rules, exchanges=True))
+    ]
+    final_sale = [took.count(False) / len(took) for took in took_back]
+    assert final_sale[0] == pytest.approx(1 - HAPPENS_IN, abs=0.06)
+    assert final_sale[1] == pytest.approx(FINAL_SALE, abs=0.06)
+    assert final_sale[1] > final_sale[0]
+    assert not any(on for off, on in zip(*took_back, strict=True) if not off)
+    # And a shop that takes nothing back has nobody who asks for another size.
+    index = took_back[1].index(False)
+    assert not exchanged(lived(index, replace(rules, exchanges=True), SHORT))
 
 
 def test_no_other_rule_hears_of_it(result: RunResult) -> None:
