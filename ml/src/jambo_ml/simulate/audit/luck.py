@@ -32,7 +32,7 @@ from tempfile import TemporaryDirectory
 import polars as pl
 
 from jambo_ml.experiments.synthetic_baselines import find_run, load_run, morning_of
-from jambo_ml.simulate.assembly import WorldDemand, _calendar, _conditions
+from jambo_ml.simulate.assembly import WorldDemand, WorldFits, _calendar, _conditions
 from jambo_ml.simulate.audit.ceiling import store_settings
 from jambo_ml.simulate.audit.habits import size_forecasts
 from jambo_ml.simulate.audit.tables import Export, Truth, first_wishes
@@ -102,7 +102,20 @@ def _chances(
                 part = share * size * menu.conversion * (upto - before) / menu.cumulative[-1]
                 chances[variant] = chances.get(variant, 0.0) + part
                 before = upto
-    return chances
+    return chances if shoppers.fits is None else _in_the_size_asked_for(shoppers.fits, chances)
+
+
+def _in_the_size_asked_for(how: WorldFits, chances: Mapping[str, float]) -> dict[str, float]:
+    """Some styles run small or large, and part of their shoppers ask for the size beside."""
+    asked = dict(chances)
+    for variant, chance in chances.items():
+        fit, sizes = how.fits[variant], how.beside[variant]
+        other = sizes.above if fit.larger else sizes.below
+        if other is not None:
+            moves = chance * fit.needs * how.rule.find_out
+            asked[variant] -= moves
+            asked[other] = asked.get(other, 0.0) + moves
+    return asked
 
 
 def _check(shoppers: WorldDemand, at_home: Chance | None) -> None:

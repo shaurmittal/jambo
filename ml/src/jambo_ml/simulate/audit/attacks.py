@@ -20,7 +20,7 @@ from jambo_ml.simulate.audit.tables import (
     compared,
     count_result,
 )
-from jambo_ml.simulate.export import EXPORTED
+from jambo_ml.simulate.export import EXPORTED_WITH_ROWS
 from jambo_ml.simulate.weekly import observed_table
 
 # Rows about the store itself. They are numbered apart from its other records.
@@ -48,7 +48,7 @@ def _all_numbers(export: Export) -> pl.DataFrame:
     columns = ["store_id", "sequence", "event_id", "available_at"]
     return pl.concat(
         export.table(name).select(columns)
-        for name in EXPORTED
+        for name in export.expected()
         if name not in _OWN_NUMBERS and name != _SHARED_NUMBERS[1]
     ).sort("store_id", "sequence")
 
@@ -80,7 +80,7 @@ def skipped_numbers(export: Export) -> Result:
 def order_in_the_files(export: Export) -> Result:
     """Does the place of a row in its file say more than its number does?"""
     found = 0
-    for name in EXPORTED:
+    for name in export.expected():
         rows = export.table(name).select("store_id", "sequence")
         found += rows.filter(
             pl.col("sequence") <= pl.col("sequence").shift(1).over("store_id")
@@ -109,7 +109,8 @@ def pointers_to_the_unseen(export: Export) -> Result:
         for name, rows in pointing.items()
     }
     early = sum(
-        export.table(name).filter(pl.col("available_at") < pl.col("at")).height for name in EXPORTED
+        export.table(name).filter(pl.col("available_at") < pl.col("at")).height
+        for name in export.expected()
     )
     return count_result(
         "rows that know too much",
@@ -191,11 +192,18 @@ def the_cash_explains_itself(export: Export) -> Result:
 
 
 def words_from_the_hidden_layer(export: Export) -> Result:
-    """Is there a table, a column, a note in a file or a text that should not be there?"""
-    found = [f"table {name}" for name in export.names() if name not in EXPORTED]
-    for name in EXPORTED:
+    """Is there a table, a column, a note in a file or a text that should not be there?
+
+    A table that is there only when it has a row must not be there empty: that would say that
+    something will happen later.
+    """
+    expected = export.expected()
+    found = [f"table {name}" for name in export.names() if name not in expected]
+    for name, columns in expected.items():
         table = export.table(name)
-        found += [f"{name}.{column}" for column in table.columns if column not in EXPORTED[name]]
+        found += [f"{name}.{column}" for column in table.columns if column not in columns]
+        if name in EXPORTED_WITH_ROWS and table.is_empty():
+            found.append(f"empty table {name}")
         path = export.folder / "observed" / f"synthetic_observed_{name}.parquet"
         notes = pq.read_metadata(path).metadata or {}
         found += [f"note {key!r} in {name}" for key in notes if key != b"ARROW:schema"]
@@ -218,10 +226,12 @@ def cut_at_a_moment(
     export: Export, cut: Export, as_of: datetime, question: str = "Is a cut the past, whole?"
 ) -> Result:
     """Is an export of one moment exactly the rows the longer one shows from before it?"""
-    wrong = 0
-    for name in EXPORTED:
+    whole, past = export.expected(), cut.expected()
+    wrong = len(past.keys() - whole.keys())
+    for name in whole:
         then = export.table(name).filter(pl.col("available_at") < as_of)
-        wrong += not then.equals(cut.table(name))
+        # A table that had no row yet is not there at all.
+        wrong += not (then.equals(cut.table(name)) if name in past else then.is_empty())
     return count_result(
         "a cut at an awkward moment",
         question,
