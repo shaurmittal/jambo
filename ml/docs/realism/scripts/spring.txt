@@ -1,0 +1,33 @@
+"""What the shops order in the first eight weeks when money is not in the way, beside the bank they have. sec1 = with owner_pay, nopay = without"""
+import glob,json,polars as pl
+from pathlib import Path
+from datetime import date,timedelta
+from jambo_ml.simulate.realism.gate import troubles
+P=pl.col; root="/path/to/runs/"; key=["seed","store_id"]; D0=date(2026,1,5)
+def load(r):
+    A=[];O=[]
+    for f in sorted(glob.glob(f"{root}{r}/seed*/*/manifest.json")):
+        m=json.load(open(f)); d=Path(f).parent; s=pl.lit(m["seed"]).alias("seed"); o=lambda n: pl.read_parquet(d/f"observed/synthetic_observed_{n}.parquet")
+        b=pl.DataFrame([{"store_id":z["store_id"],"bank":z["source"]["resolved"]["opening_cash_cents"]/100,"new":z["source"]["resolved"]["costs_of_sales"]["new_opening"],"seg":z["store"].get("segment") if "store" in z else None} for z in m["scenario"]["stores"]],schema_overrides={"seg":pl.String})
+        po=o("purchase_orders"); 
+        if not O: print(po.schema)
+        cat=o("catalog").select("store_id","variant_id","launch_day",cost="cost_cents",style="style_id")
+        days=o("store_days").group_by("store_id").agg(days=pl.len()); p=o("postings").filter(~P("kind").is_in(["sale","invoice","owner","refund","credit","clearing","loan"])).group_by("store_id").agg(out=P("cents").abs().sum()/100)
+        A.append(troubles(d).join(b,on="store_id").join(days,on="store_id").join(p,on="store_id",how="left").join(o("sales").group_by("store_id").agg(units=P("units").sum()),on="store_id",how="left").with_columns(s))
+        O.append(po.join(cat,on=["store_id","variant_id"]).with_columns(s,day=P("day") if "day" in po.columns else P("at").dt.date()))
+    return pl.concat(A),pl.concat(O,how="diagonal")
+a,oa=load("sec1"); b,ob=load("nopay")
+u=[c for c in ("ordered_units","units") if c in ob.columns][0]
+def spent(o):
+    o=o.with_columns(c=P(u)*P("cost")/100,wk=(P("day")-D0).dt.total_days()//7)
+    return o.group_by(key).agg(eight=P("c").filter(P("wk")<8).sum(),two=P("c").filter(P("wk")<2).sum(),coming=P("c").filter((P("wk")<8)&(P("launch_day")>P("day"))).sum(),whole=P("c").sum())
+J=a.join(spent(oa),on=key,how="left").join(b.select(*key,bank_b="bank",days_b="days",out_b="out").join(spent(ob),on=key,how="left"),on=key,suffix="_b").with_columns(avg=P("whole_b")/P("days_b")*7,week=P("out_b")/P("days_b")*7)
+q=lambda s:" ".join("%.1f"%s.quantile(x,"nearest") for x in (.25,.5,.75))
+for n,e in (("short on half and more, existing",(P("short")>=.5)&~P("new")),("short on half and more, new",(P("short")>=.5)&P("new")),("others, existing",(P("short")<.5)&~P("new")),("others, new",(P("short")<.5)&P("new"))):
+    g=J.filter(e).drop_nulls(["avg"]); print("==",n,g.height)
+    print("  together: bank with %.0f | ordered in 8 weeks with %.0f, without owner_pay %.0f (first 2 weeks %.0f; for styles still to come %.0f) | 8 average weeks of orders %.0f"%tuple(g[c].sum() for c in ("bank","eight","eight_b","two_b","coming_b"))[:0] if False else "  together: bank %.0f | 8 weeks of orders with %.0f, without %.0f, of it in 2 weeks %.0f, for styles still to come %.0f | 8 average weeks of orders without %.0f"%(*(g[c].sum() for c in ("bank","eight","eight_b","two_b","coming_b")),8*g["avg"].sum()))
+    print("  each in weeks of all it pays out without owner_pay (25,50,75 of 100): bank",q(g["bank"]/g["week"]),"| orders of 8 weeks",q(g["eight_b"]/g["week"]),"| orders of the first 2 weeks",q(g["two_b"]/g["week"]))
+    print("  shops where those orders are more than the bank",(g["eight_b"]>g["bank"]).sum(),"| first eight weeks against eight average ones",q(g["eight_b"]/(8*g["avg"])))
+L=b.with_columns(i=P("store_id")).filter(P("missed")>.5).join(a.select(*key,m="missed",sh="short"),on=key).sort("seed","store_id")
+print("--- over half without owner_pay",L.height)
+for r in L.rows(named=True): print(r["seed"],r["store_id"],"missed %.1f (with %.1f, short %.0f), new %s, units %d in %d days"%(100*r["missed"],100*r["m"],100*r["sh"],r["new"],r["units"],r["days"]))

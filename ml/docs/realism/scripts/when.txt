@@ -1,0 +1,21 @@
+"""The shops that run short: what they start with, what goes home and when, and since when they miss more."""
+import sys,glob,json,polars as pl
+from pathlib import Path
+from jambo_ml.simulate.realism.gate import troubles
+P=pl.col; root="/path/to/runs/"; key=["seed","store_id"]
+def load(r):
+    A=[];O=[];Q=[];B=[]
+    for f in sorted(glob.glob(f"{root}{r}/seed*/*/manifest.json")):
+        m=json.load(open(f)); d=Path(f).parent; s=pl.lit(m["seed"]).alias("seed")
+        A.append(troubles(d).join(pl.DataFrame([{"store_id":z["store_id"],"bank":z["source"]["resolved"]["opening_cash_cents"]/100} for z in m["scenario"]["stores"]]),on="store_id").join(pl.read_parquet(d/"observed/synthetic_observed_sales.parquet").group_by("store_id").agg(sold=P("paid_cents").sum()/100),on="store_id",how="left").with_columns(s))
+        O.append(pl.read_parquet(d/"observed/synthetic_observed_postings.parquet").filter(P("kind")=="owner").select("store_id","day","reference","cents").with_columns(s))
+        Q.append(pl.read_parquet(d/"hidden/synthetic_hidden_deferred_orders.parquet").group_by("store_id").agg(first_short=P("day").min()).with_columns(s))
+    return pl.concat(A),pl.concat(O),pl.concat(Q)
+a,o,q=load("sec1"); b,_,_=load("nopay")
+J=a.join(b.select(*key,bank_b="bank",missed_b="missed",sold_b="sold"),on=key).join(q,on=key,how="left"); print(o["cents"].min(),o["cents"].max())
+for n,e in (("under a tenth",P("short")<.1),("tenth to half",P("short").is_between(.1,.5,closed="left")),("half and more",P("short")>=.5)):
+    g=J.filter(e); x=o.join(g.select(key),on=key,how="semi").with_columns(m=P("day").dt.truncate("1mo"),out=-P("cents")/100 if o["cents"].sum()<0 else P("cents")/100)
+    print("==",n,g.height,"bank day one %.0f, without owner_pay %.0f, gap %.0f | went to the owner in the run %.0f | sold %.0f, without %.0f"%(g["bank"].sum(),g["bank_b"].sum(),g["bank_b"].sum()-g["bank"].sum(),x["out"].sum(),g["sold"].sum(),g["sold_b"].sum()))
+    print("   by quarter to the owner",[(str(t),round(v)) for t,v in x.group_by(P("day").dt.truncate("1q")).agg(P("out").sum()).sort("day").rows()])
+    print("   first evening short, by month",g.group_by(P("first_short").dt.truncate("1mo")).len().sort("first_short").rows()[:9])
+    gg=g.with_columns(gap=P("bank_b")-P("bank")); t=x.group_by(key).agg(P("out").sum()); z=gg.join(t,on=key,how="left"); print("   shops where the smaller bank is more than the pay",z.filter(P("gap")>P("out")).height,"less",z.filter(P("gap")<P("out")).height)

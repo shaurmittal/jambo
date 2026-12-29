@@ -2,6 +2,18 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 30 Dec 2026, 01:21 IST: price rises and shoes that run small are wired, and your answer about money is recorded
+
+- **Branch and commit:** `shaurya/simulation` at `30f4e84`, pushed. `uv run pytest` 5,145 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in four tested rounds since the entry below:** `27dfcea` (`ishnoor/checks` `a44c2a1`, `shaurya/docs-24`), `170b054` (`ishnoor/checks` `cc9b51d`, `shaurya/docs-25`), `512a835` (`shaurya/wire-price-rises` `2782586`, `shaurya/docs-26`, `shaurya/world` `826891e`) and `30f4e84` (`shaurya/wire-runs-small` `a755785`, `shaurya/docs-27`). Clashes: the announced line of the gate (the checks session's own line was taken) and one line of the data card (both sentences kept).
+- **Interface changes:** `WorldOptions.price_rises` and `WorldOptions.runs_small`, both off by default and needing no other setting. With `price_rises` a new observed table `price_list_changes` (a file only when it has rows), `VariantInfo.new_prices` and `on_day(day)`. `runs_small` changes no code in the core and adds no table; which styles are off is in the manifest only.
+- **For the audit session:** `runs_small` can go into `EVERYTHING` from `30f4e84`.
+- **For the checks session:** `ishnoor/checks` `3d2ede1` is in the next round.
+- **Your answer about what owners do when money is short** is in `docs/DECISIONS.md` under Dec 30, as a description in four layers. Nothing is built from it. The second layer (stretching what is owed for a month or two so the shop can order) is what the simulator lacks, and is proposed to the world session as a rule of its own.
+- **The finding of the entry below has moved:** the cause is counted (the bank of the first day against a season's buy), and the first trial of `season_orders` does not mend it. `docs/STATUS.md` has the numbers.
+- **Failures:** none in the four rounds.
+- **Next dependency:** the world session's second count of `season_orders` (January and February apart) and the wiring session's measurement of what is missed without `owner_pay`. No 1,000 stores and no dataset before both founders have looked at the three columns.
+
 ## 29 Dec 2026, 22:59 IST: the cause of the missed first choices is measured, and too-small orders have a table of their own
 
 - **Branch and commit:** `shaurya/simulation` at `fb3c286`, pushed. `uv run pytest` 5,018 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
