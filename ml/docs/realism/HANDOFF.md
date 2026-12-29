@@ -111,6 +111,22 @@ every row.** It is still no full gate: they are 13 seeds, and the gate asks for 
 
 31 stores are within 1% of their sales of breaking even. The 21 that closed are all among the 460.
 
+**Hoped-for against real margin, split as the integrator suggested.** The 1,000 stores of the rehearsal, computed once. The parts multiply to the whole; "share" is each part of the average gap on a log scale. One store without a positive margin is left out.
+
+| What makes the real margin smaller than hoped | Average factor | Share of the gap |
+| --- | ---: | ---: |
+| Money off | 0.78 | 42% |
+| People who left with nothing | 0.81 | 36% |
+| What sold against the opening stock, and returns beyond the usual | 0.87 | 24% |
+| The guess of the traffic | 0.98 | 4% |
+| People who came and asked, against the store's draw | 1.04 | -6% |
+| **All together** | **0.55** | |
+
+- **The usual gap is money off and empty shelves,** 78% of it. So the middle store's shortfall is not bad luck in its guess.
+- **Which store falls short most is the guess.** It carries 48% of the differences between stores, money off 20% and empty shelves 2%. Among stores that lose money the guess has a factor of 0.82, among the rest 1.13.
+- **How many would lose money,** by a rough sum that leaves the shoppers' behaviour as it is: 460 as it is, 349 if nobody left with nothing, 316 without money off, 217 without both. So even then some do.
+- **What that says about the next rehearsal:** `on_the_wall` and `markdown_steps` touch the two largest parts. They cannot remove them, and `markdown_steps` takes more off some shoes. So we agree: the rehearsal after them is the number to decide on.
+
 **These are facts for the founders. Nothing was tuned.** The two levers are how large a share rent and wages take, and whether they follow the hoped-for or the real earnings.
 
 **`markdown_steps` is read, run and moved to the known options.** The wiring at `shaurya/wire-markdown-steps` `9af22c6`, and 16 stores for a year (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23) with every other wired setting on but `one_back`, so also `baskets`, `comes_again`, `patient_shoppers` and `pays_by_record`. Computed once. No fault found in the wiring.
