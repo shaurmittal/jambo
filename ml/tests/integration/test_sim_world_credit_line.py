@@ -27,7 +27,7 @@ from test_sim_world_wrong_boxes import the_money_adds_up
 
 from jambo_ml.simulate import assembly_back_office
 from jambo_ml.simulate.assembly import WorldOptions, world_store
-from jambo_ml.simulate.assembly_back_office import WorldBackOffice
+from jambo_ml.simulate.assembly_back_office import StoreBooks, WorldBackOffice
 from jambo_ml.simulate.audit import dice
 from jambo_ml.simulate.audit.attacks import (
     the_cash_explains_itself,
@@ -46,6 +46,7 @@ from jambo_ml.simulate.storage.parquet import run_fingerprint
 from jambo_ml.simulate.world.business import business
 from jambo_ml.simulate.world.buying import Plan
 from jambo_ml.simulate.world.credit_line import CreditLine, credit_line
+from jambo_ml.simulate.world.finance import Posting
 from jambo_ml.simulate.world.other_costs import OtherCosts
 from jambo_ml.simulate.world.owner_pay import OwnerPay, over_cents, pay_tonight, weekly_spending
 from jambo_ml.simulate.world.rescues import A_MONTH, loan
@@ -217,7 +218,7 @@ def test_a_bill_the_bank_does_not_cover_is_paid_with_the_line_that_evening(
     costs = replace(COSTS, own_money_months=1.0)
     _, evenings = by_hand(monkeypatch, 8, fixed_costs=costs)
     missing = wages(7, 7) - LEFT
-    assert of_the_bank(evenings) == [(7, "loan", "bank/line-taken/2026-01-12/1", missing)]
+    assert of_the_bank(evenings) == [(7, "loan", "bank/line-taken/2026-01-12", missing)]
     assert (evenings[7].cash_cents, evenings[7].payable_cents) == (0, 0)
     kinds = [line.kind for line in evenings[7].postings]
     assert sorted(kinds) == ["invoice", "loan", "payment"]
@@ -246,20 +247,56 @@ def test_a_shop_without_a_line_has_its_bills_wait(monkeypatch: pytest.MonkeyPatc
     assert (evenings[11].cash_cents, evenings[11].payable_cents) == (LEFT, wages(7, 7))
 
 
-def test_two_bills_of_one_evening_are_two_lines_and_a_large_one_can_wait(
+def test_two_bills_of_one_evening_are_one_transfer_and_a_large_one_can_wait(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     owes_the_bank = OtherCosts(0, 0, 40_000, 12, 6, 0, 1)
-    _, evenings = by_hand(monkeypatch, 8, other_costs=owes_the_bank)
-    names = [f"bank/line-taken/2026-01-12/{number}" for number in (1, 2)]
-    lent = [row for row in of_the_bank(evenings) if row[1] == "loan"]
-    assert lent == [(7, "loan", names[0], wages(7, 7) - LEFT), (7, "loan", names[1], 40_000)]
+    _, evenings = by_hand(monkeypatch, 11, other_costs=owes_the_bank)
+    both, name = wages(7, 7) - LEFT + 40_000, "bank/line-taken/2026-01-12"
+    rows = [row for row in of_the_bank(evenings) if row[0] == 7]
+    assert [row for row in rows if row[1] == "loan"] == [(7, "loan", name, both)]
+    # Each bill is still paid on its own, and the interest is on all of what is open.
+    paid = [line.cents for line in evenings[7].postings if line.kind == "payment"]
+    assert paid == [wages(7, 7), 40_000]
+    assert (evenings[7].cash_cents, evenings[7].payable_cents) == (0, 0)
+    assert (10, "invoice", "bank/line/2026-01-15", round(both * 0.02)) in of_the_bank(evenings)
     # Too small for the wages, and large enough for the loan. No bill is paid in part.
     small = replace(RULE, limit_cents=50_000)
     _, evenings = by_hand(monkeypatch, 8, small, other_costs=owes_the_bank)
     lent = [row for row in of_the_bank(evenings) if row[1] == "loan"]
-    assert lent == [(7, "loan", names[0], 40_000 - LEFT)]
+    assert lent == [(7, "loan", name, 40_000 - LEFT)]
     assert (evenings[7].cash_cents, evenings[7].payable_cents) == (0, wages(7, 7))
+
+
+def test_what_the_bank_pays_first_is_not_there_for_the_next_bill(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The bank covers the wages alone and the loan alone, and not both."""
+    owes_the_bank = OtherCosts(0, 0, 40_000, 12, 6, 0, 1)
+    enough = SHORT_OF_MONEY + wages(7, 7)
+    _, evenings = by_hand(monkeypatch, 8, opening_cash=enough, other_costs=owes_the_bank)
+    lent = [row for row in of_the_bank(evenings) if row[1] == "loan"]
+    assert lent == [(7, "loan", "bank/line-taken/2026-01-12", 40_000 - LEFT)]
+    assert (evenings[7].cash_cents, evenings[7].payable_cents) == (0, 0)
+
+
+@pytest.mark.parametrize("opening", [SHORT_OF_MONEY, -LEFT])
+def test_the_transfer_is_there_before_the_bills_are_paid(
+    opening: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The bank never pays with money that it does not have. If it is below zero, it stays there."""
+    seen, usual = [], StoreBooks.post
+
+    def watched(book: StoreBooks, line: Posting) -> None:
+        usual(book, line)
+        seen.append((line.day, line.kind, book.cash_cents))
+
+    monkeypatch.setattr(StoreBooks, "post", watched)
+    owes_the_bank = OtherCosts(0, 0, 40_000, 12, 6, 0, 1)
+    by_hand(monkeypatch, 8, opening_cash=opening, other_costs=owes_the_bank)
+    kinds = [kind for day, kind, _ in seen if day == MONDAY + 7 * DAY]
+    assert kinds == ["invoice", "invoice", "sale", "payment", "payment"]
+    assert min(cash for *_, cash in seen) == min(0, opening)
 
 
 def test_a_bank_below_zero_stays_there_and_the_bill_is_paid(
@@ -278,7 +315,7 @@ def test_a_bill_that_waits_is_paid_with_the_line_once_the_rest_is_little_enough(
     lacks = wages(7, 7) - LEFT
     _, evenings = by_hand(monkeypatch, 10, small, sells={8: 2000, 9: lacks - 22_000})
     assert evenings[8].payable_cents == wages(7, 7)
-    assert of_the_bank(evenings) == [(9, "loan", "bank/line-taken/2026-01-14/1", 20_000)]
+    assert of_the_bank(evenings) == [(9, "loan", "bank/line-taken/2026-01-14", 20_000)]
     assert (evenings[9].cash_cents, evenings[9].payable_cents) == (0, 0)
 
 
@@ -382,6 +419,27 @@ def test_the_owner_orders_with_their_part_of_it_less_what_is_open(
     assert told[21] < 0
 
 
+def test_what_the_line_adds_to_a_loan_is_in_the_one_transfer_of_that_evening(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The bills are paid a second time once a loan came in, and the line can be used again."""
+    monkeypatch.setattr(assembly_back_office, "rescues", lambda *_, **__: BORROWS)
+    monkeypatch.setattr(assembly_back_office, "bank_says_yes", lambda *_, **__: True)
+    lent = wages(7, 7) - 10_000
+    monkeypatch.setattr(assembly_back_office, "loan", lambda *_: (lent, 5_000))
+    small = replace(RULE, limit_cents=50_000)
+    owes_the_bank = OtherCosts(0, 0, 40_000, 12, 6, 0, 1)
+    office, evenings = by_hand(monkeypatch, 11, small, other_costs=owes_the_bank, rescues=True)
+    interest = round((40_000 - LEFT) * 0.02)
+    rows = [row for row in of_the_bank(evenings) if row[0] == 10 and row[1] == "loan"]
+    assert sorted(rows) == [
+        (10, "loan", "bank/line-taken/2026-01-15", interest + 10_000),
+        (10, "loan", "bank/new-loan/2026-01-15", lent),
+    ]
+    assert (evenings[10].cash_cents, evenings[10].payable_cents) == (0, 0)
+    assert office.book.cash_cents == 0
+
+
 def test_what_is_open_is_owed_for_the_owners_pay_and_for_what_goes_home(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -417,8 +475,8 @@ def test_a_loan_of_the_same_evening_pays_what_the_line_could_not(
     interest = round((40_000 - LEFT) * 0.02)
     rows = [row for row in of_the_bank(evenings) if row[1] == "loan"]
     assert rows == [
-        (7, "loan", "bank/line-taken/2026-01-12/1", 40_000 - LEFT),
-        (10, "loan", "bank/line-taken/2026-01-15/1", interest),
+        (7, "loan", "bank/line-taken/2026-01-12", 40_000 - LEFT),
+        (10, "loan", "bank/line-taken/2026-01-15", interest),
         (10, "loan", "bank/new-loan/2026-01-15", lent),
     ]
     assert evenings[9].payable_cents == wages(7, 7)
@@ -433,11 +491,14 @@ def test_a_loan_of_the_same_evening_pays_what_the_line_could_not(
 # --- A run with it is a run like any other ---
 
 
+TAKEN = "bank/line-taken/"
+
+
 def open_by_the_records(result: RunResult) -> list[int]:
     """What is open on the line each evening, by the lines that the store's records show."""
     by_day: Counter[date] = Counter()
     for row in result.observed.postings:
-        if row.reference.startswith("bank/line-taken/"):
+        if row.reference.startswith(TAKEN):
             by_day[row.day] += row.cents
         elif row.reference.startswith("bank/line-back/") and row.kind == "payment":
             by_day[row.day] -= row.cents
@@ -448,6 +509,10 @@ def everything_adds_up(scenario: StoreScenario, result: RunResult, rule: CreditL
     """The books, the bank and what is owed on every evening. Says what is open on each."""
     assert reconcile(result.observed, result.hidden) == ()
     the_money_adds_up(result, scenario.source["resolved"]["opening_cash_cents"])
+    # The money is moved once an evening.
+    names = [r.reference for r in result.observed.postings if r.reference.startswith(TAKEN)]
+    moved = [row.day for row in result.observed.postings if row.reference.startswith(TAKEN)]
+    assert names == [f"{TAKEN}{day}" for day in moved] and len(set(moved)) == len(moved)
     still_open = open_by_the_records(result)
     assert 0 <= min(still_open) and 0 < max(still_open) <= rule.limit_cents
     # What is owed is all bills less all that was paid of them. What is open on the line is none.
