@@ -47,7 +47,8 @@ OFF = WorldOptions()
 ON = WorldOptions(next_size=True)
 # With every setting beside it that is wired and that the audit goes by. The audit's list can have
 # next_size and on_the_wall in it, so both are set here.
-ALL_BUT = replace(EVERYTHING, next_size=False, on_the_wall=False)
+# supplier_stock is refused without the wall, so it goes off with it.
+ALL_BUT = replace(EVERYTHING, next_size=False, on_the_wall=False, supplier_stock=False)
 ALL = replace(ALL_BUT, next_size=True)
 BOTH = [(OFF, ON), (replace(OFF, baskets=True), replace(ON, baskets=True)), (ALL_BUT, ALL)]
 BOTH_IDS = ["alone", "with baskets", "with everything"]
