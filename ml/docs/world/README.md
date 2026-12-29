@@ -31,6 +31,7 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | How many boxes an owner buys | [Nearest box](NEAREST-BOX.md) |
 | On which evenings an owner orders | [Order days](ORDER-DAYS.md) |
 | How often stock is counted | [Stock counts](STOCK-COUNTS.md) |
+| Rent and staff as shares of what is sold, and which shops are new | [Costs of sales](COSTS-OF-SALES.md) |
 | Pairs rung up as another size | [Wrong rings](WRONG-RINGS.md) |
 | What is ordered on one evening comes in one box | [Shipments](SHIPMENTS.md) |
 | A landlord who takes less rent for a time | [Lower rent](LOWER-RENT.md) |

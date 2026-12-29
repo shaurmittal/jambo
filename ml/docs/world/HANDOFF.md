@@ -1,5 +1,9 @@
 # Store generator integration
 
+## 29 December, 18:17 IST • `costs_of_sales`: rent and staff to the founders' numbers
+
+Branch `shaurya/world`. Off by default, to be wired. Rent and wages are now shares of what a shop sells ([COSTS-OF-SALES.md](COSTS-OF-SALES.md)). The middle existing shop pays 7 of 100 dollars for rent and not 24, and 20 for staff. 2 of 32 shops close and not 7, which may be too few. It also says which shops are new openings (`is_new_opening`). So far only their rent is another one.
+
 ## 29 December, 17:41 IST • `one_shipment`, to be wired
 
 Branch `shaurya/world`. Off by default. What a store orders from a supplier on one evening now comes in one box, and one later box for what was missing ([SHIPMENTS.md](SHIPMENTS.md)). It is one argument of `deliveries`. 59 of 100 larger orders come on one day, and not 10. The odds of a single size are as before, but for boxes that would have come on a weekend.
