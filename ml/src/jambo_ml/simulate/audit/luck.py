@@ -122,6 +122,9 @@ def _check(shoppers: WorldDemand, at_home: Chance | None) -> None:
         raise ValueError("The yardstick does not know who asks for another size (exchanges)")
     if shoppers.options.supplier_stock:
         raise ValueError("The yardstick does not know that a stopped shoe fades (supplier_stock)")
+    if shoppers.options.rescues:
+        # Who comes goes by what the owner did to win people back, and that is not in the demand.
+        raise ValueError("The yardstick does not know what an owner in trouble tries (rescues)")
 
 
 def _day(shoppers: WorldDemand, day: date, *, loss_as_of: date) -> Conditions:

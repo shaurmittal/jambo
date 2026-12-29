@@ -916,6 +916,7 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
             "owner_cancellations",
             "closings",
             "stayed_home",
+            "won_back",
         }
         with_a_setting |= {
             "lasting_losses",

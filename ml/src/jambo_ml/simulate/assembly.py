@@ -13,6 +13,7 @@ from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta
 from functools import lru_cache
+from itertools import count
 
 from jambo_ml.simulate.assembly_back_office import WorldBackOffice
 from jambo_ml.simulate.assembly_buying_rules import BUYING_RULES
@@ -84,6 +85,7 @@ from jambo_ml.simulate.world.next_size import Beside, NextSize, makes_do, next_s
 from jambo_ml.simulate.world.on_the_wall import OnTheWall, Wants, on_the_wall, what_they_ask
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.other_costs import other_costs
+from jambo_ml.simulate.world.owner_pay import opening_cents, owner_pay
 from jambo_ml.simulate.world.owner_types import owner_type
 from jambo_ml.simulate.world.patient_shoppers import (
     PatientShoppers,
@@ -93,9 +95,17 @@ from jambo_ml.simulate.world.patient_shoppers import (
     patient_shoppers,
 )
 from jambo_ml.simulate.world.product import ProductRules
+from jambo_ml.simulate.world.rescues import A_MONTH, weekly_cents
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.season_view import season_view
-from jambo_ml.simulate.world.shopper import Intent, Preferences
+from jambo_ml.simulate.world.shop_limits import (
+    AGAIN,
+    drawn_again,
+    is_left_out,
+    largest_year_cents,
+    smallest_year_cents,
+)
+from jambo_ml.simulate.world.shopper import Intent, Preferences, preferences
 from jambo_ml.simulate.world.shopper_types import (
     EXACT,
     KINDS,
@@ -391,6 +401,30 @@ class WorldOptions:
     # the bills of fixed_costs and is refused without them. Two buying rules then no longer have
     # the same sales on everything.
     rescues: bool = False
+    # An owner buys the number of boxes that comes nearest to what they expect to sell, and at least
+    # one (ml/docs/world/NEAREST-BOX.md). For an everyday shoe they now and then still take the box
+    # more. Both founders said so. How often is an assumption, and each owner draws it. It is about
+    # first buys and what is bought for a season, and only where those follow what the store sells
+    # (first_buys_by_sales, or level_shelves). A refill still goes up to a whole box. Off, every buy
+    # goes up: 14 pairs expected and 12 in the box are 2 boxes.
+    nearest_box: bool = False
+    # No shop is made to sell less in a year than a real storefront needs, about 120,000 US dollars
+    # (ml/docs/world/SHOP-LIMITS.md). A smaller one is drawn again as another shop with a number and
+    # an id of its own, and every other shop is the one it is without the setting. Each run draws
+    # its own line. Both founders named the middle of it, and the rest is an assumption. Only what
+    # a shop is made to sell counts: one that later sells less, or goes broke, stays.
+    smallest_shop: bool = False
+    # The same at the other end: no shop is made to sell more than 3 to 5 million US dollars.
+    largest_shop: bool = False
+    # Owners live on their shop (ml/docs/world/OWNER-PAY.md). Most pay themselves a steady sum every
+    # month once the bills are paid, some put what is over into more stock, and some take money
+    # whenever they need it. What is over goes home once or twice a year. And the bank is as full on
+    # the first day as this owner likes it. That takes the place of the opening cash, of the money
+    # for the shelves (level_shelves) and of that for rent and wages, but suppliers still make up
+    # their packs by the older sum. What an owner takes is no cost of the shop. Every range is an
+    # assumption and comes from no real store. Off, no owner is ever paid and every cent stays in
+    # the shop. It goes by what the bills leave and is refused without fixed_costs.
+    owner_pay: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -490,6 +524,11 @@ class WorldOptions:
             raise ValueError(
                 "rescues is about what an owner does when the money for the bills runs out, and "
                 "without rent and wages it hardly ever does. It needs fixed_costs"
+            )
+        if self.owner_pay and not self.fixed_costs:
+            raise ValueError(
+                "owner_pay is about what an owner takes home once rent and wages are paid, and "
+                "without those a shop can pay anybody anything. It needs fixed_costs"
             )
         if self.fair_beliefs and not self.catalog_habits:
             raise ValueError(
@@ -696,6 +735,14 @@ def _days_of_news(first_day: date, days: int, closed: frozenset[date]) -> int:
 def _visit_id(day: BusinessDay, number: int) -> str:
     """The name of the visitor who comes in as this number on the day, counted from 1."""
     return f"{day.day}/visit-{number:05d}"
+
+
+def _won_id(day: BusinessDay, number: int) -> str:
+    """The same for one who only comes because the owner tried to win shoppers back.
+
+    They are counted apart, so the others keep the numbers that they have without them.
+    """
+    return f"{day.day}/won/visit-{number:05d}"
 
 
 @dataclass
@@ -1000,6 +1047,21 @@ class WorldDemand:
     )
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
+        dice = stream(self.seed, "arrivals", self.store.store_id, day.day.isoformat())
+        arrivals = arrival_times(dice, day.opens_at, self._traffic(day))
+        return self._shoppers(day, discount_bps, arrivals, _visit_id)
+
+    def more_requests(
+        self, day: BusinessDay, discount_bps: Mapping[str, int], share: float
+    ) -> DayDemand:
+        """People like all the others: the same offers, wishes and ways, with dice of their own."""
+        dice = stream(self.seed, "won-back-arrivals", self.store.store_id, day.day.isoformat())
+        expected = tuple(visits * share for visits in self._traffic(day))
+        arrivals = arrival_times(dice, day.opens_at, expected)
+        return self._shoppers(day, discount_bps, arrivals, _won_id)
+
+    def _traffic(self, day: BusinessDay) -> tuple[float, ...]:
+        """How many people this day can expect in each hour, before the dice."""
         seed, store, options = self.seed, self.store, self.options
         calendar = _conditions(seed, store, day.day, options)
         if self.loss is not None:
@@ -1011,15 +1073,20 @@ class WorldDemand:
             traffic = environment(seed, store, day.day, calendar, **effects)
         else:
             traffic = traffic_day(seed, store, day.day, self.rules, calendar, **effects)
-        arrivals = arrival_times(
-            stream(seed, "arrivals", store.store_id, day.day.isoformat()),
-            day.opens_at,
-            traffic.expected_visits,
-        )
+        return traffic.expected_visits
+
+    def _shoppers(
+        self,
+        day: BusinessDay,
+        discount_bps: Mapping[str, int],
+        arrivals: Sequence[datetime],
+        name: Callable[[BusinessDay, int], str],
+    ) -> DayDemand:
+        """What each of these visitors wants. name gives them their ids, which their dice go by."""
         types, offers = self.types, self._offers(day.day, discount_bps)
         requests, tried_on = [], []
         for number, at in enumerate(arrivals, start=1):
-            visit_id = _visit_id(day, number)
+            visit_id = name(day, number)
             intent = offers.choose(visit_id)
             if intent is None:  # this visitor only looked around, or tried something on
                 tries = None if types is None else offers.tries_on(visit_id)
@@ -1110,9 +1177,65 @@ def _request(name: str, at: datetime, intent: Intent, kind: str | None) -> Reque
     return Request(name, at, intent.first, intent.alternatives, intent.return_after_days, kind)
 
 
-def world_store_id(seed: int, index: int, options: WorldOptions = WorldOptions()) -> str:
+def _range_rule(
+    seed: int, store: Store, options: WorldOptions
+) -> tuple[bool, DemandHabits, CatalogHabits | None, dict[str, object]]:
+    """How this store's range is made: whether the opening was informed, the habits behind it, and
+    what catalog() is told."""
+    informed_opening = options.informed_opening and options.styles is None
+    range_rule = {"informed_opening": informed_opening}
+    if options.store_range:
+        range_rule["own_range"] = True
+        if options.shop_sizes:
+            range_rule["shop_sizes"] = True
+    demand = _demand_habits(seed, store, options)
+    habits = None
+    if options.catalog_habits:
+        # The owner judges the styles the store really has, so the spread between them is one.
+        habits = catalog_habits(
+            seed,
+            store.store_id,
+            appeal_spread=demand.appeal_spread,
+            many_suppliers=options.many_suppliers,
+        )
+    if habits is not None:
+        range_rule["habits"] = habits
+    return informed_opening, demand, habits, range_rule
+
+
+@lru_cache(maxsize=1024)
+def _number_of_the_shop(seed: int, index: int, first_day: date, options: WorldOptions) -> int:
+    """The number of the shop in this place of the run: the place itself, or the one drawn for it.
+
+    With smallest_shop and largest_shop a shop beyond a line is drawn again as another shop
+    (shop_limits.py). It goes by the range the shop opens with, so never by the length of the run.
+    The number of a shop that was drawn again is its own place, so that the number in a manifest
+    gives the same shop.
+    """
+    if not (options.smallest_shop or options.largest_shop):
+        return index
+    before, place = divmod(index, AGAIN)
+    for times in count(before):
+        number = drawn_again(place, times)
+        store = _profile(seed, number, options)
+        *_, range_rule = _range_rule(seed, store, options)
+        if not is_left_out(
+            seed,
+            store,
+            preferences(seed, store).conversion,
+            catalog(seed, store, first_day, options.styles, **range_rule),
+            smallest_shop=options.smallest_shop,
+            largest_shop=options.largest_shop,
+        ):
+            return number
+    raise AssertionError("count() has no end")
+
+
+def world_store_id(
+    seed: int, index: int, first_day: date, options: WorldOptions = WorldOptions()
+) -> str:
     """The id world_store gives this store, without making the rest of it."""
-    return _profile(seed, index, options).store_id
+    return _profile(seed, _number_of_the_shop(seed, index, first_day, options), options).store_id
 
 
 def _written_loss(loss: LastingLoss) -> dict[str, object]:
@@ -1136,6 +1259,13 @@ def _expected_buying(
     return {name: int(weekly * cents / len(opening)) for name, cents in sorted(cost.items())}
 
 
+def _goods_a_week(opening: Sequence[Variant], first_day: date, units: float) -> float:
+    """What the goods cost that the owner expects to sell in a week: so many units, each at what
+    the sizes on sale on the first day cost on average."""
+    on_sale = [row.cost_cents for row in opening if row.launch <= first_day]
+    return units * sum(on_sale) / len(on_sale) if on_sale else 0.0
+
+
 def world_store(
     seed: int, index: int, first_day: date, days: int, options: WorldOptions = WorldOptions()
 ) -> StoreScenario:
@@ -1144,25 +1274,9 @@ def world_store(
     The same seed and index always give the same store. first_day matters too: the world
     builds the assortment, with its launch days, around the day the run starts.
     """
+    place, index = index, _number_of_the_shop(seed, index, first_day, options)
     store = _profile(seed, index, options)
-    informed_opening = options.informed_opening and options.styles is None
-    range_rule = {"informed_opening": informed_opening}
-    if options.store_range:
-        range_rule["own_range"] = True
-        if options.shop_sizes:
-            range_rule["shop_sizes"] = True
-    demand = _demand_habits(seed, store, options)
-    habits = None
-    if options.catalog_habits:
-        # The owner judges the styles the store really has, so the spread between them is one.
-        habits = catalog_habits(
-            seed,
-            store.store_id,
-            appeal_spread=demand.appeal_spread,
-            many_suppliers=options.many_suppliers,
-        )
-    if habits is not None:
-        range_rule["habits"] = habits
+    informed_opening, demand, habits, range_rule = _range_rule(seed, store, options)
     closed = closed_days(seed, store, first_day, days, options)
     opening = catalog(seed, store, first_day, options.styles, **range_rule)
     rows = opening
@@ -1210,6 +1324,13 @@ def world_store(
         "trends": options.trends,
         "price_replay": options.price_replay,
     } | _range_settings(seed, index, store, options, habits)
+    if options.smallest_shop or options.largest_shop:
+        resolved["shop_limits"] = {
+            "smallest_year_cents": smallest_year_cents(seed) if options.smallest_shop else None,
+            "largest_year_cents": largest_year_cents(seed) if options.largest_shop else None,
+            # The place in the run. source["index"] is another number when it was drawn again.
+            "place": place % AGAIN,
+        }
     if options.collections:
         resolved["collections"] = _collections_settings(
             seed, store, resolved["styles"], first_day, days_of_news
@@ -1364,16 +1485,39 @@ def world_store(
         pack_limit = None
         if options.split_packs:
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
-        costs = others = None
+        costs = others = takes = margin = None
+        planned_week_cents = 0.0
         if options.fixed_costs:
             # A share of what the owner expects to earn, so what will not come back counts in full.
             keep = shoppers if operations.returns else replace(shoppers, return_probability=0.0)
             costs = fixed_costs(seed, store, opening, keep, habits=habits or USUAL_CATALOG)
             # Only now, or suppliers would agree to other packs because of the rent.
             opening_cash += costs.opening_reserve_cents
+            margin = expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
             if options.other_costs:
-                margin = expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
                 others = other_costs(seed, store.store_id, margin)
+            if options.owner_pay:
+                # Rent, wages and the loan of a usual week, and the goods of one.
+                bills = weekly_cents(costs, 0 if others is None else others.loan_cents)
+                guess = (habits or USUAL_CATALOG).traffic_guess
+                goods = _goods_a_week(
+                    opening, first_day, store.weekly_visits * shoppers.conversion * guess
+                )
+                takes = owner_pay(seed, store.store_id, (margin - bills) / 7 * A_MONTH)
+                # All that is in the bank, in the place of every sum above. The packs that
+                # suppliers agreed to were worked out before, or they would go by the owner's pay.
+                opening_cash = opening_cents(
+                    takes,
+                    first_day,
+                    goods_cents=goods,
+                    bills_cents=bills,
+                    stock_cents=sum(
+                        row.opening_units * row.cost_cents
+                        for row in opening
+                        if row.launch <= first_day
+                    ),
+                )
+                planned_week_cents = goods + bills
         view = None
         if options.season_view:
             view = season_view(seed, store, _calendar(seed, store, options), owner)
@@ -1413,9 +1557,13 @@ def world_store(
             first_units=first_units,
             fixed_costs=costs,
             other_costs=others,
+            expected_margin=margin,
             cuts_hours=options.cuts_hours,
             rescues=options.rescues,
+            owner_pay=takes,
+            planned_week_cents=planned_week_cents,
             fair_beliefs=options.fair_beliefs,
+            nearest_box=options.nearest_box,
             store=store,
             expected_buying=_expected_buying(store, opening, shoppers, habits)
             if options.supplier_credit

@@ -7,6 +7,7 @@ mistake found here is cheap. The same mistake found in a million finished rows i
 from collections.abc import Mapping, Sequence, Set
 from dataclasses import replace
 from datetime import date, datetime, timedelta
+from math import isfinite
 from typing import get_args
 
 from jambo_ml.simulate.core.clock import BusinessDay, is_utc
@@ -423,6 +424,10 @@ def check_morning(scenario: StoreScenario, day: date, morning: Morning) -> None:
             )
         if delivery.answer is not None and delivery.received:
             raise ValueError(f"{name} brings units, and the supplier says that it has none")
+
+    share = morning.more_visits
+    if type(share) not in (int, float) or not isfinite(share) or share < 0:
+        raise ValueError(f"{store} cannot have {share!r} more visits. It is a share, 0 or above")
 
     if unknown := sorted(set(morning.recounts) - set(scenario.opening_units)):
         raise ValueError(f"{store} cannot count {unknown}, which it does not carry")

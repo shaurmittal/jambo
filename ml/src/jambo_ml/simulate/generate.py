@@ -282,7 +282,7 @@ def _in_id_order(settings: Settings) -> list[int]:
     the same files, row for row.
     """
     ids = {
-        index: world_store_id(settings.seed, index, settings.options)
+        index: world_store_id(settings.seed, index, settings.first_day, settings.options)
         for index in range(settings.stores)
     }
     if len(set(ids.values())) < len(ids):

@@ -461,6 +461,26 @@ class StayedHome:
 
 
 @dataclass(frozen=True)
+class WonBack:
+    """How many people came on one day only because the owner tried to win shoppers back.
+
+    The traffic has them too, and the outcomes have those of them who asked. So whoever compares
+    two owners takes them off (who_set_out in truth.py). They shop like everybody else and have
+    visits of their own, with won in the id. Only a run in which an owner does this has these, one
+    for every day on which somebody came for it.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time, when the day is counted
+    day: date  # the store's own day
+    visits: int  # everyone who came for it, also who only looked
+    requests: int  # those of them who wanted something
+
+
+@dataclass(frozen=True)
 class LastingLossBegun:
     """The day from which fewer people come to a store, for months or for good.
 
@@ -521,6 +541,7 @@ class HiddenLog:
     shopper_kinds: tuple[ShopperKind, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     tried_on: tuple[TriedOn, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     stayed_home: tuple[StayedHome, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    won_back: tuple[WonBack, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     lasting_losses: tuple[LastingLossBegun, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     waiting_shoppers: tuple[WaitingShopper, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     unspoken_wishes: tuple[UnspokenWish, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
