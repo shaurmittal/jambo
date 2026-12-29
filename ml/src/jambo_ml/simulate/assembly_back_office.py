@@ -16,6 +16,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from fractions import Fraction
+from functools import partial
 
 from jambo_ml.simulate.assembly_buying_rules import CARTON_RULE, cartons_instead, refills
 from jambo_ml.simulate.core.clock import BusinessDay
@@ -28,6 +29,7 @@ from jambo_ml.simulate.core.interfaces import (
     OwnerCancels,
     PlacedOrder,
     PlannedDelivery,
+    TooSmall,
     Visible,
 )
 from jambo_ml.simulate.core.streams import stream
@@ -1203,7 +1205,9 @@ class WorldBackOffice:
         closes = self._closes_for_good(today)
         self._ask_who_gives_credit(today)
         # An owner who closes tonight orders nothing any more.
-        orders, planned, deferred = ([], [], ()) if closes else self._review(today, visible)
+        orders, planned, deferred, too_small = (
+            ([], [], (), ()) if closes else self._review(today, visible)
+        )
         if record_was_wrong and not closes:
             # What leaves the store in the morning is not counted: the record goes to 0 anyway.
             count = tuple(v for v in record_was_wrong if v not in self._to_clear)
@@ -1225,6 +1229,7 @@ class WorldBackOffice:
             planned=tuple(planned),
             cancels=tuple(cuts),
             deferred=deferred,
+            too_small=too_small,
             dropped=tuple(item for item, evening in self._dropped.items() if evening == today),
             rescue_steps=tuple(steps),
             closes_for_good=closes,
@@ -1807,13 +1812,18 @@ class WorldBackOffice:
 
     def _review(
         self, today: date, visible: Visible
-    ) -> tuple[list[PlacedOrder], list[PlannedDelivery], tuple[str, ...]]:
+    ) -> tuple[
+        list[PlacedOrder],
+        list[PlannedDelivery],
+        tuple[str, ...],
+        tuple[tuple[str, TooSmall], ...],
+    ]:
         """Ask the buying policy what to do, and do it.
 
-        The last of the three answers is what the policy wanted to order and the free money did
-        not cover, or with partial_refills not all of, and what was too small an order for the
-        brand (smallest_orders). Nothing more is done about it: a variant still wanted tomorrow is
-        asked for again.
+        The third of the four answers is what the policy wanted to order and the free money did
+        not cover, or with partial_refills not all of. The last is what there was money for and was
+        too small an order for the brand (smallest_orders). Nothing more is done about either: a
+        variant still wanted tomorrow is asked for again.
         """
         self._read_the_answers(today, visible)
         self._note_what_is_in_stock(today, visible)
@@ -1830,7 +1840,9 @@ class WorldBackOffice:
             lines = [more_for_a_season(self.owner_pay, line, self._over) for line in lines]
         if self.rescues:
             lines = self._what_they_still_buy(lines)
-        decided = self._as_large_as_the_brands_want(today, lines, self._decide(today, lines))
+        decided, too_small = self._as_large_as_the_brands_want(
+            today, lines, self._decide(today, lines), fast
+        )
         self._to_clear = self._leftovers(today, visible)
         self._to_count = tuple(
             v
@@ -1872,9 +1884,12 @@ class WorldBackOffice:
                 placed.extend(self._place_cartons(quote, today, free_cents))
                 free_cents -= quote.total_cents
             deferred = choice.deferred
+            # A carton brings some of it after all.
+            coming = {name for quote in choice.quotes for name in quote.quantities}
+            too_small = tuple(waits for waits in too_small if waits[0] not in coming)
         orders = [order for order, _ in placed]
         planned = [event for _, schedule in placed for event in schedule]
-        return orders, planned, deferred
+        return orders, planned, deferred, too_small
 
     def _what_they_still_buy(self, lines: Sequence[Line]) -> list[Line]:
         """Tonight's lines for an owner whose efforts are on: some of it they do not buy now."""
@@ -2134,26 +2149,43 @@ class WorldBackOffice:
         )
 
     def _as_large_as_the_brands_want(
-        self, today: date, lines: Sequence[Line], decided: Plan
-    ) -> Plan:
+        self,
+        today: date,
+        lines: Sequence[Line],
+        decided: Plan,
+        fast: frozenset[tuple[str, str]],
+    ) -> tuple[Plan, tuple[tuple[str, TooSmall], ...]]:
         """Tonight's orders, once those that are too small for the brand are filled up or wait.
 
         The owner knows what each brand wants. They fill an order up with what they still buy, sell
         at the full price and see selling, by the store's records and its open orders. What waits is
         in no book, so on another evening the policy wants it again.
+
+        What they still buy is what they would refill: not a seasonal shoe that they bought once for
+        its season. A careful owner who needs none of a size tonight does still buy the shoe.
+
+        To a brand a style is new until a size of it was ordered. That goes by the owner's books: an
+        order counts while some of it can still come, and for good once some came. When the brand
+        cancelled all of it, the style is new again.
+
+        The second answer is what waits only because it is too small. The money comes first: what it
+        did not cover is off the plan before any brand is asked, and a refill that it cut short is
+        put off for want of money, also when the brand does not send the rest.
         """
         if self.smallest_orders is None:
-            return decided
-        orders, waits = large_enough(
+            return decided, ()
+        brand_of = {line.visible.variant_id: line.supplier_id for line in lines}
+        first_buys = {
+            line.visible.variant_id
+            for line in lines
+            if line.announced_launch is not None and not line.launch_ordered
+        }
+        ordered = {self._row[name].style_id for name in brand_of.keys() - first_buys}
+        ask = partial(
+            large_enough,
             today,
-            decided.orders,
-            {line.visible.variant_id: line.supplier_id for line in lines},
-            self.smallest_orders,
-            new=frozenset(
-                line.visible.variant_id
-                for line in lines
-                if line.announced_launch is not None and not line.launch_ordered
-            ),
+            brand_of=brand_of,
+            new=frozenset(v for v in first_buys if self._row[v].style_id not in ordered),
             sells=[
                 Sells(
                     line.visible.variant_id,
@@ -2164,16 +2196,36 @@ class WorldBackOffice:
                 for line in lines
                 # What is not on sale yet has sold nothing, and the world leaves that out.
                 if not (line.dropped or line.marked_bps or line.out_of_season)
+                and self._is_bought_again(self._row[line.visible.variant_id], today, fast)
             ],
             more=self._takes_more,
-            free_cents=decided.remaining_cents,
         )
-        return replace(
-            decided,
-            orders=orders,
-            remaining_cents=decided.remaining_cents + _cents(decided.orders) - _cents(orders),
-            deferred=decided.deferred + waits,
-            trimmed=tuple(name for name in decided.trimmed if name not in waits),
+        orders, waits = ask(
+            decided.orders, rules=self.smallest_orders, free_cents=decided.remaining_cents
+        )
+        # The rule does not say what was too small. So each brand that did not get all is asked
+        # once more, as if it wanted no sum, with the money that was free when its turn came. What
+        # waits then too has too few pairs of a new style.
+        free_cents, too_few = decided.remaining_cents, set()
+        for brand in dict.fromkeys(brand_of[order.variant_id] for order in decided.orders):
+            wanted = [order for order in decided.orders if brand_of[order.variant_id] == brand]
+            left = [order for order in wanted if order.variant_id in waits]
+            if left:
+                no_sum = replace(self.smallest_orders[brand], cents=0)
+                too_few |= set(ask(wanted, rules={brand: no_sum}, free_cents=free_cents)[1])
+            sent = [order for order in orders if brand_of[order.variant_id] == brand]
+            free_cents -= _cents(sent) - (_cents(wanted) - _cents(left))
+        return (
+            replace(
+                decided,
+                orders=orders,
+                remaining_cents=decided.remaining_cents + _cents(decided.orders) - _cents(orders),
+            ),
+            tuple(
+                (name, "pairs" if name in too_few else "sum")
+                for name in waits
+                if name not in decided.trimmed
+            ),
         )
 
     def _ask_the_world(
@@ -2509,13 +2561,19 @@ class WorldBackOffice:
         bought_less = "light season" in self._trouble.on
         return in_time and (bought_less or is_refilled(self.seed, self.store_id, rule, *item))
 
+    def _is_bought_again(self, row: Variant, today: date, fast: frozenset[tuple[str, str]]) -> bool:
+        """Whether this owner refills the item. A seasonal one is mostly bought once a season."""
+        if self._core_rule is None or row.style_id in self._core:
+            return True
+        fast_now = (row.style_id, row.color) in fast
+        return fast_now and self._is_refilled_now(self._core_rule, row, today)
+
     def _most_to_refill(
         self, row: Variant, today: date, visible: Visible, fast: frozenset[tuple[str, str]]
     ) -> int | None:
         """The limit of a careful owner for one variant tonight. None: there is none."""
-        if self._core_rule is not None and row.style_id not in self._core:
-            fast_now = (row.style_id, row.color) in fast
-            return None if fast_now and self._is_refilled_now(self._core_rule, row, today) else 0
+        if not self._is_bought_again(row, today, fast):
+            return 0
         if self._careful is None or (row.style_id, row.color) in fast:
             return None
         name = row.variant_id

@@ -176,6 +176,7 @@ class Owner:
     order_on: date | None = None
     count_on: date | None = None
     put_off_on: date | None = None
+    too_small_on: date | None = None
 
     def fresh(self) -> "Owner":
         return self
@@ -190,7 +191,9 @@ class Owner:
     def evening(self, day: BusinessDay, visible: Visible) -> Evening:
         order = PlacedOrder("po-1", SIZE_10, "supplier-1", 3, 5000, day.day, day.day + DAY)
         orders = (order,) if day.day == self.order_on else ()
-        return Evening(0, 0, orders=orders, deferred=self._if(self.put_off_on, day))
+        too_small = tuple((name, "sum") for name in self._if(self.too_small_on, day))
+        put_off = self._if(self.put_off_on, day)
+        return Evening(0, 0, orders=orders, deferred=put_off, too_small=too_small)
 
     @staticmethod
     def _if(chosen: date | None, day: BusinessDay) -> tuple[str, ...]:
@@ -199,8 +202,13 @@ class Owner:
 
 @pytest.mark.parametrize(
     "owner",
-    [Owner(order_on=DAY_ONE), Owner(count_on=DAY_ONE), Owner(put_off_on=DAY_ONE)],
-    ids=["an order", "a count", "an order put off"],
+    [
+        Owner(order_on=DAY_ONE),
+        Owner(count_on=DAY_ONE),
+        Owner(put_off_on=DAY_ONE),
+        Owner(too_small_on=DAY_ONE),
+    ],
+    ids=["an order", "a count", "an order put off", "an order that is too small"],
 )
 def test_an_owner_cannot_act_on_an_item_nobody_told_them_of(owner: Owner) -> None:
     with pytest.raises(ValueError, match=f"{SIZE_10}.*not heard of"):

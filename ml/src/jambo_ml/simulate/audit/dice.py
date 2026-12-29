@@ -105,6 +105,8 @@ EVERYTHING: Final = replace(
     wrong_rings=True,
     one_shipment=True,
     costs_of_sales=True,
+    new_openings=True,
+    wrong_boxes=True,
 )
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.

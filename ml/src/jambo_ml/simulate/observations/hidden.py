@@ -206,8 +206,8 @@ class DeferredOrder:
     With partial_refills on (WorldOptions) there is also a row for a refill that was ordered for
     fewer units than wanted. That variant then has an order on the same evening.
 
-    With smallest_order on there is a row as well for what was too small an order for its brand.
-    Money was then not the reason, and nothing in the row says which of the two it was.
+    Money is the only reason here. What there was money for, and was too small an order for its
+    brand, is in orders_too_small.
 
     One kind is not here: a refill that costs more than all the money in the bank. The world's
     buying policy drops it without saying so (decide in world/merchant.py).
@@ -220,6 +220,30 @@ class DeferredOrder:
     at: datetime  # closing time
     day: date
     variant_id: str
+
+
+@dataclass(frozen=True)
+class OrderTooSmall:
+    """One variant there was money for, and too little of it was wanted for the brand to send it.
+
+    It waits for another evening, and has a row again on each one on which it is still too little.
+    See world/smallest_order.py.
+
+    The owner goes by the money first. What it did not cover, all of it or a part, is in
+    deferred_orders for that evening and not here, also when the rest was then too small an order.
+    So no variant is in both on one evening.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    day: date
+    variant_id: str
+    # "sum": all that the brand would have got tonight came to too little. "pairs": there were too
+    # few pairs of this new style, and it waits whatever else is on the order.
+    too_small: str
 
 
 @dataclass(frozen=True)
@@ -586,6 +610,7 @@ class HiddenLog:
     not_on_the_wall: tuple[NotOnTheWall, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     wrong_rings: tuple[WrongRing, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     wrong_boxes: tuple[WrongBox, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    orders_too_small: tuple[OrderTooSmall, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.

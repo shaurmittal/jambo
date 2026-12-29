@@ -45,7 +45,10 @@ ON = replace(OFF, wrong_rings=True)
 # Every setting that is wired. The audit's list can have this one in it one day, so it is switched
 # off here and not left to the list. With the shop limits a store can be drawn again and has
 # another number then, and these tests ask for stores by their number.
-ALL_BUT = replace(EVERYTHING, wrong_rings=False, smallest_shop=False, largest_shop=False)
+# wrong_boxes uses the same table of what looks alike, and is tested in its own file.
+ALL_BUT = replace(
+    EVERYTHING, wrong_rings=False, wrong_boxes=False, smallest_shop=False, largest_shop=False
+)
 ALL = replace(ALL_BUT, wrong_rings=True)
 BOTH, IDS = [ON, ALL], ["alone", "with everything"]
 

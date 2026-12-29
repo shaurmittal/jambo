@@ -1,0 +1,22 @@
+"""The same shops in two runs: who misses more, and who ran short of money. pair.py OLD NEW"""
+import sys,glob,json,polars as pl
+from pathlib import Path
+from jambo_ml.simulate.realism.gate import troubles
+P=pl.col
+def load(root):
+    R=[]
+    for f in sorted(glob.glob(f"SCRATCH/{root}/seed*/*/manifest.json")):
+        m=json.load(open(f)); d=Path(f).parent; o=pl.read_parquet(d/"observed/synthetic_observed_purchase_orders.parquet").group_by("store_id").agg(ordered=pl.len())
+        u=pl.read_parquet(d/"observed/synthetic_observed_opening_stock.parquet") 
+        c=pl.DataFrame([{"store_id":z["store_id"],"open":z["source"]["resolved"]["opening_cash_cents"]/100} for z in m["scenario"]["stores"]])
+        R.append(troubles(d).with_columns(seed=pl.lit(m["seed"])).join(o,on="store_id",how="left").join(c,on="store_id"))
+    return pl.concat(R)
+a,b=load(sys.argv[1]),load(sys.argv[2]); J=a.join(b,on=("seed","store_id"),suffix="_b"); N=b.join(a,on=("seed","store_id"),how="anti")
+def s(n,g): print(n,g.height,"missed %.1f -> %.1f, over half %d -> %d, short evenings %.1f -> %.1f, opening bank %.0f -> %.0f (average)"%(100*g["missed"].mean(),100*g["missed_b"].mean(),(g["missed"]>.5).sum(),(g["missed_b"]>.5).sum(),100*g["short"].mean(),100*g["short_b"].mean(),g["open"].mean(),g["open_b"].mean()))
+s("same",J)
+nw=pl.concat([pl.DataFrame({"seed":json.load(open(f))["seed"],"store_id":z["store_id"],"new":z["source"]["resolved"]["costs_of_sales"]["new_opening"]}).cast({"seed":J.schema["seed"]}) for f in glob.glob(f"SCRATCH/{sys.argv[2]}/seed*/*/manifest.json") for z in json.load(open(f))["scenario"]["stores"]])
+for v in (False,True): s("new" if v else "existing",J.join(nw.filter(pl.col("new")==v),on=("seed","store_id"),how="semi"))
+sys.exit()
+for lo,hi in ((0,.0001),(.0001,.1),(.1,.5),(.5,1.01)): s(f"short now {lo}-{hi}",J.filter(P("short_b").is_between(lo,hi,closed="left")))
+for lo,hi in ((0,.0001),(.0001,.1),(.1,.5),(.5,1.01)):
+    g=b.filter(P("short").is_between(lo,hi,closed="left")); print("all now, short",lo,hi,g.height,"missed %.1f over half %d"%(100*g["missed"].mean(),(g["missed"]>.5).sum()))
