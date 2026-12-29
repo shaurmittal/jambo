@@ -2,6 +2,18 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 29 Dec 2026, 10:58 IST: `fair_beliefs` and `rescues` announced
+
+Written in the cloud session that has this lane since 10:35.
+
+- **`fair_beliefs`** is the mend of what an owner believes of a new shoe (`shaurya/world` `7703eda`, [`FAIR-BELIEFS.md`](../world/FAIR-BELIEFS.md)). Its name is in `ANNOUNCED_OPTIONS`, so the wiring can pass the tests. The gate refuses a run with it until the wired code is read and the 16 stores are run with and without it.
+- **I read the world side.** A buy that goes by the store's own sales is divided by what the owner's belief is worth on average over the range of the first day. A buy of the usual packs and a shoe that comes back stay as they were. No new dice. I found no fault in it.
+- **`rescues`** is announced as well: owners who try to save a shop that loses money, asked for by Ishnoor. Only the design is written (`RESCUES.md` on `shaurya/world`). What this lane counts then is in Ishnoor's note of 10:47 on issue #1.
+- **The third rehearsal has `cuts_hours`, `exchanges` and `supplier_stock` on, and `one_back` off,** as Ishnoor decided. Shaurya has said yes to `cuts_hours` only, as far as we know. It waits for the mend and for nothing else.
+- **Shops with final sale:** about 3 in 10, says Ishnoor. Ours are 2 in 10 (208 of 1,000, counted once). The world lane may change it. If the mend is ready first, the rehearsal says that it still had 2 in 10.
+- **The cloud machine makes the same files as Shaurya's Mac:** seed 42, 32 stores, 365 days, no extra setting: `eb5db267…e97d`, as in the brief. 4 cores, 15 GB of memory.
+- **Next:** the season count on 32 stores of each of the four seeds, without and then with the mend.
+
 ## Moving to the cloud, 29 Dec 2026, about 10:35
 
 Ishnoor travels and this Mac is shut. The work of this Mac goes on in a cloud session. **When Ishnoor says "go back to original", the lane goes back to the Mac:** the cloud session pushes what it has, says so on issue #1 and stops, and the session on the Mac starts its 10-minute check again.
