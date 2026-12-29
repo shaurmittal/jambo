@@ -2,6 +2,25 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 29 Dec 2026, 05:45 IST: baskets and markdown_steps attacked
+
+Four seeds, 32 stores each, 480 days, everything of the last entry and `baskets` and `markdown_steps` (`9af22c6`, so before the mend of `markdown_steps` in `80eddad`). Computed once.
+
+| | 42 | 7 | 11 | 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments, points ahead | -1.16 | -1.66 | -1.78 | -1.06 | 1 |
+| **Late orders, points ahead** | 3.6 | **7.4** | 3.1 | 3.4 | 5 |
+| Second choices, average of four samples | +0.001 | -0.003 | -0.002 | +0.002 | 0.01 |
+
+- **Lost shoppers hold** in all eight halves, the furthest ahead by 0.004. Nothing shares dice on any of the four seeds, and nobody looks ahead (6 tests).
+- **Late orders:** over the margin on seed 7 only. 53 of 709 right, and 37 would be if every box had its own day (14 to 69 in 95 of 100 draws, as many or more in 13%).
+- **Stores that lose money:** 65 of 128 (51%; 13, 16, 15 and 21), and the middle one loses 0.2% of its sales. It was 60 of 128 without the two.
+- **First buy after a long pause against later demand:** 0.36, 0.42, 0.30 and 0.25, as before.
+
+**Seen and not a leak:** two lines at the same moment in the sales are one receipt with two things, as on a real till. **No luck figure:** `luck.py` refuses these runs.
+
+**Waiting for:** `on_the_wall` and `next_size` to be wired. Then the same four seeds and checks once more, with everything on.
+
 ## 29 Dec 2026, 04:50 IST: comes_again attacked, and the late orders are mostly mild trouble
 
 Four seeds, 32 stores each, 480 days, everything of the last entry and `patient_shoppers`, `pays_by_record` and `comes_again` (`shaurya/simulation` `f3bb790` with `shaurya/wire-comes-again` `cfba34c`). Computed once.
@@ -41,8 +60,6 @@ uv run python -m jambo_ml.simulate.audit.own_day --run <folders of runs>
 - **`luck.py` still refuses `patient_shoppers` and `baskets`.** A luck figure needs a run without them.
 
 **Tests:** all of `tests/audit/` but the look for foresight, which runs with the next four seeds. The whole suite was not run here.
-
-**Running:** the same four seeds with `baskets` and `markdown_steps` as well.
 
 ## 29 Dec 2026, 03:34 IST: core_styles attacked, four samples decide, and one person counts once
 
