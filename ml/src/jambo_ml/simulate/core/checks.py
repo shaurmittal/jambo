@@ -25,6 +25,7 @@ from jambo_ml.simulate.core.interfaces import (
     Request,
     ReturnVisit,
     StoreScenario,
+    TooSmall,
     TryOn,
     WallDemand,
 )
@@ -523,7 +524,7 @@ def check_evening(scenario: StoreScenario, day: date, evening: Evening) -> None:
         if posting.kind not in get_args(PostingKind.__value__):
             raise ValueError(f"{store}: the books have no lines of the kind {posting.kind!r}")
     put_off = set()
-    for variant_id in evening.deferred:
+    for variant_id in (*evening.deferred, *(variant_id for variant_id, _ in evening.too_small)):
         name = f"{store}: the order put off for {variant_id!r}"
         if variant_id not in scenario.opening_units:
             raise ValueError(f"{name} is for a variant it does not carry")
@@ -531,6 +532,13 @@ def check_evening(scenario: StoreScenario, day: date, evening: Evening) -> None:
         if variant_id in put_off:
             raise ValueError(f"{name} is put off twice")
         put_off.add(variant_id)
+    in_orders = {order.variant_id for order in evening.orders}
+    for variant_id, too_small in evening.too_small:
+        name = f"{store}: the order put off for {variant_id!r}"
+        if variant_id in in_orders:
+            raise ValueError(f"{name} is too small, and it is ordered")
+        if too_small not in get_args(TooSmall.__value__):
+            raise ValueError(f"{name} is too small in an unknown way, {too_small!r}")
     if evening.dropped:
         _check_dropped(scenario, day, evening.dropped)
 

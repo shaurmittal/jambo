@@ -2,6 +2,16 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 29 Dec 2026, 21:34 IST: a brand's smallest order is wired, and the three columns are in
+
+- **Branch and commit:** `shaurya/simulation` at `49d1f87`, pushed. `uv run pytest` 4,981 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in one tested round since the entry below** (`shaurya/join-22` `ff3ac17`): `shaurya/wire-smallest-order` `28f38db`, `shaurya/docs-21` `7c678ae`, `ishnoor/audit-cloud` `3ab7a88`, and the name `smallest_order` in the gate's announced list (the checks session allowed it).
+- **Interface changes:** `WorldOptions.smallest_order` (off by default, needs no other setting); `WorldBackOffice.smallest_orders`; `resolved.smallest_order` in the manifest (`brands`, `takes_more`; hidden). No code in the core changed. **With it on, hidden `deferred_orders` also holds orders that were too small for the brand,** which is being mended with a table of their own (`shaurya/smallest-order-why`).
+- **For the audit session:** `smallest-order-v1` has to go into `SHARED_WITH_SHOPS`; `EVERYTHING` lacks `smallest_order`, `wrong_boxes` and `new_openings`.
+- **Failures:** none in the round.
+- **The runs the founders will read are on `b37b5b4`** and are not touched by anything merged since. The three columns are in `ml/docs/realism/HANDOFF.md` on `ishnoor/checks` `c19498e` and in `docs/STATUS.md`.
+- **Next dependency:** the world session's trial of why more first choices are missed (seeds 7 and 23), then the founders. In the next round: `ishnoor/checks` `c19498e` and `shaurya/smallest-order-why`.
+
 ## 29 Dec 2026, 20:46 IST: wrong boxes are wired
 
 - **Branch and commit:** `shaurya/simulation` at `021bcb0`, pushed. `uv run pytest` 4,930 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.

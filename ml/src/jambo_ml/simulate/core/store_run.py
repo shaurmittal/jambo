@@ -87,6 +87,7 @@ from jambo_ml.simulate.observations.hidden import (
     LastingLossBegun,
     NotOnTheWall,
     OpeningBalance,
+    OrderTooSmall,
     OwnerCancellation,
     PhysicalBalance,
     RangeDrop,
@@ -179,6 +180,7 @@ class _Rows:
     not_on_the_wall: list[NotOnTheWall] = field(default_factory=list)
     wrong_rings: list[WrongRing] = field(default_factory=list)
     wrong_boxes: list[WrongBox] = field(default_factory=list)
+    orders_too_small: list[OrderTooSmall] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -1265,6 +1267,15 @@ class StoreRun:
             self.rows.deferred_orders.append(
                 DeferredOrder(
                     **self._hidden(day.closes_at, key), day=day.day, variant_id=variant_id
+                )
+            )
+        for variant_id, too_small in evening.too_small:
+            self.rows.orders_too_small.append(
+                OrderTooSmall(
+                    **self._hidden(day.closes_at, key),
+                    day=day.day,
+                    variant_id=variant_id,
+                    too_small=too_small,
                 )
             )
         # Nor does a decision not to order an item any more.

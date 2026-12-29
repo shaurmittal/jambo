@@ -547,6 +547,10 @@ class PlannedDelivery:
     cancelled: int
 
 
+# What was less than a brand wants: the sum of the whole order to it, or the pairs of a new style.
+type TooSmall = Literal["sum", "pairs"]
+
+
 @dataclass(frozen=True)
 class Evening:
     """What the owner did after closing time."""
@@ -561,9 +565,12 @@ class Evening:
     cancels: tuple[OwnerCancels, ...] = ()
     # The variants the owner wanted to order tonight and could not pay for with the money that
     # is free. No order was placed, so the store's records do not show it. An owner who may
-    # order a part of a refill is here too, for what was ordered in part, and so is what was too
-    # small an order for its brand to send. Hidden layer only.
+    # order a part of a refill is here too, for what was ordered in part. Hidden layer only.
     deferred: tuple[str, ...] = ()
+    # The variants there was money for and no order all the same, because the brand sends nothing so
+    # small, each with what was too small. None of them is in orders or in deferred. The store's
+    # records do not show it. Hidden layer only.
+    too_small: tuple[tuple[str, TooSmall], ...] = ()
     # The items the owner dropped from the range tonight, each a style and a colour. The store's
     # records only show that they are not ordered any more. Hidden layer only.
     dropped: tuple[tuple[str, str], ...] = ()

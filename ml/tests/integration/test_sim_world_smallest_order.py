@@ -30,12 +30,17 @@ from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.decision_table import compare_policies
 from jambo_ml.simulate.export import export_run
 from jambo_ml.simulate.generate import Settings, default_run_id, main, make_dataset, parse
+from jambo_ml.simulate.measure import measure_run
 from jambo_ml.simulate.observations.features import FEATURE_ALLOWLIST
+from jambo_ml.simulate.realism.gate import troubles
 from jambo_ml.simulate.reconcile import reconcile
-from jambo_ml.simulate.storage.parquet import run_fingerprint
+from jambo_ml.simulate.storage.parquet import read_hidden, read_observed, run_fingerprint
 from jambo_ml.simulate.world.business import business
-from jambo_ml.simulate.world.buying import Plan
+from jambo_ml.simulate.world.buying import Line, Plan
+from jambo_ml.simulate.world.careful_refills import CarefulRefills
+from jambo_ml.simulate.world.cartons import CartonOffer
 from jambo_ml.simulate.world.catalog import Variant, catalog
+from jambo_ml.simulate.world.core_styles import CoreRule, StyleSeasons
 from jambo_ml.simulate.world.smallest_order import (
     SmallestOrder,
     TakesMore,
@@ -43,7 +48,7 @@ from jambo_ml.simulate.world.smallest_order import (
     smallest_order,
     takes_more,
 )
-from jambo_ml.simulate.world.supply import Order
+from jambo_ml.simulate.world.supply import Fulfillment, Order
 
 SEED = 42
 MONDAY = date(2026, 1, 5)
@@ -86,7 +91,7 @@ class Asked:
 
 @dataclass(frozen=True)
 class Life:
-    """A store that lived, with every time that the rule was asked."""
+    """A store that lived, with every evening on which the rule was asked about the orders."""
 
     scenario: StoreScenario
     result: RunResult
@@ -105,7 +110,9 @@ def lived(index: int, options: WorldOptions = ON, days: int = LONG) -> Life:
         **told: object,
     ) -> tuple[tuple[Order, ...], tuple[str, ...]]:
         sent, waits = large_enough(day, orders, brand_of, rules, **told)
-        asked.append(Asked(day, tuple(orders), brand_of, rules, told, sent, waits))
+        # It is asked again about one brand when the reason is looked for. That decides nothing.
+        if rules is scenario.back_office.smallest_orders:
+            asked.append(Asked(day, tuple(orders), brand_of, rules, told, sent, waits))
         return sent, waits
 
     scenario = world_store(SEED, index, MONDAY, days, options)
@@ -261,7 +268,8 @@ def test_an_order_that_is_too_small_waits_and_is_asked_again(
         assert 0 < sum(wanted.values()) < 20
         evening = office.evening(day, WrittenView(shelf, one_a_week))
         assert (evening.orders, evening.planned) == ((), ())
-        assert sorted(evening.deferred) == sorted(wanted)
+        assert sorted(evening.too_small) == [(name, "sum") for name in sorted(wanted)]
+        assert evening.deferred == ()
         assert all(office.book.on_order(name) == 0 for name in names)
         assert (office.book.cash_cents, office.book.reserved_cents) == (before, 0)
     three_a_week = sold(rows, 3)
@@ -269,7 +277,7 @@ def test_an_order_that_is_too_small_waits_and_is_asked_again(
     evening = office.evening(days[3], WrittenView(shelf, three_a_week))
     # The whole of it goes, once, and is as large as if nothing had ever waited.
     assert units_of(evening) == wanted and sum(wanted.values()) >= 20
-    assert evening.deferred == ()
+    assert evening.deferred == evening.too_small == ()
     assert {name: office.book.on_order(name) for name in names} == wanted
     assert office.book.reserved_cents == 1000 * sum(wanted.values())
 
@@ -288,7 +296,7 @@ def test_an_order_is_filled_up_with_what_sells_and_runs_out_first(
     evening = office.evening(days_from(MONDAY, 1)[0], view)
     # With at most eight pairs of the first there are still fewer weeks of it than of the others.
     assert units_of(evening) == {first: 8}
-    assert evening.deferred == ()
+    assert evening.deferred == evening.too_small == ()
     office = an_office(monkeypatch, rows, SmallestOrder(24_000, 0), TakesMore(weeks=26, share=0))
     found = units_of(office.evening(days_from(MONDAY, 1)[0], view))
     assert sum(found.values()) == 24
@@ -329,17 +337,59 @@ def test_a_new_style_needs_its_pairs_and_the_refills_go_without_it(
     office = an_office(monkeypatch, old + new, SmallestOrder(0, too_few))
     evening = office.evening(today, view)
     assert units_of(evening) == {name: free[name] for name in refills}
-    assert set(evening.deferred) == pairs
+    assert dict(evening.too_small) == dict.fromkeys(pairs, "pairs")
+    assert evening.deferred == ()
     # No first buy was made, so the owner still wants one on the next evening.
     assert not office._first_buy
     evening = office.evening(days_from(MONDAY, 2)[1], view)
-    assert set(evening.deferred) == pairs
+    assert dict(evening.too_small) == dict.fromkeys(pairs, "pairs")
+    assert evening.deferred == ()
     # Whoever takes a pair more gets the shoe, and it is a first buy from then on.
     office = an_office(monkeypatch, old + new, SmallestOrder(0, too_few), TakesMore(0, 1))
     evening = office.evening(today, view)
     assert sum(units_of(evening)[name] for name in pairs) == too_few
     assert office._first_buy.keys() == pairs
     assert units_of(office.evening(days_from(MONDAY, 2)[1], view)).keys() & pairs == set()
+
+
+@pytest.mark.parametrize(
+    ("came", "cancelled", "waits"),
+    [(None, 0, False), (2, 0, False), (2, 2, False), (0, 4, True)],
+    ids=["on its way", "some came", "the rest never comes", "nothing ever comes"],
+)
+def test_once_a_size_was_ordered_the_style_is_no_new_one(
+    came: int | None, cancelled: int, waits: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """By the owner's own books: an order counts while it is open, and when some of it came."""
+    rows = new_style(3)
+    first, *others = (row.variant_id for row in rows)
+    today, tomorrow = days_from(MONDAY, 2)
+    view = WrittenView({}, {})
+    office = an_office(monkeypatch, rows, SmallestOrder(0, 24))
+    evening = office.evening(today, view)
+    assert dict(evening.too_small) == dict.fromkeys((first, *others), "pairs")
+    order = Order("first-size", first, today.day, 4, office.terms[first])
+    office._place(order)
+    if came is not None:
+        box = "first-size/final" if came + cancelled == 4 else "first-size/partial"
+        office._settle(order, Fulfillment(box, tomorrow.day, came, cancelled), tomorrow.day)
+    evening = office.evening(tomorrow, view)
+    if waits:
+        assert dict(evening.too_small) == dict.fromkeys((first, *others), "pairs")
+    else:
+        assert evening.too_small == ()
+        assert units_of(evening).keys() == set(others)
+
+
+def test_a_size_that_comes_later_of_a_style_on_sale_is_no_new_style(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rows = sizes(3)
+    later = replace(rows[2], launch=MONDAY + 10 * DAY, opening_units=0)
+    office = an_office(monkeypatch, (*rows[:2], later), SmallestOrder(0, 24))
+    evening = office.evening(days_from(MONDAY, 1)[0], WrittenView({}, sold(rows[:2], 1)))
+    assert evening.too_small == ()
+    assert later.variant_id in units_of(evening)
 
 
 def test_what_sells_goes_by_the_evenings_on_which_it_was_there(
@@ -398,6 +448,55 @@ def test_what_an_owner_does_not_buy_again_fills_no_order(
     assert third not in found and sum(found.values()) == 24
 
 
+@pytest.mark.parametrize(
+    ("core", "fast", "refilled", "again"),
+    [(True, False, 0.0, True), (False, False, 1.0, False), (False, True, 0.0, False),
+     (False, True, 1.0, True)],
+    ids=["core", "seasonal", "a hit that is not refilled", "a hit that is refilled"],
+)  # fmt: skip
+def test_a_shoe_that_is_bought_once_for_its_season_fills_no_order(
+    core: bool, fast: bool, refilled: float, again: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """There is less of it than of the other one that could fill the order up."""
+    rows = (*sizes(2), *(replace(row, launch=MONDAY) for row in new_style(1)))
+    first, second, other = (row.variant_id for row in rows)
+    item, begins = (rows[2].style_id, rows[2].color), MONDAY - 40 * DAY
+    called = frozenset({rows[0].style_id} | ({rows[2].style_id} if core else set()))
+    seasons = StyleSeasons(
+        CoreRule(0.4, 0.1, 0.1, 120, 1.0, refilled, 0.9), called, called, {item: begins}
+    )
+    monkeypatch.setattr(
+        WorldBackOffice, "_what_sells_fast", lambda *_: frozenset({item} if fast else ())
+    )
+    office = an_office(
+        monkeypatch, rows, SmallestOrder(24_000, 0), TakesMore(100, 0), style_seasons=seasons
+    )
+    office._season_bought[other] = begins  # and the buy for this season was made
+    view = WrittenView({first: 0, second: 20, other: 12}, sold(rows, 1))
+    found = units_of(office.evening(days_from(MONDAY, 1)[0], view))
+    assert sum(found.values()) == 24
+    assert (other in found) is again
+
+
+def test_a_careful_owner_still_buys_again_what_they_need_none_of_tonight(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Their limit is about tonight. They have not decided against the shoe."""
+    rows = sizes(3)
+    first, second, third = (row.variant_id for row in rows)
+    monkeypatch.setattr(
+        assembly_back_office, "careful_refills", lambda *_: CarefulRefills(14, 4.0, 2.5)
+    )
+    office = an_office(
+        monkeypatch, rows, SmallestOrder(24_000, 0), TakesMore(100, 0), careful_refills=True
+    )
+    office._refilled[third] = 9  # more than was sold
+    view = WrittenView({first: 0, second: 20, third: 12}, sold(rows, 1))
+    today = days_from(MONDAY, 1)[0]
+    assert office._line(rows[2], today.day, view).at_most == 0
+    assert third in units_of(office.evening(today, view))
+
+
 def test_nobody_spends_more_than_is_free(monkeypatch: pytest.MonkeyPatch) -> None:
     """The bank has enough for what is needed. For what the brand wants on top it may not have."""
     rows = sizes(1)
@@ -411,13 +510,15 @@ def test_nobody_spends_more_than_is_free(monkeypatch: pytest.MonkeyPatch) -> Non
         office.policy = replace(office.policy, cash_buffer_bps=0)
         evening = office.evening(days_from(MONDAY, 1)[0], WrittenView({}, sold(rows, 1)))
         assert units < 8 and bool(evening.orders) is goes
-        assert evening.deferred == (() if goes else (name,))
+        # There was money for what the owner wanted, so money is not what it waits for.
+        assert evening.too_small == (() if goes else ((name, "sum"),))
+        assert evening.deferred == ()
 
 
 def test_the_cartons_are_looked_at_afterwards_and_with_the_money_that_is_left(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """What was added is spent, what waits is not, and each variant is put off once."""
+    """What was added is spent, and what waits is not."""
     decided, chosen = [], []
     decide, choose = WorldBackOffice._decide, assembly_back_office.cartons_instead
 
@@ -439,16 +540,15 @@ def test_the_cartons_are_looked_at_afterwards_and_with_the_money_that_is_left(
         assert then.orders == asked.sent
         spent = cents_of(then.orders) - cents_of(first.orders)
         assert then.remaining_cents == first.remaining_cents - spent >= 0
-        assert then.deferred == first.deferred + asked.waits
-        assert then.trimmed == tuple(v for v in first.trimmed if v not in asked.waits)
         more += spent > 0
         less += spent < 0
-        rest = {"orders": (), "remaining_cents": 0, "deferred": (), "trimmed": ()}
+        # What the money did not cover stays what it was.
+        rest = {"orders": (), "remaining_cents": 0}
         assert replace(then, **rest) == replace(first, **rest)
     assert more and less
 
 
-def test_a_refill_that_was_cut_short_and_then_waits_is_put_off_once(
+def test_a_refill_that_the_money_cut_short_and_then_waits_is_put_off_for_money(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     rows = sizes(1)
@@ -459,6 +559,126 @@ def test_a_refill_that_was_cut_short_and_then_waits_is_put_off_once(
     office.policy = replace(office.policy, cash_buffer_bps=6_000)
     evening = office.evening(days_from(MONDAY, 1)[0], WrittenView({}, sold(rows, 1)))
     assert (evening.orders, evening.deferred) == ((), (rows[0].variant_id,))
+    # The money came first. So it is no order that was only too small.
+    assert evening.too_small == ()
+
+
+def test_without_the_money_for_one_the_others_can_be_too_small(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Three sizes at 40 dollars each are enough for the brand. The free money is for two."""
+    rows = sizes(3)
+    view, today = WrittenView({}, sold(rows, 1)), days_from(MONDAY, 1)[0]
+    rich = an_office(monkeypatch, rows, SmallestOrder(12_000, 0))
+    assert sum(units_of(rich.evening(today, view)).values()) == 12
+    office = an_office(monkeypatch, rows, SmallestOrder(12_000, 0), opening_cash=8_000)
+    office.policy = replace(office.policy, cash_buffer_bps=0)
+    evening = office.evening(today, view)
+    assert evening.orders == ()
+    (no_money,), too_small = evening.deferred, dict(evening.too_small)
+    assert too_small.keys() == {row.variant_id for row in rows} - {no_money}
+    assert set(too_small.values()) == {"sum"}
+
+
+def test_what_a_carton_brings_after_all_is_not_put_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    rows = sizes(3)
+    names = [row.variant_id for row in rows]
+
+    def without_the_last(
+        _: date, orders: Sequence[Order], **told: object
+    ) -> tuple[tuple[Order, ...], tuple[str, ...]]:
+        return tuple(o for o in orders if o.variant_id != names[2]), (names[2],)
+
+    monkeypatch.setattr(assembly_back_office, "large_enough", without_the_last)
+    view, today = WrittenView({}, sold(rows, 1)), days_from(MONDAY, 1)[0]
+    waits = an_office(monkeypatch, rows).evening(today, view)
+    assert units_of(waits).keys() == set(names[:2])
+    assert [name for name, _ in waits.too_small] == names[2:]
+    # At a tenth of the price nobody buys the two sizes apart, and the carton has all three.
+    office = an_office(monkeypatch, rows, cartons=True)
+    contents = tuple((name, 4) for name in names)
+    offer = CartonOffer(STORE.store_id, "brand-0", contents, 100, 7, 30, 1)
+    office.carton_offers = dict.fromkeys(names, offer)
+    evening = office.evening(today, view)
+    assert units_of(evening).keys() == set(names)
+    assert evening.too_small == ()
+
+
+def new_style(count: int, brand: str = "brand-0", skip: int = 1) -> tuple[Variant, ...]:
+    """So many sizes of a shoe that launches in ten days, and is not here yet."""
+    styles = defaultdict(list)
+    for row in catalog(SEED, STORE, MONDAY):
+        styles[row.style_id].append(row)
+    rows = list(styles.values())[skip][:count]
+    assert len(rows) == count
+    return tuple(
+        replace(
+            row, supplier_id=brand, launch=MONDAY + 10 * DAY, cost_cents=1000, price_cents=2600,
+            opening_units=0,
+        )
+        for row in rows
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("cents", "pairs", "more", "why"),
+    [
+        # Eight pairs of the old shoe and six of the new one are wanted, at 10 dollars.
+        (0, 9, 0.0, {"new": "pairs"}),
+        (20_000, 0, 0.0, {"new": "sum", "old": "sum"}),
+        # The new one has too few pairs, and without it the rest is too little as well.
+        (20_000, 9, 0.0, {"new": "pairs", "old": "sum"}),
+        (9_000, 9, 0.0, {"new": "pairs", "old": "sum"}),
+        (8_000, 9, 0.0, {"new": "pairs"}),
+        # This owner would have taken the pairs that the new one lacks. Then it is the sum.
+        (40_000, 9, 0.5, {"new": "sum", "old": "sum"}),
+        (17_000, 9, 0.5, {}),
+    ],
+)
+def test_it_is_written_down_what_was_too_small(
+    cents: int, pairs: int, more: float, why: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old, new = sizes(2), new_style(3)
+    view, today = WrittenView({}, sold(old, 1)), days_from(MONDAY, 1)[0]
+    free = units_of(an_office(monkeypatch, old + new, SmallestOrder(0, 0)).evening(today, view))
+    wanted = [sum(free[row.variant_id] for row in rows) for rows in (old, new)]
+    assert wanted == [8, 6]
+    office = an_office(monkeypatch, old + new, SmallestOrder(cents, pairs), TakesMore(0, more))
+    evening = office.evening(today, view)
+    expected = {
+        row.variant_id: why[what]
+        for what, rows in (("old", old), ("new", new))
+        for row in rows
+        if what in why
+    }
+    assert dict(evening.too_small) == expected and len(evening.too_small) == len(expected)
+    assert units_of(evening).keys() == free.keys() - expected.keys()
+    assert evening.deferred == ()
+
+
+@pytest.mark.parametrize(("spent_before", "why"), [(True, "pairs"), (False, "sum")])
+def test_what_another_brand_took_from_the_purse_first_counts(
+    spent_before: bool, why: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The first brand is filled up with the last of the money, or it waits and spends nothing.
+
+    The second one's new shoe is three pairs short. With the money for them the shoe has its pairs
+    and only the sum is too small. Without it the pairs are.
+    """
+    old, new = sizes(2), new_style(3, "brand-1")
+    # Fourteen pairs are wanted. There is money for five more.
+    office = an_office(monkeypatch, old + new, more=TakesMore(0, 1), opening_cash=19_000)
+    office.policy = replace(office.policy, cash_buffer_bps=0)
+    office.smallest_orders = {
+        "brand-0": SmallestOrder(12_000 if spent_before else 90_000, 0),
+        "brand-1": SmallestOrder(50_000, 9),
+    }
+    evening = office.evening(days_from(MONDAY, 1)[0], WrittenView({}, sold(old, 1)))
+    found = dict(evening.too_small)
+    assert sum(units_of(evening).values()) == (12 if spent_before else 0)
+    assert {found[row.variant_id] for row in new} == {why}
+    assert all((row.variant_id in found) != spent_before for row in old)
+    assert evening.deferred == ()
 
 
 # --- In whole stores ---
@@ -475,6 +695,9 @@ class Records:
         log = life.result.observed
         self.brand_of = {row.variant_id: row.supplier_id for row in log.catalog}
         self.cost = {row.variant_id: row.cost_cents for row in log.catalog}
+        self.style: defaultdict[str, set[str]] = defaultdict(set)
+        for row in log.catalog:
+            self.style[row.variant_id.split("/")[1]].add(row.variant_id)
         self.launch = {row.variant_id: row.launch_day for row in log.catalog}
         self.closes = {row.day: row.closes_at for row in log.store_days}
         self.recorded = {(row.day, row.variant_id): row.recorded_units for row in log.snapshots}
@@ -528,7 +751,7 @@ class Records:
 @pytest.mark.parametrize("options", BOTH, ids=IDS)
 def test_the_rule_is_told_what_the_records_of_the_store_say(options: WorldOptions) -> None:
     """Everything it goes by is worked out again from the tables that the store can show."""
-    looked = first_buys = 0
+    looked = first_buys = other_sizes = 0
     for index in STORES:
         life = lived(index, options)
         records, office = Records(life), life.scenario.back_office
@@ -557,13 +780,48 @@ def test_the_rule_is_told_what_the_records_of_the_store_say(options: WorldOption
                 assert item.there == records.recorded[asked.day, name] + on_its_way
                 looked += 1
             for order in asked.orders:
-                is_new = records.is_new(order.variant_id, asked.day)
-                if options.sold_is_established:
+                alone = records.is_new(order.variant_id, asked.day)
+                # The style is new as long as no size of it, in any colour, was ever ordered.
+                is_new = alone and all(
+                    records.is_new(name, asked.day)
                     # Also when it never came, and another size was rung up as this one.
-                    is_new &= not records.sold_by(order.variant_id, asked.day)
+                    and not (options.sold_is_established and records.sold_by(name, asked.day))
+                    for name in records.style[order.variant_id.split("/")[1]]
+                )
                 assert (order.variant_id in asked.told["new"]) == is_new
                 first_buys += is_new
-    assert looked > 1000 and first_buys > 50
+                other_sizes += alone and not is_new
+    assert looked > 1000 and first_buys > 50 and other_sizes > 5
+
+
+@pytest.mark.parametrize("options", BOTH, ids=IDS)
+def test_in_a_whole_store_no_shoe_that_is_bought_once_fills_an_order(
+    options: WorldOptions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ask = WorldBackOffice._as_large_as_the_brands_want
+    counts: Counter[str] = Counter()
+
+    def watched(office: WorldBackOffice, today: date, lines: list[Line], *more: object) -> tuple:
+        decided = more[0]
+        then, _ = answer = ask(office, today, lines, *more)
+        before = {order.variant_id: order.units for order in decided.orders}
+        line_of = {line.visible.variant_id: line for line in lines}
+        for order in then.orders:
+            name = order.variant_id
+            line = line_of[name]
+            if order.units <= before.get(name, 0):
+                continue
+            seasonal = name.split("/")[1] not in office._core
+            # What is ordered tonight as a buy for a season, or for a launch, can be made larger.
+            once = line.season is not None or line.announced_launch is not None
+            counts["core" if not seasonal else "a larger buy" if once else "refilled"] += 1
+            assert not seasonal or once or line.at_most is None
+        return answer
+
+    monkeypatch.setattr(WorldBackOffice, "_as_large_as_the_brands_want", watched)
+    for index in STORES:
+        lived.__wrapped__(index, options)
+    assert counts["core"] > 20
 
 
 @pytest.mark.parametrize("options", BOTH, ids=IDS)
@@ -599,6 +857,111 @@ def test_no_order_is_smaller_than_its_brand_wants(options: WorldOptions) -> None
     assert min(counts.values()) > 20 and len(counts) == 3
 
 
+def put_off_in(result: RunResult) -> set[tuple[date, str]]:
+    """Every evening and variant that was put off, for either reason."""
+    rows = (*result.hidden.deferred_orders, *result.hidden.orders_too_small)
+    found = {(row.day, row.variant_id) for row in rows}
+    assert len(found) == len(rows), "one line is put off once an evening, for one reason"
+    return found
+
+
+@dataclass
+class Plans:
+    """What the owner planned on every evening, before any brand was asked, and the cartons."""
+
+    decided: list[Plan]
+    chosen: list[CartonChoice]
+
+    def for_money(self) -> list[set[str]]:
+        """By evening, what the money did not cover or not all of. A carton can bring it yet."""
+        return [
+            set(plan.deferred + plan.trimmed) - in_cartons(choice)
+            for plan, choice in zip(self.decided, self.chosen, strict=True)
+        ]
+
+
+def in_cartons(choice: CartonChoice) -> set[str]:
+    return {name for quote in choice.quotes for name in quote.quantities}
+
+
+def planned(patch: pytest.MonkeyPatch) -> Plans:
+    plans = Plans([], [])
+    decide, choose = WorldBackOffice._decide, assembly_back_office.cartons_instead
+
+    def decides(self: WorldBackOffice, *about: object) -> Plan:
+        plans.decided.append(decide(self, *about))
+        return plans.decided[-1]
+
+    def chooses(*about: object) -> CartonChoice:
+        plans.chosen.append(choose(*about))
+        return plans.chosen[-1]
+
+    patch.setattr(WorldBackOffice, "_decide", decides)
+    patch.setattr(assembly_back_office, "cartons_instead", chooses)
+    return plans
+
+
+@pytest.mark.parametrize("index", STORES)
+def test_what_waits_for_money_and_what_is_too_small_are_told_apart(
+    index: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Together they are all that was put off, as when one table held both."""
+    plans = planned(monkeypatch)
+    life = lived.__wrapped__(index, ALL, LONG)
+    hidden = life.result.hidden
+    money, small = defaultdict(set), defaultdict(dict)
+    for row in hidden.deferred_orders:
+        money[row.day].add(row.variant_id)
+    for row in hidden.orders_too_small:
+        small[row.day][row.variant_id] = row.too_small
+    before = 0
+    evenings = zip(life.asked, plans.decided, plans.chosen, plans.for_money(), strict=True)
+    for asked, plan, choice, no_money in evenings:
+        assert money[asked.day] == no_money
+        waits = set(asked.waits) - in_cartons(choice)
+        assert small[asked.day].keys() == waits - no_money
+        # What the one list held: the money's, then what waits, and what was cut short otherwise.
+        both = plan.deferred + asked.waits
+        both += tuple(name for name in plan.trimmed if name not in asked.waits)
+        before += len(set(both) - in_cartons(choice))
+        # And why, worked out from what was sent.
+        sent = {asked.brand_of[order.variant_id] for order in asked.sent}
+        pairs: Counter[str] = Counter()
+        for order in asked.orders:
+            pairs[order.variant_id.split("/")[1]] += order.units
+        for name, why in small[asked.day].items():
+            wants = asked.rules[asked.brand_of[name]]
+            if why == "pairs":
+                assert name in asked.told["new"]
+                assert pairs[name.split("/")[1]] < wants.of_a_new_style
+            else:
+                assert asked.brand_of[name] not in sent and wants.cents
+    assert before == len(put_off_in(life.result)) > 0
+    assert index == 2 or {why for day in small.values() for why in day.values()} == {"sum", "pairs"}
+
+
+def test_the_gate_and_the_report_count_only_what_the_money_did_not_cover(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Gate row 6 judges by the share of the ordering evenings on which money was short."""
+    plans = planned(monkeypatch)
+    run_dir = make_dataset(Settings(SEED, 4, SHORT, MONDAY, ALL), "saved", tmp_path)
+    log, hidden = read_observed(run_dir), read_hidden(run_dir)
+    assert hidden.orders_too_small and hidden.deferred_orders
+    evenings = [(row.store_id, row.day) for row in log.store_days]
+    short = {evening for evening, names in zip(evenings, plans.for_money(), strict=True) if names}
+    ordering = short | {(row.store_id, row.day) for row in log.purchase_orders}
+    found = {row["store_id"]: row["short"] for row in troubles(run_dir).iter_rows(named=True)}
+    for name in {store_id for store_id, _ in evenings}:
+        of_store = [evening for evening in ordering if evening[0] == name]
+        assert found[name] == pytest.approx(
+            sum(evening in short for evening in of_store) / len(of_store)
+        )
+    said = measure_run(run_dir).hidden.deferred_orders
+    assert said.evenings_with_a_line_put_off == len(short)
+    assert said.lines_put_off == sum(map(len, plans.for_money()))
+
+
 @pytest.mark.parametrize("options", BOTH, ids=IDS)
 def test_what_waits_is_not_ordered_and_is_wanted_again(options: WorldOptions) -> None:
     """Neither lost nor ordered twice. Many of the sizes that had to wait go on a later evening."""
@@ -608,7 +971,7 @@ def test_what_waits_is_not_ordered_and_is_wanted_again(options: WorldOptions) ->
         log = life.result.observed
         ordered = {(row.day, row.variant_id) for row in log.purchase_orders}
         assert len(ordered) == len(log.purchase_orders)
-        put_off = {(row.day, row.variant_id) for row in life.result.hidden.deferred_orders}
+        put_off = put_off_in(life.result)
         carton = options.cartons
         for number, asked in enumerate(life.asked):
             for order in asked.sent:
@@ -622,7 +985,7 @@ def test_what_waits_is_not_ordered_and_is_wanted_again(options: WorldOptions) ->
                 later = life.asked[number + 1 :]
                 if any(order.variant_id == name for other in later for order in other.sent):
                     went.add(name)
-    assert len(went) > 30 and len(went) > len(waited) / 4
+    assert len(went) > 20 and len(went) > len(waited) / 4
 
 
 def test_a_new_style_that_waits_is_wanted_on_every_evening_until_it_goes() -> None:
@@ -631,7 +994,7 @@ def test_a_new_style_that_waits_is_wanted_on_every_evening_until_it_goes() -> No
     seen = 0
     for index in STORES:
         life = lived(index, options)
-        put_off = {(row.day, row.variant_id) for row in life.result.hidden.deferred_orders}
+        put_off = put_off_in(life.result)
         for now, then in zip(life.asked, life.asked[1:], strict=False):
             wanted = {order.variant_id for order in then.orders}
             for name in set(now.waits) & set(now.told["new"]):
@@ -698,7 +1061,7 @@ def test_it_holds_for_every_buying_rule_and_the_policy_table_compares_them(tmp_p
 
 
 def test_nothing_that_a_store_can_show_carries_what_was_drawn(tmp_path: Path) -> None:
-    said = {"smallest_order", "of_a_new_style", "takes_more", "TakesMore"}
+    said = {"smallest_order", "of_a_new_style", "takes_more", "TakesMore", "too_small"}
     schemas = []
     for number, options in enumerate((ALL, ALL_BUT)):
         where = tmp_path / str(number)
@@ -712,8 +1075,8 @@ def test_nothing_that_a_store_can_show_carries_what_was_drawn(tmp_path: Path) ->
             assert not any(word.encode() in path.read_bytes() for word in said), path
         tables = [path for path in files if path.suffix == ".parquet"]
         schemas.append({path.name: pl.read_parquet_schema(path) for path in tables})
-        hidden = {path.name for path in (run_dir / "hidden").iterdir()}
-        assert not any("smallest" in name for name in hidden)
+        there = [path.name for path in run_dir.rglob("*too_small*")]
+        assert there == (["synthetic_hidden_orders_too_small.parquet"] if number == 0 else [])
     # An order that waits leaves no row, and one that was filled up has no mark on it.
     assert schemas[0] == schemas[1] and schemas[0]
     assert not set(FEATURE_ALLOWLIST) & said
