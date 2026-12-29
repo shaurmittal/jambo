@@ -100,6 +100,8 @@ EVERYTHING: Final = replace(
     nearest_box=True,
     smallest_shop=True,
     largest_shop=True,
+    order_days=True,
+    stock_counts=True,
 )
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
