@@ -1,5 +1,9 @@
 # Store generator integration
 
+## 30 December, 03:55 IST • `credit_line`, to be wired
+
+Branch `shaurya/world`. Off by default, needs `owner_pay` ([CREDIT-LINE.md](CREDIT-LINE.md)). A card or a line that pays a bill which the bank does not cover, for one or two months, at 10 to 30% a year.
+
 ## 30 December, 02:10 IST • `steady_start`, to be wired
 
 Branch `shaurya/world`. Off by default, needs `collections` ([STEADY-START.md](STEADY-START.md)). In a run every shop renewed a third of its range in the first 60 days, whatever its habits. With this only its own collections are new. `sales_of_a_week` in `supplier_credit.py` belongs to it: the credit of the first four weeks counts the days before the run by the owner's plan.
