@@ -90,8 +90,13 @@ Nothing here is wired. The names are those of `core/store_run.py` and `assembly.
    `asked_for`, which is empty for who left without a word. Who asked by name has no row, because nothing changed.
    `truth.py` counts what they wanted. `resolved["on_the_wall"]` holds the three numbers of the draw. None of it is ever a feature.
 8. **With `comes_again`** only who asked and got nothing can come again. Who left without a word named no size.
-9. **With `baskets`** the second wish goes through the same call, with `/2` after the visit id. Who left without a word has not met their first
-   wish. If what they pick first is also their second wish, the second one falls away.
+9. **With `baskets`** the second wish goes through the same call, with `/2` after the visit id. The wiring lane read this against `baskets` and
+   found what the first version of this point left open:
+   - **Nobody goes home with one pair twice.** Once both wishes have been to the wall, everything that is in the first one, its choice and its second
+     choices, comes out of the second one. If that takes the second one's choice, the second wish falls away.
+   - **Who wanted two of the same from the start** is the exception. It is one person and one shirt, so the second gets the answer of the first.
+   - **Who left without a word has not met their first wish.** If they would ask for the second thing anyway, they stay, and it becomes a request of its
+     own that keeps its `/2`. If not, the second wish goes to `unspoken_wishes`, although this person is not in `outcomes`.
 10. **Papers.** The data card, and the dice in `simulate/audit/dice.py`: `on-the-wall-v1/` and `on-the-wall-shopper-v1/`.
 
 ## What it does not do
