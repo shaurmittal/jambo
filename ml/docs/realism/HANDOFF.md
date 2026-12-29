@@ -74,6 +74,11 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
+**`cuts_hours` is read, run and moved to the known options.** `shaurya/wire-cuts-hours` `fa4c826`, 16 stores for a year (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23), with and without it, every other wired setting on but `one_back`. Computed once. No fault found: the owner goes by recorded sales, refunds and posted bills only. The gate works out the same range, requests and limits for 128 stores.
+
+- Wages fall by 1.3% in all ($1.91M to $1.89M). Of the 12 stores that pay wages, 8 pay less and 4 pay the same; none pays more.
+- Units sold are equal in 15 stores and 6 apart in one (7/3), which has more money for orders. That store no longer loses money: 3 of 16 lose instead of 4. Sixteen stores settle nothing.
+
 **`next_size` and `on_the_wall` are read, run and moved to the known options.** `shaurya/wire-next-size-and-wall` `b98280e`, 16 stores for a year (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23), every other wired setting on but `one_back`. Computed once. No fault found in the wiring.
 
 | 16 stores | Neither | `next_size` | and `on_the_wall` |
@@ -369,7 +374,7 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 - **Owners who take a seasonal style for core:** looked at and left as it is (below).
 - **`pays_by_record` is a known option** (below).
 - **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`,
-  `cuts_hours`, `exchanges`, `supplier_stock`.
+  `exchanges`, `supplier_stock`.
 - **`comes_again` is a known option** (below). Row 6 counts each person once.
 - **`markdown_steps` is a known option** (below).
 - **`baskets` is a known option** (below). Row 6 goes by the first wish of each person.
