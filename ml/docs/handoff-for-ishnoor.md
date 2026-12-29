@@ -2,6 +2,28 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 29 Dec 2026, 15:35 IST: `owner_pay`, the shop limits, the nearest box and every effort of `rescues` are wired
+
+- **Branch and commit:** `shaurya/simulation` at `2bf3f77`, pushed. `uv run pytest` 4,548 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in tested rounds since the entry below:**
+
+  | Commit | What came in | Tests |
+  | --- | --- | --- |
+  | `649ee35` | The world session's later rules of `rescues` joined with the wiring; notes | 4,437 passed |
+  | `79d4500` | `smallest_shop`, `largest_shop` and `nearest_box` wired (`ishnoor/wire-shop-limits`); the audit's `EVERYTHING` with `rescues`, and the two tests outside the audit's folder that it broke; the world session's newer `owner_pay`, called by nothing yet | 4,470 passed |
+  | `2bf3f77` | `owner_pay` wired; the efforts `own pay`, `ask for time` and `win back` of `rescues` (the wiring session's `shaurya/rescue-efforts-join`) | 4,548 passed |
+
+- **Interface changes:**
+  - `WorldOptions.smallest_shop`, `largest_shop`, `nearest_box` (`--smallest-shop`, `--largest-shop`, `--nearest-box`). `world_store_id(seed, index, first_day, options)` has a new signature; `generate.py` is its only caller. A shop that was drawn again has an id like `store-1000007`. `resolved["shop_limits"]` holds `smallest_year_cents`, `largest_year_cents` and `place`.
+  - `WorldOptions.owner_pay` (`--owner-pay`), refused without `fixed_costs`. `WorldBackOffice.owner_pay`, `_pay_the_owner(today)` in `evening`, after `_look_at_trouble` and before `_closes_for_good`. `PostingKind` has `"owner"` (`owner/pay/<day>`, `owner/home/<day>`), never in `books_so_far`. `ObservedMeasures.owner_took_cents`, `PolicyMoney.owner_took_cents`; the policy table has the row "Taken out by the owner" and refuses to lay a run with the setting beside one without.
+  - `rescues`: `_due(bill)` is the day a bill has to be paid by now (the day on the bill, the day a dispute about it was settled, or the day the landlord or a supplier agreed to wait until). New hidden table `won_back`, written only with rows. A bill `events/win-back/...`. `resolved.asks_for_time`, `resolved.wins_back`. `Morning.more_visits`, `WorldDemand.more_requests`.
+  - Dice: `owner-pay-v1/`, `owner-pay-as-it-comes-v1/`, `asks-for-time-*`, `wins-back-v1/`, `won-back-arrivals`.
+- **Failures:** none in these three rounds. A join commit of mine (`1838cb6`) had merge markers left in the data card; it never reached this branch and the next merge (`038c5f1`) took them out.
+- **Not through a round yet:** `shaurya/owner-pay-put-off` (`9b6a915`): two tests (a bill that was put off is not late for the owner's pay until its new day; a whole store with `rescues` and `owner_pay` adds up and is the same twice) and one comment.
+- **For the audit session:** `the_cash_explains_itself` needs `"loan": 1` and `"owner": -1`; the list of dice and `luck.py` / `ceiling.py` need the new dice and `won_back`. The audit session said it does both on `ishnoor/wire-everything`, with the tests that chose a store by its number.
+- **For the checks session:** leave lines of kind `owner` out of who loses money, and do not count a loan as income.
+- **Next dependency:** `ishnoor/wire-everything`; the world session's `order_days`; the wiring session's `lower_rent`; then the founders' word on what is on in the third rehearsal. The largest shop is decided since 15:42 ($3 to 5 million a year, both founders).
+
 ## 29 Dec 2026, 14:13 IST: `rescues` is wired, the smallest shop and one box are decided, GitHub's ML check goes through
 
 - **Branch and commit:** `shaurya/simulation` at `7a488f1`, pushed. `uv run pytest` 4,411 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.

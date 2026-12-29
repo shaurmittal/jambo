@@ -108,6 +108,16 @@ def test_a_new_loan_explains_the_money_it_brings(tmp_path: Path) -> None:
     assert attacked(attacks.the_cash_explains_itself, week, tmp_path / "gift").score > 0
 
 
+def test_what_the_owner_takes_home_explains_the_money_that_goes(tmp_path: Path) -> None:
+    week = a_quiet_week()
+    row = {**week["postings"][0], "kind": "owner"}
+    week["postings"].append(row)
+    for evening in week["cash"]:
+        if evening["store_id"] == row["store_id"] and evening["day"] >= row["day"]:
+            evening["cash_cents"] -= row["cents"]
+    assert attacked(attacks.the_cash_explains_itself, week, tmp_path).score == 0
+
+
 def test_a_hidden_word_and_an_extra_table_and_column_are_found(tmp_path: Path) -> None:
     week = a_quiet_week()
     week["sales"][0]["event_id"] = "2026-01-05/visit-00007"
