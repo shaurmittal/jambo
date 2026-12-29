@@ -2,6 +2,30 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 29 Dec 2026, 12:05 IST: `fair_beliefs` is read and known, `owner_pay` announced
+
+**`fair_beliefs`:** I read the wiring at `4fad70e` and found no fault. 16 stores for a year with and without it (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23, with the settings in `scripts/flags.txt`). Computed once.
+
+| 16 stores together | Without | With |
+| --- | ---: | ---: |
+| Pairs ordered | 173,283 | 171,179 |
+| Pairs that came | 137,808 | 135,860 |
+| Pairs sold | 107,373 | 107,177 |
+| First wishes | 102,248 | 102,220 |
+| Of these, missed | 28,449 | 28,427 |
+| Closed for good | 0 | 0 |
+
+- **Every one of the 128 stores draws the same limits and requests with it,** and nothing else that a store starts with changes but the new number `average_belief`.
+- **It is small.** 13 of the 16 stores order less, and three a little more. 11 miss a little more, 3 less and 2 the same. The largest change is store 0 of seed 11: 19.1% to 20.4%.
+- **For 11 of 128 owners the average belief is below 1,** so they buy a little more and not less. The lowest is 0.95. The highest is 1.97.
+- **Wishes move by 28,** as they should: whom a store let down stays at home (`lost_shoppers`), and that changes with what is on the shelf.
+
+**`owner_pay` is announced** (owners take money out of the shop to live on, from the world lane's note of 11:35). The gate refuses a run with it until it is read.
+
+**Decided by both founders now:** `cuts_hours`, `exchanges` and `supplier_stock` on, `one_back` off, and lost regulars apart from the missed.
+
+**Running:** the season count on 32 stores of each of the four seeds, without and with the mend, both from `4fad70e`. **On this machine 32 stores for a year take about 27 minutes on one core,** so 1,000 stores take three to four hours here.
+
 ## 29 Dec 2026, 11:20 IST: row 6 no longer counts who stopped coming
 
 - **Decided by Ishnoor:** missed is who came in, wanted to buy and left without it. Who stays at home (`lost_shoppers`) is left out of row 6, above and below the line. Shaurya has not been asked, as far as we know.
