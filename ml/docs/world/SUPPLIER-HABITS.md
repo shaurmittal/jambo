@@ -1,5 +1,7 @@
 # A supplier's own habits (off by default)
 
+**All causes of a late box together make half of all pairs late.** [SUPPLIER-KINDS.md](SUPPLIER-KINDS.md) is the setting that holds the sum to what a founder said.
+
 Without this, every supplier is late equally often, splits orders equally often and makes the same
 two mistakes on its bills. A model could learn those numbers by heart. With it, each supplier has
 habits of its own, drawn once and the same in every store.

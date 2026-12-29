@@ -1,5 +1,9 @@
 # Store generator integration
 
+## 30 December, 04:52 IST • `supplier_kinds`, to be wired
+
+Branch `shaurya/world`. Off by default, needs `supplier_habits` and `one_shipment` ([SUPPLIER-KINDS.md](SUPPLIER-KINDS.md)). Brands are established, small or badly run, and all causes of a late box together come to what a founder said. `deliveries` and `shipped` have one argument more, `short_boxes`.
+
 ## 30 December, 03:55 IST • `credit_line`, to be wired
 
 Branch `shaurya/world`. Off by default, needs `owner_pay` ([CREDIT-LINE.md](CREDIT-LINE.md)). A card or a line that pays a bill which the bank does not cover, for one or two months, at 10 to 30% a year.
