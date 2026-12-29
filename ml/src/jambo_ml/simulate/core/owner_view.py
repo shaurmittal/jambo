@@ -27,7 +27,8 @@ class OwnerView:
 
     It is built from the stock record and the observed sales and returns. It holds nothing that
     leads to the shelf, the requests or any other hidden row, so it cannot give those away by
-    mistake.
+    mistake. Of what is on the shelf it knows two things, because somebody of the shop stood there:
+    what the owner cleared out, and which variants were gone when somebody asked for them.
     """
 
     def __init__(
@@ -41,6 +42,7 @@ class OwnerView:
         booked_in: Mapping[date, list[ObservedReceipt]],
         cleared: Mapping[date, list[Cleared]],
         answered: Mapping[date, list[ObservedAnswer]],
+        found_empty: Mapping[date, set[str]],
     ) -> None:
         self._record = record
         self._units = units
@@ -51,6 +53,7 @@ class OwnerView:
         self._booked_in = booked_in
         self._cleared = cleared
         self._answered = answered
+        self._found_empty = found_empty
 
     def recorded_units(self, variant_id: str) -> int:
         return self._record[self._known(variant_id)]
@@ -96,6 +99,9 @@ class OwnerView:
     def cleared_on(self, day: date) -> tuple[Cleared, ...]:
         return tuple(self._cleared.get(day, ()))
 
+    def found_empty_on(self, day: date) -> frozenset[str]:
+        return frozenset(self._found_empty.get(day, ()))
+
     def _known(self, variant_id: str) -> str:
         if variant_id not in self._record:
             raise KeyError(f"The store does not carry {variant_id}")
@@ -119,6 +125,7 @@ class OwnerRecords:
         self._booked_in: dict[date, list[ObservedReceipt]] = {}
         self._cleared: dict[date, list[Cleared]] = {}
         self._answered: dict[date, list[ObservedAnswer]] = {}
+        self._found_empty: dict[date, set[str]] = {}
         self._view = OwnerView(
             record,
             self._units,
@@ -129,6 +136,7 @@ class OwnerRecords:
             self._booked_in,
             self._cleared,
             self._answered,
+            self._found_empty,
         )
 
     def add(self, row: Entry) -> None:
@@ -138,6 +146,14 @@ class OwnerRecords:
     def add_cleared(self, day: date, cleared: Cleared) -> None:
         """Add what left the store this morning. The owner was there, so it is known at once."""
         self._cleared.setdefault(day, []).append(cleared)
+
+    def add_found_empty(self, day: date, variant_id: str) -> None:
+        """Add what somebody asked for that was gone, though the record had some.
+
+        They asked in the shop, and whoever served them looked at the record and at the shelf. It is
+        only the variant and the day: not who asked, how many did or what they did then.
+        """
+        self._found_empty.setdefault(day, set()).add(variant_id)
 
     def view_at(self, now: datetime) -> OwnerView:
         """What the owner can see at this instant."""

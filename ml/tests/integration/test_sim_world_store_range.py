@@ -84,6 +84,7 @@ LATER = (
     "rescues",
     "nearest_box",
     "order_days",
+    "stock_counts",
     "smallest_shop",
     "largest_shop",
     "owner_pay",

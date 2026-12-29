@@ -156,6 +156,7 @@ from jambo_ml.simulate.world.rescues import (
     what_to_buy,
 )
 from jambo_ml.simulate.world.season_view import SeasonView
+from jambo_ml.simulate.world.stock_counts import StockCounts, counts_tonight, stock_counts
 from jambo_ml.simulate.world.style_markdowns import style_markdowns
 from jambo_ml.simulate.world.supplier_credit import (
     Standing,
@@ -264,6 +265,12 @@ def _tries(rule: Rescues) -> dict[str, object]:
 def _orders_on(rule: OrderDays) -> dict[str, object]:
     """When an owner orders, for the manifest, with None for what does nothing."""
     return asdict(rule) | ({} if rule.on_fixed_days else {"every_days": None})
+
+
+def _counts(rule: StockCounts) -> dict[str, object]:
+    """How an owner counts, for the manifest, with None for what does nothing."""
+    idle = () if rule.times_a_year else ("begins", "sizes_a_morning")
+    return asdict(rule) | dict.fromkeys(idle)
 
 
 def _takes_out(rule: OwnerPay) -> dict[str, object]:
@@ -405,6 +412,9 @@ class WorldBackOffice:
     nearest_box: bool = False
     # Whether this owner may be one who orders from a brand on fixed evenings (ORDER-DAYS.md).
     order_days: bool = False
+    # Whether this owner counts in a way of their own (STOCK-COUNTS.md). Off: every size that the
+    # buying routine would like to have counted is counted.
+    stock_counts: bool = False
     # What the owner expected to buy in a week from each supplier when the store opened, in cents
     # and by id. The suppliers' limits go by it. None: nobody buys on credit.
     expected_buying: Mapping[str, int] | None = None
@@ -593,6 +603,8 @@ class WorldBackOffice:
     _to_clear: tuple[str, ...] = field(init=False, default=())
     _campaigns: list[Campaign] = field(init=False, default_factory=list)
     _to_count: tuple[str, ...] = field(init=False, default=())
+    # With stock_counts: this owner's way to count. Hidden. None: everything that is due.
+    _counts_rule: StockCounts | None = field(init=False, default=None)
     # The evening each variant was last put down for a count.
     _count_asked: dict[str, date] = field(init=False, default_factory=dict)
     _first_campaign_day: int = field(init=False)
@@ -682,6 +694,8 @@ class WorldBackOffice:
                 self._time_rule = asks_for_time(self.seed, self.store_id)
             if "win back" in self._rescue_rule.efforts:
                 self._win_rule = wins_back(self.seed, self.store_id, self.expected_margin)
+        if self.stock_counts:
+            self._counts_rule = stock_counts(self.seed, self.store_id)
         if self.owner_pay is not None and self.fixed_costs is None:
             raise ValueError("What an owner may take home needs the bills that come first")
         self._beliefs = self._judge_the_styles()
@@ -904,6 +918,8 @@ class WorldBackOffice:
             settings["nearest_box"] = {"one_more_share": self.policy.nearest_box}
         if self.order_days:
             settings["order_days"] = _orders_on(self.policy.order_days)
+        if self._counts_rule is not None:
+            settings["stock_counts"] = _counts(self._counts_rule)
         if self.expected_buying is not None:
             settings["supplier_credit"] = {
                 "weeks_ahead": self._weeks_ahead,
@@ -1747,6 +1763,8 @@ class WorldBackOffice:
             for v in decided.recounts
             if v not in self._to_clear and self._count_is_due(v, today, visible)
         )
+        if self._counts_rule is not None:
+            self._to_count = self._in_their_own_way(self._counts_rule, today, visible, lines)
         self._count_asked |= dict.fromkeys(self._to_count, today)
         marked = {v: bps for v, bps in self._marked_down.items() if v not in decided.full_price}
         if self.markdowns:
@@ -2234,6 +2252,29 @@ class WorldBackOffice:
         # A box always comes at least a morning after its order. The policy takes no wait of 0,
         # so one booked in on the day of its order would count as one day.
         return max(1, rounded_up)
+
+    def _in_their_own_way(
+        self, rule: StockCounts, today: date, visible: Visible, lines: Sequence[Line]
+    ) -> tuple[str, ...]:
+        """What this owner has counted in the morning, of what is due and of the whole shop.
+
+        They go by the store's records, and by what somebody asked for today that was gone although
+        the record had some. What is not on sale yet, or leaves the shop in the morning, is neither.
+        """
+        due = frozenset(self._to_count)
+        there = {
+            row.variant_id
+            for row in self._known(today)
+            if row.launch <= today and row.variant_id not in self._to_clear
+        }
+        return counts_tonight(
+            rule,
+            self.seed,
+            today,
+            odd=[line.visible for line in lines if line.visible.variant_id in due],
+            empty=visible.found_empty_on(today) & there,
+            known=there,
+        )
 
     def _count_is_due(self, variant_id: str, today: date, visible: Visible) -> bool:
         """INTERIM: whether a count the policy asks for is really made.

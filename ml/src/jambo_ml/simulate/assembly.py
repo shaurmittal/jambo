@@ -416,6 +416,13 @@ class WorldOptions:
     # its own, and only the first buys then wait for that evening. Every range is an assumption and
     # comes from no real store. Off, each size of each shoe has an evening of its own.
     order_days: bool = False
+    # Most owners count the whole shop now and then, and between those they look into a few odd
+    # sizes an evening, the oddest first (ml/docs/world/STOCK-COUNTS.md). Some do neither. And when
+    # somebody asks for a size that the record has and the shelf has not, the staff often put that
+    # right the same day. Every owner draws a way of their own, and every range is an assumption
+    # and comes from no real store. Off, every size that has not sold for some weeks is counted,
+    # again and again, so the record is right on nearly every day.
+    stock_counts: bool = False
     # No shop is made to sell less in a year than a real storefront needs, about 120,000 US dollars
     # (ml/docs/world/SHOP-LIMITS.md). A smaller one is drawn again as another shop with a number and
     # an id of its own, and every other shop is the one it is without the setting. Each run draws
@@ -1574,6 +1581,7 @@ def world_store(
             fair_beliefs=options.fair_beliefs,
             nearest_box=options.nearest_box,
             order_days=options.order_days,
+            stock_counts=options.stock_counts,
             store=store,
             expected_buying=_expected_buying(store, opening, shoppers, habits)
             if options.supplier_credit
