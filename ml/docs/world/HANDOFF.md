@@ -1,5 +1,13 @@
 # Store generator integration
 
+## 29 December, 15:39 IST • `order_days`, and money for the shelves stays in the shop
+
+Branch `shaurya/world`. Off by default.
+
+- **`order_days`** ([ORDER-DAYS.md](ORDER-DAYS.md)) is to be wired: most owners order everything from a brand on one evening. The middle shop now sends 272 orders a year and not 646, and the average store misses 37.1 and not 35.0%.
+- **`owner_pay`:** `shelves_short_cents`, and `over_cents` takes `shelves_cents`. Left out, nothing changes, so the wired branch goes on working. [OWNER-PAY.md](OWNER-PAY.md) says what to pass.
+- **Open, for the founders:** how high rents are, how often an owner orders, and whether a brand asks for a smallest order.
+
 ## 29 December, 14:17 IST • Shop limits, one box, a lower rent, and `owner_pay` once more
 
 Branch `shaurya/world`. All of it is off by default. Each paper ends with its list for the runtime.

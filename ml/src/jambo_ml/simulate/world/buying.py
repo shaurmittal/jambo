@@ -23,6 +23,7 @@ from .markdown_steps import (
 )
 from .merchant import Snapshot, Terms, by_hand, decide
 from .nearest_box import nearest_boxes, takes_one_more
+from .order_days import OrderDays, days_until, phase_of
 from .owner_types import OwnerType
 from .season_view import SeasonView
 from .style_markdowns import StyleMarkdowns, markdowns_by_shoe
@@ -74,6 +75,9 @@ class Buyer:
     # A buy goes to the nearest number of boxes and not always up (nearest_box.py). The number is
     # for how many of the everyday shoes this owner still rounds up. None: always up.
     nearest_box: float | None = None
+    # On which evenings what is ordered (order_days.py). Every Line then needs its supplier.
+    # None: each line has an evening of its own, every review_days.
+    order_days: OrderDays | None = None
 
     def __post_init__(self) -> None:
         if (
@@ -84,6 +88,7 @@ class Buyer:
             or (self.markdown_steps is not None and self.style_markdowns is None)
             or type(self.one_back) is not bool
             or type(self.nearest_box) not in (int, float, type(None))
+            or type(self.order_days) not in (OrderDays, type(None))
             or (self.nearest_box is not None and not 0 <= self.nearest_box <= 1)
             or type(self.adaptive) is not bool
             or type(self.flexible_launch) is not bool
@@ -108,6 +113,12 @@ class Buyer:
             or not 0 < self.average_belief < inf
         ):
             raise ValueError("invalid buyer policy")
+
+    @property
+    def orders_every_days(self) -> int:
+        """How many days a refill has to last, on top of the wait for it."""
+        rule = self.order_days
+        return self.review_days if rule is None or not rule.on_fixed_days else rule.every_days
 
     def first_packs(
         self,
@@ -224,6 +235,8 @@ class Line:
     # The buy for a season that is due tonight (core_styles.py). A first buy is then sized for that
     # season, and an item that comes back is bought again. None: none is due.
     season: SeasonBuy | None = None
+    # Whom it is bought from, for an owner who orders on fixed days (order_days.py).
+    supplier_id: str | None = None
 
     def __post_init__(self) -> None:
         if type(self.dropped) is not bool:
@@ -414,6 +427,20 @@ def plan(
     paces = {}
     if policy.first_buy_by_sales or any(line.season is not None for line in lines):
         paces = _pace_by_size(lines if sales_from is None else sales_from)
+    phases: dict[str | None, int] = {}
+    if policy.order_days is not None and policy.order_days.on_fixed_days:
+        brands = {line.supplier_id for line in lines}
+        if None in brands:
+            raise ValueError("an owner who orders on fixed days has to know whom from")
+        phases = {brand: phase_of(policy.order_days, seed, store_id, brand) for brand in brands}
+
+    def waits(line: Line, starts: date) -> bool:
+        """Whether it goes on the brand's next order, which still comes in time for that day."""
+        if line.supplier_id not in phases:
+            return False
+        later = days_until(policy.order_days, phases[line.supplier_id], day)
+        return 0 < later <= (starts - day).days - line.terms.lead_days
+
     for line in lines:
         s, t = line.visible, line.terms
         vid = s.variant_id
@@ -431,7 +458,7 @@ def plan(
             and not line.launch_ordered
             and not (s.recorded or s.on_order or s.sold_28d)
         ):
-            if policy.launch_packs and not line.dropped:
+            if policy.launch_packs and not line.dropped and not waits(line, launch):
                 pace, enough = paces.get(_size(line)), None
                 if pace is not None and line.season is not None:
                     enough = _for_the_season(line.season, pace, day, policy)
@@ -440,7 +467,7 @@ def plan(
                     # one seen when that is longer, and the days until the next review.
                     wait = (policy.habits.cover_pct * t.lead_days + 99) // 100
                     wait = max(wait, s.observed_lead_days or 0)
-                    days = wait + policy.review_days
+                    days = wait + policy.orders_every_days
                     enough = pace * days
                     if policy.seasons is not None:
                         look_back = policy.habits.look_back_days
@@ -462,7 +489,9 @@ def plan(
             continue
         if launch is not None and day < launch:
             continue
-        again = None if line.dropped else _bought_again(line, paces, policy)
+        again = None
+        if not line.dropped and (line.season is None or not waits(line, line.season.starts)):
+            again = _bought_again(line, paces, policy)
         if again == 0:
             season_wants[vid] = 0
         if again:
@@ -474,7 +503,7 @@ def plan(
             seed,
             s,
             t,
-            review_days=policy.review_days,
+            review_days=policy.orders_every_days,
             skip_probability=policy.skip_probability,
             keep_stocked=policy.keep_stocked and established,
             adaptive=policy.adaptive,
@@ -484,6 +513,7 @@ def plan(
             marks_down=policy.style_markdowns is None,
             one_back=policy.one_back,
             at_most=line.at_most,
+            phase=phases.get(line.supplier_id),
         )
         if line.marked_bps and steps is not None and steps.refills == "runs out":
             proposal = replace(proposal, order_units=0, over_budget=False)
