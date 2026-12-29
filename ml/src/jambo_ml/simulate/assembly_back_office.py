@@ -117,6 +117,7 @@ from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, Tagged, markdo
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.nearest_box import one_more_share
 from jambo_ml.simulate.world.network import deliveries
+from jambo_ml.simulate.world.new_openings import NewOpening, takes_a_pay, takes_home
 from jambo_ml.simulate.world.order_days import OrderDays, order_days
 from jambo_ml.simulate.world.other_costs import LAST_LOAN_DAY, OtherCosts, other_bills, rent_now
 from jambo_ml.simulate.world.owner_pay import (
@@ -410,6 +411,9 @@ class WorldBackOffice:
     owner_pay: OwnerPay | None = None
     planned_week_cents: float = 0.0
     planned_goods_cents: float = 0.0
+    # How a shop begins that opens on first_day, for what its owner takes out at first. None: the
+    # shop exists already. It does nothing without owner_pay.
+    new_opening: NewOpening | None = None
     # What the owner expects to keep in a week once the goods are paid for, in cents. With rescues
     # it says how large the effort to win shoppers back is. None without fixed_costs.
     expected_margin: float | None = None
@@ -1520,7 +1524,8 @@ class WorldBackOffice:
         They have the bank balance, the bills, the orders and the stock, all from the store's own
         records. What they take is no cost of the shop, so the books that say how it does never
         have it (books_so_far). An owner who tries to save the shop, or who closes it, takes home
-        nothing but the pay. And most take neither while those books show a loss.
+        nothing but the pay. And most take neither while those books show a loss. Who has just
+        opened the shop waits some months for their first pay, and a year for what is over.
         """
         rule = self.owner_pay
         if rule is None:
@@ -1545,7 +1550,9 @@ class WorldBackOffice:
             a_month_cents=a_week * A_MONTH / 7,
             share=self._rescue_rule.own_pay if "own pay" in self._trouble.on else 1.0,
         )
-        self._take_out("pay", 0 if in_a_loss else pay, today)
+        if in_a_loss or not takes_a_pay(self.new_opening, self.first_day, today):
+            pay = 0
+        self._take_out("pay", pay, today)
         paid_out = sum(self._paid_out[today - timedelta(days=ago)] for ago in range(days))
         self._over = over_cents(
             rule,
@@ -1558,7 +1565,8 @@ class WorldBackOffice:
         )
         if self._trouble.acting or self._trouble.closes is not None:
             self._over = 0
-        if goes_home(rule, today) and not in_a_loss:
+        may_go = not in_a_loss and takes_home(self.new_opening, self.first_day, today)
+        if may_go and goes_home(rule, today):
             self._take_out("home", self._over, today)
             self._over = 0
 
