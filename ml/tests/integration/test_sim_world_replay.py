@@ -11,6 +11,7 @@ from dataclasses import fields, replace
 from datetime import date, timedelta
 from functools import cache
 from pathlib import Path
+from typing import get_args, get_type_hints
 
 import pytest
 from test_sim_world_collections import PROPOSED
@@ -298,9 +299,11 @@ def test_a_store_that_is_short_of_money_never_spends_what_it_does_not_have(rule:
 def test_a_rule_adds_nothing_to_what_the_store_can_see(rule: str) -> None:
     owner, simple = by("owner", 2).observed, by(rule, 2).observed
     assert owner.catalog == simple.catalog
+    kinds = get_type_hints(type(owner))
     for table in fields(owner):
         rows = [row for log in (owner, simple) for row in getattr(log, table.name)]
-        assert not any("rule" in column.name for column in fields(rows[0]))
+        # By the kind of row and not by a row, since a table that came with a setting can be empty.
+        assert not any("rule" in column.name for column in fields(get_args(kinds[table.name])[0]))
         values = {value for row in rows for value in vars(row).values() if isinstance(value, str)}
         assert not values & set(BUYING_RULES)
 

@@ -140,6 +140,12 @@ class ObservedMeasures:
     units_sold_at_a_discount: int
     discounted_share: float | None  # of the units sold
     cash: dict[str, Cash]  # per currency. Empty when nobody kept the books
+    # Order lines that a supplier called off because it had none, those of them for a shoe that is
+    # not made any more, and how many such shoes the stores were told of. None when no supplier
+    # ever said so, which is every run without supplier_stock.
+    orders_refused: int | None = None
+    orders_refused_for_good: int | None = None
+    shoes_not_made_any_more: int | None = None
     # What the staff were owed over the run, per currency. None in a run without cuts_hours.
     wages_cents: dict[str, int] | None = None
 
@@ -308,6 +314,9 @@ class HiddenMeasures:
     # Leftovers of dropped items that left in one go, not to a shopper. None when the run has no
     # such table, which is every run without level_shelves.
     units_cleared: int | None = None
+    # Shoes that a supplier stopped making during the run, whether or not the store heard of it.
+    # None without supplier_stock.
+    shoes_stopped: int | None = None
     # Stores with a payday for fewer hours than usual, and stores with one for more hours than the
     # payday before it. None in a run without cuts_hours.
     stores_that_cut_hours: int | None = None
@@ -538,6 +547,7 @@ def _count_store(
     receipts = if_there(
         observed, "receipts", "event_id", "order_id", "day", "received_units", "cancelled_units"
     )
+    answers = if_there(observed, "supplier_answers", "variant_id", "more_from_day")
     cash = if_there(observed, "cash", "day", "cash_cents")
     recorded_opening = if_there(observed, "opening_stock", "variant_id", "day", "recorded_units")
     physical_opening = if_there(hidden, "opening_balances", "variant_id", "day", "physical_units")
@@ -567,6 +577,10 @@ def _count_store(
         opening = recorded_opening.join(physical_opening, on=["variant_id", "day"])
     waits = _waits(orders, receipts)
     shoes = catalog.select("variant_id", shoe=pl.struct("style_id", "color"))
+    # What the store drew. It is hidden, so it is only for the numbers that are.
+    supplier_stock = store.get("source", {}).get("resolved", {}).get("supplier_stock")
+    if supplier_stock is None:
+        missing.add("supplier_stock")
     swapped = (
         outcomes.filter(pl.col("fulfilled_variant") != pl.col("first_choice"))
         .join(shoes, left_on="first_choice", right_on="variant_id")
@@ -613,6 +627,7 @@ def _count_store(
                     stayed_home=0 if stayed_home is None else stayed_home["requests"].sum(),
                     went_to_wait=0 if waiting is None else waiting.height,
                     came_back=0 if waiting is None else waiting["came_back_day"].count(),
+                    shoes_stopped=0 if supplier_stock is None else len(supplier_stock["stopped"]),
                     # The first ask of somebody is the part before the last slash.
                     came_again=again["event_id"].str.replace("/[^/]*$", "").n_unique(),
                     # Nobody comes again who bought something, so nobody is here twice.
@@ -623,6 +638,7 @@ def _count_store(
                 _count_returns(returns),
                 _count_adjustments(adjustments),
                 _count_buying(orders, receipts),
+                _count_answers(answers, shoes),
                 _count_deferred(deferred, orders, days),
                 _count_deliveries(receipts, receipt_errors),
                 _count_disagreements(closing),
@@ -711,6 +727,18 @@ def _count_buying(orders: pl.DataFrame | None, receipts: pl.DataFrame | None) ->
         units_ordered=orders["units"].sum(),
         units_received=receipts["received_units"].sum(),
         units_cancelled=receipts["cancelled_units"].sum(),
+    )
+
+
+def _count_answers(answers: pl.DataFrame | None, shoes: pl.DataFrame) -> Counter[str]:
+    """The order lines a supplier had none for, and the shoes it said it does not make any more."""
+    if answers is None:
+        return Counter()
+    for_good = answers.filter(pl.col("more_from_day").is_null())
+    return Counter(
+        refused=answers.height,
+        refused_for_good=for_good.height,
+        shoes_not_made=for_good.join(shoes, on="variant_id")["shoe"].n_unique(),
     )
 
 
@@ -915,6 +943,14 @@ def _observed_measures(
         units_sold_at_a_discount=n["units_sold_at_a_discount"],
         discounted_share=_share(n["units_sold_at_a_discount"], n["units_sold"]),
         cash=_cash_together([part.cash for part in parts]),
+        **{
+            name: None if "supplier_answers" in missing else n[counted]
+            for name, counted in (
+                ("orders_refused", "refused"),
+                ("orders_refused_for_good", "refused_for_good"),
+                ("shoes_not_made_any_more", "shoes_not_made"),
+            )
+        },
         wages_cents=_money([part.wages_cents for part in parts if part.wages_cents is not None])
         if _anybody_cuts_hours(parts)
         else None,
@@ -1018,6 +1054,7 @@ def _hidden_measures(
         asked_for_an_exchange=n["exchanges_asked"] or None,
         got_the_exchange=n["exchanges_made"] if n["exchanges_asked"] else None,
         units_cleared=None if "clearances" in missing else n["units_cleared"],
+        shoes_stopped=None if "supplier_stock" in missing else n["shoes_stopped"],
         stores_that_cut_hours=n["cut_hours"] if cuts_hours else None,
         stores_that_gave_hours_back=n["gave_hours_back"] if cuts_hours else None,
     )
@@ -1219,6 +1256,7 @@ def _markdown(run: RunMeasures) -> str:
         *_return_rows(seen.returns),
         *_count_rows(seen.counts),
         *_buying_rows(seen.buying),
+        *_refused_rows(seen),
         _row(
             "Sold at a discount",
             _percent(seen.discounted_share),
@@ -1268,6 +1306,7 @@ def _markdown(run: RunMeasures) -> str:
         *_stockout_rows(true.stockouts, "the shelf was really empty"),
         *_stock_error_rows(true.stock_errors),
         *_cleared_rows(true),
+        *_stopped_rows(true),
         *_hours_rows(true),
         _row(
             "Not met, with stock on the record",
@@ -1430,6 +1469,26 @@ def _buying_rows(buying: Buying | None) -> list[str]:
     ]
 
 
+def _refused_rows(seen: ObservedMeasures) -> list[str]:
+    """What suppliers had none of, or nothing for a run in which none ever said so."""
+    if seen.orders_refused is None:
+        return []
+    return [
+        _row(
+            "Order lines refused",
+            seen.orders_refused,
+            "The supplier had none, and said from when there is more. In a carton one size that is "
+            "gone calls all of them off. They are among the cancelled units above",
+        ),
+        _row(
+            "Refused for good",
+            seen.orders_refused_for_good,
+            "Those of them for a shoe that is not made any more. No size of it is ordered again. "
+            f"The stores heard it of {seen.shoes_not_made_any_more:,} shoes",
+        ),
+    ]
+
+
 def _cash_rows(cash: dict[str, Cash]) -> list[str]:
     return [
         row
@@ -1504,6 +1563,20 @@ def _cleared_rows(true: HiddenMeasures) -> list[str]:
             true.units_cleared,
             "What was left of dropped items and went to somebody who buys in bulk. They are in no "
             "sale and in no count of the shelf",
+        )
+    ]
+
+
+def _stopped_rows(true: HiddenMeasures) -> list[str]:
+    """How many shoes were stopped, or nothing for a run in which every shoe is made for ever."""
+    if true.shoes_stopped is None:
+        return []
+    return [
+        _row(
+            "Shoes that a supplier stopped making",
+            true.shoes_stopped,
+            "A style in a colour, stopped while the run lasted. A store only hears of it when it "
+            "orders one, and fewer and fewer people want it",
         )
     ]
 

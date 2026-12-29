@@ -264,6 +264,21 @@ LEFT_OUT: Final[Mapping[str, Sequence[str]]] = {
     "returns": ("run_id",),
     "stores": ("run_id",),
     "store_days": ("run_id",),
+    # The whole table. What a supplier says is usually an email and in no till system, and the
+    # founders have not decided whether Jambo would be told. Its rows have the numbers of rows in
+    # receipts, so nothing in an export shows that a table is missing.
+    "supplier_answers": (
+        "run_id",
+        "store_id",
+        "event_id",
+        "sequence",
+        "at",
+        "available_at",
+        "day",
+        "order_id",
+        "variant_id",
+        "more_from_day",
+    ),
 }
 
 

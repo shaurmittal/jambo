@@ -4,7 +4,7 @@ import argparse
 import csv
 import sys
 from collections import Counter, defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from datetime import date, timedelta
@@ -163,9 +163,12 @@ def measure(case: tuple[int, int, str, int]) -> dict[str, object]:
         fresh = initial_sizes(lines)
         return original(self, today, lines)
 
-    def swap(decided: Plan, offers: Mapping[str, CartonOffer]) -> "CartonChoice":
+    def swap(
+        decided: Plan, offers: Mapping[str, CartonOffer], none_left: Set[str] = frozenset()
+    ) -> "CartonChoice":
         screen(decided, offers, fresh, stats)
-        current = standard(decided, offers)
+        # none_left is what a supplier said it has none of (supplier_stock). Empty in this trial.
+        current = standard(decided, offers, none_left)
         return choose(current, offers, fresh, mode, stats)
 
     with (

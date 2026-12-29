@@ -14,7 +14,7 @@ No table or column is named in this file. They are worked out from the row class
 simulate/observations/, so a new table or column is saved without any change here.
 
 Every table has a file, also one without rows. The exception is a table marked ONLY_WITH_ROWS in
-simulate/observations/hidden.py. It has a file only when the run has a row for it. The manifest
+simulate/observations/. It has a file only when the run has a row for it. The manifest
 lists every file of the run, so a file that got lost is still noticed.
 """
 

@@ -72,6 +72,7 @@ LATER = (
     "comes_again",
     "next_size",
     "on_the_wall",
+    "supplier_stock",
     "exchanges",
     "record_habits",
     "pays_by_record",

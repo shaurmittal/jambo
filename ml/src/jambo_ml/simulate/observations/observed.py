@@ -16,9 +16,14 @@ They have names and numbers of their own, and take none of the others.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from datetime import date, datetime
-from typing import Protocol
+from typing import Final, Protocol
+
+# A table marked with this has a file only in a run that has a row for it. A table that came with a
+# setting is marked, so that a run without the setting keeps the files and the fingerprint it had.
+# The hidden layer goes by the same mark.
+ONLY_WITH_ROWS: Final = {"only_with_rows": True}
 
 
 @dataclass(frozen=True)
@@ -166,6 +171,31 @@ class ObservedReceipt:
 
 
 @dataclass(frozen=True)
+class ObservedAnswer:
+    """What a supplier said when it called off an order because it had none left.
+
+    It is the same message as the cancellation, so it shares the event_id and the sequence of that
+    row in the receipts. Nothing else in the records tells such an order from any other that was
+    cancelled. Only a run with supplier_stock on (WorldOptions) can have these.
+
+    It is usually an email and in no till system, so an export leaves the table out (export.py).
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime
+    available_at: datetime
+    day: date
+    order_id: str
+    variant_id: str
+    # The first day on which there is more. None: it is not made any more, in no size. For a size
+    # that only did not come because another one in its carton was gone, it is the day of the order.
+    more_from_day: date | None
+
+
+@dataclass(frozen=True)
 class PriceChange:
     """A new price at the till, from the opening of this day until the next change.
 
@@ -300,6 +330,7 @@ class ObservedLog:
     returns: tuple[ObservedReturn, ...] = ()
     stores: tuple[StoreProfile, ...] = ()
     store_days: tuple[StoreDay, ...] = ()
+    supplier_answers: tuple[ObservedAnswer, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "ObservedLog":
         return self._where(lambda row: row.store_id == store_id)

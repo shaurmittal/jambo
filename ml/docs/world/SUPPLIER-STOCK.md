@@ -22,7 +22,7 @@ shop orders a size again, how often does the supplier say it has none? Of 10 sho
 5. **Fewer and fewer people want a shoe that is stopped.** There is a newer one, and nobody advertises the old one. It goes by the day, so what is left of it sells more slowly
    too. They want something else then, so no store has fewer shoppers for it.
 6. **A first buy is always filled.** Shops order that ahead, and the supplier makes it for them.
-7. **It goes by the supplier, the item and the day alone,** and never by what a store sells or orders. Late boxes, split boxes and the usual
+7. **It goes by the supplier, the store's item and the day alone,** and never by what a store sells or orders. Late boxes, split boxes and the usual
    cancellations stay as they are, on top.
 
 ## What a supplier draws
@@ -51,8 +51,8 @@ So the average supplier has none of an item 8% of the time.
 | First choices missed, by what was asked | 22.4% | 25.9% |
 | Stores that miss over 30%, by what was wanted | 7 | 13 |
 | Stores that miss over 50% | 1 | 1 |
-| Left with nothing, of those who asked | 45,588 | 54,045 |
-| Units sold | 422,565 | 408,757 |
+| Left with nothing, of those who asked | 45,588 | 53,963 |
+| Units sold | 422,565 | 408,900 |
 | Stores that lose money | 14 | 15 |
 | Closed for good | 3 | 3 |
 
@@ -61,6 +61,8 @@ So the average supplier has none of an item 8% of the time.
   them is the same question as for a shoe that the owner has dropped ([why missed](WHY-MISSED.md)).
 - **The first version had no forgetting,** and there the answer key counted a stopped shoe for ever: 32.1% missed and 8.4 points of it for stopped shoes. A shoe with
   a newer model does lose its shoppers, so it got a half-life. The range was set before the run and was not changed after it.
+- **An earlier version said "never" too soon,** of a size that would come back only after the shoe stops. So the owner gave up all its sizes while they were still made. The helper
+  who wired this found it. The mend moves the totals by less than 0.2%: 408,757 units sold before it, 408,900 after.
 - **Without `on_the_wall`** and without forgetting it was 31.5% against 25.7% by what was asked. Being sold out for a while made 1.2 points of that.
 
 ## What the store knows, and what stays hidden
@@ -78,10 +80,11 @@ policy table can go on comparing buying rules with this setting on.
 
 ## What the runtime has to change to switch it on
 
-Nothing here is wired. The names are those of `assembly_back_office.py` at `366d883`.
+**Wired on 29 December 2026,** as `--supplier-stock`, but for the checks of point 8 and the dice of point 9, which are the audit lane's. The row of point 7 is the observed table `supplier_answers`, and it is in no export. The names are those of `assembly_back_office.py` at `366d883`.
 
 1. **A setting `supplier_stock`** in `WorldOptions`, off by default. The runtime should refuse it without `on_the_wall`.
-2. **Once per supplier:** `supplier_stock(seed, supplier_id)`. Like the habits, it is the same in every store.
+2. **Once per supplier:** `supplier_stock(seed, supplier_id)`. Like the habits, its three numbers are the same in every store. When a size is out and when a shoe stops goes by the store's own
+   items: no two stores here sell the same shoe.
 3. **What people want.** `still_wanted(seed, rule, row, day)` for each shoe, once a day. `WorldDemand` multiplies it into `wishes`, the numbers that
    `core_styles` gives for its seasons, and makes them where there are none. The owner is not told.
 4. **In `_place`,** for each order that is not a first buy (the item was there on the first day of the run, or is in `_first_buy` already): if
@@ -110,5 +113,6 @@ Nothing here is wired. The names are those of `assembly_back_office.py` at `366d
 
 - **What sells well everywhere runs out no sooner.** In life the size that every shop wants is the one that is gone.
 - **No supplier sends it later by itself** when it has more, and none sends something else instead.
-- **The day a supplier names is always right,** and nobody is told that a shoe is about to stop. In life there is often a last order.
+- **Nobody is told that a shoe is about to stop.** In life there is often a last order. Here the supplier may name a day for a size, and stop the shoe before it. The owner then
+  waits for that day, orders, and hears that it is not made any more.
 - **No new version comes for a shoe that is stopped.** With `collections` new shoes come, but none takes over what the old one sold.

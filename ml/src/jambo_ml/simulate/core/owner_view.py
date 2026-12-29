@@ -11,7 +11,15 @@ from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 
 from jambo_ml.simulate.core.interfaces import Cleared
-from jambo_ml.simulate.observations.observed import ObservedReceipt, ObservedReturn, ObservedSale
+from jambo_ml.simulate.observations.observed import (
+    ObservedAnswer,
+    ObservedReceipt,
+    ObservedReturn,
+    ObservedSale,
+)
+
+# What reaches the records row by row, each at the moment it becomes available.
+type Entry = ObservedSale | ObservedReturn | ObservedReceipt | ObservedAnswer
 
 
 class OwnerView:
@@ -32,6 +40,7 @@ class OwnerView:
         entered: Sequence[ObservedSale],
         booked_in: Mapping[date, list[ObservedReceipt]],
         cleared: Mapping[date, list[Cleared]],
+        answered: Mapping[date, list[ObservedAnswer]],
     ) -> None:
         self._record = record
         self._units = units
@@ -41,6 +50,7 @@ class OwnerView:
         self._entered = entered  # in the order they reached the records
         self._booked_in = booked_in
         self._cleared = cleared
+        self._answered = answered
 
     def recorded_units(self, variant_id: str) -> int:
         return self._record[self._known(variant_id)]
@@ -80,6 +90,9 @@ class OwnerView:
     def receipts_on(self, day: date) -> tuple[ObservedReceipt, ...]:
         return tuple(self._booked_in.get(day, ()))
 
+    def answers_on(self, day: date) -> tuple[ObservedAnswer, ...]:
+        return tuple(self._answered.get(day, ()))
+
     def cleared_on(self, day: date) -> tuple[Cleared, ...]:
         return tuple(self._cleared.get(day, ()))
 
@@ -97,7 +110,7 @@ class OwnerRecords:
     """
 
     def __init__(self, record: Mapping[str, int]) -> None:
-        self._waiting: list[ObservedSale | ObservedReturn | ObservedReceipt] = []
+        self._waiting: list[Entry] = []
         self._units: dict[str, dict[int, int]] = {}  # by variant, then by the day's number
         self._last_day: dict[str, date] = {}
         self._by_day: dict[date, list[ObservedSale]] = {}
@@ -105,6 +118,7 @@ class OwnerRecords:
         self._entered: list[ObservedSale] = []
         self._booked_in: dict[date, list[ObservedReceipt]] = {}
         self._cleared: dict[date, list[Cleared]] = {}
+        self._answered: dict[date, list[ObservedAnswer]] = {}
         self._view = OwnerView(
             record,
             self._units,
@@ -114,9 +128,10 @@ class OwnerRecords:
             self._entered,
             self._booked_in,
             self._cleared,
+            self._answered,
         )
 
-    def add(self, row: ObservedSale | ObservedReturn | ObservedReceipt) -> None:
+    def add(self, row: Entry) -> None:
         """Add a row at the moment it becomes available, so that _entered stays in that order."""
         self._waiting.append(row)
 
@@ -134,6 +149,8 @@ class OwnerRecords:
                 self._returned.setdefault(row.day, []).append(row)
             elif isinstance(row, ObservedReceipt):
                 self._booked_in.setdefault(row.day, []).append(row)
+            elif isinstance(row, ObservedAnswer):
+                self._answered.setdefault(row.day, []).append(row)
             else:
                 self._show_sale(row)
         return self._view

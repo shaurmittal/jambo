@@ -24,6 +24,7 @@ from jambo_ml.simulate.core.interfaces import (
     Delivery,
     Evening,
     Morning,
+    NoneToSend,
     OwnerCancels,
     PlacedOrder,
     PlannedDelivery,
@@ -124,6 +125,7 @@ from jambo_ml.simulate.world.supplier_credit import (
     weeks_ahead,
 )
 from jambo_ml.simulate.world.supplier_habits import SupplierHabits, supplier_habits
+from jambo_ml.simulate.world.supplier_stock import NoneLeft, SupplierStock, none_left, refused
 from jambo_ml.simulate.world.suppliers import SupplierTerms, supplier_terms
 from jambo_ml.simulate.world.supply import Fulfillment, Order
 
@@ -311,6 +313,9 @@ class WorldBackOffice:
     # this one sees none.
     season_view: bool = False
     seasons: SeasonView | None = None
+    # How often each supplier has none left, by id. Hidden: the owner only knows what a supplier has
+    # answered. None: a supplier always has everything.
+    stock_of: Mapping[str, SupplierStock] | None = None
     # The variants the store hears of during the run, with the day its records list them. The
     # owner knows nothing of one before that day, and all of rows counts as known without this.
     listed_later: Mapping[str, date] = field(default_factory=dict)
@@ -348,6 +353,13 @@ class WorldBackOffice:
     # The evening a supplier proved to be right about a bill of which the store had paid the rest.
     # Until then what is left was in dispute, and a supplier does not hold that against a store.
     _settled_on: dict[str, date] = field(init=False, default_factory=dict)
+    # With stock_of: what the supplier will say to orders it cannot fill, by order. As private as
+    # _coming ...
+    _answers: dict[str, NoneLeft] = field(init=False, default_factory=dict)
+    # ... and what the owner has read in the records of those that were answered: from which day
+    # there is more of a variant, and the items (a style in a colour) that are not made any more.
+    _more_from: dict[str, date] = field(init=False, default_factory=dict)
+    _not_made: set[tuple[str, str]] = field(init=False, default_factory=set)
     # Units that have come in so far, by order.
     _received: Counter[str] = field(init=False, default_factory=Counter)
     # By supplier: how many orders something has come of so far, and the days all of those
@@ -793,7 +805,11 @@ class WorldBackOffice:
                 del self._season_bought[variant_id]
         if event.cancelled and self._received[order_id] == 0 and order_id in orders:
             self._season_orders[variant_id] = placed_for, orders - {order_id}
-        return Delivery(event.event_id, order_id, variant_id, event.received, event.cancelled)
+        said = self._answers.pop(order_id, None)
+        answer = None if said is None else NoneToSend(said.back)
+        return Delivery(
+            event.event_id, order_id, variant_id, event.received, event.cancelled, answer
+        )
 
     def _settle_with_a_bill(
         self, supplier_id: str, order: Order, event: Fulfillment, today: date
@@ -1104,6 +1120,7 @@ class WorldBackOffice:
         not cover, or with partial_refills not all of. Nothing more is done about it: a variant
         still wanted tomorrow is asked for again.
         """
+        self._read_the_answers(today, visible)
         self._note_what_is_in_stock(today, visible)
         # INTERIM: a markdown ends when the system says the last unit is gone.
         self._mark_down(
@@ -1138,7 +1155,8 @@ class WorldBackOffice:
             placed = [self._place(order) for order in decided.orders]
             deferred = decided.deferred + decided.trimmed
         else:
-            choice = cartons_instead(decided, self.carton_offers)
+            gone = frozenset(v for v, day in self._more_from.items() if day > today)
+            choice = cartons_instead(decided, self.carton_offers, gone)
             placed = [self._place(order) for order in choice.orders]
             free_cents = choice.free_cents
             for quote in choice.quotes:
@@ -1148,6 +1166,28 @@ class WorldBackOffice:
         orders = [order for order, _ in placed]
         planned = [event for _, schedule in placed for event in schedule]
         return orders, planned, deferred
+
+    def _read_the_answers(self, today: date, visible: Visible) -> None:
+        """Note what suppliers said today about orders they could not fill.
+
+        It is read from the store's own records and not from _answers, so nothing the owner does can
+        go by more than what the records show.
+        """
+        if self.stock_of is None:
+            return
+        for row in visible.answers_on(today):
+            if row.more_from_day is None:
+                item = self._row[row.variant_id]
+                self._not_made.add((item.style_id, item.color))
+            else:
+                # The answer to an older order can come after that to a newer one.
+                known = self._more_from.get(row.variant_id, row.more_from_day)
+                self._more_from[row.variant_id] = max(known, row.more_from_day)
+
+    def _none_to_be_had(self, row: Variant, today: date) -> bool:
+        """Whether a supplier has said that tonight there is none of this, or never again."""
+        waits_until = self._more_from.get(row.variant_id, today)
+        return waits_until > today or (row.style_id, row.color) in self._not_made
 
     def _mark_down(self, marked: dict[str, int], today: date) -> None:
         """From tomorrow morning on these are the markdowns, and nothing else is marked down."""
@@ -1583,8 +1623,10 @@ class WorldBackOffice:
             announced_launch=announced_launch,
             launch_ordered=variant_id in self._first_buy,
             belief=self._beliefs.get((row.style_id, row.color)),
-            # A supplier that sends nothing gets no orders. Everything else goes on as before.
+            # A supplier that sends nothing gets no orders, and neither does one that has said it
+            # has none. Everything else goes on as before.
             dropped=(row.style_id, row.color) in self._dropped
+            or self._none_to_be_had(row, today)
             or self._standing.get(row.supplier_id) == "stopped",
             marked_bps=self._marked_down.get(variant_id, 0),
             tag_days=None if tag_changed is None else (today - tag_changed).days,
@@ -1659,8 +1701,22 @@ class WorldBackOffice:
         # Who wants cash on delivery is paid on the evening the box is in.
         net_days = 0 if supplier_id in self._standing else self._net_days(supplier_id)
         self.book.accept(order, supplier_id, net_days=net_days)
+        if (said := self._none_left(order)) is not None:
+            self._answers[order.order_id] = said
+            return self._expect(order, refused(self.seed, order))
         schedule = deliveries(self.seed, supplier_id, order, habits=self.habits_of[supplier_id])
         return self._expect(order, schedule)
+
+    def _none_left(self, order: Order) -> NoneLeft | None:
+        """What the supplier will say to this order if it has none. None: it has some.
+
+        A first buy was ordered ahead and is made for the store, so there always is some.
+        """
+        row = self._row[order.variant_id]
+        first_buy = row.launch > self.first_day and order.variant_id not in self._first_buy
+        if self.stock_of is None or first_buy:
+            return None
+        return none_left(self.seed, self.stock_of[row.supplier_id], row, order.placed)
 
     def _place_cartons(
         self, quote: CartonQuote, today: date, free_cents: int
@@ -1669,11 +1725,27 @@ class WorldBackOffice:
         if quote.offer.supplier_id in self._standing:
             quote = replace(quote, offer=replace(quote.offer, net_days=0))
         lines = self.book.accept_cartons(quote, today, free_cents=free_cents)
+        said = {line.order_id: self._none_left(line) for line in lines}
+        if any(said.values()):
+            return self._refuse_the_carton(lines, said)
         schedule: dict[str, list[Fulfillment]] = {line.order_id: [] for line in lines}
         habits = self.habits_of[quote.offer.supplier_id]
         for order_id, event in carton_deliveries_by_habit(self.seed, quote, today, habits=habits):
             schedule[order_id].append(event)
         return [self._expect(line, schedule[line.order_id]) for line in lines]
+
+    def _refuse_the_carton(
+        self, lines: Sequence[Order], said: Mapping[str, NoneLeft | None]
+    ) -> list[tuple[PlacedOrder, list[PlannedDelivery]]]:
+        """Nothing of a carton comes when one of its sizes is gone. One answer is for all of it."""
+        (answer,) = refused(self.seed, lines[0])
+        placed = []
+        for line in lines:
+            # What the supplier does have, it had on the day of the order.
+            self._answers[line.order_id] = said[line.order_id] or NoneLeft(line.placed)
+            event = Fulfillment(f"{line.order_id}/final", answer.due, 0, line.units)
+            placed.append(self._expect(line, [event]))
+        return placed
 
     def _expect(
         self, order: Order, schedule: Sequence[Fulfillment]

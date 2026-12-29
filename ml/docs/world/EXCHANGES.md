@@ -33,18 +33,20 @@ new sale?
 ## One trial
 
 8 stores of each of the seeds 42, 7, 11 and 23 for 480 days from 5 January 2026, at `366d883`, with the settings of the trial in
-[CUTS-HOURS.md](CUTS-HOURS.md) but not `cuts_hours`. A script outside the repository did what the last section asks for. Computed once, by the session that built this.
+[CUTS-HOURS.md](CUTS-HOURS.md) but not `cuts_hours`. A script outside the repository did what the last section asks for. Computed by the session that built this. The script
+of the first trial never let one of these sales reach the records late, as other sales do. Mended, it gives what the wired code gave the wiring lane (`4b06fb7`) in each of the
+five rows on returns, asks, units sold and closed stores. The other rows were computed once.
 
 | 32 stores | Without | With |
 | --- | ---: | ---: |
-| Things brought back | 67,039 | 67,152 |
-| Asked for another size then | 0 | 13,110 (one in five) |
-| Got it | 0 | 11,351 (87%) |
-| Units sold | 407,999 | 419,493 |
-| Units sold less returns | 340,960 | 352,341 |
+| Things brought back | 67,039 | 67,212 |
+| Asked for another size then | 0 | 13,128 (one in five) |
+| Got it | 0 | 11,368 (87%) |
+| Units sold | 407,999 | 419,724 |
+| Units sold less returns | 340,960 | 352,512 |
 | First choices missed, average store | 25.7% | 25.7% |
 | Stores that lose money | 16 | 11 |
-| Closed for good | 3 | 3 |
+| Closed for good | 3 | 2 |
 
 - **It makes stores earn more, and that is a side effect to know about.** A return used to be a sale undone. Now part of them end in a sale. **So fewer
   stores lose money, 11 and not 16,** without a single shopper more. Whoever weighs the number of stores that lose money has to know whether this was on.
