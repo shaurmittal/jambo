@@ -45,7 +45,9 @@ What each number is
 - **Gross margin.** What was paid for sales, minus refunds, minus the cost of the units sold, plus
   the cost of the returned units that went back on the shelf. It is not profit: wages, rent,
   holding cost and units that were stolen or broken are not taken off, and neither is stock that
-  was bought and did not sell. A return after the last day is not in it.
+  was bought and did not sell. A return after the last day is not in it. Where a sale was rung up
+  as another size or colour (`wrong_rings`), the money is what was paid and the cost is that of
+  the unit that really went. Dead stock goes by what really went too.
 - **Cash tied up in stock.** The units really on the shelf at closing time, at cost, on average
   over all days of the run, for all stores together. Boxes that came before their variant was
   launched count from the launch day on, because the run has no shelf count before it. Bills that
@@ -557,11 +559,12 @@ def _count_store(
         # A row without a cost would be left out of a sum without a word.
         return _joined(rows, catalog, "variant_id", f"the catalog of {store['store_id']}")
 
+    # What a unit cost and whether it still sells go by the unit itself, not by what was rung up.
     sales = with_product(
-        of_store(observed_table(run, "sales"), "variant_id", "day", "units", "paid_cents")
+        of_store(_really_sold(run, "sales", "event_id"), "variant_id", "day", "units", "paid_cents")
     )
     returns = with_product(
-        of_store(observed_table(run, "returns"), "variant_id", "refund_cents", "restocked")
+        of_store(_really_sold(run, "returns", "sale_id"), "variant_id", "refund_cents", "restocked")
     )
     shelf = with_product(
         of_store(hidden_table(run, "balances"), "variant_id", "day", "physical_units")
@@ -656,6 +659,21 @@ def _count_store(
         taken = observed_table(run, "postings").filter(pl.col("kind") == TO_THE_OWNER)
         counts["owner_took_cents"] = of_store(taken, "cents")["cents"].sum()
     return counts, shelf["cents"].sum()
+
+
+def _really_sold(run: Path, table: str, sale_id: str) -> pl.LazyFrame:
+    """An observed table of sales or returns, with the variant that really left the shelf.
+
+    That is another one only where a sale was rung up as another size or colour (wrong_rings).
+    """
+    rows = observed_table(run, table)
+    if not has_hidden(run, "wrong_rings"):
+        return rows
+    wrong = hidden_table(run, "wrong_rings").select("store_id", "observed_event_id", "bought")
+    there = ["store_id", "observed_event_id"]
+    return rows.join(wrong, left_on=["store_id", sale_id], right_on=there, how="left").with_columns(
+        variant_id=pl.coalesce("bought", "variant_id")
+    )
 
 
 def _never_got(unspoken: pl.DataFrame, wishes: pl.DataFrame) -> pl.DataFrame:

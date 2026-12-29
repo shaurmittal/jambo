@@ -121,6 +121,7 @@ from jambo_ml.simulate.world.supplier_stock import (
 )
 from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
 from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
+from jambo_ml.simulate.world.wrong_rings import Alike, all_alike, rung_up_as, wrong_share
 
 
 @dataclass(frozen=True)
@@ -423,6 +424,12 @@ class WorldOptions:
     # and comes from no real store. Off, every size that has not sold for some weeks is counted,
     # again and again, so the record is right on nearly every day.
     stock_counts: bool = False
+    # Now and then a pair is rung up as another size or colour of the same shoe
+    # (ml/docs/world/WRONG-RINGS.md). The books then say that one was sold, at its price, and the
+    # record of both is one unit off until somebody counts. Each store draws how often. In some it
+    # never happens. Every range is an assumption and comes from no real store. Off, the till
+    # always knows what went out of the door.
+    wrong_rings: bool = False
     # No shop is made to sell less in a year than a real storefront needs, about 120,000 US dollars
     # (ml/docs/world/SHOP-LIMITS.md). A smaller one is drawn again as another shop with a number and
     # an id of its own, and every other shop is the one it is without the setting. Each run draws
@@ -973,6 +980,19 @@ class WorldExchanges:
         )
 
 
+@dataclass(frozen=True)
+class WorldTill:
+    """What the till of one generated store is told when an item is sold."""
+
+    seed: int
+    store_id: str
+    share: float  # of its sales that are rung up wrong
+    alike: Mapping[str, Alike]  # of every variant, what it can be mistaken for
+
+    def rung_up_as(self, request_id: str, bought: str) -> str:
+        return rung_up_as(self.share, self.seed, self.store_id, request_id, bought, self.alike)
+
+
 @dataclass
 class WorldHope:
     """Who of one generated store's shoppers still wants a size that was gone, from day to day.
@@ -1426,6 +1446,11 @@ def world_store(
         for_the_size = exchanges(seed, store)
         resolved["exchanges"] = asdict(for_the_size)
         swaps = WorldExchanges(seed, store.store_id, for_the_size, sizes_beside(rows))
+    till = None
+    if options.wrong_rings:
+        share = wrong_share(seed, store.store_id)
+        resolved["wrong_rings"] = share
+        till = WorldTill(seed, store.store_id, share, all_alike(rows))
     loss = lasting_loss(seed, store.store_id, first_day) if options.lasting_loss else None
     if options.lasting_loss:
         # Also when it begins after the run, so that a longer run says the same.
@@ -1639,6 +1664,7 @@ def world_store(
         patience=patience,
         hope=hope,
         exchanges=swaps,
+        till=till,
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),
         source=source,
         variants=variants,

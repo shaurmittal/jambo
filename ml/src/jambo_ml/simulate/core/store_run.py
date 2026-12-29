@@ -45,6 +45,7 @@ from jambo_ml.simulate.core.checks import (
     check_morning,
     check_request,
     check_return_visit,
+    check_rung_up,
     check_scenario,
     check_try_on,
     check_typed_units,
@@ -102,6 +103,7 @@ from jambo_ml.simulate.observations.hidden import (
     UnspokenWish,
     WaitingShopper,
     WonBack,
+    WrongRing,
     is_first_ask,
 )
 from jambo_ml.simulate.observations.observed import (
@@ -173,6 +175,7 @@ class _Rows:
     waiting_shoppers: list[WaitingShopper] = field(default_factory=list)
     unspoken_wishes: list[UnspokenWish] = field(default_factory=list)
     not_on_the_wall: list[NotOnTheWall] = field(default_factory=list)
+    wrong_rings: list[WrongRing] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -212,7 +215,8 @@ class _Sold:
     outcome: int  # the place of the request's row in the outcomes
     at: datetime
     day: date
-    variant_id: str
+    variant_id: str  # what left the shelf
+    rung_up: str  # what the till was told: nearly always the same. The books only know this one
     paid_cents: int
     discount_bps: int
     # If the buyer brings it back: on which day, and how. See _return_of for the end of the run.
@@ -755,7 +759,9 @@ class StoreRun:
 
     def _sell(self, request: Request, late: LateEntry | None) -> _Sold | None:
         """Answer one wish, and say what was sold. A late sale has no row yet."""
-        variant_id = checkout(request, self.inventory, on_record=late is None)
+        till = self.scenario.till
+        # With a till the record waits a moment: until it is known what the till was told.
+        variant_id = checkout(request, self.inventory, on_record=late is None and till is None)
         self._look_for_it(request, variant_id)
         self.rows.outcomes.append(
             RequestOutcome(
@@ -775,6 +781,13 @@ class StoreRun:
             )
         if variant_id is None:
             return None
+        rung_up = variant_id
+        if till is not None:
+            rung_up = till.rung_up_as(request.request_id, variant_id)
+            if rung_up != variant_id:
+                check_rung_up(self.scenario, request, variant_id, rung_up)
+            if late is None:
+                self.inventory.enter_sale(f"till/{request.request_id}", rung_up)
         day = self._local_day(request.at)
         sold = _Sold(
             request_id=request.request_id,
@@ -782,8 +795,10 @@ class StoreRun:
             at=request.at,
             day=day,
             variant_id=variant_id,
-            paid_cents=self.price_cents[variant_id],
-            discount_bps=self.discount_bps.get(variant_id, 0),
+            rung_up=rung_up,
+            # They pay what the till says, on the day they buy it.
+            paid_cents=self.price_cents[rung_up],
+            discount_bps=self.discount_bps.get(rung_up, 0),
             comes_back=self._return_of(request, day),
         )
         if sold.comes_back is not None:
@@ -842,7 +857,7 @@ class StoreRun:
     def _key_in(self, event: Scheduled, entry: _KeyedIn) -> None:
         """A late sale reaches the records: it gets its row, and the record goes down."""
         sold = entry.sold
-        self.inventory.enter_sale(event.key, sold.variant_id)
+        self.inventory.enter_sale(event.key, sold.rung_up)
         sale = self._write_sale(sold, available_at=event.at)
         self.rows.late_entries.append(
             SaleEnteredLate(
@@ -855,11 +870,14 @@ class StoreRun:
         )
 
     def _write_sale(self, sold: _Sold, *, available_at: datetime) -> ObservedSale:
-        """Write the sale's row, and put its number in the shopper's outcome."""
+        """Write the sale's row, and put its number in the shopper's outcome.
+
+        The row says what was rung up. If that is not what was sold, only a hidden row says so.
+        """
         sale = ObservedSale(
             **self._observed(sold.at, available_at),
             day=sold.day,
-            variant_id=sold.variant_id,
+            variant_id=sold.rung_up,
             units=1,
             paid_cents=sold.paid_cents,
             currency=self.scenario.store.currency,
@@ -870,6 +888,15 @@ class StoreRun:
         self.rows.outcomes[sold.outcome] = replace(
             self.rows.outcomes[sold.outcome], sale_event_id=sale.event_id
         )
+        if sold.rung_up != sold.variant_id:
+            self.rows.wrong_rings.append(
+                WrongRing(
+                    **self._hidden(sold.at, sold.request_id),
+                    bought=sold.variant_id,
+                    rung_up=sold.rung_up,
+                    observed_event_id=sale.event_id,
+                )
+            )
         return sale
 
     def _return_of(self, request: Request, sold_on: date) -> tuple[BusinessDay, ReturnVisit] | None:
@@ -893,17 +920,18 @@ class StoreRun:
 
     def _take_back(self, event: Scheduled, back: _BroughtBack) -> None:
         """Refund the item, and put it back on the shelf if it can be sold again."""
-        # The item and the money are those of the sale: what was really bought, at the price
-        # that was really paid. By now the sale has its row, also if it was late: see _put_off.
+        # The item and the money are those of the sale. What they bring is what they really bought,
+        # and the books take back what was rung up, at the price that was really paid. By now the
+        # sale has its row, also if it was late: see _put_off.
         sold, visit = back.sold, back.visit
         with_what = self.rows.outcomes[sold.outcome]  # the request they bought it with
         if visit.sellable:
-            self.inventory.take_back(event.key, sold.variant_id)
+            self.inventory.take_back(event.key, sold.variant_id, recorded_as=sold.rung_up)
         seen = ObservedReturn(
             **self._observed(event.at),
             day=self._local_day(event.at),
             sale_id=with_what.sale_event_id,
-            variant_id=sold.variant_id,
+            variant_id=sold.rung_up,
             refund_cents=sold.paid_cents,
             restocked=visit.sellable,
         )

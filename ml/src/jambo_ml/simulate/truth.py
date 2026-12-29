@@ -26,6 +26,12 @@ demand for that size on that day, because a unit is wanted and the shelf decides
 person and no first choice, so it has a column of its own, exchange_requests, and is in none of the
 others. A score against demand adds the two up (experiments/demand_scores.py).
 
+It goes by what people took home, and not by the till. With wrong_rings now and then a sale is in
+the books as another size or colour of the shoe. Then the units sold, which are the store's own
+numbers, have one more of the wrong one and one less of the right one, and the counts here do not.
+The hidden table wrong_rings says for which sales. A forecast is still scored against both: what
+the books say is all that a real store could give it, and what was wanted is here.
+
 Nothing here may become an input of a model. Whether a model may be trained to predict these
 numbers (use them as its "target") is a decision the founders have not made yet. Until they
 do, do not use these tables for training either.

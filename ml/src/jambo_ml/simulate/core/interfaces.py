@@ -363,6 +363,18 @@ class ShopperExchanges(Protocol):
         ...
 
 
+class Till(Protocol):
+    """What the till is told when an item is sold. Now and then that is another size or colour."""
+
+    def rung_up_as(self, request_id: str, bought: str) -> str:
+        """The variant that goes in the books when bought is sold: nearly always bought itself.
+
+        It is asked once for every sale, at the moment the item leaves the shelf, and never hears
+        what is on the shelf or on the record. request_id: the request it was bought with.
+        """
+        ...
+
+
 @dataclass(frozen=True)
 class VariantInfo:
     """One line of a store's catalog: what a variant is, as the store itself knows it.
@@ -692,6 +704,8 @@ class StoreScenario:
     # Has some of those who bring an item back ask for another size of it. None: everybody only
     # takes their money.
     exchanges: ShopperExchanges | None = None
+    # Has a sale go into the books as another size or colour now and then. None: never.
+    till: Till | None = None
     # What the demand source does to the store's crowds, for the hidden layer. The runtime only
     # writes down the day it begins. None: nothing.
     crowd_loss: CrowdLoss | None = None

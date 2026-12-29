@@ -268,6 +268,24 @@ class ReceiptError:
 
 
 @dataclass(frozen=True)
+class WrongRing:
+    """A sale that was rung up as another size or colour of the shoe. See world/wrong_rings.py.
+
+    The observed row of the sale has what the till was told, and nothing on it says that it is
+    wrong. Only this row does.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str  # the request's id
+    sequence: int
+    at: datetime  # when the sale was made, also when it was keyed in later
+    bought: str  # the variant that left the shelf
+    rung_up: str  # the variant on the observed row
+    observed_event_id: str  # the observed row of the sale
+
+
+@dataclass(frozen=True)
 class SaleEnteredLate:
     """Why a sale reached the records late. The observed row only shows that it did."""
 
@@ -546,6 +564,7 @@ class HiddenLog:
     waiting_shoppers: tuple[WaitingShopper, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     unspoken_wishes: tuple[UnspokenWish, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     not_on_the_wall: tuple[NotOnTheWall, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    wrong_rings: tuple[WrongRing, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.
