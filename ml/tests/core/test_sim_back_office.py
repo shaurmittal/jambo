@@ -42,6 +42,7 @@ from jambo_ml.simulate.core.interfaces import (
     TryOn,
     VariantInfo,
     Visible,
+    WallDemand,
 )
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.observations.hidden import (
@@ -931,7 +932,7 @@ class TheFirstDayWaits:
 
 class OneOfEachKind:
     """Every day one shopper of a known kind who would want a second thing, had there been a first,
-    and one visitor who only tries something on."""
+    one visitor who only tries something on, and one who asks for nothing they do not see."""
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         asks = Request(f"{day.day}/visit-1", at(day.day, 17), SIZE_9, kind="exact")
@@ -940,7 +941,24 @@ class OneOfEachKind:
             early = replace(asks, at=at(day.day, 10, 30))
             more = replace(early, request_id=f"{asks.request_id}/2")
             asks = replace(early, first_choice=SIZE_8, second=more)
-        return DayDemand(3, (asks,), (TryOn(f"{day.day}/visit-2", day.opens_at, SIZE_8),))
+        looks = replace(asks, request_id=f"{day.day}/visit-3", second=None)
+        return DayDemand(4, (asks, looks), (TryOn(f"{day.day}/visit-2", day.opens_at, SIZE_8),))
+
+
+class TheThirdSaysNothing:
+    """On the second day, when no size of the boot is there. The other one asks by name."""
+
+    def who_asks(
+        self,
+        day: BusinessDay,
+        demand: DayDemand,
+        discount_bps: Mapping[str, int],
+        last_there: Mapping[str, date],
+    ) -> WallDemand:
+        if day.day == DAY_ONE:
+            return WallDemand(demand)
+        asks, looks = demand.requests
+        return WallDemand(replace(demand, requests=(asks,)), wanted={looks.request_id: looks})
 
 
 def a_run_that_fills_every_table() -> RunResult:
@@ -964,6 +982,7 @@ def a_run_that_fills_every_table() -> RunResult:
             store=FixtureStore(store_id=store_id),
             demand=OneOfEachKind(),
             memory=EverybodyComes(),
+            wall=TheThirdSaysNothing(),
             patience=TheFirstDayWaits(),
             crowd_loss=CrowdLoss(DAY_TWO, 0.4, 0, None),
             return_visits={"r1": ReturnVisit(timedelta(hours=1), True, "unworn")},
