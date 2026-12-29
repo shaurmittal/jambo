@@ -106,7 +106,13 @@ from jambo_ml.simulate.world.level_shelves import (
     is_cleared,
     puts_one_back,
 )
-from jambo_ml.simulate.world.lower_rent import LowerRent, lower_rent, rent_due, yes_per_late
+from jambo_ml.simulate.world.lower_rent import (
+    LowerRent,
+    asks_for_less,
+    lower_rent,
+    rent_due,
+    yes_per_late,
+)
 from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, Tagged, markdown_steps
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.nearest_box import one_more_share
@@ -1377,6 +1383,7 @@ class WorldBackOffice:
         )
         for effort in begins:
             self._begin(effort, today, late=late_cents > 0)
+        self._ask_for_less_rent(today)
         self._rescue_steps += [(effort, "begins") for effort in begins]
         self._rescue_steps += [(effort, "ends") for effort in sorted(was.on - self._trouble.on)]
         # Nothing begins or ends but in a look, so this is the only time to say so.
@@ -1601,19 +1608,16 @@ class WorldBackOffice:
         after it: what is owed is kept back for its day, whichever that is.
         """
         for who in self._whom_to_ask(today):
-            late = [due for _, due in self._paid_late.get(who, ())]
             days = more_days(
                 self.seed,
                 self.store_id,
                 self._time_rule,
                 who,
                 today,
-                late=late,
+                late=[due for _, due in self._paid_late.get(who, ())],
                 last_asked=self._asked_for_time.get(who),
             )
             self._asked_for_time[who] = today
-            if who == LANDLORD:
-                self._ask_for_less_rent(today, late)
             if days is None:
                 continue
             theirs = [bill for bill in self._unpaid if _waits_for_money(bill) == who]
@@ -1622,19 +1626,29 @@ class WorldBackOffice:
             if not theirs:
                 self._rent_waits = days
 
-    def _ask_for_less_rent(self, today: date, late: Sequence[date]) -> None:
-        """Ask the landlord for a lower rent. late is what they hold against the store.
+    def _ask_for_less_rent(self, today: date) -> None:
+        """Ask the landlord for a lower rent, at a look in the trouble in which they asked for time.
+
+        INTERIM: asking for time is over in one evening, so it counts as going on until the trouble
+        is over. An owner who has said that they will close asks for nothing any more.
 
         A yes is for the bills from tomorrow on. A no leaves what was agreed before as it is.
         """
-        agreed = lower_rent(
-            self.seed,
-            self.store_id,
-            today,
-            late=late,
-            last_asked=self._asked_for_less,
-            was=self._lower_rent,
+        trouble = self._trouble
+        asked_for_time = trouble.acting and any(
+            effort == "ask for time" and day >= trouble.acting_since
+            for effort, day in trouble.begun
         )
+        if not asked_for_time or trouble.closes is not None or not self.fixed_costs.rent_cents:
+            return
+        known = {
+            "late": [due for _, due in self._paid_late.get(LANDLORD, ())],
+            "last_asked": self._asked_for_less,
+            "was": self._lower_rent,
+        }
+        if not asks_for_less(today, **known):
+            return
+        agreed = lower_rent(self.seed, self.store_id, today, **known)
         self._asked_for_less = today
         if agreed is not None:
             self._lower_rent = agreed
