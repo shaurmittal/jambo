@@ -33,6 +33,7 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | How often stock is counted | [Stock counts](STOCK-COUNTS.md) |
 | Rent and staff as shares of what is sold, and which shops are new | [Costs of sales](COSTS-OF-SALES.md) |
 | How a new shop begins | [New openings](NEW-OPENINGS.md) |
+| Pairs in the wrong box, and a till that is wrong on the first day | [Wrong boxes](WRONG-BOXES.md) |
 | Pairs rung up as another size | [Wrong rings](WRONG-RINGS.md) |
 | What is ordered on one evening comes in one box | [Shipments](SHIPMENTS.md) |
 | A landlord who takes less rent for a time | [Lower rent](LOWER-RENT.md) |
