@@ -361,7 +361,8 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 - **`core_styles` is merged** (`5056f74`), off by default. The 3 x 128 stores are read (below).
 - **`ishnoor/notices-core` `9556f14` is merged** (`2c153cf`), off by default. Its 128 stores and N5 to N9 are
   read (below). Nothing of `core_styles` is open here but the founders' questions.
-- **The rehearsal ended at 04:54 and the result is above.** Next: once `on_the_wall` is wired, make it again with every setting. What was running: 4 x 250 stores (seeds 42, 7, 11 and 23), 365 days, `2c153cf` with `ishnoor/checks` in it, every wired setting on but `one_back`
+- **The second rehearsal runs on Ishnoor's Mac since 07:04:** 4 x 250 stores, `b98280e` with `ishnoor/checks` in it, every setting on but `one_back`. Files in `gate1000b` in the scratch folder of this session, then `verdict/gate.md`. **Next:** read it, count who loses money again (`losers.py`), and post both.
+- The first rehearsal ended at 04:54 and its result is above. What was running: 4 x 250 stores (seeds 42, 7, 11 and 23), 365 days, `2c153cf` with `ishnoor/checks` in it, every wired setting on but `one_back`
   and `pays_by_record` (`patient_shoppers` is on). No dataset, it stays in the scratch folder `gate1000/`. About 90 minutes. **Next:** read `gate1000/verdict/gate.md`. If it is gone, make it again.
 - **Taken by Ishnoor's Mac, after the rehearsal: which stores lose money, and on what.** The cloud session counts 62 of 128 (48%) with `core_styles`, and Ishnoor said 1 to 2 in 5. The 1,000 stores
   of the rehearsal can say by size and by kind of cost where it goes. It is for the founders. Nothing is tuned.
