@@ -417,6 +417,13 @@ class WorldOptions:
     # its own, and only the first buys then wait for that evening. Every range is an assumption and
     # comes from no real store. Off, each size of each shoe has an evening of its own.
     order_days: bool = False
+    # What a store orders from a supplier on one evening travels together
+    # (ml/docs/world/SHIPMENTS.md): in one box, and one later box for what was missing in it. Some
+    # suppliers send a part of the sizes apart, and most bring nothing on a weekend. How often a
+    # size is late stays with the supplier's habits, so it needs supplier_habits. What is ordered
+    # in cartons travels as it did. Every range is an assumption and comes from no real store. Off,
+    # each size on an order is late, early or cut in two by itself.
+    one_shipment: bool = False
     # Most owners count the whole shop now and then, and between those they look into a few odd
     # sizes an evening, the oddest first (ml/docs/world/STOCK-COUNTS.md). Some do neither. And when
     # somebody asks for a size that the record has and the shelf has not, the staff often put that
@@ -556,6 +563,11 @@ class WorldOptions:
             raise ValueError(
                 "fair_beliefs is about what an owner believes of a shoe before it has sold, and "
                 "without catalog_habits no owner believes anything. It needs catalog_habits"
+            )
+        if self.one_shipment and not self.supplier_habits:
+            raise ValueError(
+                "one_shipment is about how a supplier sends what it was going to send, and how "
+                "late that is stays with its habits. It needs supplier_habits"
             )
         if self.store_range and self.styles is not None:
             raise ValueError(
@@ -1606,6 +1618,7 @@ def world_store(
             fair_beliefs=options.fair_beliefs,
             nearest_box=options.nearest_box,
             order_days=options.order_days,
+            one_shipment=options.one_shipment,
             stock_counts=options.stock_counts,
             store=store,
             expected_buying=_expected_buying(store, opening, shoppers, habits)

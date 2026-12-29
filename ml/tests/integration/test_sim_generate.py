@@ -295,6 +295,7 @@ NEEDS = {
     "rescues": ("fixed_costs",),
     "owner_pay": ("fixed_costs",),
     "fair_beliefs": ("catalog_habits",),
+    "one_shipment": ("supplier_habits",),
 }
 
 
