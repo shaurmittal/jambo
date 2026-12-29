@@ -1031,7 +1031,8 @@ def a_run_that_fills_every_table() -> RunResult:
         evening = replace(
             BUSY_EVENING, dropped=(("boot", "black"),), planned=(CUT_PLAN,), cancels=(CUT,)
         )
-        last = replace(QUIET_EVENING, closes_for_good=True)
+        gives_up = (("close", "ends"),)
+        last = replace(QUIET_EVENING, closes_for_good=True, rescue_steps=gives_up)
         mornings = {DAY_ONE: cheap, DAY_TWO: cleared(SIZE_8)}
         office = WrittenOffice(mornings, {DAY_ONE: evening, DAY_TWO: last})
         return replace(

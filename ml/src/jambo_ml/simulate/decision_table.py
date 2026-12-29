@@ -1041,16 +1041,17 @@ def _who_closed(table: PolicyTable) -> list[str]:
             if row.policy == policy.label and row.closed_on is not None
         ]
         lines.append(f"- **{policy.label}**: {len(ruined)}. {', '.join(ruined)}".rstrip())
+    or_else = ", or the owner gave up" if "rescues" in table.settings else ""
     return [
         "",
         "## Stores that closed for good",
         "",
         *lines,
         "",
-        "Rent or wages stayed unpaid there. A store that is gone has no stock and pays for "
-        "nothing, so the policy that ruined it would look cheap. **So a store that closed under "
-        f"any policy is left out of the money of all of them.** Left out here: {stores}. Every "
-        "number of the tables is without them, but the count of those that closed. What each "
+        f"Rent or wages stayed unpaid there{or_else}. A store that is gone has no stock and pays "
+        "for nothing, so the policy that ruined it would look cheap. **So a store that closed "
+        f"under any policy is left out of the money of all of them.** Left out here: {stores}. "
+        "Every number of the tables is without them, but the count of those that closed. What each "
         "policy did in them is at the end of this page. A currency in which no store is left has "
         "no table, so the counts here are the whole ones.",
     ]

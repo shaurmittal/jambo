@@ -102,7 +102,7 @@ from jambo_ml.simulate.world.level_shelves import (
 from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, markdown_steps
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.network import deliveries
-from jambo_ml.simulate.world.other_costs import OtherCosts, other_bills, rent_now
+from jambo_ml.simulate.world.other_costs import LAST_LOAN_DAY, OtherCosts, other_bills, rent_now
 from jambo_ml.simulate.world.owner_types import OwnerType
 from jambo_ml.simulate.world.promotions import Campaign, campaign, prices
 from jambo_ml.simulate.world.range_drops import (
@@ -114,14 +114,19 @@ from jambo_ml.simulate.world.range_drops import (
     is_review,
 )
 from jambo_ml.simulate.world.rescues import (
+    A_MONTH,
     HARD,
     QUICK,
     Effort,
     Rescues,
     Trouble,
+    bank_says_yes,
+    closing_sale,
+    loan,
     look,
     looks_at_the_bank,
     rescues,
+    sale_on_everything,
     weekly_cents,
     weeks_left,
 )
@@ -475,6 +480,11 @@ class WorldBackOffice:
     _rescue_rule: Rescues | None = field(init=False, default=None)
     _trouble: Trouble = field(init=False, default_factory=Trouble)
     _trouble_looked: Books | None = field(init=False, default=None)
+    # The loan they got: the evening it came in, what is due each month, and how many payments are
+    # left. And its line in tonight's books.
+    _new_loan: tuple[date, int] | None = field(init=False, default=None)
+    _new_loan_left: int = field(init=False, default=0)
+    _lent: list[BookPosting] = field(init=False, default_factory=list)
     # What they began and stopped tonight.
     _rescue_steps: list[tuple[str, str]] = field(init=False, default_factory=list)
     # What went into the books today. A bill is posted in the morning and handed over at night.
@@ -813,6 +823,12 @@ class WorldBackOffice:
                 "them is held back, and what the supplier was right about is paid after its usual "
                 "wait for a credit. The item is counted on the morning after that"
             )
+        if self.rescues:
+            settings["loan_rule"] = (
+                "every bill that is late is paid with a new loan on the evening it comes in. The "
+                f"loan is billed on the same day of each month, or on day {LAST_LOAN_DAY} when it "
+                "came later in the month"
+            )
         return settings
 
     def _net_days(self, supplier_id: str) -> int:
@@ -1012,12 +1028,14 @@ class WorldBackOffice:
         posted, self._posted = self._posted, []
         cuts, self._cuts = self._cuts, []
         steps, self._rescue_steps = self._rescue_steps, []
+        lent, self._lent = self._lent, []
         return Evening(
             cash_cents=self.book.cash_cents,
             payable_cents=self.book.due_through(date.max),
             orders=tuple(orders),
             postings=tuple(BookPosting(p.kind, p.reference, p.cents, p.due) for p in posted)
-            + clearings,
+            + clearings
+            + tuple(lent),
             planned=tuple(planned),
             cancels=tuple(cuts),
             deferred=deferred,
@@ -1061,6 +1079,7 @@ class WorldBackOffice:
         for bill in (
             *bills(self.seed, self.store, self._costs_now(today), today),
             *self._others(today),
+            *self._back_to_the_bank(today),
         ):
             self.book.post(bill)
             self._posted.append(bill)
@@ -1168,20 +1187,87 @@ class WorldBackOffice:
         self._trouble, begins = look(
             rule, was, today, weeks=weeks, left_cents=books.earned_cents - books.owed_cents
         )
+        for effort in begins:
+            self._begin(effort, today, late=late_cents > 0)
         self._rescue_steps += [(effort, "begins") for effort in begins]
         self._rescue_steps += [(effort, "ends") for effort in sorted(was.on - self._trouble.on)]
 
     def _to_the_bank_cents(self) -> int:
         """What the store pays back to a bank in a month, as long as something is left to pay."""
         others = self.other_costs
-        if others is None or self._loan_bills >= others.loan_payments:
-            return 0
-        return others.loan_cents
+        cents = 0
+        if others is not None and self._loan_bills < others.loan_payments:
+            cents = others.loan_cents
+        if self._new_loan is not None and self._new_loan_left:
+            cents += self._new_loan[1]
+        return cents
+
+    def _begin(self, effort: Effort, today: date, *, late: bool) -> None:
+        """Do what is done on the evening on which an effort begins. late: some bill is late.
+
+        A run without campaigns has no offers of any kind, so there an owner has no way to hold a
+        sale.
+        """
+        match effort:
+            case "loan":
+                self._ask_the_bank(today, late=late)
+            case "sale" if self.campaigns:
+                sale = sale_on_everything(self._rescue_rule, self.store_id, today)
+                self._campaigns.append(sale)
+            case "close" if self.campaigns:
+                # _closes_for_good asks for the day of the end.
+                self._campaigns.append(closing_sale(self._rescue_rule, self.store_id, today))
+            case "ask for time" | "win back":
+                pass  # Not wired yet: nobody is asked for time, and nobody is written to.
+            case "own pay":
+                pass  # It waits for owner_pay: without it no owner takes any pay home.
+
+    def _ask_the_bank(self, today: date, *, late: bool) -> None:
+        """Ask for a loan. The money is there tonight, and what is late is paid with it.
+
+        In the books it is a line of a kind of its own, as for what was cleared out: to the world's
+        books it is money that came in, and the store's records never call it a sale.
+
+        INTERIM: the bills are paid tonight and not tomorrow. Else a landlord whose patience ends
+        tonight would close a shop that has the money for the rent.
+        """
+        rule = self._rescue_rule
+        a_month = weekly_cents(self._costs_now(today)) / 7 * A_MONTH
+        lent, monthly_cents = loan(rule, a_month)
+        # A shop without rent and wages has nothing to borrow for.
+        if lent == 0 or not bank_says_yes(self.seed, self.store_id, today, late=late):
+            return
+        name = f"bank/new-loan/{today}"
+        self.book.post(Posting(name, self.store_id, self.currency, today, "sale", name, lent))
+        self._lent.append(BookPosting("loan", name, lent))
+        self._new_loan, self._new_loan_left = (today, monthly_cents), rule.loan_payments
+        self._pay_bills(today)
+
+    def _back_to_the_bank(self, today: date) -> list[Posting]:
+        """The bill for this month of the loan that the owner got. It comes first, like rent.
+
+        INTERIM: it is due on the day of the month on which the money came, or on the last day that
+        every month has.
+        """
+        if self._new_loan is None or self._new_loan_left == 0:
+            return []
+        since, cents = self._new_loan
+        if today == since or today.day != min(since.day, LAST_LOAN_DAY):
+            return []
+        self._new_loan_left -= 1
+        name = f"bank/new-loan/{today}"
+        return [Posting(name, self.store_id, self.currency, today, "invoice", name, cents, today)]
 
     def _closes_for_good(self, today: date) -> bool:
-        """Whether the landlord or the staff have waited long enough. Asked after the payments."""
+        """Whether the landlord or the staff have waited long enough. Asked after the payments.
+
+        Or whether tonight is the evening on which the owner said they would close on purpose.
+        """
         if self.fixed_costs is None:
             return False
+        if self.rescues and self._trouble.closes == today:
+            self._rescue_steps.append(("close", "ends"))
+            return True
         late = [bill.due for bill in self._unpaid if _comes_first(bill)]
         return closes_down(self.fixed_costs, today, min(late, default=None))
 

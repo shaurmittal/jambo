@@ -323,7 +323,8 @@ class Clearance:
 
 @dataclass(frozen=True)
 class StoreClosing:
-    """The evening on which a store closed for good, because its rent or wages stayed unpaid.
+    """The evening on which a store closed for good, because its rent or wages stayed unpaid, or on
+    purpose (rescue_steps says which).
 
     It is the store's last evening in every table. The days after it have no rows, because a store
     that is gone has no days without a sale. The store's own records only show that they stop. Only

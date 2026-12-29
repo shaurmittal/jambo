@@ -459,8 +459,9 @@ class PlacedOrder:
     promised_day: date  # when the supplier says it will come, which may not be when it does
 
 
-# "clearing" is money for leftovers that somebody bought in bulk. It is no sale to a shopper.
-type PostingKind = Literal["sale", "invoice", "payment", "credit", "refund", "clearing"]
+# "clearing" is money for leftovers that somebody bought in bulk, and "loan" is money that a bank
+# lends. Neither is a sale to a shopper.
+type PostingKind = Literal["sale", "invoice", "payment", "credit", "refund", "clearing", "loan"]
 
 
 @dataclass(frozen=True)
@@ -468,7 +469,7 @@ class BookPosting:
     """One line in the store's books."""
 
     kind: PostingKind
-    reference: str  # the sale, the invoice or the clearing it is about
+    reference: str  # the sale, the invoice, the clearing or the loan it is about
     cents: int
     due_day: date | None = None  # for an invoice: the last day to pay it
 

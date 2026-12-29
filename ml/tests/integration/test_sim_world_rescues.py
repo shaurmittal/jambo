@@ -11,9 +11,10 @@ setting off nothing moves.
 import json
 from collections import Counter
 from collections.abc import Mapping
-from dataclasses import asdict, fields, replace
+from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import date, timedelta
 from functools import lru_cache
+from math import ceil
 from pathlib import Path
 
 import pytest
@@ -27,8 +28,10 @@ from jambo_ml.simulate.core.interfaces import Evening
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.export import EXPORTED, export_run
 from jambo_ml.simulate.generate import Settings, default_run_id, make_dataset, parse
+from jambo_ml.simulate.measure import measure_run
 from jambo_ml.simulate.observations.features import FEATURE_ALLOWLIST
-from jambo_ml.simulate.storage.parquet import read_hidden, run_fingerprint
+from jambo_ml.simulate.reconcile import reconcile
+from jambo_ml.simulate.storage.parquet import read_hidden, run_fingerprint, write_run
 from jambo_ml.simulate.world.business import business
 from jambo_ml.simulate.world.finance import Posting
 from jambo_ml.simulate.world.fixed_costs import COMES_FIRST, FixedCosts, bills
@@ -37,6 +40,7 @@ from jambo_ml.simulate.world.owner_types import owner_type
 from jambo_ml.simulate.world.rescues import (
     Rescues,
     Trouble,
+    loan,
     look,
     looks_at_the_bank,
     rescues,
@@ -96,6 +100,11 @@ lived = lru_cache(maxsize=16)(live)
 # mostly without need. The owner of store 316 holds three sales, clears old stock and narrows the
 # range. The one of store 214 tries a light season too.
 TRIES_A_LOT, BUYS_LESS = 316, 214
+# The bank lends to the owner of store 16 on day 9.
+BORROWER = 16
+# And with seed 23 the bank says no to the owner of store 208, a light season does not help, and
+# they close on purpose on day 70, in a world with these settings and no other.
+GIVES_UP_SEED, GAVE_UP, LAST_DAY = 23, 208, MONDAY + 70 * DAY
 
 
 def tried(result: RunResult) -> list[tuple[date, str, str]]:
@@ -261,6 +270,161 @@ def test_what_the_owner_begins_and_stops_is_told_that_evening(
     ]
 
 
+# --- A loan, by hand ---
+
+# The first look is bad enough, and a loan is all this owner thinks of. Day 10 is January 15.
+BORROWS = replace(RULE, bad_looks=1, efforts=("loan",))
+A_MONTH_CENTS = 100_000 * 365 / 12 / 7
+
+
+def from_the_bank(evenings: Mapping[date, Evening]) -> list[tuple[date, str, str, int]]:
+    """Every line of the books about a bank."""
+    return [
+        (day, line.kind, line.reference, line.cents)
+        for day, evening in evenings.items()
+        for line in evening.postings
+        if line.reference.startswith("bank/")
+    ]
+
+
+def test_a_loan_comes_in_tonight_and_is_paid_back_every_month(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(assembly_back_office, "bank_says_yes", lambda *_, **__: True)
+    seen, evenings = by_hand(monkeypatch, BORROWS, 140, opening_cash=10_000_000)
+    lent, a_month = loan(BORROWS, A_MONTH_CENTS)
+    paid = [date(2026, month, 15) for month in (2, 3, 4)]
+    assert from_the_bank(evenings) == [
+        (date(2026, 1, 15), "loan", "bank/new-loan/2026-01-15", lent),
+        *(
+            (day, kind, f"bank/new-loan/{day}", a_month)
+            for day in paid
+            for kind in ("invoice", "payment")
+        ),
+    ]
+    # It is money in the bank, and no sale: the books that the owner reads do not call it earned.
+    assert not [line for e in evenings.values() for line in e.postings if line.kind == "sale"]
+    assert seen[1][2] == -wages(11, 20)
+    assert seen[1][1] == pytest.approx(
+        (10_000_000 + lent - wages(0, 20)) / weekly_cents(COSTS, a_month)
+    )
+    # The bills of the bank are owed like rent, and gone from the usual week with the last of them.
+    assert seen[3][2] == -wages(31, 40)
+    assert seen[4][2] == -wages(41, 50) - a_month
+    left = 10_000_000 + lent - 3 * a_month - wages(0, 100)
+    assert seen[9][1] == pytest.approx(left / weekly_cents(COSTS))
+
+
+def test_a_loan_of_the_last_days_of_a_month_is_paid_on_a_day_that_every_month_has(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(assembly_back_office, "bank_says_yes", lambda *_, **__: True)
+    rule = replace(BORROWS, look_every_days=26)  # January 31
+    _, evenings = by_hand(monkeypatch, rule, 120)
+    bills = [day for day, kind, *_ in from_the_bank(evenings) if kind == "invoice"]
+    assert bills == [date(2026, 2, 28), date(2026, 3, 28), date(2026, 4, 28)]
+
+
+def test_what_is_late_is_paid_with_the_loan_the_same_evening(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Or a landlord who has waited too long would close a shop that has the money for the rent."""
+    asked = []
+
+    def says_yes(*about: object, late: bool) -> bool:
+        asked.append((*about, late))
+        return True
+
+    monkeypatch.setattr(assembly_back_office, "bank_says_yes", says_yes)
+    # The wages of day 7 are not paid, and on day 10 the staff have waited for the three days that
+    # they do.
+    costs = replace(COSTS, patience_days=3)
+    cash = wages(0, 0) + 500
+    _, evenings = by_hand(monkeypatch, BORROWS, 12, opening_cash=cash, fixed_costs=costs)
+    lent, _ = loan(BORROWS, A_MONTH_CENTS)
+    evening = evenings[MONDAY + 10 * DAY]
+    assert asked == [(SEED, "store-1", MONDAY + 10 * DAY, True)]
+    assert (evening.cash_cents, evening.payable_cents) == (500 + lent - wages(7, 7), 0)
+    assert not evening.closes_for_good
+
+
+def test_a_bank_that_says_no_leaves_no_line(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(assembly_back_office, "bank_says_yes", lambda *_, **__: False)
+    _, evenings = by_hand(monkeypatch, BORROWS, 60)
+    assert steps_of(evenings) == [(10, "loan", "begins")]
+    assert from_the_bank(evenings) == []
+
+
+# --- A sale and the end on purpose, by hand ---
+
+
+@dataclass
+class Lived:
+    """What became of a shop with one shoe, by the number of the day."""
+
+    off: dict[int, int] = field(default_factory=dict)  # what was off the shoe, when anything was
+    steps: list[tuple[int, str, str]] = field(default_factory=list)
+    closed: int | None = None
+
+
+def lives(monkeypatch: pytest.MonkeyPatch, rule: Rescues, days: int, **changes: object) -> Lived:
+    """The same shop with offers, but for those the owner thinks of on any other day."""
+    monkeypatch.setattr(assembly_back_office, "campaign", lambda *_, **__: None)
+    monkeypatch.setattr(assembly_back_office, "rescues", lambda *_: rule)
+    settings = {"fixed_costs": COSTS, "campaigns": True, **changes}
+    office, row = small_office(MONDAY, store=business(SEED, 1), rescues=True, **settings)
+    found = Lived()
+    for number, day in enumerate(days_from(MONDAY, days)):
+        view = WrittenView({row.variant_id: 50})
+        if off := office.morning(day, view).discount_bps:
+            found.off[number] = off[row.variant_id]
+        evening = office.evening(day, view)
+        found.steps += [(number, *step) for step in evening.rescue_steps]
+        if evening.closes_for_good:
+            found.closed = number
+            break
+    return found
+
+
+def test_a_sale_on_everything_begins_the_next_morning_and_ends_by_itself(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rule = replace(RULE, bad_looks=1, efforts=("sale",), waits_days=100)
+    found = lives(monkeypatch, rule, 60, markdowns=False)
+    assert found.steps == [(10, "sale", "begins")]
+    assert found.off == dict.fromkeys(range(11, 16), 2500)
+
+
+def test_a_run_without_offers_has_none_of_these_either(monkeypatch: pytest.MonkeyPatch) -> None:
+    rule = replace(RULE, bad_looks=1, efforts=("sale",), closes_on_purpose=True, waits_days=100)
+    assert lives(monkeypatch, rule, 60, markdowns=False, campaigns=False).off == {}
+
+
+# A loan is all they think of, and then nothing is left to try.
+GIVES_UP = replace(BORROWS, closes_on_purpose=True)
+
+
+def test_an_owner_who_gives_up_sells_out_and_closes_on_the_evening_they_said(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(assembly_back_office, "bank_says_yes", lambda *_, **__: False)
+    found = lives(monkeypatch, GIVES_UP, 90, markdowns=False)
+    assert found.steps == [(10, "loan", "begins"), (30, "close", "begins"), (58, "close", "ends")]
+    assert found.off == dict.fromkeys(range(31, 59), 4000)
+    assert found.closed == 58
+
+
+def test_a_shop_that_its_landlord_closes_first_did_not_close_on_purpose(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(assembly_back_office, "bank_says_yes", lambda *_, **__: False)
+    # The first wages that nobody can pay are those of day 28, and the staff wait for 20 days.
+    late = {"fixed_costs": replace(COSTS, patience_days=20), "opening_cash": wages(0, 27)}
+    found = lives(monkeypatch, GIVES_UP, 90, markdowns=False, **late)
+    assert found.closed == 48
+    assert found.steps == [(10, "loan", "begins"), (30, "close", "begins")]
+
+
 # --- In whole stores ---
 
 
@@ -310,6 +474,117 @@ def test_an_owner_acts_on_what_the_stores_own_tables_say(index: int) -> None:
     assert steps == tried(result)
     assert len([step for _, _, step in steps if step == "begins"]) >= 3
     assert "ends" in [step for _, _, step in steps]
+
+
+def off_each_day(result: RunResult) -> dict[date, dict[str, int]]:
+    """What was off the price of every variant on sale, by day, from the price tags."""
+    changes = {}
+    for row in result.observed.price_changes:
+        changes.setdefault(row.day, []).append(row)
+    now, by_day = {}, {}
+    for row in result.observed.cash:
+        now |= {change.variant_id: change.discount_bps for change in changes.get(row.day, ())}
+        by_day[row.day] = dict(now)
+    return by_day
+
+
+@pytest.mark.parametrize("options", [ON, ALL], ids=["alone", "with everything"])
+def test_a_loan_is_in_the_books_and_is_no_sale(options: WorldOptions) -> None:
+    result = lived(BORROWER, options, 120)
+    postings, rule = result.observed.postings, source(BORROWER, options)["resolved"]["rescues"]
+    ((lent_on, cents),) = [(row.day, row.cents) for row in postings if row.kind == "loan"]
+    assert (lent_on, "loan", "begins") in tried(result)
+    back = [r for r in postings if r.kind == "invoice" and r.reference.startswith("bank/new-loan/")]
+    # Three months of the run are left, and the money came on the 14th.
+    assert [row.day for row in back] == [date(2026, month, 14) for month in (2, 3, 4)]
+    with_interest = cents * (1 + rule["loan_interest"] * rule["loan_payments"] / 12)
+    assert {row.cents for row in back} == {ceil(with_interest / rule["loan_payments"])}
+    paid = {row.reference for row in postings if row.kind == "payment"}
+    assert {row.reference for row in back} <= paid
+    # Every sale in the books is one of the till, and all of them together are its takings.
+    sales = {row.event_id: row.paid_cents for row in result.observed.sales}
+    assert {row.reference: row.cents for row in postings if row.kind == "sale"} == sales
+
+
+@pytest.mark.parametrize("options", [ON, ALL], ids=["alone", "with everything"])
+def test_a_sale_on_everything_is_on_every_price_tag_on_its_days(options: WorldOptions) -> None:
+    result = lived(TRIES_A_LOT, options, 90)
+    rule = source(TRIES_A_LOT, options)["resolved"]["rescues"]
+    begun = [day for day, effort, _ in tried(result) if effort == "sale"]
+    assert len(begun) >= 2
+    off = off_each_day(result)
+    for evening in begun:
+        days = [evening + n * DAY for n in range(1, rule["sale_days"] + 1)]
+        for day in days:
+            if day in off:
+                assert min(off[day].values()) >= rule["sale_bps"]
+        # The evening before it nobody had thought of it, and afterwards the tags are as they were.
+        for day in (evening, days[-1] + DAY):
+            if day in off:
+                assert min(off[day].values()) < rule["sale_bps"]
+
+
+def test_a_shop_that_closes_on_purpose_sells_nothing_after_that_day() -> None:
+    result = live(GAVE_UP, ON, 100, seed=GIVES_UP_SEED)
+    observed, hidden = result.observed, result.hidden
+    rule = rescues(GIVES_UP_SEED, f"store-{GAVE_UP}")
+    assert [row.day for row in hidden.closings] == [LAST_DAY]
+    said = LAST_DAY - rule.closing_days * DAY
+    assert tried(result)[-2:] == [(said, "close", "begins"), (LAST_DAY, "close", "ends")]
+    # It has customers until the last days, all of it is on sale, and nothing comes after.
+    assert LAST_DAY - 7 * DAY < max(row.day for row in observed.sales) <= LAST_DAY
+    for table in (observed.sales, observed.cash, observed.snapshots, hidden.traffic):
+        assert max(row.day for row in table) <= LAST_DAY
+    for day, off in off_each_day(result).items():
+        if day > said:
+            assert min(off.values()) >= rule.closing_bps
+    # Every bill of the landlord and the staff was paid, so nobody closed it but the owner.
+    owed = [r for r in observed.postings if r.kind == "invoice" and r.due_day <= LAST_DAY]
+    paid = {r.reference for r in observed.postings if r.kind in ("payment", "credit")}
+    assert {r.reference for r in owed if r.reference.startswith(COMES_FIRST)} <= paid
+
+
+def test_the_report_tells_the_two_ways_to_close_apart(tmp_path: Path) -> None:
+    result = live(GAVE_UP, ON, 100, seed=GIVES_UP_SEED)
+    on_purpose = write_run(result, tmp_path)
+    (store,) = measure_run(on_purpose).by_store
+    assert (store.closed_for_good, store.closed_on_purpose) == (True, True)
+    text = measure_run(on_purpose).to_markdown()
+    assert f"Closed for good on purpose: store-{GAVE_UP} on day 71." in text
+    assert "stayed unpaid" not in text
+    # The same shop, had its landlord closed it on that day.
+    steps = tuple(row for row in result.hidden.rescue_steps if row.step == "begins")
+    other = replace(result, hidden=replace(result.hidden, rescue_steps=steps))
+    measures = measure_run(write_run(other, tmp_path / "other"))
+    assert (measures.by_store[0].closed_for_good, measures.by_store[0].closed_on_purpose) == (
+        True,
+        False,
+    )
+    assert f"because rent or wages stayed unpaid: store-{GAVE_UP} on day 71." in (
+        measures.to_markdown()
+    )
+
+
+def test_without_the_setting_the_report_says_nothing_of_it(tmp_path: Path) -> None:
+    measures = measure_run(make_dataset(Settings(SEED, 1, 30, MONDAY, OFF), "off", tmp_path))
+    assert measures.by_store[0].closed_on_purpose is None
+    assert "purpose" not in measures.to_json() + measures.to_markdown()
+
+
+@pytest.mark.parametrize("index", [TRIES_A_LOT, BUYS_LESS, BORROWER])
+@pytest.mark.parametrize("options", [ON, ALL], ids=["alone", "with everything"])
+def test_stock_and_money_add_up(index: int, options: WorldOptions) -> None:
+    result = lived(index, options, 120)
+    assert reconcile(result.observed, result.hidden) == ()
+    opening = source(index, options)["resolved"]["opening_cash_cents"]
+    signs = {"sale": 1, "refund": -1, "payment": -1, "invoice": 0, "credit": 0}
+    signs |= {"clearing": 1, "loan": 1}
+    cash = Counter()
+    for row in result.observed.postings:
+        cash[row.day] += signs[row.kind] * row.cents
+    for row in result.observed.cash:
+        opening += cash[row.day]
+        assert row.cash_cents == opening
 
 
 def test_one_scenario_run_twice_is_the_same_both_times() -> None:
