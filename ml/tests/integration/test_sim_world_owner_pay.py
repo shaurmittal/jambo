@@ -12,8 +12,8 @@ setting off nothing moves.
 import json
 from collections import Counter
 from collections.abc import Mapping
-from dataclasses import asdict, fields, replace
-from datetime import date, timedelta
+from dataclasses import asdict, dataclass, field, fields, replace
+from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
@@ -31,6 +31,7 @@ from jambo_ml.simulate.export import EXPORTED, export_run
 from jambo_ml.simulate.generate import Settings, default_run_id, make_dataset, parse
 from jambo_ml.simulate.measure import measure_run
 from jambo_ml.simulate.observations.features import FEATURE_ALLOWLIST
+from jambo_ml.simulate.observations.observed import ObservedSale
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.storage.parquet import read_observed, run_fingerprint
 from jambo_ml.simulate.world.business import business
@@ -47,6 +48,7 @@ from jambo_ml.simulate.world.owner_pay import (
     over_cents,
     owner_pay,
     pay_tonight,
+    shelves_short_cents,
     weekly_spending,
 )
 from jambo_ml.simulate.world.rescues import Rescues, Trouble, look, weekly_cents
@@ -99,7 +101,8 @@ def test_switched_off_nobody_draws_it(monkeypatch: pytest.MonkeyPatch) -> None:
 
     for name in ("owner_pay", "opening_cents"):
         monkeypatch.setattr(assembly, name, never)
-    for name in ("pay_tonight", "weekly_spending", "over_cents", "goes_home", "more_for_a_season"):
+    asked = ("pay_tonight", "weekly_spending", "shelves_short_cents", "over_cents", "goes_home")
+    for name in (*asked, "more_for_a_season"):
         monkeypatch.setattr(assembly_back_office, name, never)
     for options in (WorldOptions(), OFF, ALL_BUT):
         assert "owner_pay" not in store_at(0, options)
@@ -183,10 +186,12 @@ def test_the_first_day_has_what_this_owner_likes_to_have_in_the_bank(
         guess = says["catalog_habits"]["traffic_guess"] if options.catalog_habits else 1.0
         a_week = store.weekly_visits * preferences(SEED, store).conversion * guess
         loan = says["other_costs"]["loan_cents"] if options.other_costs else 0
+        goods = a_week * sum(row.cost_cents for row in there) / len(there)
+        assert scenario.back_office.planned_goods_cents == pytest.approx(goods)
         by_hand = opening_cents(
             drawn[-1],
             MONDAY,
-            goods_cents=a_week * sum(row.cost_cents for row in there) / len(there),
+            goods_cents=goods,
             bills_cents=weekly_cents(FixedCosts(**says["fixed_costs"]), loan),
             stock_cents=sum(row.opening_units * row.cost_cents for row in there),
         )
@@ -205,8 +210,23 @@ ONLY_PAY = replace(STEADY, home_on=())
 PLANNED = 150_000.0  # a week of goods and bills by the owner's plan
 
 
-def by_hand(days: int, **changes: object) -> dict[int, Evening]:
-    """The evenings of a store that has 50 of its one shoe and sells none, so that it only pays."""
+@dataclass
+class TillView(WrittenView):
+    """The same, with the lines that the till wrote on each day."""
+
+    lines: Mapping[date, tuple[ObservedSale, ...]] = field(default_factory=dict)
+
+    def sales_entered_since(self, moment: datetime) -> tuple[ObservedSale, ...]:
+        return tuple(x for rows in self.lines.values() for x in rows if x.available_at >= moment)
+
+
+def by_hand(
+    days: int, *, recorded: int = 50, sells: Mapping[int, int] | None = None, **changes: object
+) -> dict[int, Evening]:
+    """The evenings of a store that has 50 of its one shoe and sells none, so that it only pays.
+
+    sells has the units that somebody bought for a cent each, by the number of the day.
+    """
     settings = {
         "fixed_costs": COSTS,
         "opening_cash": 10_000_000,
@@ -217,10 +237,24 @@ def by_hand(days: int, **changes: object) -> dict[int, Evening]:
     office, row = small_office(MONDAY, store=business(SEED, 1), **settings)
     evenings = {}
     for number, day in enumerate(days_from(MONDAY, days)):
-        view = WrittenView({row.variant_id: 50})
+        lines = {}
+        if sells and number in sells:
+            at = day.closes_at - timedelta(hours=1)
+            sale = ObservedSale(
+                "r", row.variant_id.partition("/")[0], f"sale-{number}", number, at, at,
+                day.day, row.variant_id, 1, 1, "USD",
+            )  # fmt: skip
+            lines[day.day] = tuple(
+                replace(sale, event_id=f"{sale.event_id}-{n}") for n in range(sells[number])
+            )
+        view = TillView({row.variant_id: recorded}, lines=lines)
         office.morning(day, view)
         evenings[number] = office.evening(day, view)
     return evenings
+
+
+def nothing_to_buy(*_: object, cash_cents: int, **__: object) -> Plan:
+    return Plan(cash_cents, cash_cents, (), (), (), (), ())
 
 
 def taken(evenings: Mapping[int, Evening]) -> list[tuple[int, str, int]]:
@@ -302,6 +336,45 @@ def test_what_is_over_goes_home_and_the_cushion_stays() -> None:
     assert home[2] == 10_000_000 - wages(0, 36) - 300_000 - round(4 * a_week)
 
 
+def test_the_money_that_the_shelves_need_stays() -> None:
+    """Or an owner with a day in January takes home what is there to fill the shelves with."""
+    planned = {"planned_goods_cents": 100_000.0}
+    before, now = taken(by_hand(40))[-1], taken(by_hand(40, **planned))[-1]
+    # Nothing was sold in the 37 days there were, so only the plan for the rest of the 91 counts.
+    # On the shelf are 50 at 10 dollars.
+    needs = round(20 * 100_000 * (91 - 37) / 91) - 50 * 1000
+    assert now == (*before[:2], before[2] - needs)
+    # A shelf that is full enough takes nothing more. And a record below zero is an empty one.
+    assert taken(by_hand(40, recorded=5000, **planned))[-1] == before
+    assert taken(by_hand(40, recorded=-7, **planned))[-1][2] == now[2] - 50 * 1000
+
+
+def test_who_takes_money_as_it_comes_does_not_think_of_the_shelves() -> None:
+    pay = replace(STEADY, kind="as it comes")
+    assert taken(by_hand(40, owner_pay=pay)) == taken(
+        by_hand(40, owner_pay=pay, planned_goods_cents=100_000.0)
+    )
+
+
+def test_what_the_shelves_need_goes_by_what_the_goods_sold_had_cost(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    told = []
+
+    def short(*, goods_cents: float, stock_cents: int) -> int:
+        told.append((goods_cents, stock_cents))
+        return shelves_short_cents(goods_cents=goods_cents, stock_cents=stock_cents)
+
+    monkeypatch.setattr(assembly_back_office, "shelves_short_cents", short)
+    # An owner who never orders, so that nothing is on its way.
+    keeps_all = replace(ONLY_PAY, pay_cents=0)
+    monkeypatch.setattr(assembly_back_office, "plan", nothing_to_buy)
+    by_hand(110, owner_pay=keeps_all, sells={0: 3, 5: 4, 100: 2}, planned_goods_cents=9100.0)
+    for day, units in ((0, 3), (4, 3), (5, 7), (90, 7), (91, 4), (95, 4), (96, 0), (100, 2)):
+        sold = weekly_spending(1000 * units, min(day + 1, 91), planned_cents=9100.0)
+        assert told[day] == (pytest.approx(sold), 50 * 1000), day
+
+
 def test_the_owner_looks_back_91_days_and_no_further(monkeypatch: pytest.MonkeyPatch) -> None:
     told = []
 
@@ -311,6 +384,8 @@ def test_the_owner_looks_back_91_days_and_no_further(monkeypatch: pytest.MonkeyP
 
     monkeypatch.setattr(assembly_back_office, "weekly_spending", spending)
     by_hand(120, owner_pay=ONLY_PAY)
+    # The other thing they ask each evening is about the goods, and here nobody planned any.
+    told = [about for about in told if about[2]]
     assert told == [(wages(max(0, day - 90), day), min(day + 1, 91), PLANNED) for day in range(120)]
 
 
@@ -491,23 +566,34 @@ def test_an_owner_takes_what_the_stores_own_tables_say(index: int) -> None:
     """What an owner takes, worked out again from the tables that a store can show."""
     scenario = world_store(SEED, index, MONDAY, 150, ON)
     rule, planned = scenario.back_office.owner_pay, scenario.back_office.planned_week_cents
+    planned_goods = scenario.back_office.planned_goods_cents
     costs = scenario.back_office.fixed_costs
     log = lived(index, ON, 150).observed
     left, due, on_order, paid = Counter(), {}, 0, Counter()
     order_of = {row.order_id: row for row in log.purchase_orders}
+    cost = {row.variant_id: row.cost_cents for row in log.catalog}
+    launch = {row.variant_id: row.launch_day for row in log.catalog}
+    variant_of = {row.event_id: row.variant_id for row in log.sales}
+    sold, coming = Counter(), Counter()
     found = []
     for evening in log.cash:
         day = evening.day
         for row in (row for row in log.postings if row.day == day):
+            if row.kind == "sale":
+                sold[day] += cost[variant_of[row.reference]]
             if row.kind == "invoice":
                 left[row.reference], due[row.reference] = row.cents, row.due_day
                 # What came is as many units as the bill has, also when somebody typed in others.
-                on_order -= row.cents * ("/receipt/" in row.reference)
+                if "/receipt/" in row.reference:
+                    order = order_of[row.reference.partition("/receipt/")[2].rpartition("/")[0]]
+                    on_order -= row.cents
+                    coming[order.variant_id] -= row.cents // order.unit_cost_cents
             elif row.kind in ("payment", "credit"):
                 left[row.reference] -= row.cents
                 paid[day] += row.cents * (row.kind == "payment")
         for row in (row for row in log.receipts if row.day == day):
             on_order -= row.cancelled_units * order_of[row.order_id].unit_cost_cents
+            coming[row.variant_id] -= row.cancelled_units
         bills_now = {
             "late_cents": sum(cents for name, cents in left.items() if due[name] <= day),
             "owed_cents": sum(left.values()),
@@ -528,11 +614,21 @@ def test_an_owner_takes_what_the_stores_own_tables_say(index: int) -> None:
         a_week = weekly_spending(
             sum(paid[day - ago * DAY] for ago in range(days)), days, planned_cents=planned
         )
+        goods = sum(sold[day - ago * DAY] for ago in range(days))
+        stock = sum(
+            (max(0, row.recorded_units) + coming[row.variant_id]) * cost[row.variant_id]
+            for row in log.snapshots
+            if row.day == day and launch[row.variant_id] <= day
+        )
+        short = shelves_short_cents(
+            goods_cents=weekly_spending(goods, days, planned_cents=planned_goods), stock_cents=stock
+        )
         over = over_cents(
             rule,
             cash_cents=cash - pay,
             on_order_cents=on_order,
             a_week_cents=a_week,
+            shelves_cents=short,
             **bills_now,
         )
         found += [(day, f"owner/pay/{day}", pay)] if pay else []
@@ -540,9 +636,27 @@ def test_an_owner_takes_what_the_stores_own_tables_say(index: int) -> None:
         # What is ordered tonight is only promised after the owner took theirs.
         for row in (row for row in log.purchase_orders if row.day == day):
             on_order += row.units * row.unit_cost_cents
+            coming[row.variant_id] += row.units
     assert found == what_they_took(lived(index, ON, 150))
     assert sum("/pay/" in name for _, name, _ in found) >= 2
     assert any("/home/" in name for _, name, _ in found)
+
+
+def test_an_owner_with_a_day_in_january_leaves_the_money_for_the_shelves(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The store in which this was found. It opens with money to fill its shelves with."""
+
+    def in_january(result: RunResult) -> int:
+        rows = what_they_took(result)
+        return sum(c for d, name, c in rows if "/home/" in name and d.month == 1)
+
+    now = in_january(live(TAKES_IT_EARLY, ON, 30))
+    monkeypatch.setattr(assembly_back_office, "shelves_short_cents", lambda **_: 0)
+    before = in_january(live(TAKES_IT_EARLY, ON, 30))
+    opened = store_at(TAKES_IT_EARLY, ON)["opening_cash_cents"]
+    assert before > opened / 2
+    assert now < before / 2
 
 
 def test_who_cuts_their_pay_takes_less_until_they_stop() -> None:

@@ -1486,7 +1486,7 @@ def world_store(
         if options.split_packs:
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
         costs = others = takes = margin = None
-        planned_week_cents = 0.0
+        planned_week_cents = goods = 0.0
         if options.fixed_costs:
             # A share of what the owner expects to earn, so what will not come back counts in full.
             keep = shoppers if operations.returns else replace(shoppers, return_probability=0.0)
@@ -1562,6 +1562,7 @@ def world_store(
             rescues=options.rescues,
             owner_pay=takes,
             planned_week_cents=planned_week_cents,
+            planned_goods_cents=goods,
             fair_beliefs=options.fair_beliefs,
             nearest_box=options.nearest_box,
             store=store,

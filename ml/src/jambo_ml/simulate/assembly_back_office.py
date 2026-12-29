@@ -120,6 +120,7 @@ from jambo_ml.simulate.world.owner_pay import (
     more_for_a_season,
     over_cents,
     pay_tonight,
+    shelves_short_cents,
     weekly_spending,
 )
 from jambo_ml.simulate.world.owner_types import OwnerType
@@ -383,9 +384,10 @@ class WorldBackOffice:
     rescues: bool = False
     # What this owner takes out of the shop to live on. Hidden. None: nothing, ever. It needs
     # fixed_costs. And what the shop pays in a week by the owner's own plan of the first day: goods,
-    # rent, wages and the loan, in cents.
+    # rent, wages and the loan, and then the goods alone, both in cents.
     owner_pay: OwnerPay | None = None
     planned_week_cents: float = 0.0
+    planned_goods_cents: float = 0.0
     # What the owner expects to keep in a week once the goods are paid for, in cents. With rescues
     # it says how large the effort to win shoppers back is. None without fixed_costs.
     expected_margin: float | None = None
@@ -541,6 +543,9 @@ class WorldBackOffice:
     _rescue_steps: list[tuple[str, str]] = field(init=False, default_factory=list)
     # What the shop paid each evening, in cents, without what the owner took.
     _paid_out: Counter[date] = field(init=False, default_factory=Counter)
+    # What the goods had cost whose sale came into the records that evening, in cents. What was
+    # brought back later still counts, as everywhere where the owner asks how much sells.
+    _goods_sold: Counter[date] = field(init=False, default_factory=Counter)
     # With owner_pay: what is in the bank tonight beyond what this owner likes to have there, once
     # they have taken theirs, and the lines of what they took.
     _over: int = field(init=False, default=0)
@@ -1087,7 +1092,9 @@ class WorldBackOffice:
         for sale in visible.sales_entered_since(self._booked_until):
             self._post(f"sale/{sale.event_id}", "sale", sale.event_id, sale.paid_cents, today)
             # One line on the till is one unit.
-            self._earned += sale.paid_cents - self._row[sale.variant_id].cost_cents
+            cost_cents = self._row[sale.variant_id].cost_cents
+            self._earned += sale.paid_cents - cost_cents
+            self._goods_sold[today] += cost_cents
         self._booked_until = day.closes_at
         # The refund names the sale it undoes. The books refuse one for more than was paid. The
         # money is already with the shopper, so it leaves the bank even when that goes below 0.
@@ -1106,7 +1113,7 @@ class WorldBackOffice:
         self._owe_rent_and_wages(today)
         self._pay_bills(today)
         self._look_at_trouble(today, visible)
-        self._pay_the_owner(today)
+        self._pay_the_owner(today, visible)
         closes = self._closes_for_good(today)
         self._ask_who_gives_credit(today)
         # An owner who closes tonight orders nothing any more.
@@ -1439,13 +1446,13 @@ class WorldBackOffice:
         name = f"bank/new-loan/{today}"
         return [Posting(name, self.store_id, self.currency, today, "invoice", name, cents, today)]
 
-    def _pay_the_owner(self, today: date) -> None:
+    def _pay_the_owner(self, today: date, visible: Visible) -> None:
         """What the owner takes out of the shop tonight, once all bills that can be paid are paid.
 
-        They have the bank balance, the bills and the orders, all from the store's own records. What
-        they take is no cost of the shop, so the books that say how it does never have it
-        (books_so_far). An owner who tries to save the shop, or who closes it, takes home nothing
-        but the pay.
+        They have the bank balance, the bills, the orders and the stock, all from the store's own
+        records. What they take is no cost of the shop, so the books that say how it does never
+        have it (books_so_far). An owner who tries to save the shop, or who closes it, takes home
+        nothing but the pay.
         """
         rule = self.owner_pay
         if rule is None:
@@ -1478,12 +1485,26 @@ class WorldBackOffice:
             owed_cents=owed_cents,
             on_order_cents=self.book.reserved_cents,
             a_week_cents=weekly_spending(paid_out, days, planned_cents=self.planned_week_cents),
+            shelves_cents=self._shelves_short_cents(today, visible, days),
         )
         if self._trouble.acting or self._trouble.closes is not None:
             self._over = 0
         if goes_home(rule, today):
             self._take_out("home", self._over, today)
             self._over = 0
+
+    def _shelves_short_cents(self, today: date, visible: Visible, days: int) -> int:
+        """What it would still cost to fill the shelves, by the sales of so many days."""
+        sold = sum(self._goods_sold[today - timedelta(days=ago)] for ago in range(days))
+        stock = sum(
+            (max(0, visible.recorded_units(name)) + self.book.on_order(name)) * row.cost_cents
+            for name, row in self._row.items()
+            if row.launch <= today
+        )
+        return shelves_short_cents(
+            goods_cents=weekly_spending(sold, days, planned_cents=self.planned_goods_cents),
+            stock_cents=stock,
+        )
 
     def _take_out(self, what: str, cents: int, today: date) -> None:
         """Book what the owner takes, as a line of a kind of its own.
