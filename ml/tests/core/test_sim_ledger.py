@@ -44,6 +44,28 @@ def test_an_adjustment_changes_the_record_and_never_the_shelf() -> None:
     assert (stock.physical(SIZE_9), stock.recorded(SIZE_9)) == (1, 0)
 
 
+def both(stock: Inventory, variant_id: str) -> tuple[int, int]:
+    return stock.physical(variant_id), stock.recorded(variant_id)
+
+
+def test_what_comes_back_is_put_back_on_the_shelf_and_on_the_record() -> None:
+    stock = one_of_each()
+    stock.take_back("return/r1", SIZE_8)
+    assert (both(stock, SIZE_8), both(stock, SIZE_9)) == ((2, 2), (1, 1))
+
+
+def test_an_item_can_come_back_on_the_record_as_another_than_it_is() -> None:
+    """The 8 was rung up as a 9. So the record takes back a 9, and the shelf the 8."""
+    stock = one_of_each()
+    stock.take_back("return/r1", SIZE_8, recorded_as=SIZE_9)
+    assert (both(stock, SIZE_8), both(stock, SIZE_9)) == ((2, 1), (1, 2))
+    # What the store does not carry is refused, and then nothing has moved.
+    with pytest.raises(KeyError, match="boot-black-13"):
+        stock.take_back("return/r2", SIZE_8, recorded_as="boot-black-13")
+    assert (both(stock, SIZE_8), both(stock, SIZE_9)) == ((2, 1), (1, 2))
+    stock.take_back("return/r2", SIZE_8)
+
+
 def test_a_variant_the_store_does_not_carry_is_refused() -> None:
     stock = one_of_each()
     with pytest.raises(KeyError, match="boot-black-13"):
