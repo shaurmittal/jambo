@@ -33,6 +33,7 @@ from jambo_ml.simulate.observations.features import FEATURE_ALLOWLIST
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.storage.parquet import run_fingerprint
 from jambo_ml.simulate.world.buying import Line
+from jambo_ml.simulate.world.catalog import Variant
 from jambo_ml.simulate.world.core_styles import season_of
 from jambo_ml.simulate.world.owner_pay import LOOKS_BACK_DAYS, weekly_spending
 from jambo_ml.simulate.world.rescues import Trouble
@@ -44,6 +45,7 @@ from jambo_ml.simulate.world.season_orders import (
     orders_ahead,
     shown_on,
 )
+from jambo_ml.simulate.world.supplier_stock import NoneLeft, none_left
 from jambo_ml.simulate.world.supply import Fulfillment, Order
 
 SEED = 42
@@ -639,7 +641,6 @@ def test_an_owner_buys_deeper_or_lighter_or_not_at_all_for_the_next_season_too()
     line = next(line for line in lines if line.visible.variant_id in wanted)
     office._over, office._trouble = 0, Trouble()
     usual = office._line_ahead(line, MONDAY).season.depth
-    assert office._line_ahead(replace(line, dropped=True), MONDAY) is None
     office.owner_pay, office._over = replace(office.owner_pay, more_stock=1.5), 1
     assert office._line_ahead(line, MONDAY).season.depth == pytest.approx(1.5 * usual)
     office._over, office._trouble = 0, Trouble(on=frozenset({"light season"}))
@@ -648,6 +649,89 @@ def test_an_owner_buys_deeper_or_lighter_or_not_at_all_for_the_next_season_too()
     for trouble in (Trouble(on=frozenset({"freeze"})), Trouble(closes=MONDAY + 30 * DAY)):
         office._trouble = trouble
         assert office._line_ahead(line, MONDAY) is None
+
+
+# --- With supplier_stock: a box that is made for the season ---
+
+
+def what_a_supplier_says(office: WorldBackOffice, *, still_made: bool) -> tuple[Variant, date]:
+    """A shoe that has a season, and an evening on which its supplier has none of this size."""
+    for day in (MONDAY + ago * DAY for ago in range(300)):
+        for row in office.rows:
+            if (row.style_id, row.color) not in office._seasons_begin or row.launch > MONDAY:
+                continue
+            said = none_left(SEED, office.stock_of[row.supplier_id], row, day)
+            if said is not None and (said.back is not None) is still_made:
+                return row, day
+    raise AssertionError("no supplier is ever out of anything")
+
+
+@pytest.mark.parametrize("still_made", [True, False], ids=["out tonight", "no longer made"])
+def test_only_a_shoe_that_is_no_longer_made_is_refused_for_a_season(still_made: bool) -> None:
+    office = world_store(SEED, 3, MONDAY, 330, ALL).back_office
+    row, day = what_a_supplier_says(office, still_made=still_made)
+    starts, name = next_season(office, row.variant_id, day), row.variant_id
+    terms = replace(office.terms[name], pack=1, minimum=1, lead_days=max(1, (starts - day).days))
+    order = Order(f"{day}/{name}", name, day, 12, terms)
+    # An order for the shelf is refused for either reason, as before.
+    usual = deepcopy(office)
+    _, plans = usual._place(order)
+    assert usual._answers.keys() == {order.order_id}
+    assert [(plan.received, plan.cancelled) for plan in plans] == [(0, 12)]
+    _, plans = office._place_ahead(order, starts)
+    if still_made:
+        assert not office._answers
+        # Its supplier can be late, or send a part, or call it off, as with every other box.
+        supplier, habits = row.supplier_id, office.habits_of[row.supplier_id]
+        made = assembly_back_office.deliveries(
+            SEED, supplier, order, habits=habits, one_shipment=office.one_shipment
+        )
+        assert sum(event.received for event in made) > 0
+        assert [plan.received for plan in plans] == [event.received for event in made]
+    else:
+        assert office._answers == {order.order_id: NoneLeft(None)}
+        assert [(plan.received, plan.cancelled) for plan in plans] == [(0, 12)]
+
+
+@pytest.mark.parametrize("index", STORES)
+def test_in_a_run_no_order_for_a_season_is_told_to_wait_for_the_next_lot(index: int) -> None:
+    life = lived(index, ALL, LONG)
+    office, made_later = life.office, 0
+    for order in life.ahead.values():
+        row = office._row[order.variant_id]
+        said = none_left(SEED, office.stock_of[row.supplier_id], row, order.placed)
+        made_later += said is not None and said.back is not None
+    answers = life.result.observed.supplier_answers
+    told = {row.order_id: row.more_from_day for row in answers}
+    assert made_later
+    assert all(told[name] is None for name in told.keys() & life.ahead.keys())
+    # All others are still told so.
+    assert any(day is not None for day in told.values())
+
+
+def test_an_owner_who_waits_for_a_size_still_orders_it_for_the_season() -> None:
+    """They were told when there is more of it, and a box for the season is made for them."""
+    office, lines, _ = an_evening()
+    line = next(line for line in lines if not line.dropped and office._line_ahead(line, MONDAY))
+    name = line.visible.variant_id
+    row = office._row[name]
+
+    class Told(Records):
+        def __getattr__(self, _: str) -> Callable[..., None]:
+            return lambda *_: None
+
+    def tonight() -> Line:
+        return office._line(row, MONDAY, Told(), frozenset(), frozenset())
+
+    office._more_from[name] = MONDAY + 60 * DAY
+    assert tonight().dropped
+    ahead = office._line_ahead(tonight(), MONDAY)
+    assert ahead is not None and not ahead.dropped
+    office._not_made.add((row.style_id, row.color))
+    assert office._line_ahead(tonight(), MONDAY) is None
+    office._not_made.clear()
+    office._dropped[row.style_id, row.color] = MONDAY
+    assert office._line_ahead(tonight(), MONDAY) is None
 
 
 class Records:
