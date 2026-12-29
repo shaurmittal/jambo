@@ -8,6 +8,7 @@ against, that nobody buys twice for one season, and that no record says which sh
 import json
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
+from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
 from datetime import date, timedelta
 from functools import lru_cache
@@ -34,6 +35,7 @@ from jambo_ml.simulate.storage.parquet import run_fingerprint
 from jambo_ml.simulate.world.buying import Line
 from jambo_ml.simulate.world.core_styles import season_of
 from jambo_ml.simulate.world.owner_pay import LOOKS_BACK_DAYS, weekly_spending
+from jambo_ml.simulate.world.rescues import Trouble
 from jambo_ml.simulate.world.season_orders import (
     Book,
     OrdersAhead,
@@ -561,6 +563,125 @@ def test_an_owner_who_buys_nothing_new_orders_nothing_ahead(
     )
     life = live(5, ALL, 3)
     assert not any(asked.sent for asked in life.asked)
+
+
+# --- One evening, by hand ---
+
+
+class Evening(Exception):
+    """Carries one evening out of a run, at the moment when the orders for a season go out."""
+
+
+@lru_cache(maxsize=1)
+def first_evening() -> tuple[WorldBackOffice, Sequence[Line]]:
+    def stop(office: WorldBackOffice, today: date, lines: Sequence[Line]) -> None:
+        raise Evening(office, tuple(lines))
+
+    scenario = world_store(SEED, 3, MONDAY, 60, ALL)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(WorldBackOffice, "_order_ahead", stop)
+        with pytest.raises(Evening) as found:
+            run_batch(run_id="run-1", seed=SEED, scenarios=[scenario], code_revision="test")
+    return found.value.args
+
+
+def an_evening() -> tuple[WorldBackOffice, Sequence[Line], set[str]]:
+    """An owner on their first evening, tonight's lines, and what is up for the next season."""
+    office, lines = first_evening()
+    office = deepcopy(office)
+    wanted = {
+        line.visible.variant_id for line in lines if office._line_ahead(line, MONDAY) is not None
+    }
+    return office, lines, wanted
+
+
+def with_sales(line: Line, sold: int) -> Line:
+    return replace(line, visible=replace(line.visible, sold_28d=sold))
+
+
+def test_the_store_hears_of_a_style_on_the_day_it_is_shown_and_not_after_the_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(assembly, "book_of", lambda *_: Book(closes_days=100, shows_days=20))
+    some = world_store(SEED, 3, MONDAY, 5, OFF).demand.rows[0]
+    starts = [MONDAY + (120 + shown) * DAY for shown in (-1, 0, 1, 9, 10)]
+    rows = [replace(some, launch=day, announced=day - 30 * DAY) for day in starts]
+    shown = assembly._shown_before_the_book_closes(SEED, rows, MONDAY, 10)
+    # The fifth is shown on the first day after the run.
+    assert [row.launch for row in shown] == starts[:4]
+    assert [row.announced for row in shown] == [None, None, MONDAY + DAY, MONDAY + 9 * DAY]
+
+
+def test_no_refill_goes_out_ahead_and_a_pace_is_read_from_the_whole_store() -> None:
+    office, lines, wanted = an_evening()
+    # Every shelf is empty and nothing has sold, so nobody can tell what a size sells. The first
+    # buy of a new style goes by what the owner believes, so only what is on sale is asked about.
+    office.policy = replace(office.policy, review_days=1, skip_probability=0.0, keep_stocked=True)
+    empty = [
+        replace(line, visible=replace(line.visible, sold_28d=0, recorded=0, on_order=0))
+        for line in lines
+        if line.announced_launch is None
+    ]
+    assert any(line.visible.variant_id in wanted for line in empty)
+    assert deepcopy(office)._order_ahead(MONDAY, empty) == []
+    # Only shoes that are not up for a season tonight have sold.
+    others = [with_sales(line, 0 if line.visible.variant_id in wanted else 4) for line in lines]
+    assert deepcopy(office)._order_ahead(MONDAY, others)
+
+
+def test_an_owner_buys_deeper_or_lighter_or_not_at_all_for_the_next_season_too() -> None:
+    office, lines, wanted = an_evening()
+    line = next(line for line in lines if line.visible.variant_id in wanted)
+    office._over, office._trouble = 0, Trouble()
+    usual = office._line_ahead(line, MONDAY).season.depth
+    office.owner_pay, office._over = replace(office.owner_pay, more_stock=1.5), 1
+    assert office._line_ahead(line, MONDAY).season.depth == pytest.approx(1.5 * usual)
+    office._over, office._trouble = 0, Trouble(on=frozenset({"light season"}))
+    less = office._rescue_rule.season_cut
+    assert less < 1 and office._line_ahead(line, MONDAY).season.depth == pytest.approx(less * usual)
+    for trouble in (Trouble(on=frozenset({"freeze"})), Trouble(closes=MONDAY + 30 * DAY)):
+        office._trouble = trouble
+        assert office._line_ahead(line, MONDAY) is None
+
+
+def test_a_careful_owner_counts_only_what_is_near() -> None:
+    """A shoe became core after its order for a season went out, and its shelf is empty."""
+
+    class Records:
+        def units_sold(self, *_: object) -> int:
+            return 0
+
+        def recorded_units(self, _: str) -> int:
+            return 0
+
+    office, name, starts = some_office()
+    row = office._row[name]
+    assert office._careful is not None
+    office._is_bought_again = lambda *_: True
+    order_ahead(office, name, starts)
+    office._note_what_is_far(MONDAY)
+    assert office._most_to_refill(row, MONDAY, Records(), frozenset()) == 1
+    office._note_what_is_far(starts - 15 * DAY)
+    assert office._most_to_refill(row, MONDAY, Records(), frozenset()) == 0
+
+
+def test_what_goes_out_ahead_is_in_no_other_order_of_that_evening(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    without = []
+    whole = assembly_back_office.cartons_instead
+
+    def watched(decided: object, offers: object, none_left: frozenset[str]) -> object:
+        without.append(none_left)
+        return whole(decided, offers, none_left)
+
+    monkeypatch.setattr(assembly_back_office, "cartons_instead", watched)
+    life = live(3, ALL, 1)
+    names = {order.variant_id for order in life.ahead.values()}
+    usual = [planned for planned in life.planned if "sales_from" not in planned.more]
+    assert names and usual and without
+    assert all(planned.lines[name].dropped for planned in usual for name in names)
+    assert all(names <= told for told in without)
 
 
 # --- What is hidden ---
