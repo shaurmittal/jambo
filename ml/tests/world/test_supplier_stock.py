@@ -105,26 +105,21 @@ def test_as_many_stop_in_a_year_as_the_rule_says_and_none_on_the_first_day() -> 
     assert stops_on(42, SupplierStock(0.0, 1e-9, 100.0), ROW) is None
 
 
-def test_nobody_promises_a_run_that_never_comes() -> None:
-    """A shoe that stops before the next run is not coming back, and the supplier says so."""
+def test_nobody_says_never_of_a_shoe_that_is_still_made() -> None:
+    """One size is gone until after the shoe stops. "Never" today would tell of all its sizes."""
     both = SupplierStock(1.0, 0.4, 100.0)
-    never = again = 0
+    named_in_vain = 0
     for row in shoes(400):
         stops = stops_on(42, both, row)
         for n in range(0, 400, 5):
             day = D + n * DAY
             said = none_left(42, both, row, day)
-            if said is None:
-                assert day < stops
-            elif said.back is None:
-                never += day < stops
-                expected = none_left(42, RUNS_OUT, row, day)
-                assert stops <= day or expected.back >= stops
+            if day >= stops:
+                assert said == NoneLeft(None)
             else:
-                again += 1
-                assert day < said.back < stops
-    assert never > 50
-    assert again > 50
+                assert said == none_left(42, RUNS_OUT, row, day)
+                named_in_vain += said is not None and said.back >= stops
+    assert named_in_vain > 50
 
 
 def test_a_stopped_shoe_is_wanted_less_and_less_and_no_other_is() -> None:

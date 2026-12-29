@@ -54,7 +54,8 @@ class SupplierStock:
 class NoneLeft:
     """What a supplier says when it has none."""
 
-    back: date | None  # the first day it can be ordered again. None: it is not made any more
+    # The first day it can be ordered again, if it is still made then. None: it is not made now.
+    back: date | None
 
 
 def supplier_stock(seed: int, supplier_id: str) -> SupplierStock:
@@ -111,9 +112,9 @@ def none_left(seed: int, rule: SupplierStock, row: Variant, day: date) -> NoneLe
         return None
     if day.toordinal() < end - round((end - start) * luck.uniform(*WITHOUT)):
         return None
-    back = date.fromordinal(end)
-    # There is no next run of a shoe that is stopped before it.
-    return NoneLeft(None if stops is not None and stops <= back else back)
+    # The supplier names the next run also when the shoe is stopped before it. It is still made
+    # today, and nobody says yet that it will not be: that would tell the store of all its sizes.
+    return NoneLeft(date.fromordinal(end))
 
 
 def refused(seed: int, order: Order) -> tuple[Fulfillment, ...]:

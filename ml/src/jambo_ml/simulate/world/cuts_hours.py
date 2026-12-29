@@ -82,7 +82,8 @@ def hours_from_now_on(rule: CutsHours, hours_bps: int, books: Books) -> int:
     """The hours after a look at the books, of the usual ones. 10,000 is all of them.
 
     A loss takes a step off. A step comes back once the store would have earned enough to pay for
-    it, so an owner does not hire today whom they send home at the next look.
+    it, so while the shop earns the same, an owner does not hire whom they send home at the next
+    look. Sales do go up and down, and the hours then follow them.
     """
     if not rule.least_bps <= hours_bps <= ALL:
         raise ValueError(f"impossible hours: {hours_bps!r}")
