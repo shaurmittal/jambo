@@ -1,0 +1,21 @@
+--- a/ml/src/jambo_ml/simulate/assembly.py
++++ b/ml/src/jambo_ml/simulate/assembly.py
+@@ -123,6 +123,8 @@
+ from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
+ 
+ 
++CO = [0]
++
+ @dataclass(frozen=True)
+ class WorldOptions:
+     """Which of the world's effects are on, and how much stock the store starts with."""
+@@ -1499,6 +1501,9 @@
+             # A share of what the owner expects to earn, so what will not come back counts in full.
+             keep = shoppers if operations.returns else replace(shoppers, return_probability=0.0)
+             costs = fixed_costs(seed, store, opening, keep, habits=habits or USUAL_CATALOG)
++            if CO[0]:
++                from jambo_ml.simulate.world.costs_of_sales import costs_of_sales
++                costs = costs_of_sales(seed, store, costs, opening, keep, habits=habits or USUAL_CATALOG)
+             # Only now, or suppliers would agree to other packs because of the rent.
+             opening_cash += costs.opening_reserve_cents
+             margin = expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
