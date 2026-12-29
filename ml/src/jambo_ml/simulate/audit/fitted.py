@@ -303,11 +303,10 @@ def _with_and_without(
 
 def lost_shoppers(export: Export, truth: Truth) -> list[Result]:
     """On an empty shelf, do odd columns show better whether somebody asked and was turned away?"""
-    missed = with_local_day(truth.table("outcomes"), export.table("stores")).filter(
-        pl.col("fulfilled_variant").is_null()
-        | (pl.col("fulfilled_variant") != pl.col("first_choice"))
+    missed = with_local_day(truth.wishes(), export.table("stores")).filter(
+        pl.col("fulfilled_variant").is_null() | (pl.col("fulfilled_variant") != pl.col("wanted"))
     )
-    asked = missed.select("store_id", "day", variant_id="first_choice").unique()
+    asked = missed.select("store_id", "day", variant_id="wanted").unique()
     rows = empty_shelf_days(export)
     rows = rows.join(asked.with_columns(answer=pl.lit(1)), on=VARIANT_DAY, how="left").with_columns(
         pl.col("answer").fill_null(0)
@@ -321,7 +320,7 @@ def lost_shoppers(export: Export, truth: Truth) -> list[Result]:
             "lost shoppers from orders and counts": ORDERS,
             "lost shoppers from all of these": (*NUMBERS, *BOOKS, *ORDERS),
         },
-        "On a day with an empty shelf, did a shopper ask for the item and not get it?",
+        "On a day with an empty shelf, did a shopper want the item and not get it?",
     )
 
 
@@ -402,11 +401,11 @@ def sales_at_the_till(export: Export) -> pl.DataFrame:
 
 def second_choices(export: Export, truth: Truth) -> list[Result]:
     """Does a line on the till show that the shopper had wanted something else?"""
-    asked = truth.table("outcomes").select("store_id", "first_choice", event_id="sale_event_id")
+    asked = truth.wishes().select("store_id", "wanted", event_id="sale_event_id")
     rows = (
         sales_at_the_till(export)
         .join(asked, on=["store_id", "event_id"])
-        .with_columns(answer=(pl.col("first_choice") != pl.col("variant_id")).cast(pl.Int64))
+        .with_columns(answer=(pl.col("wanted") != pl.col("variant_id")).cast(pl.Int64))
     )
     return _with_and_without(
         rows,
