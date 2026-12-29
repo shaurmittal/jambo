@@ -2098,7 +2098,7 @@ class WorldBackOffice:
         name = line.visible.variant_id
         row = self._row[name]
         starts = self._next_season(row, today)
-        if starts is None or line.dropped or (name, starts) in self._bought_ahead:
+        if starts is None or self._is_given_up(row) or (name, starts) in self._bought_ahead:
             return None
         terms = ahead_terms(
             self._books[row.supplier_id],
@@ -2122,6 +2122,7 @@ class WorldBackOffice:
             terms=terms,
             season=SeasonBuy(starts, rule.season_days, rule.depth),
             at_most=0,  # no refill is ordered months ahead
+            dropped=False,  # who waits for the supplier's next lot does not wait with this
         )
         if self.owner_pay is not None:
             ahead = more_for_a_season(self.owner_pay, ahead, self._over)
@@ -2203,10 +2204,11 @@ class WorldBackOffice:
                 known = self._more_from.get(row.variant_id, row.more_from_day)
                 self._more_from[row.variant_id] = max(known, row.more_from_day)
 
-    def _none_to_be_had(self, row: Variant, today: date) -> bool:
-        """Whether a supplier has said that tonight there is none of this, or never again."""
-        waits_until = self._more_from.get(row.variant_id, today)
-        return waits_until > today or (row.style_id, row.color) in self._not_made
+    def _is_given_up(self, row: Variant) -> bool:
+        """Whether the owner orders no more of this shoe: it is dropped, or not to be had again."""
+        item = row.style_id, row.color
+        stopped = self._standing.get(row.supplier_id) == "stopped"
+        return item in self._dropped or item in self._not_made or stopped
 
     def _mark_down(self, marked: dict[str, int], today: date) -> None:
         """From tomorrow morning on these are the markdowns, and nothing else is marked down."""
@@ -2773,10 +2775,8 @@ class WorldBackOffice:
             supplier_id=row.supplier_id,
             belief=self._beliefs.get((row.style_id, row.color)),
             # A supplier that sends nothing gets no orders, and neither does one that has said it
-            # has none. Everything else goes on as before.
-            dropped=(row.style_id, row.color) in self._dropped
-            or self._none_to_be_had(row, today)
-            or self._standing.get(row.supplier_id) == "stopped",
+            # has none until some day. Everything else goes on as before.
+            dropped=self._is_given_up(row) or self._more_from.get(variant_id, today) > today,
             marked_bps=self._marked_down.get(variant_id, 0),
             tag_days=None if tag_changed is None else (today - tag_changed).days,
             came_in=variant_id in came_in,
@@ -2875,13 +2875,18 @@ class WorldBackOffice:
     def _none_left(self, order: Order) -> NoneLeft | None:
         """What the supplier will say to this order if it has none. None: it has some.
 
-        A first buy was ordered ahead and is made for the store, so there always is some.
+        A first buy was ordered ahead and is made for the store, so there always is some. An order
+        for a season is made for it too, months later, and is refused only if the shoe is not made
+        any more.
         """
         row = self._row[order.variant_id]
         first_buy = row.launch > self.first_day and order.variant_id not in self._first_buy
         if self.stock_of is None or first_buy:
             return None
-        return none_left(self.seed, self.stock_of[row.supplier_id], row, order.placed)
+        said = none_left(self.seed, self.stock_of[row.supplier_id], row, order.placed)
+        if order.order_id in self._ahead and said is not None and said.back is not None:
+            return None
+        return said
 
     def _place_cartons(
         self, quote: CartonQuote, today: date, free_cents: int
