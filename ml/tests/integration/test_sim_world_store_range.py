@@ -74,6 +74,7 @@ LATER = (
     "on_the_wall",
     "supplier_stock",
     "exchanges",
+    "runs_small",
     "record_habits",
     "pays_by_record",
     "supplier_credit",
