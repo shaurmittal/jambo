@@ -49,5 +49,5 @@ of styles in the store's `catalog` table.
 ## What it does not do
 
 - **It drops nothing.** The range only grows, unless owners [drop slow items](RANGE-DROPS.md), a setting of its own.
-- **No supplier discontinues a style.**
+- **No supplier discontinues a style** without [`supplier_stock`](SUPPLIER-STOCK.md).
 - **No size or colour is added later** to a style the store has.

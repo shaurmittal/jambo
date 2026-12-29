@@ -16,7 +16,7 @@ founders' decision,** because it changes how many stores lose money and close.
    that fell due since the last look. They do not know who left with nothing, or what the store was drawn with.
 3. **After a loss they take a step off the paid hours,** down to the least that keeps the door open.
 4. **A step comes back once the store would have earned enough to pay for it.** Never over the usual hours.
-5. **The shop is open as long as before.** Fewer people are paid, and the owner stands in the shop. So it is a cost and nothing else: nobody finds the
+5. **The shop is open as long as before.** Fewer people are paid, and the owner stands in the shop. So it is a cost and nothing else. It only leaves the owner more money to order with: nobody finds the
    door shut, and nobody is served worse.
 6. **Rent stays,** for that is a contract.
 

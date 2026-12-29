@@ -22,6 +22,8 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | Choose from what is there, and not ask for a shoe that is gone | [On the wall](ON-THE-WALL.md) |
 | Take the next size of the same shoe | [Next size](NEXT-SIZE.md) |
 | Cut the hours of the staff after a loss | [Cuts hours](CUTS-HOURS.md) |
+| Bring a pair back for another size | [Exchanges](EXCHANGES.md) |
+| Suppliers that have none left, or stop making a shoe | [Supplier stock](SUPPLIER-STOCK.md) |
 | Let shoppers stay away after an empty shelf | [Lost shoppers](LOST-SHOPPERS.md) |
 | Let shoppers learn to wait for a markdown | [Patient shoppers](PATIENT-SHOPPERS.md) |
 | Let shoppers come back for a size that was gone | [Comes again](COMES-AGAIN.md) |
