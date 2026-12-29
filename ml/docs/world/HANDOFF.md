@@ -21,8 +21,8 @@ Branch `shaurya/world`. **`exchanges`**, off by default and used by nothing yet,
 Branch `shaurya/world`. **`supplier_stock`**, off by default and used by nothing yet, in [SUPPLIER-STOCK.md](SUPPLIER-STOCK.md).
 
 - **An order for a size that the supplier has none of is refused,** today and tomorrow, until there is more. Some shoes are stopped for good.
-- **It makes stores miss more:** 31.5% of first choices and not 25.7% (32 stores, computed once). 4.6 of the 5.8 points come from stopped shoes that
-  shoppers go on asking for. So it goes with `on_the_wall` only, and has to be measured again together with it.
+- **It makes stores miss more:** 29.7% of what people wanted and not 25.9% (32 stores with everything wired, computed once, 08:15). All of it is wishes for
+  stopped shoes. A stopped shoe is wanted less and less, which was added after the first trial. It goes with `on_the_wall` only.
 - **Open for the founders:** of 10 times that a shop orders a size again, how often does the supplier have none? Of 10 shoes, how many can still be ordered
   next year?
 
