@@ -2,6 +2,10 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 04:00 IST: `credit_line` and `supplier_kinds` are announced
+
+`credit_line` (`shaurya/world` `540177e`) is read as code of the world, no fault found. It is not wired. `supplier_kinds`, the late boxes, is being written there. Both are announced in the gate and not judged. Each gets 16 stores with and without when it is wired, and so do the big hits under the name they get.
+
 ## 30 Dec 2026, 03:40 IST: Ishnoor answered on late boxes and on big hits
 
 In `OWNER-ANSWERS.md`, last section: boxes should be on time far more often than ours (about 8 to 9 of 10 for established brands, 7 for small ones, ours 5), and nearly every owner tries to get more of a shoe that sells out in 4 weeks, while only 2 to 5 of 10 soon get it. Both are the world lane's to build. The runaway hits can be counted again with `runaway_hits.txt` afterwards.
