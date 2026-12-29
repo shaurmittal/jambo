@@ -122,6 +122,17 @@ def _a_day(luck: Random, first: tuple[int, int], last: tuple[int, int]) -> tuple
     return day.month, day.day
 
 
+def shelves_short_cents(*, goods_cents: float, stock_cents: int) -> int:
+    """The money that full shelves would still take. Below that an owner does not call it over.
+
+    goods_cents is what the goods cost that the owner expects to sell in a week, and stock_cents
+    what the stock cost that is there and on order.
+    """
+    if not 0 <= goods_cents < float("inf") or type(stock_cents) is not int:
+        raise ValueError("a week costs something from 0")
+    return round(max(0.0, SHELF_WEEKS * goods_cents - stock_cents))
+
+
 def opening_cents(
     rule: OwnerPay, first_day: date, *, goods_cents: float, bills_cents: float, stock_cents: int
 ) -> int:
@@ -129,14 +140,16 @@ def opening_cents(
 
     goods_cents is what the goods cost that the owner expects to sell in a week, and bills_cents
     what else falls due in one (rescues.weekly_cents). stock_cents is what the stock cost that is
-    there on the first day.
+    there on the first day. An owner who takes money as it comes has taken the second part already.
     """
     if not 0 <= goods_cents < float("inf") or not 0 <= bills_cents < float("inf"):
         raise ValueError("a week costs something from 0")
     on = first_day.month, first_day.day
     times = FULLER if on >= FULLER_FROM or on <= FULLER_UNTIL else 1.0
     cushion = rule.cushion_weeks * times * (goods_cents + bills_cents)
-    return round(cushion + max(0.0, SHELF_WEEKS * goods_cents - stock_cents))
+    if rule.kind == "as it comes":
+        return round(cushion)
+    return round(cushion) + shelves_short_cents(goods_cents=goods_cents, stock_cents=stock_cents)
 
 
 def weekly_spending(paid_out_cents: int, days: int, *, planned_cents: float) -> float:
@@ -192,15 +205,19 @@ def over_cents(
     owed_cents: int,
     on_order_cents: int,
     a_week_cents: float,
+    shelves_cents: int = 0,
 ) -> int:
     """What is in the bank beyond this owner's cushion. Never below 0.
 
-    Most owners take off all that is owed and on order. Who takes money as it comes only takes off
-    what is late. a_week_cents is weekly_spending.
+    Most owners take off all that is owed and on order, and what their shelves are short of. Who
+    takes money as it comes only takes off what is late. a_week_cents is weekly_spending, and
+    shelves_cents is shelves_short_cents.
     """
-    if not 0 <= late_cents <= owed_cents or on_order_cents < 0 or a_week_cents < 0:
+    if not 0 <= late_cents <= owed_cents or min(on_order_cents, a_week_cents, shelves_cents) < 0:
         raise ValueError("impossible bills")
-    promised = late_cents if rule.kind == "as it comes" else owed_cents + on_order_cents
+    promised = owed_cents + on_order_cents + shelves_cents
+    if rule.kind == "as it comes":
+        promised = late_cents
     return max(0, cash_cents - promised - round(rule.cushion_weeks * a_week_cents))
 
 

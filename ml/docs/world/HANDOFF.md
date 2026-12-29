@@ -1,5 +1,22 @@
 # Store generator integration
 
+## 29 December, 16:53 IST • `stock_counts` and `wrong_rings`, to be wired
+
+Branch `shaurya/world`. Both are off by default.
+
+- **`stock_counts`** ([STOCK-COUNTS.md](STOCK-COUNTS.md)): the whole shop is counted once a year or so, and a few odd sizes in between. Before, every quiet size was counted again and again, so the till was nearly always right. Now it is wrong on 3.7 of 100 days in the middle store, and not on 1.
+- **`wrong_rings`** ([WRONG-RINGS.md](WRONG-RINGS.md)): now and then a pair is rung up as another size or colour of the same shoe.
+- **`lower_rent`:** `asks_for_less` says when an owner asks, and a rent never becomes 0. The wiring lane has to use the first.
+- **`owner_pay`:** an owner who takes money as it comes has none lying there for the shelves on the first day. The runtime needs nothing.
+
+## 29 December, 15:39 IST • `order_days`, and money for the shelves stays in the shop
+
+Branch `shaurya/world`. Off by default.
+
+- **`order_days`** ([ORDER-DAYS.md](ORDER-DAYS.md)) is to be wired: most owners order everything from a brand on one evening. The middle shop now sends 272 orders a year and not 646, and the average store misses 37.1 and not 35.0%.
+- **`owner_pay`:** `shelves_short_cents`, and `over_cents` takes `shelves_cents`. Left out, nothing changes, so the wired branch goes on working. [OWNER-PAY.md](OWNER-PAY.md) says what to pass.
+- **Open, for the founders:** how high rents are, how often an owner orders, and whether a brand asks for a smallest order.
+
 ## 29 December, 14:17 IST • Shop limits, one box, a lower rent, and `owner_pay` once more
 
 Branch `shaurya/world`. All of it is off by default. Each paper ends with its list for the runtime.

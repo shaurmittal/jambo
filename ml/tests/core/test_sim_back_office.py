@@ -588,14 +588,67 @@ def test_the_owner_sees_the_sales_so_far_and_nothing_about_who_left_empty_handed
     }
 
 
-def test_the_view_offers_nine_questions_and_no_way_to_the_shelf() -> None:
+def found_empty(scenario: StoreScenario, days: int) -> dict[tuple[str, date], frozenset[str]]:
+    """What the owner hears each morning and evening of empty shelves that the record denies."""
+    heard: dict[tuple[str, date], frozenset[str]] = {}
+
+    def look(name: str, day: BusinessDay, visible: Visible) -> None:
+        heard[name, day.day] = visible.found_empty_on(day.day)
+
+    run(replace(scenario, back_office=WrittenOffice(look=look), days=days))
+    return {when: names for when, names in heard.items() if names}
+
+
+def test_the_owner_hears_of_an_empty_shelf_only_when_somebody_asked_and_the_record_had_some() -> (
+    None
+):
+    """Somebody of the shop stood there and saw it. Nothing else about the shelf is ever said."""
+    stolen = (Loss("loss-1", at(DAY_ONE, 12), SIZE_8, 1, "theft"),)
+    asks = Request("r1", at(DAY_TWO, 11), SIZE_8, (SIZE_9,))
+    scenario = store_with(WrittenOffice(), days=3, requests=[asks])
+    # It was gone on day one, and nobody knew until somebody asked. In the evening they do.
+    assert found_empty(replace(scenario, losses=stolen), 3) == {
+        ("evening", DAY_TWO): frozenset({SIZE_8})
+    }
+    # Nobody asked for it.
+    assert found_empty(replace(scenario, losses=stolen, requests=()), 3) == {}
+    # It was there.
+    assert found_empty(scenario, 3) == {}
+    # It was gone, and the record said so.
+    none_left = store_with(WrittenOffice(), size_8_units=0, days=3, requests=[asks])
+    assert found_empty(none_left, 3) == {}
+
+
+def test_what_a_shopper_would_have_taken_after_what_they_got_is_not_asked_for() -> None:
+    both = tuple(Loss(f"loss-{v}", at(DAY_ONE, 12), v, 1, "theft") for v in (SIZE_8, SIZE_9))
+    scenario = store_with(WrittenOffice(), days=2)
+    asks = Request("r1", at(DAY_TWO, 11), SIZE_9, (SIZE_8,))
+    only_8 = replace(scenario, losses=both[:1], requests=(asks,))
+    # They got the first thing they asked for, so nobody went to look for the other.
+    assert found_empty(only_8, 2) == {}
+    # And who gets nothing at all asked for both.
+    assert found_empty(replace(scenario, losses=both, requests=(asks,)), 2) == {
+        ("evening", DAY_TWO): frozenset({SIZE_8, SIZE_9})
+    }
+
+
+def test_a_pair_that_is_not_keyed_in_yet_is_still_on_the_record_when_the_next_one_asks() -> None:
+    """The staff see the same thing as after a theft: the till says one, and there is none."""
+    asks = [Request(f"r{n}", at(DAY_ONE, 11 + n), SIZE_8) for n in range(2)]
+    scenario = store_with(WrittenOffice(), days=2, requests=asks)
+    assert found_empty(scenario, 2) == {}
+    late = replace(scenario, late_entries={"r0": LateEntry(timedelta(minutes=5), "busy")})
+    assert found_empty(late, 2) == {("evening", DAY_ONE): frozenset({SIZE_8})}
+
+
+def test_the_view_offers_ten_questions_and_no_way_to_the_shelf() -> None:
     views: list[Visible] = []
     run(store_with(WrittenOffice(look=lambda name, day, visible: views.append(visible))))
     for view in views:
         public = {name for name in dir(view) if not name.startswith("_")}
         assert public == {
             *("recorded_units", "units_sold", "last_sale_day", "sales_on", "returns_on"),
-            *("sales_entered_since", "receipts_on", "cleared_on", "answers_on"),
+            *("sales_entered_since", "receipts_on", "cleared_on", "answers_on", "found_empty_on"),
         }
         with pytest.raises(KeyError, match="boot-black-13"):
             view.recorded_units("boot-black-13")

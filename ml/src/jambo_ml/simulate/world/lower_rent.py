@@ -91,8 +91,24 @@ def lower_rent(
     return LowerRent(begins, ends, 1 - luck("less").uniform(*LOWER_BY))
 
 
+def asks_for_less(
+    day: date, *, late: Collection[date], last_asked: date | None, was: LowerRent | None
+) -> bool:
+    """Whether an owner in trouble asks for a lower rent tonight. All of it is known to them.
+
+    Nobody asks for less who has paid every rent on its day, and that is no question that was turned
+    down either: they can ask on the evening after the first late one. The rest is as in lower_rent.
+    """
+    if not any(0 <= (day - due).days <= REMEMBERS_DAYS for due in late):
+        return False
+    if last_asked is not None and (day - last_asked).days < AGAIN_DAYS:
+        return False
+    return was is None or (was.ends is not None and (day - was.ends).days >= AGAIN_DAYS)
+
+
 def rent_due(rent_cents: int, day: date, agreed: LowerRent | None) -> int:
     """The rent of a bill that falls due on this day. What was owed before is not made smaller."""
     if agreed is None or day < agreed.begins or (agreed.ends is not None and day >= agreed.ends):
         return rent_cents
-    return round(rent_cents * agreed.keeps / 1000) * 1000
+    # In whole tens, as rents are. A rent of ten or less stays as it is, or no bill would come.
+    return max(min(rent_cents, 1000), round(rent_cents * agreed.keeps / 1000) * 1000)
