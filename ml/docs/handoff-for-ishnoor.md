@@ -2,6 +2,26 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 29 Dec 2026, 08:58 IST: the second rehearsal is in, `cuts_hours` is wired, and what the founders have to decide
+
+- **Branch and commit:** `shaurya/simulation` at `70e53b3`, pushed. `uv run pytest` 4,100 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in tested rounds since the entry below:**
+
+  | Commit | What came in | Tests |
+  | --- | --- | --- |
+  | `6a635b1` | The gate knows `next_size` and `on_the_wall`; `supplier_stock`, world side; notes | 4,050 passed |
+  | `ff1d0fb` | `exchanges`, world side | 4,057 passed |
+  | `0b7b3b1` | `WHY-MISSED.md`; the tests of `baskets` with the others, with the two new settings on | 4,061 passed |
+  | `5d5571a` | The gate announces `exchanges` | 4,061 passed |
+  | `59eaeb0` | The audit goes by what was wanted and has both settings in `EVERYTHING`; two tests that set their own settings | 4,062 passed |
+  | `70e53b3` | The wiring of `cuts_hours` (`shaurya/wire-cuts-hours` `fa4c826`); the final `supplier_stock`, world side | 4,100 passed |
+
+- **Interface changes:** `WorldOptions.cuts_hours` (`--cuts-hours`), off, refused without `fixed_costs`; `resolved["cuts_hours"]`; three report lines; the policy table refuses a run with it. No new table.
+- **Failures:** one round stopped (2 failed, 4,060 passed) and merged nothing. `test_sim_world_next_size.py` took `audit.dice.EVERYTHING` as "all but `next_size`", and the audit's branch put both new settings into that list. Mended in the test (`d057b90`). A test outside the audit that needs "everything but X" should set X itself.
+- **The second rehearsal** (checks lane, 1,000 stores, every setting on but `one_back` and the three newest): every row passes but row 6; 41 stores miss over half (20 allowed), 440 lose money. The numbers and the three questions that are left are at the top of `docs/STATUS.md` and in `ml/docs/realism/HANDOFF.md`.
+- **Being wired:** `supplier_stock` (`shaurya/wire-supplier-stock`, this Mac) and `exchanges` (the wiring session).
+- **Next dependency:** the founders' answers to the three questions on row 6, and to how many stores should lose money. Until then the builders wire and measure, and nothing is frozen.
+
 ## 29 Dec 2026, 07:05 IST: `on_the_wall` and `next_size` are wired, and the rehearsal can be made again
 
 - **Branch and commit:** `shaurya/simulation` at `51c67ea`, pushed. `uv run pytest` 4,039 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
