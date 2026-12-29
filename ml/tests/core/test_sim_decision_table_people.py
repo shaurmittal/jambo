@@ -255,3 +255,43 @@ def test_who_comes_again_for_the_other_shoe_had_wanted_the_first(tmp_path: Path)
     assert (money.requests, money.substitutes) == (2, 1)
     assert (money.lost_requests, money.lost_sales_cents) == (1, 20000)
     assert (money.came_again_requests, money.bought_again_cents) == (1, 20000)
+
+
+# --- baskets ---
+
+
+def pair(name: str, hour: int, second: str, *alternatives: str) -> Request:
+    """Somebody who wants an 8, and would ask for a second thing once they have the first."""
+    also = Request(f"{name}/2", at(DAY_ONE, hour), second)
+    return Request(name, at(DAY_ONE, hour), SIZE_8, alternatives, second=also)
+
+
+def test_a_second_wish_that_was_never_spoken_is_lost_too(tmp_path: Path) -> None:
+    """Under one owner there is no 8, so both leave and nobody hears that they want a 9 as well."""
+    wants = [pair("r1", 11, SIZE_9), pair("r2", 12, SIZE_9)]
+    one = two_shoes("baskets", units=(0, 1), shoppers=wants)
+    other = two_shoes("baskets", units=(1, 1), shoppers=wants)
+    table, both = side_by_side(tmp_path, one=one, other=other)
+    assert table.store_days_with_other_requests == 0
+    # Two people with two wishes each, whatever the store has.
+    assert [money.requests for money in both.values()] == [4, 4]
+    assert [money.lost_requests for money in both.values()] == [4, 2]
+    assert both["one"].lost_sales_cents == 2 * 20000 + 2 * 12000
+    assert both["other"].lost_sales_cents == 20000 + 12000
+    assert [money.unspoken_requests for money in both.values()] == [2, 1]
+    assert [money.unspoken_cents for money in both.values()] == [24000, 12000]
+    assert both["one"].first_choices_missed_share == 1
+    assert both["other"].first_choices_missed_share == 0.5
+    text = table_markdown(table)
+    assert "| Second wishes that nobody heard | 2 | 1 |" in text
+    assert "| List price of these | 240.00 | 120.00 |" in text
+
+
+def test_a_second_wish_for_the_shoe_they_left_with_is_not_lost(tmp_path: Path) -> None:
+    """They see that the 8 is gone and ask for the 9 at once, which was their second wish."""
+    asks = WrittenWall(lambda wants: replace(wants, first_choice=SIZE_9, second=None))
+    scenario = two_shoes("baskets", "on_the_wall", units=(0, 1), shoppers=[pair("r1", 11, SIZE_9)])
+    run_dir = saved(tmp_path, "one", replace(scenario, wall=asks))
+    money, _ = compare_policies([run_dir, run_dir], labels=["one", "other"]).currencies["CAD"]
+    assert (money.requests, money.substitutes, money.lost_requests) == (1, 1, 0)
+    assert (money.lost_sales_cents, money.unspoken_requests) == (0, 0)

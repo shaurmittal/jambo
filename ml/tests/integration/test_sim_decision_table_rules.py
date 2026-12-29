@@ -29,7 +29,7 @@ def runs_of(root: Path, *names: str, stores: int = 3, days: int = 90) -> list[Pa
 
 
 @pytest.mark.parametrize(
-    "name", ["lost_shoppers", "patient_shoppers", "comes_again", "on_the_wall"]
+    "name", ["lost_shoppers", "patient_shoppers", "comes_again", "on_the_wall", "baskets"]
 )
 def test_the_same_people_set_out_under_every_rule_and_without_the_setting(
     name: str, tmp_path: Path

@@ -91,6 +91,7 @@ from jambo_ml.simulate.observations.hidden import ASKED_AGAIN
 from jambo_ml.simulate.storage.parquet import read_manifest
 from jambo_ml.simulate.truth import (
     ASKED_THEN,
+    SECOND_WISH,
     closing_days,
     first_wishes,
     has_hidden,
@@ -142,6 +143,8 @@ class PolicyMoney:
     bought_again_cents: int | None = None
     asked_instead_requests: int | None = None  # on_the_wall, and the next one
     silent_requests: int | None = None
+    unspoken_requests: int | None = None  # baskets, and the next one
+    unspoken_cents: int | None = None
 
 
 @dataclass(frozen=True)
@@ -196,12 +199,6 @@ def compare_policies(
     _check_settings(runs, manifests)
     settings = _settings(runs, manifests)
     _check_nobody_closed(runs)
-    if any(_options(manifest).get("baskets") for manifest in manifests):
-        raise ValueError(
-            "With baskets a rule that empties the shelves hears of fewer second wishes, so its "
-            "lost sales look better than they are. This table cannot compare them. Use runs "
-            "without it"
-        )
     if any(_options(manifest).get("cuts_hours") for manifest in manifests):
         raise ValueError(
             "With cuts_hours a rule that earns more keeps more staff, so two rules do not pay the "
@@ -467,10 +464,14 @@ def _count_store(
     shelf = with_product(
         of_store(hidden_table(run, "balances"), "variant_id", "day", "physical_units")
     ).with_columns(cents=pl.col("physical_units") * pl.col("cost_cents"))
-    asked = with_product(
-        of_store(first_wishes(run), "event_id", "first_choice", "fulfilled_variant").rename(
-            {"first_choice": "variant_id"}
+    wishes = of_store(first_wishes(run), "event_id", "first_choice", "fulfilled_variant")
+    unspoken = wishes.clear()
+    if "baskets" in settings and has_hidden(run, "unspoken_wishes"):
+        unspoken = _never_got(
+            of_store(hidden_table(run, "unspoken_wishes"), "event_id", "first_choice"), wishes
         )
+    asked = with_product(
+        pl.concat([wishes, unspoken], how="diagonal").rename({"first_choice": "variant_id"})
     )
     orders = of_store(observed_table(run, "purchase_orders"), "order_id", "unit_cost_cents")
     boxes = _joined(
@@ -540,7 +541,22 @@ def _count_store(
         seen = asked.join(changed, on="event_id", how="inner")
         counts["silent_requests"] = seen["asked_for"].null_count()
         counts["asked_instead_requests"] = seen["asked_for"].count()
+    if "baskets" in settings:
+        unheard = asked.join(unspoken, on="event_id", how="semi")
+        counts["unspoken_requests"] = unheard.height
+        counts["unspoken_cents"] = unheard["list_price_cents"].sum()
     return counts, shelf["cents"].sum()
+
+
+def _never_got(unspoken: pl.DataFrame, wishes: pl.DataFrame) -> pl.DataFrame:
+    """The second wishes without those for the very shoe that this person left with.
+
+    Who sees that their first shoe is gone (on_the_wall) may ask at once for the second. Then the
+    second wish is unspoken too, but they have it.
+    """
+    person = unspoken.with_columns(person=pl.col("event_id").str.strip_suffix(SECOND_WISH))
+    left_with = wishes.select(person="event_id", first_choice="fulfilled_variant")
+    return person.join(left_with, on=["person", "first_choice"], how="anti").drop("person")
 
 
 def _joined(rows: pl.DataFrame, others: pl.DataFrame, key: str, name: str) -> pl.DataFrame:
@@ -680,6 +696,11 @@ _SETTINGS: Final[Mapping[str, str]] = {
     "empties the shelves would hear less of what it misses, and look better for it. So every "
     "count here goes by what they wanted, also when they asked for another shoe or left without a "
     "word. Who got the other shoe they asked for ended in a substitute.",
+    "baskets": "Some shoppers want two things, and most of them ask for the second only when they "
+    "got something the first time. So a rule that empties the shelves hears of fewer second "
+    "wishes. The requests here are wishes, a second one is a request of its own, and one that "
+    "nobody heard ended with nothing. The second wish of somebody who stayed at home or went "
+    "home to wait for a markdown is written nowhere and in no line.",
 }
 _MORE_LINES: Final = (
     _Line(
@@ -751,6 +772,22 @@ _MORE_LINES: Final = (
         _count,
         "They saw that theirs was gone and asked nobody. They are requests that ended with "
         "nothing, and the store never heard of them.",
+    ),
+    _Line(
+        "baskets",
+        "Second wishes that nobody heard",
+        "unspoken_requests",
+        _count,
+        "The shopper left before saying it, because the first thing was gone. They are among the "
+        "requests that ended with nothing. Who wanted as a second thing just what they took "
+        "instead of the first is not here, because they have it.",
+    ),
+    _Line(
+        "baskets",
+        "List price of these",
+        "unspoken_cents",
+        _dollars,
+        "It is part of the sales lost to empty shelves, at the full price like all of them.",
     ),
 )
 

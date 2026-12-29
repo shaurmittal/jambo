@@ -20,7 +20,6 @@ from test_sim_world_quarter import rows_of
 
 from jambo_ml.simulate.assembly import WorldMemory, WorldOptions, world_store
 from jambo_ml.simulate.core.run import RunResult, run_batch
-from jambo_ml.simulate.decision_table import compare_policies
 from jambo_ml.simulate.generate import Settings, main, make_dataset
 from jambo_ml.simulate.measure import measure_run
 from jambo_ml.simulate.observations.hidden import HiddenLog, demand_totals
@@ -291,17 +290,7 @@ def test_with_everything_on_a_shorter_run_is_the_start_of_a_longer_one(
     assert any("/again-" in row.event_id for row in short.hidden.outcomes)
 
 
-# --- What cannot be compared ---
-
-
-@pytest.mark.parametrize("name", ["baskets"])
-def test_each_of_the_two_has_its_own_word_when_two_rules_are_compared(
-    name: str, tmp_path: Path
-) -> None:
-    options = replace(WorldOptions(), **{name: True})
-    made = make_dataset(Settings(SEED, 1, 14, MONDAY, options), "on", tmp_path)
-    with pytest.raises(ValueError, match=f"^With {name} "):
-        compare_policies([made, made], labels=["one", "other"])
+# --- What the world has ---
 
 
 def test_some_of_the_eight_stores_have_people_who_come_again() -> None:
