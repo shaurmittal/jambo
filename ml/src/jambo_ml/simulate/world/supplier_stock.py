@@ -13,7 +13,7 @@ docs/world/SUPPLIER-STOCK.md says why each is what it is.
 
 from dataclasses import dataclass
 from datetime import date, timedelta
-from math import log
+from math import exp, isfinite, log
 from random import Random
 from typing import Final
 
@@ -26,6 +26,8 @@ RUN_DAYS: Final = (42, 182)
 RUNS_OUT: Final = (0.0, 0.6)  # of the runs are sold out before the next one
 WITHOUT: Final = (0.05, 0.5)  # and for this part of the time between the two there is none
 STOPS_A_YEAR: Final = (0.0, 0.4)  # of the shoes a supplier makes, a style in a colour each
+# After so many days half as many still want a shoe that was stopped. Drawn evenly by ratio.
+FORGOTTEN_DAYS: Final = (60, 365)
 ANSWERS_IN_DAYS: Final = (1, 5)
 
 
@@ -35,12 +37,15 @@ class SupplierStock:
 
     runs_out: float  # of the runs of one size
     stops_a_year: float  # of its shoes
+    half_life_days: float  # of how wanted a shoe is once it is stopped
 
     def __post_init__(self) -> None:
+        numbers = (self.runs_out, self.stops_a_year, self.half_life_days)
         if not (
-            all(type(n) in (int, float) for n in (self.runs_out, self.stops_a_year))
+            all(type(n) in (int, float) and isfinite(n) for n in numbers)
             and 0 <= self.runs_out <= 1
             and 0 <= self.stops_a_year < 1
+            and self.half_life_days > 0
         ):
             raise ValueError(f"impossible supplier stock: {self!r}")
 
@@ -60,9 +65,11 @@ def supplier_stock(seed: int, supplier_id: str) -> SupplierStock:
     def draw(name: str) -> Random:
         return Random(f"supplier-stock-v1/{seed}/{supplier_id}/{name}")
 
+    low, high = FORGOTTEN_DAYS
     return SupplierStock(
         runs_out=draw("runs-out").uniform(*RUNS_OUT),
         stops_a_year=draw("stops").uniform(*STOPS_A_YEAR),
+        half_life_days=exp(draw("forgotten").uniform(log(low), log(high))),
     )
 
 
@@ -78,6 +85,18 @@ def stops_on(seed: int, rule: SupplierStock, row: Variant) -> date | None:
     luck = Random(f"supplier-stock-stops-v1/{seed}/{shoe}").random()
     years = log(1 - luck) / log(1 - rule.stops_a_year)
     return row.launch + timedelta(days=1 + int(365 * years)) if years < 100 else None
+
+
+def still_wanted(seed: int, rule: SupplierStock, row: Variant, day: date) -> float:
+    """How wanted this shoe is on this day, against one that is still made: 1 until it is stopped.
+
+    Nobody advertises it any more, and there is a newer one. It goes by the day and not by the
+    shelf, so what is left of it sells more slowly too. No store is told.
+    """
+    stops = stops_on(seed, rule, row)
+    if stops is None or day <= stops:
+        return 1.0
+    return 0.5 ** ((day - stops).days / rule.half_life_days)
 
 
 def none_left(seed: int, rule: SupplierStock, row: Variant, day: date) -> NoneLeft | None:

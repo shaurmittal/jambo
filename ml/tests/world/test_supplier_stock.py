@@ -14,6 +14,7 @@ from jambo_ml.simulate.world.supplier_stock import (
     SupplierStock,
     none_left,
     refused,
+    still_wanted,
     stops_on,
     supplier_stock,
 )
@@ -22,8 +23,8 @@ from jambo_ml.simulate.world.supply import Order
 D = date(2026, 1, 5)
 DAY = timedelta(days=1)
 ROW = Variant("store-0", "style-1", "black", 2, "8", "supplier-3", D, 4000, 9000, 4)
-RUNS_OUT = SupplierStock(runs_out=1.0, stops_a_year=0.0)
-STOPS = SupplierStock(runs_out=0.0, stops_a_year=0.4)
+RUNS_OUT = SupplierStock(runs_out=1.0, stops_a_year=0.0, half_life_days=100.0)
+STOPS = SupplierStock(runs_out=0.0, stops_a_year=0.4, half_life_days=100.0)
 
 
 def shoes(count: int) -> list[Variant]:
@@ -52,7 +53,7 @@ def test_a_size_is_gone_at_the_end_of_a_run_and_back_on_the_day_that_was_said() 
 
 def test_each_run_has_luck_of_its_own() -> None:
     """A size that was sold out once is not one that always is."""
-    half = SupplierStock(0.5, 0.0)
+    half = SupplierStock(0.5, 0.0, 100.0)
     for row in shoes(5):
         backs = {none_left(42, half, row, D + n * DAY) for n in range(9000)} - {None}
         assert 25 < len(backs) < 65  # of about 90 runs
@@ -74,8 +75,8 @@ def test_how_much_of_the_time_there_is_none_goes_by_the_supplier() -> None:
             for n in range(0, 400, 40)
         )
 
-    assert share(SupplierStock(0.0, 0.0)) == 0
-    assert share(SupplierStock(0.6, 0.0)) == pytest.approx(0.6 * 0.275, abs=0.03)
+    assert share(SupplierStock(0.0, 0.0, 100.0)) == 0
+    assert share(SupplierStock(0.6, 0.0, 100.0)) == pytest.approx(0.6 * 0.275, abs=0.03)
     assert share(RUNS_OUT) == pytest.approx(0.275, abs=0.03)
 
 
@@ -99,14 +100,14 @@ def test_as_many_stop_in_a_year_as_the_rule_says_and_none_on_the_first_day() -> 
     # A shoe that comes later begins later.
     later = replace(ROW, launch=D + 100 * DAY)
     assert stops_on(42, STOPS, later) == stops_on(42, STOPS, ROW) + 100 * DAY
-    assert stops_on(42, SupplierStock(1.0, 0.0), ROW) is None
+    assert stops_on(42, SupplierStock(1.0, 0.0, 100.0), ROW) is None
     # So late that no calendar has the day.
-    assert stops_on(42, SupplierStock(0.0, 1e-9), ROW) is None
+    assert stops_on(42, SupplierStock(0.0, 1e-9, 100.0), ROW) is None
 
 
 def test_nobody_promises_a_run_that_never_comes() -> None:
     """A shoe that stops before the next run is not coming back, and the supplier says so."""
-    both = SupplierStock(1.0, 0.4)
+    both = SupplierStock(1.0, 0.4, 100.0)
     never = again = 0
     for row in shoes(400):
         stops = stops_on(42, both, row)
@@ -126,9 +127,22 @@ def test_nobody_promises_a_run_that_never_comes() -> None:
     assert again > 50
 
 
+def test_a_stopped_shoe_is_wanted_less_and_less_and_no_other_is() -> None:
+    row = next(row for row in shoes(50) if (stops_on(42, STOPS, row) - D).days in range(30, 400))
+    stops = stops_on(42, STOPS, row)
+    assert still_wanted(42, STOPS, row, D) == still_wanted(42, STOPS, row, stops) == 1
+    assert still_wanted(42, STOPS, row, stops - DAY) == 1
+    assert still_wanted(42, STOPS, row, stops + DAY) == pytest.approx(0.5**0.01)
+    assert still_wanted(42, STOPS, row, stops + 100 * DAY) == pytest.approx(0.5)
+    assert still_wanted(42, STOPS, row, stops + 300 * DAY) == pytest.approx(0.125)
+    assert still_wanted(42, STOPS, replace(row, size="10"), stops + 100 * DAY) == 0.5
+    # What is only sold out for a while is wanted as before.
+    assert all(still_wanted(42, RUNS_OUT, ROW, D + n * DAY) == 1 for n in range(0, 2000, 50))
+
+
 def test_the_answer_goes_by_nothing_but_the_day() -> None:
     days = [D + n * DAY for n in range(300)]
-    rule = SupplierStock(0.5, 0.3)
+    rule = SupplierStock(0.5, 0.3, 100.0)
     said = [none_left(42, rule, ROW, day) for day in days]
     forget()
     assert [none_left(42, rule, ROW, day) for day in reversed(days)] == said[::-1]
@@ -158,12 +172,26 @@ def test_a_supplier_has_one_answer_and_others_have_their_own() -> None:
         assert 0 <= min(values) < 0.02
         assert high - 0.02 < max(values) <= high
         assert mean(values) == pytest.approx(high / 2, abs=0.02)
+    lives = [rule.half_life_days for rule in rules]
+    assert 60 <= min(lives) < 62
+    assert 355 < max(lives) <= 365
+    # Short ones are commoner: half are below the middle by ratio, which is 148.
+    assert mean(life < 148 for life in lives) == pytest.approx(0.5, abs=0.05)
+    long = [rule.half_life_days > 148 for rule in rules if rule.stops_a_year > 0.2]
+    assert mean(long) == pytest.approx(0.5, abs=0.07)
     often = [rule.stops_a_year > 0.2 for rule in rules if rule.runs_out > 0.3]
     assert mean(often) == pytest.approx(0.5, abs=0.07)
 
 
 def test_what_cannot_be_is_refused() -> None:
-    for wrong in ({"runs_out": 1.1}, {"runs_out": -0.1}, {"stops_a_year": 1.0}, {"runs_out": "1"}):
+    for wrong in (
+        {"runs_out": 1.1},
+        {"runs_out": -0.1},
+        {"stops_a_year": 1.0},
+        {"runs_out": "1"},
+        {"half_life_days": 0.0},
+        {"half_life_days": float("nan")},
+    ):
         with pytest.raises(ValueError, match="impossible supplier stock"):
             replace(RUNS_OUT, **wrong)
     with pytest.raises(ValueError, match="supplier identity"):
