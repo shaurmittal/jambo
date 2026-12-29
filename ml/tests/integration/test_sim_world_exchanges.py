@@ -173,10 +173,13 @@ def test_a_store_that_takes_nothing_back_has_no_exchanges() -> None:
 
 def test_more_shops_are_final_sale_with_it_and_they_are_the_same_ones_and_some_more() -> None:
     """A shop that swaps no size takes nothing back at all, so a run with swaps has more such."""
+    # Each run draws its own share of such shops. Seed 7 drew many more than two in ten.
+    seed = 7
+    assert final_sale(seed) > 0.3
     rules = replace(OFF, store_operation_rules=True)
     took_back = [
         [
-            world_store(SEED, index, MONDAY, 1, options).source["resolved"]["operation_rules"][
+            world_store(seed, index, MONDAY, 1, options).source["resolved"]["operation_rules"][
                 "returns"
             ]
             for index in range(300)
@@ -185,14 +188,14 @@ def test_more_shops_are_final_sale_with_it_and_they_are_the_same_ones_and_some_m
     ]
     shares = [took.count(False) / len(took) for took in took_back]
     assert shares[0] == pytest.approx(1 - HAPPENS_IN, abs=0.06)
-    # Each run draws its own share of such shops, and this one more than two in ten.
-    assert final_sale(SEED) > 0.25
-    assert shares[1] == pytest.approx(final_sale(SEED), abs=0.06)
+    assert shares[1] == pytest.approx(final_sale(seed), abs=0.06)
     assert shares[1] > shares[0]
     assert not any(on for off, on in zip(*took_back, strict=True) if not off)
     # And a shop that takes nothing back has nobody who asks for another size.
     index = took_back[1].index(False)
-    assert not exchanged(lived(index, replace(rules, exchanges=True), SHORT))
+    scenario = world_store(seed, index, MONDAY, SHORT, replace(rules, exchanges=True))
+    result = run_batch(run_id="run-1", seed=seed, scenarios=[scenario], code_revision="test")
+    assert not exchanged(result) and not result.observed.returns
 
 
 def test_no_other_rule_hears_of_it(result: RunResult) -> None:
