@@ -45,6 +45,7 @@ LATER = (
     "sold_is_established",
     "flat_weekends_27",
     "collections",
+    "steady_start",
     "demand_habits",
     "drawn_spells",
     "store_calendar",

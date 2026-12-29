@@ -178,10 +178,12 @@ from jambo_ml.simulate.world.smallest_order import (
 from jambo_ml.simulate.world.stock_counts import StockCounts, counts_tonight, stock_counts
 from jambo_ml.simulate.world.style_markdowns import style_markdowns
 from jambo_ml.simulate.world.supplier_credit import (
+    SALES_DAYS,
     Standing,
     SupplierCredit,
     credit_cents,
     is_too_late,
+    sales_of_a_week,
     standing,
     supplier_credit,
     weeks_ahead,
@@ -450,6 +452,12 @@ class WorldBackOffice:
     # What the owner expected to buy in a week from each supplier when the store opened, in cents
     # and by id. The suppliers' limits go by it. None: nobody buys on credit.
     expected_buying: Mapping[str, int] | None = None
+    # What the owner planned to take in a week when the run began, in cents, for the days before it
+    # on which the shop was open already (STEADY-START.md). It does nothing without the one above.
+    # None: on those days it took nothing.
+    planned_sales_cents: float | None = None
+    # For how many days after first_day a launch is still of the opening range, and no collection.
+    launch_days: int = LAUNCH_DAYS
     # Whether the store ever brings in a collection. Only what the owner drops depends on it.
     renews_its_range: bool = False
     # How well this owner judges a style before it sells. Hidden, like what follows from it. None:
@@ -1836,13 +1844,17 @@ class WorldBackOffice:
             if is_too_late(rule, today, due):
                 self._last_late[name] = today
 
-        four_weeks = sum(self._takings[today - timedelta(days=n)] for n in range(28))
+        taken = sum(self._takings[today - timedelta(days=n)] for n in range(SALES_DAYS))
+        a_week = taken / 4
+        if self.planned_sales_cents is not None:
+            days = min(SALES_DAYS, (today - self.first_day).days + 1)
+            a_week = sales_of_a_week(taken, days, planned_cents=self.planned_sales_cents)
         limits = [
             int(self._credit_rules[name].limit_weeks * cents)
             for name, cents in self.expected_buying.items()
             if name not in self._standing and self._net_days(name) > 0
         ]
-        self._credit = credit_cents(self._weeks_ahead, four_weeks / 4, limits)
+        self._credit = credit_cents(self._weeks_ahead, a_week, limits)
 
     def _pay_bills(self, today: date) -> None:
         """INTERIM: pay each bill in full from its due day on, once the cash covers it.
@@ -2095,7 +2107,7 @@ class WorldBackOffice:
         arrived = None
         if self.renews_its_range:
             # What launches before that is the opening range and no collection.
-            started = (today - self.first_day).days > LAUNCH_DAYS
+            started = (today - self.first_day).days > self.launch_days
             arrived = sum(day == today for day in launch.values()) if started else 0
         if not is_review(self._drop_rule, today, arrived=arrived):
             return
