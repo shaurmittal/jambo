@@ -399,6 +399,13 @@ class WorldOptions:
     # the bills of fixed_costs and is refused without them. Two buying rules then no longer have
     # the same sales on everything.
     rescues: bool = False
+    # An owner buys the number of boxes that comes nearest to what they expect to sell, and at least
+    # one (ml/docs/world/NEAREST-BOX.md). For an everyday shoe they now and then still take the box
+    # more. Both founders said so. How often is an assumption, and each owner draws it. It is about
+    # first buys and what is bought for a season, and only where those follow what the store sells
+    # (first_buys_by_sales, or level_shelves). A refill still goes up to a whole box. Off, every buy
+    # goes up: 14 pairs expected and 12 in the box are 2 boxes.
+    nearest_box: bool = False
     # No shop is made to sell less in a year than a real storefront needs, about 120,000 US dollars
     # (ml/docs/world/SHOP-LIMITS.md). A smaller one is drawn again as another shop with a number and
     # an id of its own, and every other shop is the one it is without the setting. Each run draws
@@ -1479,6 +1486,7 @@ def world_store(
             cuts_hours=options.cuts_hours,
             rescues=options.rescues,
             fair_beliefs=options.fair_beliefs,
+            nearest_box=options.nearest_box,
             store=store,
             expected_buying=_expected_buying(store, opening, shoppers, habits)
             if options.supplier_credit

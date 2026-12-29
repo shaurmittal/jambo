@@ -101,6 +101,7 @@ from jambo_ml.simulate.world.level_shelves import (
 )
 from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, Tagged, markdown_steps
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
+from jambo_ml.simulate.world.nearest_box import one_more_share
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.other_costs import LAST_LOAN_DAY, OtherCosts, other_bills, rent_now
 from jambo_ml.simulate.world.owner_types import OwnerType
@@ -345,6 +346,8 @@ class WorldBackOffice:
     # Whether what this owner believes of a shoe is told against the average shoe of the range
     # (FAIR-BELIEFS.md). Off: against the middle one, as it was. It needs catalog_habits.
     fair_beliefs: bool = False
+    # Whether this owner buys the nearest number of boxes and not always up (NEAREST-BOX.md).
+    nearest_box: bool = False
     # What the owner expected to buy in a week from each supplier when the store opened, in cents
     # and by id. The suppliers' limits go by it. None: nobody buys on credit.
     expected_buying: Mapping[str, int] | None = None
@@ -540,6 +543,7 @@ class WorldBackOffice:
             one_back=self.one_back
             and self.buying_rule == "owner"
             and puts_one_back(self.seed, self.store_id),
+            nearest_box=one_more_share(self.seed, self.store_id) if self.nearest_box else None,
         )
         if self.style_markdowns and self.markdowns:
             # An owner who marks nothing down has no way of doing it, and orders as ever.
@@ -790,6 +794,8 @@ class WorldBackOffice:
         if self.fair_beliefs:
             # It follows from what the styles really are, so it is as hidden as they are.
             settings["fair_beliefs"] = {"average_belief": self.policy.average_belief}
+        if self.nearest_box:
+            settings["nearest_box"] = {"one_more_share": self.policy.nearest_box}
         if self.expected_buying is not None:
             settings["supplier_credit"] = {
                 "weeks_ahead": self._weeks_ahead,
