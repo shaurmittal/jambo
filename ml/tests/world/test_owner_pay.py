@@ -110,6 +110,10 @@ def test_the_first_day_has_the_cushion_and_what_the_shelves_are_short_of() -> No
     fuller = [day for day in YEARS[:365] if opens(2000, day) == 1020]
     assert min(fuller) == D and date(2026, 2, 15) in fuller and date(2026, 12, 26) in fuller
     assert date(2026, 2, 16) not in fuller and date(2026, 12, 25) not in fuller
+    # Who takes money as it comes has none lying there for the shelves.
+    has_taken = replace(AS_IT_COMES, cushion_weeks=STEADY.cushion_weeks)
+    week = {"goods_cents": 100, "bills_cents": 50}
+    assert opening_cents(has_taken, date(2026, 7, 1), stock_cents=500, **week) == 600
     with pytest.raises(ValueError, match="a week costs"):
         opening_cents(STEADY, D, goods_cents=-1, bills_cents=0, stock_cents=0)
 

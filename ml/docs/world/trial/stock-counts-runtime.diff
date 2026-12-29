@@ -1,0 +1,86 @@
+diff -ruN '--exclude=world' a/ml/src/jambo_ml/simulate/assembly_back_office.py b/ml/src/jambo_ml/simulate/assembly_back_office.py
+--- a/ml/src/jambo_ml/simulate/assembly_back_office.py	2026-12-29 10:09:51.000000000 +0000
++++ b/ml/src/jambo_ml/simulate/assembly_back_office.py	2026-12-29 11:23:09.834030997 +0000
+@@ -179,6 +179,10 @@
+ # the caller ("Review frequency belongs to the caller", ml/docs/world/PROMOTIONS.md). It is not
+ # the buying review: one owner in four reviews the buying every day, and following that put
+ # 94% of a store's sales on offer. With owner_habits each owner has a number of their own.
++SC = [0]
++WR = [0, 0, None]
++WRONG = [0]
++EMPTY = {}
+ CAMPAIGN_REVIEW_DAYS = USUAL.campaign_review_days
+ 
+ # The simple buying rules read four weeks of sales, whatever the owner's own habit is.
+@@ -1675,6 +1679,10 @@
+             for v in decided.recounts
+             if v not in self._to_clear and self._count_is_due(v, today, visible)
+         )
++        if SC[0]:
++            from jambo_ml.simulate.world import stock_counts as W
++            due = set(self._to_count); there = [r.variant_id for r in self._known(today) if r.launch <= today and r.variant_id not in self._to_clear]
++            self._to_count = W.counts_tonight(W.stock_counts(self.seed, self.store_id), self.seed, today, odd=[x.visible for x in lines if x.visible.variant_id in due], empty=EMPTY.pop((self.store_id, today), set()) & set(there), known=there)
+         self._count_asked |= dict.fromkeys(self._to_count, today)
+         marked = {v: bps for v, bps in self._marked_down.items() if v not in decided.full_price}
+         if self.markdowns:
+diff -ruN '--exclude=world' a/ml/src/jambo_ml/simulate/core/store_run.py b/ml/src/jambo_ml/simulate/core/store_run.py
+--- a/ml/src/jambo_ml/simulate/core/store_run.py	2026-12-29 10:09:51.000000000 +0000
++++ b/ml/src/jambo_ml/simulate/core/store_run.py	2026-12-29 11:23:09.834279130 +0000
+@@ -755,7 +755,13 @@
+ 
+     def _sell(self, request: Request, late: LateEntry | None) -> _Sold | None:
+         """Answer one wish, and say what was sold. A late sale has no row yet."""
++        said = [v for v in (request.first_choice, *request.alternatives) if self.inventory.recorded(v) > 0 and self.inventory.physical(v) <= 0]
+         variant_id = checkout(request, self.inventory, on_record=late is None)
++        if said:
++            from jambo_ml.simulate import assembly_back_office as ABO
++            asked = (request.first_choice, *request.alternatives)
++            asked = asked[: asked.index(variant_id)] if variant_id is not None else asked
++            ABO.EMPTY.setdefault((self.scenario.store.store_id, self._local_day(request.at)), set()).update(v for v in said if v in asked)
+         self.rows.outcomes.append(
+             RequestOutcome(
+                 **self._hidden(request.at, request.request_id),
+@@ -842,12 +848,26 @@
+             )
+         )
+ 
++    def _typed(self, sold):
++        from jambo_ml.simulate import assembly_back_office as ABO; from jambo_ml.simulate.world import wrong_rings as W
++        if not ABO.WR[0]: return sold.variant_id
++        sid = self.scenario.store.store_id; seed = ABO.WR[1]
++        if ABO.WR[2] is None: ABO.WR[2] = (W.wrong_share(seed, sid), W.all_alike(self.back_office.rows))
++        share, alike = ABO.WR[2]
++        return W.rung_up_as(share, seed, sid, sold.request_id, sold.variant_id, alike)
++
+     def _write_sale(self, sold: _Sold, *, available_at: datetime) -> ObservedSale:
+         """Write the sale's row, and put its number in the shopper's outcome."""
++        from jambo_ml.simulate import assembly_back_office as ABO
++        typed = self._typed(sold)
++        if typed != sold.variant_id:
++            ABO.WRONG[0] += 1
++            self.inventory.adjust_record(f"ring/{sold.request_id}/a", typed, -1)
++            self.inventory.adjust_record(f"ring/{sold.request_id}/b", sold.variant_id, 1)
+         sale = ObservedSale(
+             **self._observed(sold.at, available_at),
+             day=sold.day,
+-            variant_id=sold.variant_id,
++            variant_id=typed,
+             units=1,
+             paid_cents=sold.paid_cents,
+             currency=self.scenario.store.currency,
+@@ -887,11 +907,14 @@
+         with_what = self.rows.outcomes[sold.outcome]  # the request they bought it with
+         if visit.sellable:
+             self.inventory.take_back(event.key, sold.variant_id)
++            if self._typed(sold) != sold.variant_id:
++                self.inventory.adjust_record(event.key + "/a", self._typed(sold), 1)
++                self.inventory.adjust_record(event.key + "/b", sold.variant_id, -1)
+         seen = ObservedReturn(
+             **self._observed(event.at),
+             day=self._local_day(event.at),
+             sale_id=with_what.sale_event_id,
+-            variant_id=sold.variant_id,
++            variant_id=self._typed(sold),
+             refund_cents=sold.paid_cents,
+             restocked=visit.sellable,
+         )

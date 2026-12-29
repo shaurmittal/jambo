@@ -140,13 +140,15 @@ def opening_cents(
 
     goods_cents is what the goods cost that the owner expects to sell in a week, and bills_cents
     what else falls due in one (rescues.weekly_cents). stock_cents is what the stock cost that is
-    there on the first day.
+    there on the first day. An owner who takes money as it comes has taken the second part already.
     """
     if not 0 <= goods_cents < float("inf") or not 0 <= bills_cents < float("inf"):
         raise ValueError("a week costs something from 0")
     on = first_day.month, first_day.day
     times = FULLER if on >= FULLER_FROM or on <= FULLER_UNTIL else 1.0
     cushion = rule.cushion_weeks * times * (goods_cents + bills_cents)
+    if rule.kind == "as it comes":
+        return round(cushion)
     return round(cushion) + shelves_short_cents(goods_cents=goods_cents, stock_cents=stock_cents)
 
 
