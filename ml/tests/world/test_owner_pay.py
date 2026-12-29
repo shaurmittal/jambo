@@ -11,7 +11,9 @@ from jambo_ml.simulate.world.buying import Line
 from jambo_ml.simulate.world.core_styles import SeasonBuy
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.owner_pay import (
+    JUDGES_AFTER_DAYS,
     KINDS,
+    STOPS_IN_A_LOSS,
     OwnerPay,
     goes_home,
     more_for_a_season,
@@ -20,6 +22,7 @@ from jambo_ml.simulate.world.owner_pay import (
     owner_pay,
     pay_tonight,
     shelves_short_cents,
+    takes_nothing,
     weekly_spending,
 )
 
@@ -114,6 +117,8 @@ def test_the_first_day_has_the_cushion_and_what_the_shelves_are_short_of() -> No
     has_taken = replace(AS_IT_COMES, cushion_weeks=STEADY.cushion_weeks)
     week = {"goods_cents": 100, "bills_cents": 50}
     assert opening_cents(has_taken, date(2026, 7, 1), stock_cents=500, **week) == 600
+    # A new opening has spent it on the opening stock, and had no holidays before.
+    assert opening_cents(STEADY, D, stock_cents=500, is_new=True, **week) == 600
     with pytest.raises(ValueError, match="a week costs"):
         opening_cents(STEADY, D, goods_cents=-1, bills_cents=0, stock_cents=0)
 
@@ -252,6 +257,33 @@ def test_or_into_a_deeper_buy_for_a_season() -> None:
     assert more_for_a_season(INTO_STOCK, seasonal, 0) == seasonal
     assert more_for_a_season(STEADY, seasonal, 1) == seasonal
     assert more_for_a_season(INTO_STOCK, line, 1) == line
+
+
+def test_most_owners_take_nothing_after_months_at_a_loss() -> None:
+    drawn = [owner_pay(seed, f"s{n}", 1e9) for seed in range(20) for n in range(200)]
+    looks = [rule.stops_in_a_loss for rule in drawn if rule.kind != "as it comes"]
+    assert mean(looks) == pytest.approx(STOPS_IN_A_LOSS, abs=0.03)
+    # Who takes it as it comes looks at no books.
+    assert not any(rule.stops_in_a_loss for rule in drawn if rule.kind == "as it comes")
+    # It leans on nothing else that is drawn.
+    paid = [rule.pay_cents > 390_000 for rule in drawn if rule.stops_in_a_loss]
+    others = [
+        rule.pay_cents > 390_000
+        for rule in drawn
+        if rule.kind != "as it comes" and not rule.stops_in_a_loss
+    ]
+    assert mean(paid) == pytest.approx(mean(others), abs=0.06)
+
+    stops = next(rule for rule in drawn if rule.stops_in_a_loss)
+    assert takes_nothing(stops, 91, -1) and takes_nothing(stops, JUDGES_AFTER_DAYS, -1)
+    assert not takes_nothing(stops, 91, 0)
+    # A slow start of the year is not a shop that loses money.
+    assert not takes_nothing(stops, JUDGES_AFTER_DAYS - 1, -1_000_000)
+    goes_on = replace(stops, stops_in_a_loss=False)
+    assert not takes_nothing(goes_on, 91, -1_000_000)
+    for days, left in ((92, 1), (-1, 1), (91, 1.5)):
+        with pytest.raises(ValueError, match="impossible books"):
+            takes_nothing(stops, days, left)
 
 
 @pytest.mark.parametrize(

@@ -1,5 +1,16 @@
 # Store generator integration
 
+## 29 December, 19:38 IST • `wrong_boxes`, to be wired
+
+Branch `shaurya/world`. Off by default ([WRONG-BOXES.md](WRONG-BOXES.md)). Pairs go back into the wrong box, and a shop that exists already begins with a till that is wrong. In shops that last counted everything about a year ago 56 of 100 records are wrong on the first day, and the founders said 35 to 65. `Inventory` has to learn that the record can start at another number than the shelf.
+
+## 29 December, 19:00 IST • `new_openings`, and owners who stop their pay in a loss
+
+Branch `shaurya/world`. Both are to be wired.
+
+- **`new_openings`** ([NEW-OPENINGS.md](NEW-OPENINGS.md)), off by default: fewer people know a new shop, and its owner takes nothing for a while. Whoever has had a shop for years knows how many come. 3 of 8 new shops close, and 2 of 24 others.
+- **`owner_pay`:** `takes_nothing(rule, days, left_cents)` says when an owner takes neither pay nor what is over, since the shop loses money ([OWNER-PAY.md](OWNER-PAY.md)). Until the runtime asks it nothing changes, but for one more field in the draw.
+
 ## 29 December, 18:17 IST • `costs_of_sales`: rent and staff to the founders' numbers
 
 Branch `shaurya/world`. Off by default, to be wired. Rent and wages are now shares of what a shop sells ([COSTS-OF-SALES.md](COSTS-OF-SALES.md)). The middle existing shop pays 7 of 100 dollars for rent and not 24, and 20 for staff. 2 of 32 shops close and not 7, which may be too few. It also says which shops are new openings (`is_new_opening`). So far only their rent is another one.

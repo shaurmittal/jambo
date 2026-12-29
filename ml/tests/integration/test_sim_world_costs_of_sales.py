@@ -20,6 +20,7 @@ from jambo_ml.simulate.generate import default_run_id, parse
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.world.costs_of_sales import is_new_opening
 from jambo_ml.simulate.world.fixed_costs import FixedCosts
+from jambo_ml.simulate.world.new_openings import new_opening, what_the_owner_knows
 from jambo_ml.simulate.world.owner_pay import owner_pay
 from jambo_ml.simulate.world.rescues import A_MONTH, weekly_cents
 
@@ -90,6 +91,28 @@ def test_the_world_is_asked_with_the_costs_as_they_were_drawn(
     assert on.back_office.fixed_costs == replace(
         costs, rent_cents=costs.rent_cents + MORE_RENT, wages_cents=costs.wages_cents + MORE_WAGES
     )
+
+
+@pytest.mark.parametrize("index", [0, 1, 3, 4])
+def test_with_new_openings_the_world_is_asked_with_what_the_owner_knows(
+    monkeypatch: pytest.MonkeyPatch, index: int
+) -> None:
+    """Rent goes by what an owner hopes to sell, and with new_openings they know more, or less.
+
+    With seed 42 the stores 1 and 4 are new openings, and the stores 0 and 3 exist already.
+    """
+    options = replace(WITH, catalog_habits=True)
+    drawn = world_store(SEED, index, MONDAY, 1, options).back_office.catalog_habits
+    asked_first, asked_then = answering(monkeypatch)
+    on = world_store(SEED, index, MONDAY, 1, replace(options, new_openings=True))
+    knows = what_the_owner_knows(new_opening(SEED, on.store.store_id), drawn)
+    assert knows != drawn
+    # Both are asked once, with the same new habits and with the range that was bought by them.
+    (first,), (then,) = asked_first, asked_then
+    assert first[-1] == then[-1] == {"habits": knows}
+    assert then[:2] + then[3:] == first
+    assert first[2] == on.back_office.rows
+    assert on.back_office.catalog_habits == knows
 
 
 def test_the_money_of_the_first_day_goes_by_the_new_rent_and_wages(

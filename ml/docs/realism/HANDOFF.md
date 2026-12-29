@@ -2,6 +2,27 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 29 Dec 2026, 19:15 IST: five more settings known, `new_openings` announced
+
+**Known:** `order_days`, `stock_counts`, `wrong_rings`, `one_shipment` and `costs_of_sales`, read as they are wired. No fault found, and the gate draws the same shops with each of them.
+
+**On 16 stores for a year, with and without** (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23, `scripts/one_setting.txt`, everything else that was wired at the time, still the old rent, computed once):
+
+| | Without | With |
+| --- | ---: | ---: |
+| `order_days`: days with an order, all 16 | 3,863 | 2,154 |
+| The same: first wishes missed, of 100 | 35.4 | 36.9 |
+| `stock_counts`: counts of a size | 162,872 | 33,130 |
+| The same: first wishes missed, of 100 | 35.4 | 35.4 |
+| `wrong_rings`: sales rung up wrong | 0 | 621 of 158,885 |
+| The same: first wishes missed, of 100 | 36.6 | 36.5 |
+
+The same two stores close in all six. An owner who orders as they notice, and a store that rings up nothing wrong, are exactly as they were.
+
+**`costs_of_sales`:** the integrator's wiring and a scratch copy of this lane, made apart from it, give the same two stores row for row. 31 of the 128 stores are new openings.
+
+**Ishnoor's order:** no 1,000 stores and no final data before both founders have looked at the 128 themselves. The 128 with everything on (`0508f70`, not `one_back`) are being made by the audit lane and by this one, each with programs of its own. Then the same 128 once more with `new_openings`, and there the count of who earns again with `rescues` and without (`scripts/recover.txt`). `scripts/shares.txt` counts rent and staff, and `scripts/row6.txt` who is let down.
+
 ## 29 Dec 2026, 17:45 IST: five settings read and known, and the first rows on the new shops
 
 **Nobody was here from 13:46 to 17:31.** The ten-minute check had stopped by itself. The integrator added `order_days`, `stock_counts` and `wrong_rings` to the announced options meanwhile (`shaurya/gate-names`). They are taken over as they are, with `one_shipment` and `costs_of_sales` (rent and staff to the founders' numbers), which the world lane named. `order_days` and `stock_counts` are read on their branches (`49f309a`, `497c591`) without a fault, and become known once they are merged and tested. The other three are not read yet.

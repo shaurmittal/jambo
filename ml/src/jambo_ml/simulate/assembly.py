@@ -82,6 +82,12 @@ from jambo_ml.simulate.world.lost_shoppers import (
 )
 from jambo_ml.simulate.world.markdown import markdown_profile
 from jambo_ml.simulate.world.markdown_steps import shoe_of
+from jambo_ml.simulate.world.new_openings import (
+    NewOpening,
+    new_opening,
+    share_that_knows,
+    what_the_owner_knows,
+)
 from jambo_ml.simulate.world.next_size import Beside, NextSize, makes_do, next_size, sizes_beside
 from jambo_ml.simulate.world.on_the_wall import OnTheWall, Wants, on_the_wall, what_they_ask
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
@@ -448,12 +454,14 @@ class WorldOptions:
     largest_shop: bool = False
     # Owners live on their shop (ml/docs/world/OWNER-PAY.md). Most pay themselves a steady sum every
     # month once the bills are paid, some put what is over into more stock, and some take money
-    # whenever they need it. What is over goes home once or twice a year. And the bank is as full on
-    # the first day as this owner likes it. That takes the place of the opening cash, of the money
-    # for the shelves (level_shelves) and of that for rent and wages, but suppliers still make up
-    # their packs by the older sum. What an owner takes is no cost of the shop. Every range is an
-    # assumption and comes from no real store. Off, no owner is ever paid and every cent stays in
-    # the shop. It goes by what the bills leave and is refused without fixed_costs.
+    # whenever they need it. What is over goes home once or twice a year. Three in four of the first
+    # two kinds take neither while the store's own books show a loss over the last 91 days. And the
+    # bank is as full on the first day as this owner likes it. That takes the place of the opening
+    # cash, of the money for the shelves (level_shelves) and of that for rent and wages, but
+    # suppliers still make up their packs by the older sum. What an owner takes is no cost of the
+    # shop. Every range is an assumption and comes from no real store. Off, no owner is ever paid
+    # and every cent stays in the shop. It goes by what the bills leave and is refused without
+    # fixed_costs.
     owner_pay: bool = False
     # Rent and staff are shares of what a shop sells, and no longer of what its owner hopes to keep
     # (ml/docs/world/COSTS-OF-SALES.md): rent mostly 5 to 12 of 100 dollars sold and staff 15 to 25,
@@ -464,6 +472,16 @@ class WorldOptions:
     # owner's pay and what an owner in trouble tries. Off, both are as fixed_costs drew them. It
     # changes the bills of fixed_costs and is refused without them.
     costs_of_sales: bool = False
+    # What a shop that opens on the first day does not have yet (ml/docs/world/NEW-OPENINGS.md). To
+    # a new opening 30 to 100 of 100 people come at first, and all of them after 90 to 540 days.
+    # Its owner has half the eye for what these shoppers like, opens with their cushion alone in
+    # the bank, mostly takes no pay for 60 to 365 days, and takes nothing home for a year. The
+    # owner of a shop that exists already has seen how many come, so little of a wrong guess is
+    # left. Every number is an assumption and comes from no real store. Which shops are new is
+    # drawn by costs_of_sales, so it is refused without it. With smallest_shop or largest_shop, but
+    # without shop_sizes, a few places get another shop: there the number of styles goes by the
+    # owner's guess. Off, every shop has all of its shoppers on the first day.
+    new_openings: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -568,6 +586,11 @@ class WorldOptions:
             raise ValueError(
                 "owner_pay is about what an owner takes home once rent and wages are paid, and "
                 "without those a shop can pay anybody anything. It needs fixed_costs"
+            )
+        if self.new_openings and not (self.costs_of_sales and self.fixed_costs):
+            raise ValueError(
+                "new_openings is about what a new shop does not have yet, and which shops are new "
+                "is drawn with their rent. It needs costs_of_sales, and that needs fixed_costs"
             )
         if self.costs_of_sales and not self.fixed_costs:
             raise ValueError(
@@ -1103,6 +1126,9 @@ class WorldDemand:
     beside: Mapping[str, Beside] = field(default_factory=dict)  # of every variant, for next_size
     # What each supplier is like, by id. None: no shoe is ever stopped
     stock_of: Mapping[str, SupplierStock] | None = None
+    # How a shop begins that opens on first_day. None: everybody knows it already
+    begins: NewOpening | None = None
+    first_day: date = date.min
     # The menu of the day that was asked for last. It only saves making it twice.
     _last: dict[object, Offers | MixedOffers] = field(
         init=False, repr=False, compare=False, default_factory=dict
@@ -1129,6 +1155,9 @@ class WorldDemand:
         if self.loss is not None:
             comes = share_that_comes(self.loss, day.day)
             calendar = replace(calendar, calendar_factor=calendar.calendar_factor * comes)
+        if self.begins is not None:
+            knows = share_that_knows(self.begins, self.first_day, day.day)
+            calendar = replace(calendar, calendar_factor=calendar.calendar_factor * knows)
         # Every effect on traffic is already in these numbers. Do not multiply them again.
         effects = {"seasonal": options.seasonal, "hourly": options.hourly}
         if self.rules is None:
@@ -1260,6 +1289,10 @@ def _range_rule(
             appeal_spread=demand.appeal_spread,
             many_suppliers=options.many_suppliers,
         )
+        if options.new_openings:
+            # First of all, so that whatever asks for the habits later gets these: the opening
+            # range, what is in the bank, the rent and the wages.
+            habits = what_the_owner_knows(new_opening(seed, store.store_id), habits)
     if habits is not None:
         range_rule["habits"] = habits
     return informed_opening, demand, habits, range_rule
@@ -1407,6 +1440,11 @@ def world_store(
         }
     if habits is not None:
         resolved["catalog_habits"] = _catalog_settings(habits)
+    begins = None
+    if options.new_openings:
+        begins = new_opening(seed, store.store_id)
+        # null for a shop that exists already. Hidden, as is everything here.
+        resolved["new_openings"] = None if begins is None else asdict(begins)
     rules = _traffic_rules(seed, store, options)
     if rules is not None:
         resolved["traffic_rules"] = asdict(rules)
@@ -1591,6 +1629,7 @@ def world_store(
                         for row in opening
                         if row.launch <= first_day
                     ),
+                    is_new=begins is not None,
                 )
                 planned_week_cents = goods + bills
         view = None
@@ -1636,6 +1675,7 @@ def world_store(
             cuts_hours=options.cuts_hours,
             rescues=options.rescues,
             owner_pay=takes,
+            new_opening=begins,
             planned_week_cents=planned_week_cents,
             planned_goods_cents=goods,
             fair_beliefs=options.fair_beliefs,
@@ -1684,6 +1724,8 @@ def world_store(
         next_size=makes_do_with,
         beside={} if makes_do_with is None else sizes_beside(rows),
         stock_of=stock_of,
+        begins=begins,
+        first_day=first_day,
     )
     return StoreScenario(
         store=store,

@@ -25,6 +25,7 @@ when the bills for the next season come. In a healthy shop an owner takes home 3
 | `as it comes` | 20 | On any day, about once a month, 0.3 to 2.5 times the pay each time. Only takes off what is late already | Goes home once or twice a year, with the bills to come forgotten |
 
 5. **An owner who tries to save the shop** ([rescues](RESCUES.md)) may cut their own pay, and takes nothing home meanwhile.
+6. **Most owners stop when the shop loses money** (new on 29 December, 19:05 IST, see the end). Before, one could go on taking a pay for months at a loss.
 
 ## What an owner draws
 
@@ -34,6 +35,7 @@ when the bills for the next season come. In a healthy shop an owner takes home 3
 | The pay a month, in the shop's own dollars (`PAY_DOLLARS`) | | 1,000 to 15,000, half under 3,900 | Half as much is as likely as twice as much | Wide around Ishnoor's answer. The plan caps it |
 | The day in the month | | 1 to 28 | Evenly | |
 | When what is over goes home (`HOME_WHEN`) | | After the holidays (10 January to 28 February) for half, after taxes (16 April to 31 May) for a quarter, both for a quarter | | Ishnoor's answer |
+| Takes nothing after months at a loss (`STOPS_IN_A_LOSS`) | | 75 of 100, but nobody who takes it as it comes | | Ishnoor: an owner of a losing shop often takes nothing |
 | The cushion, in weeks of all that the shop pays (`CUSHION_WEEKS`) | | 1 to 16, half under 4 | Half as many is as likely as twice as many | Ishnoor's answer, and exceptions on both sides |
 
 ## One trial
@@ -99,3 +101,23 @@ So it mends single shops and moves the average little: 6 of 32 stores take less 
 - **No taxes.** They are in nobody's bills here. In life they are owed on the profit, also by whoever leaves it all in the shop.
 - **Whoever puts money into stock buys deeper and no new brand.**
 - **The bank does not swing with the year by itself,** but for the first day. It swings as far as sales and bills do.
+
+## Added after the wiring: no pay while the shop loses money
+
+The audit lane looked at six shops that close with `owner_pay` and not without. In 18 of 21 months with a pay the shop had lost money before the pay was taken. The rule only asked whether there was enough in the bank.
+
+**Now 3 of 4 owners look at their books too.** When the last 91 days left less than nothing, they take neither a pay nor what is over. A shop is judged after 56 days, or a slow January would stop every pay. Whoever takes money as it comes looks at no books.
+
+32 stores (seeds 42, 7, 11 and 23, 480 days, everything of `8579ebe` with `costs_of_sales`), computed once:
+
+| | Without | With |
+| --- | ---: | ---: |
+| Pays that are not taken | | 55, by 12 owners |
+| What owners take, all together | $8.7M | $8.2M |
+| Shops that close | 2 | 2 |
+| First choices missed, average store | 35.2% | 34.9% |
+| Units sold | 471,703 | 472,855 |
+
+It saves no shop. No store sells less with it.
+
+**For the runtime:** each evening, before `pay_tonight`, `takes_nothing(rule, days, left_cents)`. `days` is how many of the last 91 days there were, and `left_cents` what `books_since` says of them, earned less owed. When it says yes, the pay is 0 and nothing goes home. What is over still buys a deeper season for an owner of that kind.

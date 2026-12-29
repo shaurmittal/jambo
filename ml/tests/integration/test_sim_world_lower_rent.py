@@ -207,6 +207,40 @@ def test_time_and_less_rent_can_both_be_given(monkeypatch: pytest.MonkeyPatch) -
     assert rents(evenings, "payment") == {FEB: RENT, MAR + 15 * DAY: RENT // 2}
 
 
+def test_an_owner_pays_a_rent_that_waited_from_their_own_pocket_on_its_new_day(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The landlord waits 15 days for the first rent, and then the shop still has no money for it.
+
+    The owner has enough of their own for one rent and pays on the day the landlord set. The line
+    in the books has that day. With the day on the bill, two weeks back and before the wages that
+    were paid since, the books refused it and the run stopped.
+    """
+    costs = replace(RENTS, wages_cents=1000, own_money_months=1.0)
+    assert RENT <= costs.own_money_cents < 2 * RENT
+    # Money for the small wages of every week and for no rent. With wages the books are bad at
+    # the first look already, so the owner asks before the first rent and the days are for that.
+    _, _, evenings = meets(
+        monkeypatch, None, days=60, time=15, fixed_costs=costs, opening_cash=50_000
+    )
+    paid_on = FEB + 15 * DAY
+    assert rents(evenings, "payment") == {}
+    assert rents(evenings, "credit") == {paid_on: RENT}
+    # Wages went through the books between the day on the bill and the day it was paid.
+    wages_paid = [
+        day
+        for day, evening in evenings.items()
+        for line in evening.postings
+        if line.kind == "payment" and line.reference.startswith("staff/")
+    ]
+    assert any(FEB < day < paid_on for day in wages_paid)
+    # Nothing is owed after it, and the shop's own money was not touched for it.
+    after, before = evenings[paid_on], evenings[paid_on - DAY]
+    assert after.payable_cents == 0
+    assert 0 < before.cash_cents < RENT
+    assert before.cash_cents - after.cash_cents < 2000  # wages of a day at most, never the rent
+
+
 def test_a_careful_owner_still_reckons_with_the_old_rent(monkeypatch: pytest.MonkeyPatch) -> None:
     """INTERIM: at a look they lay the bank beside the rent that comes back one day."""
     _, seen, _ = meets(monkeypatch, HALF, days=61)
