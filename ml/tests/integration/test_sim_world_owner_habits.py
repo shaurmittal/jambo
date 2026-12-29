@@ -140,6 +140,7 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
         assert listed.pop("rescues") is False
         assert listed.pop("nearest_box") is False
         assert listed.pop("order_days") is False
+        assert listed.pop("one_shipment") is False
         assert listed.pop("stock_counts") is False
         assert listed.pop("wrong_rings") is False
         assert listed.pop("costs_of_sales") is False

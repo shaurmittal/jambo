@@ -296,6 +296,7 @@ NEEDS = {
     "owner_pay": ("fixed_costs",),
     "costs_of_sales": ("fixed_costs",),
     "fair_beliefs": ("catalog_habits",),
+    "one_shipment": ("supplier_habits",),
 }
 
 
