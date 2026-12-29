@@ -32,6 +32,7 @@ from jambo_ml.simulate.realism.gate import (
     troubles,
 )
 from jambo_ml.simulate.world.catalog import drawn_range, usual_range
+from jambo_ml.simulate.world.operations import OperationRules
 
 
 def test_one_count_may_hold_a_tenth_of_the_stores() -> None:
@@ -370,15 +371,34 @@ def test_troubles_from_a_run(tmp_path: Path) -> None:
         {"store_id": "a", "missed": 0.5, "short": 0.5},
         {"store_id": "b", "missed": None, "short": None},
     ]
-    # Four more with a wish stayed at home because of the empty shelf. Whoever
-    # is kept away was let down too, or the worst stores would look better than they are.
+    # Four more with a wish stayed at home because of the empty shelf. Nobody at the door missed
+    # them, so they are counted apart: 4 of the 8 who would have asked.
     pl.DataFrame({"store_id": ["a", "a"], "requests": [3, 1]}).write_parquet(
         tmp_path / "hidden" / "synthetic_hidden_stayed_home.parquet"
     )
     assert troubles(tmp_path).rows(named=True) == [
-        {"store_id": "a", "missed": 0.75, "short": 0.5},
-        {"store_id": "b", "missed": None, "short": None},
+        {"store_id": "a", "missed": 0.5, "short": 0.5, "stayed_home": 0.5},
+        {"store_id": "b", "missed": None, "short": None, "stayed_home": None},
     ]
+
+
+def test_lost_regulars_are_shown_and_decide_nothing() -> None:
+    # Met half of those who came, and as many stayed at home: it lets 3 of 4 down in all.
+    rows = {"missed": [0.5, 0.1, None], "short": [0.0] * 3, "stayed_home": [0.5, 0.1, None]}
+    stores = pl.DataFrame(rows).head(2)
+    verdict = none_broken(stores, 2)
+    assert verdict.passed is True
+    assert "0 of 2 missing over half" in verdict.found
+    assert "lost regulars, who are not counted, are 30% of those who would have asked in the " in (
+        verdict.found
+    )
+    assert "average store and 50% in the worst" in verdict.found
+    assert "with them 1 would miss over half" in verdict.found
+    # A store that lost everybody has nobody left to miss. It is still a broken one.
+    gone = pl.DataFrame({"missed": [None], "short": [0.0], "stayed_home": [1.0]})
+    assert none_broken(gone.cast({"missed": pl.Float64}), 1).passed is False
+    # Nobody ever wanted anything of the third store, so it lost nobody.
+    assert "are 20% of those" in none_broken(pl.DataFrame(rows), 3).found
 
 
 def test_row_6_counts_who_never_asked(tmp_path: Path) -> None:
@@ -611,6 +631,34 @@ def test_rules_have_to_be_the_ones_drawn_for_the_store() -> None:
     recorded_but_off = ruled(0, 0)
     recorded_but_off["source"]["options"]["store_operation_rules"] = False
     assert not own_rules(recorded_but_off)
+
+
+def test_final_sale_is_drawn_as_the_world_draws_it_with_exchanges(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def with_swaps(seed: int, store_id: str, *, swaps: bool = False) -> OperationRules:
+        return OperationRules(not swaps, True, True, True)
+
+    def recorded(returns: bool, exchanges: bool) -> dict:
+        options = dict.fromkeys(gate.EVENTS, True) | {
+            "store_operation_rules": True,
+            "exchanges": exchanges,
+        }
+        rules = asdict(OperationRules(returns, True, True, True))
+        source = {"seed": 42, "options": options, "resolved": {"operation_rules": rules}}
+        return {"store_id": "store-0", "source": source}
+
+    monkeypatch.setitem(gate.RULE_SETS, "operation_rules", with_swaps)
+    assert own_rules(recorded(returns=False, exchanges=True))
+    assert not own_rules(recorded(returns=True, exchanges=True))
+    assert own_rules(recorded(returns=True, exchanges=False))
+
+    # Before the world has it, a run with exchanges draws as any other.
+    def without(seed: int, store_id: str) -> OperationRules:
+        return OperationRules(True, True, True, True)
+
+    monkeypatch.setitem(gate.RULE_SETS, "operation_rules", without)
+    assert own_rules(recorded(returns=True, exchanges=True))
 
 
 def test_many_small_runs_need_fifty_different_seeds() -> None:
