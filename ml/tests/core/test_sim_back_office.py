@@ -1001,6 +1001,12 @@ class OneOfEachKind:
         looks = replace(asks, request_id=f"{day.day}/visit-3", second=None)
         return DayDemand(4, (asks, looks), (TryOn(f"{day.day}/visit-2", day.opens_at, SIZE_8),))
 
+    def more_requests(
+        self, day: BusinessDay, discount_bps: Mapping[str, int], share: float
+    ) -> DayDemand:
+        """One more who comes for the owner's cards, and only looks around."""
+        return DayDemand(1)
+
 
 class TheThirdSaysNothing:
     """On the second day, when no size of the boot is there. The other one asks by name."""
@@ -1024,6 +1030,7 @@ def a_run_that_fills_every_table() -> RunResult:
         discount_bps={SIZE_8: 2500},
         deliveries=(boxes_of_8(5), called_off(None)),
         recounts=(SIZE_9,),
+        more_visits=0.1,
     )
     request = Request("r1", at(DAY_ONE, 11), SIZE_8, return_after_days=1)
 
