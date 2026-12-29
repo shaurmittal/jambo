@@ -2,6 +2,18 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 03:01 IST: the mended `steady_start` holds the money, and the manifest has to follow
+
+**The money is right now.** 256 stores, 64 of each seed, `catalog()` alone, computed once: opening stock at cost with the setting by without, middle store of each quarter 1.00, 1.00, 1.00 and 0.99, no store above 1.006, the lowest 0.85. It agrees with the world lane's count.
+
+**But some styles are now gone whole, in 179 of the 256 stores, and the manifest does not know.** I put `119d9f7`'s `catalog.py` under `shaurya/wire-steady-start` `48cf3ab` and made 64 stores (0 to 15 of each seed), everything on:
+- **In 31 of 64 the catalog has another number of styles than the manifest says.** `catalog()` sizes the collections by the styles that were drawn, and `_collections_settings` by those that are left (`resolved["styles"]`). So the manifest lists other collections than the store gets.
+- **The gate can read 22 of 64.** For the others it finds fewer styles than the rule draws and says "no usable record", so rows 2, 3 and 3b cannot be judged.
+
+**The mend, two lines in `assembly.py`:** record the number that was drawn as `resolved["styles_drawn"]`, taken before anything is left out, and give that number to `_collections_settings`. `resolved["styles"]` stays the number the store really opens with. The gate already reads `styles_drawn` with `steady_start` on and refuses a wrong one.
+
+**Tried in a copy, not in anybody's branch:** with it the count is wrong in 0 of the 64, and the gate reads all 64. I took the drawn number from `catalog()` without `steady_start`. `steady_start` stays announced until that is in. Next: read it then, and move it to known.
+
 ## 30 Dec 2026, 02:50 IST: how soon a cancelled box is ordered again
 
 The four stores whose runs I kept (`6f49489`, everything on, their money as it is), computed once. Boxes that the owner cancelled with at least 60 days of the run left:
