@@ -5,9 +5,9 @@ from random import Random
 from typing import Final
 
 HAPPENS_IN: Final = 0.8  # of stores, each of the four
-# Of stores, how many take nothing back in a run with exchanges. OUR ASSUMPTION, after a founder
-# who knows shoe shops said that it is about three in ten.
-FINAL_SALE: Final = 0.3
+# Of stores, how many take nothing back in a run with exchanges. Each run draws a share of its own.
+# OUR ASSUMPTION, around the three in ten of a founder who knows shoe shops.
+FINAL_SALE: Final = (0.2, 0.4)
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,8 +45,13 @@ def operation_rules(seed: int, store_id: str, *, swaps: bool = False) -> Operati
         return Random(f"operations-v1/{seed}/{store_id}/{event}").random() < share
 
     return OperationRules(
-        returns=enabled("returns", 1 - FINAL_SALE if swaps else HAPPENS_IN),
+        returns=enabled("returns", 1 - final_sale(seed) if swaps else HAPPENS_IN),
         shrinkage=enabled("shrinkage"),
         receipt_errors=enabled("receipt_errors"),
         late_entries=enabled("late_entries"),
     )
+
+
+def final_sale(seed: int) -> float:
+    """The share of the stores of this run that take nothing back, where the others swap sizes."""
+    return Random(f"operations-v1/{seed}/final-sale").uniform(*FINAL_SALE)
