@@ -207,7 +207,9 @@ def test_a_sale_comes_three_times_at_most_and_then_some_give_up() -> None:
     assert begun[10:] == [(), (), (), (), ("sale",)] and trouble.closes is None
     # Without a sale on the list there is none at the end either.
     without = replace(RULE, efforts=("loan", "freeze"))
-    assert looks(without, [(1, -1)] * 5)[0] == [("loan",), (), ("freeze",), (), ("close",)]
+    begun, _ = looks(without, [(1, -1)] * 8)
+    # And nobody gives up before they have tried for half a year: 6 looks are 168 days, 7 are 196.
+    assert begun == [("loan",), (), ("freeze",), (), (), (), (), ("close",)]
 
 
 def test_two_good_looks_end_it() -> None:
@@ -239,6 +241,37 @@ def test_the_days_an_effort_begins_and_ends_are_the_mornings_after() -> None:
         trouble, _ = look(order, trouble, D + timedelta(days), weeks=1.0, left_cents=-1)
     assert trouble.since("win back") == (D + timedelta(279), None)
     assert trouble.stopped == D + timedelta(84)
+
+
+def test_nobody_closes_a_shop_that_has_money_or_that_was_doing_well_until_now() -> None:
+    tried = Trouble(bad_looks=9, acting=True, acting_since=D - timedelta(182))
+    nothing_left = replace(RULE, efforts=())
+    assert look(nothing_left, tried, D, weeks=1.0, left_cents=-1)[1] == ("close",)
+    # The books are bad, but there is money for more weeks than this owner worries about.
+    rich, begins = look(nothing_left, tried, D, weeks=RULE.short_weeks, left_cents=-1)
+    assert begins == () and rich.closes is None and rich.acting
+    late = replace(tried, acting_since=D - timedelta(181))
+    assert look(nothing_left, late, D, weeks=1.0, left_cents=-1)[1] == ()
+    # After good months the count begins anew.
+    calm, _ = look(RULE, replace(tried, calm_looks=1), D, weeks=99.0, left_cents=5)
+    assert calm.acting_since is None and not calm.acting
+    again, begins = look(RULE, calm, D + timedelta(400), weeks=1.0, left_cents=-1)
+    assert begins and again.acting_since == D + timedelta(400)
+    later, _ = look(RULE, again, D + timedelta(456), weeks=1.0, left_cents=-1)
+    assert later.acting_since == D + timedelta(400)
+
+
+def test_what_would_do_nothing_tonight_is_passed_over_and_comes_later() -> None:
+    order = replace(RULE, efforts=("narrow", "loan"), waits_days=28, at_once=1)
+    trouble, begins = look(order, Trouble(), D, weeks=1.0, left_cents=-1, cannot={"narrow"})
+    assert begins == ("loan",)
+    _, begins = look(order, trouble, D + timedelta(28), weeks=1.0, left_cents=-1)
+    assert begins == ("narrow",)
+    # The sale at the end of the list too.
+    sales = Trouble(acting=True, acting_since=D, begun=(("sale", D - timedelta(60)),))
+    empty = replace(RULE, efforts=(), closes_on_purpose=False)
+    assert look(empty, sales, D, weeks=1.0, left_cents=-1)[1] == ("sale",)
+    assert look(empty, sales, D, weeks=1.0, left_cents=-1, cannot={"sale"})[1] == ()
 
 
 def test_nobody_tries_the_same_again_for_half_a_year_and_no_bank_is_asked_twice() -> None:
@@ -297,7 +330,9 @@ def test_the_sales_begin_tomorrow_and_are_for_everything() -> None:
     assert (last.start, last.stop, last.bps) == (D + timedelta(1), D + timedelta(36), 4000)
     assert sale.style is None and last.style is None
     # The last day of it is the evening on which the shop closes.
-    closes = looks(replace(RULE, efforts=()), [(1, -1)], Trouble(acting=True))[1].closes
+    closes = looks(
+        replace(RULE, efforts=()), [(1, -1)], Trouble(acting=True, acting_since=D - timedelta(182))
+    )[1].closes
     assert last.stop - timedelta(1) == closes
 
 

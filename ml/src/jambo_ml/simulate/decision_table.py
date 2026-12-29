@@ -818,6 +818,10 @@ _SETTINGS: Final[Mapping[str, str]] = {
     "earns more keeps more of them. So two rules do not pay the same wages. Gross margin is before "
     "wages, so no number above has them. Take the line on wages off the margin to see what is left "
     "of it after them. Rent and other bills are in no line.",
+    "rescues": "An owner whose shop runs out of money tries to save it: a sale on everything, old "
+    "stock marked down, no new shoes, a loan. What they try goes by how their shop does, so two "
+    "rules do not have the same sales and markdowns, and one can stop buying where the other goes "
+    "on. The difference between two rules has that in it. Money from a loan is in no line.",
 }
 _MORE_LINES: Final = (
     _Line(
@@ -1037,16 +1041,17 @@ def _who_closed(table: PolicyTable) -> list[str]:
             if row.policy == policy.label and row.closed_on is not None
         ]
         lines.append(f"- **{policy.label}**: {len(ruined)}. {', '.join(ruined)}".rstrip())
+    or_else = ", or the owner gave up" if "rescues" in table.settings else ""
     return [
         "",
         "## Stores that closed for good",
         "",
         *lines,
         "",
-        "Rent or wages stayed unpaid there. A store that is gone has no stock and pays for "
-        "nothing, so the policy that ruined it would look cheap. **So a store that closed under "
-        f"any policy is left out of the money of all of them.** Left out here: {stores}. Every "
-        "number of the tables is without them, but the count of those that closed. What each "
+        f"Rent or wages stayed unpaid there{or_else}. A store that is gone has no stock and pays "
+        "for nothing, so the policy that ruined it would look cheap. **So a store that closed "
+        f"under any policy is left out of the money of all of them.** Left out here: {stores}. "
+        "Every number of the tables is without them, but the count of those that closed. What each "
         "policy did in them is at the end of this page. A currency in which no store is left has "
         "no table, so the counts here are the whole ones.",
     ]

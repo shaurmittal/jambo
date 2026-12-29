@@ -90,6 +90,7 @@ from jambo_ml.simulate.observations.hidden import (
     RangeDrop,
     ReceiptError,
     RequestOutcome,
+    RescueStep,
     ReturnReason,
     SaleEnteredLate,
     ShopperKind,
@@ -162,6 +163,7 @@ class _Rows:
     owner_cancellations: list[OwnerCancellation] = field(default_factory=list)
     clearances: list[Clearance] = field(default_factory=list)
     closings: list[StoreClosing] = field(default_factory=list)
+    rescue_steps: list[RescueStep] = field(default_factory=list)
     shopper_kinds: list[ShopperKind] = field(default_factory=list)
     tried_on: list[TriedOn] = field(default_factory=list)
     stayed_home: list[StayedHome] = field(default_factory=list)
@@ -1180,6 +1182,13 @@ class StoreRun:
                     day=day.day,
                     style_id=style_id,
                     color=color,
+                )
+            )
+        # Nor does what an owner tries when the money runs out.
+        for effort, step in evening.rescue_steps:
+            self.rows.rescue_steps.append(
+                RescueStep(
+                    **self._hidden(day.closes_at, key), day=day.day, effort=effort, step=step
                 )
             )
         if evening.closes_for_good:
