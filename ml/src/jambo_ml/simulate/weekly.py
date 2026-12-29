@@ -15,7 +15,7 @@ One store is worked on at a time, so a run with many stores needs no more memory
 largest store and the finished table.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Final, Literal, get_args
 
@@ -176,11 +176,41 @@ def _variant_days(run_dir: Path, store_id: str, cutoff: datetime | None) -> pl.D
     )
 
 
+def on_the_list(run_dir: Path, rows: pl.LazyFrame) -> pl.LazyFrame:
+    """These rows with what their variant costs on that day, and its full price on the brand's list.
+
+    rows needs store_id, variant_id and day. The catalog has the two amounts of the day on which a
+    variant was listed, and with price_rises they can be others later. So whoever needs a cost or a
+    list price asks here and never the catalog alone. What it does not know has empty ones.
+
+    It is the brand's list and not the tag: a shoe that is sold at less can still have an older full
+    price on it. What a shopper pays is in price_changes and in the sales.
+    """
+    product, amounts = ["store_id", "variant_id"], ["cost_cents", "list_price_cents"]
+    catalog = observed_table(run_dir, "catalog").select(*product, *amounts)
+    # Only a run in which something got another price has the other table.
+    if not _path(run_dir, "price_list_changes").is_file():
+        return rows.join(catalog, on=product, how="left", maintain_order="left")
+    changes = observed_table(run_dir, "price_list_changes").select(*product, *amounts, day="day")
+    lists = pl.concat([catalog.with_columns(day=pl.lit(date.min)), changes], how="diagonal")
+    return (
+        rows.with_row_index("_place")
+        .sort("day")
+        .join_asof(lists.sort("day"), on="day", by=product, check_sortedness=False)
+        .sort("_place")
+        .drop("_place")
+    )
+
+
 def observed_table(run_dir: Path, table: str, cutoff: datetime | None = None) -> pl.LazyFrame:
     """One observed table, with only the rows the store's systems showed before the cutoff."""
-    rows = pl.scan_parquet(run_dir / "observed" / f"synthetic_observed_{table}.parquet")
+    rows = pl.scan_parquet(_path(run_dir, table))
     if cutoff is None:
         return rows
     if not is_utc(cutoff):
         raise ValueError(f"The cutoff has to be a UTC time, not {cutoff!r}")
     return rows.filter(pl.col("available_at") < cutoff.astimezone(UTC))
+
+
+def _path(run_dir: Path, table: str) -> Path:
+    return run_dir / "observed" / f"synthetic_observed_{table}.parquet"

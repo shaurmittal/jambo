@@ -9,6 +9,7 @@ other side here and nowhere else.
 """
 
 import math
+import re
 from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta
@@ -22,6 +23,7 @@ from jambo_ml.simulate.core.interfaces import (
     AgainDemand,
     CrowdLoss,
     DayDemand,
+    NewPrice,
     PatientDemand,
     Request,
     StoreScenario,
@@ -32,6 +34,7 @@ from jambo_ml.simulate.core.interfaces import (
 )
 from jambo_ml.simulate.core.streams import stream
 from jambo_ml.simulate.demand.arrivals import arrival_times
+from jambo_ml.simulate.observations.hidden import ASKED_AGAIN
 from jambo_ml.simulate.record_habits import record_habits
 from jambo_ml.simulate.troubles import DrawnTroubles, daily_loss_chance
 from jambo_ml.simulate.world.baskets import Baskets, baskets, second_wish
@@ -101,8 +104,10 @@ from jambo_ml.simulate.world.patient_shoppers import (
     one_day,
     patient_shoppers,
 )
+from jambo_ml.simulate.world.price_rises import Rise, cost_on, price_on, rises
 from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.rescues import A_MONTH, weekly_cents
+from jambo_ml.simulate.world.runs_small import Asks, Fit, Fitting, asks_for, fits, fitting
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.season_view import season_view
 from jambo_ml.simulate.world.shop_limits import (
@@ -371,6 +376,16 @@ class WorldOptions:
     # store. Off, every return is money back, and no size comes back more than another. It means
     # nothing in a store that takes nothing back. Two buying rules still meet the same shoppers.
     exchanges: bool = False
+    # Some shoes run small and fewer run large, for good (ml/docs/world/RUNS-SMALL.md). Many of the
+    # people who want one need the size beside their own. Most find out in the shop and ask for that
+    # size. The others pay for their own, and most of them are back within two weeks. Each style
+    # draws how many need it, and each store how many find out and how many come back. It changes
+    # the size that somebody asks for and never which shoe or how many come, so two buying rules
+    # still meet the same shoppers. Every number is an assumption and comes from no real store. Off,
+    # a 9 is a 9 in every shoe. It needs no other setting and does less alone: without exchanges
+    # whoever comes back only gets their money, and in a store that takes nothing back they keep
+    # what does not fit.
+    runs_small: bool = False
     # Each store keeps its records in its own way (record_habits.py): how often a delivery is typed
     # in wrong and by how much, how often and how long sales are late, how much stock vanishes, and
     # why. Every range is an assumption and comes from no real store. Off, all stores share one set
@@ -442,6 +457,14 @@ class WorldOptions:
     # ordered on one evening is one order. An order that becomes a carton is not looked at again.
     # Off, a brand sends one pair of one size.
     smallest_order: bool = False
+    # Brands raise their prices with a new season's list, once or twice a year
+    # (ml/docs/world/PRICE-RISES.md). Some styles are then 3 to 7% dearer, to the shop and on its
+    # tag, and nothing gets cheaper again. The store learns of it on the morning the list is good.
+    # What is on its way keeps its old cost, and a shoe on sale keeps its tag until it is back at
+    # the full price. It needs no other setting. Without an owner (buying) nobody orders or writes
+    # a tag, and it does nothing. The founders named how much and how often, and the rest is an
+    # assumption. None comes from a real store. Off, a style costs the same on every day of a run.
+    price_rises: bool = False
     # What a store orders from a supplier on one evening travels together
     # (ml/docs/world/SHIPMENTS.md): in one box, and one later box for what was missing in it. Some
     # suppliers send a part of the sizes apart, and most bring nothing on a weekend. How often a
@@ -1036,10 +1059,15 @@ def _both_wishes(wants: Request, asks: Callable[[Request], Request | None]) -> R
     return replace(first, second=also, second_anyway=wants.second_anyway and also is not None)
 
 
+# What stands between the day on which somebody is back who waited, and the id of the request that
+# they first made.
+WAITED = "/waited/"
+
+
 def _back_for_it(wanted: Request, after_opening: timedelta, day: BusinessDay) -> Request:
     """What somebody who waited asks for today: that one shoe in that size, and nothing else."""
     return Request(
-        request_id=f"{day.day}/waited/{wanted.request_id}",
+        request_id=f"{day.day}{WAITED}{wanted.request_id}",
         at=_same_time(after_opening, day),
         first_choice=wanted.first_choice,
         return_after_days=wanted.return_after_days,
@@ -1053,6 +1081,31 @@ def _same_time(after_opening: timedelta, day: BusinessDay) -> datetime:
     return at if at < day.closes_at else day.closes_at - BEFORE_CLOSE
 
 
+def _first_id(request_id: str) -> str:
+    """The id of the request that somebody first made, whether they waited or came again since."""
+    return re.sub(ASKED_AGAIN, "", request_id.rpartition(WAITED)[2])
+
+
+@dataclass(frozen=True)
+class WorldFits:
+    """Which size of a shoe each shopper of one generated store asks for.
+
+    It gives the same answer whenever it is asked about the same person, so nothing is kept.
+    """
+
+    seed: int
+    store_id: str
+    rule: Fitting
+    fits: Mapping[str, Fit]  # of every variant, how its style fits
+    beside: Mapping[str, Beside]  # of every variant, the sizes the store has of the same shoe
+
+    def asks_for(self, request_id: str, wanted: str) -> Asks:
+        """wanted is the shoe they like, in their own size."""
+        fit = self.fits[wanted]
+        name = _first_id(request_id)
+        return asks_for(self.seed, self.store_id, self.rule, fit, name, wanted, self.beside)
+
+
 @dataclass(frozen=True)
 class WorldExchanges:
     """Which size somebody of one generated store wants who brings a pair back."""
@@ -1061,8 +1114,15 @@ class WorldExchanges:
     store_id: str
     rule: Exchanges
     beside: Mapping[str, Beside]  # of every variant, the sizes the store has of the same shoe
+    fits: WorldFits | None = None  # None: every shoe is true to size
 
     def asks_instead(self, request_id: str, came_for: str, bought: str) -> str | None:
+        if self.fits is not None and bought == came_for:
+            # Who paid for their own size and needs another knows which. Who found out in the shop
+            # came for the size that fits, and has nothing to be back for.
+            back_for = self.fits.asks_for(request_id, came_for).back_for
+            if back_for is not None:
+                return back_for
         return asks_instead(
             self.seed, self.store_id, self.rule, request_id, came_for, bought, self.beside
         )
@@ -1179,6 +1239,7 @@ class WorldDemand:
     baskets: Baskets | None = None  # None: nobody wants two things. policy has it in its buyers
     next_size: NextSize | None = None  # None: nobody takes a size up or down
     beside: Mapping[str, Beside] = field(default_factory=dict)  # of every variant, for next_size
+    fits: WorldFits | None = None  # None: every shoe is true to size
     # What each supplier is like, by id. None: no shoe is ever stopped
     stock_of: Mapping[str, SupplierStock] | None = None
     # How a shop begins that opens on first_day. None: everybody knows it already
@@ -1240,16 +1301,20 @@ class WorldDemand:
                     tried_on.append(TryOn(visit_id, at, tries))
             else:
                 kind = None if types is None else offers.kind(visit_id)
-                request = _request(visit_id, at, self._makes_do(visit_id, intent), kind)
+                wants = self._makes_do(visit_id, self._that_fits(visit_id, intent))
+                request = _request(visit_id, at, wants, kind)
                 if self.baskets is not None:
                     menu = offers if types is None else offers.offers[kind]
+                    # From the menu of their own size, whichever size of the first they ask for.
                     more = second_wish(self.baskets, menu, visit_id, intent)
                     if more is not None:
-                        # They go the same way for both, up or down, so both go by the visit.
-                        also = self._makes_do(visit_id, more.intent)
+                        second_id = f"{visit_id}/2"
+                        # They go the same way for both, up or down, so both go by the visit. But
+                        # each thing they try on fits or not by itself.
+                        also = self._makes_do(visit_id, self._that_fits(second_id, more.intent))
                         request = replace(
                             request,
-                            second=_request(f"{visit_id}/2", at, also, kind),
+                            second=_request(second_id, at, also, kind),
                             second_anyway=more.anyway,
                         )
                 requests.append(request)
@@ -1259,10 +1324,13 @@ class WorldDemand:
         self, day: date, discount_bps: Mapping[str, int], wish: Request
     ) -> tuple[tuple[str, float], ...]:
         """Everything of this shopper's size that is on sale that day, and how wanted each is."""
-        offers = self._offers(day, discount_bps)
+        offers, own = self._offers(day, discount_bps), wish.first_choice
+        if self.fits is not None:
+            # They may ask for the size beside their own. Both wishes of a visit are for one size.
+            own = offers.choose(wish.request_id.removesuffix("/2")).first
         if self.types is not None:
             offers = offers.offers[wish.kind]
-        return next(menu for menu in offers.menus if wish.first_choice in menu.ids).wanted()
+        return next(menu for menu in offers.menus if own in menu.ids).wanted()
 
     def _offers(self, day: date, discount_bps: Mapping[str, int]) -> Offers | MixedOffers:
         """What there is to want on a day. The shelf has no say in it."""
@@ -1302,6 +1370,18 @@ class WorldDemand:
                 if wanted < 1:
                     wishes[item] = wishes.get(item, 1.0) * wanted
         return wishes
+
+    def _that_fits(self, request_id: str, intent: Intent) -> Intent:
+        """The same shoe in the size they ask for, and when they are back if it does not fit."""
+        if self.fits is None:
+            return intent
+        asks = self.fits.asks_for(request_id, intent.first)
+        back = asks.back_after_days
+        return Intent(
+            asks.size,
+            tuple(one for one in intent.alternatives if one != asks.size),
+            intent.return_after_days if back is None else back,
+        )
 
     def _makes_do(self, visit_id: str, intent: Intent) -> Intent:
         """The same wish, and before what else they would take the next size, if they would."""
@@ -1445,6 +1525,34 @@ def _record_at_first(
         lost_a_day=lost_a_day,
     )
     return {**units, **says}
+
+
+def _new_price_lists(
+    seed: int, store: Store, rows: Sequence[Variant], first_day: date, days: int
+) -> dict[str, tuple[Rise, ...]]:
+    """Every time that a style of this store gets dearer in the run, by style. Hidden."""
+    # A style carries on once the shops have it, so the first of its colours says when that is.
+    launch: dict[tuple[str, str], date] = {}
+    for row in rows:
+        style = row.style_id, row.supplier_id
+        launch[style] = min(row.launch, launch.get(style, row.launch))
+    drawn = {
+        style: rises(seed, store.store_id, style, brand, day, first_day=first_day, days=days)
+        for (style, brand), day in sorted(launch.items())
+    }
+    return {style: found for style, found in drawn.items() if found}
+
+
+def _new_prices(row: Variant, found: Sequence[Rise], habits: CatalogHabits) -> tuple[NewPrice, ...]:
+    """What one variant costs, and what its tag says, from each of these days on."""
+    return tuple(
+        NewPrice(
+            rise.day,
+            cost_on(row.cost_cents, found, rise.day),
+            price_on(row.price_cents, found, rise.day, habits),
+        )
+        for rise in found
+    )
 
 
 def world_store(
@@ -1592,11 +1700,22 @@ def world_store(
         again = comes_again(seed, store.store_id)
         resolved["comes_again"] = asdict(again)
         hope = WorldHope(seed, store.store_id, again)
+    fit_of = None
+    if options.runs_small:
+        how = fitting(seed, store.store_id)
+        styles_fit = fits(seed, store, dict.fromkeys(row.style_id for row in rows))
+        # All of it is hidden. A style that is true to size is not listed.
+        resolved["runs_small"] = {
+            "fitting": asdict(how),
+            "fits": {name: asdict(fit) for name, fit in styles_fit.items() if fit.needs},
+        }
+        by_size = {row.variant_id: styles_fit[row.style_id] for row in rows}
+        fit_of = WorldFits(seed, store.store_id, how, by_size, sizes_beside(rows))
     swaps = None
     if options.exchanges:
         for_the_size = exchanges(seed, store)
         resolved["exchanges"] = asdict(for_the_size)
-        swaps = WorldExchanges(seed, store.store_id, for_the_size, sizes_beside(rows))
+        swaps = WorldExchanges(seed, store.store_id, for_the_size, sizes_beside(rows), fit_of)
     till = None
     if options.wrong_rings:
         share = wrong_share(seed, store.store_id)
@@ -1611,6 +1730,13 @@ def world_store(
     if options.lasting_loss:
         # Also when it begins after the run, so that a longer run says the same.
         resolved["lasting_loss"] = None if loss is None else _written_loss(loss)
+    dearer: dict[str, tuple[Rise, ...]] = {}
+    if options.price_rises and options.buying:
+        dearer = _new_price_lists(seed, store, rows, first_day, days)
+        resolved["price_rises"] = {
+            style: [{"day": rise.day.isoformat(), "bps": rise.bps} for rise in found]
+            for style, found in dearer.items()
+        }
     variants = tuple(
         VariantInfo(
             variant_id=row.variant_id,
@@ -1623,6 +1749,7 @@ def world_store(
             cost_cents=row.cost_cents,
             list_price_cents=row.price_cents,
             announced_day=row.announced,
+            new_prices=_new_prices(row, dearer.get(row.style_id, ()), habits or USUAL_CATALOG),
         )
         for row in rows
     )
@@ -1818,6 +1945,7 @@ def world_store(
             seasons=view,
             stock_of=stock_of,
             listed_later=listed_later(variants, first_day, closed),
+            new_prices={v.variant_id: v.new_prices for v in variants if v.new_prices},
         )
         resolved |= back_office.settings()
         interim |= back_office.interim_settings()
@@ -1834,6 +1962,7 @@ def world_store(
     wants = WorldDemand(
         seed,
         store,
+        # At the prices of the first day: no shopper minds a new list (PRICE-RISES.md).
         rows,
         buyers,
         options,
@@ -1847,6 +1976,7 @@ def world_store(
         two,
         next_size=makes_do_with,
         beside={} if makes_do_with is None else sizes_beside(rows),
+        fits=fit_of,
         stock_of=stock_of,
         begins=begins,
         first_day=first_day,

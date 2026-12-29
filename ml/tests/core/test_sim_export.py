@@ -1,7 +1,8 @@
 """The export: what a store's own systems showed at one moment, with nothing hidden in it.
 
 Most tests run one small store written by hand. In three days it has a sale that is keyed in
-the next morning, an order that comes later than promised, a return, a count and a new price.
+the next morning, an order that comes later than promised, a return, a count, a new price and a
+line of a brand's new price list.
 Generated stores are in tests/integration/test_sim_export_world.py.
 """
 
@@ -36,6 +37,7 @@ from jambo_ml.simulate.core.interfaces import (
     Delivery,
     Evening,
     LateEntry,
+    NewPrice,
     PlacedOrder,
     PlannedDelivery,
     Request,
@@ -45,6 +47,7 @@ from jambo_ml.simulate.core.interfaces import (
 from jambo_ml.simulate.core.run import run_batch
 from jambo_ml.simulate.export import (
     EXPORTED,
+    EXPORTED_WITH_ROWS,
     LEFT_OUT,
     export_fingerprint,
     export_run,
@@ -62,6 +65,8 @@ from jambo_ml.simulate.weekly import daily_sales_table, weekly_sales_table
 A_MOMENT = timedelta(microseconds=1)
 A_DAY = timedelta(days=1)
 KEYED_IN = at(DAY_TWO, 10, 30)
+# Size 8 is dearer from the second day on.
+DEARER = NewPrice(DAY_TWO, 5200, 12500)
 
 # Values that turn up nowhere by accident, so finding one in an export means that it leaked.
 RUN_ID, SEED, REVISION = "synthetic-v1-seed271828", 271828, "c0ffee99"
@@ -79,6 +84,7 @@ def columns_of(log_type: type) -> dict[str, list[str]]:
 
 
 OBSERVED = columns_of(ObservedLog)
+MAY_BE_THERE = {**EXPORTED, **EXPORTED_WITH_ROWS}
 
 
 def the_store(**changes: object) -> StoreScenario:
@@ -89,10 +95,13 @@ def the_store(**changes: object) -> StoreScenario:
     office = WrittenOffice(
         mornings={
             DAY_TWO: normal_morning(
-                price_cents={SIZE_8: 12000, SIZE_9: 9000}, discount_bps={SIZE_9: 2500}
+                price_cents={SIZE_8: DEARER.list_price_cents, SIZE_9: 9000},
+                discount_bps={SIZE_9: 2500},
             ),
             DAY_THREE: normal_morning(
-                deliveries=(Delivery("po-1/final", "po-1", SIZE_8, 10, 2),), recounts=(SIZE_9,)
+                price_cents={SIZE_8: DEARER.list_price_cents, SIZE_9: 12000},
+                deliveries=(Delivery("po-1/final", "po-1", SIZE_8, 10, 2),),
+                recounts=(SIZE_9,),
             ),
         },
         evenings={
@@ -119,7 +128,7 @@ def the_store(**changes: object) -> StoreScenario:
     )
     return replace(
         scenario,
-        variants=(boot("8", 0, SIZE_8), boot("9", 1, SIZE_9)),
+        variants=(replace(boot("8", 0, SIZE_8), new_prices=(DEARER,)), boot("9", 1, SIZE_9)),
         back_office=office,
         late_entries={"late": LateEntry(timedelta(minutes=30), "written on paper")},
         return_visits={"on-time": ReturnVisit(timedelta(hours=2), True, "unworn")},
@@ -152,6 +161,11 @@ def rows(folder: Path, table: str) -> pl.DataFrame:
     return pl.read_parquet(path_of(folder, table))
 
 
+def exported_to(folder: Path) -> list[str]:
+    """The tables of an export, also those that are there only with rows."""
+    return [*EXPORTED, *(t for t in EXPORTED_WITH_ROWS if path_of(folder, t).exists())]
+
+
 def note(export_dir: Path) -> dict[str, object]:
     return json.loads((export_dir / "export.json").read_text(encoding="utf-8"))
 
@@ -169,7 +183,7 @@ def undecided(observed: Mapping[str, Collection[str]]) -> list[str]:
         f"{table}.{column}"
         for table, columns in observed.items()
         for column in columns
-        if column not in EXPORTED.get(table, ()) and column not in LEFT_OUT.get(table, ())
+        if column not in MAY_BE_THERE.get(table, ()) and column not in LEFT_OUT.get(table, ())
     ]
 
 
@@ -188,8 +202,9 @@ def test_a_new_column_and_a_new_table_are_noticed() -> None:
 
 
 def test_the_lists_name_nothing_twice_and_nothing_that_does_not_exist() -> None:
-    for table in EXPORTED.keys() | LEFT_OUT.keys():
-        named = [*EXPORTED.get(table, ()), *LEFT_OUT.get(table, ())]
+    assert not EXPORTED.keys() & EXPORTED_WITH_ROWS.keys()
+    for table in MAY_BE_THERE.keys() | LEFT_OUT.keys():
+        named = [*MAY_BE_THERE.get(table, ()), *LEFT_OUT.get(table, ())]
         assert sorted(named) == sorted(OBSERVED[table]), table
 
 
@@ -201,7 +216,7 @@ def test_no_column_of_the_export_has_a_name_that_only_the_hidden_layer_uses() ->
     hidden = {column for columns in columns_of(HiddenLog).values() for column in columns}
     only_hidden = hidden - {column for columns in OBSERVED.values() for column in columns}
     assert {"first_choice", "physical_units", "arrives_day", "cause"} <= only_hidden
-    assert not only_hidden & {column for columns in EXPORTED.values() for column in columns}
+    assert not only_hidden & {column for columns in MAY_BE_THERE.values() for column in columns}
 
 
 def test_a_column_nobody_decided_about_does_not_get_into_an_export(
@@ -222,16 +237,16 @@ def test_a_column_nobody_decided_about_does_not_get_into_an_export(
 
 
 def test_an_export_is_the_observed_tables_and_one_note_and_nothing_else(whole: Path) -> None:
-    tables = {f"observed/synthetic_observed_{table}.parquet" for table in EXPORTED}
+    tables = {f"observed/synthetic_observed_{table}.parquet" for table in MAY_BE_THERE}
     # The one table that stays behind as a whole.
-    assert set(OBSERVED) - set(EXPORTED) == {"supplier_answers"}
+    assert set(OBSERVED) - set(MAY_BE_THERE) == {"supplier_answers"}
     assert files_in(whole) == {"export.json", *tables}
 
 
 def test_every_table_has_exactly_the_columns_of_the_list_and_all_its_rows(
     run_dir: Path, whole: Path
 ) -> None:
-    for table, columns in EXPORTED.items():
+    for table, columns in MAY_BE_THERE.items():
         exported = rows(whole, table)
         assert exported.columns == list(columns), table
         assert exported.equals(rows(run_dir, table).select(columns)), table
@@ -509,9 +524,77 @@ def test_every_table_has_the_rows_the_systems_had_shown_by_then(
     run_dir: Path, tmp_path: Path, as_of: datetime
 ) -> None:
     exported = export_run(run_dir, tmp_path / "export", as_of=as_of)
-    for table, columns in EXPORTED.items():
+    for table, columns in MAY_BE_THERE.items():
         known = rows(run_dir, table).filter(pl.col("available_at") < as_of).select(columns)
-        assert rows(exported, table).equals(known), table
+        if table in EXPORTED_WITH_ROWS and known.is_empty():
+            assert not path_of(exported, table).exists(), table
+        else:
+            assert rows(exported, table).equals(known), table
+
+
+# --- A table that is there only with rows ---
+
+
+def test_the_tables_that_may_be_missing_are_those_that_a_run_may_lack() -> None:
+    marked = {table.name for table in fields(ObservedLog) if table.metadata.get("only_with_rows")}
+    assert set(EXPORTED_WITH_ROWS) == {"price_list_changes"} == marked - {"supplier_answers"}
+
+
+def test_before_the_first_new_price_nothing_in_an_export_says_that_one_will_come(
+    tmp_path: Path,
+) -> None:
+    first = NewPrice(DAY_TWO, 5200, 12500)
+    second = NewPrice(DAY_THREE, 5500, 13000)
+
+    def priced(*new: NewPrice) -> StoreScenario:
+        eight = replace(boot("8", 0, SIZE_8), new_prices=new)
+        tags = {
+            day: normal_morning(
+                price_cents={SIZE_8: eight.on_day(day).list_price_cents, SIZE_9: 12000}
+            )
+            for day in (DAY_ONE, DAY_TWO, DAY_THREE)
+        }
+        store = two_size_store(days=3, requests=())
+        variants = (eight, boot("9", 1, SIZE_9))
+        return replace(store, variants=variants, back_office=WrittenOffice(tags))
+
+    same = [
+        save(tmp_path / name, priced(*new), run_id="blue")
+        for name, new in (("none", ()), ("one", (first,)), ("both", (first, second)))
+    ]
+
+    def cut(as_of: datetime) -> list[Path]:
+        return [
+            export_run(run, tmp_path / f"{as_of:%d-%H-%f}-{number}", as_of=as_of)
+            for number, run in enumerate(same)
+        ]
+
+    # Exactly at the opening the new price is not known yet, and neither is that a table is empty.
+    early = cut(at(DAY_TWO, 10))
+    assert len({export_fingerprint(folder) for folder in early}) == 1
+    assert len({(folder / "export.json").read_text() for folder in early}) == 1
+    assert len({frozenset(files_in(folder)) for folder in early}) == 1
+    assert "price_list_changes" not in (early[2] / "export.json").read_text()
+
+    none, one, both = cut(at(DAY_TWO, 10) + A_MOMENT)
+    assert "price_list_changes" not in exported_to(none)
+    assert rows(one, "price_list_changes")["day"].to_list() == [DAY_TWO]
+    assert export_fingerprint(none) != export_fingerprint(one) == export_fingerprint(both)
+    assert (one / "export.json").read_text() == (both / "export.json").read_text()
+
+    whole = export_run(same[2], tmp_path / "whole")
+    assert rows(whole, "price_list_changes")["day"].to_list() == [DAY_TWO, DAY_THREE]
+    assert note(whole)["tables"]["price_list_changes"]["rows"] == 2
+
+
+def test_a_run_whose_manifest_names_the_table_has_to_have_its_file(
+    run_dir: Path, tmp_path: Path
+) -> None:
+    changed = tmp_path / "changed"
+    shutil.copytree(run_dir, changed)
+    path_of(changed, "price_list_changes").unlink()
+    with pytest.raises(ValueError, match="does not have price_list_changes"):
+        export_run(changed, tmp_path / "export")
 
 
 def test_a_day_that_has_not_begun_is_not_in_the_calendar(run_dir: Path, tmp_path: Path) -> None:
@@ -531,7 +614,7 @@ def test_an_open_order_shows_the_suppliers_promise_and_not_the_real_arrival(
     assert (order["units"], order["promised_day"]) == (12, DAY_TWO)
     assert rows(exported, "receipts").is_empty()
     # The day it really comes is nowhere in the folder.
-    texts = [rows(exported, table).write_csv() for table in EXPORTED]
+    texts = [rows(exported, table).write_csv() for table in exported_to(exported)]
     assert any(str(DAY_TWO) in text for text in texts)
     assert not any(str(DAY_THREE) in text for text in texts)
 
@@ -594,7 +677,8 @@ def test_a_supplier_that_will_come_late_or_not_at_all_looks_like_any_other(tmp_p
         store,
         back_office=replace(
             office,
-            mornings={DAY_TWO: office.mornings[DAY_TWO]},
+            mornings=office.mornings
+            | {DAY_THREE: replace(office.mornings[DAY_THREE], deliveries=(), recounts=())},
             evenings={
                 DAY_ONE: replace(evening, planned=(replace(plan, received=0, cancelled=12),))
             },
@@ -685,7 +769,7 @@ def test_the_same_rows_have_the_same_fingerprint_whatever_the_run_was_called(
     assert export_fingerprint(export_run(again, tmp_path / "again")) == export_fingerprint(whole)
 
 
-@pytest.mark.parametrize("table", EXPORTED)
+@pytest.mark.parametrize("table", MAY_BE_THERE)
 def test_one_changed_value_gives_another_fingerprint(
     whole: Path, tmp_path: Path, table: str
 ) -> None:
