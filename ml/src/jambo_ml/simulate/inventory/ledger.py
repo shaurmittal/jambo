@@ -1,9 +1,9 @@
 """One store's stock, kept as two separate counts for every variant.
 
 physical is what is really on the shelf. recorded is what the store's stock system says.
-They start equal. A delivery raises both, a sale lowers both, and an item that comes back and
-can be sold again raises both. Leftovers that are cleared out leave both at 0. Five things set
-them apart:
+They start equal, but for a store that was wrong before its first day (opening_record). A delivery
+raises both, a sale lowers both, and an item that comes back and can be sold again raises both.
+Leftovers that are cleared out leave both at 0. Six things set them apart:
 
 - An adjustment (a recount, or a typing mistake) changes only the record, because writing a
   number down never creates or removes a pair of shoes.
@@ -13,6 +13,8 @@ them apart:
   counts in between, the record goes down twice, and the next count puts that right.
 - A sale that is rung up as another size or colour lowers the shelf of the one and the record of
   the other. If the item comes back, each goes up again where it went down.
+- A pair that is put back into the box of another size lowers the shelf of the one and raises that
+  of the other. The record of neither moves.
 """
 
 from collections.abc import Mapping
@@ -20,12 +22,15 @@ from types import MappingProxyType
 
 
 class Inventory:
-    def __init__(self, opening_units: Mapping[str, int]) -> None:
+    def __init__(
+        self, opening_units: Mapping[str, int], opening_record: Mapping[str, int] | None = None
+    ) -> None:
+        """opening_record is what the stock system says at first, when that is not what is there."""
         negative = sorted(variant for variant, units in opening_units.items() if units < 0)
         if negative:
             raise ValueError(f"Opening units cannot be negative: {negative}")
         self._physical = dict(opening_units)
-        self._recorded = dict(opening_units)
+        self._recorded = dict(opening_units if opening_record is None else opening_record)
         self._applied: set[str] = set()
 
     @property
@@ -106,6 +111,15 @@ class Inventory:
             raise ValueError(f"Cannot lose {units} of {variant_id}: there are only {there}")
         self._apply_once(event_id)
         self._physical[variant_id] -= units
+
+    def mix_up(self, event_id: str, variant_id: str, box: str) -> None:
+        """Put one unit into the box of another variant. By the boxes that is what it is now."""
+        if self.physical(variant_id) < 1:
+            raise ValueError(f"Cannot mix up {variant_id}: there are none on the shelf")
+        self._known(box)
+        self._apply_once(event_id)
+        self._physical[variant_id] -= 1
+        self._physical[box] += 1
 
     def clear_out(self, event_id: str, variant_id: str) -> tuple[int, int]:
         """Take away all there is, and set the record to 0. Returns what left, and what it said."""

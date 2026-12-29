@@ -375,6 +375,21 @@ class Till(Protocol):
         ...
 
 
+class Floor(Protocol):
+    """What happens to the pairs that a shopper leaves lying about. Hidden: nobody sees it."""
+
+    def put_back_as(
+        self, request_id: str, asked_for: str, shelf: Mapping[str, int]
+    ) -> tuple[str, str] | None:
+        """The size a pair is of and the size of the box it is in now. None: all is where it was.
+
+        It is asked once for every wish, right after it was answered, whether they got it or not.
+        shelf is what is really there by then, to look at only. Both sizes are of one shoe, and
+        there is at least one of the first.
+        """
+        ...
+
+
 @dataclass(frozen=True)
 class VariantInfo:
     """One line of a store's catalog: what a variant is, as the store itself knows it.
@@ -706,6 +721,11 @@ class StoreScenario:
     exchanges: ShopperExchanges | None = None
     # Has a sale go into the books as another size or colour now and then. None: never.
     till: Till | None = None
+    # Has a pair end up in the box of another size now and then. None: never.
+    floor: Floor | None = None
+    # What the stock system says on the first morning, for exactly the variants in opening_units,
+    # when that is not what is really there. None: the record starts right.
+    opening_record: Mapping[str, int] | None = None
     # What the demand source does to the store's crowds, for the hidden layer. The runtime only
     # writes down the day it begins. None: nothing.
     crowd_loss: CrowdLoss | None = None

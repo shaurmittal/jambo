@@ -928,6 +928,7 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
             "supplier_answers",
             "rescue_steps",  # test_sim_world_rescues.py saves and reads a run with these
             "wrong_rings",  # and test_sim_world_wrong_rings.py one with these
+            "wrong_boxes",  # and test_sim_world_wrong_boxes.py one with these
         }
         names = {table.name for table in fields(log)} - with_a_setting
         assert all(getattr(log, name) for name in names), "every table has rows"

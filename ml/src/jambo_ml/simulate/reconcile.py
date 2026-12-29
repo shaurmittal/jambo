@@ -4,7 +4,7 @@ Units do not appear or vanish. So for every variant, on every day, the closing s
 follow from the closing stock before it and what happened in between:
 
     shelf  = shelf before  + units that came   + units put back - units sold - units lost
-             - units cleared out
+             - units cleared out      + units in the box of another size
     record = record before + units typed in    + units put back - sales entered
              + changes made to the record
 
@@ -17,6 +17,13 @@ Both of them, and the units put back, are of the variant on the row. When the ti
 another size or colour than the one that was sold, the record really did move for that one, so
 the second line has no more to say. The shelf did not. There the hidden row of that sale, and
 only that, puts the unit on the variant that was bought.
+
+A pair that was put back into the box of another size is a term of the first line only: one unit
+less of the one and one more of the other. Nobody wrote that down, so only its hidden row says it.
+
+The two lines start apart, each from its own opening table. So a store whose record was wrong
+before the first day adds up like any other. That it was meant to start wrong, and by how much, is
+not for this check.
 
 The shelf and the record are checked apart. Counting the shelf corrects the record and never
 creates a unit, so a count is a term of the second line only. A loss is one of the first line
@@ -106,9 +113,14 @@ def reconcile(
     sold = [(row, -row.units) for row in observed.sales]
     entered = [(_Entry(row.available_at, row.variant_id), -row.units) for row in observed.sales]
     corrected = [(row, row.delta_units) for row in observed.adjustments]
+    mixed_up = [
+        (_Entry(row.at, variant_id), units)
+        for row in hidden.wrong_boxes
+        for variant_id, units in ((row.pair, -1), (row.box, 1))
+    ]
     really_bought = _really_bought(observed, hidden)
     shelf_changes = _by_close(
-        instants, typed_in, not_typed_in, put_back, sold, really_bought, lost, cleared
+        instants, typed_in, not_typed_in, put_back, sold, really_bought, mixed_up, lost, cleared
     )
     record_changes = _by_close(instants, typed_in, put_back, entered, corrected)
 
