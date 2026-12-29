@@ -47,9 +47,15 @@ ON = replace(OFF, stock_counts=True)
 # Every setting that is wired. The audit's list can have this one in it one day, so it is switched
 # off here and not left to the list. With the shop limits a store can be drawn again and has
 # another number then, and these tests ask for stores by their number. A pair that is rung up wrong
-# moves the record of a size that nobody asked for, and is tested in its own file.
+# moves the record of a size that nobody asked for, and is tested in its own file. So is a pair in
+# the wrong box, which cannot be on without this one.
 ALL_BUT = replace(
-    EVERYTHING, stock_counts=False, smallest_shop=False, largest_shop=False, wrong_rings=False
+    EVERYTHING,
+    stock_counts=False,
+    smallest_shop=False,
+    largest_shop=False,
+    wrong_rings=False,
+    wrong_boxes=False,
 )
 ALL = replace(ALL_BUT, stock_counts=True)
 

@@ -58,8 +58,14 @@ ON = replace(OFF, cuts_hours=True)
 # Every setting that is wired, but not cuts_hours.
 # The audit's list can have cuts_hours in it, so it is switched off here and not left to the list.
 # The stores below were chosen by their numbers and by when they run short of money, so none of them
-# is drawn again or gets other bills.
-NOT_AGAIN = {"smallest_shop": False, "largest_shop": False, "costs_of_sales": False}
+# is drawn again or gets other bills. The last two cannot be on without costs_of_sales.
+NOT_AGAIN = {
+    "smallest_shop": False,
+    "largest_shop": False,
+    "costs_of_sales": False,
+    "new_openings": False,
+    "wrong_boxes": False,
+}
 # Nor does an owner take a pay: they were chosen for when they run short of money without it.
 ALL_BUT = replace(
     EVERYTHING, **NOT_AGAIN, next_size=True, on_the_wall=True, owner_pay=False, cuts_hours=False
