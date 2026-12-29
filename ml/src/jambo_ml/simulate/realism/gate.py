@@ -91,7 +91,8 @@ KNOWN_OPTIONS: Final = frozenset(
         "record_habits shop_sizes many_suppliers style_markdowns fixed_costs lost_shoppers "
         "supplier_credit lasting_loss other_costs "
         "level_shelves late_patience shopper_types careful_refills owner_types core_styles "
-        "patient_shoppers comes_again pays_by_record baskets markdown_steps next_size on_the_wall cuts_hours"
+        "patient_shoppers comes_again pays_by_record baskets markdown_steps next_size on_the_wall "
+        "cuts_hours"
     ).split()
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
