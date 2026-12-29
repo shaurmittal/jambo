@@ -24,7 +24,7 @@ is on sale on an ordinary day, and whether a shoe ever goes back to the full pri
 | After how many days without a sale at the lower price (`again_after_days`) | | 14 to 60 | Evenly |
 | How much more each time (`step_bps`) | | 10 to 30% of the full price | Evenly |
 | The most that is ever off (`deepest_bps`) | | 40 to 80% | Evenly. A first markdown can be deeper than that, and then stays |
-| What happens to refills of a shoe on sale (`refills`) | It is refilled | **50%** order no more of it until the marked-down pairs are gone. **30%** go on as today. **20%** refill it and put it back to the full price when a box comes | |
+| What happens to refills of a shoe on sale (`refills`) | It is refilled | **50%** order no more of it until the marked-down pairs are gone. **30%** go on as today. **20%** refill it, and put it back to the full price when a box brings at least half of the sizes that are there | |
 
 **After how many days a shoe is first marked down (20 to 180) and by how much are not changed.** Both founders asked for that.
 
@@ -36,7 +36,11 @@ is on sale on an ordinary day, and whether a shoe ever goes back to the full pri
 3. **After each change of the price tag the count begins again.** A lower price gets its time to work, and a shoe that is back at the full
    price gets the days that a new one gets.
 4. **More comes off every size that is marked down,** by the same.
-5. **Who orders no more of a shoe on sale** orders it again when it is gone, at the full price, like anything that is out of stock. A
+5. **One pair of one size puts no shoe back to the full price.** It gets the tag of the others. At first any box did that, and in one small
+   store the tags went back 208 times in a year (the integrator counted it).
+   In the 11 stores of 48 whose owners do this (stores 0 to 11 of seeds 42, 7, 11 and 23, 480 days, computed once) it was 1,035 times and is
+   now 198, and at most twice for one shoe where it was seven times. They sell more on sale for it, and their sales are 1.7% lower.
+6. **Who orders no more of a shoe on sale** orders it again when it is gone, at the full price, like anything that is out of stock. A
    first buy and the buy for a season (`core_styles`) are made all the same.
 
 ## One trial
