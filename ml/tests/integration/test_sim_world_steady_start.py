@@ -100,7 +100,7 @@ def test_switched_off_nobody_asks_for_it(monkeypatch: pytest.MonkeyPatch) -> Non
     for options in (OFF, ALL_BUT):
         scenario = world_store(SEED, EXISTS, MONDAY, 30, options)
         run_batch(run_id="run-1", seed=SEED, scenarios=[scenario], code_revision="test")
-    assert told["catalog"] and told["collections_in_run"]
+    assert told["catalog"]
     assert not any(steady for asked in told.values() for steady in asked)
 
 
@@ -113,10 +113,11 @@ def test_it_is_refused_without_collections() -> None:
 
 
 def listen_to_the_world(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[bool]]:
-    """Whether each call that makes a range, or the collections, asks for a steady start."""
+    """Whether each call that makes a range asks for a steady start. The manifest's collections
+    are read from the range that was made, so they need no call of their own."""
     assembly._number_of_the_shop.cache_clear()
     told: dict[str, list[bool]] = {}
-    for name in ("catalog", "collections_in_run"):
+    for name in ("catalog",):
         usual, told[name] = getattr(assembly, name), []
 
         def asked(
@@ -137,7 +138,6 @@ def test_the_range_is_made_that_way_wherever_it_is_made(monkeypatch: pytest.Monk
     # Place 5 is drawn again, so its range was made at least twice before the shop itself was.
     # All but one: the styles of the range are counted as it was drawn, without the setting.
     assert len(told["catalog"]) >= 5 and told["catalog"].count(False) == 1
-    assert told["collections_in_run"] == [True]
 
 
 @pytest.mark.parametrize("options", [ON, ALL], ids=IDS)

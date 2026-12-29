@@ -300,6 +300,7 @@ NEEDS = {
     "wrong_boxes": ("stock_counts", "fixed_costs", "costs_of_sales"),
     "fair_beliefs": ("catalog_habits",),
     "one_shipment": ("supplier_habits",),
+    "season_orders": ("core_styles",),
 }
 
 
