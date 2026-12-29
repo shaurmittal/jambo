@@ -12,6 +12,7 @@ Without this a style costs the shop and its customers the same on every day of a
 - **With each list some styles are dearer,** by 3 to 7%. Mostly those that are new on it. A style that the shop has already goes up a quarter as often.
 - **In a year of tariffs that is many more styles,** at every brand at once.
 - **What the shop pays and what its tag says go up together.** The shop pays the new price for what it orders from that day on. Its own price goes up in its own steps, so 129.95 becomes 135.95 and not 136.45.
+- **A shoe that is marked down or dropped keeps its tag** when the list goes up, for a brand seldom raises stock that is out. The shop pays the new price for it at once. The tag follows when the shoe is back at the full price.
 - **Nothing gets cheaper again,** other than by the shop's own markdowns.
 
 | What | Range | Why this range |
@@ -47,14 +48,14 @@ Without this a style costs the shop and its customers the same on every day of a
 
 1. **`WorldOptions.price_rises`,** off by default. `resolved["price_rises"]` holds `rises(...)` of each style that has any, and is hidden until its day.
 2. **`rises(seed, store_id, style_id, supplier_id, launch, first_day=..., days=...)`** once for each style. A shorter run is the beginning of a longer one.
-3. **In the morning of a day with a rise:** `cost_on(row.cost_cents, rises, today)` and `price_on(row.price_cents, rises, today, habits)` take the place of the row's cost and price, always from the row as it was drawn. Then make the supplier's terms (`at_cost`) and the carton offers again. An order that is out keeps its old cost, because it has terms of its own.
+3. **In the morning of a day with a rise:** `cost_on(row.cost_cents, rises, today)` and `price_on(row.price_cents, rises, today, habits)` take the place of the row's cost and price, always from the row as it was drawn. Then make the supplier's terms (`at_cost`) and the carton offers again. An order that is out keeps its old cost, because it has terms of its own. A style that is marked down or dropped that morning keeps its price until it is back at the full price. **The trial above did not do this last part.** For a style whose colours launch on different days, `launch` is the earliest.
 4. **The `catalog` table** has one cost and one list price for a style. It needs a day from which a price is good, as an observed table, for a brand's list is no secret. The checks in core compare the list price with the scenario's, and have to take the day's.
 5. **Before its launch day a style is on the shop's list at the old price** if the rise is still to come. Then the owner plans with that.
 6. **Dice:** `price-list-v1/` (shared by a brand's shops on purpose), `tariffs-v1/` (shared by all) and `price-rise-v1/`.
 
 ## What it does not do
 
-- **Shoppers do not mind.** How wanted a shoe is does not go by its full price here, only by what is taken off it.
+- **Shoppers do not mind.** How wanted a shoe is goes by its full price on the first day, and stays there. Only what is taken off counts.
 - **The same style in two shops** does not go up together, because no style here is in two shops.
 - **No shop goes its own way,** keeps the old tag on old stock or buys a lot before the new list.
 - **Rent and wages** do not go up with it.

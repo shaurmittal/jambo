@@ -37,7 +37,7 @@ repository. **These are our made-up stores.** The numbers follow from our assump
   The first is about how many of each size to buy, the second about when to order. **Both are what Jambo is for.**
 - **The first follows from Ishnoor's answer** that seasonal shoes are "mostly bought once before the season". `core_styles` does that. So the largest part of what row
   6 counts is something that Ishnoor told us real owners do. How much they miss by it nobody has told us.
-- **Money is not the reason,** and neither are wrong records.
+- **Money was not the reason then,** and neither were wrong records. Since `owner_pay` money is one: see the end.
 - **It is not a reason to change a number.** Which misses row 6 should count, and how many are realistic, is for the founders.
 
 ## And at the same time half of a season's buy is left
@@ -77,3 +77,36 @@ run, if the owner could tell by then what that size sells. Computed once.
 - **No money:** the owner had put off an order for that size in the last 14 days.
 - **Seasonal:** what the owner takes for seasonal, right or wrong. The few that such an owner refills are "on order" while a box is coming.
 - The reasons are asked in this order, and the first that fits counts.
+
+## Since owners take money out, it is money too (29 December, 23:39 IST)
+
+32 stores (the first 16 of the seeds 7 and 23), 480 days, `b37b5b4`, everything on without `new_openings`, missed first wishes counted as row 6 of the gate does. Computed once.
+
+| | Missed, average store | Over half | Order evenings short of money | Closed | Units sold |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Everything on | 41.2% | 9 | 32% | 4 | 530,248 |
+| With the first day's bank of a shop without `owner_pay` | 38.9% | 7 | 21% | 3 | 534,806 |
+| Without `owner_pay` | **34.7%** | 4 | **1%** | 0 | 557,913 |
+
+**Of 100 first wishes, everything on:** in the 10 shops that are short of money on half of their order evenings 40.5 are missed because the size ran out, 4.9 because it never came and 6.1 because the shoe never came. In the 22 others it is 33.5, 1.8 and 1.2.
+
+**By kind of owner. This split does not hold on more stores.** The checks lane has it on 128 stores of all four seeds: as it comes 43.4%, steady 42.2%, into stock 46.3%. So the kind of owner is **not** why wishes are missed. What it does change is who runs out of money (50% of the order evenings against 27%) and who closes (10 of 29 against 14 of 99). In these 32:
+
+| Kind | Stores | Missed | Without `owner_pay` |
+| --- | ---: | ---: | ---: |
+| Steady pay | 19 | 36.6% | 34.6% |
+| Into stock | 3 | 55.2% | 42.0% |
+| **As it comes** | 10 | **45.7%** | **32.6%** |
+
+**What would help the 10 who take it as it comes,** each run once:
+
+| | Missed | Order evenings short | Closed | Units sold | Taken home, dollars |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| As they are | 45.7% | 57% | 4 | 99,576 | 1,849,826 |
+| They leave in the shop what orders wait for, and take a third of the pay | 46.1% | 56% | 4 | 99,549 | 1,826,347 |
+| **They look at the bills to come before they take anything,** as a steady owner does | **38.7%** | 34% | **1** | 117,227 | 1,332,626 |
+
+- **It is too late once the shelves are empty.** What waits for money costs little next to what has gone home already.
+- **Owners with a steady pay who cut it for stock change nothing either:** 41.2% in all, and 41.1% when 80 of 100 do. So no such rule was built.
+- **It is no reason to change a number.** Ishnoor told us that such owners exist. How many of 100 they are (20 here) is our assumption.
+- **What stands:** without `owner_pay` the average store misses 6.5 points less, and 2.3 of them are the bank of the first day. **What does not:** any reason I gave for the other 4. The checks lane now runs the 128 without `owner_pay`.
