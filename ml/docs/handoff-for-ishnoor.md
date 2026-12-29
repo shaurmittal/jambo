@@ -2,6 +2,16 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 29 Dec 2026, 22:59 IST: the cause of the missed first choices is measured, and too-small orders have a table of their own
+
+- **Branch and commit:** `shaurya/simulation` at `fb3c286`, pushed. `uv run pytest` 5,018 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in two tested rounds since the entry below:** `089ee16` (`ishnoor/checks` `c19498e`, `ishnoor/wire-everything` `05f3e9f`, `shaurya/docs-22`) and `fb3c286` (`shaurya/smallest-order-why` `b3d067c`, `shaurya/docs-23`, `ishnoor/audit-cloud` `42a7238`, `shaurya/world` `2beb49c`). One clash, the announced line of the gate, where the checks session's own line was taken.
+- **Interface changes:** `Evening.too_small` (pairs of variant and `sum` or `pairs`), hidden table `orders_too_small` (a file only when it has rows), and the core refuses a line that is both deferred and too small. `deferred_orders` holds only what there was no money for.
+- **The finding:** with `owner_pay` off the average store misses 34.7 of 100 first choices and not 41.2, and is short of money on 1 of 100 order evenings and not 32 (world session, 32 stores of seeds 7 and 23; the audit session found the same on seed 42). Nothing is broken; the pay goes out before the stock is bought, which is an assumption. The question that follows from it is in `docs/STATUS.md` and on issue #1, and waits for a founder.
+- **For the audit session:** `smallest_order` can go into `EVERYTHING`, with `smallest-order-v1` in `SHARED_WITH_SHOPS`.
+- **Failures:** none in either round.
+- **Next dependency:** a founder's answer on the owner's pay; then the world session's setting for it, `price_rises` and `runs_small` to wire. No 1,000 stores and no dataset before both founders have looked at the three columns.
+
 ## 29 Dec 2026, 21:34 IST: a brand's smallest order is wired, and the three columns are in
 
 - **Branch and commit:** `shaurya/simulation` at `49d1f87`, pushed. `uv run pytest` 4,981 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
