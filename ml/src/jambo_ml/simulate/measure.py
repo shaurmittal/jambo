@@ -285,6 +285,10 @@ class HiddenMeasures:
     # Who did not come and would have asked for something. In no other number here. None when the
     # run has no such table, which is every run without lost_shoppers.
     requests_that_stayed_home: int | None = None
+    # Who only came because an owner tried to win shoppers back, and who of them asked for
+    # something. They are visits and requests like all others here. None when nobody ever did.
+    visits_won_back: int | None = None
+    requests_won_back: int | None = None
     # Who went home to wait for a markdown, and who of them came back while the run lasted. Those
     # who went are in no other number here, and those who came are requests of that day. None when
     # nobody ever waited, which is every run without patient_shoppers.
@@ -555,6 +559,7 @@ def _count_store(
     receipt_errors = if_there(hidden, "receipt_errors", "observed_event_id", "true_units")
     deferred = if_there(hidden, "deferred_orders", "day")
     stayed_home = if_there(hidden, "stayed_home", "requests")
+    won_back = if_there(hidden, "won_back", "visits", "requests")
     tried_on = if_there(hidden, "tried_on", "visit_id")
     waiting = if_there(hidden, "waiting_shoppers", "came_back_day")
     unasked = if_there(hidden, "not_on_the_wall", "asked_for")
@@ -625,6 +630,8 @@ def _count_store(
                     if unasked is None
                     else wishes["fulfilled_variant"].ne_missing(wishes["first_choice"]).sum(),
                     stayed_home=0 if stayed_home is None else stayed_home["requests"].sum(),
+                    won_back=0 if won_back is None else won_back["visits"].sum(),
+                    won_back_asked=0 if won_back is None else won_back["requests"].sum(),
                     went_to_wait=0 if waiting is None else waiting.height,
                     came_back=0 if waiting is None else waiting["came_back_day"].count(),
                     shoes_stopped=0 if supplier_stock is None else len(supplier_stock["stopped"]),
@@ -1047,6 +1054,8 @@ def _hidden_measures(
         },
         only_tried_on=None if "tried_on" in missing else n["tried_on"],
         requests_that_stayed_home=None if "stayed_home" in missing else n["stayed_home"],
+        visits_won_back=None if "won_back" in missing else n["won_back"],
+        requests_won_back=None if "won_back" in missing else n["won_back_asked"],
         requests_that_wait=None if "waiting_shoppers" in missing else n["went_to_wait"],
         requests_that_came_back=None if "waiting_shoppers" in missing else n["came_back"],
         people_who_came_again=n["came_again"] or None,
@@ -1282,6 +1291,7 @@ def _markdown(run: RunMeasures) -> str:
         _row("Requests", true.requests, "Shoppers who asked for one product"),
         *_tried_on_rows(true),
         *_stayed_home_rows(true),
+        *_won_back_rows(true),
         *_waiting_rows(true),
         *_again_rows(true),
         *_exchange_rows(true),
@@ -1663,6 +1673,19 @@ def _stayed_home_rows(true: HiddenMeasures) -> list[str]:
             true.requests_that_stayed_home,
             "Shoppers who would have asked, and stayed away because the store had let many down "
             "lately. They are in no other number here, so the shares below look too good",
+        )
+    ]
+
+
+def _won_back_rows(true: HiddenMeasures) -> list[str]:
+    """Who came because an owner wrote to them, or nothing for a run in which nobody ever did."""
+    if true.visits_won_back is None:
+        return []
+    return [
+        _row(
+            "Came because the owner tried to win them back",
+            f"{_number(true.visits_won_back)}, and {_number(true.requests_won_back)} of them asked",
+            "Of the visits and the requests above. Without the owner's effort they are not there",
         )
     ]
 

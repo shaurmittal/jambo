@@ -313,10 +313,10 @@ One line in the store's books.
 | Column | What it means | May a model see it? |
 |---|---|---|
 | `day` | The day it was booked | To find rows |
-| `kind` | A sale, invoice, payment, credit, refund or clearing. A clearing is money for leftovers that somebody bought in bulk, only with `level_shelves`, and never a sale to a shopper. A refund is posted on the evening an item comes back. A credit takes a mistake off a supplier's bill and only happens with `supplier_bills`. An invoice is what the bill says, which with that setting can be more than what came, and with `supplier_habits` also less | Not on the list |
+| `kind` | A sale, invoice, payment, credit, refund or clearing. A clearing is money for leftovers that somebody bought in bulk, only with `level_shelves`, and never a sale to a shopper. A refund is posted on the evening an item comes back. A credit takes a mistake off a supplier's bill and only happens with `supplier_bills`. An invoice is what the bill says, which with that setting can be more than what came, and with `supplier_habits` also less. An owner who tries to win shoppers back gets an invoice for it every 30 days, with `events/win-back` in `reference` | Not on the list |
 | `reference` | The sale, the invoice or the clearing it is about | Never |
 | `cents` | The amount | Not on the list |
-| `due_day` | The last day to pay. Only an invoice has one | Not on the list |
+| `due_day` | The last day to pay. Only an invoice has one. It is the day on the bill and never changes: when a landlord or a supplier gives the owner more time (part of `rescues`, which no setting switches on yet), the payment comes later and no row says why | Not on the list |
 
 #### `cash`
 
@@ -578,6 +578,16 @@ Who did not come on a day because the store had let shoppers down lately, with t
 | `day` | The day, on the store's own calendar | Never |
 | `visits` | Everyone who stayed at home, also those who would only have looked | Never |
 | `requests` | Those of them who would have asked for something | Never |
+
+#### `won_back`
+
+How many people came to a store on a day only because its owner had tried to win shoppers back, with messages and small events. **No setting switches this on yet:** it is one of the things that an owner with `rescues` will do. One row for each day on which at least one such person came. They shop like everybody else, so `traffic` and `outcomes` have them too, and their visits have `won` in the name. Whoever compares two buying rules takes them off again. This table has a file only in a run with at least one such row.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `day` | The day, on the store's own calendar | Never |
+| `visits` | Everyone who came for it, also those who only looked | Never |
+| `requests` | Those of them who asked for something | Never |
 
 #### `lasting_losses`
 

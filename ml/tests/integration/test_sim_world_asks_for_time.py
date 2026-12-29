@@ -38,19 +38,26 @@ class Quiet(WorldBackOffice):
 class Asks(Quiet):
     """And one who asks on every evening on which somebody waits for money."""
 
-    def _try_to_save_the_shop(self, today: date) -> None:
+    def _look_at_trouble(self, today: date) -> None:
         self._ask_for_time(today)
 
 
 class Answers:
-    """Stands in for more_days: everybody gives these days the first time, and never again."""
+    """Stands in for more_days: each party gives these days once, and says no ever after.
 
-    def __init__(self, days: int | None) -> None:
-        self.days, self.calls = days, []
+    They give them on the first evening on which a bill of theirs is late. With at_once they do so
+    on the first evening on which they are asked at all.
+    """
+
+    def __init__(self, days: int | None, *, at_once: bool = False) -> None:
+        self.days, self.at_once, self.calls, self.given = days, at_once, [], {}
 
     def __call__(self, seed, store_id, rule, who, day, *, late, last_asked):  # noqa: ANN001, ANN204
         self.calls.append((who, day, sorted(late), last_asked))
-        return self.days if last_asked is None else None
+        if self.days is None or who in self.given or not (late or self.at_once):
+            return None
+        self.given[who] = day
+        return self.days
 
 
 def lived(
@@ -129,7 +136,7 @@ def test_they_ask_whoever_waits_for_money_and_each_knows_only_its_own_late_bills
         asked = None
         for day in (MONDAY + n * DAY for n in range((last_day - MONDAY).days + 1)):
             waits = any(due <= day and (paid is None or paid > day) for _, due, paid in bills)
-            if waits:
+            if waits or who == LANDLORD:  # the landlord is asked in any case
                 # A bill that is due today and not paid is no late one yet.
                 late = [d for _, d, paid in bills if d < day and (paid is None or paid > d)]
                 expected[who, day] = (sorted(late), asked)
@@ -145,8 +152,9 @@ def test_whoever_waits_longest_is_asked_first(monkeypatch: pytest.MonkeyPatch) -
     theirs = bills_of(observed)
     evenings = defaultdict(list)
     for who, day, _, _ in answers.calls:
-        oldest = min(d for _, d, paid in theirs[who] if d <= day and (paid is None or paid > day))
-        evenings[day].append(oldest)
+        open_since = [d for _, d, paid in theirs[who] if d <= day and (paid is None or paid > day)]
+        assert open_since or who == LANDLORD
+        evenings[day].append(min(open_since, default=date.max))
     assert any(len(set(oldest)) > 1 for oldest in evenings.values())
     assert all(oldest == sorted(oldest) for oldest in evenings.values())
 
@@ -161,7 +169,7 @@ def test_after_a_yes_the_bill_waits_for_the_new_day_and_is_not_lower(
     _, observed, _ = lived(monkeypatch, Asks, answers)
     put_off = 0
     for who, bills in bills_of(observed).items():
-        asked = next((day for name, day, _, _ in answers.calls if name == who), None)
+        asked = answers.given.get(who)
         for reference, due, paid in bills:
             posted = next(
                 p.day for p in observed.postings if p.reference == reference and p.kind == "invoice"
@@ -186,17 +194,44 @@ def test_a_bill_that_was_put_off_is_late_again_when_the_new_day_is_over(
 ) -> None:
     answers = Answers(20)
     lived(monkeypatch, Asks, answers)
-    asked = {who: day for who, day, _, last in answers.calls if last is None}
-    before = {who: late for who, _, late, last in answers.calls if last is None}
+    asked = answers.given
+    before = {who: late for who, day, late, _ in answers.calls if asked.get(who) == day}
     again = 0
-    for who, day, late, last in answers.calls:
-        if last is not None:
+    for who, day, late, _ in answers.calls:
+        if who in asked and day > asked[who]:
             new_day = asked[who] + 20 * DAY
             # What was late before the asking stays so, and nobody forgets it for a yes.
             assert set(before[who]) <= set(late)
             assert day > new_day or new_day not in late
             again += new_day in late
     assert again
+
+
+def test_the_landlord_can_say_yes_to_the_next_rent(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The run begins after the first of January, so nothing is owed on the first evening."""
+    days = 20
+    _, observed, _ = lived(monkeypatch, Asks, Answers(days, at_once=True))
+    _, as_ever, _ = lived(monkeypatch, Asks, Answers(None))
+    first, second, *_ = bills_of(observed)[LANDLORD]
+    then, _, *_ = bills_of(as_ever)[LANDLORD]
+    assert then[1:] == (date(2026, 2, 1), date(2026, 2, 1))
+    # The day on the bill is the old one. The store has the money, and pays on the new day.
+    assert first[1:] == (date(2026, 2, 1), date(2026, 2, 1) + days * DAY)
+    # It was for one rent only.
+    assert second[1:] == (date(2026, 3, 1), date(2026, 3, 1))
+
+
+def test_an_owner_without_a_landlord_asks_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    free = next(
+        n
+        for n in range(60)
+        if not world_store(SEED, n, MONDAY, 1, OPTIONS).source["resolved"]["fixed_costs"][
+            "rent_cents"
+        ]
+    )
+    answers = Answers(None)
+    lived(monkeypatch, Asks, answers, index=free, days=60)
+    assert LANDLORD not in {who for who, *_ in answers.calls}
 
 
 def test_a_landlord_who_waits_does_not_close_the_shop_meanwhile(
@@ -227,7 +262,7 @@ def test_a_supplier_who_agreed_to_wait_does_not_stop_sending_for_it(
 
     yes = Answers(30)
     stood, theirs = evenings(yes)
-    late_on = {who: day for who, day, _, last in yes.calls if last is None and who != LANDLORD}
+    late_on = {who: day for who, day in yes.given.items() if who != LANDLORD}
     days_of = {name: due for bills in theirs.values() for name, due, _ in bills}
 
     def only_the_old_ones(who: str, unpaid: list[str], day: date) -> bool:
@@ -264,8 +299,8 @@ def test_no_bill_is_ever_on_the_list_twice(monkeypatch: pytest.MonkeyPatch) -> N
             proved.extend(name for name in names if name in self._put_off)
             return super()._hear_from_suppliers(today)
 
-        def _try_to_save_the_shop(self, today: date) -> None:
-            super()._try_to_save_the_shop(today)
+        def _look_at_trouble(self, today: date) -> None:
+            super()._look_at_trouble(today)
             names = [bill.reference for bill in self._unpaid]
             assert len(names) == len(set(names))
 

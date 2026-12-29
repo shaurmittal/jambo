@@ -100,6 +100,7 @@ from jambo_ml.simulate.observations.hidden import (
     TriedOn,
     UnspokenWish,
     WaitingShopper,
+    WonBack,
     is_first_ask,
 )
 from jambo_ml.simulate.observations.observed import (
@@ -165,6 +166,7 @@ class _Rows:
     shopper_kinds: list[ShopperKind] = field(default_factory=list)
     tried_on: list[TriedOn] = field(default_factory=list)
     stayed_home: list[StayedHome] = field(default_factory=list)
+    won_back: list[WonBack] = field(default_factory=list)
     lasting_losses: list[LastingLossBegun] = field(default_factory=list)
     waiting_shoppers: list[WaitingShopper] = field(default_factory=list)
     unspoken_wishes: list[UnspokenWish] = field(default_factory=list)
@@ -256,6 +258,8 @@ class StoreRun:
         self.memory = None if scenario.memory is None else scenario.memory.fresh()
         # Of today's shoppers, who stays at home: everyone, and those who would have asked.
         self.staying_home = (0, 0)
+        # And who comes only because the owner tried to win shoppers back, counted the same way.
+        self.came_for_it = (0, 0)
         # The last day on which each variant had a unit at the opening, for who goes by the wall.
         self.last_there: dict[str, date] = {}
         # Today's: the shoes that are there, who leaves unheard, what everybody wanted whose request
@@ -430,7 +434,9 @@ class StoreRun:
             demand = self.scenario.demand.requests_for(day, dict(self.discount_bps))
             if not self._is_open(day):
                 check_closed_day(self.scenario, demand, day)
-            demand = self._who_asks(day, self._who_comes(day, demand))
+            # Who stays at home goes by the number of the visit, so the others join after it.
+            demand = self._who_is_won_back(day, self._who_comes(day, demand))
+            demand = self._who_asks(day, demand)
             demand = self._who_waits(day, demand)
             # After those above, so that none sends somebody home or to the wall who comes again.
             demand = self._who_comes_again(day, demand)
@@ -455,6 +461,20 @@ class StoreRun:
         check_who_comes(self.scenario, made, came)
         self.staying_home = (made.visits - came.visits, len(made.requests) - len(came.requests))
         return came
+
+    def _who_is_won_back(self, day: BusinessDay, made: DayDemand) -> DayDemand:
+        """These shoppers, and with them those whom the owner's own effort brings in today."""
+        self.came_for_it = (0, 0)
+        share = 0.0 if self.morning is None else self.morning.more_visits
+        if share == 0 or not self._is_open(day):
+            return made
+        more = self.scenario.demand.more_requests(day, dict(self.discount_bps), share)
+        self.came_for_it = (more.visits, len(more.requests))
+        return DayDemand(
+            made.visits + more.visits,
+            (*made.requests, *more.requests),
+            (*made.tried_on, *more.tried_on),
+        )
 
     def _who_asks(self, day: BusinessDay, made: DayDemand) -> DayDemand:
         """These shoppers with what they ask for, now that they see which shoes are there."""
@@ -1009,6 +1029,16 @@ class StoreRun:
             visits, requests = self.staying_home
             self.rows.stayed_home.append(
                 StayedHome(
+                    **self._hidden(event.at, event.key),
+                    day=self._local_day(event.at),
+                    visits=visits,
+                    requests=requests,
+                )
+            )
+        if self.came_for_it[0]:
+            visits, requests = self.came_for_it
+            self.rows.won_back.append(
+                WonBack(
                     **self._hidden(event.at, event.key),
                     day=self._local_day(event.at),
                     visits=visits,
