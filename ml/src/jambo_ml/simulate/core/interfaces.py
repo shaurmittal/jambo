@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     # round in a circle.
     from jambo_ml.simulate.core.clock import BusinessDay
     from jambo_ml.simulate.observations.observed import (
+        ObservedAnswer,
         ObservedReceipt,
         ObservedReturn,
         ObservedSale,
@@ -398,6 +399,14 @@ def first_open_day(day: date, closed_days: Set[date]) -> date:
 
 
 @dataclass(frozen=True)
+class NoneToSend:
+    """What a supplier says with an order that it calls off because it has none left."""
+
+    # The first day on which there is more. None: it is not made any more, in no size.
+    more_from: date | None
+
+
+@dataclass(frozen=True)
 class Delivery:
     """What a supplier brings this morning for one order. An order can come in parts."""
 
@@ -406,6 +415,9 @@ class Delivery:
     variant_id: str
     received: int  # units that arrive
     cancelled: int = 0  # units of the order the supplier now says it will never send
+    # Why, when it says so. It goes into the store's records with the delivery, and the owner acts
+    # on what is written there. None: nobody says why.
+    answer: NoneToSend | None = None
 
 
 @dataclass(frozen=True)
@@ -553,6 +565,10 @@ class Visible(Protocol):
 
     def receipts_on(self, day: date) -> "tuple[ObservedReceipt, ...]":
         """The deliveries booked in that day, with the units someone typed in for each."""
+        ...
+
+    def answers_on(self, day: date) -> "tuple[ObservedAnswer, ...]":
+        """What suppliers said that day about orders they called off because they had none."""
         ...
 
     def cleared_on(self, day: date) -> tuple[Cleared, ...]:

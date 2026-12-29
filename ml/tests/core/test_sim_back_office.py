@@ -32,6 +32,7 @@ from jambo_ml.simulate.core.interfaces import (
     LateEntry,
     Loss,
     Morning,
+    NoneToSend,
     OwnerCancels,
     PatientDemand,
     PlacedOrder,
@@ -58,6 +59,7 @@ from jambo_ml.simulate.observations.hidden import (
 from jambo_ml.simulate.observations.observed import (
     CashBalance,
     ObservedAdjustment,
+    ObservedAnswer,
     ObservedLog,
     ObservedOrder,
     ObservedPosting,
@@ -221,6 +223,61 @@ def test_the_same_delivery_twice_is_refused_on_one_day_and_on_two() -> None:
 def test_an_impossible_delivery_is_refused(delivery: Delivery, message: str) -> None:
     office = WrittenOffice({DAY_ONE: normal_morning(deliveries=(delivery,))})
     with pytest.raises(ValueError, match=message):
+        run(store_with(office))
+
+
+# --- A supplier that says it has none ---
+
+
+def called_off(more_from: date | None) -> Delivery:
+    return Delivery(
+        "po-2/final", "po-2", SIZE_9, received=0, cancelled=6, answer=NoneToSend(more_from)
+    )
+
+
+@pytest.mark.parametrize("more_from", [DAY_THREE, None], ids=["for a while", "for good"])
+def test_what_a_supplier_says_is_one_observed_row_with_the_number_of_the_cancellation(
+    more_from: date | None,
+) -> None:
+    office = WrittenOffice({DAY_TWO: normal_morning(deliveries=(called_off(more_from),))})
+    result = run(store_with(office, days=3))
+    opening = at(DAY_TWO, 10)
+    common = {
+        **{"run_id": "run-1", "store_id": "store-0", "event_id": "obs-000004", "sequence": 4},
+        **{"at": opening, "available_at": opening, "day": DAY_TWO},
+        **{"order_id": "po-2", "variant_id": SIZE_9},
+    }
+    assert result.observed.supplier_answers == (ObservedAnswer(**common, more_from_day=more_from),)
+    assert result.observed.receipts == (
+        ObservedReceipt(**common, delivery_id="po-2/final", received_units=0, cancelled_units=6),
+    )
+    # Without that row every table is what it is for an order that is cancelled and nobody says why.
+    silent = replace(called_off(more_from), answer=None)
+    other = run(store_with(WrittenOffice({DAY_TWO: normal_morning(deliveries=(silent,))}), days=3))
+    assert replace(result.observed, supplier_answers=()) == other.observed
+    assert result.hidden == other.hidden
+
+
+def test_the_owner_reads_the_answer_on_the_evening_of_that_day_and_not_before() -> None:
+    heard = {}
+
+    def look(name: str, day: BusinessDay, visible: Visible) -> None:
+        heard[name, day.day] = [row.more_from_day for row in visible.answers_on(DAY_TWO)]
+
+    mornings = {DAY_TWO: normal_morning(deliveries=(called_off(DAY_THREE),))}
+    run(store_with(WrittenOffice(mornings, look=look), days=2))
+    assert heard == {
+        ("morning", DAY_ONE): [],
+        ("evening", DAY_ONE): [],
+        ("morning", DAY_TWO): [],
+        ("evening", DAY_TWO): [DAY_THREE],
+    }
+
+
+def test_a_supplier_that_has_none_cannot_send_some() -> None:
+    wrong = replace(called_off(None), received=1)
+    office = WrittenOffice({DAY_ONE: normal_morning(deliveries=(wrong,))})
+    with pytest.raises(ValueError, match="'po-2/final'.*says that it has none"):
         run(store_with(office))
 
 
@@ -531,14 +588,14 @@ def test_the_owner_sees_the_sales_so_far_and_nothing_about_who_left_empty_handed
     }
 
 
-def test_the_view_offers_seven_questions_and_no_way_to_the_shelf() -> None:
+def test_the_view_offers_nine_questions_and_no_way_to_the_shelf() -> None:
     views: list[Visible] = []
     run(store_with(WrittenOffice(look=lambda name, day, visible: views.append(visible))))
     for view in views:
         public = {name for name in dir(view) if not name.startswith("_")}
         assert public == {
             *("recorded_units", "units_sold", "last_sale_day", "sales_on", "returns_on"),
-            *("sales_entered_since", "receipts_on", "cleared_on"),
+            *("sales_entered_since", "receipts_on", "cleared_on", "answers_on"),
         }
         with pytest.raises(KeyError, match="boot-black-13"):
             view.recorded_units("boot-black-13")
@@ -965,7 +1022,7 @@ def a_run_that_fills_every_table() -> RunResult:
     cheap = normal_morning(
         price_cents={SIZE_8: 9000, SIZE_9: LIST_PRICE},
         discount_bps={SIZE_8: 2500},
-        deliveries=(boxes_of_8(5),),
+        deliveries=(boxes_of_8(5), called_off(None)),
         recounts=(SIZE_9,),
     )
     request = Request("r1", at(DAY_ONE, 11), SIZE_8, return_after_days=1)

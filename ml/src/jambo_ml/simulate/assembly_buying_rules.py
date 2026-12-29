@@ -14,7 +14,7 @@ Whether to take a supplier's mixed-size carton (cartons_instead) is asked after 
 decided on the orders.
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import dataclass
 from datetime import date
 from typing import Final
@@ -143,7 +143,9 @@ class CartonChoice:
     free_cents: int  # the money there is for the quotes, after the orders that stay
 
 
-def cartons_instead(decided: Plan, offers: Mapping[str, CartonOffer]) -> CartonChoice:
+def cartons_instead(
+    decided: Plan, offers: Mapping[str, CartonOffer], none_left: Set[str] = frozenset()
+) -> CartonChoice:
     """Swap ordinary orders for cartons where that costs the owner nothing extra.
 
     An owner who is about to order two or more sizes of one style and colour takes the cheapest
@@ -153,7 +155,8 @@ def cartons_instead(decided: Plan, offers: Mapping[str, CartonOffer]) -> CartonC
     So a carton never brings fewer units of a size than the owner asked for, and an evening with
     cartons never costs more than the same evening without them. The price is all it compares.
     That a carton can have to be paid sooner, or brings sizes nobody asked for, does not count.
-    offers has the supplier's carton for each variant, by the variant's id.
+    offers has the supplier's carton for each variant, by the variant's id. none_left are those that
+    a supplier has said it has none of tonight, and nobody orders a carton with one of them in it.
     """
     runs: dict[CartonOffer, list[Order]] = {}
     for order in decided.orders:
@@ -161,7 +164,7 @@ def cartons_instead(decided: Plan, offers: Mapping[str, CartonOffer]) -> CartonC
     free_cents, quotes = decided.remaining_cents, []
     in_cartons: set[str] = set()
     for offer, lines in runs.items():
-        if len(lines) < 2:
+        if len(lines) < 2 or any(variant in none_left for variant, _ in offer.contents):
             continue
         usual_cents = sum(line.units * line.terms.unit_cents for line in lines)
         needs = {line.variant_id: line.units for line in lines}

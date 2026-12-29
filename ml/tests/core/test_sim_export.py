@@ -223,7 +223,8 @@ def test_a_column_nobody_decided_about_does_not_get_into_an_export(
 
 def test_an_export_is_the_observed_tables_and_one_note_and_nothing_else(whole: Path) -> None:
     tables = {f"observed/synthetic_observed_{table}.parquet" for table in EXPORTED}
-    assert set(EXPORTED) == set(OBSERVED)
+    # The one table that stays behind as a whole.
+    assert set(OBSERVED) - set(EXPORTED) == {"supplier_answers"}
     assert files_in(whole) == {"export.json", *tables}
 
 
@@ -673,7 +674,7 @@ def test_the_same_rows_have_the_same_fingerprint_whatever_the_run_was_called(
     assert export_fingerprint(export_run(again, tmp_path / "again")) == export_fingerprint(whole)
 
 
-@pytest.mark.parametrize("table", OBSERVED)
+@pytest.mark.parametrize("table", EXPORTED)
 def test_one_changed_value_gives_another_fingerprint(
     whole: Path, tmp_path: Path, table: str
 ) -> None:

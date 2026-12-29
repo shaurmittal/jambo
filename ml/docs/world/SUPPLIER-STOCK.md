@@ -78,7 +78,7 @@ policy table can go on comparing buying rules with this setting on.
 
 ## What the runtime has to change to switch it on
 
-Nothing here is wired. The names are those of `assembly_back_office.py` at `366d883`.
+**Wired on 29 December 2026,** as `--supplier-stock`, but for the checks of point 8 and the dice of point 9, which are the audit lane's. The row of point 7 is the observed table `supplier_answers`, and it is in no export. The names are those of `assembly_back_office.py` at `366d883`.
 
 1. **A setting `supplier_stock`** in `WorldOptions`, off by default. The runtime should refuse it without `on_the_wall`.
 2. **Once per supplier:** `supplier_stock(seed, supplier_id)`. Like the habits, it is the same in every store.

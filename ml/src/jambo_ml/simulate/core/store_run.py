@@ -106,6 +106,7 @@ from jambo_ml.simulate.observations.observed import (
     CashBalance,
     CatalogRow,
     ObservedAdjustment,
+    ObservedAnswer,
     ObservedLog,
     ObservedOrder,
     ObservedPosting,
@@ -144,6 +145,7 @@ class _Rows:
     returns: list[ObservedReturn] = field(default_factory=list)
     stores: list[StoreProfile] = field(default_factory=list)
     store_days: list[StoreDay] = field(default_factory=list)
+    supplier_answers: list[ObservedAnswer] = field(default_factory=list)
 
     outcomes: list[RequestOutcome] = field(default_factory=list)
     balances: list[PhysicalBalance] = field(default_factory=list)
@@ -612,6 +614,8 @@ class StoreRun:
         )
         self.rows.receipts.append(seen)
         self.owner_records.add(seen)
+        if delivery.answer is not None:
+            self._write_answer(seen, delivery.answer.more_from)
         if typed != delivery.received:
             self.rows.receipt_errors.append(
                 ReceiptError(
@@ -622,6 +626,27 @@ class StoreRun:
                     typed_units=typed,
                 )
             )
+
+    def _write_answer(self, seen: ObservedReceipt, more_from: date | None) -> None:
+        """Write down what the supplier said with an order it called off.
+
+        It is one message, written to two tables, so both rows have one number. With a number of its
+        own a gap would show where an answer was to whoever does not have this table.
+        """
+        answer = ObservedAnswer(
+            run_id=seen.run_id,
+            store_id=seen.store_id,
+            event_id=seen.event_id,
+            sequence=seen.sequence,
+            at=seen.at,
+            available_at=seen.available_at,
+            day=seen.day,
+            order_id=seen.order_id,
+            variant_id=seen.variant_id,
+            more_from_day=more_from,
+        )
+        self.rows.supplier_answers.append(answer)
+        self.owner_records.add(answer)
 
     def _typed_units(self, delivery: Delivery) -> int:
         """What someone types into the stock system for this delivery. Usually what came."""

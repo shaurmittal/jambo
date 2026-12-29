@@ -20,7 +20,7 @@ from sim_fixture import DAY_ONE, SIZE_8, SIZE_9, FixtureStore, at, two_size_stor
 from jambo_ml.simulate.core.interfaces import Adjustment, Request, StoreScenario
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.observations.hidden import DeferredOrder, HiddenLog, RangeDrop
-from jambo_ml.simulate.observations.observed import ObservedLog
+from jambo_ml.simulate.observations.observed import ObservedAnswer, ObservedLog
 from jambo_ml.simulate.storage.parquet import (
     RunWriter,
     arrow_schema,
@@ -46,6 +46,8 @@ def row_types(layer: str) -> dict[str, type]:
 # A table that came with a setting. It has a file only when there is a row for it. So have the
 # other tables in with_a_file. One is enough for the tests here.
 ONLY_WITH_ROWS = ("hidden", "range_drops")
+# The one observed table that came with a setting.
+ANSWERS = ("observed", "supplier_answers")
 
 
 def with_a_file(layer: str) -> dict[str, type]:
@@ -62,7 +64,7 @@ def with_a_file(layer: str) -> dict[str, type]:
         "unspoken_wishes",
         "not_on_the_wall",
     )
-    without = {ONLY_WITH_ROWS} | {("hidden", name) for name in others}
+    without = {ONLY_WITH_ROWS, ANSWERS} | {("hidden", name) for name in others}
     return {name: row for name, row in row_types(layer).items() if (layer, name) not in without}
 
 
@@ -243,6 +245,30 @@ def test_a_table_that_came_with_a_setting_is_missed_when_its_file_is_lost(tmp_pa
     for read in (read_hidden, run_fingerprint):
         with pytest.raises(FileNotFoundError, match="range_drops"):
             read(run_dir)
+
+
+def test_so_is_an_observed_table_that_came_with_a_setting(tmp_path: Path) -> None:
+    plain = two_stores()
+    moment = at(DAY_ONE, 10)
+    rows = tuple(
+        ObservedAnswer(
+            "run-1", name, "obs-000001", 1, moment, moment, DAY_ONE, "po-1", SIZE_8, more_from
+        )
+        for name, more_from in (("store-0", DAY_ONE), ("store-1", None))
+    )
+    said = replace(plain, observed=replace(plain.observed, supplier_answers=rows))
+    without, with_two = write_run(plain, tmp_path / "none"), write_run(said, tmp_path / "two")
+    name = "observed/synthetic_observed_supplier_answers.parquet"
+    assert not table_path(without, *ANSWERS).exists()
+    assert name not in read_manifest(without)["tables"]
+    assert read_observed(without) == plain.observed
+    assert pq.read_schema(table_path(with_two, *ANSWERS)) == arrow_schema(ObservedAnswer)
+    assert read_manifest(with_two)["tables"][name] == 2
+    assert read_observed(with_two) == said.observed
+    assert run_fingerprint(with_two) != run_fingerprint(without)
+    table_path(with_two, *ANSWERS).unlink()
+    with pytest.raises(FileNotFoundError, match="supplier_answers"):
+        read_observed(with_two)
 
 
 # --- What is on disk ---
