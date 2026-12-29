@@ -56,7 +56,10 @@ What each number is
 - **Refunds.** What was given back for returns during the run.
 - **Units sold.** Lines on the till. Units that were brought back later are still in it.
 - **Stock left at the end.** The units really on the shelf at the last close, at cost.
-- **Requests.** Shoppers who asked for a product.
+- **Requests.** Shoppers who asked for a product. Who brings something back and asks for another
+  size of it (`exchanges`) is in no count of requests here. Who has something to bring back goes by
+  what was on the shelf when they bought it, so two policies do not hear the same number of them.
+  What came of it is in the sales, the refunds and the margin.
 
 Memory and time
 ---------------
@@ -85,7 +88,7 @@ import polars as pl
 
 from jambo_ml.simulate.assembly import WorldOptions
 from jambo_ml.simulate.storage.parquet import read_manifest
-from jambo_ml.simulate.truth import closing_days, hidden_table
+from jambo_ml.simulate.truth import IN_EXCHANGE, closing_days, hidden_table
 from jambo_ml.simulate.weekly import observed_table
 
 HOLDING_RATE: Final = Decimal("0.20")  # a year. An assumption of the founders, not a measurement
@@ -441,9 +444,9 @@ def _count_store(run: Path, store: Mapping[str, object]) -> tuple[Counter[str], 
         of_store(hidden_table(run, "balances"), "variant_id", "day", "physical_units")
     ).with_columns(cents=pl.col("physical_units") * pl.col("cost_cents"))
     asked = with_product(
-        of_store(hidden_table(run, "outcomes"), "first_choice", "fulfilled_variant").rename(
-            {"first_choice": "variant_id"}
-        )
+        of_store(
+            hidden_table(run, "outcomes").filter(~IN_EXCHANGE), "first_choice", "fulfilled_variant"
+        ).rename({"first_choice": "variant_id"})
     )
     orders = of_store(observed_table(run, "purchase_orders"), "order_id", "unit_cost_cents")
     boxes = _joined(

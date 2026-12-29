@@ -21,6 +21,11 @@ here for the shoe they wanted, which they did not get. So the requests here are 
 rows of outcomes, and got_first_choice is less than what those rows say. Who saw another shoe and
 went home to wait for a markdown of it (patient_shoppers) is not here, like everybody who waits.
 
+With exchanges some of those who bring a pair back ask for another size of it. Each such ask is a
+demand for that size on that day, because a unit is wanted and the shelf decides. But it is no new
+person and no first choice, so it has a column of its own, exchange_requests, and is in none of the
+others. A score against demand adds the two up (experiments/demand_scores.py).
+
 Nothing here may become an input of a model. Whether a model may be trained to predict these
 numbers (use them as its "target") is a decision the founders have not made yet. Until they
 do, do not use these tables for training either.
@@ -32,7 +37,7 @@ from typing import Final
 
 import polars as pl
 
-from jambo_ml.simulate.observations.hidden import ASKED_AGAIN
+from jambo_ml.simulate.observations.hidden import EXCHANGE, LATER_ASK
 from jambo_ml.simulate.storage.parquet import read_manifest
 from jambo_ml.simulate.weekly import (
     Level,
@@ -43,7 +48,9 @@ from jambo_ml.simulate.weekly import (
 )
 
 # Of the rows of outcomes: whether somebody asks for the first time (is_first_ask in hidden.py).
-FIRST_ASK: Final = ~pl.col("event_id").str.contains(ASKED_AGAIN)
+FIRST_ASK: Final = ~pl.col("event_id").str.contains(LATER_ASK)
+# And whether somebody who brings an item back asks for another size of it (exchanges).
+IN_EXCHANGE: Final = pl.col("event_id").str.ends_with(EXCHANGE)
 
 _KEYS: Final = ["series_id", "week_start"]
 _DAY_KEYS: Final = ["series_id", "date"]
@@ -68,6 +75,8 @@ def weekly_true_demand(run_dir: Path) -> pl.DataFrame:
       demand still belongs here.
     - left_with_nothing: those who bought nothing that day, also if they came again and got it.
       That sale is in the week in which they got it, and in none of these columns.
+    - exchange_requests: those who brought something back and asked for this instead, whether or not
+      they got it. They are in none of the columns before. 0 in a run without exchanges.
     """
     weeks = weekly_sales_table(run_dir).select(_KEYS)
     counts = (
@@ -81,9 +90,16 @@ def weekly_true_demand(run_dir: Path) -> pl.DataFrame:
         )
         .collect()
     )
+    exchanges = (
+        _with_catalog(run_dir, _exchange_asks(run_dir))
+        .group_by(series_id("style_color"), week_start=pl.col("day").dt.truncate("1w"))
+        .agg(exchange_requests=pl.len())
+        .collect()
+    )
     return (
         weeks.join(counts, on=_KEYS, how="left")
-        .with_columns(pl.col(_COUNTS).fill_null(0).cast(pl.Int64))
+        .join(exchanges, on=_KEYS, how="left")
+        .with_columns(pl.col(*_COUNTS, "exchange_requests").fill_null(0).cast(pl.Int64))
         .sort(_KEYS)
     )
 
@@ -98,6 +114,9 @@ def daily_true_demand(run_dir: Path, *, level: Level) -> pl.DataFrame:
     A shopper who bought something else still counts for what they asked for first. A shopper
     asks for one unit, so this can be put next to the units sold.
 
+    Who brought something back and asked for another size of it is not in that count, and in
+    exchange_requests. That is 0 on every day of a run without exchanges.
+
     With comes_again some sales have no demand on their own day. Somebody asks on day 3, comes again
     on day 20 and buys: here that is 1 on day 3 and 0 on day 20, and the sales have 0 and 1. So a
     daily score marks a forecast that rightly expects the sale on day 20 as too high. Over several
@@ -107,7 +126,13 @@ def daily_true_demand(run_dir: Path, *, level: Level) -> pl.DataFrame:
     """
     days = daily_sales_table(run_dir, level=level).select(_DAY_KEYS)
     # Each request keeps its variant and launch day until it is known to have a place.
-    requests = _first_choices(run_dir).with_columns(series_id(level), date="day").collect()
+    first = _first_choices(run_dir).with_columns(exchange=pl.lit(False))
+    asks = _with_catalog(run_dir, _exchange_asks(run_dir)).with_columns(exchange=pl.lit(True))
+    requests = (
+        pl.concat([first, asks], how="diagonal")
+        .with_columns(series_id(level), date="day")
+        .collect()
+    )
     # The simulator refuses a request for something that has not launched, so this finds none.
     # If that ever changes, a request without a row would vanish from the total without a word.
     # The launch day is looked at too, because a style can be on offer while one size is not.
@@ -123,10 +148,13 @@ def daily_true_demand(run_dir: Path, *, level: Level) -> pl.DataFrame:
             f"A shopper asked for {variant_id} on {day}, which was not on offer in {store_id} "
             "that day. The answer key has no row to count that request in"
         )
-    counts = requests.group_by(_DAY_KEYS).agg(first_choice_requests=pl.len().cast(pl.Int64))
+    counts = requests.group_by(_DAY_KEYS).agg(
+        first_choice_requests=(~pl.col("exchange")).sum().cast(pl.Int64),
+        exchange_requests=pl.col("exchange").sum().cast(pl.Int64),
+    )
     return (
         days.join(counts, on=_DAY_KEYS, how="left")
-        .with_columns(pl.col("first_choice_requests").fill_null(0))
+        .with_columns(pl.col("first_choice_requests", "exchange_requests").fill_null(0))
         .sort(_DAY_KEYS)
     )
 
@@ -138,13 +166,21 @@ def has_answer_key(run_dir: Path) -> bool:
 
 def _first_choices(run_dir: Path) -> pl.LazyFrame:
     """Every first wish with what the catalog says about it, and its local day."""
+    return _with_catalog(run_dir, first_wishes(run_dir))
+
+
+def _exchange_asks(run_dir: Path) -> pl.LazyFrame:
+    """The outcomes of everybody who brought something back and asked for another size of it."""
+    return hidden_table(run_dir, "outcomes").filter(IN_EXCHANGE)
+
+
+def _with_catalog(run_dir: Path, asks: pl.LazyFrame) -> pl.LazyFrame:
+    """These asks with what the catalog says about their first choice, and their local day."""
     catalog = observed_table(run_dir, "catalog").select(
         "store_id", "variant_id", "style_id", "color", "launch_day"
     )
-    wanted = (
-        first_wishes(run_dir)
-        .with_columns(variant_id="first_choice")
-        .join(catalog, on=["store_id", "variant_id"], how="left")
+    wanted = asks.with_columns(variant_id="first_choice").join(
+        catalog, on=["store_id", "variant_id"], how="left"
     )
     if unknown := wanted.filter(pl.col("style_id").is_null()).head(1).collect().rows(named=True):
         raise ValueError(

@@ -53,6 +53,7 @@ def test_three_shoppers_for_one_shoe_leave_one_served_one_switched_one_lost(
             "got_first_choice": 1,
             "took_something_else": 1,
             "left_with_nothing": 1,
+            "exchange_requests": 0,
         }
     ]
 
@@ -136,7 +137,9 @@ def test_the_answer_key_lines_up_with_the_sales_table_row_for_row(generated: Pat
 
 
 def wanted(run_dir: Path, level: Level) -> list[tuple[str, date, int]]:
-    return daily_true_demand(run_dir, level=level).rows()
+    demand = daily_true_demand(run_dir, level=level)
+    assert demand["exchange_requests"].sum() == 0  # see test_sim_exchanges.py
+    return demand.drop("exchange_requests").rows()
 
 
 def ask_earlier(run_dir: Path, days: int) -> None:
@@ -203,7 +206,8 @@ def test_the_daily_answer_key_has_the_rows_of_the_sales_table(generated: Path) -
             daily_sales_table(generated, level=level),
         )
         assert demand.select("series_id", "date").equals(sales.select("series_id", "date"))
-        assert demand.columns == ["series_id", "date", "first_choice_requests"]
+        asked = ["first_choice_requests", "exchange_requests"]
+        assert demand.columns == ["series_id", "date", *asked]
         assert demand["first_choice_requests"].sum() == len(outcomes) > sales["y"].sum() > 0
     # Per variant and over all days, against a count that does not go through the tables.
     asked = Counter(f"{o.store_id}|{o.first_choice}" for o in outcomes)
