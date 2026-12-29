@@ -134,9 +134,9 @@ def test_the_memory_hears_of_each_person_once(tmp_path: Path) -> None:
 def test_two_wishes_are_one_person_who_is_let_down_only_when_both_are_missed() -> None:
     rows = pl.DataFrame(
         {
-            "store_id": ["store-0"] * 6 + ["store-1"],
-            "event_id": ["v-1", "v-1/2", "v-2", "v-2/2", "v-3", "v-3/again-1", "v-1"],
-            "fulfilled_variant": [None, "b", None, None, None, "a", None],
+            "store_id": ["store-0"] * 7 + ["store-1"],
+            "event_id": ["v-1", "v-1/2", "v-2", "v-2/2", "v-3", "v-3/again-1", "v-4/2", "v-1"],
+            "fulfilled_variant": [None, "b", None, None, None, "a", "b", None],
         }
     )
     people = first_wishes(rows).select("store_id", "event_id", "nothing")
@@ -144,6 +144,7 @@ def test_two_wishes_are_one_person_who_is_let_down_only_when_both_are_missed() -
         ("store-0", "v-1", False),
         ("store-0", "v-2", True),
         ("store-0", "v-3", True),
+        ("store-0", "v-4/2", False),  # not a word of the first
         ("store-1", "v-1", True),
     ]
 

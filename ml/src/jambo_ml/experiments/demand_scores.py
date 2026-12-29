@@ -114,12 +114,16 @@ def score_against_demand(
 
 
 def wanted_by_day(run_dir: Path, *, level: Level) -> pl.DataFrame:
-    """What shoppers asked for first: series_id, date and wanted, a row per product and day.
+    """What shoppers asked for: series_id, date and wanted, a row per product and day.
+
+    That is what everybody asked for first, and with exchanges also the other size that somebody
+    asked for who brought one back.
 
     This is the step that reads the hidden layer. Take it when every forecast is saved.
     """
     return daily_true_demand(run_dir, level=level).select(
-        *KEYS, wanted=pl.col("first_choice_requests").cast(pl.Float64)
+        *KEYS,
+        wanted=(pl.col("first_choice_requests") + pl.col("exchange_requests")).cast(pl.Float64),
     )
 
 

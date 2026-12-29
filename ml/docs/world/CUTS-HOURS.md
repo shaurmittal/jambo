@@ -61,7 +61,7 @@ differ by more than the buying. The table has to say so, or refuse this setting.
 
 ## What the runtime has to change to switch it on
 
-Nothing here is wired. The names are those of `assembly_back_office.py` at `c059cb9`.
+**Wired on 29 December 2026,** as described here, but for the dice of point 7, which are the audit lane's. The setting is still off by default, and the policy table refuses it. The names are those of `assembly_back_office.py` at `c059cb9`.
 
 1. **A setting `cuts_hours`** in `WorldOptions`, off by default. It means nothing without `fixed_costs`, so refuse it alone.
 2. **Once per store:** `cuts_hours(seed, store_id)`. The hours begin at 10,000, all of the usual ones.

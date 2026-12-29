@@ -291,6 +291,7 @@ def test_another_run_id_makes_a_second_run_next_to_the_first(tmp_path: Path) -> 
 NEEDS = {
     "level_shelves": ("range_drops", "catalog_habits"),
     "supplier_stock": ("on_the_wall",),
+    "cuts_hours": ("fixed_costs",),
 }
 
 

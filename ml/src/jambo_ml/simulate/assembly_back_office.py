@@ -74,6 +74,15 @@ from jambo_ml.simulate.world.core_styles import (
     season_of,
     sells_all_year,
 )
+from jambo_ml.simulate.world.cuts_hours import ALL as ALL_HOURS
+from jambo_ml.simulate.world.cuts_hours import (
+    Books,
+    CutsHours,
+    cuts_hours,
+    hours_from_now_on,
+    looks_tonight,
+    with_hours,
+)
 from jambo_ml.simulate.world.finance import Kind, Posting
 from jambo_ml.simulate.world.fixed_costs import (
     COMES_FIRST,
@@ -183,6 +192,12 @@ def _followed(steps: MarkdownSteps, buying_rule: str) -> dict[str, object]:
     return settings
 
 
+def _hours(rule: CutsHours) -> dict[str, object]:
+    """How an owner sets the hours, for the manifest, with None for what does nothing."""
+    idle = ("step_bps", "least_bps") if rule.look_every_days is None else ()
+    return asdict(rule) | dict.fromkeys(idle)
+
+
 def _expected(view: SeasonView) -> dict[str, float]:
     """What an owner expects of the seasons, for the manifest."""
     seasons = ("christmas", "black_friday", "boxing_week", "back_to_school", "quiet_winter")
@@ -283,6 +298,8 @@ class WorldBackOffice:
     store: Store | None = None
     # What it pays the bank and the carrier, and how its rent goes up. None: nothing, and it stays.
     other_costs: OtherCosts | None = None
+    # Whether this owner may be one who pays for fewer hours after a loss. It needs fixed_costs.
+    cuts_hours: bool = False
     # What the owner expected to buy in a week from each supplier when the store opened, in cents
     # and by id. The suppliers' limits go by it. None: nobody buys on credit.
     expected_buying: Mapping[str, int] | None = None
@@ -404,6 +421,15 @@ class WorldBackOffice:
     _sold_unbilled: int = field(init=False, default=0)
     _goods_unbilled: int = field(init=False, default=0)
     _loan_bills: int = field(init=False, default=0)
+    # With cuts_hours: how this owner sets the hours of the staff, and the hours that are paid from
+    # now on, of the usual ones. The first is hidden, and only the wage bills show the second.
+    _hours_rule: CutsHours | None = field(init=False, default=None)
+    _hours_bps: int = field(init=False, default=ALL_HOURS)
+    # What the books say since the owner last looked, in cents: sales less refunds and less what
+    # the goods had cost, all bills but those for goods, and the part of them for the staff.
+    _earned: int = field(init=False, default=0)
+    _owed: int = field(init=False, default=0)
+    _owed_to_staff: int = field(init=False, default=0)
     # What went into the books today. A bill is posted in the morning and handed over at night.
     _posted: list[Posting] = field(init=False, default_factory=list)
     _marked_down: dict[str, int] = field(init=False, default_factory=dict)
@@ -489,6 +515,10 @@ class WorldBackOffice:
             self._own_money = self.fixed_costs.own_money_cents
         if self.other_costs is not None and self.fixed_costs is None:
             raise ValueError("Other costs go with rent and wages: a store closes over them")
+        if self.cuts_hours:
+            if self.fixed_costs is None:
+                raise ValueError("Who cuts the hours of the staff needs the wages to cut")
+            self._hours_rule = cuts_hours(self.seed, self.store_id)
         self._beliefs = self._judge_the_styles()
         self._last_season = self._remember_last_season()
         if self.expected_buying is not None:
@@ -668,6 +698,8 @@ class WorldBackOffice:
             settings["fixed_costs"] = asdict(self.fixed_costs)
         if self.other_costs is not None:
             settings["other_costs"] = asdict(self.other_costs)
+        if self._hours_rule is not None:
+            settings["cuts_hours"] = _hours(self._hours_rule)
         if self.expected_buying is not None:
             settings["supplier_credit"] = {
                 "weeks_ahead": self._weeks_ahead,
@@ -871,12 +903,16 @@ class WorldBackOffice:
         # Not only today's sales: one keyed in late is posted on the evening it is in the records.
         for sale in visible.sales_entered_since(self._booked_until):
             self._post(f"sale/{sale.event_id}", "sale", sale.event_id, sale.paid_cents, today)
+            # One line on the till is one unit.
+            self._earned += sale.paid_cents - self._row[sale.variant_id].cost_cents
         self._booked_until = day.closes_at
         # The refund names the sale it undoes. The books refuse one for more than was paid. The
         # money is already with the shopper, so it leaves the bank even when that goes below 0.
         for back in visible.returns_on(today):
             self._post(f"refund/{back.event_id}", "refund", back.sale_id, back.refund_cents, today)
+            self._earned -= back.refund_cents
             if back.restocked:
+                self._earned += self._row[back.variant_id].cost_cents
                 self._refilled[back.variant_id] += 1
         self._compare_with_the_record(today, visible)
         for credit in self._credits.pop(today, ()):
@@ -949,15 +985,33 @@ class WorldBackOffice:
             self.book.post(bill)
             self._posted.append(bill)
             self._unpaid.append(bill)
+            self._owed += bill.cents
+            if bill.reference.startswith("staff/"):
+                self._owed_to_staff += bill.cents
         # Python keeps the order of what compares as equal, so the oldest still goes first.
         self._unpaid.sort(key=lambda bill: not _comes_first(bill))
+        self._look_at_the_books(today)
+
+    def _look_at_the_books(self, today: date) -> None:
+        """Set the hours of the staff by what the store earned and owed since the last look.
+
+        The owner has the store's own books and nothing else: sales as they were keyed in, refunds
+        and bills. Today's bills are posted by now, so the new hours count from tomorrow on.
+        """
+        rule = self._hours_rule
+        if rule is None or not looks_tonight(rule, self.first_day, today):
+            return
+        books = Books(self._earned, self._owed, self._owed_to_staff)
+        self._hours_bps = hours_from_now_on(rule, self._hours_bps, books)
+        self._earned = self._owed = self._owed_to_staff = 0
 
     def _costs_now(self, today: date) -> FixedCosts:
-        """Rent and wages as they are by today, with every rise of the rent so far."""
-        if self.other_costs is None:
-            return self.fixed_costs
-        rent = rent_now(self.other_costs, self.fixed_costs.rent_cents, self.first_day, today)
-        return replace(self.fixed_costs, rent_cents=rent)
+        """Rent and wages as they are by now, with every rise of the rent and the hours paid for."""
+        costs = self.fixed_costs
+        if self.other_costs is not None:
+            rent = rent_now(self.other_costs, costs.rent_cents, self.first_day, today)
+            costs = replace(costs, rent_cents=rent)
+        return with_hours(costs, self._hours_bps)
 
     def _others(self, today: date) -> list[Posting]:
         """What the bank and the carrier want today."""

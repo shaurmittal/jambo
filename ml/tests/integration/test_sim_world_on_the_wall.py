@@ -52,8 +52,9 @@ FILE = "synthetic_hidden_not_on_the_wall.parquet"
 OFF = WorldOptions()
 ON = WorldOptions(on_the_wall=True)
 WITH_BASKETS = replace(ON, baskets=True)
-# With every setting beside it that is wired and that the audit goes by.
-ALL_BUT = replace(EVERYTHING, next_size=True)
+# With every setting beside it that is wired and that the audit goes by. The audit's list can have
+# on_the_wall in it, so it is set here.
+ALL_BUT = replace(EVERYTHING, next_size=True, on_the_wall=False)
 ALL = replace(ALL_BUT, on_the_wall=True)
 # With seed 42 many of those who left with nothing in this store come again.
 COMES = 125

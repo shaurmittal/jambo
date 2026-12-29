@@ -27,7 +27,7 @@ from jambo_ml.simulate.core.interfaces import (
     TryOn,
     WallDemand,
 )
-from jambo_ml.simulate.observations.hidden import is_first_ask
+from jambo_ml.simulate.observations.hidden import is_asked_again
 
 
 def check_scenario(scenario: StoreScenario, days: Sequence[BusinessDay]) -> None:
@@ -212,7 +212,7 @@ def check_who_comes_again(
         return (
             first is not None
             and request.request_id.startswith(f"{first.request_id}/")
-            and not is_first_ask(request.request_id)
+            and is_asked_again(request.request_id)
             and request == replace(first, **today, second=None, second_anyway=False)
         )
 
@@ -225,6 +225,20 @@ def check_who_comes_again(
         or said.demand.tried_on != made.tried_on
     ):
         raise ValueError(f"{scenario.store.store_id}: those who come again do not add up")
+
+
+def check_exchange(
+    scenario: StoreScenario, request: Request, bought: str, day: BusinessDay
+) -> None:
+    """Refuse an exchange for something that is not another size of what came back."""
+    check_request(scenario, request, [day])
+    asks = request.first_choice
+    # Without a catalog nobody can tell what is a size of what.
+    if asks == bought or (scenario.variants and scenario.shoes[asks] != scenario.shoes[bought]):
+        raise ValueError(
+            f"Request {request.request_id!r} asks for {asks} in exchange for {bought}, which is no "
+            "other size of the same shoe"
+        )
 
 
 def _check_return_visits(scenario: StoreScenario) -> None:

@@ -47,6 +47,24 @@ class Truth:
     def _read(self, name: str) -> pl.DataFrame:
         return hidden_table(self.run_dir, name).collect()
 
+    def wishes(self) -> pl.DataFrame:
+        """The outcomes, with what each shopper had wanted, also when it was not on the wall.
+
+        With on_the_wall some ask for another shoe than they came for. Whoever left without a word
+        has a row here too, with nothing that they asked for.
+        """
+        asked = self.table("outcomes")
+        try:
+            other = self.table("not_on_the_wall")
+        except FileNotFoundError:  # only a run with such a wish has the table
+            return asked.with_columns(wanted="first_choice")
+        person = ["store_id", "event_id"]
+        silent = other.filter(pl.col("asked_for").is_null()).select(*person, "at", "wanted")
+        asked = asked.join(other.select(*person, "wanted"), on=person, how="left").with_columns(
+            pl.coalesce("wanted", "first_choice")
+        )
+        return pl.concat([asked, silent], how="diagonal")
+
 
 def with_local_day(rows: pl.DataFrame, stores: pl.DataFrame) -> pl.DataFrame:
     """Add the store's own day of `at`. An evening in Vancouver is already tomorrow in UTC."""
@@ -69,10 +87,10 @@ def first_asks(outcomes: pl.DataFrame) -> pl.DataFrame:
 
 
 def first_wishes(outcomes: pl.DataFrame) -> pl.DataFrame:
-    """One row per person: the first thing they came for. nothing: they left without anything.
+    """One row per person: the first thing they asked for. nothing: they left without anything.
 
     With baskets somebody can want two things, and the id of the second ends in /2. Who got one of
-    the two did not leave with nothing.
+    the two did not leave with nothing. With on_the_wall somebody can ask for the second alone.
     """
     person = pl.col("event_id").str.strip_suffix("/2")
     return (
@@ -80,7 +98,10 @@ def first_wishes(outcomes: pl.DataFrame) -> pl.DataFrame:
         .with_columns(
             nothing=pl.col("fulfilled_variant").is_null().all().over("store_id", person),
         )
-        .filter(pl.col("event_id") == person)
+        .filter(
+            (pl.col("event_id") == person)
+            | ~person.is_in(pl.col("event_id").implode()).over("store_id")
+        )
     )
 
 
