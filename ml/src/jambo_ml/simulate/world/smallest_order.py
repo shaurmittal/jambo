@@ -116,9 +116,9 @@ def large_enough(
 ) -> tuple[tuple[Order, ...], tuple[str, ...]]:
     """What the owner sends off tonight, and the variants they leave for another evening.
 
-    orders is what they would send if any order were large enough, new the variants among them that
-    are a first buy, sells what is on sale and is bought again, and free_cents what is left to spend
-    after orders. A brand that is not in rules wants nothing.
+    orders is what they would send if any order were large enough, and new the variants among them
+    of a style of which nothing was ever ordered. sells is what is on sale and what this owner buys
+    again, and free_cents what is left to spend after orders. A brand that is not in rules wants nothing.
     """
     if type(free_cents) is not int or free_cents < 0:
         raise ValueError("impossible money")
