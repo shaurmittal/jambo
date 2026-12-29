@@ -1,10 +1,10 @@
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from importlib.util import find_spec
 from itertools import product
 
 import pytest
 
-from jambo_ml.simulate.world.operations import OperationRules, operation_rules
+from jambo_ml.simulate.world.operations import FINAL_SALE, OperationRules, operation_rules
 
 PROFILES = tuple(OperationRules(*values) for values in product((False, True), repeat=4))
 
@@ -42,3 +42,16 @@ def test_manifest_only_advertises_enabled_events() -> None:
         flags = asdict(profile)
         runtime = DrawnTroubles(42, "store-0", **flags)
         assert runtime.settings() == {k: full[k] for k, enabled in flags.items() if enabled}
+
+
+def test_with_exchanges_more_stores_take_nothing_back_and_nothing_else_changes() -> None:
+    names = [f"store-{i}" for i in range(4000)]
+    usual = [operation_rules(42, name) for name in names]
+    swaps = [operation_rules(42, name, swaps=True) for name in names]
+    assert sum(not rules.returns for rules in usual) / 4000 == pytest.approx(0.2, abs=0.02)
+    assert sum(not rules.returns for rules in swaps) / 4000 == pytest.approx(FINAL_SALE, abs=0.02)
+    assert [replace(rules, returns=True) for rules in usual] == [
+        replace(rules, returns=True) for rules in swaps
+    ]
+    # Whoever takes nothing back without exchanges takes nothing back with them.
+    assert not any(b.returns for a, b in zip(usual, swaps, strict=True) if not a.returns)

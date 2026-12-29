@@ -1,5 +1,10 @@
 # Store generator integration
 
+## 29 December, 10:55 IST • `fair_beliefs`, to be wired
+
+Branch `shaurya/world`. An owner's belief in a new shoe was counted from the middle shoe and multiplied with the sales of the average one, so hits counted twice.
+[FAIR-BELIEFS.md](FAIR-BELIEFS.md) has the mend, off by default, and the lines that the runtime needs. It is right and small: 6% fewer units are ordered for a season, and nothing else moves much.
+
 ## 29 December, 09:50 IST • `supplier_stock` mended: nobody says "never" of a shoe that is still made
 
 Branch `shaurya/world`. It was found by the helper who wired it. A size was out, the shoe would stop before its next run, and the supplier said "never" at once. So the owner stopped

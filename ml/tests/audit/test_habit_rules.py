@@ -9,6 +9,7 @@ from jambo_ml.experiments.synthetic_baselines import MIN_DAYS
 from jambo_ml.simulate.assembly import WorldOptions, world_store
 from jambo_ml.simulate.audit import habits
 from jambo_ml.simulate.storage.parquet import run_to_disk
+from jambo_ml.simulate.truth import daily_true_demand
 
 
 def test_rules_only_is_explicit_and_keeps_the_yardstick_guard(
@@ -53,7 +54,7 @@ def test_sizes_use_only_the_store_windows_scored_by_the_backtest(tmp_path: Path)
     start = loaded.folds[-1].cutoff
     data = loaded.data.filter((pl.col("store_id") != "store-1") | (pl.col("date") < start))
     shortened = replace(loaded, data=data)
-    wanted = habits.daily_true_demand(path, level="variant").select(
+    wanted = daily_true_demand(path, level="variant").select(
         "series_id", "date", wanted=pl.col("first_choice_requests").cast(pl.Float64)
     )
     # The hidden table can still have some requests before the store shuts.

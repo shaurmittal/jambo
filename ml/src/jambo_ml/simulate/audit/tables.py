@@ -11,6 +11,7 @@ from typing import Final, Literal
 
 import polars as pl
 
+from jambo_ml.simulate.observations.hidden import LATER_ASK
 from jambo_ml.simulate.truth import hidden_table
 from jambo_ml.simulate.weekly import observed_table
 
@@ -78,12 +79,13 @@ def with_local_day(rows: pl.DataFrame, stores: pl.DataFrame) -> pl.DataFrame:
 
 
 def first_asks(outcomes: pl.DataFrame) -> pl.DataFrame:
-    """The hidden requests without those of people who come again for what was gone.
+    """The hidden requests without those of people who come again or bring something back.
 
-    With comes_again somebody can ask for one pair on several days. That is one person with one
-    wish, and only the first time counts.
+    With comes_again somebody can ask for one pair on several days, and with exchanges they can ask
+    for another size of what they bring back. That is one person with one wish, and only the first
+    time counts.
     """
-    return outcomes.filter(~pl.col("event_id").str.contains(r"/again-\d+$"))
+    return outcomes.filter(~pl.col("event_id").str.contains(LATER_ASK))
 
 
 def first_wishes(outcomes: pl.DataFrame) -> pl.DataFrame:

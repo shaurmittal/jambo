@@ -5,6 +5,7 @@ issue #1 if you want it otherwise.
 
 | When (IST) | What I decided | Why | To undo it |
 | --- | --- | --- | --- |
+| 29 Dec, 10:55 | **I found a fault in how owners buy new shoes, and mended it as a setting that is off.** They bought too much of nearly everything they had never sold. The mend is small: 6% fewer for a season | The other sessions asked why half of a season's buy is left. Most of it has two other reasons: owners always round up to whole boxes, and nobody can tell which new shoe will be the hit | Leave `fair_beliefs` off |
 | 29 Dec, 09:50 | **I mended a small fault in the suppliers who have none left.** They said "never again" of a shoe that they still made. Also: my first count of what is left of a season was pulled by one large store, so I corrected it | The session that wired it found the fault | Undo the commit "Nobody says never of a shoe that is still made" |
 | 29 Dec, 09:20 | **I counted what is left of the shoes that our stores buy for a season: half of them.** At the same time half of the sizes run out. Nothing was changed | It is the other side of the missed sizes, and you two can say whether it looks like a real shop | Nothing to undo |
 | 29 Dec, 07:50 | **I counted why shoppers in our stores do not get what they wanted.** Nothing was changed. 41% of the misses: a seasonal shoe was bought once, as Ishnoor said owners do, and one size ran out. Another 41%: the size was on order and not there yet | The gate fails on how much stores miss, and you two have to decide what it should count. See [WHY-MISSED.md](WHY-MISSED.md) | Nothing to undo |
@@ -35,3 +36,4 @@ issue #1 if you want it otherwise.
 10. Of 10 pairs that come back, how many are for the size, and how many of those people take another size on the spot? Does the till book that as one exchange, or as a return and a new sale?
 11. When a shoe was bought once for the season, how soon is the first size gone in a real shop, and how many sizes are gone by the middle of the season?
 12. Of ten pairs that a shop buys for a season, how many are left when it ends? In our middle store it is between four and five.
+13. A shop thinks it will sell 14 pairs of a size in a season, and the box holds 12. One box or two? And a size of which it may sell one pair in three seasons: does it buy one?

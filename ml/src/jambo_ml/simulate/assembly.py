@@ -1169,6 +1169,7 @@ def world_store(
         **asdict(operations),
         sellable_share=demand.sellable_share,
         habits=record_habits(seed, store.store_id) if options.record_habits else None,
+        to_the_moment=options.exchanges,
     )
     interim = troubles.settings()
     # What the store really got, where the options alone do not say it.
