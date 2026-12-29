@@ -32,6 +32,7 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | On which evenings an owner orders | [Order days](ORDER-DAYS.md) |
 | How often stock is counted | [Stock counts](STOCK-COUNTS.md) |
 | Pairs rung up as another size | [Wrong rings](WRONG-RINGS.md) |
+| What is ordered on one evening comes in one box | [Shipments](SHIPMENTS.md) |
 | A landlord who takes less rent for a time | [Lower rent](LOWER-RENT.md) |
 | Why shoppers do not get what they wanted: a count | [Why missed](WHY-MISSED.md) |
 | Bring a pair back for another size | [Exchanges](EXCHANGES.md) |
