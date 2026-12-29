@@ -13,31 +13,23 @@ Without this every shop renews a third of its range in the first 60 days of a ru
 ## How it works
 
 - **The whole opening range is there on the first day.** What had gone on sale before keeps its day.
-- **The stock an owner opens with stays the same,** spread over all of the range and not over two thirds of it. So no shop starts richer.
+- **The stock an owner opens with costs the same,** spread over all of the range and not over two thirds of it. A small shop holds one pair of most sizes and cannot spread it thinner. So there **a few of the late shoes are not in the range at all,** until the store is as near as it gets to what it had.
+
+| 256 stores (64 of each development seed), by units on the first day | Stock at cost, with by without: middle store | Range | Shoes on the first day, middle store | Of all that the shop had by day 60 |
+| --- | ---: | ---: | ---: | ---: |
+| Smallest quarter | 1.00 | 0.94 to 1.01 | 102, now 119 | 156 |
+| Second | 1.00 | 0.81 to 1.00 | 122, now 171 | 185 |
+| Third | 1.00 | 0.88 to 1.00 | 134, now 192 | 200 |
+| Largest quarter | 0.99 | 0.85 to 1.00 | 131, now 188 | 190 |
+
+The average shop has 2 of 100 less, since nothing is added for a shop that comes out lower. The first version (`2a18a2a`) had no such rule, and small shops opened with 1.42 times the stock. The checks lane found it.
 - **What is new in the first 60 days comes with the shop's own collections,** like at any other time of the year. Many shops have none in those weeks, and some have one.
 
 No number is drawn that was not drawn before, but one: which sizes of those shoes are missing on the first day (`steady-start-v1/`), in 12 of 100 as for all others.
 
 ## What it does
 
-32 stores (seeds 42, 7, 11 and 23, 480 days), everything on, at `b2f3afd`, computed once. The shops are the same ones both times. 11 of them are short of money on half of their order evenings without the setting.
-
-| | The 11, without | With | The 21 others, without | With |
-| --- | ---: | ---: | ---: | ---: |
-| Stock on the first day, average, dollars | 89,422 | 97,598 | 351,625 | 352,900 |
-| In the bank on the first day | 41,651 | 41,975 | 262,132 | 260,844 |
-| Shoes that go on sale in the first 60 days | 63 | 17 | 77 | 4 |
-| **Order evenings short of money in the first 8 weeks** | **51%** | **16%** | 11% | 2% |
-| Order evenings short of money, whole run | 83% | 64% | 7% | 5% |
-| First wishes missed | 55.4% | **47.3%** | 35.0% | 35.8% |
-| Stores that miss over half | 6 | 5 | 0 | 2 |
-| Units sold | 37,972 | 42,483 | 406,995 | 373,289 |
-| Shops that close | 5 | 6 | 0 | 0 |
-
-- **It explains January, and not the rest of the year.** The short shops are short on 64 of 100 evenings all the same, and six of them close.
-- **All 32 together miss 39.7% and not 42.0%.** The shops that had enough money miss a little more, for they have less that is new.
-- **They sell 8 of 100 less in all,** since fewer new shoes come to a shop whose calendar brings few.
-- **The short shops open with 9 of 100 more stock.** It is by chance, from rounding in small shops, and a part of what they gain may be that.
+**The trial with the stock held runs, and its numbers come here.** An earlier table was of the first version, in which small shops started richer. It does not count.
 
 ## What the runtime has to change to switch it on
 

@@ -324,23 +324,45 @@ def test_with_one_the_whole_opening_range_is_there_on_the_first_day() -> None:
         _, before = starts(index, False, days=None, collections=False)
         assert all(row.launch <= MONDAY for row in rows)
         # Nothing else of a shoe is another, and what had launched before keeps its day.
-        assert [replace(row, launch=MONDAY, opening_units=0) for row in rows] == [
-            replace(row, launch=MONDAY, opening_units=0) for row in before
+        old = {row.variant_id: row for row in before}
+        assert [row.variant_id for row in rows] == [
+            v for v in old if v in {r.variant_id for r in rows}
         ]
-        assert all(
-            new.launch == min(old.launch, MONDAY) for new, old in zip(rows, before, strict=True)
-        )
+        for row in rows:
+            was = old.pop(row.variant_id)
+            assert row == replace(
+                was, launch=min(was.launch, MONDAY), opening_units=row.opening_units
+            )
+        # A shoe is there with all its sizes or not at all, and only a late one is not.
+        there = {(row.style_id, row.color) for row in rows}
+        for row in old.values():
+            assert row.launch > MONDAY and (row.style_id, row.color) not in there
 
 
-def test_and_it_opens_with_as_much_stock_as_before() -> None:
-    def units(steady: bool) -> int:
-        return sum(
-            row.opening_units
-            for index in range(150)
-            for row in starts(index, steady, days=None, collections=False)[1]
-        )
+def test_and_it_opens_with_stock_for_the_same_money_whatever_its_size() -> None:
+    """Shoes in a small shop hold one pair of a size, so more of them would be more stock."""
 
-    assert units(True) == pytest.approx(units(False), rel=0.06)
+    def cost(rows: tuple) -> int:
+        return sum(row.opening_units * row.cost_cents for row in rows)
+
+    def units(rows: tuple) -> int:
+        return sum(row.opening_units for row in rows)
+
+    def shoes(rows: tuple) -> int:
+        return len({(row.style_id, row.color) for row in rows if row.launch <= MONDAY})
+
+    told = {"days": None, "collections": False, "shop_sizes": True}
+    pairs = [[starts(n, steady, **told)[1] for steady in (False, True)] for n in range(120)]
+    pairs.sort(key=lambda pair: units(pair[0]))
+    for quarter in (pairs[n : n + 30] for n in range(0, 120, 30)):
+        ratios = sorted(cost(new) / cost(old) for old, new in quarter)
+        assert ratios[15] == pytest.approx(1, abs=0.04)
+        assert sum(ratios) / 30 == pytest.approx(1, abs=0.06)
+        # Never richer by more than half a shoe.
+        assert ratios[-1] < 1.06
+        # For the same money there are more shoes, but for a few of the smallest shops.
+        assert sum(shoes(new) > shoes(old) for old, new in quarter) >= 27
+        assert all(shoes(new) >= 0.9 * shoes(old) for old, new in quarter)
 
 
 def test_what_is_new_in_the_first_60_days_is_a_collection_of_the_stores_own() -> None:

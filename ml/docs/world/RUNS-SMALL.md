@@ -15,14 +15,14 @@ Without this a 9 is a 9 in every shoe. All styles of a shop sell the same sizes,
 
 | What | Range | Why this range |
 | --- | --- | --- |
-| Styles that run small or large (`OFF_SIZE`) | Shoes 25 of 100, clothes 35 | Our assumption |
+| Styles that run small or large (`OFF_SIZE`) | Shoes 25 of 100, clothes 35 | Ishnoor for shoes, our assumption for clothes |
 | Of those, small (`SMALL`) | 70 of 100 | Our assumption. Small is what people complain of |
 | Of who wants such a style, who needs the other size (`NEED_THE_OTHER`) | 30 to 90 of 100, by style | Our assumption. Half a size off hits some feet and not others |
 | Of those, who finds out before they pay (`FIND_OUT`) | 50 to 95 of 100, by shop | Our assumption. In a shop you try it on, and good staff say so |
 | Of the others, who comes back (`COME_BACK`) | 50 to 100 of 100, by shop | Our assumption. The rest keep what does not fit |
 | Within how many days (`WITHIN_DAYS`) | 1 to 14 | Our assumption |
 
-**No founder has seen these numbers yet.** The one that matters most is how many styles are off: "Of ten styles in your shop, how many run small or large?"
+**Ishnoor on 30 December: 2 to 3 of 10 styles run small or large.** That is what `OFF_SIZE` has for shoes. No founder has seen the other numbers.
 
 ## What it does
 
