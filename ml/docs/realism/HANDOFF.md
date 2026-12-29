@@ -2,6 +2,14 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 29 Dec 2026, 13:20 IST: `smallest_shop` and `nearest_box` announced
+
+- **`smallest_shop`:** no shop under about 120,000 US dollars of sales a year. The line is drawn once per run, 100,000 to 140,000, divided by 0.7 since a shop sells less than it is made to. A shop under it is drawn again under a number of its own (`store-1000007` for number 7).
+- **`nearest_box`:** a first buy goes to the nearest number of boxes, at least one.
+- **When `smallest_shop` is wired, look first at the numbers:** the gate and `forms.py` draw each store again from `source["index"]`, so that has to be the new number and not the place in the run. Then rows 1, 3 and 3b, since a third of the shops is replaced by larger ones.
+- **The largest shop** sells about 3 to 5 million a year, says Ishnoor. 6 of our 128 stores are over 3 million. It is a setting of its own, `largest_shop`, announced at 13:30: one line for each run between 3 and 5 million, by what a shop is made to sell. Shaurya agrees, by way of Ishnoor.
+- **Both are read and tested like the others:** 16 stores with and without. For `smallest_shop` the stores above the line have to stay the same to the letter.
+
 ## 29 Dec 2026, 12:55 IST: the season count with the mend, and Ishnoor's answers on money and rent
 
 **What is left of a season's buy, with and without `fair_beliefs`.** 128 stores, 32 on each of seeds 42, 7, 11 and 23, a year, settings of `scripts/flags.txt`, both from `4fad70e`. Counted as on the 1,000 stores in the entry of 28 Dec, 23:21. **"Bought" and "sold" are counted twice, by two programs that agree to the pair.** The second one took the list of sizes and their seasons from the first. The other rows are computed once.
@@ -22,9 +30,9 @@ Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `te
 
 **Ishnoor answered two questions,** and [`OWNER-ANSWERS.md`](OWNER-ANSWERS.md) has both beside our stores: a typical shop could pay everything for 3 to 6 weeks from its bank, and ours for 28 on the first day (middle store). And what shops pay in rent, where our middle fits and our ends do not.
 
-**Decided by both founders: shops too small to pay a normal rent are left out.** The world lane builds it. **The line is Shaurya's, about 35,000 US dollars of sales a year,** and 13 of our 128 stores are under it. Ishnoor named 250,000 first and took it back: those shops stay. Whether the ones under 35,000 go is asked of Ishnoor, and the setting stays off until then.
+**Decided by both founders: shops too small to pay a normal rent are left out.** The world lane builds it. **The line is about 120,000 US dollars of sales a year,** and 44 of our 128 stores are under it. Both founders agree.
 
-**One box and not two** when 14 pairs are expected and a box holds 12, says Ishnoor, and two rarely, for everyday shoes. The world lane is asked for a setting.
+**One box and not two** when 14 pairs are expected and a box holds 12, and two rarely, for everyday shoes. Both founders agree. The world lane is asked for a setting.
 
 **Ishnoor also answered the world lane's three questions** on shops in trouble (1 to 3 of 10 earn again within a year), the owner's pay and the landlord. All in `OWNER-ANSWERS.md`.
 

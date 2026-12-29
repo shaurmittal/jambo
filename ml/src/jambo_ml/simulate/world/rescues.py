@@ -13,7 +13,7 @@ Every number is OUR ASSUMPTION. None was measured in a store or taken from a dat
 docs/world/RESCUES.md says why each is what it is.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from math import ceil, inf, isfinite
@@ -84,6 +84,8 @@ CLEARING_PCT: Final = (30, 70)
 NARROWS_BY: Final = (0.1, 0.3)  # of the shoes
 SEASON_CUT: Final = (0.4, 0.7)  # of what they would have bought for a season
 CLOSES_ON_PURPOSE: Final = 0.2  # of owners, once nothing on their list has helped
+# And not before they have tried for so long, and only while money is short.
+TRIES_FOR_DAYS: Final = 182
 CLOSING_PCT: Final = (30, 60)
 CLOSING_DAYS: Final = (28, 56)
 
@@ -150,6 +152,7 @@ class Trouble:
     bad_looks: int = 0  # in a row
     calm_looks: int = 0  # in a row
     acting: bool = False  # they began something, and it is not over yet
+    acting_since: date | None = None
     begun: tuple[tuple[Effort, date], ...] = ()  # in the whole run, in order
     on: frozenset[Effort] = frozenset()  # of the lasting ones
     stopped: date | None = None  # the last evening on which they stopped all that was on
@@ -257,11 +260,19 @@ def weeks_left(*, cash_cents: int, late_cents: int, a_week_cents: float) -> floa
 
 
 def look(
-    rule: Rescues, was: Trouble, day: date, *, weeks: float, left_cents: int
+    rule: Rescues,
+    was: Trouble,
+    day: date,
+    *,
+    weeks: float,
+    left_cents: int,
+    cannot: Collection[Effort] = (),
 ) -> tuple[Trouble, tuple[Effort, ...]]:
     """What the owner makes of tonight's look, and the efforts that begin tonight.
 
     weeks is weeks_left. left_cents is what was earned since the last look, less what was owed.
+    cannot is what would do nothing tonight: a smaller range when no shoe is old enough to go. The
+    owner passes over it and may still come back to it.
     """
     if was.closes is not None:
         return was, ()
@@ -273,10 +284,13 @@ def look(
         # It is over. What was tried is not forgotten.
         stopped = day if was.on else was.stopped
         return Trouble(calm_looks=calm, begun=was.begun, stopped=stopped), ()
-    begins = _next(rule, was, day)
+    begins = _next(rule, was, day, cannot)
+    if begins == ("close",) and weeks >= rule.short_weeks:
+        begins = ()
     return Trouble(
         bad_looks=bad,
         acting=was.acting or bool(begins),
+        acting_since=was.acting_since or (day if begins else None),
         begun=(*was.begun, *((effort, day) for effort in begins)),
         on=was.on | (LASTING & set(begins)),
         stopped=was.stopped,
@@ -284,7 +298,7 @@ def look(
     ), begins
 
 
-def _next(rule: Rescues, was: Trouble, day: date) -> tuple[Effort, ...]:
+def _next(rule: Rescues, was: Trouble, day: date, cannot: Collection[Effort]) -> tuple[Effort, ...]:
     """What comes next on this owner's list, if they have waited long enough for the last."""
     if was.begun and (day - was.begun[-1][1]).days < rule.waits_days:
         return ()
@@ -292,7 +306,7 @@ def _next(rule: Rescues, was: Trouble, day: date) -> tuple[Effort, ...]:
     sales = sum(effort == "sale" and (day - on).days < 365 for effort, on in was.begun)
 
     def can_begin(effort: Effort) -> bool:
-        if effort in was.on or (effort == "sale" and sales >= MOST_SALES):
+        if effort in cannot or effort in was.on or (effort == "sale" and sales >= MOST_SALES):
             return False
         # Nobody asks a bank twice.
         again = effort != "loan" and (day - last.get(effort, day)).days >= AGAIN_AFTER_DAYS
@@ -300,9 +314,10 @@ def _next(rule: Rescues, was: Trouble, day: date) -> tuple[Effort, ...]:
 
     if todo := [effort for effort in rule.efforts if can_begin(effort)]:
         return tuple(todo[: 1 if was.acting else rule.at_once])
-    if 0 < sales < MOST_SALES:
+    if 0 < sales < MOST_SALES and "sale" not in cannot:
         return ("sale",)
-    return ("close",) if rule.closes_on_purpose and was.acting else ()
+    tried = was.acting_since is not None and (day - was.acting_since).days >= TRIES_FOR_DAYS
+    return ("close",) if rule.closes_on_purpose and tried else ()
 
 
 # --- What each effort does ---

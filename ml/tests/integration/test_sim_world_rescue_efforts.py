@@ -45,7 +45,7 @@ def day_of(result: RunResult, effort: str, step: str) -> date:
 def test_what_an_owner_begins_tonight_is_paid_and_felt_from_tomorrow_on() -> None:
     result, rule = live(WRITES, ON, 150), resolved(WRITES)["wins_back"]
     began, stopped = (day_of(result, "win back", step) for step in ("begins", "ends"))
-    assert (began, stopped) == (date(2026, 3, 2), date(2026, 3, 18))
+    assert (began, stopped) == (date(2026, 2, 6), date(2026, 2, 22))
     bills = [p for p in result.observed.postings if p.reference.startswith("events/win-back/")]
     owed = [p for p in bills if p.kind == "invoice"]
     # It stopped before a second month began.
