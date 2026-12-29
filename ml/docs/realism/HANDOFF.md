@@ -2,6 +2,33 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 03:40 IST: Ishnoor answered on late boxes and on big hits
+
+In `OWNER-ANSWERS.md`, last section: boxes should be on time far more often than ours (about 8 to 9 of 10 for established brands, 7 for small ones, ours 5), and nearly every owner tries to get more of a shoe that sells out in 4 weeks, while only 2 to 5 of 10 soon get it. Both are the world lane's to build. The runaway hits can be counted again with `runaway_hits.txt` afterwards.
+
+## 30 Dec 2026, 03:31 IST: `season_orders` is judged, and the merged wirings hold
+
+**1. The second look, at `ccbaeb7`:** 128 stores with `steady_start` on and `season_orders` off. The catalog holds as many styles as the manifest says in all 128, the gate can read all 128, and the manifest's collections are the same as at `bb7b419` in all 128.
+
+**2. `season_orders` is judged.** The code is read, no fault found. 16 stores (0, 1, 3 and 5 of each seed), 365 days, everything on with `runs_small` and `steady_start`, computed once:
+
+| | Without | With |
+| --- | ---: | ---: |
+| Missed first wishes, average store | 39.6% | 40.2% |
+| Over half | 5 | 5 |
+| Units ordered | 199,351 | 216,946 |
+| Units received | 144,051 | 146,019 |
+| Units sold | 145,051 | 144,900 |
+| Closed | 1 | 1 |
+
+- It fits the world lane's 32: more is ordered, no more is sold, and shops do a little worse. The units received stay level, since much of what is ordered is for a season after the run.
+- The draws the gate judges do not move. Six stores of seed 11 written to files are read by `carried_styles`, `drawn_stores`, `troubles` and `misses_apart`.
+- **It is no mend for the misses, and was not meant as one.**
+
+**3. `steady_start`, on the same 16 stores, from two of my runs:** 40.9 of 100 missed without it (at `6f49489`, with `runs_small`) and 39.6 with it (at `ccbaeb7`), over half 4 and 5. The two commits differ in other code too, so this is a hint. The world lane's trial decides.
+
+Announced now: only `one_back`. Next here: Ishnoor's answer on runaway hits, and the next 128.
+
 ## 30 Dec 2026, 03:14 IST: `steady_start` is judged
 
 Read and tried at `shaurya/join-32` `bb7b419`:
