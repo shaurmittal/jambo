@@ -2153,7 +2153,7 @@ class WorldBackOffice:
         today: date,
         lines: Sequence[Line],
         decided: Plan,
-        fast: frozenset[tuple[str, str]] = frozenset(),
+        fast: frozenset[tuple[str, str]],
     ) -> tuple[Plan, tuple[tuple[str, TooSmall], ...]]:
         """Tonight's orders, once those that are too small for the brand are filled up or wait.
 
@@ -2164,6 +2164,10 @@ class WorldBackOffice:
         What they still buy is what they would refill: not a seasonal shoe that they bought once for
         its season. A careful owner who needs none of a size tonight does still buy the shoe.
 
+        To a brand a style is new until a size of it was ordered. That goes by the owner's books: an
+        order counts while some of it can still come, and for good once some came. When the brand
+        cancelled all of it, the style is new again.
+
         The second answer is what waits only because it is too small. The money comes first: what it
         did not cover is off the plan before any brand is asked, and a refill that it cut short is
         put off for want of money, also when the brand does not send the rest.
@@ -2171,15 +2175,17 @@ class WorldBackOffice:
         if self.smallest_orders is None:
             return decided, ()
         brand_of = {line.visible.variant_id: line.supplier_id for line in lines}
+        first_buys = {
+            line.visible.variant_id
+            for line in lines
+            if line.announced_launch is not None and not line.launch_ordered
+        }
+        ordered = {self._row[name].style_id for name in brand_of.keys() - first_buys}
         ask = partial(
             large_enough,
             today,
             brand_of=brand_of,
-            new=frozenset(
-                line.visible.variant_id
-                for line in lines
-                if line.announced_launch is not None and not line.launch_ordered
-            ),
+            new=frozenset(v for v in first_buys if self._row[v].style_id not in ordered),
             sells=[
                 Sells(
                     line.visible.variant_id,

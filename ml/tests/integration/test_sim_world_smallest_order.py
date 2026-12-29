@@ -48,7 +48,7 @@ from jambo_ml.simulate.world.smallest_order import (
     smallest_order,
     takes_more,
 )
-from jambo_ml.simulate.world.supply import Order
+from jambo_ml.simulate.world.supply import Fulfillment, Order
 
 SEED = 42
 MONDAY = date(2026, 1, 5)
@@ -350,6 +350,46 @@ def test_a_new_style_needs_its_pairs_and_the_refills_go_without_it(
     assert sum(units_of(evening)[name] for name in pairs) == too_few
     assert office._first_buy.keys() == pairs
     assert units_of(office.evening(days_from(MONDAY, 2)[1], view)).keys() & pairs == set()
+
+
+@pytest.mark.parametrize(
+    ("came", "cancelled", "waits"),
+    [(None, 0, False), (2, 0, False), (2, 2, False), (0, 4, True)],
+    ids=["on its way", "some came", "the rest never comes", "nothing ever comes"],
+)
+def test_once_a_size_was_ordered_the_style_is_no_new_one(
+    came: int | None, cancelled: int, waits: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """By the owner's own books: an order counts while it is open, and when some of it came."""
+    rows = new_style(3)
+    first, *others = (row.variant_id for row in rows)
+    today, tomorrow = days_from(MONDAY, 2)
+    view = WrittenView({}, {})
+    office = an_office(monkeypatch, rows, SmallestOrder(0, 24))
+    evening = office.evening(today, view)
+    assert dict(evening.too_small) == dict.fromkeys((first, *others), "pairs")
+    order = Order("first-size", first, today.day, 4, office.terms[first])
+    office._place(order)
+    if came is not None:
+        box = "first-size/final" if came + cancelled == 4 else "first-size/partial"
+        office._settle(order, Fulfillment(box, tomorrow.day, came, cancelled), tomorrow.day)
+    evening = office.evening(tomorrow, view)
+    if waits:
+        assert dict(evening.too_small) == dict.fromkeys((first, *others), "pairs")
+    else:
+        assert evening.too_small == ()
+        assert units_of(evening).keys() == set(others)
+
+
+def test_a_size_that_comes_later_of_a_style_on_sale_is_no_new_style(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rows = sizes(3)
+    later = replace(rows[2], launch=MONDAY + 10 * DAY, opening_units=0)
+    office = an_office(monkeypatch, (*rows[:2], later), SmallestOrder(0, 24))
+    evening = office.evening(days_from(MONDAY, 1)[0], WrittenView({}, sold(rows[:2], 1)))
+    assert evening.too_small == ()
+    assert later.variant_id in units_of(evening)
 
 
 def test_what_sells_goes_by_the_evenings_on_which_it_was_there(
@@ -655,6 +695,9 @@ class Records:
         log = life.result.observed
         self.brand_of = {row.variant_id: row.supplier_id for row in log.catalog}
         self.cost = {row.variant_id: row.cost_cents for row in log.catalog}
+        self.style: defaultdict[str, set[str]] = defaultdict(set)
+        for row in log.catalog:
+            self.style[row.variant_id.split("/")[1]].add(row.variant_id)
         self.launch = {row.variant_id: row.launch_day for row in log.catalog}
         self.closes = {row.day: row.closes_at for row in log.store_days}
         self.recorded = {(row.day, row.variant_id): row.recorded_units for row in log.snapshots}
@@ -708,7 +751,7 @@ class Records:
 @pytest.mark.parametrize("options", BOTH, ids=IDS)
 def test_the_rule_is_told_what_the_records_of_the_store_say(options: WorldOptions) -> None:
     """Everything it goes by is worked out again from the tables that the store can show."""
-    looked = first_buys = 0
+    looked = first_buys = other_sizes = 0
     for index in STORES:
         life = lived(index, options)
         records, office = Records(life), life.scenario.back_office
@@ -737,13 +780,18 @@ def test_the_rule_is_told_what_the_records_of_the_store_say(options: WorldOption
                 assert item.there == records.recorded[asked.day, name] + on_its_way
                 looked += 1
             for order in asked.orders:
-                is_new = records.is_new(order.variant_id, asked.day)
-                if options.sold_is_established:
+                alone = records.is_new(order.variant_id, asked.day)
+                # The style is new as long as no size of it, in any colour, was ever ordered.
+                is_new = alone and all(
+                    records.is_new(name, asked.day)
                     # Also when it never came, and another size was rung up as this one.
-                    is_new &= not records.sold_by(order.variant_id, asked.day)
+                    and not (options.sold_is_established and records.sold_by(name, asked.day))
+                    for name in records.style[order.variant_id.split("/")[1]]
+                )
                 assert (order.variant_id in asked.told["new"]) == is_new
                 first_buys += is_new
-    assert looked > 1000 and first_buys > 50
+                other_sizes += alone and not is_new
+    assert looked > 1000 and first_buys > 50 and other_sizes > 5
 
 
 @pytest.mark.parametrize("options", BOTH, ids=IDS)
@@ -937,7 +985,7 @@ def test_what_waits_is_not_ordered_and_is_wanted_again(options: WorldOptions) ->
                 later = life.asked[number + 1 :]
                 if any(order.variant_id == name for other in later for order in other.sent):
                     went.add(name)
-    assert len(went) > 30 and len(went) > len(waited) / 4
+    assert len(went) > 20 and len(went) > len(waited) / 4
 
 
 def test_a_new_style_that_waits_is_wanted_on_every_evening_until_it_goes() -> None:
