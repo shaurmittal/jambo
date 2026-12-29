@@ -69,6 +69,8 @@ def expected_requests(shoppers: WorldDemand, first: date, days: int, cutoff: dat
         raise ValueError("The yardstick takes a request for a person, and this run has baskets")
     if options.supplier_stock:
         raise ValueError("The yardstick does not know stopped shoes, and this run has some")
+    if options.rescues:
+        raise ValueError("The yardstick does not know owners who win people back (rescues)")
     items = sorted({(v.style_id, v.color) for v in shoppers.rows})
     of = {item: [v for v in shoppers.rows if (v.style_id, v.color) == item] for item in items}
     lead = [of[item][0] for item in items]

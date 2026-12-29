@@ -62,9 +62,12 @@ def test_the_same_people_set_out_under_every_rule_and_without_the_setting(
 
 def test_all_of_them_together_are_still_one_world(tmp_path: Path) -> None:
     """Also with what the six lean on: a store that owes rent, and shoppers who see the wall."""
+    # Not rescues: there what an owner tries goes by how the shop does, and the table says so in a
+    # line of its own. The audit's list has it, so it is switched off here and not left to the list.
     options = replace(
         EVERYTHING,
         **dict.fromkeys((*PEOPLE, "cuts_hours", "exchanges", "supplier_stock"), True),
+        rescues=False,
     )
     runs = [
         make_dataset(
