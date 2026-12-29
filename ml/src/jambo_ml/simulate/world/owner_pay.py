@@ -5,9 +5,10 @@ stock, and most shops have more money there than they know what to do with.
 
 Most owners pay themselves a steady sum a month to live on, which hardly depends on how large the
 shop is. It comes last: only from what is not owed and not needed for the next month's bills, so in
-a shop that loses money it falls to nothing by itself. What is over they take home once or twice a
-year. Some put what is over into more stock for a season. And some
-take money whenever they need it, look at the balance and forget the bills that are still to come.
+a shop that loses money it falls to nothing by itself. And most take nothing at all once their books
+have shown a loss for some months. What is over they take home once or twice a year. Some put what
+is over into more stock for a season. And some take money whenever they need it, look at the balance
+and forget the bills that are still to come.
 No pay is a bill: with nothing in the bank there is none, and nobody closes a shop over it.
 
 Every number is OUR ASSUMPTION. None was measured in a store or taken from a dataset. A founder who
@@ -45,8 +46,10 @@ HOME_WHEN: Final[Mapping[tuple[int, ...], float]] = MappingProxyType(
 # What an owner likes to have in the bank, in weeks of all that the shop pays: goods, rent, wages
 # and the rest. Half as many is as likely as twice as many.
 CUSHION_WEEKS: Final = (1.0, 16.0)
+STOPS_IN_A_LOSS: Final = 0.75  # of owners, but for those who take it as it comes
 MORE_STOCK: Final = (1.1, 1.6)  # of a usual buy for a season, from what is over
-LOOKS_BACK_DAYS: Final = 91  # over which the owner sees what the shop pays in a week
+LOOKS_BACK_DAYS: Final = 91  # over which the owner sees what the shop pays, and what it leaves
+JUDGES_AFTER_DAYS: Final = 56  # of a shop. Before that a loss may be a slow start of the year
 # After the holidays the bank is fuller than on a usual day, and the next bills are still to come.
 FULLER: Final = 1.7
 FULLER_FROM: Final = (12, 26)
@@ -65,6 +68,7 @@ class OwnerPay:
     home_on: tuple[tuple[int, int], ...]  # month and day. None: what is over stays in the shop
     cushion_weeks: float
     more_stock: float  # times a usual buy for a season. 1: what is over buys nothing more
+    stops_in_a_loss: bool = False  # takes nothing while the last months lost money
 
     def __post_init__(self) -> None:
         if (
@@ -77,6 +81,7 @@ class OwnerPay:
             or any(type(n) not in (int, float) for n in (self.cushion_weeks, self.more_stock))
             or not 0 <= self.cushion_weeks <= 104
             or not 1 <= self.more_stock <= 5
+            or type(self.stops_in_a_loss) is not bool
         ):
             raise ValueError(f"impossible pay: {self!r}")
 
@@ -113,6 +118,7 @@ def owner_pay(seed: int, store_id: str, left_by_plan_cents: float) -> OwnerPay:
         else tuple(_a_day(draw(f"home-day-{n}"), *HOME_DAYS[n]) for n in when),
         cushion_weeks=exp(draw("cushion").uniform(log(low), log(high))),
         more_stock=more if kind == "into stock" else 1.0,
+        stops_in_a_loss=kind != "as it comes" and draw("stops").random() < STOPS_IN_A_LOSS,
     )
 
 
@@ -134,20 +140,28 @@ def shelves_short_cents(*, goods_cents: float, stock_cents: int) -> int:
 
 
 def opening_cents(
-    rule: OwnerPay, first_day: date, *, goods_cents: float, bills_cents: float, stock_cents: int
+    rule: OwnerPay,
+    first_day: date,
+    *,
+    goods_cents: float,
+    bills_cents: float,
+    stock_cents: int,
+    is_new: bool = False,
 ) -> int:
     """What is in the bank on the first day: the cushion, and what the shelves are short of.
 
     goods_cents is what the goods cost that the owner expects to sell in a week, and bills_cents
     what else falls due in one (rescues.weekly_cents). stock_cents is what the stock cost that is
     there on the first day. An owner who takes money as it comes has taken the second part already.
+    A new opening (new_openings.py) has spent it on the opening stock, and had no holidays.
     """
     if not 0 <= goods_cents < float("inf") or not 0 <= bills_cents < float("inf"):
         raise ValueError("a week costs something from 0")
     on = first_day.month, first_day.day
-    times = FULLER if on >= FULLER_FROM or on <= FULLER_UNTIL else 1.0
+    after_the_holidays = on >= FULLER_FROM or on <= FULLER_UNTIL
+    times = FULLER if after_the_holidays and not is_new else 1.0
     cushion = rule.cushion_weeks * times * (goods_cents + bills_cents)
-    if rule.kind == "as it comes":
+    if is_new or rule.kind == "as it comes":
         return round(cushion)
     return round(cushion) + shelves_short_cents(goods_cents=goods_cents, stock_cents=stock_cents)
 
@@ -162,6 +176,18 @@ def weekly_spending(paid_out_cents: int, days: int, *, planned_cents: float) -> 
         raise ValueError("impossible spending")
     planned = planned_cents / 7 * (LOOKS_BACK_DAYS - days)
     return (paid_out_cents + planned) * 7 / LOOKS_BACK_DAYS
+
+
+def takes_nothing(rule: OwnerPay, days: int, left_cents: int) -> bool:
+    """Whether the owner takes neither a pay nor what is over, since the shop loses money.
+
+    days is how many of the last LOOKS_BACK_DAYS the shop has had, and left_cents what those days
+    left by its own books: the margin of what was sold, less rent, wages and the other bills. What
+    the owner took and what was spent on stock is in neither.
+    """
+    if not 0 <= days <= LOOKS_BACK_DAYS or type(left_cents) is not int:
+        raise ValueError("impossible books")
+    return rule.stops_in_a_loss and days >= JUDGES_AFTER_DAYS and left_cents < 0
 
 
 def pay_tonight(
