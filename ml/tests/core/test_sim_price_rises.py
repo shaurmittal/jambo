@@ -297,10 +297,10 @@ def test_a_shoe_on_sale_at_less_has_its_line_that_day_and_its_new_tag_when_the_s
     assert new_tags(result) == [(DAY_ONE, SIZE_8, 9000), (DAY_FOUR, SIZE_8, NEW)]
 
 
-def dropped(on: date, price_cents: int) -> Callable[[], RunResult]:
+def dropped(on: date, price_cents: int, *later: NewPrice) -> Callable[[], RunResult]:
     """Size 8 is dropped on this evening, and has this price from the second day on."""
     tags = normal_morning(price_cents={SIZE_8: price_cents, SIZE_9: OLD})
-    made = store(DEARER, mornings={DAY_TWO: tags, DAY_THREE: tags})
+    made = store(DEARER, *later, mornings={DAY_TWO: tags, DAY_THREE: tags})
     eight, nine = made.variants
     made.back_office.evenings = {on: replace(QUIET_EVENING, dropped=(("boot", "black"),))}
     return lambda: run(replace(made, variants=(eight, replace(nine, style_id="shoe"))))
@@ -317,6 +317,15 @@ def test_a_dropped_shoe_may_keep_a_tag_that_it_had_and_no_other() -> None:
     # On the morning of the second day it was not dropped yet.
     with pytest.raises(ValueError, match=f"on {DAY_TWO} .*{SIZE_8}.*{NEW}"):
         dropped(DAY_TWO, OLD)()
+
+
+def test_a_dropped_shoe_may_keep_the_price_between_two_rises_and_not_one_still_to_come() -> None:
+    again = NewPrice(DAY_THREE, 5400, 13000)
+    result = dropped(DAY_TWO, NEW, again)()
+    assert new_lines(result) == [(DAY_TWO, SIZE_8, 5200, NEW), (DAY_THREE, SIZE_8, 5400, 13000)]
+    assert new_tags(result) == [(DAY_TWO, SIZE_8, NEW)]
+    with pytest.raises(ValueError, match=f"on {DAY_TWO} .*{SIZE_8}.*{NEW}"):
+        dropped(DAY_ONE, 13000, again)()
 
 
 # --- What a variant costs on a day, and who asks ---
