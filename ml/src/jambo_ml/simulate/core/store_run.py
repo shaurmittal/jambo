@@ -756,6 +756,7 @@ class StoreRun:
     def _sell(self, request: Request, late: LateEntry | None) -> _Sold | None:
         """Answer one wish, and say what was sold. A late sale has no row yet."""
         variant_id = checkout(request, self.inventory, on_record=late is None)
+        self._look_for_it(request, variant_id)
         self.rows.outcomes.append(
             RequestOutcome(
                 **self._hidden(request.at, request.request_id),
@@ -798,6 +799,17 @@ class StoreRun:
         if late is None:
             self._write_sale(sold, available_at=request.at)
         return sold
+
+    def _look_for_it(self, request: Request, got: str | None) -> None:
+        """Whoever serves a shopper finds the shelf empty of what the record says is there.
+
+        This goes by what the shopper asked for and did not get, and by the store's own record.
+        """
+        for variant_id in (request.first_choice, *request.alternatives):
+            if variant_id == got:
+                return
+            if self.inventory.recorded(variant_id) > 0:
+                self.owner_records.add_found_empty(self._local_day(request.at), variant_id)
 
     def _late_entry_of(self, event: Scheduled) -> LateEntry | None:
         """How a sale to this shopper would reach the records late, or None if it would not."""

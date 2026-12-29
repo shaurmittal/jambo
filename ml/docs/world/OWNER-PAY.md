@@ -70,11 +70,28 @@ when the bills for the next season come. In a healthy shop an owner takes home 3
 4. **In the evening, after the bills are paid and after the look of `rescues`, before the orders:**
    - `pay_tonight(rule, seed, store_id, today, cash_cents=..., late_cents=..., owed_cents=..., a_month_cents=weekly_cents(...) * 365 / 84, share=...)`. `share` is `own_pay` of `rescues` while that effort is on, and 1 otherwise.
    - `weekly_spending(paid_out, days, planned_cents=goods + bills)`, where `paid_out` is all payments of the last 91 days without the owner's own, and `days` how many of them there were.
-   - `over_cents(...)`, with the cash after tonight's pay. It is 0 while the owner of `rescues` is `acting` or closing. On `goes_home(rule, today)` it leaves the bank.
+   - `shelves_short_cents(goods_cents=..., stock_cents=...)` (new on 29 December, 15:45 IST). `goods_cents` is `weekly_spending(cost of what was sold in the last 91 days, days, planned_cents=goods)`, and `stock_cents` the recorded stock of what is on sale, with what is on order, at cost.
+   - `over_cents(..., shelves_cents=...)`, with the cash after tonight's pay and with that sum. Left out it is 0, and then the owner behaves as before. It is 0 while the owner of `rescues` is `acting` or closing. On `goes_home(rule, today)` it leaves the bank.
    - `more_for_a_season(rule, line, over)` for every line, before `what_to_buy` of `rescues`.
 5. **In the store's books** both are lines of their own (`owner/pay`, `owner/home`), and no cost of the shop. **They must not count when a table asks whether a shop loses money,** or every owner who lives well has a bad shop.
    The owner's look at the books (`cuts_hours`, `rescues`) leaves them out too.
 6. **Papers:** the gate, the dice (`owner-pay-v1/`, `owner-pay-as-it-comes-v1/`), and the policy table: what a buying rule earns has to count what went home, or the better rule looks poorer.
+
+## Mended after the wiring: money for the shelves stays
+
+A shop opens with money to fill its shelves. **The integrator's helper found that an owner with a day in January took it home:** $95,742 of $141,093 on day 12. Now an owner keeps back what 20 weeks of goods cost, less what is there and on order. Who takes money as it comes still does not think of it. **So such an owner has none of it on the first day either** (since 29 December, 16:55 IST): the integrator's look found one who opened with 1.6 million dollars and took 1.4 million home within 240 days. That was money for shelves which this kind of owner never fills.
+
+The same 32 stores, with `rescues`, computed once:
+
+| | Before | Now |
+| --- | ---: | ---: |
+| Taken home beside the pay, US dollars | 3.30 million | **3.01 million** |
+| Weeks of spending in the bank after a month, middle store | 10.9 | **12.0** |
+| After six months | 4.8 | **4.7** |
+| Shops that close | 6 | **6** |
+| First choices missed, average store | 35.0% | **34.9%** |
+
+So it mends single shops and moves the average little: 6 of 32 stores take less home, and one closes two months later. **Part of the bank is still over in January on purpose:** a shop is fuller of money after Christmas (`FULLER`).
 
 ## What it does not do
 

@@ -6,7 +6,13 @@ from statistics import mean
 
 import pytest
 
-from jambo_ml.simulate.world.lower_rent import LowerRent, lower_rent, rent_due, yes_per_late
+from jambo_ml.simulate.world.lower_rent import (
+    LowerRent,
+    asks_for_less,
+    lower_rent,
+    rent_due,
+    yes_per_late,
+)
 
 D = date(2026, 6, 1)
 STORES = [(seed, f"store-{n}") for seed in range(20) for n in range(500)]
@@ -32,6 +38,20 @@ def test_only_a_shop_that_paid_late_gets_it_and_more_often_the_longer_that_goes_
     assert yes[6] < yes[12] < 0.5
     # A yes to three late rents is still a yes to six.
     assert all(more for less, more in zip(answers(3), answers(6), strict=True) if less)
+
+
+def test_nobody_asks_for_less_who_has_paid_every_rent_on_its_day() -> None:
+    def asks(late: list[date], asked: date | None = None, was: LowerRent | None = None) -> bool:
+        return asks_for_less(D, late=late, last_asked=asked, was=was)
+
+    assert not asks([])
+    assert asks([D]) and asks([D - timedelta(365)]) and not asks([D - timedelta(366)])
+    # Once a year at most, and not while the rent is low or within a year after it.
+    assert not asks([D], D - timedelta(364)) and asks([D], D - timedelta(365))
+    ended = LowerRent(D - timedelta(500), D - timedelta(365), 0.7)
+    assert asks([D], was=ended)
+    assert not asks([D], was=replace(ended, ends=D - timedelta(364)))
+    assert not asks([D], was=replace(ended, ends=None))
 
 
 def test_what_is_more_than_a_year_ago_is_forgotten() -> None:
@@ -77,6 +97,11 @@ def test_the_rent_is_lower_from_the_next_day_to_the_day_agreed() -> None:
     assert rent_due(200_000, D + timedelta(90), agreed) == 200_000
     assert rent_due(200_000, D + timedelta(9999), replace(agreed, ends=None)) == 142_000
     assert rent_due(200_000, D, None) == 200_000
+    # A very small rent stays a rent.
+    half = replace(agreed, keeps=0.5)
+    assert [rent_due(rent, D, half) for rent in (0, 600, 1000, 2000, 5000)] == [
+        0, 600, 1000, 1000, 2000,
+    ]  # fmt: skip
 
 
 def test_each_landlord_is_their_own() -> None:

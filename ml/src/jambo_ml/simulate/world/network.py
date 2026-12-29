@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from functools import lru_cache
 from random import Random
 
+from .shipments import shipped
 from .supplier_habits import SupplierHabits
 from .supply import LONGEST_DELAY_DAYS, Fulfillment, Order, supply
 
@@ -54,10 +55,27 @@ def deliveries(
     split_probability: float = 0.2,
     cancel_probability: float = 0.05,
     habits: SupplierHabits | None = None,
+    one_shipment: bool = False,
 ) -> tuple[Fulfillment, ...]:
-    """Use instead of supply. Never expose the future schedule to the merchant."""
+    """Use instead of supply. Never expose the future schedule to the merchant.
+
+    With one_shipment all that a store orders from a supplier on one evening travels together
+    (shipments.py). It needs the supplier's habits.
+    """
     if not supplier_id:
         raise ValueError("missing supplier")
+    if one_shipment:
+        if habits is None:
+            raise ValueError("a shipment goes by the supplier's own habits")
+        shock = override or disruption(seed, supplier_id, order.promised, habits=habits)
+        return shipped(
+            seed,
+            supplier_id,
+            order,
+            habits,
+            hold_days=shock.hold_days,
+            cancelled=shock.shutdown or _lost_to(shock, seed, supplier_id, order),
+        )
     events = supply(
         seed,
         order,
@@ -79,14 +97,16 @@ def deliveries(
         hold = round(hold * own.uniform(0.25, 1.75))
     delta = timedelta(days=hold)
     # One line may still ship after other lines in its block were cancelled.
-    if shock.shutdown or (
-        shock.cancellation_risk
-        and Random(f"network-line-v2/{seed}/{supplier_id}/{order.order_id}").random()
-        < shock.cancellation_risk
-    ):
+    if shock.shutdown or _lost_to(shock, seed, supplier_id, order):
         return (Fulfillment(order.order_id + "/final", order.promised + delta, 0, order.units),)
     held = tuple(replace(e, due=e.due + delta) for e in events)
     return held if habits is None else _within_the_limit(seed, supplier_id, order, held)
+
+
+def _lost_to(shock: Disruption, seed: int, supplier_id: str, order: Order) -> bool:
+    """Whether a bad fortnight costs this line, by a throw of its own."""
+    luck = Random(f"network-line-v2/{seed}/{supplier_id}/{order.order_id}")
+    return bool(shock.cancellation_risk) and luck.random() < shock.cancellation_risk
 
 
 def _within_the_limit(

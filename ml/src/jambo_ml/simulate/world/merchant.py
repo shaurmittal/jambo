@@ -206,13 +206,15 @@ def decide(
     marks_down: bool = True,
     one_back: bool = False,
     at_most: int | None = None,
+    phase: int | None = None,
 ) -> Decision:
     """Single line. Caller reserves budget and increments on_order on acceptance.
 
     With marks_down=False somebody else decides about markdowns (style_markdowns.py). With
     one_back a single sale in the days looked at asks for one unit at most (level_shelves.py).
     at_most is the most a careful owner orders of this line tonight (careful_refills.py), before the
-    supplier's packs and the owner's own hand. None: no limit.
+    supplier's packs and the owner's own hand. None: no limit. phase says on which of the
+    review_days the owner looks at this line (order_days.py). None: on one of its own.
     """
     if s.look_back_days != habits.look_back_days:
         raise ValueError("snapshot does not look back over the days this owner looks at")
@@ -223,6 +225,7 @@ def decide(
         or type(at_most) not in (int, type(None))
         or (at_most is not None and at_most < 0)
         or type(seasons) not in (SeasonView, type(None))
+        or type(phase) not in (int, type(None))
         or type(allowance_floor) is not bool
         or type(keep_stocked) is not bool
         or type(review_days) is not int
@@ -232,7 +235,8 @@ def decide(
         raise ValueError("invalid policy")
     key = f"merchant-v1/{seed}/{s.variant_id}"
     # Anchor extra reviews to the original schedule so none of its days move.
-    phase = Random(key).randrange(review_days)
+    if phase is None:
+        phase = Random(key).randrange(review_days)
     since_review = (s.as_of.toordinal() + phase) % review_days
     if adaptive and s.sold_28d >= 7 and 2 * s.sold_28d >= s.exposure_days:
         review_days = min(review_days, 7)

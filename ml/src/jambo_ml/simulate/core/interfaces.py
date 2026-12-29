@@ -551,7 +551,9 @@ class Evening:
 class Visible(Protocol):
     """All an owner can look up in the store's own systems.
 
-    The shelf, the shoppers who left with nothing and the suppliers' plans are not here.
+    The shelf, the shoppers who left with nothing and the suppliers' plans are not here. Two
+    questions are about what somebody of the shop saw with their own eyes: cleared_on and
+    found_empty_on.
     """
 
     def recorded_units(self, variant_id: str) -> int:
@@ -595,6 +597,14 @@ class Visible(Protocol):
 
     def cleared_on(self, day: date) -> tuple[Cleared, ...]:
         """What left the store that day because the owner cleared it out."""
+        ...
+
+    def found_empty_on(self, day: date) -> frozenset[str]:
+        """What somebody asked for that day and the shelf had none of, though the record had some.
+
+        In the order they would take them, a shopper asks for the first choice and then for others
+        until they get one. What nobody asked for is not here, and neither is who asked.
+        """
         ...
 
 

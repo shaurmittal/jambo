@@ -5,6 +5,11 @@ issue #1 if you want it otherwise.
 
 | When (IST) | What I decided | Why | To undo it |
 | --- | --- | --- | --- |
+| 29 Dec, 17:41 | **What a shop orders from a brand on one evening comes in one box** (`one_shipment`), off by default. Some brands send a few sizes apart, and most bring nothing on a weekend | Before, ten sizes ordered together came on four different days, also on Sundays. Jambo would think it had learned ten things about a brand from one late box. Shops miss as much as before | Leave the setting off |
+| 29 Dec, 16:53 | **The stock in the till is now wrong more often** (`stock_counts`), off by default. Most owners count the whole shop once a year, and look into a few odd sizes in between | Before, every quiet size was counted 6 or 7 times a year, and the till was right on 99 of 100 days. No small shop works like that, and Jambo has to cope with tills that are wrong. Now it is wrong on 3.7 of 100 days in the middle shop and on 27 in the worst | Leave the setting off |
+| 29 Dec, 16:53 | **Now and then a pair is rung up as another size or colour** (`wrong_rings`), off by default | It happens in every shop with boxes, and nobody had it. 7 of 1,000 sales, which is my guess | Leave the setting off |
+| 29 Dec, 15:39 | **Owners order everything from a brand on one evening** (`order_days`), off by default. 15 of 100 still order whenever they notice something | Before, the middle shop placed orders on 252 days of a year, one shoe at a time. Jambo will propose such orders, so they should look real. Now it is 116 days, and the average shop misses 37 and not 35 of 100 first choices | Leave the setting off |
+| 29 Dec, 15:39 | **An owner keeps the money that the shelves still need** | One owner took 95,742 dollars home on day 12 that were meant for stock. It moves the average little | Do not pass `shelves_cents` |
 | 29 Dec, 14:17 | **I built `owner_pay` again, by Ishnoor's answer,** off by default. It replaces the one of 12:35 | The middle shop now has 3 to 6 weeks of all it spends in the bank, as Ishnoor said, and not 26. **It gets harder for shops:** 7 of 32 close and not 2, 15 lose money and not 11, and one first choice in three is missed. You two should say whether that is too dark | Leave the setting off |
 | 29 Dec, 14:17 | **The smallest and the largest shop** (`smallest_shop`, `largest_shop`), off by default. Each run draws its own lines, near 120,000 dollars and between 3 and 5 million | You and Ishnoor decided it. 45 of our 128 shops are drawn again as other shops. None is lifted to the line | Leave the settings off |
 | 29 Dec, 14:17 | **One box and not two** (`nearest_box`), off by default. An owner still takes a second one for 0 to 20 of 100 everyday shoes | You and Ishnoor decided it. How rare "rarely" is, is my guess. 8% less is bought, 2% less is sold | Leave the setting off, or change `ONE_MORE` in `nearest_box.py` |
@@ -51,3 +56,8 @@ issue #1 if you want it otherwise.
 16. (Answered: they rather wait, and 1 to 3 of 10.) When a shop is in trouble, does a landlord ever lower the rent, or only wait? Of 10 shops that try to save themselves, how many earn money again?
 17. An owner expects to sell a third of a pair of one size in a season. Do they buy that size at all?
 18. With owners who live on their shop, 7 of 32 shops close within 16 months. Is that too many for shops that sell 120,000 dollars a year or more?
+19. Of every 100 dollars that a small shop sells, about how much goes to rent, and how much to staff? In our middle shop it is 18 and 12, and in a quarter of the shops the rent is over 36.
+20. How often does an owner order again from the same brand: every few days, every week, every month? On one fixed day, or whenever a size is gone?
+21. Does a brand ask for a smallest order, in dollars or in pairs, before it sends anything?
+22. How often does a small shop count all of its stock, and when? And of 100 sizes that are counted, for how many is the number in the till wrong?
+23. Of 1,000 pairs sold, how many are rung up as the wrong size or colour?

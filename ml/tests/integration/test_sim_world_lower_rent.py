@@ -1,6 +1,7 @@
 """Landlords who take less rent for a time (ml/docs/world/LOWER-RENT.md).
 
-An owner asks for it on the evening on which they ask for time, with the setting rescues.
+With the setting rescues. An owner asks for it once they have asked for time and have paid a rent
+late, on that evening or at a later look.
 """
 
 from collections.abc import Collection, Mapping
@@ -8,6 +9,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
 import pytest
+import test_sim_world_rescues
 from test_sim_world_rescues import COSTS, MONDAY, ON, RULE, SEED, by_hand, live, source, steps_of
 
 from jambo_ml.simulate import assembly_back_office
@@ -17,7 +19,7 @@ from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.world import lower_rent as world_lower_rent
 from jambo_ml.simulate.world.lower_rent import LowerRent, lower_rent, rent_due, yes_per_late
 from jambo_ml.simulate.world.other_costs import OtherCosts
-from jambo_ml.simulate.world.rescues import rescues, weekly_cents
+from jambo_ml.simulate.world.rescues import Rescues, Trouble, rescues, weekly_cents
 
 DAY = timedelta(days=1)
 RENT = 100_000
@@ -57,14 +59,22 @@ def meets(
     days: int = 140,
     *,
     time: int | None = None,
+    rule: Rescues = ASKS,
     **changes: object,
 ) -> tuple[Landlord, list, dict[date, Evening]]:
-    """What becomes of a shop whose landlord gives this answer, and so many days to pay."""
+    """What becomes of a shop whose landlord gives this answer, and so many days to pay.
+
+    One with the money for every rent asks all the same, once: these tests are about the answer.
+    """
+    if changes.get("opening_cash", RICH) == RICH:
+        monkeypatch.setattr(
+            assembly_back_office, "asks_for_less", lambda *_, last_asked, **__: last_asked is None
+        )
     landlord = Landlord(says)
     monkeypatch.setattr(assembly_back_office, "lower_rent", landlord)
     monkeypatch.setattr(assembly_back_office, "more_days", lambda *_, **__: time)
     settings = {"fixed_costs": RENTS, "opening_cash": RICH, **changes}
-    seen, evenings = by_hand(monkeypatch, ASKS, days, **settings)
+    seen, evenings = by_hand(monkeypatch, rule, days, **settings)
     return landlord, seen, evenings
 
 
@@ -110,13 +120,70 @@ def test_what_was_owed_before_is_not_made_smaller(monkeypatch: pytest.MonkeyPatc
 def test_the_landlord_goes_by_the_late_rents_and_by_what_was_said_before(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The money never comes, so the owner asks again after half a year.
-    landlord, _, _ = meets(monkeypatch, HALF, days=230, opening_cash=POOR)
+    # The money never comes, so the owner asks again a year after the old rent was back.
+    landlord, _, _ = meets(monkeypatch, HALF, days=500, opening_cash=POOR)
     first, second = landlord.told
     assert first == (ASKED, [FEB], None, None)
     day, late, last_asked, was = second
     assert (last_asked, was) == (ASKED, HALF)
-    assert late == [date(2026, month, 1) for month in range(2, day.month + 1)]
+    assert MAY + 365 * DAY <= day < MAY + 375 * DAY
+    assert late == [
+        *(date(2026, month, 1) for month in range(2, 13)),
+        *(date(2027, month, 1) for month in range(1, 6)),
+    ]
+
+
+def test_an_owner_who_paid_every_rent_on_its_day_does_not_ask(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    landlord, _, evenings = meets(monkeypatch, HALF, opening_cash=RICH + 1)
+    assert steps_of(evenings)[0] == (30, "ask for time", "begins")
+    assert landlord.told == []
+    assert set(rents(evenings).values()) == {RENT}
+
+
+def test_they_ask_at_the_first_look_after_a_rent_came_late(monkeypatch: pytest.MonkeyPatch) -> None:
+    """They ask for time on day 30. The money is enough for the first rent and not for the next."""
+    rule = replace(ASKS, look_every_days=15)  # one calm look between the two, and two would end it
+    cash = RENT + POOR
+    landlord, _, evenings = meets(monkeypatch, None, days=140, rule=rule, opening_cash=cash)
+    assert steps_of(evenings) == [(30, "ask for time", "begins")]
+    assert landlord.told == [(MONDAY + 60 * DAY, [MAR], None, None)]
+
+
+def test_when_the_trouble_is_over_they_do_not_ask_until_they_ask_for_time_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two calm looks end it, and nobody tries the same again within half a year."""
+    landlord, _, evenings = meets(monkeypatch, None, days=260, opening_cash=2 * RENT + POOR)
+    (first, *_), (again, *_) = steps_of(evenings)
+    assert first == 30
+    day, late, *_ = landlord.told[0]
+    assert late[0] == APR
+    assert day == MONDAY + again * DAY
+    assert (day - APR).days > 100
+
+
+@pytest.mark.parametrize(
+    ("changes", "asks"),
+    [
+        ({}, True),
+        # They said that they would close. Nothing begins by then.
+        ({"closes": date(2027, 1, 1)}, False),
+        # They asked for time in a trouble that is over, and this one is new.
+        ({"acting_since": MONDAY + 20 * DAY}, False),
+        ({"acting": False, "acting_since": None}, False),
+    ],
+)
+def test_they_ask_only_in_the_trouble_in_which_they_asked_for_time(
+    monkeypatch: pytest.MonkeyPatch, changes: dict[str, object], asks: bool
+) -> None:
+    """The first rent is late, and that alone does not make them ask."""
+    begun = (("ask for time", MONDAY),)
+    trouble = replace(Trouble(acting=True, acting_since=MONDAY, begun=begun), **changes)
+    monkeypatch.setattr(test_sim_world_rescues, "look", lambda *_, **__: (trouble, ()))
+    landlord, _, _ = meets(monkeypatch, None, days=60, opening_cash=POOR)
+    assert [day for day, *_ in landlord.told] == ([ASKED] if asks else [])
 
 
 def test_an_answer_of_no_does_not_undo_what_was_agreed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -127,8 +194,9 @@ def test_an_answer_of_no_does_not_undo_what_was_agreed(monkeypatch: pytest.Monke
 
     once = Once(replace(HALF, ends=None))
     monkeypatch.setattr(assembly_back_office, "lower_rent", once)
+    monkeypatch.setattr(assembly_back_office, "asks_for_less", lambda *_, **__: True)
     _, evenings = by_hand(monkeypatch, ASKS, 280, fixed_costs=RENTS, opening_cash=RICH)
-    assert len(once.told) == 2
+    assert len(once.told) > 1
     assert list(rents(evenings).values())[1:] == [RENT // 2] * 8
 
 
@@ -175,14 +243,14 @@ def test_the_manifest_has_how_soon_the_landlord_gives_way() -> None:
 def test_in_a_whole_store_an_easy_landlord_takes_less_and_the_books_still_add_up(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With seed 42 the owner of store 47 pays one rent late and asks on October 4.
+    """With seed 42 the owner of store 873 pays two rents late and asks at a look in November.
 
     Its own landlord says no. This one gives way as soon as a landlord can, and by the same dice.
     """
     options = replace(ON, other_costs=True, owner_pay=True)
 
     def lived() -> tuple[RunResult, dict[date, int]]:
-        result = live(47, options, 365)
+        result = live(873, options, 400)
         return result, {
             row.day: row.cents
             for row in result.observed.postings
@@ -192,9 +260,9 @@ def test_in_a_whole_store_an_easy_landlord_takes_less_and_the_books_still_add_up
     _, before = lived()
     monkeypatch.setattr(world_lower_rent, "yes_per_late", lambda *_: 1.0)
     result, after = lived()
-    asked = date(2026, 10, 4)
-    agreed = lower_rent(SEED, "store-47", asked, late=[asked], last_asked=None, was=None)
-    assert (agreed.begins, agreed.ends) == (date(2026, 10, 5), date(2027, 3, 2))
+    asked, late = date(2026, 11, 20), [date(2026, 7, 1), date(2026, 8, 1)]
+    agreed = lower_rent(SEED, "store-873", asked, late=late, last_asked=None, was=None)
+    assert (agreed.begins, agreed.ends) == (date(2026, 11, 21), None)
     assert after == {day: rent_due(cents, day, agreed) for day, cents in before.items()}
     assert sum(after[day] < before[day] for day in after) == 3
     assert reconcile(result.observed, result.hidden) == ()
