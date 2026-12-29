@@ -79,11 +79,7 @@ def test_what_is_not_known_is_not_guessed() -> None:
     assert few_limited(None).passed is None
 
 
-def test_a_steady_start_may_leave_out_styles_and_has_to_say_how_many_were_drawn(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(gate, "KNOWN_OPTIONS", KNOWN_OPTIONS | {"steady_start"})
-
+def test_a_steady_start_may_leave_out_styles_and_has_to_say_how_many_were_drawn() -> None:
     def store(steady: bool, fewer: int, **recorded: int) -> dict:
         made = manifest_store(0, steady_start=steady)
         styles = made["source"]["resolved"]["styles"]
