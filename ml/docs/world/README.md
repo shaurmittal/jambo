@@ -27,6 +27,9 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | Asking the landlord and the suppliers for more time | [Asks for time](ASKS-FOR-TIME.md) |
 | Winning shoppers back with messages and events | [Wins back](WINS-BACK.md) |
 | What an owner takes out of the shop to live on | [Owner pay](OWNER-PAY.md) |
+| The smallest and the largest shop of the world | [Shop limits](SHOP-LIMITS.md) |
+| How many boxes an owner buys | [Nearest box](NEAREST-BOX.md) |
+| A landlord who takes less rent for a time | [Lower rent](LOWER-RENT.md) |
 | Why shoppers do not get what they wanted: a count | [Why missed](WHY-MISSED.md) |
 | Bring a pair back for another size | [Exchanges](EXCHANGES.md) |
 | Suppliers that have none left, or stop making a shoe | [Supplier stock](SUPPLIER-STOCK.md) |

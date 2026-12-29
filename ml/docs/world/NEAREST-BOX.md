@@ -17,8 +17,19 @@ Without this every owner rounds up. A shop that expects to sell 14 pairs of a si
 
 ## What it does
 
-A first trial of the rounding alone, on 31 stores with the old mix of shops ([FAIR-BELIEFS.md](FAIR-BELIEFS.md)): 11% fewer units ordered for a season, 64 and not 59 of 100 of them sold in it, and 27.4 and not 26.0 of 100 first choices missed. The trial with the
-new mix of shops is running.
+32 stores (seeds 42, 7, 11 and 23), 480 days, with `smallest_shop` and `largest_shop` on in both columns. Computed once, with a changed copy of the runtime.
+
+| | Always up | `nearest_box` |
+| --- | ---: | ---: |
+| Paid for goods, US dollars | 16.9 million | **15.5 million** |
+| Units sold | 504,107 | **495,547** |
+| First choices missed, average store | 26.4% | **28.0%** |
+| Stores that miss over 30% | 8 | **11** |
+| Shops that lose money / close | 11 / 2 | **11 / 2** |
+
+- **8% less is bought and 2% less is sold.** The rest is stock that would have been left over.
+- **What gets worse:** 23 of 32 stores miss at least a point more. In life too, one box is gone sooner than two.
+- **On the old mix of shops** the rounding alone gave the same picture ([FAIR-BELIEFS.md](FAIR-BELIEFS.md)): 64 and not 59 of 100 units bought for a season were sold in it.
 
 ## What the runtime has to change to switch it on
 

@@ -1,66 +1,84 @@
 # What an owner takes out of the shop to live on
 
-Without this setting no owner is ever paid. Every cent that a shop earns stays in its bank, for stock. So the middle store has 29 weeks of its sales in the bank on the first day and 15 after 16 months (32 stores,
-computed once), and an owner hardly ever has to choose what to buy because money is short.
+Without this setting no owner is ever paid. Every cent that a shop earns stays in its bank, for stock, and the first day is richer still. The middle store opens with money for 28 weeks of all that it spends
+(the checks lane's count on 128 stores), and an owner hardly ever has to choose what to buy because money is short.
 
-**Every number below is our assumption.** Both founders are asked how many weeks an ordinary shop could pay everything from its bank, and what owners do with the rest.
+**Ishnoor's answer (29 December), a guide and no fixed value:** a typical shop could pay everything for 3 to 6 weeks from its bank, a tight one for 1 to 3, and one that is well off for 8 to 12 or more. It is 6 to 10 after the holidays and 2 to 3
+when the bills for the next season come. In a healthy shop an owner takes home 3,500 to 6,500 dollars a month, with a wide spread, and hardly more in a large shop. In a shop that loses money it often falls to nothing. Most owners take a modest and steady pay, and take home what is over once or twice a year. Some put it into stock. Some take money whenever they need it and forget next month's bills.
 
-**It is off by default and not wired yet.** The code is `world/owner_pay.py`. It needs `fixed_costs`.
+**Every number below is our assumption.** Nothing was fitted to the surveys that the answer names, and nobody opened them.
+
+**It is off by default and not wired yet.** The code is `world/owner_pay.py`. It needs `fixed_costs`, and is meant to go with [`smallest_shop`](SHOP-LIMITS.md): on the old mix of shops 13 of 32 closed with an earlier version of it.
 
 ## How it works
 
-1. **Once a month the owner pays themselves,** on a day of their own, after tonight's bills. The pay is a part of what their own plan leaves: the margin they expect, less rent, wages and the loan.
-2. **It is not a bill.** Whoever waits for money comes first. Most owners pay themselves from what is left once every open bill is taken off the balance, and three in ten only take off what is late already. With less than the pay they take what is there, and with nothing they take nothing. No shop closes over it.
-3. **A few times a year most owners take home what is over:** the cash, less all that is owed and all that is on order, less a cushion.
-4. **An owner who tries to save the shop** ([rescues](RESCUES.md)) may cut their own pay, and takes nothing home meanwhile.
+1. **The first day has a bank like a real January:** the owner's cushion, fuller by 1.7 from 26 December to 15 February. And whoever opens with less than 20 weeks of goods on the shelf has the money for the rest.
+2. **The pay is what a person lives on,** and does not grow with the shop. It is never more than a month leaves by the owner's own plan, once rent, wages and the loan are paid.
+3. **It comes last, and it is not a bill.** A steady owner pays themselves only from what is not owed and not needed for the next month of rent, wages and loan. So in a shop that loses money the pay falls to nothing by itself. No shop
+   closes over it.
+4. **What is over the cushion** goes home, goes into stock, or is spent, by the kind of owner:
+
+| Kind | Of 100 | The pay | What is over |
+| --- | ---: | --- | --- |
+| `steady` | 60 | Once a month, from what nobody is owed | Goes home once or twice a year, after all that is owed and on order |
+| `into stock` | 20 | The same | Stays. While there is some, a buy for a season is 1.1 to 1.6 times as deep |
+| `as it comes` | 20 | On any day, about once a month, 0.3 to 2.5 times the pay each time. Only takes off what is late already | Goes home once or twice a year, with the bills to come forgotten |
+
+5. **An owner who tries to save the shop** ([rescues](RESCUES.md)) may cut their own pay, and takes nothing home meanwhile.
 
 ## What an owner draws
 
 | What | Today | Range | Drawn | Why this range |
 | --- | --- | --- | --- | --- |
 | Pays themselves nothing (`NO_PAY`) | All | 1 in 10 | | A pension, or a partner who earns |
-| The pay, of what the plan leaves in a month (`PAY_SHARE`) | | 30 to 100% | Evenly | From one who builds the shop up to one who lives on all of it |
-| Pays themselves only from what nobody is owed (`MINDS_THE_BILLS`) | | 7 in 10 | | The others look at the balance, and take the money for next week's bills |
-| Never takes home more than the pay (`LEAVES_IT`) | All | 2 in 10 | | They put it into the shop |
-| The others look every (`HOME_EVERY_DAYS`) | | 13, 26 or 52 weeks | Each as likely | With the taxes, twice a year, or once |
-| The cushion, in weeks of all that the shop pays (`CUSHION_WEEKS`) | | 4 to 26 | Evenly | From one who trusts the next month to one who sleeps badly |
+| The pay a month, in the shop's own dollars (`PAY_DOLLARS`) | | 1,000 to 15,000, half under 3,900 | Half as much is as likely as twice as much | Wide around Ishnoor's answer. The plan caps it |
+| The day in the month | | 1 to 28 | Evenly | |
+| When what is over goes home (`HOME_WHEN`) | | After the holidays (10 January to 28 February) for half, after taxes (16 April to 31 May) for a quarter, both for a quarter | | Ishnoor's answer |
+| The cushion, in weeks of all that the shop pays (`CUSHION_WEEKS`) | | 1 to 16, half under 4 | Half as many is as likely as twice as many | Ishnoor's answer, and exceptions on both sides |
 
 ## One trial
 
-32 stores (8 of each of the seeds 42, 7, 11 and 23) for 480 days from 5 January 2026, with every setting that was wired at `1f1b3cd` but `one_back`, so without `fair_beliefs` and with the older range of
-`baskets`. A changed copy of the runtime did what the last section asks for, but `win back` had no effect. Computed once, by the session that built this.
+32 stores (seeds 42, 7, 11 and 23), 480 days, with `smallest_shop`, `largest_shop` and `nearest_box` on in every column. Computed once, with a changed copy of the runtime.
 
-| 32 stores | As they are | With `owner_pay` | With `rescues` too |
+| | Without | `owner_pay` | And `rescues` |
 | --- | ---: | ---: | ---: |
-| In the bank, in weeks of its sales, middle store: day 0 | 29 | 29 | 30 |
-| Day 240 | 23 | 11 | 12 |
-| Day 479 | 15 | 1.7 | 2.0 |
-| Closed for good | 1 | 5 | 4 |
-| Lose money over the whole run, before what the owner takes | 10 | 13 | 11 |
-| Units sold | 419,236 | 405,331 | 410,469 |
-| First choices missed, average store | 25.9% | 28.4% | 28.1% |
-| Stores that miss over 40% | 1 | 3 | 3 |
-| Bills that owners paid out of their own pocket | $200 | $697,000 | $495,000 |
+| Weeks of all it spends in the bank, middle store, after 2 months | 26 | **9** | 9 |
+| After 6 months | 26 | **4.6** | 4.6 |
+| After 15 months, of the shops still open | 27 | **3.9** | 3.7 |
+| Shops with under 3 weeks after 6 months | 2 | **13** | 12 |
+| Shops with over 8 weeks after 6 months | 30 | **9** | 10 |
+| Shops that close | 2 | **7** | 6 |
+| Shops that lose money | 11 | **15** | 15 |
+| First choices missed, average store | 28.0% | **35.6%** | 35.0% |
+| Units sold | 495,547 | **436,924** | 440,451 |
 
-- **Money gets short, as it does in shops,** and that is what the setting is for. It makes the world harder: 2.5 points more misses and four more closed shops in 16 months.
-- **The money goes down all the time and does not settle.** Half of the stores end with less than two weeks of their sales in the bank. In a second year more would close. **So the founders should see this number before it is switched on.**
-  The first day is far too rich (29 weeks), and the last may be too poor.
-- **Most of what is taken is the monthly pay:** $10.7M against $1.8M taken home on top. One large store took $7.2M of it, so the sums say little about a usual shop.
-- **Why the pay is too much for many:** it follows the owner's plan, and shops earn less than their owners planned.
+- **The bank is where Ishnoor put it:** 3 to 6 weeks for the middle shop, with a third under 3 and a third over 8. Nothing was moved to get there.
+- **What the owner takes home:** in the 17 shops that earn money, 6,500 US dollars a month for the middle one, pay and what goes home together, and 1,100 and 14,500 for the quarters. The steady pay alone is lower than the answer: 1,100 for the
+  middle one, because it comes last.
+- **What gets worse:** four shops that earned money lose it now, five more close, and one first choice in three is missed. An owner who is short buys fewer sizes, sells less, and is shorter still. That happens in life, and whether it happens to so many
+  is for the founders to say.
+- **`rescues` changes little here too:** 25 of 32 owners try something, one shop fewer closes, and none that lost money earns it.
+- **The first day** has 16 weeks in the middle shop: the cushion after the holidays, and the money for shelves that are not full yet.
 
 ## What the runtime has to change to switch it on
 
 1. **The setting `owner_pay`** in `WorldOptions`, off by default, only with `fixed_costs`. `resolved["owner_pay"]` holds the draw.
-2. **Once per store:** `owner_pay(seed, store_id, left_by_plan_cents)`, where the plan is `(expected_margin(...) - rescues.weekly_cents(costs, loan))` times 365 / 84 (a month has 365 / 84 weeks).
-3. **In the evening, after the bills are paid and after an owner's look at the bank (`rescues`), before the orders:**
-   - `pay_tonight(rule, today, cash_cents=..., late_cents=..., owed_cents=..., share=...)`.
-   - `home_tonight(rule, first_day, today, free_cents=cash less all that is owed and reserved, paid_out_cents=...)`, where the last is all payments of the last 91 days without the owner's own. Not while `trouble.acting`.
-4. **In the store's books** both are lines of their own (`owner/pay`, `owner/home`), and no cost of the shop. **They must not count when a table asks whether a shop loses money,** or every owner who lives well has a bad shop.
+2. **Once per store:** `owner_pay(seed, store_id, left_by_plan_cents)`, where the plan is `expected_margin(...) - weekly_cents(costs, loan)` (`rescues.py`), times 365 / 84, since a month has 365 / 84 weeks.
+3. **The first day:** `opening_cents(rule, first_day, goods_cents=..., bills_cents=weekly_cents(...), stock_cents=...)` is all that is in the bank. It takes the place of `opening_cash_cents`, of `start_cents` and of the reserve of `fixed_costs`.
+   `goods_cents` is the units that the owner expects to sell in a week (as for `start_cents`) times the average cost of what is on sale, and `stock_cents` the opening stock at cost. **The pack limit is worked out from the older sum, as today,** or
+   suppliers would agree to other packs because of the owner's pay.
+4. **In the evening, after the bills are paid and after the look of `rescues`, before the orders:**
+   - `pay_tonight(rule, seed, store_id, today, cash_cents=..., late_cents=..., owed_cents=..., a_month_cents=weekly_cents(...) * 365 / 84, share=...)`. `share` is `own_pay` of `rescues` while that effort is on, and 1 otherwise.
+   - `weekly_spending(paid_out, days, planned_cents=goods + bills)`, where `paid_out` is all payments of the last 91 days without the owner's own, and `days` how many of them there were.
+   - `over_cents(...)`, with the cash after tonight's pay. It is 0 while the owner of `rescues` is `acting` or closing. On `goes_home(rule, today)` it leaves the bank.
+   - `more_for_a_season(rule, line, over)` for every line, before `what_to_buy` of `rescues`.
+5. **In the store's books** both are lines of their own (`owner/pay`, `owner/home`), and no cost of the shop. **They must not count when a table asks whether a shop loses money,** or every owner who lives well has a bad shop.
    The owner's look at the books (`cuts_hours`, `rescues`) leaves them out too.
-5. **Papers:** the gate, the dice (`owner-pay-v1/`), and the policy table: what a buying rule earns has to count what went home, or the better rule looks poorer.
+6. **Papers:** the gate, the dice (`owner-pay-v1/`, `owner-pay-as-it-comes-v1/`), and the policy table: what a buying rule earns has to count what went home, or the better rule looks poorer.
 
 ## What it does not do
 
 - **The pay never goes up** with a good year, but what goes home does.
-- **No taxes.** They are in nobody's bills here.
-- **The pay follows the plan and not the shop.** An owner who hoped for too much wants too much. That is meant.
+- **No taxes.** They are in nobody's bills here. In life they are owed on the profit, also by whoever leaves it all in the shop.
+- **Whoever puts money into stock buys deeper and no new brand.**
+- **The bank does not swing with the year by itself,** but for the first day. It swings as far as sales and bills do.
