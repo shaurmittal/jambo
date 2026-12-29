@@ -2,7 +2,7 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
-## 30 Dec 2026, 02:35 IST: the misses apart, and a test with endless money
+## 30 Dec 2026, 02:17 IST: the misses apart, and a test with endless money
 
 **`python -m jambo_ml.simulate.realism.misses_apart <run folder> ...`** counts row 6's misses apart: evergreen shoes, seasonal ones in the first two thirds of their season, in the last third, and out of season, and how many left with nothing. Ishnoor asked for it. It judges nothing, and row 6 and its limit are as they were. It needs `core_styles`.
 
