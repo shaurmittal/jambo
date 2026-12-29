@@ -26,6 +26,7 @@ from jambo_ml.simulate.decision_table import (
     compare_policies,
     table_markdown,
 )
+from jambo_ml.simulate.observations.observed import ObservedPosting
 from jambo_ml.simulate.truth import who_set_out
 
 
@@ -295,3 +296,33 @@ def test_a_second_wish_for_the_shoe_they_left_with_is_not_lost(tmp_path: Path) -
     money, _ = compare_policies([run_dir, run_dir], labels=["one", "other"]).currencies["CAD"]
     assert (money.requests, money.substitutes, money.lost_requests) == (1, 1, 0)
     assert (money.lost_sales_cents, money.unspoken_requests) == (0, 0)
+
+
+# --- cuts_hours ---
+
+
+def owed(reference: str, cents: int, kind: str = "invoice") -> ObservedPosting:
+    when = at(DAY_THREE, 20)
+    name, day = f"{kind}/{reference}", DAY_THREE
+    return ObservedPosting(
+        "run-1", "store-0", name, 0, when, when, day, kind, reference, cents, due_day=None
+    )
+
+
+def test_the_wages_have_a_line_and_the_margin_is_before_them(tmp_path: Path) -> None:
+    rows = [
+        owed("staff/wages/1", 70000),
+        owed("staff/wages/2", 60000),
+        owed("staff/wages/1", 70000, kind="payment"),
+        owed("landlord/rent/1", 300000),
+    ]
+    result = run(on("cuts_hours"))
+    paid = replace(result, observed=replace(result.observed, postings=tuple(rows)))
+    runs = [saved(tmp_path, "one", paid), saved(tmp_path, "other", result)]
+    table = compare_policies(runs, labels=["one", "other"])
+    one, other = table.currencies["CAD"]
+    assert (one.wages_cents, other.wages_cents) == (130000, 0)
+    assert one.gross_margin_cents == other.gross_margin_cents
+    text = table_markdown(table)
+    assert "| Wages that fell due | 1,300.00 | 0.00 |" in text
+    assert "Gross margin is before wages" in text

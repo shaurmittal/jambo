@@ -102,6 +102,7 @@ from jambo_ml.simulate.weekly import observed_table
 
 HOLDING_RATE: Final = Decimal("0.20")  # a year. An assumption of the founders, not a measurement
 DEAD_AFTER_DAYS: Final = 90
+TO_STAFF: Final = "staff/"  # how the reference of a wage bill begins (fixed_costs)
 
 _WARNING: Final = (
     "Generated data. No number here describes a real store. This file holds hidden numbers, so a "
@@ -145,6 +146,7 @@ class PolicyMoney:
     silent_requests: int | None = None
     unspoken_requests: int | None = None  # baskets, and the next one
     unspoken_cents: int | None = None
+    wages_cents: int | None = None  # cuts_hours
 
 
 @dataclass(frozen=True)
@@ -199,12 +201,6 @@ def compare_policies(
     _check_settings(runs, manifests)
     settings = _settings(runs, manifests)
     _check_nobody_closed(runs)
-    if any(_options(manifest).get("cuts_hours") for manifest in manifests):
-        raise ValueError(
-            "With cuts_hours a rule that earns more keeps more staff, so two rules do not pay the "
-            "same wages, and the money left at the end differs by more than the buying. This table "
-            "cannot compare them. Use runs without it"
-        )
     stores = manifests[0]["scenario"]["stores"]
     traffic = [who_set_out(run) for run in runs]
     _check_visits(runs, stores, traffic, "people who set out" if settings else "visits")
@@ -545,6 +541,11 @@ def _count_store(
         unheard = asked.join(unspoken, on="event_id", how="semi")
         counts["unspoken_requests"] = unheard.height
         counts["unspoken_cents"] = unheard["list_price_cents"].sum()
+    if "cuts_hours" in settings:
+        bills = observed_table(run, "postings").filter(
+            pl.col("kind") == "invoice", pl.col("reference").str.starts_with(TO_STAFF)
+        )
+        counts["wages_cents"] = of_store(bills, "cents")["cents"].sum()
     return counts, shelf["cents"].sum()
 
 
@@ -701,6 +702,10 @@ _SETTINGS: Final[Mapping[str, str]] = {
     "wishes. The requests here are wishes, a second one is a request of its own, and one that "
     "nobody heard ended with nothing. The second wish of somebody who stayed at home or went "
     "home to wait for a markdown is written nowhere and in no line.",
+    "cuts_hours": "An owner whose store loses money pays for fewer hours of staff, and a rule that "
+    "earns more keeps more of them. So two rules do not pay the same wages. Gross margin is before "
+    "wages, so no number above has them. Take the line on wages off the margin to see what is left "
+    "of it after them. Rent and other bills are in no line.",
 }
 _MORE_LINES: Final = (
     _Line(
@@ -788,6 +793,15 @@ _MORE_LINES: Final = (
         "unspoken_cents",
         _dollars,
         "It is part of the sales lost to empty shelves, at the full price like all of them.",
+    ),
+    _Line(
+        "cuts_hours",
+        "Wages that fell due",
+        "wages_cents",
+        _dollars,
+        "All wage bills of the run, paid by its last day or not. With fewer hours the shop is open "
+        "as long and serves nobody worse, so in these stores a lower wage bill costs no sale. That "
+        "is an assumption, and it flatters an owner who had to cut.",
     ),
 )
 
