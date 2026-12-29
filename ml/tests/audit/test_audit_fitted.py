@@ -6,10 +6,10 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 import pytest
-from audit_fixture import write_truth
+from audit_fixture import a_quiet_week, at, row, write_export, write_truth
 
-from jambo_ml.simulate.audit.fitted import _with_and_without
-from jambo_ml.simulate.audit.tables import Truth
+from jambo_ml.simulate.audit.fitted import _with_and_without, empty_shelf_days
+from jambo_ml.simulate.audit.tables import Export, Truth
 
 
 @pytest.fixture(scope="module")
@@ -102,3 +102,17 @@ def test_a_shoe_that_was_not_on_the_wall_is_what_they_had_wanted(tmp_path: Path)
     assert rows.rows() == [("v-1", "a", "b", "b"), ("v-2", "b", "b", "b"), ("v-3", "c", None, None)]
     plain = Truth(write_truth(tmp_path / "plain", {"outcomes": asked})).wishes()
     assert plain["wanted"].to_list() == ["b", "b"]
+
+
+def test_a_cost_and_a_price_are_those_of_the_day(tmp_path: Path) -> None:
+    """After a rise an ordinary order costs what is on the new list, and not more than the list."""
+    week = a_quiet_week()
+    shoe = {"variant_id": "store-0/style-0/black/8"}
+    week["price_list_changes"] = [row(16, at(1), **shoe, cost_cents=1050, list_price_cents=2625)]
+    for snapshot in week["snapshots"]:
+        snapshot["recorded_units"] = 0
+    later = week["purchase_orders"][0] | {"order_id": "o2", "unit_cost_cents": 1050}
+    week["purchase_orders"].append(later | row(17, at(1, 8)))
+    days = empty_shelf_days(Export(write_export(tmp_path / "export", week)))
+    assert days["list_price_cents"].to_list() == [2500, 2625]
+    assert days["cost_against_list"].to_list() == [1.0, 1.0]

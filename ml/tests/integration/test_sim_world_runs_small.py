@@ -27,7 +27,7 @@ from jambo_ml.simulate.assembly import WorldOptions, world_store
 from jambo_ml.simulate.audit import dice
 from jambo_ml.simulate.audit.dice import EVERYTHING
 from jambo_ml.simulate.core.clock import business_days
-from jambo_ml.simulate.core.interfaces import StoreScenario
+from jambo_ml.simulate.core.interfaces import Request, StoreScenario
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.decision_table import compare_policies
 from jambo_ml.simulate.export import EXPORTED, export_run
@@ -37,7 +37,7 @@ from jambo_ml.simulate.observations.hidden import EXCHANGE
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.storage.parquet import read_hidden, read_observed, run_fingerprint
 from jambo_ml.simulate.truth import daily_true_demand
-from jambo_ml.simulate.world.exchanges import asks_instead, exchanges
+from jambo_ml.simulate.world.exchanges import Exchanges, asks_instead, exchanges
 from jambo_ml.simulate.world.next_size import makes_do, next_size, sizes_beside
 from jambo_ml.simulate.world.runs_small import Asks, Fit, Fitting, asks_for, fits, fitting
 from jambo_ml.simulate.world.shopper import Intent
@@ -100,9 +100,10 @@ class ByTheWorld:
         return asks_instead(SEED, name, self.exchanges, request_id, came_for, bought, beside)
 
 
-def first_id(request_id: str) -> str:
-    """The id somebody had on the day they first wanted it, whatever they came again for."""
-    return re.findall(r"[0-9-]{10}/(?:won/)?visit-[0-9]+(?:/2)?", request_id)[-1]
+def visit_of(request_id: str) -> str:
+    """The visit on which somebody first wanted it, for either of two things and whenever they
+    came again for it."""
+    return re.findall(r"[0-9-]{10}/(?:won/)?visit-[0-9]+", request_id)[-1]
 
 
 def exchanged(result: RunResult) -> list:
@@ -207,7 +208,7 @@ def test_the_world_says_which_size_everybody_asks_for_and_nothing_else_changes(
                     if was is None:
                         assert wish is None
                         continue
-                    asks = world.asks(was.request_id, was.first_choice)
+                    asks = world.asks(visit, was.first_choice)
                     others = tuple(one for one in was.alternatives if one != asks.size)
                     if options.next_size:
                         # One person goes one way, up or down, for both of their wishes.
@@ -291,7 +292,7 @@ def test_who_brings_back_their_own_size_asks_for_the_one_that_fits(options: Worl
         should = {}
         for why in result.hidden.return_reasons:
             bought = rows[why.request_id]
-            back_for = world.asks(first_id(why.request_id), bought.first_choice).back_for
+            back_for = world.asks(visit_of(why.request_id), bought.first_choice).back_for
             theirs = why.variant_id == bought.first_choice
             by_the_old = world.old_rule(why.request_id, bought.first_choice, why.variant_id)
             wants = back_for if back_for and theirs else by_the_old
@@ -327,6 +328,42 @@ def test_who_came_again_or_waited_is_still_the_same_person() -> None:
             name, own, back_for
         )
     assert back > 5
+
+
+def test_one_person_has_one_foot_all_day_also_for_the_second_thing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every style is as far off here, so what is true of the first thing is true of the second."""
+    monkeypatch.setattr(assembly, "fits", lambda _, __, styles: dict.fromkeys(styles, Fit(0.5)))
+    monkeypatch.setattr(assembly, "fitting", lambda *_: Fitting(0.5, 0.5))
+    # Nobody asks for another size by the older rule, so whoever does is back for the one that fits.
+    monkeypatch.setattr(assembly, "exchanges", lambda *_: Exchanges(0.0, 0.5, 0.0))
+    options = replace(SWAPS, baskets=True)
+    scenario, plain = (
+        world_store(SEED, 0, MONDAY, 30, replace(options, runs_small=on)) for on in (True, False)
+    )
+    assert scenario.store.segment == "apparel"  # there some want two of the same shirt
+    beside, seen = sizes_beside(plain.demand.rows), Counter()
+
+    def what_became_of(wish: Request, own: str) -> tuple[bool, bool, int | None]:
+        names = (wish.request_id, f"{wish.request_id}/again-1")
+        (back,) = {scenario.exchanges.asks_instead(name, own, own) for name in names}
+        found_out, is_back = (size == beside[own].above for size in (wish.first_choice, back))
+        return found_out, is_back, wish.return_after_days if is_back else None
+
+    for day in business_days(scenario.store, MONDAY, 30):
+        pairs = (s.demand.requests_for(day, {}).requests for s in (scenario, plain))
+        for now, was in zip(*pairs, strict=True):
+            if was.second is None:
+                continue
+            both = (was.first_choice, was.second.first_choice)
+            if None in (beside[own].above for own in both):
+                continue
+            first = what_became_of(now, both[0])
+            assert what_became_of(now.second, both[1]) == first
+            seen["the same shirt twice"] += both[0] == both[1]
+            seen["found out" if first[0] else "back for it" if first[1] else "neither"] += 1
+    assert len(seen) == 4 and min(seen.values()) > 3, seen
 
 
 def all_too_small(monkeypatch: pytest.MonkeyPatch, *, find_out: float) -> None:
@@ -398,7 +435,7 @@ def test_a_shop_that_takes_nothing_back_keeps_the_money() -> None:
         row
         for row in result.hidden.outcomes
         if row.fulfilled_variant == row.first_choice
-        and world.asks(first_id(row.event_id), row.first_choice).back_for
+        and world.asks(visit_of(row.event_id), row.first_choice).back_for
     ]
     assert stuck
     assert result.observed.returns == () and exchanged(result) == []

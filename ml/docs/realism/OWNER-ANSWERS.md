@@ -318,3 +318,27 @@ A shop thinks it will sell 14 pairs of a shoe, and the box holds 12. **"1 box. 2
 
 - Questions 6 to 14, and how many of 100 pairs sold are brought back.
 - A second and a third shop. One shop does not give a range.
+
+## 30 December 2026: late boxes, and seasonal shoes that sell out early
+
+A text that Ishnoor sent on 30 December as the answer. It names no source. **Every number is the middle of a range with exceptions both ways, never a target and never a pass or fail.**
+
+**1. Late boxes, of 10:**
+
+| | By the promised day | 1 to 14 days late | Over two weeks late | Never |
+| --- | ---: | ---: | ---: | ---: |
+| Established and core brands | 8 to 9 | 0.8 to 1.5 | 0.2 to 0.6 | 0.1 to 0.3 |
+| Smaller and seasonal brands | 6.5 to 7.5 | 1.5 to 2.2 | 0.8 to 1.3 | 0.3 to 0.6 |
+| Ours now (world lane, 32 stores, by pairs) | 5 | 3 | 2 | 1, and 0.7 refused |
+
+- Ours "only fits a crisis year or a disorganized vendor". So a few suppliers may stay like that.
+- Established brands also send 1 to 1.5 of 10 boxes short on the core sizes.
+
+**2. A winter boot, of 10 owners:**
+
+| | Try to get more | What they get |
+| --- | ---: | --- |
+| Sold out in 4 weeks, 20 to go | 9 to 10 | Only 2 to 5 soon get a full run of the core sizes. The others get scraps, another colour, a waiting list, or go to another brand |
+| Sells 10 to 25% faster than planned | 2 to 4 | Mostly when core sizes run low, single pairs can be had, or the boot goes on next year |
+
+This does not contradict his 30 to 40 of 100 hits that are ordered again: that is over all hits, and here he says which ones.

@@ -2,6 +2,169 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 03:40 IST: Ishnoor answered on late boxes and on big hits
+
+In `OWNER-ANSWERS.md`, last section: boxes should be on time far more often than ours (about 8 to 9 of 10 for established brands, 7 for small ones, ours 5), and nearly every owner tries to get more of a shoe that sells out in 4 weeks, while only 2 to 5 of 10 soon get it. Both are the world lane's to build. The runaway hits can be counted again with `runaway_hits.txt` afterwards.
+
+## 30 Dec 2026, 03:31 IST: `season_orders` is judged, and the merged wirings hold
+
+**1. The second look, at `ccbaeb7`:** 128 stores with `steady_start` on and `season_orders` off. The catalog holds as many styles as the manifest says in all 128, the gate can read all 128, and the manifest's collections are the same as at `bb7b419` in all 128.
+
+**2. `season_orders` is judged.** The code is read, no fault found. 16 stores (0, 1, 3 and 5 of each seed), 365 days, everything on with `runs_small` and `steady_start`, computed once:
+
+| | Without | With |
+| --- | ---: | ---: |
+| Missed first wishes, average store | 39.6% | 40.2% |
+| Over half | 5 | 5 |
+| Units ordered | 199,351 | 216,946 |
+| Units received | 144,051 | 146,019 |
+| Units sold | 145,051 | 144,900 |
+| Closed | 1 | 1 |
+
+- It fits the world lane's 32: more is ordered, no more is sold, and shops do a little worse. The units received stay level, since much of what is ordered is for a season after the run.
+- The draws the gate judges do not move. Six stores of seed 11 written to files are read by `carried_styles`, `drawn_stores`, `troubles` and `misses_apart`.
+- **It is no mend for the misses, and was not meant as one.**
+
+**3. `steady_start`, on the same 16 stores, from two of my runs:** 40.9 of 100 missed without it (at `6f49489`, with `runs_small`) and 39.6 with it (at `ccbaeb7`), over half 4 and 5. The two commits differ in other code too, so this is a hint. The world lane's trial decides.
+
+Announced now: only `one_back`. Next here: Ishnoor's answer on runaway hits, and the next 128.
+
+## 30 Dec 2026, 03:14 IST: `steady_start` is judged
+
+Read and tried at `shaurya/join-32` `bb7b419`:
+- **128 stores (32 of each seed), everything on:** the catalog holds the number of styles the manifest says in all 128, and the gate can read all 128.
+- **8 stores of seed 7 for a year, written to files:** `carried_styles`, `drawn_stores`, `troubles` and `misses_apart` all read them. Six of the 8 open with fewer styles than were drawn.
+- **It says nothing about row 6.** These 8 miss 43 of 100 and 3 are over half, but seed 7 is the hardest of the four and there is no run beside it without the setting. The world lane's trial and the next 128 decide that.
+
+Moved to `KNOWN_OPTIONS`. Announced now: `one_back` and `season_orders`. Next here: `season_orders` when it is wired.
+
+## 30 Dec 2026, 03:01 IST: the mended `steady_start` holds the money, and the manifest has to follow
+
+**The money is right now.** 256 stores, 64 of each seed, `catalog()` alone, computed once: opening stock at cost with the setting by without, middle store of each quarter 1.00, 1.00, 1.00 and 0.99, no store above 1.006, the lowest 0.85. It agrees with the world lane's count.
+
+**But some styles are now gone whole, in 179 of the 256 stores, and the manifest does not know.** I put `119d9f7`'s `catalog.py` under `shaurya/wire-steady-start` `48cf3ab` and made 64 stores (0 to 15 of each seed), everything on:
+- **In 31 of 64 the catalog has another number of styles than the manifest says.** `catalog()` sizes the collections by the styles that were drawn, and `_collections_settings` by those that are left (`resolved["styles"]`). So the manifest lists other collections than the store gets.
+- **The gate can read 22 of 64.** For the others it finds fewer styles than the rule draws and says "no usable record", so rows 2, 3 and 3b cannot be judged.
+
+**The mend, two lines in `assembly.py`:** record the number that was drawn as `resolved["styles_drawn"]`, taken before anything is left out, and give that number to `_collections_settings`. `resolved["styles"]` stays the number the store really opens with. The gate already reads `styles_drawn` with `steady_start` on and refuses a wrong one.
+
+**Tried in a copy, not in anybody's branch:** with it the count is wrong in 0 of the 64, and the gate reads all 64. I took the drawn number from `catalog()` without `steady_start`. `steady_start` stays announced until that is in. Next: read it then, and move it to known.
+
+## 30 Dec 2026, 02:50 IST: how soon a cancelled box is ordered again
+
+The four stores whose runs I kept (`6f49489`, everything on, their money as it is), computed once. Boxes that the owner cancelled with at least 60 days of the run left:
+
+| Store | Cancelled | Shelf empty that evening | Same size ordered again that evening | Within 7 days | Within 30 | Never in the run |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| seed 11, store-3 | 905 | 71% | 48% | 65% | 78% | 14% |
+| seed 23, store-0 | 398 | 83% | 51% | 56% | 75% | 19% |
+| seed 11, store-1 | 206 | 63% | 44% | 52% | 69% | 12% |
+| seed 23, store-5 | 535 | 61% | 51% | 59% | 69% | 17% |
+
+- **About half are ordered again the same evening,** so mostly it does not cost two review rounds. But 22 to 31 of 100 wait longer than 30 days or never come back, and the shelf is already empty in 61 to 83 of 100.
+- **The larger cost is likely the wait that starts again from the front:** a new order goes to a supplier that is often late. Not measured apart.
+- **Not a sin in itself:** some of the never are shoes whose season was over or that the owner dropped. I did not split them. Three of the four stores were picked because little came.
+
+Asked by the integrator. Script: `ordered_again.txt`.
+
+## 30 Dec 2026, 02:50 IST: a few runaway hits that nobody orders again
+
+**`seed 7, store-0` with endless money misses 55 of 100, and four shoes make 40 of the 55.** All four are seasonal to the owner, bought once or nearly, and gone within weeks (`6f49489`, 365 days, computed once):
+
+| Shoe | On sale from | Wanted in the year | Pairs bought | Missed |
+| --- | --- | ---: | ---: | ---: |
+| style-3 white | 17 Feb | 1,246 | 152 | 1,145 |
+| style-19 brown | 29 Jan | 1,238 | 135 | 1,127 |
+| style-21 red | 5 Jan | 848 | 96, and 12 on day one | 780 |
+| style-30 navy | 2 Sep | 862 | 110 | 762 |
+
+**The same in the 16 stores of the last entry, with endless money.** A runaway is a seasonal shoe (to its owner) that was wanted at least 3 times as often in the year as there were pairs, and at least 30 times. The 3 is my line, not a finding.
+- 51 runaways in 13 of 16 stores, a few shoes in each. **They make 21 of 100 misses, 7.2 of the 35 points in the average store,** and from 0 to 40 by store. That is more than money (5) or suppliers that run out (4).
+- The other seasonal shoes make 40 of 100 misses, evergreen ones 38, and evergreen runaways 2.
+
+**Likely why, from reading the code:** whether a seasonal hit is filled up again is one throw per shoe (`is_refilled`, 15 to 68 of 100 in these owners). **How big the hit is does not count.** A shoe that is gone in four weeks with twenty to go is left alone as often as one that sells a little faster than planned. The share itself is Ishnoor's answer, 30 to 40 of 100 hits, and stays as it is.
+
+**Asked of Ishnoor:** does an owner nearly always try to get more of a shoe like that? Until then nothing changes. `shaurya/wire-steady-start` (`48cf3ab`) is read, no fault. Script: `runaway_hits.txt`.
+
+## 30 Dec 2026, 02:45 IST: how much is money, and `runs_small` is judged
+
+16 stores (0, 1, 3 and 5 of the seeds 42, 7, 11 and 23), 365 days, `6f49489`, everything on but `runs_small`, `season_orders` and `steady_start`, computed once. Missed first wishes of 100, average store:
+
+| | All | Evergreen | Seasonal, main weeks | Over half |
+| --- | ---: | ---: | ---: | ---: |
+| As they are | 40.7 | 36 | 42 | 4 of 16 |
+| **Money that never runs out** (and no `owner_pay`) | **35.4** | 30 | 37 | 1 |
+| That, and suppliers never run out (`supplier_stock` off) | **31.7** | 25 | 34 | 1 |
+| That, and nobody cancels a late order (`late_patience` off, `supplier_stock` on) | 33.8 | 28 | 36 | 1 |
+
+- **Money is about 5 of the 41 points on average,** nearly all of it in five of the 16 stores. In 8 of 16 it changes less than 2 points.
+- **Suppliers that run out are about 4 more,** and it is better without in 15 of 16.
+- **Owners who cancel late orders are 1.6 on average,** and much more for the impatient: store-3 of seed 11 waits 9 days, is never short of money, and goes from 47.7 to 39.2.
+- **What is left is about 32, evergreen 25.** Ishnoor's guide for evergreen is 10 to 15, without a source, so it is no target.
+- `seed 7, store-0` stays at 53 to 55 in every arm, and stays the case to open.
+
+**Where the ordered pairs go,** four of these stores, three of them looked at because little had come, so not the usual store: of 100 ordered 57 to 64 come, 15 to 30 are cancelled by the owner 8 to 12 days after the promised day, and 11 to 15 the supplier never sends. **Of what the suppliers would send, 35 to 60 of 100 come by the promised day, and 15 to 29 come over two weeks late.** Most of what the owner cancels would have come within two weeks.
+
+**`runs_small` moved to `KNOWN_OPTIONS`.** The same 16 stores with and without it: no fault, the draws of the gate do not move, missed 40.7 and 40.9 of 100, pairs sold 158,953 and 159,221, returns 18,156 and 19,625. It is the reason for a return that it was meant to be.
+
+**Next here:** read `shaurya/wire-steady-start` (`48cf3ab`) and move `steady_start` to known once the world lane has mended the opening stock. Scripts: `money_never_runs_out.txt`, `endless_money_one_off.txt`.
+
+## 30 Dec 2026, 02:21 IST: `steady_start` makes small shops richer, and not by chance
+
+Read at `2a18a2a` (`shaurya/world`), not wired yet. The opening stock that `catalog()` gives with and without it, 64 stores of each of the seeds 42, 7, 11 and 23, computed once, before any later step of the assembly:
+
+| Stores by opening units | Units without | With | Stock at cost, middle store | Richer |
+| --- | ---: | ---: | ---: | ---: |
+| Smallest quarter | 416 | 569 | **1.42 times** | **63 of 64** |
+| Second | 968 | 1,200 | 1.22 times | 61 of 64 |
+| Third | 2,187 | 2,304 | 1.06 times | 45 of 64 |
+| Largest quarter | 11,882 | 11,785 | 0.99 times | 27 of 64 |
+
+- **The likely cause:** with `shop_sizes` every size that is on the shelf holds at least one pair (`one_of_each`). The setting puts half as many colours more there and makes each thinner, but a size that already holds one pair cannot get thinner. In the smallest quarter 83 of 100 sizes held one pair already.
+- **`misses_apart` follows the setting now:** with it the opening range ends on the first day and not after 60. Without that it would have taken collections for opening styles.
+- `carried_styles` in the gate needs no change: it reads the arrival days from the manifest, and none falls on the first day itself.
+- Script: `scripts/opening_stock_steady.txt`. **Still waiting for the charger:** 16 stores with endless money, 16 with `runs_small`.
+
+## 30 Dec 2026, 02:17 IST: the misses apart, and a test with endless money
+
+**`python -m jambo_ml.simulate.realism.misses_apart <run folder> ...`** counts row 6's misses apart: evergreen shoes, seasonal ones in the first two thirds of their season, in the last third, and out of season, and how many left with nothing. Ishnoor asked for it. It judges nothing, and row 6 and its limit are as they were. It needs `core_styles`.
+
+**On the 1,000 stores of the second rehearsal** (`b98280e`, 365 days, without `owner_pay`, so few are short of money, and without the newest settings):
+
+| First wishes for | Of all wishes | Missed, all together | Missed, average store | Left with nothing | Stores that miss over half of these |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| evergreen | 56% | 22% | 24% | 13% | 22 of 1000 |
+| seasonal, main weeks | 25% | 28% | 27% | 17% | 43 of 1000 |
+| seasonal, last third | 11% | 38% | 36% | 23% | 169 of 1000 |
+| seasonal, out of season | 8% | 41% | 38% | 24% | 215 of 1000 |
+| all first wishes | 100% | 27% | 27% | 16% | 23 of 1000 |
+
+- **How we count is not what makes the number high here.** With only evergreen shoes and the main weeks the average store misses 25 instead of 27, and 16 stores over half instead of 23.
+- **Evergreen shoes are missed too often even where money is not the trouble,** if Ishnoor's guide of about 10 to 15 is near the truth: 214 of 1,000 stores are at 15 or below, 243 are over 30. It is a guide without a source, not a target.
+- **Checked:** every store misses the same share here as in the gate. The seasons are worked out again, and for 24 stores (6,199 variants) they are the ones the generator used. The split itself is computed once.
+
+**Endless money, 4 stores only, too few to conclude from** (`6f49489`, everything on, first store of seeds 42, 7, 11 and 23; the second arm has endless cash and no `owner_pay`), missed of 100: 33 to 32, 58 to 55, 25 to 30, 55 to 37. So money is most of the trouble in one and nearly none in another. **`seed 7, store-0` misses 55 with endless money: the case to open for what is not money.** The third misses more with money, not explained yet. The 16 stores wait for the charger (`scripts/money_never_runs_out.txt`), and so do the 16 with `runs_small`.
+
+## 30 Dec 2026, 01:45 IST: a third of the range arrives in the first 60 days
+
+**The third of the range that arrives in the first 60 days: tried to disprove, and it stands.** On the 1,000 stores of the second rehearsal (`b98280e`, seeds 42, 7, 11 and 23, 250 each, 365 days from 5 January, without `owner_pay`), computed once:
+
+| | |
+| --- | ---: |
+| Shoes (style and colour) of the opening range that go on sale on days 1 to 60, all stores together | 32.9% |
+| The same, half of the stores lie between | 30.4 and 35.3% |
+| New ones in 60 days after that, on average, as a share of the same range | 6.1% |
+| Stores that bring nothing new after day 60 | 225 |
+| **Of those, how many still get new ones on days 1 to 60** | **225** |
+| Orders a week in the first 8 weeks, against the weeks after, average store | 2.6 times |
+| Of the money ordered in the first 8 weeks, for shoes not yet on sale on day one, all stores together | 69% |
+
+- **It is no habit of an owner.** 225 shops never renew afterwards and every one of them renews a third at the start. The 1,000 differ very little in it, while they differ widely in everything later.
+- **What this does not show:** that it is the cause of the shortage. These stores had no `owner_pay`, so few were short. And a spring buy in January is real, so some of the 2.6 belongs there. The trial and the 128 decide.
+- I agree with the integrator's doubt: say what a shop is worth on day one in each column.
+
+**`season_orders` and `steady_start` are announced** in the gate, not judged. **The 16 stores with `runs_small`** are set up on this Mac and wait for its charger.
+
 ## 30 Dec 2026, 01:05 IST: the Mac has the lane again
 
 Ishnoor said "back to original". The cloud session stops with this push. Its two recurring checks are deleted, and nothing of it runs on. The last comment it read on issue #1 is 8197399954.
