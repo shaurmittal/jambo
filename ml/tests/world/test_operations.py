@@ -4,7 +4,7 @@ from itertools import product
 
 import pytest
 
-from jambo_ml.simulate.world.operations import FINAL_SALE, OperationRules, operation_rules
+from jambo_ml.simulate.world.operations import OperationRules, final_sale, operation_rules
 
 PROFILES = tuple(OperationRules(*values) for values in product((False, True), repeat=4))
 
@@ -44,14 +44,23 @@ def test_manifest_only_advertises_enabled_events() -> None:
         assert runtime.settings() == {k: full[k] for k, enabled in flags.items() if enabled}
 
 
-def test_with_exchanges_more_stores_take_nothing_back_and_nothing_else_changes() -> None:
+@pytest.mark.parametrize("seed", [42, 7])
+def test_with_exchanges_more_stores_take_nothing_back_and_nothing_else_changes(seed: int) -> None:
     names = [f"store-{i}" for i in range(4000)]
-    usual = [operation_rules(42, name) for name in names]
-    swaps = [operation_rules(42, name, swaps=True) for name in names]
+    usual = [operation_rules(seed, name) for name in names]
+    swaps = [operation_rules(seed, name, swaps=True) for name in names]
+    share = final_sale(seed)
     assert sum(not rules.returns for rules in usual) / 4000 == pytest.approx(0.2, abs=0.02)
-    assert sum(not rules.returns for rules in swaps) / 4000 == pytest.approx(FINAL_SALE, abs=0.02)
+    assert sum(not rules.returns for rules in swaps) / 4000 == pytest.approx(share, abs=0.02)
     assert [replace(rules, returns=True) for rules in usual] == [
         replace(rules, returns=True) for rules in swaps
     ]
     # Whoever takes nothing back without exchanges takes nothing back with them.
     assert not any(b.returns for a, b in zip(usual, swaps, strict=True) if not a.returns)
+
+
+def test_each_run_has_its_own_share_of_stores_with_final_sale() -> None:
+    shares = [final_sale(seed) for seed in range(1000)]
+    assert shares == [final_sale(seed) for seed in range(1000)]
+    assert 0.2 <= min(shares) < 0.21 and 0.39 < max(shares) <= 0.4
+    assert sum(shares) / 1000 == pytest.approx(0.3, abs=0.01)
