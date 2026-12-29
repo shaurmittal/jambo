@@ -2,6 +2,30 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 29 Dec 2026, 22:35 IST: who earns again, and `wrong_boxes` is known
+
+**Who earns again,** on the 128 of `b37b5b4` with `rescues` and the same without, 480 days (`scripts/recover.txt`), computed once:
+- 65 owners tried something. The 63 others are the same to the cent on every day of both runs.
+- 34 began early enough to see their months 10 to 12, and 20 of those had lost money in the 91 days before. Of the 20, **4 earn again, 7 still lose and 9 have closed.** That is 20 of 100, and with 20 shops it could be 8 to 42. The founders said 1 to 3 of 10.
+- **The same 4 earn again without `rescues`.** The share is right, and what the owner tries hardly counts. 24 close with it and 22 without: 2 are saved, 4 close only with it, two of them on purpose.
+- To be counted again once the question of the owner's pay is decided.
+
+**`wrong_boxes` on 16 stores for a year, with and without** (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23, all other settings on but `smallest_order` and `one_back`, from `49d1f87`, computed once):
+
+| | Without | With |
+| --- | ---: | ---: |
+| Sizes in stock with a wrong record on day one, 10 shops that exist | 0 | 2,317 of 5,830 (40 of 100) |
+| The same, shop by shop, of 100 | 0 | 11, 16, 17, 28, 34, 46, 51, 53, 55, 60 |
+| The same, 6 new openings | 0 | 0 |
+| First wishes missed, of 100 | 35.4 | 35.3 |
+| Sold | 158,082 | 158,403 |
+| Counts of a size | 33,498 | 35,765 |
+| Stores that close | 1 | 1 |
+
+The founders' 35 to 65 of 100 is about a yearly count, and here some shops counted lately. The gate draws the same shops. The one store in which no pair is ever mixed up and which is new is the same in every number. **It is known to the gate now.**
+
+**`smallest_order` stays announced:** an order too small for its brand stands in `deferred_orders` like one there was no money for, and row 6 would take it for a lack of money. The integrator gives it a table of its own.
+
 ## 29 Dec 2026, 21:05 IST: the second 128 stores, and the gate knows `new_openings`
 
 **Three columns.** Seeds 42, 7, 11 and 23, 32 stores each, 480 days from 5 January 2026. The second and the third are the same shops. In the first, 45 of the 128 are other shops, from before `smallest_shop` and `largest_shop`. Computed once by this lane. The audit lane counts the same runs with its own programs. Nothing was tuned between them.
