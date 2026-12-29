@@ -408,6 +408,21 @@ class WorldOptions:
     # (first_buys_by_sales, or level_shelves). A refill still goes up to a whole box. Off, every buy
     # goes up: 14 pairs expected and 12 in the box are 2 boxes.
     nearest_box: bool = False
+    # Most owners sit down on a day and order everything from a brand at once
+    # (ml/docs/world/ORDER-DAYS.md). Some have one evening for all brands, others one for each
+    # brand, and a few order whenever they notice something. How often follows from the habit that
+    # an owner has already, in whole weeks. What sells fast is looked at every week. A new shoe goes
+    # on the brand's next order when it still comes in time. A simple buying_rule refills on days of
+    # its own, and only the first buys then wait for that evening. Every range is an assumption and
+    # comes from no real store. Off, each size of each shoe has an evening of its own.
+    order_days: bool = False
+    # Most owners count the whole shop now and then, and between those they look into a few odd
+    # sizes an evening, the oddest first (ml/docs/world/STOCK-COUNTS.md). Some do neither. And when
+    # somebody asks for a size that the record has and the shelf has not, the staff often put that
+    # right the same day. Every owner draws a way of their own, and every range is an assumption
+    # and comes from no real store. Off, every size that has not sold for some weeks is counted,
+    # again and again, so the record is right on nearly every day.
+    stock_counts: bool = False
     # No shop is made to sell less in a year than a real storefront needs, about 120,000 US dollars
     # (ml/docs/world/SHOP-LIMITS.md). A smaller one is drawn again as another shop with a number and
     # an id of its own, and every other shop is the one it is without the setting. Each run draws
@@ -1486,7 +1501,7 @@ def world_store(
         if options.split_packs:
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
         costs = others = takes = margin = None
-        planned_week_cents = 0.0
+        planned_week_cents = goods = 0.0
         if options.fixed_costs:
             # A share of what the owner expects to earn, so what will not come back counts in full.
             keep = shoppers if operations.returns else replace(shoppers, return_probability=0.0)
@@ -1562,8 +1577,11 @@ def world_store(
             rescues=options.rescues,
             owner_pay=takes,
             planned_week_cents=planned_week_cents,
+            planned_goods_cents=goods,
             fair_beliefs=options.fair_beliefs,
             nearest_box=options.nearest_box,
+            order_days=options.order_days,
+            stock_counts=options.stock_counts,
             store=store,
             expected_buying=_expected_buying(store, opening, shoppers, habits)
             if options.supplier_credit
