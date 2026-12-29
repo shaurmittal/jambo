@@ -1,10 +1,15 @@
 """A planted side door has to raise the score, and a column of noise must not."""
 
+from datetime import UTC, datetime
+from pathlib import Path
+
 import numpy as np
 import polars as pl
 import pytest
+from audit_fixture import write_truth
 
 from jambo_ml.simulate.audit.fitted import _with_and_without
+from jambo_ml.simulate.audit.tables import Truth
 
 
 @pytest.fixture(scope="module")
@@ -71,3 +76,29 @@ def test_the_average_of_the_samples_decides_and_each_is_told(
     assert result.verdict == verdict
     assert "4 x 500 rows" in result.detail
     assert f"Ahead by sample: +0.0200, {others:+.4f}, " in result.detail
+
+
+def test_a_shoe_that_was_not_on_the_wall_is_what_they_had_wanted(tmp_path: Path) -> None:
+    asked = pl.DataFrame(
+        {
+            "store_id": ["store-0"] * 2,
+            "event_id": ["v-1", "v-2"],
+            "at": [datetime(2026, 1, 5, 20, tzinfo=UTC)] * 2,
+            "first_choice": ["b", "b"],
+            "fulfilled_variant": ["b", "b"],
+        }
+    )
+    wall = pl.DataFrame(
+        {
+            "store_id": ["store-0"] * 2,
+            "event_id": ["v-1", "v-3"],
+            "at": [datetime(2026, 1, 5, 20, tzinfo=UTC)] * 2,
+            "wanted": ["a", "c"],
+            "asked_for": ["b", None],
+        }
+    )
+    folder = write_truth(tmp_path / "wall", {"outcomes": asked, "not_on_the_wall": wall})
+    rows = Truth(folder).wishes().select("event_id", "wanted", "first_choice", "fulfilled_variant")
+    assert rows.rows() == [("v-1", "a", "b", "b"), ("v-2", "b", "b", "b"), ("v-3", "c", None, None)]
+    plain = Truth(write_truth(tmp_path / "plain", {"outcomes": asked})).wishes()
+    assert plain["wanted"].to_list() == ["b", "b"]
