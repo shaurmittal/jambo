@@ -2,6 +2,27 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 29 Dec 2026, 14:13 IST: `rescues` is wired, the smallest shop and one box are decided, GitHub's ML check goes through
+
+- **Branch and commit:** `shaurya/simulation` at `7a488f1`, pushed. `uv run pytest` 4,411 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in tested rounds since the entry below:**
+
+  | Commit | What came in | Tests |
+  | --- | --- | --- |
+  | `01ccb69` | `rescues` and the first `owner_pay` as modules that nothing calls; the wider range of `baskets` in clothes shops; the ML workflow's hour and four workers; Ishnoor's answers in `ml/docs/realism/OWNER-ANSWERS.md` | 4,344 passed |
+  | `7a488f1` | The wiring of `rescues` with `cannot`; `world/lower_rent.py` (nothing calls it); `EVERYTHING` with `fair_beliefs`; the gate announces `smallest_shop`, `nearest_box`, `largest_shop` | 4,411 passed |
+
+- **Interface changes:**
+  - `WorldOptions.rescues` (`--rescues`), refused without `fixed_costs`. `settings()["rescues"]` is the owner's draw; `interim_settings()["loan_rule"]` only with it.
+  - `WorldBackOffice._look_at_trouble(today, visible)` in `evening`, between `_pay_bills` and `_closes_for_good`; `_begin(effort, today, late=...)`; `_would_do_nothing(today, visible)`.
+  - `PostingKind` has `"loan"`; the loan and its monthly bills are `bank/new-loan/<day>`. `Evening.rescue_steps`.
+  - New hidden table `rescue_steps` (`day`, `effort`, `step`), written only with rows. `truth.closed_on_purpose(run_dir)`. `StoreMeasures.closed_on_purpose`.
+  - The policy table refuses to lay a run with `rescues` beside one without.
+  - Dice: `rescues-v1/{seed}/{store_id}/{part}`, `rescues-bank-v1/{seed}/{store_id}/{day}`, and `rescues-shares-v1/{seed}`, which every store of a run throws alike on purpose.
+- **Failures:** two rounds stopped and merged nothing. (1) 1 failed, 4,343 passed: `test_sim_world_next_size.py::test_who_comes_again_would_still_take_the_next_size_and_who_waited_would_not` took `…/again-1/exchange` for a second visit. (2) 1 failed, 4,401 passed: `test_sim_world_quarter.py::test_a_quarter_survives_the_disk` did not have `rescue_steps` on its list of tables that come with a setting. Both mended in the tests.
+- **Decided by both founders today** (`docs/DECISIONS.md`): the smallest shop sells about $120,000 a year; one box and not two.
+- **Next dependency:** the wiring session's join of `shaurya/wire-asks-and-wins`; the audit session's `ishnoor/wire-shop-limits` and `ishnoor/wire-nearest-box`; the world session's new `owner_pay`; then the founders' word on what is on in the third rehearsal.
+
 ## 29 Dec 2026, 12:36 IST: `fair_beliefs`, final-sale shops, the policy table on the newer settings, and the repository is public
 
 - **Branch and commit:** `shaurya/simulation` at `1c6b22b`, pushed. `uv run pytest` 4,285 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
