@@ -39,7 +39,7 @@ from jambo_ml.simulate.storage.parquet import (
 from jambo_ml.simulate.truth import daily_true_demand, weekly_true_demand
 from jambo_ml.simulate.world.exchanges import asks_instead, exchanges
 from jambo_ml.simulate.world.next_size import sizes_beside
-from jambo_ml.simulate.world.operations import FINAL_SALE, HAPPENS_IN
+from jambo_ml.simulate.world.operations import HAPPENS_IN, final_sale
 
 SEED = 42
 MONDAY = date(2026, 1, 5)
@@ -181,10 +181,12 @@ def test_more_shops_are_final_sale_with_it_and_they_are_the_same_ones_and_some_m
         ]
         for options in (rules, replace(rules, exchanges=True))
     ]
-    final_sale = [took.count(False) / len(took) for took in took_back]
-    assert final_sale[0] == pytest.approx(1 - HAPPENS_IN, abs=0.06)
-    assert final_sale[1] == pytest.approx(FINAL_SALE, abs=0.06)
-    assert final_sale[1] > final_sale[0]
+    shares = [took.count(False) / len(took) for took in took_back]
+    assert shares[0] == pytest.approx(1 - HAPPENS_IN, abs=0.06)
+    # Each run draws its own share of such shops, and this one more than two in ten.
+    assert final_sale(SEED) > 0.25
+    assert shares[1] == pytest.approx(final_sale(SEED), abs=0.06)
+    assert shares[1] > shares[0]
     assert not any(on for off, on in zip(*took_back, strict=True) if not off)
     # And a shop that takes nothing back has nobody who asks for another size.
     index = took_back[1].index(False)
