@@ -74,7 +74,18 @@ An impatient owner whose suppliers are often late gets 14 to 46% of the units ca
 **Decided by Shaurya, 23:22 IST: up to 2 stores in 100 may miss over half.** Row 6 of the gate says so now, and **the 1,040 stores pass
 every row.** It is still no full gate: they are 13 seeds, and the gate asks for 50. Ishnoor is being told.
 
-**Row 6 is ready for `on_the_wall`,** by the table that `docs/world/ON-THE-WALL.md` describes (`not_on_the_wall`: `event_id`, `wanted`, `asked_for`). The row goes by what each person wanted, also when they never asked, and it prints how many stores miss over half by what was asked for. The 1,000 stores below, which do not have the setting, still give 43. **Next:** once it is wired, read it, run it on 16 stores, and move it to the known options. If its table has other names, `troubles` in `gate.py` has to follow.
+**`next_size` and `on_the_wall` are read, run and moved to the known options.** `shaurya/wire-next-size-and-wall` `b98280e`, 16 stores for a year (stores 0, 1, 3 and 5 of seeds 42, 7, 11 and 23), every other wired setting on but `one_back`. Computed once. No fault found in the wiring.
+
+| 16 stores | Neither | `next_size` | and `on_the_wall` |
+| --- | ---: | ---: | ---: |
+| First wishes missed, by what was wanted (row 6 goes by this) | 32.0% | 31.0% | 30.6% |
+| First wishes missed, by what was asked | 32.0% | 31.0% | 26.2% |
+| Units sold | 102,672 | 104,472 | 107,373 |
+
+- **The gate works out the same range, requests and limits** for 128 stores with and without them.
+- **The wall takes few real misses away.** What people ask for falls by nearly 5 points, and what they wanted and did not get by less than half a point. That is why the row goes by the second.
+- **Checked on every row:** each wish that was changed has the shoe it was changed to in its outcome, but for 107 people who went home to wait for a markdown of it. Nobody goes home with one pair twice who did not want two. 28 people asked for their second thing only, and are counted once, by the first. 8 unspoken wishes are of people who got their first, as the integrator said. No observed row has an id that tells of any of it.
+- **Left as it is:** who asked only for a second thing, went home and came back for a markdown is not in row 6. There are very few.
 
 **Rehearsal of the gate on 1,000 stores: every row passes but row 6.** 250 stores on each of seeds 42, 7, 11 and 23, 365 days from 5 January 2026, `2c153cf` with `ishnoor/checks` in it. On: every setting wired at that time but `one_back` and `pays_by_record`. Not in it: `comes_again`, `baskets`, `markdown_steps`, `on_the_wall`. The stores were made once and judged by the gate at `87f776c`. It is not a full gate: 4 seeds of the 50.
 
@@ -357,7 +368,7 @@ fingerprints unchanged. Codex recounts it on `ishnoor/codex-recheck` ([brief](co
 - **Owners who take a seasonal style for core:** looked at and left as it is (below).
 - **`pays_by_record` is a known option** (below).
 - **`patient_shoppers` is a known option** (below). Still announced and not judged: `one_back`,
-  `on_the_wall`, `next_size`, `cuts_hours`, `supplier_stock`.
+  `cuts_hours`, `supplier_stock`.
 - **`comes_again` is a known option** (below). Row 6 counts each person once.
 - **`markdown_steps` is a known option** (below).
 - **`baskets` is a known option** (below). Row 6 goes by the first wish of each person.
