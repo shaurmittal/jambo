@@ -260,7 +260,7 @@ A change someone made to the stock record, for example after counting the shelf.
 
 One row per variant the store carries, written at the first opening. Launches still to come are listed too, because a store knows what it has planned. With `collections`, a style the store hears of during the run gets its rows at the opening of that day (or at the next opening, when the store is closed on it), so `at` and `available_at` are later for those.
 
-**Its cost and its price are those of the day the row was written.** With `price_rises` a style can be dearer later, and the catalog row then stays as it is. Whoever needs what a style cost, or what its tag said, on another day reads `price_list_changes` as well.
+**Its cost and its price are those of the day the row was written.** With `price_rises` a style can be dearer later, and the catalog row then stays as it is. Whoever needs the cost or the list price of another day asks `on_the_list` in `weekly.py`, or reads `price_list_changes`. No feature of a forecast goes by a price from here, and a test sees to that.
 
 | Column | What it means | May a model see it? |
 |---|---|---|

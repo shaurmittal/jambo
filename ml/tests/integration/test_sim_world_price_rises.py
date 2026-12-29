@@ -33,7 +33,7 @@ from jambo_ml.simulate.core.interfaces import (
     Visible,
 )
 from jambo_ml.simulate.core.run import RunResult, run_batch
-from jambo_ml.simulate.decision_table import compare_policies
+from jambo_ml.simulate.decision_table import compare_policies, table_markdown
 from jambo_ml.simulate.export import export_run
 from jambo_ml.simulate.generate import Settings, default_run_id, make_dataset, parse
 from jambo_ml.simulate.observations.observed import ObservedReturn, ObservedSale
@@ -637,6 +637,20 @@ def test_the_owners_books_say_what_the_tables_say(index: int) -> None:
     assert life.office.books_so_far().earned_cents == earned
     assert moved or index != 1  # somebody brought back what had become dearer
     assert reconcile(life.result.observed, life.result.hidden) == ()
+
+
+def test_the_owners_books_and_the_table_that_compares_policies_take_off_the_same_cost(
+    tmp_path: Path,
+) -> None:
+    # Without sales that are keyed in after the last day: the owner has not read of those.
+    life = lived(1, replace(ON, late_entries=False), 100, many)
+    assert life.result.observed.returns
+    folder = write_run(life.result, tmp_path)
+    table = compare_policies([folder, folder], labels=["one", "the same"])
+    ((one, _),) = table.currencies.values()
+    assert one.gross_margin_cents == life.office.books_so_far().earned_cents
+    assert table.settings == ("price_rises",)
+    assert "on the list of the day" in table_markdown(table)
 
 
 def test_the_new_shoes_of_a_store_are_listed_with_the_price_of_their_day() -> None:

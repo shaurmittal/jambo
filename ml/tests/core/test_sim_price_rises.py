@@ -9,8 +9,18 @@ from dataclasses import fields, replace
 from datetime import date, timedelta
 from pathlib import Path
 
+import polars as pl
 import pytest
-from sim_fixture import DAY_ONE, DAY_THREE, DAY_TWO, SIZE_8, SIZE_9, at, two_size_store
+from sim_fixture import (
+    DAY_ONE,
+    DAY_THREE,
+    DAY_TWO,
+    SIZE_8,
+    SIZE_9,
+    FixtureStore,
+    at,
+    two_size_store,
+)
 from test_sim_back_office import QUIET_EVENING, WrittenOffice, normal_morning
 from test_sim_catalog import boot
 
@@ -23,9 +33,11 @@ from jambo_ml.simulate.core.interfaces import (
     VariantInfo,
 )
 from jambo_ml.simulate.core.run import RunResult, run_batch
+from jambo_ml.simulate.observations.features import FEATURE_ALLOWLIST, daily_features
 from jambo_ml.simulate.observations.observed import ObservedLog, PriceListChange
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.storage.parquet import read_hidden, read_observed, run_fingerprint, write_run
+from jambo_ml.simulate.weekly import daily_sales_table, on_the_list, weekly_sales_table
 
 SIZE_10 = "boot-black-10"
 DAY_FOUR = DAY_ONE + timedelta(days=3)
@@ -305,3 +317,92 @@ def test_a_dropped_shoe_may_keep_a_tag_that_it_had_and_no_other() -> None:
     # On the morning of the second day it was not dropped yet.
     with pytest.raises(ValueError, match=f"on {DAY_TWO} .*{SIZE_8}.*{NEW}"):
         dropped(DAY_TWO, OLD)()
+
+
+# --- What a variant costs on a day, and who asks ---
+
+
+def test_the_helper_says_what_a_variant_costs_on_any_day(tmp_path: Path) -> None:
+    last = NewPrice(DAY_FOUR, 5500, 13000)
+    new = ten(DAY_FOUR, DAY_THREE, DEARER, last)
+    other = replace(
+        store(NewPrice(DAY_THREE, 9000, 20000), days=5),
+        store=FixtureStore(store_id="store-1"),
+    )
+    result = run_batch(
+        run_id="run-1",
+        seed=1,
+        scenarios=[store(DEARER, last, days=5, size_10=new), other],
+        code_revision="test",
+    )
+    folder = write_run(result, tmp_path)
+    days = [DAY_ONE + timedelta(days=n) for n in range(5)]
+    asked = [
+        (name, variant, day)
+        for day in reversed(days)
+        for name, variant in (
+            *(("store-0", v) for v in (SIZE_8, SIZE_9, SIZE_10)),
+            *(("store-1", v) for v in (SIZE_8, SIZE_9, "unknown")),
+        )
+    ]
+    schema = ["store_id", "variant_id", "day"]
+    rows = pl.DataFrame(asked, schema=schema, orient="row").with_columns(n=pl.row_index())
+    found = on_the_list(folder, rows.lazy()).collect()
+    # The rows it was given, in their order, with two columns more.
+    assert found.drop("cost_cents", "list_price_cents").equals(rows)
+    said = {row[:3]: row[4:] for row in found.rows()}
+
+    def over_the_days(name: str, variant: str) -> list[tuple[int | None, int | None]]:
+        return [said[name, variant, day] for day in days]
+
+    old, usual = (5000, OLD), [(5000, OLD)] * 5
+    assert over_the_days("store-0", SIZE_8) == [old, *[(5200, NEW)] * 2, *[(5500, 13000)] * 2]
+    assert over_the_days("store-0", SIZE_9) == over_the_days("store-1", SIZE_9) == usual
+    # Listed on the third day at the price of that day. Nothing is known of it before.
+    assert over_the_days("store-0", SIZE_10)[2:] == [(5200, NEW), *[(5500, 13000)] * 2]
+    assert over_the_days("store-1", SIZE_8) == [old, old, *[(9000, 20000)] * 3]
+    assert over_the_days("store-1", "unknown") == [(None, None)] * 5
+
+
+def test_without_a_new_price_the_helper_says_what_the_catalog_says(tmp_path: Path) -> None:
+    folder = write_run(run(store()), tmp_path)
+    rows = pl.DataFrame(
+        {"store_id": ["store-0"] * 2, "variant_id": [SIZE_9, SIZE_8], "day": [DAY_TWO, DAY_ONE]}
+    )
+    found = on_the_list(folder, rows.lazy()).collect()
+    assert found.rows() == [
+        ("store-0", SIZE_9, DAY_TWO, 5000, OLD),
+        ("store-0", SIZE_8, DAY_ONE, 5000, OLD),
+    ]
+
+
+def test_no_feature_of_a_forecast_goes_by_a_price_or_a_cost_of_the_store(tmp_path: Path) -> None:
+    """The catalog has the price of the day a shoe was listed, and not that of another day.
+
+    So a feature that takes a price from it is wrong after a new list. If this test fails, the new
+    feature reads a price: ask on_the_list for the one of the day.
+    """
+    shoppers = tuple(Request(f"r{n}", at(DAY_ONE, 11 + n), SIZE_8) for n in range(2))
+    log = run(store(DEARER, requests=shoppers)).observed
+    others = replace(
+        log,
+        catalog=tuple(replace(r, cost_cents=1, list_price_cents=2) for r in log.catalog),
+        price_list_changes=tuple(
+            replace(r, cost_cents=3, list_price_cents=4) for r in log.price_list_changes
+        ),
+        price_changes=tuple(replace(r, price_cents=5) for r in log.price_changes),
+    )
+    cutoff = at(DAY_THREE, 20)
+    assert others != log and log.price_list_changes and log.price_changes
+    assert daily_features(log, cutoff) == daily_features(others, cutoff) != ()
+    assert FEATURE_ALLOWLIST == ("units_sold", "paid_cents", "adjustment_units", "recorded_units")
+    result = run(store(DEARER, requests=shoppers))
+    one, other = (
+        write_run(replace(result, observed=seen), tmp_path / name)
+        for name, seen in (("one", log), ("other", others))
+    )
+    for level in ("variant", "style_color"):
+        table = daily_sales_table(one, level=level)
+        assert table.equals(daily_sales_table(other, level=level))
+        assert not [name for name in table.columns if "price" in name or "cost" in name]
+    assert weekly_sales_table(one).equals(weekly_sales_table(other))

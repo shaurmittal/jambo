@@ -29,8 +29,11 @@ written down. A share and a rate are not money.
 What each number is
 -------------------
 
+What a unit cost and its list price are always those on the brand's list of the day a line is
+about: of the sale, of the request, of the close. They only change with `price_rises`.
+
 - **Sales lost to empty shelves.** For every request in which the shopper left with nothing, the
-  catalog's list price of what they asked for first. It is not what the store would have earned:
+  list price of what they asked for first. It is not what the store would have earned:
   the cost is not taken off, some of these shoppers would have paid less in a markdown, and some
   would have brought the item back. Shoppers who took a substitute are not in it.
 - **Requests that ended with nothing.** How many requests that was.
@@ -108,9 +111,10 @@ from jambo_ml.simulate.truth import (
     first_wishes,
     has_hidden,
     hidden_table,
+    local_day,
     who_set_out,
 )
-from jambo_ml.simulate.weekly import observed_table
+from jambo_ml.simulate.weekly import observed_table, on_the_list
 
 HOLDING_RATE: Final = Decimal("0.20")  # a year. An assumption of the founders, not a measurement
 DEAD_AFTER_DAYS: Final = 90
@@ -550,30 +554,48 @@ def _count_store(
     def of_store(rows: pl.LazyFrame, *columns: str) -> pl.DataFrame:
         return rows.filter(pl.col("store_id") == store["store_id"]).select(columns).collect()
 
-    catalog = of_store(
-        observed_table(run, "catalog"),
-        *("variant_id", "launch_day", "cost_cents", "list_price_cents"),
-    )
+    catalog = of_store(observed_table(run, "catalog"), "variant_id", "launch_day")
 
     def with_product(rows: pl.DataFrame) -> pl.DataFrame:
+        """The rows with what a unit cost on the list of their day, and its full price on it."""
         # A row without a cost would be left out of a sum without a word.
-        return _joined(rows, catalog, "variant_id", f"the catalog of {store['store_id']}")
+        rows = _joined(rows, catalog, "variant_id", f"the catalog of {store['store_id']}")
+        named = rows.lazy().with_columns(store_id=pl.lit(store["store_id"]))
+        priced = on_the_list(run, named).drop("store_id").collect()
+        if not (lost := priced.filter(pl.col("cost_cents").is_null())).is_empty():
+            raise ValueError(
+                f"Nobody knows what {lost['variant_id'][0]} cost in {store['store_id']} on "
+                f"{lost['day'][0] or 'the day of a sale that is in no table'}"
+            )
+        return priced
 
     # What a unit cost and whether it still sells go by the unit itself, not by what was rung up.
     sales = with_product(
         of_store(_really_sold(run, "sales", "event_id"), "variant_id", "day", "units", "paid_cents")
     )
+    # What goes back on the shelf puts back what its sale took off, whatever it costs by then.
     returns = with_product(
-        of_store(_really_sold(run, "returns", "sale_id"), "variant_id", "refund_cents", "restocked")
+        of_store(
+            _with_day_of_sale(run, _really_sold(run, "returns", "sale_id")),
+            *("variant_id", "day", "refund_cents", "restocked"),
+        )
     )
     shelf = with_product(
         of_store(hidden_table(run, "balances"), "variant_id", "day", "physical_units")
     ).with_columns(cents=pl.col("physical_units") * pl.col("cost_cents"))
-    wishes = of_store(first_wishes(run), "event_id", "first_choice", "fulfilled_variant")
+    day = local_day(run)
+    wishes = of_store(
+        first_wishes(run).with_columns(day=day),
+        *("event_id", "day", "first_choice", "fulfilled_variant"),
+    )
     unspoken = wishes.clear()
     if "baskets" in settings and has_hidden(run, "unspoken_wishes"):
         unspoken = _never_got(
-            of_store(hidden_table(run, "unspoken_wishes"), "event_id", "first_choice"), wishes
+            of_store(
+                hidden_table(run, "unspoken_wishes").with_columns(day=day),
+                *("event_id", "day", "first_choice"),
+            ),
+            wishes,
         )
     asked = with_product(
         pl.concat([wishes, unspoken], how="diagonal").rename({"first_choice": "variant_id"})
@@ -624,7 +646,7 @@ def _count_store(
         counts["stayed_home_requests"] = stayed["requests"].sum()
     if "patient_shoppers" in settings and has_hidden(run, "waiting_shoppers"):
         waited = with_product(
-            of_store(hidden_table(run, "waiting_shoppers"), "variant_id", "came_back_day")
+            of_store(hidden_table(run, "waiting_shoppers"), "variant_id", "day", "came_back_day")
         )
         gone = waited.filter(pl.col("came_back_day").is_null())
         counts["waited_requests"] = waited.height
@@ -674,6 +696,12 @@ def _really_sold(run: Path, table: str, sale_id: str) -> pl.LazyFrame:
     return rows.join(wrong, left_on=["store_id", sale_id], right_on=there, how="left").with_columns(
         variant_id=pl.coalesce("bought", "variant_id")
     )
+
+
+def _with_day_of_sale(run: Path, returns: pl.LazyFrame) -> pl.LazyFrame:
+    """The returns with the day of the sale each one undoes, in the place of their own."""
+    sales = observed_table(run, "sales").select("store_id", "day", sale_id="event_id")
+    return returns.drop("day").join(sales, on=["store_id", "sale_id"], how="left")
 
 
 def _never_got(unspoken: pl.DataFrame, wishes: pl.DataFrame) -> pl.DataFrame:
@@ -841,6 +869,11 @@ _SETTINGS: Final[Mapping[str, str]] = {
     "earns more keeps more of them. So two rules do not pay the same wages. Gross margin is before "
     "wages, so no number above has them. Take the line on wages off the margin to see what is left "
     "of it after them. Rent and other bills are in no line.",
+    "price_rises": "Brands raise their prices during the run. What a sold pair cost, what is on "
+    "the shelf and what was lost to an empty one are all counted at what the shoe costs on the "
+    "list of the day. So a pair that was bought before a rise and sold after it counts as 3 to 7% "
+    "dearer than it was, and the margin comes out slightly low for a rule that holds a lot of "
+    "stock. The cost of the stock delivered is what was really paid.",
     "rescues": "An owner whose shop runs out of money tries to save it: a sale on everything, old "
     "stock marked down, no new shoes, a loan. What they try goes by how their shop does, so two "
     "rules do not have the same sales and markdowns, and one can stop buying where the other goes "

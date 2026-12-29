@@ -13,13 +13,14 @@ from pathlib import Path
 
 import pytest
 from sim_fixture import DAY_ONE, SIZE_8, SIZE_9, FixtureStore, at
+from test_sim_back_office import WrittenOffice, normal_morning
 from test_sim_demand import WrittenDemand
 from test_sim_measure import add_rows, box, came_back, mistyped, ordered, with_closes
 from test_sim_weekly import boot_store, buy, in_days, run
 from test_sim_wrong_rings import UNWORN, WrittenTill
 
 from jambo_ml.simulate import decision_table
-from jambo_ml.simulate.core.interfaces import DayDemand, Request, StoreScenario
+from jambo_ml.simulate.core.interfaces import DayDemand, NewPrice, Request, StoreScenario
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.decision_table import (
     PolicyMoney,
@@ -147,6 +148,61 @@ def test_every_number_of_a_small_store_worked_out_by_hand(tmp_path: Path) -> Non
         end_stock_cents=30000,
         requests=5,
     )
+
+
+def dearer_after_ten_days() -> RunResult:
+    """Two sizes that cost 50 and sell for 120, and 55 and 130 from day 10 on (day 0 is the first).
+
+    Size 8 is sold on day 5 and on day 12, and both pairs come back in the end and are good. The
+    rows for the returns are written by hand, so they move no stock.
+    """
+    shoppers = [
+        buy("nine", in_days(4), SIZE_9),
+        buy("before", in_days(5)),
+        buy("gone early", in_days(6), SIZE_9),
+        buy("after", in_days(12)),
+        buy("gone late", in_days(13)),
+    ]
+    scenario = shop(units=(2, 1), shoppers=shoppers)
+    new = NewPrice(in_days(10), 5500, 13000)
+    variants = tuple(replace(variant, new_prices=(new,)) for variant in scenario.variants)
+    tags = {
+        in_days(n): normal_morning(price_cents=dict.fromkeys((SIZE_8, SIZE_9), 13000))
+        for n in range(10, 100)
+    }
+    result = run(replace(scenario, variants=variants, back_office=WrittenOffice(tags)))
+    sales = {sale.day: sale for sale in result.observed.sales}
+    refunds = (
+        replace(came_back(sale.paid_cents, restocked=True), sale_id=sale.event_id)
+        for sale in (sales[in_days(5)], sales[in_days(12)])
+    )
+    # Somebody finds a size 9 on the last evening.
+    return with_closes(add_rows(result, *refunds), {(SIZE_9, 99): (0, 1)})
+
+
+def test_a_store_whose_prices_rise_worked_out_by_hand(tmp_path: Path) -> None:
+    result = dearer_after_ten_days()
+    runs = [saved(tmp_path, "one", result), saved(tmp_path, "other", result)]
+    found = policies(compare_policies(runs, labels=["one", "other"]))["one"]
+    # A size 9 for 120 on day 6, and a size 8 for 130 on day 13.
+    assert (found.lost_requests, found.lost_sales_cents) == (2, 25000)
+    # 120 + 120 + 130 paid, and 120 + 130 given back.
+    assert (found.revenue_cents, found.refund_cents) == (37000, 25000)
+    # Less 50 + 50 + 55 for what was sold, plus the 50 and the 55 that these two sales had taken
+    # off: 370 - 250 - 155 + 105.
+    assert found.gross_margin_cents == 7000
+    # Two of size 8 on five days, one on seven, and a size 9 on four: 19 unit-days at 50 dollars
+    # and 2 at 55. On the last evening one more at 55. 1,115 dollars over 100 days.
+    assert found.average_stock_cents == 1115
+    # That one is on the shelf at what it costs by then, and has not sold for 90 days.
+    assert (found.end_stock_cents, found.dead_stock_cents) == (5500, 5500)
+
+
+def test_a_return_of_a_sale_that_nobody_knows_is_refused_once_prices_rise(tmp_path: Path) -> None:
+    result = add_rows(dearer_after_ten_days(), came_back(12000, restocked=True))
+    runs = [saved(tmp_path, "one", result), saved(tmp_path, "other", result)]
+    with pytest.raises(ValueError, match="a sale that is in no table"):
+        compare_policies(runs, labels=["one", "other"])
 
 
 def test_a_policy_that_bought_nothing_has_no_return_on_its_buying(tmp_path: Path) -> None:
