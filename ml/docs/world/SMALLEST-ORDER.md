@@ -48,8 +48,8 @@ Without this a brand sends one pair of one size whenever somebody asks. One orde
 
 1. **`WorldOptions.smallest_order`,** off by default. `resolved["smallest_order"]` holds `smallest_order(seed, supplier_id, shoes=segment != "apparel")` of each brand and `takes_more(seed, store_id)`. The first is on the brand's price list, so the owner knows it. The second is hidden.
 2. **In `_review`, after `_decide` and before cartons are looked at:** `large_enough(...)` with `decided.orders`, and `decided.remaining_cents` as `free_cents`. `new` are the lines with an `announced_launch` of a style **of which no size was ordered yet**. Once some of it is ordered, the rest is a refill for the brand, or a last size could never come.
-3. **`sells`** are tonight's lines that are on sale and that **this owner buys again** (their own limit for tonight is not 0), not dropped, not marked down and not out of season: `a_week` is `7 * sold_28d / exposure_days`, `there` is `recorded + on_order`.
-4. **What comes back** replaces `orders`. What was left joins `deferred` and leaves `trimmed`, and `remaining_cents` goes by what the orders cost now.
+3. **`sells`** are tonight's lines that are on sale and that **this owner buys again** (a core style, or a seasonal one that sells so fast that they refill it now), not dropped, not marked down and not out of season: `a_week` is `7 * sold_28d / exposure_days`, `there` is `recorded + on_order`.
+4. **What comes back** replaces `orders`, and `remaining_cents` goes by what the orders cost now. What was left goes into a hidden table of its own (`orders_too_small`, with the reason) and not to `deferred`, which means that there was no money. It leaves `trimmed`.
 5. **Dice:** `smallest-order-v1/` (shared by a brand's shops on purpose) and `takes-more-v1/`.
 
 In my trial the change was made around `_decide`, in the same way.
