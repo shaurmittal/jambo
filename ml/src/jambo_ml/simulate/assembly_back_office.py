@@ -1397,9 +1397,8 @@ class WorldBackOffice:
                 self._ask_for_time(today)
             # The others are asked for tonight and on the evenings after it: "own pay" in
             # _pay_the_owner, "win back" at the end of the look, and the rest in the review:
-            # "narrow" in
-            # _make_the_range_smaller, "freeze" and "light season" in _what_they_still_buy and
-            # _is_refilled_now, and "clear" in _sell_off.
+            # "narrow" in _make_the_range_smaller, "freeze" and "light season" in
+            # _what_they_still_buy and _is_refilled_now, and "clear" in _sell_off.
 
     def _ask_the_bank(self, today: date, *, late: bool) -> None:
         """Ask for a loan. The money is there tonight, and what is late is paid with it.
