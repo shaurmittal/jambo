@@ -40,6 +40,9 @@ is on sale on an ordinary day, and whether a shoe ever goes back to the full pri
    store the tags went back 208 times in a year (the integrator counted it).
    In the 11 stores of 48 whose owners do this (stores 0 to 11 of seeds 42, 7, 11 and 23, 480 days, computed once) it was 1,035 times and is
    now 198, and at most twice for one shoe where it was seven times. They sell more on sale for it, and their sales are 1.7% lower.
+   **Ishnoor, 29 December: a shoe never goes back to the full price at the end of its season.** Counted in 32 stores (computed once): 92 shoes went back, 27 of them everyday ones.
+   49 were seasonal with their season over, and every one of those got the boxes for its next season, 6 to 18 days before it began. 16 were in their season, five of them in its last
+   three weeks. So nothing was changed.
 6. **Who orders no more of a shoe on sale** orders it again when it is gone, at the full price, like anything that is out of stock. A
    first buy and the buy for a season (`core_styles`) are made all the same.
 

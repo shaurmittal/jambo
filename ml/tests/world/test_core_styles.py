@@ -111,6 +111,15 @@ def test_the_owner_is_sometimes_wrong_as_often_as_drawn() -> None:
         assert len(found.core) == round(found.rule.core_share * 200)
 
 
+@pytest.mark.parametrize("begins", [date(2024, 2, 29), date(2023, 2, 28), date(2025, 12, 31)])
+def test_shoppers_and_the_owner_go_by_the_same_days_in_every_year(begins: date) -> None:
+    day = date(2026, 1, 1)
+    while day < date(2029, 1, 1):
+        start, _ = season_of(begins, RULE.season_days, day)
+        assert (wanted_now(RULE, begins, day) == 1) == (start <= day)
+        day += timedelta(days=1)
+
+
 def test_shoppers_want_a_seasonal_style_mostly_in_its_season() -> None:
     begins = date(2025, 4, 1)
     for year in (2026, 2027):

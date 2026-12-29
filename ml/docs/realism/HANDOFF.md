@@ -2,6 +2,14 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 29 Dec 2026, 11:20 IST: row 6 no longer counts who stopped coming
+
+- **Decided by Ishnoor:** missed is who came in, wanted to buy and left without it. Who stays at home (`lost_shoppers`) is left out of row 6, above and below the line. Shaurya has not been asked, as far as we know.
+- **They are printed beside it for every run:** the lost regulars as a share of those who would have asked, in the average and in the worst store, and how many stores would miss over half if they counted. So a store that drives its people away does not look better unseen. The limit stays at 2 stores in 100.
+- **What it does to the second rehearsal** was counted on the Mac: 23 of 1,000 stores over half, and 20 are allowed. Not counted again here, since those files are on the Mac.
+- **The gate knows the shops with final sale:** with `exchanges` on, about 3 stores in 10 take nothing back (`shaurya/world` `eb47517`). The gate draws each store's rules again and passes `swaps` where the world has it, so nothing has to be changed here when it is wired.
+- **Not finished:** the season count without the mend. A first run had no optional settings on (my mistake: the file with the settings was not there), and a second one ran into this machine's time limit. No number of either was used. It runs again now.
+
 ## 29 Dec 2026, 10:58 IST: `fair_beliefs` and `rescues` announced
 
 Written in the cloud session that has this lane since 10:35.
@@ -12,7 +20,6 @@ Written in the cloud session that has this lane since 10:35.
 - **The third rehearsal has `cuts_hours`, `exchanges` and `supplier_stock` on, and `one_back` off,** as Ishnoor decided. Shaurya has said yes to `cuts_hours` only, as far as we know. It waits for the mend and for nothing else.
 - **Shops with final sale:** about 3 in 10, says Ishnoor. Ours are 2 in 10 (208 of 1,000, counted once). The world lane may change it. If the mend is ready first, the rehearsal says that it still had 2 in 10.
 - **The cloud machine makes the same files as Shaurya's Mac:** seed 42, 32 stores, 365 days, no extra setting: `eb5db267…e97d`, as in the brief. 4 cores, 15 GB of memory.
-- **Next:** the season count on 32 stores of each of the four seeds, without and then with the mend.
 
 ## Moving to the cloud, 29 Dec 2026, about 10:35
 

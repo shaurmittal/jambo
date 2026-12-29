@@ -300,6 +300,9 @@ class WorldBackOffice:
     other_costs: OtherCosts | None = None
     # Whether this owner may be one who pays for fewer hours after a loss. It needs fixed_costs.
     cuts_hours: bool = False
+    # Whether what this owner believes of a shoe is told against the average shoe of the range
+    # (FAIR-BELIEFS.md). Off: against the middle one, as it was. It needs catalog_habits.
+    fair_beliefs: bool = False
     # What the owner expected to buy in a week from each supplier when the store opened, in cents
     # and by id. The suppliers' limits go by it. None: nobody buys on credit.
     expected_buying: Mapping[str, int] | None = None
@@ -425,11 +428,14 @@ class WorldBackOffice:
     # now on, of the usual ones. The first is hidden, and only the wage bills show the second.
     _hours_rule: CutsHours | None = field(init=False, default=None)
     _hours_bps: int = field(init=False, default=ALL_HOURS)
-    # What the books say since the owner last looked, in cents: sales less refunds and less what
-    # the goods had cost, all bills but those for goods, and the part of them for the staff.
+    # What the books say from the first day on, in cents: sales less refunds and less what the
+    # goods had cost, all bills but those for goods, and the part of them for the staff. They are
+    # never set back: whoever reads them keeps what they said at their own last look.
     _earned: int = field(init=False, default=0)
     _owed: int = field(init=False, default=0)
     _owed_to_staff: int = field(init=False, default=0)
+    # What they said when the owner last looked to set the hours (cuts_hours). None: never yet.
+    _hours_looked: Books | None = field(init=False, default=None)
     # What went into the books today. A bill is posted in the morning and handed over at night.
     _posted: list[Posting] = field(init=False, default_factory=list)
     _marked_down: dict[str, int] = field(init=False, default_factory=dict)
@@ -573,12 +579,33 @@ class WorldBackOffice:
         if habits is None or habits.eye is None:
             return {}
         self.policy = replace(self.policy, belief_pull=habits.eye)
-        return {
+        beliefs = {
             (style, color): believed_appeal(
                 self.seed, self.store_id, style, color, habits.eye, spread=habits.appeal_spread
             )
             for style, color in sorted({(row.style_id, row.color) for row in self.rows})
         }
+        if self.fair_beliefs:
+            # Over the range that the store's sales come from on the first day, the same one that
+            # a last season is told against (_remember_last_season).
+            there = sorted(
+                {(row.style_id, row.color) for row in self.rows if row.launch <= self.first_day}
+            )
+            average = self.policy.average_times(beliefs[item] for item in there)
+            self.policy = replace(self.policy, average_belief=average)
+        return beliefs
+
+    def _believed_times(self, item: tuple[str, str]) -> float:
+        """How many times the usual buy the owner made of a shoe they have no season of to remember.
+
+        It is where the memory of its first season starts from. That memory is laid beside what an
+        average shoe sold, so with fair_beliefs it is told against the average belief, as the buy
+        was. An owner without an opinion of the shoe took it for an average one.
+        """
+        believed = self._beliefs.get(item, 1.0) ** self.policy.belief_pull
+        if item not in self._beliefs or self.policy.average_belief == 1.0:
+            return believed
+        return min(MOST_TIMES_USUAL, believed) / self.policy.average_belief
 
     def _remember_last_season(self) -> dict[tuple[str, str], float]:
         """How the seasonal items that the store has had before sold in their last season."""
@@ -700,6 +727,9 @@ class WorldBackOffice:
             settings["other_costs"] = asdict(self.other_costs)
         if self._hours_rule is not None:
             settings["cuts_hours"] = _hours(self._hours_rule)
+        if self.fair_beliefs:
+            # It follows from what the styles really are, so it is as hidden as they are.
+            settings["fair_beliefs"] = {"average_belief": self.policy.average_belief}
         if self.expected_buying is not None:
             settings["supplier_credit"] = {
                 "weeks_ahead": self._weeks_ahead,
@@ -1001,9 +1031,33 @@ class WorldBackOffice:
         rule = self._hours_rule
         if rule is None or not looks_tonight(rule, self.first_day, today):
             return
-        books = Books(self._earned, self._owed, self._owed_to_staff)
-        self._hours_bps = hours_from_now_on(rule, self._hours_bps, books)
-        self._earned = self._owed = self._owed_to_staff = 0
+        self._hours_bps = hours_from_now_on(
+            rule, self._hours_bps, self.books_since(self._hours_looked)
+        )
+        self._hours_looked = self.books_so_far()
+
+    def books_so_far(self) -> Books:
+        """What the store's own books say of all the days until now, this evening's lines included.
+
+        Only what an owner can add up from the till and the bills. A rule that looks every so often
+        keeps this, and asks books_since with it the next time.
+        """
+        return Books(self._earned, self._owed, self._owed_to_staff)
+
+    def books_since(self, then: Books | None) -> Books:
+        """What the books say of the days since they said then. None: since the first day.
+
+        Every rule has a last look of its own, so two that look on other days read the same books
+        and take nothing from each other.
+        """
+        now = self.books_so_far()
+        if then is None:
+            return now
+        return Books(
+            now.earned_cents - then.earned_cents,
+            now.owed_cents - then.owed_cents,
+            now.wages_cents - then.wages_cents,
+        )
 
     def _costs_now(self, today: date) -> FixedCosts:
         """Rent and wages as they are by now, with every rise of the rent and the hours paid for."""
@@ -1488,7 +1542,7 @@ class WorldBackOffice:
                 continue
             before = self._last_season.get(item)
             if before is None:
-                before = self._beliefs.get(item, 1.0) ** self.policy.belief_pull
+                before = self._believed_times(item)
             self._last_season[item] = how_a_season_went(
                 sold=units,
                 evenings=seen,

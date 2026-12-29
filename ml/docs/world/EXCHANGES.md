@@ -84,8 +84,8 @@ Three things that the points leave open:
 7. **Hidden truth.** `return_reasons` could say `size` for all who bring something back for the size. The world only says who asks for another, so this needs one more
    answer of the world if somebody wants it. `resolved["exchanges"]` holds the three numbers of the draw. None of it is ever a feature.
 8. **More shops with final sale** (`FINAL_SALE` in `operations.py`, 29 December). Ishnoor: a shop that does not swap gives no money back either ("No, final sale"), and of ten
-   shops about three are like that. Without this setting it is two in ten. So where `store_operation_rules` is on: `operation_rules(seed, store_id, swaps=options.exchanges)`.
-   The shops that take nothing back today stay so, and one shop in ten more joins them. No other event of the four changes. **Not wired yet.**
+   shops about three are like that, give or take. So each run draws a share of its own, 20 to 40%. Without this setting it is two in ten. So where `store_operation_rules` is on: `operation_rules(seed, store_id, swaps=options.exchanges)`.
+   The shops that take nothing back today stay so, and more join them, none to one in five. No other event of the four changes. **Not wired yet.**
 9. **Papers.** The data card, which says today that nobody exchanges, and the dice in `simulate/audit/dice.py`: `exchanges-v1/` and `exchanges-shopper-v1/`.
 
 ## What it does not do

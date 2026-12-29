@@ -292,6 +292,7 @@ NEEDS = {
     "level_shelves": ("range_drops", "catalog_habits"),
     "supplier_stock": ("on_the_wall",),
     "cuts_hours": ("fixed_costs",),
+    "fair_beliefs": ("catalog_habits",),
 }
 
 
