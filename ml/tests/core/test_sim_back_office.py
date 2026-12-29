@@ -32,6 +32,7 @@ from jambo_ml.simulate.core.interfaces import (
     LateEntry,
     Loss,
     Morning,
+    NewPrice,
     NoneToSend,
     OwnerCancels,
     PatientDemand,
@@ -1168,8 +1169,12 @@ def a_run_that_fills_every_table() -> RunResult:
         )
         mornings = {DAY_ONE: cheap, DAY_TWO: cleared(SIZE_8)}
         office = WrittenOffice(mornings, {DAY_ONE: evening, DAY_TWO: last})
+        listed = with_catalog(store_with(office, days=2, requests=[request]))
+        eight, nine = listed.variants
+        dearer_to_buy = replace(nine, new_prices=(NewPrice(DAY_TWO, 5200, LIST_PRICE),))
         return replace(
-            with_catalog(store_with(office, days=2, requests=[request])),
+            listed,
+            variants=(eight, dearer_to_buy),
             store=FixtureStore(store_id=store_id),
             demand=OneOfEachKind(),
             memory=EverybodyComes(),

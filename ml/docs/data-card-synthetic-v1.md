@@ -177,7 +177,7 @@ The baselines can be scored against the answer key as well as against sales: add
 uv run python -m jambo_ml.simulate.export --run synthetic-v1-seed42-2stores-90days-20260105 --as-of 2026-03-01T00:00:00Z --out <a new folder>
 ```
 
-- **What is in it:** all 13 observed tables, with the rows whose `available_at` is strictly before the moment. Without `--as-of` it is every row of the run, also sales that were keyed in after its last day. The columns are the ones named in `EXPORTED` in `export.py`. A new column stays out until someone adds it there on purpose.
+- **What is in it:** all 13 observed tables, with the rows whose `available_at` is strictly before the moment. Without `--as-of` it is every row of the run, also sales that were keyed in after its last day. The columns are the ones named in `EXPORTED` in `export.py`. A new column stays out until someone adds it there on purpose. The table `price_list_changes` is in it too, but only when it had a row by that moment. Before that the export has no file for it and `export.json` does not name it, because an empty file would say that prices are going to rise.
 - **What is not in it:** the table `supplier_answers` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `order_id`, `variant_id` and `more_from_day`), the hidden layer, `manifest.json`, the run report, the seed, the settings and the code version. The column `run_id` is left out too, because the usual run id has the seed in it. The command prints which run the export came from, and the export does not say. A path that gives the run away is refused, because a model can see the whole path of what it is given. The run's name, its id, the first 8 characters of its fingerprint and a seed of 8 digits or more may not be in the export's folder name or in any folder above it. Neither may `seed42` when 42 is the seed. A short seed by itself and the word "seed" are only refused in the last folder, because higher up they can be there by accident.
 - **`export.json`** has the moment (`as_of`, empty for a whole run), the rows and columns of every table, a fingerprint of the exported rows, the warning below, and `made_from`: a short code that is the same for every run of one seed. The seed cannot be read from the code. Someone can guess a seed and check it against the code, but the `stores` table and the catalog already allow that, and there a guess takes about a hundredth of the time. So the code has no secret salt: everyone who compares exports would need the same one, and it would protect nothing more.
 - **What it says about later days** is only what a store would know: its planned launches, the days suppliers promised, the days bills are due, and that day's closing time. An export of one moment is the same however long the run went on after it.
@@ -259,6 +259,8 @@ A change someone made to the stock record, for example after counting the shelf.
 
 One row per variant the store carries, written at the first opening. Launches still to come are listed too, because a store knows what it has planned. With `collections`, a style the store hears of during the run gets its rows at the opening of that day (or at the next opening, when the store is closed on it), so `at` and `available_at` are later for those.
 
+**Its cost and its price are those of the day the row was written.** With `price_rises` a style can be dearer later, and the catalog row then stays as it is. Whoever needs what a style cost, or what its tag said, on another day reads `price_list_changes` as well.
+
 | Column | What it means | May a model see it? |
 |---|---|---|
 | `variant_id` | One style in one colour and one size | To find rows |
@@ -268,8 +270,8 @@ One row per variant the store carries, written at the first opening. Launches st
 | `size_index` | The size's place in the size run, smallest first. Sort by this, because labels do not sort: "10" comes before "8" | Not on the list |
 | `supplier_id` | Who the store buys it from | Not on the list |
 | `launch_day` | The first day it could be sold | Not on the list |
-| `cost_cents` | What the store pays for one unit | Not on the list |
-| `list_price_cents` | The price before any discount | Not on the list |
+| `cost_cents` | What the store pays for one unit on the day of the row | Not on the list |
+| `list_price_cents` | The price before any discount on the day of the row | Not on the list |
 
 #### `opening_stock`
 
@@ -387,6 +389,19 @@ A row has the `event_id` and the `sequence` of the row in `receipts` that takes 
 | `order_id` | The order that was refused | Never |
 | `variant_id` | What was ordered | Not on the list |
 | `more_from_day` | The first day on which the supplier has more of it. Empty when the shoe is not made any more, in any size. The day of the order itself when the supplier has this size and refused the carton because of another one | Not on the list |
+
+#### `price_list_changes`
+
+A line of a brand's new price list: what a variant costs the store and what its tag says from this day on. One row per variant, at the opening of the day on which the new list is good, also when the store is closed that day. Only with `price_rises`: a run without such a row has no file for this table. Nothing says beforehand that a new list is coming.
+
+A variant that is listed on that day or later has the new amounts in its `catalog` row and no row here. A shoe that is on sale has a row in `price_changes` as well when its tag moved.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `day` | The first day of the new amounts | To find rows |
+| `variant_id` | The variant | To find rows |
+| `cost_cents` | What the store pays for one unit that it orders from this day on. It is there also when only the price is new | Not on the list |
+| `list_price_cents` | The price before any discount from this day on. It is there also when only the cost is new | Not on the list |
 
 ### The hidden layer
 

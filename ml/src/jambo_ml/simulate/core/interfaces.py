@@ -13,7 +13,7 @@ Troubles part.
 """
 
 from collections.abc import Iterable, Mapping, Sequence, Set
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from functools import cached_property
 from typing import TYPE_CHECKING, Literal, Protocol
@@ -391,6 +391,18 @@ class Floor(Protocol):
 
 
 @dataclass(frozen=True)
+class NewPrice:
+    """What a variant costs and what its tag says from one day on: a line of a new price list.
+
+    Nothing in the store may act on it before that day.
+    """
+
+    day: date
+    cost_cents: int
+    list_price_cents: int
+
+
+@dataclass(frozen=True)
 class VariantInfo:
     """One line of a store's catalog: what a variant is, as the store itself knows it.
 
@@ -411,6 +423,18 @@ class VariantInfo:
     # variant is listed in the store's records from then on, and until then nothing in the store
     # may act on it. It is not a column of the records: the time of the row says it.
     announced_day: date | None = None
+    # Every new price that comes during the run, the first one first. The two amounts above are as
+    # of the first day. Like the day above it is not a column of the records.
+    new_prices: tuple[NewPrice, ...] = ()
+
+    def on_day(self, day: date) -> "VariantInfo":
+        """The same line with the cost and the list price of this day."""
+        for new in reversed(self.new_prices):
+            if new.day <= day:
+                return replace(
+                    self, cost_cents=new.cost_cents, list_price_cents=new.list_price_cents
+                )
+        return self
 
 
 def listed_later(

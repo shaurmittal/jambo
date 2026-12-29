@@ -1,0 +1,278 @@
+"""New prices during a run: what the store's records say of them, and when.
+
+The stores here are written by hand. The brands' own price lists come from world/price_rises.py, and
+tests/integration/test_sim_world_price_rises.py has the stores that get them.
+"""
+
+from collections.abc import Callable
+from dataclasses import fields, replace
+from datetime import date, timedelta
+from pathlib import Path
+
+import pytest
+from sim_fixture import DAY_ONE, DAY_THREE, DAY_TWO, SIZE_8, SIZE_9, at, two_size_store
+from test_sim_back_office import WrittenOffice, normal_morning
+from test_sim_catalog import boot
+
+from jambo_ml.simulate.core.interfaces import (
+    Morning,
+    NewPrice,
+    Request,
+    ReturnVisit,
+    StoreScenario,
+    VariantInfo,
+)
+from jambo_ml.simulate.core.run import RunResult, run_batch
+from jambo_ml.simulate.observations.observed import ObservedLog, PriceListChange
+from jambo_ml.simulate.reconcile import reconcile
+from jambo_ml.simulate.storage.parquet import read_hidden, read_observed, run_fingerprint, write_run
+
+SIZE_10 = "boot-black-10"
+DAY_FOUR = DAY_ONE + timedelta(days=3)
+OLD, NEW = 12000, 12500
+DEARER = NewPrice(DAY_TWO, 5200, NEW)
+
+
+def store(
+    *new_prices: NewPrice,
+    days: int = 3,
+    size_10: VariantInfo | None = None,
+    mornings: dict[date, Morning] | None = None,
+    **changes: object,
+) -> StoreScenario:
+    """Two boots for 120 dollars. Size 8 gets these new prices, and size 9 none.
+
+    The owner puts the list price of each day on every tag, unless a morning is written out.
+    """
+    eight = replace(boot("8", 0, SIZE_8), new_prices=new_prices)
+    variants = (eight, boot("9", 1, SIZE_9), *(() if size_10 is None else (size_10,)))
+    base = two_size_store(size_8_units=3, days=days, requests=())
+    tags = {
+        day: normal_morning(
+            price_cents={
+                v.variant_id: v.on_day(day).list_price_cents
+                for v in variants
+                if v.launch_day <= day
+            }
+        )
+        for day in (DAY_ONE + timedelta(days=n) for n in range(days))
+    }
+    if size_10 is not None:
+        base = replace(
+            base,
+            opening_units={**base.opening_units, SIZE_10: 0},
+            price_cents={**base.price_cents, SIZE_10: size_10.list_price_cents},
+            launch_day={SIZE_10: size_10.launch_day},
+        )
+    office = WrittenOffice(tags | (mornings or {}))
+    return replace(base, variants=variants, back_office=office, **changes)
+
+
+def run(scenario: StoreScenario) -> RunResult:
+    return run_batch(run_id="run-1", seed=1, scenarios=[scenario], code_revision="test")
+
+
+def new_lines(result: RunResult) -> list[tuple[date, str, int, int]]:
+    return [
+        (row.day, row.variant_id, row.cost_cents, row.list_price_cents)
+        for row in result.observed.price_list_changes
+    ]
+
+
+def new_tags(result: RunResult) -> list[tuple[date, str, int]]:
+    return [(row.day, row.variant_id, row.price_cents) for row in result.observed.price_changes]
+
+
+def in_the_catalog(result: RunResult, variant_id: str) -> tuple[int, int]:
+    (row,) = [row for row in result.observed.catalog if row.variant_id == variant_id]
+    return row.cost_cents, row.list_price_cents
+
+
+def ten(launch: date = DAY_ONE, announced: date | None = None, *new: NewPrice) -> VariantInfo:
+    ten = boot("10", 2, SIZE_10)
+    return replace(ten, launch_day=launch, announced_day=announced, new_prices=new)
+
+
+# --- The row ---
+
+
+def test_a_new_price_is_one_observed_row_at_the_opening_of_its_day() -> None:
+    result = run(store(DEARER))
+    opening = at(DAY_TWO, 10)
+    (row,) = result.observed.price_list_changes
+    assert row == PriceListChange(
+        run_id="run-1",
+        store_id="store-0",
+        event_id=row.event_id,
+        sequence=row.sequence,
+        at=opening,
+        available_at=opening,
+        day=DAY_TWO,
+        variant_id=SIZE_8,
+        cost_cents=5200,
+        list_price_cents=NEW,
+    )
+    # The tag follows it, and the catalog keeps what was good when the shoe was listed.
+    (tag,) = result.observed.price_changes
+    assert (tag.day, tag.price_cents, tag.discount_bps) == (DAY_TWO, NEW, 0)
+    assert row.sequence < tag.sequence
+    assert in_the_catalog(result, SIZE_8) == (5000, OLD)
+
+
+def test_it_is_in_the_records_before_the_first_shopper_and_not_on_the_evening_before() -> None:
+    log = run(store(DEARER)).observed
+    assert log.visible_before(at(DAY_TWO, 10)).price_list_changes == ()
+    assert len(log.visible_before(at(DAY_TWO, 10, 1)).price_list_changes) == 1
+
+
+def test_two_new_prices_are_two_rows_and_the_last_one_stays_good() -> None:
+    result = run(store(DEARER, NewPrice(DAY_THREE, 5500, 13000), days=4))
+    assert new_lines(result) == [(DAY_TWO, SIZE_8, 5200, NEW), (DAY_THREE, SIZE_8, 5500, 13000)]
+    assert new_tags(result) == [(DAY_TWO, SIZE_8, NEW), (DAY_THREE, SIZE_8, 13000)]
+
+
+def test_a_new_price_after_the_last_day_is_never_written() -> None:
+    late = NewPrice(DAY_FOUR, 5200, NEW)
+    assert run(store(late)).observed == run(store()).observed
+
+
+def test_only_the_cost_can_go_up_and_then_the_tag_stays() -> None:
+    result = run(store(NewPrice(DAY_TWO, 5200, OLD)))
+    assert new_lines(result) == [(DAY_TWO, SIZE_8, 5200, OLD)]
+    assert new_tags(result) == []
+
+
+def test_a_new_price_on_a_closed_day_is_in_the_records_that_day() -> None:
+    result = run(store(DEARER, closed_days=frozenset({DAY_TWO})))
+    assert new_lines(result) == [(DAY_TWO, SIZE_8, 5200, NEW)]
+
+
+# --- What a shopper pays ---
+
+
+def test_who_buys_after_it_pays_the_new_price_and_who_bought_before_gets_the_old_one_back() -> None:
+    requests = (
+        Request("before", at(DAY_ONE, 11), SIZE_8, return_after_days=2),
+        Request("after", at(DAY_TWO, 11), SIZE_8),
+        Request("other", at(DAY_TWO, 12), SIZE_9),
+    )
+    visits = {"before": ReturnVisit(timedelta(hours=2), True, "unworn")}
+    result = run(store(DEARER, requests=requests, return_visits=visits))
+    assert [sale.paid_cents for sale in result.observed.sales] == [OLD, NEW, OLD]
+    (back,) = result.observed.returns
+    assert (back.day, back.refund_cents) == (DAY_THREE, OLD)
+    assert reconcile(result.observed, result.hidden) == ()
+
+
+# --- What comes later ---
+
+
+def test_a_shoe_that_is_listed_and_not_on_sale_yet_has_a_line_and_no_new_tag() -> None:
+    waiting = ten(DAY_THREE, None, DEARER)
+    result = run(store(size_10=waiting))
+    assert in_the_catalog(result, SIZE_10) == (5000, OLD)
+    assert new_lines(result) == [(DAY_TWO, SIZE_10, 5200, NEW)]
+    # On its first day on sale it has the price that a buyer would expect by then.
+    assert new_tags(result) == []
+
+
+@pytest.mark.parametrize("announced", [DAY_TWO, DAY_THREE], ids=["that day", "later"])
+def test_a_shoe_listed_on_that_day_or_later_has_the_new_price_in_the_catalog(
+    announced: date,
+) -> None:
+    result = run(store(size_10=ten(DAY_FOUR, announced, DEARER), days=4))
+    assert in_the_catalog(result, SIZE_10) == (5200, NEW)
+    assert new_lines(result) == new_tags(result) == []
+
+
+def test_a_shoe_that_is_listed_before_a_second_rise_has_a_line_for_that_one_only() -> None:
+    second = NewPrice(DAY_FOUR, 5500, 13000)
+    result = run(store(size_10=ten(DAY_FOUR, DAY_THREE, DEARER, second), days=4))
+    assert in_the_catalog(result, SIZE_10) == (5200, NEW)
+    assert new_lines(result) == [(DAY_FOUR, SIZE_10, 5500, 13000)]
+
+
+def test_a_shoe_heard_of_on_a_closed_day_is_listed_with_the_price_of_the_next_open_one() -> None:
+    dearer = NewPrice(DAY_THREE, 5200, NEW)
+    shut = frozenset({DAY_TWO})
+    result = run(store(size_10=ten(DAY_FOUR, DAY_TWO, dearer), days=4, closed_days=shut))
+    assert in_the_catalog(result, SIZE_10) == (5200, NEW)
+    assert new_lines(result) == []
+
+
+# --- Nothing gives it away before its day ---
+
+
+@pytest.mark.parametrize("scenario", ["on sale", "listed", "not heard of"])
+def test_until_that_opening_every_row_is_the_one_it_is_without_a_new_price(scenario: str) -> None:
+    shoppers = tuple(Request(f"r{n}", at(DAY_ONE, 11 + n), SIZE_8) for n in range(2))
+    dearer = NewPrice(DAY_THREE, 5200, NEW)
+
+    def result(*new: NewPrice) -> ObservedLog:
+        if scenario == "on sale":
+            made = store(*new, requests=shoppers, days=4)
+        else:
+            heard = DAY_FOUR if scenario == "not heard of" else None
+            made = store(size_10=ten(DAY_FOUR, heard, *new), requests=shoppers, days=4)
+        return run(made).observed
+
+    opening = at(DAY_THREE, 10)
+    before = result(dearer).visible_before(opening)
+    assert before == result().visible_before(opening)
+    assert before.sales
+    assert result(dearer) != result()
+
+
+# --- Saved, and refused ---
+
+
+def test_the_table_has_a_file_only_in_a_run_with_a_row_and_survives_the_disk(
+    tmp_path: Path,
+) -> None:
+    result = run(store(DEARER))
+    folder = write_run(result, tmp_path / "with")
+    assert (read_observed(folder), read_hidden(folder)) == (result.observed, result.hidden)
+    without = write_run(run(store()), tmp_path / "without")
+    name = "observed/synthetic_observed_price_list_changes.parquet"
+    assert (folder / name).exists()
+    assert not (without / name).exists()
+    assert run_fingerprint(folder) != run_fingerprint(without)
+
+
+def test_no_column_of_the_records_says_that_a_new_price_is_coming() -> None:
+    names = {column.name for column in fields(type(run(store(DEARER)).observed.catalog[0]))}
+    assert not {"new_prices", "announced_day"} & names
+
+
+@pytest.mark.parametrize(
+    ("new_prices", "message"),
+    [
+        ((NewPrice(DAY_ONE, 5200, NEW),), "after the first day"),
+        ((DEARER, DEARER), "in the order of their days"),
+        ((NewPrice(DAY_THREE, 5200, NEW), DEARER), "in the order of their days"),
+        ((NewPrice(DAY_TWO, 5200.0, NEW),), "whole cents"),
+        ((NewPrice(DAY_TWO, -1, NEW),), "whole cents"),
+        ((NewPrice(DAY_TWO, 5200, 0),), "whole cents"),
+    ],
+    ids=["on the first day", "twice", "the wrong order", "half cents", "a cost below 0", "free"],
+)
+def test_an_impossible_new_price_is_refused(new_prices: tuple[NewPrice, ...], message: str) -> None:
+    with pytest.raises(ValueError, match=f"{SIZE_8}.*{message}"):
+        run(store(*new_prices))
+
+
+def test_new_prices_need_an_owner_who_puts_them_on_the_tag() -> None:
+    with pytest.raises(ValueError, match="nobody"):
+        run(replace(store(DEARER), back_office=None))
+
+
+def written(price_cents: int, **changes: object) -> Callable[[], RunResult]:
+    tags = normal_morning(price_cents={SIZE_8: price_cents, SIZE_9: OLD}, **changes)
+    return lambda: run(store(DEARER, mornings={DAY_TWO: tags}))
+
+
+def test_a_tag_that_does_not_follow_the_new_list_is_refused() -> None:
+    with pytest.raises(ValueError, match=f"{SIZE_8}.*{NEW}"):
+        written(OLD)()
+    # A discount explains another price. How it is worked out is the owner's business.
+    assert (DAY_TWO, SIZE_8, 9375) in new_tags(written(9375, discount_bps={SIZE_8: 2500})())

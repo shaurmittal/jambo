@@ -122,6 +122,7 @@ from jambo_ml.simulate.observations.observed import (
     ObservedSale,
     OpeningStock,
     PriceChange,
+    PriceListChange,
     StockSnapshot,
     StoreDay,
     StoreProfile,
@@ -153,6 +154,7 @@ class _Rows:
     stores: list[StoreProfile] = field(default_factory=list)
     store_days: list[StoreDay] = field(default_factory=list)
     supplier_answers: list[ObservedAnswer] = field(default_factory=list)
+    price_list_changes: list[PriceListChange] = field(default_factory=list)
 
     outcomes: list[RequestOutcome] = field(default_factory=list)
     balances: list[PhysicalBalance] = field(default_factory=list)
@@ -299,6 +301,12 @@ class StoreRun:
         # What the till charges today, and the discounts already in those prices.
         self.price_cents = dict(scenario.price_cents)
         self.discount_bps: dict[str, int] = {}
+        # Every list price as of today, and the new ones still to come, by their day.
+        self.list_price_cents = dict(scenario.price_cents)
+        self.new_prices: dict[date, list[VariantInfo]] = {}
+        for variant in scenario.variants:
+            for new in variant.new_prices:
+                self.new_prices.setdefault(new.day, []).append(variant)
         # Items that will come back, by the day they do. Known here from the moment of the
         # sale, and to nobody in the store before that day.
         self.coming_back: dict[date, list[Scheduled]] = {}
@@ -326,6 +334,7 @@ class StoreRun:
             # finds it in the system in the morning, so it is processed before the day is planned.
             self._process([event for event in adjustments if event.at < day.opens_at])
             self._write_catalog(self.to_list.pop(day.day, ()), day)
+            self._write_new_prices(day)
             self.late_spell = self._late_spell_of(day)
             self.asked = self.disappointed = 0
             self.empty_handed = []
@@ -432,7 +441,7 @@ class StoreRun:
         """Put today's prices in the till. Returns the variants whose price is a new one."""
         # A variant on its first day on sale has no price from yesterday. Its list price is
         # what a buyer would have expected, so that is what it is compared with.
-        before = {**self.scenario.price_cents, **self.price_cents}
+        before = {**self.list_price_cents, **self.price_cents}
         self.price_cents = dict(morning.price_cents)
         self.discount_bps = dict(morning.discount_bps)
         return [v for v, cents in self.price_cents.items() if cents != before[v]]
@@ -1173,12 +1182,33 @@ class StoreRun:
         """List these products in the store's records at this day's opening."""
         rows = []
         for variant in sorted(variants, key=lambda variant: variant.variant_id):
-            about = asdict(variant)
+            about = asdict(variant.on_day(day.day))
             # The time of the row says when the store heard of it. There is no column for it.
-            del about["announced_day"]
+            del about["announced_day"], about["new_prices"]
             rows.append(CatalogRow(**self._observed(day.opens_at), **about))
         self.rows.catalog.extend(rows)
         return rows
+
+    def _write_new_prices(self, day: BusinessDay) -> None:
+        """Write down what costs something else from today on, of what is in the records already.
+
+        A new list is good from its own day, also when the store is closed on it. A variant that is
+        listed today has its new price in the catalog, and one listed later will have it there.
+        """
+        for variant in sorted(self.new_prices.pop(day.day, ()), key=lambda v: v.variant_id):
+            now = variant.on_day(day.day)
+            self.list_price_cents[variant.variant_id] = now.list_price_cents
+            if self.scenario.listed_later.get(variant.variant_id, date.min) >= day.day:
+                continue
+            self.rows.price_list_changes.append(
+                PriceListChange(
+                    **self._observed(day.opens_at),
+                    day=day.day,
+                    variant_id=variant.variant_id,
+                    cost_cents=now.cost_cents,
+                    list_price_cents=now.list_price_cents,
+                )
+            )
 
     def _write_day(self, number: int, day: BusinessDay) -> None:
         """Write down whether the store is open today. Nobody is told before the day comes."""

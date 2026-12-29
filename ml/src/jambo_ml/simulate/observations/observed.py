@@ -215,6 +215,27 @@ class PriceChange:
 
 
 @dataclass(frozen=True)
+class PriceListChange:
+    """A line of a new price list: what a variant costs and what its tag says from this day on.
+
+    Both amounts are always there, also when only one of them is new. Without a row the two of the
+    catalog are good. A variant listed on this day or later has the new ones in its catalog row and
+    no row here. Only a run with price_rises on (WorldOptions) can have these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime
+    available_at: datetime
+    day: date
+    variant_id: str
+    cost_cents: int
+    list_price_cents: int
+
+
+@dataclass(frozen=True)
 class ObservedPosting:
     """One line in the store's books: a sale, invoice, payment, credit or refund."""
 
@@ -331,6 +352,7 @@ class ObservedLog:
     stores: tuple[StoreProfile, ...] = ()
     store_days: tuple[StoreDay, ...] = ()
     supplier_answers: tuple[ObservedAnswer, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    price_list_changes: tuple[PriceListChange, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "ObservedLog":
         return self._where(lambda row: row.store_id == store_id)

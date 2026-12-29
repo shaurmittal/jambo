@@ -12,7 +12,7 @@ import pytest
 
 from jambo_ml.paths import ML_ROOT
 from jambo_ml.simulate.assembly import WorldOptions
-from jambo_ml.simulate.export import EXPORTED, LEFT_OUT
+from jambo_ml.simulate.export import EXPORTED, EXPORTED_WITH_ROWS, LEFT_OUT
 from jambo_ml.simulate.observations.features import FEATURE_ALLOWLIST
 from jambo_ml.simulate.observations.hidden import HiddenLog
 from jambo_ml.simulate.observations.observed import ObservedLog
@@ -99,6 +99,8 @@ def test_the_card_says_what_an_export_has_and_leaves_out() -> None:
     export = section("### The export: what a model is given")
     assert "python -m jambo_ml.simulate.export --run" in export
     assert f"all {len(EXPORTED)} observed tables" in export
+    for table in EXPORTED_WITH_ROWS:
+        assert f"`{table}`" in export, table
     for column in {column for columns in LEFT_OUT.values() for column in columns}:
         assert f"`{column}`" in export, column
 
