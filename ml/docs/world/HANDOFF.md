@@ -1,5 +1,14 @@
 # Store generator integration
 
+## 29 December, 12:35 IST • `owner_pay` and `rescues`, to be wired
+
+Branch `shaurya/world`. Both are off by default, and nothing uses them yet. The lists for the runtime are at the end of [OWNER-PAY.md](OWNER-PAY.md) and [RESCUES.md](RESCUES.md).
+
+- **`owner_pay`:** a monthly pay, and what is over goes home a few times a year. Without it shops have far too much money.
+- **`rescues`:** four kinds of owner, by the bank balance and the books, with a short list of efforts each. Two of the efforts are in files of a helper of the integrator, `asks_for_time.py` and `wins_back.py`.
+- **`baskets`:** the range for clothes is wider. **`operations`:** three shops in ten take nothing back with `exchanges`, and each run draws its share.
+- **Open, for the founders:** `rescues` saves few shops, and `owner_pay` empties the bank of half of them. Nothing was tuned.
+
 ## 29 December, 10:55 IST • `fair_beliefs`, to be wired
 
 Branch `shaurya/world`. An owner's belief in a new shoe was counted from the middle shoe and multiplied with the sales of the average one, so hits counted twice.
