@@ -2,6 +2,22 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 02:21 IST: `steady_start` makes small shops richer, and not by chance
+
+Read at `2a18a2a` (`shaurya/world`), not wired yet. The opening stock that `catalog()` gives with and without it, 64 stores of each of the seeds 42, 7, 11 and 23, computed once, before any later step of the assembly:
+
+| Stores by opening units | Units without | With | Stock at cost, middle store | Richer |
+| --- | ---: | ---: | ---: | ---: |
+| Smallest quarter | 416 | 569 | **1.42 times** | **63 of 64** |
+| Second | 968 | 1,200 | 1.22 times | 61 of 64 |
+| Third | 2,187 | 2,304 | 1.06 times | 45 of 64 |
+| Largest quarter | 11,882 | 11,785 | 0.99 times | 27 of 64 |
+
+- **The likely cause:** with `shop_sizes` every size that is on the shelf holds at least one pair (`one_of_each`). The setting puts half as many colours more there and makes each thinner, but a size that already holds one pair cannot get thinner. In the smallest quarter 83 of 100 sizes held one pair already.
+- **`misses_apart` follows the setting now:** with it the opening range ends on the first day and not after 60. Without that it would have taken collections for opening styles.
+- `carried_styles` in the gate needs no change: it reads the arrival days from the manifest, and none falls on the first day itself.
+- Script: `scripts/opening_stock_steady.txt`. **Still waiting for the charger:** 16 stores with endless money, 16 with `runs_small`.
+
 ## 30 Dec 2026, 02:17 IST: the misses apart, and a test with endless money
 
 **`python -m jambo_ml.simulate.realism.misses_apart <run folder> ...`** counts row 6's misses apart: evergreen shoes, seasonal ones in the first two thirds of their season, in the last third, and out of season, and how many left with nothing. Ishnoor asked for it. It judges nothing, and row 6 and its limit are as they were. It needs `core_styles`.

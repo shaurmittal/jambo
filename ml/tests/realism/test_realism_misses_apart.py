@@ -5,7 +5,14 @@ from datetime import date, timedelta
 import polars as pl
 import pytest
 
-from jambo_ml.simulate.realism.misses_apart import KINDS, agrees, count, kind_on, table
+from jambo_ml.simulate.realism.misses_apart import (
+    KINDS,
+    agrees,
+    count,
+    kind_on,
+    opening_until,
+    table,
+)
 from jambo_ml.simulate.world.core_styles import StyleSeasons, core_rule
 
 BEGINS = date(2026, 3, 1)
@@ -89,3 +96,13 @@ def test_the_manifest_may_only_have_more_styles_that_never_came() -> None:
     assert not agrees(seasons, recorded | {"core": 1, "seasonal": 4}, 5)
     assert not agrees(seasons, recorded | {"called_core": 2}, 5)
     assert not agrees(seasons, recorded | {"season_days": rule.season_days + 1}, 5)
+
+
+def test_the_opening_range_ends_on_the_first_day_with_a_steady_start() -> None:
+    def store(**options: bool) -> dict:
+        return {"first_day": "2026-01-05", "source": {"options": options}}
+
+    assert opening_until(store()) == date(2026, 3, 6)
+    assert opening_until(store(steady_start=False)) == date(2026, 3, 6)
+    # Then everything is there on day one, and what launches later is a collection.
+    assert opening_until(store(steady_start=True)) == date(2026, 1, 5)
