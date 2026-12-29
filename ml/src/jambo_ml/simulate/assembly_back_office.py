@@ -106,6 +106,7 @@ from jambo_ml.simulate.world.level_shelves import (
     is_cleared,
     puts_one_back,
 )
+from jambo_ml.simulate.world.lower_rent import LowerRent, lower_rent, rent_due, yes_per_late
 from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, Tagged, markdown_steps
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.nearest_box import one_more_share
@@ -570,6 +571,10 @@ class WorldBackOffice:
     _asked_for_time: dict[str, date] = field(init=False, default_factory=dict)
     # The days that the landlord gave while nothing was owed. They are for the next rent.
     _rent_waits: int | None = field(init=False, default=None)
+    # The last lower rent that the landlord agreed to, also once it is over. And the last evening on
+    # which the owner asked for one.
+    _lower_rent: LowerRent | None = field(init=False, default=None)
+    _asked_for_less: date | None = field(init=False, default=None)
     # The same for winning shoppers back: what it costs and how many come for it, which the owner
     # does not know. And each time the owner did it, by _win_back.
     _win_rule: WinsBack | None = field(init=False, default=None)
@@ -887,6 +892,9 @@ class WorldBackOffice:
             settings["owner_pay"] = _takes_out(self.owner_pay)
         if self._time_rule is not None:
             settings["asks_for_time"] = asdict(self._time_rule)
+            if self.fixed_costs.rent_cents:
+                gives_way = yes_per_late(self.seed, self.store_id)
+                settings["lower_rent"] = {"yes_per_late": gives_way}
         if self._win_rule is not None:
             settings["wins_back"] = asdict(self._win_rule)
         if self.fair_beliefs:
@@ -1198,7 +1206,7 @@ class WorldBackOffice:
         if self.fixed_costs is None:
             return
         for bill in (
-            *bills(self.seed, self.store, self._costs_now(today), today),
+            *bills(self.seed, self.store, self._costs_billed(today), today),
             *self._others(today),
             *self._back_to_the_bank(today),
             *self._efforts(today),
@@ -1260,6 +1268,15 @@ class WorldBackOffice:
             rent = rent_now(self.other_costs, costs.rent_cents, self.first_day, today)
             costs = replace(costs, rent_cents=rent)
         return with_hours(costs, self._hours_bps)
+
+    def _costs_billed(self, today: date) -> FixedCosts:
+        """The same, with the rent that the landlord wants today when they agreed to take less.
+
+        INTERIM: only the bill goes by it. An owner who works out how long the money lasts, what to
+        keep back or what to borrow is careful, and still reckons with the old rent.
+        """
+        costs = self._costs_now(today)
+        return replace(costs, rent_cents=rent_due(costs.rent_cents, today, self._lower_rent))
 
     def _others(self, today: date) -> list[Posting]:
         """What the bank and the carrier want today."""
@@ -1584,16 +1601,19 @@ class WorldBackOffice:
         after it: what is owed is kept back for its day, whichever that is.
         """
         for who in self._whom_to_ask(today):
+            late = [due for _, due in self._paid_late.get(who, ())]
             days = more_days(
                 self.seed,
                 self.store_id,
                 self._time_rule,
                 who,
                 today,
-                late=[due for _, due in self._paid_late.get(who, ())],
+                late=late,
                 last_asked=self._asked_for_time.get(who),
             )
             self._asked_for_time[who] = today
+            if who == LANDLORD:
+                self._ask_for_less_rent(today, late)
             if days is None:
                 continue
             theirs = [bill for bill in self._unpaid if _waits_for_money(bill) == who]
@@ -1601,6 +1621,23 @@ class WorldBackOffice:
                 self._put_off[bill.reference] = due_now(self._due(bill), today, days)
             if not theirs:
                 self._rent_waits = days
+
+    def _ask_for_less_rent(self, today: date, late: Sequence[date]) -> None:
+        """Ask the landlord for a lower rent. late is what they hold against the store.
+
+        A yes is for the bills from tomorrow on. A no leaves what was agreed before as it is.
+        """
+        agreed = lower_rent(
+            self.seed,
+            self.store_id,
+            today,
+            late=late,
+            last_asked=self._asked_for_less,
+            was=self._lower_rent,
+        )
+        self._asked_for_less = today
+        if agreed is not None:
+            self._lower_rent = agreed
 
     def _closes_for_good(self, today: date) -> bool:
         """Whether the landlord or the staff have waited long enough. Asked after the payments.
