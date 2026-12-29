@@ -30,6 +30,7 @@ from jambo_ml.simulate.export import EXPORTED, export_run
 from jambo_ml.simulate.generate import Settings, default_run_id, main, make_dataset, parse
 from jambo_ml.simulate.measure import measure_run
 from jambo_ml.simulate.observations.features import FEATURE_ALLOWLIST
+from jambo_ml.simulate.observations.hidden import is_first_ask
 from jambo_ml.simulate.realism.gate import troubles
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.storage.parquet import (
@@ -358,7 +359,8 @@ def wanted_by_hand(result: RunResult) -> Counter[tuple[str, str, date]]:
     changed = {(row.store_id, row.event_id): row for row in result.hidden.not_on_the_wall}
     wanted: Counter[tuple[str, str, date]] = Counter()
     for row in result.hidden.outcomes:
-        if "/again-" not in row.event_id:
+        # Who comes again, or asks for another size of what they bring back, had their wish before.
+        if is_first_ask(row.event_id):
             instead = changed.get((row.store_id, row.event_id))
             variant = row.first_choice if instead is None else instead.wanted
             wanted[row.store_id, variant, made_on(row.event_id)] += 1
@@ -381,7 +383,7 @@ def test_the_answer_key_and_the_report_go_by_what_they_should(
     }
     assert counted == dict(wanted)
 
-    first = [row for row in result.hidden.outcomes if "/again-" not in row.event_id]
+    first = [row for row in result.hidden.outcomes if is_first_ask(row.event_id)]
     silent = [row for row in result.hidden.not_on_the_wall if row.asked_for is None]
     hidden = measure_run(run_dir).hidden
     assert hidden.requests == len(first)
@@ -413,7 +415,7 @@ def test_the_gate_reads_the_table(run_dir: Path, result: RunResult) -> None:
         people = [
             row
             for row in result.hidden.for_store(name).outcomes
-            if "/again-" not in row.event_id and not row.event_id.endswith("/2")
+            if is_first_ask(row.event_id) and not row.event_id.endswith("/2")
         ]
         silent = [
             event_id
