@@ -288,7 +288,10 @@ def test_another_run_id_makes_a_second_run_next_to_the_first(tmp_path: Path) -> 
 
 
 # A setting that is refused without others is tried together with them.
-NEEDS = {"level_shelves": ("range_drops", "catalog_habits")}
+NEEDS = {
+    "level_shelves": ("range_drops", "catalog_habits"),
+    "supplier_stock": ("on_the_wall",),
+}
 
 
 def test_every_effect_of_the_world_can_be_switched_on_and_off() -> None:

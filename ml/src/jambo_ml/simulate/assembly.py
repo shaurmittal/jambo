@@ -102,6 +102,12 @@ from jambo_ml.simulate.world.shopper_types import (
     ShopperTypes,
     shopper_types,
 )
+from jambo_ml.simulate.world.supplier_stock import (
+    SupplierStock,
+    still_wanted,
+    stops_on,
+    supplier_stock,
+)
 from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
 from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
 
@@ -323,6 +329,14 @@ class WorldOptions:
     # for as long as the run lasts. What people want stays what it is, and what they ask for goes by
     # the shelf. So two buying rules no longer hear the same requests.
     on_the_wall: bool = False
+    # A supplier has none of a size for weeks, and stops making some shoes for good
+    # (ml/docs/world/SUPPLIER-STOCK.md). It refuses such an order within 5 days and says from when
+    # there is more, and the owner goes by that. Fewer and fewer people want a shoe that is stopped.
+    # Each supplier draws how often, the same in every store. Every range is an assumption and comes
+    # from no real store. Off, a cancelled order says nothing about the next one, and every shoe can
+    # be ordered for ever. It needs on_the_wall. Without buying nothing is refused, and people still
+    # want a stopped shoe less.
+    supplier_stock: bool = False
     # Each store keeps its records in its own way (record_habits.py): how often a delivery is typed
     # in wrong and by how much, how often and how long sales are late, how much stock vanishes, and
     # why. Every range is an assumption and comes from no real store. Off, all stores share one set
@@ -429,6 +443,11 @@ class WorldOptions:
                 "level_shelves is about what owners drop, and what they think they will sell. It "
                 "needs range_drops and catalog_habits"
             )
+        if self.supplier_stock and not self.on_the_wall:
+            raise ValueError(
+                "supplier_stock is about shoes that are gone for good, and without on_the_wall "
+                "people go on asking for those for ever. It needs on_the_wall"
+            )
         if self.store_range and self.styles is not None:
             raise ValueError(
                 "store_range draws a number of styles for each store, so it cannot go with "
@@ -519,6 +538,26 @@ def _catalog_settings(habits: CatalogHabits) -> dict[str, object]:
     }
     settings["suppliers"] = [list(supplier) for supplier in habits.suppliers or ()]
     return settings
+
+
+def _stock_settings(
+    seed: int, stock_of: Mapping[str, SupplierStock], rows: Sequence[Variant], last_day: date
+) -> dict[str, object]:
+    """What each supplier drew, and the shoes it stops during the run. Hidden truth, manifest only.
+
+    No store is told of a day before a supplier says it, and of most shoes it never hears.
+    """
+    stops = {
+        (row.style_id, row.color): stops_on(seed, stock_of[row.supplier_id], row) for row in rows
+    }
+    return {
+        "suppliers": {name: asdict(rule) for name, rule in stock_of.items()},
+        "stopped": [
+            [style, color, day.isoformat()]
+            for (style, color), day in sorted(stops.items())
+            if day is not None and day <= last_day
+        ],
+    }
 
 
 def _demand_habits(seed: int, store: Store, options: WorldOptions) -> DemandHabits:
@@ -890,6 +929,8 @@ class WorldDemand:
     baskets: Baskets | None = None  # None: nobody wants two things. policy has it in its buyers
     next_size: NextSize | None = None  # None: nobody takes a size up or down
     beside: Mapping[str, Beside] = field(default_factory=dict)  # of every variant, for next_size
+    # What each supplier is like, by id. None: no shoe is ever stopped
+    stock_of: Mapping[str, SupplierStock] | None = None
     # The menu of the day that was asked for last. It only saves making it twice.
     _last: dict[object, Offers | MixedOffers] = field(
         init=False, repr=False, compare=False, default_factory=dict
@@ -968,12 +1009,23 @@ class WorldDemand:
             "drawn_spells": options.drawn_spells,
             "opening": self.opening,
         }
-        if self.seasons is not None:
-            known["wishes"] = self.seasons.wishes(day)
+        if self.seasons is not None or self.stock_of is not None:
+            known["wishes"] = self._wishes(day)
         if types is None:
             return prepare(seed, store, day, self.rows, self.policy, **known)
         policies = types.policies(self.policy)
         return MixedOffers(types, prepare_kinds(seed, store, day, self.rows, policies, **known))
+
+    def _wishes(self, day: date) -> dict[tuple[str, str], float]:
+        """How wanted each shoe is today, for those that are wanted less than usual."""
+        wishes = {} if self.seasons is None else self.seasons.wishes(day)
+        if self.stock_of is not None:
+            # It is the same for every size of a shoe.
+            for item, row in {(row.style_id, row.color): row for row in self.rows}.items():
+                wanted = still_wanted(self.seed, self.stock_of[row.supplier_id], row, day)
+                if wanted < 1:
+                    wishes[item] = wishes.get(item, 1.0) * wanted
+        return wishes
 
     def _makes_do(self, visit_id: str, intent: Intent) -> Intent:
         """The same wish, and before what else they would take the next size, if they would."""
@@ -1211,6 +1263,13 @@ def world_store(
         # Nobody opens with a full stock of what sells half a year later.
         rows = stock_in_season(rows, wanted_by_the_owner(known_seasons, first_day))
         opening = rows[: len(opening)]
+    stock_of = None
+    if options.supplier_stock:
+        stock_of = {
+            name: supplier_stock(seed, name) for name in sorted({row.supplier_id for row in rows})
+        }
+        last_day = first_day + timedelta(days=days - 1)
+        resolved["supplier_stock"] = _stock_settings(seed, stock_of, rows, last_day)
     back_office = None
     if options.buying:
         owner = owner_type(seed, store.store_id) if options.owner_types else None
@@ -1291,6 +1350,7 @@ def world_store(
             catalog_habits=habits,
             season_view=options.season_view,
             seasons=view,
+            stock_of=stock_of,
             listed_later=listed_later(variants, first_day, closed),
         )
         resolved |= back_office.settings()
@@ -1321,6 +1381,7 @@ def world_store(
         two,
         next_size=makes_do_with,
         beside={} if makes_do_with is None else sizes_beside(rows),
+        stock_of=stock_of,
     )
     return StoreScenario(
         store=store,

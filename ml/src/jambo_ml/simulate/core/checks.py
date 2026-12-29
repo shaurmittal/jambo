@@ -407,6 +407,8 @@ def check_morning(scenario: StoreScenario, day: date, morning: Morning) -> None:
             raise ValueError(
                 f"{name} needs whole units, 0 or more, and at least one received or cancelled"
             )
+        if delivery.answer is not None and delivery.received:
+            raise ValueError(f"{name} brings units, and the supplier says that it has none")
 
     if unknown := sorted(set(morning.recounts) - set(scenario.opening_units)):
         raise ValueError(f"{store} cannot count {unknown}, which it does not carry")

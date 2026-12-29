@@ -924,6 +924,7 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
             "unspoken_wishes",
             "not_on_the_wall",
             "waiting_shoppers",
+            "supplier_answers",
         }
         names = {table.name for table in fields(log)} - with_a_setting
         assert all(getattr(log, name) for name in names), "every table has rows"

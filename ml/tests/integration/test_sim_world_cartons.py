@@ -117,6 +117,16 @@ def test_one_size_alone_is_never_bought_in_cartons() -> None:
     assert cartons_instead(evening({OTHER: 5}), offers(LONE)).quotes == ()
 
 
+def test_nobody_orders_a_carton_with_a_size_that_the_supplier_said_is_gone() -> None:
+    half = CartonOffer("store-1", "supplier-0", CARTON.contents, 1000, 7, 15, 1, ((8, 5000),))
+    usual = evening({SMALL: 8, OTHER: 2, MIDDLE: 16}, left=5000)
+    assert cartons_instead(usual, offers(half) | offers(LONE)).quotes
+    # Also when it is one that nobody wanted. The sizes that were wanted are ordered as usual.
+    chosen = cartons_instead(usual, offers(half) | offers(LONE), {LARGE})
+    assert (chosen.quotes, chosen.orders, chosen.free_cents) == ((), usual.orders, 5000)
+    assert cartons_instead(usual, offers(half) | offers(LONE), {OTHER}).quotes
+
+
 def test_a_carton_takes_its_sizes_off_the_list_of_what_was_put_off() -> None:
     # The money did not reach the large size. At half price eight cartons bring it as well.
     usual = evening({SMALL: 8, MIDDLE: 16}, deferred=(LARGE, OTHER))

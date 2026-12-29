@@ -13,6 +13,8 @@ from dataclasses import dataclass, field, fields
 from datetime import date, datetime
 from typing import Final
 
+from jambo_ml.simulate.observations.observed import ONLY_WITH_ROWS
+
 # How the id of a request ends when somebody asks again for what was gone the first time. What comes
 # before it is the id of the request they first made. Only a run with comes_again has such ids.
 ASKED_AGAIN: Final = "/again-[0-9]+$"
@@ -460,11 +462,6 @@ class WaitingShopper:
     visit_id: str  # the visit it would have been. It is in no other table but not_on_the_wall
     variant_id: str
     came_back_day: date | None  # None: not while the run lasted
-
-
-# A table marked with this has a file only in a run that has a row for it. A table that came with a
-# setting is marked, so that a run without the setting keeps the files and the fingerprint it had.
-ONLY_WITH_ROWS = {"only_with_rows": True}
 
 
 @dataclass(frozen=True)
