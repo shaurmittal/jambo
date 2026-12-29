@@ -85,7 +85,7 @@ def test_the_manifest_has_the_share_of_each_owner_and_nothing_else_moves(
     for index in range(20):
         off = world_store(SEED, index, MONDAY, 1, options)
         on = world_store(SEED, index, MONDAY, 1, replace(options, nearest_box=True))
-        share = one_more_share(SEED, f"store-{index}")
+        share = one_more_share(SEED, on.store.store_id)
         says = on.source["resolved"]
         assert says == off.source["resolved"] | {"nearest_box": {"one_more_share": share}}
         assert on.back_office.policy.nearest_box == share
