@@ -1,0 +1,39 @@
+"""16 stores for a year as they are, and with money that never runs out. money.py [stores]"""
+import re,sys,importlib.util
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
+from datetime import date
+from pathlib import Path
+from zoneinfo import ZoneInfo
+import polars as pl
+import jambo_ml.simulate.assembly as A
+from jambo_ml.simulate.core.run import run_stores
+from jambo_ml.simulate.generate import parse
+N="/path/to/runs/"; D0=date(2026,1,5)
+sp=importlib.util.spec_from_file_location("misses_apart","/path/to/repo/ml/src/jambo_ml/simulate/realism/misses_apart.py"); M=importlib.util.module_from_spec(sp); sp.loader.exec_module(M)
+F=Path(N+"flags.txt").read_text().split(); E=re.compile(M._LATER)
+office,seasons=A.WorldBackOffice,A.style_seasons; got=[]; RICH=[False]
+A.WorldBackOffice=lambda **k: office(**(k|({"opening_cash":10**12} if RICH[0] else {})))
+def see(*a,**k): x=seasons(*a,**k); got.append(x); return x
+A.style_seasons=see
+def one(j):
+    s,i=j; o=parse(["--seed",str(s),"--stores","32","--days","365","--first-day","2026-01-05",*F]).settings.options; out=[]
+    for off in ("late_patience","supplier_stock"):
+        # An owner with money to spare takes it home, so with endless money nobody takes any.
+        RICH[0]=True; sc=A.world_store(s,i,D0,365,replace(o,owner_pay=False,**{off:False})); x=got[-1]
+        ((ob,hi),)=run_stores(run_id="synthetic-v1-try",scenarios=[sc]); z=ZoneInfo(sc.profile.timezone if hasattr(sc,"profile") else ob.stores[0].timezone)
+        W={w.event_id:w for w in hi.not_on_the_wall}; name=ob.catalog[0].store_id
+        rows=[(name,W[e.event_id].wanted if e.event_id in W else e.first_choice,e.at.astimezone(z).date(),e.fulfilled_variant) for e in hi.outcomes if not E.search(e.event_id)]
+        rows+=[(name,w.wanted,w.at.astimezone(z).date(),None) for w in W.values() if w.asked_for is None and not E.search(w.event_id)]
+        shoes={(name,c.variant_id,None if c.style_id in x.core else x.begins[c.style_id,c.color],x.rule.season_days) for c in ob.catalog}
+        c=M.count(pl.DataFrame(rows,schema={"store_id":str,"wanted":str,"day":pl.Date,"fulfilled_variant":str},orient="row"),pl.DataFrame(list(shoes),schema={"store_id":str,"wanted":str,"begins":pl.Date,"length":pl.Int64},orient="row"))
+        out.append((c.with_columns(store_id=pl.lit(f"{s}/{i}")),len({d.day for d in hi.deferred_orders}),round(100*sum(d.units_to_receive for d in hi.delivery_plans)/max(1,sum(p.units for p in ob.purchase_orders)))))
+    return j,out
+if __name__=="__main__":
+    T=[(s,i) for i in (0,1,3,5) for s in (42,7,11,23)][:int(sys.argv[1]) if len(sys.argv)>1 else 16]
+    both=[[],[]]
+    with ProcessPoolExecutor(4) as p:
+        for j,o in p.map(one,T):
+            print(j,["missed %.3f, evenings with an order put off %d, came %d of 100"%(c["missed"].sum()/c["asked"].sum(),d,k) for c,d,k in o],flush=True)
+            for b,x in zip(both,o): b.append(x[0])
+    for n,b in zip(("ENDLESS MONEY, NOBODY CANCELS A LATE ORDER","ENDLESS MONEY, SUPPLIERS NEVER RUN OUT"),both): print(n); print(M.table(pl.concat(b)))
