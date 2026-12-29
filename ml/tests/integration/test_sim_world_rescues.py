@@ -25,7 +25,7 @@ from jambo_ml.simulate import assembly_back_office
 from jambo_ml.simulate.assembly import WorldOptions, world_store
 from jambo_ml.simulate.assembly_back_office import WorldBackOffice
 from jambo_ml.simulate.audit.dice import EVERYTHING
-from jambo_ml.simulate.core.interfaces import Evening
+from jambo_ml.simulate.core.interfaces import Evening, Visible
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.export import EXPORTED, export_run
 from jambo_ml.simulate.generate import Settings, default_run_id, make_dataset, parse
@@ -105,14 +105,23 @@ def live(index: int, options: WorldOptions = ALL, days: int = 90, seed: int = SE
 lived = lru_cache(maxsize=16)(live)
 
 # With seed 42, all small shops whose owners are of the paranoid kind, so they act within weeks and
-# mostly without need. The owner of store 316 holds three sales, clears old stock and narrows the
-# range. The one of store 214 tries a light season too.
+# mostly without need. Within 120 days the owner of store 316 holds three sales, clears old stock
+# and makes the range smaller. The one of store 214 holds two sales, clears old stock and buys for a
+# light season.
 TRIES_A_LOT, BUYS_LESS = 316, 214
-# The bank lends to the owner of store 16 on day 9.
+# The bank lends to the owner of store 16 on day 9, and on day 63 they make the range smaller.
 BORROWER = 16
-# And with seed 23 the bank says no to the owner of store 208, a light season does not help, and
-# they close on purpose on day 70, in a world with these settings and no other.
-GIVES_UP_SEED, GAVE_UP, LAST_DAY = 23, 208, MONDAY + 70 * DAY
+# The owner of store 65 freezes the buying from day 60 until day 80.
+FREEZES = 65
+# And with seed 11 the owner of store 145 clears old stock from day 28 on and makes the range
+# smaller on day 56. Half a year after the first of the two money is short, so on day 210 they say
+# that they close, and on day 245 they do, in a world with these settings and no other.
+GIVES_UP_SEED, GAVE_UP, LAST_DAY = 11, 145, MONDAY + 245 * DAY
+# Long enough to show that nothing comes after it.
+UNTIL_AFTER = 255
+
+# What an owner may have on their list and nobody can begin yet.
+NOT_WIRED = {"own pay", "ask for time", "win back"}
 
 
 def tried(result: RunResult) -> list[tuple[date, str, str]]:
@@ -155,24 +164,15 @@ def test_without_an_owner_it_changes_nothing() -> None:
     assert source(0, on)["resolved"] == source(0, nobody)["resolved"]
 
 
-# With seed 42 the owner of store 0 begins nothing in 150 days, with every setting on. The one of
-# store 5 begins "own pay" on day 120 and nothing else, and that effort waits for owner_pay.
-CALM, ONLY_OWN_PAY = 0, 5
+# With seed 42 the owner of store 0 begins nothing in 150 days, with every setting on.
+CALM = 0
 
 
-@pytest.mark.parametrize("index", [CALM, ONLY_OWN_PAY])
-def test_an_owner_who_begins_nothing_that_is_wired_has_the_shop_they_would_have_without_it(
-    index: int,
-) -> None:
+def test_an_owner_who_begins_nothing_has_the_shop_they_would_have_without_it() -> None:
     """The setting moves a shop only through what its owner does, never by being switched on."""
-    on, off = live(index, ALL, 150), live(index, ALL_BUT, 150)
-    with_it, without = rows_of(on, f"store-{index}"), rows_of(off, f"store-{index}")
-    begun = {effort for _, effort, _ in tried(on)}
-    assert begun == (set() if index == CALM else {"own pay"})
-    assert with_it.keys() == without.keys()
-    assert {name for name in with_it if with_it[name] != without[name]} == (
-        set() if index == CALM else {"rescue_steps"}
-    )
+    on, off = live(CALM, ALL, 150), live(CALM, ALL_BUT, 150)
+    assert tried(on) == []
+    assert rows_of(on, f"store-{CALM}") == rows_of(off, f"store-{CALM}")
 
 
 # --- Written down ---
@@ -465,11 +465,17 @@ def test_a_sale_on_everything_begins_the_next_morning_and_ends_by_itself(
 
 
 def test_a_run_without_offers_has_none_of_these_either(monkeypatch: pytest.MonkeyPatch) -> None:
-    rule = replace(RULE, bad_looks=1, efforts=("sale",), closes_on_purpose=True, waits_days=100)
-    assert lives(monkeypatch, rule, 60, markdowns=False, campaigns=False).off == {}
+    monkeypatch.setattr(assembly_back_office, "bank_says_yes", lambda *_, **__: False)
+    rule = replace(GIVES_UP, efforts=("sale", "loan"))
+    cash = wages(0, 213)
+    found = lives(monkeypatch, rule, 240, markdowns=False, campaigns=False, opening_cash=cash)
+    # The sale is passed over, and the shop closes without a last one.
+    assert found.steps == [(10, "loan", "begins"), (200, "close", "begins"), (228, "close", "ends")]
+    assert found.off == {}
 
 
-# A loan is all they think of, and then nothing is left to try.
+# A loan is all they think of, and then nothing is left to try. They look every ten days, so the
+# first look after half a year of trying (182 days from day 10) is that of day 200.
 GIVES_UP = replace(BORROWS, closes_on_purpose=True)
 
 
@@ -477,21 +483,51 @@ def test_an_owner_who_gives_up_sells_out_and_closes_on_the_evening_they_said(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(assembly_back_office, "bank_says_yes", lambda *_, **__: False)
-    found = lives(monkeypatch, GIVES_UP, 90, markdowns=False)
-    assert found.steps == [(10, "loan", "begins"), (30, "close", "begins"), (58, "close", "ends")]
-    assert found.off == dict.fromkeys(range(31, 59), 4000)
-    assert found.closed == 58
+    # The money is there for all wages until day 213, so on day 200 it is short.
+    found = lives(monkeypatch, GIVES_UP, 240, markdowns=False, opening_cash=wages(0, 213))
+    assert found.steps == [(10, "loan", "begins"), (200, "close", "begins"), (228, "close", "ends")]
+    assert found.off == dict.fromkeys(range(201, 229), 4000)
+    assert found.closed == 228
+
+
+@pytest.mark.parametrize(("bad_looks", "first", "says"), [(1, 10, 200), (2, 20, 210)])
+def test_nobody_gives_up_who_has_tried_for_less_than_half_a_year(
+    monkeypatch: pytest.MonkeyPatch, bad_looks: int, first: int, says: int
+) -> None:
+    monkeypatch.setattr(assembly_back_office, "bank_says_yes", lambda *_, **__: False)
+    rule = replace(GIVES_UP, bad_looks=bad_looks)
+    found = lives(monkeypatch, rule, says + 1, markdowns=False, opening_cash=wages(0, 213))
+    assert found.steps == [(first, "loan", "begins"), (says, "close", "begins")]
+    # At the look before that one money was short already, and only the half year was not over.
+    assert wages(says - 9, 213) / weekly_cents(COSTS) < rule.short_weeks
+    assert says - 10 - first < 182 <= says - first
+
+
+def test_nobody_gives_up_who_has_money_for_longer_than_they_worry_about(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(assembly_back_office, "bank_says_yes", lambda *_, **__: False)
+    # The shop only loses money, and there is a lot of it.
+    found = lives(monkeypatch, GIVES_UP, 300, markdowns=False, opening_cash=10_000_000)
+    assert found.steps == [(10, "loan", "begins")]
+    assert (found.off, found.closed) == ({}, None)
+    # On day 200 there is money for five more paydays, and on day 210 for three.
+    weeks = [wages(day + 1, 234) / weekly_cents(COSTS) for day in (200, 210)]
+    assert weeks[0] >= GIVES_UP.short_weeks > weeks[1]
+    found = lives(monkeypatch, GIVES_UP, 211, markdowns=False, opening_cash=wages(0, 234))
+    assert found.steps == [(10, "loan", "begins"), (210, "close", "begins")]
 
 
 def test_a_shop_that_its_landlord_closes_first_did_not_close_on_purpose(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(assembly_back_office, "bank_says_yes", lambda *_, **__: False)
-    # The first wages that nobody can pay are those of day 28, and the staff wait for 20 days.
-    late = {"fixed_costs": replace(COSTS, patience_days=20), "opening_cash": wages(0, 27)}
-    found = lives(monkeypatch, GIVES_UP, 90, markdowns=False, **late)
-    assert found.closed == 48
-    assert found.steps == [(10, "loan", "begins"), (30, "close", "begins")]
+    # The first wages that nobody can pay are those of day 203, and the staff wait for 20 days.
+    late = {"fixed_costs": replace(COSTS, patience_days=20), "opening_cash": wages(0, 202)}
+    found = lives(monkeypatch, GIVES_UP, 240, markdowns=False, **late)
+    # That is five days before the owner would have closed.
+    assert found.closed == 223
+    assert found.steps == [(10, "loan", "begins"), (200, "close", "begins")]
 
 
 # --- Old stock marked down, by hand ---
@@ -560,26 +596,58 @@ def earned_until(result: RunResult, day: date) -> int:
     return earned
 
 
-@pytest.mark.parametrize("index", [TRIES_A_LOT, BUYS_LESS])
-def test_an_owner_acts_on_what_the_stores_own_tables_say(index: int) -> None:
+def on_the_records(result: RunResult, day: date, gone: Collection[object]) -> list[RangeItem]:
+    """Every item on sale by an evening but those that are gone, by the catalog and the sales.
+
+    For a world without seasons. The owner looks back 91 days.
+    """
+    item_of = {row.variant_id: (row.style_id, row.color) for row in result.observed.catalog}
+    launch = {item_of[row.variant_id]: row.launch_day for row in result.observed.catalog}
+    since = {item: max(first, MONDAY, day - 90 * DAY) for item, first in launch.items()}
+    sold = Counter(
+        item_of[row.variant_id]
+        for row in result.observed.sales
+        if since[item_of[row.variant_id]] <= row.day <= day
+    )
+    return [
+        RangeItem(*item, (day - first).days + 1, sold[item])
+        for item, first in since.items()
+        if first <= day and item not in gone
+    ]
+
+
+@pytest.mark.parametrize(
+    ("seed", "index", "days"),
+    [(SEED, TRIES_A_LOT, 120), (SEED, BUYS_LESS, 120), (GIVES_UP_SEED, GAVE_UP, UNTIL_AFTER)],
+)
+def test_an_owner_acts_on_what_the_stores_own_tables_say(seed: int, index: int, days: int) -> None:
     """The looks, worked out again from the tables a store can show, give the same efforts."""
-    result, rule = lived(index, ON, 120), rescues(SEED, f"store-{index}")
-    costs = FixedCosts(**source(index, ON)["resolved"]["fixed_costs"])
+    result, rule = lived(index, ON, days, seed), rescues(seed, f"store-{index}")
+    resolved = world_store(seed, index, MONDAY, 1, ON).source["resolved"]
+    costs = FixedCosts(**resolved["fixed_costs"])
     cash = {row.day: row.cash_cents for row in result.observed.cash}
-    trouble, steps, before = Trouble(), [], 0
+    trouble, steps, before, gone = Trouble(), [], 0, {}
     for day in cash:
+        if day == trouble.closes:
+            steps.append((day, "close", "ends"))
         if not looks_at_the_bank(rule, MONDAY, day):
             continue
         owed, late = owed_and_late(result, day)
         left = earned_until(result, day) - owed
         weeks = weeks_left(cash_cents=cash[day], late_cents=late, a_week_cents=weekly_cents(costs))
-        now, begins = look(rule, trouble, day, weeks=weeks, left_cents=left - before)
+        # What would do nothing is passed over, and so is a smaller range that would drop nothing.
+        slowest = narrowed(rule, on_the_records(result, day, gone))
+        cannot = NOT_WIRED if slowest else NOT_WIRED | {"narrow"}
+        now, begins = look(rule, trouble, day, weeks=weeks, left_cents=left - before, cannot=cannot)
         steps += [(day, effort, "begins") for effort in begins]
         steps += [(day, effort, "ends") for effort in sorted(trouble.on - now.on)]
+        if "narrow" in begins:
+            gone |= dict.fromkeys(slowest, day)
         trouble, before = now, left
     assert steps == tried(result)
     assert len([step for _, _, step in steps if step == "begins"]) >= 3
     assert "ends" in [step for _, _, step in steps]
+    assert gone == {(row.style_id, row.color): row.day for row in result.hidden.range_drops}
 
 
 def off_each_day(result: RunResult) -> dict[date, dict[str, int]]:
@@ -631,12 +699,16 @@ def test_a_sale_on_everything_is_on_every_price_tag_on_its_days(options: WorldOp
 
 
 def test_a_shop_that_closes_on_purpose_sells_nothing_after_that_day() -> None:
-    result = live(GAVE_UP, ON, 100, seed=GIVES_UP_SEED)
+    result = lived(GAVE_UP, ON, UNTIL_AFTER, GIVES_UP_SEED)
     observed, hidden = result.observed, result.hidden
     rule = rescues(GIVES_UP_SEED, f"store-{GAVE_UP}")
     assert [row.day for row in hidden.closings] == [LAST_DAY]
     said = LAST_DAY - rule.closing_days * DAY
     assert tried(result)[-2:] == [(said, "close", "begins"), (LAST_DAY, "close", "ends")]
+    assert said - tried(result)[0][0] >= 182 * DAY
+    # Their list begins with something that nobody can do yet, and they never began it.
+    assert rule.efforts[0] == "own pay"
+    assert {effort for _, effort, _ in tried(result)} == {"clear", "narrow", "close"}
     # It has customers until the last days, all of it is on sale, and nothing comes after.
     assert LAST_DAY - 7 * DAY < max(row.day for row in observed.sales) <= LAST_DAY
     for table in (observed.sales, observed.cash, observed.snapshots, hidden.traffic):
@@ -651,12 +723,14 @@ def test_a_shop_that_closes_on_purpose_sells_nothing_after_that_day() -> None:
 
 
 def test_the_report_tells_the_two_ways_to_close_apart(tmp_path: Path) -> None:
-    result = live(GAVE_UP, ON, 100, seed=GIVES_UP_SEED)
+    result = lived(GAVE_UP, ON, UNTIL_AFTER, GIVES_UP_SEED)
     on_purpose = write_run(result, tmp_path)
     (store,) = measure_run(on_purpose).by_store
     assert (store.closed_for_good, store.closed_on_purpose) == (True, True)
     text = measure_run(on_purpose).to_markdown()
-    assert f"Closed for good on purpose: store-{GAVE_UP} on day 71." in text
+    # The report counts from 1.
+    number = (LAST_DAY - MONDAY).days + 1
+    assert f"Closed for good on purpose: store-{GAVE_UP} on day {number}." in text
     assert "stayed unpaid" not in text
     # The same shop, had its landlord closed it on that day.
     steps = tuple(row for row in result.hidden.rescue_steps if row.step == "begins")
@@ -666,7 +740,7 @@ def test_the_report_tells_the_two_ways_to_close_apart(tmp_path: Path) -> None:
         True,
         False,
     )
-    assert f"because rent or wages stayed unpaid: store-{GAVE_UP} on day 71." in (
+    assert f"because rent or wages stayed unpaid: store-{GAVE_UP} on day {number}." in (
         measures.to_markdown()
     )
 
@@ -701,10 +775,6 @@ def nights_of(result: RunResult, effort: str) -> list[date]:
     return nights
 
 
-# With seed 42 the owner of store 65 freezes the buying from day 60 until day 80.
-FREEZES = 65
-
-
 def test_who_froze_the_buying_orders_only_what_sold_lately() -> None:
     on, off = lived(FREEZES, ON, 100), lived(FREEZES, OFF, 100)
     nights = nights_of(on, "freeze")
@@ -726,7 +796,7 @@ def test_who_froze_the_buying_orders_only_what_sold_lately() -> None:
 
 
 def test_who_closes_buys_nothing_from_the_evening_they_say_so() -> None:
-    on, off = (live(GAVE_UP, options, 71, seed=GIVES_UP_SEED) for options in (ON, OFF))
+    on, off = (lived(GAVE_UP, options, UNTIL_AFTER, GIVES_UP_SEED) for options in (ON, OFF))
     ((said, *_),) = [step for step in tried(on) if step[1:] == ("close", "begins")]
     last_weeks = {said + n * DAY for n in range((LAST_DAY - said).days + 1)}
     assert ordered(on, last_weeks) == {}
@@ -773,29 +843,38 @@ def test_a_light_season_is_bought_for_and_what_sells_fast_is_refilled(
     assert refilled <= nights
 
 
-# A shoe has to be on the records for eight weeks before anybody drops it, so a range that is made
-# smaller before that stays as it is. The owner of store 145 of seed 11 does it on day 56, and the
-# one of store 16 for the second time on day 234. The first of the two clears old stock as well.
+# A shoe has to be on the records for eight weeks before anybody drops it, so nobody makes the range
+# smaller before that. The owner of store 145 of seed 11 does it on day 56 and clears old stock as
+# well, and the one of store 16 does it on day 63.
 @pytest.mark.parametrize(
-    ("options", "seed", "index", "days"),
-    [(ON, 11, 145, 105), (ALL, SEED, BORROWER, 260)],
+    ("options", "seed", "index"),
+    [(ON, GIVES_UP_SEED, GAVE_UP), (ALL, SEED, BORROWER)],
     ids=["alone", "with everything"],
 )
 def test_a_smaller_range_drops_what_sells_least(
-    options: WorldOptions, seed: int, index: int, days: int, monkeypatch: pytest.MonkeyPatch
+    options: WorldOptions, seed: int, index: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    told = []
+    asked, acted_on = [], {}
+    makes_smaller = WorldBackOffice._make_the_range_smaller
 
     def listening(rule: Rescues, items: list[RangeItem]) -> tuple[tuple[str, str], ...]:
-        told.append((items, narrowed(rule, items)))
-        return told[-1][1]
+        asked.append((items, narrowed(rule, items)))
+        return asked[-1][1]
+
+    def make_smaller(self: WorldBackOffice, today: date, visible: Visible) -> None:
+        # The owner also asks at a look, to know whether anything would go. That drops nothing.
+        asked.clear()
+        makes_smaller(self, today, visible)
+        if asked:
+            acted_on[today] = asked[-1]
 
     monkeypatch.setattr(assembly_back_office, "narrowed", listening)
-    result = live(index, options, days, seed=seed)
-    items, gone = told[-1]
-    evenings = [day for day, effort, _ in tried(result) if effort == "narrow"]
-    assert len(evenings) == len(told)
-    evening = evenings[-1]
+    monkeypatch.setattr(WorldBackOffice, "_make_the_range_smaller", make_smaller)
+    result = live(index, options, 105, seed=seed)
+    (evening,) = [day for day, effort, _ in tried(result) if effort == "narrow"]
+    assert list(acted_on) == [evening]
+    assert evening >= MONDAY + 55 * DAY
+    items, gone = acted_on[evening]
     dropped = {(row.style_id, row.color): row.day for row in result.hidden.range_drops}
     assert gone
     assert {dropped[item] for item in gone} == {evening}
@@ -820,7 +899,7 @@ def test_a_smaller_range_drops_what_sells_least(
 
 @pytest.mark.parametrize(
     ("options", "seed", "index"),
-    [(ON, 11, 145), (ALL, SEED, TRIES_A_LOT)],
+    [(ON, GIVES_UP_SEED, GAVE_UP), (ALL, SEED, TRIES_A_LOT)],
     ids=["alone", "with everything"],
 )
 def test_what_an_owner_clears_is_at_least_that_cheap(
@@ -846,8 +925,13 @@ def test_what_an_owner_clears_is_at_least_that_cheap(
 
 @pytest.mark.parametrize("index", [TRIES_A_LOT, BUYS_LESS, BORROWER, FREEZES])
 @pytest.mark.parametrize("options", [ON, ALL], ids=["alone", "with everything"])
-def test_stock_and_money_add_up(index: int, options: WorldOptions) -> None:
+def test_stock_and_money_add_up_and_nobody_begins_what_is_not_wired(
+    index: int, options: WorldOptions
+) -> None:
     result = lived(index, options, 120)
+    begun = {effort for _, effort, _ in tried(result)}
+    assert begun
+    assert not begun & NOT_WIRED
     assert reconcile(result.observed, result.hidden) == ()
     opening = source(index, options)["resolved"]["opening_cash_cents"]
     signs = {"sale": 1, "refund": -1, "payment": -1, "invoice": 0, "credit": 0}
@@ -872,7 +956,7 @@ def test_one_scenario_run_twice_is_the_same_both_times() -> None:
 
 @pytest.fixture(scope="module")
 def run_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """Four stores with rescues. The owner of store 1 tries three things within the 120 days."""
+    """Four stores with rescues. The owner of store 1 tries two things within the 120 days."""
     settings = Settings(SEED, 4, 120, MONDAY, ON)
     return make_dataset(settings, "tries", tmp_path_factory.mktemp("runs"))
 
@@ -884,7 +968,9 @@ def test_nothing_the_store_can_show_says_what_the_owner_thinks(
     names -= {"on", "closes"}  # in many words, and in when a shop closes for the night
     columns = {column for table in EXPORTED.values() for column in table} | set(FEATURE_ALLOWLIST)
     assert not columns & (names | {"effort", "step"})
-    assert read_hidden(run_dir).rescue_steps
+    begun = {row.effort for row in read_hidden(run_dir).rescue_steps}
+    assert begun
+    assert not begun & NOT_WIRED
     assert "short_weeks" in (run_dir / "manifest.json").read_text(encoding="utf-8")
     observed = [file for file in (run_dir / "observed").rglob("*") if file.is_file()]
     exported = [f for f in export_run(run_dir, tmp_path / "export").rglob("*") if f.is_file()]
