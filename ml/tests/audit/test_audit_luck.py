@@ -19,7 +19,9 @@ from jambo_ml.simulate.storage.parquet import write_run
 from jambo_ml.simulate.world.lost_shoppers import lost_shoppers
 
 # Everything on that the yardstick knows. Who stays at home needs a run, and has a test of its own.
-OPTIONS = replace(EVERYTHING, lost_shoppers=False, patient_shoppers=False, baskets=False)
+OPTIONS = replace(
+    EVERYTHING, lost_shoppers=False, patient_shoppers=False, baskets=False, exchanges=False
+)
 MONDAY = date(2026, 1, 5)
 FIRST = MONDAY + timedelta(days=210)
 WEEKS = [FIRST + timedelta(days=n) for n in range(28)]
@@ -104,6 +106,12 @@ def test_it_refuses_shoppers_who_want_two_things() -> None:
         luck.knows_every_day(store, WEEKS, lambda day: {})
 
 
+def test_it_refuses_shoppers_who_ask_for_another_size() -> None:
+    store = shoppers(0, replace(OPTIONS, exchanges=True))
+    with pytest.raises(ValueError, match="exchanges"):
+        luck.knows_every_day(store, WEEKS, lambda day: {})
+
+
 def test_the_memory_hears_of_each_person_once(tmp_path: Path) -> None:
     """The worked case: one of two who left with nothing comes again on the next two days."""
     scenario = next(
@@ -134,9 +142,13 @@ def test_the_memory_hears_of_each_person_once(tmp_path: Path) -> None:
 def test_two_wishes_are_one_person_who_is_let_down_only_when_both_are_missed() -> None:
     rows = pl.DataFrame(
         {
-            "store_id": ["store-0"] * 7 + ["store-1"],
-            "event_id": ["v-1", "v-1/2", "v-2", "v-2/2", "v-3", "v-3/again-1", "v-4/2", "v-1"],
-            "fulfilled_variant": [None, "b", None, None, None, "a", "b", None],
+            "store_id": ["store-0"] * 9 + ["store-1"],
+            "event_id": [
+                *("v-1", "v-1/2", "v-2", "v-2/2", "v-3", "v-3/again-1", "v-4/2"),
+                *("v-1/2/exchange", "v-4/2/exchange"),  # brought it back for another size
+                "v-1",
+            ],
+            "fulfilled_variant": [None, "b", None, None, None, "a", "b", None, None, None],
         }
     )
     people = first_wishes(rows).select("store_id", "event_id", "nothing")

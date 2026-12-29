@@ -91,6 +91,8 @@ EVERYTHING: Final = replace(
     markdown_steps=True,
     next_size=True,
     on_the_wall=True,
+    cuts_hours=True,
+    exchanges=True,
 )
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
