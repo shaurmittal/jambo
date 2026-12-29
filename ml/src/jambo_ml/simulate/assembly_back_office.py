@@ -1749,7 +1749,9 @@ class WorldBackOffice:
                         self._part_paid.add(bill.reference)
             elif _comes_first(bill) and self._due(bill) == today and cents <= self._own_money:
                 self._own_money -= cents
-                help_out = out_of_pocket(bill)
+                # On the day it is paid. The day on the bill can be weeks back when a landlord
+                # gave time, and the books take no line before their last one.
+                help_out = replace(out_of_pocket(bill), day=today)
                 self.book.post(help_out)
                 self._posted.append(help_out)
             else:
