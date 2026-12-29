@@ -289,6 +289,7 @@ def test_another_run_id_makes_a_second_run_next_to_the_first(tmp_path: Path) -> 
 
 # A setting that is refused without others is tried together with them.
 NEEDS = {
+    "steady_start": ("collections",),
     "level_shelves": ("range_drops", "catalog_habits"),
     "supplier_stock": ("on_the_wall",),
     "cuts_hours": ("fixed_costs",),
@@ -299,6 +300,7 @@ NEEDS = {
     "wrong_boxes": ("stock_counts", "fixed_costs", "costs_of_sales"),
     "fair_beliefs": ("catalog_habits",),
     "one_shipment": ("supplier_habits",),
+    "season_orders": ("core_styles",),
 }
 
 

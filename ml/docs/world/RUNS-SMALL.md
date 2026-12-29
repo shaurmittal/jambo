@@ -15,14 +15,14 @@ Without this a 9 is a 9 in every shoe. All styles of a shop sell the same sizes,
 
 | What | Range | Why this range |
 | --- | --- | --- |
-| Styles that run small or large (`OFF_SIZE`) | Shoes 25 of 100, clothes 35 | Our assumption |
+| Styles that run small or large (`OFF_SIZE`) | Shoes 25 of 100, clothes 35 | Ishnoor for shoes, our assumption for clothes |
 | Of those, small (`SMALL`) | 70 of 100 | Our assumption. Small is what people complain of |
 | Of who wants such a style, who needs the other size (`NEED_THE_OTHER`) | 30 to 90 of 100, by style | Our assumption. Half a size off hits some feet and not others |
 | Of those, who finds out before they pay (`FIND_OUT`) | 50 to 95 of 100, by shop | Our assumption. In a shop you try it on, and good staff say so |
 | Of the others, who comes back (`COME_BACK`) | 50 to 100 of 100, by shop | Our assumption. The rest keep what does not fit |
 | Within how many days (`WITHIN_DAYS`) | 1 to 14 | Our assumption |
 
-**No founder has seen these numbers yet.** The one that matters most is how many styles are off: "Of ten styles in your shop, how many run small or large?"
+**Ishnoor on 30 December: 2 to 3 of 10 styles run small or large.** That is what `OFF_SIZE` has for shoes. No founder has seen the other numbers.
 
 ## What it does
 
@@ -50,7 +50,7 @@ Without this a 9 is a 9 in every shoe. All styles of a shop sell the same sizes,
 ## What the runtime has to change to switch it on
 
 1. **`WorldOptions.runs_small`,** off by default. `resolved["runs_small"]` holds `fits(...)` of the styles that are off, and `fitting(...)`. Both are hidden.
-2. **In `WorldDemand._shoppers`,** for each request and each second wish, before `next_size` and after the choice: `asks_for(seed, store_id, fitting, fits[style], request_id, first_choice, beside)`. `size` takes the place of `first_choice`, and leaves the alternatives if it is among them. With `back_after_days` that takes the place of `return_after_days`.
+2. **In `WorldDemand._shoppers`,** for each request and each second wish, before `next_size` and after the choice: `asks_for(seed, store_id, fitting, fits[style], visit_id, first_choice, beside)`. `size` takes the place of `first_choice`, and leaves the alternatives if it is among them. With `back_after_days` that takes the place of `return_after_days`. Ask by the visit and not by the request, so that one person has one foot all day.
 3. **In `WorldExchanges.asks_instead`:** whoever has a `back_for` and brings back their own size asks for that one, before any other rule. Whoever took something else that day goes by the old rule. `asks_for` gives the same answer when it is asked again, so nothing has to be remembered.
 4. **A shop that swaps no size** gives the money back, or nothing at a final sale, as now.
 5. **What people wanted** (gate row 6, `truth.py`) is the size they asked for. For whoever found out that is the size that fits.

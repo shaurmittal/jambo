@@ -97,14 +97,13 @@ KNOWN_OPTIONS: Final = frozenset(
         "cuts_hours exchanges supplier_stock fair_beliefs "
         "rescues owner_pay smallest_shop largest_shop nearest_box "
         "order_days stock_counts wrong_rings one_shipment costs_of_sales new_openings "
-        "wrong_boxes smallest_order price_rises"
+        "wrong_boxes smallest_order price_rises runs_small "
+        "steady_start"
     ).split()
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
-ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
-    ("one_back", "runs_small", "season_orders", "steady_start")
-)
+ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(("one_back", "season_orders"))
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",
@@ -180,8 +179,13 @@ def drawn_stores(stores: list[dict]) -> list[Drawn] | None:
         }
         requests = profile.weekly_visits * preferences(seed, profile).conversion
         recorded = resolved.get("weekly_requests", requests)
+        said = resolved["styles"]
+        if options.get("steady_start"):
+            # For the same money a small store opens with fewer styles than were drawn for it.
+            said = resolved.get("styles_drawn", said)
         if (
-            given != resolved["styles"]
+            given != said
+            or resolved["styles"] > said
             or resolved.get("limits", limits) != limits
             or type(recorded) not in (int, float)
             or not isclose(recorded, requests)

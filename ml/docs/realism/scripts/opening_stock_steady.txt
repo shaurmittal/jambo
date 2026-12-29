@@ -1,0 +1,21 @@
+import sys; sys.path.insert(0,"/path/to/runs/w/ml/src")
+from concurrent.futures import ProcessPoolExecutor
+from datetime import date
+from pathlib import Path
+import jambo_ml.simulate.assembly as A
+from jambo_ml.simulate.generate import parse
+from jambo_ml.simulate.world.catalog import catalog
+F=Path("/path/to/runs/flags.txt").read_text().split(); D=date(2026,1,5)
+def one(j):
+    s,i=j; o=parse(["--seed",str(s),"--stores","64","--days","365","--first-day","2026-01-05",*F]).settings.options
+    st=A._profile(s,i,o); rule=A._range_rule(s,st,o)[3]; out=[]
+    for q in (False,True):
+        r=catalog(s,st,D,o.styles,**rule,steady_start=q); out+= [sum(x.opening_units*x.cost_cents for x in r)/100,sum(x.opening_units for x in r),sum(x.opening_units==1 for x in r)/max(1,sum(x.opening_units>0 for x in r))]
+    return out
+if __name__=="__main__":
+    assert "scratchpad/w" in A.__file__
+    with ProcessPoolExecutor(4) as p: R=list(p.map(one,[(s,i) for s in (42,7,11,23) for i in range(64)],chunksize=8))
+    R.sort(key=lambda r:r[1]); n=len(R)//4
+    for k in range(4):
+        q=R[k*n:(k+1)*n]; ch=sorted(r[3]/r[0] for r in q)
+        print("quarter",k+1,"units without",round(sum(r[1] for r in q)/n),"with",round(sum(r[4] for r in q)/n),"cost ratio all %.3f middle %.3f"%(sum(r[3] for r in q)/sum(r[0] for r in q),ch[n//2]),"richer",sum(c>1 for c in ch),"of",n,"| sizes holding one pair %.2f -> %.2f"%(sum(r[2] for r in q)/n,sum(r[5] for r in q)/n))

@@ -52,7 +52,7 @@ from jambo_ml.simulate.world.catalog import (
 from jambo_ml.simulate.world.catalog_habits import USUAL as USUAL_CATALOG
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
 from jambo_ml.simulate.world.choice import Offers, moved_by_a_discount, prepare, prepare_kinds
-from jambo_ml.simulate.world.collections import LAUNCH_DAYS, collection_rule, collections_in_run
+from jambo_ml.simulate.world.collections import LAUNCH_DAYS, collection_rule
 from jambo_ml.simulate.world.comes_again import (
     ComesAgain,
     Hoping,
@@ -109,6 +109,7 @@ from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.rescues import A_MONTH, weekly_cents
 from jambo_ml.simulate.world.runs_small import Asks, Fit, Fitting, asks_for, fits, fitting
 from jambo_ml.simulate.world.scenarios import conditions
+from jambo_ml.simulate.world.season_orders import CLOSES_DAYS, SHOWS_DAYS, book_of, shown_on
 from jambo_ml.simulate.world.season_view import season_view
 from jambo_ml.simulate.world.shop_limits import (
     AGAIN,
@@ -205,6 +206,15 @@ class WorldOptions:
     # records list such a style from the day the store hears of it. All of it is an assumption and
     # comes from no real store. Off, every style is on sale by day 60 of a run and none comes later.
     collections: bool = False
+    # A run begins with the shop's whole range on the shelf (ml/docs/world/STEADY-START.md). The
+    # stock is as large as without it and spread over all of the range. What is new after the first
+    # day comes only with the shop's own collections, also in the first 60 days. And with
+    # supplier_credit the days before the run count as the owner's plan says, and not as days
+    # without a sale. A new opening (new_openings) has no such days, and nobody knows it yet. No
+    # number is assumed that was not there. Off, every shop gets a third of its range in the first
+    # 60 days, whatever its habits. Without collections nothing would ever be new, so it is refused
+    # without them.
+    steady_start: bool = False
     # Each store is cheap or dear, prices in its own way, buys from 1 to 6 of the run's 40
     # suppliers, and buys as deep and judges a style as well as its own owner does
     # (ml/docs/world/CATALOG-HABITS.md). All of it is an assumption and comes from no real store.
@@ -465,6 +475,16 @@ class WorldOptions:
     # a tag, and it does nothing. The founders named how much and how often, and the rest is an
     # assumption. None comes from a real store. Off, a style costs the same on every day of a run.
     price_rises: bool = False
+    # Orders for a season go out 4 to 8 months ahead (ml/docs/world/SEASON-ORDERS.md). Most brands
+    # take them only until a day of their own, for all their shops, and show their new styles
+    # before it. The owner sends the order in on the last evenings, with what they know then, and
+    # counts it against the money for stock only when its box is near. Nobody has more out ahead
+    # than the shop sells in some weeks. Whoever missed the day buys near the season, as without
+    # this. The founders named the months, and the rest is an assumption. None comes from a real
+    # store. Which shoe has a season is drawn by core_styles, so it is refused without them. It
+    # means nothing without buying, and a simple buying_rule knows no season. Off, all of that is
+    # ordered a few weeks ahead.
+    season_orders: bool = False
     # What a store orders from a supplier on one evening travels together
     # (ml/docs/world/SHIPMENTS.md): in one box, and one later box for what was missing in it. Some
     # suppliers send a part of the sizes apart, and most bring nothing on a weekend. How often a
@@ -620,6 +640,11 @@ class WorldOptions:
                 "level_shelves is about what owners drop, and what they think they will sell. It "
                 "needs range_drops and catalog_habits"
             )
+        if self.steady_start and not self.collections:
+            raise ValueError(
+                "steady_start is about a range that is on the shelf from the first day, and "
+                "without collections nothing would ever be new after it. It needs collections"
+            )
         if self.supplier_stock and not self.on_the_wall:
             raise ValueError(
                 "supplier_stock is about shoes that are gone for good, and without on_the_wall "
@@ -662,6 +687,11 @@ class WorldOptions:
             raise ValueError(
                 "fair_beliefs is about what an owner believes of a shoe before it has sold, and "
                 "without catalog_habits no owner believes anything. It needs catalog_habits"
+            )
+        if self.season_orders and not self.core_styles:
+            raise ValueError(
+                "season_orders is about what is bought for a season, months ahead, and without "
+                "core_styles no shoe has one. It needs core_styles"
             )
         if self.one_shipment and not self.supplier_habits:
             raise ValueError(
@@ -734,19 +764,16 @@ def _range_settings(
     return settings
 
 
-def _collections_settings(
-    seed: int, store: Store, opening_styles: int, first_day: date, days: int
-) -> dict[str, object]:
+def _collections_settings(seed: int, store: Store, coming: Sequence[Variant]) -> dict[str, object]:
     """The store's habit and what the run lists because of it. Hidden truth, manifest only.
 
-    A day of arrival after the run's last day is a collection the store has heard of by then.
+    coming is what comes after the opening range. A day of arrival after the run's last day is that
+    of a collection of which the store has heard by then.
     """
-    rule = collection_rule(seed, store.store_id)
-    made = collections_in_run(seed, store.store_id, rule, opening_styles, first_day, days)
     return {
-        "rule": asdict(rule),
-        "arrival_days": [collection.day.isoformat() for collection in made],
-        "styles_added": sum(collection.styles for collection in made),
+        "rule": asdict(collection_rule(seed, store.store_id)),
+        "arrival_days": [day.isoformat() for day in sorted({row.launch for row in coming})],
+        "styles_added": len({row.style_id for row in coming}),
     }
 
 
@@ -863,6 +890,24 @@ def _days_of_news(first_day: date, days: int, closed: frozenset[date]) -> int:
     while days > 1 and first_day + timedelta(days=days - 1) in closed:
         days -= 1
     return days
+
+
+def _shown_before_the_book_closes(
+    seed: int, rows: Sequence[Variant], first_day: date, days: int
+) -> tuple[Variant, ...]:
+    """The same rows with the day on which the brand shows each new style (SEASON-ORDERS.md).
+
+    Without those that no brand has shown by the last of these days: rows has to go on long enough
+    after it. So a run is the beginning of any longer one here too.
+    """
+    shown = []
+    for row in rows:
+        day = shown_on(book_of(seed, row.supplier_id), row.launch, row.announced)
+        if day is None or day <= first_day:
+            shown.append(replace(row, announced=None))
+        elif day < first_day + timedelta(days=days):
+            shown.append(replace(row, announced=day))
+    return tuple(shown)
 
 
 def _visit_id(day: BusinessDay, number: int) -> str:
@@ -1415,6 +1460,8 @@ def _range_rule(
         range_rule["own_range"] = True
         if options.shop_sizes:
             range_rule["shop_sizes"] = True
+    if options.steady_start:
+        range_rule["steady_start"] = True
     demand = _demand_habits(seed, store, options)
     habits = None
     if options.catalog_habits:
@@ -1497,6 +1544,13 @@ def _goods_a_week(opening: Sequence[Variant], first_day: date, units: float) -> 
     return units * sum(on_sale) / len(on_sale) if on_sale else 0.0
 
 
+def _planned_sales(opening: Sequence[Variant], first_day: date, units: float) -> float:
+    """What the owner plans to take in a week, in cents: the goods of a week, at what the opening
+    range is priced at over what it costs."""
+    dearer = sum(row.price_cents for row in opening) / sum(row.cost_cents for row in opening)
+    return _goods_a_week(opening, first_day, units) * dearer
+
+
 def _record_at_first(
     seed: int,
     store: Store,
@@ -1569,7 +1623,18 @@ def world_store(
     informed_opening, demand, habits, range_rule = _range_rule(seed, store, options)
     closed = closed_days(seed, store, first_day, days, options)
     opening = catalog(seed, store, first_day, options.styles, **range_rule)
+    # With steady_start a small shop has fewer shoes for the same money, and a whole style can be
+    # missing from its range (catalog.py, _for_the_same_money). The others keep their numbers and
+    # the collections are numbered and sized by the styles that were drawn. That number is the
+    # one of the range without the setting.
+    drawn = opening
+    if options.steady_start:
+        drawn = catalog(
+            seed, store, first_day, options.styles, **(range_rule | {"steady_start": False})
+        )
     rows = opening
+    # Without an owner nobody orders ahead, and the brands show their styles as they did.
+    ahead = options.season_orders and options.buying
     if options.collections:
         # The same rows, and after them the styles that the store hears of during the run.
         days_of_news = _days_of_news(first_day, days, closed)
@@ -1579,9 +1644,12 @@ def world_store(
             first_day,
             options.styles,
             **range_rule,
-            days=days_of_news,
+            # The earliest that a style is shown before it is on sale.
+            days=days_of_news + (CLOSES_DAYS[1] + SHOWS_DAYS[1] if ahead else 0),
             collections=True,
         )
+        if ahead:
+            rows = _shown_before_the_book_closes(seed, rows, first_day, days_of_news)
     opening_appeal = None
     if options.demand_habits:
         opening_appeal = range_appeal(seed, store, rows, first_day, demand)
@@ -1614,6 +1682,10 @@ def world_store(
         "trends": options.trends,
         "price_replay": options.price_replay,
     } | _range_settings(seed, index, store, options, habits)
+    if options.steady_start:
+        # The styles of the range as it was drawn. The shop opens with "styles" of them, and a
+        # style number below this one is of the opening range.
+        resolved["styles_drawn"] = len({row.style_id for row in drawn})
     if options.smallest_shop or options.largest_shop:
         resolved["shop_limits"] = {
             "smallest_year_cents": smallest_year_cents(seed) if options.smallest_shop else None,
@@ -1622,9 +1694,7 @@ def world_store(
             "place": place % AGAIN,
         }
     if options.collections:
-        resolved["collections"] = _collections_settings(
-            seed, store, resolved["styles"], first_day, days_of_news
-        )
+        resolved["collections"] = _collections_settings(seed, store, rows[len(opening) :])
     if options.demand_habits:
         resolved["demand_habits"] = asdict(demand)
     if options.store_calendar and options.conditions:
@@ -1754,6 +1824,8 @@ def world_store(
         )
         for row in rows
     )
+    # For how many days after the first one a launch is still of the opening range.
+    launch_days = 0 if options.steady_start else LAUNCH_DAYS
     known_seasons = None
     if options.core_styles:
         profiles = {
@@ -1769,7 +1841,7 @@ def world_store(
             for row in rows
         }
         launches = {(row.style_id, row.color): row.launch for row in rows}
-        until = first_day + timedelta(days=LAUNCH_DAYS)
+        until = first_day + timedelta(days=launch_days)
         known_seasons = style_seasons(seed, store.store_id, profiles, launches, first_day, until)
         styles = {style for style, _ in profiles}
         resolved["core_styles"] = asdict(known_seasons.rule) | {
@@ -1837,6 +1909,12 @@ def world_store(
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
         costs = others = takes = margin = None
         planned_week_cents = goods = 0.0
+        if options.owner_pay or options.season_orders:
+            # The goods of a usual week, by the owner's own plan.
+            guess = (habits or USUAL_CATALOG).traffic_guess
+            goods = _goods_a_week(
+                opening, first_day, store.weekly_visits * shoppers.conversion * guess
+            )
         if options.fixed_costs:
             # A share of what the owner expects to earn, so what will not come back counts in full.
             keep = shoppers if operations.returns else replace(shoppers, return_probability=0.0)
@@ -1855,12 +1933,8 @@ def world_store(
             if options.other_costs:
                 others = other_costs(seed, store.store_id, margin)
             if options.owner_pay:
-                # Rent, wages and the loan of a usual week, and the goods of one.
+                # Rent, wages and the loan of a usual week.
                 bills = weekly_cents(costs, 0 if others is None else others.loan_cents)
-                guess = (habits or USUAL_CATALOG).traffic_guess
-                goods = _goods_a_week(
-                    opening, first_day, store.weekly_visits * shoppers.conversion * guess
-                )
                 takes = owner_pay(seed, store.store_id, (margin - bills) / 7 * A_MONTH)
                 # All that is in the bank, in the place of every sum above. The packs that
                 # suppliers agreed to were worked out before, or they would go by the owner's pay.
@@ -1911,6 +1985,7 @@ def world_store(
             markdown_steps=options.markdown_steps,
             careful_refills=options.careful_refills,
             style_seasons=known_seasons,
+            season_orders=options.season_orders,
             level_shelves=shelves,
             one_back=options.one_back,
             owner=owner,
@@ -1939,6 +2014,15 @@ def world_store(
             expected_buying=_expected_buying(store, opening, shoppers, habits)
             if options.supplier_credit
             else None,
+            # Not for a new opening: its suppliers do not know yet what it takes.
+            planned_sales_cents=_planned_sales(
+                opening,
+                first_day,
+                store.weekly_visits * shoppers.conversion * (habits or USUAL_CATALOG).traffic_guess,
+            )
+            if options.steady_start and begins is None
+            else None,
+            launch_days=launch_days,
             renews_its_range=options.collections
             and collection_rule(seed, store.store_id).a_year > 0,
             catalog_habits=habits,

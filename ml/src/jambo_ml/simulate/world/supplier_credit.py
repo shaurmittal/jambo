@@ -15,7 +15,7 @@ docs/world/SUPPLIER-CREDIT.md says why each is what it is.
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
-from math import exp, isfinite, log
+from math import exp, inf, isfinite, log
 from random import Random
 from typing import Final, Literal
 
@@ -28,6 +28,7 @@ LIMIT_WEEKS: Final = (4.0, 16.0)
 CASH_AFTER: Final = (5, 45)  # days late, until it wants cash on delivery
 STOP_AFTER_MORE: Final = (10, 60)  # days on top of that, until it sends nothing any more
 TRUST_DAYS: Final = (30, 180)  # without a bill that late, until there is credit again
+SALES_DAYS: Final = 28  # an owner and a supplier judge what a shop takes by its last four weeks
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +94,18 @@ def standing(
     if last_late is not None and (today - last_late).days < rule.trust_days:
         return "cash"
     return "credit"
+
+
+def sales_of_a_week(taken_cents: int, days: int, *, planned_cents: float) -> float:
+    """What the shop takes in a week, by its last SALES_DAYS days.
+
+    days is how many of them the run has had, tonight included, and taken_cents what the shop took
+    on those. For the days before the run it is what the owner had planned to take in a week: a run
+    begins in the middle of a shop's life, and its suppliers have known it for years.
+    """
+    if not 0 <= days <= SALES_DAYS or not 0 <= planned_cents < inf:
+        raise ValueError("impossible sales")
+    return (taken_cents + planned_cents / 7 * (SALES_DAYS - days)) * 7 / SALES_DAYS
 
 
 def credit_cents(weeks: float, weekly_sales_cents: float, limits: Iterable[int]) -> int:

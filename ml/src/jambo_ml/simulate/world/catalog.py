@@ -141,7 +141,12 @@ def sized_range(seed: int, store: Store, *, habits: CatalogHabits = USUAL) -> Ra
 
 
 def _opening_depth(
-    seed: int, store: Store, weekly: float, styles: int, habits: CatalogHabits
+    seed: int,
+    store: Store,
+    weekly: float,
+    styles: int,
+    habits: CatalogHabits,
+    steady_start: bool = False,
 ) -> float:
     """Expected units per style-colour at the chosen reference breadth."""
     weeks = habits.cover_weeks
@@ -150,9 +155,9 @@ def _opening_depth(
     # What the owner reckons with, which only without habits is what will come.
     weekly *= habits.traffic_guess
     # Style zero always launches, each remaining colour launches by opening with probability 2/3.
-    # Two colours on average, without habits. Approximate the anchor's protection using mean size
-    # share.
-    colors = habits.colors_on_average * (1 + (styles - 1) * 2 / 3)
+    # With a steady start all of them have. Two colours on average, without habits. Approximate the
+    # anchor's protection using mean size share.
+    colors = habits.colors_on_average * (styles if steady_start else 1 + (styles - 1) * 2 / 3)
     ranged = 1 - (0.15 + 0.4) / 3 * (1 - 1 / len(store.size_weights))
     return weekly * weeks / (colors * ranged * 0.88)
 
@@ -290,12 +295,14 @@ def _style_rows(
     arrives: date | None = None,
     announced: date | None = None,
     one_of_each: bool = False,
+    steady_start: bool = False,
 ) -> list[Variant]:
     """Every row of one style, drawn from its key.
 
     With arrives, all its colours launch on that day, after the opening, so it opens with nothing.
     The draws stay in one order for both, because a draw more or less would move every run. With
     habits of the store's own too: a habit makes something of a draw, or has a stream of its own.
+    With a steady start what would launch in the first 60 days is there on the first.
     """
     rng = Random(key)
     supplier = habits.supplier(key, f"supplier-{rng.randrange(4)}")
@@ -305,6 +312,11 @@ def _style_rows(
     for color in habits.colors(key, rng.randint(1, 3)):
         draw = Random(f"{key}/{color}")
         offset = 0 if number == 0 else draw.choice((0, draw.randint(-180, -1), draw.randint(1, 60)))
+        gaps = draw
+        if steady_start and offset > 0:
+            # The sizes that it lacks on the first day come from a stream of its own, since without
+            # a steady start there is no such throw and the other sizes would move.
+            offset, gaps = 0, Random(f"steady-start-v1/{key}/{color}")
         launch = start + timedelta(days=offset) if arrives is None else arrives
         depth = typical * draw.choice((0.4, 0.8, 1.2, 1.6))
         omit = draw.choice((0.0, 0.15, 0.4))
@@ -318,7 +330,7 @@ def _style_rows(
             if one_of_each:
                 # Who holds two of a size does not leave out the ends of the size run.
                 units = max(1, units)
-            if launch > start or draw.random() < 0.12:
+            if launch > start or gaps.random() < 0.12:
                 units = 0
             rows.append(
                 Variant(
@@ -338,6 +350,33 @@ def _style_rows(
     return rows
 
 
+def _for_the_same_money(
+    opening: tuple[Variant, ...], before: tuple[Variant, ...], start: date
+) -> tuple[Variant, ...]:
+    """A steady start for what the store's opening stock costs without one.
+
+    Shoes in a small store hold one pair of a size and cannot get thinner. So for the same money
+    its owner has fewer shoes, and not more stock: of those that would have come in the first 60
+    days some are not in the range at all.
+    """
+
+    def worth(rows: tuple[Variant, ...]) -> int:
+        return sum(row.opening_units * row.cost_cents for row in rows)
+
+    late: dict[tuple[str, str], int] = {}
+    for row, old in zip(opening, before, strict=True):
+        if old.launch > start:
+            shoe = row.style_id, row.color
+            late[shoe] = late.get(shoe, 0) + row.opening_units * row.cost_cents
+    over = worth(opening) - worth(before)
+    gone = set()
+    for shoe in reversed(late):
+        if 0 < late[shoe] < 2 * over:  # without it the store is nearer to what it had
+            over -= late[shoe]
+            gone.add(shoe)
+    return tuple(row for row in opening if (row.style_id, row.color) not in gone)
+
+
 def catalog(
     seed: int,
     store: Store,
@@ -350,6 +389,7 @@ def catalog(
     collections: bool = False,
     habits: CatalogHabits = USUAL,
     shop_sizes: bool = False,
+    steady_start: bool = False,
 ) -> tuple[Variant, ...]:
     """None sizes the range to traffic, and own_range draws it for the store instead.
 
@@ -362,6 +402,11 @@ def catalog(
     the opening range (collections.py), also those that launch after it. The rows of the opening
     range stay as they are without it.
 
+    Without steady_start a third of the opening range goes on sale within the first 60 days, in
+    every store, and nothing else is new until then. With it the whole opening range is there on
+    the first day, for the same money, and what is new after it comes with the store's own
+    collections, also in the first 60 days.
+
     habits are the store's own (catalog_habits.py): how dear it is, how it prices, whom it buys
     from, and how deep and how well it buys. They hold for the styles of collections too.
     """
@@ -373,6 +418,8 @@ def catalog(
         raise ValueError("shop_sizes must be a boolean")
     if shop_sizes and not own_range:
         raise ValueError("shop_sizes needs own_range")
+    if type(steady_start) is not bool:
+        raise ValueError("steady_start must be a boolean")
     if type(collections) is not bool:
         raise ValueError("collections must be a boolean")
     if type(habits) is not CatalogHabits:
@@ -400,25 +447,44 @@ def catalog(
     if len(labels) != len(store.size_weights):
         raise ValueError("size count mismatch")
     mix = _buying_weights(seed, store)
-    typical = _opening_depth(seed, store, weekly, styles if adaptive else 24, habits)
-    result = []
-    for i in range(styles):
-        key = f"catalog-v1/{seed}/{store.store_id}/{i}"
-        rows = _style_rows(
-            key, store, start, i, labels, typical, mix, habits, one_of_each=shop_sizes
-        )
-        result.extend(rows)
-    if habits.cover_weeks is not None:
-        result = _limit_opening(seed, store, weekly, result, keep=int(shop_sizes))
-    opening = tuple(result)
-    if informed_opening:
-        opening = _informed_opening(seed, result, habits, shallow=shop_sizes)
+
+    def opening_range(steady: bool) -> tuple[float, tuple[Variant, ...]]:
+        typical = _opening_depth(seed, store, weekly, styles if adaptive else 24, habits, steady)
+        result = []
+        for i in range(styles):
+            key = f"catalog-v1/{seed}/{store.store_id}/{i}"
+            rows = _style_rows(
+                key,
+                store,
+                start,
+                i,
+                labels,
+                typical,
+                mix,
+                habits,
+                one_of_each=shop_sizes,
+                steady_start=steady,
+            )
+            result.extend(rows)
+        if habits.cover_weeks is not None:
+            result = _limit_opening(seed, store, weekly, result, keep=int(shop_sizes))
+        if informed_opening:
+            return typical, _informed_opening(seed, result, habits, shallow=shop_sizes)
+        return typical, tuple(result)
+
+    typical, opening = opening_range(False)
+    if steady_start:
+        before = opening
+        typical, opening = opening_range(True)
+        opening = _for_the_same_money(opening, before, start)
     if not collections:
         return opening
     rule = collection_rule(seed, store.store_id)
     added = []
     number = styles
-    for arriving in collections_in_run(seed, store.store_id, rule, styles, start, days):
+    for arriving in collections_in_run(
+        seed, store.store_id, rule, styles, start, days, steady_start=steady_start
+    ):
         announced = arriving.day - timedelta(days=rule.notice_days)
         for _ in range(arriving.styles):
             key = f"collections-v1/{seed}/{store.store_id}/style/{number}"

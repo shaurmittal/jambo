@@ -1,0 +1,56 @@
+import re,importlib.util,json; from collections import Counter,defaultdict; from dataclasses import replace; from datetime import date,timedelta; from bisect import bisect_right
+from concurrent.futures import ProcessPoolExecutor; from pathlib import Path; from zoneinfo import ZoneInfo
+import jambo_ml.simulate.assembly as A
+from jambo_ml.simulate.core.run import run_stores
+from jambo_ml.simulate.generate import parse
+N="/path/to/runs/"; D0=date(2026,1,5); F=Path(N+"flags.txt").read_text().split(); E=re.compile(r"/(2|again-\d+|exchange)$")
+office,seasons=A.WorldBackOffice,A.style_seasons; got=[]
+A.WorldBackOffice=lambda **k: office(**(k|{"opening_cash":10**12}))
+def see(*a,**k): x=seasons(*a,**k); got.append(x); return x
+A.style_seasons=see
+def one(j):
+    s,i=j; o=parse(["--seed",str(s),"--stores","32","--days","365","--first-day","2026-01-05",*F]).settings.options
+    sc=A.world_store(s,i,D0,365,replace(o,owner_pay=False)); x=got[-1]; ((ob,hi),)=run_stores(run_id="synthetic-v1-try",scenarios=[sc]); z=ZoneInfo(ob.stores[0].timezone); r=dict(sc.source)["resolved"]
+    cat={c.variant_id:c for c in ob.catalog}; W={w.event_id:w for w in hi.not_on_the_wall}
+    P=defaultdict(list); R=defaultdict(list); 
+    for p in ob.purchase_orders: P[p.variant_id].append(p)
+    end={}
+    for d in hi.delivery_plans: end[d.order_id]=max(end.get(d.order_id,d.arrives_day),d.arrives_day)
+    for c in hi.owner_cancellations: end[c.order_id]=c.cancels_day
+    bal={(b.variant_id,b.day):b.physical_units for b in hi.balances}; rec={(b.variant_id,b.day):b.recorded_units for b in ob.snapshots}
+    drop={(d.style_id,d.color):d.day for d in hi.range_drops}; k=Counter(); mon=Counter(); askm=Counter(); n=0; vs=Counter()
+    rows=[(W[e.event_id].wanted if e.event_id in W else e.first_choice,e.at.astimezone(z).date(),e.fulfilled_variant) for e in hi.outcomes if not E.search(e.event_id)]+[(w.wanted,w.at.astimezone(z).date(),None) for w in W.values() if w.asked_for is None and not E.search(w.event_id)]
+    for w,day,f in rows:
+        n+=1; askm[day.month]+=1
+        if w==f: continue
+        c=cat[w]; it=(c.style_id,c.color); y=day-timedelta(1); mon[day.month]+=1; vs[it]+=1
+        openo=[p for p in P[w] if p.day<day and end.get(p.order_id,date.max)>=day]
+        if c.launch_day and c.launch_day>day: t="not on sale yet"
+        elif drop.get(it,date.max)<=day: t="dropped"
+        elif openo: t="on order, late" if min(p.promised_day for p in openo)<day else "on order, not late"
+        elif rec.get((w,y),0)>0: t="till says there is one"
+        elif c.style_id in x.called_core: t="core to the owner, nothing on order"+("" if P[w] else ", never ordered")
+        else: t="seasonal, nothing on order"+("" if P[w] else ", never ordered")
+        k[t]+=1
+    from jambo_ml.simulate.world.core_styles import season_of
+    ask=Counter(); miss=Counter(); av=Counter(); after=Counter(); L=x.rule.season_days
+    for w,day,f in rows:
+        c=cat[w]; it=(c.style_id,c.color); ask[it]+=1; miss[it]+=w!=f
+    for b in hi.opening_balances: c=cat[b.variant_id]; av[c.style_id,c.color]+=b.physical_units
+    came=defaultdict(list)
+    for d in hi.delivery_plans:
+        if d.units_to_receive and d.arrives_day<=date(2027,1,4): c=cat[d.order_id.split("/",1)[1]]; av[c.style_id,c.color]+=d.units_to_receive; came[c.style_id,c.color].append(d.day)
+    G=Counter(); num=Counter()
+    for it in ask:
+        big=ask[it]>=3*max(1,av[it]) and ask[it]>=30
+        kind=("seasonal to the owner" if it[0] not in x.called_core else "core to the owner")+(", 3 times as wanted as bought" if big else "")
+        G[kind]+=miss[it]; num[kind]+=1
+        if big and it[0] not in x.called_core: num["buying evenings of these"]+=len(set(came[it]))
+    return j,n,sum(miss.values()),dict(G),dict(num),x.rule.refilled_share
+if __name__=="__main__":
+    T=Counter(); M=0; sh=[]
+    with ProcessPoolExecutor(4) as p:
+        for j,n,m,G,num,q in p.map(one,[(s,i) for i in (0,1,3,5) for s in (42,7,11,23)]):
+            M+=m; T.update(G); a=G.get("seasonal to the owner, 3 times as wanted as bought",0)/n; sh.append(a)
+            print(j,f"refills {q:.0%} of hits; missed {m/n:.1%}; of it points by kind",{k[:55]:round(100*v/n,1) for k,v in G.items()},num,flush=True)
+    print("average points from seasonal runaways",sum(sh)/len(sh),{k:round(v/M,2) for k,v in T.items()})

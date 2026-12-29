@@ -1,5 +1,13 @@
 # Store generator integration
 
+## 30 December, 02:10 IST • `steady_start`, to be wired
+
+Branch `shaurya/world`. Off by default, needs `collections` ([STEADY-START.md](STEADY-START.md)). In a run every shop renewed a third of its range in the first 60 days, whatever its habits. With this only its own collections are new. `sales_of_a_week` in `supplier_credit.py` belongs to it: the credit of the first four weeks counts the days before the run by the owner's plan.
+
+## 30 December, 01:21 IST • `season_orders`, to be wired
+
+Branch `shaurya/world`. Off by default, needs `core_styles` ([SEASON-ORDERS.md](SEASON-ORDERS.md)). Orders for a season go out 4 to 8 months ahead, before the brand closes its book. It touches the owner's evening in several places, so it is more than one call.
+
 ## 30 December, 00:03 IST • `runs_small`, to be wired
 
 Branch `shaurya/world`. Off by default ([RUNS-SMALL.md](RUNS-SMALL.md)). A quarter of the shoe styles run small or large, so they sell larger or smaller sizes than the others and come back more often. `WorldDemand._shoppers` and `WorldExchanges.asks_instead` each need one call.

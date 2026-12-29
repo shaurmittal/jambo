@@ -298,3 +298,99 @@ def test_the_rule_can_be_written_down() -> None:
         "first_day_of_year": 40,
         "notice_days": 30,
     }
+
+
+# --- A steady start ---
+
+
+def starts(index: int, steady: bool, **options: object) -> tuple:
+    store = business(SEED, index)
+    told = {"own_range": True, "days": YEAR, "collections": True} | options
+    return store, catalog(SEED, store, MONDAY, None, steady_start=steady, **told)
+
+
+def test_without_a_steady_start_a_third_of_the_range_is_new_in_the_first_60_days() -> None:
+    late, whole = 0, 0
+    for index in range(40):
+        for color in {(row.style_id, row.color, row.launch) for row in starts(index, False)[1]}:
+            whole += color[2] <= MONDAY + 60 * A_DAY
+            late += MONDAY < color[2] <= MONDAY + 60 * A_DAY
+    assert late / whole == pytest.approx(1 / 3, abs=0.04)
+
+
+def test_with_one_the_whole_opening_range_is_there_on_the_first_day() -> None:
+    for index in range(20):
+        store, rows = starts(index, True, days=None, collections=False)
+        _, before = starts(index, False, days=None, collections=False)
+        assert all(row.launch <= MONDAY for row in rows)
+        # Nothing else of a shoe is another, and what had launched before keeps its day.
+        old = {row.variant_id: row for row in before}
+        assert [row.variant_id for row in rows] == [
+            v for v in old if v in {r.variant_id for r in rows}
+        ]
+        for row in rows:
+            was = old.pop(row.variant_id)
+            assert row == replace(
+                was, launch=min(was.launch, MONDAY), opening_units=row.opening_units
+            )
+        # A shoe is there with all its sizes or not at all, and only a late one is not.
+        there = {(row.style_id, row.color) for row in rows}
+        for row in old.values():
+            assert row.launch > MONDAY and (row.style_id, row.color) not in there
+
+
+def test_and_it_opens_with_stock_for_the_same_money_whatever_its_size() -> None:
+    """Shoes in a small shop hold one pair of a size, so more of them would be more stock."""
+
+    def cost(rows: tuple) -> int:
+        return sum(row.opening_units * row.cost_cents for row in rows)
+
+    def units(rows: tuple) -> int:
+        return sum(row.opening_units for row in rows)
+
+    def shoes(rows: tuple) -> int:
+        return len({(row.style_id, row.color) for row in rows if row.launch <= MONDAY})
+
+    told = {"days": None, "collections": False, "shop_sizes": True}
+    pairs = [[starts(n, steady, **told)[1] for steady in (False, True)] for n in range(120)]
+    pairs.sort(key=lambda pair: units(pair[0]))
+    for quarter in (pairs[n : n + 30] for n in range(0, 120, 30)):
+        ratios = sorted(cost(new) / cost(old) for old, new in quarter)
+        assert ratios[15] == pytest.approx(1, abs=0.04)
+        assert sum(ratios) / 30 == pytest.approx(1, abs=0.06)
+        # Never richer by more than half a shoe.
+        assert ratios[-1] < 1.06
+        # For the same money there are more shoes, but for a few of the smallest shops.
+        assert sum(shoes(new) > shoes(old) for old, new in quarter) >= 27
+        assert all(shoes(new) >= 0.9 * shoes(old) for old, new in quarter)
+
+
+def test_what_is_new_in_the_first_60_days_is_a_collection_of_the_stores_own() -> None:
+    early = found_early = 0
+    for index in range(40):
+        store, rows = starts(index, True)
+        rule = collection_rule(SEED, store.store_id)
+        new = {row.launch for row in rows if row.launch > MONDAY}
+        days = arrival_days(rule, MONDAY, YEAR, steady_start=True)
+        assert new <= set(days)
+        found_early += len({day for day in new if day <= MONDAY + 60 * A_DAY})
+        assert days[len(days) - len(arrival_days(rule, MONDAY, YEAR)) :] == arrival_days(
+            rule, MONDAY, YEAR
+        )
+        soon = [day for day in days if day <= MONDAY + 60 * A_DAY]
+        assert all(day > MONDAY for day in soon)
+        early += len(soon)
+        year = [day for day in days if day <= MONDAY + YEAR * A_DAY]
+        assert len(year) == rule.a_year
+    assert early >= found_early > 5
+    # What comes on the first day itself is the opening range.
+    first = replace(RULE, first_day_of_year=MONDAY.timetuple().tm_yday)
+    assert arrival_days(first, MONDAY, 200, steady_start=True)[0] == date(2026, 4, 6)
+    with pytest.raises(ValueError, match="steady_start"):
+        catalog(SEED, business(SEED, 1), MONDAY, None, steady_start=1)
+
+
+def test_a_steady_start_and_a_shorter_run_begin_the_longer_one() -> None:
+    for index in range(10):
+        short, long = starts(index, True, days=90)[1], starts(index, True, days=400)[1]
+        assert long[: len(short)] == short
