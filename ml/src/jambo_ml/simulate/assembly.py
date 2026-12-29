@@ -63,6 +63,7 @@ from jambo_ml.simulate.world.core_styles import (
     style_seasons,
     wanted_by_the_owner,
 )
+from jambo_ml.simulate.world.costs_of_sales import costs_of_sales, is_new_opening
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
@@ -440,6 +441,15 @@ class WorldOptions:
     # assumption and comes from no real store. Off, no owner is ever paid and every cent stays in
     # the shop. It goes by what the bills leave and is refused without fixed_costs.
     owner_pay: bool = False
+    # Rent and staff are shares of what a shop sells, and no longer of what its owner hopes to keep
+    # (ml/docs/world/COSTS-OF-SALES.md): rent mostly 5 to 12 of 100 dollars sold and staff 15 to 25,
+    # which the founders named, with some shops outside. A shop that exists already pays a rent
+    # that fits what a shop like it sells. The owner of a new opening signed for what they hope to
+    # sell, and each run draws how many shops are new, 1 to 3 in 10. Only the rent and the wages
+    # change, and all that comes after goes by the new ones: the money kept back in the bank, the
+    # owner's pay and what an owner in trouble tries. Off, both are as fixed_costs drew them. It
+    # changes the bills of fixed_costs and is refused without them.
+    costs_of_sales: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -544,6 +554,11 @@ class WorldOptions:
             raise ValueError(
                 "owner_pay is about what an owner takes home once rent and wages are paid, and "
                 "without those a shop can pay anybody anything. It needs fixed_costs"
+            )
+        if self.costs_of_sales and not self.fixed_costs:
+            raise ValueError(
+                "costs_of_sales is about how large the rent and the wages are, and without them "
+                "there is nothing to make larger or smaller. It needs fixed_costs"
             )
         if self.fair_beliefs and not self.catalog_habits:
             raise ValueError(
@@ -1506,6 +1521,14 @@ def world_store(
             # A share of what the owner expects to earn, so what will not come back counts in full.
             keep = shoppers if operations.returns else replace(shoppers, return_probability=0.0)
             costs = fixed_costs(seed, store, opening, keep, habits=habits or USUAL_CATALOG)
+            if options.costs_of_sales:
+                # The same shop with another rent and other wages. All that follows takes these:
+                # the money kept back in the bank, the owner's pay and what an owner in trouble
+                # tries. Which shops are new openings is hidden.
+                costs = costs_of_sales(
+                    seed, store, costs, opening, keep, habits=habits or USUAL_CATALOG
+                )
+                resolved["costs_of_sales"] = {"new_opening": is_new_opening(seed, store.store_id)}
             # Only now, or suppliers would agree to other packs because of the rent.
             opening_cash += costs.opening_reserve_cents
             margin = expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
