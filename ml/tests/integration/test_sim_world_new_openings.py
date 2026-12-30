@@ -193,7 +193,12 @@ def test_the_opening_range_is_drawn_with_what_the_owner_knows(
     for index in (NEW, EXISTS):
         told.clear()
         habits = store_at(index, ALL).back_office.catalog_habits
-        assert len(told) == 2 and set(map(id, told)) and all(one == habits for one in told)
+        # Once more with steady_start, for the range before a small shop leaves shoes out.
+        assert (
+            len(told) == 2 + ALL.steady_start
+            and set(map(id, told))
+            and all(one == habits for one in told)
+        )
 
 
 def test_an_owner_with_the_usual_habits_has_nothing_to_learn() -> None:
@@ -337,9 +342,11 @@ def year_dollars(number: int, options: WorldOptions) -> float:
     scenario = store_at(number, replace(options, smallest_shop=False, largest_shop=False))
     source = scenario.source
     profile = profile_as_run(SEED, source["index"], source["options"])
-    # What is not there on the first list came with collections, and counts for nothing here.
-    alone = replace(options, **dict.fromkeys(LIMITS, False), collections=False)
-    rows = store_at(number, alone).back_office.rows
+    # What came with collections counts for nothing here. Its styles have the numbers after.
+    said = source["resolved"]
+    opening = said.get("styles_drawn", said["styles"])
+    every = scenario.back_office.rows
+    rows = [row for row in every if int(row.style_id.rpartition("-")[2]) < opening]
     conversion = preferences(SEED, profile).conversion
     return made_to_sell_cents(profile, conversion, rows) * SOLD_OF_ASKED / 100
 

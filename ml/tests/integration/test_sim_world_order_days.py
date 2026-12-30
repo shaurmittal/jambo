@@ -52,7 +52,8 @@ OFF = WorldOptions(first_buys_by_sales=True, collections=True, owner_habits=True
 ON = replace(OFF, order_days=True)
 # Every setting that is wired. The audit's list can have this one in it one day, so it is switched
 # off here and not left to the list.
-ALL_BUT = replace(EVERYTHING, order_days=False)
+# Without season_orders: what goes out months ahead waits for no evening of the owner's.
+ALL_BUT = replace(EVERYTHING, order_days=False, season_orders=False)
 ALL = replace(ALL_BUT, order_days=True)
 # With seed 42 the first store of each kind.
 ONE_EVENING, BY_BRAND, AS_THEY_NOTICE = 0, 1, 10

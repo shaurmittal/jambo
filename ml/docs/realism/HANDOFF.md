@@ -2,6 +2,14 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 07:00 IST: `seasonal_sells_out` is announced, and the rule of `hits_again` is read
+
+`world/hits_again.py` (`6e005ec`) is read as code and not run, no fault found. It holds two settings, `hits_again` (who tries to get more) and `seasonal_sells_out` (what the brand still has). Both are announced and not judged. The integrator wires the first now; the second waits for the world lane.
+
+**Asked of Ishnoor, not answered yet:** how often a brand still has all the usual sizes of a seasonal shoe that sells as planned, in the middle of the season.
+
+**Next here:** 16 stores with and without `hits_again` when it is wired, the wish and what came of it counted apart, and by the age of the season on the evening of the yes. The fourth column is in (41.3 of 100 missed, 35 of 128 over half, `misses_apart` in the audit lane's comment 8205136381). The fifth is being made.
+
 ## 30 Dec 2026, 05:36 IST: `supplier_kinds` is judged
 
 **`supplier_kinds` (`3aa89e7`): no fault, judged. It is the largest help of the night.** 16 stores (0, 1, 3 and 5 of each seed), 365 days, everything on with `steady_start` and `season_orders`, `credit_line` off, computed once:

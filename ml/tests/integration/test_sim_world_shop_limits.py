@@ -52,9 +52,11 @@ def year_cents(scenario: StoreScenario) -> float:
     """What a shop is made to sell in a year, from its profile and what is on its first list."""
     source = scenario.source
     profile = profile_as_run(SEED, source["index"], source["options"])
-    # Without collections every row is of the opening range.
-    alone = replace(WorldOptions(**source["options"]), collections=False)
-    rows = made(source["index"], alone).back_office.rows
+    # What came with collections counts for nothing here. Its styles have the numbers after.
+    said = source["resolved"]
+    opening = said.get("styles_drawn", said["styles"])
+    every = scenario.back_office.rows
+    rows = [row for row in every if int(row.style_id.rpartition("-")[2]) < opening]
     conversion = preferences(SEED, profile).conversion
     return made_to_sell_cents(profile, conversion, rows) * SOLD_OF_ASKED
 
