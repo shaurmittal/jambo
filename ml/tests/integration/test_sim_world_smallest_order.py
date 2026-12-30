@@ -70,8 +70,16 @@ ON = replace(OFF, smallest_order=True)
 # off here and not left to the list. These tests ask a store for its id: with the shop limits it can
 # be drawn again as another one.
 # Without price_rises: Records below has one cost for a shoe, and it is that of the first day.
+# Without season_orders: what goes out months ahead is not held to a smallest order. And without
+# steady_start: the new shoes of the first weeks are what is too small here.
 ALL_BUT = replace(
-    EVERYTHING, new_openings=True, wrong_boxes=True, price_rises=False, smallest_order=False
+    EVERYTHING,
+    new_openings=True,
+    wrong_boxes=True,
+    price_rises=False,
+    season_orders=False,
+    steady_start=False,
+    smallest_order=False,
 )
 ALL = replace(ALL_BUT, smallest_order=True)
 BOTH, IDS = [ON, ALL], ["alone", "with everything"]

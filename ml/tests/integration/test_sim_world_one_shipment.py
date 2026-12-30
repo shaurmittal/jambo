@@ -54,7 +54,12 @@ ON = replace(OFF, one_shipment=True)
 # off here and not left to the list. With the shop limits a store can be drawn again and has
 # another number then, and these tests ask for stores by their number.
 ALL_BUT = replace(
-    EVERYTHING, order_days=True, one_shipment=False, smallest_shop=False, largest_shop=False
+    EVERYTHING,
+    order_days=True,
+    one_shipment=False,
+    supplier_kinds=False,  # it cannot be on without one_shipment
+    smallest_shop=False,
+    largest_shop=False,
 )
 ALL = replace(ALL_BUT, one_shipment=True)
 BOTH, IDS = [ON, ALL], ["alone", "with everything"]
