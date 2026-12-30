@@ -113,6 +113,7 @@ EVERYTHING: Final = replace(
     steady_start=True,
     season_orders=True,
     supplier_kinds=True,
+    hits_again=True,
 )
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
