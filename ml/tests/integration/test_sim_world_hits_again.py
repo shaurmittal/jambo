@@ -444,13 +444,12 @@ OFF = WorldOptions(core_styles=True, careful_refills=True)
 ON = replace(OFF, hits_again=True)
 # Every setting that is wired. The audit's list can have this one in it one day, so it is switched
 # off here and not left to the list.
-ALL_BUT = replace(
-    EVERYTHING, steady_start=True, season_orders=True, supplier_kinds=True, hits_again=False
-)
+ALL_BUT = replace(EVERYTHING, hits_again=False)
 ALL = replace(ALL_BUT, hits_again=True)
 BOTH, IDS = [ON, ALL], ["with core styles only", "with everything"]
 LONG, SHORT = 120, 70
-STORE = 1
+# With seed 42 the owners in these places want more of some hit in the first 70 days.
+PLACE, PLACE_WITH_ALL = 2, 1
 
 
 @lru_cache(maxsize=16)
@@ -459,7 +458,8 @@ def lived(options: WorldOptions, days: int = LONG) -> tuple[StoreScenario, RunRe
 
 
 def run_again(options: WorldOptions, days: int) -> tuple[StoreScenario, RunResult]:
-    scenario = world_store(SEED, STORE, MONDAY, days, options)
+    place = PLACE_WITH_ALL if options.fixed_costs else PLACE
+    scenario = world_store(SEED, place, MONDAY, days, options)
     result = run_batch(run_id="run-1", seed=SEED, scenarios=[scenario], code_revision="test")
     return scenario, result
 
@@ -513,9 +513,7 @@ def test_a_small_world_without_it_is_the_one_it_was(tmp_path: Path) -> None:
 
 
 def test_no_two_stores_and_no_two_effects_share_its_dice() -> None:
-    # What a brand decides for all its shops is shared on purpose (season_orders, supplier_kinds).
-    alone = replace(ALL, season_orders=False, supplier_kinds=EVERYTHING.supplier_kinds)
-    made = dice.dice_of_stores(SEED, 3, LONG, MONDAY, alone)
+    made = dice.dice_of_stores(SEED, 3, LONG, MONDAY, ALL)
     assert dice.shared_by_stores(made, SEED) == {}
     assert dice.used_in_two_places(made) == {}
     assert any(name.startswith("hits-again-v1/") for names in made for name in names)
