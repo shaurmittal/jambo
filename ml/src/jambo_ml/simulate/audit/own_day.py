@@ -30,6 +30,7 @@ from jambo_ml.simulate.export import export_run
 from jambo_ml.simulate.storage.parquet import read_manifest
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.supplier_habits import supplier_habits
+from jambo_ml.simulate.world.supplier_kinds import supplier_kind
 from jambo_ml.simulate.world.supply import Order, Terms
 
 DRAWS: Final = 400
@@ -55,12 +56,20 @@ class OwnDay:
 
 
 def own_day(
-    marked: pl.DataFrame, seed: int, *, draws: int = DRAWS, one_shipment: bool = False
+    marked: pl.DataFrame,
+    seed: int,
+    *,
+    draws: int = DRAWS,
+    one_shipment: bool = False,
+    supplier_kinds: bool = False,
 ) -> OwnDay:
     """marked: marked_late_orders with each order's supplier_id. For runs with supplier_habits."""
     chance = [0] * draws
     for (_, supplier, promised), box in marked.group_by(*BOX, maintain_order=True):
-        habits, days = supplier_habits(seed, supplier), []
+        habits, short, days = supplier_habits(seed, supplier), None, []
+        if supplier_kinds:
+            kind = supplier_kind(seed, supplier, habits)
+            habits, short = kind.habits, kind.short_boxes
         name = box["order_id"].min()
         for n in range(draws):
             # Another order, so another draw, in the same trouble. Its size does not matter here.
@@ -71,7 +80,12 @@ def own_day(
             came = [
                 (box.due - promised).days
                 for box in deliveries(
-                    seed, supplier, order, habits=habits, one_shipment=one_shipment
+                    seed,
+                    supplier,
+                    order,
+                    habits=habits,
+                    one_shipment=one_shipment,
+                    short_boxes=short,
                 )
                 if box.received
             ]
@@ -99,7 +113,10 @@ def of_run(run_dir: Path) -> OwnDay:
             orders, on=["store_id", "order_id"], maintain_order="left"
         )
     return own_day(
-        marked, source["seed"], one_shipment=source["options"].get("one_shipment", False)
+        marked,
+        source["seed"],
+        one_shipment=source["options"].get("one_shipment", False),
+        supplier_kinds=source["options"].get("supplier_kinds", False),
     )
 
 

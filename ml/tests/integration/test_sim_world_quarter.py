@@ -930,6 +930,7 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
             "wrong_rings",  # and test_sim_world_wrong_rings.py one with these
             "wrong_boxes",  # and test_sim_world_wrong_boxes.py one with these
             "orders_too_small",  # and test_sim_world_smallest_order.py one with these
+            "hits_again",  # and test_sim_world_hits_again.py one with these
             "price_list_changes",  # and test_sim_world_price_rises.py one with these
         }
         names = {table.name for table in fields(log)} - with_a_setting

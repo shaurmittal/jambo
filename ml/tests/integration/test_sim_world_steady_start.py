@@ -49,7 +49,8 @@ ON = replace(OFF, steady_start=True)
 # Every setting that is wired. The audit's list can have this one in it one day, so it is switched
 # off here and not left to the list. Its shop limits draw some stores again, so a store is asked
 # for its id and never called by its place.
-ALL_BUT = replace(EVERYTHING, steady_start=False)
+# Without season_orders: with it the list also has shoes that come after the run.
+ALL_BUT = replace(EVERYTHING, steady_start=False, season_orders=False)
 ALL = replace(ALL_BUT, steady_start=True)
 IDS = ["alone", "with everything"]
 # With seed 42. With everything on, the store in place 5 exists already and has a collection on day

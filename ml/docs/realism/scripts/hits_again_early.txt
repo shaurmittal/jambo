@@ -1,0 +1,26 @@
+"""Do shoes that get a yes early in their season keep the pace? The yes run only, 16 stores."""
+import sys; sys.argv=["x","hits_again"]
+exec(open("/private/tmp/claude-501/s/601977227994/scratchpad/with5.py").read().split('if __name__')[0])
+def go(j):
+    s,i=j; ((ob,hi),)=run_stores(run_id="synthetic-v1-try",scenarios=[world_store(s,i,D0,365,replace(opts(s),hits_again=True))])
+    V={}; L={}
+    for c in ob.catalog: V.setdefault((c.style_id,c.color),set()).add(c.variant_id); L[c.style_id,c.color]=c.launch_day or D0
+    S={}; [S.setdefault(x.variant_id,[]).append((x.day,x.units)) for x in ob.sales]
+    B={}; [B.setdefault(b.variant_id,{}).__setitem__(b.day,b.physical_units) for b in hi.balances]; last=max(x.day for x in ob.store_days); out=[]
+    for h in hi.hits_again:
+        v=V[h.style_id,h.color]; begun=max(h.season_began,D0,L[h.style_id,h.color]); d=(h.day-begun).days+1
+        why="first day of the run" if begun==D0 else "launch" if begun==L[h.style_id,h.color] else "season"
+        full=(last-begun).days>=41
+        sold=lambda n: sum(u for x in v for day,u in S.get(x,()) if begun<=day<begun+timedelta(n))
+        gone=any(sum(B.get(x,{}).get(begun+timedelta(k),0) for x in v)==0 for k in range(d,42)) if full else None
+        orders=sum(p.units for p in ob.purchase_orders if p.variant_id in v and h.day<=p.day<=h.day+timedelta(28))
+        later=h.pace*(sold(42)/42)/(h.sold/d) if h.sold and full else None
+        out.append((d,h.pace,h.sold,later,gone,orders,why))
+    return out
+if __name__=="__main__":
+    import pickle
+    with ProcessPoolExecutor(6) as p: A=[y for x in p.map(go,[(s,i) for s in (42,7,11,23) for i in (0,1,3,5)]) for y in x]
+    pickle.dump(A,open(S+"early.pkl","wb"))
+    for lo,hi_ in ((1,3),(4,7),(8,14),(15,28)):
+        g=[x for x in A if lo<=x[0]<=hi_ and x[3] is not None]; q=len(g) or 1
+        print(f"yes on day {lo}-{hi_}: {len(g)}; pace then {sorted(x[1] for x in g)[q//2]:.2f}, by six weeks {sorted(x[3] for x in g)[q//2]:.2f}; by six weeks not above plan and never sold out {sum(x[3]<=1 and not x[4] for x in g)}, with orders {sum(x[3]<=1 and not x[4] and x[5]>0 for x in g)}; pairs ordered in 28 days {sum(x[5] for x in g)}, of those for them {sum(x[5] for x in g if x[3]<=1 and not x[4])}; from",dict(Counter(x[6] for x in g)) if 'Counter' in globals() else {w:sum(x[6]==w for x in g) for w in {x[6] for x in g}})

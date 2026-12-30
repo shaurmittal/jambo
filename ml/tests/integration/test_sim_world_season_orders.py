@@ -300,8 +300,10 @@ def test_new_styles_are_on_the_list_before_the_book_closes() -> None:
             assert row.announced == (day if day is not None and day > MONDAY else None)
             earlier += row.announced != old.announced
         said = on.source["resolved"]["collections"]
-        opening = off.source["resolved"]["styles"]
-        assert on.source["resolved"]["styles"] == opening
+        # With steady_start a style can be left out of the range, and the numbers go on after it.
+        drawn = off.source["resolved"]
+        opening = drawn.get("styles_drawn", drawn["styles"])
+        assert on.source["resolved"]["styles"] == drawn["styles"]
         new = [r for r in on.demand.rows if int(r.style_id.rpartition("-")[2]) >= opening]
         assert said["arrival_days"] == sorted({row.launch.isoformat() for row in new})
         assert said["styles_added"] == len({row.style_id for row in new})
@@ -606,12 +608,12 @@ class Evening(Exception):
     """Carries one evening out of a run, at the moment when the orders for a season go out."""
 
 
-@lru_cache(maxsize=1)
-def first_evening() -> tuple[WorldBackOffice, Sequence[Line]]:
+@lru_cache(maxsize=2)
+def first_evening(options: WorldOptions = ALL) -> tuple[WorldBackOffice, Sequence[Line]]:
     def stop(office: WorldBackOffice, today: date, lines: Sequence[Line]) -> None:
         raise Evening(office, tuple(lines))
 
-    scenario = world_store(SEED, 3, MONDAY, 60, ALL)
+    scenario = world_store(SEED, 3, MONDAY, 60, options)
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(WorldBackOffice, "_order_ahead", stop)
         with pytest.raises(Evening) as found:
@@ -619,9 +621,9 @@ def first_evening() -> tuple[WorldBackOffice, Sequence[Line]]:
     return found.value.args
 
 
-def an_evening() -> tuple[WorldBackOffice, Sequence[Line], set[str]]:
+def an_evening(options: WorldOptions = ALL) -> tuple[WorldBackOffice, Sequence[Line], set[str]]:
     """An owner on their first evening, tonight's lines, and what is up for the next season."""
-    office, lines = first_evening()
+    office, lines = first_evening(options)
     office = deepcopy(office)
     wanted = {
         line.visible.variant_id for line in lines if office._line_ahead(line, MONDAY) is not None
@@ -904,10 +906,10 @@ def test_what_was_too_small_ahead_is_bought_near_the_season_or_not_at_all(index:
 
 
 def small_evening(
-    cents: int, pairs: int = 0, share: float = 0.0
+    cents: int, pairs: int = 0, share: float = 0.0, options: WorldOptions = ALL
 ) -> tuple[WorldBackOffice, Sequence[Line], dict[str, int]]:
     """The first evening of an owner whose brands all want this, and what would go out ahead."""
-    office, lines, _ = an_evening()
+    office, lines, _ = an_evening(options)
     office.smallest_orders = None
     before = deepcopy(office)
     before._order_ahead(MONDAY, lines)
@@ -948,7 +950,11 @@ def test_an_owner_who_is_a_little_short_rounds_up() -> None:
 
 
 def test_a_new_style_with_too_few_pairs_stays_and_the_rest_of_the_order_goes() -> None:
-    office, lines, wanted = small_evening(cents=0, pairs=10**6)
+    # With steady_start the opening range is on the shelf on day one, and all that this owner sends
+    # ahead on the first evening is of styles that are new to their brands. Without it there is a
+    # rest of the order to look at.
+    launching = replace(ALL, steady_start=False)
+    office, lines, wanted = small_evening(cents=0, pairs=10**6, options=launching)
     first = {
         line.visible.variant_id: line.announced_launch is not None and not line.launch_ordered
         for line in lines

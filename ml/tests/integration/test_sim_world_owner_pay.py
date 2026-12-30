@@ -71,6 +71,8 @@ NOT_AGAIN = {
     "costs_of_sales": False,
     "new_openings": False,
     "wrong_boxes": False,
+    # It asks how much the shop sells in a week by the same sum as the owner's pay.
+    "season_orders": False,
 }
 ALL_BUT = replace(EVERYTHING, **NOT_AGAIN, fair_beliefs=True, rescues=True, owner_pay=False)
 ALL = replace(ALL_BUT, owner_pay=True)

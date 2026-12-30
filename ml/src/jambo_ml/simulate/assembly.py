@@ -485,6 +485,17 @@ class WorldOptions:
     # means nothing without buying, and a simple buying_rule knows no season. Off, all of that is
     # ordered a few weeks ahead.
     season_orders: bool = False
+    # Who orders a seasonal hit again in its season goes by how large the hit is
+    # (ml/docs/world/HITS-AGAIN.md): by how fast the shoe sells against its owner's own plan, all of
+    # it from the store's records. Hardly anybody orders one again that sells by plan or slower, and
+    # nearly everybody one that is gone in four weeks with twenty to go. A shoe that is gone in
+    # every size after three pairs needs no other proof. Once an owner wants more of a shoe, they
+    # want it for the rest of that season. The founders named three of the numbers, and the rest is
+    # an assumption. None comes from a real store. Which shoe is seasonal, and how willing an owner
+    # is, are drawn by core_styles, so it is refused without them. It means nothing without buying,
+    # and a simple buying_rule knows no season. Off, one throw for each shoe decides, whatever the
+    # size of the hit.
+    hits_again: bool = False
     # What a store orders from a supplier on one evening travels together
     # (ml/docs/world/SHIPMENTS.md): in one box, and one later box for what was missing in it. Some
     # suppliers send a part of the sizes apart, and most bring nothing on a weekend. How often a
@@ -718,6 +729,11 @@ class WorldOptions:
             raise ValueError(
                 "season_orders is about what is bought for a season, months ahead, and without "
                 "core_styles no shoe has one. It needs core_styles"
+            )
+        if self.hits_again and not self.core_styles:
+            raise ValueError(
+                "hits_again is about seasonal shoes that sell faster than planned, and without "
+                "core_styles no shoe is seasonal. It needs core_styles"
             )
         if self.supplier_kinds and not (self.supplier_habits and self.one_shipment):
             raise ValueError(
@@ -2017,6 +2033,7 @@ def world_store(
             careful_refills=options.careful_refills,
             style_seasons=known_seasons,
             season_orders=options.season_orders,
+            hits_again=options.hits_again,
             level_shelves=shelves,
             one_back=options.one_back,
             owner=owner,

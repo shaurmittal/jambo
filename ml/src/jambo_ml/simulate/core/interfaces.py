@@ -577,6 +577,17 @@ type TooSmall = Literal["sum", "pairs"]
 
 
 @dataclass(frozen=True)
+class WantsMore:
+    """A seasonal item that the owner decided tonight to order again in the season that is on."""
+
+    style_id: str
+    color: str
+    pace: float  # how fast it sells against the owner's plan. 1 is by plan
+    sold: int  # the pairs behind that pace, tonight's too
+    season_began: date
+
+
+@dataclass(frozen=True)
 class Evening:
     """What the owner did after closing time."""
 
@@ -603,6 +614,9 @@ class Evening:
     # effort, and "begins" or "ends". The store's records only show what comes of it. Hidden layer
     # only.
     rescue_steps: tuple[tuple[str, str], ...] = ()
+    # The seasonal items the owner decided tonight to order again in their season. The store's
+    # records only show what is ordered then, if anything. Hidden layer only.
+    wants_more: tuple[WantsMore, ...] = ()
     # Whether the store closes for good tonight. The run then ends here for this store: tomorrow
     # has no shoppers, no owner and no rows.
     closes_for_good: bool = False

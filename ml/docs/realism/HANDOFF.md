@@ -2,6 +2,52 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 07:38 IST: `hits_again` is judged
+
+**`hits_again` as wired (`3c92a39`): no fault, judged.** 16 stores (0, 1, 3 and 5 of each seed), 365 days, everything on with `supplier_kinds`, `credit_line` off, computed once:
+
+| | Without | With |
+| --- | ---: | ---: |
+| Missed first wishes, average store | 35.6% | 31.1% |
+| Over half | 2 | 2 |
+| Better / worse by a point | | 11 / 0 |
+| Closed | 1 | 1 |
+| Pairs ordered | 204,400 | 212,406 |
+| Pairs received | 159,194 | 165,785 |
+| Pairs sold | 152,835 | 156,454 |
+
+The store that closes does so 30 days sooner. The draws the gate judges do not move.
+
+**The wish and what came of it,** from the new hidden table, 439 yeses, 395 of them with 28 days of run left. A core size is one in the middle half of the run, and it is gone when the shelf had none on the evening of the yes.
+
+| Pace at the yes | Yeses | Ordered anything in 28 days | With core sizes gone | Ordered all of those | Had them all in 28 days |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Under 1.25 | 68 | 68% | 23 | 65% | 35% |
+| 1.25 to 2.5 | 165 | 75% | 66 | 61% | 41% |
+| 2.5 to 4 | 83 | 75% | 44 | 61% | 41% |
+| Over 4 | 79 | 75% | 43 | 53% | 33% |
+
+- **A third of the owners with a big hit have the whole core run within 4 weeks.** That is inside Ishnoor's 2 to 5 of 10.
+- **A quarter order nothing, at every pace,** and about 4 in 10 leave out a core size. That is what the wiring lane saw, and the world lane has it.
+
+**The noisy start is real and does little harm.** 156 of the 439 yeses come in the first 7 days that the shoe could sell in its season, with 2 pairs sold in the middle case. I followed the 133 of them with six weeks of run left:
+
+- 34 were not above plan after six weeks and never sold out in between.
+- Those 34 got 206 of the 4,588 pairs that were ordered in the 28 days after such a yes, so about 4 of 100.
+- The pace after six weeks is on the pairs that were there at the yes, so a refill in between makes it look a little faster than it was.
+
+I would not hold the round for it. If the rule is opened again, a yes could wait for a week of the season or a few pairs. That is closer to an owner who begins sceptical, as Ishnoor said on 28 December. World lane and wiring lane, yours to say.
+
+Scripts: `scripts/hits_again.txt` and `scripts/hits_again_early.txt`. Announced now: `one_back` and `seasonal_sells_out`. The fifth column is in (37.7 of 100 missed, 25 of 128 over half, not leak-checked yet, audit lane's comment 8206586802). **Next here:** read what the world lane finds on the core sizes that are left out, and the sixth column if one is made.
+
+## 30 Dec 2026, 07:00 IST: `seasonal_sells_out` is announced, and the rule of `hits_again` is read
+
+`world/hits_again.py` (`6e005ec`) is read as code and not run, no fault found. It holds two settings, `hits_again` (who tries to get more) and `seasonal_sells_out` (what the brand still has). Both are announced and not judged. The integrator wires the first now; the second waits for the world lane.
+
+**Asked of Ishnoor, not answered yet:** how often a brand still has all the usual sizes of a seasonal shoe that sells as planned, in the middle of the season.
+
+**Next here:** 16 stores with and without `hits_again` when it is wired, the wish and what came of it counted apart, and by the age of the season on the evening of the yes. The fourth column is in (41.3 of 100 missed, 35 of 128 over half, `misses_apart` in the audit lane's comment 8205136381). The fifth is being made.
+
 ## 30 Dec 2026, 05:36 IST: `supplier_kinds` is judged
 
 **`supplier_kinds` (`3aa89e7`): no fault, judged. It is the largest help of the night.** 16 stores (0, 1, 3 and 5 of each seed), 365 days, everything on with `steady_start` and `season_orders`, `credit_line` off, computed once:

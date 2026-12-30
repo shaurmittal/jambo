@@ -424,6 +424,30 @@ class RescueStep:
 
 
 @dataclass(frozen=True)
+class HitAgain:
+    """The evening on which an owner decided to order a seasonal item again in its season.
+
+    It holds for the rest of that season, so an item has one row a season at most. Whether an order
+    followed, and whether a box came, is in purchase_orders and receipts, and they never say why.
+    Only a run with hits_again on (WorldOptions) can have these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    day: date  # the store's own day
+    style_id: str
+    color: str
+    pace: float  # how fast it sells against the owner's plan. 1 is by plan
+    # The pairs behind that pace: what was sold up to this evening since the season began, or since
+    # the run or the item did if that was later.
+    sold: int
+    season_began: date
+
+
+@dataclass(frozen=True)
 class ShopperKind:
     """What kind of shopper made one request, for example one who comes for the price.
 
@@ -611,6 +635,7 @@ class HiddenLog:
     wrong_rings: tuple[WrongRing, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     wrong_boxes: tuple[WrongBox, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     orders_too_small: tuple[OrderTooSmall, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    hits_again: tuple[HitAgain, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.
