@@ -55,6 +55,8 @@ Without this a first buy or a season's buy goes out when the supplier's box need
 3. **For each item that is not core, on each evening:** the next start of its season that is after today, also when the season before is still on. If its buy was not made yet, ask `ahead_terms(...)` with `early_days` the owner's `launch_buffer_days`. On the run's first evening pass `first_evening=True`. With an answer the line gets the season from that start, with all its days, and those terms. While this season is still on, nothing of what is on the shelf is counted as there for the next.
 4. **Such lines are not paid from tonight's money** and wait for no fixed order day. The brand's date decides.
 5. **`as_many_as_they_dare(...)`** picks which of tonight's go out. Give it those with the most units first. `a_week_cents` is the same sum that `_shelves_short_cents` works out: `weekly_spending` of the goods sold, with `planned_goods_cents` for the days before the run.
+   **With `smallest_order`, what it returns goes through `large_enough`** with `sells=[]` and money for any sum, also on the first evening (30 December, not wired yet). What is still
+   too small is not sent ahead and not noted as bought, so it goes the usual way near the season. A brand asks for its smallest sum before a season first of all.
 6. **The owner remembers for each variant the season it was bought for,** and does not buy for it again. If all of an order is called off, it is open again.
 7. **`not_counted_yet(...)`** comes off what is on order when working out what may be spent. What goes home to the owner still goes by all of it.
 8. **What is far away does not count as on its way** when this season's sizes are refilled.

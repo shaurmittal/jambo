@@ -110,3 +110,28 @@ run, if the owner could tell by then what that size sells. Computed once.
 - **Owners with a steady pay who cut it for stock change nothing either:** 41.2% in all, and 41.1% when 80 of 100 do. So no such rule was built.
 - **It is no reason to change a number.** Ishnoor told us that such owners exist. How many of 100 they are (20 here) is our assumption.
 - **What stands:** without `owner_pay` the average store misses 6.5 points less, and 2.3 of them are the bank of the first day. **What does not:** any reason I gave for the other 4. The checks lane now runs the 128 without `owner_pay`.
+
+## With the kinds of brands (30 December, 06:29 IST)
+
+32 stores (0 to 7 of each seed), 480 days, `fbf8b90` with everything on, `steady_start` and `supplier_kinds`, before `hits_again`. Counted once, with a script outside the repository.
+Points of all first wishes in the average store. The 23 shops with money were short of it on less than half of their ordering evenings.
+
+| The shoe was gone in that size, and | 23 shops with money | All 32 |
+| --- | ---: | ---: |
+| **It is the season of a seasonal shoe, bought once** | **8.6** | **10.0** |
+| A box is on its way and not late | 5.2 | 4.8 |
+| A box is late | 0.9 | 1.0 |
+| The brand does not make it any more | 3.3 | 2.9 |
+| The owner has dropped it | 2.5 | 3.1 |
+| It is a seasonal shoe out of its season | 2.9 | 2.9 |
+| It sells all year, and the owner takes it for seasonal | 2.3 | 2.9 |
+| It is a core shoe with nothing on order | 2.7 | 7.1 |
+| It was there in the morning, or something else | 1.8 | 1.5 |
+| **Missed in all** | **30.2** | **36.2** |
+
+- **Late boxes are no reason any more.** They were 4.6 points in the first count above.
+- **A core shoe with nothing on order is no fault.** In shops with money it is 0.8 for the days until the next ordering evening, 0.5 for a size overlooked on one, 0.4 for a wrong record and 0.4 for a brand
+  that has none until later. In the 9 broke shops it is money and the efforts to save the shop.
+- **8 to 9 points are wishes for a shoe that the shop does not carry now.** Whether row 6 should count them is for the founders.
+- **Nobody forgets a shoe that the owner dropped,** and that stays so. If people did, two buying rules would no longer meet the same customers. A shoe that the brand stopped is forgotten, because the brand stops it under
+  every rule alike.

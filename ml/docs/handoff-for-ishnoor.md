@@ -2,6 +2,16 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 30 Dec 2026, 05:49 IST: boxes come on time as you said, and the fifth column is the one to judge
+
+- **Branch and commit:** `shaurya/simulation` at `533f160`, pushed. `uv run pytest` 5,315 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in four tested rounds since the entry below:** `fbf8b90` (`ishnoor/checks` `aa308b2`), `7e64d73` (`shaurya/season-orders-made-for-the-season` `427a059`; the commit of the fourth column), `054f75e` (`shaurya/wire-credit-line` `c8f684d`, `ishnoor/checks` `0a94078`) and `533f160` (`shaurya/wire-supplier-kinds` `df4dc98`, `shaurya/credit-line-one-transfer` `911b465`, `ishnoor/checks` `70c8804`), each with the docs of its hour. One clash, a line of the data card, both sides kept.
+- **Interface changes:** `WorldOptions.credit_line` (needs `owner_pay` and `fixed_costs`) and `WorldOptions.supplier_kinds` (needs `supplier_habits` and `one_shipment`), both off by default. No new table or column and no change to the core. With `credit_line` a store's bank lines have `bank/line-taken/{day}`, `bank/line/{day}` and `bank/line-back/{day}`; the last is an invoice paid the same evening and no cost of the shop, as for the loan of `rescues`.
+- **Your four answers of the night** are in `docs/DECISIONS.md` under Dec 30, each as both founders' decision.
+- **For the audit session:** `audit/own_day.py` and the shared dice for `supplier_kinds`, as posted on issue #1 (comment 8204078947).
+- **Failures:** none in the four rounds.
+- **Next dependency:** one more round with `ishnoor/checks` `880d253`, whose gate judges `supplier_kinds`; its commit is the one for the fifth column. Then `hits_again` from the wiring session.
+
 ## 30 Dec 2026, 03:40 IST: a steady start and season orders are wired, and what the night found
 
 - **Branch and commit:** `shaurya/simulation` at `c5305bc`, pushed. `uv run pytest` 5,243 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.

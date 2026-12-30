@@ -2,6 +2,37 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 05:36 IST: `supplier_kinds` is judged
+
+**`supplier_kinds` (`3aa89e7`): no fault, judged. It is the largest help of the night.** 16 stores (0, 1, 3 and 5 of each seed), 365 days, everything on with `steady_start` and `season_orders`, `credit_line` off, computed once:
+
+| | Without | With |
+| --- | ---: | ---: |
+| Missed first wishes, average store | 40.2% | 35.7% |
+| Over half | 5 | 2 |
+| Closed | 1 | 1 |
+| Pairs ordered | 214,867 | 204,305 |
+| Pairs received | 145,896 | 159,109 |
+| Pairs sold | 144,839 | 152,751 |
+
+15 of the 16 stores miss at least a point less, and none a point more. The two still over half are seed 42 store-1 (60.3) and seed 7 store-0 (62.4). The draws the gate judges do not move.
+
+**The sums by kind of brand, counted from the hidden delivery plans of these files and not from the rule's own test.** A box is what one brand sends for one order evening with one promised day, by the day its first pairs come. A box promised for a weekend that comes by Monday is on time. What the supplier refused because it has none is left out. "Never" is of pairs.
+
+| | Boxes | On time | 1 to 14 days late | Later | Never |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Established, without | 2,820 | 73% | 16% | 11% | 10% |
+| Established, with | 2,636 | 90% | 7% | 3% | 2% |
+| Ishnoor's guide | | 80 to 90% | 8 to 15% | 2 to 6% | 1 to 3% |
+| Small, without | 2,543 | 65% | 20% | 15% | 11% |
+| Small, with | 2,467 | 74% | 16% | 10% | 5% |
+| Ishnoor's guide | | 65 to 75% | 15 to 22% | 8 to 13% | 3 to 6% |
+| Badly run, with | 59 | 63% | 25% | 12% | 9% |
+
+Established brands sit at the good end of the guide. My count goes by the first pairs of a box, which is kinder than the last pairs, so I would move nothing for it.
+
+The script is `scripts/with4.py.txt`. Announced now: `hits_again` and `one_back`. **Next here:** `hits_again` when it is wired, and `misses_apart` for the fourth and the fifth column, which the audit lane makes.
+
 ## 30 Dec 2026, 05:10 IST: `hits_again` is announced, and the 128 are being made
 
 The wiring lane writes the big hits as `hits_again` (`shaurya/hits-again`). It is announced in the gate and not judged. The audit lane began the 128 of `7e64d73` in the cloud at about 05:03 IST and expects them around 07:00, so this Mac does not make them. **Next here:** `misses_apart` on those 128, or its result from the audit lane, then `supplier_kinds` and `hits_again` with 16 stores each when they are wired.
