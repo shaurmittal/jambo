@@ -63,10 +63,10 @@ def render(runs: pl.DataFrame) -> str:
         rows = [
             [
                 run["model"],
-                _number(run["wrmsse"], ".3f"),
-                _number(run["rmsse"], ".3f"),
-                _number(run["mase"], ".3f"),
-                _number(run["bias"], "+.3f"),
+                number(run["wrmsse"], ".3f"),
+                number(run["rmsse"], ".3f"),
+                number(run["mase"], ".3f"),
+                number(run["bias"], "+.3f"),
                 f"{run['runtime_seconds']:.1f}s",
                 run["git_commit"],
                 run["run_at_utc"][:10],
@@ -75,15 +75,16 @@ def render(runs: pl.DataFrame) -> str:
         ]
         days = cutoffs.replace(";", ", ")
         heading = f"{dataset} | {version} | {horizon} days from {days}"
-        blocks.append("\n".join([heading, *_line_up([header, *rows])]))
+        blocks.append("\n".join([heading, *line_up([header, *rows])]))
     return "\n\n".join(blocks)
 
 
-def _number(value: float | None, style: str) -> str:
+def number(value: float | None, style: str) -> str:
+    """Write a number in this style, or a dash when there is none."""
     return "-" if value is None else format(value, style)
 
 
-def _line_up(rows: list[list[str]]) -> list[str]:
+def line_up(rows: list[list[str]]) -> list[str]:
     """Pad the cells so the columns line up: the first one to the left, the others to the right."""
     widths = [max(len(cell) for cell in column) for column in zip(*rows, strict=True)]
     return [

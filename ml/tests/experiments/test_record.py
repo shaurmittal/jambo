@@ -77,7 +77,7 @@ def test_the_row_holds_everything_about_the_run(tmp_path: Path) -> None:
     assert (row["dataset"], row["data_version"]) == ("made up", "v1")
     assert row["model"] == "moving_average_28"
     assert json.loads(row["settings_json"]) == MovingAverage28().settings
-    assert row["seed"] == 3
+    assert row["seed"] == "3"
     assert (row["horizon"], row["n_folds"], row["n_series"]) == (7, 2, 3)
     assert row["cutoffs"] == "2026-01-27;2026-02-03"
     for name in ("mase", "rmsse", "wrmsse", "bias"):

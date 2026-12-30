@@ -4,8 +4,8 @@ Doing both together means that no run is forgotten, however badly it went.
 """
 
 import time
-from collections.abc import Sequence
-from datetime import UTC, datetime
+from collections.abc import Mapping, Sequence
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import polars as pl
@@ -31,6 +31,7 @@ def run_and_record(
     dataset: str,
     data_version: str,
     known_ahead: Sequence[str] = (),
+    histories: Mapping[date, pl.DataFrame] | None = None,
     wrmsse_levels: Sequence[Sequence[str]] | None = None,
     seed: int | None = None,
     notes: str = "",
@@ -39,8 +40,8 @@ def run_and_record(
 ) -> Scores:
     """Backtest one method, score it, and add a line to the leaderboard in results_dir.
 
-    dataset, data_version, seed and notes are written down as given. known_ahead is explained
-    in run_backtest, and wrmsse_levels in evaluate.
+    dataset, data_version, seed and notes are written down as given. known_ahead and
+    histories are explained in run_backtest, and wrmsse_levels in evaluate.
 
     predictions_dir: where to save every forecast next to what really sold, as
         <name of the method>.parquet, so that charts can be made without running it again. A
@@ -59,7 +60,7 @@ def run_and_record(
     run_at, commit = datetime.now(UTC), current_commit()
 
     start = time.perf_counter()
-    predictions = run_backtest(forecaster, data, folds, known_ahead)
+    predictions = run_backtest(forecaster, data, folds, known_ahead, histories=histories)
     runtime_seconds = time.perf_counter() - start
 
     scores = evaluate(predictions, data, wrmsse_levels)

@@ -1,0 +1,16 @@
+# are the seasons the ones the generator used? The world is built again and its own answer is caught.
+import json,os; from datetime import date; from pathlib import Path
+import jambo_ml.simulate.assembly as A; from jambo_ml.simulate.realism.misses_apart import shoes_of
+from jambo_ml.simulate.generate import parse
+K=Path(os.path.expanduser("~/jambo-checks-kept/gate1000b")); S="/path/to/runs/"
+F=(open(S+"full.flags").read()+" "+(K/"more.flags").read_text()).split(); keep=A.style_seasons; got=[]
+def see(*a,**k): x=keep(*a,**k); got.append(x); return x
+A.style_seasons=see; bad=n=0
+for s in (42,7):
+    d=K/f"seed{s}/synthetic-v1-gate-{s}"; m=json.loads((d/"manifest.json").read_text()); m["scenario"]["stores"]=m["scenario"]["stores"][:12]
+    o=parse(["--seed",str(s),"--stores","250","--days","365","--first-day","2026-01-05",*F]).settings.options; mine=shoes_of(d,m)
+    for i in range(12):
+        sc=A.world_store(s,i,date(2026,1,5),365,o); x=got[-1]; st={v.variant_id:(v.style_id,v.color) for v in sc.variants}
+        for _,v,b,l in mine.filter(mine["store_id"]==f"store-{i}").iter_rows():
+            t=st[v]; n+=1; bad+=(None if t[0] in x.core else x.begins[t],x.rule.season_days)!=(b,l)
+print("variants",n,"with another season",bad)

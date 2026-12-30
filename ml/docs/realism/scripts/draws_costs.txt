@@ -1,0 +1,22 @@
+"""Do the gate and the world give the same shops with the new settings? 128 stores, drawn and not run."""
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
+from datetime import date
+from pathlib import Path
+import jambo_ml.simulate.realism.gate as G
+from jambo_ml.simulate.assembly import world_store
+from jambo_ml.simulate.generate import parse
+S="SCRATCH/"; D0=date(2026,1,5); NEW=("one_shipment","costs_of_sales")
+G.KNOWN_OPTIONS=G.KNOWN_OPTIONS|set(NEW)|set("rescues owner_pay nearest_box smallest_shop largest_shop order_days stock_counts wrong_rings".split()); F=Path(S+"flags7.txt").read_text().split(); assert F
+def one(s):
+    o=parse(["--seed",str(s),"--stores","32","--days","365","--first-day","2026-01-05",*F]).settings.options
+    def make(q): return [dict(source=(c:=world_store(s,i,D0,1,q)).source, store_id=c.store_id if hasattr(c,"store_id") else c.source.get("store_id")) for i in range(32)]
+    a=make(o); full=make(replace(o,**{n:True for n in NEW})); out=[s]
+    for n in NEW:
+        b=make(replace(o,**{n:True})); diff=sorted({k for x,y in zip(a,b) for k in y["source"]["resolved"] if x["source"]["resolved"].get(k)!=y["source"]["resolved"][k]})
+        out.append((n,G.drawn_stores(a)==G.drawn_stores(b),diff))
+    out.append(("both",G.drawn_stores(full)==G.drawn_stores(a),"new openings",sum(x["source"]["resolved"]["costs_of_sales"]["new_opening"] for x in full))); return out
+if __name__=="__main__":
+    with ProcessPoolExecutor(2) as p:
+        for r in p.map(one,(42,7,11,23)): print(*r,sep="\n",flush=True)
+

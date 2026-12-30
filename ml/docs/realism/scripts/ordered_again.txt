@@ -1,0 +1,17 @@
+import pickle,statistics as st; from collections import defaultdict
+N="/path/to/runs/"
+for s,i in ((11,3),(23,0),(11,1),(23,5)):
+    ob,hi=pickle.load(open(N+f"run{s}_{i}.pkl","rb")); end=max(x.day for x in ob.store_days); O={p.order_id:p for p in ob.purchase_orders}; P=defaultdict(list)
+    for p in ob.purchase_orders: P[p.variant_id].append(p.day)
+    phys={(b.variant_id,b.day):b.physical_units for b in hi.balances}
+    gap=[];never=0;later=0;empty=0;n=0
+    for c in hi.owner_cancellations:
+        # at least 60 days of the run left, so that a new order can still be seen
+        if (end-c.cancels_day).days<60 or c.units==0: continue
+        v=O[c.order_id].variant_id; n+=1; empty+=phys.get((v,c.cancels_day),0)==0
+        nx=[d for d in P[v] if d>=c.cancels_day]
+        if any(O[c.order_id].day<d<c.cancels_day for d in P[v]): later+=1
+        if nx: gap.append((min(nx)-c.cancels_day).days)
+        else: never+=1
+    q=st.quantiles(gap,n=4)
+    print((s,i),"cancelled",n,"shelf empty that evening %.0f%%"%(100*empty/n),"| next order of the size: same evening %.0f%%, within 7 days %.0f%%, within 30 %.0f%%, never in the run %.0f%%"%(100*sum(g==0 for g in gap)/n,100*sum(g<=7 for g in gap)/n,100*sum(g<=30 for g in gap)/n,100*never/n),"quarters of the days",q)

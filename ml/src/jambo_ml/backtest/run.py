@@ -6,7 +6,8 @@ the harness (the code that runs the test) hands the method its inputs, so the an
 never among them.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from datetime import date
 from typing import Protocol
 
 import polars as pl
@@ -47,12 +48,19 @@ def run_backtest(
     data: pl.DataFrame,
     folds: Sequence[Fold],
     known_ahead: Sequence[str] = (),
+    *,
+    histories: Mapping[date, pl.DataFrame] | None = None,
 ) -> pl.DataFrame:
     """Test one method on every fold and put its forecasts next to what really happened.
 
     known_ahead names the columns whose future values a store really has on the cut-off date.
     The harness cannot check that claim. Naming a column that is only known afterwards (how
     many people walked in, say) lets the method cheat.
+
+    histories: what the records said on each cut-off date, for data where that differs from what
+    they say now (a sale can be entered days late). A method is then shown these tables and not
+    the days of `data` before the cut-off. Each needs the same columns, products and days as
+    `data` has there. Forecasts are still put next to what `data` says happened.
 
     A product with no row before a cut-off is left out of that fold: it was not on sale yet,
     and we do not forecast brand-new products so far.
@@ -83,6 +91,8 @@ def run_backtest(
                 f"fold {fold.index} ends on {fold.test_end}, but the data stops on {last_date}"
             )
         history, test = split_fold(data, fold)
+        if histories is not None:
+            history = _as_known_then(histories, fold, history)
         # A "semi" join keeps the test rows whose product also appears in the history.
         test = test.join(history, on="series_id", how="semi")
         if test.is_empty():
@@ -107,6 +117,29 @@ def run_backtest(
             )
         )
     return pl.concat(results).sort("fold", *KEYS)
+
+
+def _as_known_then(
+    histories: Mapping[date, pl.DataFrame], fold: Fold, complete: pl.DataFrame
+) -> pl.DataFrame:
+    """The history that was given for this fold, sorted. It may differ in its numbers only.
+
+    A table made for another moment would have a day too many, which is the future, or too few.
+    """
+    what = f"fold {fold.index} (cut-off {fold.cutoff})"
+    if fold.cutoff not in histories:
+        raise ValueError(f"{what} has no history, though histories were given")
+    history = histories[fold.cutoff]
+    if history.schema != complete.schema:
+        raise ValueError(f"The history given for {what} does not have the same columns as the data")
+    history = history.sort(KEYS)
+    if not history.select(KEYS).equals(complete.select(KEYS)):
+        raise ValueError(
+            f"The history given for {what} does not have the same products and days as the data "
+            "has before that date"
+        )
+    check_sales_table(history)
+    return history
 
 
 def _check_answer(answer: pl.DataFrame, future: pl.DataFrame, what: str) -> list[str]:

@@ -1,0 +1,17 @@
+# Trial code
+
+`rescues-runtime.diff` is the changed copy of the runtime that the trial of [RESCUES.md](../RESCUES.md) used, made on commit `7ef7537`. Apply it from the top of the repository with `patch -p1`.
+
+It is here to be read beside the list in that paper. Do not merge it: it switches things on through globals, has no tests, and does `ask for time` in a short form.
+
+`stock-counts-runtime.diff` is for [STOCK-COUNTS.md](../STOCK-COUNTS.md) and [WRONG-RINGS.md](../WRONG-RINGS.md). It is made on commit `1da19d5` of `shaurya/world`, where the others are wired already.
+
+`new-openings-runtime.diff` is for [NEW-OPENINGS.md](../NEW-OPENINGS.md) and for the pay in a loss, on `8579ebe`. It has `costs_of_sales` in it.
+
+`costs-of-sales-runtime.diff` is for [COSTS-OF-SALES.md](../COSTS-OF-SALES.md), on `49f309a` too.
+
+`one-shipment-runtime.diff` is for [SHIPMENTS.md](../SHIPMENTS.md), on `49f309a` of `shaurya/wire-order-days`.
+
+`order-days-runtime.diff` was made on `7ef7537` and has the ones for `rescues` and `owner_pay` in it. It adds `order_days` (`OD`) and the money that stays for the shelves (`SH`, `_short`).
+
+`owner-pay-runtime.diff` is the same for the trial of [OWNER-PAY.md](../OWNER-PAY.md), also on `7ef7537`. It has the first one in it, and `smallest_shop`, `largest_shop` and `nearest_box` in a short form.

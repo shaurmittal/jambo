@@ -1,0 +1,64 @@
+"""16 stores for a year with and without one setting. fair.py [setting]"""
+import re,sys
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
+from datetime import date
+from pathlib import Path
+import jambo_ml.simulate.realism.gate as G
+from jambo_ml.simulate.assembly import world_store
+from jambo_ml.simulate.core.run import run_stores
+from jambo_ml.simulate.generate import parse
+S="/private/tmp/claude-501/s/601977227994/scratchpad/"; NAME=sys.argv[1] if len(sys.argv)>1 else "fair_beliefs"; D0=date(2026,1,5)
+G.KNOWN_OPTIONS=G.KNOWN_OPTIONS|{NAME,"new_openings","wrong_boxes","smallest_order","price_rises","runs_small"}
+F=Path(S+"flags3.txt").read_text().split(); assert F
+def opts(s): return parse(["--seed",str(s),"--stores","32","--days","365","--first-day","2026-01-05",*F]).settings.options
+def draws(s):
+    o=opts(s); r=[[{"source":dict(world_store(s,i,D0,1,q).source)} for i in range(32)] for q in (o,replace(o,**{NAME:True}))]
+    a,b=map(G.drawn_stores,r); diff=sorted({k for x,y in zip(*r) for k in y["source"]["resolved"] if x["source"]["resolved"].get(k)!=y["source"]["resolved"][k]})
+    return s,a is not None and a==b,diff,[y["source"]["resolved"].get(NAME) for y in r[1][:6]]
+from collections import Counter
+from datetime import timedelta
+from jambo_ml.simulate.world.supplier_habits import supplier_habits
+from jambo_ml.simulate.world.supplier_kinds import supplier_kind
+def late(ob,hi,seed):
+    """Boxes (one brand, one order evening) by kind: first pairs on time or not; pairs never sent."""
+    sup={c.variant_id:c.supplier_id for c in ob.catalog}; O={p.order_id:p for p in ob.purchase_orders}
+    none={x.order_id for x in ob.supplier_answers}; box={}; C=Counter(); sent=Counter()
+    ev=[(d.order_id,d.arrives_day,d.units_to_receive) for d in hi.delivery_plans]+[(c.order_id,c.supplier_day,c.supplier_units) for c in hi.owner_cancellations]
+    for o,day,u in ev:
+        p=O[o]; sent[o]+=u
+        if u and o not in none:
+            k=(sup[p.variant_id],p.day,p.promised_day); box[k]=min(day,box.get(k,day))
+    kind=lambda n: supplier_kind(seed,n,supplier_habits(seed,n)).kind
+    for (n,d,pr),day in box.items():
+        k=kind(n); w=(day-pr).days
+        if pr.weekday()>=5 and day<=pr+timedelta(7-pr.weekday()): w=0
+        C[k,"boxes"]+=1; C[k,"on time"]+=w<=0; C[k,"1-14"]+=0<w<=14; C[k,"over 14"]+=w>14
+    for o,p in O.items():
+        if o in none: continue
+        k=kind(sup[p.variant_id]); C[k,"pairs"]+=p.units; C[k,"never"]+=p.units-sent[o]
+    return dict(C)
+E=re.compile(r"/(2|again-\d+|exchange)$")
+def one(j):
+    s,i=j; LATE=[]; o=opts(s); out=[]; runs=[]; steps=[]
+    for q in (o,replace(o,**{NAME:True})):
+        ((ob,hi),)=run_stores(run_id="synthetic-v1-try",scenarios=[world_store(s,i,D0,365,q)]); runs.append(ob); st={c.variant_id:c.style_id for c in ob.catalog}; came={st[r.variant_id] for r in ob.receipts if r.received_units>0}; new={c.style_id for c in ob.catalog if c.launch_day and c.launch_day>D0 and c.launch_day<=max(x.day for x in ob.store_days)}; steps=(steps if isinstance(steps,list) else [])+[(len(new),len(new-came),len({x.day for x in hi.deferred_orders}),len(getattr(hi,'orders_too_small',())))]
+        LATE.append(late(ob,hi,s))
+        W={x.event_id:x for x in hi.not_on_the_wall}; f=[x for x in hi.outcomes if not E.search(x.event_id)]; q2=[w for w in W.values() if w.asked_for is None and not E.search(w.event_id)]
+        want=lambda x: W[x.event_id].wanted if x.event_id in W else x.first_choice
+        rc={r.receipt_id if hasattr(r,"receipt_id") else k:r for k,r in enumerate(ob.receipts)}
+        out.append((len(f)+len(q2),sum(want(x)!=x.fulfilled_variant for x in f)+len(q2),sum(p.units for p in ob.purchase_orders),sum(r.received_units for r in rc.values()),sum(x.units for x in ob.sales),len(ob.returns),len(hi.closings),len({p.day for p in ob.purchase_orders}),len(ob.adjustments),len({x.day for x in ob.store_days})))
+    # the first evening on which the two owners order differently
+    k=lambda ob:{(p.day,p.variant_id,p.units) for p in ob.purchase_orders}
+    d=sorted(k(runs[0])^k(runs[1]),key=lambda x:x[0]); return j,out,(str(d[0][0]) if d else "never",steps,LATE)
+if __name__=="__main__":
+    with ProcessPoolExecutor(6) as p:
+        for x in p.map(draws,(42,7,11,23)): print("same draw",x[0],x[1],x[2],[str(y)[:110] for y in x[3][:3]])
+        T=[[0]*10 for _ in range(2)]; L=[]
+        for j,o,d in p.map(one,[(s,i) for s in (42,7,11,23) for i in (0,1,3,5)]):
+            print(j,"missed %.3f -> %.3f"%(o[0][1]/o[0][0],o[1][1]/o[1][0]),"[wishes, missed, ordered, received, sold, returns, closed, days with an order, stock counts, days]",o[0],o[1],"differ from",d[:2],flush=True); L.append(d[2]); T=[[x+y for x,y in zip(c,a)] for c,a in zip(T,o)]
+        print("off",T[0]); print("on",T[1])
+        for a,arm in enumerate(("off","on")):
+            C=sum((Counter(l[a]) for l in L),Counter())
+            for k in ("established","small","badly run"):
+                n=C[k,"boxes"] or 1; print(arm,k,"boxes",C[k,"boxes"],*(f"{x} {C[k,x]/n:.1%}" for x in ("on time","1-14","over 14")),f"never {C[k,'never']/(C[k,'pairs'] or 1):.1%} of {C[k,'pairs']} pairs")

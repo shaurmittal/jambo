@@ -12,7 +12,7 @@ import csv
 import io
 import json
 import subprocess
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import astuple, dataclass, fields
 from pathlib import Path
 from typing import Final
@@ -33,7 +33,9 @@ class LeaderboardRow:
     data_version: str
     model: str
     settings_json: str  # from settings_to_json()
-    seed: int | None  # the starting point for random choices. None if nothing is random
+    # The starting point for the method's own random choices. None if it makes none. It is never
+    # the seed that generated stores were made from: that one may not be written down at all.
+    seed: int | None
     horizon: int  # how many days each fold forecasts
     n_folds: int
     cutoffs: str  # from cutoffs_to_text()
@@ -53,9 +55,11 @@ class LeaderboardRow:
 # The header of the file: the names above, in the same order.
 LEADERBOARD_COLUMNS: Final[tuple[str, ...]] = tuple(field.name for field in fields(LeaderboardRow))
 
-# How to read each column back. Everything not listed here is text.
+# How to read each column back. Everything not listed here is text. The seed is text too: nobody
+# adds seeds up, and one of 128 bits does not fit in a number column. A single line like that
+# would make the whole file unreadable.
 _NUMBER_TYPES: Final = {
-    **dict.fromkeys(["seed", "horizon", "n_folds", "n_series"], pl.Int64),
+    **dict.fromkeys(["horizon", "n_folds", "n_series"], pl.Int64),
     **dict.fromkeys(["mase", "rmsse", "wrmsse", "bias"], pl.Float64),
     **dict.fromkeys(["pinball_q10", "pinball_q50", "pinball_q90"], pl.Float64),
     **dict.fromkeys(["coverage_q10_q90", "runtime_seconds"], pl.Float64),
@@ -99,18 +103,23 @@ def append_row(row: LeaderboardRow, path: Path = RESULTS_DIR / "leaderboard.csv"
     Raises a ValueError, and writes nothing, if the file's header is not the expected one.
     Its cells would otherwise land under the wrong names.
     """
+    append_lines([astuple(row)], LEADERBOARD_COLUMNS, path)
+
+
+def append_lines(lines: Iterable[Sequence[object]], columns: Sequence[str], path: Path) -> None:
+    """Add lines to the end of a CSV file with these columns, as append_row describes."""
     text = io.StringIO()
     # The csv module puts quotes around cells that hold a comma, a quote or a line break.
     writer = csv.writer(text, lineterminator="\n")
     if not path.exists():
-        writer.writerow(LEADERBOARD_COLUMNS)
+        writer.writerow(columns)
     else:
-        _check_header(path)
+        check_header(path, columns)
         # An editor may have removed the last line break. Without one, this row would be
         # glued to the end of the row before it.
         if not path.read_bytes().endswith(b"\n"):
             text.write("\n")
-    writer.writerow(astuple(row))
+    writer.writerows(lines)
 
     # "a" is append mode: it can only add to the end, so earlier lines are safe.
     with path.open("a", encoding="utf-8", newline="") as file:
@@ -120,21 +129,41 @@ def append_row(row: LeaderboardRow, path: Path = RESULTS_DIR / "leaderboard.csv"
 def read_leaderboard(path: Path = RESULTS_DIR / "leaderboard.csv") -> pl.DataFrame:
     """Read the leaderboard. Scores and counts are numbers, and everything else is text.
 
-    An empty cell comes back as null. That includes empty notes.
+    That includes the seed. An empty cell comes back as null, also in notes.
     """
-    _check_header(path)
+    check_header(path, LEADERBOARD_COLUMNS)
     schema = {name: _NUMBER_TYPES.get(name, pl.String) for name in LEADERBOARD_COLUMNS}
     return pl.read_csv(path, schema=schema)
 
 
-def _check_header(path: Path) -> None:
+def check_header(path: Path, columns: Sequence[str]) -> None:
+    """Raise a ValueError if the file does not start with exactly these column names."""
     with path.open(encoding="utf-8", newline="") as file:
         header = next(csv.reader(file), [])
-    if header != list(LEADERBOARD_COLUMNS):
+    if header != list(columns):
         raise ValueError(
             f"The header of {path} is not the expected one.\n"
-            f"Expected: {','.join(LEADERBOARD_COLUMNS)}\nFound:    {','.join(header)}"
+            f"Expected: {','.join(columns)}\nFound:    {','.join(header)}"
         )
+
+
+def check_can_add(path: Path, columns: Sequence[str]) -> None:
+    """Raise a ValueError if there is a file of scores here with other columns.
+
+    For the files next to the leaderboard, which an older version of the code may have written
+    with fewer. Rows are only ever added to them, so an older one is neither changed nor added to.
+    Call it before the forecasts are made, which takes minutes. It looks at the names of the
+    columns and at nothing else in the file.
+    """
+    if not path.exists():
+        return
+    try:
+        check_header(path, columns)
+    except ValueError as error:
+        raise ValueError(
+            f"{path} does not have the columns that are written now, so an older version probably "
+            "made it. No row can be added to it. Name a new folder with --results-dir"
+        ) from error
 
 
 def _git(*arguments: str) -> str:

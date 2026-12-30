@@ -50,6 +50,8 @@ Zeros before a product's first sale are ignored, because it was probably not on 
 
 Beware of products that sell on few days. For something that sells one pair every ten days, forecasting 0 every day gets a better MASE than forecasting the true average of 0.1. RMSSE puts those two the right way round, and bias shows the problem at once (-1.0, which is 100% too low). Never pick a method on MASE alone.
 
+**The four-week miss** looks at the total of 28 days and not at each day. Say we forecast 10 boots and 6 sandals for the next four weeks, and 7 boots and 8 sandals sell. We missed by 3 and by 2, which is 5 of the 15 pairs that sold: a miss of **33%**. Lower is better, 0% is perfect, and a forecast of nothing gets 100%. Days of one product make up for each other, and products do not. We need it next to the daily scores because one shoe sells 0 or 1 on most days, and which of the two is mostly chance. That chance hides how good a forecast is. Over four weeks much of it evens out, and four weeks of one item is close to what an owner has to know to reorder.
+
 **WRMSSE** (weighted RMSSE) gives one score to all the forecasts together. It is the score the M5 competition used, so it lets us check our results on the Walmart data against published ones. It adds products up in several ways, called **levels** (the whole business, each store, each department, down to each product in each store), and works out an RMSSE for every total. Within a level, a total counts by its share of the revenue in the last 28 days before the cut-off. The final score is the plain average of the levels. Adding up matters because misses can cancel: if we forecast one boot too many and one sandal too few, each product is wrong but the store's total is right. Lower is better and 0 is perfect.
 
 ## The M5 data, and how to look at it
@@ -80,6 +82,7 @@ Two words first. The **cut-off** is the date we pretend is today. **Smoothing** 
 | `seasonal_naive_364` | Repeats the same week last year. 364 days is 52 whole weeks, so weekdays match. A product with less than 364 days of history uses `seasonal_naive_7`. | Good for things that follow the time of year, such as winter boots. It knows nothing about the last few months, so it misses a product that has grown or faded. |
 | `moving_average_28` | Uses the average of the last 28 days for every day. | Steady and hard to fool. It gives a quiet Tuesday and a busy Saturday the same number, and is slow to notice a change. |
 | `weekday_average_4w` | Uses the average of the last four Mondays for Mondays, and so on. | Keeps the weekly pattern, and one odd day counts for only a quarter. It is also slow to notice a change, and knows nothing about the time of year. |
+| `moving_average_28_weekend` | `moving_average_28`, with one number per store for how much busier or quieter its weekends have been, over every day so far. All the store's products get that same week. | A whole store shows its week far more clearly than one product does. It misses a product whose own week differs from its store's. Over four weeks it adds up to the same total as `moving_average_28`. |
 | `ses` | Simple exponential smoothing: one flat number, the smoothed average on the last day. The library picks how fast it moves for each product. | Like the moving average, but it adapts to each product. It has no weekly pattern either. |
 | `auto_ets_7` | Fits several kinds of smoothing, with and without a trend and a weekly pattern, and keeps the one that suits each product best. | The most flexible of these. It is by far the slowest, and it can take a short rise or fall for a trend and carry it on into the forecast. |
 | `croston` | For products that sell rarely. Smooths "how many when it sells" and "how many days between sales" separately, then divides the first by the second. | Sensible for something that sells a few times a month. It only learns on days with a sale, so when a product stops selling, the forecast never comes down. |
@@ -100,6 +103,35 @@ uv run python -m jambo_ml.experiments.show
 ```
 
 It shows the newest run of each model and settings. Add `--all` for every run.
+
+## The store simulator (first step)
+
+A simulator is a program that plays out a made-up store, so that we know things a real store never records: what each shopper wanted before they saw the shelf. The founders are building one together. The working agreement is in [docs/parallel-build-guide.md](docs/parallel-build-guide.md): Ishnoor writes the made-up businesses in `src/jambo_ml/simulate/world/`, and everything else under `src/jambo_ml/simulate/` is the runtime that moves a store through time.
+
+The first step (called S1 in the guide) runs one store that sells one boot in two sizes. The shoppers' requests are written out by hand in the tests. Nothing is random yet.
+
+A run writes two layers, and keeping them apart is the point:
+
+| Layer | What it holds | Who may read it |
+| --- | --- | --- |
+| **Observed** (`observations/observed.py`) | What the store's own systems would show: each sale, the recorded stock at closing time, and changes made to the record. | A forecast, but only the rows that were available before the moment it is made. |
+| **Hidden** (`observations/hidden.py`) | The truth: what each shopper asked for first, whether they took something else or left, and what was really on the shelf. | Tests, and later the scoring of a model. Never a model's inputs. |
+
+An example. The store has one size 8 and one size 9. Three shoppers ask for a size 8, and only the second would also take a 9. The till shows two sales, one of each size. The hidden layer shows that three people wanted a size 8: one got it, one took the 9 instead (a **substitution**), and one left with nothing (a **lost sale**). A forecast trained on the till alone would learn that size 8 sells one pair.
+
+Where things are:
+
+| File | What it does |
+| --- | --- |
+| `core/interfaces.py` | The shapes handed in: a store, a shopper's request, an adjustment to the record, and a store's scenario. |
+| `core/clock.py` | When each business day opens and closes, from the store's time zone. |
+| `core/ordering.py` | The one order events are processed in: by time, then kind, then id. |
+| `core/run.py` | `run_batch`, which runs every store and returns both layers and the run manifest. |
+| `inventory/ledger.py` | The stock, as two counts: what is on the shelf and what the record says. |
+| `inventory/checkout.py` | A shopper gets the first choice, or the best alternative on the shelf, or nothing. |
+| `observations/features.py` | The table a forecast may be shown, built only from observed rows that were available in time. |
+
+The tests are in `tests/core/`. `test_sim_acceptance.py` holds the guide's four acceptance tests, A to D, and is the best place to start reading.
 
 ## Good to know
 

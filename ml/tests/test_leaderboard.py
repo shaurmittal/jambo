@@ -122,11 +122,28 @@ def test_a_row_reads_back_exactly_as_it_was(path: Path) -> None:
     row = replace(ROW, seed=7)
     append_row(row, path)
     table = read_leaderboard(path)
-    assert table.rows(named=True) == [asdict(row)]
+    # A seed is a name and not an amount, so it comes back as text.
+    assert table.rows(named=True) == [asdict(row) | {"seed": "7"}]
     # A commit made only of digits must not turn into a number.
     assert table.schema["git_commit"] == pl.String
-    assert table.schema["seed"] == pl.Int64
+    assert table.schema["seed"] == pl.String
     assert table.schema["mase"] == pl.Float64
+
+
+def test_a_seed_of_any_size_can_be_read_back(path: Path) -> None:
+    # One line with a seed of 128 bits used to make the whole file unreadable for good.
+    append_row(replace(ROW, seed=2**128 - 1), path)
+    append_row(replace(ROW, seed=7), path)
+    append_row(ROW, path)
+    assert read_leaderboard(path)["seed"].to_list() == [str(2**128 - 1), "7", None]
+
+
+def test_the_leaderboard_in_git_still_loads() -> None:
+    board = read_leaderboard()
+    m5 = board.filter(pl.col("dataset") == "m5")
+    assert m5.height >= 10
+    # Those methods use no chance, so they have no seed.
+    assert m5["seed"].null_count() == m5.height
 
 
 def test_commas_quotes_and_line_breaks_survive(path: Path) -> None:

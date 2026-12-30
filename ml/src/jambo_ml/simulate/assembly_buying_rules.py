@@ -1,0 +1,186 @@
+"""Buying rules of the runtime: two simple ways to reorder, and when to buy in cartons.
+
+The two ways to reorder what already sells are there to set beside the world's owner.
+
+A comparison of owners is about one question here: how much of an item that sells to order
+again. Everything else an owner decides (the first buy of a launch, what to count, what to mark
+down) stays with the world's buying policy (simulate/world/buying.py), whichever rule is used.
+assembly_back_office.py puts the two together.
+
+The rules see what the owner sees and nothing else: the lines of tonight's review and the money
+that is free. They are pure functions, so the same evening always gets the same answer.
+
+Whether to take a supplier's mixed-size carton (cartons_instead) is asked after that, whichever rule
+decided on the orders.
+"""
+
+from collections.abc import Callable, Mapping, Sequence, Set
+from dataclasses import dataclass
+from datetime import date
+from typing import Final
+
+from jambo_ml.simulate.world.buying import Line, Plan
+from jambo_ml.simulate.world.cartons import CartonOffer, CartonQuote, compare_tiers
+from jambo_ml.simulate.world.merchant import Terms
+from jambo_ml.simulate.world.supply import Order
+
+# The sales an owner looks back on are those of four weeks (Snapshot.sold_28d).
+_WEEKS_SEEN: Final = 4
+# An assumption, chosen by us and not measured in any store: enough stock for six weeks.
+WEEKS_OF_STOCK: Final = 6
+
+
+@dataclass(frozen=True)
+class Refills:
+    """What a rule orders tonight, and the variants it wanted and could not pay for."""
+
+    orders: tuple[Order, ...]
+    deferred: tuple[str, ...]
+
+    @property
+    def cost_cents(self) -> int:
+        return sum(order.units * order.terms.unit_cents for order in self.orders)
+
+
+def _last_month(line: Line, evening: int) -> int:
+    """Reorder what sold last month: every 28 evenings, the units sold in the last 28 days.
+
+    For what sold it does not look at the shelf or at what is on its way. What did not sell gets
+    one unit when there is none and none is coming.
+    """
+    if evening % (7 * _WEEKS_SEEN) != 0:
+        return 0
+    return line.visible.sold_28d or _missing(line, 1)
+
+
+def _weeks_of_stock(line: Line, evening: int) -> int:
+    """Keep six weeks of stock: every evening, what is missing up to six weeks of sales."""
+    target = -(-line.visible.sold_28d * WEEKS_OF_STOCK // _WEEKS_SEEN)  # rounded up
+    return _missing(line, max(1, target))
+
+
+def _missing(line: Line, target: int) -> int:
+    """What is missing up to this many units. A record below zero is an empty shelf.
+
+    Both rules keep at least one unit of everything on offer, much as the world's owner does on
+    its review days for what has sold before. No sales in four weeks may only mean that there
+    was nothing to sell, and a rule that ordered nothing then would never order that item again.
+    """
+    seen = line.visible
+    return max(0, target - max(0, seen.recorded) - seen.on_order)
+
+
+# How many units each rule wants of one line, before packs. An evening is numbered from 1.
+_SIMPLE_RULES: Final[Mapping[str, Callable[[Line, int], int]]] = {
+    "last_month": _last_month,
+    "weeks_of_stock": _weeks_of_stock,
+}
+# "owner" is the world's own buying policy, which decides about refills itself.
+BUYING_RULES: Final = ("owner", *_SIMPLE_RULES)
+
+
+def refills(
+    rule: str, lines: Sequence[Line], *, day: date, first_day: date, free_cents: int
+) -> Refills:
+    """What a simple rule orders on this evening of the items on offer and not dropped.
+
+    The best sellers come first, and what did not sell last. A line that costs more than what is
+    left is put off, and one after it that does fit is still bought. first_day is the first day
+    of the run.
+    """
+    if rule not in _SIMPLE_RULES:
+        raise ValueError(f"{rule!r} is not one of the simple rules: {', '.join(_SIMPLE_RULES)}")
+    wanted = _SIMPLE_RULES[rule]
+    evening = (day - first_day).days + 1
+    on_offer = [line for line in lines if _on_offer(line, day)]
+    orders, deferred = [], []
+    for line in sorted(
+        on_offer, key=lambda item: (-item.visible.sold_28d, item.visible.variant_id)
+    ):
+        variant_id, terms = line.visible.variant_id, line.terms
+        units = wanted(line, evening)
+        if units == 0:
+            continue
+        units = _whole_packs(units, terms)
+        if units * terms.unit_cents > free_cents:
+            deferred.append(variant_id)
+            continue
+        free_cents -= units * terms.unit_cents
+        # The same id as in the world's own policy. What a supplier does with an order follows
+        # from its id, so the same order meets the same luck whichever rule placed it.
+        orders.append(Order(f"{day}/{variant_id}", variant_id, day, units, terms))
+    return Refills(tuple(orders), tuple(deferred))
+
+
+def _on_offer(line: Line, day: date) -> bool:
+    launched = line.announced_launch is None or line.announced_launch <= day
+    return launched and not line.dropped
+
+
+def _whole_packs(units: int, terms: Terms) -> int:
+    """The least a supplier will sell that is not less than this."""
+    packs = -(-max(units, terms.minimum) // terms.pack)
+    return packs * terms.pack
+
+
+# --- Cartons ---
+
+CARTON_RULE: Final = (
+    "the cheapest affordable quote, when it costs no more than the ordinary orders for two or "
+    "more sizes of one style and colour that it replaces"
+)
+
+
+@dataclass(frozen=True)
+class CartonChoice:
+    """An evening's buying once the supplier's cartons have been looked at."""
+
+    quotes: tuple[CartonQuote, ...]  # the ones the owner takes
+    orders: tuple[Order, ...]  # the ordinary orders that stay
+    # What is still put off, then what is ordered for less than was wanted. A variant that comes in
+    # a carton after all is in neither.
+    deferred: tuple[str, ...]
+    free_cents: int  # the money there is for the quotes, after the orders that stay
+
+
+def cartons_instead(
+    decided: Plan, offers: Mapping[str, CartonOffer], none_left: Set[str] = frozenset()
+) -> CartonChoice:
+    """Swap ordinary orders for cartons where that costs the owner nothing extra.
+
+    An owner who is about to order two or more sizes of one style and colour takes the cheapest
+    affordable carton quote that covers those units, and only when it costs no more than the
+    ordinary orders it replaces.
+
+    So a carton never brings fewer units of a size than the owner asked for, and an evening with
+    cartons never costs more than the same evening without them. The price is all it compares.
+    That a carton can have to be paid sooner, or brings sizes nobody asked for, does not count.
+    offers has the supplier's carton for each variant, by the variant's id. none_left are those that
+    a supplier has said it has none of tonight, and nobody orders a carton with one of them in it.
+    """
+    runs: dict[CartonOffer, list[Order]] = {}
+    for order in decided.orders:
+        runs.setdefault(offers[order.variant_id], []).append(order)
+    free_cents, quotes = decided.remaining_cents, []
+    in_cartons: set[str] = set()
+    for offer, lines in runs.items():
+        if len(lines) < 2 or any(variant in none_left for variant, _ in offer.contents):
+            continue
+        usual_cents = sum(line.units * line.terms.unit_cents for line in lines)
+        needs = {line.variant_id: line.units for line in lines}
+        tiers = compare_tiers(offer, needs, free_cents=free_cents + usual_cents)
+        affordable = [tier.quote for tier in tiers if tier.affordable]
+        quote = min(affordable, key=lambda quote: quote.total_cents, default=None)
+        if quote is None or quote.total_cents > usual_cents:
+            continue
+        quotes.append(quote)
+        in_cartons |= quote.quantities.keys()
+        free_cents += usual_cents
+    return CartonChoice(
+        quotes=tuple(quotes),
+        orders=tuple(order for order in decided.orders if order.variant_id not in in_cartons),
+        deferred=tuple(
+            variant for variant in decided.deferred + decided.trimmed if variant not in in_cartons
+        ),
+        free_cents=free_cents,
+    )

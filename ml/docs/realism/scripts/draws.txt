@@ -1,0 +1,24 @@
+"""Do the gate and the world give the same shops with the new settings? 128 stores, drawn and not run."""
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
+from datetime import date
+from pathlib import Path
+import jambo_ml.simulate.realism.gate as G
+from jambo_ml.simulate.assembly import world_store
+from jambo_ml.simulate.generate import parse
+S="SCRATCH/"; D0=date(2026,1,5); NEW=("rescues","owner_pay","nearest_box","smallest_shop","largest_shop")
+G.KNOWN_OPTIONS=G.KNOWN_OPTIONS|set(NEW); F=Path(S+"flags3.txt").read_text().split(); assert F
+def one(s):
+    o=parse(["--seed",str(s),"--stores","32","--days","365","--first-day","2026-01-05",*F]).settings.options
+    def make(q): return [dict(source=(c:=world_store(s,i,D0,1,q)).source, store_id=c.store_id if hasattr(c,"store_id") else c.source.get("store_id")) for i in range(32)]
+    a=make(o); full=make(replace(o,**{n:True for n in NEW})); out=[s]
+    for n in ("rescues","owner_pay","nearest_box"):
+        b=make(replace(o,**{n:True})); diff=sorted({k for x,y in zip(a,b) for k in y["source"]["resolved"] if x["source"]["resolved"].get(k)!=y["source"]["resolved"][k]})
+        out.append((n,G.drawn_stores(a)==G.drawn_stores(b),diff))
+    dr=G.drawn_stores(full); A=G.drawn_stores(a); same=[i for i in range(32) if full[i]["source"]["index"]==i]
+    out.append(("limits: gate knows all",dr is not None,"kept",len(same),"kept drawn alike",dr is not None and all(dr[i]==A[i] for i in same),"new numbers",[full[i]["source"]["index"] for i in range(32) if i not in same],full[0]["source"]["resolved"]["shop_limits"]))
+    out.append(("requests a week of the shops, before and now",sorted(round(x.requests) for x in A)[::5],sorted(round(x.requests) for x in dr)[::5] if dr else None))
+    st=sorted(x["source"]["resolved"]["styles"] for x in full); out.append(("styles",st)); return out
+if __name__=="__main__":
+    with ProcessPoolExecutor(2) as p:
+        for r in p.map(one,(42,7,11,23)): print(*r,sep="\n",flush=True)
