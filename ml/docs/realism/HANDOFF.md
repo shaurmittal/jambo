@@ -2,6 +2,23 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 10:20 IST: the sixth column is whole, and everything waits for the founders
+
+The audit lane made it from `a37bec4` (comments 8209922503 and 8210196635): 34.1 of 100 first wishes missed in the average store, 17 of 128 stores over half, 26 closed, and every leak check holds. Row 6 still fails, since its limit is 2 of 100 stores. **No 1,000 stores, no dataset and no training before both founders have said yes.** No lane has anything open.
+
+**Put to Ishnoor on 30 December, not answered yet:**
+
+1. Is 34 of 100 realistic, which misses should count in row 6, is its limit right, and are 17 of 97 existing shops closed too many (the guide is 11 to 14 of 100)?
+2. Of 10 pairs that a shop has for a season, how many are left when it ends?
+3. How often does a brand still have all the usual sizes of a seasonal shoe that sells as planned, in the middle of the season? `seasonal_sells_out` stays off until then.
+4. Were the 30 to 40 of 100 hits that are ordered again meant of every fast seller, or only of those that beat the plan?
+5. Of 100 styles that sell all year, how many does an owner take for seasonal?
+6. Of 10 brands in a shop, how many are established, small and badly run?
+
+The question about the weeks of money in the bank is taken back by the world lane (8208862326).
+
+**Next here:** write the answers into `OWNER-ANSWERS.md` as guides with a range, and pass them on.
+
 ## 30 Dec 2026, 08:25 IST: `hits_again` counted again with its mend
 
 **`hits_again` with the mend (`4378638`): no fault, and what comes still fits Ishnoor's answer.** The same 16 stores and 365 days as before, computed once. The runs without the setting are equal to the ones before in every total.
