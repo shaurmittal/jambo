@@ -1,5 +1,14 @@
 # Store generator integration
 
+## 30 December, 08:05 IST • Everything below down to `new_openings` is wired
+
+Nothing of this lane waits for the runtime. In `shaurya/simulation` `518aa31` are `supplier_kinds`, `credit_line`, `steady_start`, `season_orders` (held to the smallest order too), `runs_small`, `price_rises`, `smallest_order`,
+`wrong_boxes` and `new_openings`. The headings below say how they were when they were written.
+
+- **`hits_again`** is of the wiring lane (`HITS-AGAIN.md`, branch `shaurya/hits-again`), read and tried here: 35.6 to 32.4 of 100 missed on 32 stores. It is in the round that runs.
+- **`seasonal_sells_out`** waits for a store owner's answer. Written down before: if a brand nearly always has a seasonal shoe that sells as planned, the rule should touch only shoes that are wanted far more than usual. If it is about 6 of 10 times, it stands.
+- **Why wishes are still missed** is counted in [WHY-MISSED.md](WHY-MISSED.md), last table. The questions for the founders are in [NOTES-FOR-SHAURYA.md](NOTES-FOR-SHAURYA.md), up to 28.
+
 ## 30 December, 06:22 IST • `hits_again` and `seasonal_sells_out`, to be wired
 
 Branch `shaurya/hits-again`, by the wiring lane for the world lane. Both off by default ([HITS-AGAIN.md](HITS-AGAIN.md)). `hits_again` needs `core_styles`: whether a seasonal hit is ordered again goes by how far it is ahead of its owner's plan. `seasonal_sells_out` needs `supplier_stock` too: in the season a brand often has only some sizes of a seasonal shoe left.
