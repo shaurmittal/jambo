@@ -49,8 +49,8 @@ is no fault, and nothing was moved towards an answer after this count. It takes 
 
 | | The answer | Low | **Middle** | High | Beside it |
 | --- | --- | ---: | ---: | ---: | --- |
-| Rent, of 100 dollars sold | 5 to 12 | 4 | **9** | 23 | Fits. 21 of 32 are inside |
-| Staff, of 100 dollars sold | 15 to 25 | 11 | **19** | 34 | Fits. 16 of 32 are inside |
+| Rent, of 100 dollars sold, refunds taken off | 5 to 12 | 4 | **9** | 23 | Fits. 21 of 32 are inside |
+| Staff, of 100 dollars sold, refunds taken off | 15 to 25 | 11 | **19** | 34 | Fits. 16 of 32 are inside |
 | What an owner takes home in a month, US dollars, in the shops that earned money in their last four months | 3,500 to 6,500 | | **6,700** | | Fits, and very wide: a quarter take under 2,800, a quarter over 25,000 |
 | **Weeks that the bank would last, first day** (5 January) | 6 to 10 or more after a peak | 4.3 | **10.8** | 41 | At the upper end |
 | **The same after half a year** | 3 to 6 in a typical shop, 8 to 12 or more in one that is well off | 1.7 | **8.2** | 25 | **Higher.** See 3 |
@@ -58,6 +58,9 @@ is no fault, and nothing was moved towards an answer after this count. It takes 
 | Shops that close within 16 months | 1.1 to 1.4 of 10 that exist, 1.6 to 2.7 or more of 10 new ones | | **3 of 24 and 2 of 8** | | Fits. The audit lane has 17 of 97 and 8 of 31 on its fifth column, a little more |
 | Shops in trouble that earn again after 9 to 12 months | 1 to 3 of 10 | | **4 of 20** | | Fits (audit lane, 128 stores, before `supplier_kinds`) |
 | Records that are wrong when everything is counted | 35 to 65 of 100 | | **56** | | Fits, in shops that last counted a year ago ([WRONG-BOXES.md](WRONG-BOXES.md)) |
+
+**Rent and staff here are higher than in the audit lane's tables, and both are right.** I take off what shoppers got back for returns, and the audit lane does not. On its 128 stores (`a37bec4`) rent is 7.1 before refunds and 8.3 after, and staff
+15.6 and 18.9. Both ways lie inside the answers.
 
 ## The three that do not fit, and why
 
