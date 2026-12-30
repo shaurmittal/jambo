@@ -26,7 +26,7 @@ from jambo_ml.simulate.assembly import WorldOptions, world_store
 from jambo_ml.simulate.assembly_back_office import WorldBackOffice
 from jambo_ml.simulate.audit import dice
 from jambo_ml.simulate.audit.dice import EVERYTHING
-from jambo_ml.simulate.core.interfaces import Evening, StoreScenario
+from jambo_ml.simulate.core.interfaces import Delivery, Evening, StoreScenario
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.export import export_run
 from jambo_ml.simulate.generate import Settings, default_run_id, main, make_dataset, parse
@@ -77,6 +77,7 @@ class Lived:
     item: tuple[str, str]
     evenings: list[Evening]
     asked: list[dict[str, Line]]  # what the buying policy was asked each evening
+    boxes: list[Delivery]
 
     def refilled(self) -> list[bool]:
         """On which evenings the policy may order the shoe again: all sizes of it, or none."""
@@ -120,6 +121,7 @@ def live(
     begins: date = BEGAN,
     launch: date = BEFORE,
     fast_from: int | None = None,
+    fast_until: int = 10_000,
     orders: Callable[[int, Mapping[str, Line]], Sequence[tuple[str, int]]] = nobody_orders,
     before: Callable[[WorldBackOffice, list[str]], None] | None = None,
     opening: Sequence[int] = (OPENING,) * 3,
@@ -128,8 +130,8 @@ def live(
 ) -> Lived:
     """The evenings of a shop with one shoe. sells has the pairs of each size by the day's number.
 
-    The proof of a fast seller is the world's, and here it is there from the day fast_from on. The
-    buy for the season was made before the first day.
+    The proof of a fast seller is the world's, and here it is there from the day fast_from on, and
+    gone again on the day fast_until. The buy for the season was made before the first day.
     """
     rows = the_shoe(launch)
     names, item = [r.variant_id for r in rows], (rows[0].style_id, rows[0].color)
@@ -138,7 +140,7 @@ def live(
     asked: list[dict[str, Line]] = []
 
     def fast(*_: object) -> frozenset[tuple[str, str]]:
-        there = fast_from is not None and today[0] >= fast_from
+        there = fast_from is not None and fast_from <= today[0] < fast_until
         return frozenset([item]) if there else frozenset()
 
     def plan(seed: int, store: str, day: date, lines: Sequence[Line], *_: object, **m: int) -> Plan:
@@ -169,18 +171,19 @@ def live(
     if before is not None:
         before(office, names)
     stock, sold = dict(zip(names, opening, strict=True)), {}
-    evenings = []
+    evenings, boxes = [], []
     for number, day in enumerate(days_from(MONDAY, days)):
         today[0] = number
         morning = office.morning(day, Shop(dict(stock), entered=sold))
         for box in morning.deliveries:
             stock[box.variant_id] += box.received
+            boxes.append(box)
         for name in names:
             units = min(stock[name], sells.get(number, 0))
             stock[name] -= units
             sold[name, day.day] = units
         evenings.append(office.evening(day, Shop(dict(stock), entered=dict(sold))))
-    return Lived(office, names, item, evenings, asked)
+    return Lived(office, names, item, evenings, asked, boxes)
 
 
 # Two pairs of each size on two days: all of it is gone on the evening of day 3.
@@ -271,6 +274,77 @@ def test_yes_is_yes_for_the_rest_of_the_season_and_not_for_the_next_one(
     assert [day for day, may in enumerate(shop.refilled()) if may] == list(range(20, until + 1))
     # By then the store had 150 pairs more, and sold none of them.
     assert sum(order.units for e in shop.evenings for order in e.orders) == 150
+
+
+def one_pair_of_the_first_size(number: int, told: Mapping[str, Line]) -> list[tuple[str, int]]:
+    return [(next(iter(told)), 1)] if number == 3 else []
+
+
+def test_a_yes_holds_when_the_shoe_no_longer_sells_fast_and_one_size_is_there(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Half of its sizes are gone, so it sells less and its proof lapses. No owner forgets a yes."""
+    # Fast on one evening only. All sizes are there and none is ordered.
+    shop = live(monkeypatch, 24, {5: 2}, fast_from=20, fast_until=21)
+    assert [day for day, _ in shop.yeses()] == [20]
+    assert shop.refilled() == [False] * 20 + [True] * 4
+    # Gone in every size on day 3 and never fast. A pair of the first size is ordered that evening,
+    # and it is on its way at first and on the shelf later.
+    shop = live(monkeypatch, 40, GONE_ON_DAY_3, orders=one_pair_of_the_first_size)
+    assert [day for day, _ in shop.yeses()] == [3]
+    assert sum(box.received for box in shop.boxes) == 1
+    assert shop.refilled() == [False] * 3 + [True] * 37
+
+
+def buys_little(office: WorldBackOffice, _: list[str]) -> None:
+    """The effort "light season" of rescues."""
+    office._trouble = Trouble(on=frozenset(["light season"]))
+
+
+@pytest.mark.parametrize("before", [None, buys_little], ids=["as usual", "light season"])
+def test_a_yes_is_no_proof_for_the_next_season(
+    before: Callable[[WorldBackOffice, list[str]], None] | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shop = live(monkeypatch, 343, {5: 2}, before=before, fast_from=20, fast_until=21)
+    until = LEFT - 1 - shop.office.terms[shop.names[0]].lead_days - 13
+    assert [day for day, _ in shop.yeses()] == [20]
+    # Nor in the last two weeks of its own, when a box would come too late.
+    assert [day for day, may in enumerate(shop.refilled()) if may] == list(range(20, until + 1))
+
+
+def test_a_yes_is_no_reason_to_buy_a_dropped_shoe_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    def drops(self: WorldBackOffice, today: date, _: object) -> None:
+        if today == MONDAY + 22 * DAY:
+            self._dropped.update(dict.fromkeys(self._seasons_begin, today))
+
+    monkeypatch.setattr(WorldBackOffice, "_look_at_the_range", drops)
+    shop = live(monkeypatch, 24, {5: 2}, fast_from=20, fast_until=21)
+    assert [day for day, _ in shop.yeses()] == [20]
+    assert shop.refilled() == [False] * 20 + [True] * 2 + [False] * 2
+
+
+def test_a_careful_owner_with_a_yes_puts_back_what_was_sold_and_no_more(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only the proof of a fast seller lifts that limit. The yes does not."""
+    shop = live(
+        monkeypatch,
+        6,
+        GONE_ON_DAY_3,
+        orders=one_pair_of_the_first_size,
+        careful_refills=True,
+        fast_from=5,
+    )
+    most = [[lines[name].at_most for name in shop.names] for lines in shop.asked]
+    assert most == [[0, 0, 0]] * 3 + [[4, 4, 4], [3, 4, 4], [None] * 3]
+
+
+def test_without_the_setting_the_proof_can_lapse_as_before(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shop = live(monkeypatch, 24, {5: 2}, fast_from=20, fast_until=21, hits_again=False)
+    assert shop.office._wants_more == {}
+    assert shop.refilled() == [False] * 20 + [True] + [False] * 3
 
 
 def test_the_next_season_is_asked_about_anew(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -395,14 +469,27 @@ def test_who_bought_little_for_the_season_refills_every_hit_as_before(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The effort "light season" of rescues. It asks for no yes."""
-
-    def light(office: WorldBackOffice, _: list[str]) -> None:
-        office._trouble = Trouble(on=frozenset(["light season"]))
-
     for on in (True, False):
-        shop = live(monkeypatch, 24, {5: 1}, before=light, fast_from=20, rule=NEVER, hits_again=on)
+        shop = live(
+            monkeypatch, 24, {5: 1}, before=buys_little, fast_from=20, rule=NEVER, hits_again=on
+        )
         assert shop.yeses() == []
         assert shop.refilled() == [False] * 20 + [True] * 4
+        # They too stop when it no longer sells fast. Only a yes outlives that.
+        shop = live(
+            monkeypatch,
+            24,
+            {5: 1},
+            before=buys_little,
+            fast_from=20,
+            fast_until=22,
+            rule=NEVER,
+            hits_again=on,
+        )
+        assert shop.refilled() == [False] * 20 + [True] * 2 + [False] * 2
+        # With the setting a shoe that is gone in every size needs no proof here either.
+        shop = live(monkeypatch, 7, GONE_ON_DAY_3, before=buys_little, rule=NEVER, hits_again=on)
+        assert shop.yeses() == [] and shop.refilled() == [False] * 3 + [on] * 4
 
 
 # --- Switched off, and refused ---

@@ -3089,22 +3089,33 @@ class WorldBackOffice:
         if not in_time or "light season" in self._trouble.on:
             return in_time
         if self.hits_again:
-            return self._wants_more.get(item) == start
+            return self._said_yes(row, today)
         return is_refilled(self.seed, self.store_id, rule, *item)
+
+    def _said_yes(self, row: Variant, today: date) -> bool:
+        """Whether this owner wanted more of a seasonal item in the season that is on tonight."""
+        wanted = self._wants_more.get((row.style_id, row.color))
+        return wanted is not None and wanted == self._season_start(row, today)
 
     def _is_bought_again(self, row: Variant, today: date, fast: frozenset[tuple[str, str]]) -> bool:
         """Whether this owner refills the item. A seasonal one is mostly bought once a season."""
         if self._core_rule is None or row.style_id in self._core:
             return True
         item = row.style_id, row.color
-        # A hit that is gone in every size needs no other proof.
-        fast_now = item in fast or (item in self._gone_early and item not in self._dropped)
+        # With hits_again two things are as good as the proof: the hit is gone in every size, or
+        # this owner has said yes to it. With half of its sizes gone it sells less, and nobody
+        # forgets a yes for that. A careful owner's limit stays: see _most_to_refill.
+        is_hit = item in self._gone_early or self._said_yes(row, today)
+        fast_now = item in fast or (is_hit and item not in self._dropped)
         return fast_now and self._is_refilled_now(self._core_rule, row, today)
 
     def _most_to_refill(
         self, row: Variant, today: date, visible: Visible, fast: frozenset[tuple[str, str]]
     ) -> int | None:
-        """The limit of a careful owner for one variant tonight. None: there is none."""
+        """The limit of a careful owner for one variant tonight. None: there is none.
+
+        Only the proof that it sells fast lifts it, and never the yes of hits_again.
+        """
         if not self._is_bought_again(row, today, fast):
             return 0
         if self._careful is None or (row.style_id, row.color) in fast:
