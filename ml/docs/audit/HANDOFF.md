@@ -2,6 +2,46 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 30 Dec 2026, 10:20 IST: the sixth 128, with hit shoes ordered again: every leak check holds. The set for the founders
+
+Four seeds, 32 stores each, 480 days, from `a37bec4`: the fifth plus `hits_again`, and orders ahead held to the brand's smallest order. Off: `one_back`, `credit_line` and `seasonal_sells_out`. Computed once. The checks are those of `ishnoor/wire-everything` `a7d297b`.
+
+| | 42 | 7 | 11 | 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments, points ahead | -2.2 | -1.6 | -2.2 | -2.2 | 1 |
+| Late orders, points ahead | 0.9 | 1.1 | -0.5 | -6.1 | 5 |
+| Second choices, average of four samples | 0.000 | 0.001 | 0.000 | -0.004 | 0.01 |
+
+- **Lost shoppers hold in all eight halves,** by at most 0.0075 of a margin of 0.01. That one is seed 7, second half, from all columns together. The next is 0.006. It was 0.006 in the fifth, so I read it as noise, but it is the nearest to a margin of all.
+- **Nobody looks ahead** (6 tests). "Trying seeds" says leaks on three seeds, as expected on a development seed.
+- **Late orders:** 4,452 of 7,980 are right. If every box had its own day 4,470 would be, and 4,130 to 4,724 in 95 of 100 draws (as many or more in 62%). Luck explains it.
+
+**The shops, counted as the gate counts them.**
+
+| | Fifth | **Sixth** | Sixth, existing (97) | Sixth, new (31) |
+|---|---:|---:|---:|---:|
+| First wishes missed, average store | 37.7% | **34.1%** | 33.0% | 37.4% |
+| Middle store | 34.7% | 31.6% | | |
+| Stores that miss more than half | 25 | **17** | 10 | 7 |
+| Order evenings short of money | 26% | 26% | 24% | 34% |
+| Close within 480 days | 25 | 26 | 17 | 9 |
+| Rent of 100 dollars sold, middle payer | 7.2 | 7.1 | 6.6 | 13.9 |
+| Staff of 100 dollars sold, middle payer | 15.9 | 15.6 | 15.5 | 17.3 |
+| Lose money before the owner's pay | 51 | 47 | | |
+
+- **By seed (42, 7, 11, 23):** 32.5, 36.0, 35.0, 32.8.
+- **Store by store against the fifth:** 82 of 128 miss at least a point less, 10 a point more, the worst of them 3.7 points more. All stores together take 3% more money.
+- **All first wishes together:** 28% missed (31% in the fifth).
+
+| First wishes for | Missed, average store, fifth | Sixth | Stores over half, sixth |
+|---|---:|---:|---:|
+| evergreen | 33% | 32% | 19 |
+| seasonal, main weeks | 40% | 33% | 17 |
+| seasonal, last third | 50% | 40% | 23 |
+| seasonal, out of season | 46% | 42% | 33 |
+
+The gain is where the rule aims: at seasonal shoes in their season. Existing shops close a little more often than the founder's guide of 11 to 14 of 100 (17 of 97). Chance can explain that. No 1,000-store run and no dataset before both founders say yes.
+
 ## 30 Dec 2026, 08:00 IST: the fourth 128 hold too, and a wrong row in the entry below is mended
 
 From `7e64d73`, without `supplier_kinds`. Four seeds, 32 stores each, 480 days, computed once.
