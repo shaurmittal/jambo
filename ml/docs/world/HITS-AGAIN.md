@@ -10,7 +10,7 @@ Until now one throw per shoe decided whether a seasonal hit is ordered again in 
 | Sells 10 to 25% faster than planned | 2 to 4 | |
 | All seasonal hits (28 December) | 3 to 4 are ordered again | |
 
-**They are two settings, both off by default and not wired yet.** The code is `world/hits_again.py`.
+**They are two settings, both off by default and both wired on 30 December 2026.** The code is `world/hits_again.py`. `seasonal_sells_out` stays off until an owner has answered the question below.
 
 | Setting | What it is | How well it is supported |
 | --- | --- | --- |
@@ -44,6 +44,20 @@ Yes, on our mix of hits, and only if "hit" means what the runtime calls a fast s
 
 - **For the founders:** more than half of our fast sellers only sell fast beside the other shoes of the shop, and not faster than their owner planned. If Ishnoor's 30 to 40 of 100 were meant for shoes that beat the plan, the three numbers do not agree, and 61 is too many.
 - **The curve was set by the three answers and by this mix of hits** (as it was at `17eb240`), before any run showed what it does to missed wishes. It was not changed after.
+
+### Why a yes needs no least number of pairs
+
+A yes can rest on one or two pairs: 342 of 1,071 do, by the world lane's count. A trial with at least 3 pairs for every yes missed 32.7 and not 32.4 of 100 first wishes (32 stores, computed once). **It was not put in,** for reasons that do not come from that table:
+
+| By the formula, on the 3,954 fast sellers of the table above, computed once | As it is | At least 3 pairs |
+| --- | ---: | ---: |
+| Ordered again, of 100 fast sellers. Ishnoor: 30 to 40 | 30 | **26** |
+| Of 100 that sell faster than planned | 61 | 53 |
+| Yeses for a shoe that ends its season at plan or slower, of 100 | 32 | 31 |
+
+- **It leaves Ishnoor's range,** and the 3 would be our own number.
+- **It does not find the mistakes.** Of the yeses it takes away, 38 of 100 are for a shoe that ends at plan or slower, and of all yeses 32.
+- **The sceptical owner is there already.** A shoe is asked about only after it has sold fast for a while, by the proof of [careful refills](CAREFUL-REFILLS.md). A yes on one pair comes when the other sales of that proof were before the season began. The 3 pairs of `gone_early` stand in for the proof where there is none.
 
 ## What the brand still has, `seasonal_sells_out`
 
@@ -100,6 +114,7 @@ The names are those of `assembly_back_office.py` at `533f160`.
 3. `gone_early(sold=..., left=there + coming)`: such an item is asked about too, beside those in `_fast`.
 4. `times = pace(sold=..., meant=sold + there + coming, days=..., season_days=..., depth=rule.depth)`. When nothing is there, `days` ends with the last day it sold.
 5. `asks_again(seed, store_id, item, season_start, rule.refilled_share, times, days_left=...)`, where `days_left` is counted as in `_is_refilled_now`: from the day a box would come. **Once it is yes, it is yes for the rest of that season.** After the first refill the pace says nothing any more, since more was there.
+   **Mended after the first wiring** (`4378638`): the yes lapsed when half of the sizes were gone, and now it holds.
 6. **`_is_refilled_now`** asks for that yes in place of `is_refilled(...)`. "light season" stays as it is.
 7. **`_is_bought_again`** is also true for an item of `gone_early` that is not dropped.
 8. Hidden, for the private manifest or a hidden table: the evening of each yes, with the pace. The checks count the wish and what came of it as two things.
