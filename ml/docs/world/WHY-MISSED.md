@@ -136,7 +136,7 @@ Points of all first wishes in the average store. The 23 shops with money were sh
 - **Nobody forgets a shoe that the owner dropped,** and that stays so. If people did, two buying rules would no longer meet the same customers. A shoe that the brand stopped is forgotten, because the brand stops it under
   every rule alike.
 
-## Which shops miss more than half (30 December, 13:30 IST)
+## Which shops miss more than half (30 December, 13:20 IST)
 
 The sixth set of 128 shops (`a37bec4`), computed once. **Of the 17 shops that miss more than half, 16 have no money for an order on most evenings,** and 13 of them close.
 
@@ -150,6 +150,6 @@ So "34 of 100 missed" is two kinds of shops: about 27 of 100 where there is mone
 
 **The one shop with money that misses more than half is `23/13`** (53%). It is a large clothes shop with 288 styles that keeps one piece of a size. I looked for a fault and found none:
 
-- 36 of 100 misses are seasonal styles, bought once and gone. 25 are on order.
+- 36 of 100 misses are seasonal styles, bought once and gone. 28 are on order.
 - 14 are core styles that the owner dropped. This owner drops one for each that comes in, which is the far end of what we draw. They drop the weaker ones: 6 pieces sold in the 13 weeks before, in the middle.
 - It is the end of a line and no jump. Of the 73 shops with money, those with about one pair of a size miss 33 of 100, and those with three or more 22.
