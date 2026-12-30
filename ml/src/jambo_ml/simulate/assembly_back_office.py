@@ -2205,7 +2205,9 @@ class WorldBackOffice:
 
         The owner sizes them as they size a buy near the season, with what they know tonight. They
         wait for no fixed evening and for no money: the brand's date decides, and the bill comes
-        with the box. What they do not dare to order goes the usual way near the season.
+        with the box. With smallest_orders a brand wants its sum and its pairs here too, and an
+        owner who is a little short takes more. What they do not dare to order, or is too small,
+        goes the usual way near the season.
         """
         if self._ahead_rule is None:
             return []
@@ -2238,6 +2240,19 @@ class WorldBackOffice:
             sum(units * order.terms.unit_cents for order, units, _ in self._ahead.values()),
             self._goods_a_week(today, days),
         )
+        if self.smallest_orders is not None:
+            # There is no list of what to fill it up with: it can only be more of the same. What is
+            # too small is in no book, so the owner can still buy it for that season.
+            sent, _ = large_enough(
+                today,
+                sent,
+                {line.visible.variant_id: line.supplier_id for line in wanted},
+                self.smallest_orders,
+                new=self._new_to_the_brands(lines),
+                sells=[],
+                more=self._takes_more,
+                free_cents=ANY_SUM_CENTS,
+            )
         starts = {line.visible.variant_id: line.season.starts for line in wanted}
         return [self._place_ahead(order, starts[order.variant_id]) for order in sent]
 
@@ -2596,17 +2611,11 @@ class WorldBackOffice:
         if self.smallest_orders is None:
             return decided, ()
         brand_of = {line.visible.variant_id: line.supplier_id for line in lines}
-        first_buys = {
-            line.visible.variant_id
-            for line in lines
-            if line.announced_launch is not None and not line.launch_ordered
-        }
-        ordered = {self._row[name].style_id for name in brand_of.keys() - first_buys}
         ask = partial(
             large_enough,
             today,
             brand_of=brand_of,
-            new=frozenset(v for v in first_buys if self._row[v].style_id not in ordered),
+            new=self._new_to_the_brands(lines),
             sells=[
                 Sells(
                     line.visible.variant_id,
@@ -2648,6 +2657,17 @@ class WorldBackOffice:
                 if name not in decided.trimmed
             ),
         )
+
+    def _new_to_the_brands(self, lines: Sequence[Line]) -> frozenset[str]:
+        """The variants of the styles of which no size was ordered yet."""
+        first_buys = {
+            line.visible.variant_id
+            for line in lines
+            if line.announced_launch is not None and not line.launch_ordered
+        }
+        names = {line.visible.variant_id for line in lines}
+        ordered = {self._row[name].style_id for name in names - first_buys}
+        return frozenset(v for v in first_buys if self._row[v].style_id not in ordered)
 
     def _ask_the_world(
         self,

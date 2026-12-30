@@ -45,6 +45,7 @@ from jambo_ml.simulate.world.season_orders import (
     orders_ahead,
     shown_on,
 )
+from jambo_ml.simulate.world.smallest_order import SmallestOrder, TakesMore
 from jambo_ml.simulate.world.supplier_stock import NoneLeft, none_left
 from jambo_ml.simulate.world.supply import Fulfillment, Order
 
@@ -74,7 +75,15 @@ class Asked:
     wanted: Sequence[Order]
     out_cents: int
     a_week_cents: float
-    sent: Sequence[Order]
+    sent: Sequence[Order]  # what the owner dares to order
+
+
+@dataclass(frozen=True)
+class Went:
+    """An order for a season that went out, and what this owner still knew of it as a new style."""
+
+    order: Order
+    new: bool
 
 
 @dataclass(frozen=True)
@@ -95,15 +104,17 @@ class Life:
     office: WorldBackOffice
     asked: Sequence[Asked]
     planned: Sequence[Planned]
+    went: Sequence[Went]
 
     @property
     def ahead(self) -> dict[str, Order]:
-        return {order.order_id: order for asked in self.asked for order in asked.sent}
+        return {one.order.order_id: one.order for one in self.went}
 
 
 def live(index: int, options: WorldOptions, days: int) -> Life:
-    offices, asked, planned = [], [], []
-    today = [MONDAY]
+    offices, asked, planned, went = [], [], [], []
+    today, new = [MONDAY], [frozenset()]
+    order_ahead, place_ahead = WorldBackOffice._order_ahead, WorldBackOffice._place_ahead
     evening, plan = WorldBackOffice.evening, assembly_back_office.plan
     dare = getattr(assembly_back_office, "as_many_as_they_dare", None)
 
@@ -111,6 +122,25 @@ def live(index: int, options: WorldOptions, days: int) -> Life:
         offices[:] = [office]  # the run works on a copy of its own
         today[0] = day.day
         return evening(office, day, visible)
+
+    def ahead(office: WorldBackOffice, day: date, lines: Sequence[Line]) -> object:
+        # A style is new until any size of it was ordered, worked out here by itself.
+        first = {
+            line.visible.variant_id
+            for line in lines
+            if line.announced_launch is not None and not line.launch_ordered
+        }
+        known = {
+            line.visible.variant_id.split("/")[1]
+            for line in lines
+            if line.visible.variant_id not in first
+        }
+        new[0] = frozenset(name for name in first if name.split("/")[1] not in known)
+        return order_ahead(office, day, lines)
+
+    def places(office: WorldBackOffice, order: Order, starts: date) -> object:
+        went.append(Went(order, order.variant_id in new[0]))
+        return place_ahead(office, order, starts)
 
     def dares(rule: OrdersAhead, wanted: Sequence[Order], out: int, a_week: float) -> object:
         sent = dare(rule, wanted, out, a_week)
@@ -125,11 +155,13 @@ def live(index: int, options: WorldOptions, days: int) -> Life:
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(WorldBackOffice, "evening", seen)
+        patch.setattr(WorldBackOffice, "_order_ahead", ahead)
+        patch.setattr(WorldBackOffice, "_place_ahead", places)
         patch.setattr(assembly_back_office, "as_many_as_they_dare", dares, raising=False)
         patch.setattr(assembly_back_office, "plan", plans)
         scenario = world_store(SEED, index, MONDAY, days, options)
         result = run_batch(run_id="run-1", seed=SEED, scenarios=[scenario], code_revision="test")
-    return Life(scenario, result, *(offices or [None]), asked, planned)
+    return Life(scenario, result, *(offices or [None]), asked, planned, went)
 
 
 lived = lru_cache(maxsize=16)(live)
@@ -805,6 +837,139 @@ def test_what_goes_out_ahead_is_in_no_other_order_of_that_evening(
     assert names and usual and without
     assert all(planned.lines[name].dropped for planned in usual for name in names)
     assert all(names <= told for told in without)
+
+
+# --- With smallest_order: what a brand wants at least ---
+
+
+def too_little(life: Life) -> tuple[Counter[str], list[object]]:
+    """What the brands could ask for in the orders ahead of a run, and where they got too little."""
+    rules, evenings = life.office.smallest_orders, defaultdict(list)
+    for one in life.went:
+        brand = life.office._row[one.order.variant_id].supplier_id
+        evenings[one.order.placed, brand].append(one)
+    asked, found = Counter(), []
+    for (day, brand), sent in evenings.items():
+        first = "on the first evening" if day == MONDAY else "later"
+        if rules[brand].cents:
+            asked["sum", first] += 1
+            if (
+                sum(one.order.units * one.order.terms.unit_cents for one in sent)
+                < rules[brand].cents
+            ):
+                found.append((day, brand, "sum"))
+        styles = Counter()
+        for one in sent:
+            if one.new:
+                styles[one.order.variant_id.split("/")[1]] += one.order.units
+        if rules[brand].of_a_new_style:
+            asked["pairs", first] += len(styles)
+            found += [
+                (day, brand, style)
+                for style, pairs in styles.items()
+                if pairs < rules[brand].of_a_new_style
+            ]
+    return asked, found
+
+
+@pytest.mark.parametrize("index", STORES)
+def test_no_brand_gets_less_ahead_than_it_wants(index: int) -> None:
+    asked, found = too_little(lived(index, ALL, LONG))
+    assert not found
+    assert asked["sum", "later"] > 5 and asked["sum", "on the first evening"]
+
+
+@pytest.mark.parametrize("index", STORES)
+def test_what_was_too_small_ahead_is_bought_near_the_season_or_not_at_all(index: int) -> None:
+    life = lived(index, ALL, LONG)
+
+    def season(order: Order) -> tuple[str, date]:
+        return order.variant_id, next_season(life.office, order.variant_id, order.placed)
+
+    went = {season(one.order) for one in life.went}
+    left = {season(order) for asked in life.asked for order in asked.sent} - went
+    assert left and life.office._bought_ahead <= went
+    # The usual routine is asked about it when that season is near, and some of it is bought then.
+    asked = {
+        (name, line.season.starts)
+        for planned in life.planned
+        if "sales_from" not in planned.more
+        for name, line in planned.lines.items()
+        if line.season is not None
+    }
+    due = {(name, starts) for name, starts in left if starts < MONDAY + (LONG - 60) * DAY}
+    bought = {row.variant_id for row in life.result.observed.purchase_orders} - {n for n, _ in went}
+    assert due & asked
+    assert {name for name, _ in due} & bought
+
+
+def small_evening(
+    cents: int, pairs: int = 0, share: float = 0.0
+) -> tuple[WorldBackOffice, Sequence[Line], dict[str, int]]:
+    """The first evening of an owner whose brands all want this, and what would go out ahead."""
+    office, lines, _ = an_evening()
+    office.smallest_orders = None
+    before = deepcopy(office)
+    before._order_ahead(MONDAY, lines)
+    wanted = {order.variant_id: order.units for order, *_ in before._ahead.values()}
+    office.smallest_orders = {name: SmallestOrder(cents, pairs) for name in office.habits_of}
+    office._takes_more = TakesMore(weeks=0.0, share=share)
+    return office, lines, wanted
+
+
+def test_what_is_too_small_ahead_stays_open_for_the_usual_buy_near_the_season() -> None:
+    office, lines, wanted = small_evening(cents=10**9)
+    assert wanted and office._order_ahead(MONDAY, lines) == []
+    assert not office._ahead and not office._bought_ahead
+    assert not any(office.book.on_order(name) for name in wanted)
+    # It is asked for again on the next evening, and near the season as if nothing had been.
+    assert any(office._line_ahead(line, MONDAY) for line in lines)
+    for name in wanted:
+        near = next_season(office, name, MONDAY) - 10 * DAY
+        assert office._season_buy(office._row[name], near) is not None
+
+
+def test_an_owner_who_is_a_little_short_rounds_up() -> None:
+    office, lines, wanted = small_evening(cents=0)
+    cost = Counter()
+    for order, _ in deepcopy(office)._order_ahead(MONDAY, lines):
+        cost[order.supplier_id] += order.units * order.unit_cost_cents
+    brand, cents = cost.most_common(1)[0]
+    for share, goes in ((0.0, False), (1.0, True)):
+        # One tenth more than the owner needs of this brand.
+        office, lines, _ = small_evening(cents=round(1.1 * cents), share=share)
+        sent = [o for o, _ in office._order_ahead(MONDAY, lines) if o.supplier_id == brand]
+        assert bool(sent) is goes
+        if goes:
+            assert sum(o.units * o.unit_cost_cents for o in sent) >= 1.1 * cents
+            assert all(o.units >= wanted[o.variant_id] for o in sent)
+            # What is on its way is what was really sent.
+            assert all(office._ahead[o.order_id][1] == o.units for o in sent)
+
+
+def test_a_new_style_with_too_few_pairs_stays_and_the_rest_of_the_order_goes() -> None:
+    office, lines, wanted = small_evening(cents=0, pairs=10**6)
+    first = {
+        line.visible.variant_id: line.announced_launch is not None and not line.launch_ordered
+        for line in lines
+    }
+    known = {name.split("/")[1] for name, is_first in first.items() if not is_first}
+    new = {name for name in wanted if first[name] and name.split("/")[1] not in known}
+    assert new and wanted.keys() - new
+    sent = {order.variant_id for order, _ in office._order_ahead(MONDAY, lines)}
+    assert sent == wanted.keys() - new
+
+
+def test_without_smallest_order_all_that_the_owner_dares_goes_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def never(*_: object, **__: object) -> None:
+        raise AssertionError("somebody asked what a brand wants at least")
+
+    monkeypatch.setattr(assembly_back_office, "large_enough", never)
+    life = live(5, replace(ALL, smallest_order=False), 120)
+    dared = [order for asked in life.asked for order in asked.sent]
+    assert dared and dared == [one.order for one in life.went]
 
 
 # --- What is hidden ---
