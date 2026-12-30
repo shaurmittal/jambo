@@ -1,5 +1,9 @@
 # Store generator integration
 
+## 30 December, 06:22 IST • `hits_again` and `seasonal_sells_out`, to be wired
+
+Branch `shaurya/hits-again`, by the wiring lane for the world lane. Both off by default ([HITS-AGAIN.md](HITS-AGAIN.md)). `hits_again` needs `core_styles`: whether a seasonal hit is ordered again goes by how far it is ahead of its owner's plan. `seasonal_sells_out` needs `supplier_stock` too: in the season a brand often has only some sizes of a seasonal shoe left.
+
 ## 30 December, 04:52 IST • `supplier_kinds`, to be wired
 
 Branch `shaurya/world`. Off by default, needs `supplier_habits` and `one_shipment` ([SUPPLIER-KINDS.md](SUPPLIER-KINDS.md)). Brands are established, small or badly run, and all causes of a late box together come to what a founder said. `deliveries` and `shipped` have one argument more, `short_boxes`.
