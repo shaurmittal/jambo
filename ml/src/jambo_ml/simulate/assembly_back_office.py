@@ -32,6 +32,7 @@ from jambo_ml.simulate.core.interfaces import (
     PlannedDelivery,
     TooSmall,
     Visible,
+    WantsMore,
 )
 from jambo_ml.simulate.core.streams import stream
 from jambo_ml.simulate.world.asks_for_time import (
@@ -113,6 +114,7 @@ from jambo_ml.simulate.world.fixed_costs import (
     out_of_pocket,
 )
 from jambo_ml.simulate.world.habits import USUAL, OwnerHabits
+from jambo_ml.simulate.world.hits_again import asks_again, gone_early, pace
 from jambo_ml.simulate.world.late_orders import LatePatience, cancel_late, late_patience
 from jambo_ml.simulate.world.level_shelves import (
     LevelShelves,
@@ -434,6 +436,9 @@ class WorldBackOffice:
     # Whether most brands take orders for a season only until months before it (SEASON-ORDERS.md).
     # It needs style_seasons, and planned_goods_cents for the weeks before the run.
     season_orders: bool = False
+    # Whether this owner goes by how fast a seasonal hit sells against their plan when they order it
+    # again in its season (HITS-AGAIN.md). It needs style_seasons.
+    hits_again: bool = False
     # How this owner keeps the shelves from filling up, and how many units of a size a first buy is
     # while nothing tells what sells. None: what is left of a dropped item stays until it is sold,
     # and such a first buy is the usual number of packs.
@@ -730,6 +735,12 @@ class WorldBackOffice:
     _had_stock: deque[tuple[date, frozenset[str]]] = field(init=False)
     # What sells fast tonight, and the sizes of it that were there since it began to.
     _fast: dict[tuple[str, str], frozenset[str]] = field(init=False, default_factory=dict)
+    # With hits_again: the seasonal items that are gone in every size tonight, before they could
+    # prove that they sell fast. The season for which this owner last wanted more of each item,
+    # which holds for all of it. And what they decided tonight, with the pace.
+    _gone_early: frozenset[tuple[str, str]] = field(init=False, default=frozenset())
+    _wants_more: dict[tuple[str, str], date] = field(init=False, default_factory=dict)
+    _yes_tonight: list[WantsMore] = field(init=False, default_factory=list)
 
     def __post_init__(self) -> None:
         self.policy = buyer(
@@ -792,6 +803,8 @@ class WorldBackOffice:
             }
             if self._core_rule is not None:
                 self._ahead_rule = orders_ahead(self.seed, self.store_id)
+        if self.hits_again and self.style_seasons is None:
+            raise ValueError("Who orders a hit again needs to know what is seasonal")
         self._drop_rule = (
             drop_rule(self.seed, self.store_id, self.owner) if self.range_drops else None
         )
@@ -1403,6 +1416,7 @@ class WorldBackOffice:
         posted, self._posted = self._posted, []
         cuts, self._cuts = self._cuts, []
         steps, self._rescue_steps = self._rescue_steps, []
+        wants_more, self._yes_tonight = self._yes_tonight, []
         lent, self._lent = self._lent, []
         taken, self._taken = self._taken, []
         return Evening(
@@ -1419,6 +1433,7 @@ class WorldBackOffice:
             too_small=too_small,
             dropped=tuple(item for item, evening in self._dropped.items() if evening == today),
             rescue_steps=tuple(steps),
+            wants_more=tuple(wants_more),
             closes_for_good=closes,
         )
 
@@ -2448,6 +2463,79 @@ class WorldBackOffice:
             ],
         )
 
+    def _think_of_the_hits(self, today: date, visible: Visible) -> None:
+        """Decide of which seasonal items this owner wants more in the season that is on.
+
+        They are asked about what sells fast, and about what is gone in every size. The owner has
+        the store's own records and nothing else: what was sold since the season began, what is
+        there, and what is on its way for it. What was on the shelf on the run's first day counts
+        as bought for the days of the season that were left. An item is asked about until it is
+        yes. That holds for the rest of the season: after the first refill the pace says nothing
+        any more, since more was there. INTERIM: once a box would come too late to be ordered at
+        all, nobody is asked.
+        """
+        rule = self._core_rule
+        if not self.hits_again or rule is None:
+            return
+        rows: dict[tuple[str, str], list[Variant]] = defaultdict(list)
+        for row in self._known(today):
+            item = row.style_id, row.color
+            if row.launch <= today and item in self._seasons_begin and item not in self._dropped:
+                rows[item].append(row)
+        gone = set()
+        for item, sizes in sorted(rows.items()):
+            start, end = season_of(self._seasons_begin[item], rule.season_days, today)
+            if start > today:
+                continue
+            names = [row.variant_id for row in sizes]
+            begins = max(start, self.first_day, *(row.launch for row in sizes))
+            sold = sum(visible.units_sold(name, begins, today) for name in names)
+            there = sum(max(0, visible.recorded_units(name)) for name in names)
+            coming = sum(self._on_its_way_for(name, start) for name in names)
+            if gone_early(sold=sold, left=there + coming):
+                gone.add(item)
+            elif item not in self._fast:
+                continue
+            days_left = self._days_a_box_would_have(sizes, end, today)
+            if self._wants_more.get(item) == start or days_left < LEAST_DAYS:
+                continue
+            last = today
+            if sold and not there:
+                last = max(day for name in names if (day := visible.last_sale_day(name)))
+            times = pace(
+                sold=sold,
+                meant=sold + there + coming,
+                days=(last - begins).days + 1,
+                season_days=(end - begins).days + 1,
+                depth=rule.depth,
+            )
+            if asks_again(
+                self.seed,
+                self.store_id,
+                item,
+                start,
+                rule.refilled_share,
+                times,
+                days_left=days_left,
+            ):
+                self._wants_more[item] = start
+                self._yes_tonight.append(WantsMore(*item, times, sold, start))
+        self._gone_early = frozenset(gone)
+
+    def _on_its_way_for(self, variant_id: str, starts: date) -> int:
+        """The units on order, but for those that were ordered ahead for another season."""
+        others = sum(
+            units
+            for order, units, season in self._ahead.values()
+            if order.variant_id == variant_id and season != starts
+        )
+        return self.book.on_order(variant_id) - others
+
+    def _days_a_box_would_have(self, sizes: Sequence[Variant], end: date, today: date) -> int:
+        """The days of the season that are left once a box that is ordered tonight is there."""
+        comes = today + timedelta(days=min(self.terms[r.variant_id].lead_days for r in sizes))
+        return (end - comes).days + 1
+
     def _look_at_the_range(self, today: date, visible: Visible) -> None:
         """Drop some of what sells least, on an evening when this owner looks at the range."""
         if self._drop_rule is None:
@@ -2731,6 +2819,7 @@ class WorldBackOffice:
         if self._proof is not None:
             self._had_stock.append(self._in_stock[-1])
             self._note_what_sells_fast(today, visible)
+        self._think_of_the_hits(today, visible)
         if self._core_rule is not None:
             self._look_back_on_seasons(today, visible, self._in_stock[-1][1])
 
@@ -2991,20 +3080,25 @@ class WorldBackOffice:
     def _is_refilled_now(self, rule: CoreRule, row: Variant, today: date) -> bool:
         """Whether a seasonal item that sells fast is one that this owner refills, and in time.
 
-        Who bought less for the season (rescues) refills every one that does.
+        Who bought less for the season (rescues) refills every one that does. With hits_again the
+        others go by how large the hit is, and without it by one throw for the item.
         """
         item = row.style_id, row.color
         start, end = season_of(self._seasons_begin[item], rule.season_days, today)
-        comes = today + timedelta(days=self.terms[row.variant_id].lead_days)
-        in_time = start <= today and (end - comes).days + 1 >= LEAST_DAYS
-        bought_less = "light season" in self._trouble.on
-        return in_time and (bought_less or is_refilled(self.seed, self.store_id, rule, *item))
+        in_time = start <= today and self._days_a_box_would_have([row], end, today) >= LEAST_DAYS
+        if not in_time or "light season" in self._trouble.on:
+            return in_time
+        if self.hits_again:
+            return self._wants_more.get(item) == start
+        return is_refilled(self.seed, self.store_id, rule, *item)
 
     def _is_bought_again(self, row: Variant, today: date, fast: frozenset[tuple[str, str]]) -> bool:
         """Whether this owner refills the item. A seasonal one is mostly bought once a season."""
         if self._core_rule is None or row.style_id in self._core:
             return True
-        fast_now = (row.style_id, row.color) in fast
+        item = row.style_id, row.color
+        # A hit that is gone in every size needs no other proof.
+        fast_now = item in fast or (item in self._gone_early and item not in self._dropped)
         return fast_now and self._is_refilled_now(self._core_rule, row, today)
 
     def _most_to_refill(

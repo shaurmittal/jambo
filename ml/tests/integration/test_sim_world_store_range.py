@@ -89,6 +89,7 @@ LATER = (
     "smallest_order",
     "price_rises",
     "season_orders",
+    "hits_again",
     "credit_line",
     "one_shipment",
     "supplier_kinds",

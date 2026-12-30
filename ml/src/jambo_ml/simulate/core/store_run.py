@@ -84,6 +84,7 @@ from jambo_ml.simulate.observations.hidden import (
     DeferredOrder,
     DeliveryPlan,
     HiddenLog,
+    HitAgain,
     LastingLossBegun,
     NotOnTheWall,
     OpeningBalance,
@@ -183,6 +184,7 @@ class _Rows:
     wrong_rings: list[WrongRing] = field(default_factory=list)
     wrong_boxes: list[WrongBox] = field(default_factory=list)
     orders_too_small: list[OrderTooSmall] = field(default_factory=list)
+    hits_again: list[HitAgain] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -1326,6 +1328,19 @@ class StoreRun:
             self.rows.rescue_steps.append(
                 RescueStep(
                     **self._hidden(day.closes_at, key), day=day.day, effort=effort, step=step
+                )
+            )
+        # Nor does the wish for more of a hit. An order can follow it, and need not.
+        for wish in evening.wants_more:
+            self.rows.hits_again.append(
+                HitAgain(
+                    **self._hidden(day.closes_at, key),
+                    day=day.day,
+                    style_id=wish.style_id,
+                    color=wish.color,
+                    pace=wish.pace,
+                    sold=wish.sold,
+                    season_began=wish.season_began,
                 )
             )
         if evening.closes_for_good:

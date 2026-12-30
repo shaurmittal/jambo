@@ -45,6 +45,7 @@ from jambo_ml.simulate.core.interfaces import (
     VariantInfo,
     Visible,
     WallDemand,
+    WantsMore,
 )
 from jambo_ml.simulate.core.run import RunResult, run_batch
 from jambo_ml.simulate.observations.hidden import (
@@ -838,6 +839,23 @@ def test_an_order_too_small_for_its_brand_has_a_hidden_table_of_its_own() -> Non
     assert other.hidden == replace(result.hidden, orders_too_small=())
 
 
+def test_the_wish_for_more_of_a_hit_has_a_hidden_table_of_its_own() -> None:
+    began = DAY_ONE - timedelta(days=20)
+    wishes = WantsMore("boot", "black", 6.0, 12, began), WantsMore("clog", "red", 1.5, 3, DAY_ONE)
+    evening = replace(BUSY_EVENING, wants_more=wishes)
+    result = run(store_with(WrittenOffice(evenings={DAY_ONE: evening})))
+    rows = result.hidden.hits_again
+    assert [(row.day, row.at) for row in rows] == [(DAY_ONE, at(DAY_ONE, 18))] * 2
+    assert [(r.style_id, r.color, r.pace, r.sold, r.season_began) for r in rows] == [
+        ("boot", "black", 6.0, 12, began),
+        ("clog", "red", 1.5, 3, DAY_ONE),
+    ]
+    # Without it the evening leaves exactly the same records behind.
+    other = run(store_with(WrittenOffice(evenings={DAY_ONE: BUSY_EVENING})))
+    assert other.observed == result.observed
+    assert other.hidden == replace(result.hidden, hits_again=())
+
+
 @pytest.mark.parametrize(
     ("too_small", "message"),
     [
@@ -1166,6 +1184,7 @@ def a_run_that_fills_every_table() -> RunResult:
             closes_for_good=True,
             rescue_steps=gives_up,
             too_small=((SIZE_9, "sum"),),
+            wants_more=(WantsMore("boot", "black", 2.0, 3, DAY_ONE),),
         )
         mornings = {DAY_ONE: cheap, DAY_TWO: cleared(SIZE_8)}
         office = WrittenOffice(mornings, {DAY_ONE: evening, DAY_TWO: last})

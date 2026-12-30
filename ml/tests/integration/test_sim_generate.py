@@ -303,6 +303,7 @@ NEEDS = {
     "one_shipment": ("supplier_habits",),
     "supplier_kinds": ("supplier_habits", "one_shipment"),
     "season_orders": ("core_styles",),
+    "hits_again": ("core_styles",),
 }
 
 
