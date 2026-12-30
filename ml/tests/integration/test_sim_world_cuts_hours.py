@@ -435,7 +435,10 @@ def test_nobody_is_served_differently(index: int) -> None:
     on, off = lived(index, FORGETFUL), live(index, replace(FORGETFUL, cuts_hours=False))
     assert wages(on) != wages(off)
     assert on.observed.store_days == off.observed.store_days
-    assert on.hidden.traffic == off.hidden.traffic
+    # A row's sequence counts every event of the store before it, and the money can buy another
+    # box. So it is left out here, as asked() leaves it out.
+    came = [[(row.day, row.visits, row.requests) for row in r.hidden.traffic] for r in (on, off)]
+    assert came[0] == came[1]
     assert asked(on) == asked(off)
     # Until the evening on which the hours change nothing is different at all.
     first = next(look.day for look in looks(on, index) if look.hours < ALL_HOURS)
