@@ -103,7 +103,9 @@ KNOWN_OPTIONS: Final = frozenset(
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
-ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(("hits_again", "one_back"))
+ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
+    ("hits_again", "one_back", "seasonal_sells_out")
+)
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",
