@@ -33,7 +33,13 @@ from jambo_ml.simulate.generate import Settings, default_run_id, main, make_data
 from jambo_ml.simulate.observations.features import FEATURE_ALLOWLIST
 from jambo_ml.simulate.observations.hidden import HitAgain
 from jambo_ml.simulate.reconcile import reconcile
-from jambo_ml.simulate.storage.parquet import read_hidden, run_fingerprint
+from jambo_ml.simulate.storage.parquet import (
+    read_hidden,
+    read_observed,
+    run_fingerprint,
+    run_to_disk,
+    write_run,
+)
 from jambo_ml.simulate.world.business import business
 from jambo_ml.simulate.world.buying import Line, Plan
 from jambo_ml.simulate.world.catalog import Variant, catalog
@@ -592,6 +598,18 @@ def test_it_adds_up_and_a_shorter_run_is_the_start_of_a_longer_one(options: Worl
             replace(row, came_back_day=None) for row in part["waiting_shoppers"]
         ]
     assert rows[0] == rows[1]
+
+
+def test_a_run_with_the_wishes_survives_the_disk(tmp_path: Path) -> None:
+    scenario, result = run_again(ON, SHORT)
+    streamed = run_to_disk(
+        run_id="run-1", seed=SEED, scenarios=[scenario], root=tmp_path / "a", code_revision="test"
+    )
+    assert read_hidden(streamed).hits_again == result.hidden.hits_again != ()
+    assert read_hidden(streamed) == result.hidden
+    assert read_observed(streamed) == result.observed
+    saved_whole = write_run(result, tmp_path / "b")
+    assert run_fingerprint(streamed) == run_fingerprint(saved_whole)
 
 
 def test_a_small_world_without_it_is_the_one_it_was(tmp_path: Path) -> None:
