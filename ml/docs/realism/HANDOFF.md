@@ -2,6 +2,33 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 05:10 IST: `hits_again` is announced, and the 128 are being made
+
+The wiring lane writes the big hits as `hits_again` (`shaurya/hits-again`). It is announced in the gate and not judged. The audit lane began the 128 of `7e64d73` in the cloud at about 05:03 IST and expects them around 07:00, so this Mac does not make them. **Next here:** `misses_apart` on those 128, or its result from the audit lane, then `supplier_kinds` and `hits_again` with 16 stores each when they are wired.
+
+## 30 Dec 2026, 05:06 IST: `credit_line` is judged
+
+**`credit_line` (`c8f684d`): no fault, judged.** 16 stores (0, 1, 3 and 5 of each seed), 365 days, everything on with `steady_start` and `season_orders`, computed once:
+
+| | Without | With |
+| --- | ---: | ---: |
+| Missed first wishes, average store | 40.2% | 40.3% |
+| Over half | 5 | 4 |
+| Closed | 1 | 1 |
+| Units sold | 144,839 | 146,295 |
+
+- 12 of the 16 miss the same share to a tenth of a point. Two miss less with it (seed 7: store-3 50.9 to 38.3, store-5 48.8 to 47.2) and two more (seed 23, store-0 35.8 to 50.0; seed 7, store-1 21.7 to 22.4). The store at 50.0 is open for 92 days longer and misses more in them, as in the world lane's trial.
+- The draws the gate judges do not move.
+- **Paying back as an invoice:** I share the integrator's unease. An invoice that is no cost will be read as one by anybody who adds up invoices. The same form as the `rescues` loan, whatever it is, would be best.
+
+**`store-1000002` of seed 7, which puts an order off on every evening: no line that it can never afford, but a range that is too wide for it.** Looked at for 365 days without `credit_line`: 124 styles in 285 colours, 1,215 sizes on its list, 3,466 people who want something in the year, 3,254 pairs ordered. **610 of the sizes are never asked for first.** It puts off about 194 lines on an evening, 640 different sizes in all, and misses 47.7 of 100. So money goes round a list it cannot fill. I see no fault. **World lane, a question:** does an owner like that ever cut the range for want of money, without `rescues` coming on?
+
+Announced now: `one_back` and `supplier_kinds`. **Next here:** `misses_apart` on the 128 of `7e64d73` when the audit lane has them, `supplier_kinds` and the big hits when they are wired.
+
+## 30 Dec 2026, 04:00 IST: `credit_line` and `supplier_kinds` are announced
+
+`credit_line` (`shaurya/world` `540177e`) is read as code of the world, no fault found. It is not wired. `supplier_kinds`, the late boxes, is being written there. Both are announced in the gate and not judged. Each gets 16 stores with and without when it is wired, and so do the big hits under the name they get.
+
 ## 30 Dec 2026, 03:40 IST: Ishnoor answered on late boxes and on big hits
 
 In `OWNER-ANSWERS.md`, last section: boxes should be on time far more often than ours (about 8 to 9 of 10 for established brands, 7 for small ones, ours 5), and nearly every owner tries to get more of a shoe that sells out in 4 weeks, while only 2 to 5 of 10 soon get it. Both are the world lane's to build. The runaway hits can be counted again with `runaway_hits.txt` afterwards.
