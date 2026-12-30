@@ -66,8 +66,9 @@ is no fault, and nothing was moved towards an answer after this count. It takes 
 2. **Half of what is bought for a season is left when it ends.** The answer was about all of the stock, and ours is about seasonal shoes on the last day of their season. So it is not the same thing.
    But it is what Jambo is for, and nobody has told us how many are left: question 29.
 3. **The bank is fuller than the answer.** In the middle shop it holds about 8 weeks, and that is three things: the owner's cushion (5 weeks), bills that are owed already (2 to 3) and orders on their way (4 to 5, some of them for a season
-   months away). They do not add up exactly, since each is a middle of its own. **Our owners keep the cushion on top of the other two. If Ishnoor's 3 to 6 weeks are everything in the bank, ours keep too much.** Then more
-   would go home, and shops would be short more often. That makes the world harder and not easier, so I ask first: question 30.
+   months away). They do not add up exactly, since each is a middle of its own. **Our owners keep the cushion on top of the other two.** I tried it the other way on the same 32 stores, with the bills and the
+   orders inside the cushion. The middle bank after half a year goes from 8.2 to 7.2 weeks, first wishes missed from 32.4 to 32.8 of 100, four shops miss a point more and none less, and five close as before. So it makes little
+   difference which of the two Ishnoor meant, and nothing is changed or asked.
    - I first thought that owners keep money back for shelves that are full already. I switched that off from the seventh month on, and no owner took home a cent more. So it is not that.
    - 11 of the 27 shops that are open at the end hold over 12 weeks. Seven of them drew a cushion of 9 to 16 weeks. Two never take home what is over, and two pay themselves nothing.
 
