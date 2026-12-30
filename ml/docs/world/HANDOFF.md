@@ -6,7 +6,7 @@ Nothing of this lane waits for the runtime. In `shaurya/simulation` `518aa31` ar
 `wrong_boxes` and `new_openings`. The headings below say how they were when they were written.
 
 - **`hits_again`** is of the wiring lane (`HITS-AGAIN.md`, branch `shaurya/hits-again`), read and tried here: 35.6 to 32.4 of 100 missed on 32 stores. It is in the round that runs.
-- **`seasonal_sells_out`** waits for a store owner's answer. Written down before: if a brand nearly always has a seasonal shoe that sells as planned, the rule should touch only shoes that are wanted far more than usual. If it is about 6 of 10 times, it stands.
+- **`seasonal_sells_out`** is wired and stays off. It waits for a store owner's answer. Written down before: if a brand nearly always has a seasonal shoe that sells as planned, the rule should touch only shoes that are wanted far more than usual. If it is about 6 of 10 times, it stands.
 - **Why wishes are still missed** is counted in [WHY-MISSED.md](WHY-MISSED.md), last table. The questions for the founders are in [NOTES-FOR-SHAURYA.md](NOTES-FOR-SHAURYA.md), up to 28.
 
 ## 30 December, 06:22 IST • `hits_again` and `seasonal_sells_out`, to be wired
