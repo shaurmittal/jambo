@@ -110,6 +110,9 @@ EVERYTHING: Final = replace(
     smallest_order=True,
     price_rises=True,
     runs_small=True,
+    steady_start=True,
+    season_orders=True,
+    supplier_kinds=True,
 )
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
@@ -132,10 +135,12 @@ SHARED_WITH_HABITS: Final[Mapping[str, str]] = {
 # And with the wider shops as well.
 SHARED_WITH_SHOPS: Final[Mapping[str, str]] = {
     "supplier-credit-v1": "a supplier is as patient with every store that pays late",
+    "supplier-kind-v1": "a brand is of one kind for every store",
     "supplier-stock-v1": "a supplier runs out as often for every store",
     "ships-v1": "a supplier packs in the same way for every store",
     "smallest-order-v1": "a brand wants the same smallest order from every store",
     "price-list-v1": "a brand sends its new list to every store on one day",
+    "season-book-v1": "a brand closes its book for a season on one day for every store",
     "tariffs-v1": "a year of tariffs is one for every store",
     "final-sale-v1": "each run has its own share of shops with final sale",
     "rescues-shares-v1": "each run has its own share of anxious, early and late owners",

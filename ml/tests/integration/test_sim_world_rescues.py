@@ -72,6 +72,10 @@ NOT_AGAIN = {
     "costs_of_sales": False,
     "new_openings": False,
     "wrong_boxes": False,
+    # What is ordered months ahead is no longer bought near the season.
+    "season_orders": False,
+    # With the whole range there from the first day the owners run short on other days.
+    "steady_start": False,
 }
 ALL_BUT = replace(EVERYTHING, **NOT_AGAIN, fair_beliefs=True, owner_pay=False, rescues=False)
 ALL = replace(ALL_BUT, rescues=True)

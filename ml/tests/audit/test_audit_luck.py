@@ -52,7 +52,7 @@ def test_what_is_left_after_knowing_every_day_is_the_luck_of_counting(
     discount: int, seasons: bool
 ) -> None:
     """With every setting on. A count by pure luck is off by the root of what was expected."""
-    options = replace(OPTIONS, core_styles=seasons)
+    options = replace(OPTIONS, core_styles=seasons, season_orders=seasons)
     off, spread = [], []
     for index in (0, 1, 2, 3, 4, 5, 8, 9):
         store = shoppers(index, options)

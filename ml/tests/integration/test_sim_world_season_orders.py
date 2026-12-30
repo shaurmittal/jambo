@@ -300,8 +300,10 @@ def test_new_styles_are_on_the_list_before_the_book_closes() -> None:
             assert row.announced == (day if day is not None and day > MONDAY else None)
             earlier += row.announced != old.announced
         said = on.source["resolved"]["collections"]
-        opening = off.source["resolved"]["styles"]
-        assert on.source["resolved"]["styles"] == opening
+        # With steady_start a style can be left out of the range, and the numbers go on after it.
+        drawn = off.source["resolved"]
+        opening = drawn.get("styles_drawn", drawn["styles"])
+        assert on.source["resolved"]["styles"] == drawn["styles"]
         new = [r for r in on.demand.rows if int(r.style_id.rpartition("-")[2]) >= opening]
         assert said["arrival_days"] == sorted({row.launch.isoformat() for row in new})
         assert said["styles_added"] == len({row.style_id for row in new})

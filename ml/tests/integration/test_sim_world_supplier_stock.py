@@ -68,7 +68,8 @@ ON = replace(OFF, supplier_stock=True)
 # With every setting beside it that is wired. The audit's list can have supplier_stock in it, so
 # it is switched off here and not left to the list.
 # The stores below were chosen by their numbers, so none of them is drawn again.
-NOT_AGAIN = {"smallest_shop": False, "largest_shop": False}
+# And what goes out months ahead for a season is made for the order, so nobody refuses it.
+NOT_AGAIN = {"smallest_shop": False, "largest_shop": False, "season_orders": False}
 ALL_BUT = replace(EVERYTHING, **NOT_AGAIN, next_size=True, on_the_wall=True, supplier_stock=False)
 ALL = replace(ALL_BUT, supplier_stock=True)
 SEASONS = replace(ON, core_styles=True)
