@@ -45,6 +45,7 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | Pairs rung up as another size | [Wrong rings](WRONG-RINGS.md) |
 | What is ordered on one evening comes in one box | [Shipments](SHIPMENTS.md) |
 | A landlord who takes less rent for a time | [Lower rent](LOWER-RENT.md) |
+| What the founders told us, beside the world as it is now | [Beside the answers](BESIDE-THE-ANSWERS.md) |
 | Why shoppers do not get what they wanted: a count | [Why missed](WHY-MISSED.md) |
 | Bring a pair back for another size | [Exchanges](EXCHANGES.md) |
 | Suppliers that have none left, or stop making a shoe | [Supplier stock](SUPPLIER-STOCK.md) |
