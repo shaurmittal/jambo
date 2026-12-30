@@ -304,6 +304,7 @@ NEEDS = {
     "supplier_kinds": ("supplier_habits", "one_shipment"),
     "season_orders": ("core_styles",),
     "hits_again": ("core_styles",),
+    "seasonal_sells_out": ("core_styles", "on_the_wall", "supplier_stock"),
 }
 
 

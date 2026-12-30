@@ -496,6 +496,15 @@ class WorldOptions:
     # and a simple buying_rule knows no season. Off, one throw for each shoe decides, whatever the
     # size of the hit.
     hits_again: bool = False
+    # A brand is often out of a seasonal shoe in its season (ml/docs/world/HITS-AGAIN.md). A refill
+    # finds the full run, some sizes or none, and that is one answer for the season. The more wanted
+    # the shoe truly is, the less is left, whatever this store sells or orders. The brand says it as
+    # with supplier_stock, and names the day after the season. A first buy, a buy for the season and
+    # an order ahead are made for the store, so they are never asked about. That a big hit is often
+    # gone at the brand is a founder's answer. Every other number is an assumption, and none comes
+    # from a real store. It needs core_styles, which says what is seasonal, and supplier_stock. It
+    # means nothing without buying. Off, nearly every such refill comes.
+    seasonal_sells_out: bool = False
     # What a store orders from a supplier on one evening travels together
     # (ml/docs/world/SHIPMENTS.md): in one box, and one later box for what was missing in it. Some
     # suppliers send a part of the sizes apart, and most bring nothing on a weekend. How often a
@@ -675,6 +684,14 @@ class WorldOptions:
             raise ValueError(
                 "steady_start is about a range that is on the shelf from the first day, and "
                 "without collections nothing would ever be new after it. It needs collections"
+            )
+        if self.seasonal_sells_out and not (
+            self.core_styles and self.supplier_stock and self.on_the_wall
+        ):
+            raise ValueError(
+                "seasonal_sells_out is about what a brand still has of a seasonal shoe, and how it "
+                "says that it has none. It needs core_styles and supplier_stock, and that needs "
+                "on_the_wall"
             )
         if self.supplier_stock and not self.on_the_wall:
             raise ValueError(
@@ -2034,6 +2051,9 @@ def world_store(
             style_seasons=known_seasons,
             season_orders=options.season_orders,
             hits_again=options.hits_again,
+            wanted_truly={item: profile.appeal for item, profile in profiles.items()}
+            if options.seasonal_sells_out
+            else None,
             level_shelves=shelves,
             one_back=options.one_back,
             owner=owner,

@@ -114,7 +114,7 @@ from jambo_ml.simulate.world.fixed_costs import (
     out_of_pocket,
 )
 from jambo_ml.simulate.world.habits import USUAL, OwnerHabits
-from jambo_ml.simulate.world.hits_again import asks_again, gone_early, pace
+from jambo_ml.simulate.world.hits_again import asks_again, brand_has, gone_early, pace
 from jambo_ml.simulate.world.late_orders import LatePatience, cancel_late, late_patience
 from jambo_ml.simulate.world.level_shelves import (
     LevelShelves,
@@ -515,6 +515,10 @@ class WorldBackOffice:
     # How often each supplier has none left, by id. Hidden: the owner only knows what a supplier has
     # answered. None: a supplier always has everything.
     stock_of: Mapping[str, SupplierStock] | None = None
+    # How wanted each item truly is, by which a brand sells out of a seasonal one in its season
+    # (HITS-AGAIN.md). Hidden: no decision of the owner may read it. It needs style_seasons and
+    # stock_of. None: a brand has as much of a seasonal shoe as of any other.
+    wanted_truly: Mapping[tuple[str, str], float] | None = None
     # The variants the store hears of during the run, with the day its records list them. The
     # owner knows nothing of one before that day, and all of rows counts as known without this.
     listed_later: Mapping[str, date] = field(default_factory=dict)
@@ -573,6 +577,9 @@ class WorldBackOffice:
     # there is more of a variant, and the items (a style in a colour) that are not made any more.
     _more_from: dict[str, date] = field(init=False, default_factory=dict)
     _not_made: set[tuple[str, str]] = field(init=False, default_factory=set)
+    # The size indexes in which each item comes, the smallest first. Some sizes of the store's run
+    # can be missing.
+    _sizes_of: dict[tuple[str, str], list[int]] = field(init=False, default_factory=dict)
     # Units that have come in so far, by order.
     _received: Counter[str] = field(init=False, default_factory=Counter)
     # By supplier: how many orders something has come of so far, and the days all of those
@@ -805,6 +812,10 @@ class WorldBackOffice:
                 self._ahead_rule = orders_ahead(self.seed, self.store_id)
         if self.hits_again and self.style_seasons is None:
             raise ValueError("Who orders a hit again needs to know what is seasonal")
+        if self.wanted_truly is not None and None in (self.style_seasons, self.stock_of):
+            raise ValueError("A brand that sells out needs to know what is seasonal and its stock")
+        for row in sorted(self.rows, key=lambda row: row.size_index):
+            self._sizes_of.setdefault((row.style_id, row.color), []).append(row.size_index)
         self._drop_rule = (
             drop_rule(self.seed, self.store_id, self.owner) if self.range_drops else None
         )
@@ -3152,16 +3163,38 @@ class WorldBackOffice:
 
         A first buy was ordered ahead and is made for the store, so there always is some. An order
         for a season is made for it too, months later, and is refused only if the shoe is not made
-        any more.
+        any more. With wanted_truly a brand can also be out of a seasonal shoe for the rest of its
+        season. It is asked about a refill only, and not about what is bought for the season.
         """
         row = self._row[order.variant_id]
         first_buy = row.launch > self.first_day and order.variant_id not in self._first_buy
         if self.stock_of is None or first_buy:
             return None
         said = none_left(self.seed, self.stock_of[row.supplier_id], row, order.placed)
-        if order.order_id in self._ahead and said is not None and said.back is not None:
+        if order.order_id in self._ahead:
+            return said if said is not None and said.back is None else None
+        if said is not None or order.variant_id in self._season_due:
+            return said
+        return self._none_this_season(row, order.placed)
+
+    def _none_this_season(self, row: Variant, placed: date) -> NoneLeft | None:
+        """What the brand says to a refill if it has sold out of a seasonal shoe. None: it has it.
+
+        It goes by what the shoe truly is, also when the owner takes it for a core one, and by how
+        wanted it truly is. It never goes by what this store sells or orders.
+        """
+        seasons, item = self.style_seasons, (row.style_id, row.color)
+        if self.wanted_truly is None or row.style_id in seasons.core:
             return None
-        return said
+        start, end = season_of(seasons.begins[item], seasons.rule.season_days, placed)
+        if start > placed:
+            return None
+        shoe = f"{row.supplier_id}/{row.store_id}/{row.style_id}/{row.color}"
+        sizes = self._sizes_of[item]
+        place, wanted = sizes.index(row.size_index), self.wanted_truly[item]
+        if brand_has(self.seed, shoe, start, place, len(sizes), appeal=wanted):
+            return None
+        return NoneLeft(end + timedelta(days=1))
 
     def _place_cartons(
         self, quote: CartonQuote, today: date, free_cents: int
