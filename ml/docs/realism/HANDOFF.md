@@ -2,6 +2,32 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 30 Dec 2026, 08:25 IST: `hits_again` counted again with its mend
+
+**`hits_again` with the mend (`4378638`): no fault, and what comes still fits Ishnoor's answer.** The same 16 stores and 365 days as before, computed once. The runs without the setting are equal to the ones before in every total.
+
+| | Without | As first wired | With the mend |
+| --- | ---: | ---: | ---: |
+| Missed first wishes, average store | 35.6% | 31.1% | 30.8% |
+| Over half | 2 | 2 | 1 |
+| Better / worse by a point than without | | 11 / 0 | 13 / 0 |
+| Pairs received | 159,194 | 165,785 | 167,033 |
+| Pairs sold | 152,835 | 156,454 | 156,896 |
+
+What came of the yes, first wiring and then the mend. "All" is every core size that the shelf had none of on the evening of the yes.
+
+| Pace at the yes | Ordered anything in 28 days | Ordered all | Had them all in 28 days | Yeses behind the last two, with the mend |
+| --- | ---: | ---: | ---: | ---: |
+| Under 1.25 | 68%, 82% | 65%, 83% | 35%, 48% | 23 |
+| 1.25 to 2.5 | 75%, 82% | 61%, 72% | 41%, 43% | 68 |
+| 2.5 to 4 | 75%, 87% | 61%, 65% | 41%, 44% | 43 |
+| Over 4 | 75%, 83% | 53%, 65% | 33%, 37% | 46 |
+
+- **At a big hit 37 of 100 have the whole core run within 4 weeks.** Ishnoor said 2 to 5 of 10, so it fits without `seasonal_sells_out`. It rests on 46 yeses, so read it as "between a quarter and a half".
+- **More is ordered than comes,** 65 against 37 of 100 at a big hit. So the wish and what comes of it are still two things.
+
+The gate judges `hits_again` since `b36295e`, so nothing changes there. The fifth and the fourth column hold in every leak check (audit lane, 8206999403 and 8207421121). **Next here:** the sixth column, which the audit lane makes when the integrator posts its commit.
+
 ## 30 Dec 2026, 07:38 IST: `hits_again` is judged
 
 **`hits_again` as wired (`3c92a39`): no fault, judged.** 16 stores (0, 1, 3 and 5 of each seed), 365 days, everything on with `supplier_kinds`, `credit_line` off, computed once:
