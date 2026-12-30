@@ -2,6 +2,14 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 30 Dec 2026, 09:32 IST: every rule that was written is wired
+
+- **Branch and commit:** `shaurya/simulation` at `7b7f50a`, pushed. `uv run pytest` 5,414 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in one tested round since the entry below:** `seasonal_sells_out` wired (`shaurya/wire-seasonal-sells-out` `f4d888c`), `shaurya/world` with `ml/docs/world/BESIDE-THE-ANSWERS.md`, the newest `ishnoor/checks`.
+- **Interface changes:** `WorldOptions.seasonal_sells_out` and `--seasonal-sells-out`, off by default, refused without `core_styles` and `supplier_stock`. Its answers are rows of `supplier_answers`; no new table. It stays out of the audit's `EVERYTHING`, with `one_back` and `credit_line`.
+- **It stays off in every column** until a store owner has said how often a brand still has the usual sizes of a seasonal shoe that sells as planned, in the middle of its season. On 3 stores it costs 4.7 points of missed first choices, all on seasonal shoes (computed once).
+- **Next dependency:** the sixth column of 128 stores (on `a37bec4`, with `hits_again`) and its leak checks, then the founders' reading of the columns.
+
 ## 30 Dec 2026, 08:45 IST: `hits_again` is merged, and the sixth column is asked for
 
 - **Branch and commit:** `shaurya/simulation` at `a37bec4`, pushed. `uv run pytest` 5,388 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
