@@ -2,6 +2,15 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 30 Dec 2026, 08:45 IST: `hits_again` is merged, and the sixth column is asked for
+
+- **Branch and commit:** `shaurya/simulation` at `a37bec4`, pushed. `uv run pytest` 5,388 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in two tested rounds since the entry below:** `518aa31` (orders sent ahead for a season meet the brand's smallest order, `shaurya/world` `54ce7fc`) and `a37bec4` (`hits_again` wired with its mend, `ishnoor/wire-everything` `9d260f4`, `ishnoor/checks` `b36295e`, `shaurya/world` `2220d07`). One round between them failed and merged nothing: two tests, neither a fault of the simulator.
+- **The fifth column** (128 stores, `13c3e53`, with `supplier_kinds`): 37.7 of 100 first choices missed in the average store and not 41.3, 25 stores over half and not 35, every leak check holds.
+- **The sixth column:** the audit session makes it from `a37bec4`, as the fifth plus `hits_again`.
+- **Interface changes:** `WorldOptions.hits_again` and `--hits-again` (off by default, refused without `core_styles`); a new hidden table `hits_again` (one row for each yes: `day`, `style_id`, `color`, `pace`, `sold`, `season_began`), never shown to a model. With `smallest_order`, an order ahead that is too small is not sent.
+- **Next dependency:** `seasonal_sells_out` is being wired off by default and stays off until an owner has answered your checks session's question (how often a brand still has the usual sizes of a seasonal shoe that sells as planned, in the middle of its season).
+
 ## 30 Dec 2026, 06:13 IST: the fifth column is being made, from `13c3e53`
 
 - **Branch and commit:** `shaurya/simulation` at `13c3e53`, pushed. `uv run pytest` 5,316 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
