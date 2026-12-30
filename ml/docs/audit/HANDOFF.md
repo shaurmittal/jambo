@@ -2,20 +2,34 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 30 Dec 2026, 08:00 IST: the fourth 128 hold too, and a wrong row in the entry below is mended
+
+From `7e64d73`, without `supplier_kinds`. Four seeds, 32 stores each, 480 days, computed once.
+
+| | 42 | 7 | 11 | 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments, points ahead | -1.1 | -1.4 | -2.2 | -1.4 | 1 |
+| Late orders, points ahead | -0.8 | 0.0 | -5.9 | -4.4 | 5 |
+| Second choices, average of four samples | 0.000 | 0.004 | 0.002 | 0.001 | 0.01 |
+
+- **Everything else holds too,** lost shoppers in all eight halves by at most 0.004, and nobody looks ahead (6 tests). "Trying seeds" says leaks on three seeds, as expected on a development seed.
+- **Late orders:** 2,293 of 8,423 are right. With a day of its own for every box 2,418 would be, and 2,052 to 2,738 in 95 of 100 draws.
+- **My mistake in the entry below:** its row "Payments" first had -1.3, -1.4, -2.1 and -1.5. That is the older measure, against the order alone, which has not decided since 28 December. The row has the deciding one now. The verdict is the same.
+
 ## 30 Dec 2026, 07:45 IST: the fifth 128, with kinds of brands: every leak check holds
 
 Four seeds, 32 stores each, 480 days, from `13c3e53`, everything on with `new_openings`, `wrong_boxes`, `smallest_order`, `price_rises`, `runs_small`, `steady_start`, `season_orders` and `supplier_kinds`. Off: `one_back` and `credit_line`. `hits_again` was not there yet. Computed once. The checks are those of `ishnoor/wire-everything` `9d260f4`, where `own_day.py` knows the kinds.
 
 | | 42 | 7 | 11 | 23 | Margin |
 |---|---:|---:|---:|---:|---:|
-| Payments, points ahead | -1.3 | -1.4 | -2.1 | -1.5 | 1 |
+| Payments, points ahead | -2.2 | -1.7 | -2.4 | -2.0 | 1 |
 | Late orders, points ahead | 2.0 | 1.2 | -0.4 | -0.8 | 5 |
 | Second choices, average of four samples | -0.003 | 0.002 | 0.002 | 0.002 | 0.01 |
 
 - **Everything else holds too,** lost shoppers in all eight halves by at most 0.006, and nobody looks ahead (6 tests). "Trying seeds" says leaks on three seeds, as expected on a development seed.
 - **Late orders:** 4,198 of 7,611 are right. If every box had its own day 4,155 would be, and 3,826 to 4,400 in 95 of 100 draws (as many or more in 42%). Luck explains it.
 
-**The shops, counted as the gate counts them.** The fourth is `7e64d73`, the same without `supplier_kinds`. Its leak checks came after these.
+**The shops, counted as the gate counts them.** The fourth is `7e64d73`, the same without `supplier_kinds`. Its leak checks are in the entry above.
 
 | | Third | Fourth | Fifth | Fifth, existing | Fifth, new |
 |---|---:|---:|---:|---:|---:|
