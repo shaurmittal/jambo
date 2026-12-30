@@ -1,6 +1,6 @@
 # What the founders and shop A told us, beside the world as it is now
 
-30 December 2026, 09:10 IST. **A look and no target.** The answers are one person's estimates. Ishnoor says of all of them that they are the middle of a range, with exceptions everywhere. A shop that lies outside one
+30 December 2026, 08:55 IST. **A look and no target.** The answers are one person's estimates. Ishnoor says of all of them that they are the middle of a range, with exceptions everywhere. A shop that lies outside one
 is no fault, and nothing was moved towards an answer after this count. It takes the place of the tables of 28 and 29 December in [OWNER-ANSWERS.md](../realism/OWNER-ANSWERS.md), which are older than some twenty settings.
 
 **How it was counted.** 32 stores (0 to 7 of each of the seeds 42, 7, 11 and 23), 480 days from 5 January 2026, every setting on with `supplier_kinds` and `hits_again` with its mend, without `credit_line` and `one_back`
