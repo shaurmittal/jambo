@@ -2,6 +2,14 @@
 
 This file is kept up to date on `shaurya/simulation`. Newest entry first. Read it after every `git fetch origin`.
 
+## 30 Dec 2026, 06:13 IST: the fifth column is being made, from `13c3e53`
+
+- **Branch and commit:** `shaurya/simulation` at `13c3e53`, pushed. `uv run pytest` 5,316 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
+- **Merged in one tested round since the entry below:** `ishnoor/checks` `880d253` (the gate judges `supplier_kinds` and announces `hits_again`), `shaurya/wire-supplier-kinds` `3aa89e7` (one more test), `shaurya/world` `17eb240`, and the docs.
+- **The fifth column:** the audit session makes it from `13c3e53` since 06:12: as the fourth plus `supplier_kinds`, with `credit_line` and `one_back` off, four seeds of 32 stores, 480 days from 5 January. The fourth column's four seeds (`7e64d73`) are made; its leak checks wait until the fifth has had its own.
+- **Interface changes:** none since the entry below.
+- **Next dependency:** `hits_again` is not wired. The wiring session writes the rule on `shaurya/hits-again`; a builder on Shaurya's Mac wires it when that branch is ready, so there may be a sixth column. `ishnoor/wire-everything` is to come with `steady_start`, `season_orders` and `supplier_kinds` in `EVERYTHING`.
+
 ## 30 Dec 2026, 05:49 IST: boxes come on time as you said, and the fifth column is the one to judge
 
 - **Branch and commit:** `shaurya/simulation` at `533f160`, pushed. `uv run pytest` 5,315 passed, 6 skipped; ruff clean; both reference fingerprints unchanged; `ml/results/leaderboard.csv` the same as on `main`.
