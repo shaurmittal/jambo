@@ -34,6 +34,7 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | Rent and staff as shares of what is sold, and which shops are new | [Costs of sales](COSTS-OF-SALES.md) |
 | How a new shop begins | [New openings](NEW-OPENINGS.md) |
 | How many boxes come on time, by kind of brand | [Supplier kinds](SUPPLIER-KINDS.md) |
+| Seasonal hits: who orders one again, and what the brand still has | [Hits again](HITS-AGAIN.md) |
 | A card or a credit line for a month or two | [Credit line](CREDIT-LINE.md) |
 | A range that is on the shelf when the run begins | [Steady start](STEADY-START.md) |
 | Orders for a season, months ahead | [Season orders](SEASON-ORDERS.md) |
