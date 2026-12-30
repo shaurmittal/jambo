@@ -207,6 +207,30 @@ def test_more_is_there_by_the_promised_day() -> None:
     assert share([on[name] for name in good]) > share([off[name] for name in good])
 
 
+def test_the_first_boxes_of_good_brands_are_late_far_less_often() -> None:
+    """Whether a box is short has no say in this, so it goes by the days alone."""
+
+    def late(options: WorldOptions) -> float:
+        boxes: dict[tuple[str, str, date], bool] = {}
+        for index in STORES:
+            observed = lived(index, options).observed
+            orders = {row.order_id: row for row in observed.purchase_orders}
+            for row in sorted(observed.receipts, key=lambda row: row.day):
+                order = orders[row.order_id]
+                if row.received_units and kind_of(order.supplier_id).kind == "established":
+                    # Promised for a day without a box, and there on the next one.
+                    grace = max(0, order.promised_day.weekday() - 4) and (
+                        7 - order.promised_day.weekday()
+                    )
+                    box = order.store_id, order.supplier_id, order.day
+                    boxes.setdefault(box, (row.day - order.promised_day).days > grace)
+        assert len(boxes) > 100
+        return sum(boxes.values()) / len(boxes)
+
+    # Far fewer, and not a little: other orders alone move it by a point or two.
+    assert late(ALL) < 0.7 * late(ALL_BUT)
+
+
 def test_a_carton_is_a_box_by_itself(monkeypatch: pytest.MonkeyPatch) -> None:
     asked: list[tuple[str, SupplierHabits]] = []
     sends = assembly_back_office.carton_deliveries_by_habit
