@@ -2,6 +2,98 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/audit/`, `tests/audit/` and `docs/audit/`. It reports and never fixes. Findings are in [`FINDINGS.md`](FINDINGS.md).
 
+## 30 Dec 2026, 10:20 IST: the sixth 128, with hit shoes ordered again: every leak check holds. The set for the founders
+
+Four seeds, 32 stores each, 480 days, from `a37bec4`: the fifth plus `hits_again`, and orders ahead held to the brand's smallest order. Off: `one_back`, `credit_line` and `seasonal_sells_out`. Computed once. The checks are those of `ishnoor/wire-everything` `a7d297b`.
+
+| | 42 | 7 | 11 | 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments, points ahead | -2.2 | -1.6 | -2.2 | -2.2 | 1 |
+| Late orders, points ahead | 0.9 | 1.1 | -0.5 | -6.1 | 5 |
+| Second choices, average of four samples | 0.000 | 0.001 | 0.000 | -0.004 | 0.01 |
+
+- **Lost shoppers hold in all eight halves,** by at most 0.0075 of a margin of 0.01. That one is seed 7, second half, from all columns together. The next is 0.006. It was 0.006 in the fifth, so I read it as noise, but it is the nearest to a margin of all.
+- **Nobody looks ahead** (6 tests). "Trying seeds" says leaks on three seeds, as expected on a development seed.
+- **Late orders:** 4,452 of 7,980 are right. If every box had its own day 4,470 would be, and 4,130 to 4,724 in 95 of 100 draws (as many or more in 62%). Luck explains it.
+
+**The shops, counted as the gate counts them.**
+
+| | Fifth | **Sixth** | Sixth, existing (97) | Sixth, new (31) |
+|---|---:|---:|---:|---:|
+| First wishes missed, average store | 37.7% | **34.1%** | 33.0% | 37.4% |
+| Middle store | 34.7% | 31.6% | | |
+| Stores that miss more than half | 25 | **17** | 10 | 7 |
+| Order evenings short of money | 26% | 26% | 24% | 34% |
+| Close within 480 days | 25 | 26 | 17 | 9 |
+| Rent of 100 dollars sold, middle payer | 7.2 | 7.1 | 6.6 | 13.9 |
+| Staff of 100 dollars sold, middle payer | 15.9 | 15.6 | 15.5 | 17.3 |
+| Lose money before the owner's pay | 51 | 47 | | |
+
+- **By seed (42, 7, 11, 23):** 32.5, 36.0, 35.0, 32.8.
+- **Store by store against the fifth:** 82 of 128 miss at least a point less, 10 a point more, the worst of them 3.7 points more. All stores together take 3% more money.
+- **All first wishes together:** 28% missed (31% in the fifth).
+
+| First wishes for | Missed, average store, fifth | Sixth | Stores over half, sixth |
+|---|---:|---:|---:|
+| evergreen | 33% | 32% | 19 |
+| seasonal, main weeks | 40% | 33% | 17 |
+| seasonal, last third | 50% | 40% | 23 |
+| seasonal, out of season | 46% | 42% | 33 |
+
+The gain is where the rule aims: at seasonal shoes in their season. Existing shops close a little more often than the founder's guide of 11 to 14 of 100 (17 of 97). Chance can explain that. No 1,000-store run and no dataset before both founders say yes.
+
+## 30 Dec 2026, 08:00 IST: the fourth 128 hold too, and a wrong row in the entry below is mended
+
+From `7e64d73`, without `supplier_kinds`. Four seeds, 32 stores each, 480 days, computed once.
+
+| | 42 | 7 | 11 | 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments, points ahead | -1.1 | -1.4 | -2.2 | -1.4 | 1 |
+| Late orders, points ahead | -0.8 | 0.0 | -5.9 | -4.4 | 5 |
+| Second choices, average of four samples | 0.000 | 0.004 | 0.002 | 0.001 | 0.01 |
+
+- **Everything else holds too,** lost shoppers in all eight halves by at most 0.004, and nobody looks ahead (6 tests). "Trying seeds" says leaks on three seeds, as expected on a development seed.
+- **Late orders:** 2,293 of 8,423 are right. With a day of its own for every box 2,418 would be, and 2,052 to 2,738 in 95 of 100 draws.
+- **My mistake in the entry below:** its row "Payments" first had -1.3, -1.4, -2.1 and -1.5. That is the older measure, against the order alone, which has not decided since 28 December. The row has the deciding one now. The verdict is the same.
+
+## 30 Dec 2026, 07:45 IST: the fifth 128, with kinds of brands: every leak check holds
+
+Four seeds, 32 stores each, 480 days, from `13c3e53`, everything on with `new_openings`, `wrong_boxes`, `smallest_order`, `price_rises`, `runs_small`, `steady_start`, `season_orders` and `supplier_kinds`. Off: `one_back` and `credit_line`. `hits_again` was not there yet. Computed once. The checks are those of `ishnoor/wire-everything` `9d260f4`, where `own_day.py` knows the kinds.
+
+| | 42 | 7 | 11 | 23 | Margin |
+|---|---:|---:|---:|---:|---:|
+| Payments, points ahead | -2.2 | -1.7 | -2.4 | -2.0 | 1 |
+| Late orders, points ahead | 2.0 | 1.2 | -0.4 | -0.8 | 5 |
+| Second choices, average of four samples | -0.003 | 0.002 | 0.002 | 0.002 | 0.01 |
+
+- **Everything else holds too,** lost shoppers in all eight halves by at most 0.006, and nobody looks ahead (6 tests). "Trying seeds" says leaks on three seeds, as expected on a development seed.
+- **Late orders:** 4,198 of 7,611 are right. If every box had its own day 4,155 would be, and 3,826 to 4,400 in 95 of 100 draws (as many or more in 42%). Luck explains it.
+
+**The shops, counted as the gate counts them.** The fourth is `7e64d73`, the same without `supplier_kinds`. Its leak checks are in the entry above.
+
+| | Third | Fourth | Fifth | Fifth, existing | Fifth, new |
+|---|---:|---:|---:|---:|---:|
+| Stores | 128 | 128 | 128 | 97 | 31 |
+| First wishes missed, average store | 43.2% | 41.3% | **37.7%** | 36.8% | 40.6% |
+| Stores that miss more than half | 34 | 35 | **25** | 18 | 7 |
+| Order evenings short of money, average store | 32% | 27% | 26% | 23% | 34% |
+| Close within 480 days | 24 | 25 | 25 | 17 | 8 |
+| Rent of 100 dollars sold, middle payer | 7.5 | 7.6 | 7.2 | 6.6 | 13.9 |
+| Staff of 100 dollars sold, middle payer | 16.7 | 17.0 | 15.9 | 15.6 | 17.6 |
+
+- **110 of the 128 stores miss at least a point less than in the fourth,** and 3 a point more.
+- **51 of 128 lose money before the owner's pay** (47 in the third). The middle store keeps 10 of 100 dollars.
+- **Beside the founder's numbers for 16 months:** 17 of 97 existing shops close (17.5%), where 11 to 14 of 100 was the guide. Of the new ones 8 of 31, where it was 16 to 27 or more. So few shops can miss by that much through luck.
+- **`misses_apart`:**
+
+| First wishes for | Of all wishes | Missed, all together | Missed, average store | Left with nothing | Stores that miss over half of these |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| evergreen | 57% | 24% | 33% | 15% | 18 of 128 |
+| seasonal, main weeks | 24% | 37% | 40% | 22% | 32 of 128 |
+| seasonal, last third | 11% | 47% | 50% | 28% | 59 of 128 |
+| seasonal, out of season | 9% | 44% | 46% | 24% | 50 of 128 |
+| all first wishes | 100% | 31% | 38% | 19% | 25 of 128 |
+
 ## 29 Dec 2026, 22:37 IST: the 128 for the founders, with new openings: every leak check holds
 
 Four seeds, 32 stores each, 480 days, from `b37b5b4`, everything on with `new_openings` and with owners who take nothing in a loss, without `one_back`, `wrong_boxes` and `smallest_order`. Computed once.
