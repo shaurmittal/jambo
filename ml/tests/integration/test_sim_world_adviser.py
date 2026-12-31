@@ -64,6 +64,44 @@ def test_the_adviser_reads_the_till_and_not_what_the_owner_heard(
     assert wrong == []
 
 
+def test_a_day_on_which_the_last_pair_went_is_a_day_in_stock_for_the_adviser(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The owner counts evenings, and a pair that came and went on one day was there on none."""
+    on_the_shelf: dict[str, int] = {}
+    wrong, gone_by_evening, suggest = [], 0, assembly_back_office.suggest
+    take = WorldBackOffice._take_advice
+
+    def spy_owner(
+        self: WorldBackOffice, today: date, visible: Visible, lines: Sequence[Line], own: Plan
+    ) -> Plan:
+        nonlocal gone_by_evening
+        on_the_shelf.clear()
+        for line in lines:
+            name = line.visible.variant_id
+            days = sum(
+                name in evening or visible.units_sold(name, day, day) > 0
+                for day, evening in self._in_stock
+            )
+            on_the_shelf[name] = days
+            gone_by_evening += days - line.visible.in_stock_days_28d
+        return take(self, today, visible, lines, own)
+
+    def spy_adviser(lines: Sequence[Line], **more: object) -> list[Suggestion]:
+        wrong.extend(
+            line.visible.variant_id
+            for line in lines
+            if line.visible.in_stock_days_28d != on_the_shelf[line.visible.variant_id]
+        )
+        return suggest(lines, **more)
+
+    monkeypatch.setattr(WorldBackOffice, "_take_advice", spy_owner)
+    monkeypatch.setattr(assembly_back_office, "suggest", spy_adviser)
+    life(replace(HEARS, adviser="sales"))
+    assert gone_by_evening > 0
+    assert wrong == []
+
+
 def without_the_advice(observed: ObservedLog) -> dict[str, object]:
     return {name: rows for name, rows in vars(observed).items() if name != "advice_given"}
 
@@ -87,7 +125,7 @@ def test_an_owner_who_skips_everything_does_the_same_whatever_the_adviser_knows(
 def test_each_adviser_is_told_of_the_misses_it_may_know_and_of_no_other(
     monkeypatch: pytest.MonkeyPatch, knows: str
 ) -> None:
-    given: dict[date, dict[str, int]] = {}
+    given: dict[date, dict[str, int] | None] = {}
     suggest = assembly_back_office.suggest
 
     def spy(lines: Sequence[Line], **more: object) -> list[Suggestion]:
@@ -112,7 +150,9 @@ def test_each_adviser_is_told_of_the_misses_it_may_know_and_of_no_other(
             if row.first_ask and row.fulfilled_variant != row.first_choice
         ]
         assert len(rows) > 2 * len(observed.request_notes)
-    told = {name: count for name, count in given[evening].items() if count}
+    # None and not nothing: one that reads no notes must not take their silence for an answer.
+    assert (given[evening] is None) is (knows == "sales")
+    told = {name: count for name, count in (given[evening] or {}).items() if count}
     assert told == {name: rows.count(name) for name in set(rows)}
 
 

@@ -2723,12 +2723,12 @@ class WorldBackOffice:
             self._listener = Listener(self.seed, self.store_id, always=self.always_follows)
         listener = self._listener
         listener.looks_back()
-        since = self._look_back_from(today)
-        heard = {
-            name: sum(day >= since for day in days)
-            for name, days in self._what_the_adviser_reads().items()
-        }
-        lines = [self._as_the_till_has_it(line) for line in lines]
+        since, notes = self._look_back_from(today), self._what_the_adviser_reads()
+        heard = None
+        if notes is not None:
+            heard = {name: sum(day >= since for day in days) for name, days in notes.items()}
+        last_went = self._days_the_last_one_went(visible)
+        lines = [self._as_the_till_has_it(line, last_went) for line in lines]
         days_left = {}
         for line in lines:
             row = self._row[line.visible.variant_id]
@@ -2738,14 +2738,20 @@ class WorldBackOffice:
                 days_left[row.variant_id] = (ends - today).days
         orders = {order.variant_id: order for order in own.orders}
         found = suggest(
-            [
-                line
-                for line in lines
-                if listener.wants_to_hear(line.visible.variant_id, today)
-                and self.terms[line.visible.variant_id] == line.terms
-            ],
+            lines,
             owner_orders={name: order.units for name, order in orders.items()},
             heard=heard,
+            hears_all=self.adviser == DIAGNOSIS,
+            on_offer={
+                line.visible.variant_id: self._days_on_offer(line.visible.variant_id, today)
+                for line in lines
+            },
+            not_now={
+                line.visible.variant_id
+                for line in lines
+                if not listener.wants_to_hear(line.visible.variant_id, today)
+                or self.terms[line.visible.variant_id] != line.terms
+            },
             days_left=days_left,
             prices={name: row.price_cents for name, row in self._row.items()},
         )
@@ -2832,27 +2838,64 @@ class WorldBackOffice:
                 due = today + timedelta(days=self.terms[name].lead_days)
                 memory.left_out(name, today, units=mine - ordered, due=due, recorded=recorded)
 
-    def _what_the_adviser_reads(self) -> Mapping[str, Sequence[date]]:
-        """The days on which a size was asked for in vain, as far as this adviser knows of it."""
+    def _days_on_offer(self, variant_id: str, today: date) -> int:
+        """On how many of the days the owner looks back on this size was for sale, there or not.
+
+        Not before the run, when nobody kept these records, not before its launch and not before
+        its season. An empty shelf on such a day turned nobody away.
+        """
+        row = self._row[variant_id]
+        begins = [self._look_back_from(today), self.first_day, row.launch]
+        season = self._season_start(row, today)
+        if season is not None and season <= today:
+            begins.append(season)
+        return max(0, (today - max(begins)).days + 1)
+
+    def _what_the_adviser_reads(self) -> Mapping[str, Sequence[date]] | None:
+        """The days on which a size was asked for in vain, as far as this adviser knows of it.
+
+        None: it reads no notes, which is not the same as notes with nothing in them.
+        """
         if self.adviser == DIAGNOSIS:
             return self._missed
         if self.adviser == "notes" and self.keeps_notebook:
             return self._heard
-        return {}
+        return None
 
     def tell_the_adviser(self, day: date, variant_id: str) -> None:
         self._missed[variant_id].append(day)
 
-    def _as_the_till_has_it(self, line: Line) -> Line:
+    def _as_the_till_has_it(self, line: Line, last_went: Mapping[str, int]) -> Line:
         """The same without what the owner takes for sales because they heard of it.
 
         That is in the owner's head. No adviser sees it, whatever else it knows: one that reads the
         notes would count the same person twice, and one that knows sales only would know more.
+
+        The owner counts the evenings on which a size was there. An adviser goes by the pace, so
+        for it the days on which the last one went (last_went) are days with the size in stock.
         """
-        more = self._heard_as_sales.get(line.visible.variant_id, 0)
-        if not more:
-            return line
-        return replace(line, visible=replace(line.visible, sold_28d=line.visible.sold_28d - more))
+        seen, name = line.visible, line.visible.variant_id
+        evenings = seen.in_stock_days_28d
+        return replace(
+            line,
+            visible=replace(
+                seen,
+                sold_28d=seen.sold_28d - self._heard_as_sales.get(name, 0),
+                in_stock_days_28d=None if evenings is None else evenings + last_went.get(name, 0),
+            ),
+        )
+
+    def _days_the_last_one_went(self, visible: Visible) -> Counter[str]:
+        """Of the days looked back on, how many a size sold on and was gone by the evening of.
+
+        There was something to sell on such a day. Without it the last pair of a size would be a
+        sale on no day at all, and every size that runs out would look faster than it is.
+        """
+        return Counter(
+            name
+            for day, in_stock in self._in_stock
+            for name in {sale.variant_id for sale in visible.sales_on(day)} - in_stock
+        )
 
     def _has_time(self, today: date, visible: Visible) -> bool:
         """Whether the owner gets to the stock tonight."""

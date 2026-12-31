@@ -1,18 +1,23 @@
 """The adviser's short list, and an owner who does with it as they like."""
 
+from dataclasses import replace
 from datetime import date
 
 import pytest
 
 from jambo_ml.simulate.world.adviser import (
     LEAST_TRUST,
+    LEAST_WRITTEN,
     TRUST_DOWN,
     TRUST_UP,
     Listener,
     Suggestion,
+    paces,
+    share_written,
     suggest,
 )
 from jambo_ml.simulate.world.buying import Line
+from jambo_ml.simulate.world.hears import as_sales
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 
 TODAY = date(2026, 5, 1)
@@ -39,14 +44,17 @@ def asked(
     own: dict[str, int] | None = None,
     heard: dict[str, int] | None = None,
     left: dict[str, int] | None = None,
+    **more: object,
 ) -> dict[str, int]:
     names = [one.visible.variant_id for one in lines]
     found = suggest(
         lines,
         owner_orders=own or {},
-        heard=heard or {},
+        heard=heard,
+        on_offer=dict.fromkeys(names, 28),
         days_left=left or {},
         prices=dict.fromkeys(names, 12000),
+        **more,
     )
     return {one.variant_id: one.units for one in found}
 
@@ -61,16 +69,87 @@ def test_a_shelf_that_was_empty_half_the_time_means_twice_the_pace() -> None:
     assert half[NINE] > full[NINE]
 
 
-def test_what_was_asked_for_on_empty_days_is_not_divided_by_the_days_in_stock() -> None:
-    """3 sold in 4 days there and 9 asked for in 24 empty days is 12 in 28 days, not 3 a day."""
-    short = line(NINE, sold=3, there=0, days=4)
-    wanted = asked(short, heard={NINE: 9})[NINE]
-    # The same shoe, had it been there all 28 days and sold all 12.
-    assert wanted == asked(line(NINE, sold=12, there=0))[NINE]
-    # Before, the 12 were divided by the week that 4 days count as: 48 in 28 days.
-    assert wanted < asked(line(NINE, sold=48, there=0))[NINE]
-    # What was heard never lowers a pace that the sales alone show.
-    assert wanted >= asked(short)[NINE]
+def seen(name: str, sold: int, days: int | None) -> Snapshot:
+    return replace(line(name, sold=sold, there=0).visible, in_stock_days_28d=days)
+
+
+def pace_of(
+    *sizes: Snapshot, noted: dict[str, int] | None = None, all_noted: bool = False, days: int = 28
+) -> dict[str, float]:
+    on_offer = {one.variant_id: days for one in sizes}
+    return paces(sizes, on_offer=on_offer, noted=noted, all_noted=all_noted)
+
+
+def test_a_shop_that_was_never_out_of_anything_goes_by_the_till() -> None:
+    sizes = seen(NINE, 14, 28), seen(TEN, 14, 28)
+    for noted in (None, {}, {NINE: 0}):
+        assert pace_of(*sizes, noted=noted) == {NINE: 0.5, TEN: 0.5}
+
+
+def test_the_till_alone_goes_by_the_days_in_stock_and_by_the_shoe_when_they_are_few() -> None:
+    """One pair in the one day a size was there is not a size that sells 28 in four weeks."""
+    pace = pace_of(seen(NINE, 1, 1), seen(TEN, 28, 28))
+    assert pace[TEN] == pytest.approx(1.0, rel=0.05)
+    slow = pace_of(seen(NINE, 1, 1), seen(TEN, 2, 28))
+    assert slow[NINE] < 0.25  # its shoe sells one in ten days, and it was seen for a day
+    # What was there for long speaks for itself.
+    assert pace_of(seen(NINE, 14, 14), seen(TEN, 2, 28))[NINE] > 0.8
+
+
+def test_with_everybody_in_the_notes_a_day_without_stock_is_a_whole_day() -> None:
+    """3 sold in 4 days there and 9 asked for in 24 empty days: 12 in 28 days, and not 3 a day."""
+    all_of_it = pace_of(seen(NINE, 3, 4), noted={NINE: 9}, all_noted=True)
+    assert all_of_it[NINE] == pytest.approx((3 + 9 + 1) / (4 + 24 + 1 / 0.75))
+
+
+def test_thin_notes_say_which_of_two_sizes_was_missed() -> None:
+    """Both sold 4 in 14 days and were gone for 14. One of ten who asked was written down."""
+    sizes = [seen(f"shop/boot/black/{n}", 4, 14) for n in range(10)]
+    noted = {"shop/boot/black/0": 3, "shop/boot/black/1": 1}
+    till, notes = pace_of(*sizes), pace_of(*sizes, noted=noted)
+    asked_often, once, never = (f"shop/boot/black/{n}" for n in range(3))
+    assert notes[asked_often] > 1.2 * till[asked_often]
+    assert notes[asked_often] > notes[once] > notes[never]
+    # Before, the notes had to beat the till with all the days: (4 + 3) / 28 is under 4 / 14, so
+    # three people who asked changed nothing at all.
+    assert as_sales(4, 3, 14, 28) == 0
+
+
+def test_how_much_is_written_down_is_reckoned_from_the_shops_own_records() -> None:
+    assert share_written(10, 98) == pytest.approx(0.11)
+    assert share_written(0, 0) == 0.5  # nothing to go on
+    assert share_written(0, 1000) == LEAST_WRITTEN
+    assert share_written(50, 10) == 1.0  # more than the till would say: nobody was left out
+    # A shop that writes down twice as much, with twice the lines, comes out at the same paces.
+    sizes = [seen(f"shop/boot/black/{n}", 6, 14) for n in range(40)]
+    names = [one.variant_id for one in sizes]
+    thin = pace_of(*sizes, noted=dict.fromkeys(names, 1))
+    full = pace_of(*sizes, noted=dict.fromkeys(names, 2))
+    till = pace_of(*sizes)
+    for name in names:
+        assert thin[name] == pytest.approx(full[name], rel=0.01)
+        assert thin[name] == pytest.approx(till[name], rel=0.01)
+
+
+def test_days_before_the_size_was_for_sale_are_no_empty_days() -> None:
+    new = seen(NINE, 5, 5)
+    assert pace_of(new, noted={NINE: 0}, days=5)[NINE] == 1.0
+    assert pace_of(new, noted={NINE: 0}, days=28)[NINE] < 1.0
+
+
+def test_notes_with_nothing_in_them_are_not_the_same_as_no_notes() -> None:
+    """A long time gone and nobody asked, in a shop that writes down a lot: it is not wanted."""
+    sizes = seen(NINE, 1, 4), seen(TEN, 4, 14)
+    pace = pace_of(*sizes, noted={TEN: 4})
+    assert pace[NINE] < pace_of(*sizes)[NINE]
+    assert pace[TEN] > pace_of(*sizes)[TEN]
+
+
+def test_a_size_that_is_not_to_be_spoken_of_still_speaks_for_its_shoe() -> None:
+    short, there = line(NINE, sold=0, there=0, days=0), line(TEN, sold=28, there=0)
+    both = asked(short, there)
+    assert both.keys() == {NINE, TEN}
+    assert asked(short, there, not_now={TEN}) == {NINE: both[NINE]}
 
 
 def test_a_notebook_can_speak_for_a_size_that_never_sold() -> None:
