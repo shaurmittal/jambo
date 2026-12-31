@@ -42,6 +42,35 @@ How many collections a year a shop has, and how much of its range they renew, st
 
 **Question for a shop owner:** in which months do most of your new shoes arrive, and about how many of a year's styles come outside of those?
 
+## What it does in a shop
+
+32 shops (8 on each of seeds 42, 7, 11 and 23), 480 days, `goods` and `local_trade` on. The first column is the code before any of this, without the leak of the coming winter. The second has all of the calendar, and the third the departments, school and winters on top ([DEPARTMENTS.md](DEPARTMENTS.md)). Computed once. The code is that of `c56d0ab`, before the new price rule.
+
+| | Before | Trade's calendar | And departments, school, winters |
+| --- | ---: | ---: | ---: |
+| Seasonal items in the wrong season | 2,404 of 6,020 | 0 of 6,413 | 0 of 6,420 |
+| Styles for the cold and for the warmth | 2,094 and 961 | 1,610 and 1,616 | 1,464 and 1,770 |
+| Of 100 first wishes missed | 33.1 | 33.5 | 33.4 |
+| Shops that miss over half | 5 | 7 | 6 |
+| Pairs and pieces sold | 421,290 | 392,678 | 391,981 |
+| Left at the end | 197,521 | 223,837 | 227,334 |
+| Shops closed | 6 | 8 | 8 |
+
+**The year has seasons now.** Of 100 goods for the cold that were sold in 2026, so many were sold in each month:
+
+| | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before | 9 | 8 | 8 | 6 | 6 | 6 | 4 | 8 | 8 | 10 | 11 | 14 |
+| Now | 13 | 10 | 6 | 2 | 2 | 2 | 2 | 7 | 11 | 13 | 15 | 17 |
+
+- **Missed wishes do not change** beyond chance (+0.4, and chance alone gives about 0.9). Clothes shops look worse (+2.2, chance 1.3) and shoe shops better (−1.2, chance 1.1).
+- **What gets worse:** 13 of 100 more is left at the end, and two more shops close.
+- **All of the fall in sales is one shop.** 23/7 is the second largest. It buys one collection a year. It used to come in October by chance, and now it comes in late February: goods for about 360,000 dollars in the seventh week of the run, with 139,000 in the bank. It closes in June. The other 31 shops together sell 4,155 more.
+- **School shows up where it should.** In the 11 shops where school matters most to a department, the four weeks before it have 3.0 times the wishes of an ordinary week, and 1.6 times without the rule (August is a good month for them anyway).
+- **The place shows up.** With mild winters 37 of 100 seasonal items are for the cold, and with hard ones 52.
+
+**An open fault that this made visible: the bank does not know when the year's buying falls.** A run begins on 5 January, and what is in the bank that day is drawn without a look at the next collection. A real shop that buys once a year in February has saved for it. It is not mended here.
+
 ## What the runtime has to change to switch it on
 
 1. A setting in `WorldOptions`, for instance `trades_calendar`, off by default. It needs `goods` and `collections`.
