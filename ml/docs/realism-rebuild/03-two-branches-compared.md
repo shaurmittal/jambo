@@ -47,7 +47,7 @@ B's own list of open findings is in `ml/docs/rebuild/PROGRESS.md` and agrees wit
 | What the owner hears | A's rule: told and written apart, fewer on a busy day, forgotten after some weeks, a pace that does not count twice | B's ids of a note, B's wrong sizes in a note. One name: A's is renamed |
 | A request book | A's partial book and hidden `heard_requests` | Out of the export until the founders decide |
 | The missed-demand test | A's three rules (`assist_sales`, `assist_requests`, `assist_truth`) as benchmarks, the last one sealed as a diagnostic | B's four arms in `paired.py`, once fault 1 is corrected |
-| An owner who does not always follow | B's adviser: a list, approve, edit, put off, skip, and a log | A's range of how much is followed, a ceiling of 70%, and a success test that compares with what was ordered |
+| An owner who does not always follow | B's adviser: a list, approve, edit, put off, skip, and a log | A's range of how much is followed (the 70% of one chain is no ceiling, see `06-independent-audit.md`), and a success test that compares with what was ordered |
 | Returns | B's rule | A's rates (2 to 12 in 100, likeliest 5) |
 | Extra stock costs money | Both: A's `stock_is_bought` and B's `stock_costs` | |
 | Limited room | B's `stock_costs` | From `shaurya/rr-space` only what B has not: a room that follows the owner's plan, and "there, and not found" as its own reason in `measure.py` |
@@ -77,4 +77,4 @@ Each step is a branch cut from B, small enough to read in one sitting.
 - **Never marking down still earns more.** On both branches, after price, seasons and ageing. On `shaurya/rr-ageing` it won in both shops that were run (500 days, seed 42). Two causes were found there: 52 to 70% of what is sold at a cut is core stock that loses nothing by waiting, and an old range drives no shopper away.
 - **A bank balance below zero costs nothing** (issue N-01).
 - **No competitor, and a sale brings nobody in.**
-- **The rest is in `02-newly-found-issues.md`,** 43 entries (its numbers run to N-62 with gaps).
+- **The rest is in `02-newly-found-issues.md`,** 43 entries when this was written (its numbers ran to N-62 with gaps). It now runs to N-76.

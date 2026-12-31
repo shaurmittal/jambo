@@ -130,7 +130,7 @@ What they say so far: **a price change now helps some shops and hurts most, in b
 | --- | --- | --- |
 | `shaurya/port-scorecard-2` (`69bd13b`) | The mended scorecard, on top of `port-green` | 22 tests pass |
 | `shaurya/port-price-2` (`aace8e9`) | The switching rule for `tag_price` | 264 tests pass |
-| `shaurya/port-ageing` (`e47279c`) | `carry_over` and `next_versions`, living beside the base's own ageing | 490 tests pass (agent). Never marking down still won in 10 to 12 shops of 12, in runs made before the base's season calendar was mended |
+| `shaurya/port-ageing` (`e47279c`) | `carry_over` and `next_versions`, living beside the base's own ageing | 490 tests pass (agent). Never marking down still won in 10 to 12 shops of 12, in runs made with the base's season calendar as it is. That calendar has two faults, mended on `shaurya/world` and not yet on the base, so these runs say nothing about seasons |
 | `shaurya/port-all` (not pushed yet) | The base at `e701fea` with the three above and `shaurya/world` merged in, and the paired-run scripts with a list `INTEGRATED` | 424 registration, scorecard, price and ageing tests and all 1,835 world tests pass. The rest of the suite is running |
 | `shaurya/port-adviser-2` (local) | The trust rule again, a till-only "sales" adviser, the diagnostic apart from the owner's ears, the book's rule, the export | An agent is building it |
 
