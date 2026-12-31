@@ -1,6 +1,6 @@
 # What the till says a style is, the weeks before school, and how hard the winters are
 
-31 December 2026, world lane. Off by default and **not wired**. Part of WP-06 of the realism rebuild, on top of the checks lane's `goods.py` and `place.py`. Two new modules, `simulate/world/departments.py` and `simulate/world/climate.py`, and tests for them and for those two.
+31 December 2026, world lane. Off by default. Connected on 31 December as the setting `departments`, but for what the clerk typed (`filed_under`). Part of WP-06 of the realism rebuild, on top of the checks lane's `goods.py` and `place.py`. Two new modules, `simulate/world/departments.py` and `simulate/world/climate.py`, and tests for them and for those two.
 
 ## What was missing
 

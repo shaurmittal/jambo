@@ -1,6 +1,6 @@
 # People get used to a sale
 
-31 December 2026, world lane. In `goods.py`, on top of the price rule of `shaurya/port-price-2`. Finding 5 of the independent audit of the rebuild. Nothing changes until the runtime keeps the memory (below).
+31 December 2026, world lane. In `goods.py`, on top of the price rule of `shaurya/port-price-2`. Finding 5 of the independent audit of the rebuild. Connected on 31 December, together with `tag_price`.
 
 ## What was wrong
 

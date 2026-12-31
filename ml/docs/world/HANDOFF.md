@@ -1,8 +1,11 @@
 # Store generator integration
 
-## 31 December, 23:35 IST • A mend in `owner_pay.py`, to be connected
+## 1 January, 00:43 IST • Two mends of the first day, to be connected
 
-A shop has saved for a large buy that is near. `assembly.py` has to pass `coming_cents`, and the whole patch is at the end of [OWNER-PAY.md](OWNER-PAY.md). Without it nothing changes. No new setting. `size_runs`, `departments`, `trades_calendar` and getting used to a sale are connected by now.
+1. **A shop has saved for a large buy that is near** ([OWNER-PAY.md](OWNER-PAY.md), last section).
+2. **A shop that opens today has nothing of last summer,** and still has the money ([NEW-OPENINGS.md](NEW-OPENINGS.md), last section).
+
+One patch of `assembly.py` for both: [trial/opening-runtime.diff](trial/opening-runtime.diff). Without it nothing changes. No new setting. `size_runs`, `departments`, `trades_calendar` and getting used to a sale are connected by now.
 
 ## 31 December, evening IST • `size_runs`, `departments` and `climate`, to be wired
 

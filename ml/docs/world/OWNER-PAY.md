@@ -8,7 +8,7 @@ when the bills for the next season come. In a healthy shop an owner takes home 3
 
 **Every number below is our assumption.** Nothing was fitted to the surveys that the answer names, and nobody opened them.
 
-**It is off by default and not wired yet.** The code is `world/owner_pay.py`. It needs `fixed_costs`, and is meant to go with [`smallest_shop`](SHOP-LIMITS.md): on the old mix of shops 13 of 32 closed with an earlier version of it.
+**It is off by default and connected since 30 December,** but for the mend at the end. The code is `world/owner_pay.py`. It needs `fixed_costs`, and is meant to go with [`smallest_shop`](SHOP-LIMITS.md): on the old mix of shops 13 of 32 closed with an earlier version of it.
 
 ## How it works
 
@@ -156,61 +156,6 @@ The half year is **our assumption**. The owner is taken to know about what comes
 - **The sum is rough.** Shops really buy up to three times what it reckons for the new styles, and 23/7 buys two thirds of it (502,000 reckoned, 329,000 bought). Nothing was moved to get nearer.
 - **Tried and left out:** an owner who also keeps such money back later in the year, before they take home what is over. It changes two shops of 32, and both hardly. What is ordered already is kept back as it is.
 
-**What the runtime has to change:** `assembly.py` has to pass `coming_cents`. Without that nothing changes. This is the whole patch, as tried. With it the seven test files that switch on `owner_pay` or work out this sum pass (224 tests), and so do the world tests.
+**What the runtime has to change:** `assembly.py` has to pass `coming_cents`. Without that nothing changes. With it the seven test files that switch on `owner_pay` or work out this sum pass (224 tests), and so do the world tests.
 
-```diff
-@@ -71,6 +71,7 @@
- )
- from jambo_ml.simulate.world.core_styles import (
-     StyleSeasons,
-+    season_of,
-     style_seasons,
-     wanted_by_the_owner,
- )
-@@ -118,7 +119,12 @@
- from jambo_ml.simulate.world.on_the_wall import OnTheWall, Wants, on_the_wall, what_they_ask
- from jambo_ml.simulate.world.operations import OperationRules, operation_rules
- from jambo_ml.simulate.world.other_costs import other_costs
--from jambo_ml.simulate.world.owner_pay import opening_cents, owner_pay
-+from jambo_ml.simulate.world.owner_pay import (
-+    goods_to_come,
-+    opening_cents,
-+    owner_pay,
-+    season_cents,
-+)
- from jambo_ml.simulate.world.owner_time import owner_time
- from jambo_ml.simulate.world.owner_types import owner_type
- from jambo_ml.simulate.world.patient_shoppers import (
-@@ -2371,6 +2377,23 @@
-                 # Rent, wages and the loan of a usual week.
-                 bills = weekly_cents(costs, 0 if others is None else others.loan_cents)
-                 takes = owner_pay(seed, store.store_id, (margin - bills) / 7 * A_MONTH)
-+                # What the seasons to come will cost, at the depth of what is in season today.
-+                starts = {}
-+                if known_seasons is not None:
-+                    starts = {
-+                        item: season_of(day, known_seasons.rule.season_days, first_day)[0]
-+                        for item, day in known_seasons.begins.items()
-+                        if item[0] not in known_seasons.called_core
-+                    }
-+                in_season = [
-+                    row
-+                    for row in opening
-+                    if starts.get((row.style_id, row.color), first_day) <= first_day
-+                ]
-+                season_units = float(usual_depth(in_season, first_day) or 0)
-+                coming = goods_to_come(
-+                    rows, first_day, starts=starts, units=season_units, have=counted
-+                )
-                 # All that is in the bank, in the place of every sum above. The packs that
-                 # suppliers agreed to were worked out before, or they would go by the owner's pay.
-                 opening_cash = opening_cents(
-@@ -2385,6 +2408,7 @@
-                         if row.launch <= first_day
-                     ),
-                     is_new=begins is not None,
-+                    coming_cents=season_cents(coming, goods_cents=goods),
-                 )
-                 planned_week_cents = goods + bills
-         if options.stock_is_bought:
-```
+The patch is in [trial/opening-runtime.diff](trial/opening-runtime.diff), together with the one for new openings ([NEW-OPENINGS.md](NEW-OPENINGS.md)).
