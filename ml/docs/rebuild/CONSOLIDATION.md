@@ -52,6 +52,7 @@ They have to be run again on this version.
 
 | Fault | Who |
 | --- | --- |
+| **Wages buy nothing in most shops with `floor_staff`.** Sellers and wages are drawn apart. With everybody sent home for a year 61 of 65 shops earn more (independent checker, on `cabec2e`) | Decides which of the two staff rules stays. Wiring lane and Mac |
 | How strongly shoppers mind a price does not look at the shop's own margin, so a plainly lower price pays in two shops of three | Rebuild lane |
 | The money in the bank on the first day does not look at when the year's buying falls: one shop of 32 fell over it | World lane |
 | Whoever walked out is not in the answer key (`truth.py`) | Comes with `port-staff` |
