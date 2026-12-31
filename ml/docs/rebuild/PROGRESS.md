@@ -177,7 +177,8 @@ own re-audit, the five reports. Deferred with a reason: sales tax held and remit
 - **Ishnoor's order: finish the consolidation before another round of new functionality.** Joined: scorecard, prices, seasons, departments, climate, sizes, ageing, what is
   heard, the adviser, messy records, supplier offers (rules only), the independent check, one register. Not joined: `shaurya/port-staff`, whose lane is still measuring.
 - New settings, off by default, from connecting them: `trades_calendar`, `departments`, `size_runs`. With `tag_price` people get used to a sale.
-- **Checked at `b6d1819`:** the whole suite, 5,934 tests pass, 6 skipped, none fails. Fingerprints `eb5db267` and `5ac9bc26` unchanged. No other branch had run its whole suite.
+- **Checked at `b6d1819`:** the whole suite, 5,934 tests pass, 6 skipped, none fails. Fingerprints `eb5db267` and `5ac9bc26` unchanged. The rebuild lane ran the whole
+  suite on a tree of its own with four of the branches: nine failures, all of them already on the old base, and all mended here.
 - **Everything in the tables above this entry was measured on the older rules and is no finding any more**, C12 (how many shops lose money) included.
 - Folder on the Mac: `~/jambo-ishnoor-connect`, branch `ishnoor/rebuild-connect`, pushed to `ishnoor/realism-rebuild`. The branch in `~/jambo-ishnoor-rebuild` holds a first try with a
   wrong merge message and conflict marks. It was never pushed: do not use it.

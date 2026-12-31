@@ -29,12 +29,11 @@ The rebuild lane agreed on 31 December: `advice_adoption` stays on its own branc
 adviser reads the till and nothing that the owner heard, the diagnosis no longer gives the owner perfect ears, and trust goes by
 what the advice added.
 
-**One fault is left: an answer has to stand.** A skipped suggestion comes back after 5 days (`WAITS_DAYS`) with new dice. By the
-rule alone, if the same suggestion came back every time it may, the middle owner of 200 would have taken 98 of 100 within five
-weeks. In real runs a suggestion often does not come back, and the rebuild lane counted 38 to 56 of 100 taken in the end in three
-shops, against 19 to 31 at the first ask. It is mending this in `world/adviser.py`.
+**An owner's answer to a size now stands for 28 days** (joined later the same evening), and so does a cut they made. Before, a skipped
+suggestion came back after 5 days with new dice. The rebuild lane counted 38 to 56 of 100 taken in the end against 19 to 31 at the first
+ask in three shops; now it is 33 to 35 against 17 to 22. The 28 days are our choice and no measurement.
 
-**Until that is in, no result about advisers is a finding**, those of 31 December over 36 shops included.
+**No result about advisers from before this is a finding**, those of 31 December over 36 shops included. They have to be run again.
 
 ## Results from before this page
 
@@ -54,7 +53,6 @@ They have to be run again on this version.
 | Fault | Who |
 | --- | --- |
 | How strongly shoppers mind a price does not look at the shop's own margin, so a plainly lower price pays in two shops of three | Rebuild lane |
-| An owner's answer to advice does not stand | Rebuild lane |
 | The money in the bank on the first day does not look at when the year's buying falls: one shop of 32 fell over it | World lane |
 | Whoever walked out is not in the answer key (`truth.py`) | Comes with `port-staff` |
 
