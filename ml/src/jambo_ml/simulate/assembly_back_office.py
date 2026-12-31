@@ -504,6 +504,9 @@ class WorldBackOffice:
     # Whether this owner has only so much time in an evening (OWNER-EVENINGS.md). Off: the owner
     # gets to everything, every evening.
     owner_evenings: bool = False
+    # Whether what lands is typed in only when somebody unpacks it (BOXES-WAIT.md). The owner sees
+    # the box in the back room and does not order again what is in it.
+    typed_in_later: bool = False
     # What the owner expected to buy in a week from each supplier when the store opened, in cents
     # and by id. The suppliers' limits go by it. None: nobody buys on credit.
     expected_buying: Mapping[str, int] | None = None
@@ -574,6 +577,8 @@ class WorldBackOffice:
     # suppliers with a bill that is due tonight and that they do not get to.
     _time: OwnersTime | None = field(init=False, default=None)
     _not_tonight: frozenset[str] = field(init=False, default=frozenset())
+    # With typed_in_later: the boxes that nobody has opened, by delivery id, with what each brought.
+    _unopened: dict[str, tuple[str, int]] = field(init=False, default_factory=dict)
     # The units typed in for each delivery whose bill still has to be looked at, by its id.
     _typed: dict[str, int] = field(init=False, default_factory=dict)
     # With pays_by_record: this morning's bills, until the evening shows what was typed in ...
@@ -1288,6 +1293,8 @@ class WorldBackOffice:
             self._orders_seen[supplier_id] += 1
             self._days_waited[supplier_id] += (today - order.placed).days
         self._received[order_id] += event.received
+        if self.typed_in_later and event.received:
+            self._unopened[event.event_id] = variant_id, event.received
         self._goods_unbilled += event.received * order.terms.unit_cents
         if self._first_buy.get(variant_id) == order_id and event.cancelled:
             # The supplier's last word on this order. If nothing of it ever came, the launch
@@ -1447,11 +1454,11 @@ class WorldBackOffice:
         name = row.variant_id
         sells = not self._is_given_up(row)
         to_come = row.launch > today
-        buys = self._season_buy(row, today) is not None
+        buys = self._season_buy_due(row, today) is not None
         if to_come and name not in self._first_buy:
             out_by = self.terms[name].lead_days + self.policy.launch_buffer_days
             buys = buys or row.launch - timedelta(days=out_by) <= today
-        there = visible.recorded_units(name) > 0 or self.book.on_order(name) > 0
+        there = visible.recorded_units(name) > 0 or self._on_order(name) > 0
         return OnTheList(
             name,
             row.supplier_id,
@@ -1473,6 +1480,7 @@ class WorldBackOffice:
             self._earned += sale.paid_cents - cost_cents
             self._goods_sold[today] += cost_cents
         self._booked_until = day.closes_at
+        self._see_what_was_opened(today, visible)
         # The refund names the sale it undoes. The books refuse one for more than was paid. The
         # money is already with the shopper, so it leaves the bank even when that goes below 0.
         for back in visible.returns_on(today):
@@ -1997,7 +2005,7 @@ class WorldBackOffice:
     def _shelves_short_cents(self, today: date, visible: Visible, days: int) -> int:
         """What it would still cost to fill the shelves, by the sales of so many days."""
         stock = sum(
-            (max(0, visible.recorded_units(name)) + self.book.on_order(name)) * row.cost_cents
+            (max(0, visible.recorded_units(name)) + self._on_order(name)) * row.cost_cents
             for name, row in self._row.items()
             if row.launch <= today
         )
@@ -2259,12 +2267,12 @@ class WorldBackOffice:
         if self.rescues:
             lines = self._what_they_still_buy(lines)
         # Without owner_evenings the owner looks at everything there is.
-        tonight = lines
-        if self._time is not None:
+        if self._time is None:
+            tonight, wanted = lines, self._decide(today, lines)
+        else:
             tonight = [line for line in lines if self._time.looks_at(line)]
-        decided, too_small = self._as_large_as_the_brands_want(
-            today, tonight, self._decide(today, tonight, lines), fast, lines
-        )
+            wanted = self._decide(today, tonight, everything=lines)
+        decided, too_small = self._as_large_as_the_brands_want(today, tonight, wanted, fast, lines)
         self._to_clear = self._leftovers(today, visible)
         self._to_count = tuple(
             v
@@ -2437,9 +2445,26 @@ class WorldBackOffice:
             self._far_cents += cents
             self._far_units[order.variant_id] += cents // order.terms.unit_cents
 
+    def _see_what_was_opened(self, today: date, visible: Visible) -> None:
+        """Forget the boxes that were typed in today, and those that left as they were."""
+        if not self._unopened:
+            return
+        typed = {row.delivery_id for row in visible.receipts_on(today)}
+        cleared = {gone.variant_id for gone in visible.cleared_on(today)}
+        self._unopened = {
+            box: (variant_id, units)
+            for box, (variant_id, units) in self._unopened.items()
+            if box not in typed and variant_id not in cleared
+        }
+
+    def _on_order(self, variant_id: str) -> int:
+        """The units that are bought and on no record: on order, or in a box nobody has opened."""
+        there = sum(units for name, units in self._unopened.values() if name == variant_id)
+        return self.book.on_order(variant_id) + there
+
     def _on_its_way(self, variant_id: str) -> int:
         """The units on order, but for those of a season that is far away."""
-        return self.book.on_order(variant_id) - self._far_units[variant_id]
+        return self._on_order(variant_id) - self._far_units[variant_id]
 
     def _what_they_still_buy(self, lines: Sequence[Line]) -> list[Line]:
         """Tonight's lines for an owner whose efforts are on: some of it they do not buy now."""
@@ -2635,7 +2660,7 @@ class WorldBackOffice:
             for order, units, season in self._ahead.values()
             if order.variant_id == variant_id and season != starts
         )
-        return self.book.on_order(variant_id) - others
+        return self._on_order(variant_id) - others
 
     def _days_a_box_would_have(self, sizes: Sequence[Variant], end: date, today: date) -> int:
         """The days of the season that are left once a box that is ordered tonight is there."""
@@ -2740,16 +2765,17 @@ class WorldBackOffice:
         self._cleared |= ready
         return named
 
-    def _decide(self, today: date, lines: list[Line], everything: list[Line]) -> Plan:
+    def _decide(self, today: date, lines: list[Line], everything: list[Line] | None = None) -> Plan:
         """What to order, count and mark down tonight, of these lines.
 
-        everything: the lines of all the shop has, for what it sells of each size.
+        everything: the lines of all the shop has, for what it sells of each size. None: these.
 
         Under a simple rule the world's policy still decides what to count, what to mark down
         and the first buy of every launch. Only the refills are the rule's. They are paid first,
         as the world's policy does with what sells, and the first buys get what is left.
         """
         reserved_cents = self.book.reserved_cents - self._far_cents
+        everything = lines if everything is None else everything
         whole = self._ask_the_world(today, lines, reserved_cents, whole_store=everything)
         if self.buying_rule == "owner":
             return whole
@@ -3168,9 +3194,17 @@ class WorldBackOffice:
 
     def _season_buy(self, row: Variant, today: date) -> SeasonBuy | None:
         """The buy for a season that is due tonight and was not made yet. None: there is none."""
-        rule, item = self._core_rule, (row.style_id, row.color)
         self._season_due.pop(row.variant_id, None)
         self._season_wants.pop(row.variant_id, None)
+        due = self._season_buy_due(row, today)
+        if due is None:
+            return None
+        self._season_due[row.variant_id], buy = due
+        return buy
+
+    def _season_buy_due(self, row: Variant, today: date) -> tuple[date, SeasonBuy] | None:
+        """The same with the day its season starts, and nothing is noted down."""
+        rule, item = self._core_rule, (row.style_id, row.color)
         if rule is None or item in self._dropped or item not in self._seasons_begin:
             return None
         season = season_of(self._seasons_begin[item], rule.season_days, today)
@@ -3181,9 +3215,7 @@ class WorldBackOffice:
             return None  # nobody buys more of what they are selling off
         lead, early = self.terms[row.variant_id].lead_days, self.policy.launch_buffer_days
         due = season_buy(rule, season, today, lead, early)
-        if due is not None:
-            self._season_due[row.variant_id] = season[0]
-        return due
+        return None if due is None else (season[0], due)
 
     def _sold_out_of_season(self, row: Variant, today: date) -> bool:
         """Whether the middle of the days this owner looks back on is outside the item's season."""

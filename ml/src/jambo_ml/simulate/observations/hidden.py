@@ -710,8 +710,8 @@ class OwnerEvening:
     shoes_seen: int  # that they did look at
     orders_left: int  # orders to a brand that they did not get to
     tags_left: int  # shoes whose price tag they did not get to change
-    checks_left: int  # bills that nobody laid beside what came
-    bills_left: int  # bills that were due and that nobody got to
+    checks_left: int  # suppliers with a bill that nobody laid beside what came
+    bills_left: int  # suppliers with a bill that was due and that nobody got to
     counts_left: int  # odd sizes that nobody was told to count
 
 

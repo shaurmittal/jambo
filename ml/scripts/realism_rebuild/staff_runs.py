@@ -372,24 +372,28 @@ def main() -> None:
     given = parser.parse_args()
     given.out.mkdir(parents=True, exist_ok=True)
     seeds = tuple(int(seed) for seed in given.seeds.split(","))
-    for arm in given.arms.split(";"):
-        path = given.out / f"{arm.replace(', ', '-').replace(' ', '-')}.jsonl"
-        if path.exists():
-            print(f"{arm}: there already", flush=True)
-            continue
-        rows = []
-        # Every shop gets a process of its own, so what one arm changes reaches no other.
-        with ProcessPoolExecutor(
-            given.jobs, mp_context=get_context("spawn"), max_tasks_per_child=1
-        ) as pool:
-            work = [
-                pool.submit(_run, arm, seed, index, given.days)
-                for seed, index in shops(seeds, given.shops)
-            ]
-            rows = [one.result() for one in as_completed(work)]
-        rows.sort(key=lambda row: (seeds.index(row["seed"]), row["index"]))
-        path.write_text("".join(json.dumps(row) + "\n" for row in rows))
-        print(f"{arm}: {len(rows)} shops", flush=True)
+    paths = {
+        arm: given.out / f"{arm.replace(', ', '-').replace(' ', '-')}.jsonl"
+        for arm in given.arms.split(";")
+    }
+    asked = list(shops(seeds, given.shops))
+    rows: dict[str, list[dict[str, object]]] = {
+        arm: [] for arm, path in paths.items() if not path.exists()
+    }
+    # Every shop gets a process of its own, so what one arm changes reaches no other.
+    with ProcessPoolExecutor(
+        given.jobs, mp_context=get_context("spawn"), max_tasks_per_child=1
+    ) as pool:
+        work = {pool.submit(_run, arm, *shop, given.days): arm for arm in rows for shop in asked}
+        for one in as_completed(work):
+            arm = work.pop(one)
+            rows[arm].append(one.result())
+            if len(rows[arm]) == len(asked):
+                done = sorted(
+                    rows.pop(arm), key=lambda row: asked.index((row["seed"], row["index"]))
+                )
+                paths[arm].write_text("".join(json.dumps(row) + "\n" for row in done))
+                print(f"{arm}: {len(done)} shops", flush=True)
 
 
 if __name__ == "__main__":

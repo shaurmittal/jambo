@@ -2230,6 +2230,8 @@ def world_store(
             supplier_kinds=options.supplier_kinds,
             stock_counts=options.stock_counts,
             owner_evenings=options.owner_evenings,
+            typed_in_later=options.boxes_wait
+            and not boxes_wait(seed, store.store_id).booked_at_the_door,
             store=store,
             expected_buying=_expected_buying(store, opening, shoppers, habits)
             if options.supplier_credit
