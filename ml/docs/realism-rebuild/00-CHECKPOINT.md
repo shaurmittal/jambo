@@ -186,19 +186,39 @@ What they say so far: **a price change now helps some shops and hurts most, in b
 
 The depth in bold is the one chosen for each rule, on this seed. **Seeds 7 and 11 are the test,** at those depths, and are running. This replaces the table of Batch 4.
 
+### Batch 6, Dec 31, 2026 (23:15 IST): the report written anew, and the base's adviser measured
+
+**`05-before-and-after.md` is written anew** (`f4417a1` to `7139d9f`). It keeps three worlds apart: the audited settings, this line, the joined base. Every table was made again from the saved summaries with `report_tables.py` or the base's `compare`, and each says what is still to run.
+
+**The base's own adviser, seed 42, 12 shops, 365 days, computed once** (rows `as`, `an`, `aa`, `as_o`, `an_o`, `aa_o` in `../jambo-base-runs/ml/data/audit/paired/`):
+
+| Adviser | Obeyed in full: units, earned at 26 weeks, shops better | An owner with a say: suggestions taken of 100 in the middle shop, earned at 26 weeks, shops better |
+| --- | --- | --- |
+| Reads the till | +4.0%, −2.0 points of sales, 2 of 12 | 14, −0.2, 2 of 12 |
+| And the shop's notes | +4.3%, −2.7, 2 of 12 | 13, −0.2, 4 of 12 |
+| Told every miss (diagnostic) | +4.2%, −1.6, 3 of 12 | 13, −0.5, 4 of 12 |
+
+- **Every adviser loses to the base's owner, the diagnostic too** (N-81). It is the buying rule and not the knowledge: 74 to 77% more orders for 4% more units, and what is paid after the margin (shipments, freight, keeping) goes up in 12 shops of 12. The adviser does not know what an order costs. Nothing is built for it: that would be a new rule.
+- **An owner with a say takes one suggestion in eight over the year,** so trust falls to near its floor. For advice that loses that is the right direction. Whether it falls for the right reason is not looked at.
+- **This line and the base give opposite answers.** Here every plain rule beats the simulated owner by 3 to 5% of takings. There every adviser loses to the owner. So neither says what a missed-demand record is worth, and the report says so.
+- **One shop decides every "closed" on the base's seed 42** (N-82): `store-1` closes in 10 of 13 changed runs, whichever way the change goes.
+- Posted on issue #1 (23:10 IST) with the register branch `shaurya/mend-register-nf77` (`a332b22`, NF-77 to NF-80, R6-113).
+
 ### Running now
 
 | What | Who | Output |
 | --- | --- | --- |
-| This line's seed 7: the audited world, the rebuilt world, the depth runs. Then the price level and no markdowns on the base for seed 7. Then this line's seed 11. One run at a time | one background queue (`all_seeds4.sh` in the session's scratch folder) | `…-runs/ml/data/rebuild/summaries/` (this line, code `5cf2e6e`); `../jambo-base-runs/ml/data/audit/paired/` (base, `7912a77`) |
-| The second audit | an agent, checkout `../jambo-audit2` | `audit2/REPORT.md` in the session's scratch folder |
+| This line's seed 7 (the rebuilt world, then the depth runs), then seed 11 with the audited world. One run at a time, four workers | one background queue (`all_seeds4.sh` in the session's scratch folder) | `…-runs/ml/data/rebuild/summaries/` (code `5cf2e6e`) |
+| The base, seed 7: price level, markdowns, the six adviser runs. Two workers | `base_runs.sh 7 …` | `../jambo-base-runs/ml/data/audit/paired/*-7.jsonl` (base `7912a77`) |
+| The base, seeds 42 and 7: a plain rule in place of the owner (`buying_rule` `weeks_of_stock` and `last_month`), the brief's benchmarks. Starts when the line above ends | `base_bench.sh` in the scratch folder | `ws-*.jsonl`, `lm-*.jsonl` there |
+| The second audit, on the joined base | an agent, checkout `../jambo-audit2` | `audit2/REPORT.md` in the session's scratch folder |
 
 ### Next
 
-1. Read seeds 7 and 11 as they end: the missed-demand test at the chosen depths, and the price and markdown runs on the base.
-2. Write `05-before-and-after.md` anew. Nothing in it now stands.
-3. Read the second audit, write it up, and mend what it finds that is this lane's (file named on issue #1 first).
-4. N-77 to N-80 into the register, which now lives on the base: a small branch cut from it.
+1. Read seeds 7 and 11 as they end, at the depths chosen on seed 42, and put them in the report. Then the owner with a say at those depths.
+2. Read the base's seed 7 and the plain-rule benchmarks. If a plain rule beats the base's owner too, the owner's skill is the open question on both lines (RB-075).
+3. Read the second audit, write it up as `07-second-audit.md`, and mend what it finds that is this lane's (file named on issue #1 first).
+4. N-81, N-82 and the audit's findings into the register on `shaurya/mend-register-nf77`, and `04-readiness-by-task.md` brought up to the joined base.
 5. The founder handoff.
 
 ## Failed checks and open questions
