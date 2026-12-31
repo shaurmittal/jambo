@@ -2035,3 +2035,338 @@ rule(
     "A2 Q-LAST Q-J4 A3 DONOT-1",
     "A3:DONOT-1",
 )
+
+
+def new(number, wp, title, statement, dec, direction, mechanism):
+    """A gap that no audit names, from `02-newly-found-issues.md`. The number is that file's own."""
+    ISSUES.append(
+        dict(
+            key=f"NF-{number}",
+            wp=wp,
+            title=title,
+            statement=statement,
+            dec=dec,
+            direction=direction,
+            mechanism=mechanism,
+            src="",
+            ev="",
+            sev=None,
+            why=None,
+            code=None,
+            ask=None,
+            notes=f"Line N-{number} of `02-newly-found-issues.md`. No audit names it, so it has no entry and no priority."
+            + (" That file puts it among the six that come first." if number in COME_FIRST else ""),
+            disposition="newly-found",
+        )
+    )
+
+
+# The lines that file says change a decision the product makes.
+COME_FIRST = ("01", "02", "05", "06", "30", "50")
+
+new(
+    "01",
+    "WP-09",
+    "A bank balance below zero costs a shop nothing",
+    "No interest, no limit and no bounced bill. A shop that starts 28,600 in the red trades on for 90 days.",
+    "P R",
+    "Under-charges any policy that spends money the shop does not have.",
+    "A fee, a limit or a refused payment below zero.",
+)
+new(
+    "02",
+    "WP-04",
+    "Gross margin is high for the trade",
+    "The middle shop keeps 56.7% of its takings after the cost of goods. US and Canadian shoe and clothing shops keep 47.5 to 51%.",
+    "M R F",
+    "Makes every policy look more profitable, and favours deep stock, because a lost sale costs more here than in life.",
+    "Draw cost and price so that the margin meets the trade's.",
+)
+new(
+    "03",
+    "WP-12",
+    "Under a simple buying rule the owner's own plan looks back 28 days",
+    "The owner's own habit of looking back is not used when a simple buying rule is on.",
+    "R",
+    "With advice, the number an owner pulls towards is not quite that owner's.",
+    "Use the owner's own look-back days.",
+)
+new(
+    "04",
+    "WP-05",
+    "Whether a day is busy can only be read off the day's requests",
+    "No part of the runtime knows how many people were on the floor.",
+    "W",
+    "Anything that should get worse on a stretched floor leans on a stand-in.",
+    "Know who works and who comes in each hour.",
+)
+new(
+    "05",
+    "WP-03",
+    "Nobody asks for what the shop does not carry",
+    "Every wish is for an item of the shop's own catalog. A real want book is mostly brands, widths and colours the shop never had.",
+    "S D",
+    "A request log can only say more of what you have, and never carry this.",
+    "Let some shoppers ask for a brand, width or style outside the catalog.",
+)
+new(
+    "06",
+    "WP-12",
+    "A simple buying rule beats the simulated owner without trying",
+    "Six weeks of stock is better in 7 shops of 12 at cost, and sells 9.9% more units.",
+    "R F",
+    "Any assistant will look good beside this owner.",
+    "Set the owner's skill against a real one.",
+)
+new(
+    "10",
+    "WP-06",
+    "Sales-tax holidays are missing",
+    "In US states that have one, shoe purchases rise 45 to 98% in those days.",
+    "D S O",
+    "Misses a peak that is known a year ahead.",
+    "A state for each shop, and its holiday.",
+)
+new(
+    "11",
+    "WP-06",
+    "Easter moves, and sales do not move with it",
+    "When Easter fell in March, one family shoe chain's March rose 13.0% and its April fell 9.9%.",
+    "D S",
+    "A model that learns March learns the wrong thing every few years.",
+    "Tie spring demand to the date of Easter.",
+)
+new(
+    "12",
+    "WP-06",
+    "Tax refunds move no sales",
+    "When refunds came late in February 2017, sales moved with them.",
+    "D",
+    "Misses a shift of some weeks early in the year.",
+    "A rise in the weeks refunds are paid.",
+)
+new(
+    "13",
+    "WP-02",
+    "A sale sign means the same however many shoes carry one",
+    "In life it means less the more shoes carry one.",
+    "M K",
+    "Flatters marking down a large part of the shop.",
+    "Let the pull of a markdown fall with the share on sale.",
+)
+new(
+    "14",
+    "WP-10",
+    "Children's trips are not linked buys",
+    "A child needs a new size every 2 to 6 months up to the age of six, more than half of parents buy two pairs for school, and a party of four is one sale.",
+    "D S R",
+    "Demand for sizes and pairs comes out too even.",
+    "Families that buy together and come back a size up.",
+)
+new(
+    "15",
+    "WP-05",
+    "How often staff offer something else is not in the world",
+    "In real shops they do in only about one conversation in five.",
+    "R W",
+    "Overstates how many missed sales are rescued by another shoe.",
+    "A share of conversations in which nothing is offered.",
+)
+new(
+    "20",
+    "WP-08",
+    "The share bought before the season does not depend on the brand",
+    "Real brands differ from about half to more than nine tenths, so one share whatever the brand is wrong.",
+    "S",
+    "Makes in-season refills look possible for brands that hardly have them.",
+    "A preseason share for each brand.",
+)
+new(
+    "21",
+    "WP-08",
+    "Small orders pay no surcharge, and freight is never free",
+    "At one boot group a pair costs 5 extra and five pairs 15, and nothing from six. Freight is free only above 500 to 750.",
+    "R O",
+    "Flatters many tiny orders.",
+    "A surcharge and a free-freight line for each brand.",
+)
+new(
+    "22",
+    "WP-09",
+    "A late payment costs little supply",
+    "In life shipments stop, open orders are cancelled and the discount is gone.",
+    "P O",
+    "Paying late looks nearly free.",
+    "Cancel open orders and take the discount away.",
+)
+new(
+    "23",
+    "WP-08",
+    "Brands never drop shops",
+    "One brand cut about half its accounts. A shop that bought 350,000 a year was dropped without a reason.",
+    "S O",
+    "Hides the risk of leaning on one brand.",
+    "A small yearly chance, higher for small accounts.",
+)
+new(
+    "24",
+    "WP-08",
+    "A delivery claim has no deadline",
+    "Real ones have 3 to 60 days. A box that nobody checked loses the claim as well as the record.",
+    "C P",
+    "Checking a box late costs nothing.",
+    "A last day for each brand's claims.",
+)
+new(
+    "25",
+    "WP-08",
+    "An order has no day after which it cannot be changed",
+    "Real brands allow changes up to 14 to 45 days before shipping.",
+    "S R",
+    "Late changes to season orders are not priced.",
+    "A last day for changes for each brand.",
+)
+new(
+    "30",
+    "WP-09",
+    "Sales tax is counted as the shop's money",
+    "It builds up in the bank and leaves in one lump, monthly or quarterly.",
+    "P R S",
+    "A bank balance read as money for stock is wrong by that much.",
+    "Hold the tax and pay it on its day.",
+)
+new(
+    "31",
+    "WP-09",
+    "Rent never jumps by more than a tenth",
+    "In one year 41% of Canadian retailers who rent saw rises of 6 to 29%, and 10% saw 30% or more.",
+    "P",
+    "Hides a shock that closes shops.",
+    "A chance of a large rise when a lease ends.",
+)
+new(
+    "32",
+    "WP-09",
+    "Most real debt is not a credit line",
+    "79% of US retailers owe something and only 38% use a line. A cash advance cost 94% a year in one sample.",
+    "P",
+    "Leaves out the dearest kind of debt.",
+    "More kinds of debt, one of them very dear.",
+)
+new(
+    "33",
+    "WP-01",
+    "No evidence stands behind a flat holding cost of 20 to 30% a year",
+    "It should be built from the cost of money, ageing by kind of goods, and room.",
+    "K R F",
+    "A flat rate charges every kind of goods alike.",
+    "Build it from its parts, inside the run.",
+)
+new(
+    "40",
+    "WP-11",
+    "The meaning of a column never changes partway through a history",
+    "In real shops a cost rule, a tax setting or a stock definition does.",
+    "C F T",
+    "A reader that trusts a column for the whole history is never caught out.",
+    "Change a definition on a date.",
+)
+new(
+    "41",
+    "WP-11",
+    "The till's price plan does not decide which records exist",
+    "Stock history is a paid extra on one common system, so what is missing is not missing at random.",
+    "C F T",
+    "Missing records look like chance.",
+    "Give each shop a plan that decides several records together.",
+)
+new(
+    "42",
+    "WP-11",
+    "An edited order never keeps the removed line",
+    "In one real export it does, unmarked, and a size swap looks like two sales.",
+    "C D T",
+    "Sales are never counted twice for this reason.",
+    "Keep the removed line in the export.",
+)
+new(
+    "43",
+    "WP-11",
+    "A refund and a restock are one act",
+    "In life they are two. A refund typed as an amount moves no stock.",
+    "C",
+    "A cause of wrong stock is missing.",
+    "Refunds that move no stock.",
+)
+new(
+    "44",
+    "WP-11",
+    "SKU always means one size",
+    "In one shoe-shop system it means a style, and in others a size.",
+    "C T",
+    "An importer is never tested on it.",
+    "Exports of both kinds.",
+)
+new(
+    "45",
+    "WP-11",
+    "Exporting never changes the file",
+    "A spreadsheet destroys barcodes. One system sends any export of more than 50 orders by email, to the store owner as well.",
+    "T",
+    "An importer is never tested on it.",
+    "Files that went through a spreadsheet.",
+)
+new(
+    "46",
+    "WP-05",
+    "Counting never adds errors",
+    "In one agency about four fifths of the mismatches came from the correcting itself.",
+    "C",
+    "Every count looks worth making.",
+    "A chance that a count is itself wrong.",
+)
+new(
+    "47",
+    "WP-05",
+    "Record errors lean no way",
+    "In life about six wrong records in ten show more stock than the shelf holds.",
+    "C R",
+    "Too few empty shelves that the system calls full.",
+    "Lean the errors by that much.",
+)
+new(
+    "50",
+    "none",
+    "The till price is never below the tag, and the owner is not told",
+    "Small shops gave a discount to 46 of 100 who asked, 10% in the middle, and staff asked a manager in 6 cases of 751.",
+    "M C",
+    "Hides money that leaves at the counter.",
+    "Discounts given at the till, recorded or not.",
+)
+new(
+    "51",
+    "WP-12",
+    "Nobody orders less than advised just after a stock-out",
+    "In life people do, because the low sales look like low demand.",
+    "R",
+    "An adviser's hardest case is missing.",
+    "An owner who trusts advice less after a stock-out.",
+)
+new(
+    "52",
+    "WP-05",
+    "Nobody is missing or late for a shift",
+    "In small hourly businesses 8% of shifts were missed and 18% began late.",
+    "W",
+    "Every plan for the floor holds.",
+    "Missed and late shifts.",
+)
+new(
+    "53",
+    "WP-12",
+    "One visible mistake does not cost an adviser its trust",
+    "In life trust falls at once, and the next four decisions suffer too.",
+    "R F",
+    "An adviser can be wrong at no price.",
+    "Trust that falls at once and comes back slowly.",
+)

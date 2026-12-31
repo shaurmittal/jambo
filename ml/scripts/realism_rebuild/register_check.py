@@ -3,7 +3,8 @@
     python3 ml/scripts/realism_rebuild/register_check.py
 
 The expected ids are read again from the audits, so a lost entry shows by name and not only as a
-wrong total. Python's standard library only.
+wrong total. Every branch and file that an issue names is looked up in git, so the branches have to
+be fetched. Python's standard library only.
 """
 
 from __future__ import annotations
@@ -11,9 +12,13 @@ from __future__ import annotations
 # ruff: noqa: E501, ANN001, ANN201 -- mostly lines of prose, and small helpers.
 import json
 import re
+import subprocess
 import sys
 from collections import Counter
+from functools import cache
 from pathlib import Path
+
+from register_readiness import PAGE, page
 
 ML = Path(__file__).resolve().parents[2]
 AUDIT = ML / "docs" / "reality-audit"
@@ -44,14 +49,32 @@ ISSUE_FIELDS = {
     "severity",
     "proposed_mechanism",
     "work_package",
-    "disposition",
+    "group",
     "retailer_question",
     "notes",
+    "disposition",
+    "disposition_why",
+    "needs",
+    "where",
     "evidence_ids",
     "assumptions_and_ranges",
     "test",
     "result",
+    "checked_by_hand",
+    "their_issue",
+    "their_proposal",
+    "their_proposal_share",
+    "their_notes",
+    "their_code",
 }
+DISPOSITIONS = (
+    "verified existing",
+    "implemented and tested",
+    "experimental",
+    "deferred pending evidence",
+    "superseded",
+    "out of scope",
+)
 KINDS = {
     "assumption",
     "gap",
@@ -75,6 +98,65 @@ def load(name: str) -> list[dict]:
     return [
         json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
     ]
+
+
+@cache
+def in_git(*args: str) -> bool:
+    """Whether this git command finds something."""
+    return subprocess.run(["git", "-C", str(ML), *args], capture_output=True).returncode == 0
+
+
+def is_on_branch(branch: str, path: str) -> bool:
+    return in_git("cat-file", "-e", f"origin/{branch}:{path}")
+
+
+def has_setting(branch: str, setting: str) -> bool:
+    return in_git("grep", "-qw", setting, f"origin/{branch}", "--", ":/ml/src")
+
+
+def known_evidence() -> set[str]:
+    """The ids of every claim in both evidence folders."""
+    found = set()
+    for folder in ("realism-rebuild", "rebuild"):
+        for path in (ML / "docs" / folder / "evidence").glob("*.jsonl"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    found.add(json.loads(line)["id"])
+    return found
+
+
+def wrong_disposition(issue: dict, evidence: set[str]) -> list[str]:
+    """What is wrong with what an issue says became of it."""
+    word, wrong = issue.get("disposition"), []
+    if word not in DISPOSITIONS:
+        return [f"has the disposition {word!r}, which is none of the six"]
+    if not issue.get("disposition_why"):
+        wrong.append("does not say why it has its disposition")
+    if type(issue.get("checked_by_hand")) is not bool:
+        wrong.append("does not say whether it was checked by hand")
+    if not issue.get("result"):
+        wrong.append("has no result, not even `not measured`")
+    if word == "implemented and tested" and not (issue.get("where") and issue.get("test")):
+        wrong.append("is implemented and tested without a place and a test")
+    if word in ("experimental", "verified existing") and not issue.get("where"):
+        wrong.append(f"is {word} and names no place")
+    if word == "deferred pending evidence" and not issue.get("needs"):
+        wrong.append("is deferred and does not say what it needs")
+    for id_ in issue.get("evidence_ids") or []:
+        if id_ not in evidence:
+            wrong.append(f"names the evidence {id_}, which does not exist")
+    for place in issue.get("where") or []:
+        for path in place["files"]:
+            if not is_on_branch(place["branch"], path):
+                wrong.append(f"names {path}, which is not on {place['branch']}")
+        for setting in place["settings"]:
+            if not has_setting(place["branch"], setting):
+                wrong.append(f"names {setting}, which is nowhere in the code on {place['branch']}")
+    for name in issue.get("test") or []:
+        branch, _, path = name.partition(":")
+        if not is_on_branch(branch, path):
+            wrong.append(f"names the test {path}, which is not on {branch}")
+    return wrong
 
 
 def text(path: str) -> str:
@@ -141,10 +223,23 @@ def main() -> int:
         )
 
     points_to = {e.get("id"): e.get("issue") for e in entries}
+    check(
+        PAGE.is_file() and PAGE.read_text(encoding="utf-8") == page(),
+        f"{PAGE.name} does not fit the register: run register_readiness.py",
+    )
+    evidence = known_evidence()
+    listed = (REGISTER.parent / "02-newly-found-issues.md").read_text(encoding="utf-8")
+    new = {f"NF-{n}" for n in re.findall(r"^\| N-(\d\d) \|", listed, re.M)}
+    check(not new - names.keys(), f"newly found and missing: {sorted(new - names.keys())}")
     for i in issues:
         name = i.get("issue")
         check(not ISSUE_FIELDS - i.keys(), f"{name} lacks {sorted(ISSUE_FIELDS - i.keys())}")
-        check(bool(i.get("sources")), f"{name} has no sources")
+        if i.get("group") == "newly-found":
+            check(name in new, f"{name} is not in 02-newly-found-issues.md")
+        else:
+            check(bool(i.get("sources")), f"{name} has no sources")
+        for message in wrong_disposition(i, evidence):
+            check(False, f"{name} {message}")
         for source in i.get("sources") or []:
             check(
                 points_to.get(source) == name,
@@ -208,7 +303,7 @@ def main() -> int:
         f"  {'all':16s}"
         + "".join(f"{n:6d}" for n in [total["A1"], total["A2"], total["A3"], len(entries)])
     )
-    gaps = [i for i in issues if i["disposition"] == "open"]
+    gaps = [i for i in issues if i["group"] == "open"]
     levels = ("P0", "P1", "P2", "P3")
     by = Counter((i["work_package"], i["severity"]) for i in gaps)
     print(f"\n{'Gaps by package':18s}" + "".join(f"{s:>6s}" for s in [*levels, "All"]))
@@ -217,7 +312,7 @@ def main() -> int:
         print(f"  {package:16s}" + "".join(f"{n:6d}" for n in [*row, sum(row)]))
     row = [sum(by[p, s] for p in PACKAGES) for s in levels]
     print(f"  {'all':16s}" + "".join(f"{n:6d}" for n in [*row, len(gaps)]))
-    kind_of = {i["issue"]: i["disposition"] for i in issues}
+    kind_of = {i["issue"]: i["group"] for i in issues}
     to = Counter(kind_of[e["issue"]] for e in entries)
     groups = Counter(kind_of.values())
     print("\nWhere the entries go")
@@ -227,8 +322,19 @@ def main() -> int:
         ("usage-rule", "usage rules"),
     ):
         print(f"  {to[key]:5d}  entries in {groups[key]} {label}")
+    print(f"  {groups['newly-found']:5d}  newly found gaps, which no audit entry names")
+    groups_of = [("P0", "P0"), ("P1", "P1"), ("P2", "P2"), ("P3", "P3"), (None, "none")]
+    word_of = Counter((i["disposition"], i["severity"]) for i in issues)
+    print(f"\n{'Disposition':28s}" + "".join(f"{s:>6s}" for _, s in [*groups_of, (0, "All")]))
+    for word in DISPOSITIONS:
+        row = [word_of[word, s] for s, _ in groups_of]
+        print(f"  {word:26s}" + "".join(f"{n:6d}" for n in [*row, sum(row)]))
+    hand = Counter(i["checked_by_hand"] for i in issues)
+    print(f"  checked by hand: {hand[True]}, not: {hand[False]}")
     print(
-        "\nOK: every entry has an issue, every issue has sources, nothing from the audits is missing"
+        "\nOK: every entry has an issue, every audited issue has sources and nothing from the audits "
+        "is missing.\nEvery issue has one of the six dispositions, and every file, setting, test and "
+        "evidence id it names exists. That says nothing about whether a test passes or a rule is true."
     )
     return 0
 

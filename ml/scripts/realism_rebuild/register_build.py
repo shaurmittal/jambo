@@ -2,9 +2,9 @@
 
     python3 ml/scripts/realism_rebuild/register_build.py
 
-Writes `source_entries.jsonl`, `issues.jsonl` and `README.md` in `docs/realism-rebuild/register/`.
-Later columns (`evidence_ids`, `assumptions_and_ranges`, `test`, `result`) are kept if somebody has
-filled them in, so the script can be run again safely.
+Writes `source_entries.jsonl`, `issues.jsonl`, `their_lines_without_an_entry.jsonl` and `README.md` in
+`docs/realism-rebuild/register/`. What became of each issue is written by hand in `dispositions.jsonl`
+in the same folder. This script only reads that file, so running it again loses nothing.
 """
 
 from __future__ import annotations
@@ -16,8 +16,22 @@ from collections import Counter, defaultdict
 from register_extract import REGISTER, extract
 from register_hand import hand_entries
 from register_issues import DECISIONS, ISSUES
+from register_theirs import join, their_lines
 
-LATER = ("evidence_ids", "assumptions_and_ranges", "test", "result")
+# From dispositions.jsonl, and from the other register.
+BY_HAND = (
+    "disposition disposition_why needs where evidence_ids assumptions_and_ranges test result "
+    "checked_by_hand"
+).split()
+THEIRS = "their_issue their_proposal their_proposal_share their_notes their_code".split()
+WORDS = (
+    "verified existing",
+    "implemented and tested",
+    "experimental",
+    "deferred pending evidence",
+    "superseded",
+    "out of scope",
+)
 PACKAGES = {
     "WP-00": "Baseline",
     "WP-01": "Stock costs and space",
@@ -184,8 +198,24 @@ def code_paths(issue: dict, sources: list[dict]) -> str | None:
     return "; ".join(found[:5]) or None
 
 
-def build() -> tuple[list[dict], list[dict], int]:
-    entries, row_count = extract()
+def by_hand(names: dict[str, str]) -> dict[str, dict]:
+    """The hand-written lines, by issue. Stops if one is about an issue that is not there any more."""
+    titles = {names[i["key"]]: i["title"] for i in ISSUES}
+    held, problems = {}, []
+    for line in load(REGISTER / "dispositions.jsonl"):
+        name = line["issue"]
+        if name in held:
+            problems.append(f"{name} is there twice")
+        if titles.get(name) != line["title"]:
+            problems.append(f"{name} was written for the title: {line['title']}")
+        held[name] = line
+    if problems:
+        raise SystemExit("Not written. dispositions.jsonl:\n" + "\n".join(problems))
+    return held
+
+
+def build() -> tuple[list[dict], list[dict], list[dict], Counter]:
+    entries, _ = extract()
     entries += hand_entries()
     for e in entries:
         if e["priority_in_audit"] in ("Skip", "No"):
@@ -204,7 +234,8 @@ def build() -> tuple[list[dict], list[dict], int]:
         else:
             names[issue["key"]] = issue["key"]
 
-    held = {i["issue"]: i for i in load(REGISTER / "issues.jsonl")}
+    held = by_hand(names)
+    said, loose, how = join({id_: names[key] for id_, key in where.items()})
     issues = []
     for issue in ISSUES:
         sources = [e for e in entries if where[e["id"]] == issue["key"]]
@@ -224,15 +255,14 @@ def build() -> tuple[list[dict], list[dict], int]:
             "severity": level,
             "proposed_mechanism": issue["mechanism"],
             "work_package": issue["wp"],
-            "disposition": issue["disposition"],
+            "group": issue["disposition"],
             "retailer_question": question(issue, sources),
             "notes": " ".join(
                 t for t in (why, issue["notes"], unnamed, founders(issue, sources)) if t
             ),
         }
-        old = held.get(row["issue"], {})
-        same = old.get("title") == row["title"]
-        row.update({k: old.get(k) if same else None for k in LATER})
+        row.update({k: held.get(row["issue"], {}).get(k) for k in BY_HAND})
+        row.update({k: said.get(row["issue"], {}).get(k) for k in THEIRS})
         issues.append(row)
 
     disposition = {i["key"]: i["disposition"] for i in ISSUES}
@@ -248,7 +278,7 @@ def build() -> tuple[list[dict], list[dict], int]:
             hint = "question"
         row = {k: v for k, v in e.items() if not k.startswith("_")}
         out.append({**row, "issue": names[key], "disposition_hint": hint})
-    return out, issues, row_count
+    return out, issues, loose, how
 
 
 # --- README --------------------------------------------------------------------------------
@@ -259,8 +289,8 @@ def table(head: list[str], rows: list[list]) -> str:
     return "\n".join(lines + ["| " + " | ".join(str(c) for c in r) + " |" for r in rows])
 
 
-def readme(entries: list[dict], issues: list[dict], row_count: int) -> str:
-    gaps = [i for i in issues if i["disposition"] == "open"]
+def readme(entries: list[dict], issues: list[dict], unmatched: list[dict], how: Counter) -> str:
+    gaps = [i for i in issues if i["group"] == "open"]
     kinds = sorted({e["kind"] for e in entries})
     count = Counter((e["kind"], e["source"]) for e in entries)
     kind_rows = [
@@ -280,27 +310,113 @@ def readme(entries: list[dict], issues: list[dict], row_count: int) -> str:
         for w, name in PACKAGES.items()
     ]
     wp_rows.append(["**All**", "", *(sum(by[w, s] for w in PACKAGES) for s in levels), len(gaps)])
-    disposition = {i["issue"]: i["disposition"] for i in issues}
-    to = Counter(disposition[e["issue"]] for e in entries)
+    group = {i["issue"]: i["group"] for i in issues}
+    to = Counter(group[e["issue"]] for e in entries)
     hints = Counter(e["disposition_hint"] for e in entries)
     loose = sorted(
         (i for i in gaps if i["work_package"] == "none"),
         key=lambda i: (i["severity"], -len(i["sources"])),
     )
     loose_rows = [[i["issue"], i["severity"], i["title"], len(i["sources"])] for i in loose]
-    n = Counter(i["disposition"] for i in issues)
+    n = Counter(i["group"] for i in issues)
     unnamed = [i for i in gaps if "does not name it" in i["notes"]]
     unnamed_rows = [[i["issue"], i["work_package"], i["severity"], i["title"]] for i in unnamed]
+    places = [
+        ("P0", lambda i: i["severity"] == "P0"),
+        ("P1", lambda i: i["severity"] == "P1"),
+        ("P2", lambda i: i["severity"] == "P2"),
+        ("P3", lambda i: i["severity"] == "P3"),
+        ("Newly found", lambda i: i["group"] == "newly-found"),
+        ("Working behaviour", lambda i: i["group"] == "verified-existing"),
+        ("Usage rules", lambda i: i["group"] == "usage-rule"),
+    ]
+    word_rows = [
+        [
+            f"`{w}`",
+            *(sum(i["disposition"] == w and is_in(i) for i in issues) for _, is_in in places),
+            sum(i["disposition"] == w for i in issues),
+        ]
+        for w in WORDS
+    ]
+    word_rows.append(
+        ["**All**", *(sum(is_in(i) for i in issues) for _, is_in in places), len(issues)]
+    )
+    hand = [i for i in issues if i["checked_by_hand"]]
+    not_hand = Counter(i["severity"] or "no priority" for i in issues if not i["checked_by_hand"])
+    not_hand_text = ", ".join(f"{c} {k}" for k, c in sorted(not_hand.items()))
+    unmeasured = sum(i["result"] == "not measured" for i in issues)
+    nothing = [
+        i
+        for i in gaps
+        if i["severity"] in ("P0", "P1") and i["disposition"] == "deferred pending evidence"
+    ]
+    nothing_rows = [
+        [i["issue"], i["severity"], i["title"], i["needs"].replace("|", "/")]
+        for i in sorted(nothing, key=lambda i: (i["severity"], i["issue"]))
+    ]
+    their_count = len(their_lines())
+    none_done = (
+        ""
+        if any(i["disposition"] == "implemented and tested" for i in issues)
+        else "**No issue is `implemented and tested`, and that is not a slip.** Every rule on the base branch has a fault listed against it, a second version on another branch, no test of its own, or answers only a part of its issue. Every rule on another branch is not on the base yet."
+    )
     return f"""# Coverage register
 
 This folder joins the three reality audits into one list, so that every finding can be followed from the audit that made it to the work that answers it. The files are written by a script. Do not edit the counts by hand.
 
-## The two files
+## The files
 
 - `source_entries.jsonl` has one line for each thing an audit says: {len(entries)} lines. Each line names the audit file it comes from and the one issue it belongs to.
 - `issues.jsonl` has one line for each separate issue, with duplicates merged: {len(issues)} lines. Each line lists every audit entry behind it in `sources`.
+- `dispositions.jsonl` is **written by hand**: what became of each issue. The build script copies it into `issues.jsonl`. Change it here and nowhere else.
+- `their_lines_without_an_entry.jsonl` has the {len(unmatched)} lines of the other register that name a sentence for which this one has no entry.
 
-In `issues.jsonl` the title, statement, error direction and proposed mechanism were written for this register. `audit_evidence` is the audits' own text, with the entry id in brackets before each piece. `retailer_question` is an audit's question wherever one fits. The four last fields (`evidence_ids`, `assumptions_and_ranges`, `test`, `result`) are empty and belong to the people doing the work. The build script keeps what they write.
+In `issues.jsonl` the title, statement, error direction and proposed mechanism were written for this register. `audit_evidence` is the audits' own text, with the entry id in brackets before each piece. `retailer_question` is an audit's question wherever one fits. `group` says what sort of line it is: `open` (a gap an audit names), `newly-found`, `verified-existing` or `usage-rule`.
+
+## What became of each issue
+
+{table(["Disposition", *(name for name, _ in places), "All"], word_rows)}
+
+The six words, and what each one takes:
+
+- `verified existing`: the behaviour was there before the rebuild, and a pointer to it was opened.
+- `implemented and tested`: a named setting or function was read on a named branch, and a named test file exercises it, and none of the reasons under `experimental` applies. It would mean "built, and its tests pass on its branch as reported".
+- `experimental`: something is built, and at least one of these holds. Its tests are thin or missing. A known fault is listed against it. It exists twice with different rules and no paired run has compared them. It is not on the base branch `ishnoor/realism-rebuild`. It answers only a part of the issue.
+- `deferred pending evidence`: nothing is built that answers it. `needs` says what evidence, or whose answer, would unblock it. Some need only a decision, and say so.
+- `superseded`: another issue or rule took its place.
+- `out of scope`: nobody means to build it. The usage rules are here too: they stay in force, and there is nothing to build.
+
+{none_done}
+
+The fields that say so:
+
+| Field | What is in it |
+| --- | --- |
+| `disposition`, `disposition_why` | One of the six words, and the reason |
+| `needs` | For a deferred issue: what would unblock it |
+| `where` | Branch, files and setting names. `register_check.py` fails if a file is not on that branch |
+| `evidence_ids` | Claims in `../evidence/` (`R1-` to `R7-`) and in `docs/rebuild/evidence/` (`EC-`, `EM-`, `ES-`, `EV-`). Empty means that nothing was found or looked for |
+| `assumptions_and_ranges` | The ranges in the code and what they rest on, as the code or its paper says |
+| `test` | Branch and file of the tests |
+| `result` | Only what a document on a branch reports as measured, and which document. Otherwise `not measured`: {unmeasured} of {len(issues)} |
+| `checked_by_hand` | `true`: the code named was read, or the code of the gap was opened or searched for on the base branch, and the issue was held against every setting the rebuild branches add. `false`: only the last of these. {len(hand)} are `true`. The others are {not_hand_text} |
+| `their_issue`, `their_proposal`, `their_proposal_share`, `their_notes`, `their_code` | What the other register (`docs/rebuild/register/`) says. The proposal is word for word the most common one, and the share says how common. `their_notes` holds each line it only partly agrees with, and why |
+
+{their_count - len(unmatched)} of its {their_count} lines name an entry of ours: {how["same id"]} by the same id, {how["same entry, other id"]} under another spelling, and {how["a group of entries"]} stand for a group of entries. A line for a group is used only where no other line speaks about the issue.
+
+## Nothing is built for these
+
+P0 and P1 gaps that no branch answers.
+
+{table(["Issue", "Severity", "Title", "What it needs"], nothing_rows)}
+
+## What this register does not say
+
+- **Built is not validated.** No word here means that a rule is true of real shops. Nearly every range is somebody's assumption, and a study of a chain is not a small shop.
+- **Nothing was run for it.** No simulation and no test was run by whoever filled in these fields. `test` names a file that exists and was read or listed, not a pass that was seen here.
+- **`result` repeats a document.** Most results rest on one seed and 4 to 12 shops, and several were set aside by the people who measured them.
+- **The branches move.** `where` was right for the branches as fetched on Dec 31, 2026.
+- **It does not say how large a gap is.** `severity` is what the audits gave.
 
 ## How the ids work
 
@@ -308,7 +424,8 @@ In `issues.jsonl` the title, statement, error direction and proposed mechanism w
 - Entries that had no id in the audit were given one from the place they stand in. `A3:LOOP-3` is the third row of Agent 3's table of loops, and `A1:CASE-NO-4` is the fourth line of Agent 1's list of things an owner would not recognise.
 - The title of an `A2:R-` entry is what Agent 2 expected of a real shop. Its summary says what the simulator does.
 - `RB-` is a gap. `VE-` is a group of working behaviour that no audit asks to change. `UR-` is a rule about how results are used or described.
-- The `RB-` numbers follow the order of `register_issues.py`. Add new gaps at the end of that file, or the numbers move.
+- `NF-` is a gap that no audit names. The number is the one it has in `02-newly-found-issues.md`, which skips some, so there are {n["newly-found"]} of them up to NF-53. They have no entry and no priority. Their title and statement follow that file. The mechanism was written here.
+- The `RB-` numbers follow the order of `register_issues.py`. Add new gaps at the end of that file, or the numbers move, and the build stops because `dispositions.jsonl` no longer fits.
 
 ## What is in the source file
 
@@ -324,7 +441,7 @@ The counts match the audits' own totals:
 
 ## The issues
 
-There are {n["open"]} gaps, {n["verified-existing"]} groups of working behaviour and {n["usage-rule"]} usage rules.
+There are {n["open"]} gaps from the audits, {n["newly-found"]} newly found ones, {n["verified-existing"]} groups of working behaviour and {n["usage-rule"]} usage rules. This table has the gaps from the audits.
 
 {table(["Work package", "Name", *levels, "All"], wp_rows)}
 
@@ -362,19 +479,25 @@ The `notes` field records each case. The main ones:
 
 ```bash
 python3 ml/scripts/realism_rebuild/register_build.py
+python3 ml/scripts/realism_rebuild/register_readiness.py
 python3 ml/scripts/realism_rebuild/register_check.py
 ```
+
+The check looks into the branches with `git cat-file`, so it needs them fetched.
 
 - `register_extract.py` reads the entries that stand in tables and lists.
 - `register_hand.py` holds the findings read by hand from the case studies.
 - `register_issues.py` holds the issues and says which entries belong to each. A retailer's viewpoint or question that is not named there follows the entry it cites.
+- `register_theirs.py` joins the other register, and says which of its ids stand for which of ours.
+- `register_readiness.py` writes `../04-readiness-by-task.md` from `issues.jsonl`.
 """
 
 
 if __name__ == "__main__":
     REGISTER.mkdir(parents=True, exist_ok=True)
-    entries, issues, row_count = build()
+    entries, issues, loose, how = build()
     dump(REGISTER / "source_entries.jsonl", entries)
     dump(REGISTER / "issues.jsonl", issues)
-    (REGISTER / "README.md").write_text(readme(entries, issues, row_count), encoding="utf-8")
+    dump(REGISTER / "their_lines_without_an_entry.jsonl", loose)
+    (REGISTER / "README.md").write_text(readme(entries, issues, loose, how), encoding="utf-8")
     print(f"{len(entries)} entries and {len(issues)} issues written to {REGISTER}")
