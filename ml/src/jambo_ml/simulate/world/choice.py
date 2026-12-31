@@ -131,6 +131,7 @@ def prepare(
     priced: Callable[[tuple[str, str], int, bool], float] | None = None,
     plain: Callable[[tuple[str, str], bool], float] | None = None,
     new_buyers: float | None = None,
+    at_usual: float | None = None,
 ) -> Offers:
     """Build a hidden daily menu. Keep every offered SKU, even at zero stock.
 
@@ -155,6 +156,7 @@ def prepare(
         priced=priced,
         plain=plain,
         new_buyers=new_buyers,
+        at_usual=at_usual,
     )[""]
 
 
@@ -178,6 +180,7 @@ def prepare_kinds(
     priced: Callable[[tuple[str, str], int, bool], float] | None = None,
     plain: Callable[[tuple[str, str], bool], float] | None = None,
     new_buyers: float | None = None,
+    at_usual: float | None = None,
 ) -> dict[str, Offers]:
     """One hidden daily menu for each kind of shopper, from the same styles on the same day.
 
@@ -199,6 +202,13 @@ def prepare_kinds(
     shoes beside it. Where they made it dearer, some of its shoppers take the next shoe. A shop
     as it was drawn is not touched. Without them the chance that a visitor buys rises by all
     that a cheaper shoe wins, and a markdown is all gain.
+
+    at_usual is what priced says of a shoe that costs here what it costs elsewhere, where shoppers
+    know that (goods.py, price_elsewhere). Then the shop's own tags are no line any more, and the
+    price elsewhere is. A shoe that is dearer than elsewhere loses its buyers to other shops: each
+    is lost to this one, and each is new when the price comes down. Below that only new_buyers of
+    those it wins are new, and only as many are lost when it gets dearer again. What a shoe brings
+    the shop goes by its price alone, so no order of changes brings more than another.
     """
     if opening is not None and len(opening) != len(store.size_weights):
         raise ValueError("opening needs one number for each size")
@@ -277,6 +287,8 @@ def prepare_kinds(
         raise ValueError("plain and new_buyers go together, and with priced")
     if new_buyers is not None and not 0 < new_buyers <= 1:
         raise ValueError("new_buyers is a share above 0")
+    if at_usual is not None and (new_buyers is None or not at_usual > 0):
+        raise ValueError("at_usual is above 0, and goes with plain and new_buyers")
     as_drawn: dict[tuple[tuple[str, str], bool], float] = {}
 
     def drawn(item: tuple[str, str], hunter: bool) -> float:
@@ -291,13 +303,20 @@ def prepare_kinds(
             return now
         return before * (now / before) ** (1 / new_buyers)
 
+    def brings(asked: float) -> float:
+        """How much of the wish for a shoe at its price is there for the shop, and not only moved
+        from the shoes beside it. As drawn and now set side by side say what a change is worth."""
+        if asked <= at_usual:
+            return asked
+        return at_usual * (asked / at_usual) ** new_buyers
+
     for kind, policy in policies.items():
         menus = []
         hunter = policy.comes_for_the_price
         for options, items, total, pull in zip(ids, wanted, base, pulls, strict=True):
             if priced is None:
                 scores = [w * more * _lift(policy, products, off) for w, off, more, _ in items]
-            elif plain is None:
+            elif plain is None or at_usual is not None:
                 scores = [w * more * price(it, off, hunter) for w, off, more, it in items]
             else:
                 scores = [w * more * beside(it, off, hunter) for w, off, more, it in items]
@@ -307,7 +326,13 @@ def prepare_kinds(
                 # What the shop's own tags make of it stays. Of what the owner's changes add, only
                 # the share that is new brings a buyer more.
                 usual = sum(w * more * drawn(it, hunter) for w, _, more, it in items)
-                if usual:
+                if usual and at_usual is not None:
+                    now = sum(
+                        w * more * brings(price(it, off, hunter)) for w, off, more, it in items
+                    )
+                    was = sum(w * more * brings(drawn(it, hunter)) for w, _, more, it in items)
+                    more_buy = (usual / total) * (now / was)
+                elif usual:
                     more_buy = (usual / total) * (cumulative[-1] / usual) ** new_buyers
             chance = min(1.0, policy.conversion * more_buy * pull)
             menus.append(
