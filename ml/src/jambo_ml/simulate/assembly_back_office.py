@@ -225,6 +225,16 @@ from jambo_ml.simulate.world.supplier_credit import (
 )
 from jambo_ml.simulate.world.supplier_habits import SupplierHabits, supplier_habits
 from jambo_ml.simulate.world.supplier_kinds import SupplierKind, supplier_kind
+from jambo_ml.simulate.world.supplier_offers import (
+    DealHabits,
+    Offered,
+    closeout_orders,
+    closeout_sizes,
+    closeout_style,
+    closeouts_open,
+    offer_habits,
+    with_percent_off,
+)
 from jambo_ml.simulate.world.supplier_stock import NoneLeft, SupplierStock, none_left, refused
 from jambo_ml.simulate.world.suppliers import SupplierTerms, supplier_terms
 from jambo_ml.simulate.world.supply import Fulfillment, Order
@@ -485,6 +495,8 @@ class WorldBackOffice:
     breaks: Mishaps | None = None
     # The bills of every month that are neither rent nor staff (world/overheads.py). 0: none.
     every_month_cents: int = 0
+    # What this owner makes of a brand's closeouts (world/supplier_offers.py). None: there are none.
+    deals: DealHabits | None = None
     # What it cost to find somebody for hours that nobody was there for, from one day to another at
     # so much of the usual hours (world/thin_floor.py). None: nobody is paid for that.
     cover: Callable[[date, date, int], int] | None = None
@@ -824,6 +836,9 @@ class WorldBackOffice:
     _gone_early: frozenset[tuple[str, str]] = field(init=False, default=frozenset())
     _wants_more: dict[tuple[str, str], date] = field(init=False, default_factory=dict)
     _yes_tonight: list[WantsMore] = field(init=False, default_factory=list)
+    # The closeouts this owner has made up their mind about, and those of tonight.
+    _offers_seen: set[str] = field(init=False, default_factory=set)
+    _offers_tonight: list[Offered] = field(init=False, default_factory=list)
 
     def __post_init__(self) -> None:
         self.policy = buyer(
@@ -1581,6 +1596,7 @@ class WorldBackOffice:
         steps, self._rescue_steps = self._rescue_steps, []
         wants_more, self._yes_tonight = self._yes_tonight, []
         lent, self._lent = self._lent, []
+        offers, self._offers_tonight = self._offers_tonight, []
         taken, self._taken = self._taken, []
         return Evening(
             cash_cents=self.book.cash_cents,
@@ -1598,6 +1614,7 @@ class WorldBackOffice:
             rescue_steps=tuple(steps),
             wants_more=tuple(wants_more),
             advice=self._advice_tonight,
+            offers=tuple(offers),
             time_spent=None if self._time is None else self._time.spent(),
             closes_for_good=closes,
         )
@@ -2430,6 +2447,7 @@ class WorldBackOffice:
         if not self.cartons:
             placed = [self._place(order) for order in decided.orders]
             deferred = decided.deferred + decided.trimmed
+            free_cents = decided.remaining_cents
         else:
             gone = frozenset(v for v, day in self._more_from.items() if day > today)
             gone |= {order.variant_id for order, _ in ahead}
@@ -2444,6 +2462,7 @@ class WorldBackOffice:
             coming = {name for quote in choice.quotes for name in quote.quantities}
             too_small = tuple(waits for waits in too_small if waits[0] not in coming)
         placed = ahead + placed
+        placed += self._look_at_closeouts(today, visible, placed, free_cents)
         orders = [order for order, _ in placed]
         self._remember_the_advice(today, visible, orders)
         planned = [event for _, schedule in placed for event in schedule]
@@ -2504,6 +2523,87 @@ class WorldBackOffice:
                 )
             )
         return cuts_tonight(rule, shoes, self._cut_since, today)
+
+    def _look_at_closeouts(
+        self,
+        today: date,
+        visible: Visible,
+        placed: Sequence[tuple[PlacedOrder, list[PlannedDelivery]]],
+        free_cents: int,
+    ) -> list[tuple[PlacedOrder, list[PlannedDelivery]]]:
+        """Take what this owner wants of a shoe that a brand wants to be rid of.
+
+        It is one of the brand's shoes in this shop whose season is over. The owner sees an offer
+        once, decides that evening, and pays with what the usual orders left. What a size sells a
+        week is what their own records say, as far as they go back and a year at most.
+        """
+        if self.deals is None:
+            return []
+        tonight = {order.variant_id for order, _ in placed}
+        taken = []
+        for name in sorted(self.suppliers):
+            for offer in closeouts_open(self.seed, name, offer_habits(self.seed, name), today):
+                if offer.offer_id in self._offers_seen:
+                    continue
+                self._offers_seen.add(offer.offer_id)
+                sizes = self._could_be_a_closeout(name, today)
+                style = closeout_style(self.seed, offer, sorted(sizes))
+                if style is None:
+                    continue
+                rows = {row.variant_id: row for row in sizes[style]}
+                left = closeout_sizes(self.seed, self.store_id, offer, tuple(rows))
+                since = max(self.first_day, today - timedelta(days=364))
+                weeks = ((today - since).days + 1) / 7
+                costs = {v: self._on_the_list_of(rows[v], today).cost_cents for v in left}
+                stops = self._trouble.closes is not None or any(
+                    map(self._is_given_up, rows.values())
+                )
+                wanted = closeout_orders(
+                    self.deals,
+                    offer,
+                    today,
+                    {} if stops else {v: n for v, n in left.items() if v not in tonight},
+                    {v: visible.units_sold(v, since, today) / weeks for v in left},
+                    {v: visible.recorded_units(v) + self._on_its_way(v) for v in left},
+                    costs,
+                    max(0, free_cents),
+                    standing=self._standing.get(name, "credit"),
+                )
+                for v, deal in wanted.items():
+                    order = Order(f"{today}/{v}", v, today, deal.units, deal.terms)
+                    taken.append(self._place(order, has_it=True))
+                    free_cents -= deal.units * deal.terms.unit_cents
+                    tonight.add(v)
+                self._offers_tonight += [
+                    Offered(
+                        offer_id=offer.offer_id,
+                        supplier_id=name,
+                        variant_id=v,
+                        units_left=units,
+                        unit_cost_cents=with_percent_off(costs[v], offer.percent_off),
+                        until=offer.until,
+                        ordered=wanted[v].units if v in wanted else 0,
+                    )
+                    for v, units in left.items()
+                ]
+        return taken
+
+    def _could_be_a_closeout(self, supplier_id: str, today: date) -> dict[str, list[Variant]]:
+        """This brand's shoes in the shop whose season is over, each with its sizes, small first."""
+        found: dict[str, list[Variant]] = defaultdict(list)
+        for row in sorted(self._known(today), key=lambda row: row.size_index):
+            item = row.style_id, row.color
+            if (
+                row.supplier_id != supplier_id
+                or row.launch > today
+                or item in self._dropped
+                or item not in self._seasons_begin
+            ):
+                continue
+            begins, length = self._seasons_begin[item], self._core_rule.season_days
+            if season_of(begins, length, today)[0] > today:
+                found[f"{row.style_id}/{row.color}"].append(row)
+        return found
 
     def _order_ahead(
         self, today: date, lines: Sequence[Line]
@@ -3667,13 +3767,18 @@ class WorldBackOffice:
             there_or_coming=visible.recorded_units(name) + self._on_its_way(name),
         )
 
-    def _place(self, order: Order) -> tuple[PlacedOrder, list[PlannedDelivery]]:
-        """Accept one order, and let the supplier make its private plan for it."""
+    def _place(
+        self, order: Order, *, has_it: bool = False
+    ) -> tuple[PlacedOrder, list[PlannedDelivery]]:
+        """Accept one order, and let the supplier make its private plan for it.
+
+        has_it: the brand has offered these very pairs, so it cannot be out of them.
+        """
         supplier_id = self._row[order.variant_id].supplier_id
         # Who wants cash on delivery is paid on the evening the box is in.
         net_days = 0 if supplier_id in self._standing else self._net_days(supplier_id)
         self.book.accept(order, supplier_id, net_days=net_days)
-        if (said := self._none_left(order)) is not None:
+        if not has_it and (said := self._none_left(order)) is not None:
             self._answers[order.order_id] = said
             return self._expect(order, refused(self.seed, order))
         kind = self._kinds.get(supplier_id)

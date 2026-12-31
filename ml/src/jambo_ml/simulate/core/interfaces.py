@@ -30,6 +30,7 @@ if TYPE_CHECKING:
         WorkedShift,
     )
     from jambo_ml.simulate.world.adviser import Advice
+    from jambo_ml.simulate.world.supplier_offers import Offered
 
 
 class StoreLike(Protocol):
@@ -733,6 +734,8 @@ class Evening:
     wants_more: tuple[WantsMore, ...] = ()
     # What an adviser suggested tonight and what the owner did with it.
     advice: "tuple[Advice, ...]" = ()
+    # What brands offered cheaply tonight, and what the owner took of it (closeouts).
+    offers: "tuple[Offered, ...]" = ()
     # What the owner had time for. None: for everything, as always. Hidden layer only.
     time_spent: TimeSpent | None = None
     # Whether the store closes for good tonight. The run then ends here for this store: tomorrow

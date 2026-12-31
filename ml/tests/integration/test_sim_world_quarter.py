@@ -936,6 +936,7 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
             "walked_out",
             "request_notes",
             "advice_given",
+            "supplier_offers",  # and test_sim_world_closeouts.py one with these
             # and test_sim_world_staff.py one with these six
             "shifts",
             "not_served",

@@ -148,6 +148,7 @@ REBUILT: Final = replace(
     known_dates=True,
     mishaps=True,
     overheads=True,
+    closeouts=True,
 )
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
@@ -188,6 +189,8 @@ SHARED_WITH_REBUILT: Final[Mapping[str, str]] = {
     "place-v1": "shops of one region have the same weather and the same months of trade",
     "season-lean-v1": "a mild winter is mild for every shop of a region",
     "refund-year-v1": "tax refunds are late for every store or for none",
+    "supplier-offers-v1": "a brand makes the same kind of offers to every store",
+    "closeout-v1": "a brand shows its closeout to all its stores on the same day",
     "slumps-v1": "good and bad times are one for every store of a run",
 }
 

@@ -204,6 +204,7 @@ from jambo_ml.simulate.world.sound_shops import sound_costs, sound_loan
 from jambo_ml.simulate.world.stock_costs import BackRoom, stock_rule, without_keeping
 from jambo_ml.simulate.world.stock_counts import stock_counts
 from jambo_ml.simulate.world.stretched import stretched
+from jambo_ml.simulate.world.supplier_offers import deal_habits, offer_habits
 from jambo_ml.simulate.world.supplier_stock import (
     SupplierStock,
     still_wanted,
@@ -750,6 +751,10 @@ class WorldOptions:
     # Dates that everybody knows ahead (known_dates.py, THE-STREET.md): a tax holiday, the days
     # before Easter, the weeks in which refunds are paid, and a street fair. Off, none of them.
     known_dates: bool = False
+    # A brand that wants to be rid of a shoe offers it cheaply for a few days, in the sizes left
+    # (supplier_offers.py, ml/docs/world/SUPPLIER-OFFERS.md). Off, no supplier ever offers anything.
+    # It needs core_styles, which knows whose season is over.
+    closeouts: bool = False
     # The bills of every month that are neither rent nor staff: energy, insurance, phone, software,
     # the accountant, advertising (overheads.py, ml/docs/world/COSTS-OF-SALES.md). They come off the
     # wages, which held them. Off, there are none. It needs costs_of_sales.
@@ -943,6 +948,10 @@ class WorldOptions:
         if self.reasoned_sales and not self.core_styles:
             raise ValueError(
                 "reasoned_sales is about clearing a season before it ends. It needs core_styles"
+            )
+        if self.closeouts and not (self.buying and self.core_styles):
+            raise ValueError(
+                "closeouts is about shoes whose season is over. It needs buying and core_styles"
             )
         if self.overheads and not (self.fixed_costs and self.costs_of_sales):
             raise ValueError(
@@ -2653,6 +2662,16 @@ def world_store(
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
         others = takes = margin = breaks = None
         every_month = 0
+        deals = None
+        if options.closeouts:
+            deals = deal_habits(seed, store.store_id)
+            resolved["closeouts"] = {
+                "owner": asdict(deals),
+                "brands": {
+                    name: offer_habits(seed, name).closeouts_a_year
+                    for name in sorted({row.supplier_id for row in rows})
+                },
+            }
         planned_week_cents = goods = 0.0
         if options.owner_pay or options.season_orders:
             # The goods of a usual week, by the owner's own plan.
@@ -2798,6 +2817,7 @@ def world_store(
             other_costs=others,
             breaks=breaks,
             every_month_cents=every_month,
+            deals=deals,
             stock_rule=stock,
             sales_rule=reasoned,
             hears_as=0.0 if ears is None else ears.rule.taken_for,

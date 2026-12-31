@@ -124,6 +124,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
 | `economy` | `--economy` | Off unless asked for. Slumps of 6 to 18 months and good times of 2 to 10 years that all shops of a run share, and a large employer or new homes in the town of some. In a slump fewer people come and they mind prices more. How long slumps last and how much shoe shops lost in 2009 is from public statistics, all else is our assumption. What the shop drew is in the manifest under `resolved`. More in `ml/docs/world/THE-STREET.md` |
 | `neighbours` | `--neighbours` | Off unless asked for. Similar shops near by open, sell out, close and hold sales, and large ones that draw people to the street come and go. The records do not say so. How often is our assumption. What the shop drew is in the manifest under `resolved`. More in `ml/docs/world/THE-STREET.md` |
 | `opening_hours` | `--opening-hours` | Off unless asked for. Shorter Sundays and winter days in some shops, and an owner who opens late or shuts early now and then, some nearly every week. The hours on the door (`open_hour`, `close_hour`) are the longest of the year. Every number is our assumption. More in `ml/docs/world/THE-STREET.md` |
+| `closeouts` | `--closeouts` | Off unless asked for, and refused without `core_styles`. A brand that wants to be rid of a shoe whose season is over offers it 20 to 60% cheaper for a few days, in broken sizes. Some owners never look at these, the others buy what they think they sell in 6 to 26 weeks. Every offer is in `supplier_offers`, the refused ones too. See `docs/world/SUPPLIER-OFFERS.md` |
 | `overheads` | `--overheads` | Off unless asked for, and refused without `costs_of_sales`. Bills of every month that are neither rent nor staff (energy, insurance, phone, software, accountant, advertising): 2 to 9% of what the shop usually sells, on a bill `premises/overheads` on the first of the month. They come off the wages, which held them. See `docs/world/COSTS-OF-SALES.md` |
 | `mishaps` | `--mishaps` | Off unless asked for, and refused without `fixed_costs`. Repair bills that nobody planned for (`premises/repair`), and now and then a building that cannot be used for 2 to 14 days (`premises/damage`). A usual year of it comes off the rent, so no shop pays more in all. Every number is our assumption. More in `ml/docs/world/THE-STREET.md` |
 | `known_dates` | `--known-dates` | Off unless asked for. A tax holiday in August in some American shops, the days before Easter, the weeks of tax refunds, and a street fair in six shops of ten. They are public dates; what they do to a shop is hidden and in the manifest under `resolved`. The tax holiday and Easter go by studies, all else is our assumption. More in `ml/docs/world/THE-STREET.md` |
@@ -452,6 +453,21 @@ A line in the shop's notebook: somebody asked for this and did not get it. Only 
 |---|---|---|
 | `day` | The day on which they asked | Not on the list |
 | `variant_id` | What was written down. Not always what was wanted | Not on the list |
+
+#### `supplier_offers`
+
+One size of a closeout as a shop was offered it, once, at closing time of the day it first saw it. Only with `closeouts`: a run without such a row has no file for this table. **The whole table is left out of an export,** because an offer is an email or a call and in no till system. What was taken is in `purchase_orders` as well.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `day` | The day the owner saw it and decided | Not on the list |
+| `offer_id` | The offer. Its sizes share it | Never |
+| `supplier_id` | The brand | Not on the list |
+| `variant_id` | The shoe and size | Not on the list |
+| `units_left` | How many pairs of it this shop could have | Not on the list |
+| `unit_cost_cents` | What one costs in the offer | Not on the list |
+| `until_day` | The last day of the offer | Not on the list |
+| `ordered` | How many the owner took, 0 for a refusal | Not on the list |
 
 #### `advice_given`
 
