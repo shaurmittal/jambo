@@ -163,6 +163,37 @@ def summarise(name: str) -> None:
     kinds.with_columns(pl.lit(name).alias("run")).write_parquet(out_dir / f"{name}_kinds.parquet")
     score = scorecard(run).with_columns(pl.lit(name).alias("run"))
     score.write_parquet(out_dir / f"{name}_score.parquet")
+    heard = hidden(
+        "heard_requests",
+        {"store_id": pl.Utf8, "event_id": pl.Utf8, "how": pl.Utf8, "busy": pl.Float64},
+    )
+    if heard.height:
+        # Of the wishes that were said and not met, how many the shop kept, by how busy the day
+        # was. A day's busyness is on the kept rows only, so each wish takes that of its shop
+        # and day, and a day on which nothing was kept has none and is left out.
+        day_of = pl.col("at").dt.date()
+        busy = heard.group_by("store_id", day_of.alias("day")).agg(pl.col("busy").first())
+        missed = (
+            outcomes.filter(pl.col("first_choice") != pl.col("fulfilled_variant").fill_null(""))
+            .with_columns(day_of.alias("day"))
+            .join(
+                heard.select("store_id", "event_id", "how"), on=["store_id", "event_id"], how="left"
+            )
+            .join(busy, on=["store_id", "day"], how="inner")
+            .with_columns(
+                pl.when(pl.col("busy") > 1.25)
+                .then(pl.lit("busy"))
+                .when(pl.col("busy") < 0.8)
+                .then(pl.lit("quiet"))
+                .otherwise(pl.lit("usual"))
+                .alias("kind_of_day")
+            )
+        )
+        missed.group_by("store_id", "kind_of_day").agg(
+            pl.len().alias("said_and_missed"),
+            (pl.col("how") == "written").sum().alias("written"),
+            (pl.col("how") == "told").sum().alias("told"),
+        ).with_columns(pl.lit(name).alias("run")).write_parquet(out_dir / f"{name}_heard.parquet")
     meta = {"name": name, "code": manifest["code_revision"], "stores": len(shops)}
     (out_dir / f"{name}_meta.json").write_text(json.dumps(meta) + "\n")
     print("summarised", name, per_shop.height, "shops", per_day.height, "shop-days")
