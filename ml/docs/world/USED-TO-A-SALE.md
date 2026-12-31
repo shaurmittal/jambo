@@ -18,7 +18,9 @@ The 20 to 60 days are **our assumption**, fitted to nothing.
 
 ## What it does, by the rule alone
 
-200 shops with their own tags and costs, everything in the shop marked down for 365 days, gross profit against no markdown. Worked out from the rule, without a run of a shop. Computed once.
+200 shops with their own tags and costs, everything in the shop marked down for 365 days, gross profit against no markdown. Worked out from the rule of one shoe, without a run of a shop. Computed once.
+
+**Read the columns beside each other and not as what a shop earns.** The sum counts every buyer that a lower price wins as new. In a run only 45 to 75 of 100 are, and the rest are taken from other shoes of the same shop (`new_buyers`). So all three columns are too high. The rebuild lane found this on 31 December.
 
 | Always off the tag | Before: shops that earn more, and the middle shop | Now | The same price with no sign |
 | --- | ---: | ---: | ---: |
@@ -28,7 +30,7 @@ The 20 to 60 days are **our assumption**, fitted to nothing.
 
 What is left between the last two columns is the first two months, when the sale is news. On for 30 days and off for 30 days gives +2.2%, +4.7% and +8.2%.
 
-**Still open, and not mended here: a plainly lower price pays in two shops of three.** How strongly shoppers react to a price is drawn from 1.4 to 3.5 for every shop, whatever its margin. The middle shop sells at 2.2 times its cost. At that margin a price is right for a shop whose shoppers react with about 1.8, and the draw lies around 2.2 to 2.4. Whoever owns that rule could draw it around the shop's own margin.
+**Taken back on 31 December, 22:45 IST.** Here stood that a plainly lower price pays in two shops of three, and that the reaction to a price should be drawn around the shop's own margin. That was by the rule of one shoe too. The rebuild lane ran 12 shops of seed 42 for a year on the joined version (`7912a77`). With every tag 10 or 20% lower none of the 12 earned more. With every tag 10% higher 2 to 4 did, by how the stock at the end is counted. So nothing is to be mended there.
 
 ## What the runtime has to change to switch it on
 

@@ -1,5 +1,9 @@
 # Store generator integration
 
+## 31 December, 23:35 IST • A mend in `owner_pay.py`, to be connected
+
+A shop has saved for a large buy that is near. `assembly.py` has to pass `coming_cents`, and the whole patch is at the end of [OWNER-PAY.md](OWNER-PAY.md). Without it nothing changes. No new setting. `size_runs`, `departments`, `trades_calendar` and getting used to a sale are connected by now.
+
 ## 31 December, evening IST • `size_runs`, `departments` and `climate`, to be wired
 
 Branch `shaurya/world`. **From today this branch holds `ishnoor/realism-rebuild` and goes back there only, no longer into `shaurya/simulation`.** All off by default, and nothing calls them.

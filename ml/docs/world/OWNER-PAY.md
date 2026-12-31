@@ -121,3 +121,96 @@ The audit lane looked at six shops that close with `owner_pay` and not without. 
 It saves no shop. No store sells less with it.
 
 **For the runtime:** each evening, before `pay_tonight`, `takes_nothing(rule, days, left_cents)`. `days` is how many of the last 91 days there were, and `left_cents` what `books_since` says of them, earned less owed. When it says yes, the pay is 0 and nothing goes home. What is over still buys a deeper season for an owner of that kind.
+
+## Mended: a shop has saved for a large buy that is near (31 December, 23:20 IST)
+
+**The fault.** What is in the bank on the first day did not look at when the year's buying falls. With the trade's calendar most new goods for spring come in late February. Shop 23/7 buys one collection a year. It opened with 139,000 dollars, and in the seventh week goods for about 360,000 came. It closed in June. A real shop that buys once a year in February has saved for it.
+
+**The rule** (`goods_to_come`, `season_cents`, and `coming_cents` in `opening_cents`)
+1. **What will come:** every new style of the next half year, and every seasonal item whose next season is still ahead. Each size as deep as the shop has in season today, less what is there of it.
+2. **What sells until then brings back what it cost.** Only what is missing on the worst day has to be in the bank.
+3. **It is not paid twice.** The first buys fill the shelves too, so the larger of that sum and of the money for empty shelves counts. And what the holidays left in the bank is a part of it.
+4. **Not for a new opening,** which has spent its money on the opening stock, **and not for an owner who takes money as it comes.** Both can still fall over a large buy, and in life they do.
+
+The half year is **our assumption**. The owner is taken to know about what comes, as they bought at the same time a year ago.
+
+**The trial.** 32 shops (8 on each of seeds 42, 7, 11 and 23), 480 days, on `7912a77` with `goods`, `local_trade`, `trades_calendar` and `departments`. Computed once.
+
+| | Before | Now |
+| --- | ---: | ---: |
+| Shops that open with more | | 5 of 32 |
+| Of 100 first wishes missed | 33.4 | 33.0 |
+| Shops that miss over half | 6 | 5 |
+| Shops closed | 8 | 7 |
+| Pairs and pieces sold | 392,589 | 426,014 |
+
+| Shop | In the bank on the first day, thousand | What became of it |
+| --- | ---: | --- |
+| 23/7 | 139 to 635 | Open to the end, it was closed on day 166. Nearly all of the 33,000 more pieces are its own |
+| 7/2 | 34 to 59 | 59 of 100 first wishes missed before, now 48 |
+| 11/5 | 65 to 91 | 23 before, now 19 |
+| 11/4 | 91 to 126 | No change |
+| 11/2 | 14 to 23 | Closes on day 122 either way |
+
+- **The other 27 shops are the same to the last pair.**
+- **The sum is rough.** Shops really buy up to three times what it reckons for the new styles, and 23/7 buys two thirds of it (502,000 reckoned, 329,000 bought). Nothing was moved to get nearer.
+- **Tried and left out:** an owner who also keeps such money back later in the year, before they take home what is over. It changes two shops of 32, and both hardly. What is ordered already is kept back as it is.
+
+**What the runtime has to change:** `assembly.py` has to pass `coming_cents`. Without that nothing changes. This is the whole patch, as tried. With it the seven test files that switch on `owner_pay` or work out this sum pass (224 tests), and so do the world tests.
+
+```diff
+@@ -71,6 +71,7 @@
+ )
+ from jambo_ml.simulate.world.core_styles import (
+     StyleSeasons,
++    season_of,
+     style_seasons,
+     wanted_by_the_owner,
+ )
+@@ -118,7 +119,12 @@
+ from jambo_ml.simulate.world.on_the_wall import OnTheWall, Wants, on_the_wall, what_they_ask
+ from jambo_ml.simulate.world.operations import OperationRules, operation_rules
+ from jambo_ml.simulate.world.other_costs import other_costs
+-from jambo_ml.simulate.world.owner_pay import opening_cents, owner_pay
++from jambo_ml.simulate.world.owner_pay import (
++    goods_to_come,
++    opening_cents,
++    owner_pay,
++    season_cents,
++)
+ from jambo_ml.simulate.world.owner_time import owner_time
+ from jambo_ml.simulate.world.owner_types import owner_type
+ from jambo_ml.simulate.world.patient_shoppers import (
+@@ -2371,6 +2377,23 @@
+                 # Rent, wages and the loan of a usual week.
+                 bills = weekly_cents(costs, 0 if others is None else others.loan_cents)
+                 takes = owner_pay(seed, store.store_id, (margin - bills) / 7 * A_MONTH)
++                # What the seasons to come will cost, at the depth of what is in season today.
++                starts = {}
++                if known_seasons is not None:
++                    starts = {
++                        item: season_of(day, known_seasons.rule.season_days, first_day)[0]
++                        for item, day in known_seasons.begins.items()
++                        if item[0] not in known_seasons.called_core
++                    }
++                in_season = [
++                    row
++                    for row in opening
++                    if starts.get((row.style_id, row.color), first_day) <= first_day
++                ]
++                season_units = float(usual_depth(in_season, first_day) or 0)
++                coming = goods_to_come(
++                    rows, first_day, starts=starts, units=season_units, have=counted
++                )
+                 # All that is in the bank, in the place of every sum above. The packs that
+                 # suppliers agreed to were worked out before, or they would go by the owner's pay.
+                 opening_cash = opening_cents(
+@@ -2385,6 +2408,7 @@
+                         if row.launch <= first_day
+                     ),
+                     is_new=begins is not None,
++                    coming_cents=season_cents(coming, goods_cents=goods),
+                 )
+                 planned_week_cents = goods + bills
+         if options.stock_is_bought:
+```
