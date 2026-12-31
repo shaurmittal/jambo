@@ -302,20 +302,32 @@ The depth in bold is the one chosen for each rule, on this seed. **Seeds 7 and 1
 - **The rows behind the tables are on the branch now** (`rows/`, 5 MB), so the numbers no longer live on one Mac only.
 - **A stall of this session's own making, found and cleared:** a queue waited 4 minutes on a name that its own follower's launcher carried. No run was lost.
 
+### Batch 12, Jan 1, 2027 (03:38 IST): one thing at a time, and an owner with a say
+
+**The brief's independent tests, on the base's seed 42** (report section 3, "One thing switched off at a time"). Sixteen runs, each against the same control:
+
+- Never counting stock and taking every record error away move the middle shop by 0.2 of a point at most. One miss in six sits behind a wrong record and costs nothing a scorecard sees.
+- A supplier that is never out saves 2.2 points of first wishes and no money. Orders on any day: 61% more orders, a little less earned.
+- The owner's pay: 1.02 million left in the 12 shops changes the pairs sold in 5 of them and the middle result not at all. Supplier credit changes 2 shops of 12. This is N-01 measured.
+- Staff hours are cut in 3 shops of 12. Without the floor-staff rule 10 shops of 12 earn more.
+- **The pairs do not add up:** no markdowns with the six-week rule gains 3.5 points sold up (2.0 and 0.1 alone), and the six-week rule with dearer tags loses 3.0 (0.1 and −1.1 alone). A single-setting result does not carry to a world where another setting differs.
+- The base refuses `stock_counts=false` alone; it goes with `wrong_boxes=false`.
+
+**An owner with a say at the chosen depths** (section 4c): the say costs 0.7 to 2 points of the obeyed rule's gain at 26 weeks on both seeds.
+
+**All queues have ended.** Nothing of this session's is running.
+
 ### Running now
 
-| What | Who | Output |
-| --- | --- | --- |
-| The base with one thing switched off at a time: counts, order days, the owner's pay, record errors, the supplier's stock, supplier credit, staff cuts, floor staff; then four pairs together | `base_indep.sh` and `base_indep2.sh`, behind the queue above | `../jambo-base-runs/ml/data/audit/paired/` |
-| An owner with a say at the chosen depths (section 4c): seed 7 at two weeks, seed 42 at three | `fourc.sh`, behind the line-A queue | `…-runs/ml/data/rebuild/summaries/` (`r7_a*_a2`, `r42_a*_a3`) |
+Nothing.
 
 ### Next
 
-1. Read the whole suite on the price mend branch when it ends.
-2. Read the two tests of N-93 and the one-setting-at-a-time runs as they end, and put them in the report.
-3. Read seed 11 as it ends and put it in the report.
-4. The owner with a say at two weeks' depth (section 4c was run at six).
-5. Put the founders' question on the usual price to both of them.
+1. The founders' nine questions in `08-founder-handoff.md`. The one that unblocks most is what a shoe's price is measured against (question 7).
+2. The one-setting runs of report section 3 on a second seed. They are one seed, and the pairs' not adding up should be seen twice before it is leaned on.
+3. A price on a bank below zero and a use for a balance (N-01), once the staff rule is settled and new rules may be started.
+4. The simulated owner set beside something real (RB-075): a retailer's order history, or a founder's stated target.
+5. The retailer questions in the handoff. No code replaces them.
 
 ## Failed checks and open questions
 

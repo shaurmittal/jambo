@@ -264,6 +264,38 @@ The same runs on seed 7's 12 shops. Its control misses 33.7% of all first wishes
 
 The directions are those of seed 42: a lower price pays in no shop at cost or at 26 weeks (a tenth off pays in 1 at 13 weeks and in 2 sold up), a higher one in a few, and never marking down in 10 of 12 (unmended code). Two shops close in the control. A third, which takes 597,000 Canadian dollars, stays open in the control and closes under each of the four price levels, the lower ones too, and a fourth closes under the two largest changes.
 
+### One thing switched off at a time, and three pairs
+
+The brief asks that price, staffing, record errors, counting, order frequency, the owner's pay and supplier payments be tested one at a time and together. Seed 42, 12 shops, 365 days on the base as it is (`7912a77`), each run against the same control and computed once. Earned is in points of the control's sales at cost / at 26 weeks / sold up, for the middle shop, and then the shops of 12 that earn more.
+
+| What was changed | Units | First wishes missed, points | Earned | Shops that earn more | What else moved |
+| --- | ---: | ---: | --- | --- | --- |
+| Stock is never counted (and no wrong boxes, which the base ties to counting) | +0.1% | +0.1 | 0.0 / 0.0 / −0.2 | 6 / 6 / 4 | Next to nothing |
+| No record errors: receipts, rings, boxes | +0.5% | −0.7 | +0.1 / +0.1 / −0.1 | 6 / 7 / 4 | |
+| Neither counts nor errors | +0.7% | −0.7 | 0.0 / +0.1 / −0.1 | 7 / 6 / 5 | |
+| Orders on any day, not on the owner's order days | +0.2% | −1.8 | −0.1 / −0.7 / −0.9 | 5 / 3 / 4 | 61% more orders, 6% more stock |
+| The supplier is never out | +2.1% | −2.2 | −0.1 / −0.7 / −0.6 | 5 / 5 / 4 | Fewer misses in 12 shops of 12 |
+| No supplier credit | 0.0% | 0.0 | 0.0 / 0.0 / 0.0 | 2 / 2 / 2 | 10 shops of 12 unchanged to the cent |
+| The owner takes no pay | 0.0% | 0.0 | 0.0 / 0.0 / 0.0 | 4 / 3 / 3 | 1.02 million stays in the 12 shops; the middle shop ends with a quarter of its sales more in cash; 7 shops sell the same pairs |
+| No pay and no supplier credit | 0.0% | 0.0 | 0.0 / 0.0 / 0.0 | 5 / 4 / 4 | As the row above |
+| Staff hours are never cut | 0.0% | 0.0 | 0.0 / 0.0 / 0.0 | 0 / 0 / 0 | 9 shops unchanged to the cent; two earn 1.4 and 0.1 points less, and the shop at the edge closes (−16) |
+| No floor-staff rule: everybody is served at once | +1.9% | +0.2 | +1.3 / +1.2 / +1.1 | 10 / 10 / 8 | |
+| *Alone:* every tag times 1.1 | −16.4% | −0.9 | −2.5 / −2.4 / −1.1 | 2 / 2 / 4 | |
+| *Alone:* no markdowns | −5.9% | +0.8 | +3.6 / +1.7 / +2.0 | 11 / 11 / 12 | |
+| *Alone:* a rule that keeps six weeks of stock | +6.3% | −9.2 | +4.7 / +4.9 / +0.1 | 9 / 7 / 6 | |
+| Tags times 1.1 and no markdowns | −26.3% | −0.1 | +0.2 / −0.8 / +0.2 | 8 / 4 / 8 | |
+| The six-week rule and no markdowns | +1.3% | −9.1 | +5.5 / +5.7 / +3.5 | 12 / 8 / 8 | |
+| The six-week rule and tags times 1.1 | −14.3% | −11.6 | +2.5 / −1.7 / −3.0 | 8 / 5 / 5 | |
+
+What this says, for one seed:
+
+- **Counting and record errors are worth nothing that a scorecard can see.** Never counting moves the middle shop by 0.2 of a point at most, and taking every record error away wins back 0.7 of a point of first wishes and 0.1 of a point of money. Section 7 found one miss in six behind a record that shows stock, so the misses are there, and they do not cost. Any advice about counting has nothing to be measured against in this world (register RB-031, RB-033: the audits found the same).
+- **A supplier that is never out saves 2.2 points of first wishes and no money.** The shop sells 2% more and holds more.
+- **The owner's pay and supplier credit bind in few shops.** Leaving 1.02 million in the 12 shops changes the pairs sold in 5 of them and the middle shop's result not at all. That is the measured form of N-01: money to spare has no use here. Supplier credit changes 2 shops of 12.
+- **Staff hours are cut in 3 shops of 12.** In two the cut saves 1.4 and 0.1 points, and the third is the shop at the edge, which closes without it. In the other nine the setting does nothing. The floor-staff rule costs the middle shop 1.3 points and 10 shops of 12 earn more without it, which fits the wiring lane's finding that sending staff home pays.
+- **The pairs do not add up.** No markdowns and the six-week rule together gain 3.5 points sold up, where alone they gain 2.0 and 0.1. The six-week rule with dearer tags loses 3.0 points sold up, where alone they lose 1.1 and gain 0.1: a deeper buyer at a higher price is left with more. So a result for one setting does not carry over to a world where another setting differs, and that goes for every single-setting table in this report.
+- In seven of these sixteen runs the one shop at the edge closes (N-82), a loss of 12 to 16 points for that shop. The middle shop is not moved by it, and the counts of shops that earn more are, by one.
+
 ### How the shops stand
 
 At cost the year's result on seed 42 is between −58% and +17% of sales, about +4% in the middle shop, and 5 shops of 12 lose money. On seed 7 it is between −141% and +24%, about −4% in the middle, and 6 of 12 lose. All 12 shops together earn 6.9% of their sales on seed 42 and 0.9% on seed 7. Those two sums add US and Canadian dollars as if they were one money, which the paired tool itself never does. By currency it is 7.5% (7 US shops) and 6.5% (5 Canadian) on seed 42, and 1.4% (4) and 0.8% (8) on seed 7. The owner's own pay is not in these results: the scorecard counts it as money that only moves.
@@ -356,7 +388,7 @@ A book holds more on a quiet day than on a busy one in 12 shops of 12. Over the 
 
 ### 4c. An owner with a say
 
-Run at six weeks only, which section 4a shows to be too deep for the two assistants. So these rows say what a say costs at the wrong depth and are kept for the record. Runs at the chosen depths are still to do.
+First run at six weeks, which section 4a shows to be too deep for the two assistants. Those rows say what a say costs at the wrong depth and are kept for the record. The runs at the chosen depths are below them.
 
 | Who decides the refills, six weeks | Units | At cost | 26 weeks | 13 weeks | Sold up |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -366,6 +398,16 @@ Run at six weeks only, which section 4a shows to be too deep for the two assista
 | The same, and the owner has a say | +15.6% | +3.3%, 8 of 12 | +1.5%, 8 of 12 | 0.0%, 6 of 12 | −1.9%, 3 of 12 |
 | Diagnostic, obeyed | +17.7% | +4.3%, 10 of 12 | +3.8%, 9 of 12 | +2.3%, 7 of 12 | −0.1%, 6 of 12 |
 | The same, and the owner has a say | +14.9% | +3.7%, 10 of 12 | +2.8%, 8 of 12 | +1.6%, 8 of 12 | −1.0%, 5 of 12 |
+
+**At the depths section 4a chose** (seed 42 at three weeks, seed 7 at two; at 26 weeks, the middle shop against the owner alone, and the shops of 12 that earn more):
+
+| Who decides the refills | Seed 42, obeyed | Seed 42, the owner has a say | Seed 7, obeyed | Seed 7, the owner has a say |
+| --- | ---: | ---: | ---: | ---: |
+| Till and stock record | +4.5%, 8 | +3.6%, 8 | +1.7%, 8 | +0.2%, 6 |
+| With the request book | +4.7%, 7 | +3.2%, 8 | +1.9%, 8 | +1.2%, 7 |
+| Diagnostic | +5.0%, 8 | +3.9%, 9 | +2.8%, 9 | +0.8%, 6 |
+
+**An owner with a say gives up 0.7 to 2 points of what the obeyed rule gains,** on both seeds and for every rule. On seed 42 the owner with a say sells more pairs and misses fewer first wishes than the obeyed rule (15.6% against 19.7% for the till rule) and still earns less, because where the advice is not taken the owner buys deeper. With a say, the book is a point ahead of the till on seed 7 and 0.4 behind on seed 42, so here too it settles nothing about the book.
 
 ### 4d. On the joined base: its own adviser
 
@@ -634,8 +676,8 @@ Not probed here: linked copies of one shop across training and test, and anythin
 
 | What | State |
 | --- | --- |
-| Section 4c at the chosen depths: seed 7 at two weeks, seed 42 at three | Running |
-| The base with one thing switched off at a time: counts, order days, the owner's pay, record errors, the supplier's stock, supplier credit, staff cuts, floor staff, and four pairs together | Running |
+| The one-setting runs of section 3 on a second seed | Not started |
+| The flat-markup plan on seed 7 on the code before the price mend | Not started |
 
 ## The commands
 
