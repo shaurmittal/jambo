@@ -16,11 +16,11 @@ The three audits were right. Of their 180 issues, 35 were already handled, 54 ha
 | This lane's line, its reports and scripts | Branch `shaurya/realism-rebuild`, folder `ml/docs/realism-rebuild/` |
 | What was run, and what it says | `05-before-and-after.md` |
 | Progress, batch by batch | `00-CHECKPOINT.md` |
-| Every audit finding and what became of it (259 issues) | `register/` (the newest copy is on `shaurya/mend-register-nf77`) |
+| Every audit finding and what became of it (259 issues) | `register/`. A copy of Jan 1, 03:38 is on this branch. The scripts that build and check it are on `shaurya/mend-register-nf77`, because its check reads the joined base's files |
 | What outside sources say (716 claims, each with how it was read) | `evidence/` |
 | What the audits did not find (79 lines, numbered N-01 to N-98 with gaps) | `02-newly-found-issues.md` |
 | Two audits, one review and one check of these documents, by agents that built none of it | `06-independent-audit.md`, `07-second-audit.md`, `09-review-of-the-price-mend.md`, `10-check-of-the-documents.md` |
-| What each of the product's tasks can be tested on today | `04-readiness-by-task.md` (only on `shaurya/mend-register-nf77`, beside the register) |
+| What each of the product's tasks can be tested on today | `04-readiness-by-task.md` (a copy of the same hour; built by the same scripts) |
 | Mends that wait for the checks lane | `shaurya/mend-first-evening`, `shaurya/mend-audit2-tests`. The second is cut on top of the first, so joining the tests joins the mend too |
 | A mend that failed its review and is not to be joined | `shaurya/mend-price-kink` (kept as a record) |
 

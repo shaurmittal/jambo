@@ -2,12 +2,85 @@
 
 This folder joins the three reality audits into one list, so that every finding can be followed from the audit that made it to the work that answers it. The files are written by a script. Do not edit the counts by hand.
 
-## The two files
+## The files
 
 - `source_entries.jsonl` has one line for each thing an audit says: 1407 lines. Each line names the audit file it comes from and the one issue it belongs to.
-- `issues.jsonl` has one line for each separate issue, with duplicates merged: 180 lines. Each line lists every audit entry behind it in `sources`.
+- `issues.jsonl` has one line for each separate issue, with duplicates merged: 259 lines. Each line lists every audit entry behind it in `sources`.
+- `dispositions.jsonl` is **written by hand**: what became of each issue. The build script copies it into `issues.jsonl`. Change it here and nowhere else.
+- `their_lines_without_an_entry.jsonl` has the 69 lines of the other register that name a sentence for which this one has no entry.
 
-In `issues.jsonl` the title, statement, error direction and proposed mechanism were written for this register. `audit_evidence` is the audits' own text, with the entry id in brackets before each piece. `retailer_question` is an audit's question wherever one fits. The four last fields (`evidence_ids`, `assumptions_and_ranges`, `test`, `result`) are empty and belong to the people doing the work. The build script keeps what they write.
+In `issues.jsonl` the title, statement, error direction and proposed mechanism were written for this register. `audit_evidence` is the audits' own text, with the entry id in brackets before each piece. `retailer_question` is an audit's question wherever one fits. `group` says what sort of line it is: `open` (a gap an audit names), `newly-found`, `verified-existing` or `usage-rule`.
+
+## What became of each issue
+
+| Disposition | P0 | P1 | P2 | P3 | Newly found | Working behaviour | Usage rules | All |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `verified existing` | 0 | 1 | 0 | 0 | 1 | 34 | 0 | 36 |
+| `implemented and tested` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `experimental` | 12 | 22 | 15 | 5 | 23 | 0 | 0 | 77 |
+| `deferred pending evidence` | 1 | 15 | 40 | 25 | 53 | 0 | 0 | 134 |
+| `superseded` | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 1 |
+| `out of scope` | 0 | 0 | 0 | 1 | 1 | 0 | 9 | 11 |
+| **All** | 13 | 38 | 55 | 31 | 79 | 34 | 9 | 259 |
+
+The six words, and what each one takes:
+
+- `verified existing`: the behaviour was there before the rebuild, and a pointer to it was opened.
+- `implemented and tested`: a named setting or function was read on a named branch, and a named test file exercises it, and none of the reasons under `experimental` applies. It would mean "built, and its tests pass on its branch as reported".
+- `experimental`: something is built, and at least one of these holds. Its tests are thin or missing. A known fault is listed against it. It exists twice with different rules and no paired run has compared them. It is not on the base branch `ishnoor/realism-rebuild`. It answers only a part of the issue.
+- `deferred pending evidence`: nothing is built that answers it. `needs` says what evidence, or whose answer, would unblock it. Some need only a decision, and say so.
+- `superseded`: another issue or rule took its place.
+- `out of scope`: nobody means to build it. The usage rules are here too: they stay in force, and there is nothing to build.
+
+**No issue is `implemented and tested`, and that is not a slip.** Every rule on the base branch has a fault listed against it, a second version on another branch, no test of its own, or answers only a part of its issue. Every rule on another branch is not on the base yet.
+
+The fields that say so:
+
+| Field | What is in it |
+| --- | --- |
+| `disposition`, `disposition_why` | One of the six words, and the reason |
+| `needs` | For a deferred issue: what would unblock it |
+| `where` | Branch, files and setting names. `register_check.py` fails if a file is not on that branch |
+| `evidence_ids` | Claims in `../evidence/` (`R1-` to `R7-`) and in `docs/rebuild/evidence/` (`EC-`, `EM-`, `ES-`, `EV-`). Empty means that nothing was found or looked for |
+| `assumptions_and_ranges` | The ranges in the code and what they rest on, as the code or its paper says |
+| `test` | Branch and file of the tests |
+| `result` | Only what a document on a branch reports as measured, and which document. Otherwise `not measured`: 197 of 259 |
+| `checked_by_hand` | `true`: the code named was read, or the code of the gap was opened or searched for on the base branch, and the issue was held against every setting the rebuild branches add. `false`: only the last of these. 219 are `true`. The others are 23 P2, 16 P3, 1 no priority |
+| `their_issue`, `their_proposal`, `their_proposal_share`, `their_notes`, `their_code` | What the other register (`docs/rebuild/register/`) says. The proposal is word for word the most common one, and the share says how common. `their_notes` holds each line it only partly agrees with, and why |
+
+821 of its 890 lines name an entry of ours: 685 by the same id, 116 under another spelling, and 20 stand for a group of entries. A line for a group is used only where no other line speaks about the issue.
+
+## Nothing is built for these
+
+P0 and P1 gaps that no branch answers.
+
+| Issue | Severity | Title | What it needs |
+| --- | --- | --- | --- |
+| RB-075 | P0 | Nobody has checked how good the simulated owner is | Real shops: a year of one owner's orders beside sales, or owners who play the same weeks the simulated owner played. Without either, the founders choose the skill and say so. |
+| RB-044 | P1 | New styles are bought one size at a time, not as size runs | Two or three brands' order forms: which styles come only as a size run, and which fill in by the pair. A shop owner can show them. |
+| RB-048 | P1 | Paying early or being a good account earns nothing | How many of a shop's brands offer a discount for paying early, from one owner's bills. |
+| RB-051 | P1 | No brand limits how far a shop may discount | Brand price policies are public for some brands. An owner says how many of their lines have one and what happens when it is broken. |
+| RB-054 | P1 | A brand cannot drop the shop, and the shop cannot drop a brand | How often a small shop gains or loses a brand in a year, from two or three owners. |
+| RB-057 | P1 | Bills are paid in full and in a fixed order, never by choice | An owner's answer: when money was short, who was paid first and who was called. |
+| RB-062 | P1 | No customer is a person who comes back | The share of sales to people who bought before, from one shop with a loyalty list. The founders decide whether a hidden person id is worth its cost. |
+| RB-063 | P1 | Serving people well brings nobody back | A shop's own count of new and returning customers over two years, or a founders' decision to assume a small effect and say so. |
+| RB-065 | P1 | The shop never orders a pair in for a customer | How many pairs a week a shop orders in for one customer, from an owner. |
+| RB-068 | P1 | Some days bring many times the usual crowd for no reason | Daily door or ticket counts from one real shop for a year. |
+| RB-078 | P1 | Only the refill rule can be swapped for a model's | No evidence needed. A founders' decision on which of the nine decisions gets a policy next. |
+| RB-084 | P1 | The owner never chooses which styles to buy | How many styles an owner is shown and how many they take, for one season and brand. |
+| RB-095 | P1 | Rent and wages are tuned to a constant measured on the simulator itself | No evidence needed. A decision to work out the share per shop, or to check it again in every release. |
+| RB-098 | P1 | Owners never learn, tire or have an off day | What an owner changed after a bad season, from interviews. |
+| RB-123 | P1 | No competitor exists, on the street or online | Before and after figures of one shop whose street gained a rival. Large-store openings and closings nearby have been measured. |
+| RB-134 | P1 | The one real shop behind many numbers has not been confirmed as North American | Whichever founder spoke to the shop: which country it is in. |
+
+## What this register does not say
+
+- **Built is not validated.** No word here means that a rule is true of real shops. Nearly every range is somebody's assumption, and a study of a chain is not a small shop.
+- **Nothing was run for it.** No simulation and no test was run by whoever filled in these fields. `test` names a file that exists and was read or listed, not a pass that was seen here.
+- **`result` repeats a document.** Most results rest on one seed and 4 to 12 shops, and several were set aside by the people who measured them.
+- **Older money tables leave out card fees.** Every result from `scorecard.py` before `9bcb686` and `69bd13b` leaves out card fees, 1.0 to 3.3% of takings, and keeps a closed shop's stock at cost in three of its four results (NF-63, NF-64). None of those tables has been made again.
+- **The branches move.** `where` was right for the branches as fetched on Dec 31, 2026.
+- **It does not say how large a gap is.** `severity` is what the audits gave.
 
 ## How the ids work
 
@@ -15,7 +88,8 @@ In `issues.jsonl` the title, statement, error direction and proposed mechanism w
 - Entries that had no id in the audit were given one from the place they stand in. `A3:LOOP-3` is the third row of Agent 3's table of loops, and `A1:CASE-NO-4` is the fourth line of Agent 1's list of things an owner would not recognise.
 - The title of an `A2:R-` entry is what Agent 2 expected of a real shop. Its summary says what the simulator does.
 - `RB-` is a gap. `VE-` is a group of working behaviour that no audit asks to change. `UR-` is a rule about how results are used or described.
-- The `RB-` numbers follow the order of `register_issues.py`. Add new gaps at the end of that file, or the numbers move.
+- `NF-` is a gap that no audit names. The number is the one it has in `02-newly-found-issues.md`, which skips some, so there are 79 of them up to NF-98. They have no entry and no priority. Their title and statement follow that file. The mechanism was written here.
+- The `RB-` numbers follow the order of `register_issues.py`. Add new gaps at the end of that file, or the numbers move, and the build stops because `dispositions.jsonl` no longer fits.
 
 ## What is in the source file
 
@@ -42,7 +116,7 @@ The counts match the audits' own totals:
 
 ## The issues
 
-There are 137 gaps, 34 groups of working behaviour and 9 usage rules.
+There are 137 gaps from the audits, 79 newly found ones, 34 groups of working behaviour and 9 usage rules. This table has the gaps from the audits.
 
 | Work package | Name | P0 | P1 | P2 | P3 | All |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -173,9 +247,14 @@ The `notes` field records each case. The main ones:
 
 ```bash
 python3 ml/scripts/realism_rebuild/register_build.py
+python3 ml/scripts/realism_rebuild/register_readiness.py
 python3 ml/scripts/realism_rebuild/register_check.py
 ```
+
+The check looks into the branches with `git cat-file`, so it needs them fetched.
 
 - `register_extract.py` reads the entries that stand in tables and lists.
 - `register_hand.py` holds the findings read by hand from the case studies.
 - `register_issues.py` holds the issues and says which entries belong to each. A retailer's viewpoint or question that is not named there follows the entry it cites.
+- `register_theirs.py` joins the other register, and says which of its ids stand for which of ours.
+- `register_readiness.py` writes `../04-readiness-by-task.md` from `issues.jsonl`.
