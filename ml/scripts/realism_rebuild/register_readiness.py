@@ -27,8 +27,8 @@ TASKS = [
     (
         "Replenishment",
         "replenishment",
-        "On the base branch what the owner heard is counted as sales and then divided by the days in stock, so an empty size looks many times faster than it is (RB-014). The owner that every rule is compared with loses to a one-line rule in 7 of 12 shops (RB-075).",
-        "Trust the direction that three times the stock no longer pays, on one seed. Do not trust any figure for how much a rule or an adviser earns: those runs were set aside, and beating this owner proves nothing.",
+        "On the base branch what the owner heard is counted as sales and then divided by the days in stock, so an empty size looks many times faster than it is (RB-014, mended on shaurya/port-heard-pace). An adviser is trusted for the wrong reasons (NF-70, being mended). The owner that every rule is compared with loses to a one-line rule in 7 of 12 shops (RB-075).",
+        "Trust the direction that three times the stock no longer pays, on the four seeds it was run on. Do not trust any figure for how much a rule or an adviser earns, or for what a request book is worth: those runs were set aside or their claims withdrawn (NF-68, NF-71), and beating this owner proves nothing.",
     ),
     (
         "Seasonal buying",
@@ -39,13 +39,13 @@ TASKS = [
     (
         "Dead stock",
         "deadstock",
-        "Two rules for ageing exist and have never been run on the same shops (RB-006), and old stock has one way out, a bulk buyer (RB-050).",
+        "Two rules for ageing exist, and runs on the same shops could not tell them apart (RB-006). Old stock has one way out, a bulk buyer (RB-050).",
         "A list of slow items can be checked against this world's hidden truth, and that check can be trusted. Do not trust what acting on it is worth: that turns on an ageing rate somebody guessed.",
     ),
     (
         "Markdowns",
         "markdown and clearance",
-        "Never marking down still earns more: in 10 of 12 shops, 12 of 12, and 9 of 10 over two years, with the base branch's rules against it switched on (RB-005).",
+        "Never marking down still earns more: in 10 of 12 shops, 12 of 12, 9 of 10 over two years, and 30 of 36 on three fresh seeds, with the base branch's rules against it switched on (RB-005). On the base a sale that never ends pays by the rule alone (NF-72).",
         "Trust nothing. An adviser that always said no would win, and in a real shop that advice does harm.",
     ),
     (
@@ -75,7 +75,7 @@ TASKS = [
     (
         "Evaluation (all of the above)",
         "forecasting benchmark",
-        "Nobody has set the skill of the simulated owner (RB-075), so every score is a comparison with somebody invented, and most were made on one seed and 12 shops or fewer.",
+        "Nobody has set the skill of the simulated owner (RB-075), so every score is a comparison with somebody invented, and most were made on one seed and 12 shops or fewer. Every table of the scorecard so far leaves out card fees and is kind to shops that closed (NF-63, NF-64). That is mended, and no table has been made again.",
         "Trust a paired run to say whether a change moves anything in this world. Do not trust a score as a measure of a method, of an adviser, or of Jambo.",
     ),
 ]
@@ -124,12 +124,12 @@ Of the {len(first)} P0 and P1 issues, {counts}. The words mean what `register/RE
 - **One issue can stand in several rows.** The rows do not add up to the total.
 - **"Trust" here is about the simulated world.** Nothing measures how far that world is from a real shop, so no sentence above is about a real shop (UR-006).
 - **The task list is the brief's.** Agent 3's list of nine in `docs/reality-audit/agent-3/15-ai-training-and-evaluation-risks.md` has payment priority as a task of its own and no staffing. Here payments are under cash.
-- **The figures quoted come from documents on the branches:** `ml/docs/rebuild/PROGRESS.md` on `ishnoor/realism-rebuild` for the markdown and stock runs. Nobody repeated them for this page.
+- **The figures quoted come from documents on the branches:** `ml/docs/rebuild/PROGRESS.md` on `ishnoor/realism-rebuild` for the markdown and stock runs, and `ml/docs/world/CARRY-OVER.md` on `shaurya/port-ageing` for the two ageing rules. Nobody repeated them for this page.
 
 ## What would change a verdict first
 
-1. **Replenishment:** take what was heard out of the sales pace, count walk-outs as missed, and run the adviser again on several seeds.
-2. **Dead stock and markdowns:** run both ageing rules on the same shops, keep one, and find out why never marking down still wins. Two causes are named in `03-two-branches-compared.md`.
+1. **Replenishment:** bring the mended pace to the base, finish the adviser's trust rule and its three arms, count walk-outs as missed, and run the adviser again on several seeds.
+2. **Dead stock and markdowns:** keep one way to age goods, and run markdowns again with one shoe taking sales from another, `reasoned_sales`, and the mended scorecard and season calendar. Two causes why never marking down still wins are named in `03-two-branches-compared.md`.
 3. **Demand:** wire the size runs.
 4. **Cash:** put a price on a balance below zero.
 5. **Everything:** set the simulated owner's skill against a real owner's orders. No code can replace that.

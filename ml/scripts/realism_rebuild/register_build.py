@@ -415,6 +415,7 @@ P0 and P1 gaps that no branch answers.
 - **Built is not validated.** No word here means that a rule is true of real shops. Nearly every range is somebody's assumption, and a study of a chain is not a small shop.
 - **Nothing was run for it.** No simulation and no test was run by whoever filled in these fields. `test` names a file that exists and was read or listed, not a pass that was seen here.
 - **`result` repeats a document.** Most results rest on one seed and 4 to 12 shops, and several were set aside by the people who measured them.
+- **Older money tables leave out card fees.** Every result from `scorecard.py` before `9bcb686` and `69bd13b` leaves out card fees, 1.0 to 3.3% of takings, and keeps a closed shop's stock at cost in three of its four results (NF-63, NF-64). None of those tables has been made again.
 - **The branches move.** `where` was right for the branches as fetched on Dec 31, 2026.
 - **It does not say how large a gap is.** `severity` is what the audits gave.
 
@@ -424,7 +425,7 @@ P0 and P1 gaps that no branch answers.
 - Entries that had no id in the audit were given one from the place they stand in. `A3:LOOP-3` is the third row of Agent 3's table of loops, and `A1:CASE-NO-4` is the fourth line of Agent 1's list of things an owner would not recognise.
 - The title of an `A2:R-` entry is what Agent 2 expected of a real shop. Its summary says what the simulator does.
 - `RB-` is a gap. `VE-` is a group of working behaviour that no audit asks to change. `UR-` is a rule about how results are used or described.
-- `NF-` is a gap that no audit names. The number is the one it has in `02-newly-found-issues.md`, which skips some, so there are {n["newly-found"]} of them up to NF-53. They have no entry and no priority. Their title and statement follow that file. The mechanism was written here.
+- `NF-` is a gap that no audit names. The number is the one it has in `02-newly-found-issues.md`, which skips some, so there are {n["newly-found"]} of them up to {max(i["issue"] for i in issues if i["group"] == "newly-found")}. They have no entry and no priority. Their title and statement follow that file. The mechanism was written here.
 - The `RB-` numbers follow the order of `register_issues.py`. Add new gaps at the end of that file, or the numbers move, and the build stops because `dispositions.jsonl` no longer fits.
 
 ## What is in the source file

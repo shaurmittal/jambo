@@ -2055,14 +2055,14 @@ def new(number, wp, title, statement, dec, direction, mechanism):
             code=None,
             ask=None,
             notes=f"Line N-{number} of `02-newly-found-issues.md`. No audit names it, so it has no entry and no priority."
-            + (" That file puts it among the six that come first." if number in COME_FIRST else ""),
+            + (" That file puts it among those that come first." if number in COME_FIRST else ""),
             disposition="newly-found",
         )
     )
 
 
 # The lines that file says change a decision the product makes.
-COME_FIRST = ("01", "02", "05", "06", "30", "50")
+COME_FIRST = ("01", "02", "05", "06", "30", "50", "54", "57")
 
 new(
     "01",
@@ -2369,4 +2369,211 @@ new(
     "R F",
     "An adviser can be wrong at no price.",
     "Trust that falls at once and comes back slowly.",
+)
+new(
+    "54",
+    "WP-12",
+    "A shopper who walks out is in no count of missed sales",
+    "With `floor_staff` or `stock_costs` a request is taken out of the day before it is served and written to a hidden table of its own. The answer key and the paired tool's count of missed wishes never read that table.",
+    "W R F",
+    "A policy that loses shoppers to a thin floor or a full stock room looks as if it missed fewer.",
+    "Count who walked out as a missed first choice, with a reason of its own.",
+)
+new(
+    "55",
+    "WP-12",
+    "The answer key takes every missed first choice for an empty shelf",
+    "With a pair that is there and not found, that is false.",
+    "F D C",
+    "Ran out during the day is counted too often, and a forecaster is told of demand that a recount would have served.",
+    "A reason of its own: there, and not found.",
+)
+new(
+    "56",
+    "WP-01",
+    "A pair nobody finds costs the owner nothing later",
+    "The recount it can trigger always finds the pair, so no record goes wrong because of a full stock room.",
+    "C R",
+    "A full stock room has no lasting cost.",
+    "Let a count miss a pair that is there, more often when the room is full.",
+)
+new(
+    "57",
+    "WP-02",
+    "More than half of what is sold at a cut is core stock, which loses nothing by waiting",
+    "52% in a shoe shop and 70% in a clothes shop. What makes markdowns lose is the owner's rule of what to mark down, and not the shoppers.",
+    "M K",
+    "Every such cut gives money away, so never marking down wins whatever is done to seasonal stock.",
+    "An owner who cuts what is left of a season and leaves core stock alone until it is truly dead.",
+)
+new(
+    "58",
+    "WP-02",
+    "An old range drives nobody away",
+    "A shopper who does not want last year's shoe moves to another shoe in the shop.",
+    "M K D",
+    "Ageing costs leftover pairs and almost no sales, so waiting is cheap.",
+    "Let fewer people ask at all when the range is old.",
+)
+new(
+    "59",
+    "WP-12",
+    "The scorecard may value last year's shoes too high",
+    "It values what is left by the faster of the last 91 days and the whole run, and an aged shoe sold faster when it was new.",
+    "K S R",
+    "With ageing on, leftover stock is worth too much, which favours buying deep.",
+    "Value an aged shoe by its pace since it aged.",
+)
+new(
+    "60",
+    "WP-12",
+    "The tool that separates luck from skill does not know the price rule",
+    "`audit/luck.py` rebuilds demand without the price rule. The file says that it leaves out stopped shoes too.",
+    "F",
+    "Its answers are not to be relied on with those settings on.",
+    "Give the tool the prices of the day, or let it refuse a run it was not taught.",
+)
+new(
+    "61",
+    "WP-02",
+    "A brand's price rise does opposite things on the two branches",
+    "On one the list price of the day is the usual price, so nobody is lost. On the base the usual price is the shop's middle markup on a cost that does not move, so the rise loses shoppers as if the shop had put the tag up by itself.",
+    "D M",
+    "Neither is right. A rise that every shop passes on loses fewer shoppers than a shop's own, and more than none.",
+    "Let the usual price follow a part of a rise that every shop passes on.",
+)
+new(
+    "62",
+    "WP-03",
+    "Fewer than three requests for a size that was never in stock round to nothing",
+    "The owner's pace is whole units over at least seven days, so one or two requests in a month add no unit.",
+    "R D",
+    "The size nobody stocks, where a request book is worth most, is the one it cannot speak for.",
+    "Keep the pace as a fraction, or carry what was rounded away.",
+)
+new(
+    "63",
+    "WP-12",
+    "The scorecard left card fees and credit line interest out of every result",
+    "Everything billed by the bank was taken for financing. Card fees are 1.0 to 3.3% of takings, the size of the effects that were being reported.",
+    "R M P",
+    "Every table made before the mend is wrong by about that much.",
+    "Place every bill by its name, and stop at a name that is not known.",
+)
+new(
+    "64",
+    "WP-12",
+    "A shop that closed could score better than one that traded all year",
+    "Three of the four results kept its stock at cost. With ten times the stock a shop that closed on Mar 10 scored 4.1% better.",
+    "R S P",
+    "Flatters any plan that risks closing.",
+    "Value the stock of a closed shop at what a bulk buyer pays, in every result.",
+)
+new(
+    "65",
+    "WP-02",
+    "No shoe ever takes a sale from another",
+    "The chance that a visitor buys rose by all that a cheaper shoe won. With 10 styles of 21 at 40% off the full-price rest was asked for exactly as often.",
+    "M K D",
+    "Every markdown and offer is all gain.",
+    "Draw the share of a cheaper shoe's new buyers who are new to the shop, and take the rest from the shoes beside it.",
+)
+new(
+    "66",
+    "WP-12",
+    "An owner who follows half the advice follows nearly all of it within a week",
+    "New dice were thrown every evening, and a rule repeats what was not ordered. 98 lines of 100 were followed within a week.",
+    "R W",
+    "Every result with `advice_adoption` measured near-obedience.",
+    "Let an owner's answer to the advice for one size stand for some weeks.",
+)
+new(
+    "67",
+    "WP-12",
+    "An owner who meets the advice half way gets all the way in days",
+    "Half of 12, then half of the missing 6, then of 3: 11 of 12 are bought.",
+    "R W",
+    "The same as NF-66, and it would have survived that mend.",
+    "Remember the stock the owner settled on, and refill to that.",
+)
+new(
+    "68",
+    "WP-12",
+    "Both assistant rules of the missed-demand test were faulty, and both faults hid the worth of a request book",
+    "The till rule took one pair in one week for four a month. The book rule took the higher of two paces, which reads a book as complete or as absent. Two claims about what requests are worth rested on these rules and are withdrawn.",
+    "R D F",
+    "What was measured was the rules and not the world.",
+    "Work out the share of misses that gets written from the shop's own records, and start a size from the pace of its style.",
+)
+new(
+    "69",
+    "WP-12",
+    "A diagnostic run could be exported like any other",
+    "Its purchase orders are sized by every wish, which no shop can know.",
+    "F T",
+    "A dataset looks real and carries the answer.",
+    "Mark such a store in the manifest and refuse to export the run.",
+)
+new(
+    "70",
+    "WP-12",
+    "The adviser's trust rule rewards the wrong adviser",
+    "A sale of a size in the 35 days after an order is a success whether the units had come or 40 were on the shelf. Trust in the real adviser fell to 0.05 to 0.20 in 4 shops of 4, and in one that adds a pack of what is overstocked it rose to 0.65 to 0.95.",
+    "R F",
+    "Any result with an adviser the owner may stop trusting is about the wrong thing.",
+    "Judge an order by what the ordered units made possible, from the day they came.",
+)
+new(
+    "71",
+    "WP-12",
+    "The arms of the base's missed-demand test do not differ in what they say they differ in",
+    "The adviser that knows sales only is fed what the owner heard. The arm that knows every request also gives the owner perfect ears.",
+    "R F",
+    "A better adviser is mixed up with a better-informed owner.",
+    "Give each adviser only what its name says, and leave the owner as in every other run.",
+)
+new(
+    "72",
+    "WP-02",
+    "On the base's price rule a sale sign that never comes down is a money pump",
+    "The bargain is worked out against the full tag for ever. 5% off for ever earns more gross profit in 95 shops of 100 by the rule alone.",
+    "M",
+    "Flatters any markdown policy on the base, and a permanent sale most.",
+    "Let a price that stays become the usual one.",
+)
+new(
+    "73",
+    "WP-02",
+    "Which price is right is a drawn constant with no tie to the shop's margin",
+    "A 10% cut earned more in 55 shops of 100 by the rule alone. An owner could find out which kind of shop they have only by a deliberate test of 5 to 67 weeks.",
+    "M",
+    "Price advice is right or wrong by a draw nobody could know.",
+    "Tie a shop's margin and its shoppers' price sense together when both are drawn.",
+)
+new(
+    "74",
+    "WP-10",
+    "`returns_as_measured` does not give the measured rate",
+    "The older fit rule and the returner types come on top. A shop drawn at 4.3% returns 7.2%, and a final-sale shop returns nothing while its manifest says 4.9%.",
+    "D P F",
+    "The return rate of every rebuilt run is above what the paper says.",
+    "Draw the rate for everything together, and write the true one in the manifest.",
+)
+new(
+    "75",
+    "WP-03",
+    "One miss is often heard and also sold",
+    "12 to 65% of the lines heard were shoppers who then bought another shoe.",
+    "R D",
+    "A reader of the book counts some demand twice.",
+    "None. A real want book has this too.",
+)
+new(
+    "76",
+    "WP-12",
+    "Some tests could not fail",
+    "The scorecard's tests passed with rent and wages left out, the price tests with markdowns that never reached a shopper, and the diagnostic's test with every wish counted three times.",
+    "T",
+    "Confidence that was not earned.",
+    "Break the code on purpose and see that a test fails.",
 )
