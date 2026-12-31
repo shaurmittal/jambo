@@ -54,6 +54,12 @@ MOST: Final = 4.0
 # one shopper in five is led by price (docs/realism-rebuild/evidence, R6-023 and R6-075). How much
 # more they react no study gives.
 HUNTER: Final = (1.2, 2.2)
+# Of the buyers a shoe wins by a price the owner changed, the share who would have bought nothing
+# in this shop. The rest are taken from the shoes beside it. One study of shop scanner records,
+# not of shoes, puts what a promoted brand takes from other brands at about a third of its gain
+# (docs/realism-rebuild/evidence, R6-111, abstract only). For a style that is a fifth of what its
+# size has to offer this range takes 20 to 48% of the gain from the others. Our assumption.
+NEW_BUYERS: Final = (0.45, 0.75)
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,13 +71,23 @@ class GoodsRule:
     weather: float
     a_year_later: float
     hunter: float = 1.0
+    # At 1 no shoe takes a sale from another, which is the rule as it was first written.
+    new_buyers: float = 1.0
 
     def __post_init__(self) -> None:
-        numbers = (self.elasticity, self.bargain, self.weather, self.a_year_later, self.hunter)
+        numbers = (
+            self.elasticity,
+            self.bargain,
+            self.weather,
+            self.a_year_later,
+            self.hunter,
+            self.new_buyers,
+        )
         if (
             any(not isfinite(number) or number < 0 for number in numbers)
             or not 0 < self.a_year_later <= 1
             or self.hunter < 1
+            or not 0 < self.new_buyers <= 1
         ):
             raise ValueError(f"impossible way with goods: {self!r}")
 
@@ -90,6 +106,7 @@ def goods_rule(seed: int, store_id: str) -> GoodsRule:
         weather=draw("weather").uniform(*DAY_SWING),
         a_year_later=draw("a-year-later").uniform(*A_YEAR_LATER),
         hunter=draw("hunter").uniform(*HUNTER),
+        new_buyers=draw("new-buyers").uniform(*NEW_BUYERS),
     )
 
 
@@ -229,6 +246,17 @@ class Goods:
         tag = self.price_level * known
         asked = asked_factor(self.rule, tag, usual, discount_bps, known, hunter)
         return asked / self.at_first
+
+    def plain(self, today: date, item: tuple[str, str], hunter: bool = False) -> float:
+        """The same at today's tag as the shop was drawn to ask it, with nothing off.
+
+        What priced is set beside to see what the owner changed: a markdown, or every tag moved
+        by price_level. Only that change moves shoppers between the shoes of the shop.
+        """
+        style = item[0]
+        known = self.tag(style, today)
+        usual = self.usual_markup * self.costs[style]
+        return asked_factor(self.rule, known, usual, 0, known, hunter) / self.at_first
 
     def draws(self, today: date) -> dict[tuple[str, str], float]:
         """For every item, how many more or fewer people ask for it today than usual.

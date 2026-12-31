@@ -1567,6 +1567,8 @@ class WorldDemand:
             known["draws"] = self.goods.draws(day)
             if self.goods.prices_matter:
                 known["priced"] = partial(self.goods.priced, day)
+                known["plain"] = partial(self.goods.plain, day)
+                known["new_buyers"] = self.goods.rule.new_buyers
         if types is None:
             return prepare(seed, store, day, self.rows, self.policy, **known)
         policies = types.policies(self.policy)

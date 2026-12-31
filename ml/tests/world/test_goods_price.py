@@ -13,6 +13,7 @@ from jambo_ml.simulate.world.goods import (
     ELASTICITY,
     HUNTER,
     MOST,
+    NEW_BUYERS,
     Goods,
     GoodsRule,
     asked_factor,
@@ -219,3 +220,103 @@ def test_every_price_times_twenty_leaves_nobody_asking(policy: Preferences) -> N
         42, STORE, DAY, ROWS, policy, draws=absurd.draws(DAY), priced=partial(absurd.priced, DAY)
     ).menus
     assert all(menu.conversion < 1e-9 for menu in menus)
+
+
+# --- One shoe takes a sale from another (NEW_BUYERS) ---
+
+
+def _asked_for(goods: Goods, off: dict[str, int], share: float | None) -> dict[str, float]:
+    """Of every shoe, how many of a hundred visitors ask for it first. No luck is in it."""
+    more = {} if share is None else {"plain": partial(goods.plain, DAY), "new_buyers": share}
+    offers = prepare(
+        42,
+        STORE,
+        DAY,
+        ROWS,
+        PLAIN,
+        discounts=off,
+        draws=goods.draws(DAY),
+        priced=partial(goods.priced, DAY),
+        **more,
+    )
+    out = {}
+    for size, menu in zip(offers.sizes, offers.menus, strict=True):
+        scores = menu.wanted()
+        total = sum(score for _, score in scores)
+        for name, score in scores:
+            out[name] = 100 * size / sum(offers.sizes) * menu.conversion * score / total
+    return out
+
+
+def _some_and_the_rest() -> tuple[list[str], list[str]]:
+    some = set(sorted({v.style_id for v in ROWS})[::2])
+    return (
+        [v.variant_id for v in ROWS if v.style_id in some],
+        [v.variant_id for v in ROWS if v.style_id not in some],
+    )
+
+
+def test_the_shop_as_it_was_drawn_is_not_touched_by_the_share_of_new_buyers() -> None:
+    goods = _goods()
+    assert _asked_for(goods, {}, 0.6) == _asked_for(goods, {}, None)
+    assert _asked_for(goods, {}, 1.0) == _asked_for(goods, {}, None)
+
+
+def test_a_marked_down_shoe_takes_buyers_from_the_shoes_beside_it() -> None:
+    goods = _goods()
+    cut, rest = _some_and_the_rest()
+    off = dict.fromkeys(cut, 3_000)
+    usual, alone, after = (
+        _asked_for(goods, {}, None),
+        _asked_for(goods, off, None),
+        _asked_for(goods, off, 0.6),
+    )
+
+    def of(found: dict[str, float], names: list[str]) -> float:
+        return sum(found[name] for name in names)
+
+    # As the rule was first written the full-price rest sold what it had sold.
+    assert of(alone, rest) == pytest.approx(of(usual, rest))
+    # Now it loses, the marked-down shoes still win, and the shop sells more, by less than before.
+    assert of(after, rest) < 0.98 * of(usual, rest)
+    assert of(after, cut) > 1.2 * of(usual, cut)
+    assert sum(usual.values()) < sum(after.values()) < sum(alone.values())
+
+
+def test_a_dearer_shop_loses_about_what_it_lost_before() -> None:
+    usual, dear = _goods(), _goods(1.15)
+    before = sum(_asked_for(usual, {}, None).values())
+    alone = sum(_asked_for(dear, {}, None).values())
+    after = sum(_asked_for(dear, {}, 0.6).values())
+    assert after < before
+    # Not to the pair: the rule above the usual price is no plain power of the price.
+    assert after == pytest.approx(alone, rel=0.05)
+
+
+def test_a_sale_on_everything_wins_less_than_its_parts() -> None:
+    goods = _goods()
+    off = {v.variant_id: 3_000 for v in ROWS}
+    usual = sum(_asked_for(goods, {}, None).values())
+    alone = sum(_asked_for(goods, off, None).values())
+    after = sum(_asked_for(goods, off, 0.6).values())
+    assert usual < after < alone
+
+
+def test_the_tag_trick_still_wins_nothing_with_shoes_that_take_from_each_other() -> None:
+    usual, dearer = _goods(), _goods(1.25)
+    everything = {v.variant_id: 2_000 for v in ROWS}
+    plain, trick = _asked_for(usual, {}, 0.6), _asked_for(dearer, everything, 0.6)
+    assert trick == pytest.approx(plain, rel=1e-9)
+
+
+def test_the_share_goes_with_the_rule_that_says_what_the_tag_alone_does() -> None:
+    goods = _goods()
+    with pytest.raises(ValueError, match="go together"):
+        prepare(42, STORE, DAY, ROWS, PLAIN, priced=partial(goods.priced, DAY), new_buyers=0.6)
+    with pytest.raises(ValueError, match="share"):
+        _asked_for(goods, {}, 0.0)
+    with pytest.raises(ValueError):
+        GoodsRule(elasticity=2.0, bargain=1.2, weather=0.1, a_year_later=0.6, new_buyers=1.2)
+    drawn = [goods_rule(42, f"store-{n}").new_buyers for n in range(200)]
+    assert all(NEW_BUYERS[0] <= one <= NEW_BUYERS[1] for one in drawn)
+    assert len(set(drawn)) > 150
