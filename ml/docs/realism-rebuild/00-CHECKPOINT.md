@@ -204,6 +204,31 @@ The depth in bold is the one chosen for each rule, on this seed. **Seeds 7 and 1
 - **One shop decides every "closed" on the base's seed 42** (N-82): `store-1` closes in 10 of 13 changed runs, whichever way the change goes.
 - Posted on issue #1 (23:10 IST) with the register branch `shaurya/mend-register-nf77` (`a332b22`, NF-77 to NF-80, R6-113).
 
+### Batch 7, Jan 1, 2027 (00:10 IST): why never marking down wins, one cause mended and measured
+
+**The markdown result was taken apart item by item** (four shops, two datasets of the same year, `base_sample.py` and `markdown_split.py`, both new in `scripts/realism_rebuild/`). Two causes, both in how the owner's rule is drawn:
+
+- **N-83, the first evening.** A run opens on Jan 5 with shoes that are out of season, and the rule cuts a quarter to six tenths of what the shop holds that evening. It also cut shoes in season, because it had one day of sales and divided by 28.
+- **N-84, the rule cuts every pair when a third are too many.** Outside the first evening 68 of 100 pairs sold at a markdown would have sold at the full price.
+
+**N-83 is mended on a branch of its own,** `shaurya/mend-first-evening` (`e8b171b`, cut from the base at `e273d4f`), with both files named on issue #1 first: `assembly_back_office.py::_with_a_reason` and `world/reasoned_sales.py`. No new setting. Four parts, and each fails a test when taken out. Run: `tests/world` (1,903 pass), 298 integration tests, ruff. **The whole suite was not run on it.**
+
+**Measured, seed 42, 12 shops, 365 days, computed once** (rows `mj-42`, `mnomd-42`, `mnomark-42`):
+
+| Comparison | Earned at cost / 26 weeks / 13 weeks, points of sales | Shops that earn more |
+| --- | --- | --- |
+| The base, then the mend | +0.6 / +1.1 / +1.1 | 11 / 11 / 10 of 12 |
+| Before the mend: markdowns, then none | +3.6 / +1.7 / +2.0 | 11 / 11 / 12 |
+| After the mend: markdowns, then none | +2.3 / +1.2 / +1.2 | 11 / 11 / 11 |
+
+**So the mend helps and the fault stays open: never marking down still earns more in 11 shops of 12.** With markdowns off the mended rows equal the base's, field for field. Posted on issue #1 (23:54 IST). N-84 is a range and a question for a retailer, and nothing is built for it.
+
+**The register** (`shaurya/mend-register-nf77`, `a3ed4ee`): NF-81 to NF-84 added (245 issues, the check passes), and `04-readiness-by-task.md` brought up to the joined base.
+
+**This line's seed 7 is in for the stress tests** (report section 2): a quarter on every tag now earns more in 7 shops of 12 and less in 5, a fifth off loses in 12 of 12, and three times the stock closes 7 shops of 12. **At six weeks the buying rules do not beat the owner on seed 7** (26 weeks: benchmark +0.9%, 6 of 12; till −2.4%, 4; with the book −2.3%, 4; diagnostic +1.0%, 6), where on seed 42 at six weeks they stood at +3.5, +0.1, +0.3 and +3.8. The depths chosen on seed 42 are running on seed 7 now, and that is the test.
+
+**The base's seed 7, price and markdowns** (control: 33.7% missed, 2 of 12 closed): the same directions as seed 42. A fifth off loses in 12 of 12 and a tenth off in 12 of 12 at cost; a tenth on earns more in 4 of 12, a quarter on in 3; no markdowns and no offers earns more in 10 of 12 (+7.7 / +4.8 points). A shop that takes 525,000 dollars closes under all four price levels, lower and higher, and stays open in the control (N-82 again).
+
 ### Running now
 
 | What | Who | Output |
@@ -212,6 +237,7 @@ The depth in bold is the one chosen for each rule, on this seed. **Seeds 7 and 1
 | The base, seed 7: price level, markdowns, the six adviser runs. Two workers | `base_runs.sh 7 …` | `../jambo-base-runs/ml/data/audit/paired/*-7.jsonl` (base `7912a77`) |
 | The base, seeds 42 and 7: a plain rule in place of the owner (`buying_rule` `weeks_of_stock` and `last_month`), the brief's benchmarks. Starts when the line above ends | `base_bench.sh` in the scratch folder | `ws-*.jsonl`, `lm-*.jsonl` there |
 | The second audit, on the joined base | an agent, checkout `../jambo-audit2` | `audit2/REPORT.md` in the session's scratch folder |
+| Two four-shop datasets on the mended code, with and without markdowns, to see on which shoes a markdown pays | `base_sample.py` in `../jambo-port-price` | the session's scratch folder (`md/mc`, `md/mn`) |
 
 ### Next
 
