@@ -32,17 +32,17 @@ opens the code they are not verified. In all, 98 lines are "not checked".
 
 ## The evidence: 20 records
 
-10 are those that numbers in the code rest on. 10 were drawn (`Random("rebuild-check-evidence")`). **This machine may not open the
-sites.** So I went by what a web search shows of the same page, which is weaker than reading it.
+10 are those that numbers in the code rest on. 10 were drawn (`Random("rebuild-check-evidence")`). Seven sources I opened
+myself, after Ishnoor allowed the sites: marked **read**. For the others I went by what a web search shows of the same page, which is weaker than reading it.
 Of all 150 records 61 say themselves that nobody opened the source.
 
-| Record | What it is for | Seen in a search | Result |
+| Record | What it is for | What I saw | Result |
 | --- | --- | --- | --- |
 | EC-001 | size missing: 51.7 / 20.2 / 28.1% | all three numbers, 217 shops, 503 shoes | agrees |
 | EC-010 | crowds convert less | "diminishing returns to scale with respect to traffic", one clothes chain | agrees |
 | ES-006 | 16% not found | 16% at one chain. The 22% after training was not shown | agrees, one part not seen |
 | ES-033 | absence 3.4 / 2.4 / 1.0 / 1.7 | all four. 3.6 in the table of 2024 | agrees |
-| ES-036 | owners work 54 hours | 54. It is 59 where staff are missing | agrees |
+| ES-036 | owners work 54 hours | **read:** 54, in retail as well. It is 59 where staff are missing | agrees |
 | EM-025 | Square pays the next business day | yes, none sent on Saturday, 1.95% | agrees |
 | EM-038 | a dashboard: +3.6% revenue | 3.6%. The working paper that the link names says 2.5 to 3.6% | agrees, give the range |
 | EV-002 | early discount 2 / 4 / 6 / 8% | all four steps. Longer terms go by credit history | agrees |
@@ -51,14 +51,18 @@ Of all 150 records 61 say themselves that nobody opened the source.
 | ES-005 | records wrong by 5 units on average | the study and its 65%. Not the 5 units, nor the 15% | partly |
 | EV-009 | money kept for the season: 20-30 / 15 / near 5% | 20-30 and 15. **For designer shops the article seems to give no number** | partly: where does "near 5%" come from? |
 | EM-024 | sales tax is held in trust | the permit can be taken away, payment plans exist. "In trust" was not on that page | partly |
-| EM-001, EM-002, EM-004 | margin, wages and profit of small Canadian shops | the table was not shown | **not checked** |
-| EV-023 | shoe trade: -14 to +10% on the year before | only months of 2025 | **not checked** |
-| EM-012 | what owners do when short of money | the report, not the numbers | **not checked** |
-| EV-007 | a brand stops deliveries after low advertised prices | the document, not the steps | **not checked** |
-| EC-017 | elasticity -1 to -2 | not the numbers. The study has some clothes above 1 and some below | **not checked** |
+| EM-001 | non-chain shoe shops keep 44.3 to 46.8% | **read**, worked out again from the table of Statistics Canada, 2012 to 2017: the same | agrees |
+| EM-002 | the same shops: wages 17.1 to 20.3%, all costs 38.6 to 40.9%, profit 3.3 to 6.9% | **read**, worked out again: the same | agrees |
+| EM-004 | non-chain clothing shops: 43.4 to 45.8%, stock turned 1.93 to 2.45 times | **read**, worked out again: the same | agrees |
+| EV-023 | shoe trade: -14 to +10% on the year before | **read**, worked out again from the monthly series: -14.2% (September 2024) to +10.5% (February 2026) | agrees. All shoe stores, chains above all |
+| EM-012 | what owners do when short of money | **read:** 54, 48, 47, 47, 36, 31, 24 and 5%, each with the right label | agrees |
+| EV-007 | a brand stops deliveries after low advertised prices | **read:** 30 days for that brand, 30 days for all, then 12 months. The first time is only a letter | agrees |
+| EC-017 | elasticity -1 to -2 | not the numbers. The study has some clothes above 1 and some below. Its site refused me after it was allowed | **not checked** |
 
-9 agree, 4 partly, 7 not checked. **The most important number of the price rule, an elasticity of 2.2, rests on EM-001 and
-EM-004, which I could not see, and on an inference.** `goods.py` says so honestly.
+15 agree, 4 partly, 1 not checked. Three sites (EC-017, EM-024 and the journal of EC-010 and ES-005) refuse a program like this one, although they were allowed here.
+
+**The most important number of the price rule, an elasticity of 2.2, is still nowhere measured.** The margin of 45% under it is real (EM-001, EM-004). The step from it to 2.2
+assumes that shops already ask the best price for themselves. `goods.py` says so honestly.
 
 Seen through a search on 31 December 2026:
 [EC-001](https://econpapers.repec.org/RePEc:inm:ormsom:v:25:y:2023:i:2:p:468-488),
