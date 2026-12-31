@@ -16,6 +16,7 @@ from pathlib import Path
 from statistics import mean, median
 
 PUT_OFF = 0.1  # of the evenings
+EXTRA_HOURS = 4  # a week, of the one more person in staff_runs.py
 type Shop = tuple[int, int]
 type Row = dict[str, object]
 
@@ -24,8 +25,19 @@ def read(folder: Path) -> dict[str, dict[Shop, Row]]:
     arms = {}
     for path in sorted(folder.glob("*.jsonl")):
         rows = [json.loads(line) for line in path.read_text().splitlines()]
+        for row in rows:
+            if row["arm"].startswith("one more"):
+                _pay_the_extra_person(row)
         arms[rows[0]["arm"]] = {(row["seed"], row["index"]): row for row in rows}
     return arms
+
+
+def _pay_the_extra_person(row: Row) -> None:
+    """The wages of the one more person, which the run itself knows nothing of."""
+    each = EXTRA_HOURS * row["team"]["staff_roster"]["hour_costs_cents"]
+    for week in row["weeks"]:
+        if week.get("staff_hours", 0) + week.get("owner_hours", 0):
+            week["wages_cents"] = week.get("wages_cents", 0) + each
 
 
 def total(row: Row, weeks: slice = slice(None)) -> Counter[str]:

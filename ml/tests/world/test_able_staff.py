@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from datetime import date, timedelta
+from math import exp
 from statistics import mean
 
 import pytest
@@ -64,6 +65,20 @@ def test_somebody_new_learns_and_never_forgets() -> None:
     whole = ability(RULE, SEED, SHOP, "p1")
     assert skill(RULE, SEED, SHOP, "p1", began, later) == pytest.approx(0.8 * whole)
     assert skill(RULE, SEED, SHOP, "p1", None, later) == whole
+
+
+def test_each_shop_learns_at_its_own_pace_and_nobody_is_a_wonder() -> None:
+    slow = replace(RULE, half_learned_days=90)
+    assert learned(slow, 90) == pytest.approx(0.8) and learned(slow, 30) < 0.72
+    crew = [ability(RULE, SEED, SHOP, f"p{n}") for n in range(4_000)]
+    assert max(crew) / min(crew) <= exp(4 * RULE.spread) + 1e-9
+
+
+def test_who_buys_says_nothing_of_who_hears_of_something_else() -> None:
+    buys = {visit for visit in VISITS if is_won(SEED, SHOP, visit, 0.7)}
+    hears = {visit for visit in VISITS if is_told(SEED, SHOP, visit, 0.7)}
+    both = len(buys & hears) / len(VISITS)
+    assert both == pytest.approx(len(buys) * len(hears) / len(VISITS) ** 2, abs=0.03)
 
 
 def test_a_team_is_held_against_itself() -> None:
