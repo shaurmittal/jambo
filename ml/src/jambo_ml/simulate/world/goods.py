@@ -14,6 +14,7 @@ Every number is OUR ASSUMPTION unless a comment names a source (docs/rebuild/evi
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
+from functools import cached_property
 from math import exp, isfinite, log
 from random import Random
 from statistics import median
@@ -43,11 +44,16 @@ A_YEAR_LATER: Final = (0.35, 0.85)
 # shops gives it. Independents keep about 45% of a sale (docs/rebuild/evidence, EM-001, EM-004),
 # and a shop with a sensible price keeps one part in its elasticity, so the likeliest is 1 / 0.45.
 ELASTICITY: Final = (1.4, 3.5, 2.2)
-# A markdown is seen as a bargain, so it moves a little more than a price that is simply low.
+# A markdown is seen as a bargain, so it moves a little more than a price that is simply low. Only
+# the part of the cut that ends below the usual price counts as one (asked_factor).
 BARGAIN: Final = (1.0, 1.6)
-# No price sends everybody away or brings the whole town.
+# No price brings the whole town. There is no least: any floor under the wish is money for asking
+# enough, and at a hundred times the price nobody buys.
 MOST: Final = 4.0
-LEAST: Final = 0.02
+# How many times as strongly a bargain hunter minds a price (shopper_types.py), up and down. About
+# one shopper in five is led by price (docs/realism-rebuild/evidence, R6-023 and R6-075). How much
+# more they react no study gives.
+HUNTER: Final = (1.2, 2.2)
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,12 +64,14 @@ class GoodsRule:
     bargain: float
     weather: float
     a_year_later: float
+    hunter: float = 1.0
 
     def __post_init__(self) -> None:
-        numbers = (self.elasticity, self.bargain, self.weather, self.a_year_later)
+        numbers = (self.elasticity, self.bargain, self.weather, self.a_year_later, self.hunter)
         if (
             any(not isfinite(number) or number < 0 for number in numbers)
             or not 0 < self.a_year_later <= 1
+            or self.hunter < 1
         ):
             raise ValueError(f"impossible way with goods: {self!r}")
 
@@ -81,6 +89,7 @@ def goods_rule(seed: int, store_id: str) -> GoodsRule:
         bargain=draw("bargain").uniform(*BARGAIN),
         weather=draw("weather").uniform(*DAY_SWING),
         a_year_later=draw("a-year-later").uniform(*A_YEAR_LATER),
+        hunter=draw("hunter").uniform(*HUNTER),
     )
 
 
@@ -111,19 +120,48 @@ def moved_by(seed: int, region: str, kind: Kind, season: date) -> int:
     return round(MOVES_DAYS * (lean if kind == "cold" else -lean))
 
 
-def price_factor(rule: GoodsRule, price: float, usual: float) -> float:
-    """How many times as many ask at this tag as at the usual one."""
+def price_factor(rule: GoodsRule, price: float, usual: float, hunter: bool = False) -> float:
+    """How many times as many ask at this price as at the usual one.
+
+    Above the usual price the wish falls faster the further the price goes: the power is the
+    elasticity times the ratio. The usual price is what such a shoe costs elsewhere, so a shop
+    far above it sells nothing. A cent above and a cent below move the wish alike.
+    """
     if price <= 0 or usual <= 0:
         raise ValueError("a price is above 0")
-    return min(MOST, max(LEAST, (price / usual) ** -rule.elasticity))
+    ratio = price / usual
+    power = rule.elasticity * (rule.hunter if hunter else 1.0)
+    return min(MOST, exp(-power * max(1.0, ratio) * log(ratio)))
 
 
-def markdown_factor(rule: GoodsRule, discount_bps: int) -> float:
-    """How many times as many ask with this much off the tag."""
-    if not 0 <= discount_bps <= 10_000:
+def asked_factor(
+    rule: GoodsRule,
+    tag: float,
+    usual: float,
+    discount_bps: int,
+    known_tag: float | None = None,
+    hunter: bool = False,
+) -> float:
+    """How many times as many ask at this tag with this much off it as at the usual price.
+
+    What counts is the price that is asked in the end. A tag put up by a quarter and marked down
+    by a fifth is the old price and sells as before: a rule that took the tag and the markdown
+    apart paid for doing just that. A markdown is a bargain only for its own part of the way
+    down, and only below what the shoppers took the shoe to cost: the usual price, and
+    known_tag, the tag they know this shop by. A tag that was put up to be marked down is not
+    one they know.
+    """
+    if type(discount_bps) is not int or not 0 <= discount_bps <= 10_000:
         raise ValueError("a discount is from 0 to 10,000")
-    left = max(1 - discount_bps / 10_000, 0.01)
-    return min(MOST, left ** -(rule.elasticity * rule.bargain))
+    if tag <= 0 or usual <= 0:
+        raise ValueError("a price is above 0")
+    asked = tag * max(1 - discount_bps / 10_000, 0.01)
+    factor = price_factor(rule, asked, usual, hunter)
+    start = min(tag, usual, tag if known_tag is None else known_tag)
+    if discount_bps and asked < start:
+        power = rule.elasticity * (rule.hunter if hunter else 1.0)
+        factor *= (asked / start) ** -(power * (rule.bargain - 1))
+    return min(MOST, factor)
 
 
 @dataclass(frozen=True)
@@ -164,7 +202,7 @@ class Goods:
             found[item] = wanted_now(seasons.rule, begins, today - timedelta(days=late))
         return found
 
-    @property
+    @cached_property
     def usual_markup(self) -> float:
         """The middle tag of the shop as it was drawn, as a part of the cost."""
         return median(self.tags[style] / self.costs[style] for style in self.tags)
@@ -176,17 +214,33 @@ class Goods:
                 tag = cents
         return tag
 
+    def priced(
+        self, today: date, item: tuple[str, str], discount_bps: int, hunter: bool = False
+    ) -> float:
+        """How many times as many ask for an item at today's tag with this much off it.
+
+        A bargain hunter minds it more, dearer and cheaper.
+        """
+        style = item[0]
+        known = self.tag(style, today)
+        usual = self.usual_markup * self.costs[style]
+        # price_level is the shop asking more or less than it was drawn to: its shoppers know
+        # the tags it was drawn with, so a cut that only takes a raised tag back is no bargain.
+        tag = self.price_level * known
+        asked = asked_factor(self.rule, tag, usual, discount_bps, known, hunter)
+        return asked / self.at_first
+
     def draws(self, today: date) -> dict[tuple[str, str], float]:
-        """For every item, how many more or fewer people ask for it today than usual."""
-        usual = self.usual_markup
+        """For every item, how many more or fewer people ask for it today than usual.
+
+        The weather, the season and the age. The price is not in it: that is priced, which has to
+        know the markdown too.
+        """
         lean = warmth(self.seed, self.region, today)
         found = {}
         for item in self.launches:
             style = item[0]
             factor = 1.0
-            if self.prices_matter:
-                price = self.price_level * self.tag(style, today)
-                factor = price_factor(self.rule, price, usual * self.costs[style]) / self.at_first
             kind = self.kinds[style]
             if kind != "all_year":
                 way = 1 if kind == "warm" else -1
