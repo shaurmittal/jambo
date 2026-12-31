@@ -80,7 +80,7 @@ from jambo_ml.simulate.world.goods import (
     in_the_trades_seasons,
     markdown_factor,
 )
-from jambo_ml.simulate.world.hears import Ears, HearsRule, hears_rule
+from jambo_ml.simulate.world.hears import Ears, hears_rule
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
 from jambo_ml.simulate.world.level_shelves import level_shelves, start_cents, usual_depth
 from jambo_ml.simulate.world.lifecycle import product_lifecycle, range_appeal
@@ -2100,9 +2100,8 @@ def world_store(
         asks_a_day = store.weekly_visits * shoppers.conversion / 7
         hears = hears_rule(seed, store.store_id)
         if options.adviser == "notes":
+            # The owner hears what they would have heard. Only now it is also written down.
             hears = replace(hears, notebook=True)
-        elif options.adviser == "all-requests":
-            hears = HearsRule(1, 1, 1, 0, hears.taken_for, notebook=True)
         ears = Ears(seed, store.store_id, hears, _beside(rows), asks_a_day)
     stock = None
     if options.stock_costs:
@@ -2373,6 +2372,7 @@ def world_store(
         till=till,
         floor=shop_floor,
         ears=ears,
+        adviser_knows_all=options.adviser == "all-requests" and back_office is not None,
         room=None if stock is None else BackRoom(seed, store.store_id, stock),
         staff=_staff_of(seed, store, shoppers.conversion) if options.floor_staff else None,
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),

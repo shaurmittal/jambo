@@ -680,6 +680,9 @@ class WorldBackOffice:
     _evenings_missed: int = field(init=False, default=0)  # in a row, until last night
     # The days on which the owner heard that somebody did not get this size.
     _heard: dict[str, list[date]] = field(init=False, default_factory=lambda: defaultdict(list))
+    # The days on which somebody did not get this size, whoever knew of it. Hidden truth, filled in
+    # only for the adviser of a diagnosis (tell_the_adviser), and read nowhere but in its list.
+    _missed: dict[str, list[date]] = field(init=False, default_factory=lambda: defaultdict(list))
     # What tonight's line of a variant has on top of its sales for what the owner heard.
     _heard_as_sales: dict[str, int] = field(init=False, default_factory=dict)
     _loan_bills: int = field(init=False, default=0)
@@ -2720,9 +2723,10 @@ class WorldBackOffice:
             },
         )
         since = self._look_back_from(today)
-        heard = {}
-        if self.adviser != "sales" and self.keeps_notebook:
-            heard = {name: sum(day >= since for day in days) for name, days in self._heard.items()}
+        heard = {
+            name: sum(day >= since for day in days)
+            for name, days in self._what_the_adviser_reads().items()
+        }
         lines = [self._as_the_till_has_it(line) for line in lines]
         days_left = {}
         for line in lines:
@@ -2766,6 +2770,17 @@ class WorldBackOffice:
             given.append(replace(said, ordered=units))
         self._advice_tonight = tuple(given)
         return replace(own, orders=tuple(orders.values()), remaining_cents=free)
+
+    def _what_the_adviser_reads(self) -> Mapping[str, Sequence[date]]:
+        """The days on which a size was asked for in vain, as far as this adviser knows of it."""
+        if self.adviser == "all-requests":
+            return self._missed
+        if self.adviser == "notes" and self.keeps_notebook:
+            return self._heard
+        return {}
+
+    def tell_the_adviser(self, day: date, variant_id: str) -> None:
+        self._missed[variant_id].append(day)
 
     def _as_the_till_has_it(self, line: Line) -> Line:
         """The same without what the owner takes for sales because they heard of it.
