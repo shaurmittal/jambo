@@ -70,6 +70,10 @@ Against the pace before this one, `sales` did no better in money: between −2.8
 
 They begin by following 25 to 75% of the suggestions, which is an estimate from other fields (EM-036 and EM-037 in `docs/rebuild/evidence/money.md`). That share is their trust. It goes up by 0.03 with advice that turned out well and down by 0.06 with advice that did not, and stays between 0.05 and 0.95. So trust holds only while more than two in three judgements are good. With `always_follows` they do everything, which no owner does.
 
+**A yes or a no to a size stands for four weeks.** A skipped size may come back after five days, and the owner then says the same again, unless their trust has moved past how hard they are to win for that size. Each size's four weeks begin on a day of their own. What the owner cut is not brought up again for four weeks either. Four weeks is our choice and no measurement.
+
+Before Dec 31, 2026 the owner threw new dice every time a size came back, so a no was a delay of five days. Measured in three shops over 240 days (seed 42 shops 0 and 5, seed 7 shop 3, adviser `notes`, computed once): the owners said yes to 19 to 31% of refill suggestions on the first ask and to 38 to 56% in the end, and of the sizes they refused first and were asked about again they took 39 to 49% later. With the answer standing it is 17 to 22% on the first ask, 33 to 35% in the end, and 21 to 26% taken later. What is left is by design: a suggestion they put off, and a size that still needs stock when its four weeks are over. Of 72 suggestions the owners cut, the rest came back within ten days for 48 and more was taken for 39. Now none comes back in that time.
+
 ## What the owner looks back on
 
 The code is `world/looks_back.py`. The owner uses the stock record, the till, the boxes that were booked in, their own orders, and what they were told. Two kinds of advice leave something to look back on.

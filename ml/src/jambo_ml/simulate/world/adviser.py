@@ -40,6 +40,9 @@ FOLLOWS: Final = (0.25, 0.75)  # of the suggestions, at the start
 EDITS: Final = 0.25  # of those they do not skip
 PUTS_OFF: Final = 0.2
 WAITS_DAYS: Final = 5  # before a skipped suggestion may come back
+# How long an owner's yes or no to one size stands. When it comes back sooner they say the same,
+# unless their trust has moved past it. Our choice and no measurement: about a round of buying.
+STANDS_DAYS: Final = 28
 TRUST_UP, TRUST_DOWN = 0.03, 0.06  # a disappointment weighs twice as much
 LEAST_TRUST, MOST_TRUST = 0.05, 0.95
 SPARE_DAYS: Final = 14
@@ -216,11 +219,24 @@ class Listener:
         until = self._rests.get(variant_id)
         return until is None or today >= until
 
+    def leaning(self, variant_id: str, today: date) -> float:
+        """How hard this owner is to win for this size, from 0 to 1. They follow when it is under
+        their trust.
+
+        It is the same number for STANDS_DAYS, and each size's four weeks begin on a day of their
+        own. With new dice on every evening a no was a delay of WAITS_DAYS and nothing else: an
+        owner who took a quarter of what they were shown took half of it in the end, because the
+        adviser asked again.
+        """
+        begins = Random(f"{self.key}/begins/{variant_id}").randrange(STANDS_DAYS)
+        spell = (today.toordinal() + begins) // STANDS_DAYS
+        return Random(f"{self.key}/stands/{variant_id}/{spell}").random()
+
     def answers(self, one: Suggestion, today: date, own: int) -> Advice:
         if self.always:
             return Advice(one.variant_id, one.units, one.why, "approve", one.units)
         dice = Random(f"{self.key}/{today}/{one.variant_id}")
-        if dice.random() >= self.trust:
+        if self.leaning(one.variant_id, today) >= self.trust:
             self._rests[one.variant_id] = date.fromordinal(today.toordinal() + WAITS_DAYS)
             return Advice(one.variant_id, one.units, one.why, "skip", own)
         what = dice.random()
@@ -229,6 +245,9 @@ class Listener:
             self._rests[one.variant_id] = date.fromordinal(today.toordinal() + days)
             return Advice(one.variant_id, one.units, one.why, "put off", own)
         if what < PUTS_OFF + EDITS and one.units > 1:
+            # They have said how many they want of it, and that stands too. Without this the rest
+            # was suggested again within days and mostly taken, so that a cut was a short delay.
+            self._rests[one.variant_id] = date.fromordinal(today.toordinal() + STANDS_DAYS)
             return Advice(one.variant_id, one.units, one.why, "edit", max(own, one.units // 2))
         return Advice(one.variant_id, one.units, one.why, "approve", one.units)
 
