@@ -16,6 +16,7 @@ from jambo_ml.simulate.observations.observed import (
     ObservedReceipt,
     ObservedReturn,
     ObservedSale,
+    WorkedShift,
 )
 
 # What reaches the records row by row, each at the moment it becomes available.
@@ -44,6 +45,7 @@ class OwnerView:
         answered: Mapping[date, list[ObservedAnswer]],
         found_empty: Mapping[date, set[str]],
         heard: Mapping[date, list[str]],
+        worked: Mapping[date, tuple[WorkedShift, ...]],
     ) -> None:
         self._record = record
         self._units = units
@@ -56,6 +58,7 @@ class OwnerView:
         self._answered = answered
         self._found_empty = found_empty
         self._heard = heard
+        self._worked = worked
 
     def recorded_units(self, variant_id: str) -> int:
         return self._record[self._known(variant_id)]
@@ -107,6 +110,9 @@ class OwnerView:
     def heard_on(self, day: date) -> tuple[str, ...]:
         return tuple(self._heard.get(day, ()))
 
+    def shifts_on(self, day: date) -> tuple[WorkedShift, ...]:
+        return self._worked.get(day, ())
+
     def _known(self, variant_id: str) -> str:
         if variant_id not in self._record:
             raise KeyError(f"The store does not carry {variant_id}")
@@ -132,6 +138,7 @@ class OwnerRecords:
         self._answered: dict[date, list[ObservedAnswer]] = {}
         self._found_empty: dict[date, set[str]] = {}
         self._heard: dict[date, list[str]] = {}
+        self._worked: dict[date, tuple[WorkedShift, ...]] = {}
         self._view = OwnerView(
             record,
             self._units,
@@ -144,6 +151,7 @@ class OwnerRecords:
             self._answered,
             self._found_empty,
             self._heard,
+            self._worked,
         )
 
     def add(self, row: Entry) -> None:
@@ -165,6 +173,10 @@ class OwnerRecords:
     def add_heard(self, day: date, variant_id: str) -> None:
         """Add what the owner is told that somebody wanted and did not get."""
         self._heard.setdefault(day, []).append(variant_id)
+
+    def add_shifts(self, day: date, shifts: tuple[WorkedShift, ...]) -> None:
+        """Add who was on the floor today. The owner made the schedule, so it is known at once."""
+        self._worked[day] = shifts
 
     def view_at(self, now: datetime) -> OwnerView:
         """What the owner can see at this instant."""

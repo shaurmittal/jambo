@@ -146,6 +146,12 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
         assert listed.pop("price_rises") is False
         assert listed.pop("season_orders") is False
         assert listed.pop("hits_again") is False
+        assert listed.pop("staff_roster") is False
+        assert listed.pop("busy_floor") is False
+        assert listed.pop("able_staff") is False
+        assert listed.pop("stretched_mistakes") is False
+        assert listed.pop("boxes_wait") is False
+        assert listed.pop("owner_evenings") is False
         assert listed.pop("seasonal_sells_out") is False
         assert listed.pop("credit_line") is False
         assert listed.pop("one_shipment") is False
