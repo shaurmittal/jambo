@@ -20,6 +20,7 @@ from random import Random
 from typing import Final
 
 from .catalog import Variant
+from .size_runs import sizes_next_to
 
 NEVER: Final = 0.25  # of stores: they scan every tag and it is always the right one
 OF_SALES: Final = (0.001, 0.04)  # the least and the most of the others, few of them near the most
@@ -57,9 +58,13 @@ def all_alike(rows: Sequence[Variant]) -> dict[str, Alike]:
     found = {}
     for same_style in styles.values():
         same_style.sort(key=lambda row: (row.color, row.size_index))
+        next_to = {
+            color: sizes_next_to({x.size_index: x.size for x in same_style if x.color == color})
+            for color in {x.color for x in same_style}
+        }
         for row in same_style:
             same_color = [x for x in same_style if x.color == row.color and x is not row]
-            near = [x for x in same_color if abs(x.size_index - row.size_index) == 1]
+            near = [x for x in same_color if x.size_index in next_to[row.color][row.size_index]]
             found[row.variant_id] = Alike(
                 tuple(x.variant_id for x in near),
                 tuple(x.variant_id for x in same_color if x not in near),

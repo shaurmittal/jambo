@@ -1,5 +1,17 @@
 # Store generator integration
 
+## 31 December, evening IST • `size_runs`, `departments` and `climate`, to be wired
+
+Branch `shaurya/world`. **From today this branch holds `ishnoor/realism-rebuild` and goes back there only, no longer into `shaurya/simulation`.** All off by default, and nothing calls them.
+
+- **Sizes** ([SIZE-RUNS.md](SIZE-RUNS.md)): half sizes, wide fits, and runs for men, women and children. Tried on 32 stores: missed wishes stay the same, shoe shops have 13 of 100 more pairs left.
+- **`goods.py` is changed:** shoppers knew the coming winter. Runs with `goods` on from before this carry the fault.
+- **Departments, school and winters** ([DEPARTMENTS.md](DEPARTMENTS.md)): on top of `goods` and `place`, which have tests for the seasons and the weather now. Not tried in a shop.
+
+- **The trade's calendar** ([TRADES-CALENDAR.md](TRADES-CALENDAR.md)): with `goods` on, 40 of 100 seasonal items were wanted at the wrong time of the year. One part of the mend holds as soon as `goods` is on, the other needs a setting. The trial on 32 stores is running.
+
+Each paper ends with what the runtime has to change.
+
 ## 30 December, 08:05 IST • Everything below down to `new_openings` is wired
 
 Nothing of this lane waits for the runtime. In `shaurya/simulation` `518aa31` are `supplier_kinds`, `credit_line`, `steady_start`, `season_orders` (held to the smallest order too), `runs_small`, `price_rises`, `smallest_order`,

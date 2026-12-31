@@ -1,0 +1,54 @@
+# The trade's calendar: when goods come, and when they are wanted
+
+31 December 2026, world lane. Part of WP-06 of the realism rebuild. Two corrections in `goods.py` and one rule in `collections.py`.
+
+## What was wrong
+
+With `goods` on, the season of what a shop has on its first day lay on the trade's calendar: goods for the cold from early September, those for the warmth from the middle of March. For everything else it did not. Counted over 32 shops, 6,020 items (a style in a colour) that go with a season, computed once:
+
+| When the item came to the shop | Within 45 days of the trade's season | 46 to 120 days off | In the opposite half of the year |
+| --- | ---: | ---: | ---: |
+| On the first day of the run | 1,835 | 0 | **570** |
+| Before it | 695 | **660** | 0 |
+| Later, with a collection | 1,086 | **1,174** | 0 |
+
+So 40 of 100 were wrong, and 7 to 71 of 100 from shop to shop. Two causes:
+
+1. **Colours of one style were for different seasons.** What a style is for was read off the day its first colour came, and its season was drawn for each colour. So there were boots that were wanted in March, and that sold better in a cold week.
+2. **Collections came on any day of the year,** and the season of what they brought began on that day, every year.
+
+## What the rules do now
+
+- **One kind for all colours of a style** (`kinds_of`). It holds whenever `goods` is on.
+- **A season begins with the trade's,** also for what came before the run and what comes later (`in_the_trades_seasons(..., all_of_them=True)`). Boots that arrive in November have a season that began in September.
+- **Collections come when the trade delivers** (`when_the_trade_delivers`, off by default): the large ones in late February and late August, smaller ones between. Each shop lies up to 10 days before or after, with all of its collections alike. A shop with one a year has either spring or autumn.
+- **A year brings as many styles as before.** With `for_the_cold` a shop with hard winters gets more of them in the second half of the year (`climate.py`). So a shop in Los Angeles no longer drifts back towards half boots.
+
+The last two belong together. Boots that arrive on 20 December with a season that began in September are hardly wanted any more.
+
+## The assumptions
+
+All of them are **our assumption**, from general knowledge of how the trade delivers. None was looked up or fitted.
+
+| Collections a year | Days around which they come, and how large one is beside the others |
+| --- | --- |
+| 1 | 21 February or 20 August |
+| 2 | both, alike |
+| 4 | 21 February (2), 1 May (1), 20 August (2), 1 November (1) |
+| 6 | 15 February (2), 29 March (1), 10 May (1), 10 August (2), 21 September (1), 2 November (1) |
+
+How many collections a year a shop has, and how much of its range they renew, stays as it was.
+
+**Question for a shop owner:** in which months do most of your new shoes arrive, and about how many of a year's styles come outside of those?
+
+## What the runtime has to change to switch it on
+
+1. A setting in `WorldOptions`, for instance `trades_calendar`, off by default. It needs `goods` and `collections`.
+2. `world_store`, at the one call of `catalog` with `collections=True`: `when_the_trade_delivers=True`, and `for_the_cold=climate(seed, store).for_the_cold` once `departments` is on. The other calls of `catalog` refuse it, since they have no collections.
+3. The call of `in_the_trades_seasons`: `all_of_them=True`.
+4. The manifest: the days are in `arrival_days` already.
+
+## Known limits
+
+- What a style is for still goes by the day it comes: until the end of June for the warmth, from July on for the cold. No shop buys sandals at a sale in October.
+- All collections of a shop come on one day each. In life a season's goods come over some weeks.
