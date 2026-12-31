@@ -25,6 +25,6 @@ REBUILT: Final[WorldOptions] = replace(
     stock_is_bought=True,
     # RB-077: under a simple buying rule the owner has a say. Nothing under the owner's own rule.
     advice_adoption=True,
-    # RB-067 and Agent 2's F-9: over a counter a few pairs in a hundred come back, not a third.
+    # RB-066 and Agent 2's F-9: over a counter a few pairs in a hundred come back, not a third.
     returns_as_measured=True,
 )
