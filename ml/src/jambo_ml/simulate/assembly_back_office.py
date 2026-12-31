@@ -81,6 +81,7 @@ from jambo_ml.simulate.world.core_styles import (
     CoreRule,
     SeasonBuy,
     StyleSeasons,
+    in_year,
     is_out_of_season,
     is_refilled,
     season_buy,
@@ -2325,34 +2326,57 @@ class WorldBackOffice:
     def _with_a_reason(
         self, rule: ReasonedSales, lines: Sequence[Line], today: date
     ) -> dict[str, int]:
-        """The markdowns of an owner who clears a season before it ends."""
+        """The markdowns of an owner who clears a season before it ends.
+
+        The owner has watched this shop since first_day and no longer. So a first cut waits for
+        what it goes by to be there. A shoe in season is too many by the pace of the days the owner
+        looks back on, and until the run has that many days there is no such pace: on the first
+        evening one day of sales read as four weeks, and every shoe near its season's end was cut.
+        A shoe out of season is a leftover only when a season of it has ended since first_day. What
+        the shop opens with for a season to come was bought for it, and is not what is left of one.
+        And a classic is dead by the days it did not sell while the owner watched: the days from a
+        launch before first_day to first_day were never run, so nobody knows that nothing sold.
+        """
         if self._evenings_missed:
             return {}
         sizes: dict[tuple[str, str], list[Line]] = defaultdict(list)
         for line in lines:
             row = self._row[line.visible.variant_id]
             sizes[row.style_id, row.color].append(line)
+        looks_back = self.policy.habits.look_back_days
+        watched = (today - self.first_day).days + 1
+        knows_a_pace = watched >= looks_back
         shoes = []
         for item, own in sizes.items():
             there = [line for line in own if line.visible.recorded > 0]
             if not there:
                 continue
+            now_bps = max(self._marked_down.get(x.visible.variant_id, 0) for x in there)
             ends, off = None, False
             begins = self._seasons_begin.get(item)
             if self._core_rule is not None and begins is not None:
-                start, ends = season_of(begins, self._core_rule.season_days, today)
+                length = self._core_rule.season_days
+                start, ends = season_of(begins, length, today)
                 off = start > today
                 if off and (start - today).days <= FAR_AHEAD:
                     continue  # it is nearly time for it again
+                if not now_bps:
+                    if off:
+                        last_ended = in_year(begins, start.year - 1) + timedelta(days=length - 1)
+                        if last_ended < self.first_day:
+                            continue  # the shop opened with it, for the season that comes
+                    elif not knows_a_pace:
+                        continue
             shoes.append(
                 Shoe(
                     names=tuple(line.visible.variant_id for line in there),
                     units=sum(line.visible.recorded for line in there),
                     sold_28d=sum(line.visible.sold_28d for line in own),
-                    quiet_days=min(line.visible.days_since_sale for line in own),
+                    quiet_days=min(watched, *(line.visible.days_since_sale for line in own)),
                     ends=ends,
                     off_season=off,
-                    now_bps=max(self._marked_down.get(x.visible.variant_id, 0) for x in there),
+                    now_bps=now_bps,
+                    days=looks_back,
                 )
             )
         return cuts_tonight(rule, shoes, self._cut_since, today)
