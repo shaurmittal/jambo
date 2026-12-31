@@ -29,7 +29,9 @@ from .hears import as_sales
 from .looks_back import Memory
 from .merchant import Snapshot
 
-KNOWS: Final = ("sales", "notes", "all-requests")
+# The one that is told what no shop knows. A run with it is a diagnosis.
+DIAGNOSIS: Final = "all-requests"
+KNOWS: Final = ("sales", "notes", DIAGNOSIS)
 Answer = Literal["approve", "edit", "put off", "skip"]
 
 A_LIST: Final = 5  # suggestions an evening

@@ -35,7 +35,7 @@ from jambo_ml.simulate.core.interfaces import (
     WantsMore,
 )
 from jambo_ml.simulate.core.streams import stream
-from jambo_ml.simulate.world.adviser import Advice, Listener, suggest
+from jambo_ml.simulate.world.adviser import DIAGNOSIS, Advice, Listener, suggest
 from jambo_ml.simulate.world.asks_for_time import (
     LANDLORD,
     AsksForTime,
@@ -2834,7 +2834,7 @@ class WorldBackOffice:
 
     def _what_the_adviser_reads(self) -> Mapping[str, Sequence[date]]:
         """The days on which a size was asked for in vain, as far as this adviser knows of it."""
-        if self.adviser == "all-requests":
+        if self.adviser == DIAGNOSIS:
             return self._missed
         if self.adviser == "notes" and self.keeps_notebook:
             return self._heard

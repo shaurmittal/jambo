@@ -10,7 +10,7 @@ import json
 import shutil
 from collections.abc import Collection, Mapping
 from dataclasses import fields, replace
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import get_args, get_type_hints
 
@@ -892,6 +892,35 @@ def test_a_run_of_older_code_without_a_table_or_a_column_is_refused(
     refused(old, tmp_path / "x", r"sales\.discount_bps")
     path_of(old, "store_days").unlink()
     refused(old, tmp_path / "x", "store_days")
+
+
+def test_a_run_with_an_adviser_who_knew_everything_is_never_exported(tmp_path: Path) -> None:
+    """Its orders are sized by what every shopper came for, and look like any other shop's."""
+
+    class Told(WrittenOffice):
+        def tell_the_adviser(self, day: date, variant_id: str) -> None:
+            pass
+
+    def store(index: int, **changes: object) -> StoreScenario:
+        source = {"generator": "world", "seed": SEED, "index": index}
+        return replace(the_store(), store=FixtureStore(f"store-{index}"), source=source, **changes)
+
+    plain = store(0)
+    assert export_run(save(tmp_path, plain, run_id="plain"), tmp_path / "x")
+    office = plain.back_office
+    told = Told(mornings=office.mornings, evenings=office.evenings)
+    knows = store(1, adviser_knows_all=True, back_office=told)
+    one_of_two = save(tmp_path, plain, knows, run_id="one-of-two")
+    refused(one_of_two, tmp_path / "y", "diagnosis and is never exported: in 1 of its stores")
+    refused(one_of_two, tmp_path / "y", "diagnosis", at(DAY_TWO, 23))
+
+    # What older code wrote says it only by the settings of the store.
+    settings = {"options": {"adviser": "all-requests"}}
+    older = replace(plain, source=dict(plain.source) | settings)
+    refused(save(tmp_path, older, run_id="older"), tmp_path / "y", "all-requests")
+    for adviser in ("sales", "notes", None):
+        fine = replace(plain, source=dict(plain.source) | {"options": {"adviser": adviser}})
+        assert export_run(save(tmp_path, fine, run_id=f"a-{adviser}"), tmp_path / f"z-{adviser}")
 
 
 def test_an_export_is_never_written_over_anything_or_into_a_run(

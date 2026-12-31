@@ -37,7 +37,7 @@ from jambo_ml.simulate.demand.arrivals import arrival_times
 from jambo_ml.simulate.observations.hidden import ASKED_AGAIN
 from jambo_ml.simulate.record_habits import record_habits
 from jambo_ml.simulate.troubles import DrawnTroubles, daily_loss_chance
-from jambo_ml.simulate.world.adviser import KNOWS
+from jambo_ml.simulate.world.adviser import DIAGNOSIS, KNOWS
 from jambo_ml.simulate.world.baskets import Baskets, baskets, second_wish
 from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.calendar import USUAL_CALENDAR, StoreCalendar, store_calendar
@@ -2372,7 +2372,7 @@ def world_store(
         till=till,
         floor=shop_floor,
         ears=ears,
-        adviser_knows_all=options.adviser == "all-requests" and back_office is not None,
+        adviser_knows_all=options.adviser == DIAGNOSIS and back_office is not None,
         room=None if stock is None else BackRoom(seed, store.store_id, stock),
         staff=_staff_of(seed, store, shoppers.conversion) if options.floor_staff else None,
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),
