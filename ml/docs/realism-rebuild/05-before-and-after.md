@@ -109,7 +109,7 @@ No price level is a money pump. The drawn tags are close to the best level for m
 
 At cost the year's result is between −58% and +17% of sales, about +4% in the middle shop, and 5 shops of 12 lose money. That has not been set against any measured spread of shop results.
 
-**One shop decides every "closed" on this seed.** `store-1` takes 104,000 in the year, loses 60,000 of it and misses half of all first wishes. It stays open in the control and closes in 8 of the 10 changed runs here, on day 352 in seven of them, whether the change is a higher price, a lower price, no markdowns or an adviser. So a closed shop in these tables says that this shop was at the edge, and nothing about the change.
+**One shop decides every "closed" on this seed.** `store-1` takes 104,000 in the year, loses 60,000 of it and misses half of all first wishes. It stays open in the control and closes in 10 of the 13 changed runs of this report, on day 352 in nine of them, whether the change is a higher price, a lower price, no markdowns or an adviser. So a closed shop in these tables says that this shop was at the edge, and nothing about the change.
 
 ## 4. The missed-demand test of the brief
 
