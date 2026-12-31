@@ -5,7 +5,7 @@ This folder joins the three reality audits into one list, so that every finding 
 ## The files
 
 - `source_entries.jsonl` has one line for each thing an audit says: 1407 lines. Each line names the audit file it comes from and the one issue it belongs to.
-- `issues.jsonl` has one line for each separate issue, with duplicates merged: 245 lines. Each line lists every audit entry behind it in `sources`.
+- `issues.jsonl` has one line for each separate issue, with duplicates merged: 254 lines. Each line lists every audit entry behind it in `sources`.
 - `dispositions.jsonl` is **written by hand**: what became of each issue. The build script copies it into `issues.jsonl`. Change it here and nowhere else.
 - `their_lines_without_an_entry.jsonl` has the 69 lines of the other register that name a sentence for which this one has no entry.
 
@@ -15,13 +15,13 @@ In `issues.jsonl` the title, statement, error direction and proposed mechanism w
 
 | Disposition | P0 | P1 | P2 | P3 | Newly found | Working behaviour | Usage rules | All |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `verified existing` | 0 | 1 | 0 | 0 | 0 | 34 | 0 | 35 |
+| `verified existing` | 0 | 1 | 0 | 0 | 1 | 34 | 0 | 36 |
 | `implemented and tested` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `experimental` | 12 | 22 | 15 | 5 | 21 | 0 | 0 | 75 |
-| `deferred pending evidence` | 1 | 15 | 40 | 25 | 41 | 0 | 0 | 122 |
-| `superseded` | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 2 |
+| `experimental` | 12 | 22 | 15 | 5 | 24 | 0 | 0 | 78 |
+| `deferred pending evidence` | 1 | 15 | 40 | 25 | 47 | 0 | 0 | 128 |
+| `superseded` | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 1 |
 | `out of scope` | 0 | 0 | 0 | 1 | 1 | 0 | 9 | 11 |
-| **All** | 13 | 38 | 55 | 31 | 65 | 34 | 9 | 245 |
+| **All** | 13 | 38 | 55 | 31 | 74 | 34 | 9 | 254 |
 
 The six words, and what each one takes:
 
@@ -44,8 +44,8 @@ The fields that say so:
 | `evidence_ids` | Claims in `../evidence/` (`R1-` to `R7-`) and in `docs/rebuild/evidence/` (`EC-`, `EM-`, `ES-`, `EV-`). Empty means that nothing was found or looked for |
 | `assumptions_and_ranges` | The ranges in the code and what they rest on, as the code or its paper says |
 | `test` | Branch and file of the tests |
-| `result` | Only what a document on a branch reports as measured, and which document. Otherwise `not measured`: 198 of 245 |
-| `checked_by_hand` | `true`: the code named was read, or the code of the gap was opened or searched for on the base branch, and the issue was held against every setting the rebuild branches add. `false`: only the last of these. 205 are `true`. The others are 23 P2, 16 P3, 1 no priority |
+| `result` | Only what a document on a branch reports as measured, and which document. Otherwise `not measured`: 198 of 254 |
+| `checked_by_hand` | `true`: the code named was read, or the code of the gap was opened or searched for on the base branch, and the issue was held against every setting the rebuild branches add. `false`: only the last of these. 214 are `true`. The others are 23 P2, 16 P3, 1 no priority |
 | `their_issue`, `their_proposal`, `their_proposal_share`, `their_notes`, `their_code` | What the other register (`docs/rebuild/register/`) says. The proposal is word for word the most common one, and the share says how common. `their_notes` holds each line it only partly agrees with, and why |
 
 821 of its 890 lines name an entry of ours: 685 by the same id, 116 under another spelling, and 20 stand for a group of entries. A line for a group is used only where no other line speaks about the issue.
@@ -88,7 +88,7 @@ P0 and P1 gaps that no branch answers.
 - Entries that had no id in the audit were given one from the place they stand in. `A3:LOOP-3` is the third row of Agent 3's table of loops, and `A1:CASE-NO-4` is the fourth line of Agent 1's list of things an owner would not recognise.
 - The title of an `A2:R-` entry is what Agent 2 expected of a real shop. Its summary says what the simulator does.
 - `RB-` is a gap. `VE-` is a group of working behaviour that no audit asks to change. `UR-` is a rule about how results are used or described.
-- `NF-` is a gap that no audit names. The number is the one it has in `02-newly-found-issues.md`, which skips some, so there are 65 of them up to NF-84. They have no entry and no priority. Their title and statement follow that file. The mechanism was written here.
+- `NF-` is a gap that no audit names. The number is the one it has in `02-newly-found-issues.md`, which skips some, so there are 74 of them up to NF-93. They have no entry and no priority. Their title and statement follow that file. The mechanism was written here.
 - The `RB-` numbers follow the order of `register_issues.py`. Add new gaps at the end of that file, or the numbers move, and the build stops because `dispositions.jsonl` no longer fits.
 
 ## What is in the source file
@@ -116,7 +116,7 @@ The counts match the audits' own totals:
 
 ## The issues
 
-There are 137 gaps from the audits, 65 newly found ones, 34 groups of working behaviour and 9 usage rules. This table has the gaps from the audits.
+There are 137 gaps from the audits, 74 newly found ones, 34 groups of working behaviour and 9 usage rules. This table has the gaps from the audits.
 
 | Work package | Name | P0 | P1 | P2 | P3 | All |
 | --- | --- | --- | --- | --- | --- | --- |

@@ -2610,8 +2610,8 @@ new(
     '"A plainly lower price pays in two shops of three" does not show in a run',
     "The sum behind it is by the price rule of one shoe. In a run a change to every tag goes through `new_buyers`: of the buyers a lower price wins, 0.45 to 0.75 are new, and a dearer price loses the whole reaction, so a shop's demand has a kink at its own tags.",
     "M",
-    "None found: no price level was a money pump on the seed that was run. A lower level paid in no shop.",
-    "Paired runs at 0.8, 0.9, 1.1 and 1.25 times the price on the joined version before any mend.",
+    "One-sided downward: a lower level paid in no shop, and with the kink at a shop's own tags no shop could be priced too high. No level was a money pump.",
+    "Move the kink from each shop's own tags to each shoe's usual price, and run each price level in whole shops on more than one seed.",
 )
 new(
     "81",
@@ -2646,6 +2646,87 @@ new(
     "The owner cuts every pair of a shoe when a third of them are too many",
     "`reasoned_sales` cuts when the stock is over 1.0 to 2.0 times what would still sell before the season ends. At 1.5 two thirds of the pairs would sell at the full price by the rule's own sum. Outside the first evening 3,482 pairs sold at a markdown bring 1,112 pairs more, so 68 of 100 would have sold anyway.",
     "M K",
-    "The larger part of why never marking down earns more in 11 shops of 12. With half of a sale kept and a quarter to a third off, a cut pays only when fewer than a third to a half would have sold.",
+    "A part of why never marking down earns more in 11 shops of 12, and not the larger part (NF-85). With half of a sale kept and a quarter to a third off, a cut pays only when fewer than a third to a half would have sold.",
     "Ask a retailer what they wait for before a first cut. Until then run markdowns at a higher threshold beside the drawn one, and read never-marking-down as a result about this rule.",
+)
+new(
+    "85",
+    "WP-02",
+    "No markdown policy tried so far pays, because a cleared pair is worth little",
+    "Owners who make a first cut only on a shoe with more than 32 weeks of stock still earn less than owners who never cut, in 10 shops of 12. On such a shoe the markdown gains. About one extra pair in five is taken from a shoe at the full price, most of the extra pairs are bought again, and nothing pays a shop for the money and the room that clearing frees.",
+    "M K P",
+    '"Never mark down" is the right answer to this world, so no result about markdown timing or depth says anything about a shop.',
+    "What gives a cleared pair its worth: a price on a bank below zero (NF-01), a shelf that can be too full, goods that lose value while they wait. Each is a new rule: not before the stress tests are run again.",
+)
+new(
+    "86",
+    "WP-02",
+    "Three owners in ten buy more of a shoe they are clearing, at the lower tag",
+    "`markdown_steps` draws what happens to the refills of a marked-down shoe, and three owners in ten refill it and keep the lower tag. That was drawn before owners marked down for a reason. With `reasoned_sales` such an owner cuts a shoe because too much is left and orders more of it the same month. Agent 3 names the reorder (RB-011). What is new is the count and that it meets `reasoned_sales`.",
+    "M R",
+    "A markdown clears little and turns into a lower price that is restocked: of 3,779 extra pairs that markdowns sold in four shops, 3,047 were bought again.",
+    "The world lane's shares, on which the founders were asked. An owner who clears for a reason orders no more of the shoe until it is gone.",
+)
+new(
+    "87",
+    "WP-12",
+    "An honest adviser cannot keep an owner's trust",
+    "A followed suggestion that sold adds 0.03 to the owner's trust and one that did not takes 0.06, so an adviser has to be right two times in three, and the owner judges at 35 days. The adviser that is told every request is judged right 61% of the time.",
+    "W R F",
+    '"Owners stop listening" comes out of these constants and says nothing about owners.',
+    "A longer look before the owner judges, and constants from what owners do after a bad suggestion. No measurement of either was found.",
+)
+new(
+    "88",
+    "WP-12",
+    "A green test suite says little about whether a rule is connected",
+    "33 of 61 lines broken one at a time were caught by no test in the files that guard them. Ten are wiring: floor staff never there, the back room never there, keeping stock never billed, `owner_time`, `sound_shops` and `sound_returns` ignored, the price level never reaching the shoppers, a reasoned markdown never reaching the tag, the storewide sale never starting, old notes never expiring. Three are in the scorecard, two in the paired tool, ten in the adviser.",
+    "T",
+    "Nothing today. A setting that is switched on and does nothing would pass.",
+    "For every setting a test in a whole run that fails when the setting does nothing, and for every sum of the scorecard a hand sum.",
+)
+new(
+    "89",
+    "WP-09",
+    "Three times the stock opens a shop with less than nothing in the bank",
+    "With `stock_multiplier` and `stock_is_bought` the extra stock is taken out of the opening cash with no floor. 7 of 12 shops open below zero, down to minus 1.6 million, and all four that closed were among them.",
+    "P T",
+    '"Too much stock closes a shop" is partly built in. The five that opened above zero still lost 2.7 to 13.4%, so the direction holds.',
+    "A stress test that buys the extra stock on the terms a shop would get, and a price on a bank below zero (NF-01).",
+)
+new(
+    "90",
+    "WP-06",
+    "Every reasoned owner holds a storewide sale on the same two dates",
+    "A storewide sale begins on exactly Nov 27 or Jul 15, in every shop and every year. Nov 27 is the Friday after Thanksgiving only in 2026. 59% of 2,000 drawn shops hold the November one and 20% the July one too.",
+    "D M F",
+    "Data pooled over shops has one spike that no real town has, and a run in a later year puts the sale midweek.",
+    "The Friday after the fourth Thursday of November by the calendar, and a few days' spread between shops.",
+)
+new(
+    "91",
+    "WP-12",
+    "The paired tool compares runs that do not belong together",
+    "A 30-day run against a 60-day run prints a change with no warning, a shop that is in one file only is dropped, and a kept row does not say which settings or which code made it.",
+    "T",
+    "A stale or half-written file gives a clean wrong answer.",
+    "Refuse rows that differ in days or shops, and keep the settings and the code revision in every row.",
+)
+new(
+    "92",
+    "WP-12",
+    'A closed shop\'s result "at cost" is its sold-up value',
+    "By design a shop that closes sells its shelves in bulk, so all four of its results use the sold-up value. One closing then moves the middle of an at-cost column by the whole value of a shop's shelves: +183 by hand at cost and minus 82,743 on the card in one shop.",
+    "T P",
+    'A reader takes "at cost" for one valuation and it is two.',
+    "Name the shops that close beside every table, and print the count of closed shops beside every at-cost figure.",
+)
+new(
+    "93",
+    "WP-12",
+    "What a price change earns in a year is not what the price rule says it earns",
+    "By the rule alone, on the first morning and with every wish served, a twentieth off every tag raises the gross margin in 7 of seed 42's 12 shops and a twentieth on in 1. In whole runs of the same shops on the same rule it is 1 and 8 or 9.",
+    "M T",
+    'A count of "shops priced too high" made from the rule misstates the world, in the direction of lower prices paying.',
+    "State a shop's best price from whole runs only. Test the reading that stock-outs explain the gap: the same levels with stock that never runs out.",
 )
