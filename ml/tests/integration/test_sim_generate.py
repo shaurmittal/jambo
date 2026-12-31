@@ -308,6 +308,8 @@ NEEDS = {
     "season_orders": ("core_styles",),
     "hits_again": ("core_styles",),
     "seasonal_sells_out": ("core_styles", "on_the_wall", "supplier_stock"),
+    "carry_over": ("core_styles",),
+    "next_versions": ("core_styles", "collections"),
 }
 
 

@@ -69,6 +69,7 @@ from jambo_ml.simulate.world.careful_refills import (
     most_to_order,
     proof_of_fast,
 )
+from jambo_ml.simulate.world.carry_over import first_season
 from jambo_ml.simulate.world.carton_habits import carton_deliveries_by_habit
 from jambo_ml.simulate.world.cartons import CartonOffer, CartonQuote, carton_offer
 from jambo_ml.simulate.world.catalog import Variant
@@ -436,6 +437,10 @@ class WorldBackOffice:
     # What is core and what is seasonal here, and what the owner takes for it. None: no style is
     # either. A simple rule knows nothing of it.
     style_seasons: StyleSeasons | None = None
+    # What this owner reckons a shoe sells whose season comes back, against the season before
+    # (CARRY-OVER.md). It is a rule of thumb for every shoe, and never what one really does. 1: as
+    # much as before.
+    last_years_sells: float = 1.0
     # Whether most brands take orders for a season only until months before it (SEASON-ORDERS.md).
     # It needs style_seasons, and planned_goods_cents for the weeks before the run.
     season_orders: bool = False
@@ -2368,7 +2373,9 @@ class WorldBackOffice:
             line,
             visible=visible,
             terms=terms,
-            season=SeasonBuy(starts, rule.season_days, rule.depth),
+            season=SeasonBuy(
+                starts, rule.season_days, rule.depth * self._reckons_with(row, starts)
+            ),
             at_most=0,  # no refill is ordered months ahead
             dropped=False,  # who waits for the supplier's next lot does not wait with this
         )
@@ -3230,9 +3237,20 @@ class WorldBackOffice:
             return None  # nobody buys more of what they are selling off
         lead, early = self.terms[row.variant_id].lead_days, self.policy.launch_buffer_days
         due = season_buy(rule, season, today, lead, early)
-        if due is not None:
-            self._season_due[row.variant_id] = season[0]
-        return due
+        if due is None:
+            return None
+        self._season_due[row.variant_id] = season[0]
+        return replace(due, depth=due.depth * self._reckons_with(row, season[0]))
+
+    def _reckons_with(self, row: Variant, starts: date) -> float:
+        """What this owner thinks the season that begins on this day sells against the one before.
+
+        1 for a shoe that is new in it. Any other is last year's model by then, and what the owner
+        remembers of it is its last season.
+        """
+        begins = self._seasons_begin[row.style_id, row.color]
+        new_in = first_season(begins, self._core_rule.season_days, row.launch, self.first_day)
+        return self.last_years_sells if starts > new_in else 1.0
 
     def _sold_out_of_season(self, row: Variant, today: date) -> bool:
         """Whether the middle of the days this owner looks back on is outside the item's season."""
