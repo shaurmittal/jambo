@@ -875,6 +875,11 @@ _SETTINGS: Final[Mapping[str, str]] = {
     "wishes. The requests here are wishes, a second one is a request of its own, and one that "
     "nobody heard ended with nothing. The second wish of somebody who stayed at home or went "
     "home to wait for a markdown is written nowhere and in no line.",
+    "busy_floor": "Each person on the floor helps one shopper at a time, and some shoppers leave "
+    "before it is their turn. They wanted something, so they are requests that ended with nothing, "
+    "also when it was on the shelf. A rule that lets the owner pay for more hours, or fewer, moves "
+    "how many they are. With `able_staff` some are helped and not won over. Like those who only "
+    "look they are in no line.",
     "cuts_hours": "An owner whose store loses money pays for fewer hours of staff, and a rule that "
     "earns more keeps more of them. So two rules do not pay the same wages. Gross margin is before "
     "wages, so no number above has them. Take the line on wages off the margin to see what is left "
