@@ -196,6 +196,7 @@ from jambo_ml.simulate.world.season_orders import (
 )
 from jambo_ml.simulate.world.season_view import SeasonView
 from jambo_ml.simulate.world.shipments import ships
+from jambo_ml.simulate.world.size_runs import in_its_run
 from jambo_ml.simulate.world.smallest_order import (
     Sells,
     SmallestOrder,
@@ -547,6 +548,8 @@ class WorldBackOffice:
     # (HITS-AGAIN.md). Hidden: no decision of the owner may read it. It needs style_seasons and
     # stock_of. None: a brand has as much of a seasonal shoe as of any other.
     wanted_truly: Mapping[tuple[str, str], float] | None = None
+    # Whether the shoes come in runs of their own (size_runs.py), and a size has its place in one.
+    size_runs: bool = False
     # The variants the store hears of during the run, with the day its records list them. The
     # owner knows nothing of one before that day, and all of rows counts as known without this.
     listed_later: Mapping[str, date] = field(default_factory=dict)
@@ -3429,8 +3432,12 @@ class WorldBackOffice:
             return None
         shoe = f"{row.supplier_id}/{row.store_id}/{row.style_id}/{row.color}"
         sizes = self._sizes_of[item]
-        place, wanted = sizes.index(row.size_index), self.wanted_truly[item]
-        if brand_has(self.seed, shoe, start, place, len(sizes), appeal=wanted):
+        place, many, wanted = sizes.index(row.size_index), len(sizes), self.wanted_truly[item]
+        if (
+            self.size_runs and self.store is not None
+        ):  # the middle of its own run, and not of all widths together
+            place, many = in_its_run(self.store.size_weights, row.size_index)
+        if brand_has(self.seed, shoe, start, place, many, appeal=wanted):
             return None
         return NoneLeft(end + timedelta(days=1))
 

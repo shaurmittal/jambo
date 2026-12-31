@@ -134,10 +134,20 @@ def _comes_in_the_season(launch: date) -> Kind:
     return "cold" if 7 <= launch.month <= 12 else "warm"
 
 
-def kind_of(seed: int, store_id: str, style: str, core: bool, launch: date, first: date) -> Kind:
+def kind_of(
+    seed: int,
+    store_id: str,
+    style: str,
+    core: bool,
+    launch: date,
+    first: date,
+    *,
+    for_the_cold: float = 0.5,
+) -> Kind:
     """What a style is for. A core style is for all year.
 
-    A style the shop had before the run is for the cold or for the warmth, as likely. One that
+    A style the shop had before the run is for the cold in so many cases out of 1, by the winters
+    of its place (climate.py), and else for the warmth. Without that both are as likely. One that
     comes later is of the season it comes in: nobody takes in new sandals in October.
     """
     if core:
@@ -145,7 +155,7 @@ def kind_of(seed: int, store_id: str, style: str, core: bool, launch: date, firs
     if launch > first:
         return _comes_in_the_season(launch)
     lot = Random(f"goods-kind-v1/{seed}/{store_id}/{style}").random()
-    return "cold" if lot < 0.5 else "warm"
+    return "cold" if lot < for_the_cold else "warm"
 
 
 def kinds_of(
@@ -154,6 +164,8 @@ def kinds_of(
     core: Collection[str] | None,
     launches: Mapping[tuple[str, str], date],
     first: date,
+    *,
+    for_the_cold: float = 0.5,
 ) -> dict[str, Kind]:
     """What each style is for, by the day its first colour came. All its colours are for the same.
 
@@ -163,7 +175,10 @@ def kinds_of(
     for (style, _), day in launches.items():
         first_seen[style] = min(day, first_seen.get(style, day))
     return {
-        style: kind_of(seed, store_id, style, core is None or style in core, day, first)
+        style: kind_of(
+            *(seed, store_id, style, core is None or style in core, day, first),
+            for_the_cold=for_the_cold,
+        )
         for style, day in first_seen.items()
     }
 
@@ -405,6 +420,7 @@ def in_the_trades_seasons(
     first: date,
     *,
     all_of_them: bool = False,
+    for_the_cold: float = 0.5,
 ) -> StyleSeasons:
     """The same seasons, with those of the opening range on the calendar of the trade.
 
@@ -413,7 +429,7 @@ def in_the_trades_seasons(
     collections that come when the trade delivers (collections.py).
     """
     begins = dict(seasons.begins)
-    kinds = kinds_of(seed, store_id, seasons.core, launches, first)
+    kinds = kinds_of(seed, store_id, seasons.core, launches, first, for_the_cold=for_the_cold)
     for item, launch in launches.items():
         kind = kinds[item[0]]
         if kind == "all_year":
@@ -446,11 +462,12 @@ def goods_of(
     price_level: float,
     prices_matter: bool,
     appeal: Mapping[tuple[str, str], float],
+    for_the_cold: float = 0.5,
 ) -> Goods:
     """The goods of one shop. Without seasons every style is for all year."""
     launches = {(row.style_id, row.color): row.launch for row in rows}
     core = None if seasons is None else seasons.core
-    kinds = kinds_of(seed, store.store_id, core, launches, first)
+    kinds = kinds_of(seed, store.store_id, core, launches, first, for_the_cold=for_the_cold)
     goods = Goods(
         seed=seed,
         region=store.timezone,

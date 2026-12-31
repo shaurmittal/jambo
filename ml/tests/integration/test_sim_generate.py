@@ -301,6 +301,8 @@ NEEDS = {
     "wrong_boxes": ("stock_counts", "fixed_costs", "costs_of_sales"),
     "fair_beliefs": ("catalog_habits",),
     "goods": ("core_styles",),
+    "trades_calendar": ("core_styles", "goods", "collections"),
+    "departments": ("core_styles", "goods"),
     "stock_costs": ("fixed_costs",),
     "sound_shops": ("fixed_costs", "costs_of_sales"),
     "reasoned_sales": ("core_styles",),

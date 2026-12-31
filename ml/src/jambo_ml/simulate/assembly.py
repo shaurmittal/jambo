@@ -59,6 +59,7 @@ from jambo_ml.simulate.world.catalog import (
 from jambo_ml.simulate.world.catalog_habits import USUAL as USUAL_CATALOG
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
 from jambo_ml.simulate.world.choice import Offers, moved_by_a_discount, prepare, prepare_kinds
+from jambo_ml.simulate.world.climate import climate
 from jambo_ml.simulate.world.collections import LAUNCH_DAYS, collection_rule
 from jambo_ml.simulate.world.comes_again import (
     ComesAgain,
@@ -76,12 +77,20 @@ from jambo_ml.simulate.world.core_styles import (
 from jambo_ml.simulate.world.costs_of_sales import costs_of_sales, is_new_opening, usual_week_cents
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
+from jambo_ml.simulate.world.departments import (
+    Departments,
+    department_of,
+    departments,
+    school_draw,
+)
 from jambo_ml.simulate.world.environment import Conditions, environment
 from jambo_ml.simulate.world.exchanges import Exchanges, asks_instead, exchanges
 from jambo_ml.simulate.world.fixed_costs import expected_margin, fixed_costs
 from jambo_ml.simulate.world.floor_staff import FloorStaff, floor_rule
 from jambo_ml.simulate.world.goods import (
     Goods,
+    GoodsRule,
+    a_day_later,
     goods_of,
     in_the_trades_seasons,
 )
@@ -143,6 +152,7 @@ from jambo_ml.simulate.world.shopper_types import (
     ShopperTypes,
     shopper_types,
 )
+from jambo_ml.simulate.world.size_runs import size_runs, with_size_runs
 from jambo_ml.simulate.world.smallest_order import smallest_order
 from jambo_ml.simulate.world.sound_returns import return_rule
 from jambo_ml.simulate.world.sound_shops import sound_costs
@@ -665,6 +675,20 @@ class WorldOptions:
     # Every tag times this, for asking "what if this shop were dearer?". Without tag_price nobody
     # minds.
     price_level: float = 1.0
+    # Collections come when the trade delivers, the large ones in late February and late August, and
+    # what they bring has the season of the trade (ml/docs/world/TRADES-CALENDAR.md). Off, they come
+    # on any day of the year and a boot of December begins its season in December, every year. Every
+    # date is an assumption. It needs goods and collections.
+    trades_calendar: bool = False
+    # What a style is, a boot or a running shoe, and what that does: the weeks before school, how
+    # hard the winters of the place are, how much of a range is for the cold and how much the shop
+    # minds the weather (ml/docs/world/DEPARTMENTS.md). All of it is hidden, and no table has what
+    # the clerk typed yet. Every number is an assumption. It needs goods.
+    departments: bool = False
+    # Men's, women's and children's sizes, with half sizes and wide fits, each style in those of its
+    # own run (ml/docs/world/SIZE-RUNS.md). Off, every style of a shop comes in one short list of
+    # sizes. More sizes make a longer run: about half as long again for a shoe shop.
+    size_runs: bool = False
     # The weather comes in spells and the shops of a region have good and bad weeks together
     # (place.py). Off, the weather is a new draw every three days and shops share nothing else.
     local_trade: bool = False
@@ -780,6 +804,16 @@ class WorldOptions:
             raise ValueError(
                 "goods is about what seasonal styles are for, and without core_styles no style is "
                 "seasonal. It needs core_styles"
+            )
+        if self.trades_calendar and not (self.goods and self.collections):
+            raise ValueError(
+                "trades_calendar is about when new seasonal goods come. It needs goods, and the "
+                "new styles of collections"
+            )
+        if self.departments and not self.goods:
+            raise ValueError(
+                "departments is about what each style is, and that goes by what it is for. It "
+                "needs goods"
             )
         if self.local_trade and not self.conditions:
             raise ValueError("local_trade is about the weather. It needs conditions")
@@ -913,13 +947,14 @@ LOW_FLOOR_REQUESTS = (4, 6)
 
 def _profile(seed: int, index: int, options: WorldOptions) -> Store:
     floor = {"floor_requests": LOW_FLOOR_REQUESTS} if options.low_traffic_floor else {}
-    return business(
+    shop = business(
         seed,
         index,
         traffic_floor=options.traffic_floor,
         flat_weekends_27=options.flat_weekends_27,
         **floor,
     )
+    return with_size_runs(seed, shop) if options.size_runs else shop
 
 
 def _range_draw(options: WorldOptions) -> Callable[..., RangeDraw]:
@@ -943,7 +978,9 @@ def _range_settings(
     """
     if not (options.store_range or options.low_traffic_floor):
         return {}
-    own = {} if habits is None else {"habits": habits}
+    own: dict[str, object] = {} if habits is None else {"habits": habits}
+    if options.size_runs and options.store_range and options.shop_sizes:
+        own["own_sizes"] = True
     draw = _range_draw(options)(seed, store, **own)
     drawn_visits = business(seed, index, traffic_floor=False).weekly_visits
     settings: dict[str, object] = {
@@ -1459,6 +1496,52 @@ class WorldHope:
         self.wanted = {one.visit_id: kept[one.visit_id] for one in self.waiting}
 
 
+@dataclass(slots=True)
+class KnownCuts:
+    """What cut the shoppers of one run are used to, as the days go by. Hidden."""
+
+    day: date | None = None  # the last day that was noted
+    cuts: dict[tuple[str, str], int] = field(default_factory=dict)  # what was off on it
+    used_to: dict[tuple[str, str], float] = field(default_factory=dict)  # by its morning
+
+    def note(self, rule: GoodsRule, day: date, cuts: Mapping[tuple[str, str], int]) -> bool:
+        """These cuts are in the shop on this day. Says whether a run begins again from here.
+
+        On a day between, when nobody was asked, the shop had the cuts of the day before.
+        """
+        again = self.day is not None and day < self.day
+        if again:  # the same scenario is run once more, from its first day
+            self.day, self.used_to = None, {}
+        while self.day is not None and self.day < day:
+            self.used_to = a_day_later(rule, self.used_to, self.cuts)
+            self.day += timedelta(days=1)
+        self.day, self.cuts = day, dict(cuts)
+        return again
+
+
+@dataclass(frozen=True)
+class School:
+    """The weeks before school in one shop (departments.py). Hidden."""
+
+    seed: int
+    store: Store
+    rule: Departments
+    truly: Mapping[str, str]  # the department of every style
+    for_children: Set[str]  # the styles in children's sizes
+
+    def on_top_of(
+        self, draws: Mapping[tuple[str, str], float], day: date
+    ) -> dict[tuple[str, str], float]:
+        times = {
+            style: school_draw(
+                *(self.seed, self.store, self.rule, truly, day),
+                for_children=style in self.for_children,
+            )
+            for style, truly in self.truly.items()
+        }
+        return {item: wanted * times[item[0]] for item, wanted in draws.items()}
+
+
 @dataclass(frozen=True)
 class WorldDemand:
     """The shoppers of one generated store.
@@ -1492,12 +1575,25 @@ class WorldDemand:
     begins: NewOpening | None = None
     first_day: date = date.min
     goods: Goods | None = None  # None: no price, weather or age changes how many people ask
+    school: School | None = None  # None: nobody buys more before school
     # The menu of the day that was asked for last. It only saves making it twice.
     _last: dict[object, Offers | MixedOffers] = field(
         init=False, repr=False, compare=False, default_factory=dict
     )
+    # What cuts people have got used to by the morning of a day (goods.py, a_day_later).
+    _known_cuts: KnownCuts = field(init=False, repr=False, compare=False, default_factory=KnownCuts)
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
+        if self.goods is not None and self.goods.prices_matter:
+            # Only here, and once a day: this is what the shoppers of that day really see. Other
+            # questions about the day read what is known by then and change nothing.
+            cuts: dict[tuple[str, str], int] = {}
+            for row in self.rows:
+                if off := discount_bps.get(row.variant_id, 0):
+                    item = row.style_id, row.color
+                    cuts[item] = max(off, cuts.get(item, 0))
+            if self._known_cuts.note(self.goods.rule, day.day, cuts):
+                self._last.clear()
         dice = stream(self.seed, "arrivals", self.store.store_id, day.day.isoformat())
         arrivals = arrival_times(dice, day.opens_at, self._traffic(day))
         return self._shoppers(day, discount_bps, arrivals, _visit_id)
@@ -1603,8 +1699,12 @@ class WorldDemand:
             known["wishes"] = self._wishes(day)
         if self.goods is not None:
             known["draws"] = self.goods.draws(day)
+            if self.school is not None:
+                known["draws"] = self.school.on_top_of(known["draws"], day)
             if self.goods.prices_matter:
-                known["priced"] = partial(self.goods.priced, day)
+                known["priced"] = partial(
+                    self.goods.priced, day, used_to=dict(self._known_cuts.used_to)
+                )
                 known["plain"] = partial(self.goods.plain, day)
                 known["new_buyers"] = self.goods.rule.new_buyers
         if types is None:
@@ -1683,6 +1783,8 @@ def _range_rule(
         range_rule["own_range"] = True
         if options.shop_sizes:
             range_rule["shop_sizes"] = True
+    if options.size_runs:
+        range_rule["own_sizes"] = True
     if options.steady_start:
         range_rule["steady_start"] = True
     demand = _demand_habits(seed, store, options)
@@ -1870,6 +1972,7 @@ def world_store(
     place, index = index, _number_of_the_shop(seed, index, first_day, options)
     store = _profile(seed, index, options)
     informed_opening, demand, habits, range_rule = _range_rule(seed, store, options)
+    winters = climate(seed, store) if options.departments else None
     closed = closed_days(seed, store, first_day, days, options)
     opening = catalog(seed, store, first_day, options.styles, **range_rule)
     # With steady_start a small shop has fewer shoes for the same money, and a whole style can be
@@ -1896,6 +1999,8 @@ def world_store(
             # The earliest that a style is shown before it is on sale.
             days=days_of_news + (CLOSES_DAYS[1] + SHOWS_DAYS[1] if ahead else 0),
             collections=True,
+            when_the_trade_delivers=options.trades_calendar,
+            for_the_cold=winters.for_the_cold if options.trades_calendar and winters else 0.5,
         )
         if ahead:
             rows = _shown_before_the_book_closes(seed, rows, first_day, days_of_news)
@@ -1989,7 +2094,7 @@ def world_store(
         resolved["baskets"] = asdict(two)
     makes_do_with = None
     if options.next_size:
-        makes_do_with = next_size(seed, store)
+        makes_do_with = next_size(seed, store, half_sizes=options.size_runs)
         resolved["next_size"] = asdict(makes_do_with)
     wall_rule = None
     if options.on_the_wall:
@@ -2106,7 +2211,9 @@ def world_store(
         known_seasons = style_seasons(seed, store.store_id, profiles, launches, first_day, until)
         if options.goods:
             known_seasons = in_the_trades_seasons(
-                seed, store.store_id, known_seasons, launches, first_day
+                *(seed, store.store_id, known_seasons, launches, first_day),
+                all_of_them=options.trades_calendar,
+                for_the_cold=0.5 if winters is None else winters.for_the_cold,
             )
         styles = {style for style, _ in profiles}
         resolved["core_styles"] = asdict(known_seasons.rule) | {
@@ -2188,7 +2295,13 @@ def world_store(
             hears = replace(hears, notebook=True)
         elif options.adviser == "all-requests":
             hears = HearsRule(1, 1, 1, 0, hears.taken_for, notebook=True)
-        ears = Ears(seed, store.store_id, hears, _beside(rows), asks_a_day)
+        near = _beside(rows)
+        if options.size_runs:  # half sizes, and no step from the largest size to a wide one
+            near = {
+                name: tuple(size for size in (two.below, two.above) if size is not None)
+                for name, two in sizes_beside(rows).items()
+            }
+        ears = Ears(seed, store.store_id, hears, near, asks_a_day)
     stock = None
     if options.stock_costs:
         there = [row for row in opening if row.launch <= first_day]
@@ -2320,6 +2433,7 @@ def world_store(
             wanted_truly={item: profile.appeal for item, profile in profiles.items()}
             if options.seasonal_sells_out
             else None,
+            size_runs=options.size_runs,
             level_shelves=shelves,
             one_back=options.one_back,
             owner=owner,
@@ -2417,12 +2531,35 @@ def world_store(
                 ).appeal
                 for row in rows
             },
+            for_the_cold=0.5 if winters is None else winters.for_the_cold,
         )
+        if winters is not None:
+            minds = sorts.rule.weather * winters.minds_it
+            sorts = replace(sorts, rule=replace(sorts.rule, weather=minds))
         if isinstance(shoppers_seasons, AgeingSeasons) and sorts.has_kinds:
             # Their seasons come from the goods then, and so does the one loss by age.
             sorts = replace(sorts, last_years=shoppers_seasons)
         # All of it is hidden.
         resolved["goods"] = asdict(sorts.rule) | {"kinds": dict(sorts.kinds)}
+    school = None
+    if winters is not None:
+        sold = departments(seed, store)
+        truly = {
+            style: department_of(seed, store, sold, style, kind)
+            for style, kind in sorts.kinds.items()
+        }
+        children = {row.style_id for row in rows if row.size.startswith("kids")}
+        school = School(seed, store, sold, truly, frozenset(children))
+        # Hidden too. What the clerk typed is in no table yet (DEPARTMENTS.md).
+        resolved["departments"] = {
+            "mix": dict(sold.mix),
+            "for_school": dict(sold.for_school),
+            "for_children": sold.for_children,
+            "winter": winters.winter,
+            "truly": truly,
+        }
+    if options.size_runs:
+        resolved["size_runs"] = asdict(size_runs(seed, store))
     wants = WorldDemand(
         seed,
         store,
@@ -2445,6 +2582,7 @@ def world_store(
         begins=begins,
         first_day=first_day,
         goods=sorts,
+        school=school,
     )
     return StoreScenario(
         store=store,
