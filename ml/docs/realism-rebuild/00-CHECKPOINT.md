@@ -132,26 +132,47 @@ What they say so far: **a price change now helps some shops and hurts most, in b
 | `shaurya/port-price-2` (`aace8e9`) | The switching rule for `tag_price` | 264 tests pass |
 | `shaurya/port-ageing` (`e47279c`) | `carry_over` and `next_versions`, living beside the base's own ageing | 490 tests pass (agent). Never marking down still won in 10 to 12 shops of 12, in runs made with the base's season calendar as it is. That calendar has two faults, mended on `shaurya/world` and not yet on the base, so these runs say nothing about seasons |
 | `shaurya/port-all` (not pushed yet) | The base at `e701fea` with the three above and `shaurya/world` merged in, and the paired-run scripts with a list `INTEGRATED` | 424 registration, scorecard, price and ageing tests and all 1,835 world tests pass. The rest of the suite is running |
-| `shaurya/port-adviser-2` (local) | The trust rule again, a till-only "sales" adviser, the diagnostic apart from the owner's ears, the book's rule, the export | An agent is building it |
+| `shaurya/port-adviser-2` (`17e8766`) | The trust rule again, a till-only "sales" adviser, the diagnostic apart from the owner's ears, the book's rule, the export, and an answer that stands (Batch 4) | 530 tests pass. An honest adviser was not trusted in the agent's runs (190 of 416 and 238 of 462 orders judged good, and trust needs two in three). Those runs are from before the answer stood |
 
 **The base moved meanwhile:** `e701fea` has `reasoned_sales` (owners who mark down for a reason), built by the checks lane. So this lane builds no second markdown rule. The world lane mended the season calendar of `goods` on `shaurya/world`.
+
+### Batch 4, Dec 31, 2026 (late evening): consolidation, a fair missed-demand test, and the adviser's dice
+
+**The lanes agreed to consolidate** (issue #1, 21:13 IST, asked for by Ishnoor). The checks lane joins every open branch on `ishnoor/realism-rebuild` and nobody else pushes there. No lane starts a new rule or setting until that is done; a mend of a fault in something built is fine when its file is named on the issue first. So this lane does not join anything itself. `shaurya/port-all` is pushed only so that the code of its runs can be looked up.
+
+**The base keeps `adviser`.** `advice_adoption` stays on this line and does not go over (answered on issue #1).
+
+| What | Where | State |
+| --- | --- | --- |
+| The weeks of stock a rule aims for are a setting, `rule_weeks` (N-77) | `9d2b20f` on this line | 194 tests pass around it. The run at six weeks is the earlier run to the last number (compared shop by shop) |
+| A yes, a no or a cut to the adviser stands for 28 days (N-78) | `826b52a` on `shaurya/port-adviser-2` | 530 tests pass. The new test was seen to fail on the old dice. Measured in three shops before and after |
+| The whole suite on a joined tree, for the first time | `e701fea` + scorecard-2 + price-2 + ageing + `shaurya/world` (`a44b389`) | 1,835 world tests pass. Of the rest 3,541 pass and 9 fail, and **the same nine fail on the base by itself** (N-79). Reported to the checks lane |
+| The joined tree brought up to date, for measuring only | `shaurya/port-all` `76b236e`: the above with `shaurya/world` at `a717876` and `port-adviser-2` | 304 adviser, export, data-card, scorecard, week and gate tests pass. The whole suite has not been run on it again |
+
+**The missed-demand test at each rule's own depth, seed 42 so far** (12 shops, 365 days, every shop keeps a book, rules obeyed to the unit, against the same shops run by their owner; the middle shop's change in the result valued at 26 weeks, as a share of its takings; eight weeks still to come):
+
+| Rule | 2 weeks | 3 weeks | 4 weeks | 6 weeks |
+| --- | ---: | ---: | ---: | ---: |
+| Sold units only (`weeks_of_stock`) | +2.0% | +3.1% | +3.7% | +3.5% |
+| Till and stock record (`assist_sales`) | +4.2% | +4.5% | +3.6% | +0.1% |
+| And the request book (`assist_requests`) | to come | +4.7% | +3.8% | +0.3% |
+| Every wish known, a diagnostic (`assist_truth`) | to come | +5.0% | +4.9% | +3.8% |
+
+**Read with care: one seed, and the depth was chosen on the shops it is read from.** Seeds 7 and 11 are the test. What it shows so far: at six weeks the two assistants looked worthless and were only too deep. At their own depth they are about a point of takings ahead of the rule that reads sold units, the book adds nothing that can be told from chance, and knowing every wish adds a few tenths. **Every rule beats the simulated owner by 3 to 5% of takings**, which is large: either the owner here is a weak buyer or the rules are let off something. Not settled.
 
 ### Running now
 
 | What | Who | Output |
 | --- | --- | --- |
-| Every paired run again on the mended scorecard: the audited world and the rebuilt world, seeds 42, 7 and 11 | background batch in the runs worktree at `01892c1` | `…-runs/ml/data/rebuild/summaries/`; logs `baseline2.log`, `rebuilt2.log`. The first scorecard's summaries are kept beside them in `summaries-first-scorecard/` |
-| The adviser rules on the base | agent, worktree `../jambo-port-code` | commits on `shaurya/port-adviser-2` and a report |
-| N-54 to N-76 into the register, and the newer documents onto its branch | agent, worktree `../jambo-port` | commit on `shaurya/port-register` and a report |
-| The rest of the test suite on the integrated branch | background, worktree `../jambo-port-all` | a log in the session's scratch folder |
+| Seed 42's depth runs, then by turns the joined tree's paired runs (markdowns, price up and down, stock, advisers obeyed and not) and this line's seeds 7 and 11 with their depth runs. One run at a time | one background queue (`all_seeds3.sh` in the session's scratch folder) | `…-runs/ml/data/rebuild/summaries/` (this line, code `5cf2e6e`) and `../jambo-port-all/ml/data/rebuild/summaries/` (joined tree, code `76b236e`); logs beside them |
 
 ### Next
 
-1. The three runs of each seed with an owner who has a say (`as_a`, `ar_a`, `at_a`) were started on `01892c1`, before `9b3d04e`. Run them again.
-2. Read the runs and write `05-before-and-after.md` anew. Nothing in it now stands.
-3. The same paired runs on `shaurya/port-all` (`scripts/realism_rebuild/integrated_batch.sh`), with the adviser runs once `port-adviser-2` is merged in.
-4. Audit finding 5 (a sale sign that never comes down pays on the base's price rule): asked on issue #1 who takes it.
-5. A second audit by an agent that built none of it, on the integrated branch.
+1. Read the runs as they end. Seeds 7 and 11 decide what the missed-demand test says.
+2. The price level (N-80): read the joined tree's runs at 0.8 and 1.25 times the price, then mend from the newest base, with the file named on issue #1 first.
+3. Write `05-before-and-after.md` anew. Nothing in it now stands.
+4. A second audit by an agent that built none of it, on the joined base once the checks lane says it is joined.
+5. N-77 to N-80 into the register on `shaurya/port-register`.
 6. The founder handoff.
 
 ## Failed checks and open questions
