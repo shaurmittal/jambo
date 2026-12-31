@@ -71,6 +71,24 @@ def test_nobody_is_helped_by_two_or_by_somebody_who_is_not_there() -> None:
     assert not [n for n, how in said.items() if comes[n] > 400 and isinstance(how, Helped)]
 
 
+def test_whoever_waits_in_vain_leaves_when_their_patience_is_over() -> None:
+    # One person has the only seller all day, so whoever leaves has waited as long as they would.
+    long = replace(RULE, minutes=100_000)
+    said = serve(long, SEED, SHOP, [Comes("first", 0.0), *crowd(2_000)], staff(1))
+    waited = [how.waited for how in said.values() if isinstance(how, Left)]
+    assert mean(waited) == pytest.approx(RULE.patience, rel=0.1)
+
+
+def test_the_staff_hurry_when_others_wait() -> None:
+    patient = replace(RULE, patience=1_000)
+    calm = serve(replace(patient, hurries=0.0), SEED, SHOP, crowd(60), staff(2))
+    fast = serve(patient, SEED, SHOP, crowd(60), staff(2))
+    pushed = [name for name, how in fast.items() if isinstance(how, Helped) and how.rush == 1]
+    assert pushed
+    for name in pushed:
+        assert fast[name].minutes == pytest.approx(0.8 * calm[name].minutes)
+
+
 def test_whoever_is_helped_while_others_wait_hears_less() -> None:
     waits = replace(RULE, patience=30)
     said = [

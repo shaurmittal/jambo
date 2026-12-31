@@ -96,6 +96,12 @@ def test_an_owner_who_plans_well_has_more_people_when_more_come() -> None:
     assert start <= 3 and end >= 6
 
 
+def test_the_second_shift_does_not_stand_where_the_first_is_already() -> None:
+    level = replace(CALM, plans_well=0.0, shift_hours=4, paid_hours=96.0)
+    first, second = planned(level, SEED, SHOP, MONDAY, WEEK)[:2]
+    assert {first, second} == {(0, 4), (4, 8)}
+
+
 def test_fewer_hours_only_ever_take_shifts_away() -> None:
     for day in YEAR[:60]:
         before = Counter(planned(CALM, SEED, SHOP, day, WEEK))
