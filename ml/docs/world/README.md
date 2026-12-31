@@ -47,6 +47,8 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | A landlord who takes less rent for a time | [Lower rent](LOWER-RENT.md) |
 | What the founders told us, beside the world as it is now | [Beside the answers](BESIDE-THE-ANSWERS.md) |
 | Why shoppers do not get what they wanted: a count | [Why missed](WHY-MISSED.md) |
+| Half sizes, wide fits, and sizes for men, women and children | [Size runs](SIZE-RUNS.md) |
+| What the till files a style under, the weeks before school, and how hard the winters are | [Departments](DEPARTMENTS.md) |
 | Bring a pair back for another size | [Exchanges](EXCHANGES.md) |
 | Suppliers that have none left, or stop making a shoe | [Supplier stock](SUPPLIER-STOCK.md) |
 | Let shoppers stay away after an empty shelf | [Lost shoppers](LOST-SHOPPERS.md) |
