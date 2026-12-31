@@ -14,9 +14,9 @@ The three audits were right, and most of what they found is now built or measure
 | This lane's line, its reports and scripts | Branch `shaurya/realism-rebuild`, folder `ml/docs/realism-rebuild/` |
 | What was run, and what it says | `05-before-and-after.md` |
 | Progress, batch by batch | `00-CHECKPOINT.md` |
-| Every audit finding and what became of it (254 issues) | `register/` (the newest copy is on `shaurya/mend-register-nf77`) |
+| Every audit finding and what became of it (256 issues) | `register/` (the newest copy is on `shaurya/mend-register-nf77`) |
 | What outside sources say (716 claims, each with how it was read) | `evidence/` |
-| What the audits did not find (74 lines, numbered N-01 to N-93 with gaps) | `02-newly-found-issues.md` |
+| What the audits did not find (76 lines, numbered N-01 to N-95 with gaps) | `02-newly-found-issues.md` |
 | Two audits by agents that built none of it | `06-independent-audit.md`, `07-second-audit.md` |
 | What each of the product's tasks can be tested on today | `04-readiness-by-task.md` (beside the register) |
 | Mends that wait for the checks lane | `shaurya/mend-first-evening`, `shaurya/mend-price-kink`, `shaurya/mend-audit2-tests` |
@@ -49,6 +49,34 @@ For this lane's own line, from `ml/` in a checkout of `shaurya/realism-rebuild`:
 - **Anything about staffing.** Sending everybody home earns more in 23 to 26 of 29 shops under either staff rule (the wiring lane's run).
 - **Trust in advice.** An honest adviser that is right six times in ten loses the owner's trust (N-87).
 - **Any closed-shop count.** It is one or two shops at the edge on each seed (N-82).
+
+## Advice that could still hurt a retailer
+
+A rule or a model that learned from this world as it is would learn these, and each is wrong for some real shop:
+
+1. **Never mark down.** It wins in 10 to 12 shops of 12 here. A real shop that never clears runs out of cash and room, and neither binds in this world.
+2. **Never lower a price, and raise it a little.** No run shows a shop that was priced too high.
+3. **Send staff home.** It pays in most shops under both staff rules.
+4. **Buy by the pace of sales, deeper than the owner does.** It beats the simulated owner at cost and loses once the leftover is sold up. Where the supplier has none, ordering more does nothing (report section 7, the first history).
+5. **Trust the stock record.** One missed first wish in seven is for a size the record shows in stock (N-95).
+6. **Reorder a shoe you are clearing.** Three simulated owners in ten do, and one size sold 97 of 99 pairs at 47% off that way.
+
+## The assumptions that matter most
+
+1. **How good the simulated owner is** (RB-075). Every benchmark is measured against this owner.
+2. **What leftover stock is worth.** At cost, at 26 or 13 weeks of sales, or sold up at a quarter of cost: most results change sign between them.
+3. **Cash never binds** (N-01). A bank below zero costs nothing, so freeing cash is worth nothing.
+4. **How a whole shop reacts to its price level:** the share of new buyers (0.45 to 0.75) and where the kink sits. Two secondary sources, no measurement of shops like these.
+5. **How much of what shoppers ask for is said, passed on and written down.** No study was found; all three shares are ours.
+6. **What staff are for.** Nothing but selling is modelled, which is why sending them home pays.
+
+## What to get from a retailer, exactly
+
+- **Export: a year of purchase orders with dates, beside sales by size.** It measures the owner: how deep they buy and how often a size is out (RB-075).
+- **Export: the price-change history with dates and the stock on hand at each change.** When a first markdown is taken, and whether the shoe is ordered again after it (N-84, N-86).
+- **Pilot observation: a request log for one quiet week and one busy week, beside the POS stock record.** How many asked-for sizes the record showed in stock (N-95), and what share of asks get written at all.
+- **One count: 50 sizes against the POS record.** How many records are wrong. Here it is 26 to 43 of 100.
+- **Three questions.** How soon does a supplier say an at-once order cannot be filled (N-94)? After how many weeks do you judge a piece of advice, and how often may it be wrong (N-87)? Why do you not send everybody home on a quiet day?
 
 ## What needs a founder's word
 

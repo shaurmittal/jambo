@@ -392,13 +392,152 @@ Three things stand, and none is about a request record. The simulated owner buys
 - **One seed for most tables,** two for a few. The depths of section 4a were chosen on the seed they are shown on.
 - **Nothing was compared with the reserved real datasets**, and nothing was tuned on them.
 
+## 7. Single histories: what the tables are made of
+
+The brief asks for single histories beside the aggregates. These are from one dataset: four shops of seed 42 for a year, on the base with the first evening mended (`base_sample.py`). Each history is picked by a rule that is named with it, and none by eye. `shop_histories.py` prints them. They read the hidden tables, so they are a look at the world and nothing a model may see. **Four shops and one seed: these are examples, and no rate should be taken from them.**
+
+### A size that was asked for 62 times and sold 6: the owner knew, and the supplier had none
+
+Picked as: the size most often missed, among those with a line in the request book. A women's item in white, size L, cost 56.97, tagged at 109.95, new in the range on Mar 3.
+
+| | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec | Jan 2027 | All |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Asked for it first |  |  | 6 | 5 | 11 | 15 | 21 | 2 |  | 1 | 1 |  |  | 62 |
+| Got it |  |  | 3 |  |  | 2 |  |  |  |  |  |  |  | 5 |
+| Bought another shoe |  |  | 2 | 2 | 3 | 4 | 7 |  |  | 1 |  |  |  | 19 |
+| Left with nothing |  |  | 1 | 3 | 8 | 9 | 14 | 2 |  |  | 1 |  |  | 38 |
+| Written in the book |  |  | 1 | 1 | 1 |  |  |  |  |  |  |  |  | 3 |
+| Sold (all buyers) |  |  | 4 |  |  | 2 |  |  |  |  |  |  |  | 6 |
+| Sold at a markdown |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 |
+| Ordered | 4 |  | 8 |  | 1 | 3 |  |  |  | 21 |  |  |  | 37 |
+| Received |  |  | 7 |  | 0 | 1 | 0 |  |  |  |  |  |  | 8 |
+| On the record, month's end |  |  | 3 | 0 | 0 | -1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  |
+| Really there, month's end |  |  | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  |
+
+- **Before the season the owner ordered 4.** They came on Mar 7 and Mar 9. The second delivery, one pair, was typed in as four, so the record said 7 with 4 on the shelf. All 4 were sold by Mar 21, and the record went on saying 3 until a recount on Apr 9.
+- **The owner ordered again three times.** Eight on Mar 23: the supplier's answer came on May 12, seven weeks later, and it was none. One on May 29, which came. Three on Jun 17, cancelled on Jul 8.
+- **From May to July 47 shoppers asked for it first.** Two got it, 14 bought something else and 31 left with nothing. The request book holds 3 lines for the year's 57 misses.
+- **In October the owner ordered 21 for next spring.** The hidden plan already has all 21 cancelled.
+
+What it shows: a miss is not always something the owner did not know. Here the owner knew by March and could do nothing about it. A request record would have changed this year only if it had changed the 4 pairs ordered in January. And the owner learns of a cancellation only on the day the delivery was due (N-94).
+
+### A size the record shows in stock all spring, and no pair was ever there
+
+Picked as: the size most often asked for that never sold a pair. A women's item in navy, size S, tagged at 166.95.
+
+| | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec | Jan 2027 | All |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Asked for it first |  | 1 | 1 | 2 | 5 | 10 | 9 | 9 |  |  | 1 | 3 |  | 41 |
+| Got it |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 |
+| Bought another shoe |  | 1 | 1 | 2 | 3 | 5 | 5 | 4 |  |  |  |  |  | 21 |
+| Left with nothing |  |  |  |  | 2 | 5 | 4 | 5 |  |  | 1 | 3 |  | 20 |
+| Written in the book |  |  |  |  |  | 1 | 2 | 1 |  |  |  |  |  | 4 |
+| Sold (all buyers) |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 |
+| Sold at a markdown |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 |
+| Ordered |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 |
+| Received |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 |
+| On the record, month's end | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |  |
+| Really there, month's end | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  |
+
+- **The opening record said 3 and the shelf had none.** It stayed that way for seven months, until a recount on Aug 7.
+- **41 shoppers asked for it first.** 21 bought something else and 20 left with nothing.
+- **No pair was ever ordered.** The record said 3 were there.
+- **The request book has 4 lines for it,** from June to August, for a size the record showed in stock.
+
+What it shows: this is the brief's own example, the size the till says is there. A rule that reads the till and the stock record sees a size that does not sell and is in stock, the opposite of the truth. The only trace of the truth in what a shop could see is 4 lines in a book against a record of 3. No adviser on either line sets those two beside each other, and "count this size today" is not an action an adviser can propose (N-95).
+
+### A size that was marked down in March and then bought 108 times at the lower tag
+
+Picked as: the size most bought again while its tag stood lowered for over two weeks. A women's shoe in sand, size 8, cost 18.95, tagged at 66.50.
+
+| | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec | Jan 2027 | All |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Asked for it first |  |  | 1 | 1 | 11 | 10 | 17 | 37 | 18 | 2 |  | 2 |  | 99 |
+| Got it |  |  | 1 | 1 | 11 | 9 | 16 | 35 | 18 | 2 |  | 2 |  | 95 |
+| Bought another shoe |  |  |  |  |  | 1 | 1 | 1 |  |  |  |  |  | 3 |
+| Left with nothing |  |  |  |  |  |  |  | 1 |  |  |  |  |  | 1 |
+| Written in the book |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 |
+| Sold (all buyers) |  |  | 2 | 1 | 11 | 11 | 16 | 36 | 18 | 2 |  | 2 |  | 99 |
+| Sold at a markdown |  |  | 2 | 1 | 11 | 10 | 16 | 36 | 17 | 2 |  | 2 |  | 97 |
+| Ordered |  |  |  |  |  | 20 | 35 | 38 | 14 | 1 |  |  |  | 108 |
+| Received |  |  |  |  |  | 10 | 27 | 27 | 25 | 7 |  |  |  | 96 |
+| On the record, month's end | 14 | 14 | 12 | 11 | 0 | 0 | 11 | 0 | 7 | 13 | 13 | 11 | 11 |  |
+| Really there, month's end | 15 | 15 | 13 | 12 | 0 | 1 | 11 | 0 | 8 | 13 | 13 | 11 | 11 |  |
+
+- **Out of season 11 to 15 pairs stood there and 3 sold in four months.** On Mar 2 the owner cut the tag by 47%, to 35.25.
+- **In season the owner bought 108 more pairs,** in twelve orders from Jun 3 to Oct 7, and sold them at the lower tag. Of 99 pairs sold in the year, 97 went at a markdown.
+- **The tag went back to the full price at least three times, for 2 to 11 days,** and came down again.
+- A pair earns 16.30 over its cost at the lower tag and 47.55 at the full one.
+
+What it shows: the markdown cleared a dozen slow pairs and then stayed on about a hundred fresh ones in the shoe's best months. This is N-86 in one size: an owner who keeps the lower tag when a refill comes (three in ten are drawn so) beside a rule that buys by pace. No retailer would defend it, and it is a part of why never marking down wins in this shop. What these shoppers would have done at the full price cannot be read from one run.
+
+### A size that was cut three times before its best month
+
+Picked as: the size with the most pairs on the record on the day of its first markdown. A men's item in red, size M, cost 26.00, tagged at 55.33.
+
+| | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec | Jan 2027 | All |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Asked for it first | 2 | 7 | 6 | 1 | 8 | 6 | 14 | 35 | 4 | 3 | 4 | 1 |  | 91 |
+| Got it |  | 4 |  |  | 8 | 6 | 14 | 27 | 1 |  |  |  |  | 60 |
+| Bought another shoe | 1 | 1 | 2 | 1 |  |  |  | 3 | 2 | 2 | 2 |  |  | 14 |
+| Left with nothing | 1 | 2 | 4 |  |  |  |  | 5 | 1 | 1 | 2 | 1 |  | 17 |
+| Written in the book |  |  |  |  |  |  |  |  |  |  |  |  |  | 0 |
+| Sold (all buyers) | 1 | 5 |  |  | 9 | 7 | 16 | 35 | 1 |  |  |  |  | 74 |
+| Sold at a markdown |  |  |  |  | 6 | 7 | 16 | 35 | 1 |  |  |  |  | 65 |
+| Ordered | 5 |  | 62 |  |  |  |  |  |  |  |  | 22 |  | 89 |
+| Received |  | 5 |  | 62 |  |  |  |  |  |  |  |  |  | 67 |
+| On the record, month's end | 0 | 0 | 0 | 62 | 54 | 49 | 35 | 0 | 0 | 0 | 0 | 0 | 0 |  |
+| Really there, month's end | 0 | 0 | 0 | 62 | 53 | 46 | 31 | 0 | 0 | 0 | 0 | 0 | 0 |  |
+
+- **62 pairs were ordered on Mar 10 and came in April,** a month in which one shopper asked for it.
+- **The owner cut it on May 26 (20%), Jun 28 (34%) and Aug 1 (48%, to 28.77).**
+- **August was its best month: 35 asked and 35 pairs sold, all at 48% off,** 2.77 over cost. The shelf was empty at the end of August, and from September 12 asked and one got it.
+- Of 74 pairs sold, 65 went at a markdown.
+
+What it shows: the rule saw 62 pairs and a slow May, and cut ahead of the item's own peak. The deepest cut fell in the month with the most buyers. Whatever the rule knows of a season, it did not hold the price for it (N-84).
+
+### The shop at the edge, month by month
+
+Picked as: the shop with the lowest takings of the four. Dollars.
+
+| | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec | Jan 2027 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Takings | 12,473 | 11,571 | 9,878 | 6,530 | 12,920 | 8,771 | 12,097 | 10,069 | 4,049 | 4,150 | 2,604 | 3,071 | 472 |
+| Ordered, at cost | 15,058 | 16,850 | 7,076 | 1,099 | 7,397 | 2,407 | 7,272 | 5,657 | 0 | 0 | 0 | 0 | 0 |
+| In the bank, month's end | 20,619 | 23,896 | 23,042 | 3,535 | 6,830 | 4,148 | 8,216 | 10,066 | 490 | 34 | 19 | 435 | 182 |
+| Lowest in the month | 13,427 | 19,870 | 21,689 | 3,215 | 3,002 | 2,971 | 3,178 | 7,060 | 490 | 11 | −55 | −49 | 10 |
+| Owed to suppliers | 2,080 | 8,850 | 23,288 | 3,823 | 6,526 | 4,893 | 3,928 | 13,184 | 7,188 | 4,001 | 6,038 | 9,636 | 9,151 |
+| First wishes missed, of 100 | 25 | 46 | 46 | 59 | 54 | 56 | 46 | 62 | 66 | 63 | 64 | 69 | 67 |
+
+- **In April the shop paid its suppliers 28,060 and the bank fell from 23,042 to 3,535.**
+- **From September it ordered nothing for four months.** The bank stood under 500, and it owed its suppliers 4,000 to 9,600.
+- **Takings fell from about 11,000 a month to about 3,000,** and missed first wishes rose from 25 to 69 of 100.
+- **It is open on the last day.** In most of this report's changed runs it closes around day 352.
+
+What it shows: a shop that cannot buy for four months, owes twenty times what it has and opens every morning. Nothing charges for the empty bank (N-01), and the owner neither puts money in nor gives up. This one shop decides the "closed" column of seed 42 (N-82).
+
+### What the misses are made of
+
+The same dataset, every first wish that was not served (`misses_by_record.py`):
+
+| What the record and the shelf said the evening before | Missed | Of 100 misses | Left with nothing |
+| --- | ---: | ---: | ---: |
+| The record said none, and the shelf was empty | 8,596 | 82.2 | 5,509 |
+| The record said there, and the shelf was empty | 1,474 | 14.1 | 835 |
+| The record said there, and a pair was there | 326 | 3.1 | 167 |
+| The record said none, and a pair was there | 49 | 0.5 | 24 |
+| No record the evening before | 11 | 0.1 | 6 |
+
+**One miss in seven is for a size the record shows in stock.** A rule that reads the stock record cannot see those as a shelf that ran out. In this sample a record stands above zero over an empty shelf in 685 of 3,577 sizes at some time, for 15 days in the middle case and for over 48 days in a quarter of them.
+
+On four days of the year, 26 to 43 of 100 records are wrong among the sizes with a pair on the record or the shelf, and by shop it is 2 to 54. One study of a large US chain found 65 of 100 (R1-001, read as an abstract only, and a chain is not a shop like these). No range was set from it.
+
 ## Still to run
 
 | What | State |
 | --- | --- |
 | This line, seed 7: section 4c at the chosen depths | Not started |
-| The second price mend on a second seed, and with markdowns against none | Not started |
-| The base with the first evening mended: the same on a second seed | Not started |
+| Both mends on seed 7, and the price levels where fewer wishes are missed (N-93) | Running |
 | This line, seed 11, and the audited world on seed 11 | In the queue |
 
 ## The commands

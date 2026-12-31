@@ -255,7 +255,9 @@ The depth in bold is the one chosen for each rule, on this seed. **Seeds 7 and 1
 
 **This line's seed 7 by depth:** its best depth is two weeks for every rule, where seed 42's was three or four. At two weeks the rules gain 1.7 to 2.8% at 26 weeks in 8 or 9 shops of 12, and the request book adds 0.2 of a point over the till.
 
-**The register:** NF-85 to NF-93 added and NF-80 moved to `experimental` on `shaurya/mend-register-nf77`.
+**Single histories (report section 7, `shop_histories.py`, `misses_by_record.py`).** The brief asks for them and the report had none. Four sizes and one shop, each picked by a stated rule, from the four-shop sample on the mended base. A first version of the script grouped by month without the year, so January 2027 fell into January 2026; the tables were wrong and were caught before anything was written. What they show: a size asked for 62 times that the supplier could not deliver (N-94), a size on the record and never on the shelf (N-95), a markdown that stayed on 108 reordered pairs (N-86 in one size), a size cut three times before its best month (N-84), and the shop at the edge month by month (N-82). Of 10,456 missed first wishes, 14.1% were for a size the record showed in stock.
+
+**The register:** NF-85 to NF-95 added and NF-80 moved to `experimental` on `shaurya/mend-register-nf77` (256 issues, the check passes).
 
 ### Running now
 
@@ -263,11 +265,12 @@ The depth in bold is the one chosen for each rule, on this seed. **Seeds 7 and 1
 | --- | --- | --- |
 | This line's seed 11: the audited world, then the rebuilt world, then the depth runs. One run at a time, four workers | one background queue (`all_seeds4.sh` in the session's scratch folder) | `…-runs/ml/data/rebuild/summaries/` (code `5cf2e6e`) |
 | The whole test suite on `shaurya/mend-price-kink` | one background `pytest` in `../jambo-port-price` | this session |
+| Both mends on seed 7, and the price levels with a six-week buying rule on seed 42 (N-93). Three workers | `kink7.sh` in the scratch folder | `../jambo-port-price/ml/data/audit/paired/` (`uj-7`, `up*-7`, `unomd-7`, `uws*-42`, `mj-7`) |
 
 ### Next
 
 1. Read the whole suite on the price mend and post the result on issue #1.
-2. A second seed for both mends (the first evening, the price rule), on the base's paired tool.
+2. Read the second seed for both mends and the N-93 test as they end.
 3. Read seed 11 as it ends and put it in the report.
 4. The owner with a say at two weeks' depth (section 4c was run at six).
 5. The test of N-93: the same price levels with stock that never runs out.
