@@ -498,6 +498,8 @@ def _in_words(name: str, value: object, own_range: bool = False) -> str:
         return "drawn for each store" if own_range else "as many as fit how busy each store is"
     if name == "markdown_response_share" and value is None:
         return "the world's own"
+    if name == "adviser" and value is None:
+        return "none"
     return {True: "on", False: "off"}[value] if isinstance(value, bool) else str(value)
 
 

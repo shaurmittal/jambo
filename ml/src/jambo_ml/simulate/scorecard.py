@@ -47,11 +47,16 @@ a shop without one.
 
 import json
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 from typing import Final
 
 import polars as pl
+
+from jambo_ml.simulate.observations.hidden import HiddenLog
+from jambo_ml.simulate.observations.observed import ObservedLog
+from jambo_ml.simulate.storage.parquet import tables_of, to_arrow
 
 HORIZONS_WEEKS: Final = (26, 13)
 LOOKS_BACK_DAYS: Final = 91
@@ -66,22 +71,47 @@ _FINANCING: Final = ("bank", "owner")
 _UNKNOWN: Final = "unknown"
 
 
-def _observed(run: Path, table: str) -> pl.DataFrame:
+@dataclass(frozen=True)
+class InMemory:
+    """One shop's run that was never written to a folder, for audit/paired.py."""
+
+    observed: ObservedLog
+    hidden: HiddenLog
+    resolved: Mapping[str, object]  # what the manifest says of the shop
+
+    def table(self, layer: str, name: str) -> pl.DataFrame:
+        log = getattr(self, layer)
+        return pl.from_arrow(to_arrow(tables_of(type(log))[name], getattr(log, name)))
+
+
+Run = Path | InMemory
+
+
+def _observed(run: Run, table: str) -> pl.DataFrame:
+    if isinstance(run, InMemory):
+        return run.table("observed", table)
     return pl.read_parquet(run / "observed" / f"synthetic_observed_{table}.parquet")
 
 
-def _hidden(run: Path, table: str, empty: Mapping[str, pl.DataType] | None = None) -> pl.DataFrame:
+def _hidden(run: Run, table: str, empty: Mapping[str, pl.DataType] | None = None) -> pl.DataFrame:
+    if isinstance(run, InMemory):
+        return run.table("hidden", table)
     file = run / "hidden" / f"synthetic_hidden_{table}.parquet"
     if not file.exists():  # a table with no rows in the whole run is not written at all
         return pl.DataFrame(schema=empty)
     return pl.read_parquet(file)
 
 
-def _shops(run: Path) -> pl.DataFrame:
+def _shops(run: Run) -> pl.DataFrame:
     """Of each shop what the manifest says: its money on the first morning and its bulk price."""
-    manifest = json.loads((run / "manifest.json").read_text())
+    if isinstance(run, InMemory):
+        (shop,) = run.observed.stores
+        about = {"store_id": shop.store_id, "currency": shop.currency}
+        shops = [about | {"source": {"resolved": run.resolved}}]
+    else:
+        shops = json.loads((run / "manifest.json").read_text())["scenario"]["stores"]
     rows = []
-    for shop in manifest["scenario"]["stores"]:
+    for shop in shops:
         resolved = shop.get("source", {}).get("resolved", {})
         shelves = resolved.get("level_shelves") or {}
         rows.append(
@@ -129,7 +159,7 @@ def _who(reference: pl.Expr) -> pl.Expr:
     )
 
 
-def money(run: Path) -> pl.DataFrame:
+def money(run: Run) -> pl.DataFrame:
     """One row per shop: every kind of line in its books, added up over the run."""
     postings = _observed(run, "postings").with_columns(_who(pl.col("reference")).alias("who"))
     # A sale, a refund and a sale to the bulk buyer are named by their own line. Everything else
@@ -168,7 +198,7 @@ def money(run: Path) -> pl.DataFrame:
     )
 
 
-def stock_worth(run: Path) -> pl.DataFrame:
+def stock_worth(run: Run) -> pl.DataFrame:
     """One row per shop: what was really on the shelf at both ends, and what the end is worth."""
     catalog = _observed(run, "catalog")
     cost = catalog.group_by("store_id", "variant_id").agg(pl.col("cost_cents").first())
@@ -237,7 +267,7 @@ def stock_worth(run: Path) -> pl.DataFrame:
     return ends.join(begins, on="store_id", how="left")
 
 
-def scorecard(run: Path) -> pl.DataFrame:
+def scorecard(run: Run) -> pl.DataFrame:
     """One row per shop: its trading result with the end stock valued each way, and what is beside.
 
     Every sum is in the shop's own currency, in cents. Never add two currencies.

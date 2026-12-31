@@ -8,9 +8,13 @@ a comparison can be made again without running anything.
     python -m jambo_ml.simulate.audit.paired run no-markdowns markdowns=false campaigns=false
     python -m jambo_ml.simulate.audit.paired compare base no-markdowns
 
-What a shop earned is worked out twice, with what is left at the end taken at its cost and at a
-part of it, since the answer to "was it wise to buy more?" hangs on that. Money of two currencies
-is never added: a comparison gives the middle change over shops, and in how many it went up.
+What a shop earned comes from the scorecard (scorecard.py) and from nowhere else, with what is left
+at the end valued in its four ways, since the answer to "was it wise to buy more?" hangs on that.
+"earned" takes it at cost and is kind to dead stock: judge a plan by "earned_26w", and call it
+undecided if "earned_13w" or "earned_sold_up" says otherwise. Money of two currencies is never
+added: a comparison gives the middle change over shops, and in how many it went up. A result is
+also given in points of what the shop sold before the change, since a per cent of a result near
+nothing says little.
 """
 
 import argparse
@@ -30,13 +34,18 @@ from jambo_ml.simulate.audit.dice import EVERYTHING
 from jambo_ml.simulate.core.run import run_stores
 from jambo_ml.simulate.observations.hidden import NOBODY_FREE, NOT_FOUND, HiddenLog
 from jambo_ml.simulate.observations.observed import ObservedLog
+from jambo_ml.simulate.scorecard import InMemory, scorecard
 
 FOLDER: Final = Path("data/audit/paired")
 FIRST_DAY: Final = date(2026, 1, 5)
 DEAD_AFTER: Final = 90  # days without a sale
-# OUR ASSUMPTION: what stock nobody bought for DEAD_AFTER days still fetches, as part of its cost.
-WORTH_WHEN_DEAD: Final = 0.3
-COSTS_NOT_GOODS: Final = "other"
+# What a shop earned, by what the scorecard calls it.
+RESULTS: Final = {
+    "earned": "result_at_cost_cents",
+    "earned_26w": "result_26w_cents",
+    "earned_13w": "result_13w_cents",
+    "earned_sold_up": "result_sold_up_cents",
+}
 
 
 def options_with(changes: Sequence[str], base: WorldOptions = EVERYTHING) -> WorldOptions:
@@ -54,8 +63,11 @@ def options_with(changes: Sequence[str], base: WorldOptions = EVERYTHING) -> Wor
     return replace(base, **given)
 
 
-def boiled_down(observed: ObservedLog, hidden: HiddenLog, days: int) -> dict[str, object]:
+def boiled_down(
+    observed: ObservedLog, hidden: HiddenLog, days: int, resolved: Mapping[str, object]
+) -> dict[str, object]:
     """One shop's run as one row."""
+    (card,) = scorecard(InMemory(observed, hidden, resolved)).to_dicts()
     (profile,) = observed.stores
     last = observed.store_days[-1].day
     cost = {row.variant_id: row.cost_cents for row in observed.catalog}
@@ -99,9 +111,7 @@ def boiled_down(observed: ObservedLog, hidden: HiddenLog, days: int) -> dict[str
     money: dict[str, int] = defaultdict(int)
     for row in observed.postings:
         money[row.kind] += row.cents
-    came_in = money["sale"] + money["clearing"] - money["refund"]
     billed = money["invoice"] - money["credit"]
-    earned = came_in - billed + at_cost - opening
     on_offer = sum(row.discount_bps > 0 for row in observed.sales)
     return {
         "store": profile.store_id,
@@ -124,8 +134,9 @@ def boiled_down(observed: ObservedLog, hidden: HiddenLog, days: int) -> dict[str
         "refunds": money["refund"],
         "billed": billed,
         "margin": money["sale"] - money["refund"] - sold_at_cost + back_at_cost,
-        "earned": earned,
-        "earned_if_dead_is_worth_less": round(earned - (1 - WORTH_WHEN_DEAD) * dead),
+        **{name: card[column] for name, column in RESULTS.items()},
+        "days_below_zero": card["days_below_zero"],
+        "cash_least": card["cash_least_cents"],
         "owner_took": money["owner"],
         "loans": money["loan"],
         "cash": observed.cash[-1].cash_cents if observed.cash else 0,
@@ -150,7 +161,8 @@ def one_shop(job: tuple[int, int, int, WorldOptions]) -> dict[str, object]:
     seed, index, days, options = job
     scenario = world_store(seed, index, FIRST_DAY, days, options)
     ((observed, hidden),) = run_stores(run_id="paired", scenarios=[scenario])
-    return {"seed": seed, "index": index, **boiled_down(observed, hidden, days)}
+    row = boiled_down(observed, hidden, days, scenario.source["resolved"])
+    return {"seed": seed, "index": index, **row}
 
 
 def run(
@@ -171,8 +183,8 @@ def kept(name: str) -> dict[tuple[int, int], dict[str, object]]:
 
 # What is compared as a change in per cent, and what as a change in points of a share.
 AMOUNTS: Final = (
-    "visits asked units sales margin earned earned_if_dead_is_worth_less cash stock_units "
-    "stock_days_cents dead_cents orders bought_units"
+    "visits asked units sales margin cash stock_units stock_days_cents dead_cents orders "
+    "bought_units days_below_zero"
 ).split()
 SHARES: Final = {
     "missed": ("missed", "asked"),
@@ -192,6 +204,15 @@ def compared(
         changes = [100 * (b - a) / abs(a) for a, b in pairs if a]
         ups, downs = sum(b > a for a, b in pairs), sum(b < a for a, b in pairs)
         result.append((f"{what}, %", median(changes) if changes else 0.0, ups, downs, len(both)))
+    for what in RESULTS:
+        points = [
+            100 * (after[k][what] - before[k][what]) / before[k]["sales"]
+            for k in both
+            if before[k]["sales"]
+        ]
+        ups, downs = sum(x > 0 for x in points), sum(x < 0 for x in points)
+        middle = median(points) if points else 0.0
+        result.append((f"{what}, points of sales", middle, ups, downs, len(both)))
     for what, (part, whole) in SHARES.items():
         shares = [
             tuple(100 * run[k][part] / max(1, run[k][whole]) for run in (before, after))

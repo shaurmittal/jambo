@@ -93,9 +93,9 @@ def batch_tables(observed: ObservedLog, hidden: HiddenLog) -> BatchTables:
     """
     batch = {}
     for layer, log in (("observed", observed), ("hidden", hidden)):
-        for table, row_type in _tables(_LAYERS[layer]).items():
+        for table, row_type in tables_of(_LAYERS[layer]).items():
             if rows := getattr(log, table):
-                batch[layer, table] = _to_arrow(row_type, rows)
+                batch[layer, table] = to_arrow(row_type, rows)
     return batch
 
 
@@ -129,13 +129,13 @@ class RunWriter:
         # Every file is opened now, so a table that never gets a row still has its file.
         for layer, log_type in _LAYERS.items():
             (self.run_dir / layer).mkdir()
-            for table in _tables(log_type):
+            for table in tables_of(log_type):
                 if table not in _only_with_rows(log_type):
                     self._open_file(layer, table)
         return self
 
     def _open_file(self, layer: str, table: str) -> None:
-        path, row_type = _table_path(self.run_dir, layer, table), _tables(_LAYERS[layer])[table]
+        path, row_type = _table_path(self.run_dir, layer, table), tables_of(_LAYERS[layer])[table]
         self._writers[layer, table] = pq.ParquetWriter(path, arrow_schema(row_type))
         self.row_counts[layer, table] = 0
 
@@ -188,7 +188,7 @@ def write_run(result: RunResult, root: Path) -> Path:
     tables = {
         (layer, table): getattr(log, table)
         for layer, log in logs.items()
-        for table in _tables(type(log))
+        for table in tables_of(type(log))
     }
     with RunWriter(root, result.manifest.run_id) as writer:
         for store_id in sorted({row.store_id for rows in tables.values() for row in rows}):
@@ -260,7 +260,7 @@ def run_fingerprint(run_dir: Path, jobs: int = 1) -> str:
         codes = _store_codes_with_workers(run_dir, tables, jobs)
     whole = sha256()
     for layer, table in tables:
-        row_type = _tables(_LAYERS[layer])[table]
+        row_type = tables_of(_LAYERS[layer])[table]
         columns = [field.name for field in fields(row_type) if field.name != "run_id"]
         # One code per store, put together in store id order, so that the order the stores
         # were written in does not matter. The order of rows within a store does.
@@ -273,7 +273,7 @@ def _store_codes(
     run_dir: Path, layer: str, table: str, groups: Sequence[int] | None = None
 ) -> dict[str, str]:
     """A code for each store's rows in one table, or in some of its row groups, in file order."""
-    row_type = _tables(_LAYERS[layer])[table]
+    row_type = tables_of(_LAYERS[layer])[table]
     names = list(_kinds(row_type))
     store_id_at = names.index("store_id")
     hashed = [at for at, name in enumerate(names) if name != "run_id"]
@@ -322,7 +322,7 @@ def _date_as_text(value: object) -> str:
     raise TypeError(f"{value!r} has no place in a fingerprint")
 
 
-def _tables(log_type: type) -> dict[str, type]:
+def tables_of(log_type: type) -> dict[str, type]:
     """The tables of a layer, each with the class of its rows."""
     hints = get_type_hints(log_type)
     return {field.name: get_args(hints[field.name])[0] for field in fields(log_type)}
@@ -346,14 +346,14 @@ def _tables_of_run(run_dir: Path, layer: str) -> dict[str, type]:
         for table in _only_with_rows(log_type)
         if _table_path(run_dir, layer, table).relative_to(run_dir).as_posix() not in listed
     }
-    return {table: row for table, row in _tables(log_type).items() if table not in absent}
+    return {table: row for table, row in tables_of(log_type).items() if table not in absent}
 
 
 def _table_path(run_dir: Path, layer: str, table: str) -> Path:
     return run_dir / layer / f"synthetic_{layer}_{table}.parquet"
 
 
-def _to_arrow(row_type: type, rows: Sequence[object]) -> pa.Table:
+def to_arrow(row_type: type, rows: Sequence[object]) -> pa.Table:
     schema = arrow_schema(row_type)
     columns = []
     for name, (kind, optional) in _kinds(row_type).items():
@@ -422,7 +422,7 @@ def _read_groups(
 
 
 def _row_group_count(run_dir: Path, layer: str, table: str) -> int:
-    with _open_table(run_dir, layer, table, _tables(_LAYERS[layer])[table]) as file:
+    with _open_table(run_dir, layer, table, tables_of(_LAYERS[layer])[table]) as file:
         return file.num_row_groups
 
 
