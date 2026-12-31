@@ -3,20 +3,23 @@
 The benchmarks used to be buying rules that ran the shop: what they said was done, at once and to
 the letter. No shop works so. Here an adviser puts a few refills and a few "do not buy this"s
 before the owner on an evening on which they have time. The owner approves, changes, puts off or
-skips each one. They follow more of it when earlier advice sold, and less when it did not.
+skips each one. They follow more of it when earlier advice turned out well by their own records,
+and less when it did not (looks_back.py).
 
 The adviser is a plain rule and no model: the pace of a size over the days on which it was there,
-and stock for the wait and two weeks more. It stands for "advice of this kind", so that good and
+with the shop's request notes read as thin as they are (paces), and stock for the wait and two
+weeks more. It stands for "advice of this kind", so that good and
 bad information can be compared in the same shop with the same owner. It is not what Jambo will be.
 
 What it knows is one of KNOWS. "all-requests" is a diagnosis and no method: no shop writes down
-everybody. It says how much there is to win and never belongs in a comparison of methods.
+everybody. It says how much this rule would win by hearing of them all, and never belongs in a
+comparison of methods.
 
 How much advice owners follow is not known for shops like these. 25 to 75% is an estimate from other
 fields (docs/rebuild/evidence/money.md, EM-036, EM-037). All else is OUR ASSUMPTION.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from math import ceil
@@ -24,10 +27,12 @@ from random import Random
 from typing import Final, Literal
 
 from .buying import Line
-from .hears import as_sales
+from .looks_back import Memory
 from .merchant import Snapshot
 
-KNOWS: Final = ("sales", "notes", "all-requests")
+# The one that is told what no shop knows. A run with it is a diagnosis.
+DIAGNOSIS: Final = "all-requests"
+KNOWS: Final = ("sales", "notes", DIAGNOSIS)
 Answer = Literal["approve", "edit", "put off", "skip"]
 
 A_LIST: Final = 5  # suggestions an evening
@@ -35,18 +40,14 @@ FOLLOWS: Final = (0.25, 0.75)  # of the suggestions, at the start
 EDITS: Final = 0.25  # of those they do not skip
 PUTS_OFF: Final = 0.2
 WAITS_DAYS: Final = 5  # before a skipped suggestion may come back
-AFTER_DAYS: Final = 35  # the owner looks at what became of it
 TRUST_UP, TRUST_DOWN = 0.03, 0.06  # a disappointment weighs twice as much
-# Of what they ordered on the adviser's word, so much has to have sold when they look back for it
-# to count as good advice. With "one unit" nearly every order did, and every owner came to trust
-# the adviser as far as anybody can. OUR ASSUMPTION. In experiments one error that is seen lowers
-# reliance by 0.11 to 0.27 of 1 at once (docs/realism-rebuild/evidence, R7-013), which is more
-# than TRUST_DOWN, but there the error is plain and here a slow shoe is one of many.
-SOLD_ENOUGH: Final = 0.5
 LEAST_TRUST, MOST_TRUST = 0.05, 0.95
 SPARE_DAYS: Final = 14
 TOO_LONG_DAYS: Final = 150  # with this much on the shelf nothing more is needed
 STYLE_WEIGHT: Final = 1.0  # sales of the size that its shoe's pace counts for
+# The least share of what was asked for in vain that notes are taken to hold. With less, one line
+# would stand for more than fifty people.
+LEAST_WRITTEN: Final = 0.02
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,28 +69,100 @@ class Suggestion:
     worth: float  # what the adviser thinks is lost without it, in cents
 
 
-def _wanted(seen: Snapshot, heard: Mapping[str, int]) -> int:
-    """What sold, and what was asked for in vain, as units over the days it was on the shelf."""
-    asked = heard.get(seen.variant_id, 0)
-    if not asked:
-        return seen.sold_28d
-    days = max(1, seen.exposure_days)
-    return seen.sold_28d + as_sales(seen.sold_28d, asked, days, max(days, seen.look_back_days))
+def _begun_at(units: float, days: float, usual: float) -> float:
+    """Units a day, begun at the usual pace as if one unit had been seen sold at it already.
+
+    What was hardly there says little by itself, and the more it sold and was there the less the
+    usual pace says.
+    """
+    if usual > 0:
+        units, days = units + STYLE_WEIGHT, days + STYLE_WEIGHT / usual
+    return units / days if days > 0 else 0.0
+
+
+def share_written(noted: int, came: float) -> float:
+    """Of those who came for a size that was gone, the share that is in the notes.
+
+    came is how many that were by the paces of the till. Nobody in the shop knows the share, and
+    this is the shop's own records and nothing else. It begins at a half, as if one of two people
+    had been written down, so a shop with little to go on is not taken at its word.
+    """
+    return min(1.0, max(LEAST_WRITTEN, (noted + 1) / (came + 2)))
+
+
+def paces(
+    seen: Sequence[Snapshot],
+    *,
+    on_offer: Mapping[str, int],
+    noted: Mapping[str, int] | None = None,
+    all_noted: bool = False,
+) -> dict[str, float]:
+    """The units a day that each size would sell if it were always there, as an adviser reckons.
+
+    A day with the size in stock shows all who wanted it, by the till. A day without shows the
+    share c of them that is written down, so it is worth c of a day:
+
+        pace = (sold + noted) / (days in stock + c x days out of stock)
+
+    and each size begins at the pace of its shoe, and each shoe at the shop's (_begun_at). Without
+    notes c is 0 and this is what sold over the days in stock. on_offer is for how many of the days
+    looked back on the size was for sale and somebody kept the records. noted None: this adviser
+    reads no notes. With all_noted everybody who asked is in them, which is a diagnosis, and c is 1.
+    """
+    size = {one.variant_id: one for one in seen}
+    days_in, days_out = {}, {}
+    by_shoe: dict[str, list[int]] = {}
+    for name, one in size.items():
+        # Also the days on which the last one went. None: the owner cannot tell, and takes it for
+        # there all the time.
+        there = one.in_stock_days_28d
+        days_in[name] = on_offer[name] if there is None else there
+        days_out[name] = max(0, on_offer[name] - days_in[name])
+        shoe = by_shoe.setdefault(_shoe(name), [0, 0])
+        shoe[0] += one.sold_28d
+        shoe[1] += days_in[name]
+    all_days = sum(days_in.values())
+    in_the_shop = sum(one.sold_28d for one in seen) / all_days if all_days else 0.0
+    of_shoe = {shoe: _begun_at(*sales, in_the_shop) for shoe, sales in by_shoe.items()}
+    usual = {name: of_shoe[_shoe(name)] for name in size}
+    by_the_till = {
+        name: _begun_at(one.sold_28d, days_in[name], usual[name]) for name, one in size.items()
+    }
+    if noted is None:
+        return by_the_till
+    came = sum(pace * days_out[name] for name, pace in by_the_till.items())
+    written = 1.0 if all_noted else share_written(sum(noted.get(n, 0) for n in size), came)
+    return {
+        name: _begun_at(
+            one.sold_28d + noted.get(name, 0),
+            days_in[name] + written * days_out[name],
+            usual[name],
+        )
+        for name, one in size.items()
+    }
+
+
+def _shoe(variant_id: str) -> str:
+    """Every size of one style in one colour."""
+    return variant_id.rpartition("/")[0]
 
 
 def suggest(
     lines: Sequence[Line],
     *,
     owner_orders: Mapping[str, int],
-    heard: Mapping[str, int],
+    heard: Mapping[str, int] | None,
+    on_offer: Mapping[str, int],
     days_left: Mapping[str, int],
     prices: Mapping[str, int],
+    hears_all: bool = False,
+    not_now: Collection[str] = (),
     at_most: int = A_LIST,
 ) -> list[Suggestion]:
     """Tonight's list. It sees what the owner sees, and of heard what the shop wrote down.
 
-    heard is the requests of the days looked back on. days_left is until an item's season ends, for
-    those that have one.
+    heard, on_offer and hears_all are as in paces. days_left is until an item's season ends, for
+    those that have one. It says nothing of what is in not_now, but goes by it like by the rest.
     """
     looks = [
         line
@@ -97,27 +170,16 @@ def suggest(
         if not (line.dropped or line.out_of_season or line.season is not None)
         and (line.announced_launch is None or line.launch_ordered)
         and not line.marked_bps
+        and on_offer[line.visible.variant_id] > 0
     ]
-    pace, by_shoe = {}, {}
-    for line in looks:
-        seen = line.visible
-        shoe = seen.variant_id.rpartition("/")[0]
-        wanted = _wanted(seen, heard)
-        total = by_shoe.setdefault(shoe, [0, 0])
-        total[0] += wanted
-        total[1] += max(1, seen.exposure_days)
-    for line in looks:
-        seen = line.visible
-        sold, days = by_shoe[seen.variant_id.rpartition("/")[0]]
-        usual = sold / days
-        wanted = _wanted(seen, heard)
-        # A size that was hardly there says little by itself, so its shoe says some of it.
-        own_days = max(1, seen.exposure_days)
-        weight = STYLE_WEIGHT / usual if usual else 0.0
-        pace[seen.variant_id] = (wanted + usual * weight) / (own_days + weight)
+    pace = paces(
+        [line.visible for line in looks], on_offer=on_offer, noted=heard, all_noted=hears_all
+    )
     found = []
     for line in looks:
         seen, name = line.visible, line.visible.variant_id
+        if name in not_now:
+            continue
         there = max(0, seen.recorded) + seen.on_order
         lead = line.terms.lead_days
         until = days_left.get(name)
@@ -148,7 +210,7 @@ class Listener:
         self.key, self.always = f"adviser-v1/{seed}/{store_id}", always
         self.trust = Random(f"{self.key}/trust").uniform(*FOLLOWS)
         self._rests: dict[str, date] = {}
-        self._watched: list[tuple[date, str, int]] = []
+        self.memory = Memory()
 
     def wants_to_hear(self, variant_id: str, today: date) -> bool:
         until = self._rests.get(variant_id)
@@ -170,18 +232,8 @@ class Listener:
             return Advice(one.variant_id, one.units, one.why, "edit", max(own, one.units // 2))
         return Advice(one.variant_id, one.units, one.why, "approve", one.units)
 
-    def ordered(self, variant_id: str, units: int, today: date) -> None:
-        """They ordered this on the adviser's word, and will remember."""
-        if units:
-            self._watched.append((today, variant_id, units))
-
-    def looks_back(self, today: date, sold_since: Mapping[tuple[str, date], int]) -> None:
-        """What was ordered long enough ago sold, or not enough of it did."""
-        for when, name, units in self.due(today):
-            enough = max(1, ceil(SOLD_ENOUGH * units))
-            moved = TRUST_UP if sold_since[name, when] >= enough else -TRUST_DOWN
+    def looks_back(self) -> None:
+        """They trust the adviser more or less, by what became clear since they last had time."""
+        for good in self.memory.verdicts():
+            moved = TRUST_UP if good else -TRUST_DOWN
             self.trust = min(MOST_TRUST, max(LEAST_TRUST, self.trust + moved))
-        self._watched = [one for one in self._watched if (today - one[0]).days < AFTER_DAYS]
-
-    def due(self, today: date) -> list[tuple[date, str, int]]:
-        return [one for one in self._watched if (today - one[0]).days >= AFTER_DAYS]

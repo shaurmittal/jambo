@@ -30,6 +30,7 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | The smallest and the largest shop of the world | [Shop limits](SHOP-LIMITS.md) |
 | How many boxes an owner buys | [Nearest box](NEAREST-BOX.md) |
 | On which evenings an owner orders | [Order days](ORDER-DAYS.md) |
+| An adviser with a short list, and how far the owner trusts it | [Adviser](ADVISER.md) |
 | How often stock is counted | [Stock counts](STOCK-COUNTS.md) |
 | Rent and staff as shares of what is sold, and which shops are new | [Costs of sales](COSTS-OF-SALES.md) |
 | How a new shop begins | [New openings](NEW-OPENINGS.md) |

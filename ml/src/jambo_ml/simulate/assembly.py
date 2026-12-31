@@ -37,7 +37,7 @@ from jambo_ml.simulate.demand.arrivals import arrival_times
 from jambo_ml.simulate.observations.hidden import ASKED_AGAIN
 from jambo_ml.simulate.record_habits import record_habits
 from jambo_ml.simulate.troubles import DrawnTroubles, daily_loss_chance
-from jambo_ml.simulate.world.adviser import KNOWS
+from jambo_ml.simulate.world.adviser import DIAGNOSIS, KNOWS
 from jambo_ml.simulate.world.baskets import Baskets, baskets, second_wish
 from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.calendar import USUAL_CALENDAR, StoreCalendar, store_calendar
@@ -94,7 +94,7 @@ from jambo_ml.simulate.world.goods import (
     goods_of,
     in_the_trades_seasons,
 )
-from jambo_ml.simulate.world.hears import Ears, HearsRule, hears_rule
+from jambo_ml.simulate.world.hears import Ears, hears_rule
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
 from jambo_ml.simulate.world.level_shelves import level_shelves, start_cents, usual_depth
 from jambo_ml.simulate.world.lifecycle import product_lifecycle, range_appeal
@@ -2292,9 +2292,8 @@ def world_store(
         asks_a_day = store.weekly_visits * shoppers.conversion / 7
         hears = hears_rule(seed, store.store_id)
         if options.adviser == "notes":
+            # The owner hears what they would have heard. Only now it is also written down.
             hears = replace(hears, notebook=True)
-        elif options.adviser == "all-requests":
-            hears = HearsRule(1, 1, 1, 0, hears.taken_for, notebook=True)
         near = _beside(rows)
         if options.size_runs:  # half sizes, and no step from the largest size to a wide one
             near = {
@@ -2601,6 +2600,7 @@ def world_store(
         till=till,
         floor=shop_floor,
         ears=ears,
+        adviser_knows_all=options.adviser == DIAGNOSIS and back_office is not None,
         room=None if stock is None else BackRoom(seed, store.store_id, stock),
         staff=_staff_of(seed, store, shoppers.conversion) if options.floor_staff else None,
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),

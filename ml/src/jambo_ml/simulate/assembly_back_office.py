@@ -35,7 +35,7 @@ from jambo_ml.simulate.core.interfaces import (
     WantsMore,
 )
 from jambo_ml.simulate.core.streams import stream
-from jambo_ml.simulate.world.adviser import Advice, Listener, suggest
+from jambo_ml.simulate.world.adviser import DIAGNOSIS, Advice, Listener, suggest
 from jambo_ml.simulate.world.asks_for_time import (
     LANDLORD,
     AsksForTime,
@@ -125,6 +125,7 @@ from jambo_ml.simulate.world.level_shelves import (
     is_cleared,
     puts_one_back,
 )
+from jambo_ml.simulate.world.looks_back import Tonight
 from jambo_ml.simulate.world.lower_rent import (
     LowerRent,
     asks_for_less,
@@ -693,9 +694,15 @@ class WorldBackOffice:
     _time_tonight: bool = field(init=False, default=True)
     _listener: Listener | None = field(init=False, default=None)
     _advice_tonight: tuple[Advice, ...] = field(init=False, default=())
+    # Of the sizes that the owner orders otherwise tonight on the adviser's word: how many units
+    # they would have ordered, and how many they do.
+    _changed_tonight: dict[str, tuple[int, int]] = field(init=False, default_factory=dict)
     _evenings_missed: int = field(init=False, default=0)  # in a row, until last night
     # The days on which the owner heard that somebody did not get this size.
     _heard: dict[str, list[date]] = field(init=False, default_factory=lambda: defaultdict(list))
+    # The days on which somebody did not get this size, whoever knew of it. Hidden truth, filled in
+    # only for the adviser of a diagnosis (tell_the_adviser), and read nowhere but in its list.
+    _missed: dict[str, list[date]] = field(init=False, default_factory=lambda: defaultdict(list))
     # What tonight's line of a variant has on top of its sales for what the owner heard.
     _heard_as_sales: dict[str, int] = field(init=False, default_factory=dict)
     _loan_bills: int = field(init=False, default=0)
@@ -2213,6 +2220,8 @@ class WorldBackOffice:
         variant still wanted tomorrow is asked for again.
         """
         self._advice_tonight = ()
+        self._changed_tonight = {}
+        self._see_what_became_of_advice(today, visible)
         self._read_the_answers(today, visible)
         for variant_id in visible.heard_on(today):
             self._heard[variant_id].append(today)
@@ -2309,6 +2318,7 @@ class WorldBackOffice:
             too_small = tuple(waits for waits in too_small if waits[0] not in coming)
         placed = ahead + placed
         orders = [order for order, _ in placed]
+        self._remember_the_advice(today, visible, orders)
         planned = [event for _, schedule in placed for event in schedule]
         return orders, planned, deferred, too_small
 
@@ -2775,30 +2785,13 @@ class WorldBackOffice:
         if self._listener is None:
             self._listener = Listener(self.seed, self.store_id, always=self.always_follows)
         listener = self._listener
-        listener.looks_back(
-            today,
-            {
-                (name, when): visible.units_sold(name, when + timedelta(1), today)
-                for when, name, _ in listener.due(today)
-            },
-        )
-        since = self._look_back_from(today)
-        heard = {}
-        if self.adviser != "sales" and self.keeps_notebook:
-            heard = {name: sum(day >= since for day in days) for name, days in self._heard.items()}
-        if heard and self.hears_as:
-            # What the owner already took for sales is in the pace, and must not count twice.
-            lines = [
-                replace(
-                    line,
-                    visible=replace(
-                        line.visible,
-                        sold_28d=line.visible.sold_28d
-                        - self._heard_as_sales.get(line.visible.variant_id, 0),
-                    ),
-                )
-                for line in lines
-            ]
+        listener.looks_back()
+        since, notes = self._look_back_from(today), self._what_the_adviser_reads()
+        heard = None
+        if notes is not None:
+            heard = {name: sum(day >= since for day in days) for name, days in notes.items()}
+        last_went = self._days_the_last_one_went(visible)
+        lines = [self._as_the_till_has_it(line, last_went) for line in lines]
         days_left = {}
         for line in lines:
             row = self._row[line.visible.variant_id]
@@ -2808,14 +2801,20 @@ class WorldBackOffice:
                 days_left[row.variant_id] = (ends - today).days
         orders = {order.variant_id: order for order in own.orders}
         found = suggest(
-            [
-                line
-                for line in lines
-                if listener.wants_to_hear(line.visible.variant_id, today)
-                and self.terms[line.visible.variant_id] == line.terms
-            ],
+            lines,
             owner_orders={name: order.units for name, order in orders.items()},
             heard=heard,
+            hears_all=self.adviser == DIAGNOSIS,
+            on_offer={
+                line.visible.variant_id: self._days_on_offer(line.visible.variant_id, today)
+                for line in lines
+            },
+            not_now={
+                line.visible.variant_id
+                for line in lines
+                if not listener.wants_to_hear(line.visible.variant_id, today)
+                or self.terms[line.visible.variant_id] != line.terms
+            },
             days_left=days_left,
             prices={name: row.price_cents for name, row in self._row.items()},
         )
@@ -2837,10 +2836,129 @@ class WorldBackOffice:
                 orders.pop(name, None)
                 if units:
                     orders[name] = Order(f"{today}/{name}", name, today, units, terms[name])
-                listener.ordered(name, max(0, units - mine), today)
+                self._changed_tonight[name] = mine, units
             given.append(replace(said, ordered=units))
         self._advice_tonight = tuple(given)
-        return replace(own, orders=tuple(orders.values()), remaining_cents=free)
+        changed = self._changed_tonight
+        return replace(
+            own,
+            orders=tuple(orders.values()),
+            remaining_cents=free,
+            # What they now order, or leave out, otherwise than they planned is not waiting for
+            # money any more, whatever their own plan was short of.
+            deferred=tuple(name for name in own.deferred if name not in changed),
+            trimmed=tuple(name for name in own.trimmed if name not in changed),
+        )
+
+    def _see_what_became_of_advice(self, today: date, visible: Visible) -> None:
+        """Look up tonight what the records say of the sizes in which the owner followed advice.
+
+        On an evening without time too: the shop's system keeps it, and they read it later.
+        """
+        if self._listener is None or not (watched := self._listener.memory.watched()):
+            return
+        came: dict[str, list[tuple[str, int, int]]] = defaultdict(list)
+        for row in visible.receipts_on(today):
+            came[row.variant_id].append((row.order_id, row.received_units, row.cancelled_units))
+        heard = Counter(visible.heard_on(today))
+        self._listener.memory.evening(
+            today,
+            {
+                name: Tonight(
+                    recorded=visible.recorded_units(name),
+                    sold=visible.units_sold(name, since + timedelta(1), today),
+                    came=tuple(came[name]),
+                    heard=heard[name],
+                    given_up=self._is_given_up(self._row[name]),
+                )
+                for name, since in watched.items()
+            },
+        )
+
+    def _remember_the_advice(
+        self, today: date, visible: Visible, placed: Sequence[PlacedOrder]
+    ) -> None:
+        """Keep in mind which of tonight's orders are what they are because of the adviser.
+
+        It goes by what was really ordered. A brand can refuse an order that is too small, and
+        then there is nothing to look back on.
+        """
+        if self._listener is None:
+            return
+        memory = self._listener.memory
+        units, order_of = Counter(), {}
+        for order in placed:
+            units[order.variant_id] += order.units
+            order_of[order.variant_id] = order.order_id
+            memory.also_ordered(order.variant_id, order.order_id, today)
+        for name, (mine, theirs) in self._changed_tonight.items():
+            recorded, ordered = visible.recorded_units(name), units[name]
+            if (more := min(ordered, theirs) - mine) > 0:
+                memory.ordered(
+                    name, order_of[name], today, own=mine, advised=more, recorded=recorded
+                )
+            elif theirs < mine and ordered < mine:
+                due = today + timedelta(days=self.terms[name].lead_days)
+                memory.left_out(name, today, units=mine - ordered, due=due, recorded=recorded)
+
+    def _days_on_offer(self, variant_id: str, today: date) -> int:
+        """On how many of the days the owner looks back on this size was for sale, there or not.
+
+        Not before the run, when nobody kept these records, not before its launch and not before
+        its season. An empty shelf on such a day turned nobody away.
+        """
+        row = self._row[variant_id]
+        begins = [self._look_back_from(today), self.first_day, row.launch]
+        season = self._season_start(row, today)
+        if season is not None and season <= today:
+            begins.append(season)
+        return max(0, (today - max(begins)).days + 1)
+
+    def _what_the_adviser_reads(self) -> Mapping[str, Sequence[date]] | None:
+        """The days on which a size was asked for in vain, as far as this adviser knows of it.
+
+        None: it reads no notes, which is not the same as notes with nothing in them.
+        """
+        if self.adviser == DIAGNOSIS:
+            return self._missed
+        if self.adviser == "notes" and self.keeps_notebook:
+            return self._heard
+        return None
+
+    def tell_the_adviser(self, day: date, variant_id: str) -> None:
+        self._missed[variant_id].append(day)
+
+    def _as_the_till_has_it(self, line: Line, last_went: Mapping[str, int]) -> Line:
+        """The same without what the owner takes for sales because they heard of it.
+
+        That is in the owner's head. No adviser sees it, whatever else it knows: one that reads the
+        notes would count the same person twice, and one that knows sales only would know more.
+
+        The owner counts the evenings on which a size was there. An adviser goes by the pace, so
+        for it the days on which the last one went (last_went) are days with the size in stock.
+        """
+        seen, name = line.visible, line.visible.variant_id
+        evenings = seen.in_stock_days_28d
+        return replace(
+            line,
+            visible=replace(
+                seen,
+                sold_28d=seen.sold_28d - self._heard_as_sales.get(name, 0),
+                in_stock_days_28d=None if evenings is None else evenings + last_went.get(name, 0),
+            ),
+        )
+
+    def _days_the_last_one_went(self, visible: Visible) -> Counter[str]:
+        """Of the days looked back on, how many a size sold on and was gone by the evening of.
+
+        There was something to sell on such a day. Without it the last pair of a size would be a
+        sale on no day at all, and every size that runs out would look faster than it is.
+        """
+        return Counter(
+            name
+            for day, in_stock in self._in_stock
+            for name in {sale.variant_id for sale in visible.sales_on(day)} - in_stock
+        )
 
     def _has_time(self, today: date, visible: Visible) -> bool:
         """Whether the owner gets to the stock tonight."""
