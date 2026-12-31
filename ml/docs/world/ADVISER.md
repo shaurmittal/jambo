@@ -98,7 +98,7 @@ A sale of the size within 35 days of the evening of the order was a success, whe
 
 ### What it does
 
-Seeds 42 and 7, 4 shops each, 240 days from Jan 5, 2026, the audit's settings with the nine of the rebuild on. Computed once on Dec 31, 2026, before the adviser's pace was changed. `silly` orders one more pack of the five sellers with the most stock, every evening. `never` is against everything the owner wants to order. Neither is in the code. Trust is that of the first and the last evening. Money is the trading result with leftover stock valued at 26 weeks, against the same shop without an adviser, as a share of its takings.
+Seeds 42 and 7, 4 shops each, 240 days from Jan 5, 2026, the audit's settings with the nine of the rebuild on. Computed once on Dec 31, 2026, before the adviser's pace was changed. **These numbers are also from before a yes or a no stood for four weeks** (see above). They have not been run again, so whether an honest adviser keeps its trust now is not known. `silly` orders one more pack of the five sellers with the most stock, every evening. `never` is against everything the owner wants to order. Neither is in the code. Trust is that of the first and the last evening. Money is the trading result with leftover stock valued at 26 weeks, against the same shop without an adviser, as a share of its takings.
 
 | | Trust, old rule | Trust, new rule | Orders judged good | Result, old rule | Result, new rule |
 | --- | --- | --- | --- | --- | --- |
