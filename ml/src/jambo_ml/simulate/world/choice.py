@@ -1,7 +1,7 @@
 """Prepare V2 shopper choices once per offer change. Inputs exclude availability."""
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from hashlib import blake2b
 from itertools import accumulate, pairwise
@@ -125,6 +125,7 @@ def prepare(
     products: ProductRules | None = None,
     habits: DemandHabits = USUAL,
     drawn_spells: bool = False,
+    minds: float = 0.0,
     opening: tuple[float, ...] | None = None,
     wishes: Mapping[tuple[str, str], float] | None = None,
     draws: Mapping[tuple[str, str], float] | None = None,
@@ -149,6 +150,7 @@ def prepare(
         products=products,
         habits=habits,
         drawn_spells=drawn_spells,
+        minds=minds,
         opening=opening,
         wishes=wishes,
         draws=draws,
@@ -172,6 +174,7 @@ def prepare_kinds(
     products: ProductRules | None = None,
     habits: DemandHabits = USUAL,
     drawn_spells: bool = False,
+    minds: float = 0.0,
     opening: tuple[float, ...] | None = None,
     wishes: Mapping[tuple[str, str], float] | None = None,
     draws: Mapping[tuple[str, str], float] | None = None,
@@ -181,17 +184,18 @@ def prepare_kinds(
 ) -> dict[str, Offers]:
     """One hidden daily menu for each kind of shopper, from the same styles on the same day.
 
-    habits are the store's own, and drawn_spells is the same for every store of a run: the
-    region's trends and moods then begin on no fixed grid. opening is the range_appeal of the
-    range on the store's first day, which habits.range_pull compares today's range with. Without
-    it there is no such pull. wishes says how wanted a style in a colour is today against its season
-    (core_styles.py), and it only moves shoppers from one style to another. draws says how many
-    times as many people ask for it as usual, for the weather, its season or its age (goods.py):
-    that also changes how many ask for anything. priced says the same of the price that is asked
-    for it today, the tag and the discount together, and whether the shopper is one who comes
-    for the price. With it the price moves every kind of shopper by that one rule, and the older
-    rules of who a discount moves are not asked: two rules for one price let a tag that was put
-    up and marked back down sell more than before.
+    habits are the store's own, and drawn_spells is the same for every store of a run: the region's
+    trends and moods then begin on no fixed grid. minds is added to how much people mind a price
+    that day, for bad times or a new shop near by (economy.py, neighbours.py). opening is the
+    range_appeal of the range on the store's first day, which habits.range_pull compares today's
+    range with. Without it there is no such pull. wishes says how wanted a style in a colour is
+    today against its season (core_styles.py), and it only moves shoppers from one style to another.
+    draws says how many times as many people ask for it as usual, for the weather, its season or its
+    age (goods.py): that also changes how many ask for anything. priced says the same of the price
+    that is asked for it today, the tag and the discount together, and whether the shopper is one
+    who comes for the price. With it the price moves every kind of shopper by that one rule, and the
+    older rules of who a discount moves are not asked: two rules for one price let a tag that was
+    put up and marked back down sell more than before.
 
     plain and new_buyers let one shoe take a sale from another (goods.py, NEW_BUYERS). plain says
     what priced would say of the shop's own tag with nothing off. Where the owner made a shoe
@@ -226,6 +230,9 @@ def prepare_kinds(
         )
     elif trends is False:
         state = Market(state.price_pressure, state.trend_group, 1.0)
+    if minds:
+        pressure = min(1.0, max(-1.0, state.price_pressure + minds))
+        state = replace(state, price_pressure=pressure)
     deals = {} if discounts is None else discounts
     ids: list[list[str]] = [[] for _ in store.size_weights]
     # For each size, how wanted every item is at its full price, and what is taken off it today.

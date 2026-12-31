@@ -85,6 +85,13 @@ from jambo_ml.simulate.world.departments import (
     departments,
     school_draw,
 )
+from jambo_ml.simulate.world.economy import (
+    Economy,
+    economy,
+    minds_prices,
+    share_that_comes_out,
+    slumps,
+)
 from jambo_ml.simulate.world.environment import Conditions, environment
 from jambo_ml.simulate.world.exchanges import Exchanges, asks_instead, exchanges
 from jambo_ml.simulate.world.fixed_costs import expected_margin, fixed_costs
@@ -110,6 +117,12 @@ from jambo_ml.simulate.world.lost_shoppers import (
 )
 from jambo_ml.simulate.world.markdown import markdown_profile
 from jambo_ml.simulate.world.markdown_steps import shoe_of
+from jambo_ml.simulate.world.neighbours import (
+    Neighbours,
+    minds_a_rival,
+    neighbours,
+    share_that_comes_by,
+)
 from jambo_ml.simulate.world.new_openings import (
     NewOpening,
     new_opening,
@@ -118,6 +131,12 @@ from jambo_ml.simulate.world.new_openings import (
 )
 from jambo_ml.simulate.world.next_size import Beside, NextSize, makes_do, next_size, sizes_beside
 from jambo_ml.simulate.world.on_the_wall import OnTheWall, Wants, on_the_wall, what_they_ask
+from jambo_ml.simulate.world.opening_hours import (
+    OpeningHours,
+    opening_hours,
+    shut_hours,
+    visits_when_open,
+)
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.other_costs import other_costs
 from jambo_ml.simulate.world.owner_pay import (
@@ -699,6 +718,16 @@ class WorldOptions:
     # The weather comes in spells and the shops of a region have good and bad weeks together
     # (place.py). Off, the weather is a new draw every three days and shops share nothing else.
     local_trade: bool = False
+    # Good and bad times that last for years and that all shops of a run share, and what happens to
+    # the town of each (economy.py, ml/docs/world/THE-STREET.md). In a slump fewer people come and
+    # they mind prices more. Off, no year is better than another.
+    economy: bool = False
+    # Similar shops near by that open, close, sell out and hold sales, and large ones that draw
+    # people to the street (neighbours.py, THE-STREET.md). Off, a shop is alone.
+    neighbours: bool = False
+    # Shorter Sundays and winter days, and an owner who comes late now and then (opening_hours.py,
+    # THE-STREET.md). Off, a shop is open for the same hours on every day it opens.
+    opening_hours: bool = False
     # A seasonal shoe that is left over is last year's model when its season comes back
     # (ml/docs/world/CARRY-OVER.md): it is wanted a part of what it was the season before, and less
     # again the year after. Each item draws its part, so a classic comes back nearly as it was and
@@ -1583,6 +1612,9 @@ class WorldDemand:
     first_day: date = date.min
     goods: Goods | None = None  # None: no price, weather or age changes how many people ask
     school: School | None = None  # None: nobody buys more before school
+    times: Economy | None = None  # None: no year is better than another
+    around: Neighbours | None = None  # None: no shop near by opens or closes
+    hours: OpeningHours | None = None  # None: the same hours on every day it opens
     # The menu of the day that was asked for last. It only saves making it twice.
     _last: dict[object, Offers | MixedOffers] = field(
         init=False, repr=False, compare=False, default_factory=dict
@@ -1624,13 +1656,31 @@ class WorldDemand:
         if self.begins is not None:
             knows = share_that_knows(self.begins, self.first_day, day.day)
             calendar = replace(calendar, calendar_factor=calendar.calendar_factor * knows)
+        if self.times is not None:
+            comes = share_that_comes_out(self.times, seed, store.currency, day.day)
+            calendar = replace(calendar, calendar_factor=calendar.calendar_factor * comes)
+        if self.around is not None:
+            comes = share_that_comes_by(seed, store.store_id, self.around, day.day)
+            calendar = replace(calendar, calendar_factor=calendar.calendar_factor * comes)
         # Every effect on traffic is already in these numbers. Do not multiply them again.
         effects = {"seasonal": options.seasonal, "hourly": options.hourly}
         if self.rules is None:
             traffic = environment(seed, store, day.day, calendar, **effects)
         else:
             traffic = traffic_day(seed, store, day.day, self.rules, calendar, **effects)
-        return traffic.expected_visits
+        if self.hours is None:
+            return traffic.expected_visits
+        shut = shut_hours(seed, store.store_id, self.hours, day.day, len(traffic.expected_visits))
+        return visits_when_open(traffic.expected_visits, *shut, self.hours.comes_anyway)
+
+    def _minds(self, day: date) -> float:
+        """What the times and the shops near by add to how much people mind a price."""
+        more = 0.0
+        if self.times is not None:
+            more += minds_prices(self.times, self.seed, self.store.currency, day)
+        if self.around is not None:
+            more += minds_a_rival(self.around, day)
+        return more
 
     def _shoppers(
         self,
@@ -1700,6 +1750,7 @@ class WorldDemand:
             "products": self.products,
             "habits": self.habits,
             "drawn_spells": options.drawn_spells,
+            "minds": self._minds(day),
             "opening": self.opening,
         }
         if self.seasons is not None or self.stock_of is not None:
@@ -1852,6 +1903,17 @@ def _written_loss(loss: LastingLoss) -> dict[str, object]:
     """For the manifest, which is JSON and has no dates."""
     ends = None if loss.ends is None else loss.ends.isoformat()
     return asdict(loss) | {"begins": loss.begins.isoformat(), "ends": ends}
+
+
+def _plain(value: object) -> object:
+    """The same with every date as text and every tuple as a list, for the manifest."""
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {key: _plain(one) for key, one in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_plain(one) for one in value]
+    return value
 
 
 def _expected_buying(
@@ -2172,6 +2234,25 @@ def world_store(
     if options.lasting_loss:
         # Also when it begins after the run, so that a longer run says the same.
         resolved["lasting_loss"] = None if loss is None else _written_loss(loss)
+    times = economy(seed, store.store_id, first_day) if options.economy else None
+    if times is not None:
+        resolved["economy"] = _plain(asdict(times)) | {
+            "slumps": [
+                _plain(asdict(slump))
+                for slump in slumps(seed)
+                if slump.ends + timedelta(days=slump.recovers_days) >= first_day
+                and slump.begins <= first_day + timedelta(days=days)
+            ]
+        }
+    around = neighbours(seed, store.store_id, first_day) if options.neighbours else None
+    if around is not None:
+        resolved["neighbours"] = _plain(asdict(around))
+    hours = None
+    if options.opening_hours:
+        kind = owner_type(seed, store.store_id) if options.owner_types else None
+        hours = opening_hours(seed, store.store_id, kind)
+    if hours is not None:
+        resolved["opening_hours"] = asdict(hours)
     dearer: dict[str, tuple[Rise, ...]] = {}
     if options.price_rises and options.buying:
         dearer = _new_price_lists(seed, store, rows, first_day, days)
@@ -2614,6 +2695,9 @@ def world_store(
         first_day=first_day,
         goods=sorts,
         school=school,
+        times=times,
+        around=around,
+        hours=hours,
     )
     return StoreScenario(
         store=store,
