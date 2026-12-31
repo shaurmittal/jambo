@@ -26,6 +26,7 @@ from jambo_ml.simulate import assembly_back_office as office
 from jambo_ml.simulate.assembly import WorldOptions, world_store
 from jambo_ml.simulate.assembly_staff import WorldStaff
 from jambo_ml.simulate.audit.dice import EVERYTHING
+from jambo_ml.simulate.audit.paired import boiled_down
 from jambo_ml.simulate.core.clock import business_days, local_day
 from jambo_ml.simulate.core.interfaces import StoreScenario
 from jambo_ml.simulate.core.store_run import StoreRun
@@ -60,6 +61,11 @@ JOINT = (
     "sound_shops",
     "reasoned_sales",
     "stock_is_bought",
+    "trades_calendar",
+    "departments",
+    "size_runs",
+    "carry_over",
+    "next_versions",
 )
 MORE = 4 / 3  # of the hours, for "a third more hours"
 EXTRA_HOURS = 4  # of one more person, on one day of the week
@@ -138,6 +144,10 @@ def nobody_leaves(shop: StoreScenario) -> StoreScenario:
     return replace(shop, crew=replace(staff, everybody=stay))
 
 
+# Rules for the hours that go by nothing the shop does, as parts of the usual ones.
+HOURS = {"least hours": None, "half the hours": 5_000, "everybody home": 0}
+
+
 def _without(name: str) -> WorldOptions:
     return replace(ALL, **{name: False})
 
@@ -147,7 +157,9 @@ ARMS: dict[str, tuple[WorldOptions, Change]] = {
     "all": (ALL, as_it_is),
     "all, no cuts": (_without("cuts_hours"), as_it_is),
     "today, no cuts": (replace(EVERYTHING, cuts_hours=False), as_it_is),
-    "least hours": (ALL, as_it_is),  # and see _run
+    "least hours": (ALL, as_it_is),  # and see _run for these three
+    "half the hours": (ALL, as_it_is),
+    "everybody home": (ALL, as_it_is),
     "a third more hours": (_without("cuts_hours"), more_hours),
     "one more, busiest": (_without("cuts_hours"), one_more_on(busiest=True)),
     "one more, quietest": (_without("cuts_hours"), one_more_on(busiest=False)),
@@ -158,22 +170,30 @@ ARMS: dict[str, tuple[WorldOptions, Change]] = {
     ),
     "the other two": (THE_OTHER_TWO, as_it_is),
     "the other two, no cuts": (replace(THE_OTHER_TWO, cuts_hours=False), as_it_is),
-    "the other two, least hours": (THE_OTHER_TWO, as_it_is),  # and see _run
+    "the other two, least hours": (THE_OTHER_TWO, as_it_is),
+    "the other two, half the hours": (THE_OTHER_TWO, as_it_is),
+    "the other two, everybody home": (THE_OTHER_TWO, as_it_is),
     **{f"all but {name}": (_without(name), as_it_is) for name in SETTINGS[2:]},
 }
 
 
 def _run(arm: str, seed: int, index: int, days: int, joint: bool) -> dict[str, object]:
-    if arm.endswith("least hours"):
-        # From the first evening on, whatever the books say. Only in this process.
-        office.hours_from_now_on = lambda rule, hours_bps, books: rule.least_bps
-        office.looks_tonight = lambda rule, first_day, today: True
+    for name, bps in HOURS.items():
+        if arm.endswith(name):
+            # From the first evening on, whatever the books say. Only in this process.
+            office.hours_from_now_on = lambda rule, hours_bps, books, bps=bps: (
+                rule.least_bps if bps is None else bps
+            )
+            office.looks_tonight = lambda rule, first_day, today: True
     options, change = ARMS[arm]
     if joint:
         options = replace(options, **dict.fromkeys(JOINT, True))
     shop = change(world_store(seed, index, FIRST_DAY, days, options))
     observed, hidden = StoreRun("staff", shop).run()
-    return {"arm": arm, "seed": seed, "index": index, **sums(shop, observed, hidden)}
+    row = {"arm": arm, "seed": seed, "index": index, **sums(shop, observed, hidden)}
+    # What the joint branch counts of a run, with its scorecard.
+    row["paired"] = boiled_down(observed, hidden, days, shop.source["resolved"])
+    return row
 
 
 # --- What is kept of a run ---
