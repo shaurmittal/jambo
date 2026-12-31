@@ -2577,3 +2577,39 @@ new(
     "Confidence that was not earned.",
     "Break the code on purpose and see that a test fails.",
 )
+new(
+    "77",
+    "WP-12",
+    "Every simple rule aimed for six weeks of stock, so the missed-demand test judged depth and not information",
+    "A rule that believes a higher pace orders deeper at the same number of weeks. On seed 42 the rules that believed a lower pace did better on money, whatever they read.",
+    "R D F",
+    "Which of two rules knows more could not be read from any table of that test.",
+    "Make the depth a setting and compare each rule at its own best depth, chosen on one seed and judged on others.",
+)
+new(
+    "78",
+    "WP-12",
+    "An owner's no to the adviser was a delay of five days, and a cut a delay of a day or two",
+    "A skipped size came back to new dice. In three shops over 240 days the owners said yes to 19 to 31% of refill suggestions on the first ask and to 38 to 56% in the end; of 72 suggestions they cut, more was taken within ten days for 39.",
+    "R W",
+    "Trust said half of what an owner ends up following, so partial adoption was nearer full adoption than its number.",
+    "An owner's yes, no or cut to a size stands for four weeks unless their trust has moved past it.",
+)
+new(
+    "79",
+    "WP-12",
+    "Nine tests failed on the agreed base by itself",
+    "At `e701fea`: three in `test_sim_world_first_buys_by_sales.py`, three pinned manifest fingerprints, two in `test_sim_world_replay.py`, one in `test_sim_world_supplier_bills.py`. They had not been told of newer settings.",
+    "T",
+    '"The tests pass" could not be said of the base.',
+    "Run the whole suite on the joined version before anything is measured on it.",
+)
+new(
+    "80",
+    "WP-02",
+    '"A plainly lower price pays in two shops of three" does not show in a run',
+    "The sum behind it is by the price rule of one shoe. In a run a change to every tag goes through `new_buyers`: of the buyers a lower price wins, 0.45 to 0.75 are new, and a dearer price loses the whole reaction, so a shop's demand has a kink at its own tags.",
+    "M",
+    "None found: no price level was a money pump on the seed that was run. A lower level paid in no shop.",
+    "Paired runs at 0.8, 0.9, 1.1 and 1.25 times the price on the joined version before any mend.",
+)
