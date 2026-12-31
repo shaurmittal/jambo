@@ -105,6 +105,22 @@ No price level is a money pump. The drawn tags are close to the best level for m
 
 **Never marking down still earns more in 11 shops of 12, and it is the owner's markdowns and not the offers.** About 19 of 100 units go at a markdown and about 6 fewer are sold without any, so two in three marked-down pairs would have sold at the full price. Dead stock is a quarter higher without markdowns and the shop still earns more, even sold up. One measured chain found that more than half of its promotions did not pay (evidence R6-113, abstract only), so an offer that loses is no fault by itself. **What is missing is a single case where clearing something pays.**
 
+### What the markdowns are made of
+
+Looked at item by item in four of the 12 shops (`store-0`, `store-1`, `store-2`, `store-2000003`): two datasets of the same year, one without the owner's markdowns, offers kept in both (`base_sample.py`, read with `markdown_split.py`). 7,500 pairs go at a markdown in the year.
+
+| Items | How many | Pairs sold, with markdowns | Without | Sold at a discount | What the markdowns gained, unsold pairs at cost | Unsold pairs at nothing |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| First marked down on the first evening of the run | 1,120 of 4,122 | 7,217 | 5,154 | 4,413 | −10,750 | −14,119 |
+| All others | 3,002 | 26,444 | 25,332 | 6,552 (3,070 of them at offers that the other run has too) | −46,351 | −26,410 |
+
+Two causes can be named, and both are in how the rule is drawn and not in what a shopper does.
+
+1. **The first evening (N-83).** The shop opens on Jan 5 holding shoes that are out of season. The owner's rule takes each for a leftover and cuts it, and it cuts shoes in season too, because its pace is the last 28 days' units divided by 28 and one day has been sold. Logged in three shops: 61 of 88 shoes, 50 of 120 and 85 of 117 are cut that evening, holding 60%, 25% and 52% of the units on hand. They sell 1,392 pairs at a discount in the first three months, a fifth of the year's marked-down pairs, and carry a fifth to a third of the loss. **This part is an artefact of where a run begins.**
+2. **The rule cuts every pair when a third are too many (N-84).** It cuts when the stock is over 1.0 to 2.0 times what would still sell in the season. At 1.5 two thirds of the pairs would sell at the full price by the rule's own sum. Measured outside the first evening: 3,482 pairs sold at a markdown, 1,112 pairs more than without, so 68 of 100 would have sold anyway. With half of a sale kept and a quarter to a third off, a cut pays only when fewer than a third to a half would.
+
+So "never marking down wins" is, for the larger part, a statement about this owner's rule. It does not show that a markdown cannot pay here, and no run has yet shown one that does.
+
 ### How the shops stand
 
 At cost the year's result is between −58% and +17% of sales, about +4% in the middle shop, and 5 shops of 12 lose money. That has not been set against any measured spread of shop results.
