@@ -116,6 +116,32 @@ EVERYTHING: Final = replace(
     hits_again=True,
 )
 
+# And with the rules of the realism rebuild (docs/rebuild/CONSOLIDATION.md). Left out on purpose:
+# always_follows and adviser, which are experiments, and stock_is_bought, which is for one of them.
+REBUILT: Final = replace(
+    EVERYTHING,
+    goods=True,
+    tag_price=True,
+    floor_staff=True,
+    stock_costs=True,
+    local_trade=True,
+    owner_time=True,
+    owner_hears=True,
+    sound_returns=True,
+    sound_shops=True,
+    settled_stock=True,
+    reasoned_sales=True,
+    carry_over=True,
+    next_versions=True,
+    trades_calendar=True,
+    departments=True,
+    size_runs=True,
+    economy=True,
+    neighbours=True,
+    opening_hours=True,
+    known_dates=True,
+)
+
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
 SHARED_ON_PURPOSE: Final[Mapping[str, str]] = {
     "weather-v1": "stores in one time zone have the same weather",
@@ -147,6 +173,10 @@ SHARED_WITH_SHOPS: Final[Mapping[str, str]] = {
     "rescues-shares-v1": "each run has its own share of anxious, early and late owners",
     "new-openings-v1": "each run has its own share of new openings",
     "smallest-shop-v1": "each run has its own line for the smallest shop",
+    "place-v1": "shops of one region have the same weather and the same months of trade",
+    "season-lean-v1": "a mild winter is mild for every shop of a region",
+    "refund-year-v1": "tax refunds are late for every store or for none",
+    "slumps-v1": "good and bad times are one for every store of a run",
     "largest-shop-v1": "each run has its own line for the largest shop",
 }
 
@@ -286,9 +316,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--habits", action="store_true", help="switch every habit on")
     parser.add_argument("--shops", action="store_true", help="the habits, and the wider shops")
     parser.add_argument("--everything", action="store_true", help="every setting that is wired")
+    parser.add_argument("--rebuilt", action="store_true", help="and the rules of the rebuild")
     given = parser.parse_args(argv)
     options = WITH_SHOPS if given.shops else WITH_HABITS if given.habits else FOR_TRAINING
     options = EVERYTHING if given.everything else options
+    options = REBUILT if given.rebuilt else options
     dice = dice_of_stores(given.seed, given.stores, given.days, date(2026, 1, 5), options)
     print(f"{len(set().union(*dice)):,} names of dice in {given.stores} stores")
     by_stores, in_places = shared_by_stores(dice, given.seed), used_in_two_places(dice)
