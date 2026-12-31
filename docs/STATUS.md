@@ -106,7 +106,8 @@ _Add one entry per session: date, what changed, what was verified, what is next.
 - The audits' stress tests were reproduced and run again. A quarter on every tag and three times the stock no longer win in every shop.
 - On the price mend: ruff, `tests/world` (1,921 pass) and 1,149 tests chosen by name pass. Planted mistakes were tried in a copy of the code and each fails a test.
 - **The price mend failed an independent review and is not to be joined** (`09-review-of-the-price-mend.md`). It measures a shoe's price against the shop's own middle markup, so a shop that is too dear still cannot be found out, and it makes "every tag at one markup" pay in 12 shops of 12 (N-97). The audits' first finding is open.
-- **Not verified:** the whole suite on any mend branch (running on the price mend when this was written), the first-evening mend on a second seed, and anything against a real shop.
+- The whole test suite passes on the tip of `shaurya/mend-price-kink` (5,972 passed, 6 skipped, 1 hour 38 minutes), which holds the first-evening mend and the audit's tests under the price mend. So the three pass together; none was run alone.
+- **Not verified:** anything against a real shop.
 
 **Single histories (report section 7).** Four sizes and one shop were followed through the year, each picked by a stated rule. One size was asked for 62 times and sold 6 because the supplier had none. One was on the record all spring and never on the shelf. One was marked down in March and then bought 108 times at the lower tag. One miss in six is for a size the record shows in stock, and in one of seven the shelf is empty (N-95).
 

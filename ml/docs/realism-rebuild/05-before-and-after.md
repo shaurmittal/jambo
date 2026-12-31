@@ -323,12 +323,23 @@ Each rule at the depth in bold, with every valuation:
 
 **On seed 7 the best depth is two weeks for every rule, where on seed 42 it was three or four.** So the best depth is itself a property of the shops drawn, and a depth chosen on one seed is not a depth. At two weeks the rules do about the same on both seeds: 2.0 to 4.2% on seed 42 and 1.7 to 2.8% on seed 7, in 8 or 9 shops of 12, and at cost on seed 7 they are even with the owner (−0.8 to +0.1%). At eight weeks every rule on both seeds is behind once the leftover is sold up, in 8 or 9 shops of 12. The diagnostic is about a point ahead of the till at two to four weeks on seed 7, and 3.4 and 1.7 points ahead at six and eight. By depth the request book is between 0.7 of a point behind the till and 0.2 ahead on seed 7, and between 0.4 behind and 0.2 ahead on seed 42.
 
+**Seed 11 by depth, at 26 weeks,** a third set of shops that had no part in choosing a depth. Its control misses 22.2% of first wishes and one shop closes in it.
+
+| Who decides the refills | 2 weeks | 3 weeks | 4 weeks | 6 weeks | 8 weeks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Benchmark | +1.9%, 9 | +3.8%, 10 | **+4.7%, 10** | +2.3%, 8 | +1.0%, 6 |
+| Till and stock record | **+3.6%, 10** | +2.2%, 8 | +2.1%, 8 | −1.2%, 5 | −2.6%, 5 |
+| And the request book | **+3.6%, 10** | +2.3%, 9 | +2.9%, 9 | −1.3%, 4 | −2.7%, 5 |
+| **Diagnostic only:** told every wish | +2.2%, 10 | +4.5%, 10 | **+5.2%, 10** | +2.4%, 9 | +4.0%, 7 |
+
+**On seed 11 the depths chosen on seed 42 hold up better than on seed 7:** the benchmark at four weeks gains 4.7% and the two assistants at three weeks 2.2 and 2.3%, in 8 to 10 shops of 12, and at cost every rule at those depths is 1.1 to 1.3% ahead in 8 of 12. Its own best depths are four weeks for the benchmark and the diagnostic and two for the assistants. So over three seeds the best depth is two, three or four weeks and never six or eight; at six and eight weeks the two assistants lose on seeds 7 and 11; and the request book is within 0.8 of a point of the till at every depth on seed 11 too.
+
 What it says, and how far that goes:
 
 1. **The depth matters more than what the rule reads.** Between two and eight weeks one rule moves by 1.7 to 5.5 points of takings. Between the four rules at their best depths the spread is 1.3 points.
 2. **The request book adds 0.2 of a point at 26 weeks and takes 0.2 away at 13 weeks.** That is no difference. The rule that reads the book takes the higher of two paces, so a book counts only for a size that sold nothing at all (`06-independent-audit.md`). This says the rule is weak. It does not say a book is worth nothing.
 3. **Knowing every wish adds 0.5 of a point over the till,** and it misses more first wishes than the till does (21.4% against 19.7%). The diagnostic is no ceiling: a second wish that nobody speaks never reaches it, and its rule is as plain as the others.
-4. **The depths were chosen on seed 42's 12 shops, and the bold column flattered every rule,** as the test on seed 7 shows: 4.5 and 4.7% became 0.9 and 0.8%, and seed 7's own best depth is two weeks. Seed 11 is in the queue.
+4. **The depths were chosen on seed 42's 12 shops, and the bold column flattered every rule,** as the test on seed 7 shows: 4.5 and 4.7% became 0.9 and 0.8%, and seed 7's own best depth is two weeks. On seed 11 they became 2.2 and 2.3%.
 5. **On seed 42 every rule beats the simulated owner by 3 to 5% of takings, in 7 to 9 shops of 12. On seed 7 it is 1 to 2%, in 6 to 9.** Either way it is a fact about the owner. On seed 42, shop by shop, the till rule at three weeks ranges from 48% more units to 19% fewer. In the shop that loses most, that rule misses 41.6% of first wishes where the owner misses 15.1%: the same three shops lose under all four rules, and two of them are among the four shops whose owner misses least.
 
 ### 4b. What a request book holds, on a quiet day and on a busy one
@@ -623,9 +634,8 @@ Not probed here: linked copies of one shop across training and test, and anythin
 
 | What | State |
 | --- | --- |
-| Section 4c at the chosen depths: seed 7 at two weeks, seed 42 at three | Queued behind seed 11 |
+| Section 4c at the chosen depths: seed 7 at two weeks, seed 42 at three | Running |
 | The base with one thing switched off at a time: counts, order days, the owner's pay, record errors, the supplier's stock, supplier credit, staff cuts, floor staff, and four pairs together | Running |
-| This line on seed 11: the buying rules of section 4 | The stress tests are in section 2. The rules at six weeks are ending; the depth runs follow |
 
 ## The commands
 

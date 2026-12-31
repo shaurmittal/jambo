@@ -293,12 +293,19 @@ The depth in bold is the one chosen for each rule, on this seed. **Seeds 7 and 1
 
 **The register** has 259 issues (NF-97, NF-98 added, NF-80 back to deferred) on `shaurya/mend-register-nf77`.
 
+### Batch 11, Jan 1, 2027 (03:13 IST): the suite, seed 11 by depth, and both mends on seed 7
+
+- **The whole suite on the mends.** The whole test suite passes on the tip of `shaurya/mend-price-kink` (5,972 passed, 6 skipped, 1 hour 38 minutes), which holds the first-evening mend and the audit's tests under the price mend. So the three pass together; none was run alone.
+- **The price mend on seed 7** repeats seed 42: no level is a pump, a twentieth on is about even (6 or 7 shops of 12), a cut pays in 2 to 4, never marking down wins in 10 to 12 (report section 3).
+- **The first-evening mend on seed 7** is worth half a point of sales: six shops better, two worse, four unchanged.
+- **This line's seed 11 by depth** (report section 4a): the depths chosen on seed 42 hold up better than on seed 7. The benchmark at four weeks gains 4.7% at 26 weeks and the two assistants at three weeks 2.2 and 2.3%, in 8 to 10 shops of 12. Over three seeds the best depth is two to four weeks and never six or eight.
+- **The rows behind the tables are on the branch now** (`rows/`, 5 MB), so the numbers no longer live on one Mac only.
+- **A stall of this session's own making, found and cleared:** a queue waited 4 minutes on a name that its own follower's launcher carried. No run was lost.
+
 ### Running now
 
 | What | Who | Output |
 | --- | --- | --- |
-| This line's seed 11: the audited world, then the rebuilt world, then the depth runs. One run at a time, four workers | one background queue (`all_seeds4.sh` in the session's scratch folder) | `…-runs/ml/data/rebuild/summaries/` (code `5cf2e6e`) |
-| The whole test suite on `shaurya/mend-price-kink` | one background `pytest` in `../jambo-port-price` | this session |
 | The base with one thing switched off at a time: counts, order days, the owner's pay, record errors, the supplier's stock, supplier credit, staff cuts, floor staff; then four pairs together | `base_indep.sh` and `base_indep2.sh`, behind the queue above | `../jambo-base-runs/ml/data/audit/paired/` |
 | An owner with a say at the chosen depths (section 4c): seed 7 at two weeks, seed 42 at three | `fourc.sh`, behind the line-A queue | `…-runs/ml/data/rebuild/summaries/` (`r7_a*_a2`, `r42_a*_a3`) |
 
