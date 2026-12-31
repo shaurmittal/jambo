@@ -2577,3 +2577,201 @@ new(
     "Confidence that was not earned.",
     "Break the code on purpose and see that a test fails.",
 )
+new(
+    "77",
+    "WP-12",
+    "Every simple rule aimed for six weeks of stock, so the missed-demand test judged depth and not information",
+    "A rule that believes a higher pace orders deeper at the same number of weeks. On seed 42 the rules that believed a lower pace did better on money, whatever they read.",
+    "R D F",
+    "Which of two rules knows more could not be read from any table of that test.",
+    "Make the depth a setting and compare each rule at its own best depth, chosen on one seed and judged on others.",
+)
+new(
+    "78",
+    "WP-12",
+    "An owner's no to the adviser was a delay of five days, and a cut a delay of a day or two",
+    "A skipped size came back to new dice. In three shops over 240 days the owners said yes to 19 to 31% of refill suggestions on the first ask and to 38 to 56% in the end; of 72 suggestions they cut, more was taken within ten days for 39.",
+    "R W",
+    "Trust said half of what an owner ends up following, so partial adoption was nearer full adoption than its number.",
+    "An owner's yes, no or cut to a size stands for four weeks unless their trust has moved past it.",
+)
+new(
+    "79",
+    "WP-12",
+    "Nine tests failed on the agreed base by itself",
+    "At `e701fea`: three in `test_sim_world_first_buys_by_sales.py`, three pinned manifest fingerprints, two in `test_sim_world_replay.py`, one in `test_sim_world_supplier_bills.py`. They had not been told of newer settings.",
+    "T",
+    '"The tests pass" could not be said of the base.',
+    "Run the whole suite on the joined version before anything is measured on it.",
+)
+new(
+    "80",
+    "WP-02",
+    '"A plainly lower price pays in two shops of three" does not show in a run',
+    "The sum behind it is by the price rule of one shoe. In a run a change to every tag goes through `new_buyers`: of the buyers a lower price wins, 0.45 to 0.75 are new, and a dearer price loses the whole reaction, so a shop's demand has a kink at its own tags.",
+    "M",
+    "One-sided downward: a lower level paid in no shop, and with the kink at a shop's own tags no shop could be priced too high. No level was a money pump.",
+    "Measure a shoe's price against something from outside the shop (a brand's list price, or what the shops around ask), or give each shop a hidden distance from its best price. Run each price level in whole shops on more than one seed.",
+)
+new(
+    "81",
+    "WP-12",
+    "The adviser does not know what an order costs, nor on which days the owner orders anyway",
+    "`suggest` weighs a pack against the margin of the pairs it would save and nothing else. Obeyed in full it places 74 to 77% more orders and buys 9 to 11% more units for 4% more sold. The margin on goods is up in 7 shops and down in 5, and what is paid after it (shipments taken in, freight, keeping) is up in 12 of 12.",
+    "R F",
+    "Every adviser loses to the owner, the diagnosis that is told every miss too, so no run can say what knowing more is worth to an adviser.",
+    "An adviser that puts its lines on the owner's next order to that supplier and counts what a shipment costs. A new rule: not before the stress tests are run again.",
+)
+new(
+    "82",
+    "WP-04",
+    "A count of closed shops can be one shop",
+    "On seed 42 `store-1` takes 104,000 in the year, loses 58% of that at cost and misses half of all first wishes, with `sound_shops` on. It stays open under its owner and closes in 10 of 13 changed runs, on day 352 in nine of them, whichever way the change goes.",
+    "P T",
+    '"Closed" reads as a consequence of the change and is the edge that one shop stands on.',
+    "Say beside every count of closed shops which shops they are. The opening cash against the year's buying is on the world lane's list.",
+)
+new(
+    "83",
+    "WP-02",
+    "On the first evening of a run the owner marks down a quarter to six tenths of what the shop holds",
+    "The shop opens holding shoes that are out of season, and `reasoned_sales` takes each for a leftover. A shoe in season near its end is cut too: the pace is the units of the days the owner looks back on divided by 28, and one day has been sold. The owners look back 15 to 47 days and the rule divides by 28 for all of them. A classic's quiet days are counted from a launch before the run.",
+    "M K",
+    "Markdowns lose more than the rule itself would make them lose: these items sell a fifth of the year's marked-down pairs in the first three months and carry a fifth to a third of the loss in four shops.",
+    "A first cut waits for the days the owner looks back on; what the shop opens with for a season to come is no leftover; the pace is of the owner's own days; quiet days are counted from the first day.",
+)
+new(
+    "84",
+    "WP-02",
+    "The owner cuts every pair of a shoe when a third of them are too many",
+    "`reasoned_sales` cuts when the stock is over 1.0 to 2.0 times what would still sell before the season ends. At 1.5 two thirds of the pairs would sell at the full price by the rule's own sum. Outside the first evening 3,482 pairs sold at a markdown bring 1,112 pairs more, so 68 of 100 would have sold anyway.",
+    "M K",
+    "A part of why never marking down earns more in 11 shops of 12, and not the larger part (NF-85). With half of a sale kept and a quarter to a third off, a cut pays only when fewer than a third to a half would have sold.",
+    "Ask a retailer what they wait for before a first cut. Until then run markdowns at a higher threshold beside the drawn one, and read never-marking-down as a result about this rule.",
+)
+new(
+    "85",
+    "WP-02",
+    "No markdown policy tried so far pays, because a cleared pair is worth little",
+    "Owners who make a first cut only on a shoe with more than 32 weeks of stock still earn less than owners who never cut, in 10 shops of 12. On such a shoe the markdown gains. About one extra pair in five is taken from a shoe at the full price, most of the extra pairs are bought again, and nothing pays a shop for the money and the room that clearing frees.",
+    "M K P",
+    '"Never mark down" is the right answer to this world, so no result about markdown timing or depth says anything about a shop.',
+    "What gives a cleared pair its worth: a price on a bank below zero (NF-01), a shelf that can be too full, goods that lose value while they wait. Each is a new rule: not before the stress tests are run again.",
+)
+new(
+    "86",
+    "WP-02",
+    "Three owners in ten buy more of a shoe they are clearing, at the lower tag",
+    "`markdown_steps` draws what happens to the refills of a marked-down shoe, and three owners in ten refill it and keep the lower tag. That was drawn before owners marked down for a reason. With `reasoned_sales` such an owner cuts a shoe because too much is left and orders more of it the same month. Agent 3 names the reorder (RB-011). What is new is the count and that it meets `reasoned_sales`.",
+    "M R",
+    "A markdown clears little and turns into a lower price that is restocked: of 3,779 extra pairs that markdowns sold in four shops, 3,047 were bought again.",
+    "The world lane's shares, on which the founders were asked. An owner who clears for a reason orders no more of the shoe until it is gone.",
+)
+new(
+    "87",
+    "WP-12",
+    "An honest adviser cannot keep an owner's trust",
+    "A followed suggestion that sold adds 0.03 to the owner's trust and one that did not takes 0.06, so an adviser has to be right two times in three, and the owner judges at 35 days. The adviser that is told every request is judged right 61% of the time.",
+    "W R F",
+    '"Owners stop listening" comes out of these constants and says nothing about owners.',
+    "A longer look before the owner judges, and constants from what owners do after a bad suggestion. No measurement of either was found.",
+)
+new(
+    "88",
+    "WP-12",
+    "A green test suite says little about whether a rule is connected",
+    "33 of 61 lines broken one at a time were caught by no test in the files that guard them. Ten are wiring: floor staff never there, the back room never there, keeping stock never billed, `owner_time`, `sound_shops` and `sound_returns` ignored, the price level never reaching the shoppers, a reasoned markdown never reaching the tag, the storewide sale never starting, old notes never expiring. Three are in the scorecard, two in the paired tool, ten in the adviser.",
+    "T",
+    "Nothing today. A setting that is switched on and does nothing would pass.",
+    "For every setting a test in a whole run that fails when the setting does nothing, and for every sum of the scorecard a hand sum.",
+)
+new(
+    "89",
+    "WP-09",
+    "Three times the stock opens a shop with less than nothing in the bank",
+    "With `stock_multiplier` and `stock_is_bought` the extra stock is taken out of the opening cash with no floor. 7 of 12 shops open below zero, down to minus 1.6 million, and all four that closed were among them.",
+    "P T",
+    '"Too much stock closes a shop" is partly built in. The five that opened above zero still lost 2.7 to 13.4%, so the direction holds.',
+    "A stress test that buys the extra stock on the terms a shop would get, and a price on a bank below zero (NF-01).",
+)
+new(
+    "90",
+    "WP-06",
+    "Every reasoned owner holds a storewide sale on the same two dates",
+    "A storewide sale begins on exactly Nov 27 or Jul 15, in every shop and every year. Nov 27 is the Friday after Thanksgiving only in 2026. 59% of 2,000 drawn shops hold the November one and 20% the July one too.",
+    "D M F",
+    "Data pooled over shops has one spike that no real town has, and a run in a later year puts the sale midweek.",
+    "The Friday after the fourth Thursday of November by the calendar, and a few days' spread between shops.",
+)
+new(
+    "91",
+    "WP-12",
+    "The paired tool compares runs that do not belong together",
+    "A 30-day run against a 60-day run prints a change with no warning, a shop that is in one file only is dropped, and a kept row does not say which settings or which code made it.",
+    "T",
+    "A stale or half-written file gives a clean wrong answer.",
+    "Refuse rows that differ in days or shops, and keep the settings and the code revision in every row.",
+)
+new(
+    "92",
+    "WP-12",
+    'A closed shop\'s result "at cost" is its sold-up value',
+    "By design a shop that closes sells its shelves in bulk, so all four of its results use the sold-up value. One closing then moves the middle of an at-cost column by the whole value of a shop's shelves: +183 by hand at cost and minus 82,743 on the card in one shop.",
+    "T P",
+    'A reader takes "at cost" for one valuation and it is two.',
+    "Name the shops that close beside every table, and print the count of closed shops beside every at-cost figure.",
+)
+new(
+    "93",
+    "WP-12",
+    "What a price change earns in a year is not what the price rule says it earns",
+    "By the rule alone, on the first morning and with every wish served, a twentieth off every tag raises the gross margin in 7 of seed 42's 12 shops and a twentieth on in 1. In whole runs of the same shops on the same rule it is 1 and 8 or 9.",
+    "M T",
+    'A count of "shops priced too high" made from the rule misstates the world, in the direction of lower prices paying.',
+    "State a shop's best price from whole runs only. Test the reading that stock-outs explain the gap: the same levels with stock that never runs out.",
+)
+new(
+    "94",
+    "WP-08",
+    "An owner learns that a supplier will not deliver only on the day the delivery was due",
+    "An order that will never come says nothing until its date, so the owner waits and orders nowhere else. One size in a four-shop sample: 8 pairs ordered on Mar 23 and answered with none on May 12, while its demand rose. RB-108 names the silence of a late supplier; this is the silence of one that will not deliver at all.",
+    "R S",
+    "A miss the owner knew of and acted on looks like one the owner ignored, and a test of a request record counts it as recoverable.",
+    "Let a supplier answer an order within days where it cannot fill it, at a rate a retailer gives.",
+)
+new(
+    "95",
+    "WP-11",
+    '"Count this size today" is not something an adviser can propose',
+    "The brief lists reconciliation among the decisions. The owner's own habit counts a size after a time, and no adviser sets a line in the request book beside a record above zero. In a four-shop sample 14 of 100 missed first wishes were for a size the record showed in stock.",
+    "D C",
+    "An assistant that reads the till and the stock record is blind to these misses, so the missed-demand test understates what a request record could do where the brief's own example sits.",
+    "An adviser's action that asks for a count of one size, at the cost of somebody's time, and a rule that proposes it where the book and the record disagree.",
+)
+new(
+    "96",
+    "WP-12",
+    "Over a third of missed first wishes are for a size the owner has already ordered",
+    "A miss is counted the same whether nothing was done, an order is on its way, the supplier has said no, or the record shows a pair. The assistants' rules and the missed-demand test treat every miss as news to the owner.",
+    "D R",
+    "The value of a request record is overstated where the owner already acted and understated where the record is wrong.",
+    "Split the answer key by what the owner had done on the evening before each miss, and score a suggestion only against the misses it could have changed.",
+)
+new(
+    "97",
+    "WP-02",
+    "With the price mend, an owner who puts every tag at the shop's middle markup times cost wins",
+    "The mend measures a shoe's price against the shop's own middle markup times cost. The whole reaction above that line and the partial one below it both push every tag toward it, and the owner's own tags and costs give the point away.",
+    "M",
+    'One-sided: "flatten your markups" pays in every shop with the mend and in two shops of three before it. A model or an adviser would learn a property of the rule and of no shop.',
+    "Do not join the mend. Give a dear shoe a reason to be dear: a price shoppers expect that comes from outside the shop's own tags.",
+)
+new(
+    "98",
+    "WP-02",
+    "One price rise, two rules",
+    "A rise that comes by a brand's new price list costs the shop the whole reaction, even below the usual price. The same rise by the owner's own price level costs only the share that is new. The usual price stays at the first cost for good, so list rises push shoes over the line.",
+    "M",
+    "A year with price rises loses shoppers that the same shop would keep had its owner raised the tags. Any comparison of an owner's rise with a brand's carries it.",
+    "One rule for a rise whoever makes it, and a usual price that follows the cost of the day.",
+)
