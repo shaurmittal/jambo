@@ -24,6 +24,8 @@ from random import Random
 from typing import Final, Literal
 
 from .buying import Line
+from .hears import as_sales
+from .merchant import Snapshot
 
 KNOWS: Final = ("sales", "notes", "all-requests")
 Answer = Literal["approve", "edit", "put off", "skip"]
@@ -35,6 +37,12 @@ PUTS_OFF: Final = 0.2
 WAITS_DAYS: Final = 5  # before a skipped suggestion may come back
 AFTER_DAYS: Final = 35  # the owner looks at what became of it
 TRUST_UP, TRUST_DOWN = 0.03, 0.06  # a disappointment weighs twice as much
+# Of what they ordered on the adviser's word, so much has to have sold when they look back for it
+# to count as good advice. With "one unit" nearly every order did, and every owner came to trust
+# the adviser as far as anybody can. OUR ASSUMPTION. In experiments one error that is seen lowers
+# reliance by 0.11 to 0.27 of 1 at once (docs/realism-rebuild/evidence, R7-013), which is more
+# than TRUST_DOWN, but there the error is plain and here a slow shoe is one of many.
+SOLD_ENOUGH: Final = 0.5
 LEAST_TRUST, MOST_TRUST = 0.05, 0.95
 SPARE_DAYS: Final = 14
 TOO_LONG_DAYS: Final = 150  # with this much on the shelf nothing more is needed
@@ -58,6 +66,15 @@ class Suggestion:
     units: int
     why: str
     worth: float  # what the adviser thinks is lost without it, in cents
+
+
+def _wanted(seen: Snapshot, heard: Mapping[str, int]) -> int:
+    """What sold, and what was asked for in vain, as units over the days it was on the shelf."""
+    asked = heard.get(seen.variant_id, 0)
+    if not asked:
+        return seen.sold_28d
+    days = max(1, seen.exposure_days)
+    return seen.sold_28d + as_sales(seen.sold_28d, asked, days, max(days, seen.look_back_days))
 
 
 def suggest(
@@ -85,7 +102,7 @@ def suggest(
     for line in looks:
         seen = line.visible
         shoe = seen.variant_id.rpartition("/")[0]
-        wanted = seen.sold_28d + heard.get(seen.variant_id, 0)
+        wanted = _wanted(seen, heard)
         total = by_shoe.setdefault(shoe, [0, 0])
         total[0] += wanted
         total[1] += max(1, seen.exposure_days)
@@ -93,7 +110,7 @@ def suggest(
         seen = line.visible
         sold, days = by_shoe[seen.variant_id.rpartition("/")[0]]
         usual = sold / days
-        wanted = seen.sold_28d + heard.get(seen.variant_id, 0)
+        wanted = _wanted(seen, heard)
         # A size that was hardly there says little by itself, so its shoe says some of it.
         own_days = max(1, seen.exposure_days)
         weight = STYLE_WEIGHT / usual if usual else 0.0
@@ -159,9 +176,10 @@ class Listener:
             self._watched.append((today, variant_id, units))
 
     def looks_back(self, today: date, sold_since: Mapping[tuple[str, date], int]) -> None:
-        """What was ordered long enough ago sold, or it did not."""
-        for when, name, _ in self.due(today):
-            moved = TRUST_UP if sold_since[name, when] > 0 else -TRUST_DOWN
+        """What was ordered long enough ago sold, or not enough of it did."""
+        for when, name, units in self.due(today):
+            enough = max(1, ceil(SOLD_ENOUGH * units))
+            moved = TRUST_UP if sold_since[name, when] >= enough else -TRUST_DOWN
             self.trust = min(MOST_TRUST, max(LEAST_TRUST, self.trust + moved))
         self._watched = [one for one in self._watched if (today - one[0]).days < AFTER_DAYS]
 

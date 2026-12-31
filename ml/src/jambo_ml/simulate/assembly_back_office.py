@@ -115,6 +115,7 @@ from jambo_ml.simulate.world.fixed_costs import (
     out_of_pocket,
 )
 from jambo_ml.simulate.world.habits import USUAL, OwnerHabits
+from jambo_ml.simulate.world.hears import as_sales
 from jambo_ml.simulate.world.hits_again import asks_again, brand_has, gone_early, pace
 from jambo_ml.simulate.world.late_orders import LatePatience, cancel_late, late_patience
 from jambo_ml.simulate.world.level_shelves import (
@@ -687,6 +688,8 @@ class WorldBackOffice:
     _evenings_missed: int = field(init=False, default=0)  # in a row, until last night
     # The days on which the owner heard that somebody did not get this size.
     _heard: dict[str, list[date]] = field(init=False, default_factory=lambda: defaultdict(list))
+    # What tonight's line of a variant has on top of its sales for what the owner heard.
+    _heard_as_sales: dict[str, int] = field(init=False, default_factory=dict)
     _loan_bills: int = field(init=False, default=0)
     # With cuts_hours: how this owner sets the hours of the staff, and the hours that are paid from
     # now on, of the usual ones. The first is hidden, and only the wage bills show the second.
@@ -2781,7 +2784,7 @@ class WorldBackOffice:
                     visible=replace(
                         line.visible,
                         sold_28d=line.visible.sold_28d
-                        - self._heard_of(line.visible.variant_id, today),
+                        - self._heard_as_sales.get(line.visible.variant_id, 0),
                     ),
                 )
                 for line in lines
@@ -2842,13 +2845,23 @@ class WorldBackOffice:
         )
         return self._time_tonight
 
-    def _heard_of(self, variant_id: str, today: date) -> int:
-        """The sales that the owner takes what they heard for, as far back as they look."""
+    def _with_what_was_heard(self, seen: Snapshot, today: date) -> Snapshot:
+        """The same, with what the owner heard of this size taken for sales, as far as they do.
+
+        Not simply on top: what was asked for came on days the size was not there, and the pace
+        is worked out over the days it was (hears.as_sales).
+        """
+        self._heard_as_sales.pop(seen.variant_id, None)
         if self.hears_as == 0:
-            return 0
+            return seen
         since = self._look_back_from(today)
-        days = [day for day in self._heard.get(variant_id, ()) if day >= since]
-        return round(self.hears_as * len(days))
+        heard = self.hears_as * sum(day >= since for day in self._heard.get(seen.variant_id, ()))
+        days = seen.exposure_days
+        more = as_sales(seen.sold_28d, heard, days, max(days, seen.look_back_days))
+        if not more:
+            return seen
+        self._heard_as_sales[seen.variant_id] = more
+        return replace(seen, sold_28d=seen.sold_28d + more)
 
     def _decide(self, today: date, lines: list[Line]) -> Plan:
         """What to order, count and mark down tonight.
@@ -3229,21 +3242,21 @@ class WorldBackOffice:
             # last sale was on the launch day: the days since then are the same either way.
             announced_launch = None
         tag_changed = self._tag_changed.get(variant_id)
+        seen = Snapshot(
+            variant_id=variant_id,
+            as_of=today,
+            recorded=visible.recorded_units(variant_id),
+            on_order=self._on_its_way(variant_id),
+            sold_28d=visible.units_sold(variant_id, self._look_back_from(today), today),
+            # Before the launch day this would be below zero.
+            days_since_sale=max(0, (today - waiting_since).days),
+            budget_cents=max(0, self.book.cash_cents + self._credit),
+            in_stock_days_28d=self._in_stock_days(variant_id, today, visible),
+            observed_lead_days=self._observed_lead_days(row.supplier_id),
+            look_back_days=self.policy.habits.look_back_days,
+        )
         return Line(
-            Snapshot(
-                variant_id=variant_id,
-                as_of=today,
-                recorded=visible.recorded_units(variant_id),
-                on_order=self._on_its_way(variant_id),
-                sold_28d=visible.units_sold(variant_id, self._look_back_from(today), today)
-                + self._heard_of(variant_id, today),
-                # Before the launch day this would be below zero.
-                days_since_sale=max(0, (today - waiting_since).days),
-                budget_cents=max(0, self.book.cash_cents + self._credit),
-                in_stock_days_28d=self._in_stock_days(variant_id, today, visible),
-                observed_lead_days=self._observed_lead_days(row.supplier_id),
-                look_back_days=self.policy.habits.look_back_days,
-            ),
+            self._with_what_was_heard(seen, today),
             self.terms[variant_id],
             announced_launch=announced_launch,
             launch_ordered=variant_id in self._first_buy,
