@@ -78,7 +78,7 @@ differ by more than the buying. The table has to say so, or refuse this setting.
 
 ## What it does not do
 
-- **Nobody is served worse.** In life a shop with one person at noon loses sales, and a bad cut makes things worse.
+- **Nobody is served worse.** In life a shop with one person at noon loses sales, and a bad cut makes things worse. With `busy_floor` on it does ([BUSY-FLOOR](BUSY-FLOOR.md)).
 - **The owner does not buy less because of a loss.** The free money does that, as before.
 - **Nobody moves to a cheaper place, asks the landlord for less, or gives up before the money is gone.**
 - **No busy season.** The usual hours are the same in December and in February, so a good shop may cut after a quiet winter and hire again in spring.

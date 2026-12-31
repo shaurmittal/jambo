@@ -22,6 +22,12 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | Choose from what is there, and not ask for a shoe that is gone | [On the wall](ON-THE-WALL.md) |
 | Take the next size of the same shoe | [Next size](NEXT-SIZE.md) |
 | Cut the hours of the staff after a loss | [Cuts hours](CUTS-HOURS.md) |
+| The people of a shop, their shifts, and who comes and goes | [People](PEOPLE.md) |
+| A floor that can be full, and shoppers who leave because nobody is free | [Busy floor](BUSY-FLOOR.md) |
+| Better and worse sellers, and new ones who learn | [Able staff](ABLE-STAFF.md) |
+| Mistakes that come when it is busy | [Stretched](STRETCHED.md) |
+| Boxes that wait until somebody unpacks them | [Boxes wait](BOXES-WAIT.md) |
+| An owner with only so much time in an evening | [Owner evenings](OWNER-EVENINGS.md) |
 | A belief that is told against the average shoe | [Fair beliefs](FAIR-BELIEFS.md) |
 | Owners who try to save the shop: what they see, what they try, and how it fails | [Rescues](RESCUES.md) |
 | Asking the landlord and the suppliers for more time | [Asks for time](ASKS-FOR-TIME.md) |
