@@ -317,14 +317,25 @@ The depth in bold is the one chosen for each rule, on this seed. **Seeds 7 and 1
 
 **All queues have ended.** Nothing of this session's is running.
 
+### Batch 13, Jan 1, 2027 (04:38 IST): the one-setting runs on seed 7, and two readings of Batch 12 corrected
+
+**The same sixteen runs on the base's seed 7** (report section 3, now a two-seed table). Two things Batch 12 said from seed 42 alone did not hold:
+
+- **"Money to spare has no use" was seed 42 only.** On seed 7, where 9 shops of 12 run dry, the owners' 615,000 left in the shops means 17% more pairs sold, 13 points fewer first wishes missed and no shop closing. It goes into stock (47% more at the year's end) and does not pay back: +0.2 points at cost, −5.2 at 26 weeks, −8.9 sold up. Without supplier credit seed 7's shops sell 5% fewer pairs and a third closes. So money binds on one seed and is idle on the other.
+- **"The pairs gain more than the sum" was a reading of middle-shop figures.** Shop by shop, a pair earns 0.2 to 3.0 points less in the middle shop than its two parts alone, for all three pairs, on both seeds and at every valuation.
+
+What held on both seeds: counting and record errors are worth 0.4 of a point at most; a supplier never out and orders on any day save first wishes and no money; 7 to 10 shops of 12 earn more without the floor-staff rule.
+
 ### Running now
 
-Nothing.
+| What | Who | Output |
+| --- | --- | --- |
+| The flat-markup plan on seed 7 before the price mend, and on the base as it is on both seeds | `flat7.sh` in the scratch folder | `../jambo-port-price/…/mflat-7`, `../jambo-base-runs/…/bflat-42`, `bflat-7` |
 
 ### Next
 
 1. The founders' nine questions in `08-founder-handoff.md`. The one that unblocks most is what a shoe's price is measured against (question 7).
-2. The one-setting runs of report section 3 on a second seed. They are one seed, and the pairs' not adding up should be seen twice before it is leaned on.
+2. A seed of shops with money and a seed without, chosen beforehand, for any question about cash: the two seeds here differ in exactly that and give opposite answers.
 3. A price on a bank below zero and a use for a balance (N-01), once the staff rule is settled and new rules may be started.
 4. The simulated owner set beside something real (RB-075): a retailer's order history, or a founder's stated target.
 5. The retailer questions in the handoff. No code replaces them.

@@ -266,35 +266,51 @@ The directions are those of seed 42: a lower price pays in no shop at cost or at
 
 ### One thing switched off at a time, and three pairs
 
-The brief asks that price, staffing, record errors, counting, order frequency, the owner's pay and supplier payments be tested one at a time and together. Seed 42, 12 shops, 365 days on the base as it is (`7912a77`), each run against the same control and computed once. Earned is in points of the control's sales at cost / at 26 weeks / sold up, for the middle shop, and then the shops of 12 that earn more.
+The brief asks that price, staffing, record errors, counting, order frequency, the owner's pay and supplier payments be tested one at a time and together. Seeds 42 and 7, 12 shops, 365 days on the base as it is (`7912a77`), each run against its seed's control and computed once. Earned is in points of the control's sales at cost / at 26 weeks / sold up, for the middle shop, and then the shops of 12 that earn more.
 
-| What was changed | Units | First wishes missed, points | Earned | Shops that earn more | What else moved |
-| --- | ---: | ---: | --- | --- | --- |
-| Stock is never counted (and no wrong boxes, which the base ties to counting) | +0.1% | +0.1 | 0.0 / 0.0 / −0.2 | 6 / 6 / 4 | Next to nothing |
-| No record errors: receipts, rings, boxes | +0.5% | −0.7 | +0.1 / +0.1 / −0.1 | 6 / 7 / 4 | |
-| Neither counts nor errors | +0.7% | −0.7 | 0.0 / +0.1 / −0.1 | 7 / 6 / 5 | |
-| Orders on any day, not on the owner's order days | +0.2% | −1.8 | −0.1 / −0.7 / −0.9 | 5 / 3 / 4 | 61% more orders, 6% more stock |
-| The supplier is never out | +2.1% | −2.2 | −0.1 / −0.7 / −0.6 | 5 / 5 / 4 | Fewer misses in 12 shops of 12 |
-| No supplier credit | 0.0% | 0.0 | 0.0 / 0.0 / 0.0 | 2 / 2 / 2 | 10 shops of 12 unchanged to the cent |
-| The owner takes no pay | 0.0% | 0.0 | 0.0 / 0.0 / 0.0 | 4 / 3 / 3 | 1.02 million stays in the 12 shops; the middle shop ends with a quarter of its sales more in cash; 7 shops sell the same pairs |
-| No pay and no supplier credit | 0.0% | 0.0 | 0.0 / 0.0 / 0.0 | 5 / 4 / 4 | As the row above |
-| Staff hours are never cut | 0.0% | 0.0 | 0.0 / 0.0 / 0.0 | 0 / 0 / 0 | 9 shops unchanged to the cent; two earn 1.4 and 0.1 points less, and the shop at the edge closes (−16) |
-| No floor-staff rule: everybody is served at once | +1.9% | +0.2 | +1.3 / +1.2 / +1.1 | 10 / 10 / 8 | |
-| *Alone:* every tag times 1.1 | −16.4% | −0.9 | −2.5 / −2.4 / −1.1 | 2 / 2 / 4 | |
-| *Alone:* no markdowns | −5.9% | +0.8 | +3.6 / +1.7 / +2.0 | 11 / 11 / 12 | |
-| *Alone:* a rule that keeps six weeks of stock | +6.3% | −9.2 | +4.7 / +4.9 / +0.1 | 9 / 7 / 6 | |
-| Tags times 1.1 and no markdowns | −26.3% | −0.1 | +0.2 / −0.8 / +0.2 | 8 / 4 / 8 | |
-| The six-week rule and no markdowns | +1.3% | −9.1 | +5.5 / +5.7 / +3.5 | 12 / 8 / 8 | |
-| The six-week rule and tags times 1.1 | −14.3% | −11.6 | +2.5 / −1.7 / −3.0 | 8 / 5 / 5 | |
+| What was changed | Seed | Units | First wishes missed, points | Earned | Shops that earn more | Orders |
+| --- | --- | ---: | ---: | --- | --- | ---: |
+| Stock is never counted (and no wrong boxes, which the base ties to counting) | 42 | +0.1% | +0.1 | 0.0 / 0.0 / −0.2 | 6 / 6 / 4 | −0.3% |
+|  | 7 | +0.1% | +0.2 | −0.4 / −0.1 / −0.3 | 4 / 5 / 3 | −0.3% |
+| No record errors: receipts, rings, boxes | 42 | +0.5% | −0.7 | +0.1 / +0.1 / −0.1 | 6 / 7 / 4 | 0.0% |
+|  | 7 | +0.3% | −0.2 | −0.1 / +0.1 / 0.0 | 6 / 7 / 6 | −0.4% |
+| Neither counts nor errors | 42 | +0.7% | −0.7 | 0.0 / +0.1 / −0.1 | 7 / 6 / 5 | +0.1% |
+|  | 7 | 0.0% | −0.1 | 0.0 / +0.1 / −0.2 | 6 / 7 / 4 | +0.5% |
+| Orders on any day, not on the owner's order days | 42 | +0.2% | −1.8 | −0.1 / −0.7 / −0.9 | 5 / 3 / 4 | +60.6% |
+|  | 7 | +2.2% | −2.3 | 0.0 / 0.0 / −0.1 | 4 / 5 / 3 | +49.4% |
+| The supplier is never out | 42 | +2.1% | −2.2 | −0.1 / −0.7 / −0.6 | 5 / 5 / 4 | −3.3% |
+|  | 7 | +1.7% | −1.5 | −0.9 / −0.5 / −0.7 | 4 / 5 / 3 | −3.2% |
+| No supplier credit | 42 | 0.0% | 0.0 | 0.0 / 0.0 / 0.0 | 2 / 2 / 2 | 0.0% |
+|  | 7 | −5.2% | +3.4 | 0.0 / +0.3 / +1.0 | 3 / 6 / 7 | −5.4% |
+| The owner takes no pay | 42 | 0.0% | 0.0 | 0.0 / 0.0 / 0.0 | 4 / 3 / 3 | 0.0% |
+|  | 7 | +16.8% | −13.3 | +0.2 / −5.2 / −8.9 | 6 / 2 / 1 | +46.0% |
+| No pay and no supplier credit | 42 | 0.0% | 0.0 | 0.0 / 0.0 / 0.0 | 5 / 4 / 4 | 0.0% |
+|  | 7 | +13.9% | −13.3 | +0.1 / −5.2 / −8.9 | 6 / 2 / 1 | +40.0% |
+| Staff hours are never cut | 42 | 0.0% | 0.0 | 0.0 / 0.0 / 0.0 | 0 / 0 / 0 | 0.0% |
+|  | 7 | −0.4% | 0.0 | −0.8 / −0.6 / −0.5 | 1 / 1 / 2 | −0.7% |
+| No floor-staff rule: everybody is served at once | 42 | +1.9% | +0.2 | +1.3 / +1.2 / +1.1 | 10 / 10 / 8 | +0.4% |
+|  | 7 | +0.7% | +0.2 | +0.3 / +0.3 / +0.3 | 7 / 8 / 8 | +0.5% |
+| *Alone:* every tag times 1.1 | 42 | −16.4% | −0.9 | −2.5 / −2.4 / −1.1 | 2 / 2 / 4 | −4.0% |
+|  | 7 | −13.4% | −2.2 | −1.9 / −2.5 / −0.7 | 4 / 3 / 4 | −5.0% |
+| *Alone:* no markdowns | 42 | −5.9% | +0.8 | +3.6 / +1.7 / +2.0 | 11 / 11 / 12 | −1.1% |
+|  | 7 | −4.5% | 0.0 | +5.8 / +4.3 / +3.0 | 10 / 10 / 10 | +6.1% |
+| *Alone:* a rule that keeps six weeks of stock | 42 | +6.3% | −9.2 | +4.7 / +4.9 / +0.1 | 9 / 7 / 6 | +138.1% |
+|  | 7 | +9.3% | −11.9 | +7.5 / +5.2 / 0.0 | 9 / 8 / 6 | +108.8% |
+| Tags times 1.1 and no markdowns | 42 | −26.3% | −0.1 | +0.2 / −0.8 / +0.2 | 8 / 4 / 8 | −5.4% |
+|  | 7 | −21.4% | −1.6 | +4.9 / +2.0 / +1.9 | 10 / 8 / 8 | −3.7% |
+| The six-week rule and no markdowns | 42 | +1.3% | −9.1 | +5.5 / +5.7 / +3.5 | 12 / 8 / 8 | +124.4% |
+|  | 7 | +7.0% | −11.2 | +8.6 / +7.7 / +2.2 | 11 / 10 / 7 | +110.1% |
+| The six-week rule and tags times 1.1 | 42 | −14.3% | −11.6 | +2.5 / −1.7 / −3.0 | 8 / 5 / 5 | +106.6% |
+|  | 7 | −5.9% | −14.3 | +6.0 / +1.2 / 0.0 | 9 / 8 / 6 | +80.5% |
 
-What this says, for one seed:
+What this says, on two seeds:
 
-- **Counting and record errors are worth nothing that a scorecard can see.** Never counting moves the middle shop by 0.2 of a point at most, and taking every record error away wins back 0.7 of a point of first wishes and 0.1 of a point of money. Section 7 found one miss in six behind a record that shows stock, so the misses are there, and they do not cost. Any advice about counting has nothing to be measured against in this world (register RB-031, RB-033: the audits found the same).
-- **A supplier that is never out saves 2.2 points of first wishes and no money.** The shop sells 2% more and holds more.
-- **The owner's pay and supplier credit bind in few shops.** Leaving 1.02 million in the 12 shops changes the pairs sold in 5 of them and the middle shop's result not at all. That is the measured form of N-01: money to spare has no use here. Supplier credit changes 2 shops of 12.
-- **Staff hours are cut in 3 shops of 12.** In two the cut saves 1.4 and 0.1 points, and the third is the shop at the edge, which closes without it. In the other nine the setting does nothing. The floor-staff rule costs the middle shop 1.3 points and 10 shops of 12 earn more without it, which fits the wiring lane's finding that sending staff home pays.
-- **The pairs do not add up.** No markdowns and the six-week rule together gain 3.5 points sold up, where alone they gain 2.0 and 0.1. The six-week rule with dearer tags loses 3.0 points sold up, where alone they lose 1.1 and gain 0.1: a deeper buyer at a higher price is left with more. So a result for one setting does not carry over to a world where another setting differs, and that goes for every single-setting table in this report.
-- In seven of these sixteen runs the one shop at the edge closes (N-82), a loss of 12 to 16 points for that shop. The middle shop is not moved by it, and the counts of shops that earn more are, by one.
+- **Counting and record errors are worth nothing that a scorecard can see.** Never counting moves the middle shop by 0.4 of a point at most, and taking every record error away wins back 0.2 to 0.7 of a point of first wishes and no money. Section 7 found one miss in six behind a record that shows stock, so the misses are there, and they do not cost. Any advice about counting has nothing to be measured against in this world (register RB-031, RB-033: the audits found the same).
+- **A supplier that is never out saves 1.5 to 2.2 points of first wishes and no money.** Ordering on any day means half as many orders again and 2 points fewer misses, for no gain.
+- **What the owner's pay and supplier credit do depends on how much money the shops have, and the two seeds differ.** On seed 42, where the lowest balance of the year is near zero in 2 shops of 12, leaving the owners' 1.02 million in the shops changes the pairs sold in 5 of them and the middle result not at all, and supplier credit changes 2 shops. On seed 7, where 9 shops of 12 run dry, leaving the owners' 615,000 in (13% of sales) means 17% more pairs sold, 13 points fewer first wishes missed and no shop closing where two close in the control. The money goes into stock, which ends the year 47% higher, and it does not pay back: +0.2 points at cost, −5.2 at 26 weeks, −8.9 sold up. Without supplier credit seed 7's shops sell 5% fewer pairs and a third shop closes. **So money binds on seed 7 and is idle on seed 42,** and a first version of this section, written from seed 42 alone, said "money to spare has no use here". On a seed of poorer shops the spare money is spent, on stock that mostly does not sell (N-01).
+- **Staff hours:** on seed 42 they are cut in 3 shops of 12; in two the cut saves 1.4 and 0.1 points, and the third is the shop at the edge, which closes without it. On seed 7 nine shops are touched, and never cutting costs the middle shop 0.5 to 0.8 of a point. The floor-staff rule costs the middle shop 1.3 points on seed 42 and 0.3 on seed 7, and 7 to 10 shops of 12 earn more without it, which fits the wiring lane's finding that sending staff home pays.
+- **The pairs fall short of the sum of their parts.** Shop by shop, what a pair earns less what its two changes earn alone is −0.2 to −3.0 points in the middle shop, on both seeds, for all three pairs and at every valuation, and it is more than a point either way in half to nine tenths of the shops (from −12 to +13). The middle-shop figures in the table hide this. On seed 42 no markdowns with the six-week rule shows 3.5 points sold up beside 2.0 and 0.1, which looks like more than the sum; shop by shop it is 0.9 less. A first version of this section read it from the table and got it the wrong way round. So a result for one setting does not carry over to a world where another setting differs, and that goes for every single-setting table in this report.
+- On seed 42 the one shop at the edge closes in 7 of these 16 runs (N-82). On seed 7 two shops close in the control and in most of these runs; none closes without the owner's pay, and a third closes without supplier credit or with dearer tags.
 
 ### How the shops stand
 
@@ -676,7 +692,6 @@ Not probed here: linked copies of one shop across training and test, and anythin
 
 | What | State |
 | --- | --- |
-| The one-setting runs of section 3 on a second seed | Not started |
 | The flat-markup plan on seed 7 on the code before the price mend | Not started |
 
 ## The commands
