@@ -49,6 +49,18 @@ SETTINGS = (
 ALL = replace(EVERYTHING, **dict.fromkeys(SETTINGS, True))
 # The two rules that the joint branch had for a part of the same.
 THE_OTHER_TWO = replace(EVERYTHING, floor_staff=True, owner_time=True)
+# The other settings of the joint branch, for --joint. The shops are then not the ones without it.
+JOINT = (
+    "goods",
+    "tag_price",
+    "local_trade",
+    "stock_costs",
+    "owner_hears",
+    "sound_returns",
+    "sound_shops",
+    "reasoned_sales",
+    "stock_is_bought",
+)
 MORE = 4 / 3  # of the hours, for "a third more hours"
 EXTRA_HOURS = 4  # of one more person, on one day of the week
 # The best seller leaves on this day, and somebody new begins six weeks later.
@@ -151,12 +163,14 @@ ARMS: dict[str, tuple[WorldOptions, Change]] = {
 }
 
 
-def _run(arm: str, seed: int, index: int, days: int) -> dict[str, object]:
+def _run(arm: str, seed: int, index: int, days: int, joint: bool) -> dict[str, object]:
     if arm.endswith("least hours"):
         # From the first evening on, whatever the books say. Only in this process.
         office.hours_from_now_on = lambda rule, hours_bps, books: rule.least_bps
         office.looks_tonight = lambda rule, first_day, today: True
     options, change = ARMS[arm]
+    if joint:
+        options = replace(options, **dict.fromkeys(JOINT, True))
     shop = change(world_store(seed, index, FIRST_DAY, days, options))
     observed, hidden = StoreRun("staff", shop).run()
     return {"arm": arm, "seed": seed, "index": index, **sums(shop, observed, hidden)}
@@ -375,6 +389,7 @@ def main() -> None:
     parser.add_argument("--seeds", default=",".join(map(str, SEEDS)))
     parser.add_argument("--shops", type=int, default=SHOPS)
     parser.add_argument("--days", type=int, default=DAYS)
+    parser.add_argument("--joint", action="store_true", help="with the rest of the joint branch")
     parser.add_argument("--jobs", type=int, default=4)
     given = parser.parse_args()
     given.out.mkdir(parents=True, exist_ok=True)
@@ -391,7 +406,11 @@ def main() -> None:
     with ProcessPoolExecutor(
         given.jobs, mp_context=get_context("spawn"), max_tasks_per_child=1
     ) as pool:
-        work = {pool.submit(_run, arm, *shop, given.days): arm for arm in rows for shop in asked}
+        work = {
+            pool.submit(_run, arm, *shop, given.days, given.joint): arm
+            for arm in rows
+            for shop in asked
+        }
         for one in as_completed(work):
             arm = work.pop(one)
             rows[arm].append(one.result())
