@@ -2611,7 +2611,7 @@ new(
     "The sum behind it is by the price rule of one shoe. In a run a change to every tag goes through `new_buyers`: of the buyers a lower price wins, 0.45 to 0.75 are new, and a dearer price loses the whole reaction, so a shop's demand has a kink at its own tags.",
     "M",
     "One-sided downward: a lower level paid in no shop, and with the kink at a shop's own tags no shop could be priced too high. No level was a money pump.",
-    "Move the kink from each shop's own tags to each shoe's usual price, and run each price level in whole shops on more than one seed.",
+    "Measure a shoe's price against something from outside the shop (a brand's list price, or what the shops around ask), or give each shop a hidden distance from its best price. Run each price level in whole shops on more than one seed.",
 )
 new(
     "81",
@@ -2756,4 +2756,22 @@ new(
     "D R",
     "The value of a request record is overstated where the owner already acted and understated where the record is wrong.",
     "Split the answer key by what the owner had done on the evening before each miss, and score a suggestion only against the misses it could have changed.",
+)
+new(
+    "97",
+    "WP-02",
+    "With the price mend, an owner who puts every tag at the shop's middle markup times cost wins",
+    "The mend measures a shoe's price against the shop's own middle markup times cost. The whole reaction above that line and the partial one below it both push every tag toward it, and the owner's own tags and costs give the point away.",
+    "M",
+    'One-sided: "flatten your markups" pays in every shop with the mend and in two shops of three before it. A model or an adviser would learn a property of the rule and of no shop.',
+    "Do not join the mend. Give a dear shoe a reason to be dear: a price shoppers expect that comes from outside the shop's own tags.",
+)
+new(
+    "98",
+    "WP-02",
+    "One price rise, two rules",
+    "A rise that comes by a brand's new price list costs the shop the whole reaction, even below the usual price. The same rise by the owner's own price level costs only the share that is new. The usual price stays at the first cost for good, so list rises push shoes over the line.",
+    "M",
+    "A year with price rises loses shoppers that the same shop would keep had its owner raised the tags. Any comparison of an owner's rise with a brand's carries it.",
+    "One rule for a rise whoever makes it, and a usual price that follows the cost of the day.",
 )
