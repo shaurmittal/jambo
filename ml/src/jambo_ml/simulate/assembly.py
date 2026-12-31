@@ -1707,6 +1707,7 @@ class WorldDemand:
                 )
                 known["plain"] = partial(self.goods.plain, day)
                 known["new_buyers"] = self.goods.rule.new_buyers
+                known["at_usual"] = self.goods.at_usual
         if types is None:
             return prepare(seed, store, day, self.rows, self.policy, **known)
         policies = types.policies(self.policy)

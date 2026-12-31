@@ -13,6 +13,7 @@ from statistics import median
 
 import pytest
 
+from jambo_ml.simulate import assembly
 from jambo_ml.simulate.assembly import world_store
 from jambo_ml.simulate.audit.dice import EVERYTHING
 from jambo_ml.simulate.core.run import run_stores
@@ -66,6 +67,26 @@ def test_a_cheaper_shop_has_cheaper_tags_and_more_buyers(index: int) -> None:
     usual, cheap = ran(index, 1.0), ran(index, 0.8)
     assert _times(usual, cheap) == pytest.approx(0.8, rel=0.01)
     assert _units(cheap) > 1.05 * _units(usual)
+
+
+def test_the_shoppers_are_told_what_a_shoe_costs_elsewhere(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The kink of the price rule is at the usual price only if the assembly hands that over."""
+    told: list[dict[str, object]] = []
+    theirs = assembly.prepare_kinds
+
+    def spy(*args: object, **known: object) -> object:
+        told.append(known)
+        return theirs(*args, **known)
+
+    monkeypatch.setattr(assembly, "prepare_kinds", spy)
+    scenario = world_store(SEED, 0, MONDAY, 5, PRICED)
+    list(run_stores(run_id="price-level", scenarios=[scenario]))
+    assert told
+    at_usual = scenario.demand.goods.at_usual
+    assert at_usual > 0
+    for known in told:
+        assert known["at_usual"] == at_usual
+        assert 0 < known["new_buyers"] <= 1 and known["plain"] is not None
 
 
 def test_the_level_alone_moves_nobody_without_the_rule_for_a_tag() -> None:

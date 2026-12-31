@@ -71,6 +71,12 @@ HUNTER: Final = (1.2, 2.2)
 # not of shoes, puts what a promoted brand takes from other brands at about a third of its gain
 # (docs/realism-rebuild/evidence, R6-111, abstract only). For a style that is a fifth of what its
 # size has to offer this range takes 20 to 48% of the gain from the others. Our assumption.
+# It holds below a shoe's usual price, up as well as down. Above the usual price every buyer lost
+# has gone elsewhere and every buyer won back is new (choice.py, at_usual). So a shop's own
+# reaction to its whole price level lies between this share of the elasticity and all of it.
+# Two secondary sources put clothing as a whole near -0.7 and single clothing items near -1.9
+# (R6-068, R6-069): a wider thing reacts less than one item of it. Where a shop lies between
+# the two nobody measured.
 NEW_BUYERS: Final = (0.45, 0.75)
 
 
@@ -339,6 +345,11 @@ class Goods:
         known *= 1 - no_news / 10_000
         asked = asked_factor(self.rule, tag, usual, discount_bps, known, hunter)
         return asked / self.at_first
+
+    @property
+    def at_usual(self) -> float:
+        """What priced says of a shoe at the usual price: what such a shoe costs elsewhere."""
+        return 1.0 / self.at_first
 
     def plain(self, today: date, item: tuple[str, str], hunter: bool = False) -> float:
         """The same at today's tag as the shop was drawn to ask it, with nothing off.

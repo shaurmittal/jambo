@@ -1,5 +1,6 @@
 """What a price does to how many ask (world/goods.py): the tag and the markdown as one price."""
 
+import math
 from datetime import date
 from functools import partial
 
@@ -225,9 +226,13 @@ def test_every_price_times_twenty_leaves_nobody_asking(policy: Preferences) -> N
 # --- One shoe takes a sale from another (NEW_BUYERS) ---
 
 
-def _asked_for(goods: Goods, off: dict[str, int], share: float | None) -> dict[str, float]:
+def _asked_for(
+    goods: Goods, off: dict[str, int], share: float | None, at_usual: float | None = None
+) -> dict[str, float]:
     """Of every shoe, how many of a hundred visitors ask for it first. No luck is in it."""
     more = {} if share is None else {"plain": partial(goods.plain, DAY), "new_buyers": share}
+    if at_usual is not None:
+        more["at_usual"] = at_usual
     offers = prepare(
         42,
         STORE,
@@ -283,14 +288,49 @@ def test_a_marked_down_shoe_takes_buyers_from_the_shoes_beside_it() -> None:
     assert sum(usual.values()) < sum(after.values()) < sum(alone.values())
 
 
-def test_a_dearer_shop_loses_about_what_it_lost_before() -> None:
+def test_a_dearer_shop_loses_less_than_its_parts() -> None:
     usual, dear = _goods(), _goods(1.15)
     before = sum(_asked_for(usual, {}, None).values())
     alone = sum(_asked_for(dear, {}, None).values())
     after = sum(_asked_for(dear, {}, 0.6).values())
-    assert after < before
-    # Not to the pair: the rule above the usual price is no plain power of the price.
-    assert after == pytest.approx(alone, rel=0.05)
+    # The mirror of a sale on everything: what one shoe loses alone is not what the shop loses.
+    assert alone < after < before
+
+
+@pytest.mark.parametrize("level", [0.9, 0.98, 1.02, 1.1])
+def test_dearer_and_cheaper_move_the_shop_by_the_same_share_of_what_the_tag_does(
+    level: float,
+) -> None:
+    """No kink at the shop's own tags: the share is the same on the way up and on the way down."""
+    before = sum(_asked_for(_goods(), {}, 0.6).values())
+    alone = sum(_asked_for(_goods(level), {}, None).values())
+    after = sum(_asked_for(_goods(level), {}, 0.6).values())
+    assert (after > before) == (level < 1)
+    assert math.log(after / before) == pytest.approx(0.6 * math.log(alone / before), rel=0.03)
+
+
+def test_a_dearer_shoe_sends_some_of_its_buyers_to_the_shoes_beside_it() -> None:
+    # Every tag a quarter up and a fifth off the rest again: only the first half is dearer.
+    usual, dear = _goods(), _goods(1.25)
+    up, rest = _some_and_the_rest()
+    off = dict.fromkeys(rest, 2_000)
+    before, alone, after = (
+        _asked_for(usual, {}, None),
+        _asked_for(dear, off, None),
+        _asked_for(dear, off, 0.6),
+    )
+
+    def of(found: dict[str, float], names: list[str]) -> float:
+        return sum(found[name] for name in names)
+
+    # As the rule was first written the rest sold what it had sold.
+    assert of(alone, rest) == pytest.approx(of(before, rest))
+    # Now it wins some of those the dearer shoes lose, and the shop loses fewer than they do.
+    assert of(after, rest) > 1.02 * of(before, rest)
+    assert of(after, up) < of(before, up)
+    assert sum(alone.values()) < sum(after.values()) < sum(before.values())
+    # One shoe's own price does to it about what the plain rule says, dearer as cheaper.
+    assert of(after, up) == pytest.approx(of(alone, up), rel=0.2)
 
 
 def test_a_sale_on_everything_wins_less_than_its_parts() -> None:
@@ -307,6 +347,94 @@ def test_the_tag_trick_still_wins_nothing_with_shoes_that_take_from_each_other()
     everything = {v.variant_id: 2_000 for v in ROWS}
     plain, trick = _asked_for(usual, {}, 0.6), _asked_for(dearer, everything, 0.6)
     assert trick == pytest.approx(plain, rel=1e-9)
+
+
+# --- The kink is at the usual price, what a shoe costs elsewhere (at_usual) ---
+
+
+def _dear_and_cheap(goods: Goods) -> tuple[list[str], list[str]]:
+    """The sizes of the shoes this shop tags above the usual price, and of those below it."""
+    dear = [v for v in ROWS if goods.plain(DAY, (v.style_id, v.color)) < 0.97 * goods.at_usual]
+    cheap = [v for v in ROWS if goods.plain(DAY, (v.style_id, v.color)) > 1.4 * goods.at_usual]
+    assert len({v.style_id for v in dear}) >= 3 and len({v.style_id for v in cheap}) >= 3
+    return [v.variant_id for v in dear], [v.variant_id for v in cheap]
+
+
+@pytest.mark.parametrize("level", [0.85, 1.0, 1.15])
+def test_far_above_the_usual_price_the_whole_reaction_counts(level: float) -> None:
+    """A usual price nobody comes near: every buyer lost or won was lost or won for the shop."""
+    goods = _goods(level)
+    off = dict.fromkeys(_some_and_the_rest()[0], 3_000)
+    alone, market = _asked_for(goods, off, None), _asked_for(goods, off, 0.6, at_usual=1e9)
+    assert sum(market.values()) == pytest.approx(sum(alone.values()), rel=1e-9)
+
+
+@pytest.mark.parametrize("level", [0.85, 1.0, 1.15])
+def test_far_below_the_usual_price_only_the_share_that_is_new_counts(level: float) -> None:
+    goods = _goods(level)
+    off = dict.fromkeys(_some_and_the_rest()[0], 3_000)
+    assert _asked_for(goods, off, 0.6, at_usual=1e-9) == pytest.approx(
+        _asked_for(goods, off, 0.6), rel=1e-9
+    )
+
+
+def test_a_cut_on_shoes_cheaper_than_elsewhere_is_what_it_was() -> None:
+    goods = _goods()
+    _, cheap = _dear_and_cheap(goods)
+    off = dict.fromkeys(cheap, 2_000)
+    assert _asked_for(goods, off, 0.6, at_usual=goods.at_usual) == pytest.approx(
+        _asked_for(goods, off, 0.6), rel=1e-9
+    )
+
+
+def test_a_cut_on_shoes_dearer_than_elsewhere_wins_the_shop_more() -> None:
+    """They had gone elsewhere. A cut that only comes nearer to the usual price wins them all."""
+    goods = _goods()
+    dear, _ = _dear_and_cheap(goods)
+    off = dict.fromkeys(dear, 200)  # two in a hundred: still above the usual price
+    before = sum(_asked_for(goods, {}, 0.6).values())
+    alone = sum(_asked_for(goods, off, None).values())
+    share = sum(_asked_for(goods, off, 0.6).values())
+    market = sum(_asked_for(goods, off, 0.6, at_usual=goods.at_usual).values())
+    assert before < share < market
+    # All of it: what the tag alone does to these shoes is what the shop wins.
+    assert market - before == pytest.approx(alone - before, rel=0.02)
+
+
+@pytest.mark.parametrize("level", [0.97, 1.03])
+def test_a_whole_shop_moves_by_how_much_of_it_lies_on_each_side(level: float) -> None:
+    """Between the share and the whole, up and down, for a shop with tags on both sides."""
+    usual, moved = _goods(), _goods(level)
+    before = sum(_asked_for(usual, {}, 0.6, at_usual=usual.at_usual).values())
+    alone = sum(_asked_for(moved, {}, None).values())
+    share = sum(_asked_for(moved, {}, 0.6).values())
+    market = sum(_asked_for(moved, {}, 0.6, at_usual=moved.at_usual).values())
+    assert abs(math.log(share / before)) < abs(math.log(market / before))
+    assert abs(math.log(market / before)) < abs(math.log(alone / before))
+    assert (market > before) == (level < 1)
+
+
+def test_the_shop_as_it_was_drawn_is_not_touched_by_the_usual_price() -> None:
+    goods = _goods()
+    assert _asked_for(goods, {}, 0.6, at_usual=goods.at_usual) == _asked_for(goods, {}, None)
+
+
+def test_the_tag_trick_wins_nothing_on_either_side_of_the_usual_price() -> None:
+    usual, dearer = _goods(), _goods(1.25)
+    everything = {v.variant_id: 2_000 for v in ROWS}
+    plain = _asked_for(usual, {}, 0.6, at_usual=usual.at_usual)
+    trick = _asked_for(dearer, everything, 0.6, at_usual=dearer.at_usual)
+    assert trick == pytest.approx(plain, rel=1e-9)
+
+
+def test_the_usual_price_goes_with_the_share() -> None:
+    goods = _goods()
+    with pytest.raises(ValueError, match="at_usual"):
+        prepare(
+            42, STORE, DAY, ROWS, PLAIN, priced=partial(goods.priced, DAY), at_usual=goods.at_usual
+        )
+    with pytest.raises(ValueError, match="at_usual"):
+        _asked_for(goods, {}, 0.6, at_usual=0.0)
 
 
 def test_the_share_goes_with_the_rule_that_says_what_the_tag_alone_does() -> None:

@@ -131,6 +131,7 @@ def prepare(
     priced: Callable[[tuple[str, str], int, bool], float] | None = None,
     plain: Callable[[tuple[str, str], bool], float] | None = None,
     new_buyers: float | None = None,
+    at_usual: float | None = None,
 ) -> Offers:
     """Build a hidden daily menu. Keep every offered SKU, even at zero stock.
 
@@ -155,6 +156,7 @@ def prepare(
         priced=priced,
         plain=plain,
         new_buyers=new_buyers,
+        at_usual=at_usual,
     )[""]
 
 
@@ -178,6 +180,7 @@ def prepare_kinds(
     priced: Callable[[tuple[str, str], int, bool], float] | None = None,
     plain: Callable[[tuple[str, str], bool], float] | None = None,
     new_buyers: float | None = None,
+    at_usual: float | None = None,
 ) -> dict[str, Offers]:
     """One hidden daily menu for each kind of shopper, from the same styles on the same day.
 
@@ -194,11 +197,23 @@ def prepare_kinds(
     up and marked back down sell more than before.
 
     plain and new_buyers let one shoe take a sale from another (goods.py, NEW_BUYERS). plain says
-    what priced would say of the shop's own tag with nothing off. Where the owner made a shoe
-    cheaper than that, new_buyers of the buyers it wins are new and the rest are taken from the
-    shoes beside it. Where they made it dearer, some of its shoppers take the next shoe. A shop
-    as it was drawn is not touched. Without them the chance that a visitor buys rises by all
-    that a cheaper shoe wins, and a markdown is all gain.
+    what priced would say of the shop's own tag with nothing off, and at_usual what it says of a
+    shoe at the usual price, which is what such a shoe costs elsewhere. What priced says is what
+    one shoe's own price does to that shoe. What it does to the shop depends on the side of the
+    usual price it is on. Below it, new_buyers of the buyers a cheaper shoe wins are new and the
+    rest are taken from the shoes beside it, and a shoe that gets dearer there loses the same
+    share to nobody and the rest to the next shoe: it is still cheaper than elsewhere. Above the
+    usual price every buyer lost is lost to the shop and every buyer won back is new: they had
+    gone elsewhere. So the kink is where the market is, and not at the shop's own tags. A shop as
+    it was drawn is not touched. Without at_usual the whole of the price counts as below the
+    usual one. Without any of them the chance that a visitor buys rises by all that a cheaper
+    shoe wins, and a markdown is all gain.
+
+    Until Jan 1, 2027 the kink was at every shop's own tags, wherever those lay: a dearer shoe
+    lost its reaction raised to 1 over new_buyers and the shop all of it, while a cheaper one won
+    its plain reaction and the shop new_buyers of it. A higher price level lost the whole
+    reaction, a lower one won half to three quarters of it, and the drawn tags were the best a
+    shop could ask in three shops of four, also for a shop drawn far above what shoes cost.
     """
     if opening is not None and len(opening) != len(store.size_weights):
         raise ValueError("opening needs one number for each size")
@@ -277,6 +292,8 @@ def prepare_kinds(
         raise ValueError("plain and new_buyers go together, and with priced")
     if new_buyers is not None and not 0 < new_buyers <= 1:
         raise ValueError("new_buyers is a share above 0")
+    if at_usual is not None and (plain is None or not at_usual > 0):
+        raise ValueError("at_usual is above 0, and goes with plain and new_buyers")
     as_drawn: dict[tuple[tuple[str, str], bool], float] = {}
 
     def drawn(item: tuple[str, str], hunter: bool) -> float:
@@ -284,31 +301,34 @@ def prepare_kinds(
             as_drawn[item, hunter] = plain(item, hunter)
         return as_drawn[item, hunter]
 
-    def beside(item: tuple[str, str], off: int, hunter: bool) -> float:
-        """How wanted an item is next to the others, where one shoe takes from another."""
-        before, now = drawn(item, hunter), price(item, off, hunter)
-        if now >= before or not before:
-            return now
-        return before * (now / before) ** (1 / new_buyers)
-
     for kind, policy in policies.items():
         menus = []
         hunter = policy.comes_for_the_price
         for options, items, total, pull in zip(ids, wanted, base, pulls, strict=True):
             if priced is None:
                 scores = [w * more * _lift(policy, products, off) for w, off, more, _ in items]
-            elif plain is None:
-                scores = [w * more * price(it, off, hunter) for w, off, more, it in items]
             else:
-                scores = [w * more * beside(it, off, hunter) for w, off, more, it in items]
+                scores = [w * more * price(it, off, hunter) for w, off, more, it in items]
             cumulative = tuple(accumulate(scores))
             more_buy = cumulative[-1] / total if total else 0.0
             if plain is not None and more_buy:
-                # What the shop's own tags make of it stays. Of what the owner's changes add, only
-                # the share that is new brings a buyer more.
+                # What the shop's own tags make of it stays. Of what the owner's changes add or
+                # take away below the usual price, only the share that is new brings a buyer
+                # more or loses one. Above the usual price all of it does.
                 usual = sum(w * more * drawn(it, hunter) for w, _, more, it in items)
                 if usual:
                     more_buy = (usual / total) * (cumulative[-1] / usual) ** new_buyers
+                    if at_usual is not None:
+                        dear = sum(
+                            w * more * min(at_usual, price(it, off, hunter))
+                            for w, off, more, it in items
+                        )
+                        was = sum(
+                            w * more * min(at_usual, drawn(it, hunter)) for w, _, more, it in items
+                        )
+                        # Set beside all that is asked for, and not beside its own part: a shoe
+                        # above the usual price then brings the shop what it wins itself, no more.
+                        more_buy *= ((usual + dear - was) / usual) ** (1 - new_buyers)
             chance = min(1.0, policy.conversion * more_buy * pull)
             menus.append(
                 SizeMenu(tuple(options), cumulative, chance, tuple(scores) if price_replay else ())
