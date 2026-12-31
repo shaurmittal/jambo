@@ -24,6 +24,7 @@ from jambo_ml.simulate.world.core_styles import season_of
 
 NEW = [f"{name}=true" for name in ("goods", "tag_price", "local_trade", "floor_staff", "stock_costs")]
 TODAYS_PRICES = WorldBackOffice._todays_prices
+FRESH = WorldBackOffice.fresh
 
 
 def on_sale(bps, chosen=lambda back, row, today: True):
@@ -59,6 +60,15 @@ def hours(bps):
         back._hours_rule, back._hours_bps = None, bps
 
     return {"after": after}
+
+
+def started(after):
+    def fresh(back):
+        new = FRESH(back)
+        after(new)
+        return new
+
+    return fresh
 
 
 # name: (settings, methods of the owner or "after", weeks of stock for buying_rule=weeks_of_stock)
@@ -102,8 +112,8 @@ def one_shop(job):
     assembly_buying_rules.WEEKS_OF_STOCK = weeks or 6
     scenario = world_store(seed, index, paired.FIRST_DAY, days, options)
     WorldBackOffice._todays_prices = does.get("_todays_prices", TODAYS_PRICES)
-    if "after" in does:
-        does["after"](scenario.back_office)
+    # A run starts with a fresh copy of the owner, so what is set on this one would be lost.
+    WorldBackOffice.fresh = started(does["after"]) if "after" in does else FRESH
     ((observed, hidden),) = run_stores(run_id="paired", scenarios=[scenario])
     row = paired.boiled_down(observed, hidden, days)
     bills = {"wages": "staff/", "rent": "landlord/", "keeping": "premises/keeping"}
