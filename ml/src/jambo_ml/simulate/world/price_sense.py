@@ -20,6 +20,15 @@ same shoe costs elsewhere, so a shop above it loses shoppers to the next one, an
 it sells nothing. Without that a shop whose shoppers hardly mind could ask twenty times the price
 and take in more (found by setting this rule beside another, Dec 31, 2026).
 
+**A price also moves shoppers between the shoes of one shop.** Of the buyers a cheaper shoe wins,
+a share would have bought nothing, and the rest would have bought the shoe beside it. The first
+rule had no such share: the chance that a visitor buys rose by exactly what the cheaper shoe won,
+so with half the styles at 40% off the full-price rest sold to the last pair what it sold before
+(found by an independent audit, Dec 31, 2026). Now a shop draws the share that is new. A dearer
+shoe loses the same way: some of its shoppers walk out and some take the next shoe. What a shop
+loses when every price rises is as before, and a sale on everything wins less than the sum of its
+parts, because it only moves shoppers between shoes that are all cheaper.
+
 The numbers are in docs/world/PRICE-MATTERS.md with where each comes from. How strongly a shop's
 shoppers react is hidden. It belongs in the private manifest and never among a model's features.
 """
@@ -41,6 +50,11 @@ HUNTER_TIMES: Final = (1.2, 2.2)
 # that no shop sets: a shoe at a hundredth of its price. There is no least: any floor under the
 # wish is money for asking enough, and a shoe at a thousand times its price is wanted by nobody.
 MOST_TIMES: Final = 12.0
+# Of the buyers a cheaper shoe wins, the share who would have bought nothing in this shop. The
+# rest are taken from the shoes beside it. Two studies of shop records, neither of shoes, put what
+# is taken inside the shop at a third and at 45% of the gain (PRICE-MATTERS.md), and the ends are
+# set wider than both because the trade is another. Our assumption.
+NEW_BUYERS: Final = (0.45, 0.75)
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,17 +63,38 @@ class PriceSense:
 
     elasticity: float
     hunter_times: float
+    # At 1 no shoe takes a sale from another, which is the rule as it was first written.
+    new_buyers: float = 1.0
 
     def __post_init__(self) -> None:
         if (
             any(
                 type(n) is not float or not isfinite(n)
-                for n in (self.elasticity, self.hunter_times)
+                for n in (self.elasticity, self.hunter_times, self.new_buyers)
             )
             or self.elasticity < 0
             or self.hunter_times < 1
+            or not 0 < self.new_buyers <= 1
         ):
             raise ValueError(f"impossible sense of prices: {self!r}")
+
+    def beside(self, times: float) -> float:
+        """How wanted a shoe is next to the others of its shop, from how wanted its price makes it.
+
+        A cheaper shoe is wanted as many times as its price says. A dearer one loses more than
+        that, since its shoppers can take the next shoe as well as leave. It is set so that a
+        shop that raises every price loses exactly what the price says, see buying.
+        """
+        return times if times >= 1 else times ** (1 / self.new_buyers)
+
+    def buying(self, wanted: float) -> float:
+        """How many times as many visitors buy, when the shop's shoes are this many times as wanted.
+
+        wanted is what the shoes of one size are wanted today, each as beside says, over what
+        they are wanted at their usual prices. Less than in step with it: part of what one shoe
+        wins, the others lose.
+        """
+        return wanted**self.new_buyers
 
     def times(self, usual_cents: int, asked_cents: int, *, hunter: bool = False) -> float:
         """How many times as wanted a shoe is at this price as at its usual one."""
@@ -90,4 +125,5 @@ def price_sense(seed: int, store_id: str) -> PriceSense:
     return PriceSense(
         elasticity=exp(draw("elasticity").triangular(least, most, likeliest)),
         hunter_times=draw("hunter").uniform(*HUNTER_TIMES),
+        new_buyers=draw("new-buyers").uniform(*NEW_BUYERS),
     )

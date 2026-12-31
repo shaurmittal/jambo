@@ -18,7 +18,7 @@ No record says what was advised. The orders only come out differently.
 
 | What | Range | Class | Why this range |
 | --- | --- | --- | --- |
-| Advised lines taken as given (`FOLLOWS`) | 25 to 80 of 100, most often 50 | measured-adjacent | Store managers of a fashion chain took a pricing tool's advice as given in 61 of 100 decisions in the chain's own stores and 46 of 100 in franchised ones (R7-001). The share stayed under 70 (R7-004). Those are a chain's managers and prices, not owners and refills, so the range is wide |
+| Advised lines taken as given (`FOLLOWS`) | 25 to 80 of 100, most often 50 | measured-adjacent | The country managers of a fashion chain took a pricing tool's advice as given in 61 of 100 decisions where the chain owned the stores and 46 of 100 where franchisees did, in the first season (R7-001). After one change to the screen the average was still under 70, which is one chain's figure and no ceiling (R7-004). Those are a chain's managers and prices, not owners and refills, so the range is wide |
 | Evenings on which the owner looks (`LOOKS`) | 50 to 100 of 100 | our assumption | Nobody has measured how often an owner opens a daily list |
 | How far a changed line moves to the owner's number (`OWN_WEIGHT`) | 30 to 100 of 100 | our assumption | People order towards what they have seen before, by 20 to 79 of 100 of the way in ordering experiments (R7-046). That is a pull towards average demand and not towards an own plan |
 

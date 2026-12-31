@@ -25,7 +25,7 @@ Classes are those of `docs/realism-rebuild/evidence/README.md`. "Our assumption"
 | Of the rest, how much the owner comes to know (`TELLS`) | 10 to 80 of 100, most often 40 | our assumption | Nobody has measured it. An owner who serves most shoppers hears most. One with staff on the floor hears what they pass on. The range is wide on purpose |
 | How much a busy day takes away (`BUSY_POWER`) | Twice as busy keeps 35 to 71 of 100 of the usual share | our assumption | Workload is the reason the trade gives for not logging (R7-022). The size is ours |
 | How long the owner has in mind what was only said (`REMEMBERS_DAYS`) | 7 to 28 days | our assumption | |
-| Requests for one size before they count (`ACTS_FROM`) | 1 to 3 | anecdote | One owner's rule is three requests in a week or two (R7-025). Parts software waits for demand in two or three different months (R7-026) |
+| Requests for one size before they count (`ACTS_FROM`) | 1 to 3 | anecdote | One toy-shop owner's rule is three requests in a week or two, **for goods the shop does not carry at all** (R7-025). Nothing was found about a missing size of a shoe the shop does carry, which is what this number is used for. Parts software waits for demand in two or three different months (R7-026) |
 
 **What a busy day is:** the day's number of requests over the mean of the shop's last 28 open days. It is a stand-in. The staff package of the rebuild (WP-05) is to replace it with requests for each person on the floor.
 

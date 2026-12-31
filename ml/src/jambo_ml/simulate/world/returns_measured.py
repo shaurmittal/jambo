@@ -5,12 +5,16 @@ likely as any other (shopper.py). In the audited run 5 shops of 12 had 19 to 36 
 back. That is the rate of an online seller. Over a counter, where the shoe was tried on, it is a
 few in a hundred:
 
-    measured-adjacent  The middle UK shop: 5 of 100 (R2-020). All US shop sales in 2023, every
-                       kind of goods: 10 of 100 by value (R1-087, R2-022, R2-023).
+    measured-adjacent  UK shoe firms in a trade survey, brands among them: the middle firm had
+                       5 of 100 shop purchases come back. In the same survey a firm that fits
+                       shoes had 4.6 and an independent shop with many brands 7 (R2-020). All US
+                       shop sales in 2023, every kind of goods: 10 of 100 by value (R1-087,
+                       R2-022, R2-023).
     retailer-estimate  One US independent: about 4 of 100 (R2-021).
 
 None is a measurement of independent shoe or clothes shops as a group, so the range is wider than
-the three numbers: 2 to 12 of 100, most often 5.
+these numbers: 2 to 12 of 100, most often 5. The two independents that were asked are at 4 and 7,
+so the likeliest could as well be 6 (corrected Dec 31, 2026: this said "the middle UK shop").
 
 A shop with shopper types has some who bring a lot back, 30 to 80 of 100 of what they buy. With
 this setting they bring back three times as often as the shop's usual shopper, and never more

@@ -1,6 +1,6 @@
 # R6: the shape of demand, and how price, markdowns, seasons and weather move it
 
-Research lane R6. Written Dec 31, 2026. The machine-readable claims are in `R6-demand-price-and-seasons.jsonl` (110 claims, R6-001 to R6-110).
+Research lane R6. Written Dec 31, 2026. The machine-readable claims are in `R6-demand-price-and-seasons.jsonl` (112 claims, R6-001 to R6-112; the last two were added later on Dec 31, 2026, for the rule that lets one shoe take a sale from another, and R6-112 is a lead whose paper could not be opened).
 
 **Read this first.** No claim here has the class `measured`, which means measured at independent shoe or clothing shops in the US or Canada. Not one usable measurement of that kind turned up on sizes, seasons, weather or price. The strongest numbers come from chains, official statistics, and field experiments elsewhere (`measured-adjacent`, 81 claims). The rest are vendors' estimates (10), anecdotes (13), documents showing practice (4) and model results (2). 77 were read in full text, 10 as abstracts and 23 second-hand.
 

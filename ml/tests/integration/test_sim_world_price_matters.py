@@ -77,6 +77,8 @@ def test_every_shop_draws_its_own_sense_and_the_manifest_says_it() -> None:
     ]
     assert len({one["elasticity"] for one in drawn}) == 6
     assert all(one["hunter_times"] >= 1 for one in drawn)
+    assert len({one["new_buyers"] for one in drawn}) == 6
+    assert all(0 < one["new_buyers"] < 1 for one in drawn)
 
 
 def test_a_markdown_moves_the_shoppers_of_every_shop() -> None:

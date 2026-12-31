@@ -266,11 +266,16 @@ def prepare_kinds(
                 scores = [w * _lift(policy, products, discount) for w, discount in items]
             else:
                 scores = [
-                    w * price_sense.times(usual, today, hunter=hunter)
+                    w * price_sense.beside(price_sense.times(usual, today, hunter=hunter))
                     for (w, _), (usual, today) in zip(items, prices, strict=True)
                 ]
             cumulative = tuple(accumulate(scores))
-            chance = min(1.0, policy.conversion * (cumulative[-1] / total) * pull) if total else 0.0
+            # How many times as wanted the shoes of this size are as at their usual prices. With
+            # price_sense part of that is taken by one shoe from another, and brings nobody new.
+            more = cumulative[-1] / total if total else 0.0
+            if price_sense is not None:
+                more = price_sense.buying(more)
+            chance = min(1.0, policy.conversion * more * pull)
             menus.append(
                 SizeMenu(tuple(options), cumulative, chance, tuple(scores) if price_replay else ())
             )
