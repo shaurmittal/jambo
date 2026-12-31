@@ -66,7 +66,7 @@ How many collections a year a shop has, and how much of its range they renew, st
 - **Missed wishes do not change** beyond chance (+0.4, and chance alone gives about 0.9). Clothes shops look worse (+2.2, chance 1.3) and shoe shops better (−1.2, chance 1.1).
 - **What gets worse:** 13 of 100 more is left at the end, and two more shops close.
 - **All of the fall in sales is one shop.** 23/7 is the second largest. It buys one collection a year. It used to come in October by chance, and now it comes in late February: goods for about 360,000 dollars in the seventh week of the run, with 139,000 in the bank. It closes in June. The other 31 shops together sell 4,155 more.
-- **School shows up where it should.** In the 11 shops where school matters most to a department, the four weeks before it have 3.0 times the wishes of an ordinary week, and 1.6 times without the rule (August is a good month for them anyway).
+- **School shows up where it should.** In the 11 departments of a shop to which school matters most, the four weeks before it have 3.0 times the wishes of an ordinary week, and 1.6 times without the rule (August is a good month for them anyway).
 - **The place shows up.** With mild winters 37 of 100 seasonal items are for the cold, and with hard ones 52.
 
 **An open fault that this made visible: the bank does not know when the year's buying falls.** A run begins on 5 January, and what is in the bank that day is drawn without a look at the next collection. A real shop that buys once a year in February has saved for it. It is not mended here.
