@@ -201,6 +201,9 @@ def scorecard(run: Path) -> pl.DataFrame:
             cash.group_by("store_id").agg(
                 pl.col("cash_cents").last().alias("cash_end_cents"),
                 pl.col("cash_cents").min().alias("cash_least_cents"),
+                # An evening with less than nothing in the bank. No shop here pays for that, so a
+                # policy with many such evenings borrowed for nothing: read its result with that.
+                (pl.col("cash_cents") < 0).sum().alias("days_below_zero"),
                 pl.col("payable_cents").last().alias("payable_end_cents"),
             ),
             on="store_id",
