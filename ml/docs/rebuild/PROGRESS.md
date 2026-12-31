@@ -117,3 +117,21 @@ never seen by the owner); chance rises with askers per staffed hour. Then `stock
   and cash down in 6 of 8. Followed in full: earned up in 4 of 8. So advice is NOT a sure win. Kept as it is.
 - Seed 7, five settings: no markdowns earns more in 12 of 12 (11 of 12 with dead stock at 30%), but has less cash in 9 of 12 and 2 shops close against 1.
   So blanket sales buy cash with margin. Whether a narrow markdown can win is what `md2y-*` asks (two years; none / slow shoes only / all).
+
+## Taking over (31 Dec ~18:45 IST, 77% of the 5-hour limit used; it resets 21:10 IST)
+
+Everything is pushed on `ishnoor/realism-rebuild`. Running on the Mac from frozen copies, results land in `ml/data/audit/paired/` (not in git):
+`md2y-{base,none,slowonly}-42` (10 shops, two years) and `adv1-{none,sales,notes,all}-{101,202}` (12 shops, a year: the worked missed-demand test).
+
+Found while looking at why shops earn so little (seeds 42 and 7, 24 shops, five settings on):
+- **C22 is worse than it sounded.** Refunds are up to a third of sales, because `preferences()` in `world/shopper.py` draws the return rate evenly from
+  0 to 40% and returners bring back 30-80%. The evidence says 3 / 7 / 12% (EC-024, 025). Next: a setting `sound_returns` that draws the rate from
+  triangular(0.02, 0.16, 0.07) and has the shop refuse worn goods and returns after its own window (14-45 days, mostly 30; EC-026).
+- **A fault in our own measure:** `margin` in `audit/paired.py` takes the refund off and does not give the cost of a restocked return back, so margins of
+  shops with many returns look far too low. `earned` is right (it values the stock). `margin` lines in `results/` so far are too low on both sides.
+- Operating result (before the owner's pay): middle shop 0% on seed 42 and -10% on seed 7; 13 of 24 lose. Evidence: 3-5.5% in the middle and 15-35% losing
+  (EM-002, EM-004, EM-006). So `sound_shops` (C12): an existing shop's rent and staff should fit what it really keeps; new openings may still be hopeless.
+
+Next in order: `sound_returns`, fix `margin`, `sound_shops`, `more_bills` (utilities, insurance, marketing 2-7% of sales; late fees 1.5% a month),
+`word_of_mouth` (C08), dice.py shared streams (place-v1, season-lean-v1), statuses for each register line, two fresh-seed reruns of all stress tests,
+own re-audit, the five reports. Deferred with a reason: sales tax held and remitted (C18, needs money that is in the bank and not the shop's).
