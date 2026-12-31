@@ -52,6 +52,7 @@ from jambo_ml.simulate.world.catalog import (
     Variant,
     catalog,
     drawn_range,
+    not_spent_cents,
     sized_range,
     stock_in_season,
     usual_range,
@@ -71,6 +72,7 @@ from jambo_ml.simulate.world.comes_again import (
 )
 from jambo_ml.simulate.world.core_styles import (
     StyleSeasons,
+    season_of,
     style_seasons,
     wanted_by_the_owner,
 )
@@ -118,7 +120,12 @@ from jambo_ml.simulate.world.next_size import Beside, NextSize, makes_do, next_s
 from jambo_ml.simulate.world.on_the_wall import OnTheWall, Wants, on_the_wall, what_they_ask
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.other_costs import other_costs
-from jambo_ml.simulate.world.owner_pay import opening_cents, owner_pay
+from jambo_ml.simulate.world.owner_pay import (
+    goods_to_come,
+    opening_cents,
+    owner_pay,
+    season_cents,
+)
 from jambo_ml.simulate.world.owner_time import owner_time
 from jambo_ml.simulate.world.owner_types import owner_type
 from jambo_ml.simulate.world.patient_shoppers import (
@@ -2192,7 +2199,7 @@ def world_store(
     )
     # For how many days after the first one a launch is still of the opening range.
     launch_days = 0 if options.steady_start else LAUNCH_DAYS
-    known_seasons = None
+    known_seasons, not_spent = None, 0
     if options.core_styles:
         profiles = {
             (row.style_id, row.color): product_lifecycle(
@@ -2221,8 +2228,14 @@ def world_store(
             "seasonal": len(styles - known_seasons.core),
             "called_core": len(known_seasons.called_core),
         }
-        # Nobody opens with a full stock of what sells half a year later.
-        rows = stock_in_season(rows, wanted_by_the_owner(known_seasons, first_day))
+        # Nobody opens with a full stock of what sells half a year later, and who opens today with
+        # none of it. What it would have cost is still in the bank.
+        just_opened = options.new_openings and is_new_opening(seed, store.store_id)
+        drawn_rows = rows
+        rows = stock_in_season(
+            rows, wanted_by_the_owner(known_seasons, first_day, just_opened=just_opened)
+        )
+        not_spent = not_spent_cents(drawn_rows, rows)
         opening = rows[: len(opening)]
     # What the shoppers go by. The owner has the seasons without what is hidden here.
     shoppers_seasons, carries = known_seasons, None
@@ -2371,6 +2384,23 @@ def world_store(
                 # Rent, wages and the loan of a usual week.
                 bills = weekly_cents(costs, 0 if others is None else others.loan_cents)
                 takes = owner_pay(seed, store.store_id, (margin - bills) / 7 * A_MONTH)
+                # What the seasons to come will cost, at the depth of what is in season today.
+                starts = {}
+                if known_seasons is not None:
+                    starts = {
+                        item: season_of(day, known_seasons.rule.season_days, first_day)[0]
+                        for item, day in known_seasons.begins.items()
+                        if item[0] not in known_seasons.called_core
+                    }
+                in_season = [
+                    row
+                    for row in opening
+                    if starts.get((row.style_id, row.color), first_day) <= first_day
+                ]
+                season_units = float(usual_depth(in_season, first_day) or 0)
+                coming = goods_to_come(
+                    rows, first_day, starts=starts, units=season_units, have=counted
+                )
                 # All that is in the bank, in the place of every sum above. The packs that
                 # suppliers agreed to were worked out before, or they would go by the owner's pay.
                 opening_cash = opening_cents(
@@ -2385,8 +2415,10 @@ def world_store(
                         if row.launch <= first_day
                     ),
                     is_new=begins is not None,
+                    coming_cents=season_cents(coming, goods_cents=goods),
                 )
                 planned_week_cents = goods + bills
+        opening_cash += not_spent
         if options.stock_is_bought:
             more_cents = sum(
                 (opening_units[row.variant_id] - row.opening_units) * row.cost_cents for row in rows
