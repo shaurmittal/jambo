@@ -204,7 +204,7 @@ The depth in bold is the one chosen for each rule, on this seed. **Seeds 7 and 1
 - **One shop decides every "closed" on the base's seed 42** (N-82): `store-1` closes in 10 of 13 changed runs, whichever way the change goes.
 - Posted on issue #1 (23:10 IST) with the register branch `shaurya/mend-register-nf77` (`a332b22`, NF-77 to NF-80, R6-113).
 
-### Batch 7, Jan 1, 2027 (00:10 IST): why never marking down wins, one cause mended and measured
+### Batch 7, Dec 31, 2026 (23:58 IST): why never marking down wins, one cause mended and measured
 
 **The markdown result was taken apart item by item** (four shops, two datasets of the same year, `base_sample.py` and `markdown_split.py`, both new in `scripts/realism_rebuild/`). Two causes, both in how the owner's rule is drawn:
 
