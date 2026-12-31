@@ -108,9 +108,11 @@ _Add one entry per session: date, what changed, what was verified, what is next.
 - **The price mend failed an independent review and is not to be joined** (`09-review-of-the-price-mend.md`). It measures a shoe's price against the shop's own middle markup, so a shop that is too dear still cannot be found out, and it makes "every tag at one markup" pay in 12 shops of 12 (N-97). The audits' first finding is open.
 - **Not verified:** the whole suite on any mend branch (running on the price mend when this was written), the first-evening mend on a second seed, and anything against a real shop.
 
-**Single histories (report section 7).** Four sizes and one shop were followed through the year, each picked by a stated rule. One size was asked for 62 times and sold 6 because the supplier had none. One was on the record all spring and never on the shelf. One was marked down in March and then bought 108 times at the lower tag. One miss in seven is for a size the record shows in stock (N-95).
+**Single histories (report section 7).** Four sizes and one shop were followed through the year, each picked by a stated rule. One size was asked for 62 times and sold 6 because the supplier had none. One was on the record all spring and never on the shelf. One was marked down in March and then bought 108 times at the lower tag. One miss in six is for a size the record shows in stock, and in one of seven the shelf is empty (N-95).
 
 **What it found, in short.** A claim this lane made on Dec 31 (that the owner's markdown rule is the larger part of "never marking down wins") was tested and taken back. The first price mend failed its own runs and was thrown away, and the second failed its review. A count made from the price rule alone said the opposite of whole runs, so no such count is quoted. A one-line buying rule beats the simulated owner on both lines.
+
+**The documents were checked against the saved rows by an agent that wrote none of them** (`10-check-of-the-documents.md`). The tables held (637 cells, one row wrong). Nineteen groups of sentences said more than the rows do, the worst being "cash never binds", "the original money pumps are gone" and "a plain rule beats the owner on both lines and both seeds". All are corrected in the handoff and the report.
 
 **Next.** A founders' answer on what a shoe's price is measured against; a second seed for the first-evening mend; seed 11; a price on a bank balance below zero (N-01); the founders' eight questions.
 

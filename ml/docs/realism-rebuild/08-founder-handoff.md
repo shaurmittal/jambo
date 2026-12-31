@@ -1,10 +1,12 @@
 # Founder handoff
 
-Written Jan 1, 2027, for Shaurya and Ishnoor. One page on what the realism rebuild left behind, what it is good for, and what needs your word. The long versions are the documents named here.
+Written Jan 1, 2027, for Shaurya and Ishnoor, and corrected at 02:42 IST after an independent check of this page against the saved results (`10-check-of-the-documents.md`). One page on what the realism rebuild left behind, what it is good for, and what needs your word. The long versions are the documents named here.
 
 ## In one paragraph
 
-The three audits were right, and most of what they found is now built or measured, on one branch that all lanes share (`ishnoor/realism-rebuild`). Price is a decision, stock costs money and can close a shop, an owner hears some of what was asked for, and every result is shown with the leftover stock valued four ways. **Nothing is validated against a real shop, no dataset is frozen, and no model was trained.** Three decisions still come out the same way in nearly every shop: marking down loses, lowering a price loses, and sending staff home pays. And a one-line buying rule beats the simulated owner on both lines and both seeds, so no figure for "what an assistant is worth" should leave this folder until somebody has set that owner beside a real one.
+The three audits were right. Of their 180 issues, 35 were already handled, 54 have something built that nobody has validated, 81 wait for evidence or a decision, and 10 are out of scope; none is counted as implemented and tested (`register/`). The work is on one branch that all lanes share (`ishnoor/realism-rebuild`). Price is a decision, stock costs money and can close a shop, an owner hears some of what was asked for, and every result is shown with the leftover stock valued four ways. **Nothing is validated against a real shop, no dataset is frozen, and no model was trained.** Three decisions still come out the same way in most shops: marking down loses, lowering a price loses, and sending staff home pays. A one-line buying rule beats the simulated owner in most runs and not in all, so no figure for "what an assistant is worth" should leave this folder until somebody has set that owner beside a real one.
+
+**How thin the evidence is.** Every table is 12 shops for one year, on two seeds (three for a few), each computed once, with no interval. The simulated shops are not healthy: before the owner is paid, 5 or 6 of 12 lose money with the stock at cost, and 8 or 10 once the leftover is valued at what 26 weeks would sell. The run rows are not in git: they sit on Shaurya's Mac, and the four-shop sample behind the single histories is in a scratch folder that a restart can clear. The reserved real datasets were not compared with anything.
 
 ## Where things are
 
@@ -17,9 +19,9 @@ The three audits were right, and most of what they found is now built or measure
 | Every audit finding and what became of it (259 issues) | `register/` (the newest copy is on `shaurya/mend-register-nf77`) |
 | What outside sources say (716 claims, each with how it was read) | `evidence/` |
 | What the audits did not find (79 lines, numbered N-01 to N-98 with gaps) | `02-newly-found-issues.md` |
-| Two audits and one review by agents that built none of it | `06-independent-audit.md`, `07-second-audit.md`, `09-review-of-the-price-mend.md` |
-| What each of the product's tasks can be tested on today | `04-readiness-by-task.md` (beside the register) |
-| Mends that wait for the checks lane | `shaurya/mend-first-evening`, `shaurya/mend-audit2-tests` |
+| Two audits, one review and one check of these documents, by agents that built none of it | `06-independent-audit.md`, `07-second-audit.md`, `09-review-of-the-price-mend.md`, `10-check-of-the-documents.md` |
+| What each of the product's tasks can be tested on today | `04-readiness-by-task.md` (only on `shaurya/mend-register-nf77`, beside the register) |
+| Mends that wait for the checks lane | `shaurya/mend-first-evening`, `shaurya/mend-audit2-tests`. The second is cut on top of the first, so joining the tests joins the mend too |
 | A mend that failed its review and is not to be joined | `shaurya/mend-price-kink` (kept as a record) |
 
 ## A sample dataset, by one command
@@ -36,39 +38,40 @@ For this lane's own line, from `ml/` in a checkout of `shaurya/realism-rebuild`:
 
 ## What you can rely on
 
-- **The books add up.** Money and stock are conserved, the scorecard's valuations were summed by hand, and tests hold the code to both.
 - **A paired run tells you whether a change moves anything in this world.** Same shops, same shoppers, one setting changed.
-- **The original money pumps are gone.** In the audited world a quarter on every tag and three times the stock won in every shop. On the base a quarter on every tag loses in 9 to 12 shops of 12 on two seeds, three times the stock loses in 12 of 12 on one, and a rule that buys eight weeks deep is behind in 8 or 9 of 12 once its leftover is sold up.
-- **An adviser sees only what a shop could see.** The second audit checked it and found no leak.
+- **Two shops' books were summed by hand over 200 days and added up** (the second audit). Tests of the scorecard's valuations exist only on `shaurya/mend-audit2-tests`, which is not joined. Of 61 mistakes planted in the base's code, 33 were caught by no test that was tried (N-88).
+- **Two of the three original money pumps are gone, and the third is not.** In the audited world a quarter on every tag earned more in every shop. On the base it earns more in 0 to 3 shops of 12 on two seeds. Three times the stock never won in every shop: in the audited world it won in 6 or 7 of 12 with the stock at cost and in 1 or 2 once the leftover is valued. On this lane's line, where the stock is paid for, it wins in 1 to 5 at cost and closes 3 to 8 shops of 12 on three seeds. This lane has no run of it on the joined base. The second audit ran it there and found that the test opens 7 shops of 12 with a bank below zero (N-89), so "too much stock closes a shop" is partly built into the test. **Never marking down won in 36 shops of 36 in the audited world and still wins in 10 to 12 of 12.**
+- **What an adviser is given was watched in two shops for 118 and 53 evenings and nothing hidden was found** (the second audit; four sale lines could not be traced, and the numbers in the exports were not checked). This lane's six probes of a four-shop sample found two weak signals: a style's number says a little about its demand in one shop of four, and a supplier's number says a little about how often it cancels.
 
 ## What you cannot rely on
 
-- **Any figure for what an assistant, an adviser or a request book is worth.** A rule that keeps a few weeks of stock beats the simulated owner by 1 to 5% of takings on both lines. The rule that reads the request book adds 0.2 of a point over the one that reads the till, and that is the rule's weakness, not a measure of the book.
+- **Any figure for what an assistant, an adviser or a request book is worth.** On the base a rule that keeps six weeks of stock beats the owner by 4.7 and 7.5 points of sales at cost on the two seeds and by nothing once the leftover is sold up. On this lane's line the same rule gains on seeds 42 and 11 and is even with the owner on seed 7 (−0.4% at cost, +0.9% at 26 weeks, 6 shops of 12). A rule that keeps two weeks is even with the owner at cost and gains 2 to 3% once the leftover is valued, in 8 or 9 shops of 12 on two seeds. The rule that reads the request book is between 0.7 of a point behind and 0.2 ahead of the one that reads the till, by depth. That is the rule's weakness, not a measure of the book. And nobody in this world asks for a shoe the shop does not carry (N-05), which is the heart of a missed-demand record and cannot be tested here.
 - **A count of missed requests as a count of sales to win.** In a four-shop sample, for 36 of 100 misses the owner had already ordered that size, for 17 the record showed a pair, and for 5 the supplier had said no. A reorder suggestion could reach 42 (report section 7, N-96).
-- **Any best depth, price or policy chosen on one seed.** The buying depth chosen on seed 42 was three or four weeks; on seed 7 it is two. An adviser that lost in 9 shops of 12 on seed 42 is even on seed 7.
-- **Anything about markdowns.** Never marking down earns more in 10 to 12 shops of 12. One cause is mended on a branch (N-83). What stays: a cleared pair is worth little in this world, because cash never binds and owners reorder what they clear (N-85, N-86).
-- **Anything about the price level.** A lower price pays in no shop on the base. This lane's mend of that failed an independent review: it measures a shop's price against the shop's own middle markup, so a shop that is too dear still cannot be found out, and it makes "put every tag at one markup" pay in 12 shops of 12 (N-97). The audits' first finding on the base is open.
-- **Anything about staffing.** Sending everybody home earns more in 23 to 26 of 29 shops under either staff rule (the wiring lane's run).
-- **Trust in advice.** An honest adviser that is right six times in ten loses the owner's trust (N-87).
-- **Any closed-shop count.** It is one or two shops at the edge on each seed (N-82).
+- **Any best depth, price or policy chosen on one seed.** The buying depth chosen on seed 42 was three or four weeks; on seed 7 it is two. An adviser that lost in 7 to 10 shops of 12 on seed 42 is even on seed 7.
+- **Anything about markdowns.** Never marking down earns more in 10 to 12 shops of 12; one or two shops a seed do gain from marking down. One cause is mended on a branch (N-83). What stays: a cleared pair is worth little in this world, because money has almost no price and owners reorder what they clear (N-85, N-86).
+- **Anything about the price level.** On the base a tenth off every tag earns more in 0 to 2 shops of 12 on two seeds, and a tenth on in 2 to 4. This lane's mend of that failed an independent review: it measures a shop's price against the shop's own middle markup, so a shop that is too dear still cannot be found out, and it makes "put every tag at one markup" pay in 12 shops of 12 (N-97). The audits' first finding on the base is open.
+- **Anything about staffing.** Sending everybody home earns more in 23 to 26 of the 29 shops that pay wages, under either staff rule (the wiring lane's run; its rows were not read by this lane). The second audit found the other side only in the largest shops: three of four shops with six or more sellers lose when everybody goes home.
+- **Trust in advice.** An adviser that is right five or six times in ten loses the owner's trust; the owner's rule needs two in three (N-87).
+- **Any closed-shop count.** On the base's seed 42 one shop at the edge closes in 10 of 15 changed runs, whatever the change. On seed 7 two shops close in the control and three or four under every price level, lower or higher (N-82).
+- **Cash as a limit that is priced.** Money does run out here: an owner can only order with the cash at hand, and the year's lowest balance is at or near zero in 2 shops of 12 on seed 42 and in 9 of 12 on seed 7. But a balance earns nothing and a bank below zero is charged nothing (the base has loans that bear interest, and one shop in 12 on each seed took one), so a shop with money to spare has no use for it: on seed 42 eight shops of 12 never fall under 100,000. What freeing cash is worth cannot be read (N-01).
 
 ## Advice that could still hurt a retailer
 
 A rule or a model that learned from this world as it is would learn these, and each is wrong for some real shop:
 
-1. **Never mark down.** It wins in 10 to 12 shops of 12 here. A real shop that never clears runs out of cash and room, and neither binds in this world.
-2. **Never lower a price, and raise it a little.** No run shows a shop that was priced too high.
-3. **Put every shoe at the same markup.** It earns more in 8 shops of 12 on the base (N-97). A real shop prices a shoe by what shoppers will pay for it, and this world has no such thing.
-4. **Send staff home.** It pays in most shops under both staff rules.
-5. **Buy by the pace of sales, deeper than the owner does.** It beats the simulated owner at cost and loses once the leftover is sold up. Where the supplier has none, ordering more does nothing (report section 7, the first history).
-6. **Trust the stock record.** One missed first wish in seven is for a size the record shows in stock (N-95).
+1. **Never mark down.** It wins in 10 to 12 shops of 12 here. A real shop that never clears runs out of cash and room. Room does not bind in this world, and money has almost no price.
+2. **Never lower a price.** A cut earns more in 0 to 2 shops of 12 on the base. No shop is drawn too dear for its street, because a shoe's price is measured against the shop's own tags.
+3. **Put every shoe at the same markup.** It earns more in 8 shops of 12 on the base with the first-evening mend (one seed), and in 12 of 12 with the price mend (N-97). A real shop prices a shoe by what shoppers will pay for it, and this world has no such thing.
+4. **Send staff home.** It pays in most shops under both staff rules, and loses only in the largest.
+5. **Buy deeper than the owner does.** At six or eight weeks it beats the simulated owner with the stock at cost and gains nothing or loses once the leftover is sold up. Where the supplier has none, ordering more does nothing (report section 7, the first history).
+6. **Trust the stock record.** One missed first wish in six is for a size the record shows in stock, and in one of seven the shelf is empty (N-95).
 7. **Reorder a shoe you are clearing.** Three simulated owners in ten do, and one size sold 97 of 99 pairs at 47% off that way.
 
 ## The assumptions that matter most
 
 1. **How good the simulated owner is** (RB-075). Every benchmark is measured against this owner.
-2. **What leftover stock is worth.** At cost, at 26 or 13 weeks of sales, or sold up at a quarter of cost: most results change sign between them.
-3. **Cash never binds** (N-01). A bank below zero costs nothing, so freeing cash is worth nothing.
+2. **What leftover stock is worth.** At cost, at 26 or 13 weeks of sales, or sold up at a quarter of cost. Over half of the buying-rule comparisons change sign between these (23 of 40, the checker's count); the price and markdown results on the base do not.
+3. **Money has almost no price** (N-01). A balance earns nothing and a bank below zero is charged nothing. Small shops do run dry and stop ordering; large ones hold money that has no use. Whether pricing money would turn the markdown result is a guess that no run has tested.
 4. **How a whole shop reacts to its price level:** the share of new buyers (0.45 to 0.75) and what a shoe's price is measured against. Today that is the shop's own tags. Two secondary sources, no measurement of shops like these.
 5. **How much of what shoppers ask for is said, passed on and written down.** No study was found; all three shares are ours.
 6. **What staff are for.** Nothing but selling is modelled, which is why sending them home pays.
@@ -95,7 +98,7 @@ A rule or a model that learned from this world as it is would learn these, and e
 ## What comes next, in order
 
 1. Settle the staff rule, then run the stress tests again on the joined base on at least three seeds chosen beforehand.
-2. Put a price on a bank balance below zero (N-01). Until then cash never binds, and freeing cash by clearing stock is worth nothing. This is the likeliest root of the markdown result.
+2. Put a price on money (N-01): interest on a debt, and a use for a balance. It is one candidate for the root of the markdown result, and no run has tested it.
 3. Measure the simulated owner against something: a retailer's own order history, or a founder's stated target for missed first wishes. Today the owners miss a quarter to a third of them.
 4. Give the adviser the cost of an order and the owner's order days (N-81), then run the missed-demand test again.
 5. Ask the retailer questions in the register. No code replaces them.

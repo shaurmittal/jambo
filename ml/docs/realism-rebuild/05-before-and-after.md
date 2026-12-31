@@ -16,7 +16,7 @@ Three sets of code are compared. They are not three steps of one line, so a numb
 | World | What it is | Code | Runs |
 | --- | --- | --- | --- |
 | **Audited** | The settings the three reality audits ran (`EVERYTHING` at `b289c9c`), scored with the rebuild's scorecard | `shaurya/realism-rebuild` at `5cf2e6e` | `b42`, `b7`, `b11` |
-| **This lane's line** | The audited settings and five more (`REBUILT`): the price moves shoppers, the owner hears some of what was asked for, extra stock is paid for, an owner who does not always follow advice, returns on the scale of a shop | `shaurya/realism-rebuild` at `5cf2e6e` | `r42`, `r7` |
+| **This lane's line** | The audited settings and five more (`REBUILT`): the price moves shoppers, the owner hears some of what was asked for, extra stock is paid for, an owner who does not always follow advice, returns on the scale of a shop | `shaurya/realism-rebuild` at `5cf2e6e` | `r42`, `r7`, `r11` |
 | **Joined base** | Every lane's work joined by the checks lane, with 16 settings on. This is where the work goes on. This lane's line is not joined into it whole: the base has its own price rule and its own adviser | `ishnoor/realism-rebuild` at `7912a77` | `*-42`, `*-7` |
 
 ## How to read the tables
@@ -118,7 +118,7 @@ On seeds 7 and 11 one shop of 12 closes in the control. The owner in that world 
 | 1.1 | −16.4% | −7.0% | −2.5 | −2.4 | −1.1 | 2 / 2 / 4 |
 | 1.25 | −36.4% | −20.2% | −7.6 | −7.9 | −6.1 | 0 / 1 / 3 |
 
-No price level is a money pump. The drawn tags are close to the best level for most shops, a little higher pays in 2 to 4 of 12, and **a lower level pays in no shop**. That last part is one-sided: a shop that is priced too high for its street cannot be found in these 12. The cause is in the rule: of the buyers a lower tag wins only 45 to 75 of 100 are new to the shop, and a dearer tag loses the whole reaction, so every shop's demand has a kink at its own tags (N-80). For one shoe that is one shoe taking sales from the next. For every tag at once nothing in the shop got cheaper beside anything else, and the rule damps the gain all the same.
+No price level is a money pump. The drawn tags are close to the best level for most shops, a little higher pays in 2 to 4 of 12, and **a lower level pays in none of these 12 shops** (on seed 7 a tenth off pays in 1 or 2 of 12 once the leftover is valued at 13 weeks or sold up, and the base's own notes give 3 of 24 on seeds 101 and 202). That is one-sided: a shop that is priced too high for its street cannot be found in these 12. The cause is in the rule: of the buyers a lower tag wins only 45 to 75 of 100 are new to the shop, and a dearer tag loses the whole reaction, so every shop's demand has a kink at its own tags (N-80). For one shoe that is one shoe taking sales from the next. For every tag at once nothing in the shop got cheaper beside anything else, and the rule damps the gain all the same.
 
 ### The kink, and two tries at taking it away
 
@@ -137,8 +137,13 @@ Each cell is the middle shop's change at cost and at 26 weeks, in points of sale
 
 - **The first try failed its own check.** It read the share of new buyers the same way up and down, so a whole shop reacts by half to three quarters of what one shoe does, both ways. The kink went and the one-sidedness moved: a tenth on every tag earned more in every shop. That is the fault the first audits found, smaller. It is not handed over.
 - **The second try moves the kink to each shoe's "usual price", and that is not what this report first said it was.** The rule's own words call it "what such a shoe costs elsewhere". It is the shop's own middle markup times the shoe's cost. So the kink moved from each shop's own tags to each shop's own middle tag, and half of a shop's shoes lie on each side of it by construction. Below it the share of new buyers counts, up as well as down. Above it the whole reaction counts. For a cut on a shoe below the line it is the rule as it was, to the last digit.
-- **What the second try gives in whole runs:** no pump either way, since a fifth off and a quarter on both lose in nearly every shop on seed 42. A twentieth on earns more in 8 or 9 shops of 12 and a tenth in 5 or 6. On seed 7 it is 6 or 7 and 5 or 6. **A lower price pays in 1 shop of 12 on seed 42,** the one at the edge, and in 2 to 4 on seed 7 (a twentieth off: −1.3 / −0.6 / −1.0 points, 3 or 4 shops; a tenth off: −2.2 / −1.9 / −2.4, 2 or 3).
-- **Why a lower price so seldom pays: the shops are drawn that way.** Two readings were tested in whole runs and neither holds. The reviewer's was markdowns stacked on the level: with markdowns and offers off, a twentieth off still pays in 1 shop of 12 (−0.9 / −0.7 / −1.2 points) and a twentieth on in 5 to 7 (+0.3 / −0.3 / 0.0). This lane's was stock-outs (the test, the same levels with a six-week buying rule, is still in the queue). The plain sum fits shop by shop. A cut pays only if the pairs it adds outrun the margin it gives up, and that takes a reaction above one over the shop's gross margin. These shops keep 30 to 63% of a sale on seed 42, so they need a reaction of 1.6 to 3.3. A twentieth off brought 0.5 to 2.6 times its own size in pairs, in the middle 1.5, and stayed under the bar in 11 shops of 12. That is how the rule is drawn: a shop's elasticity is set so that its price is about right against the whole reaction (likeliest 2.2, one over a margin of 45%), and a cut on every tag gets only the share that is new, 0.45 to 0.75 of it. Set beside each shop's measured reaction (`price_reaction.py`), the sum names which shops gain from a cut in 10 of 12 on seed 42, 9 on seed 7 and 9 with markdowns off, and from a rise in 11, 6 and 7. So it explains the cut well and the rise poorly, and it is a reading, not a law. By the rule alone and with every wish served the count came out the other way round (N-93), so no count by the rule alone is quoted.
+- **What the second try gives in whole runs:** no pump either way on seed 42: a fifth off loses in every shop, and a quarter on in 10 of 12 at cost and at 26 weeks (sold up it gains in 5). A twentieth on earns more in 8 or 9 shops of 12 and a tenth in 5 or 6. On seed 7 it is 6 or 7 and 5 or 6. **A lower price pays in 1 shop of 12 on seed 42,** the one at the edge, and in 2 to 4 on seed 7 (a twentieth off: −1.3 / −0.6 / −1.0 points, 3 or 4 shops; a tenth off: −2.2 / −1.9 / −2.4, 2 or 3).
+- **Why a lower price so seldom pays: three readings, each run, and none settles it.**
+  - *Markdowns stacked on the level* (the reviewer's). With markdowns and offers off, a twentieth off still pays in 1 shop of 12 (−0.9 / −0.7 / −1.2 points) and a twentieth on in 5 to 7 (+0.3 / −0.3 / 0.0). Not the cause.
+  - *Stock-outs* (this lane's). Under a rule that keeps six weeks of stock these shops miss 17.7% of first wishes in place of 23.4%. There a twentieth off pays in 1 to 4 shops of 12 (−1.1 / −0.5 / −0.8) and a twentieth on in 4 to 6 (0.0 / −0.8 / −0.2). Both move a little the way the reading says, and neither turns.
+  - *A plain sum.* A cut pays only if the pairs it adds outrun the margin it gives up, and that takes a reaction above one over the shop's gross margin. These shops keep 30 to 63% of a sale on seed 42, so the bar is 1.6 to 3.3. A twentieth off brought 0.5 to 2.6 times its own size in pairs, in the middle 1.5: under the bar in 11 shops of 12. That says why most cuts lose. **It does not say which shops gain.** Over three pairs of runs a cut paid in 5 shop-runs and the sum said no to all five; it said yes to 3, and all 3 lost. So it does no better than answering "never" (`price_reaction.py`; pointed out by the checker of these documents). For a rise it names 11 shops of 12 on seed 42, against 9 for a constant answer, and 6 of 12 on seed 7.
+  - What the code says: a shop's elasticity is drawn between 1.4 and 3.5 with no tie to that shop's margin (N-73), so nothing puts a shop at its best price or away from it. On the base as it is, a cut on every tag gets 0.45 to 0.75 of that elasticity, and the checker counted that product under the shop's own bar in 24 shops of 24. On the base, then, the draws alone make a small cut lose. With the mend about half the shoes get the whole reaction, and the runs above are with the mend.
+  - By the rule alone and with every wish served the count came out the other way round (N-93), so no count by the rule alone is quoted.
 - **The control hardly moves** (+0.1 to +0.2 points against the mended first evening), and never marking down still earns more in 11 shops of 12 (+2.1 / +0.8).
 
 **A review by an agent that built none of it took the second try apart** (`09-review-of-the-price-mend.md`). Its two main findings were checked by this lane and hold:
@@ -150,6 +155,8 @@ Each cell is the middle shop's change at cost and at 26 weeks, in points of sale
   | --- | --- | --- | --- | --- | --- | --- |
   | With the second mend (`2cd887d`) | +0.8% | +3.6% | +3.4 points of sales | +3.5 | +3.3 | 12 of 12 on every valuation |
   | Before it (`e8b171b`) | −4.0% | −0.9% | +1.2 | +0.9 | +1.0 | 8 of 12 on every valuation |
+  | With the mend, only half way to the middle markup | −0.5% | +2.1% | +2.6 | +2.8 | +2.7 | 11 of 12 on every valuation |
+  | With the mend, seed 7 | +0.7% | +4.3% | +2.7 | +2.5 | +2.0 | 11 / 11 / 12 of 12 |
 
   So the mend turns a plan that paid in 8 shops of 12 into one that pays in all 12, and three times as much. And it pays in 8 of 12 before the mend too: in two shops of three the spread of the drawn tags around the shop's middle markup costs money, and nothing in this world gives a dear shoe a reason to be dear.
 - It also found that a shoe which crosses the line upward keeps a part of the old share, that three planted mistakes survive the mend's tests, and that a rise by a brand's price list and the same rise by the owner are treated by two rules (N-98).
@@ -189,7 +196,7 @@ The first cause is mended on a branch of its own (`shaurya/mend-first-evening`, 
 | Comparison | Units sold at a cut, points | Units | Dead stock | Earned at cost | At 26 weeks | At 13 weeks | Shops that earned more |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | The base as it is, then with the mend | −3.6 | −0.5% | +2.8% | +0.6 | +1.1 | +1.1 | 11 / 11 / 10 of 12 |
-| Before the mend: markdowns, then none (the row above) | −18.8 | −5.9% | +24.5% | +3.6 | +1.7 | +2.0 | 11 / 11 / 12 |
+| Before the mend: markdowns, then none (the row above) | −18.8 | −5.9% | +24.5% | +3.6 | +1.7 | +1.9 | 11 / 11 / 11 |
 | After the mend: markdowns, then none | −15.7 | −5.3% | +20.1% | +2.3 | +1.2 | +1.2 | 11 / 11 / 11 |
 | After the mend: markdowns and offers, then none | −19.1 | −5.8% | +21.4% | +2.5 | +1.4 | +1.2 | 11 / 11 / 11 |
 
@@ -223,7 +230,7 @@ Three things follow, each a reading of one seed and four shops.
 2. **Two thirds of the loss is on shoes that were never marked down.** The marked-down shoes sell 3,779 pairs more and the four shops 2,997 more, so about one extra pair in five was taken from a shoe at the full price. That is the rule by which one shoe takes buyers from the next (0.45 to 0.75 of what a cheaper shoe wins is new to the shop), and it is why even the well-aimed cuts lose for the shop as a whole.
 3. **Marked-down shoes are bought again.** Of the 3,779 extra pairs, 3,047 were replaced by new orders, so the shelves were hardly cleared. In the one shop of the four whose owner refills a marked-down shoe at the lower tag (three owners in ten do, `markdown_steps`) 8 of 100 ordered pairs are for a shoe that stands marked down that day, and 2 of 100 in the other three.
 
-**So the open question is what a cleared pair is worth, more than when an owner cuts.** Here it is worth little: a bank below zero costs nothing, so freed money buys nothing (N-01); no shelf is too full to take a better seller; and what is left unsold at the end is counted at its cost or at a part of it. A real shop clears for money, for room and because the goods grow old. Until at least one of those bites, "never mark down" is the right answer to this world and a wrong one about shops. The second audit (`07-second-audit.md`) found the same from another side: with every buyer of a cheaper shoe counted as new, never marking down wins in 4 shops of 7 where it had won in 7 of 7.
+**So the open question is what a cleared pair is worth, more than when an owner cuts.** Here it is worth little: a bank below zero costs nothing and a balance earns nothing, so freed money is worth something only to a shop that has run dry (N-01); no shelf is too full to take a better seller; and what is left unsold at the end is counted at its cost or at a part of it. A real shop clears for money, for room and because the goods grow old. Until at least one of those bites, "never mark down" is the right answer to this world and a wrong one about shops. The second audit (`07-second-audit.md`) found the same from another side: with every buyer of a cheaper shoe counted as new, never marking down wins in 4 shops of 7 where it had won in 7 of 7.
 
 ### Seed 7
 
@@ -239,17 +246,17 @@ The same runs on seed 7's 12 shops. Its control misses 33.7% of all first wishes
 | No markdowns, offers kept | −4.5% | +5.8 | +4.3 | +3.0 | 10 / 10 / 10 |
 | No offers, markdowns kept | −1.3% | +0.1 | +0.3 | +0.1 | 8 / 7 / 7 |
 
-The directions are those of seed 42: a lower price pays in no shop, a higher one in a few, and never marking down in 10 of 12 (unmended code). A third shop, which takes 525,000 dollars, stays open in the control and closes under each of the four price levels, the lower ones too.
+The directions are those of seed 42: a lower price pays in no shop at cost or at 26 weeks (a tenth off pays in 1 at 13 weeks and in 2 sold up), a higher one in a few, and never marking down in 10 of 12 (unmended code). Two shops close in the control. A third, which takes 597,000 Canadian dollars, stays open in the control and closes under each of the four price levels, the lower ones too, and a fourth closes under the two largest changes.
 
 ### How the shops stand
 
-At cost the year's result on seed 42 is between −58% and +17% of sales, about +4% in the middle shop, and 5 shops of 12 lose money. On seed 7 it is between −141% and +24%, about −4% in the middle, and 6 of 12 lose. All 12 shops together earn 6.9% of their sales on seed 42 and 0.9% on seed 7. The owner's own pay is not in these results: the scorecard counts it as money that only moves.
+At cost the year's result on seed 42 is between −58% and +17% of sales, about +4% in the middle shop, and 5 shops of 12 lose money. On seed 7 it is between −141% and +24%, about −4% in the middle, and 6 of 12 lose. All 12 shops together earn 6.9% of their sales on seed 42 and 0.9% on seed 7. Those two sums add US and Canadian dollars as if they were one money, which the paired tool itself never does. By currency it is 7.5% (7 US shops) and 6.5% (5 Canadian) on seed 42, and 1.4% (4) and 0.8% (8) on seed 7. The owner's own pay is not in these results: the scorecard counts it as money that only moves.
 
 **Beside what is measured, this is in range on one seed and low on the other.** Books carry stock at cost, so the result at cost is the one to compare. Canadian shoe shops report an operating profit of 10.7% of revenue (2024, R4-010). A survey of US independent shoe shops gave an average net profit of 3.5%, and none for shops in enclosed malls (1999 data, R4-021), and a long-time retailer gives 3 to 7% before interest, tax and depreciation (R4-020). Of the smallest clothing businesses that file as one owner, 38% report a profit (R4-051). So five or six losing shops in twelve is not out of range for the smallest shops, and a pooled 0.9% before the owner is paid is low. None of these sources says how the spread between shops looks, and no range in the simulator was set from them.
 
-With the leftover valued at what 26 weeks would sell, the picture is harsher than any book: 8 shops of 12 are below zero on seed 42 and 10 of 12 on seed 7, and the shops together earn −4.4% and −13.3% of sales. That is the valuation most of this report's results use. It says the shops hold much that will not sell, which is N-01 again.
+With the leftover valued at what 26 weeks would sell, the picture is harsher than any book: 8 shops of 12 are below zero on seed 42 and 10 of 12 on seed 7, and the shops together earn −4.4% and −13.3% of sales (by currency −2.5% US and −6.0% Canadian on seed 42, −1.8% and −16.3% on seed 7, so seed 7's figure is its eight Canadian shops). That is the valuation most of this report's results use. It says the shops hold much that will not sell, which is N-01 again.
 
-**One shop decides every "closed" on this seed.** `store-1` takes 104,000 in the year, loses 60,000 of it and misses half of all first wishes. It stays open in the control and closes in 10 of the 13 changed runs of this report, on day 352 in nine of them, whether the change is a higher price, a lower price, no markdowns or an adviser. So a closed shop in these tables says that this shop was at the edge, and nothing about the change.
+**One shop decides every "closed" on this seed.** `store-1` takes 104,000 in the year, loses 60,000 of it and misses half of all first wishes. It stays open in the control and closes in 10 of the 15 changed runs on the base's code, on day 352 in nine of them, whether the change is a higher price, a lower price, no markdowns or an adviser. So a closed shop in these tables says that this shop was at the edge, and nothing about the change.
 
 ## 4. The missed-demand test of the brief
 
@@ -298,7 +305,7 @@ Each rule at the depth in bold, with every valuation:
 | And the request book | **+1.9%, 8** | +0.8%, 6 | +0.1%, 6 | −2.3%, 4 | −1.5%, 5 |
 | **Diagnostic only:** told every wish | **+2.8%, 9** | +1.8%, 9 | +1.9%, 7 | +1.0%, 6 | +0.4%, 6 |
 
-**On seed 7 the best depth is two weeks for every rule, where on seed 42 it was three or four.** So the best depth is itself a property of the shops drawn, and a depth chosen on one seed is not a depth. At two weeks the rules do about the same on both seeds: 2.0 to 4.2% on seed 42 and 1.7 to 2.8% on seed 7, in 8 or 9 shops of 12, and at cost on seed 7 they are even with the owner (−0.8 to +0.1%). At eight weeks every rule on both seeds is behind once the leftover is sold up, in 8 or 9 shops of 12. The diagnostic is about a point ahead of the till at every depth on seed 7. The request book adds 0.2 of a point over the till on seed 7 too.
+**On seed 7 the best depth is two weeks for every rule, where on seed 42 it was three or four.** So the best depth is itself a property of the shops drawn, and a depth chosen on one seed is not a depth. At two weeks the rules do about the same on both seeds: 2.0 to 4.2% on seed 42 and 1.7 to 2.8% on seed 7, in 8 or 9 shops of 12, and at cost on seed 7 they are even with the owner (−0.8 to +0.1%). At eight weeks every rule on both seeds is behind once the leftover is sold up, in 8 or 9 shops of 12. The diagnostic is about a point ahead of the till at two to four weeks on seed 7, and 3.4 and 1.7 points ahead at six and eight. By depth the request book is between 0.7 of a point behind the till and 0.2 ahead on seed 7, and between 0.4 behind and 0.2 ahead on seed 42.
 
 What it says, and how far that goes:
 
@@ -343,7 +350,7 @@ The base has its own adviser (`world/adviser.py`): it asks for cover of the lead
 | Reads the till and the shop's notes (`notes`) | +4.3% | −4.2 | +9.9% | +17.1% | −0.8 | −2.7 | −3.7 | 5 / 2 / 2 |
 | **Diagnostic:** told every miss (`all-requests`) | +4.2% | −3.8 | +10.1% | +11.4% | −1.2 | −1.6 | −2.2 | 5 / 3 / 2 |
 
-**On the base an obeyed adviser sells more, misses less and earns less, in 9 or 10 shops of 12, and so does the one that is told everything.** So what loses is the adviser's buying rule and not what it knows: it places three quarters more orders and holds a tenth more stock for 4% more units. Under each of the three one shop closes that stays open under its owner (the shop at the edge of section 3).
+**On the base an obeyed adviser sells more, misses less and earns less, in 7 shops of 12 at cost and in 9 or 10 once the leftover is valued, and so does the one that is told everything.** So what loses is the adviser's buying rule and not what it knows: it places three quarters more orders and holds a tenth more stock for 4% more units. Under each of the three one shop closes that stays open under its owner (the shop at the edge of section 3).
 
 **Where the loss comes from** (the `sales` adviser, shop by shop, from the same rows). The margin on goods moves little: up in 7 shops and down in 5, and in the middle shop by a tenth of a point of sales. What the shop pays after that margin goes up in 12 shops of 12, by 0.2 to 4.3 points of sales in the 11 that stay open. That is shipments taken in, freight, and stock that is kept. Divided by the orders the adviser adds it comes to 16 to 130 dollars an order in the ten shops where it adds more than 50 orders, and to 55 in the middle shop. The adviser weighs a pack against the margin of the pairs it would save. It does not know what an order costs, nor on which days the owner orders anyway, and it sends its own. More of what it buys also ends at a markdown (23 of 100 units become 25 in the middle shop). So this is a plain adviser that is wrong for a reason a shop would know, and a world in which it can be wrong. It is not evidence that advice does not pay.
 
@@ -382,9 +389,9 @@ Over the year these owners take about one suggestion in eight, and the loss shri
 
 ### The two lines agree on the benchmark, and that is the finding
 
-On Dec 31 this section said that the two lines give opposite answers. With a second seed and the plain benchmark on both, they do not. **On both lines a rule that keeps six weeks of stock by the last month's sales earns more than the simulated owner, at cost and at 26 weeks, in 7 to 9 shops of 12 on each of two seeds on the base, and no more once the leftover is sold up.** On this lane's line the same benchmark gains 3.5% on seed 42 and 1.5% on seed 7. The base's own adviser is what loses on seed 42 and is even on seed 7: a weaker rule than the one-liner, as N-81 says.
+On Dec 31 this section said that the two lines give opposite answers. With a second seed and the plain benchmark on both, they do not, but they agree less neatly than this section first said. **On the base a rule that keeps six weeks of stock by the last month's sales earns more than the simulated owner, at cost and at 26 weeks, in 7 to 9 shops of 12 on each of two seeds, and no more once the leftover is sold up.** On this lane's line the same six-week benchmark gains 3.5% at 26 weeks on seed 42 (7 of 12) and 2.3% on seed 11 (8 of 12), and on seed 7 it is even with the owner: −0.4% at cost and +0.9% at 26 weeks, 6 shops of 12 each. (An earlier version gave 1.5% for seed 7. That is the four-week rule.) At two weeks the rule is even at cost and gains 2.0 and 2.2% at 26 weeks on seeds 42 and 7, in 8 of 12. The base's own adviser is what loses on seed 42 and is even on seed 7: a weaker rule than the one-liner, as N-81 says.
 
-Three things stand, and none is about a request record. The simulated owner buys less than a plain rule would, and misses a quarter to a third of first wishes (register RB-075: nobody has set this owner beside a real one). How deep a rule buys moves the result more than what it reads. And the result changes sign with how the leftover is valued. **What a missed-demand record is worth cannot be read from these runs:** the rule that reads the book adds nothing over the till on either seed, and section 4a says why that is the rule's doing.
+Three things stand, and none is about a request record. The simulated owner buys less than a plain rule would, and misses a quarter to a third of first wishes (register RB-075: nobody has set this owner beside a real one). How deep a rule buys moves the result more than what it reads. And the result changes sign with how the leftover is valued. **What a missed-demand record is worth cannot be read from these runs:** the rule that reads the book adds nothing over the till on either seed (0.7 of a point behind to 0.2 ahead, by depth), and section 4a says why that is the rule's doing.
 
 ## 5. What changed, what did not, and what is one-sided
 
@@ -398,19 +405,19 @@ Three things stand, and none is about a request record. The simulated owner buys
 **Not changed:**
 
 - **Never marking down earns more**, in 10 to 12 shops of 12, in all three worlds and on every seed run.
-- **Cutting staff hours changes no sale** on this line. On the base, sending everybody home earns more in 23 to 26 of the 29 shops that pay wages, under either staff rule (the wiring lane's run of 32 shops on four seeds, issue #1, Jan 1). No run shows a shop that needs its staff.
-- **What the owner hears is worth a tenth of a percent** on this line.
+- **Cutting staff hours changes no sale** on this line. On the base, sending everybody home earns more in 23 to 26 of the 29 shops that pay wages, under either staff rule (the wiring lane's run of 32 shops on four seeds, issue #1, Jan 1). The second audit found the other side in the largest shops only: of four shops with six or more sellers, three lose when everybody goes home (by 28.2, 5.0 and 4.4%). The wiring lane's rows were not read by this lane.
+- **What the owner hears is worth a tenth to three tenths of a percent** on this line on two seeds, and nothing on the third.
 
 **One-sided: only one direction of the decision can come out right.** The brief asks that the same decision succeed in one situation and fail in another. These do not yet:
 
 | Decision | What the runs show | What never happens |
 | --- | --- | --- |
-| Mark down | Loses in 10 to 12 of 12, and in 11 of 12 with the first evening mended | A shop in which markdowns pay. By item they pay on the shoes with over 32 weeks of stock and on no others (section 3). One cause is mended on a branch; what stays is what a cleared pair is worth (N-85) |
-| Lower a price | Loses in every shop, on both lines and every seed run. With the second price mend (not to be joined): wins in 1 of 12 at a twentieth off on seed 42 and in 3 or 4 on seed 7 | A shop that was priced too high |
-| Raise a price | Wins in 4 to 8 shops of 12 on this line, in 2 to 4 on the base. With the second price mend: 8 or 9 at a twentieth, 5 or 6 at a tenth, 2 at a quarter | Not one-sided |
+| Mark down | Loses in 10 to 12 of 12, and in 11 of 12 with the first evening mended | Seldom: a shop in which markdowns pay. One shop on the base's seed 42 and two on seed 7 earn 2 to 6 points more with markdowns (the checker's count). By item they pay on the shoes with over 32 weeks of stock and on no others (section 3). One cause is mended on a branch; what stays is what a cleared pair is worth (N-85) |
+| Lower a price | Loses in every shop on this line (36 of 36 at a fifth off). On the base a tenth off loses in 12 of 12 on seed 42 and pays in 1 or 2 of 12 on seed 7 at 13 weeks or sold up; the base's notes give 3 of 24 on two more seeds. With the second price mend (not to be joined): wins in 1 of 12 at a twentieth off on seed 42 and in 3 or 4 on seed 7 | A shop that was priced too high |
+| Raise a price | A quarter on wins in 2 to 8 shops of 12 on this line over three seeds. On the base a tenth on wins in 2 to 4 and a quarter on in 0 to 3. With the second price mend: 8 or 9 at a twentieth, 5 or 6 at a tenth, 2 at a quarter | Not one-sided |
 | Follow the base's adviser | Loses in 9 or 10 of 12 on seed 42, even on seed 7 | Not one-sided over two seeds. A plain rule beats the same owner |
 | Follow a rule on this line | Wins in 7 to 9 of 12 on seed 42, in 6 to 9 on seed 7 | Not one-sided, but the size rests on an owner nobody measured |
-| Schedule more or fewer hours | No effect on this line. On the base, everybody home earns more in 23 to 26 of 29 shops | A shop that needs its staff |
+| Schedule more or fewer hours | No effect on this line. On the base, everybody home earns more in 23 to 26 of 29 shops | Seldom: a shop that needs its staff. Three of the four largest in the second audit do |
 
 ## 6. Why none of this is a result about Jambo
 
@@ -418,7 +425,7 @@ Three things stand, and none is about a request record. The simulated owner buys
 - **The rules are plain rules.** No forecast, no model, no learning. What a better rule would do is not known from this.
 - **Nobody asks for what the shop does not carry** (N-05). The most useful line in a real want book, "you should stock this", cannot be written here.
 - **How much is said, passed on and written is assumed.**
-- **Two seeds for most tables, three for the audited world, and one for each mend** (a second is running). Each is 12 shops, computed once, with no interval. The depths of section 4a were chosen on seed 42 and do not hold on seed 7.
+- **Two seeds for most tables, three for the audited world and for this line's stress tests, two for the price mend and one for the first-evening mend.** Each is 12 shops, computed once, with no interval. The depths of section 4a were chosen on seed 42 and do not hold on seed 7.
 - **Nothing was compared with the reserved real datasets**, and nothing was tuned on them.
 
 ## 7. Single histories: what the tables are made of
@@ -557,7 +564,7 @@ The same dataset, every first wish that was not served (`misses_by_record.py`):
 | The record said none, and a pair was there | 49 | 0.5 | 24 |
 | No record the evening before | 11 | 0.1 | 6 |
 
-**One miss in seven is for a size the record shows in stock.** A rule that reads the stock record cannot see those as a shelf that ran out. In this sample a record stands above zero over an empty shelf in 685 of 3,577 sizes at some time, for 15 days in the middle case and for over 48 days in a quarter of them.
+**One miss in six is for a size the record shows in stock (17.2%), and in one of seven the shelf is in fact empty (14.1%; in the rest a pair was there and was not found).** A rule that reads the stock record cannot see those as a shelf that ran out. In this sample a record stands above zero over an empty shelf in 685 of 3,577 sizes at some time, for 15 days in the middle case and for over 48 days in a quarter of them.
 
 **What the owner had already done about each miss** (the brief: "track what the owner already knew"):
 
@@ -601,8 +608,7 @@ Not probed here: linked copies of one shop across training and test, and anythin
 | What | State |
 | --- | --- |
 | This line, seed 7: section 4c at the chosen depths | Not started |
-| The second price mend on seed 7 | Done for four levels (section 3). No markdowns, a fifth off and a quarter on: running |
-| The flat-markup plan on seed 7 and at half strength; the price levels with markdowns off and with a six-week buying rule (the two readings of N-93) | Running |
+| The price mend on seed 7 at a fifth off and a quarter on; the first-evening mend on seed 7 | Running |
 | The base with one thing switched off at a time: counts, order days, the owner's pay, record errors | Queued |
 | This line on seed 11: the buying rules of section 4 | The stress tests are in section 2. The rules at six weeks are ending; the depth runs follow |
 

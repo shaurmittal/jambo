@@ -275,14 +275,33 @@ The depth in bold is the one chosen for each rule, on this seed. **Seeds 7 and 1
 
 **Not done, and said so:** the crossing formula and the four tests the review asked for (the branch is not going further); the whole suite on the mend branch had not ended at 02:10.
 
+### Batch 10, Jan 1, 2027 (02:42 IST): the documents checked against the rows, and corrected
+
+**The handoff and the report were given to an agent that wrote none of them** (`10-check-of-the-documents.md`, its report word for word with what was done about each finding). It recomputed 637 table cells and found one row wrong. It found 19 groups of sentences that say more than the rows do, most in the handoff. This lane recomputed the main ones and they hold. The worst, all corrected now:
+
+- **"Cash never binds" was false.** Small shops run dry and stop ordering: the year's lowest balance is at or near zero in 2 shops of 12 on the base's seed 42 and in 9 of 12 on seed 7. What is true is that a balance earns nothing and a bank below zero is charged nothing (N-01, reworded).
+- **"The original money pumps are gone" was not shown.** Three times the stock never won in every shop in the audited world (6 or 7 of 12 at cost), this lane has no run of it on the joined base, and never marking down still wins.
+- **"The two lines agree on the benchmark" used the wrong depth for seed 7.** At six weeks this line's benchmark is even with the owner on seed 7. A plain rule beats the owner in most runs and not in all.
+- **"Most of what the audits found is built or measured" contradicts the register:** of 180 audit issues 35 were already handled, 54 have something built and not validated, 81 wait, 10 are out of scope.
+- **"A lower price pays in no shop on the base"** is 0 to 2 shops of 12.
+
+**Why a price cut seldom pays: three readings run, none settles it** (report section 3). Markdowns off: a twentieth off still pays in 1 shop of 12. Six weeks of stock (17.7% of first wishes missed in place of 23.4%): a cut pays in 1 to 4 and a rise in 4 to 6, a small move the way this lane's reading said. A plain sum of reaction against margin says why most cuts lose and names none of the shops that gain. A sentence written at 02:15 that the shops "are drawn that way" was wrong and is gone: a shop's elasticity is drawn with no tie to its margin.
+
+**The flat-markup plan, more runs:** half way to the middle markup gives +2.6 / +2.8 / +2.7 points in 11 shops of 12 on seed 42, and the full plan on seed 7 gives +2.7 / +2.5 / +2.0 in 11 or 12.
+
+**This line's seed 11 is in section 2:** three times the stock closes 8 shops of 12 between Feb 17 and Apr 15, a quarter on every tag earns more in 2 or 3, never marking down in 11 or 12. At six weeks the benchmark gains 2.3% at 26 weeks in 8 of 12.
+
+**The register** has 259 issues (NF-97, NF-98 added, NF-80 back to deferred) on `shaurya/mend-register-nf77`.
+
 ### Running now
 
 | What | Who | Output |
 | --- | --- | --- |
 | This line's seed 11: the audited world, then the rebuilt world, then the depth runs. One run at a time, four workers | one background queue (`all_seeds4.sh` in the session's scratch folder) | `…-runs/ml/data/rebuild/summaries/` (code `5cf2e6e`) |
 | The whole test suite on `shaurya/mend-price-kink` | one background `pytest` in `../jambo-port-price` | this session |
-| The flat-markup plan at half strength and on seed 7; the price levels with markdowns off and with a six-week buying rule (the two readings of N-93); the rest of seed 7; the first-evening mend on seed 7. Three workers | `kink8.sh` in the scratch folder | `../jambo-port-price/ml/data/audit/paired/` (`uhalf-42`, `uflat-7`, `unomark*-42`, `uws*-42`, `unomd-7`, `up080-7`, `up125-7`, `mj-7`) |
-| The base with one thing switched off at a time: counts, order days, the owner's pay, record errors, the supplier's stock; then two pairs together | `base_indep.sh`, behind the queue above | `../jambo-base-runs/ml/data/audit/paired/` |
+| The price mend on seed 7 at a fifth off and a quarter on; the first-evening mend on seed 7. Three workers | `kink8.sh` in the scratch folder | `../jambo-port-price/ml/data/audit/paired/` (`up080-7`, `up125-7`, `mj-7`) |
+| The base with one thing switched off at a time: counts, order days, the owner's pay, record errors, the supplier's stock, supplier credit, staff cuts, floor staff; then four pairs together | `base_indep.sh` and `base_indep2.sh`, behind the queue above | `../jambo-base-runs/ml/data/audit/paired/` |
+| An owner with a say at the chosen depths (section 4c): seed 7 at two weeks, seed 42 at three | `fourc.sh`, behind the line-A queue | `…-runs/ml/data/rebuild/summaries/` (`r7_a*_a2`, `r42_a*_a3`) |
 
 ### Next
 

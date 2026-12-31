@@ -14,7 +14,7 @@ Written Jan 1, 2027. The brief asks for an independent challenge of each importa
 | 4 | A rise by a new price list costs the whole reaction, the same rise by `price_level` only the share | Not checked | Older than the mend. Listed as N-98 |
 | 5 | Three planted mistakes survive the mend's tests, and no test sees a shoe cross the line | The list read; not re-run | Not written, for the same reason: the branch is not going further |
 | 6 | Docstrings, a comment and the data card say "what such a shoe costs elsewhere" and that a shop too dear can now be found out | Yes | The branch is marked on issue #1 as not to be taken (01:51 and 02:08). Its wording is corrected in this lane's documents and left on the branch |
-| Why a lower price seldom pays | Markdowns stacked on the level explain it by the rule alone; the reviewer's two small runs did not support this lane's stock-out reading | Not checked | Run in whole shops, seed 42: with markdowns and offers off, a twentieth off still pays in 1 shop of 12 and a twentieth on in 5 to 7. So the reviewer's reading does not hold in a run either. The plain sum does: a cut needs a reaction above one over the gross margin (1.6 to 3.3 here) and got 0.5 to 2.6. Report, section 3 |
+| Why a lower price seldom pays | Markdowns stacked on the level explain it by the rule alone; the reviewer's two small runs did not support this lane's stock-out reading | Not checked | Run in whole shops, seed 42. With markdowns and offers off a twentieth off still pays in 1 shop of 12 and a twentieth on in 5 to 7, so the reviewer's reading does not hold in a run. With a six-week buying rule a cut pays in 1 to 4 and a rise in 4 to 6, so this lane's reading moves it a little and does not turn it. A plain sum says why most cuts lose (a cut needs a reaction above one over the gross margin, 1.6 to 3.3 here, and got 0.5 to 2.6) and does not say which shops gain. Report, section 3 |
 
 ## Whole runs of the flat-markup plan
 
@@ -24,11 +24,14 @@ Seed 42, 12 shops, 365 days. Every tag is put at the shop's own middle markup ti
 | --- | --- | --- | --- | --- | --- | --- |
 | With the second mend (`2cd887d`) | +0.8% | +3.6% | +3.4 points of sales | +3.5 | +3.3 | 12 of 12 on every valuation |
 | Before it (`e8b171b`) | −4.0% | −0.9% | +1.2 | +0.9 | +1.0 | 8 of 12 on every valuation |
+| With the mend, only half way to the middle markup | −0.5% | +2.1% | +2.6 | +2.8 | +2.7 | 11 of 12 on every valuation |
+| With the mend, seed 7 | +0.7% | +4.3% | +2.7 | +2.5 | +2.0 | 11 / 11 / 12 of 12 |
 
 - **The review's second finding holds in whole shops.** With the mend the plan earns more in 12 shops of 12, by 3.4 points of sales. The owner needs nothing hidden for it.
 - **The plan pays in 8 of 12 before the mend too,** by a third as much. That is a finding about the base: the spread of a shop's drawn tags around its middle markup costs it money in two shops of three, because nothing gives a dear shoe a reason to be dear.
 - By the rule alone the count before the mend was 6 of 12, so here again the rule alone did not predict the run (N-93).
-- Posted on issue #1 at 02:08 IST. The plan on seed 7 and at half strength was still running when this was written.
+- Half way to the middle markup already gives most of the gain, and on seed 7 the plan wins in 11 or 12 shops of 12. The plan was not run on seed 7 on the code before the mend.
+- Posted on issue #1 at 02:08 IST.
 
 ## The reviewer's report, word for word
 
