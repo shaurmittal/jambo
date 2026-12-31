@@ -108,21 +108,51 @@ What they say: the audits' findings hold on this code. Markdowns lose money in e
 
 What they say so far: **a price change now helps some shops and hurts most, in both directions,** which the audited world could not do. **Never marking down still earns more in 11 of 12,** by less than before (+6.3% became +5.0% at cost, +5.4% became +2.4% at 26 weeks). That is not fixed. Extra stock that is paid for no longer looks free once the leftover is valued.
 
+### Batch 3, Dec 31, 2026 (evening): an audit by somebody who built none of it, and what it broke
+
+**The audit is `06-independent-audit.md`.** Thirteen findings. Its verdict: the books are sound and the crude pumps are closed, and no result about advisers, request logs, markdowns or price levels could be trusted. **Every number in the sections above that is money was scored by a scorecard that left card fees out, and is superseded.** Three claims were withdrawn in `05-before-and-after.md`.
+
+**Mended or rebuilt on `shaurya/realism-rebuild` since** (each with tests that were seen to fail on the old code; **none measured in a run yet**):
+
+| What | Commit | Issue |
+| --- | --- | --- |
+| The scorecard: card fees and line interest are costs, a closed shop is sold up, a name it does not know stops it | `9bcb686` | N-63, N-64 |
+| One shoe takes sales from another, by a share each shop draws. Six sources quoted as they read | `d9b9c48` | N-65 |
+| An owner's answer to advice stands four weeks, and they remember the stock each side wanted | `c3fa81d`, `9b3d04e` | N-66, N-67 |
+| Both assistant rules: a till pace that is not luck, a request book read as thin by a share worked out from the shop's own records. An export refuses a diagnostic run | `78dcb4e` | N-68, N-69 |
+| The paper says what a shop-wide cut now earns, and why | `af91b78` | N-73 |
+
+**A second hole found by trying to break the first mend:** the adoption memory of `c3fa81d` let an owner who was advised to buy less drift back to their own number. Rebuilt in `9b3d04e`.
+
+**On the agreed base** (all pushed):
+
+| Branch | What | State |
+| --- | --- | --- |
+| `shaurya/port-scorecard-2` (`69bd13b`) | The mended scorecard, on top of `port-green` | 22 tests pass |
+| `shaurya/port-price-2` (`aace8e9`) | The switching rule for `tag_price` | 264 tests pass |
+| `shaurya/port-ageing` (`e47279c`) | `carry_over` and `next_versions`, living beside the base's own ageing | 490 tests pass (agent). Never marking down still won in 10 to 12 shops of 12, in runs made before the base's season calendar was mended |
+| `shaurya/port-all` (not pushed yet) | The base at `e701fea` with the three above and `shaurya/world` merged in, and the paired-run scripts with a list `INTEGRATED` | 424 registration, scorecard, price and ageing tests and all 1,835 world tests pass. The rest of the suite is running |
+| `shaurya/port-adviser-2` (local) | The trust rule again, a till-only "sales" adviser, the diagnostic apart from the owner's ears, the book's rule, the export | An agent is building it |
+
+**The base moved meanwhile:** `e701fea` has `reasoned_sales` (owners who mark down for a reason), built by the checks lane. So this lane builds no second markdown rule. The world lane mended the season calendar of `goods` on `shaurya/world`.
+
 ### Running now
 
 | What | Who | Output |
 | --- | --- | --- |
-| The rest of the rebuilt world's paired runs on seed 42, then seeds 7 and 11 (short) | background batch in the runs worktree | `…-runs/ml/data/rebuild/summaries/r42_*`, `r7_*`, `r11_*`; log `logs/rebuilt.log` |
-| Ageing moved onto the base, with both ageing rules on the same shops | agent, worktree `../jambo-port-ageing` | commit on `shaurya/port-ageing` and a report |
-| The patched price rule at five price levels on the base | background, worktree `../jambo-port-price` | scratch file, then the commit message of the push |
+| Every paired run again on the mended scorecard: the audited world and the rebuilt world, seeds 42, 7 and 11 | background batch in the runs worktree at `01892c1` | `…-runs/ml/data/rebuild/summaries/`; logs `baseline2.log`, `rebuilt2.log`. The first scorecard's summaries are kept beside them in `summaries-first-scorecard/` |
+| The adviser rules on the base | agent, worktree `../jambo-port-code` | commits on `shaurya/port-adviser-2` and a report |
+| N-54 to N-76 into the register, and the newer documents onto its branch | agent, worktree `../jambo-port` | commit on `shaurya/port-register` and a report |
+| The rest of the test suite on the integrated branch | background, worktree `../jambo-port-all` | a log in the session's scratch folder |
 
 ### Next
 
-1. **Done for seed 42:** the before-and-after report, `05-before-and-after.md`, with the missed-demand test. In short: the request book added nothing to the till, and knowing every wish is worth about 2.6% of takings more than the till at 26 weeks. Add seeds 7 and 11 when `logs/rebuilt.log` says `ALL REBUILT DONE`.
-2. Push `shaurya/port-price` once its paired run is read. Decide with the ageing builder's report what would make an owner's markdowns fall on seasonal leftovers, and build the smallest version.
-3. The whole suite on the hand-over branches, one at a time, when the machine is free.
-4. The before-and-after report, the founder handoff, and an audit of the result by an agent that built none of it.
-5. Add N-54 to N-62 to the register on `shaurya/port-register`.
+1. The three runs of each seed with an owner who has a say (`as_a`, `ar_a`, `at_a`) were started on `01892c1`, before `9b3d04e`. Run them again.
+2. Read the runs and write `05-before-and-after.md` anew. Nothing in it now stands.
+3. The same paired runs on `shaurya/port-all` (`scripts/realism_rebuild/integrated_batch.sh`), with the adviser runs once `port-adviser-2` is merged in.
+4. Audit finding 5 (a sale sign that never comes down pays on the base's price rule): asked on issue #1 who takes it.
+5. A second audit by an agent that built none of it, on the integrated branch.
+6. The founder handoff.
 
 ## Failed checks and open questions
 
