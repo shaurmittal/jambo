@@ -42,12 +42,13 @@ HOURS: Final = {"half the staff hours": 5_000, "nobody but the owner": 0}
 AT: Final = ("earned", "earned_26w", "earned_13w")
 
 
-def live(job: tuple[str, int, int, int]) -> dict[str, object]:
-    arm, seed, index, days = job
+def live(job: tuple[str, int, int, int, tuple[str, ...]]) -> dict[str, object]:
+    arm, seed, index, days, without = job
     if arm in HOURS:
         office.hours_from_now_on = lambda rule, hours_bps, books: HOURS[arm]
         office.looks_tonight = lambda rule, first_day, today: True
-    return {"arm": arm, **one_shop((seed, index, days, replace(REBUILT, **ARMS[arm])))}
+    options = replace(REBUILT, **dict.fromkeys(without, False))
+    return {"arm": arm, **one_shop((seed, index, days, replace(options, **ARMS[arm])))}
 
 
 def table(rows: Sequence[Mapping[str, object]]) -> list[str]:
@@ -78,12 +79,14 @@ def main() -> None:
     parser.add_argument("--seeds", default="101,202")
     parser.add_argument("--shops", type=int, default=8)
     parser.add_argument("--days", type=int, default=365)
+    parser.add_argument("--without", default="", help="settings to turn off, with commas")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--out", type=Path, required=True)
     given = parser.parse_args()
     arms = list(dict.fromkeys([AS_IT_IS, *given.arms.split(";")]))
+    without = tuple(name for name in given.without.split(",") if name)
     jobs = [
-        (arm, int(seed), index, given.days)
+        (arm, int(seed), index, given.days, without)
         for arm in arms
         for seed in given.seeds.split(",")
         for index in range(given.shops)

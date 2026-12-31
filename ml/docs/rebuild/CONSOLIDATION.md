@@ -17,7 +17,7 @@ not mean that the rule is right.** Everything is off by default, and both refere
 | Messy till records | `cloud/messy-records` | Joined. Runs after the export, by its own command | - |
 | Independent audit | `cloud/rebuild-check`, `shaurya/port-register` | Joined: the checker's draft, the second audit, the register | **`docs/realism-rebuild/register/`** |
 | Owner adoption | `advice_adoption` on `shaurya/realism-rebuild`, `adviser` here | One stays. See below | **`adviser`** |
-| Employee behaviour | `shaurya/port-staff` | **Not joined yet.** Its lane is still measuring it | Open: `busy_floor` or `floor_staff`, `owner_evenings` or `owner_time` |
+| Employee behaviour | `shaurya/port-staff` (`62bbe2c`) | Connected on 1 January: `staff_roster`, `busy_floor`, `able_staff`, `stretched_mistakes`, `boxes_wait`, `owner_evenings` | **Those six. `floor_staff` and `owner_time` are gone, with their files.** With them a family shop with nobody to send home still lost a third of its sales when hours were cut, and nobody could see who had worked |
 
 ## Why `adviser` and not `advice_adoption`
 
@@ -52,10 +52,15 @@ They have to be run again on this version.
 
 | Fault | Who |
 | --- | --- |
-| **Wages buy nothing in most shops with `floor_staff`.** Sellers and wages are drawn apart. With everybody sent home for a year 61 of 65 shops earn more (independent checker, on `cabec2e`) | Decides which of the two staff rules stays. Wiring lane and Mac |
+| **Cutting the hours of the staff still pays in most shops.** Sales reacted to hours less than any study found. `thin_floor` and `paid_cover` ([THIN-FLOOR.md](../world/THIN-FLOOR.md)) bring them into the range that was found, and that paper says how many shops cutting still pays in | Mac |
 | How strongly shoppers mind a price does not look at the shop's own margin, so a plainly lower price pays in two shops of three | Rebuild lane |
 | The money in the bank on the first day does not look at when the year's buying falls: one shop of 32 fell over it | World lane |
-| Whoever walked out is not in the answer key (`truth.py`) | Comes with `port-staff` |
+
+## Added on 1 January 2027, after the joining
+
+Ishnoor lifted the stop on new rules for what surrounds a shop: `economy`, `neighbours`, `opening_hours`, `known_dates`, `mishaps`
+([THE-STREET.md](../world/THE-STREET.md)), `settled_stock` (a shop that has been there for years does not open its first day with five weeks of stock), and the two
+staff rules above. **`REBUILT` in `simulate/audit/dice.py` is the whole rebuilt world in one name**, and `--rebuilt` switches it on in `audit.paired` and `audit.dice`.
 
 ## How it was checked
 

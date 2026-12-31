@@ -6,7 +6,7 @@ This puts one day together from them, and remembers what still stands in the bac
 """
 
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta
 from math import exp
@@ -46,6 +46,7 @@ from jambo_ml.simulate.world.people import (
     works_today,
 )
 from jambo_ml.simulate.world.stretched import Stretched
+from jambo_ml.simulate.world.thin_floor import ThinFloor, cover_hours, hours_of, won_with
 
 # The days before the first one that an owner knows the shop from, and that a usual year is made of.
 YEAR_BEFORE = 364
@@ -67,6 +68,13 @@ class WorldStaff:
     floor: BusyFloor | None = None
     able: AbleStaff | None = None
     usual_skill: float = 1.0  # of this shop's team, which everybody's is held against
+    # How sales go with the hours on the floor, and the hours that each day of a usual week has.
+    thin: ThinFloor | None = None
+    usual_hours: tuple[float, ...] = ()
+    # With paid_cover: the hours a week that the owner can work, and those of a usual day for which
+    # the shop has to find somebody.
+    owner_can: float | None = None
+    usual_cover: float = 0.0
     by_hour: Stretched | None = None  # mistakes that happen with a shopper
     by_day: Stretched | None = None  # and those that go by the whole day
     boxes: BoxesWait | None = None
@@ -187,6 +195,9 @@ class WorldStaff:
         here = [on_the_floor(shifts, self.open_hour + hour) for hour in range(hours)]
         by_hour = Counter(int(one.at // _HOUR) for one in comes)
         loads = load_by_hour(by_hour, here, self.floor.minutes_each)
+        won = 1.0
+        if self.thin is not None and (usual := self.usual_hours[today.weekday()]):
+            won = won_with(self.thin, hours_of(shifts), usual)
         asks, served, left = [], {}, []
         for request in demand.requests:
             how, name = said[request.request_id], request.request_id
@@ -195,7 +206,7 @@ class WorldStaff:
                 continue
             offered = how.offered
             if self.able is not None:
-                now = self._skill(how.person_id, today)
+                now = self._skill(how.person_id, today) * won
                 if not is_won(self.seed, self.store_id, name, now):
                     left.append(
                         Unserved(
@@ -221,6 +232,36 @@ class WorldStaff:
             left=tuple(left),
             on_the_shelf=self._unpacks(day, here, said.values(), comes),
             mistakes=self._of_the_whole_day(len(comes), sum(here)),
+        )
+
+    def cover_cents(
+        self, closed: Collection[date], since: date, today: date, hours_bps: int
+    ) -> int:
+        """What it cost to find somebody for hours of these days that nobody was there for.
+
+        What a usual year has of such hours is in the wages already. INTERIM: all days go by the
+        hours the owner pays for now, also when they were cut in between.
+        """
+        days = [since + timedelta(days=n) for n in range((today - since).days + 1)]
+        there = {
+            day: self.shifts_on(day, hours_bps)
+            for day in days
+            if day not in closed and any(self.usual[day.weekday()])
+        }
+        hours = cover_hours(there, self.owner_can) - self.usual_cover * len(there)
+        return round(max(0.0, hours) * self.team.hour_costs_cents)
+
+    def shifts_on(self, day: date, hours_bps: int) -> tuple[Shift, ...]:
+        return works_today(
+            self.team,
+            self.seed,
+            self.store_id,
+            day,
+            self.usual,
+            self.everybody,
+            open_hour=self.open_hour,
+            hours_bps=hours_bps,
+            extra=self.extra.get(day, ()),
         )
 
     def _of_the_whole_day(self, comes: int, hours: int) -> float:
@@ -264,6 +305,7 @@ class WorldStaff:
             ("busy_floor", self.floor),
             ("able_staff", self.able),
             ("boxes_wait", self.boxes),
+            ("thin_floor", self.thin),
         ):
             if rule is not None:
                 found[name] = asdict(rule)
@@ -306,6 +348,25 @@ def usual_week(year: Mapping[date, Sequence[float]]) -> tuple[tuple[float, ...],
         days = [hours for day, hours in year.items() if day.weekday() == weekday]
         found.append(tuple(sum(hour) / len(days) for hour in zip(*days, strict=True)))
     return tuple(found)
+
+
+def shifts_of_a_year(
+    seed: int,
+    store_id: str,
+    team: Team,
+    year: Mapping[date, Sequence[float]],
+    usual: UsualWeek,
+    *,
+    open_hour: int,
+) -> dict[date, tuple[Shift, ...]]:
+    """Who was on the floor in a usual year, on the days the shop was open: some of them sick, the
+    owner away now and then, and nobody's hours cut."""
+    everybody = [Person(f"place-{n}", n, date.min, None) for n in range(team.places)]
+    return {
+        day: works_today(team, seed, store_id, day, usual, everybody, open_hour=open_hour)
+        for day, hours in year.items()
+        if any(hours)
+    }
 
 
 def usual_loads(

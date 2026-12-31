@@ -315,6 +315,8 @@ NEEDS = {
     "staff_roster": ("fixed_costs",),
     "busy_floor": ("fixed_costs", "staff_roster"),
     "able_staff": ("fixed_costs", "staff_roster", "busy_floor"),
+    "thin_floor": ("fixed_costs", "staff_roster", "busy_floor", "able_staff"),
+    "paid_cover": ("fixed_costs", "staff_roster"),
     "stretched_mistakes": ("fixed_costs", "staff_roster", "busy_floor"),
     "boxes_wait": ("fixed_costs", "staff_roster", "busy_floor"),
     "owner_evenings": ("fixed_costs", "staff_roster"),

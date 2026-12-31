@@ -12,7 +12,7 @@ marked INTERIM.
 """
 
 from collections import Counter, defaultdict, deque
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from fractions import Fraction
@@ -483,6 +483,9 @@ class WorldBackOffice:
     other_costs: OtherCosts | None = None
     # How often something breaks (world/mishaps.py). None: never.
     breaks: Mishaps | None = None
+    # What it cost to find somebody for hours that nobody was there for, from one day to another at
+    # so much of the usual hours (world/thin_floor.py). None: nobody is paid for that.
+    cover: Callable[[date, date, int], int] | None = None
     # What an adviser goes by (KNOWS in world/adviser.py), if there is one. With always_follows the
     # owner does all it says, which no owner does.
     adviser: str | None = None
@@ -1640,6 +1643,7 @@ class WorldBackOffice:
             *self._others(today),
             *self._for_the_stock(today, visible),
             *self._repairs(today),
+            *self._covers(today),
             *self._back_to_the_bank(today),
             *self._interest(today),
             *self._efforts(today),
@@ -1734,6 +1738,15 @@ class WorldBackOffice:
         rent = self.fixed_costs.rent_cents
         due = repair_bills(self.breaks, self.seed, self.store_id, today, rent_cents=rent)
         return self._bills_of_today(due, today)
+
+    def _covers(self, today: date) -> list[Posting]:
+        """On a payday, what whoever stood in since the last one is owed."""
+        costs = self.fixed_costs
+        if self.cover is None or (today.toordinal() + costs.payday_phase) % costs.pay_every:
+            return []
+        since = max(self.first_day, today - timedelta(days=costs.pay_every - 1))
+        cents = self.cover(since, today, self._hours_bps)
+        return self._bills_of_today([("staff/cover", cents)] if cents else [], today)
 
     def _for_the_stock(self, today: date, visible: Visible) -> list[Posting]:
         """What keeping the stock and taking it in cost, by what the record says is there."""

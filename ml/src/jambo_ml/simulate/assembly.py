@@ -19,7 +19,13 @@ from itertools import count
 
 from jambo_ml.simulate.assembly_back_office import WorldBackOffice
 from jambo_ml.simulate.assembly_buying_rules import BUYING_RULES
-from jambo_ml.simulate.assembly_staff import WorldStaff, usual_loads, usual_week, year_before
+from jambo_ml.simulate.assembly_staff import (
+    WorldStaff,
+    shifts_of_a_year,
+    usual_loads,
+    usual_week,
+    year_before,
+)
 from jambo_ml.simulate.core.clock import BusinessDay, business_days
 from jambo_ml.simulate.core.interfaces import (
     AgainDemand,
@@ -204,6 +210,7 @@ from jambo_ml.simulate.world.supplier_stock import (
     supplier_stock,
 )
 from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
+from jambo_ml.simulate.world.thin_floor import cover_hours, owner_can, thin_floor, usual_hours
 from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
 from jambo_ml.simulate.world.wrong_boxes import (
     put_back_as,
@@ -766,6 +773,15 @@ class WorldOptions:
     # with a usual seller about as many buy. Whom nobody won is in not_served. Every range is an
     # assumption and comes from no real store. Off, all staff are alike. It needs busy_floor.
     able_staff: bool = False
+    # A day with fewer hours on the floor than usual wins fewer of the same shoppers, also when
+    # nobody has to wait (thin_floor.py, ml/docs/world/THIN-FLOOR.md). A usual day sells what it
+    # sold. Every range leans on chains of clothing shops. Off, hours only matter to whoever finds
+    # nobody free. It needs able_staff.
+    thin_floor: bool = False
+    # Somebody is paid for the hours that the owner cannot work, and for those of whoever opens the
+    # door while the owner is away (the same paper). What a usual year has of them is in the wages.
+    # Off, the owner works as many hours as it takes, for nothing. It needs staff_roster.
+    paid_cover: bool = False
     # Wrong rings, wrong boxes, deliveries typed in wrong and sales keyed in late are likelier when
     # there is much to do for each person on the floor, and with able_staff with somebody new
     # (ml/docs/world/STRETCHED.md). How often they happen in a usual year stays what the shop drew.
@@ -1002,7 +1018,9 @@ class WorldOptions:
         # What builds on another comes first, so each says for itself what is missing.
         on_the_floor = ("fixed_costs", "staff_roster", "busy_floor")
         for name, what, needs in (
+            ("thin_floor", "how many shoppers are won over", (*on_the_floor, "able_staff")),
             ("able_staff", "how well somebody helps a shopper", on_the_floor),
+            ("paid_cover", "the hours that nobody is there for", on_the_floor[:2]),
             ("stretched_mistakes", "mistakes when everybody has much to do", on_the_floor),
             ("boxes_wait", "boxes that wait until no shopper needs help", on_the_floor),
             ("busy_floor", "shoppers who wait for somebody", on_the_floor[:2]),
@@ -2187,6 +2205,16 @@ def _staff(
         at_first = [one.person_id for one in everybody if one.works_on(first_day)]
         hours_of = {name: crew.hours / len(at_first) for name in at_first} | {OWNER: owner_hours}
         usually = usual_skill(able, seed, store.store_id, hours_of, crew.leaves_a_year)
+    thin, hours_a_day, can, covered = None, (), None, 0.0
+    if options.thin_floor or options.paid_cover:
+        a_year = shifts_of_a_year(
+            seed, store.store_id, crew, year, usual, open_hour=store.open_hour
+        )
+    if options.thin_floor:
+        thin, hours_a_day = thin_floor(seed, store.store_id), usual_hours(a_year)
+    if options.paid_cover:
+        can = owner_can(seed, store.store_id)
+        covered = cover_hours(a_year, can) / len(a_year)
     return WorldStaff(
         seed,
         store.store_id,
@@ -2197,6 +2225,10 @@ def _staff(
         floor=floor,
         able=able,
         usual_skill=usually,
+        thin=thin,
+        usual_hours=hours_a_day,
+        owner_can=can,
+        usual_cover=covered,
         by_hour=by_hour,
         by_day=by_day,
         boxes=boxes_wait(seed, store.store_id) if options.boxes_wait else None,
@@ -2912,6 +2944,9 @@ def world_store(
             seed, wants, first_day, days, options, weekly_cents(replace(costs, rent_cents=0)), sells
         )
         resolved |= crew.settings()
+        if options.paid_cover:
+            back_office = replace(back_office, cover=partial(crew.cover_cents, closed))
+            resolved["paid_cover"] = {"owner_can": crew.owner_can, "usual_cover": crew.usual_cover}
     source = {
         "generator": "world",
         "seed": seed,
