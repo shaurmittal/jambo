@@ -7,6 +7,7 @@ from itertools import pairwise
 import pytest
 
 from jambo_ml.simulate.world.adviser import (
+    A_LIST,
     LEAST_TRUST,
     LEAST_WRITTEN,
     STANDS_DAYS,
@@ -169,6 +170,73 @@ def test_it_speaks_against_buying_more_of_what_lasts_for_months() -> None:
     assert asked(line(NINE, sold=1, there=30), own={NINE: 6}) == {NINE: 0}
 
 
+def test_a_pair_that_is_on_order_is_not_asked_for_again() -> None:
+    short = line(NINE, sold=28, there=0)
+    # One a day, for the seven days a box takes and two weeks more.
+    assert asked(short) == {NINE: 21}
+    coming = replace(short, visible=replace(short.visible, on_order=9))
+    assert asked(coming) == {NINE: 12}
+    assert asked(replace(short, visible=replace(short.visible, on_order=21))) == {}
+
+
+def test_it_goes_from_what_the_owner_orders_tonight_anyway() -> None:
+    short = line(NINE, sold=28, there=0)
+    assert asked(short, own={NINE: 20}) == {NINE: 21}
+    assert asked(short, own={NINE: 21}) == {}
+
+
+@pytest.mark.parametrize(
+    "why_not",
+    [
+        {"marked_bps": 2000},
+        {"dropped": True},
+        {"out_of_season": True},
+        {"announced_launch": date(2026, 6, 1)},
+    ],
+)
+def test_it_says_nothing_of_what_the_owner_is_done_with_or_has_not_begun(
+    why_not: dict[str, object],
+) -> None:
+    away = line(NINE, sold=28, there=0, **why_not)
+    assert asked(away, line(TEN, sold=28, there=0)) == {TEN: 21}
+
+
+def worth_of(*lines: Line, dear: str = "") -> list[Suggestion]:
+    names = [one.visible.variant_id for one in lines]
+    return suggest(
+        lines,
+        owner_orders={},
+        heard=None,
+        on_offer=dict.fromkeys(names, 28),
+        days_left={},
+        prices={name: 25_000 if name == dear else 12_000 for name in names},
+    )
+
+
+def test_the_list_is_short_and_begins_with_what_earns_most() -> None:
+    lines = [line(f"shop/boot-{n}/black/9", sold=20 + 2 * n, there=0) for n in range(9)]
+    found = worth_of(*lines)
+    assert [one.variant_id for one in found] == [f"shop/boot-{n}/black/9" for n in (8, 7, 6, 5, 4)]
+    assert len(found) == A_LIST == 5
+    # The slowest of them comes first when a pair of it leaves enough. What counts is the margin.
+    slow = lines[0].visible.variant_id
+    first = worth_of(*lines, dear=slow)[0]
+    assert first.variant_id == slow and first.worth == first.units * (25_000 - 5_000)
+
+
+def test_a_pack_that_costs_more_than_it_saves_is_left_out() -> None:
+    def in_packs_of(pack: int, cents: int = 5000) -> dict[str, int]:
+        short = line(NINE, sold=4, there=0)
+        return asked(replace(short, terms=Terms(cents, pack, 1, 7)))
+
+    # Three pairs are needed, and each of them leaves 7,000.
+    assert in_packs_of(1) == {NINE: 3}
+    assert in_packs_of(4) == {NINE: 4}
+    assert in_packs_of(9) == {NINE: 9}  # not more than three times what is needed
+    assert in_packs_of(12) == {}
+    assert in_packs_of(12, cents=100) == {NINE: 12}  # so cheap that it does not matter
+
+
 def one(name: str) -> Suggestion:
     return Suggestion(name, 4, "will run out", 100.0)
 
@@ -209,6 +277,32 @@ def test_what_the_owner_cut_is_not_brought_up_again_while_that_stands() -> None:
     assert all(owner.wants_to_hear(name, date.fromordinal(last.toordinal() + 1)) for name in cut)
     # What they took whole may come up again the next evening, if the size needs still more.
     assert all(owner.wants_to_hear(name, TODAY) for name in taken)
+
+
+def test_what_they_put_off_or_refuse_rests_for_some_days() -> None:
+    owner = Listener(42, "store-1")
+    said = [owner.answers(one(f"v{n}"), TODAY, own=1) for n in range(400)]
+
+    def rests(answer: str) -> list[int]:
+        return [
+            next(
+                n
+                for n in range(400)
+                if owner.wants_to_hear(a.variant_id, date.fromordinal(TODAY.toordinal() + n))
+            )
+            for a in said
+            if a.answer == answer
+        ]
+
+    assert set(rests("skip")) == {WAITS_DAYS}
+    assert set(rests("put off")) == set(range(1, 2 * WAITS_DAYS + 1))
+    assert set(rests("edit")) == {STANDS_DAYS} == {28}
+
+
+def test_owners_begin_with_a_trust_of_their_own_from_a_quarter_to_three_quarters() -> None:
+    begin = [Listener(42, f"store-{n}").trust for n in range(1000)]
+    assert min(begin) >= 0.25 and max(begin) <= 0.75
+    assert min(begin) < 0.27 and max(begin) > 0.73
 
 
 def test_an_owner_who_trusts_more_takes_what_they_took_before_and_more() -> None:
