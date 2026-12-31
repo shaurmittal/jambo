@@ -1,6 +1,6 @@
 # Founder handoff
 
-Written Jan 1, 2027, for Shaurya and Ishnoor, and corrected at 02:42 IST after an independent check of this page against the saved results (`10-check-of-the-documents.md`). One page on what the realism rebuild left behind, what it is good for, and what needs your word. The long versions are the documents named here.
+Written Jan 1, 2027, for Shaurya and Ishnoor, and corrected until 04:48 IST: first after an independent check of this page against the saved results (`10-check-of-the-documents.md`), then as second seeds came in for runs it had quoted from one. One page on what the realism rebuild left behind, what it is good for, and what needs your word. The long versions are the documents named here.
 
 ## In one paragraph
 
@@ -45,11 +45,11 @@ For this lane's own line, from `ml/` in a checkout of `shaurya/realism-rebuild`:
 
 ## What you cannot rely on
 
-- **Any figure for what an assistant, an adviser or a request book is worth.** On the base a rule that keeps six weeks of stock beats the owner by 4.7 and 7.5 points of sales at cost on the two seeds and by nothing once the leftover is sold up. On this lane's line the same rule gains on seeds 42 and 11 and is even with the owner on seed 7 (−0.4% at cost, +0.9% at 26 weeks, 6 shops of 12). A rule that keeps two weeks is even with the owner at cost and gains 2 to 3% once the leftover is valued, in 8 or 9 shops of 12 on two seeds. The rule that reads the request book is between 0.7 of a point behind and 0.2 ahead of the one that reads the till, by depth. That is the rule's weakness, not a measure of the book. And nobody in this world asks for a shoe the shop does not carry (N-05), which is the heart of a missed-demand record and cannot be tested here.
+- **Any figure for what an assistant, an adviser or a request book is worth.** On the base a rule that keeps six weeks of stock beats the owner by 4.7 and 7.5 points of sales at cost on the two seeds and by nothing once the leftover is sold up. On this lane's line the same rule gains on seeds 42 and 11 and is even with the owner on seed 7 (−0.4% at cost, +0.9% at 26 weeks, 6 shops of 12). A rule that keeps two weeks is even with the owner at cost and gains 1.9 to 3.1% once the leftover is valued, in 8 to 10 shops of 12 on three seeds. The rule that reads the request book is between 0.7 of a point behind and 0.2 ahead of the one that reads the till, by depth. That is the rule's weakness, not a measure of the book. And nobody in this world asks for a shoe the shop does not carry (N-05), which is the heart of a missed-demand record and cannot be tested here.
 - **A count of missed requests as a count of sales to win.** In a four-shop sample, for 36 of 100 misses the owner had already ordered that size, for 17 the record showed a pair, and for 5 the supplier had said no. A reorder suggestion could reach 42 (report section 7, N-96).
 - **Any best depth, price or policy chosen on one seed.** The buying depth chosen on seed 42 was three or four weeks; on seed 7 it is two, and on seed 11 two or four by rule. At the depths seed 42 chose, the two assistants gain 4.5 and 4.7% there at 26 weeks, under 1% on seed 7 and 2.2 and 2.3% on seed 11. An adviser that lost in 7 to 10 shops of 12 on seed 42 is even on seed 7.
 - **Anything about markdowns.** Never marking down earns more in 10 to 12 shops of 12; one or two shops a seed do gain from marking down. One cause is mended on a branch (N-83). What stays: a cleared pair is worth little in this world, because money has almost no price and owners reorder what they clear (N-85, N-86).
-- **Anything about the price level.** On the base a tenth off every tag earns more in 0 to 2 shops of 12 on two seeds, and a tenth on in 2 to 4. This lane's mend of that failed an independent review: it measures a shop's price against the shop's own middle markup, so a shop that is too dear still cannot be found out, and it makes "put every tag at one markup" pay in 12 shops of 12 (N-97). The audits' first finding on the base is open.
+- **Anything about the price level.** On the base a tenth off every tag earns more in 0 to 2 shops of 12 on two seeds, and a tenth on in 2 to 4. This lane's mend of that failed an independent review: it measures a shop's price against the shop's own middle markup, so a shop that is too dear still cannot be found out, and it makes "put every tag at one markup" pay in 11 or 12 shops of 12 on two seeds (N-97). The audits' first finding on the base is open.
 - **Anything about staffing.** Sending everybody home earns more in 23 to 26 of the 29 shops that pay wages, under either staff rule (the wiring lane's run; its rows were not read by this lane). The second audit found the other side only in the largest shops: three of four shops with six or more sellers lose when everybody goes home.
 - **Trust in advice.** An adviser that is right five or six times in ten loses the owner's trust; the owner's rule needs two in three (N-87).
 - **Any closed-shop count.** On the base's seed 42 one shop at the edge closes in 10 of 15 changed runs, whatever the change. On seed 7 two shops close in the control and three or four under every price level, lower or higher (N-82).
@@ -64,8 +64,8 @@ A rule or a model that learned from this world as it is would learn these, and e
 1. **Never mark down.** It wins in 10 to 12 shops of 12 here. A real shop that never clears runs out of cash and room. Room does not bind in this world, and money has almost no price.
 2. **Never lower a price.** A cut earns more in 0 to 2 shops of 12 on the base. No shop is drawn too dear for its street, because a shoe's price is measured against the shop's own tags.
 3. **Put every shoe at the same markup,** if the price mend were ever joined: with it the plan earns more in 11 or 12 shops of 12 on two seeds (N-97). On the base as it is the plan is two-sided, 8 shops of 12 on one seed and 4 on the other. A real shop prices a shoe by what shoppers will pay for it, and this world has no such thing.
-4. **Send staff home.** It pays in most shops under both staff rules, and loses only in the largest.
-5. **Buy deeper than the owner does.** At six or eight weeks it beats the simulated owner with the stock at cost and gains nothing or loses once the leftover is sold up. Where the supplier has none, ordering more does nothing (report section 7, the first history).
+4. **Send staff home.** It pays in most shops under both staff rules. The second audit found it losing in three of the four largest.
+5. **Buy deeper than the owner does.** A rule that keeps six or eight weeks sells 6 to 22% more pairs, and once the leftover is sold up it gains nothing or loses, on both lines and on every seed run. Where the supplier has none, ordering more does nothing (report section 7, the first history).
 6. **Trust the stock record.** One missed first wish in six is for a size the record shows in stock, and in one of seven the shelf is empty (N-95).
 7. **Reorder a shoe you are clearing.** Three simulated owners in ten do, and one size sold 97 of 99 pairs at 47% off that way.
 
@@ -101,7 +101,7 @@ A rule or a model that learned from this world as it is would learn these, and e
 ## What comes next, in order
 
 1. Settle the staff rule, then run the stress tests again on the joined base on at least three seeds chosen beforehand.
-2. Put a price on money (N-01): interest on a debt, and a use for a balance. It is one candidate for the root of the markdown result, and no run has tested it.
+2. Put a price on money (N-01): a charge on a bank below zero, and a use for a balance. It is one candidate for the root of the markdown result, and no run has tested it.
 3. Measure the simulated owner against something: a retailer's own order history, or a founder's stated target for missed first wishes. Today the owners miss a quarter to a third of them.
 4. Give the adviser the cost of an order and the owner's order days (N-81), then run the missed-demand test again.
 5. Ask the retailer questions in the register. No code replaces them.
