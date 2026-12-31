@@ -12,4 +12,4 @@ for seed in 313 577 911; do probe "chk-old-$seed" none --old --seed $seed; done
 for plan in price_x100 weeks_6 half_staff full_staff price_up_10 price_down_10 stock_x3 clean_records weeks_2 fake_sale_half; do
   three $plan 12
 done
-for plan in none no_markdowns clear_30; do probe "chk-2y-$plan-313" $plan --seed 313 --days 730; done
+for plan in none no_markdowns clear_30 no_staff; do probe "chk-2y-$plan-313" $plan --seed 313 --days 730; done
