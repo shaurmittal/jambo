@@ -93,6 +93,7 @@ def boiled_down(observed: ObservedLog, hidden: HiddenLog, days: int) -> dict[str
     stock = {v: units for v, units in shelf.items() if units > 0}
     at_cost = sum(units * cost[v] for v, units in stock.items())
     dead = sum(u * cost[v] for v, u in stock.items() if last_sold.get(v, date.min) < since)
+    back_at_cost = sum(cost[row.variant_id] for row in observed.returns if row.restocked)
     opening = sum(r.physical_units * cost[r.variant_id] for r in hidden.opening_balances)
 
     money: dict[str, int] = defaultdict(int)
@@ -122,7 +123,7 @@ def boiled_down(observed: ObservedLog, hidden: HiddenLog, days: int) -> dict[str
         "sales": money["sale"],
         "refunds": money["refund"],
         "billed": billed,
-        "margin": money["sale"] - money["refund"] - sold_at_cost,
+        "margin": money["sale"] - money["refund"] - sold_at_cost + back_at_cost,
         "earned": earned,
         "earned_if_dead_is_worth_less": round(earned - (1 - WORTH_WHEN_DEAD) * dead),
         "owner_took": money["owner"],

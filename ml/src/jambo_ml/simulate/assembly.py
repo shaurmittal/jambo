@@ -138,6 +138,7 @@ from jambo_ml.simulate.world.shopper_types import (
     shopper_types,
 )
 from jambo_ml.simulate.world.smallest_order import smallest_order
+from jambo_ml.simulate.world.sound_returns import return_rule
 from jambo_ml.simulate.world.stock_costs import BackRoom, stock_rule, without_keeping
 from jambo_ml.simulate.world.stock_counts import stock_counts
 from jambo_ml.simulate.world.supplier_stock import (
@@ -443,6 +444,9 @@ class WorldOptions:
     # Whether the owner does everything the adviser says, at once. For asking what the advice itself
     # is worth. No owner is like that.
     always_follows: bool = False
+    # Whether as much comes back as to a shop with a door, 2 to 16%, within the shop's own window,
+    # and mostly not worn (world/sound_returns.py). Off, a shop draws any share up to 40%.
+    sound_returns: bool = False
     # Whether stock costs something to keep and to take in, fills a back room, and is not always
     # found (world/stock_costs.py). It is paid like rent and needs fixed_costs. Off, three times the
     # stock is free.
@@ -948,7 +952,8 @@ def _stock_settings(
 
 def _demand_habits(seed: int, store: Store, options: WorldOptions) -> DemandHabits:
     """The store's own demand habits, or what every store has without them."""
-    return demand_habits(seed, store.store_id) if options.demand_habits else USUAL_DEMAND
+    habits = demand_habits(seed, store.store_id) if options.demand_habits else USUAL_DEMAND
+    return return_rule(seed, store.store_id).habits(habits) if options.sound_returns else habits
 
 
 @lru_cache(maxsize=256)
@@ -1896,6 +1901,10 @@ def world_store(
         store_product_rules=options.store_product_rules,
         markdown_response_share=options.markdown_response_share,
     )
+    if options.sound_returns:
+        takes_back = return_rule(seed, store.store_id)
+        shoppers = replace(shoppers, return_probability=takes_back.rate)
+        resolved["sound_returns"] = asdict(takes_back)
     if products is not None:
         resolved["product_rules"] = asdict(products) | {"mix": list(products.mix)}
         # Either of the two can take trends away, and this says what the store really got.
@@ -1927,6 +1936,8 @@ def world_store(
             {} if rule.strength else {"half_life_days": None}
         )
     types = shopper_types(seed, store.store_id) if options.shopper_types else None
+    if types is not None and options.sound_returns:
+        types = return_rule(seed, store.store_id).types(types)
     if types is not None:
         shares = dict(zip(KINDS, types.shares, strict=True))
         resolved["shopper_types"] = asdict(types) | {"shares": shares}
@@ -2336,5 +2347,7 @@ def world_store(
         variants=variants,
         back_office=back_office,
         closed_days=closed,
-        troubles=troubles,
+        troubles=troubles
+        if troubles is None or not options.sound_returns
+        else replace(troubles, takes_worn=return_rule(seed, store.store_id).takes_worn),
     )
