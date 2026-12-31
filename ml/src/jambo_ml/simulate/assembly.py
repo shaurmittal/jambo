@@ -67,7 +67,7 @@ from jambo_ml.simulate.world.core_styles import (
     style_seasons,
     wanted_by_the_owner,
 )
-from jambo_ml.simulate.world.costs_of_sales import costs_of_sales, is_new_opening
+from jambo_ml.simulate.world.costs_of_sales import costs_of_sales, is_new_opening, usual_week_cents
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
@@ -139,6 +139,7 @@ from jambo_ml.simulate.world.shopper_types import (
 )
 from jambo_ml.simulate.world.smallest_order import smallest_order
 from jambo_ml.simulate.world.sound_returns import return_rule
+from jambo_ml.simulate.world.sound_shops import sound_costs
 from jambo_ml.simulate.world.stock_costs import BackRoom, stock_rule, without_keeping
 from jambo_ml.simulate.world.stock_counts import stock_counts
 from jambo_ml.simulate.world.supplier_stock import (
@@ -444,6 +445,10 @@ class WorldOptions:
     # Whether the owner does everything the adviser says, at once. For asking what the advice itself
     # is worth. No owner is like that.
     always_follows: bool = False
+    # Whether the rent and the staff of a shop that exists already fit what it keeps
+    # (world/sound_shops.py). New openings stay as they are. Off, a shop can owe more than it could
+    # ever earn from its first day on.
+    sound_shops: bool = False
     # Whether as much comes back as to a shop with a door, 2 to 16%, within the shop's own window,
     # and mostly not worn (world/sound_returns.py). Off, a shop draws any share up to 40%.
     sound_returns: bool = False
@@ -753,6 +758,11 @@ class WorldOptions:
         if self.adviser not in (None, "sales") and not self.owner_hears:
             raise ValueError(
                 "an adviser that knows requests has to be told of them. It needs owner_hears"
+            )
+        if self.sound_shops and not (self.fixed_costs and self.costs_of_sales):
+            raise ValueError(
+                "sound_shops is about rent and staff as shares of what a shop sells. It needs "
+                "costs_of_sales"
             )
         if self.stock_costs and not self.fixed_costs:
             raise ValueError(
@@ -2084,7 +2094,7 @@ def world_store(
         hears = hears_rule(seed, store.store_id)
         if options.adviser == "notes":
             hears = replace(hears, notebook=True)
-        elif options.adviser == "all requests":
+        elif options.adviser == "all-requests":
             hears = HearsRule(1, 1, 1, 0, hears.taken_for, notebook=True)
         ears = Ears(seed, store.store_id, hears, _beside(rows), asks_a_day)
     stock = None
@@ -2133,6 +2143,16 @@ def world_store(
                 costs = costs_of_sales(
                     seed, store, costs, opening, keep, habits=habits or USUAL_CATALOG
                 )
+                if options.sound_shops and not is_new_opening(seed, store.store_id):
+                    full = sum(row.opening_units * row.price_cents for row in opening)
+                    paid = sum(row.opening_units * row.cost_cents for row in opening)
+                    costs = sound_costs(
+                        seed,
+                        store.store_id,
+                        costs,
+                        week_cents=usual_week_cents(store, opening, keep, hoped=False),
+                        tag_margin=1 - paid / full if full else 0.5,
+                    )
                 resolved["costs_of_sales"] = {"new_opening": is_new_opening(seed, store.store_id)}
             if stock is not None:
                 # Rent and wages were drawn to be all that it costs to be there. What a usual stock

@@ -9,7 +9,7 @@ The adviser is a plain rule and no model: the pace of a size over the days on wh
 and stock for the wait and two weeks more. It stands for "advice of this kind", so that good and
 bad information can be compared in the same shop with the same owner. It is not what Jambo will be.
 
-What it knows is one of KNOWS. "all requests" is a diagnosis and no method: no shop writes down
+What it knows is one of KNOWS. "all-requests" is a diagnosis and no method: no shop writes down
 everybody. It says how much there is to win and never belongs in a comparison of methods.
 
 How much advice owners follow is not known for shops like these. 25 to 75% is an estimate from other
@@ -25,7 +25,7 @@ from typing import Final, Literal
 
 from .buying import Line
 
-KNOWS: Final = ("sales", "notes", "all requests")
+KNOWS: Final = ("sales", "notes", "all-requests")
 Answer = Literal["approve", "edit", "put off", "skip"]
 
 A_LIST: Final = 5  # suggestions an evening

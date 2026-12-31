@@ -112,7 +112,7 @@ never seen by the owner); chance rises with askers per staffed hour. Then `stock
 - AFTER, first five settings, seed 42, 12 shops (`new1-*`): stock x3 earns less in 12 of 12; prices x1.1 earn more in 7 of 12 (before: free money);
   NO markdowns and campaigns still earns more in 10 of 12 (before 12 of 12). OPEN: C01 is not solved. Shops sell half their units on offer in campaigns.
 - Split with the two cloud Claudes is on issue #1 (comment 8253771055): checker on `cloud/rebuild-check`, messy records and offers on `cloud/messy-records`.
-- 31 Dec ~18:35 IST: `adviser` + `always_follows` built (C13, C25; `world/adviser.py`, observed table `advice_given`): sales / notes / "all requests"
+- 31 Dec ~18:35 IST: `adviser` + `always_follows` built (C13, C25; `world/adviser.py`, observed table `advice_given`): sales / notes / "all-requests"
   (diagnosis only). First sight, seed 42, 8 shops, 270 days, against no adviser: sales up in 7 of 8, missed -1.8 points, but earned up in only 4 of 8
   and cash down in 6 of 8. Followed in full: earned up in 4 of 8. So advice is NOT a sure win. Kept as it is.
 - Seed 7, five settings: no markdowns earns more in 12 of 12 (11 of 12 with dead stock at 30%), but has less cash in 9 of 12 and 2 shops close against 1.
