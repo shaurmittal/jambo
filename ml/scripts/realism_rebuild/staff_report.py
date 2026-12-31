@@ -120,9 +120,20 @@ def compare(arms: Mapping, one: str, two: str, poor: Callable[[Shop], bool]) -> 
         "margin after wages, as a share of sales | " + split(money, lambda shop: not poor(shop))
     )
     table(f"{two}, against {one}", "median (lowest to highest) | with money | without", lines)
-    wins = sum(value > 0.001 for value in money.values())
-    loses = sum(value < -0.001 for value in money.values())
-    print(f"\nBetter off in {wins} shops, worse off in {loses}, the same in the others.")
+    owners = {
+        shop: value
+        - (total(arms[two][shop])["owner_hours"] - total(row)["owner_hours"])
+        * row["team"]["staff_roster"]["hour_costs_cents"]
+        / total(row)["kept_cents"]
+        for shop, row in arms[one].items()
+        if (value := money.get(shop)) is not None and row["team"] and arms[two][shop]["team"]
+    }
+    for what, found in (("", money), (" With the owner's own hours at the staff's pay", owners)):
+        if found:
+            wins = sum(value > 0.001 for value in found.values())
+            loses = sum(value < -0.001 for value in found.values())
+            print(f"\n{what or 'Better off'}: better in {wins} shops, worse in {loses}, ", end="")
+            print(f"the same in {len(found) - wins - loses}.")
 
 
 def tightness(arms: Mapping) -> dict[Shop, float]:
@@ -155,7 +166,9 @@ def shop_by_shop(arms: Mapping, poor: Callable[[Shop], bool]) -> None:
 
 def evenings(arms: Mapping) -> None:
     lines = []
-    for arm, rows in same_shops(arms, "today", "all but owner_evenings", "all").items():
+    for arm, rows in same_shops(
+        arms, "today", "all but owner_evenings", "all", "the other two"
+    ).items():
         paid, longest, no_bills = [], [], []
         for row in rows:
             bills = {k: n for k, n in row["bills"].items() if k != "unpaid"}
@@ -173,33 +186,43 @@ def evenings(arms: Mapping) -> None:
 
 
 def mistakes(arms: Mapping) -> None:
+    """Each shop against itself. Shops with full floors are other shops than those with empty ones,
+    so a table of all hours together would say more of the shops than of the hours."""
     lines = []
     for arm, shops in same_shops(arms, "all but stretched_mistakes", "all").items():
-        for kind, at in (("wrong size at the till", 2), ("back in the wrong box", 3)):
-            hours = [h for row in shops for h in row["mistakes"].get("hours", ())]
-            lines.append(f"{arm} | {kind} | " + " | ".join(rates(hours, at)))
-        days = [d for row in shops for d in row["mistakes"].get("days", ())]
-        lines.append(f"{arm} | box typed in wrong | " + " | ".join(rates(days, 3, of=2)))
-        late = " | ".join(rates(days, 4, of=None))
-        lines.append(f"{arm} | sales keyed in late (days) | {late}")
+        for kind, key, at, of in (
+            ("wrong size at the till", "hours", 2, 1),
+            ("back in the wrong box", "hours", 3, 1),
+            ("box typed in wrong", "days", 3, 2),
+            ("sales keyed in late (days)", "days", 4, 1),
+        ):
+            rows = [row["mistakes"].get(key, ()) for row in shops]
+            lines.append(f"{arm} | {kind} | " + " | ".join(leans(rows, at, of)))
     head = "run | mistake | in the emptiest third | in the middle | in the fullest third | in all"
-    table("Mistakes against how stretched the floor was", head, lines)
+    table("Mistakes against how stretched the floor was: 1 is a shop's own usual rate", head, lines)
 
 
-def rates(rows: list[list[float]], what: int, of: int | None = 1) -> list[str]:
-    rows = sorted(row for row in rows if of is None or row[of])
-    third = max(1, len(rows) // 3)
-    parts = (rows[:third], rows[third : 2 * third], rows[2 * third :])
-    shares = [
-        sum(row[what] for row in part) / (len(part) if of is None else sum(row[of] for row in part))
-        for part in parts
-    ]
-    return [*(f"{share:.2%}" for share in shares), str(sum(row[what] for row in rows))]
+def leans(shops: Iterable[list[list[float]]], what: int, of: int) -> list[str]:
+    """What went wrong in each third of a shop's own work, by what its usual rate would give."""
+    found, usual = [0.0] * 3, [0.0] * 3
+    for rows in shops:
+        rows = sorted((row for row in rows if row[of]), key=lambda row: row[0])
+        work, wrong, before = sum(row[of] for row in rows), sum(row[what] for row in rows), 0.0
+        for row in rows:
+            third = min(2, int(3 * (before + row[of] / 2) / work))
+            before += row[of]
+            found[third] += row[what]
+            usual[third] += wrong * row[of] / work
+    ratios = [f"{a / b:.2f}" if b else "-" for a, b in zip(found, usual, strict=True)]
+    return [*ratios, f"{sum(found):.0f}"]
 
 
 def boxes(arms: Mapping) -> None:
     lines = []
-    for arm, shops in same_shops(arms, "all but boxes_wait", "all").items():
+    for arm, shops in (
+        same_shops(arms, "all but boxes_wait", "all")
+        | {"all, every shop": list(arms["all"].values())}
+    ).items():
         for month, name in ((2, "February"), (7, "July"), (12, "December")):
             rows = [box for row in shops for box in row["boxes"] if box[0] == month]
             waits = [box[1] for box in rows if box[1] is not None]
@@ -275,6 +298,9 @@ def main() -> None:
     compare(arms, "all, no cuts", "a third more hours", poor)
     compare(arms, "all, no cuts", "one more, busiest", poor)
     compare(arms, "all, no cuts", "one more, quietest", poor)
+    compare(arms, "today", "the other two", poor)
+    compare(arms, "the other two, no cuts", "the other two", poor)
+    compare(arms, "the other two, no cuts", "the other two, least hours", poor)
     shop_by_shop(arms, poor)
     the_best_seller(arms, poor)
     evenings(arms)
