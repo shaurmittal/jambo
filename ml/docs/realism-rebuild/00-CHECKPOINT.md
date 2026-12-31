@@ -149,31 +149,57 @@ What they say so far: **a price change now helps some shops and hurts most, in b
 | The whole suite on a joined tree, for the first time | `e701fea` + scorecard-2 + price-2 + ageing + `shaurya/world` (`a44b389`) | 1,835 world tests pass. Of the rest 3,541 pass and 9 fail, and **the same nine fail on the base by itself** (N-79). Reported to the checks lane |
 | The joined tree brought up to date, for measuring only | `shaurya/port-all` `76b236e`: the above with `shaurya/world` at `a717876` and `port-adviser-2` | 304 adviser, export, data-card, scorecard, week and gate tests pass. The whole suite has not been run on it again |
 
-**The missed-demand test at each rule's own depth, seed 42 so far** (12 shops, 365 days, every shop keeps a book, rules obeyed to the unit, against the same shops run by their owner; the middle shop's change in the result valued at 26 weeks, as a share of its takings; eight weeks still to come):
-
-| Rule | 2 weeks | 3 weeks | 4 weeks | 6 weeks |
-| --- | ---: | ---: | ---: | ---: |
-| Sold units only (`weeks_of_stock`) | +2.0% | +3.1% | +3.7% | +3.5% |
-| Till and stock record (`assist_sales`) | +4.2% | +4.5% | +3.6% | +0.1% |
-| And the request book (`assist_requests`) | to come | +4.7% | +3.8% | +0.3% |
-| Every wish known, a diagnostic (`assist_truth`) | to come | +5.0% | +4.9% | +3.8% |
+**The missed-demand test at each rule's own depth:** the table is in Batch 5, complete for seed 42.
 
 **Read with care: one seed, and the depth was chosen on the shops it is read from.** Seeds 7 and 11 are the test. What it shows so far: at six weeks the two assistants looked worthless and were only too deep. At their own depth they are about a point of takings ahead of the rule that reads sold units, the book adds nothing that can be told from chance, and knowing every wish adds a few tenths. **Every rule beats the simulated owner by 3 to 5% of takings**, which is large: either the owner here is a weak buyer or the rules are let off something. Not settled.
+
+### Batch 5, Dec 31, 2026 (night): the base is joined, and the first runs on it
+
+**The checks lane joined every open branch** on `ishnoor/realism-rebuild` at `7912a77` (22:20 IST, its page `ml/docs/rebuild/CONSOLIDATION.md`). It reports the whole suite passing there (5,934 tests; not run by this lane). The nine failures of N-79 are mended in it. `port-adviser-2` with the answer that stands is in it. `shaurya/port-all` is now only an older copy.
+
+**Runs by this lane on `7912a77`,** with the base's own tool (`python -m jambo_ml.simulate.audit.paired`, checkout `../jambo-base-runs`), seed 42, shops 0 to 11, 365 days, the 16 joined settings on. One seed, computed once; the rows are in `../jambo-base-runs/ml/data/audit/paired/*-42.jsonl`.
+
+| Changed | Units | Earned at 26 weeks, points of sales | Shops that earn more (at cost / 26 weeks / sold up) |
+| --- | ---: | ---: | --- |
+| Every tag times 0.8 | +25.4% | −9.7 | 0 / 0 / 0 of 12 |
+| Every tag times 0.9 | +11.1% | −4.0 | 0 / 0 / 0 |
+| Every tag times 1.1 | −16.4% | −2.4 | 2 / 2 / 4 |
+| Every tag times 1.25 | −36.4% | −7.9 | 0 / 1 / 3 |
+| No markdowns and no offers | −6.5% | +2.1 | 11 / 11 / 12 |
+| No markdowns, offers kept | −5.9% | +1.7 | 11 / 11 / 12 |
+| No offers, markdowns kept | about 0 | 0.0 | 6 / 4 / 6 |
+
+- **No price level is a money pump on this seed** (N-80). The mend this lane had taken on is built and not pushed (`c73c465`, local branch `shaurya/mend-price-margin`, 1,912 world tests and 260 others pass with it): the runs give no reason for it.
+- **Never marking down still earns more in 11 of 12 shops,** and now it is the owner's markdowns and not the offers. Nineteen of 100 units go at a markdown and six fewer are sold without any, so two in three marked-down pairs would have sold at the full price. The shops are short of stock (24 of 100 first wishes missed) and mark down goods that are scarce. One chain measured that more than half of its promotions did not pay (R6-113, abstract only), so offers that lose are no fault by themselves. **What is missing is a case where clearing something pays.** Reported on issue #1. The checks lane's two-year runs ask it. This lane builds nothing here while no new rule may be started.
+- **How the joined shops stand, at cost:** the result of the year is between −58% and +17% of sales, in the middle about +4%, and 5 of 12 lose. Valued at 26 weeks 8 of 12 lose, because half a year of stock is normal for a shoe shop and that measure counts the slow half as worth nothing. So the 26-week and sold-up results are for comparing two runs of one shop and not for saying what a shop earned.
+
+**A second audit by an agent that built none of it** was started on this lane's own join and moved to `7912a77` when the base was pushed. Its report goes to the session's scratch folder (`audit2/REPORT.md`) and from there into `07-second-audit.md`.
+
+**The missed-demand test at each rule's own depth, seed 42, complete** (this line, `5cf2e6e`; the middle shop's change in the result at 26 weeks against the same shop run by its owner, as a share of takings, and the shops that did better):
+
+| Rule | 2 weeks | 3 weeks | 4 weeks | 6 weeks | 8 weeks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sold units only (`weeks_of_stock`) | +2.0%, 8 | +3.1%, 8 | **+3.7%, 8** | +3.5%, 7 | +2.1%, 8 |
+| Till and stock record (`assist_sales`) | +4.2%, 8 | **+4.5%, 8** | +3.6%, 7 | +0.1%, 6 | −1.0%, 5 |
+| And the request book (`assist_requests`) | +3.8%, 8 | **+4.7%, 7** | +3.8%, 8 | +0.3%, 8 | −0.8%, 5 |
+| Every wish known, a diagnostic (`assist_truth`) | +3.3%, 8 | **+5.0%, 8** | +4.9%, 9 | +3.8%, 9 | +2.5%, 8 |
+
+The depth in bold is the one chosen for each rule, on this seed. **Seeds 7 and 11 are the test,** at those depths, and are running. This replaces the table of Batch 4.
 
 ### Running now
 
 | What | Who | Output |
 | --- | --- | --- |
-| Seed 42's depth runs, then by turns the joined tree's paired runs (markdowns, price up and down, stock, advisers obeyed and not) and this line's seeds 7 and 11 with their depth runs. One run at a time | one background queue (`all_seeds3.sh` in the session's scratch folder) | `…-runs/ml/data/rebuild/summaries/` (this line, code `5cf2e6e`) and `../jambo-port-all/ml/data/rebuild/summaries/` (joined tree, code `76b236e`); logs beside them |
+| This line's seed 7: the audited world, the rebuilt world, the depth runs. Then the price level and no markdowns on the base for seed 7. Then this line's seed 11. One run at a time | one background queue (`all_seeds4.sh` in the session's scratch folder) | `…-runs/ml/data/rebuild/summaries/` (this line, code `5cf2e6e`); `../jambo-base-runs/ml/data/audit/paired/` (base, `7912a77`) |
+| The second audit | an agent, checkout `../jambo-audit2` | `audit2/REPORT.md` in the session's scratch folder |
 
 ### Next
 
-1. Read the runs as they end. Seeds 7 and 11 decide what the missed-demand test says.
-2. The price level (N-80): read the joined tree's runs at 0.8 and 1.25 times the price, then mend from the newest base, with the file named on issue #1 first.
-3. Write `05-before-and-after.md` anew. Nothing in it now stands.
-4. A second audit by an agent that built none of it, on the joined base once the checks lane says it is joined.
-5. N-77 to N-80 into the register on `shaurya/port-register`.
-6. The founder handoff.
+1. Read seeds 7 and 11 as they end: the missed-demand test at the chosen depths, and the price and markdown runs on the base.
+2. Write `05-before-and-after.md` anew. Nothing in it now stands.
+3. Read the second audit, write it up, and mend what it finds that is this lane's (file named on issue #1 first).
+4. N-77 to N-80 into the register, which now lives on the base: a small branch cut from it.
+5. The founder handoff.
 
 ## Failed checks and open questions
 
