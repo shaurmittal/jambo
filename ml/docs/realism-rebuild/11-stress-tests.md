@@ -27,11 +27,12 @@ good reason, so a difference of one or two points says nothing.**
 
 ## What we found behind the staff result, and what was done
 
-Three things were outside of what is known about small shops. Each was measured first, and none was set so that a rule loses.
+Two things were outside of what is known about small shops, and one was at its edge (the first row, see the correction in
+`docs/world/THIN-FLOOR.md`). Each was measured first, and none was set so that a rule loses.
 
 | Fault | In this world | Outside | Mend | After |
 | --- | --- | --- | --- | --- |
-| Sales hardly went with the hours on the floor | 10% fewer hours cost 1% of the sales | 1.5 to 6.5% (R2-013, R2-014, R7-084) | `thin_floor`, `paid_cover` | 3.4% |
+| Shoppers noticed the staff only when nobody was free, and extra hours of the owner were free of charge | 10% fewer hours cost 2.3% of the sales (1.2 to 3.5, World lane, a year), 1% in our 120 days | 1.5 to 6.5% (R2-013, R2-014, R7-084) | `thin_floor`, `paid_cover` | About 3.4% in 120 days |
 | A loan ate the shop | 5 to 25 of 100 dollars sold, in two shops of five | About 1 to 6, worked out by us from R4-040 and R4-067 | `sound_shops` fits the loan too | 0.6 to 9.6 of what was really sold. Closed in a year: 6 of 24 before, 4 after |
 | Wages held the everyday bills | About 26 of 100 dollars sold for staff, 15 for all else | 17 to 20, and 20 to 23 (EM-002, EM-004) | `overheads` | About 20 for staff |
 

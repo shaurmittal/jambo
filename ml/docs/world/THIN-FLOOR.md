@@ -5,12 +5,15 @@ Two settings, `thin_floor` and `paid_cover`. The code of both is `world/thin_flo
 ## Why they were built
 
 The staff package ended with a fault it did not hide: a rule that always cuts the hours won in 28 of 29 shops
-([`wp05-staff-and-attention.md`](../realism-rebuild/packages/wp05-staff-and-attention.md)). It also measured how sales react to hours. 10% fewer hours
-cost 0.6 to 1.4% of the units in the middle shop. **The studies found 1.5 to 6.5% near the usual staffing.** So the world was outside of what was found, and
-that is the fault mended here. That cutting wins is not a fault in itself, and nothing was set so that it loses.
+([`wp05-staff-and-attention.md`](../realism-rebuild/packages/wp05-staff-and-attention.md)). A shopper only noticed the staff when nobody was free, although the studies find more
+than half of the effect of staff elsewhere (below). And hours beyond what an owner can work were worked for nothing. Those two are what is mended.
 
-What would show that the mend is wrong: sales that still react less than the studies found or now more than they found, or a usual year that sells clearly
-less than before.
+**Corrected on 1 January 2027.** This page first gave another reason: that 10% fewer hours cost 0.6 to 1.4% of the units here and 1.5 to 6.5% in the studies, so the world was outside of
+what was found. The World lane ran the same scripts over a year with errors beside them. Without this rule the shops together react by 0.23 (0.12 to 0.35 in 90 of 100 draws of
+shops). That is at the low end of the studies and not below them, and the middle of 15 shops cannot tell 0.06 from 0.23. **So the rule moves the world from the low end to the
+middle of what was found. The outside numbers do not demand it.** Cutting hours pays more often without the rule, so whoever judges advice about staff should run both.
+
+What would show that the mend is wrong: sales that react more than the studies found, or a usual year that sells clearly less than before.
 
 ## `thin_floor`
 
