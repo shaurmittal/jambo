@@ -2770,7 +2770,16 @@ class WorldBackOffice:
                 self._changed_tonight[name] = mine, units
             given.append(replace(said, ordered=units))
         self._advice_tonight = tuple(given)
-        return replace(own, orders=tuple(orders.values()), remaining_cents=free)
+        changed = self._changed_tonight
+        return replace(
+            own,
+            orders=tuple(orders.values()),
+            remaining_cents=free,
+            # What they now order, or leave out, otherwise than they planned is not waiting for
+            # money any more, whatever their own plan was short of.
+            deferred=tuple(name for name in own.deferred if name not in changed),
+            trimmed=tuple(name for name in own.trimmed if name not in changed),
+        )
 
     def _see_what_became_of_advice(self, today: date, visible: Visible) -> None:
         """Look up tonight what the records say of the sizes in which the owner followed advice.

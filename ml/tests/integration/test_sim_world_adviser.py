@@ -145,3 +145,42 @@ def test_a_whole_shop_judges_what_came_and_what_was_left_out(
     life(WorldOptions(adviser="sales"), days=150, index=1)
     assert trust[0] == 0.6
     assert trust[-1] < 0.2
+
+
+def test_a_size_the_owner_had_no_money_for_can_be_ordered_on_advice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Their own large order was too dear and the adviser's small one is not. The brand wants a
+    larger one, so it waits. The size was put off twice in one evening, which stopped the run."""
+    short: set[str] = set()
+    found: list[str] = []
+    take = WorldBackOffice._take_advice
+
+    def spy(
+        self: WorldBackOffice, today: date, visible: Visible, lines: Sequence[Line], own: Plan
+    ) -> Plan:
+        short.clear()
+        short.update(own.deferred)
+        plan = take(self, today, visible, lines, own)
+        ordered = {order.variant_id for order in plan.orders}
+        found.extend(ordered & short)
+        assert not ordered & set(plan.deferred)
+        return plan
+
+    def a_little_of_it(lines: Sequence[Line], **more: object) -> list[Suggestion]:
+        wanted = [line for line in lines if line.visible.variant_id in short]
+        return [
+            Suggestion(
+                line.visible.variant_id,
+                -(-line.terms.minimum // line.terms.pack) * line.terms.pack,
+                "will run out",
+                1.0,
+            )
+            for line in wanted
+        ]
+
+    monkeypatch.setattr(WorldBackOffice, "_take_advice", spy)
+    monkeypatch.setattr(assembly_back_office, "suggest", a_little_of_it)
+    options = replace(HEARS, adviser="sales", always_follows=True, smallest_order=True)
+    life(options)
+    assert found
