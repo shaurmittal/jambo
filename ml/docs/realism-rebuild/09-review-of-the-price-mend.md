@@ -14,7 +14,7 @@ Written Jan 1, 2027. The brief asks for an independent challenge of each importa
 | 4 | A rise by a new price list costs the whole reaction, the same rise by `price_level` only the share | Not checked | Older than the mend. Listed as N-98 |
 | 5 | Three planted mistakes survive the mend's tests, and no test sees a shoe cross the line | The list read; not re-run | Not written, for the same reason: the branch is not going further |
 | 6 | Docstrings, a comment and the data card say "what such a shoe costs elsewhere" and that a shop too dear can now be found out | Yes | The branch is marked on issue #1 as not to be taken (01:51 and 02:08). Its wording is corrected in this lane's documents and left on the branch |
-| Why a lower price seldom pays | Markdowns stacked on the level explain it by the rule alone; the reviewer's two small runs did not support this lane's stock-out reading | Not checked | Both readings are in the queue as whole runs: the levels with no markdowns and no offers, and the levels with a rule that keeps six weeks of stock |
+| Why a lower price seldom pays | Markdowns stacked on the level explain it by the rule alone; the reviewer's two small runs did not support this lane's stock-out reading | Not checked | Run in whole shops, seed 42: with markdowns and offers off, a twentieth off still pays in 1 shop of 12 and a twentieth on in 5 to 7. So the reviewer's reading does not hold in a run either. The plain sum does: a cut needs a reaction above one over the gross margin (1.6 to 3.3 here) and got 0.5 to 2.6. Report, section 3 |
 
 ## Whole runs of the flat-markup plan
 

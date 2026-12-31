@@ -68,33 +68,42 @@ On seeds 7 and 11 one shop of 12 closes in the control. The owner in that world 
 
 ## 2. This lane's line: the same questions
 
-`REBUILT` at `5cf2e6e`, 12 shops, 365 days, seeds 42 and 7. The control's owner misses 24.4% of first wishes on seed 42 and 28.6% on seed 7, and no shop closes in either control. Seed 11 is still to run.
+`REBUILT` at `5cf2e6e`, 12 shops, 365 days, seeds 42, 7 and 11. The control's owner misses 24.4% of first wishes on seed 42, 28.6% on seed 7 and 22.6% on seed 11. No shop closes in the first two controls and one closes on seed 11, so that seed's last column starts at 1.
 
 | What was changed | Seed | Units | At cost | 26 weeks | 13 weeks | Sold up | Closed |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | No markdowns, no offers | 42 | −7.3% | +8.3%, 12 of 12 | +6.8%, 12 of 12 | +6.8%, 12 of 12 | +6.7%, 12 of 12 | 0 |
 | | 7 | −10.4% | +10.3%, 12 of 12 | +10.3%, 12 of 12 | +10.0%, 12 of 12 | +8.9%, 12 of 12 | 0 |
+| | 11 | −4.5% | +3.8%, 12 of 12 | +3.5%, 11 of 12 | +3.6%, 11 of 12 | +4.2%, 11 of 12 | 1 |
 | Every price times 0.8 | 42 | +21.7% | −9.7%, 0 of 12 | −9.3%, 0 of 12 | −9.4%, 0 of 12 | −10.2%, 0 of 12 | 0 |
 | | 7 | +11.7% | −13.8%, 0 of 12 | −13.0%, 0 of 12 | −11.4%, 0 of 12 | −11.0%, 0 of 12 | 3 |
+| | 11 | +22.1% | −8.4%, 0 of 12 | −7.9%, 0 of 12 | −8.4%, 0 of 12 | −9.4%, 0 of 12 | 1 |
 | Every price times 1.25 | 42 | −29.2% | −3.0%, 4 of 12 | −3.6%, 4 of 12 | −3.3%, 4 of 12 | −3.6%, 4 of 12 | 0 |
 | | 7 | −21.0% | +1.5%, 7 of 12 | +1.1%, 7 of 12 | +1.1%, 7 of 12 | +1.6%, 8 of 12 | 1 |
+| | 11 | −29.9% | −3.8%, 2 of 12 | −3.9%, 2 of 12 | −4.0%, 3 of 12 | −3.6%, 3 of 12 | 1 |
 | Opening stock times 1.5, paid for | 42 | +2.2% | −0.4%, 5 of 12 | −1.7%, 4 of 12 | −1.9%, 4 of 12 | −2.4%, 4 of 12 | 1 |
 | | 7 | +4.6% | −1.9%, 4 of 12 | −3.3%, 1 of 12 | −3.9%, 1 of 12 | −5.1%, 1 of 12 | 3 |
+| | 11 | +2.5% | 0.0%, 6 of 12 | −4.5%, 3 of 12 | −5.2%, 4 of 12 | −6.4%, 2 of 12 | 3 |
 | Opening stock times 0.7 | 42 | −0.7% | 0.0%, 6 of 12 | +0.2%, 6 of 12 | +0.3%, 8 of 12 | +0.4%, 9 of 12 | 0 |
 | | 7 | −2.0% | 0.0%, 5 of 12 | +0.3%, 7 of 12 | +0.6%, 8 of 12 | +1.2%, 8 of 12 | 0 |
+| | 11 | −1.8% | −0.4%, 5 of 12 | +1.3%, 7 of 12 | +1.4%, 7 of 12 | +1.5%, 9 of 12 | 1 |
 | Opening stock times 3, paid for | 42 | +4.5% | −4.1%, 5 of 12 | −12.0%, 2 of 12 | −12.7%, 2 of 12 | −13.3%, 2 of 12 | 3 |
 | | 7 | −46.7% | −27.8%, 3 of 12 | −21.5%, 1 of 12 | −20.3%, 1 of 12 | −17.8%, 0 of 12 | 7 |
+| | 11 | −81.9% | −57.0%, 1 of 12 | −47.3%, 1 of 12 | −45.4%, 1 of 12 | −39.8%, 1 of 12 | 8 |
 | The owner hears nothing | 42 | −0.5% | −0.1%, 2 of 12 | −0.1%, 3 of 12 | −0.1%, 4 of 12 | −0.1%, 4 of 12 | 0 |
 | | 7 | −0.5% | −0.3%, 3 of 12 | −0.3%, 1 of 12 | −0.2%, 2 of 12 | 0.0%, 4 of 12 | 0 |
+| | 11 | +0.3% | +0.1%, 7 of 12 | 0.0%, 4 of 12 | 0.0%, 6 of 12 | 0.0%, 7 of 12 | 1 |
 | Staff hours never cut | 42 | 0.0% | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0 |
 | | 7 | 0.0% | −0.4%, 0 of 12 | −0.5%, 0 of 12 | −0.4%, 0 of 12 | −0.3%, 0 of 12 | 1 |
+| | 11 | 0.0% | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 1 |
 | Every shop keeps a request book, the owner buys as before | 42 | 0.0% | 0.0%, 4 of 12 | 0.0%, 5 of 12 | 0.0%, 7 of 12 | 0.0%, 7 of 12 | 0 |
 | | 7 | 0.0% | 0.0%, 3 of 12 | 0.0%, 3 of 12 | 0.0%, 2 of 12 | 0.0%, 1 of 12 | 0 |
+| | 11 | +0.1% | 0.0%, 6 of 12 | 0.0%, 4 of 12 | 0.0%, 5 of 12 | 0.0%, 4 of 12 | 1 |
 
-- **A price is a decision, and its answer differs by shop and by seed.** Cheaper sells a tenth to a fifth more and earns less in 24 shops of 24. A quarter dearer sells a fifth to three tenths fewer: it earns more in 4 shops of 12 on one seed and in 7 or 8 of 12 on the other.
-- **Stock is paid for and can close a shop.** Three times the stock closes 3 shops of 12 on one seed and 7 on the other, and loses an eighth to a fifth of takings once the leftover is valued. Half again as much loses in 8 to 11 shops of 12 and closes 1 to 3.
-- **Never marking down still earns more, in 24 shops of 24.** This line did not mend it.
-- **Staff hours and what the owner hears still change next to nothing.** Never cutting hours costs the wage and brings no sale. An owner who hears nothing loses a tenth to three tenths of a point.
+- **A price is a decision, and its answer differs by shop and by seed.** Cheaper sells a tenth to a fifth more and earns less in 36 shops of 36. A quarter dearer sells a fifth to three tenths fewer: it earns more in 4 shops of 12 on one seed, in 7 or 8 on another and in 2 or 3 on the third.
+- **Stock is paid for and can close a shop.** Three times the stock closes 3 shops of 12 on one seed, 7 on another and 8 on the third (one of those 8 closes in the control too). It loses an eighth to a fifth of takings on two seeds once the leftover is valued, and two fifths to a half on seed 11, where the eight close between Feb 17 and Apr 15 (on seed 7 the seven close between Feb 24 and Jun 8). Half again as much loses in 8 to 11 shops of 12 and closes 1 to 3.
+- **Never marking down still earns more, in 35 or 36 shops of 36.** This line did not mend it.
+- **Staff hours and what the owner hears still change next to nothing.** Never cutting hours costs the wage and brings no sale. An owner who hears nothing loses a tenth to three tenths of a point on two seeds and nothing on the third.
 
 ## 3. The joined base
 
@@ -129,7 +138,7 @@ Each cell is the middle shop's change at cost and at 26 weeks, in points of sale
 - **The first try failed its own check.** It read the share of new buyers the same way up and down, so a whole shop reacts by half to three quarters of what one shoe does, both ways. The kink went and the one-sidedness moved: a tenth on every tag earned more in every shop. That is the fault the first audits found, smaller. It is not handed over.
 - **The second try moves the kink to each shoe's "usual price", and that is not what this report first said it was.** The rule's own words call it "what such a shoe costs elsewhere". It is the shop's own middle markup times the shoe's cost. So the kink moved from each shop's own tags to each shop's own middle tag, and half of a shop's shoes lie on each side of it by construction. Below it the share of new buyers counts, up as well as down. Above it the whole reaction counts. For a cut on a shoe below the line it is the rule as it was, to the last digit.
 - **What the second try gives in whole runs:** no pump either way, since a fifth off and a quarter on both lose in nearly every shop on seed 42. A twentieth on earns more in 8 or 9 shops of 12 and a tenth in 5 or 6. On seed 7 it is 6 or 7 and 5 or 6. **A lower price pays in 1 shop of 12 on seed 42,** the one at the edge, and in 2 to 4 on seed 7 (a twentieth off: −1.3 / −0.6 / −1.0 points, 3 or 4 shops; a tenth off: −2.2 / −1.9 / −2.4, 2 or 3).
-- **Why a lower price so seldom pays is not settled.** This lane's reading was stock-outs: these shops miss 23 of 100 first wishes, so a cheaper shop wins shoppers it has no pair for. The reviewer's reading is markdowns: a marked-down shoe is mostly below the line, where only the share counts, and its margin is thin, and by the rule alone a third of the styles on markdown is enough to turn a twentieth off from paying in 12 shops of 24 to paying in 1 to 3. Both are in the queue as whole runs. By the rule alone and with every wish served, a twentieth off raises the gross margin in 7 of seed 42's 12 shops and a twentieth on in 1, the opposite of the runs, so a count by the rule alone is not quoted as a result (N-93).
+- **Why a lower price so seldom pays: the shops are drawn that way.** Two readings were tested in whole runs and neither holds. The reviewer's was markdowns stacked on the level: with markdowns and offers off, a twentieth off still pays in 1 shop of 12 (−0.9 / −0.7 / −1.2 points) and a twentieth on in 5 to 7 (+0.3 / −0.3 / 0.0). This lane's was stock-outs (the test, the same levels with a six-week buying rule, is still in the queue). The plain sum fits shop by shop. A cut pays only if the pairs it adds outrun the margin it gives up, and that takes a reaction above one over the shop's gross margin. These shops keep 30 to 63% of a sale on seed 42, so they need a reaction of 1.6 to 3.3. A twentieth off brought 0.5 to 2.6 times its own size in pairs, in the middle 1.5, and stayed under the bar in 11 shops of 12. That is how the rule is drawn: a shop's elasticity is set so that its price is about right against the whole reaction (likeliest 2.2, one over a margin of 45%), and a cut on every tag gets only the share that is new, 0.45 to 0.75 of it. Set beside each shop's measured reaction (`price_reaction.py`), the sum names which shops gain from a cut in 10 of 12 on seed 42, 9 on seed 7 and 9 with markdowns off, and from a rise in 11, 6 and 7. So it explains the cut well and the rise poorly, and it is a reading, not a law. By the rule alone and with every wish served the count came out the other way round (N-93), so no count by the rule alone is quoted.
 - **The control hardly moves** (+0.1 to +0.2 points against the mended first evening), and never marking down still earns more in 11 shops of 12 (+2.1 / +0.8).
 
 **A review by an agent that built none of it took the second try apart** (`09-review-of-the-price-mend.md`). Its two main findings were checked by this lane and hold:
@@ -595,7 +604,7 @@ Not probed here: linked copies of one shop across training and test, and anythin
 | The second price mend on seed 7 | Done for four levels (section 3). No markdowns, a fifth off and a quarter on: running |
 | The flat-markup plan on seed 7 and at half strength; the price levels with markdowns off and with a six-week buying rule (the two readings of N-93) | Running |
 | The base with one thing switched off at a time: counts, order days, the owner's pay, record errors | Queued |
-| This line on seed 11 (the audited world on seed 11 is in section 1) | Running |
+| This line on seed 11: the buying rules of section 4 | The stress tests are in section 2. The rules at six weeks are ending; the depth runs follow |
 
 ## The commands
 
@@ -622,6 +631,8 @@ The plain benchmark of section 4d and the price levels of the mend are single ca
 ```bash
 uv run python -m jambo_ml.simulate.audit.paired run ws-42 $J buying_rule=weeks_of_stock --seed 42 --stores 12 --days 365 --jobs 2
 uv run python -m jambo_ml.simulate.audit.paired run up105-42 $J price_level=1.05 --seed 42 --stores 12 --days 365 --jobs 2   # in a checkout of shaurya/mend-price-kink
+uv run python /path/to/jambo-sim-rebuild/ml/scripts/realism_rebuild/flat_markup.py uflat-42 42 1 --jobs 3   # the flat-markup plan, same checkout
+uv run python scripts/realism_rebuild/price_reaction.py /path/to/checkout/ml/data/audit/paired uj-42 up095-42 0.95   # reads rows
 uv run python -m jambo_ml.simulate.audit.paired compare j-42 ws-42
 ```
 

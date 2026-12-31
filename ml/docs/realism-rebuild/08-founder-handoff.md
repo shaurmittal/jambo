@@ -14,7 +14,7 @@ The three audits were right, and most of what they found is now built or measure
 | This lane's line, its reports and scripts | Branch `shaurya/realism-rebuild`, folder `ml/docs/realism-rebuild/` |
 | What was run, and what it says | `05-before-and-after.md` |
 | Progress, batch by batch | `00-CHECKPOINT.md` |
-| Every audit finding and what became of it (257 issues) | `register/` (the newest copy is on `shaurya/mend-register-nf77`) |
+| Every audit finding and what became of it (259 issues) | `register/` (the newest copy is on `shaurya/mend-register-nf77`) |
 | What outside sources say (716 claims, each with how it was read) | `evidence/` |
 | What the audits did not find (79 lines, numbered N-01 to N-98 with gaps) | `02-newly-found-issues.md` |
 | Two audits and one review by agents that built none of it | `06-independent-audit.md`, `07-second-audit.md`, `09-review-of-the-price-mend.md` |
