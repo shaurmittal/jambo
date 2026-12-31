@@ -37,6 +37,7 @@ from jambo_ml.simulate.demand.arrivals import arrival_times
 from jambo_ml.simulate.observations.hidden import ASKED_AGAIN
 from jambo_ml.simulate.record_habits import record_habits
 from jambo_ml.simulate.troubles import DrawnTroubles, daily_loss_chance
+from jambo_ml.simulate.world.adviser import KNOWS
 from jambo_ml.simulate.world.baskets import Baskets, baskets, second_wish
 from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.calendar import USUAL_CALENDAR, StoreCalendar, store_calendar
@@ -79,7 +80,7 @@ from jambo_ml.simulate.world.goods import (
     in_the_trades_seasons,
     markdown_factor,
 )
-from jambo_ml.simulate.world.hears import Ears, hears_rule
+from jambo_ml.simulate.world.hears import Ears, HearsRule, hears_rule
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
 from jambo_ml.simulate.world.level_shelves import level_shelves, start_cents, usual_depth
 from jambo_ml.simulate.world.lifecycle import product_lifecycle, range_appeal
@@ -435,6 +436,13 @@ class WorldOptions:
     # orders by it. Some shops keep a notebook, which is then a table that a model may read. Off,
     # the owner knows sales and shelves and nothing of whom they lost.
     owner_hears: bool = False
+    # Whether an adviser puts a short list before the owner in the evening, and what it knows:
+    # "sales", "notes" (sales and the shop's notebook, which every such shop then keeps) or "all
+    # requests", a diagnosis that no shop could give (world/adviser.py). None: there is none.
+    adviser: str | None = None
+    # Whether the owner does everything the adviser says, at once. For asking what the advice itself
+    # is worth. No owner is like that.
+    always_follows: bool = False
     # Whether stock costs something to keep and to take in, fills a back room, and is not always
     # found (world/stock_costs.py). It is paid like rent and needs fixed_costs. Off, three times the
     # stock is free.
@@ -736,6 +744,12 @@ class WorldOptions:
             )
         if self.local_trade and not self.conditions:
             raise ValueError("local_trade is about the weather. It needs conditions")
+        if self.adviser and self.adviser not in KNOWS:
+            raise ValueError(f"no adviser knows {self.adviser!r}. There is: {', '.join(KNOWS)}")
+        if self.adviser not in (None, "sales") and not self.owner_hears:
+            raise ValueError(
+                "an adviser that knows requests has to be told of them. It needs owner_hears"
+            )
         if self.stock_costs and not self.fixed_costs:
             raise ValueError(
                 "stock_costs is about a bill that comes with the rent, and without fixed_costs a "
@@ -2056,9 +2070,12 @@ def world_store(
     ears = None
     if options.owner_hears:
         asks_a_day = store.weekly_visits * shoppers.conversion / 7
-        ears = Ears(
-            seed, store.store_id, hears_rule(seed, store.store_id), _beside(rows), asks_a_day
-        )
+        hears = hears_rule(seed, store.store_id)
+        if options.adviser == "notes":
+            hears = replace(hears, notebook=True)
+        elif options.adviser == "all requests":
+            hears = HearsRule(1, 1, 1, 0, hears.taken_for, notebook=True)
+        ears = Ears(seed, store.store_id, hears, _beside(rows), asks_a_day)
     stock = None
     if options.stock_costs:
         there = [row for row in opening if row.launch <= first_day]
@@ -2182,6 +2199,9 @@ def world_store(
             stock_rule=stock,
             time_rule=owner_time(seed, store.store_id) if options.owner_time else None,
             hears_as=0.0 if ears is None else ears.rule.taken_for,
+            keeps_notebook=ears is not None and ears.notebook,
+            adviser=options.adviser,
+            always_follows=options.always_follows,
             expected_margin=margin,
             cuts_hours=options.cuts_hours,
             rescues=options.rescues,

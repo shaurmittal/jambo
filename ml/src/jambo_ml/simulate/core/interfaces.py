@@ -28,6 +28,7 @@ if TYPE_CHECKING:
         ObservedReturn,
         ObservedSale,
     )
+    from jambo_ml.simulate.world.adviser import Advice
 
 
 class StoreLike(Protocol):
@@ -619,6 +620,8 @@ class Evening:
     # The seasonal items the owner decided tonight to order again in their season. The store's
     # records only show what is ordered then, if anything. Hidden layer only.
     wants_more: tuple[WantsMore, ...] = ()
+    # What an adviser suggested tonight and what the owner did with it.
+    advice: "tuple[Advice, ...]" = ()
     # Whether the store closes for good tonight. The run then ends here for this store: tomorrow
     # has no shoppers, no owner and no rows.
     closes_for_good: bool = False

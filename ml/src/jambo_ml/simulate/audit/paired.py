@@ -111,6 +111,8 @@ def boiled_down(observed: ObservedLog, hidden: HiddenLog, days: int) -> dict[str
         "asked": sum(asked.values()),
         "missed": sum(missed.values()),
         "left_with_nothing": nothing,
+        "advised": len(observed.advice_given),
+        "followed": sum(row.answer in ("approve", "edit") for row in observed.advice_given),
         "walked_out": sum(row.why == NOBODY_FREE for row in hidden.walked_out),
         "not_found": sum(row.why == NOT_FOUND for row in hidden.walked_out),
         "walked_out_from_stock": sum(row.was_there for row in hidden.walked_out),

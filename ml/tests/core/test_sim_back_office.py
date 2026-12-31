@@ -71,6 +71,7 @@ from jambo_ml.simulate.observations.observed import (
     PriceChange,
 )
 from jambo_ml.simulate.reconcile import reconcile
+from jambo_ml.simulate.world.adviser import Advice
 
 LIST_PRICE = 12000
 LIST_PRICES = {SIZE_8: LIST_PRICE, SIZE_9: LIST_PRICE}
@@ -1205,6 +1206,7 @@ def a_run_that_fills_every_table() -> RunResult:
             closes_for_good=True,
             rescue_steps=gives_up,
             too_small=((SIZE_9, "sum"),),
+            advice=(Advice(SIZE_8, 2, "will run out", "approve", 2),),
             wants_more=(WantsMore("boot", "black", 2.0, 3, DAY_ONE),),
         )
         mornings = {DAY_ONE: cheap, DAY_TWO: cleared(SIZE_8)}

@@ -115,6 +115,7 @@ from jambo_ml.simulate.observations.hidden import (
     is_first_ask,
 )
 from jambo_ml.simulate.observations.observed import (
+    AdviceGiven,
     CashBalance,
     CatalogRow,
     ObservedAdjustment,
@@ -161,6 +162,7 @@ class _Rows:
     store_days: list[StoreDay] = field(default_factory=list)
     supplier_answers: list[ObservedAnswer] = field(default_factory=list)
     request_notes: list[RequestNote] = field(default_factory=list)
+    advice_given: list[AdviceGiven] = field(default_factory=list)
     price_list_changes: list[PriceListChange] = field(default_factory=list)
 
     outcomes: list[RequestOutcome] = field(default_factory=list)
@@ -1418,6 +1420,24 @@ class StoreRun:
                     pace=wish.pace,
                     sold=wish.sold,
                     season_began=wish.season_began,
+                )
+            )
+        for one in evening.advice:
+            number = len(self.rows.advice_given) + 1
+            self.rows.advice_given.append(
+                AdviceGiven(
+                    run_id=self.run_id,
+                    store_id=self.scenario.store.store_id,
+                    event_id=f"advice/{number}",
+                    sequence=number,
+                    at=day.closes_at,
+                    available_at=day.closes_at,
+                    day=day.day,
+                    variant_id=one.variant_id,
+                    units=one.units,
+                    why=one.why,
+                    answer=one.answer,
+                    ordered=one.ordered,
                 )
             )
         if evening.closes_for_good:

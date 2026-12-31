@@ -61,6 +61,7 @@ from jambo_ml.simulate.observations.observed import ObservedLog
 from jambo_ml.simulate.storage.parquet import run_fingerprint, write_run
 from jambo_ml.simulate.truth import weekly_true_demand
 from jambo_ml.simulate.weekly import daily_sales_table, weekly_sales_table
+from jambo_ml.simulate.world.adviser import Advice
 
 A_MOMENT = timedelta(microseconds=1)
 A_DAY = timedelta(days=1)
@@ -121,7 +122,12 @@ def the_store(**changes: object) -> StoreScenario:
                 planned=(plan,),
                 deferred=(SIZE_9,),
             ),
-            DAY_THREE: Evening(cash_cents=300, payable_cents=50000, postings=(bill,)),
+            DAY_THREE: Evening(
+                cash_cents=300,
+                payable_cents=50000,
+                postings=(bill,),
+                advice=(Advice(SIZE_9, 2, "will run out", "skip", 0),),
+            ),
         },
     )
     scenario = two_size_store(
@@ -549,7 +555,7 @@ def test_the_tables_that_may_be_missing_are_those_that_a_run_may_lack() -> None:
     marked = {table.name for table in fields(ObservedLog) if table.metadata.get("only_with_rows")}
     assert (
         set(EXPORTED_WITH_ROWS)
-        == {"price_list_changes", "request_notes"}
+        == {"price_list_changes", "request_notes", "advice_given"}
         == marked - {"supplier_answers"}
     )
 

@@ -106,7 +106,7 @@ KNOWN_OPTIONS: Final = frozenset(
 ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
     (
         "one_back seasonal_sells_out goods tag_price local_trade floor_staff stock_costs "
-        "owner_time owner_hears"
+        "owner_time owner_hears adviser always_follows"
     ).split()
 )
 

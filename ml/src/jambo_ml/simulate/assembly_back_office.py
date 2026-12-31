@@ -35,6 +35,7 @@ from jambo_ml.simulate.core.interfaces import (
     WantsMore,
 )
 from jambo_ml.simulate.core.streams import stream
+from jambo_ml.simulate.world.adviser import Advice, Listener, suggest
 from jambo_ml.simulate.world.asks_for_time import (
     LANDLORD,
     AsksForTime,
@@ -457,10 +458,15 @@ class WorldBackOffice:
     store: Store | None = None
     # What it pays the bank and the carrier, and how its rent goes up. None: nothing, and it stays.
     other_costs: OtherCosts | None = None
+    # What an adviser goes by (KNOWS in world/adviser.py), if there is one. With always_follows the
+    # owner does all it says, which no owner does.
+    adviser: str | None = None
+    always_follows: bool = False
     # When the owner has no time for the stock. None: every evening they have chosen, they have.
     time_rule: OwnerTime | None = None
     # How much of a sale the owner takes it for, when they hear that somebody did not get a size.
     hears_as: float = 0.0
+    keeps_notebook: bool = False
     # What it costs to keep stock and to take it in. None: nothing. It needs fixed_costs.
     stock_rule: StockRule | None = None
     # Whether this owner may be one who pays for fewer hours after a loss. It needs fixed_costs.
@@ -668,6 +674,8 @@ class WorldBackOffice:
     _shipments: set[tuple[date, str]] = field(init=False, default_factory=set)
     _came_in: int = field(init=False, default=0)
     _time_tonight: bool = field(init=False, default=True)
+    _listener: Listener | None = field(init=False, default=None)
+    _advice_tonight: tuple[Advice, ...] = field(init=False, default=())
     _evenings_missed: int = field(init=False, default=0)  # in a row, until last night
     # The days on which the owner heard that somebody did not get this size.
     _heard: dict[str, list[date]] = field(init=False, default_factory=lambda: defaultdict(list))
@@ -1464,6 +1472,7 @@ class WorldBackOffice:
             dropped=tuple(item for item, evening in self._dropped.items() if evening == today),
             rescue_steps=tuple(steps),
             wants_more=tuple(wants_more),
+            advice=self._advice_tonight,
             closes_for_good=closes,
         )
 
@@ -2176,6 +2185,7 @@ class WorldBackOffice:
         too small an order for the brand (smallest_orders). Nothing more is done about either: a
         variant still wanted tomorrow is asked for again.
         """
+        self._advice_tonight = ()
         self._read_the_answers(today, visible)
         for variant_id in visible.heard_on(today):
             self._heard[variant_id].append(today)
@@ -2216,6 +2226,8 @@ class WorldBackOffice:
             self._evenings_missed += 1
         else:
             self._evenings_missed = 0
+            if self.adviser:
+                tonight = self._take_advice(today, visible, lines, tonight)
         decided, too_small = self._as_large_as_the_brands_want(today, lines, tonight, fast)
         self._to_clear = self._leftovers(today, visible)
         self._to_count = tuple(
@@ -2691,6 +2703,78 @@ class WorldBackOffice:
         )
         self._cleared |= ready
         return named
+
+    def _take_advice(self, today: date, visible: Visible, lines: Sequence[Line], own: Plan) -> Plan:
+        """The owner's own plan, with what they make of the adviser's list."""
+        if self._listener is None:
+            self._listener = Listener(self.seed, self.store_id, always=self.always_follows)
+        listener = self._listener
+        listener.looks_back(
+            today,
+            {
+                (name, when): visible.units_sold(name, when + timedelta(1), today)
+                for when, name, _ in listener.due(today)
+            },
+        )
+        since = self._look_back_from(today)
+        heard = {}
+        if self.adviser != "sales" and self.keeps_notebook:
+            heard = {name: sum(day >= since for day in days) for name, days in self._heard.items()}
+        if heard and self.hears_as:
+            # What the owner already took for sales is in the pace, and must not count twice.
+            lines = [
+                replace(
+                    line,
+                    visible=replace(
+                        line.visible,
+                        sold_28d=line.visible.sold_28d
+                        - self._heard_of(line.visible.variant_id, today),
+                    ),
+                )
+                for line in lines
+            ]
+        days_left = {}
+        for line in lines:
+            row = self._row[line.visible.variant_id]
+            starts = self._season_start(row, today)
+            if starts is not None and self._core_rule is not None:
+                ends = starts + timedelta(days=self._core_rule.season_days)
+                days_left[row.variant_id] = (ends - today).days
+        orders = {order.variant_id: order for order in own.orders}
+        found = suggest(
+            [
+                line
+                for line in lines
+                if listener.wants_to_hear(line.visible.variant_id, today)
+                and self.terms[line.visible.variant_id] == line.terms
+            ],
+            owner_orders={name: order.units for name, order in orders.items()},
+            heard=heard,
+            days_left=days_left,
+            prices={name: row.price_cents for name, row in self._row.items()},
+        )
+        terms = {line.visible.variant_id: line.terms for line in lines}
+        free, given = own.remaining_cents, []
+        for one in found:
+            name, before = one.variant_id, orders.get(one.variant_id)
+            mine = 0 if before is None else before.units
+            said = listener.answers(one, today, mine)
+            pack = terms[name].pack
+            units = -(-said.ordered // pack) * pack
+            if units:
+                units = max(units, -(-terms[name].minimum // pack) * pack)
+            costs = (units - mine) * terms[name].unit_cents
+            if costs > free:
+                units, costs = mine, 0  # there is no money for it
+            free -= costs
+            if units != mine:
+                orders.pop(name, None)
+                if units:
+                    orders[name] = Order(f"{today}/{name}", name, today, units, terms[name])
+                listener.ordered(name, max(0, units - mine), today)
+            given.append(replace(said, ordered=units))
+        self._advice_tonight = tuple(given)
+        return replace(own, orders=tuple(orders.values()), remaining_cents=free)
 
     def _has_time(self, today: date, visible: Visible) -> bool:
         """Whether the owner gets to the stock tonight."""
