@@ -1,4 +1,4 @@
-# ruff: noqa: ANN, B023, B905, E501
+# ruff: noqa: ANN001, ANN201, ANN202, B023, B905, E501
 """What the rules allow on paper, without a run: price, sale, staff, leans. From ml/. A few seconds.
 
 Seeds 313, 577 and 911, 200 shops each. Every number is what the code gives, not a real shop.

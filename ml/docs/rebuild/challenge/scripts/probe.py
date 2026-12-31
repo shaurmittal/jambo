@@ -1,4 +1,4 @@
-# ruff: noqa: ANN, B023, B905, E501
+# ruff: noqa: ANN001, ANN201, ANN202, B023, B905, E501
 """Shops run by a plan that the simulator has no setting for, to see whether a silly plan wins.
 
 It changes nothing under src/. It wraps the owner of a finished scenario from outside, in memory,
