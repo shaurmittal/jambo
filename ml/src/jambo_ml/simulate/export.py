@@ -296,6 +296,20 @@ LEFT_OUT: Final[Mapping[str, Sequence[str]]] = {
         "variant_id",
         "more_from_day",
     ),
+    # The whole table. A shop that keeps such a book could hand it over, but the founders have not
+    # decided whether a model may read it. Its lines have numbers of their own, so nothing in an
+    # export shows that a table is missing. A buying rule that reads the book (assist_requests)
+    # asks the shop's own view for it, as an owner would.
+    "request_notes": (
+        "run_id",
+        "store_id",
+        "event_id",
+        "sequence",
+        "at",
+        "available_at",
+        "day",
+        "variant_id",
+    ),
 }
 
 

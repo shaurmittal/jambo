@@ -171,6 +171,30 @@ class ObservedReceipt:
 
 
 @dataclass(frozen=True)
+class RequestNote:
+    """One line of the shop's own book of what people asked for and could not get.
+
+    Somebody of the shop wrote it when a shopper asked aloud for an item and did not leave with
+    it. It is the day and the item, and nothing about who asked or what they did then. Most
+    such requests are in no book: see world/hearing.py for how few. Only a run with owner_hears
+    on (WorldOptions) can have these, and only in a shop that keeps a book.
+
+    A book is on paper or in a notes field, and not a row of the till. So the lines have names and
+    numbers of their own, and take none from the store's records: with or without the book every
+    other row of the shop has the number it had.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str  # "note/" and the id of the request
+    sequence: int  # the line's place in the book, from 1
+    at: datetime  # when they asked
+    available_at: datetime
+    day: date
+    variant_id: str
+
+
+@dataclass(frozen=True)
 class ObservedAnswer:
     """What a supplier said when it called off an order because it had none left.
 
@@ -356,6 +380,7 @@ class ObservedLog:
     store_days: tuple[StoreDay, ...] = ()
     supplier_answers: tuple[ObservedAnswer, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     price_list_changes: tuple[PriceListChange, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    request_notes: tuple[RequestNote, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "ObservedLog":
         return self._where(lambda row: row.store_id == store_id)

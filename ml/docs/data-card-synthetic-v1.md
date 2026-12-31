@@ -139,6 +139,10 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
 | `smallest_shop` | `--smallest-shop` | Off unless asked for. Without it a third of the stores are made to sell less than a real storefront needs. With it a shop that is made to sell less than about 120,000 US dollars a year is drawn again as another shop, until one is large enough. It is not lifted to the line. Each run draws its own line between 100,000 and 140,000 dollars. **Both founders named the 120,000, and the range around it is an assumption.** What counts is what a shop is made to sell before its first day: its visits, how many of them ask for something and the average list price of the range it opens with, times 0.7, because about that much of what is asked for is sold. A shop that later sells less, or closes, stays in. **A shop that was drawn again has a number of its own:** the one in place 7 of the run becomes `store-1000007`, or `store-2000007` if that one is too small as well. That number is in every table and is `index` in the manifest. The place and the lines are there under `resolved` (`shop_limits`), and no record of the store has them. A shop within the lines is, to the row, the one it is without the setting. It does not go by the length of the run, but it does go by the first day and the settings of the range. The middle shop becomes about twice as large, so a run takes longer. More in `ml/docs/world/SHOP-LIMITS.md` |
 | `largest_shop` | `--largest-shop` | Off unless asked for. The same at the other end: a shop that is made to sell more than 3 to 5 million US dollars a year is drawn again. Each run draws its own line between the two. **Both founders named the two.** It works with or without `smallest_shop` |
 | `stock_multiplier` | Only in code | Multiplies the opening stock, to ask how the same shoppers would have met another shelf |
+| `price_matters` | `--price-matters` | Off unless asked for. Every shop's shoppers mind the price on the tag: a shoe below the brand's list price of the day is wanted more and one above it less, by a power each shop draws (0.7 to 3.5, likeliest 1.8). It takes the place of the two draws under which the ordinary shopper of five shops in eight never reacts to a discount. A shop that changes no price keeps every shopper. `ml/docs/world/PRICE-MATTERS.md` |
+| `price_times` | Only in code | Multiplies every price the shop asks, to ask what the same shoppers would have done at dearer or cheaper tags. The brand's list, the cost of the goods and what shoppers are used to stay as drawn. Without `price_matters` nobody minds |
+| `owner_hears` | `--owner-hears` | The shop keeps some of what people asked for aloud and did not get. The owner comes to know a part of it for some days and counts it in their own refills, once the same item came up often enough. About one shop in seven also writes a small part into a book, the observed table `request_notes`. On a busier day less is kept. Who said nothing is in neither. Off, the owner knows of a missed request only when the record said there was a unit. Every share is our assumption (`docs/world/HEARING.md`) |
+| `request_books` | Only in code | With `owner_hears`: the share of shops that keep a book of missed requests, in place of the world's own. 1 gives every shop one, to ask what a book is worth where there is one |
 | `buying` | `--no-buying` | The owner at work. Without it nothing is ordered, delivered, counted or discounted |
 | `buying_rule` | `--buying-rule last_month` or `weeks_of_stock` | Who decides how much to reorder of what already sells. `owner` unless asked otherwise: the rules under [The owner](#the-owner). The other two are simple rules to compare it with. First buys of a launch, counts and markdowns are the owner's under all three |
 | `markdowns` | `--no-markdowns` | Lower prices for stock that does not sell |
@@ -410,6 +414,15 @@ A variant that is listed on that day or later has the new amounts in its `catalo
 | `variant_id` | The variant | To find rows |
 | `cost_cents` | What the store pays for one unit that it orders from this day on. It is there also when only the price is new | Not on the list |
 | `list_price_cents` | The full price on the new list. It is there also when only the cost is new | Not on the list |
+
+#### `request_notes`
+
+One line of the shop's own book of what people asked for and could not get. Somebody of the shop wrote it when a shopper asked aloud for an item and did not leave with it, whether they took something else or nothing. Only with `owner_hears`, and only in a shop that keeps such a book: a run without such a line has no file for this table. **It is never all who asked.** Most missed requests are in no book, a busy day has fewer lines for the same number of people, and who saw that their shoe was not there and said nothing was never heard. So the lines are a floor under what was missed and no measure of it. A person who comes again for the same thing can be in the book twice. The lines are numbered on their own and take no number from the store's records. **No export has this table.** A shop that keeps such a book could hand it over, but the founders have not decided whether a model may read it, so the whole table stays behind, as `supplier_answers` does.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `day` | The day on the store's calendar on which they asked | Not on the list |
+| `variant_id` | What they asked for first | Not on the list |
 
 ### The hidden layer
 
@@ -716,6 +729,16 @@ One evening on which the owner decided to order a seasonal item again in the sea
 | `pace` | How fast it sold against the owner's own plan. 1 is by plan. The first evening that was yes, so later it can be higher. Early in a season a few pairs are enough for a high one, and the next column shows it | Never |
 | `sold` | The pairs of it, all sizes together, that were sold up to that evening and that the pace goes by. They count from the first day of the season, of the run or of the style, whichever is latest | Never |
 | `season_began` | The first day of the season that was on, as the owner has it. It can be before the run began | Never |
+
+#### `heard_requests`
+
+A request that was not met and that the shop kept, with the setting `owner_hears`: in its book, or only in the owner's head. The written ones are also the lines of the observed `request_notes`. The ones that were only told are in no record of the store, and they are here so that a check can say how much the owner knew. The owner has them in mind for some days and then forgets them. A request that is in neither left no trace with anybody. This table has a file only in a run with at least one such row.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `variant_id` | What they asked for first and did not leave with | Never |
+| `how` | `written`: it is in the shop's book. `told`: the owner came to know of it and nothing was written | Never |
+| `busy` | That day's number of requests over the mean of the shop's last open days, 28 at most. 1 is a usual day, and so are the first 7 open days of a run. Above 1 less is kept | Never |
 
 ## Where every number comes from
 

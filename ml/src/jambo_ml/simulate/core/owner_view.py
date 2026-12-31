@@ -43,6 +43,8 @@ class OwnerView:
         cleared: Mapping[date, list[Cleared]],
         answered: Mapping[date, list[ObservedAnswer]],
         found_empty: Mapping[date, set[str]],
+        heard: Mapping[bool, Mapping[str, Mapping[int, int]]],
+        wanted: Mapping[str, Mapping[int, int]] | None,
     ) -> None:
         self._record = record
         self._units = units
@@ -54,6 +56,8 @@ class OwnerView:
         self._cleared = cleared
         self._answered = answered
         self._found_empty = found_empty
+        self._heard = heard  # by whether it was written, by variant, then by the day's number
+        self._wanted = wanted  # None: nobody knows, as in every shop
 
     def recorded_units(self, variant_id: str) -> int:
         return self._record[self._known(variant_id)]
@@ -102,6 +106,23 @@ class OwnerView:
     def found_empty_on(self, day: date) -> frozenset[str]:
         return frozenset(self._found_empty.get(day, ()))
 
+    def heard_units(
+        self, variant_id: str, first_day: date, last_day: date, *, written_only: bool = False
+    ) -> int:
+        name = self._known(variant_id)
+        days = range(first_day.toordinal(), last_day.toordinal() + 1)
+        ways = (True,) if written_only else (True, False)
+        return sum(
+            self._heard[written].get(name, {}).get(day, 0) for written in ways for day in days
+        )
+
+    def wanted_units(self, variant_id: str, first_day: date, last_day: date) -> int:
+        if self._wanted is None:
+            raise LookupError("Nobody in a shop knows what everybody came for")
+        wanted = self._wanted.get(self._known(variant_id), {})
+        days = range(first_day.toordinal(), last_day.toordinal() + 1)
+        return sum(wanted.get(day, 0) for day in days)
+
     def _known(self, variant_id: str) -> str:
         if variant_id not in self._record:
             raise KeyError(f"The store does not carry {variant_id}")
@@ -115,7 +136,7 @@ class OwnerRecords:
     becomes available exactly now is not known yet.
     """
 
-    def __init__(self, record: Mapping[str, int]) -> None:
+    def __init__(self, record: Mapping[str, int], *, knows_every_wish: bool = False) -> None:
         self._waiting: list[Entry] = []
         self._units: dict[str, dict[int, int]] = {}  # by variant, then by the day's number
         self._last_day: dict[str, date] = {}
@@ -126,6 +147,8 @@ class OwnerRecords:
         self._cleared: dict[date, list[Cleared]] = {}
         self._answered: dict[date, list[ObservedAnswer]] = {}
         self._found_empty: dict[date, set[str]] = {}
+        self._heard: dict[bool, dict[str, dict[int, int]]] = {True: {}, False: {}}
+        self._wanted: dict[str, dict[int, int]] | None = {} if knows_every_wish else None
         self._view = OwnerView(
             record,
             self._units,
@@ -137,6 +160,8 @@ class OwnerRecords:
             self._cleared,
             self._answered,
             self._found_empty,
+            self._heard,
+            self._wanted,
         )
 
     def add(self, row: Entry) -> None:
@@ -154,6 +179,20 @@ class OwnerRecords:
         only the variant and the day: not who asked, how many did or what they did then.
         """
         self._found_empty.setdefault(day, set()).add(variant_id)
+
+    def add_heard(self, day: date, variant_id: str, *, written: bool) -> None:
+        """Add that somebody asked for this today and did not get it, as far as the shop kept it.
+
+        written: it is in the shop's book. Otherwise the owner was told, or stood there.
+        """
+        days = self._heard[written].setdefault(variant_id, {})
+        days[day.toordinal()] = days.get(day.toordinal(), 0) + 1
+
+    def add_wanted(self, day: date, variant_id: str) -> None:
+        """Add what somebody truly came for. Only a diagnostic run keeps it (knows_every_wish)."""
+        if self._wanted is not None:
+            days = self._wanted.setdefault(variant_id, {})
+            days[day.toordinal()] = days.get(day.toordinal(), 0) + 1
 
     def view_at(self, now: datetime) -> OwnerView:
         """What the owner can see at this instant."""

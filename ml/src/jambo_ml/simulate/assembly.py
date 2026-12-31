@@ -17,7 +17,7 @@ from functools import lru_cache, partial
 from itertools import count
 
 from jambo_ml.simulate.assembly_back_office import WorldBackOffice
-from jambo_ml.simulate.assembly_buying_rules import BUYING_RULES
+from jambo_ml.simulate.assembly_buying_rules import BUYING_RULES, DIAGNOSTIC_RULE
 from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import (
     AgainDemand,
@@ -72,6 +72,7 @@ from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
 from jambo_ml.simulate.world.exchanges import Exchanges, asks_instead, exchanges
 from jambo_ml.simulate.world.fixed_costs import expected_margin, fixed_costs
+from jambo_ml.simulate.world.hearing import Hearing, heard, hearing
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
 from jambo_ml.simulate.world.level_shelves import level_shelves, start_cents, usual_depth
 from jambo_ml.simulate.world.lifecycle import product_lifecycle, range_appeal
@@ -105,6 +106,7 @@ from jambo_ml.simulate.world.patient_shoppers import (
     patient_shoppers,
 )
 from jambo_ml.simulate.world.price_rises import Rise, cost_on, price_on, rises
+from jambo_ml.simulate.world.price_sense import PriceSense, price_sense
 from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.rescues import A_MONTH, weekly_cents
 from jambo_ml.simulate.world.runs_small import Asks, Fit, Fitting, asks_for, fits, fitting
@@ -595,6 +597,26 @@ class WorldOptions:
     # without shop_sizes, a few places get another shop: there the number of styles goes by the
     # owner's guess. Off, every shop has all of its shoppers on the first day.
     new_openings: bool = False
+    # Every shop's shoppers mind the price on the tag (ml/docs/world/PRICE-MATTERS.md): a shoe
+    # below the brand's list price of the day is wanted more and one above it less, by a power
+    # each shop draws. It takes the place of the two draws that decide today whether a discount
+    # moves anybody (shopper.py and product.py), under which most shops' shoppers never react.
+    # Off, a discount moves the shoppers of some shops and the tag itself moves nobody.
+    price_matters: bool = False
+    # Every price on a tag times this, for asking "what if this shop asked more, or less?". The
+    # brand's list, what the goods cost and what shoppers are used to stay as they were drawn.
+    # Without price_matters nobody minds, which is what the reality audit found.
+    price_times: float = 1.0
+    # The shop keeps some of what people asked for aloud and did not get (ml/docs/world/HEARING.md).
+    # The owner comes to know a part of it and has it in mind for some days, and it counts in the
+    # owner's own refills. A few shops also write some of it into a book, which is the observed
+    # table request_notes. On a busier day less is kept. Off, the owner knows of a missed request
+    # only when the record said there was a unit (found_empty_on), and no shop has a book.
+    owner_hears: bool = False
+    # With owner_hears: the share of shops that keep such a book, from 0 to 1, in place of the
+    # world's own share. 1 gives every shop a book, to ask what a book is worth to a shop that has
+    # one. Left out, the world's share.
+    request_books: float | None = None
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -667,10 +689,22 @@ class WorldOptions:
     def __post_init__(self) -> None:
         if not math.isfinite(self.stock_multiplier) or self.stock_multiplier < 0:
             raise ValueError(f"The stock multiplier cannot be {self.stock_multiplier}")
+        if not math.isfinite(self.price_times) or self.price_times <= 0:
+            raise ValueError(f"Prices cannot be {self.price_times} times what they are")
         if self.buying_rule not in BUYING_RULES:
             raise ValueError(
                 f"There is no buying rule called {self.buying_rule!r}. "
                 f"There are: {', '.join(BUYING_RULES)}"
+            )
+        books = self.request_books
+        if books is not None and (type(books) not in (int, float) or not 0 <= books <= 1):
+            raise ValueError(f"A share of stores goes from 0 to 1, so it cannot be {books}")
+        if books is not None and not self.owner_hears:
+            raise ValueError("request_books is about the books of shops that hear: owner_hears")
+        if self.buying_rule == "assist_requests" and not self.owner_hears:
+            raise ValueError(
+                "The buying rule assist_requests reads the shops' books of missed requests, and "
+                "without owner_hears no shop has one"
             )
         share = self.markdown_response_share
         if share is not None and (type(share) not in (int, float) or not 0 <= share <= 1):
@@ -1269,6 +1303,18 @@ class WorldFloor:
         )
 
 
+@dataclass(frozen=True)
+class WorldEars:
+    """What one generated store keeps of a request that was said aloud and not met."""
+
+    seed: int
+    store_id: str
+    way: Hearing
+
+    def hears(self, request_id: str, busy: float) -> str | None:
+        return heard(self.way, self.seed, self.store_id, request_id, busy)
+
+
 @dataclass
 class WorldHope:
     """Who of one generated store's shoppers still wants a size that was gone, from day to day.
@@ -1356,6 +1402,14 @@ class WorldDemand:
     # How a shop begins that opens on first_day. None: everybody knows it already
     begins: NewOpening | None = None
     first_day: date = date.min
+    # How the shop's shoppers mind a price. None: only a published discount moves them, if at all
+    price_sense: PriceSense | None = None
+    # The catalog, by variant: what the brand's list says each shoe costs on a day
+    listed: Mapping[str, VariantInfo] = field(default_factory=dict)
+    # What the till asked on the morning that was told last, and of which day.
+    _till: dict[date, Mapping[str, int]] = field(
+        init=False, repr=False, compare=False, default_factory=dict
+    )
     # The menu of the day that was asked for last. It only saves making it twice.
     _last: dict[object, Offers | MixedOffers] = field(
         init=False, repr=False, compare=False, default_factory=dict
@@ -1365,6 +1419,11 @@ class WorldDemand:
         dice = stream(self.seed, "arrivals", self.store.store_id, day.day.isoformat())
         arrivals = arrival_times(dice, day.opens_at, self._traffic(day))
         return self._shoppers(day, discount_bps, arrivals, _visit_id)
+
+    def sees_prices(self, day: BusinessDay, price_cents: Mapping[str, int]) -> None:
+        """Keep what the till asks today, for shoppers who mind it. One day at a time."""
+        self._till.clear()
+        self._till[day.day] = price_cents
 
     def more_requests(
         self, day: BusinessDay, discount_bps: Mapping[str, int], share: float
@@ -1465,6 +1524,15 @@ class WorldDemand:
         }
         if self.seasons is not None or self.stock_of is not None:
             known["wishes"] = self._wishes(day)
+        if self.price_sense is not None:
+            known["price_sense"] = self.price_sense
+            # On a day whose till was not told, a shoe costs its own price less the discount.
+            till = self._till.get(day)
+            if till is not None:
+                known["asked"] = {
+                    name: (self.listed[name].on_day(day).list_price_cents, cents)
+                    for name, cents in till.items()
+                }
         if types is None:
             return prepare(seed, store, day, self.rows, self.policy, **known)
         policies = types.policies(self.policy)
@@ -1674,6 +1742,23 @@ def _new_prices(row: Variant, found: Sequence[Rise], habits: CatalogHabits) -> t
     )
 
 
+def _tag(cents: int, times: float) -> int:
+    """A price times price_times, in whole cents and never nothing."""
+    return cents if times == 1.0 else max(1, round(cents * times))
+
+
+def _tagged(variant: VariantInfo, times: float) -> VariantInfo:
+    """A line of the catalog as the shop tags it: every full price of the run times price_times."""
+    return replace(
+        variant,
+        list_price_cents=_tag(variant.list_price_cents, times),
+        new_prices=tuple(
+            replace(new, list_price_cents=_tag(new.list_price_cents, times))
+            for new in variant.new_prices
+        ),
+    )
+
+
 def world_store(
     seed: int, index: int, first_day: date, days: int, options: WorldOptions = WorldOptions()
 ) -> StoreScenario:
@@ -1827,7 +1912,10 @@ def world_store(
             seed,
             store.store_id,
             waits,
-            moved={kind: moved_by_a_discount(rule, products) for kind, rule in kinds.items()},
+            moved={
+                kind: options.price_matters or moved_by_a_discount(rule, products)
+                for kind, rule in kinds.items()
+            },
             launches=tuple(row.launch for row in rows),
         )
     hope = None
@@ -1949,6 +2037,14 @@ def world_store(
         )
         opening_record = says(opening_units)
         counted = opening_record if counted == opening_units else says(counted)
+    # What the shop asks is the brand's list times price_times. What its shoppers are used to, what
+    # the goods cost and all that the owner planned stay with the list as it was drawn.
+    times = options.price_times
+    tagged = variants if times == 1.0 else tuple(_tagged(v, times) for v in variants)
+    way = None
+    if options.owner_hears:
+        way = hearing(seed, store.store_id, books=options.request_books)
+        resolved["owner_hears"] = asdict(way)
     back_office = None
     if options.buying:
         owner = owner_type(seed, store.store_id) if options.owner_types else None
@@ -2024,7 +2120,7 @@ def world_store(
             store_id=store.store_id,
             currency=store.currency,
             first_day=first_day,
-            rows=rows,
+            rows=tuple(replace(row, price_cents=_tag(row.price_cents, times)) for row in rows),
             opening_cash=opening_cash,
             pack_limit=pack_limit,
             markdowns=options.markdowns,
@@ -2034,6 +2130,7 @@ def world_store(
             seen_wait_buying=options.seen_wait_buying,
             wait_floor=options.wait_floor,
             buying_rule=options.buying_rule,
+            hearing=way,
             owner_habits=options.owner_habits,
             supplier_habits=options.supplier_habits,
             first_buys_by_sales=options.first_buys_by_sales,
@@ -2100,7 +2197,7 @@ def world_store(
             seasons=view,
             stock_of=stock_of,
             listed_later=listed_later(variants, first_day, closed),
-            new_prices={v.variant_id: v.new_prices for v in variants if v.new_prices},
+            new_prices={v.variant_id: v.new_prices for v in tagged if v.new_prices},
         )
         resolved |= back_office.settings()
         interim |= back_office.interim_settings()
@@ -2114,6 +2211,10 @@ def world_store(
     if interim:
         note = "INTERIM: chosen by the runtime until simulate/world/ generates them"
         source["interim"] = {"note": note, **interim}
+    sense = None
+    if options.price_matters:
+        sense = price_sense(seed, store.store_id)
+        resolved["price_matters"] = asdict(sense)
     wants = WorldDemand(
         seed,
         store,
@@ -2135,6 +2236,8 @@ def world_store(
         stock_of=stock_of,
         begins=begins,
         first_day=first_day,
+        price_sense=sense,
+        listed={v.variant_id: v for v in variants} if sense is not None else {},
     )
     return StoreScenario(
         store=store,
@@ -2142,7 +2245,7 @@ def world_store(
         days=days,
         opening_units=opening_units,
         opening_record=opening_record,
-        price_cents={row.variant_id: row.price_cents for row in rows},
+        price_cents={row.variant_id: _tag(row.price_cents, times) for row in rows},
         launch_day={row.variant_id: row.launch for row in rows},
         demand=wants,
         memory=memory,
@@ -2152,9 +2255,11 @@ def world_store(
         exchanges=swaps,
         till=till,
         floor=shop_floor,
+        ears=None if way is None else WorldEars(seed, store.store_id, way),
+        knows_every_wish=options.buying and options.buying_rule == DIAGNOSTIC_RULE,
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),
         source=source,
-        variants=variants,
+        variants=tagged,
         back_office=back_office,
         closed_days=closed,
         troubles=troubles,

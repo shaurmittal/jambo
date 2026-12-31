@@ -313,6 +313,25 @@ class WrongRing:
 
 
 @dataclass(frozen=True)
+class HeardRequest:
+    """A request that was not met and that the shop kept: in its book, or in the owner's head.
+
+    See world/hearing.py. The written ones are also lines of the observed request_notes. The ones
+    that were only told are in no record, and here so that a check can say how much the owner
+    knew. A request that is in neither left no trace with anybody.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str  # the id of the request
+    sequence: int
+    at: datetime
+    variant_id: str  # what they asked for first
+    how: str  # "written" or "told"
+    busy: float  # today's number of requests over the shop's usual one
+
+
+@dataclass(frozen=True)
 class WrongBox:
     """A pair that was put back into the box of another size. See world/wrong_boxes.py.
 
@@ -636,6 +655,7 @@ class HiddenLog:
     wrong_boxes: tuple[WrongBox, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     orders_too_small: tuple[OrderTooSmall, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     hits_again: tuple[HitAgain, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    heard_requests: tuple[HeardRequest, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.

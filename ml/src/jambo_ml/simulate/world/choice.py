@@ -12,6 +12,7 @@ from .business import Store
 from .catalog import Variant
 from .demand_habits import USUAL, DemandHabits
 from .lifecycle import Market, market, range_appeal, size_lean, weight
+from .price_sense import PriceSense
 from .product import ProductRules
 from .shopper import Intent, Preferences, return_delay
 
@@ -126,6 +127,8 @@ def prepare(
     drawn_spells: bool = False,
     opening: tuple[float, ...] | None = None,
     wishes: Mapping[tuple[str, str], float] | None = None,
+    price_sense: PriceSense | None = None,
+    asked: Mapping[str, tuple[int, int]] | None = None,
 ) -> Offers:
     """Build a hidden daily menu. Keep every offered SKU, even at zero stock.
 
@@ -146,6 +149,8 @@ def prepare(
         drawn_spells=drawn_spells,
         opening=opening,
         wishes=wishes,
+        price_sense=price_sense,
+        asked=asked,
     )[""]
 
 
@@ -165,6 +170,8 @@ def prepare_kinds(
     drawn_spells: bool = False,
     opening: tuple[float, ...] | None = None,
     wishes: Mapping[tuple[str, str], float] | None = None,
+    price_sense: PriceSense | None = None,
+    asked: Mapping[str, tuple[int, int]] | None = None,
 ) -> dict[str, Offers]:
     """One hidden daily menu for each kind of shopper, from the same styles on the same day.
 
@@ -173,6 +180,11 @@ def prepare_kinds(
     range on the store's first day, which habits.range_pull compares today's range with. Without
     it there is no such pull. wishes says how wanted a style in a colour is today against its season
     (core_styles.py), and it only moves shoppers from one style to another.
+
+    With price_sense the shoppers mind every price (price_sense.py), and the product rules and
+    policy.markdown_response have no say in it any more. asked has of each variant the price its
+    shoppers are used to and the one on its tag today, in cents. A variant that is not in it is
+    asked its own price less today's discount.
     """
     if opening is not None and len(opening) != len(store.size_weights):
         raise ValueError("opening needs one number for each size")
@@ -204,6 +216,8 @@ def prepare_kinds(
     ids: list[list[str]] = [[] for _ in store.size_weights]
     # For each size, how wanted every item is at its full price, and what is taken off it today.
     wanted: list[list[tuple[float, int]]] = [[] for _ in store.size_weights]
+    # With price_sense: the price they are used to and the one that is asked today.
+    tags: list[list[tuple[int, int]]] = [[] for _ in store.size_weights]
     base = [0.0] * len(ids)
     seen: set[str] = set()
     for v in sorted(rows, key=lambda v: v.variant_id):
@@ -229,6 +243,13 @@ def prepare_kinds(
             w *= exp(habits.size_lean * size_lean(seed, v, len(ids)))
         ids[i].append(vid)
         wanted[i].append((w, discount))
+        if price_sense is not None:
+            marked = v.price_cents * (10000 - discount) // 10000
+            tags[i].append(
+                (v.price_cents, marked)
+                if asked is None
+                else asked.get(vid, (v.price_cents, marked))
+            )
         base[i] += w
     if set(deals) - seen:
         raise ValueError("discount on unknown variant")
@@ -239,8 +260,15 @@ def prepare_kinds(
     offers = {}
     for kind, policy in policies.items():
         menus = []
-        for options, items, total, pull in zip(ids, wanted, base, pulls, strict=True):
-            scores = [w * _lift(policy, products, discount) for w, discount in items]
+        hunter = policy.comes_for_the_price
+        for options, items, total, pull, prices in zip(ids, wanted, base, pulls, tags, strict=True):
+            if price_sense is None:
+                scores = [w * _lift(policy, products, discount) for w, discount in items]
+            else:
+                scores = [
+                    w * price_sense.times(usual, today, hunter=hunter)
+                    for (w, _), (usual, today) in zip(items, prices, strict=True)
+                ]
             cumulative = tuple(accumulate(scores))
             chance = min(1.0, policy.conversion * (cumulative[-1] / total) * pull) if total else 0.0
             menus.append(

@@ -1,6 +1,6 @@
 """Decisions use recorded snapshots only. These are synthetic owner behaviours."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from math import isqrt
 from random import Random
@@ -42,6 +42,14 @@ class Snapshot:
     observed_lead_days: int | None = None
     # At least a week, because exposure_days never divides by less.
     look_back_days: int = 28
+    # With owner_hears (world/hearing.py): how many times in those days the shop kept that somebody
+    # asked for this and did not get it. heard is all that the owner has in mind tonight, and noted
+    # the part of it that is in the shop's book. Never all who asked.
+    heard_28d: int = 0
+    noted_28d: int = 0
+    # A DIAGNOSTIC that no shop has: how many people truly came for this in those days. None in
+    # every run but one with the buying rule assist_truth.
+    wanted_28d: int | None = None
 
     def __post_init__(self) -> None:
         if (
@@ -67,6 +75,9 @@ class Snapshot:
                     self.sold_28d,
                     self.days_since_sale,
                     self.budget_cents,
+                    self.heard_28d,
+                    self.noted_28d,
+                    self.wanted_28d or 0,
                 )
             )
         ):
@@ -81,6 +92,24 @@ class Snapshot:
         if self.in_stock_days_28d is None:
             return self.look_back_days
         return max(7, self.in_stock_days_28d)
+
+    def with_what_was_heard(self, acts_from: int = 1) -> "Snapshot":
+        """The same evening to an owner who counts those who asked in vain as sales that were lost.
+
+        An owner acts on what comes up again and not on one person: fewer than acts_from requests
+        in mind change nothing. And only where they say more than the sales do. The pace over the
+        days in stock already makes up for an empty shelf, and adding the requests to it would
+        count the same people twice. So the owner takes the higher of the two: sales over the days
+        in stock, or sales and requests over all the days.
+        """
+        asked = self.sold_28d + self.heard_28d
+        if (
+            self.heard_28d < acts_from
+            or asked * self.exposure_days <= self.sold_28d * self.look_back_days
+        ):
+            return self
+        every_day = None if self.in_stock_days_28d is None else self.look_back_days
+        return replace(self, sold_28d=asked, in_stock_days_28d=every_day)
 
 
 @dataclass(frozen=True)

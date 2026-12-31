@@ -16,7 +16,7 @@ from collections.abc import Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from functools import cached_property
-from typing import TYPE_CHECKING, Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     # Only for the type notes below. The clock imports this file, so a real import would go
@@ -206,6 +206,19 @@ class DemandSource(Protocol):
         ...
 
 
+@runtime_checkable
+class SeesPrices(Protocol):
+    """A demand source whose shoppers mind what the till asks today, and not only the discount.
+
+    The runtime tells it the prices of the morning before it asks for the day's requests. A demand
+    source without this is never told, and its shoppers go by the published discount alone.
+    """
+
+    def sees_prices(self, day: "BusinessDay", price_cents: Mapping[str, int]) -> None:
+        """What every variant on sale costs at the till today, in cents, discount taken off."""
+        ...
+
+
 class ShopperMemory(Protocol):
     """Which of the day's shoppers stay at home, because of how the days before went.
 
@@ -386,6 +399,19 @@ class Floor(Protocol):
         It is asked once for every wish, right after it was answered, whether they got it or not.
         shelf is what is really there by then, to look at only. Both sizes are of one shoe, and
         there is at least one of the first.
+        """
+        ...
+
+
+class Ears(Protocol):
+    """What the shop comes to know of somebody who asked for a thing and did not get it."""
+
+    def hears(self, request_id: str, busy: float) -> str | None:
+        """ "written": it is in the shop's book. "told": the owner knows. None: nobody keeps it.
+
+        It is asked once for every wish that was said aloud and whose first choice was not what
+        they left with, also when they took something instead. busy is today's number of requests
+        over the shop's usual number, 1 on a usual day.
         """
         ...
 
@@ -625,9 +651,9 @@ class Evening:
 class Visible(Protocol):
     """All an owner can look up in the store's own systems.
 
-    The shelf, the shoppers who left with nothing and the suppliers' plans are not here. Two
-    questions are about what somebody of the shop saw with their own eyes: cleared_on and
-    found_empty_on.
+    The shelf, the shoppers who left with nothing and the suppliers' plans are not here. Some
+    questions are about what somebody of the shop saw or heard themselves: cleared_on,
+    found_empty_on and heard_units. wanted_units answers only in a diagnostic run.
     """
 
     def recorded_units(self, variant_id: str) -> int:
@@ -678,6 +704,25 @@ class Visible(Protocol):
 
         In the order they would take them, a shopper asks for the first choice and then for others
         until they get one. What nobody asked for is not here, and neither is who asked.
+        """
+        ...
+
+    def heard_units(
+        self, variant_id: str, first_day: date, last_day: date, *, written_only: bool = False
+    ) -> int:
+        """How many times the shop kept that somebody asked for this and did not get it.
+
+        Both ends included. It is what was written in the shop's book and what the owner was only
+        told, or with written_only the book alone. Always 0 in a shop without ears. It is never
+        all who asked: see world/hearing.py.
+        """
+        ...
+
+    def wanted_units(self, variant_id: str, first_day: date, last_day: date) -> int:
+        """A DIAGNOSTIC: how many people truly came for this, whatever they then said or took.
+
+        It raises LookupError unless the scenario says knows_every_wish. Nobody in a real shop
+        can answer this.
         """
         ...
 
@@ -770,6 +815,12 @@ class StoreScenario:
     till: Till | None = None
     # Has a pair end up in the box of another size now and then. None: never.
     floor: Floor | None = None
+    # Has the shop keep some of what people asked for and did not get. None: nothing of it.
+    ears: Ears | None = None
+    # A DIAGNOSTIC, and never a shop: the owner's view also answers what everybody truly came for
+    # (Visible.wanted_units). No real owner and no product can know that. It is there to measure
+    # how much a perfect request log would be worth at most.
+    knows_every_wish: bool = False
     # What the stock system says on the first morning, for exactly the variants in opening_units,
     # when that is not what is really there. None: the record starts right.
     opening_record: Mapping[str, int] | None = None

@@ -49,6 +49,7 @@ ONLY_WITH_ROWS = ("hidden", "range_drops")
 # And so have the two observed tables that came with one.
 ANSWERS = ("observed", "supplier_answers")
 NEW_PRICES = ("observed", "price_list_changes")
+NOTES = ("observed", "request_notes")
 
 
 def with_a_file(layer: str) -> dict[str, type]:
@@ -70,8 +71,9 @@ def with_a_file(layer: str) -> dict[str, type]:
         "wrong_boxes",
         "orders_too_small",
         "hits_again",
+        "heard_requests",
     )
-    without = {ONLY_WITH_ROWS, ANSWERS, NEW_PRICES} | {("hidden", name) for name in others}
+    without = {ONLY_WITH_ROWS, ANSWERS, NEW_PRICES, NOTES} | {("hidden", name) for name in others}
     return {name: row for name, row in row_types(layer).items() if (layer, name) not in without}
 
 

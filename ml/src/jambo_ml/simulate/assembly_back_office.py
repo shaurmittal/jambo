@@ -18,7 +18,12 @@ from datetime import UTC, date, datetime, timedelta
 from fractions import Fraction
 from functools import partial
 
-from jambo_ml.simulate.assembly_buying_rules import CARTON_RULE, cartons_instead, refills
+from jambo_ml.simulate.assembly_buying_rules import (
+    CARTON_RULE,
+    DIAGNOSTIC_RULE,
+    cartons_instead,
+    refills,
+)
 from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import (
     BookPosting,
@@ -114,6 +119,7 @@ from jambo_ml.simulate.world.fixed_costs import (
     out_of_pocket,
 )
 from jambo_ml.simulate.world.habits import USUAL, OwnerHabits
+from jambo_ml.simulate.world.hearing import Hearing
 from jambo_ml.simulate.world.hits_again import asks_again, brand_has, gone_early, pace
 from jambo_ml.simulate.world.late_orders import LatePatience, cancel_late, late_patience
 from jambo_ml.simulate.world.level_shelves import (
@@ -413,6 +419,8 @@ class WorldBackOffice:
     seen_wait_buying: bool = True
     wait_floor: bool = True
     buying_rule: str = "owner"
+    # What this shop keeps of missed requests (world/hearing.py). None: nothing.
+    hearing: Hearing | None = None
     owner_habits: bool = False
     supplier_habits: bool = False
     first_buys_by_sales: bool = False
@@ -2653,6 +2661,14 @@ class WorldBackOffice:
         as the world's policy does with what sells, and the first buys get what is left.
         """
         reserved_cents = self.book.reserved_cents - self._far_cents
+        if self.buying_rule == "owner" and self.hearing is not None:
+            # The owner's own refills go by the sales and by who asked in vain, as far as they
+            # know of it. A simple rule says for itself what it reads.
+            believed = [
+                replace(line, visible=line.visible.with_what_was_heard(self.hearing.acts_from))
+                for line in lines
+            ]
+            return self._ask_the_world(today, believed, reserved_cents)
         whole = self._ask_the_world(today, lines, reserved_cents)
         if self.buying_rule == "owner":
             return whole
@@ -3023,6 +3039,22 @@ class WorldBackOffice:
             # last sale was on the launch day: the days since then are the same either way.
             announced_launch = None
         tag_changed = self._tag_changed.get(variant_id)
+        heard = noted = 0
+        look_back_from = self._look_back_from(today)
+        if self.hearing is not None:
+            # What is written stays for as long as the owner looks back. What was only said fades.
+            noted = visible.heard_units(variant_id, look_back_from, today, written_only=True)
+            in_mind_from = max(
+                look_back_from, today - timedelta(days=self.hearing.remembers_days - 1)
+            )
+            heard = (
+                noted
+                + visible.heard_units(variant_id, in_mind_from, today)
+                - visible.heard_units(variant_id, in_mind_from, today, written_only=True)
+            )
+        wanted = None
+        if self.buying_rule == DIAGNOSTIC_RULE:
+            wanted = visible.wanted_units(variant_id, look_back_from, today)
         return Line(
             Snapshot(
                 variant_id=variant_id,
@@ -3036,6 +3068,9 @@ class WorldBackOffice:
                 in_stock_days_28d=self._in_stock_days(variant_id, today, visible),
                 observed_lead_days=self._observed_lead_days(row.supplier_id),
                 look_back_days=self.policy.habits.look_back_days,
+                heard_28d=heard,
+                noted_28d=noted,
+                wanted_28d=wanted,
             ),
             self.terms[variant_id],
             announced_launch=announced_launch,

@@ -31,6 +31,7 @@ they can react to a price the owner set the evening before, and the owner can on
 to days that have already been.
 """
 
+from collections import deque
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import date, datetime, timedelta
@@ -69,6 +70,7 @@ from jambo_ml.simulate.core.interfaces import (
     PatientDemand,
     Request,
     ReturnVisit,
+    SeesPrices,
     StoreScenario,
     VariantInfo,
     first_open_day,
@@ -83,6 +85,7 @@ from jambo_ml.simulate.observations.hidden import (
     Clearance,
     DeferredOrder,
     DeliveryPlan,
+    HeardRequest,
     HiddenLog,
     HitAgain,
     LastingLossBegun,
@@ -124,11 +127,16 @@ from jambo_ml.simulate.observations.observed import (
     OpeningStock,
     PriceChange,
     PriceListChange,
+    RequestNote,
     StockSnapshot,
     StoreDay,
     StoreProfile,
 )
 
+# A shop's usual day is the mean of this many open days before today, and of no fewer than the
+# second number. Only the shop's ears ask how busy a day is.
+USUAL_DAYS = 28
+LEAST_USUAL_DAYS = 7
 # The hidden cause of a change to the record that came from counting the shelf.
 RECOUNT = "recount"
 # And the one of a change that came from clearing out what was left of an item.
@@ -156,6 +164,7 @@ class _Rows:
     store_days: list[StoreDay] = field(default_factory=list)
     supplier_answers: list[ObservedAnswer] = field(default_factory=list)
     price_list_changes: list[PriceListChange] = field(default_factory=list)
+    request_notes: list[RequestNote] = field(default_factory=list)
 
     outcomes: list[RequestOutcome] = field(default_factory=list)
     balances: list[PhysicalBalance] = field(default_factory=list)
@@ -185,6 +194,7 @@ class _Rows:
     wrong_boxes: list[WrongBox] = field(default_factory=list)
     orders_too_small: list[OrderTooSmall] = field(default_factory=list)
     hits_again: list[HitAgain] = field(default_factory=list)
+    heard_requests: list[HeardRequest] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -268,7 +278,9 @@ class StoreRun:
         check_scenario(scenario, self.days)
         # The stock is set up once, here. After this only events change it.
         self.inventory = Inventory(scenario.opening_units, scenario.opening_record)
-        self.owner_records = OwnerRecords(self.inventory.record)
+        self.owner_records = OwnerRecords(
+            self.inventory.record, knows_every_wish=scenario.knows_every_wish
+        )
         self.back_office = None if scenario.back_office is None else scenario.back_office.fresh()
         self.memory = None if scenario.memory is None else scenario.memory.fresh()
         # Of today's shoppers, who stays at home: everyone, and those who would have asked.
@@ -323,6 +335,11 @@ class StoreRun:
         for variant in scenario.variants:
             if (listed := scenario.listed_later.get(variant.variant_id)) is not None:
                 self.to_list.setdefault(listed, []).append(variant)
+        # How many requests each of the last open days had, today's over their mean, and how many
+        # lines the shop's book of requests has.
+        self.asks_lately: deque[int] = deque(maxlen=USUAL_DAYS)
+        self.busy_today = 1.0
+        self.notes = 0
         self.sequence = 0
         self.observed_count = 0
         self.used_ids: set[str] = set()
@@ -455,6 +472,8 @@ class StoreRun:
         requests = [r for r in self.scenario.requests if day.opens_at <= r.at < day.closes_at]
         events = [Scheduled(day.closes_at, EventKind.CLOSE, f"close/{day.day}", day)]
         if self.scenario.demand is not None:
+            if isinstance(self.scenario.demand, SeesPrices):
+                self.scenario.demand.sees_prices(day, dict(self.price_cents))
             demand = self.scenario.demand.requests_for(day, dict(self.discount_bps))
             if not self._is_open(day):
                 check_closed_day(self.scenario, demand, day)
@@ -475,7 +494,19 @@ class StoreRun:
             requests.extend(demand.requests)
             events.append(Scheduled(day.closes_at, EventKind.CLOSE, f"traffic/{day.day}", demand))
         events.extend(Scheduled(r.at, EventKind.REQUEST, r.request_id, r) for r in requests)
+        self._how_busy(day, len(requests))
         return events
+
+    def _how_busy(self, day: BusinessDay, asks: int) -> None:
+        """Set today's number of requests against that of the shop's last open days.
+
+        The first days of a run have nothing to go by and count as usual ones.
+        """
+        lately = self.asks_lately
+        usual = sum(lately) / len(lately) if len(lately) >= LEAST_USUAL_DAYS else 0
+        self.busy_today = asks / usual if usual else 1.0
+        if self._is_open(day):
+            lately.append(asks)
 
     def _who_comes(self, day: BusinessDay, made: DayDemand) -> DayDemand:
         """The shoppers the demand source made, less those who stay at home."""
@@ -742,6 +773,8 @@ class StoreRun:
         """
         wants = person.wants
         self._write_not_on_the_wall(wants, None)
+        if is_first_ask(wants.request_id):
+            self.owner_records.add_wanted(self._local_day(wants.at), wants.first_choice)
         if wants.second is not None and not person.asks_for_second:
             self._keep_quiet(wants.second, its_turn=wants.second_anyway)
 
@@ -781,6 +814,7 @@ class StoreRun:
         # With a till the record waits a moment: until it is known what the till was told.
         variant_id = checkout(request, self.inventory, on_record=late is None and till is None)
         self._look_for_it(request, variant_id)
+        self._hear(request, variant_id)
         self._put_back(request)
         self.rows.outcomes.append(
             RequestOutcome(
@@ -863,6 +897,44 @@ class StoreRun:
                 return
             if self.inventory.recorded(variant_id) > 0:
                 self.owner_records.add_found_empty(self._local_day(request.at), variant_id)
+
+    def _hear(self, request: Request, got: str | None) -> None:
+        """What the shop keeps of somebody who asked aloud and did not get their first choice.
+
+        They asked for it, so whoever served them heard it. Whether the owner comes to know, or the
+        shop's book, is up to the shop's ears. What they wanted and never said is not heard here.
+        """
+        day = self._local_day(request.at)
+        if is_first_ask(request.request_id):
+            # For a diagnostic only. Who comes again for the same thing wanted it once.
+            wanted = self.wanted_instead.get(request.request_id, request)
+            self.owner_records.add_wanted(day, wanted.first_choice)
+        ears = self.scenario.ears
+        if ears is None or got == request.first_choice:
+            return
+        how = ears.hears(request.request_id, self.busy_today)
+        if how is None:
+            return
+        if how not in ("written", "told"):
+            raise ValueError(f"{request.request_id!r} was heard in an unknown way: {how!r}")
+        self.owner_records.add_heard(day, request.first_choice, written=how == "written")
+        self.rows.heard_requests.append(
+            HeardRequest(
+                **self._hidden(request.at, request.request_id),
+                variant_id=request.first_choice,
+                how=how,
+                busy=self.busy_today,
+            )
+        )
+        if how == "written":
+            self.notes += 1
+            self.rows.request_notes.append(
+                RequestNote(
+                    **self._about_the_store(request.at, f"note/{request.request_id}", self.notes),
+                    day=day,
+                    variant_id=request.first_choice,
+                )
+            )
 
     def _late_entry_of(self, event: Scheduled) -> LateEntry | None:
         """How a sale to this shopper would reach the records late, or None if it would not."""

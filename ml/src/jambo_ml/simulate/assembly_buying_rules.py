@@ -1,6 +1,9 @@
-"""Buying rules of the runtime: two simple ways to reorder, and when to buy in cartons.
+"""Buying rules of the runtime: simple ways to reorder, and when to buy in cartons.
 
-The two ways to reorder what already sells are there to set beside the world's owner.
+The simple ways to reorder what already sells are there to set beside the world's owner. Two are
+rules of thumb (last_month, weeks_of_stock). Three stand for an assistant that reads more and more
+of the shop: its till (assist_sales), its book of missed requests as well (assist_requests), and
+what nobody can read (assist_truth, a diagnostic).
 
 A comparison of owners is about one question here: how much of an item that sells to order
 again. Everything else an owner decides (the first buy of a launch, what to count, what to mark
@@ -17,6 +20,8 @@ decided on the orders.
 from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import dataclass
 from datetime import date
+from fractions import Fraction
+from math import ceil
 from typing import Final
 
 from jambo_ml.simulate.world.buying import Line, Plan
@@ -59,6 +64,47 @@ def _weeks_of_stock(line: Line, evening: int) -> int:
     return _missing(line, max(1, target))
 
 
+def _cover(pace: Fraction) -> int:
+    """The units that last WEEKS_OF_STOCK weeks at this many a day, rounded up, and one at least."""
+    return max(1, ceil(pace * 7 * WEEKS_OF_STOCK))
+
+
+def _assist_sales(line: Line, evening: int) -> int:
+    """Six weeks of stock at the pace of the days it was in stock: what the till alone can say.
+
+    It stands for an assistant that reads the shop's sales and stock records and nothing else. It
+    differs from weeks_of_stock in one thing: an item that was sold out for half the month is not
+    taken for one that sells half as fast.
+    """
+    seen = line.visible
+    return _missing(line, _cover(Fraction(seen.sold_28d, seen.exposure_days)))
+
+
+def _assist_requests(line: Line, evening: int) -> int:
+    """The same, and it also reads the shop's book of what people asked for and did not get.
+
+    A line of the book counts as a sale that was lost. The book never has all of them, and this
+    rule does not guess how many are missing. As the owner does (Snapshot.with_what_was_heard), it
+    takes the higher of two paces, so nobody is counted twice.
+    """
+    seen = line.visible
+    by_sales = Fraction(seen.sold_28d, seen.exposure_days)
+    by_asks = Fraction(seen.sold_28d + seen.noted_28d, seen.look_back_days)
+    return _missing(line, _cover(max(by_sales, by_asks)))
+
+
+def _assist_truth(line: Line, evening: int) -> int:
+    """A DIAGNOSTIC: six weeks of stock at the pace of what everybody truly came for.
+
+    No shop, owner or product can know that number. It is here to say how much a perfect request
+    log would be worth at most, and a result under this rule is never a result of anything real.
+    """
+    seen = line.visible
+    if seen.wanted_28d is None:
+        raise ValueError("assist_truth needs a run that knows every wish")
+    return _missing(line, _cover(Fraction(seen.wanted_28d, seen.look_back_days)))
+
+
 def _missing(line: Line, target: int) -> int:
     """What is missing up to this many units. A record below zero is an empty shelf.
 
@@ -74,7 +120,12 @@ def _missing(line: Line, target: int) -> int:
 _SIMPLE_RULES: Final[Mapping[str, Callable[[Line, int], int]]] = {
     "last_month": _last_month,
     "weeks_of_stock": _weeks_of_stock,
+    "assist_sales": _assist_sales,
+    "assist_requests": _assist_requests,
+    "assist_truth": _assist_truth,
 }
+# The one rule that is told what nobody can know. A run under it is a diagnostic.
+DIAGNOSTIC_RULE: Final = "assist_truth"
 # "owner" is the world's own buying policy, which decides about refills itself.
 BUYING_RULES: Final = ("owner", *_SIMPLE_RULES)
 
