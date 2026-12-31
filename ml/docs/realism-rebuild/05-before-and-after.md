@@ -29,32 +29,39 @@ Three sets of code are compared. They are not three steps of one line, so a numb
 
 ## 1. The audited world: the audits' findings, run again
 
-12 shops, 365 days, seeds 42 and 7. Seed 11 is still to run.
+12 shops, 365 days, seeds 42, 7 and 11.
 
 | What was changed | Seed | Units | At cost | 26 weeks | Sold up | Closed |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | No markdowns, no offers | 42 | −0.2% | +6.1%, 12 of 12 | +5.3%, 12 of 12 | +5.2%, 12 of 12 | 0 |
 | | 7 | +1.8% | +11.2%, 12 of 12 | +10.9%, 12 of 12 | +7.6%, 12 of 12 | 0 |
+| | 11 | +0.4% | +5.7%, 12 of 12 | +4.5%, 12 of 12 | +4.7%, 12 of 12 | 1 |
 | Every price times 1.25 | 42 | 0.0% | +21.1%, 12 of 12 | +20.3%, 12 of 12 | +20.3%, 12 of 12 | 0 |
 | | 7 | +3.5% | +23.3%, 12 of 12 | +22.4%, 12 of 12 | +19.9%, 12 of 12 | 0 |
+| | 11 | +0.1% | +24.2%, 12 of 12 | +24.2%, 12 of 12 | +23.1%, 12 of 12 | 1 |
 | Every price times 0.8 | 42 | 0.0% | −17.1%, 0 of 12 | −16.9%, 0 of 12 | −15.9%, 0 of 12 | 1 |
 | | 7 | −5.3% | −16.3%, 0 of 12 | −14.3%, 0 of 12 | −12.4%, 0 of 12 | 3 |
+| | 11 | −3.5% | −20.2%, 0 of 12 | −19.7%, 0 of 12 | −19.0%, 0 of 12 | 4 |
 | Three times the opening stock, for nothing | 42 | +6.5% | −0.2%, 6 of 12 | −10.0%, 2 of 12 | −12.2%, 2 of 12 | 0 |
 | | 7 | +17.9% | −0.2%, 6 of 12 | −9.8%, 2 of 12 | −12.5%, 1 of 12 | 0 |
+| | 11 | +6.4% | +0.3%, 7 of 12 | −16.4%, 1 of 12 | −20.5%, 1 of 12 | 1 |
 | Staff hours never cut | 42 | 0.0% | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0 |
 | | 7 | 0.0% | −0.7%, 0 of 12 | −0.7%, 0 of 12 | −0.5%, 0 of 12 | 1 |
+| | 11 | 0.0% | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 1 |
 | No record errors | 42 | +0.2% | +0.8%, 10 of 12 | +0.1%, 9 of 12 | 0.0%, 7 of 12 | 0 |
 | | 7 | +0.7% | +0.8%, 12 of 12 | +0.5%, 9 of 12 | +0.4%, 11 of 12 | 1 |
+| | 11 | +0.2% | +0.9%, 10 of 12 | +0.5%, 10 of 12 | +0.4%, 11 of 12 | 1 |
 | A rule: six weeks of stock, in place of the owner | 42 | +9.9% | +2.7%, 7 of 12 | +0.7%, 6 of 12 | −0.9%, 6 of 12 | 0 |
 | | 7 | +8.7% | −0.3%, 6 of 12 | +1.1%, 8 of 12 | −2.5%, 5 of 12 | 1 |
+| | 11 | +7.4% | +2.4%, 9 of 12 | +1.4%, 6 of 12 | −1.8%, 5 of 12 | 2 |
 
-On seed 7 one shop of 12 closes in the control. The owner in that world misses 26.0% of first wishes on seed 42 and 31.6% on seed 7 (the middle shop).
+On seeds 7 and 11 one shop of 12 closes in the control. The owner in that world misses 26.0% of first wishes on seed 42, 31.6% on seed 7 and 24.9% on seed 11 (the middle shop).
 
 **The audits were right on this code.**
 
-- **A higher price is free money.** A quarter on every tag loses no sale and adds a fifth of takings to the result in 24 shops of 24. Nobody minds a tag.
-- **Never marking down earns more in every shop** on both seeds.
-- **Extra stock costs nothing** unless somebody values the leftover. Valued at what would sell, three times the stock loses a tenth of takings. No tool valued it before the scorecard.
+- **A higher price is free money.** A quarter on every tag loses no sale and adds a fifth to a quarter of takings to the result in 36 shops of 36. Nobody minds a tag.
+- **Never marking down earns more in every shop** on all three seeds.
+- **Extra stock costs nothing** unless somebody values the leftover. Valued at what would sell, three times the stock loses a tenth to a sixth of takings. No tool valued it before the scorecard.
 - **Cutting staff hours changes no sale.** The hours come off the wage bill and nothing else follows.
 - **Wrong records cost under one percent.**
 - **A one-line rule does about as well as the owner**, so the owner's skill is not set against anything (register RB-075).
@@ -538,7 +545,7 @@ On four days of the year, 26 to 43 of 100 records are wrong among the sizes with
 | --- | --- |
 | This line, seed 7: section 4c at the chosen depths | Not started |
 | Both mends on seed 7, and the price levels where fewer wishes are missed (N-93) | Running |
-| This line, seed 11, and the audited world on seed 11 | In the queue |
+| This line on seed 11 (the audited world on seed 11 is in section 1) | Running |
 
 ## The commands
 
@@ -558,4 +565,20 @@ From `ml/` in a clean checkout of the base (`ishnoor/realism-rebuild`), with thi
 /path/to/base_runs.sh 42 price        # section 3, the price level
 /path/to/base_runs.sh 42 markdowns    # section 3, markdowns and offers
 /path/to/base_runs.sh 42 advisers 2   # section 4d
+```
+
+The plain benchmark of section 4d and the price levels of the mend are single calls of the base's paired tool. `J` stands for the 16 joined settings, each `=true` (`base_runs.sh` lists them):
+
+```bash
+uv run python -m jambo_ml.simulate.audit.paired run ws-42 $J buying_rule=weeks_of_stock --seed 42 --stores 12 --days 365 --jobs 2
+uv run python -m jambo_ml.simulate.audit.paired run up105-42 $J price_level=1.05 --seed 42 --stores 12 --days 365 --jobs 2   # in a checkout of shaurya/mend-price-kink
+uv run python -m jambo_ml.simulate.audit.paired compare j-42 ws-42
+```
+
+Section 7, from `ml/` in a checkout of `shaurya/mend-first-evening` (the dataset is about 50 MB):
+
+```bash
+uv run python /path/to/base_sample.py 42 4 365 /tmp/four-shops
+uv run python /path/to/shop_histories.py /tmp/four-shops/sample-42
+uv run python /path/to/misses_by_record.py /tmp/four-shops/sample-42
 ```
