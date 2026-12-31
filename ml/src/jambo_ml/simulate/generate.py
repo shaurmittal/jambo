@@ -187,6 +187,12 @@ def add_settings(parser: argparse.ArgumentParser) -> None:
         help="who decides how much to reorder of what already sells",
     )
     parser.add_argument(
+        "--rule-weeks",
+        type=int,
+        default=WorldOptions().rule_weeks,
+        help="the weeks of stock a simple buying rule aims for",
+    )
+    parser.add_argument(
         "--markdown-response-share",
         type=float,
         default=WorldOptions().markdown_response_share,
@@ -208,6 +214,7 @@ def settings_given(given: argparse.Namespace) -> WorldOptions:
     return WorldOptions(
         styles=given.styles,
         buying_rule=given.buying_rule,
+        rule_weeks=given.rule_weeks,
         markdown_response_share=given.markdown_response_share,
         **{switch.name: getattr(given, switch.name) for switch in _SWITCHES},
     )
@@ -228,6 +235,8 @@ def default_run_id(settings: Settings) -> str:
         parts.append(f"{options.styles}styles")
     if options.buying_rule != normal.buying_rule:
         parts.append(f"buying-{options.buying_rule.replace('_', '-')}")
+    if options.rule_weeks != normal.rule_weeks:
+        parts.append(f"{options.rule_weeks}weeks")
     if options.markdown_response_share is not None:
         parts.append(f"markdown-share-{options.markdown_response_share:g}")
     changed = [

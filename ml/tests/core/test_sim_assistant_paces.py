@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 
+from jambo_ml.simulate.assembly import WorldOptions
 from jambo_ml.simulate.assembly_buying_rules import LEAST_WRITTEN, PRIOR_DAYS, paces, refills
 from jambo_ml.simulate.world.buying import Line
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
@@ -131,3 +132,45 @@ def test_the_rule_orders_six_weeks_at_the_pace_it_believes(rule: str) -> None:
     units = {order.variant_id: order.units for order in got.orders}
     believed = paces(lines, book=rule == "assist_requests")[name]
     assert 4 <= units[name] == -(-round(believed * 42, 9) // 1) - 1 <= 6
+
+
+RULES = ["weeks_of_stock", "assist_sales", "assist_requests", "assist_truth"]
+
+
+def ordered(rule: str, **more: int) -> dict[str, int]:
+    """What a rule orders of a shop in which every size sold and one has a known wish."""
+    lines = [
+        line(f"s/style-{n}/black/{size}", 2 + n % 3, 28, stock=1, wanted=3)
+        for n in range(4)
+        for size in SIZES
+    ]
+    got = refills(rule, lines, day=D, first_day=D, free_cents=10**9, **more)
+    return {order.variant_id: order.units for order in got.orders}
+
+
+@pytest.mark.parametrize("rule", RULES)
+def test_six_weeks_is_what_a_rule_aims_for_unless_told(rule: str) -> None:
+    assert ordered(rule) == ordered(rule, weeks=6)
+    assert WorldOptions().rule_weeks == 6
+
+
+@pytest.mark.parametrize("rule", RULES)
+def test_fewer_weeks_of_stock_is_a_smaller_order_of_every_size(rule: str) -> None:
+    deep, shallow = ordered(rule), ordered(rule, weeks=3)
+    assert deep and all(shallow.get(name, 0) <= units for name, units in deep.items())
+    assert sum(shallow.values()) < sum(deep.values())
+    # Half the weeks is half the target, and the unit on the shelf is taken off both.
+    assert sum(shallow.values()) <= sum(deep.values()) * 0.55
+
+
+def test_the_truth_at_three_weeks_is_three_weeks_of_what_was_wanted() -> None:
+    # 3 wanted in 28 days is 2.25 in three weeks: 3 units, less the one on the shelf.
+    assert set(ordered("assist_truth", weeks=3).values()) == {2}
+
+
+@pytest.mark.parametrize("weeks", [0, 27, 4.0, True])
+def test_weeks_that_are_not_a_whole_number_from_1_to_26_are_refused(weeks: object) -> None:
+    with pytest.raises(ValueError, match="whole weeks of stock"):
+        ordered("weeks_of_stock", weeks=weeks)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="whole weeks of stock"):
+        WorldOptions(rule_weeks=weeks)  # type: ignore[arg-type]

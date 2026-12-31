@@ -21,6 +21,7 @@ from functools import partial
 from jambo_ml.simulate.assembly_buying_rules import (
     CARTON_RULE,
     DIAGNOSTIC_RULE,
+    WEEKS_OF_STOCK,
     adopted,
     cartons_instead,
     refills,
@@ -421,6 +422,8 @@ class WorldBackOffice:
     seen_wait_buying: bool = True
     wait_floor: bool = True
     buying_rule: str = "owner"
+    # The weeks of stock a simple buying_rule aims for.
+    rule_weeks: int = WEEKS_OF_STOCK
     # What this shop keeps of missed requests (world/hearing.py). None: nothing.
     hearing: Hearing | None = None
     # How this owner takes a simple rule's refills as advice (world/adoption.py). None: the rule
@@ -2690,6 +2693,7 @@ class WorldBackOffice:
             [line for line in lines if line.visible.variant_id not in waiting_ids],
             day=today,
             first_day=self.first_day,
+            weeks=self.rule_weeks,
             # The money that is free by the world's own sum: after what is owed and promised, and
             # after what this owner always keeps back.
             free_cents=whole.available_cents,

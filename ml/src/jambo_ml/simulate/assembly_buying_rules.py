@@ -38,8 +38,13 @@ from jambo_ml.simulate.world.supply import Order
 
 # The sales an owner looks back on are those of four weeks (Snapshot.sold_28d).
 _WEEKS_SEEN: Final = 4
-# An assumption, chosen by us and not measured in any store: enough stock for six weeks.
+# An assumption, chosen by us and not measured in any store: enough stock for six weeks. It is
+# what every rule here aims for unless a run says otherwise (rule_weeks), so that a rule can be
+# asked what it is worth at the depth that suits it and not only at ours.
 WEEKS_OF_STOCK: Final = 6
+# The fewest and the most weeks a run may ask for: a week is the shortest a supplier's box takes,
+# and nobody refills for more than half a year.
+RULE_WEEKS: Final = (1, 26)
 
 
 @dataclass(frozen=True)
@@ -54,28 +59,28 @@ class Refills:
         return sum(order.units * order.terms.unit_cents for order in self.orders)
 
 
-def _last_month(line: Line, evening: int) -> int:
+def _last_month(line: Line, evening: int, weeks: int) -> int:
     """Reorder what sold last month: every 28 evenings, the units sold in the last 28 days.
 
     For what sold it does not look at the shelf or at what is on its way. What did not sell gets
-    one unit when there is none and none is coming.
+    one unit when there is none and none is coming. It aims for no depth, so weeks means nothing.
     """
     if evening % (7 * _WEEKS_SEEN) != 0:
         return 0
     return line.visible.sold_28d or _missing(line, 1)
 
 
-def _weeks_of_stock(line: Line, evening: int) -> int:
-    """Keep six weeks of stock: every evening, what is missing up to six weeks of sales."""
-    target = -(-line.visible.sold_28d * WEEKS_OF_STOCK // _WEEKS_SEEN)  # rounded up
+def _weeks_of_stock(line: Line, evening: int, weeks: int) -> int:
+    """Keep weeks of stock: every evening, what is missing up to that many weeks of sales."""
+    target = -(-line.visible.sold_28d * weeks // _WEEKS_SEEN)  # rounded up
     return _missing(line, max(1, target))
 
 
-def _cover(pace: Fraction | float) -> int:
-    """The units that last WEEKS_OF_STOCK weeks at this many a day, rounded up, and one at least."""
+def _cover(pace: Fraction | float, weeks: int) -> int:
+    """The units that last this many weeks at this many a day, rounded up, and one at least."""
     # Rounded first, so that a pace worked out with fractions of a day is not pushed over a whole
     # unit by its last binary digit.
-    return max(1, ceil(round(pace * 7 * WEEKS_OF_STOCK, 9)))
+    return max(1, ceil(round(pace * 7 * weeks, 9)))
 
 
 # How many in-stock days of its style's pace a size is believed to sell at before it has sold
@@ -167,8 +172,8 @@ def paces(lines: Sequence[Line], *, book: bool) -> dict[str, float]:
     }
 
 
-def _assist_truth(line: Line, evening: int) -> int:
-    """A DIAGNOSTIC: six weeks of stock at the pace of what everybody truly came for.
+def _assist_truth(line: Line, evening: int, weeks: int) -> int:
+    """A DIAGNOSTIC: weeks of stock at the pace of what everybody truly came for.
 
     No shop, owner or product can know that number. It is here to say how much a perfect request
     log would be worth at most, and a result under this rule is never a result of anything real.
@@ -176,7 +181,7 @@ def _assist_truth(line: Line, evening: int) -> int:
     seen = line.visible
     if seen.wanted_28d is None:
         raise ValueError("assist_truth needs a run that knows every wish")
-    return _missing(line, _cover(Fraction(seen.wanted_28d, seen.look_back_days)))
+    return _missing(line, _cover(Fraction(seen.wanted_28d, seen.look_back_days), weeks))
 
 
 def _missing(line: Line, target: int) -> int:
@@ -190,8 +195,9 @@ def _missing(line: Line, target: int) -> int:
     return max(0, target - max(0, seen.recorded) - seen.on_order)
 
 
-# How many units each rule wants of one line, before packs. An evening is numbered from 1.
-_SIMPLE_RULES: Final[Mapping[str, Callable[[Line, int], int]]] = {
+# How many units each rule wants of one line, before packs: of a line, on an evening numbered from
+# 1, aiming for so many weeks of stock.
+_SIMPLE_RULES: Final[Mapping[str, Callable[[Line, int, int], int]]] = {
     "last_month": _last_month,
     "weeks_of_stock": _weeks_of_stock,
     "assist_truth": _assist_truth,
@@ -206,14 +212,23 @@ BUYING_RULES: Final = ("owner", *_SIMPLE_RULES, *_ASSISTANTS)
 
 
 def refills(
-    rule: str, lines: Sequence[Line], *, day: date, first_day: date, free_cents: int
+    rule: str,
+    lines: Sequence[Line],
+    *,
+    day: date,
+    first_day: date,
+    free_cents: int,
+    weeks: int = WEEKS_OF_STOCK,
 ) -> Refills:
     """What a simple rule orders on this evening of the items on offer and not dropped.
 
     The best sellers come first, and what did not sell last. A line that costs more than what is
     left is put off, and one after it that does fit is still bought. first_day is the first day
-    of the run.
+    of the run, and weeks the weeks of stock the rule aims for.
     """
+    if type(weeks) is not int or not RULE_WEEKS[0] <= weeks <= RULE_WEEKS[1]:
+        least, most = RULE_WEEKS
+        raise ValueError(f"A rule keeps from {least} to {most} whole weeks of stock, not {weeks}")
     if rule not in _SIMPLE_RULES and rule not in _ASSISTANTS:
         known = ", ".join((*_SIMPLE_RULES, *_ASSISTANTS))
         raise ValueError(f"{rule!r} is not one of the simple rules: {known}")
@@ -222,8 +237,8 @@ def refills(
     if rule in _ASSISTANTS:
         believed = paces(on_offer, book=_ASSISTANTS[rule])
 
-        def wanted(line: Line, evening: int) -> int:
-            return _missing(line, _cover(believed[line.visible.variant_id]))
+        def wanted(line: Line, evening: int, weeks: int) -> int:
+            return _missing(line, _cover(believed[line.visible.variant_id], weeks))
     else:
         wanted = _SIMPLE_RULES[rule]
     orders, deferred = [], []
@@ -231,7 +246,7 @@ def refills(
         on_offer, key=lambda item: (-item.visible.sold_28d, item.visible.variant_id)
     ):
         variant_id, terms = line.visible.variant_id, line.terms
-        units = wanted(line, evening)
+        units = wanted(line, evening, weeks)
         if units == 0:
             continue
         units = _whole_packs(units, terms)

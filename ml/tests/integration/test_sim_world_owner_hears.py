@@ -147,6 +147,27 @@ def test_the_three_assistants_run_and_only_the_diagnostic_knows_every_wish(index
     assert sales != asks and sales != truth
 
 
+def refilled_units(result: RunResult) -> int:
+    """The units a shop ordered after its first day."""
+    return sum(order.units for order in result.observed.purchase_orders if order.day > MONDAY)
+
+
+@pytest.mark.parametrize("rule", ["weeks_of_stock", "assist_sales", DIAGNOSTIC_RULE])
+def test_a_rule_told_to_keep_fewer_weeks_orders_less_in_the_same_shop(rule: str) -> None:
+    six = replace(HEARS, buying_rule=rule)
+    three = replace(six, rule_weeks=3)
+    assert six.rule_weeks == 6
+    assert refilled_units(lived(0, three)) < refilled_units(lived(0, six))
+    scenario = world_store(SEED, 0, MONDAY, DAYS, three)
+    assert scenario.source["options"]["rule_weeks"] == 3  # type: ignore[index]
+
+
+def test_the_weeks_mean_nothing_to_the_world_s_own_owner() -> None:
+    usual, other = lived(4, HEARS), lived(4, replace(HEARS, rule_weeks=3))
+    for table in ("sales", "purchase_orders", "receipts", "postings", "snapshots"):
+        assert getattr(other.observed, table) == getattr(usual.observed, table), table
+
+
 def test_nobody_in_a_shop_can_ask_what_everybody_came_for() -> None:
     from jambo_ml.simulate.core.owner_view import OwnerRecords
 

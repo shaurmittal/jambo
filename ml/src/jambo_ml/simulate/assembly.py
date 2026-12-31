@@ -17,7 +17,12 @@ from functools import lru_cache, partial
 from itertools import count
 
 from jambo_ml.simulate.assembly_back_office import WorldBackOffice
-from jambo_ml.simulate.assembly_buying_rules import BUYING_RULES, DIAGNOSTIC_RULE
+from jambo_ml.simulate.assembly_buying_rules import (
+    BUYING_RULES,
+    DIAGNOSTIC_RULE,
+    RULE_WEEKS,
+    WEEKS_OF_STOCK,
+)
 from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import (
     AgainDemand,
@@ -646,6 +651,10 @@ class WorldOptions:
     # "last_month" and "weeks_of_stock": a simple rule (assembly_buying_rules.py). First buys,
     # counts and markdowns stay the world's under all three.
     buying_rule: str = "owner"
+    # The weeks of stock a simple buying_rule aims for: six unless a run says otherwise. It is here
+    # so that two rules can each be asked at the depth that suits it. It means nothing under
+    # "owner", whose depth is the owner's own, and nothing to "last_month".
+    rule_weeks: int = WEEKS_OF_STOCK
     markdowns: bool = True  # lower prices for stock that does not sell
     campaigns: bool = True  # offers for a few days, for the whole store or a part of it
     # The owner works out how fast something sells from the days it was in stock, and not from
@@ -714,6 +723,12 @@ class WorldOptions:
             raise ValueError(
                 f"There is no buying rule called {self.buying_rule!r}. "
                 f"There are: {', '.join(BUYING_RULES)}"
+            )
+        weeks = self.rule_weeks
+        if type(weeks) is not int or not RULE_WEEKS[0] <= weeks <= RULE_WEEKS[1]:
+            raise ValueError(
+                f"A rule keeps from {RULE_WEEKS[0]} to {RULE_WEEKS[1]} whole weeks of stock, "
+                f"not {weeks}"
             )
         books = self.request_books
         if books is not None and (type(books) not in (int, float) or not 0 <= books <= 1):
@@ -2166,6 +2181,7 @@ def world_store(
             seen_wait_buying=options.seen_wait_buying,
             wait_floor=options.wait_floor,
             buying_rule=options.buying_rule,
+            rule_weeks=options.rule_weeks,
             hearing=way,
             adoption=takes_advice,
             owner_habits=options.owner_habits,
