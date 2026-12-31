@@ -11,6 +11,7 @@ at the wrong file there learns the answers. So a model is given an export and ne
 
 - An export has the rows that were available strictly before the moment, and only the columns in
   EXPORTED and EXPORTED_WITH_ROWS. Without a moment it has every row of the run.
+- A run with an adviser who was told of every request is a diagnosis, and is never exported.
 - It has no hidden table, no manifest and no run report. Nothing in it says how the stores were
   made or which run they come from. The usual name of a run has the seed in it, and with the
   seed anybody who has this code can make the hidden layer again. So the name is printed on the
@@ -42,6 +43,7 @@ from jambo_ml.paths import DATA_DIR
 from jambo_ml.simulate.core.clock import is_utc
 from jambo_ml.simulate.storage.parquet import read_manifest
 from jambo_ml.simulate.weekly import observed_table
+from jambo_ml.simulate.world.adviser import DIAGNOSIS
 
 RUNS_DIR = DATA_DIR / "synthetic_v1"
 
@@ -352,6 +354,7 @@ def export_run(run_dir: Path, out: Path, *, as_of: datetime | None = None) -> Pa
     # Where the folder really ends up, whatever links are on the way.
     _check_path(run_dir, out.parent.resolve() / out.name)
     seed = _seed_of(run_dir)
+    _check_no_diagnosis(run_dir)
     _check_columns(run_dir)
     if as_of is not None:
         _check_moment(run_dir, as_of)
@@ -487,6 +490,27 @@ def _seed_of(run_dir: Path) -> int:
             f"{run_dir} was made from more than one seed, and an export has the code for one"
         )
     return manifest["seed"]
+
+
+def _check_no_diagnosis(run_dir: Path) -> None:
+    """Refuse a run in which an adviser was told what no shop can know.
+
+    It is told of everybody who did not get what they came for. The suggestions it makes and the
+    orders that follow are sized by that, and look like any other shop's records in an export. A
+    run of older code has no word on it from the runtime, but it has the settings of its stores.
+    """
+    told = [
+        store["store_id"]
+        for store in read_manifest(run_dir)["scenario"]["stores"]
+        if store.get("diagnostic")
+        or store.get("source", {}).get("options", {}).get("adviser") == DIAGNOSIS
+    ]
+    if told:
+        raise ValueError(
+            f"{run_dir} is a diagnosis and is never exported: in {len(told)} of its stores the "
+            f"adviser knew of every request that was not met (adviser={DIAGNOSIS}), and the "
+            "orders show it"
+        )
 
 
 def _path(folder: Path, table: str) -> Path:

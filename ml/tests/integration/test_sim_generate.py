@@ -301,6 +301,8 @@ NEEDS = {
     "wrong_boxes": ("stock_counts", "fixed_costs", "costs_of_sales"),
     "fair_beliefs": ("catalog_habits",),
     "goods": ("core_styles",),
+    "trades_calendar": ("core_styles", "goods", "collections"),
+    "departments": ("core_styles", "goods"),
     "stock_costs": ("fixed_costs",),
     "sound_shops": ("fixed_costs", "costs_of_sales"),
     "reasoned_sales": ("core_styles",),
@@ -315,6 +317,8 @@ NEEDS = {
     "boxes_wait": ("fixed_costs", "staff_roster", "busy_floor"),
     "owner_evenings": ("fixed_costs", "staff_roster"),
     "seasonal_sells_out": ("core_styles", "on_the_wall", "supplier_stock"),
+    "carry_over": ("core_styles",),
+    "next_versions": ("core_styles", "collections"),
 }
 
 

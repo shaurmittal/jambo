@@ -960,8 +960,8 @@ class StoreRun:
                 self._write_unspoken(wants.second)
         elif wants.second is not None:
             self._keep_quiet(wants.second, its_turn=bool(bought[0]) or wants.second_anyway)
-        if self.scenario.ears is not None and is_first_ask(request.request_id):
-            self._tell_the_owner(event, request)
+        if is_first_ask(request.request_id):
+            self._say_what_was_missed(event, request)
         sold = [one for one in bought if one is not None]
         if late is not None and sold:
             self._put_off(sold, late)
@@ -972,10 +972,14 @@ class StoreRun:
             self.asked += 1
             self.disappointed += not sold
 
-    def _tell_the_owner(self, event: Scheduled, request: Request) -> None:
-        """Somebody did not get the shoe they named. Perhaps the owner hears of it."""
+    def _say_what_was_missed(self, event: Scheduled, request: Request) -> None:
+        """Somebody may not have got the shoe they named. Perhaps the owner hears of it."""
         ears, answer = self.scenario.ears, self.rows.outcomes[self.answered_from]
         if answer.fulfilled_variant == request.first_choice:
+            return
+        if self.scenario.adviser_knows_all:
+            self.back_office.tell_the_adviser(self._local_day(event.at), request.first_choice)
+        if ears is None:
             return
         heard = ears.heard_as(request.request_id, request.first_choice, self.asks_today)
         if heard is None:

@@ -172,3 +172,28 @@ own re-audit, the five reports. Deferred with a reason: sales tax held and remit
   None is still better in most. A year that ends in January counts winter leftovers at cost, which flatters "none". Running: `two-*`, two years, seeds 101 and 202.
 - Next for C01: `origin/shaurya/port-scorecard` (leftovers at what they would really sell for) and `origin/shaurya/rr-ageing`, then judge again. Mind that `goods` already takes
   a year of age off (`a_year_later`): never both.
+
+### 31 Dec 22:05 IST: the branches are joined. Read [CONSOLIDATION.md](CONSOLIDATION.md) first
+- **Ishnoor's order: finish the consolidation before another round of new functionality.** Joined: scorecard, prices, seasons, departments, climate, sizes, ageing, what is
+  heard, the adviser, messy records, supplier offers (rules only), the independent check, one register. Not joined: `shaurya/port-staff`, whose lane is still measuring.
+- New settings, off by default, from connecting them: `trades_calendar`, `departments`, `size_runs`. With `tag_price` people get used to a sale.
+- **Checked at `b6d1819`:** the whole suite, 5,934 tests pass, 6 skipped, none fails. Fingerprints `eb5db267` and `5ac9bc26` unchanged. The rebuild lane ran the whole
+  suite on a tree of its own with four of the branches: nine failures, all of them already on the old base, and all mended here.
+- **Everything in the tables above this entry was measured on the older rules and is no finding any more**, C12 (how many shops lose money) included.
+- Folder on the Mac: `~/jambo-ishnoor-connect`, branch `ishnoor/rebuild-connect`, pushed to `ishnoor/realism-rebuild`. The branch in `~/jambo-ishnoor-rebuild` holds a first try with a
+  wrong merge message and conflict marks. It was never pushed: do not use it.
+- Next, in this order: the staff branch when it is ready; the mends listed in CONSOLIDATION.md; then all stress tests again on fresh seeds; only then new rules.
+
+### 31 Dec, late evening: first runs of the joined version (`7912a775`), seeds 101 and 202, 24 shops, a year
+All settings of the rebuild but the adviser on (`join1-*`). Points of what the shop sold before the change, middle shop, computed once.
+
+| Against the owner as they are | At cost | Leftovers at 26 weeks' demand | Up in (26 weeks) | Closed (the owner: 6) |
+| --- | ---: | ---: | ---: | ---: |
+| No markdowns, no campaigns | +4.6 | +1.8 | **21 of 24** | 6 |
+| Three times the opening stock, paid for | -31.4 | -35.2 | 0 of 24 | 14 |
+| All prices 10% lower | -3.6 | -2.0 | 3 of 24 | 5 |
+
+- **C01 is still open.** Fair value for leftovers takes away more than half of what never marking down wins, and it still wins in nearly every shop, on both seeds.
+- Three times the stock loses everywhere. A lower price for good rarely pays in these runs, though the rule alone says it pays in two shops of three.
+- **How many shops lose money cannot be read off yet.** At cost 10 of 24 lose, middle +4.6% (new openings are in it). With leftovers at 26 weeks 15 lose, middle -11.1%, but
+  that takes the opening stock at full cost and the stock at the end at less, so it is too low for a level. Both ends have to be valued alike first. Comparisons of two plans are not touched by it.
