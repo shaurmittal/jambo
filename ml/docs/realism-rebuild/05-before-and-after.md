@@ -127,12 +127,25 @@ The second audit ranks this kink first of its findings: a rule under which no sh
 Each cell is the middle shop's change at cost and at 26 weeks, in points of sales, and the shops of 12 that earn more by each.
 
 - **The first try failed its own check.** It read the share of new buyers the same way up and down, so a whole shop reacts by half to three quarters of what one shoe does, both ways. The kink went and the one-sidedness moved: a tenth on every tag earned more in every shop. That is the fault the first audits found, smaller. It is not handed over.
-- **The second try puts the kink where the market is.** The rule already has a usual price for each shoe, "what such a shoe costs elsewhere", and each shop's tags lie on both sides of it (about half of a shop's shoes above, in the 48 shops looked at). Below the usual price the share of new buyers counts, up as well as down. Above it the whole reaction counts: every buyer lost has gone elsewhere, and a cut back toward the usual price wins them all. For a cut on a shoe that is as cheap as elsewhere or cheaper it is the rule as it was, to the last digit.
-- **What the second try gives on this seed:** no pump either way, since a fifth off and a quarter on both lose in nearly every shop. A twentieth on earns more in 8 or 9 shops of 12 and a tenth in 5 or 6. Shop by shop three shops are at their best price as drawn, two would gain from a tenth or more, and the others from about a twentieth. **A lower price still pays in one shop of 12,** and that shop is the one at the edge.
-- **So the up side has two sides now and the down side has not.** One reason can be named: these shops miss 23 of 100 first wishes, so a dearer shop sheds some shoppers it could not have served, and a cheaper one wins shoppers it has no pairs for. By the rule alone, on the first morning and with every wish served, the same change comes out the other way round: a twentieth off raises the gross margin in 7 of these 12 shops and a twentieth on in 1. A count by the rule alone says little about a year, and this report quotes none as a result.
+- **The second try moves the kink to each shoe's "usual price", and that is not what this report first said it was.** The rule's own words call it "what such a shoe costs elsewhere". It is the shop's own middle markup times the shoe's cost. So the kink moved from each shop's own tags to each shop's own middle tag, and half of a shop's shoes lie on each side of it by construction. Below it the share of new buyers counts, up as well as down. Above it the whole reaction counts. For a cut on a shoe below the line it is the rule as it was, to the last digit.
+- **What the second try gives in whole runs:** no pump either way, since a fifth off and a quarter on both lose in nearly every shop on seed 42. A twentieth on earns more in 8 or 9 shops of 12 and a tenth in 5 or 6. On seed 7 it is 6 or 7 and 5 or 6. **A lower price pays in 1 shop of 12 on seed 42,** the one at the edge, and in 2 to 4 on seed 7 (a twentieth off: −1.3 / −0.6 / −1.0 points, 3 or 4 shops; a tenth off: −2.2 / −1.9 / −2.4, 2 or 3).
+- **Why a lower price so seldom pays is not settled.** This lane's reading was stock-outs: these shops miss 23 of 100 first wishes, so a cheaper shop wins shoppers it has no pair for. The reviewer's reading is markdowns: a marked-down shoe is mostly below the line, where only the share counts, and its margin is thin, and by the rule alone a third of the styles on markdown is enough to turn a twentieth off from paying in 12 shops of 24 to paying in 1 to 3. Both are in the queue as whole runs. By the rule alone and with every wish served, a twentieth off raises the gross margin in 7 of seed 42's 12 shops and a twentieth on in 1, the opposite of the runs, so a count by the rule alone is not quoted as a result (N-93).
 - **The control hardly moves** (+0.1 to +0.2 points against the mended first evening), and never marking down still earns more in 11 shops of 12 (+2.1 / +0.8).
 
-The branch is for the checks lane to take or leave. Whether a typical shop should be found a twentieth under its best price is not something a rule can settle. It rests on how elastic a whole shop is, which nobody measured for shops like these: two secondary sources put clothing as a whole near −0.7 and single items near −1.9 (evidence R6-068, R6-069).
+**A review by an agent that built none of it took the second try apart** (`09-review-of-the-price-mend.md`). Its two main findings were checked by this lane and hold:
+
+- **The audit's first fault is not closed.** A shop drawn at seven times its cost reacts exactly as one drawn at 1.4 times, because the line is its own middle. A shop that is too dear as a whole still cannot be found out.
+- **The mend opens a new plan: put every tag at the shop's middle markup times cost.** By the rule alone that raises the gross margin in 12 shops of 12 on both seeds, by 1 to 14 points of sales, where before the mend it helped in 6 and in 3 (N-97). In whole runs of seed 42's 12 shops for a year (`flat_markup.py`, a diagnostic that sets no option), each against its own control:
+
+  | Code | Units | Sales | Earned at cost | 26 weeks | Sold up | Shops that earn more |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | With the second mend (`2cd887d`) | +0.8% | +3.6% | +3.4 points of sales | +3.5 | +3.3 | 12 of 12 on every valuation |
+  | Before it (`e8b171b`) | −4.0% | −0.9% | +1.2 | +0.9 | +1.0 | 8 of 12 on every valuation |
+
+  So the mend turns a plan that paid in 8 shops of 12 into one that pays in all 12, and three times as much. And it pays in 8 of 12 before the mend too: in two shops of three the spread of the drawn tags around the shop's middle markup costs money, and nothing in this world gives a dear shoe a reason to be dear.
+- It also found that a shoe which crosses the line upward keeps a part of the old share, that three planted mistakes survive the mend's tests, and that a rise by a brand's price list and the same rise by the owner are treated by two rules (N-98).
+
+**So the branch is not to be joined as it is,** and this lane said so on issue #1. The mend that would close the fault is a usual price that comes from outside the shop. That is a new rule. And whether a typical shop sits under or over its best price is not something a rule can settle: it rests on how elastic a whole shop is, which nobody measured for shops like these. Two secondary sources put clothing as a whole near −0.7 and single items near −1.9 (evidence R6-068, R6-069).
 
 ### Markdowns and offers
 
@@ -368,7 +381,7 @@ Three things stand, and none is about a request record. The simulated owner buys
 
 **Changed, and shown by a run:**
 
-- A price is a decision. In the audited world a quarter on every tag added a fifth of takings to the result in every shop. On the base no level earns more in more than 4 shops of 12, and with the second price mend the best level differs from shop to shop.
+- A price is a decision. In the audited world a quarter on every tag added a fifth of takings to the result in every shop. On the base no level earns more in more than 4 shops of 12, and with the second price mend, which is not to be joined, a small rise pays in 5 to 9 and a cut in 1 to 4.
 - Stock is paid for and can close a shop. Three times the stock was free and harmless at cost. Now it closes 3 shops of 12 on this line, and 14 of 24 on the base by the checks lane's runs.
 - The result of a plan no longer depends on pretending leftover stock is worth what it cost: every table shows four valuations.
 - The same change wins in some shops and loses in others for price rises, stock depth and every buying rule.
@@ -384,7 +397,7 @@ Three things stand, and none is about a request record. The simulated owner buys
 | Decision | What the runs show | What never happens |
 | --- | --- | --- |
 | Mark down | Loses in 10 to 12 of 12, and in 11 of 12 with the first evening mended | A shop in which markdowns pay. By item they pay on the shoes with over 32 weeks of stock and on no others (section 3). One cause is mended on a branch; what stays is what a cleared pair is worth (N-85) |
-| Lower a price | Loses in every shop, on both lines and every seed run. With the second price mend: wins in 1 of 12 at a twentieth off | A shop that was priced too high |
+| Lower a price | Loses in every shop, on both lines and every seed run. With the second price mend (not to be joined): wins in 1 of 12 at a twentieth off on seed 42 and in 3 or 4 on seed 7 | A shop that was priced too high |
 | Raise a price | Wins in 4 to 8 shops of 12 on this line, in 2 to 4 on the base. With the second price mend: 8 or 9 at a twentieth, 5 or 6 at a tenth, 2 at a quarter | Not one-sided |
 | Follow the base's adviser | Loses in 9 or 10 of 12 on seed 42, even on seed 7 | Not one-sided over two seeds. A plain rule beats the same owner |
 | Follow a rule on this line | Wins in 7 to 9 of 12 on seed 42, in 6 to 9 on seed 7 | Not one-sided, but the size rests on an owner nobody measured |
@@ -579,7 +592,9 @@ Not probed here: linked copies of one shop across training and test, and anythin
 | What | State |
 | --- | --- |
 | This line, seed 7: section 4c at the chosen depths | Not started |
-| Both mends on seed 7, and the price levels where fewer wishes are missed (N-93) | Running |
+| The second price mend on seed 7 | Done for four levels (section 3). No markdowns, a fifth off and a quarter on: running |
+| The flat-markup plan on seed 7 and at half strength; the price levels with markdowns off and with a six-week buying rule (the two readings of N-93) | Running |
+| The base with one thing switched off at a time: counts, order days, the owner's pay, record errors | Queued |
 | This line on seed 11 (the audited world on seed 11 is in section 1) | Running |
 
 ## The commands

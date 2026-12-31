@@ -16,10 +16,11 @@ The three audits were right, and most of what they found is now built or measure
 | Progress, batch by batch | `00-CHECKPOINT.md` |
 | Every audit finding and what became of it (257 issues) | `register/` (the newest copy is on `shaurya/mend-register-nf77`) |
 | What outside sources say (716 claims, each with how it was read) | `evidence/` |
-| What the audits did not find (77 lines, numbered N-01 to N-96 with gaps) | `02-newly-found-issues.md` |
-| Two audits by agents that built none of it | `06-independent-audit.md`, `07-second-audit.md` |
+| What the audits did not find (79 lines, numbered N-01 to N-98 with gaps) | `02-newly-found-issues.md` |
+| Two audits and one review by agents that built none of it | `06-independent-audit.md`, `07-second-audit.md`, `09-review-of-the-price-mend.md` |
 | What each of the product's tasks can be tested on today | `04-readiness-by-task.md` (beside the register) |
-| Mends that wait for the checks lane | `shaurya/mend-first-evening`, `shaurya/mend-price-kink`, `shaurya/mend-audit2-tests` |
+| Mends that wait for the checks lane | `shaurya/mend-first-evening`, `shaurya/mend-audit2-tests` |
+| A mend that failed its review and is not to be joined | `shaurya/mend-price-kink` (kept as a record) |
 
 ## A sample dataset, by one command
 
@@ -46,7 +47,7 @@ For this lane's own line, from `ml/` in a checkout of `shaurya/realism-rebuild`:
 - **A count of missed requests as a count of sales to win.** In a four-shop sample, for 36 of 100 misses the owner had already ordered that size, for 17 the record showed a pair, and for 5 the supplier had said no. A reorder suggestion could reach 42 (report section 7, N-96).
 - **Any best depth, price or policy chosen on one seed.** The buying depth chosen on seed 42 was three or four weeks; on seed 7 it is two. An adviser that lost in 9 shops of 12 on seed 42 is even on seed 7.
 - **Anything about markdowns.** Never marking down earns more in 10 to 12 shops of 12. One cause is mended on a branch (N-83). What stays: a cleared pair is worth little in this world, because cash never binds and owners reorder what they clear (N-85, N-86).
-- **A lower price.** It pays in no shop on the base and in 1 of 12 with the price mend. Upward the mend gives two sides.
+- **Anything about the price level.** A lower price pays in no shop on the base. This lane's mend of that failed an independent review: it measures a shop's price against the shop's own middle markup, so a shop that is too dear still cannot be found out, and it makes "put every tag at one markup" pay in 12 shops of 12 (N-97). The audits' first finding on the base is open.
 - **Anything about staffing.** Sending everybody home earns more in 23 to 26 of 29 shops under either staff rule (the wiring lane's run).
 - **Trust in advice.** An honest adviser that is right six times in ten loses the owner's trust (N-87).
 - **Any closed-shop count.** It is one or two shops at the edge on each seed (N-82).
@@ -57,17 +58,18 @@ A rule or a model that learned from this world as it is would learn these, and e
 
 1. **Never mark down.** It wins in 10 to 12 shops of 12 here. A real shop that never clears runs out of cash and room, and neither binds in this world.
 2. **Never lower a price, and raise it a little.** No run shows a shop that was priced too high.
-3. **Send staff home.** It pays in most shops under both staff rules.
-4. **Buy by the pace of sales, deeper than the owner does.** It beats the simulated owner at cost and loses once the leftover is sold up. Where the supplier has none, ordering more does nothing (report section 7, the first history).
-5. **Trust the stock record.** One missed first wish in seven is for a size the record shows in stock (N-95).
-6. **Reorder a shoe you are clearing.** Three simulated owners in ten do, and one size sold 97 of 99 pairs at 47% off that way.
+3. **Put every shoe at the same markup.** It earns more in 8 shops of 12 on the base (N-97). A real shop prices a shoe by what shoppers will pay for it, and this world has no such thing.
+4. **Send staff home.** It pays in most shops under both staff rules.
+5. **Buy by the pace of sales, deeper than the owner does.** It beats the simulated owner at cost and loses once the leftover is sold up. Where the supplier has none, ordering more does nothing (report section 7, the first history).
+6. **Trust the stock record.** One missed first wish in seven is for a size the record shows in stock (N-95).
+7. **Reorder a shoe you are clearing.** Three simulated owners in ten do, and one size sold 97 of 99 pairs at 47% off that way.
 
 ## The assumptions that matter most
 
 1. **How good the simulated owner is** (RB-075). Every benchmark is measured against this owner.
 2. **What leftover stock is worth.** At cost, at 26 or 13 weeks of sales, or sold up at a quarter of cost: most results change sign between them.
 3. **Cash never binds** (N-01). A bank below zero costs nothing, so freeing cash is worth nothing.
-4. **How a whole shop reacts to its price level:** the share of new buyers (0.45 to 0.75) and where the kink sits. Two secondary sources, no measurement of shops like these.
+4. **How a whole shop reacts to its price level:** the share of new buyers (0.45 to 0.75) and what a shoe's price is measured against. Today that is the shop's own tags. Two secondary sources, no measurement of shops like these.
 5. **How much of what shoppers ask for is said, passed on and written down.** No study was found; all three shares are ours.
 6. **What staff are for.** Nothing but selling is modelled, which is why sending them home pays.
 
@@ -87,7 +89,8 @@ A rule or a model that learned from this world as it is would learn these, and e
 4. **How good is the simulated owner meant to be?** Without a real owner's orders beside sales, you choose the skill and say so (register RB-075). Every comparison rests on it.
 5. **For a retailer: when is a first markdown taken, and does an owner reorder a shoe they are clearing?** (N-84, N-86.)
 6. **For a retailer: after how many weeks does an owner judge advice, and how often may it be wrong?** (N-87, question 35 in the world lane's notes.)
-7. **Should the two mends be joined?** `shaurya/mend-first-evening` and `shaurya/mend-price-kink` are each measured on one seed. This lane would run a second seed first.
+7. **What is a shoe's "usual price" measured against?** Today it is the shop's own tags, so no shop can be too dear. The honest choices are a price from outside the shop (the brand's list price, or what the shops around ask) or a hidden figure per shop for how far it sits from its best price. Either is a new rule, and the world lane has offered to build it. No measurement tells us how many real shops are priced too high, so the share is yours to set and to label as chosen.
+8. **Should `shaurya/mend-first-evening` be joined?** It is measured on seed 42, and seed 7 is in the queue. The tests near it pass; the whole suite has not been run on it. `shaurya/mend-price-kink` should not be joined.
 
 ## What comes next, in order
 

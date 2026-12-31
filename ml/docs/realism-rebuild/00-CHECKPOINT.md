@@ -259,21 +259,38 @@ The depth in bold is the one chosen for each rule, on this seed. **Seeds 7 and 1
 
 **The register:** NF-85 to NF-95 added and NF-80 moved to `experimental` on `shaurya/mend-register-nf77` (256 issues, the check passes).
 
+### Batch 9, Jan 1, 2027 (02:10 IST): the price mend fails its review
+
+**The second price mend was given to an agent that built none of it** (`09-review-of-the-price-mend.md`, its report word for word). Its verdict stands, and this lane checked the two main findings itself:
+
+- **The "usual price" is the shop's own middle markup times the shoe's cost.** Batch 8, the report, the handoff and issue #1 said "what such a shoe costs elsewhere". That was a docstring repeated without reading the code. So the kink only moved from each shop's own tags to each shop's own middle tag, and a shop that is too dear as a whole still cannot be found out. **The audit's first fault is open.**
+- **The mend opens a plan: put every tag at the shop's middle markup.** By the rule alone it wins in 24 shops of 24. In whole runs of seed 42 (`flat_markup.py`, a diagnostic that sets no option): +3.4 points of sales in 12 shops of 12 with the mend, +1.2 in 8 of 12 before it (N-97). So the base already has a mild form of it.
+- It also found that a shoe which crosses the line upward keeps a part of the old share, that three planted mistakes survive the mend's tests, and that a brand's price rise and the owner's own are treated by two rules (N-98).
+
+**What was done.** The claim was taken back on issue #1 at 01:51 and the whole runs posted at 02:08. The branch `shaurya/mend-price-kink` is kept as a record and is not to be joined; nothing more is built on it. N-80 and the second audit's first row now say "not mended". The handoff has a new question for the founders: what a shoe's price is measured against. A usual price from outside the shop is a new rule; the world lane, which owns `goods.py`, has said it will build it if the founders and the checks lane want it.
+
+**Seed 7 with the mend** (control: 32.8% missed, 2 closed): a twentieth on +0.4 / +0.2 / +0.2 points, 6 or 7 shops of 12; a tenth on −0.3 / −0.9 / −0.5, 5 or 6; a twentieth off −1.3 / −0.6 / −1.0, 3 or 4; a tenth off −2.2 / −1.9 / −2.4, 2 or 3.
+
+**A mistake of this session on issue #1, mended.** `gh issue comment --edit-last`, used to correct a time stamp, overwrote a comment of Dec 27 instead of the new one, because the issue has over 880 comments. The old text was taken from GitHub's edit history and put back two minutes later. Comments are now edited by their id only.
+
+**Not done, and said so:** the crossing formula and the four tests the review asked for (the branch is not going further); the whole suite on the mend branch had not ended at 02:10.
+
 ### Running now
 
 | What | Who | Output |
 | --- | --- | --- |
 | This line's seed 11: the audited world, then the rebuilt world, then the depth runs. One run at a time, four workers | one background queue (`all_seeds4.sh` in the session's scratch folder) | `…-runs/ml/data/rebuild/summaries/` (code `5cf2e6e`) |
 | The whole test suite on `shaurya/mend-price-kink` | one background `pytest` in `../jambo-port-price` | this session |
-| Both mends on seed 7, and the price levels with a six-week buying rule on seed 42 (N-93). Three workers | `kink7.sh` in the scratch folder | `../jambo-port-price/ml/data/audit/paired/` (`uj-7`, `up*-7`, `unomd-7`, `uws*-42`, `mj-7`) |
+| The flat-markup plan at half strength and on seed 7; the price levels with markdowns off and with a six-week buying rule (the two readings of N-93); the rest of seed 7; the first-evening mend on seed 7. Three workers | `kink8.sh` in the scratch folder | `../jambo-port-price/ml/data/audit/paired/` (`uhalf-42`, `uflat-7`, `unomark*-42`, `uws*-42`, `unomd-7`, `up080-7`, `up125-7`, `mj-7`) |
+| The base with one thing switched off at a time: counts, order days, the owner's pay, record errors, the supplier's stock; then two pairs together | `base_indep.sh`, behind the queue above | `../jambo-base-runs/ml/data/audit/paired/` |
 
 ### Next
 
-1. Read the whole suite on the price mend and post the result on issue #1.
-2. Read the second seed for both mends and the N-93 test as they end.
+1. Read the whole suite on the price mend branch when it ends.
+2. Read the two tests of N-93 and the one-setting-at-a-time runs as they end, and put them in the report.
 3. Read seed 11 as it ends and put it in the report.
 4. The owner with a say at two weeks' depth (section 4c was run at six).
-5. The test of N-93: the same price levels with stock that never runs out.
+5. Put the founders' question on the usual price to both of them.
 
 ## Failed checks and open questions
 
