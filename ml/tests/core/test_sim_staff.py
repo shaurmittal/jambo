@@ -349,6 +349,14 @@ def test_a_clear_out_takes_what_is_still_in_the_box() -> None:
     assert box.on_shelf_at is not None
 
 
+def test_a_box_that_was_to_be_unpacked_today_can_be_cleared_out_first() -> None:
+    scenario = one_box(WrittenStaff("at the door", {(BOX, DAY_TWO): timedelta(hours=1)}))
+    scenario.back_office.mornings[DAY_TWO] = normal_morning(clearings=(SIZE_8,))
+    result = run(scenario)
+    assert units(result) == {"shelf": [0, 0, 0], "record": [5, 0, 0]}
+    assert len(result.hidden.waiting_boxes) == 1
+
+
 def test_news_that_nothing_will_come_is_no_box() -> None:
     news = Delivery(BOX, "po-1", SIZE_8, received=0, cancelled=5)
     staff = WrittenStaff("when unpacked")

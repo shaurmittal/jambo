@@ -78,6 +78,7 @@ from jambo_ml.simulate.observations.observed import (
 )
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.world.adviser import Advice
+from jambo_ml.simulate.world.supplier_offers import Offered
 
 LIST_PRICE = 12000
 LIST_PRICES = {SIZE_8: LIST_PRICE, SIZE_9: LIST_PRICE}
@@ -1172,13 +1173,11 @@ class EverythingIsWrittenDown:
         return wanted
 
 
-class TheFirstOfTheDemandWalksOut:
-    """On the first day nobody has time for the first shopper that the demand source made."""
+class WhoeverHasACardFindsNothing:
+    """The shoe is somewhere in the back, and the one with the card leaves without it."""
 
-    def who_walks_out(
-        self, day: date, asks: Sequence[tuple[str, int]], hours_share: float
-    ) -> frozenset[str]:
-        return frozenset(name for name, _ in asks[:1] if day == DAY_ONE)
+    def not_found(self, units: int, asks: Sequence[str]) -> frozenset[str]:
+        return frozenset(name for name in asks if name.endswith("/cards"))
 
 
 class TheThirdSaysNothing:
@@ -1254,6 +1253,7 @@ def a_run_that_fills_every_table() -> RunResult:
             rescue_steps=gives_up,
             too_small=((SIZE_9, "sum"),),
             advice=(Advice(SIZE_8, 2, "will run out", "approve", 2),),
+            offers=(Offered("deal", "brand", SIZE_8, 3, 2500, DAY_TWO, 0),),
             wants_more=(WantsMore("boot", "black", 2.0, 3, DAY_ONE),),
             time_spent=TimeSpent(None, 30.0, 12.5, 4, 2, 1, 0, 0, 0, 0),
         )
@@ -1278,7 +1278,7 @@ def a_run_that_fills_every_table() -> RunResult:
             late_entries={"r1": LateEntry(timedelta(minutes=30), "connection down")},
             till=AlwaysTheOtherSize(),
             floor=AnotherBoxForAn8(),
-            staff=TheFirstOfTheDemandWalksOut(),
+            room=WhoeverHasACardFindsNothing(),
             crew=OnePersonOnTheFloor(),
             ears=EverythingIsWrittenDown(),
         )

@@ -829,6 +829,8 @@ class StoreRun:
 
     def _unpack(self, event: Scheduled, delivery_id: str) -> None:
         """What was in this box is on the shelf now, and on the record if it was not before."""
+        if delivery_id not in self.in_the_back:
+            return  # it was cleared out this morning, before anybody got to it
         delivery, landed = self.in_the_back.pop(delivery_id)
         if self.crew.books_boxes == "at the door":
             self.inventory.receive(event.key, delivery.variant_id, delivery.received, 0)
