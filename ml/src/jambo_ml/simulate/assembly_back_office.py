@@ -21,6 +21,7 @@ from functools import partial
 from jambo_ml.simulate.assembly_buying_rules import (
     CARTON_RULE,
     DIAGNOSTIC_RULE,
+    adopted,
     cartons_instead,
     refills,
 )
@@ -40,6 +41,7 @@ from jambo_ml.simulate.core.interfaces import (
     WantsMore,
 )
 from jambo_ml.simulate.core.streams import stream
+from jambo_ml.simulate.world.adoption import Adoption
 from jambo_ml.simulate.world.asks_for_time import (
     LANDLORD,
     AsksForTime,
@@ -421,6 +423,9 @@ class WorldBackOffice:
     buying_rule: str = "owner"
     # What this shop keeps of missed requests (world/hearing.py). None: nothing.
     hearing: Hearing | None = None
+    # How this owner takes a simple rule's refills as advice (world/adoption.py). None: the rule
+    # decides every refill itself. It means nothing under the owner's own rule.
+    adoption: Adoption | None = None
     owner_habits: bool = False
     supplier_habits: bool = False
     first_buys_by_sales: bool = False
@@ -2685,6 +2690,17 @@ class WorldBackOffice:
             # after what this owner always keeps back.
             free_cents=whole.available_cents,
         )
+        if self.adoption is not None:
+            refilled = adopted(
+                refilled,
+                [order for order in whole.orders if order.variant_id not in waiting_ids],
+                lines,
+                self.adoption,
+                self.seed,
+                self.store_id,
+                day=today,
+                free_cents=whole.available_cents,
+            )
         left = whole.available_cents - refilled.cost_cents
         launches = self._ask_the_world(
             today, waiting, reserved_cents, free_cents=left, whole_store=lines

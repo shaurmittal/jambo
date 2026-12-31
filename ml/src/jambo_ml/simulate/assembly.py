@@ -37,6 +37,7 @@ from jambo_ml.simulate.demand.arrivals import arrival_times
 from jambo_ml.simulate.observations.hidden import ASKED_AGAIN
 from jambo_ml.simulate.record_habits import record_habits
 from jambo_ml.simulate.troubles import DrawnTroubles, daily_loss_chance
+from jambo_ml.simulate.world.adoption import adoption
 from jambo_ml.simulate.world.baskets import Baskets, baskets, second_wish
 from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.calendar import USUAL_CALENDAR, StoreCalendar, store_calendar
@@ -617,6 +618,12 @@ class WorldOptions:
     # world's own share. 1 gives every shop a book, to ask what a book is worth to a shop that has
     # one. Left out, the world's share.
     request_books: float | None = None
+    # With a simple buying_rule: its refills are advice, and the owner does not always take it
+    # (ml/docs/world/ADOPTION.md). Some evenings they do not look and order by their own plan. A
+    # line they do look at is ordered as advised, or moved towards their own number. Off, the rule
+    # decides every refill to the unit, which no real assistant is allowed to. It does nothing
+    # under the owner's own rule.
+    advice_adoption: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -2125,6 +2132,10 @@ def world_store(
             )
             opening_cash -= more_cents
             resolved["stock_is_bought_cents"] = more_cents
+        takes_advice = None
+        if options.advice_adoption and options.buying_rule != "owner":
+            takes_advice = adoption(seed, store.store_id)
+            resolved["advice_adoption"] = asdict(takes_advice)
         view = None
         if options.season_view:
             view = season_view(seed, store, _calendar(seed, store, options), owner)
@@ -2144,6 +2155,7 @@ def world_store(
             wait_floor=options.wait_floor,
             buying_rule=options.buying_rule,
             hearing=way,
+            adoption=takes_advice,
             owner_habits=options.owner_habits,
             supplier_habits=options.supplier_habits,
             first_buys_by_sales=options.first_buys_by_sales,

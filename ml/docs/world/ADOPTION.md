@@ -1,0 +1,36 @@
+# An owner who does not always take the advice
+
+Without this a simple buying rule decides every refill of a shop, on every evening, to the unit. That is no owner with an assistant. It is the assistant alone in the shop, and what it earns is what perfect obedience earns. No product gets that (reality audit, Agent 2, N-2; register issue RB-077).
+
+**The setting is `advice_adoption`, off by default.** The code is `world/adoption.py`, and `adopted` in `assembly_buying_rules.py`. It does nothing under the owner's own rule.
+
+## How it works
+
+- **The rule's refills are advice.** The owner still has a plan of their own for the same evening: what the world's own buying policy would have ordered of the same lines.
+- **Not looked at.** On some evenings the owner does not open the advice, and orders by their own plan.
+- **Followed.** A line of the advice is ordered as it stands.
+- **Changed.** Or the owner moves it towards their own number. Some go all the way, which is ignoring the advice.
+- **The money is the same.** The best sellers come first, and a line that does not fit is put off.
+
+No record says what was advised. The orders only come out differently.
+
+## The numbers, and where each comes from
+
+| What | Range | Class | Why this range |
+| --- | --- | --- | --- |
+| Advised lines taken as given (`FOLLOWS`) | 25 to 80 of 100, most often 50 | measured-adjacent | Store managers of a fashion chain took a pricing tool's advice as given in 61 of 100 decisions in the chain's own stores and 46 of 100 in franchised ones (R7-001). The share stayed under 70 (R7-004). Those are a chain's managers and prices, not owners and refills, so the range is wide |
+| Evenings on which the owner looks (`LOOKS`) | 50 to 100 of 100 | our assumption | Nobody has measured how often an owner opens a daily list |
+| How far a changed line moves to the owner's number (`OWN_WEIGHT`) | 30 to 100 of 100 | our assumption | People order towards what they have seen before, by 20 to 79 of 100 of the way in ordering experiments (R7-046). That is a pull towards average demand and not towards an own plan |
+
+## What it does not do
+
+- **Trust does not move.** In experiments one visible error lowers reliance by 0.11 to 0.27 on a scale of 0 to 1 at once (R7-013). Here an owner follows as often in the last week as in the first.
+- **A longer list is not worth less.** The evidence conflicts (R7-033, R7-003).
+- **The season does not matter.** Managers changed advice more at the end of a season, and more often to cut deeper (R7-002).
+- **Being allowed to change it does not raise use.** In experiments it does (R7-011).
+- **Only refills.** First buys, counts and markdowns are the world's own under every rule, so no advice on those can be tested yet (register issue RB-078).
+- **Under a simple rule every owner looks back 28 days**, also in the plan of their own that the advice is set against.
+
+## What would settle the open numbers
+
+The decision log of the product itself, once shops use it: every Approve, Edit and Skip with the advised and the final number. Until then the shares are ranges to sweep, and any result should be shown at perfect obedience, at the drawn shares and with a stubborn owner.

@@ -24,6 +24,7 @@ from fractions import Fraction
 from math import ceil
 from typing import Final
 
+from jambo_ml.simulate.world.adoption import Adoption, looks_tonight, taken
 from jambo_ml.simulate.world.buying import Line, Plan
 from jambo_ml.simulate.world.cartons import CartonOffer, CartonQuote, compare_tiers
 from jambo_ml.simulate.world.merchant import Terms
@@ -159,6 +160,48 @@ def refills(
         free_cents -= units * terms.unit_cents
         # The same id as in the world's own policy. What a supplier does with an order follows
         # from its id, so the same order meets the same luck whichever rule placed it.
+        orders.append(Order(f"{day}/{variant_id}", variant_id, day, units, terms))
+    return Refills(tuple(orders), tuple(deferred))
+
+
+def adopted(
+    advice: Refills,
+    own: Sequence[Order],
+    lines: Sequence[Line],
+    how: Adoption,
+    seed: int,
+    store_id: str,
+    *,
+    day: date,
+    free_cents: int,
+) -> Refills:
+    """What an owner orders who was given a rule's refills as advice (world/adoption.py).
+
+    own is what the same owner would have ordered tonight of the same lines without any advice.
+    On an evening they do not look, that is what they order. Otherwise each line is the advice as
+    it stands or a number between the advice and their own. The money is the same as for the
+    rule: the best sellers come first, and a line that does not fit is put off.
+    """
+    advised = {order.variant_id: order.units for order in advice.orders}
+    mine = {order.variant_id: order.units for order in own}
+    if looks_tonight(how, seed, store_id, day):
+        wanted = {
+            name: taken(how, seed, store_id, day, name, advised.get(name, 0), mine.get(name, 0))
+            for name in advised.keys() | mine.keys()
+        }
+    else:
+        wanted = mine
+    orders, deferred = [], [name for name in advice.deferred if name not in wanted]
+    for line in sorted(lines, key=lambda item: (-item.visible.sold_28d, item.visible.variant_id)):
+        variant_id, terms = line.visible.variant_id, line.terms
+        units = wanted.get(variant_id, 0)
+        if units <= 0:
+            continue
+        units = _whole_packs(units, terms)
+        if units * terms.unit_cents > free_cents:
+            deferred.append(variant_id)
+            continue
+        free_cents -= units * terms.unit_cents
         orders.append(Order(f"{day}/{variant_id}", variant_id, day, units, terms))
     return Refills(tuple(orders), tuple(deferred))
 
