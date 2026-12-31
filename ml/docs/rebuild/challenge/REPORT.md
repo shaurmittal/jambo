@@ -41,7 +41,7 @@ the plan. "Earned" is money in, less all bills, plus what is left at cost, less 
    The checks lane has corrected the unpacking after `cabec2e`. I have not checked the correction.
 
 8. **With the new rules the middle shop loses money** (found). Same 72 shops: without the five rules 7 close and with them 12, and 68 of 72 earn less, by 12.8 points of sales in the
-   middle one, which now earns -2.1 of 100. Nobody drew that on purpose. Existing shops that lose money in the middle are not what a founder should expect to see in a normal year.
+   middle one, which now earns -2.1 of 100. Existing shops that lose money in the middle are not what a founder should expect to see in a normal year.
    The checks lane has added `sound_shops` since. I have not checked it.
 
 ## Smaller
