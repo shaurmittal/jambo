@@ -103,7 +103,7 @@ Rows sum to 100 within rounding. Chains dominate these totals. Boutiques that al
 
 ### 2.4 Sales tax
 
-- **United States.** New York files yearly, quarterly or monthly by size, due 20 days after the period (R4-057). Four states exempt most clothing, and three exempt it below a price (R4-058). 18 states run a clothing tax holiday, most on the first or second weekend of August with a $100 cap per item (R4-059).
+- **United States.** New York files yearly, quarterly or monthly by size, due 20 days after the period (R4-057). Four states exempt most clothing, and three exempt it below a price (R4-058). 18 states run a clothing tax holiday, most starting between Jul 31 and Aug 9 in 2026, often with a $100 cap per item (R4-059).
 - **Canada.** Yearly filing up to C$1.5m of sales, quarterly to C$6m; tax paid to suppliers comes back in the same return (R4-060).
 - **Is it spent?** Yes, sometimes. 24% of registered Canadian businesses had a late payment in 2007; the tax agency said firms short of cash pay suppliers and themselves first (R4-061, secondary). By value about 5% is late in a normal year (R4-062). No US figure and no retail figure was found.
 
@@ -138,7 +138,7 @@ Rows sum to 100 within rounding. Chains dominate these totals. Boutiques that al
 
 - Size protects: clothing firms with 1-4 staff close at 14% a year, 5-9 at 6% to 7%, 10-19 at 4% (R4-038).
 - Canada, all industries: 63% of firms starting with 1-4 staff reach year five and 45% year ten (R4-085). No shoe or clothing split.
-- Reasons in US retail, 2017: sold 34%, low cash or sales 28%, retired 22%, illness or death 5% (R4-068, computed; several answers allowed).
+- Reasons in US retail, 2017: sold 34%, low cash or sales 28%, retired 22%, illness or death about 5% (R4-068, computed; several answers allowed).
 - 53% of US retail owners are 55 or older (R4-070).
 - The number of small US shoe firms fell from 3,304 to 1,891 between 2008 and 2023 (R4-006).
 
@@ -178,7 +178,7 @@ Rows sum to 100 within rounding. Chains dominate these totals. Boutiques that al
 - **Payroll share:** 16% to 19% from official records (R4-003) against 22% to 26% from a consultant (R4-022). The second includes benefits and probably the owner.
 - **Expense ratio:** 38% for all shoe stores (R4-011) against 40% to 45% for independents (R4-020). Compatible: small shops lack scale.
 - **Staff turnover:** 45% a year in all retail (R4-079) against 4.5 years of average stay in Oklahoma shops (R4-065).
-- **Profit in Canada:** 10.7% operating profit for shoe retailers (R4-010) looks high next to 3% to 7% in the US. It includes chains and unincorporated owners whose pay is not a cost.
+- **Profit in Canada:** 10.7% operating profit for shoe retailers (R4-010) looks high next to 3% to 7% in the US. It includes chains, and may include unincorporated owners whose pay is not counted as a cost (not checked).
 - **Audit statement not fully supported:** "stock costs nothing to hold" is a real fault, but a flat 20% to 30% holding rate has no evidence behind it either (R4-088). A flat rate would push the simulator to under-stock core shoes.
 - **Audit statement needing care:** "bills are paid on the exact due day" is wrong, but so would be chronic lateness. About 86% of purchase value is paid on time (R4-048).
 
@@ -211,7 +211,7 @@ All searches on Dec 31, 2026. Terms are shortened.
 | Census owner survey (closing reasons, hours, income) | The online data service now needs a key, which would mean signing up; the public bulk files held the same numbers |
 | Running, boutique and franchise documents | Fleet Feet and Mainstream Boutique sales tables found; no boutique franchise publishes full expenses. Running trade reports give growth only |
 | Oklahoma independent shops, State of Retail 2022-2025 | The best survey of independents found. A Massachusetts equivalent was blocked (403) |
-| IRS tax statistics, clothing | Sole-owner table with rent and wages. Company data by asset size is no longer split by trade |
+| IRS tax statistics, clothing | Sole-owner table with rent and wages. For companies by asset size only all-industry files were found |
 | Small-business cash buffer | JPMorgan Chase Institute report opened; retail bars read by eye and checked at high zoom |
 | Federal Reserve small-business credit survey | Three 2026 reports opened. The retail bars have no underlying table |
 | Who is paid late, order of bills | Creditsafe opened; Dun & Bradstreet refused (403); Xero and QuickBooks give all-industry averages only; no retail order-of-payment survey |

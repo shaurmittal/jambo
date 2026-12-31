@@ -110,6 +110,7 @@ from jambo_ml.simulate.world.price_rises import Rise, cost_on, price_on, rises
 from jambo_ml.simulate.world.price_sense import PriceSense, price_sense
 from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.rescues import A_MONTH, weekly_cents
+from jambo_ml.simulate.world.returns_measured import measured_returns, returner_share
 from jambo_ml.simulate.world.runs_small import Asks, Fit, Fitting, asks_for, fits, fitting
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.season_orders import CLOSES_DAYS, SHOWS_DAYS, book_of, shown_on
@@ -624,6 +625,10 @@ class WorldOptions:
     # decides every refill to the unit, which no real assistant is allowed to. It does nothing
     # under the owner's own rule.
     advice_adoption: bool = False
+    # A shop's share of sales that come back is drawn from what was measured in shops: 2 to 12 of
+    # 100, most often 5 (world/returns_measured.py has the sources). Off, it is anything from none
+    # to 40 of 100, which is the rate of an online seller.
+    returns_as_measured: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -1883,6 +1888,10 @@ def world_store(
         store_product_rules=options.store_product_rules,
         markdown_response_share=options.markdown_response_share,
     )
+    if options.returns_as_measured:
+        comes_back = measured_returns(seed, store.store_id)
+        shoppers = replace(shoppers, return_probability=comes_back)
+        resolved["returns_as_measured"] = comes_back
     if products is not None:
         resolved["product_rules"] = asdict(products) | {"mix": list(products.mix)}
         # Either of the two can take trends away, and this says what the store really got.
@@ -1914,6 +1923,9 @@ def world_store(
             {} if rule.strength else {"half_life_days": None}
         )
     types = shopper_types(seed, store.store_id) if options.shopper_types else None
+    if types is not None and options.returns_as_measured:
+        often = returner_share(shoppers.return_probability, types.brings_back)
+        types = replace(types, brings_back=often)
     if types is not None:
         shares = dict(zip(KINDS, types.shares, strict=True))
         resolved["shopper_types"] = asdict(types) | {"shares": shares}
