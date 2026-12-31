@@ -4,6 +4,8 @@ Written Dec 31, 2026. What the audits found, run again; what the rebuilt rules c
 
 **Read this first.** Every number here is from a simulated world. None says anything about a real shop. "Built" means the code is there and its own tests pass. Nothing here is validated. Most runs are one seed of 12 shops for one year, computed once: the second and third seed are named where they exist.
 
+**Withdrawn after an audit, Dec 31.** An agent that built none of this was set to break it (`06-independent-audit.md`). Three statements of section 3 do not stand and are struck there: that the request book adds nothing, that knowing every wish is worth 2.6% of takings, and that an owner with a say gives up a fifth to a half. The tables themselves are as they were run, with two faults in how they were scored: **card fees (1 to 3% of takings) are in no result, and a shop that closed is scored as if its leftover stock were worth its cost.** Every table of sections 2 and 3 is to be run again once those are mended. Until then read them for direction only.
+
 ## How to read the tables
 
 - **The same shops, the same shoppers, one thing changed.** Each row is a run that differs from its control in the one setting named.
@@ -86,13 +88,12 @@ The money columns are after returns, after what the goods cost, after every bill
 
 By shop the book holds 3 to 18 of 100. Who said nothing is in no column, and neither is anything the shop does not carry.
 
-### What it says
+### What it says, and what it was wrongly said to say
 
-1. **The request book added nothing to the till.** The two assistants sell the same units to within a few dozen pairs a shop, and the one with the book earns a little less. A book that holds one request in ten, counted as it stands, only speaks for a size that sold nothing at all.
-2. **Knowing every wish is worth about 2.6% of takings more than the till** when leftovers are valued at 26 weeks (+5.0% against +2.4%), and nothing at cost. It does not sell more. It leaves less of the wrong stock.
-3. **So anything a real request log can add lies between nothing and 2.6% of takings, in this world.** Where in between depends on how much is written down and how it is read. A rule that scales the book up by the share that gets written was not built.
-4. **An owner with a say gives up a fifth to a half of it.**
-5. **The plainest rule does as well as the assistant with the till.** Six weeks of stock earns more at 26 weeks than the till-only assistant (+4.5% against +2.4%).
+1. **Withdrawn: "the request book added nothing to the till."** That is true of the rule that read the book here, and not of a book. The rule takes the higher of two paces, so a book counts only for a size that sold nothing at all. The auditor gave the same rule a book with every spoken miss in it, and it still added nothing. Then it read the same thin book another way, each line divided by the share of misses the shop writes down, and got most of what the diagnostic gets in the one shop of four where anything was to be got. **What a request book is worth here is not known yet.**
+2. **Withdrawn: "knowing every wish is worth about 2.6% of takings more than the till."** The plain six-weeks rule, which reads no request, earns +4.5% at 26 weeks where the diagnostic earns +5.0%. So most of the 2.6 points is the till-only assistant doing its own job badly: it divides the units sold by the days in stock, and a size that was hardly there and sold once looks like a fast one. The 2.6 was also a difference of two middle shops and not the middle of the differences. And the diagnostic is no ceiling: a second wish that nobody speaks never reaches it.
+3. **What stands: the plainest rule does as well as either assistant,** and all of them beat the simulated owner by 4 to 6% of takings at cost.
+4. **Withdrawn: "an owner with a say gives up a fifth to a half."** By the table it is a tenth to three quarters, and the owner in these runs is hardly one with a say: new dice are thrown every evening, the rule asks again for what was not taken, and after a week 98 of 100 advised units are ordered.
 
 ### Why none of this is a result about Jambo
 
