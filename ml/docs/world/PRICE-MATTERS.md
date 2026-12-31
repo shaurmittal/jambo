@@ -67,6 +67,17 @@ With the rule as it is now, counted over 2,000 drawn shops and on the first wish
 | 1.5 | 2 in 100 | fewer than 1 in 100 |
 | 2 and above | none | none |
 
+And a cheaper shop, which the paper did not print before (the audit asked for it):
+
+| Prices times | Shops where it earns more gross profit, at a 50% margin | At a 56.7% margin | At 56.7%, before shoes took sales from each other |
+| --- | --- | --- | --- |
+| 0.95 | 2 in 100 | 6 in 100 | 60 in 100 |
+| 0.9 | 1 in 100 | 6 in 100 | 57 in 100 |
+| 0.8 | none | 4 in 100 | 49 in 100 |
+| 0.7 | none | 1 in 100 | 36 in 100 |
+
+**The rule that one shoe takes from another changed this more than anything else it touches, so read it with care.** Before it, every second shop was drawn too dear and would have earned more with every price a tenth lower. Now hardly any is. That follows from two things and no third: the elasticity a shop draws is that of one item (the studies it rests on are of items), and part of what one cheaper item wins comes from the items beside it. Cut everything, and those parts cancel. The same is seen in the studies: about 0.7 for clothing and footwear as a whole against 1.9 for single items (R6-068, R6-069). **What it leaves out is that a sale brings people in.** Here it brings nobody (see below), so a shop-wide cut can only work on the visitors the shop has anyway. A real shop that advertises a sale gets visitors it would not have had, and this table is too hard on it by that much. How much that is for an independent shop is not known.
+
 **This is a count on the rule, not a run of the world.** It leaves out the second choice, the shopper who does not come back, and the stock left over. That a small rise pays in some shops and not in others is meant: whether it pays is a question the shop's own records have to answer. Whether a third of the shops being priced too low is true of real shops is not known.
 
 ## What it does
