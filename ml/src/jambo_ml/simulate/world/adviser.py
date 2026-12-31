@@ -24,6 +24,8 @@ from random import Random
 from typing import Final, Literal
 
 from .buying import Line
+from .hears import as_sales
+from .merchant import Snapshot
 
 KNOWS: Final = ("sales", "notes", "all-requests")
 Answer = Literal["approve", "edit", "put off", "skip"]
@@ -60,6 +62,15 @@ class Suggestion:
     worth: float  # what the adviser thinks is lost without it, in cents
 
 
+def _wanted(seen: Snapshot, heard: Mapping[str, int]) -> int:
+    """What sold, and what was asked for in vain, as units over the days it was on the shelf."""
+    asked = heard.get(seen.variant_id, 0)
+    if not asked:
+        return seen.sold_28d
+    days = max(1, seen.exposure_days)
+    return seen.sold_28d + as_sales(seen.sold_28d, asked, days, max(days, seen.look_back_days))
+
+
 def suggest(
     lines: Sequence[Line],
     *,
@@ -85,7 +96,7 @@ def suggest(
     for line in looks:
         seen = line.visible
         shoe = seen.variant_id.rpartition("/")[0]
-        wanted = seen.sold_28d + heard.get(seen.variant_id, 0)
+        wanted = _wanted(seen, heard)
         total = by_shoe.setdefault(shoe, [0, 0])
         total[0] += wanted
         total[1] += max(1, seen.exposure_days)
@@ -93,7 +104,7 @@ def suggest(
         seen = line.visible
         sold, days = by_shoe[seen.variant_id.rpartition("/")[0]]
         usual = sold / days
-        wanted = seen.sold_28d + heard.get(seen.variant_id, 0)
+        wanted = _wanted(seen, heard)
         # A size that was hardly there says little by itself, so its shoe says some of it.
         own_days = max(1, seen.exposure_days)
         weight = STYLE_WEIGHT / usual if usual else 0.0
