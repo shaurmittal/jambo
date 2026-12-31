@@ -2,7 +2,8 @@
 
     uv run python scripts/realism_rebuild/report_tables.py SUMMARIES CONTROL NAMES PREFIX...
 
-NAMES are runs with commas between them. One block for each, one row for each PREFIX (a seed). Every number is read as compare.py reads
+NAMES are runs with commas between them. One block for each, one row for each PREFIX (a seed).
+Every number is read as compare.py reads
 it: the middle shop's change against the same shop in CONTROL, money as a share of that shop's
 takings in CONTROL, and after it the shops that did better. A run that is not there is left out.
 """
