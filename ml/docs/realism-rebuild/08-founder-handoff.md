@@ -16,7 +16,7 @@ The three audits were right, and most of what they found is now built or measure
 | Progress, batch by batch | `00-CHECKPOINT.md` |
 | Every audit finding and what became of it (254 issues) | `register/` (the newest copy is on `shaurya/mend-register-nf77`) |
 | What outside sources say (716 claims, each with how it was read) | `evidence/` |
-| What the audits did not find (N-01 to N-93) | `02-newly-found-issues.md` |
+| What the audits did not find (74 lines, numbered N-01 to N-93 with gaps) | `02-newly-found-issues.md` |
 | Two audits by agents that built none of it | `06-independent-audit.md`, `07-second-audit.md` |
 | What each of the product's tasks can be tested on today | `04-readiness-by-task.md` (beside the register) |
 | Mends that wait for the checks lane | `shaurya/mend-first-evening`, `shaurya/mend-price-kink`, `shaurya/mend-audit2-tests` |
