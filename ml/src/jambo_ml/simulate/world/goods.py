@@ -1,0 +1,275 @@
+"""What kind of goods a style is, when its season comes, and what its price does.
+
+Until now a style was a number: winter boots could start in July, a warm autumn hurt nobody, and a
+shop that tripled its prices kept every shopper. Here a style is for the cold, for the warmth or
+for all year. The trade has one calendar. The weather of a region moves the season of all boots
+together, and the owner, who ordered months before, only knows the usual date.
+
+The factors here change how many people ask at all (choice.py, draws). A season's dates only move
+shoppers between styles, as before (core_styles.py).
+
+Every number is OUR ASSUMPTION unless a comment names a source (docs/rebuild/evidence).
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from datetime import date, timedelta
+from math import exp, isfinite, log
+from random import Random
+from statistics import median
+from typing import Final, Literal
+
+from .business import Store
+from .catalog import Variant
+from .core_styles import StyleSeasons, season_of, wanted_now
+from .place import season_lean, warmth
+
+Kind = Literal["cold", "warm", "all_year"]
+
+# The day of the year on which the season of a kind begins in the trade, and how many days shops
+# lie apart. Goods for the cold are on the floor from late summer, those for the warmth in spring.
+STARTS: Final[Mapping[str, tuple[int, int]]] = {"cold": (250, 18), "warm": (74, 18)}
+# A season that is warmer than usual by one spread moves the start of its goods by so many days:
+# boots later, sandals sooner.
+MOVES_DAYS: Final = 9
+# And sells so much less of the goods for the cold, or more of those for the warmth, all through.
+SEASON_SWING: Final = 0.12
+# What one spread of a day's warmth does to the wish for them, by how much weather a shop feels.
+DAY_SWING: Final = (0.05, 0.35)
+# What a year on the shelf leaves of the wish for a style that goes with a season. Last year's
+# boot is still a boot, and last year's fashion is not.
+A_YEAR_LATER: Final = (0.35, 0.85)
+# The price elasticity of one shop's own shoppers: least, most and likeliest. No study of small shops
+# gives it. Independents keep about 45% of a sale (docs/rebuild/evidence, EM-001 and EM-004), and a
+# shop that asks a sensible price keeps one part in its elasticity, so the likeliest is 1 / 0.45.
+ELASTICITY: Final = (1.4, 3.5, 2.2)
+# A markdown is seen as a bargain, so it moves a little more than a price that is simply low.
+BARGAIN: Final = (1.0, 1.6)
+# No price sends everybody away or brings the whole town.
+MOST: Final = 4.0
+LEAST: Final = 0.02
+
+
+@dataclass(frozen=True, slots=True)
+class GoodsRule:
+    """How one shop's shoppers take prices, weather and age. Hidden."""
+
+    elasticity: float
+    bargain: float
+    weather: float
+    a_year_later: float
+
+    def __post_init__(self) -> None:
+        numbers = (self.elasticity, self.bargain, self.weather, self.a_year_later)
+        if (
+            any(not isfinite(number) or number < 0 for number in numbers)
+            or not 0 < self.a_year_later <= 1
+        ):
+            raise ValueError(f"impossible way with goods: {self!r}")
+
+
+def goods_rule(seed: int, store_id: str) -> GoodsRule:
+    """One shop's draw, the same for the whole run. Each part has a stream of its own."""
+    if not isinstance(store_id, str) or not store_id.strip():
+        raise ValueError("missing store identity")
+
+    def draw(name: str) -> Random:
+        return Random(f"goods-rule-v1/{seed}/{store_id}/{name}")
+
+    return GoodsRule(
+        elasticity=draw("elasticity").triangular(*ELASTICITY),
+        bargain=draw("bargain").uniform(*BARGAIN),
+        weather=draw("weather").uniform(*DAY_SWING),
+        a_year_later=draw("a-year-later").uniform(*A_YEAR_LATER),
+    )
+
+
+def kind_of(seed: int, store_id: str, style: str, core: bool, launch: date, first: date) -> Kind:
+    """What a style is for. A core style is for all year.
+
+    A style the shop had before the run is for the cold or for the warmth, as likely. One that
+    comes later is of the season it comes in: nobody takes in new sandals in October.
+    """
+    if core:
+        return "all_year"
+    if launch != first:
+        return "cold" if 7 <= launch.month <= 12 else "warm"
+    lot = Random(f"goods-kind-v1/{seed}/{store_id}/{style}").random()
+    return "cold" if lot < 0.5 else "warm"
+
+
+def usual_start(seed: int, store_id: str, item: tuple[str, str], kind: Kind, year: int) -> date:
+    """The day the owner expects a season to begin. The whole trade has about the same one."""
+    middle, apart = STARTS[kind]
+    lot = Random(f"goods-start-v1/{seed}/{store_id}/{'/'.join(item)}")
+    return date(year, 1, 1) + timedelta(days=round(lot.triangular(middle - apart, middle + apart)))
+
+
+def moved_by(seed: int, region: str, kind: Kind, season: date) -> int:
+    """How many days later than usual this season really begins. Everybody in the region has it."""
+    lean = season_lean(seed, region, season.year, "cold-half" if kind == "cold" else "warm-half")
+    return round(MOVES_DAYS * (lean if kind == "cold" else -lean))
+
+
+def price_factor(rule: GoodsRule, price: float, usual: float) -> float:
+    """How many times as many ask at this tag as at the usual one."""
+    if price <= 0 or usual <= 0:
+        raise ValueError("a price is above 0")
+    return min(MOST, max(LEAST, (price / usual) ** -rule.elasticity))
+
+
+def markdown_factor(rule: GoodsRule, discount_bps: int) -> float:
+    """How many times as many ask with this much off the tag."""
+    if not 0 <= discount_bps <= 10_000:
+        raise ValueError("a discount is from 0 to 10,000")
+    left = max(1 - discount_bps / 10_000, 0.01)
+    return min(MOST, left ** -(rule.elasticity * rule.bargain))
+
+
+@dataclass(frozen=True)
+class Goods:
+    """The kinds of all styles of one shop, and what moves the wish for them. Hidden."""
+
+    seed: int
+    region: str
+    rule: GoodsRule
+    kinds: Mapping[str, Kind]
+    launches: Mapping[tuple[str, str], date]
+    # The day each season-bound item was first wanted, as the owner has it.
+    begins: Mapping[tuple[str, str], date]
+    # What each style costs the shop, and its first tag.
+    costs: Mapping[str, int]
+    tags: Mapping[str, int]
+    # Every later tag of a style, oldest first.
+    new_tags: Mapping[str, Sequence[tuple[date, int]]] = field(default_factory=dict)
+    # The tags are so many times those of the shop as it was drawn. The shoppers know the others.
+    price_level: float = 1.0
+    prices_matter: bool = True
+    # How many ask because of the prices of the opening range, all of it together. A shop as it was
+    # drawn has the shoppers its prices bring, so this is taken off.
+    at_first: float = 1.0
+
+    @property
+    def has_kinds(self) -> bool:
+        return any(kind != "all_year" for kind in self.kinds.values())
+
+    def wishes(self, seasons: StyleSeasons, today: date) -> dict[tuple[str, str], float]:
+        """How wanted each seasonal item is today, by the season this year really has."""
+        found = {}
+        for item, begins in seasons.begins.items():
+            if item[0] in seasons.core:
+                continue
+            year = season_of(begins, seasons.rule.season_days, today)[0]
+            late = moved_by(self.seed, self.region, self.kinds[item[0]], year)
+            found[item] = wanted_now(seasons.rule, begins, today - timedelta(days=late))
+        return found
+
+    @property
+    def usual_markup(self) -> float:
+        """The middle tag of the shop as it was drawn, as a part of the cost."""
+        return median(self.tags[style] / self.costs[style] for style in self.tags)
+
+    def tag(self, style: str, today: date) -> int:
+        tag = self.tags[style]
+        for day, cents in self.new_tags.get(style, ()):
+            if day <= today:
+                tag = cents
+        return tag
+
+    def draws(self, today: date) -> dict[tuple[str, str], float]:
+        """For every item, how many more or fewer people ask for it today than usual."""
+        usual = self.usual_markup
+        lean = warmth(self.seed, self.region, today)
+        found = {}
+        for item in self.launches:
+            style = item[0]
+            factor = 1.0
+            if self.prices_matter:
+                price = self.price_level * self.tag(style, today)
+                factor = price_factor(self.rule, price, usual * self.costs[style]) / self.at_first
+            kind = self.kinds[style]
+            if kind != "all_year":
+                way = 1 if kind == "warm" else -1
+                factor *= exp(way * self.rule.weather * lean)
+                factor *= self._season(kind, today) * self._age(item, today)
+            found[item] = factor
+        return found
+
+    def _season(self, kind: Kind, today: date) -> float:
+        """How good this year's season is for a kind, for every shop of the region."""
+        half = "cold-half" if kind == "cold" else "warm-half"
+        year = today.year if kind == "warm" or today.month >= 7 else today.year - 1
+        lean = season_lean(self.seed, self.region, year, half)
+        return exp(SEASON_SWING * (lean if kind == "warm" else -lean))
+
+    def _age(self, item: tuple[str, str], today: date) -> float:
+        """What is left of the wish for goods that go with a season, by how old they are.
+
+        In the first season nothing is lost. After it the wish wears off, evenly by the day.
+        """
+        years = max(0.0, ((today - self.begins[item]).days - 180) / 365.25)
+        return exp(log(self.rule.a_year_later) * min(years, 3.0))
+
+
+def in_the_trades_seasons(
+    seed: int,
+    store_id: str,
+    seasons: StyleSeasons,
+    launches: Mapping[tuple[str, str], date],
+    first: date,
+) -> StyleSeasons:
+    """The same seasons, with those of the opening range on the calendar of the trade."""
+    begins = dict(seasons.begins)
+    for item, launch in launches.items():
+        if launch == first and item[0] not in seasons.core:
+            kind = kind_of(seed, store_id, item[0], False, launch, first)
+            begins[item] = usual_start(seed, store_id, item, kind, first.year - 1)
+    return replace(seasons, begins=begins)
+
+
+def goods_of(
+    seed: int,
+    store: Store,
+    rows: Sequence[Variant],
+    seasons: StyleSeasons | None,
+    first: date,
+    new_tags: Mapping[str, Sequence[tuple[date, int]]],
+    *,
+    price_level: float,
+    prices_matter: bool,
+    appeal: Mapping[tuple[str, str], float],
+) -> Goods:
+    """The goods of one shop. Without seasons every style is for all year."""
+    launches = {(row.style_id, row.color): row.launch for row in rows}
+    first_seen: dict[str, date] = {}
+    for (style, _), day in launches.items():
+        first_seen[style] = min(day, first_seen.get(style, day))
+    kinds = {
+        style: kind_of(
+            seed, store.store_id, style, seasons is None or style in seasons.core, day, first
+        )
+        for style, day in first_seen.items()
+    }
+    goods = Goods(
+        seed=seed,
+        region=store.timezone,
+        rule=goods_rule(seed, store.store_id),
+        kinds=kinds,
+        launches=launches,
+        begins=launches if seasons is None else seasons.begins,
+        costs={row.style_id: row.cost_cents for row in rows},
+        tags={row.style_id: row.price_cents for row in rows},
+        new_tags=new_tags,
+        price_level=price_level,
+        prices_matter=prices_matter,
+    )
+    if not prices_matter:
+        return goods
+    usual = goods.usual_markup
+    there = [item for item, day in launches.items() if day <= first]
+    wanted = sum(appeal[item] for item in there)
+    by_price = sum(
+        appeal[item] * price_factor(goods.rule, goods.tags[item[0]], usual * goods.costs[item[0]])
+        for item in there
+    )
+    return replace(goods, at_first=by_price / wanted) if wanted else goods

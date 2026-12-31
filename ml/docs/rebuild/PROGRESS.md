@@ -1,0 +1,85 @@
+# Realism rebuild: progress and handoff
+
+**Start here if a session takes over.** Branch `ishnoor/realism-rebuild`, folder `~/jambo-ishnoor-rebuild`, cut from
+`shaurya/simulation` `b289c9c`. Assignment: Ishnoor's master brief of 31 Dec 2026 (rebuild the simulator's realism from the
+three audits and from outside research, then audit the result again).
+
+## Rules
+- Every new rule is a `WorldOptions` setting, off by default. Fingerprints `eb5db267` and `5ac9bc26` must not move.
+- No training, nothing to `main`, no reserved data (VN2, LemeBase, Mendeley). Nothing generated is committed.
+- Evidence (`evidence/*.jsonl`) says measured / survey / trade / anecdote. A number without evidence is labelled OUR ASSUMPTION.
+- Never tune a rule so that one policy wins. State before each change what result would disprove it.
+
+## Known before starting (disclosure)
+This session worked on the simulator for four days and knew the audits' subjects before researching. This is **not** an
+independent blind review. The outside research was done by four helpers who were given questions, not the findings.
+
+## Pieces
+| Piece | Where | State |
+| --- | --- | --- |
+| Canonical issues C01-C38 | `ISSUES.md` | written |
+| Register: every audit entry mapped to an issue | `register/*.jsonl` | helpers at work |
+| Outside evidence | `evidence/*.jsonl`, `*.md` | helpers at work |
+| Paired-test harness | `src/jambo_ml/simulate/audit/paired.py` | works |
+| Baseline reproduction, seeds 42 and 7 | `data/audit/paired/{b,nomark,stock3,weeks,hours,records}-*.jsonl` | running |
+
+## Design (settings to build, in risk order)
+| Setting | Issues | What it links | Would be disproved if |
+| --- | --- | --- | --- |
+| `real_pull` (in `choice.prepare_kinds`: a factor per style that changes how many ask at all, next to `wishes`, which only moves them) | base of the next four | demand level <- product, price, weather, age | - |
+| `tag_price` | C09, C01 | asks <- tag price and price paid, one elasticity a shop | tripled prices still cost nothing |
+| `kinds_of_goods` | C10, C11 | each style has a kind (cold, warm, all-year, school, dress); season <- calendar + region's weather, moving by weeks; spells of weather | seasons still start evenly over 12 months |
+| `goods_age` | C01 | interest in a style falls after its season and with a broken size run | never marking down still wins everywhere |
+| `stock_costs` | C02, C19 | cash <- insurance and storage of stock, freight and handling per shipment; room limit | three times the stock still wins |
+| `floor_staff` | C03, C07 | shoppers served <- hours on the floor; mistakes and unopened boxes <- busyness | cutting hours still costs nothing |
+| `owner_time` | C06, C07 | orders, prices, counts, bills <- owner's evenings, days away, backlog | longest gap without action still 5 days |
+| `owner_hears` | C04 | owner's order <- a share of missed asks, told by staff | best sizes still empty as often as slow ones |
+| `request_log` | C05 | an observed table: partial, skewed log | - |
+| `more_bills` | C18, C17 | sales tax held and remitted, overheads, surprise bills, early-pay discount | - |
+| `sound_shops` | C12 | owner's pay, rent, staff, stock drawn to fit the shop's sales | rescues still start in week two |
+| `word_of_mouth` | C08 | visits <- how well regulars were served, both ways | - |
+| `rep_offers` | C16 | closeouts and early-booking offers with a deadline | - |
+| `named_days` | C23, C24 | big days have a cause and a cap; region's trade moves together | - |
+| adviser policies | C13, C14, C25 | `buying_rule` through approve / edit / delay / skip and trust; scored by net contribution | - |
+| messy export | C21 | a second, untidy export of the same truth | - |
+
+## Log
+- 31 Dec 17:14 IST: started. Read agent 3 documents 00, 01, 11, 14, 15, 16 and agent 2 document 03 in full myself.
+- 31 Dec 17:35 IST: built `world/place.py` (weather in spells, season lean, region trade; `local_trade` is declared, **not wired yet**) and
+  `world/goods.py` (kinds, trade calendar, weather, age, tag price), settings `goods`, `tag_price`, `price_level`, wired in
+  `choice.py` (`draws`, `takes_off`) and `assembly.py`. No tests written yet for either.
+- Reproduced on the old rules (seed 42, 4 shops, 200 days): every price x3 changed nobody's asking (+0.0%) and earned +1273% (middle shop).
+  With `tag_price` x3: asks -75%, but margin still +57% in 4 of 4. Cause: elasticity 0.5-2.5 is too low.
+  Decision: a shop that keeps 45% gross margin (EM-001, EM-004) and prices about sensibly has shoppers of elasticity about 1/0.45 = 2.2.
+  Use triangular (1.4, 3.5, 2.2) unless `evidence/customers.md` says better. This is an inference, not a measurement.
+- The "before" stress runs must run from a FROZEN copy of b289c9c (`$scratch/old/ml`), never from the folder that is edited.
+  They write to `$scratch/old/ml/data/audit/paired/old-*.jsonl`. Copy them to `ml/data/audit/paired/` when done.
+- In this Mac's zsh a command kept in a variable does not split into words: use `bash docs/rebuild/scripts/stress.sh` or a small script file.
+
+## Numbers taken from the evidence (full text in `evidence/*.md`)
+| For | Low / middle / high | Basis |
+| --- | --- | --- |
+| Carrying cost of stock a year, without markdowns or capital already modelled | 12 / 20 / 30 % of cost | secondary, low confidence (ES-030, 031) |
+| Pair in the shop not found when asked | 1 / 4 / 12 % | one chain, low (ES-006, 007) |
+| Receiving pace; days to the floor | 30 / 60 / 100 pairs an hour; 0 / 1 / 7 days | assumption (ES-038) |
+| Stockroom | 5 / 8 / 11 pairs per sq ft | estimate (ES-039) |
+| Absence; yearly leavers; hours a week each | 2 / 3.4 / 6 %; 20 / 45 / 80 %; 22-25 h | official (ES-033 to 035) |
+| Misc-key lines; unlinked returns; wrong scan | 1/4/10 %; 2/10/25 %; 0.5/1.5/4 % | possible by documentation, frequency assumed |
+| Booking to delivery; pre-season discount | 5/7/9 months; 0/3/8 % | dealer terms (EV-001 to 003) |
+| Late fee; small-order surcharge | 1.5 % a month and shipment holds; $5-15 under 6 pairs | dealer terms (EV-003 to 005) |
+| Closeout discount | 20/40/60 %, broken sizes | estimate only |
+| Shares of a year's sales by month | table in suppliers.md section 7 (US shoes: Aug 10.8 %, Dec 11.5 %; clothing: no August peak) | official (EV-020, 021, 024) |
+| Region trade, month on year before | -14 to +10 % | official (EV-023) |
+| Gross margin; turns; labour; operating costs | 43-47 %; 1.7-2.45; 17-20 %; 38.5-41 % | StatCan independents (EM-001 to 004) |
+| Cash buffer | 8/19/45 days | JPMC (EM-009) |
+| Share losing money in a year | 15/25/35 % | estimate bounded by EM-006 |
+| Advice followed | 25/50/75 % | estimate (EM-036, 037) |
+| Pull to the middle in buying | 0.2/0.5/0.7 | estimate (EM-031 to 033) |
+
+## New problems beyond the 38 (from the register helpers)
+NEW-01 day-one stock is never old, so deadstock advice never meets old stock (SHOP-011, DEM-018). NEW-02 cutting or running out of
+range loses no buyers (DEM-013). NEW-03 colours of one style are independent (DEM-004). NEW-04 people want a style before the shop has it
+(DEM-017). NEW-05 no delay notices from suppliers (SUP-020). NEW-06 supplier shortages do not follow demand: winners are never scarce
+(SUP-022, 024). NEW-07 every wrong bill is caught (SUP-028). NEW-08 the owner sweeps every surplus, making cash crises (FIN-018).
+NEW-09 the owner's memory of last season comes from hidden truth (OWN-021). NEW-10 no check against real shops: transfer is unproven.
+NEW-11 one door only, no transfers between two shops of one owner (RUN-002).

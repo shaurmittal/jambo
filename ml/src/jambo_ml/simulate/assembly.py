@@ -72,6 +72,12 @@ from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
 from jambo_ml.simulate.world.exchanges import Exchanges, asks_instead, exchanges
 from jambo_ml.simulate.world.fixed_costs import expected_margin, fixed_costs
+from jambo_ml.simulate.world.goods import (
+    Goods,
+    goods_of,
+    in_the_trades_seasons,
+    markdown_factor,
+)
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
 from jambo_ml.simulate.world.level_shelves import level_shelves, start_cents, usual_depth
 from jambo_ml.simulate.world.lifecycle import product_lifecycle, range_appeal
@@ -595,6 +601,26 @@ class WorldOptions:
     # without shop_sizes, a few places get another shop: there the number of styles goes by the
     # owner's guess. Off, every shop has all of its shoppers on the first day.
     new_openings: bool = False
+    # What kind of goods a seasonal style is: for the cold or for the warmth (ml/docs/rebuild). The
+    # season of what a shop has on its first day is that of the trade and no longer any day of the
+    # year. A warm autumn moves the season of all boots of a region and makes it a poorer one, a
+    # cold week sells boots, and last year's seasonal goods are wanted less than this year's. The
+    # owner knows the usual date and nothing of the weather to come. All of it is hidden. Every
+    # number is an assumption unless goods.py names its source. Off, a season starts on any date
+    # and sells the same every year. It is about seasonal styles, so it needs core_styles.
+    goods: bool = False
+    # What the tag says matters: at a higher price fewer people ask, at a lower one more, by one
+    # price elasticity a shop. A shop as it was drawn has the shoppers its prices bring, so only a
+    # style that is dear or cheap beside the shop's others is wanted less or more, and every later
+    # change of a tag counts. A markdown moves shoppers in every shop then, not in some. Off, a
+    # shop could triple every price and lose nobody.
+    tag_price: bool = False
+    # Every tag times this, for asking "what if this shop were dearer?". Without tag_price nobody
+    # minds.
+    price_level: float = 1.0
+    # The weather comes in spells and the shops of a region have good and bad weeks together
+    # (place.py). Off, the weather is a new draw every three days and shops share nothing else.
+    local_trade: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -680,6 +706,15 @@ class WorldOptions:
                 "level_shelves is about what owners drop, and what they think they will sell. It "
                 "needs range_drops and catalog_habits"
             )
+        if not math.isfinite(self.price_level) or self.price_level <= 0:
+            raise ValueError(f"The price level cannot be {self.price_level}")
+        if self.goods and not self.core_styles:
+            raise ValueError(
+                "goods is about what seasonal styles are for, and without core_styles no style is "
+                "seasonal. It needs core_styles"
+            )
+        if self.local_trade and not self.conditions:
+            raise ValueError("local_trade is about the weather. It needs conditions")
         if self.steady_start and not self.collections:
             raise ValueError(
                 "steady_start is about a range that is on the shelf from the first day, and "
@@ -1356,6 +1391,7 @@ class WorldDemand:
     # How a shop begins that opens on first_day. None: everybody knows it already
     begins: NewOpening | None = None
     first_day: date = date.min
+    goods: Goods | None = None  # None: no price, weather or age changes how many people ask
     # The menu of the day that was asked for last. It only saves making it twice.
     _last: dict[object, Offers | MixedOffers] = field(
         init=False, repr=False, compare=False, default_factory=dict
@@ -1465,6 +1501,10 @@ class WorldDemand:
         }
         if self.seasons is not None or self.stock_of is not None:
             known["wishes"] = self._wishes(day)
+        if self.goods is not None:
+            known["draws"] = self.goods.draws(day)
+            if self.goods.prices_matter:
+                known["takes_off"] = partial(markdown_factor, self.goods.rule)
         if types is None:
             return prepare(seed, store, day, self.rows, self.policy, **known)
         policies = types.policies(self.policy)
@@ -1472,7 +1512,12 @@ class WorldDemand:
 
     def _wishes(self, day: date) -> dict[tuple[str, str], float]:
         """How wanted each shoe is today, for those that are wanted less than usual."""
-        wishes = {} if self.seasons is None else self.seasons.wishes(day)
+        if self.seasons is None:
+            wishes = {}
+        elif self.goods is None or not self.goods.has_kinds:
+            wishes = self.seasons.wishes(day)
+        else:
+            wishes = self.goods.wishes(self.seasons, day)
         if self.stock_of is not None:
             # It is the same for every size of a shoe.
             for item, row in {(row.style_id, row.color): row for row in self.rows}.items():
@@ -1644,6 +1689,13 @@ def _record_at_first(
         lost_a_day=lost_a_day,
     )
     return {**units, **says}
+
+
+def _tag(row: Variant, options: WorldOptions) -> Variant:
+    """The variant at the price this run asks for it. What the shop planned with stays as it was."""
+    if options.price_level == 1:
+        return row
+    return replace(row, price_cents=max(1, round(row.price_cents * options.price_level)))
 
 
 def _new_price_lists(
@@ -1882,9 +1934,11 @@ def world_store(
             supplier_id=row.supplier_id,
             launch_day=row.launch,
             cost_cents=row.cost_cents,
-            list_price_cents=row.price_cents,
+            list_price_cents=_tag(row, options).price_cents,
             announced_day=row.announced,
-            new_prices=_new_prices(row, dearer.get(row.style_id, ()), habits or USUAL_CATALOG),
+            new_prices=_new_prices(
+                _tag(row, options), dearer.get(row.style_id, ()), habits or USUAL_CATALOG
+            ),
         )
         for row in rows
     )
@@ -1907,6 +1961,10 @@ def world_store(
         launches = {(row.style_id, row.color): row.launch for row in rows}
         until = first_day + timedelta(days=launch_days)
         known_seasons = style_seasons(seed, store.store_id, profiles, launches, first_day, until)
+        if options.goods:
+            known_seasons = in_the_trades_seasons(
+                seed, store.store_id, known_seasons, launches, first_day
+            )
         styles = {style for style, _ in profiles}
         resolved["core_styles"] = asdict(known_seasons.rule) | {
             "core": len(known_seasons.core),
@@ -2024,7 +2082,7 @@ def world_store(
             store_id=store.store_id,
             currency=store.currency,
             first_day=first_day,
-            rows=rows,
+            rows=[_tag(row, options) for row in rows],
             opening_cash=opening_cash,
             pack_limit=pack_limit,
             markdowns=options.markdowns,
@@ -2114,6 +2172,39 @@ def world_store(
     if interim:
         note = "INTERIM: chosen by the runtime until simulate/world/ generates them"
         source["interim"] = {"note": note, **interim}
+    sorts = None
+    if options.goods or options.tag_price:
+        tags = {row.style_id: row.price_cents for row in rows}
+        sorts = goods_of(
+            seed,
+            store,
+            rows,
+            known_seasons if options.goods else None,
+            first_day,
+            {
+                style: [
+                    (rise.day, price_on(tags[style], found, rise.day, habits or USUAL_CATALOG))
+                    for rise in found
+                ]
+                for style, found in dearer.items()
+            },
+            price_level=options.price_level,
+            prices_matter=options.tag_price,
+            appeal={
+                (row.style_id, row.color): product_lifecycle(
+                    seed,
+                    store.store_id,
+                    row.style_id,
+                    row.color,
+                    products.mix if products else None,
+                    spread=demand.appeal_spread,
+                    pace=demand.ageing_pace,
+                ).appeal
+                for row in rows
+            },
+        )
+        # All of it is hidden.
+        resolved["goods"] = asdict(sorts.rule) | {"kinds": dict(sorts.kinds)}
     wants = WorldDemand(
         seed,
         store,
@@ -2135,6 +2226,7 @@ def world_store(
         stock_of=stock_of,
         begins=begins,
         first_day=first_day,
+        goods=sorts,
     )
     return StoreScenario(
         store=store,
@@ -2142,7 +2234,7 @@ def world_store(
         days=days,
         opening_units=opening_units,
         opening_record=opening_record,
-        price_cents={row.variant_id: row.price_cents for row in rows},
+        price_cents={row.variant_id: _tag(row, options).price_cents for row in rows},
         launch_day={row.variant_id: row.launch for row in rows},
         demand=wants,
         memory=memory,
