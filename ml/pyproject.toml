@@ -25,6 +25,8 @@ dev = [
 
 [tool.ruff]
 line-length = 100
+# The reality audits are kept as their authors left them, scripts included.
+extend-exclude = ["docs/reality-audit"]
 
 [tool.ruff.lint]
 select = [
