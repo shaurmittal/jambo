@@ -78,7 +78,6 @@ from jambo_ml.simulate.world.goods import (
     Goods,
     goods_of,
     in_the_trades_seasons,
-    markdown_factor,
 )
 from jambo_ml.simulate.world.hears import Ears, HearsRule, hears_rule
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
@@ -666,6 +665,13 @@ class WorldOptions:
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
+    # With stock_multiplier: the shop paid for the stock it has. What is more than the stock as it
+    # was drawn comes out of the opening cash at cost, and what is less stays in the bank. So two
+    # runs of one shop begin with the same wealth, in goods or in money, and a deeper stock is no
+    # gift. The bank can begin below nothing: that shop could not have bought so much. Off, the
+    # opening cash is the same whatever stock_multiplier says, which is what the reality audit
+    # found ("stock is free"). It does nothing at a stock_multiplier of 1 or without an owner.
+    stock_is_bought: bool = False
     # Whether the store has an owner at work. Without one nothing is ever ordered, delivered,
     # counted, billed or discounted, and the settings from here to supplier_bills mean nothing.
     buying: bool = True
@@ -1568,7 +1574,9 @@ class WorldDemand:
         if self.goods is not None:
             known["draws"] = self.goods.draws(day)
             if self.goods.prices_matter:
-                known["takes_off"] = partial(markdown_factor, self.goods.rule)
+                known["priced"] = partial(self.goods.priced, day)
+                known["plain"] = partial(self.goods.plain, day)
+                known["new_buyers"] = self.goods.rule.new_buyers
         if types is None:
             return prepare(seed, store, day, self.rows, self.policy, **known)
         policies = types.policies(self.policy)
@@ -2195,6 +2203,12 @@ def world_store(
                     is_new=begins is not None,
                 )
                 planned_week_cents = goods + bills
+        if options.stock_is_bought:
+            more_cents = sum(
+                (opening_units[row.variant_id] - row.opening_units) * row.cost_cents for row in rows
+            )
+            opening_cash -= more_cents
+            resolved["stock_is_bought_cents"] = more_cents
         view = None
         if options.season_view:
             view = season_view(seed, store, _calendar(seed, store, options), owner)
