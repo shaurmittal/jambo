@@ -800,20 +800,20 @@ class WorldOptions:
             )
         if not math.isfinite(self.price_level) or self.price_level <= 0:
             raise ValueError(f"The price level cannot be {self.price_level}")
+        if self.trades_calendar and not (self.goods and self.core_styles and self.collections):
+            raise ValueError(
+                "trades_calendar is about when new seasonal goods come. It needs goods, with "
+                "core_styles, and the new styles of collections"
+            )
+        if self.departments and not (self.goods and self.core_styles):
+            raise ValueError(
+                "departments is about what each style is, and that goes by what it is for. It "
+                "needs goods, with core_styles"
+            )
         if self.goods and not self.core_styles:
             raise ValueError(
                 "goods is about what seasonal styles are for, and without core_styles no style is "
                 "seasonal. It needs core_styles"
-            )
-        if self.trades_calendar and not (self.goods and self.collections):
-            raise ValueError(
-                "trades_calendar is about when new seasonal goods come. It needs goods, and the "
-                "new styles of collections"
-            )
-        if self.departments and not self.goods:
-            raise ValueError(
-                "departments is about what each style is, and that goes by what it is for. It "
-                "needs goods"
             )
         if self.local_trade and not self.conditions:
             raise ValueError("local_trade is about the weather. It needs conditions")

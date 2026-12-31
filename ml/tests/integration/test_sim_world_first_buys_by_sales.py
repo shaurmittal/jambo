@@ -97,7 +97,7 @@ def test_switched_off_the_world_is_asked_as_it_always_was(
 
     monkeypatch.setattr(assembly_back_office, "plan", watched)
     lived.__wrapped__(0, replace(OFF, buying_rule=rule), 5)
-    usual = (False, {"cash_cents", "due_cents", "reserved_cents"})
+    usual = (False, {"cash_cents", "due_cents", "reserved_cents", "late_by"})
     assert given == [usual] * (5 if rule == "owner" else 10)
 
 

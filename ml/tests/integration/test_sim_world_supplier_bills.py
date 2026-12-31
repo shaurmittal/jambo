@@ -363,9 +363,11 @@ def test_the_suppliers_habits_are_in_the_manifest_and_not_in_what_the_store_sees
     usual = lived(2, COMMON).observed
     for table in fields(ObservedLog):
         rows = [row for log in (usual, result.observed) for row in getattr(log, table.name)]
-        # Without supplier_stock no supplier says why it calls off an order.
+        # Without supplier_stock no supplier says why it calls off an order, and without
+        # owner_hears or an adviser there is no request book and no advice.
         assert len({type(row) for row in rows}) == (
-            table.name not in ("supplier_answers", "price_list_changes")
+            table.name
+            not in ("supplier_answers", "price_list_changes", "request_notes", "advice_given")
         )
         columns |= {column.name for row in rows[:1] for column in fields(row)}
     assert not columns & {field.name for field in fields(BillingRules)}
