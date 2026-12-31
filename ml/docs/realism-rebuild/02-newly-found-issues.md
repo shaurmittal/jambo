@@ -22,7 +22,7 @@ Ids in brackets are claims in `evidence/`. "Class" is the class of the evidence,
 | # | What real shops have and the simulator lacks | Evidence | Class |
 | --- | --- | --- | --- |
 | N-10 | **Sales-tax holidays.** In US states that have one, shoe purchases rise 45 to 98% in those days | R6-048, R6-050 | measured-adjacent |
-| N-11 | **Easter moves.** It was 13% of a March at one family chain. A model that learns "March" learns the wrong thing every few years | R6-043 | measured-adjacent |
+| N-11 | **Easter moves.** When it fell in March, one family shoe chain's March rose 13.0% and its April fell 9.9%. A model that learns "March" learns the wrong thing every few years | R6-043 | measured-adjacent |
 | N-12 | **Tax refunds.** When refunds came late in February 2017, sales moved with them | R6-045 | measured-adjacent |
 | N-13 | **A sale sign means less the more shoes carry one** | R6-071 | measured-adjacent |
 | N-14 | **Children's trips are linked buys.** A new size every 2 to 6 months up to the age of six, and two pairs for school for more than half of parents. A party of four is one sale | R2-065, R2-074, R2-072 | mechanism, measured-adjacent |
@@ -57,7 +57,7 @@ Ids in brackets are claims in `evidence/`. "Class" is the class of the evidence,
 | N-42 | **An edited order keeps the removed line in the export,** unmarked. A size swap looks like two sales | R5-059, R5-060 | anecdote |
 | N-43 | **A refund and a restock are two acts.** A refund typed as an amount moves no stock | R5-013, R5-070 | practice, anecdote |
 | N-44 | **"SKU" means a style in one shoe-shop system and a size in others** | R5-031 | practice |
-| N-45 | **Exporting changes the file.** A spreadsheet destroys barcodes, and one system stops a small export at 50 orders | R5-086, R5-063 | practice |
+| N-45 | **Exporting changes the file.** A spreadsheet destroys barcodes. One system sends any export of more than 50 orders by email, to the store owner as well as to whoever asked | R5-086, R5-063 | practice |
 | N-46 | **Counting adds errors as well as removing them.** In one agency about four fifths of the mismatches came from the correcting itself | R1-085 | measured-adjacent |
 | N-47 | **Record errors lean one way.** About six wrong records in ten show more stock than the shelf holds | R1-003, R1-033 | measured-adjacent |
 
