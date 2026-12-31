@@ -1,6 +1,6 @@
 # Before and after
 
-Written anew on Dec 31, 2026 (night). It replaces the version of that afternoon, which an audit took apart (`06-independent-audit.md`). What the audits found, run again; what the rebuilt rules change; what they do not change. For both founders.
+Written anew on Dec 31, 2026 (night) and brought up to Jan 1, 2027. It replaces the version of that afternoon, which an audit took apart (`06-independent-audit.md`). What the audits found, run again; what the rebuilt rules change; what they do not change. For both founders.
 
 **Read this first.**
 
@@ -15,15 +15,15 @@ Three sets of code are compared. They are not three steps of one line, so a numb
 
 | World | What it is | Code | Runs |
 | --- | --- | --- | --- |
-| **Audited** | The settings the three reality audits ran (`EVERYTHING` at `b289c9c`), scored with the rebuild's scorecard | `shaurya/realism-rebuild` at `5cf2e6e` | `b42`, `b7` |
-| **This lane's line** | The audited settings and five more (`REBUILT`): the price moves shoppers, the owner hears some of what was asked for, extra stock is paid for, an owner who does not always follow advice, returns on the scale of a shop | `shaurya/realism-rebuild` at `5cf2e6e` | `r42`, `r7` in part |
-| **Joined base** | Every lane's work joined by the checks lane, with 16 settings on. This is where the work goes on. This lane's line is not joined into it whole: the base has its own price rule and its own adviser | `ishnoor/realism-rebuild` at `7912a77` | `*-42` |
+| **Audited** | The settings the three reality audits ran (`EVERYTHING` at `b289c9c`), scored with the rebuild's scorecard | `shaurya/realism-rebuild` at `5cf2e6e` | `b42`, `b7`, `b11` |
+| **This lane's line** | The audited settings and five more (`REBUILT`): the price moves shoppers, the owner hears some of what was asked for, extra stock is paid for, an owner who does not always follow advice, returns on the scale of a shop | `shaurya/realism-rebuild` at `5cf2e6e` | `r42`, `r7` |
+| **Joined base** | Every lane's work joined by the checks lane, with 16 settings on. This is where the work goes on. This lane's line is not joined into it whole: the base has its own price rule and its own adviser | `ishnoor/realism-rebuild` at `7912a77` | `*-42`, `*-7` |
 
 ## How to read the tables
 
 - **The same shops, the same shoppers, one thing changed.** Each row is a run that differs from its control in the one setting named.
 - **Money columns** are the change in the middle shop's result for the year, as a share of that shop's takings in the control. After the comma: in how many shops of 12 the result went up.
-- **Four results, because leftover stock has no one price.** "At cost" values what is on the shelf at the end at what was paid for it. "26 weeks" and "13 weeks" value only what the shop's own demand would take in that time. "Sold up" values none of it. A plan that fills the shelf looks good at cost and bad sold up. These are for comparing two runs of one shop. They do not say what a shop earned (`simulate/scorecard.py`).
+- **Four results, because leftover stock has no one price.** "At cost" values what is on the shelf at the end at what was paid for it. "26 weeks" and "13 weeks" value at cost what the shop's own demand would take in that time, and the rest at what a clearance buyer pays: a quarter of cost unless the shop has its own figure. "Sold up" values all of it at that quarter. A plan that fills the shelf looks good at cost and bad sold up. These are for comparing two runs of one shop. They do not say what a shop earned (`simulate/scorecard.py`).
 - **Results are after returns, card fees, what the goods cost and every bill.** A shopper who took another shoe is a sale and not a miss. A shop that closed is sold up.
 - The commands are at the end.
 
@@ -375,28 +375,28 @@ Three things stand, and none is about a request record. The simulated owner buys
 
 **Not changed:**
 
-- **Never marking down earns more**, in 11 or 12 shops of 12, in all three worlds.
-- **Cutting staff hours changes no sale** on this line. On the base, wages buy nothing when `floor_staff` is on (the wiring lane's fault list). No run in this report shows a staffing decision that can be wrong.
+- **Never marking down earns more**, in 10 to 12 shops of 12, in all three worlds and on every seed run.
+- **Cutting staff hours changes no sale** on this line. On the base, sending everybody home earns more in 23 to 26 of the 29 shops that pay wages, under either staff rule (the wiring lane's run of 32 shops on four seeds, issue #1, Jan 1). No run shows a shop that needs its staff.
 - **What the owner hears is worth a tenth of a percent** on this line.
 
 **One-sided: only one direction of the decision can come out right.** The brief asks that the same decision succeed in one situation and fail in another. These do not yet:
 
 | Decision | What the runs show | What never happens |
 | --- | --- | --- |
-| Mark down | Loses in 11 or 12 of 12, and in 11 of 12 with the first evening mended | A markdown that pays. Two causes are in the owner's rule (section 3), one is mended on a branch |
+| Mark down | Loses in 10 to 12 of 12, and in 11 of 12 with the first evening mended | A shop in which markdowns pay. By item they pay on the shoes with over 32 weeks of stock and on no others (section 3). One cause is mended on a branch; what stays is what a cleared pair is worth (N-85) |
 | Lower a price | Loses in every shop, on both lines and every seed run. With the second price mend: wins in 1 of 12 at a twentieth off | A shop that was priced too high |
 | Raise a price | Wins in 4 to 8 shops of 12 on this line, in 2 to 4 on the base. With the second price mend: 8 or 9 at a twentieth, 5 or 6 at a tenth, 2 at a quarter | Not one-sided |
 | Follow the base's adviser | Loses in 9 or 10 of 12 on seed 42, even on seed 7 | Not one-sided over two seeds. A plain rule beats the same owner |
 | Follow a rule on this line | Wins in 7 to 9 of 12 on seed 42, in 6 to 9 on seed 7 | Not one-sided, but the size rests on an owner nobody measured |
-| Schedule more or fewer hours | No effect | Either direction |
+| Schedule more or fewer hours | No effect on this line. On the base, everybody home earns more in 23 to 26 of 29 shops | A shop that needs its staff |
 
 ## 6. Why none of this is a result about Jambo
 
-- **The owner is drawn, not observed.** Every figure in section 4 is a distance from an invented person. On one line that person loses to a one-line rule and on the other beats every adviser. Nobody has set either owner's buying against a real owner's orders (register RB-075).
+- **The owner is drawn, not observed.** Every figure in section 4 is a distance from an invented person. On both lines that person loses to a one-line rule, on two seeds. Nobody has set either owner's buying against a real owner's orders (register RB-075).
 - **The rules are plain rules.** No forecast, no model, no learning. What a better rule would do is not known from this.
 - **Nobody asks for what the shop does not carry** (N-05). The most useful line in a real want book, "you should stock this", cannot be written here.
 - **How much is said, passed on and written is assumed.**
-- **One seed for most tables,** two for a few. The depths of section 4a were chosen on the seed they are shown on.
+- **Two seeds for most tables, three for the audited world, and one for each mend** (a second is running). Each is 12 shops, computed once, with no interval. The depths of section 4a were chosen on seed 42 and do not hold on seed 7.
 - **Nothing was compared with the reserved real datasets**, and nothing was tuned on them.
 
 ## 7. Single histories: what the tables are made of
