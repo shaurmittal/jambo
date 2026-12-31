@@ -33,13 +33,13 @@ TASKS = [
     (
         "Seasonal buying",
         "seasonal purchasing",
-        "The owner never chooses a style (RB-084), a brand gives nothing for ordering early (RB-047), and nobody asks for what the shop does not carry (NF-05).",
+        "The owner never chooses a style (RB-084), a brand gives nothing for ordering early (RB-047, written and not wired), and nobody asks for what the shop does not carry (NF-05).",
         "Trust nothing about what to buy, because the question cannot be asked. A result on how deep to buy says only what happens with a random range, whole sizes and orders by the single pair.",
     ),
     (
         "Dead stock",
         "deadstock",
-        "Two rules for ageing exist, and runs on the same shops could not tell them apart (RB-006). Old stock has one way out, a bulk buyer (RB-050).",
+        "Two rules for ageing exist, and runs on the same shops could not tell them apart (RB-006). Old stock has one way out, a bulk buyer (RB-050). Swaps and returns are written and not wired.",
         "A list of slow items can be checked against this world's hidden truth, and that check can be trusted. Do not trust what acting on it is worth: that turns on an ageing rate somebody guessed.",
     ),
     (
@@ -51,8 +51,8 @@ TASKS = [
     (
         "Offers and campaigns",
         "supplier offers",
-        "No supplier ever makes an offer (RB-049), no brand has a price floor (RB-051), and a sale brings nobody in off the street (RB-086).",
-        "Trust nothing, and report nothing. The situation does not exist in the simulator, on any branch.",
+        "No supplier ever makes an offer in a run (RB-049): the rules are written on `cloud/messy-records` and nothing calls them, no brand has a price floor (RB-051), and a sale brings nobody in off the street (RB-086).",
+        "Trust nothing, and report nothing. The situation does not happen in a run, on any branch.",
     ),
     (
         "Stock reconciliation",

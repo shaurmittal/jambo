@@ -17,8 +17,8 @@ In `issues.jsonl` the title, statement, error direction and proposed mechanism w
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `verified existing` | 0 | 1 | 0 | 0 | 0 | 34 | 0 | 35 |
 | `implemented and tested` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `experimental` | 12 | 19 | 13 | 5 | 18 | 0 | 0 | 67 |
-| `deferred pending evidence` | 1 | 18 | 42 | 25 | 38 | 0 | 0 | 124 |
+| `experimental` | 12 | 22 | 15 | 5 | 18 | 0 | 0 | 72 |
+| `deferred pending evidence` | 1 | 15 | 40 | 25 | 38 | 0 | 0 | 119 |
 | `superseded` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `out of scope` | 0 | 0 | 0 | 1 | 1 | 0 | 9 | 11 |
 | **All** | 13 | 38 | 55 | 31 | 57 | 34 | 9 | 237 |
@@ -44,8 +44,8 @@ The fields that say so:
 | `evidence_ids` | Claims in `../evidence/` (`R1-` to `R7-`) and in `docs/rebuild/evidence/` (`EC-`, `EM-`, `ES-`, `EV-`). Empty means that nothing was found or looked for |
 | `assumptions_and_ranges` | The ranges in the code and what they rest on, as the code or its paper says |
 | `test` | Branch and file of the tests |
-| `result` | Only what a document on a branch reports as measured, and which document. Otherwise `not measured`: 202 of 237 |
-| `checked_by_hand` | `true`: the code named was read, or the code of the gap was opened or searched for on the base branch, and the issue was held against every setting the rebuild branches add. `false`: only the last of these. 195 are `true`. The others are 25 P2, 16 P3, 1 no priority |
+| `result` | Only what a document on a branch reports as measured, and which document. Otherwise `not measured`: 198 of 237 |
+| `checked_by_hand` | `true`: the code named was read, or the code of the gap was opened or searched for on the base branch, and the issue was held against every setting the rebuild branches add. `false`: only the last of these. 197 are `true`. The others are 23 P2, 16 P3, 1 no priority |
 | `their_issue`, `their_proposal`, `their_proposal_share`, `their_notes`, `their_code` | What the other register (`docs/rebuild/register/`) says. The proposal is word for word the most common one, and the share says how common. `their_notes` holds each line it only partly agrees with, and why |
 
 821 of its 890 lines name an entry of ours: 685 by the same id, 116 under another spelling, and 20 stand for a group of entries. A line for a group is used only where no other line speaks about the issue.
@@ -58,10 +58,7 @@ P0 and P1 gaps that no branch answers.
 | --- | --- | --- | --- |
 | RB-075 | P0 | Nobody has checked how good the simulated owner is | Real shops: a year of one owner's orders beside sales, or owners who play the same weeks the simulated owner played. Without either, the founders choose the skill and say so. |
 | RB-044 | P1 | New styles are bought one size at a time, not as size runs | Two or three brands' order forms: which styles come only as a size run, and which fill in by the pair. A shop owner can show them. |
-| RB-047 | P1 | Ordering a season early earns nothing | One brand's preseason terms sheet (discount, dating, freight). Practice sources give ranges. |
 | RB-048 | P1 | Paying early or being a good account earns nothing | How many of a shop's brands offer a discount for paying early, from one owner's bills. |
-| RB-049 | P1 | Suppliers never make an offer | Five real offers a shop received, with price, deadline and conditions. A shop owner has them in email. |
-| RB-050 | P1 | Old stock has one way out: an anonymous buyer at a fraction of cost | An owner's answer: which brands took goods back or gave markdown money last year, and for how much. |
 | RB-051 | P1 | No brand limits how far a shop may discount | Brand price policies are public for some brands. An owner says how many of their lines have one and what happens when it is broken. |
 | RB-054 | P1 | A brand cannot drop the shop, and the shop cannot drop a brand | How often a small shop gains or loses a brand in a year, from two or three owners. |
 | RB-057 | P1 | Bills are paid in full and in a fixed order, never by choice | An owner's answer: when money was short, who was paid first and who was called. |
