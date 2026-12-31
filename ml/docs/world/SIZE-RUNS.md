@@ -4,8 +4,7 @@
 
 ## What was wrong
 
-A shoe came in seven whole sizes, 6 to 12, on one scale. Clothes came in five. In a third of the shops every size was wanted equally. No shop is like that. So each size sold more often than in life, a broken run was milder,
-and what was left over did not lie in the end sizes. The second of the three outside audits calls it a finding of the highest rank (F-1).
+A shoe came in seven whole sizes, 6 to 12, on one scale. Clothes came in five. In a third of the shops every size was wanted equally. No shop is like that. So each size sold more often than in life, and a broken run was milder. The second of the three outside audits calls it a finding of the highest rank (F-1).
 
 ## What the rule does
 
@@ -43,6 +42,39 @@ Every number is **our assumption**. None was measured in a store, and none is fi
 | How far off the owner's middle is | about 1.2 places | About as wrong as today's owner |
 
 **Questions for a shop owner:** how many different sizes does one of your usual styles come in, half sizes and widths counted? Of 10 pairs of a style, how many are in its two best sizes?
+
+## What it does in a shop
+
+32 shops (8 on each of seeds 42, 7, 11 and 23), 480 days, each once without and once with the rule. Computed once.
+
+| | Shoes (17), off | on | Clothes (15), off | on |
+| --- | ---: | ---: | ---: | ---: |
+| Sizes of a style and colour ever in stock | 5.8 | 9.1 | 4.2 | 4.2 |
+| Of 100 first wishes missed | 30.1 | 29.1 | 35.0 | 36.3 |
+| Pairs or pieces sold | 328,142 | 327,830 | 127,971 | 127,471 |
+| Left at the end | 140,011 | **157,584** | 54,849 | 54,424 |
+| Weeks in which a size on the list sold | 12.4 of 100 | **9.7** | 8.7 | 8.7 |
+| Order lines | 67,874 | **101,188** | 28,715 | 28,604 |
+| Shops closed | 2 | 3 | 3 | 3 |
+| Seconds for one shop | 133 | **196** | 82 | 87 |
+
+- **It does not change how many wishes are missed.** Shoes −1.0 and clothes +1.2, and chance alone gives about 1.5 and 0.9 either way.
+- **A shoe shop has 13 of 100 more pairs left** for the same sales, in 13 of 17 shops. The same demand is spread over more sizes, so each sells less often and is harder to foresee. That is what the outside audit asked for.
+- **What gets worse:** one more shoe shop closes, which can be chance, and a shoe shop takes half as long to run again.
+
+**Do leftovers lie in the end sizes now?** I had written down before the trial that the rule has failed if they do not. The answer depends on the shop. "Ends" are the outer fifth of a run on either side. The number is how much of what was stocked is left.
+
+| | Ends, off | Middle, off | Ends, on | Middle, on |
+| --- | ---: | ---: | ---: | ---: |
+| 5 shoe shops where every size was wanted equally | 34 | 34 | **50** | 35 |
+| 12 other shoe shops | 39 | 27 | 40 | 28 |
+| 3 clothes shops where every size was wanted equally | 30 | 27 | **39** | 27 |
+| 12 other clothes shops | 37 | 29 | 39 | 28 |
+
+So **it repairs the quarter of the shops that were wrong, and in the others leftovers lay in the ends already.** An earlier version of this paper said that they did not lie there in any shop. That was wrong.
+My first count sorted the sizes by how much they are wanted instead of by their place. It showed no move for shoes. In a shop where all are wanted equally that order means nothing, so I changed the count **after** I had seen it.
+
+**Beside the evidence, and nothing was changed for it.** Measured feet have 38 to 40 of 100 people in the three commonest half sizes (R6-008). Here the three best sizes of a run take 44 in the middle shop, 39 to 51 from shop to shop. So our bell is a little steeper than feet are. Sales may differ from feet.
 
 ## What the runtime has to change to switch it on
 

@@ -29,11 +29,18 @@ Kind = Literal["cold", "warm", "all_year"]
 # The day of the year on which the season of a kind begins in the trade, and how many days shops
 # lie apart. Goods for the cold are on the floor from late summer, those for the warmth in spring.
 STARTS: Final[Mapping[str, tuple[int, int]]] = {"cold": (250, 18), "warm": (74, 18)}
-# A season that is warmer than usual by one spread moves the start of its goods by so many days:
-# boots later, sandals sooner.
+# Weather that is warmer than usual by one spread in the weeks before a season moves the start of
+# its goods by so many days: boots later, sandals sooner. Those weeks are over before the first
+# goods can move, so nobody acts on weather that has not come yet.
 MOVES_DAYS: Final = 9
+WEEKS_BEFORE: Final = (48, 18)  # from so many days before the season to so many
+# How far apart the middle warmth of such weeks lies from year to year.
+WEEKS_SPREAD: Final = 0.74
 # And sells so much less of the goods for the cold, or more of those for the warmth, all through.
 SEASON_SWING: Final = 0.12
+# It shows in full so many days after the half-year began, and is over so many after it ended.
+SHOWS_AFTER: Final = 45
+WEARS_OFF: Final = 90
 # What one spread of a day's warmth does to the wish for them, by how much weather a shop feels.
 DAY_SWING: Final = (0.05, 0.35)
 # What a year on the shelf leaves of the wish for a style that goes with a season. Last year's
@@ -107,7 +114,9 @@ def usual_start(seed: int, store_id: str, item: tuple[str, str], kind: Kind, yea
 
 def moved_by(seed: int, region: str, kind: Kind, season: date) -> int:
     """How many days later than usual this season really begins. Everybody in the region has it."""
-    lean = season_lean(seed, region, season.year, "cold-half" if kind == "cold" else "warm-half")
+    first, last = WEEKS_BEFORE
+    weeks = [warmth(seed, region, season - timedelta(days=back)) for back in range(last, first)]
+    lean = sum(weeks) / len(weeks) / WEEKS_SPREAD
     return round(MOVES_DAYS * (lean if kind == "cold" else -lean))
 
 
@@ -196,11 +205,21 @@ class Goods:
         return found
 
     def _season(self, kind: Kind, today: date) -> float:
-        """How good this year's season is for a kind, for every shop of the region."""
-        half = "cold-half" if kind == "cold" else "warm-half"
-        year = today.year if kind == "warm" or today.month >= 7 else today.year - 1
+        """How good this year's season is for a kind, for every shop of the region.
+
+        It shows once the half-year has begun (place.season_lean), and wears off after it. Before
+        that nobody knows what winter it will be.
+        """
+        half, month = ("cold-half", 10) if kind == "cold" else ("warm-half", 4)
+        year = today.year if today.month >= month else today.year - 1
+        ends = date(year + (kind == "cold"), 4 if kind == "cold" else 10, 1)
+        shows = min(
+            1.0,
+            (today - date(year, month, 1)).days / SHOWS_AFTER,
+            max(0.0, 1 - (today - ends).days / WEARS_OFF),
+        )
         lean = season_lean(self.seed, self.region, year, half)
-        return exp(SEASON_SWING * (lean if kind == "warm" else -lean))
+        return exp(SEASON_SWING * shows * (lean if kind == "warm" else -lean))
 
     def _age(self, item: tuple[str, str], today: date) -> float:
         """What is left of the wish for goods that go with a season, by how old they are.

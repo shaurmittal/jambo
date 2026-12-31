@@ -123,15 +123,45 @@ def test_the_whole_trade_has_one_calendar(kind: str) -> None:
     assert mean(starts) == pytest.approx(middle, abs=2)
 
 
-def test_a_warm_autumn_brings_the_boots_later_and_a_warm_spring_the_sandals_sooner() -> None:
-    for year in YEARS:
+def test_warm_weeks_before_it_bring_the_boots_later_and_the_sandals_sooner() -> None:
+    boots, sandals, autumns, springs = [], [], [], []
+    for year in range(1900, 2100):
         cold, warm = date(year, 9, 7), date(year, 3, 15)
-        autumn = season_lean(42, REGION, year, "cold-half")
-        spring = season_lean(42, REGION, year, "warm-half")
-        assert moved_by(42, REGION, "cold", cold) == round(MOVES_DAYS * autumn)
-        assert moved_by(42, REGION, "warm", warm) == round(-MOVES_DAYS * spring)
-    moved = [moved_by(42, REGION, "cold", date(year, 9, 7)) for year in YEARS]
-    assert min(moved) < -5 and max(moved) > 5
+        boots.append(moved_by(42, REGION, "cold", cold))
+        sandals.append(moved_by(42, REGION, "warm", warm))
+        autumns.append(mean(warmth(42, REGION, cold - timedelta(days=n)) for n in range(18, 48)))
+        springs.append(mean(warmth(42, REGION, warm - timedelta(days=n)) for n in range(18, 48)))
+    assert correlation(boots, autumns) > 0.99
+    assert correlation(sandals, springs) < -0.99
+    assert pstdev(boots) == pytest.approx(MOVES_DAYS, rel=0.15)
+    assert pstdev(sandals) == pytest.approx(MOVES_DAYS, rel=0.15)
+
+
+@pytest.mark.parametrize(
+    ("name", "half", "month"), [("boot", "cold-half", 9), ("sandal", "warm-half", 3)]
+)
+def test_nobody_knows_the_coming_season(name: str, half: str, month: int) -> None:
+    goods = some_goods(rule=GoodsRule(2.2, 1.2, weather=0.3, a_year_later=1.0))
+    rule = CoreRule(0.4, 0.0, 0.2, 120, 0.5, 0.3, 0.8)
+    item = name, "red"
+    seasons = StyleSeasons(rule, frozenset(), frozenset(), {item: goods.begins[item]})
+    before, coming = [], []
+    for year in range(1900, 2100):
+        days = [date(year, month, 1) - timedelta(days=30 - n) for n in range(60)]
+        before.append(
+            mean(log(goods.draws(day)[item] * goods.wishes(seasons, day)[item]) for day in days)
+        )
+        coming.append(season_lean(42, REGION, year, half))
+    assert abs(correlation(before, coming)) < 0.2  # chance alone gives 0.07
+
+
+def test_a_season_shows_little_by_little_and_wears_off() -> None:
+    goods = some_goods(rule=GoodsRule(2.2, 1.2, weather=0.0, a_year_later=1.0))
+    days = [date(2027, 1, 1) + timedelta(days=n) for n in range(1500)]
+    for name in ("boot", "sandal"):
+        values = [log(goods.draws(day)[name, "red"]) for day in days]
+        assert max(abs(b - a) for a, b in pairwise(values)) < 0.02
+        assert pstdev(values) > 0.02
 
 
 def some_goods(**changes: object) -> Goods:

@@ -36,10 +36,18 @@ Every number is **our assumption**, from general knowledge, and none is fitted t
 
 ## What was checked
 
-- Each number does what this paper says, over 600 shops.
+- Each number does what this paper says, over up to 600 shops.
 - `goods.py` and `place.py` now have tests of their own for the seasons and the weather. The price part has not: the integrator writes those tests with their change of it.
-- 28 mistakes were planted in the four files. The first tests missed nine, so tests were added. Now all 28 are caught.
+- 37 mistakes were planted in the four files, 9 of them in the change of `goods.py` below. The first tests missed nine, so tests were added. Now all are caught.
 - **Nothing was run in a shop.** What these rules do to sales and to missed wishes is not known.
+
+## A fault in `goods.py`, corrected here
+
+**Shoppers knew the coming winter.** The independent checker read it in the code; the size was measured here. Over 200 made-up years, how well boots sold from 20 August to 19 September went with how warm the winter from October to March turned out to be: −0.74, where 0 is no link and 1 or −1 a perfect one. For sandals in February and the coming summer it was 0.78.
+A model could have learned that and would have looked better than it can be in a real shop.
+
+Now a season begins early or late by the weather of the **30 days before it** (48 to 18 days before the usual start), and a warm or cold half-year shows only once it has begun: in full after 45 days, and gone 90 days after its end. Both links are gone, up to chance. The numbers are our assumption.
+**Results of runs with `goods` on from before this change carry the fault.** With `goods` off nothing changes.
 
 ## What the runtime has to change to switch it on
 
