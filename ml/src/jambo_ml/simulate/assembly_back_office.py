@@ -2775,8 +2775,9 @@ class WorldBackOffice:
         as the world's policy does with what sells, and the first buys get what is left.
         """
         reserved_cents = self.book.reserved_cents - self._far_cents
+        of_all = {} if everything is None else {"whole_store": everything}
         everything = lines if everything is None else everything
-        whole = self._ask_the_world(today, lines, reserved_cents, whole_store=everything)
+        whole = self._ask_the_world(today, lines, reserved_cents, **of_all)
         if self.buying_rule == "owner":
             return whole
         waiting = [
