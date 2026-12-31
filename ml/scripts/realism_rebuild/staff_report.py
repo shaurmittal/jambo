@@ -218,7 +218,7 @@ def the_best_seller(arms: Mapping, poor: Callable[[Shop], bool]) -> None:
         each = change(arms, one, two, "units", weeks)
         cells.append(percent(each.values()))
         lines.append(f"{span} | " + " | ".join(cells))
-    head = "weeks | units, all shops | sales saved | not won | nobody free | units, median of the shops"
+    head = "weeks | units, all shops | sales saved | not won | nobody free | units, median shop"
     table("The best seller leaves", head, lines)
 
 

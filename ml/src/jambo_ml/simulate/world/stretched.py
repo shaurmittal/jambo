@@ -8,7 +8,7 @@ with somebody new. The shop's own chance stays what it was for a usual year at i
 what changes is when mistakes happen, and to whom. There are more of them in all only when the owner
 pays for fewer hours than usual, or when people are missing.
 
-Hidden. Every number is OUR ASSUMPTION, held against docs/realism-rebuild/evidence/R1 where it can be.
+Hidden. Every number is OUR ASSUMPTION, held against docs/realism-rebuild/evidence/R1 where possible.
 docs/world/STRETCHED.md says why each is what it is.
 """
 
