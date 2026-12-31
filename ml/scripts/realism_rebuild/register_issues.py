@@ -2730,3 +2730,21 @@ new(
     'A count of "shops priced too high" made from the rule misstates the world, in the direction of lower prices paying.',
     "State a shop's best price from whole runs only. Test the reading that stock-outs explain the gap: the same levels with stock that never runs out.",
 )
+new(
+    "94",
+    "WP-08",
+    "An owner learns that a supplier will not deliver only on the day the delivery was due",
+    "An order that will never come says nothing until its date, so the owner waits and orders nowhere else. One size in a four-shop sample: 8 pairs ordered on Mar 23 and answered with none on May 12, while its demand rose. RB-108 names the silence of a late supplier; this is the silence of one that will not deliver at all.",
+    "R S",
+    "A miss the owner knew of and acted on looks like one the owner ignored, and a test of a request record counts it as recoverable.",
+    "Let a supplier answer an order within days where it cannot fill it, at a rate a retailer gives.",
+)
+new(
+    "95",
+    "WP-11",
+    '"Count this size today" is not something an adviser can propose',
+    "The brief lists reconciliation among the decisions. The owner's own habit counts a size after a time, and no adviser sets a line in the request book beside a record above zero. In a four-shop sample 14 of 100 missed first wishes were for a size the record showed in stock.",
+    "D C",
+    "An assistant that reads the till and the stock record is blind to these misses, so the missed-demand test understates what a request record could do where the brief's own example sits.",
+    "An adviser's action that asks for a count of one size, at the cost of somebody's time, and a rule that proposes it where the book and the record disagree.",
+)
