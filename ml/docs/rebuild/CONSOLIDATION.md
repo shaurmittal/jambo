@@ -11,6 +11,7 @@ not mean that the rule is right.** Everything is off by default, and both refere
 | Product ageing | `shaurya/port-ageing` | Connected (`carry_over`, `next_versions`) | Both causes stay. An item has the larger of the two losses and never both |
 | Seasons, departments, climate | `shaurya/world` | Connected (`trades_calendar`, `departments`) | - |
 | Product sizing | `shaurya/world` | Connected (`size_runs`) | - |
+| The adviser | `shaurya/port-adviser-2` | Joined | One file, `world/adviser.py`, with `looks_back.py` for the trust |
 | What an owner hears | `shaurya/port-heard-pace` | Joined, one way to count it | `owner_hears` in `hears.py`. `hearing.py` stays behind |
 | Supplier offers | `cloud/messy-records` | **Joined, not connected.** Rules with tests that no run calls | - |
 | Messy till records | `cloud/messy-records` | Joined. Runs after the export, by its own command | - |
@@ -24,15 +25,40 @@ Both say how much of a piece of advice an owner takes. `adviser` puts a short li
 off or skips each line, and it writes down what they did (`advice_given`). That is what the product does. `advice_adoption` softens
 a rule that orders for the whole shop every evening, and no record says what was advised.
 
-What is worth taking from it, and is **not done yet**:
-- **An answer has to stand.** Here a skipped suggestion comes back after 5 days (`WAITS_DAYS`) with new dice, so an owner who follows
-  half of the advice has followed nearly all of it within five weeks. The same fault was found and mended over there.
-- **The owner's trust** goes up after a sale that would have come anyway. The rebuild lane is on it (`port-adviser-2`).
+The rebuild lane agreed on 31 December: `advice_adoption` stays on its own branch. Its `port-adviser-2` is joined here: the `sales`
+adviser reads the till and nothing that the owner heard, the diagnosis no longer gives the owner perfect ears, and trust goes by
+what the advice added.
 
-**Until both are in, no result about advisers is a finding**, those of 31 December over 36 shops included.
+**One fault is left: an answer has to stand.** A skipped suggestion comes back after 5 days (`WAITS_DAYS`) with new dice. By the
+rule alone, if the same suggestion came back every time it may, the middle owner of 200 would have taken 98 of 100 within five
+weeks. In real runs a suggestion often does not come back, and the rebuild lane counted 38 to 56 of 100 taken in the end in three
+shops, against 19 to 31 at the first ask. It is mending this in `world/adviser.py`.
+
+**Until that is in, no result about advisers is a finding**, those of 31 December over 36 shops included.
 
 ## Results from before this page
 
 None made with `tag_price`, `goods` or an adviser on is a finding any more. The scorecard left card fees out, a sale took no sales
 from the other shoes, shoppers knew the coming winter, and 40 of 100 seasonal items had their season at the wrong time of the year.
 They have to be run again on this version.
+
+## Joined, but it does nothing in a run yet
+
+- **Supplier offers.** To connect them a run needs a table of what was offered and refused, and a bill with other days to pay.
+  `docs/world/SUPPLIER-OFFERS.md` has the ten steps.
+- **What the clerk typed as a department** (`filed_under`). The true department works in a run. The store's own catalog has no such
+  field, so a model cannot see one either.
+
+## Known faults of the joined version, each with somebody on it
+
+| Fault | Who |
+| --- | --- |
+| How strongly shoppers mind a price does not look at the shop's own margin, so a plainly lower price pays in two shops of three | Rebuild lane |
+| An owner's answer to advice does not stand | Rebuild lane |
+| The money in the bank on the first day does not look at when the year's buying falls: one shop of 32 fell over it | World lane |
+| Whoever walked out is not in the answer key (`truth.py`) | Comes with `port-staff` |
+
+## How it was checked
+
+The numbers are in the entry of 31 December in [PROGRESS.md](PROGRESS.md). Twelve mistakes were planted in the lines that connect the
+rules. The first tests missed four, and now all twelve are caught.

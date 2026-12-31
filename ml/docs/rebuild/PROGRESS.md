@@ -172,3 +172,13 @@ own re-audit, the five reports. Deferred with a reason: sales tax held and remit
   None is still better in most. A year that ends in January counts winter leftovers at cost, which flatters "none". Running: `two-*`, two years, seeds 101 and 202.
 - Next for C01: `origin/shaurya/port-scorecard` (leftovers at what they would really sell for) and `origin/shaurya/rr-ageing`, then judge again. Mind that `goods` already takes
   a year of age off (`a_year_later`): never both.
+
+### 31 Dec 22:05 IST: the branches are joined. Read [CONSOLIDATION.md](CONSOLIDATION.md) first
+- **Ishnoor's order: finish the consolidation before another round of new functionality.** Joined: scorecard, prices, seasons, departments, climate, sizes, ageing, what is
+  heard, the adviser, messy records, supplier offers (rules only), the independent check, one register. Not joined: `shaurya/port-staff`, whose lane is still measuring.
+- New settings, off by default, from connecting them: `trades_calendar`, `departments`, `size_runs`. With `tag_price` people get used to a sale.
+- **Checked at `b6d1819`:** the whole suite, 5,934 tests pass, 6 skipped, none fails. Fingerprints `eb5db267` and `5ac9bc26` unchanged. No other branch had run its whole suite.
+- **Everything in the tables above this entry was measured on the older rules and is no finding any more**, C12 (how many shops lose money) included.
+- Folder on the Mac: `~/jambo-ishnoor-connect`, branch `ishnoor/rebuild-connect`, pushed to `ishnoor/realism-rebuild`. The branch in `~/jambo-ishnoor-rebuild` holds a first try with a
+  wrong merge message and conflict marks. It was never pushed: do not use it.
+- Next, in this order: the staff branch when it is ready; the mends listed in CONSOLIDATION.md; then all stress tests again on fresh seeds; only then new rules.
