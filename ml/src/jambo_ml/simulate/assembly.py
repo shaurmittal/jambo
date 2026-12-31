@@ -41,6 +41,12 @@ from jambo_ml.simulate.world.adviser import KNOWS
 from jambo_ml.simulate.world.baskets import Baskets, baskets, second_wish
 from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.calendar import USUAL_CALENDAR, StoreCalendar, store_calendar
+from jambo_ml.simulate.world.carry_over import (
+    AgeingSeasons,
+    ageing_seasons,
+    carry_rule,
+    next_versions,
+)
 from jambo_ml.simulate.world.catalog import (
     RangeDraw,
     Variant,
@@ -662,6 +668,20 @@ class WorldOptions:
     # The weather comes in spells and the shops of a region have good and bad weeks together
     # (place.py). Off, the weather is a new draw every three days and shops share nothing else.
     local_trade: bool = False
+    # A seasonal shoe that is left over is last year's model when its season comes back
+    # (ml/docs/world/CARRY-OVER.md): it is wanted a part of what it was the season before, and less
+    # again the year after. Each item draws its part, so a classic comes back nearly as it was and
+    # the colour of a year hardly at all. Core shoes lose nothing, and a fad fades by itself as
+    # before. The owner has a rule of thumb about last year's shoes when they buy for a season, and
+    # not the truth. Nobody has measured it for shoes. Off, every season is like the first, but for
+    # what goods takes for age. With both, an item has the larger of the two losses and never both.
+    # Which shoe has a season is drawn by core_styles, so it is refused without them.
+    carry_over: bool = False
+    # Some core shoes that a collection brings are the next version of one that the shop has, from
+    # the same brand (ml/docs/world/CARRY-OVER.md). The old one is wanted much less from that day
+    # on, and nobody tells the owner. Nobody has measured it for shoe shops. Off, a core shoe goes
+    # on until its supplier stops it. It needs core_styles, and the new styles of collections.
+    next_versions: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -787,6 +807,16 @@ class WorldOptions:
             raise ValueError(
                 "steady_start is about a range that is on the shelf from the first day, and "
                 "without collections nothing would ever be new after it. It needs collections"
+            )
+        if self.carry_over and not self.core_styles:
+            raise ValueError(
+                "carry_over is about seasonal shoes whose season comes back, and without "
+                "core_styles no shoe has one. It needs core_styles"
+            )
+        if self.next_versions and not (self.core_styles and self.collections):
+            raise ValueError(
+                "next_versions is about new shoes that take the place of core ones. It needs "
+                "core_styles, and the new shoes of collections"
             )
         if self.seasonal_sells_out and not (
             self.core_styles and self.supplier_stock and self.on_the_wall
@@ -1591,12 +1621,24 @@ class WorldDemand:
         else:
             wishes = self.goods.wishes(self.seasons, day)
         if self.stock_of is not None:
+            aged = self._aged(day)
             # It is the same for every size of a shoe.
             for item, row in {(row.style_id, row.color): row for row in self.rows}.items():
                 wanted = still_wanted(self.seed, self.stock_of[row.supplier_id], row, day)
+                # A stopped shoe and last year's model are one loss with one cause: there is a
+                # newer one. So the larger of the two counts, and not both.
+                wanted = min(1.0, wanted / aged.get(item, 1.0))
                 if wanted < 1:
                     wishes[item] = wishes.get(item, 1.0) * wanted
         return wishes
+
+    def _aged(self, day: date) -> dict[tuple[str, str], float]:
+        """What age leaves of the wish for last year's models, wherever it is counted."""
+        if not isinstance(self.seasons, AgeingSeasons):
+            return {}
+        if self.goods is not None and self.goods.last_years is not None:
+            return self.goods.aged(day)
+        return self.seasons.aged(day)
 
     def _that_fits(self, visit_id: str, intent: Intent) -> Intent:
         """The same shoe in the size they ask for, and when they are back if it does not fit."""
@@ -2075,6 +2117,36 @@ def world_store(
         # Nobody opens with a full stock of what sells half a year later.
         rows = stock_in_season(rows, wanted_by_the_owner(known_seasons, first_day))
         opening = rows[: len(opening)]
+    # What the shoppers go by. The owner has the seasons without what is hidden here.
+    shoppers_seasons, carries = known_seasons, None
+    if options.carry_over or options.next_versions:
+        style_launches = {style: day for (style, _), day in launches.items()}
+        replaced = {}
+        if options.next_versions:
+            brands = {row.style_id: row.supplier_id for row in rows}
+            replaced = next_versions(
+                *(seed, store.store_id, known_seasons.core, brands),
+                *(style_launches, first_day, until),
+            )
+        if options.carry_over:
+            carries = carry_rule(seed, store.store_id)
+        shoppers_seasons = ageing_seasons(
+            *(seed, store.store_id, known_seasons),
+            {item: profile.shape for item, profile in profiles.items()},
+            launches,
+            first_day,
+            rule=carries,
+            replaced=replaced,
+        )
+        if carries is not None:
+            resolved["carry_over"] = asdict(carries) | {
+                "keeps": {"/".join(i): part for i, part in shoppers_seasons.keeps.items()}
+            }
+        if options.next_versions:
+            resolved["next_versions"] = {
+                style: asdict(gone) | {"day": gone.day.isoformat()}
+                for style, gone in replaced.items()
+            }
     stock_of = None
     if options.supplier_stock:
         stock_of = {
@@ -2242,6 +2314,7 @@ def world_store(
             markdown_steps=options.markdown_steps,
             careful_refills=options.careful_refills,
             style_seasons=known_seasons,
+            last_years_sells=1.0 if carries is None else carries.owner_reckons,
             season_orders=options.season_orders,
             hits_again=options.hits_again,
             wanted_truly={item: profile.appeal for item, profile in profiles.items()}
@@ -2345,6 +2418,9 @@ def world_store(
                 for row in rows
             },
         )
+        if isinstance(shoppers_seasons, AgeingSeasons) and sorts.has_kinds:
+            # Their seasons come from the goods then, and so does the one loss by age.
+            sorts = replace(sorts, last_years=shoppers_seasons)
         # All of it is hidden.
         resolved["goods"] = asdict(sorts.rule) | {"kinds": dict(sorts.kinds)}
     wants = WorldDemand(
@@ -2360,7 +2436,7 @@ def world_store(
         opening_appeal,
         loss,
         types,
-        known_seasons,
+        shoppers_seasons,
         two,
         next_size=makes_do_with,
         beside={} if makes_do_with is None else sizes_beside(rows),

@@ -21,6 +21,7 @@ from statistics import median
 from typing import Final, Literal
 
 from .business import Store
+from .carry_over import AgeingSeasons
 from .catalog import Variant
 from .core_styles import StyleSeasons, season_of, wanted_now
 from .place import season_lean, warmth
@@ -203,6 +204,9 @@ class Goods:
     # How many ask because of the prices of the opening range, all of it together. A shop as it was
     # drawn has the shoppers its prices bring, so this is taken off.
     at_first: float = 1.0
+    # What is left of the wish for last year's model, item by item (carry_over.py). An item has one
+    # loss by age: the larger of that and _age, and never both. None: _age alone.
+    last_years: AgeingSeasons | None = None
 
     @property
     def has_kinds(self) -> bool:
@@ -265,6 +269,7 @@ class Goods:
         know the markdown too.
         """
         lean = warmth(self.seed, self.region, today)
+        last_years = {} if self.last_years is None else self.last_years.aged(today)
         found = {}
         for item in self.launches:
             style = item[0]
@@ -273,8 +278,23 @@ class Goods:
             if kind != "all_year":
                 way = 1 if kind == "warm" else -1
                 factor *= exp(way * self.rule.weather * lean)
-                factor *= self._season(kind, today) * self._age(item, today)
+                left = min(self._age(item, today), last_years.get(item, 1.0))
+                factor *= self._season(kind, today) * left
+            else:
+                factor *= last_years.get(item, 1.0)
             found[item] = factor
+        return found
+
+    def aged(self, today: date) -> dict[tuple[str, str], float]:
+        """What age leaves of the wish, for what last_years has a say in and for nothing else.
+
+        It is in draws already. This is for a caller with another loss of the same cause.
+        """
+        if self.last_years is None:
+            return {}
+        found = self.last_years.aged(today)
+        for item in self.last_years.keeps:
+            found[item] = min(self._age(item, today), found.get(item, 1.0))
         return found
 
     def _season(self, kind: Kind, today: date) -> float:
