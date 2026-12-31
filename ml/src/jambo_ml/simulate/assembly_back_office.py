@@ -19,7 +19,7 @@ from fractions import Fraction
 from functools import partial
 
 from jambo_ml.simulate.assembly_buying_rules import CARTON_RULE, cartons_instead, refills
-from jambo_ml.simulate.assembly_evenings import OwnersTime
+from jambo_ml.simulate.assembly_evenings import OnTheList, OwnersTime
 from jambo_ml.simulate.core.clock import BusinessDay
 from jambo_ml.simulate.core.interfaces import (
     BookPosting,
@@ -356,6 +356,11 @@ def _comes_first(bill: Posting) -> bool:
     return bill.reference.startswith(COMES_FIRST)
 
 
+def _who_sent(bill: Posting) -> str:
+    """The supplier of a bill for goods, by its id. Any other bill is one of a kind."""
+    return bill.reference.partition("/receipt/")[0]
+
+
 def _waits_for_money(bill: Posting) -> str | None:
     """Whom an owner would ask for more time to pay this bill. None: nobody who can be asked."""
     if bill.reference.startswith("landlord/"):
@@ -565,8 +570,8 @@ class WorldBackOffice:
     _cuts: list[OwnerCancels] = field(init=False, default_factory=list)
     # Credits the suppliers will give, by the day they come. As private as _coming.
     _credits: dict[date, list[Posting]] = field(init=False, default_factory=dict)
-    # With owner_evenings: what this owner has time for. None: for everything. And the bills that
-    # are due tonight and that they do not get to.
+    # With owner_evenings: what this owner has time for. None: for everything. And the
+    # suppliers with a bill that is due tonight and that they do not get to.
     _time: OwnersTime | None = field(init=False, default=None)
     _not_tonight: frozenset[str] = field(init=False, default=frozenset())
     # The units typed in for each delivery whose bill still has to be looked at, by its id.
@@ -1359,7 +1364,8 @@ class WorldBackOffice:
         waiting = [one for one in self._to_compare if one[2].reference in unpaid]
         ready = [one for one in waiting if one[3].bill.receipt_id in typed]
         if self._time is not None:
-            ready = ready[: self._time.checks_now(len(ready))]
+            whose = self._time.checks_now([one[0] for one in ready])
+            ready = [one for one in ready if one[0] in whose]
         done = {one[2].reference for one in ready}
         for supplier_id, variant_id, invoice, match in ready:
             on_record = replace(match, received=typed[match.bill.receipt_id])
@@ -1417,13 +1423,41 @@ class WorldBackOffice:
         """With owner_evenings: how much of tonight goes to what, by what there is to do."""
         if self._time is None:
             return
-        due = [b for b in self._unpaid if not _comes_first(b) and self._due(b) <= today]
         self._time.sit_down(
             today,
             visible,
-            [self._line(row, today, visible) for row in self._known(today)],
-            checks=len(self._to_compare),
-            bills=len(due),
+            [self._on_the_list(row, today, visible) for row in self._known(today)],
+            to_check=[one[0] for one in self._to_compare],
+            bills=self._to_pay_by_hand(today),
+        )
+
+    def _to_pay_by_hand(self, today: date) -> list[tuple[str, date]]:
+        """The bills that are due and that somebody has to sit down for: whom each is from, and its
+        day. Rent, wages and the bank are paid without that."""
+        return [
+            (_who_sent(bill), self._due(bill))
+            for bill in self._unpaid
+            if not _comes_first(bill)
+            and self._due(bill) <= today
+            and self.book.payable_cents(bill.reference)
+        ]
+
+    def _on_the_list(self, row: Variant, today: date, visible: Visible) -> OnTheList:
+        """What the owner has in mind of one size before they look at it."""
+        name = row.variant_id
+        sells = not self._is_given_up(row)
+        to_come = row.launch > today
+        buys = self._season_buy(row, today) is not None
+        if to_come and name not in self._first_buy:
+            out_by = self.terms[name].lead_days + self.policy.launch_buffer_days
+            buys = buys or row.launch - timedelta(days=out_by) <= today
+        there = visible.recorded_units(name) > 0 or self.book.on_order(name) > 0
+        return OnTheList(
+            name,
+            row.supplier_id,
+            visible.units_sold(name, self._look_back_from(today), today),
+            is_carried=(sells or there) and not to_come,
+            buy_is_due=sells and buys,
         )
 
     def evening(self, day: BusinessDay, visible: Visible) -> Evening:
@@ -1701,7 +1735,7 @@ class WorldBackOffice:
         cash_cents, debt, helped = self.book.cash_cents, self._debt, set()
         for bill in self._unpaid:
             cents = self.book.payable_cents(bill.reference)
-            if self._due(bill) > today or bill.reference in self._not_tonight:
+            if self._due(bill) > today or _who_sent(bill) in self._not_tonight:
                 continue
             taken = takes_cents(rule, debt, today, bill_cents=cents, cash_cents=cash_cents)
             if taken:
@@ -2149,18 +2183,11 @@ class WorldBackOffice:
         self._note_what_is_late(today)
         self._not_tonight = frozenset()
         if self._time is not None:
-            due = [
-                (bill.reference, self._due(bill))
-                for bill in self._unpaid
-                if not _comes_first(bill)
-                and self._due(bill) <= today
-                and self.book.payable_cents(bill.reference)
-            ]
-            self._not_tonight = self._time.not_tonight(due, today)
+            self._not_tonight = self._time.not_tonight(self._to_pay_by_hand(today), today)
         by_line = self._paid_with_the_line(today)
         waiting = []
         for bill in self._unpaid:
-            if bill.reference in self._not_tonight:
+            if _who_sent(bill) in self._not_tonight:
                 waiting.append(bill)
                 continue
             cents = self.book.payable_cents(bill.reference)

@@ -31,6 +31,19 @@ SELLS_FAST = 7
 _A_WEEK = 7
 
 
+@dataclass(frozen=True, slots=True)
+class OnTheList:
+    """One size as it stands on the owner's list, before they look at it."""
+
+    variant_id: str
+    supplier_id: str
+    sold: int  # in the days this owner looks back on
+    # Whether the store has it, or it is on its way, or the owner would still order it.
+    is_carried: bool
+    # Whether its first buy has to go out by now, or the one for its season.
+    buy_is_due: bool
+
+
 def shoe_of(variant_id: str) -> str:
     """The shoe that a variant is a size of."""
     return variant_id.rpartition("/")[0]
@@ -47,6 +60,8 @@ class OwnersTime:
     first_day: date
     # The evening on which the owner last looked at each shoe, or would have before the run began.
     _looked: dict[str, date] = field(default_factory=dict)
+    # Since when a first buy or the buy for a season is due, for each shoe that has one.
+    _buy_since: dict[str, date] = field(default_factory=dict)
     _most_sold: int = 0
     # Tonight's: why the owner is away, the minutes there are, those for bills and for the stock,
     # and what became of them.
@@ -61,10 +76,19 @@ class OwnersTime:
     # --- As the evening begins ---
 
     def sit_down(
-        self, today: date, visible: Visible, lines: Sequence[Line], *, checks: int, bills: int
+        self,
+        today: date,
+        visible: Visible,
+        sizes: Iterable[OnTheList],
+        *,
+        to_check: Iterable[str],
+        bills: Iterable[tuple[str, date]],
     ) -> None:
-        """Share out tonight's minutes. lines: all that could be looked at. checks: the bills that
-        nobody has laid beside what came. bills: those that are due and that somebody has to pay."""
+        """Share out tonight's minutes.
+
+        sizes: all that could be looked at. to_check: the supplier of each bill that nobody has laid
+        beside what came. bills: those that are due by now, each with its supplier and its day.
+        """
         rule = self.rule
         self._away = owner_away(self.seed, self.store_id, today)
         hours = sum(
@@ -81,66 +105,59 @@ class OwnersTime:
             most_sold=self._most_sold,
             away=self._away is not None,
         )
-        due = self._due(today, lines)
+        due = self._due(today, sizes)
+        # Whoever has called about their money goes before everything else.
+        piles, oldest = len(set(to_check)), _oldest(bills)
+        called = sum(self._has_called(day, today) for day in oldest.values()) * rule.pays
+        first = min(called, self._minutes)
         needs = {
-            "pay": bills * rule.pays,
-            "check": checks * rule.checks,
+            "pay": len(oldest) * rule.pays - first,
+            "check": piles * rule.checks,
             "stock": looked_at(rule, due, float("inf"))[1],
         }
         order = order_of_tasks(rule, self.seed, self.store_id, today)
-        minutes = shares(self._minutes, needs, order)
-        self._to_pay, self._to_check = minutes["pay"], minutes["check"]
+        minutes = shares(rule, self._minutes - first, needs, order)
+        self._to_pay, self._to_check = first + minutes["pay"], minutes["check"]
         self._seen, self._used = looked_at(rule, due, minutes["stock"])
         self._looked |= dict.fromkeys(self._seen, today)
         self._left = {"shoes_due": len(due), "shoes_seen": len(self._seen)}
         brands = {one.brand for one in due.values()}
         self._left["orders_left"] = len(brands - {due[shoe].brand for shoe in self._seen})
 
-    def _due(self, today: date, lines: Sequence[Line]) -> dict[str, Due]:
+    def _due(self, today: date, sizes: Iterable[OnTheList]) -> dict[str, Due]:
         """The shoes this owner would like to look at tonight, with how long each has waited."""
-        shoes: dict[str, list[Line]] = {}
-        for line in lines:
-            shoes.setdefault(shoe_of(line.visible.variant_id), []).append(line)
+        shoes: dict[str, list[OnTheList]] = {}
+        for size in sizes:
+            shoes.setdefault(shoe_of(size.variant_id), []).append(size)
         due = {}
-        for shoe, sizes in shoes.items():
-            brand = sizes[0].supplier_id or ""
-            opens = min(
-                (opens for one in sizes if (opens := self._opens(one, today))), default=None
-            )
-            if opens is None:
-                continue
-            wanted = max(opens, self._next_look(shoe, sizes, brand))
+        for shoe, run in shoes.items():
+            wanted = self._next_look(shoe, run)
+            if any(size.buy_is_due for size in run):
+                # A first buy, or the one for a season, is on their mind from the day it is due.
+                since = self._buy_since.setdefault(shoe, today)
+                if shoe not in self._looked or self._looked[shoe] < since:
+                    wanted = since
+            else:
+                self._buy_since.pop(shoe, None)
+                if not any(size.is_carried for size in run):
+                    continue
             if wanted <= today:
-                sold = sum(one.visible.sold_28d for one in sizes)
-                due[shoe] = Due(sold, (today - wanted).days, brand)
+                due[shoe] = Due(
+                    sum(size.sold for size in run), (today - wanted).days, run[0].supplier_id
+                )
         return due
 
-    def _opens(self, line: Line, today: date) -> date | None:
-        """Since when there is anything to decide about this size. None: there is nothing yet.
-
-        A shoe that is to come is looked at when its first order has to go out. One that is dropped
-        and gone is not looked at any more.
-        """
-        launch = line.announced_launch
-        if launch is not None and launch > today:
-            wait = line.terms.lead_days + self.policy.launch_buffer_days
-            opens = launch - timedelta(days=wait)
-            return opens if opens <= today and not line.launch_ordered else None
-        if line.dropped and line.visible.recorded == 0 and not line.visible.on_order:
-            return None
-        return self.first_day if launch is None else launch
-
-    def _next_look(self, shoe: str, sizes: Sequence[Line], brand: str) -> date:
+    def _next_look(self, shoe: str, sizes: Sequence[OnTheList]) -> date:
         """The evening for which this owner would like to look at it next."""
         every = self.policy.orders_every_days
-        if self.policy.adaptive and max(one.visible.sold_28d for one in sizes) >= SELLS_FAST:
+        if self.policy.adaptive and max(size.sold for size in sizes) >= SELLS_FAST:
             every = min(every, _A_WEEK)
         rule = self.policy.order_days
         last = self._looked.get(shoe)
         if rule is not None and rule.on_fixed_days:
             # Every week is on the same weekday as every few weeks.
             from_day = self.first_day if last is None else last + timedelta(days=1)
-            phase = phase_of(rule, self.seed, self.store_id, brand)
+            phase = phase_of(rule, self.seed, self.store_id, sizes[0].supplier_id)
             if every < rule.every_days:
                 return from_day + timedelta(days=-(from_day.toordinal() + phase) % every)
             return from_day + timedelta(days=days_until(rule, phase, from_day))
@@ -155,27 +172,33 @@ class OwnersTime:
         """Whether the owner looks at this size tonight."""
         return shoe_of(line.visible.variant_id) in self._seen
 
-    def checks_now(self, waiting: int) -> int:
-        """How many of these bills are laid beside what came tonight."""
-        can = min(waiting, int(self._to_check / self.rule.checks + 1e-9))
+    def checks_now(self, waiting: Sequence[str]) -> frozenset[str]:
+        """Whose bills are laid beside what came tonight. waiting: the supplier of each, the one
+        that has waited longest first. All that waits of one supplier is one pile of paper."""
+        piles = list(dict.fromkeys(waiting))
+        can = min(len(piles), int(self._to_check / self.rule.checks + 1e-9))
         self._used += can * self.rule.checks
-        self._left["checks_left"] = waiting - can
-        return can
+        self._left["checks_left"] = len(piles) - can
+        return frozenset(piles[:can])
 
     def not_tonight(self, bills: Iterable[tuple[str, date]], today: date) -> frozenset[str]:
-        """Which of these bills nobody gets to tonight. Each has the day it was due.
+        """Which of the suppliers with these bills are not paid tonight, for want of time.
 
-        Whoever has called about their money comes first, and is paid with any minute there is.
+        Each bill has whom it is from and the day it was due. All that is due to one supplier is
+        paid in one go. Whoever has called about their money comes first, and then the oldest.
         """
-        after = timedelta(days=self.rule.reminded_after)
-        in_order = sorted(bills, key=lambda bill: (bill[1] + after > today, bill[1], bill[0]))
-        reminded = sum(due + after <= today for _, due in in_order)
-        free = max(0.0, self._minutes - self._used)
-        minutes = max(self._to_pay, min(free, reminded * self.rule.pays))
-        can = min(len(in_order), int(minutes / self.rule.pays + 1e-9))
+        oldest = _oldest(bills)
+        in_order = sorted(
+            oldest, key=lambda who: (not self._has_called(oldest[who], today), oldest[who], who)
+        )
+        can = min(len(in_order), int(self._to_pay / self.rule.pays + 1e-9))
         self._used += can * self.rule.pays
         self._left["bills_left"] = len(in_order) - can
-        return frozenset(reference for reference, _ in in_order[can:])
+        return frozenset(in_order[can:])
+
+    def _has_called(self, due: date, today: date) -> bool:
+        """Whether the supplier of a bill with this day has called about it by now."""
+        return due + timedelta(days=self.rule.reminded_after) <= today
 
     def tags_now(self, wanted: Mapping[str, int]) -> dict[str, int]:
         """Of these new discounts, those whose tags the owner gets to tonight, shoe by shoe."""
@@ -207,3 +230,11 @@ class OwnersTime:
             minutes_used=round(self._used, 3),
             **(left | self._left),
         )
+
+
+def _oldest(bills: Iterable[tuple[str, date]]) -> dict[str, date]:
+    """The day on which the oldest bill of each supplier was due."""
+    found: dict[str, date] = {}
+    for who, due in bills:
+        found[who] = min(due, found.get(who, due))
+    return found

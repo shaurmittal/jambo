@@ -36,11 +36,12 @@ WHOLE_DAY_HOURS: Final = 10  # on the floor
 FIRST: Final[Mapping[str, float]] = MappingProxyType(
     {"the money": 0.35, "the stock": 0.4, "as it comes": 0.25}
 )
+STICKS_TO_IT: Final = (0.5, 0.9)
 LOOKS: Final = (0.15, 1.0)  # minutes for one shoe with all its sizes, by ratio
 ORDERS: Final = (4.0, 20.0)  # for one order to one brand
 TAGS: Final = (0.5, 3.0)  # for the tags of one shoe
-CHECKS: Final = (1.0, 6.0)  # for one bill beside what came
-PAYS: Final = (1.0, 5.0)  # for one bill
+CHECKS: Final = (1.0, 6.0)  # for the bills of one supplier beside what came
+PAYS: Final = (1.0, 5.0)  # for all that is due to one supplier
 COUNTS: Final = (0.5, 3.0)  # for one odd size
 REMINDED_AFTER: Final = (3, 21)  # days after which the supplier of a late bill calls
 
@@ -53,6 +54,7 @@ class OwnerEvenings:
     tired: float
     full_day: float
     first: str
+    sticks_to_it: float  # the most of an evening that one task takes while others wait
     looks: float
     orders: float
     tags: float
@@ -68,6 +70,7 @@ class OwnerEvenings:
             or not 0 <= self.tired <= 1
             or not 0 <= self.full_day <= 1
             or self.first not in FIRST
+            or not 0 < self.sticks_to_it <= 1
             or min(costs) <= 0
             or self.reminded_after < 1
         ):
@@ -91,6 +94,7 @@ def owner_evenings(seed: int, store_id: str) -> OwnerEvenings:
         tired=draw("tired").uniform(*TIRED),
         full_day=draw("full-day").uniform(*FULL_DAY),
         first=draw("first").choices(tuple(FIRST), tuple(FIRST.values()))[0],
+        sticks_to_it=draw("sticks-to-it").uniform(*STICKS_TO_IT),
         looks=by_ratio("looks", LOOKS),
         orders=by_ratio("orders", ORDERS),
         tags=by_ratio("tags", TAGS),
@@ -131,12 +135,20 @@ def order_of_tasks(rule: OwnerEvenings, seed: int, store_id: str, day: object) -
             return tuple(tasks)
 
 
-def shares(minutes: float, needs: Mapping[Task, float], order: Sequence[Task]) -> dict[Task, float]:
-    """The minutes for each task: all it needs, as long as there are some left."""
-    left, found = minutes, {}
-    for task in order:
-        found[task] = min(left, needs.get(task, 0.0))
-        left -= found[task]
+def shares(
+    rule: OwnerEvenings, minutes: float, needs: Mapping[Task, float], order: Sequence[Task]
+) -> dict[Task, float]:
+    """The minutes for each task.
+
+    Each in its turn gets what it needs, but no more than a part of what is left, so the others are
+    not forgotten for ever. What nobody needed then goes round once more in the same order.
+    """
+    left, found = minutes, dict.fromkeys(order, 0.0)
+    for part in (rule.sticks_to_it, 1.0):
+        for task in order:
+            more = min(needs.get(task, 0.0) - found[task], left * part)
+            found[task] += more
+            left -= more
     return found
 
 

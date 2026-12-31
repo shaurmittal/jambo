@@ -13,7 +13,7 @@ docs/world/STRETCHED.md says why each is what it is.
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import exp, log
 from random import Random
 from typing import Final
@@ -23,6 +23,7 @@ WHEN_FULL: Final = (1.3, 5.0)
 WHEN_NEW: Final = (1.2, 3.0)  # and on somebody's first day, against later
 MOST_LOAD: Final = 2.0  # it gets no worse than this
 MOST: Final = 6.0  # times the shop's own chance, whatever comes together
+STEPS: Final = 20  # to find what a usual year is divided by. No assumption, only arithmetic
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,9 +63,11 @@ def stretched(seed: int, store_id: str, usual: Iterable[tuple[float, float]]) ->
         luck = Random(f"stretched-v1/{seed}/{store_id}/{name}")
         return exp(luck.uniform(log(low), log(high)))
 
-    drawn = Stretched(by_ratio("when-full", WHEN_FULL), by_ratio("when-new", WHEN_NEW))
-    asks = wrong = 0.0
-    for load, people in usual:
-        asks += people
-        wrong += people * drawn.times(load)
-    return Stretched(drawn.when_full, drawn.when_new, wrong / asks if asks else 1.0)
+    rule = Stretched(by_ratio("when-full", WHEN_FULL), by_ratio("when-new", WHEN_NEW))
+    year = list(usual)
+    asks = sum(people for _, people in year)
+    # times() stops at MOST after it has divided, so what to divide by is found step by step.
+    for _ in range(STEPS if asks else 0):
+        on_average = sum(people * rule.times(load) for load, people in year) / asks
+        rule = replace(rule, usual=rule.usual * on_average)
+    return rule
