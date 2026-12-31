@@ -115,6 +115,8 @@ _Add one entry per session: date, what changed, what was verified, what is next.
 
 **The documents were checked against the saved rows by an agent that wrote none of them** (`10-check-of-the-documents.md`). The tables held (637 cells, one row wrong). Nineteen groups of sentences said more than the rows do, the worst being "cash never binds", "the original money pumps are gone" and "a plain rule beats the owner on both lines and both seeds". All are corrected in the handoff and the report.
 
+**One setting at a time on the base, two seeds (report section 3).** Counting stock and record errors are worth 0.4 of a point at most. The owner's pay left in the shop moves nothing on seed 42 and on seed 7 means 17% more pairs sold, no closures and a worse result once the stock is valued: money binds on one seed and is idle on the other. Shop by shop, a pair of changes earns less than its two parts. The whole test suite passes on the three mends together (5,972 passed, 6 skipped).
+
 **Next.** A founders' answer on what a shoe's price is measured against; a second seed for the first-evening mend; seed 11; a price on a bank balance below zero (N-01); the founders' nine questions.
 
 ### Dec 27, 2026 (afternoon, after 14:30): traffic rules, a thousand stores again, and three buying rules compared in dollars
