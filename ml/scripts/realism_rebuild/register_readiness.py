@@ -27,8 +27,8 @@ TASKS = [
     (
         "Replenishment",
         "replenishment",
-        "Obeyed in full, every adviser on the base loses to the simulated owner, the one that is told every miss too: it does not know what an order costs (NF-81). On the rebuild lane's own line every plain rule beats its owner by 3 to 5% of takings. The two owners differ, and neither was measured against a person (RB-075).",
-        "Trust the direction that three times the stock no longer pays (seeds 42, 7, 101 and 202), and that an owner stops taking advice that loses. Do not trust any figure for what a rule, an adviser or a request book is worth: the two lines give opposite answers, and beating or losing to this owner proves nothing.",
+        "Obeyed in full, the base's adviser loses to the simulated owner on seed 42 (in 7 shops of 12 at cost, 10 once the leftover is valued) and is even on seed 7: it does not know what an order costs (NF-81). A plain rule that keeps six weeks of stock beats the base's owner on both seeds at cost and gains nothing once the leftover is sold up. On the rebuild lane's own line the same rule gains on two seeds and is even on a third. Neither owner was measured against a person (RB-075).",
+        "Trust the direction that three times the stock no longer pays (seeds 42, 7, 101 and 202), and that an owner stops taking advice that loses. Do not trust any figure for what a rule, an adviser or a request book is worth: the answer changes with the seed, the depth and how the leftover is valued, and beating or losing to this owner proves nothing.",
     ),
     (
         "Seasonal buying",
@@ -63,13 +63,13 @@ TASKS = [
     (
         "Cash and payments",
         "cash and payments",
-        "A bank balance below zero costs nothing (NF-01), so cash never binds and freeing it by clearing stock is worth nothing. Bills are paid in full, oldest first, with no choice (RB-057), and sales tax is not there (RB-055). On the base's seed 42 one shop stands at the edge and closes whichever way a setting is changed (NF-82).",
-        "The books are built to add up, and tests on the branches hold them to it. Do not trust any advice on whom to pay, when, or how much is free for stock: running out of money has no price here, and the money of the tax office is not held.",
+        "A bank balance below zero is charged nothing and a balance earns nothing (NF-01). Money does run out: small shops reach zero and stop ordering (2 of 12 on seed 42, 9 of 12 on seed 7). What freeing cash by clearing stock is worth to a shop with money to spare cannot be read. Bills are paid in full, oldest first, with no choice (RB-057), and sales tax is not there (RB-055). On the base's seed 42 one shop stands at the edge and closes whichever way a setting is changed (NF-82).",
+        "Two shops' books were summed by hand over 200 days and added up (the second audit); tests of the scorecard's valuations are on a branch that is not joined. Do not trust any advice on whom to pay, when, or how much is free for stock: running out of money has no price here, and the money of the tax office is not held.",
     ),
     (
         "Staffing",
         "staffing and owner workflow",
-        "With `floor_staff` on, wages buy nothing in most shops: with everybody sent home for a year 61 of 65 shops earn more (the independent checker, `docs/rebuild/CONSOLIDATION.md`). A second staff rule is not joined, and nobody has decided which stays (RB-024, RB-025). Whoever walks out is not in the answer key.",
+        "With `floor_staff` on, wages buy nothing in most shops: with everybody sent home for a year 61 of 65 shops earn more (the independent checker, `docs/rebuild/CONSOLIDATION.md`). The second audit found the other side in the largest shops only: three of four with six or more sellers lose. A second staff rule is not joined, and nobody has decided which stays (RB-024, RB-025). Whoever walks out is not in the answer key.",
         "Trust nothing. No run shows a staffing decision that goes wrong in the direction a shop would expect, so no result on staffing can be reported.",
     ),
     (
