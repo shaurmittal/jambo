@@ -104,6 +104,7 @@ from jambo_ml.simulate.world.goods import (
     in_the_trades_seasons,
 )
 from jambo_ml.simulate.world.hears import Ears, hears_rule
+from jambo_ml.simulate.world.known_dates import KnownDates, known_dates, share_that_comes_on
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
 from jambo_ml.simulate.world.level_shelves import level_shelves, start_cents, usual_depth
 from jambo_ml.simulate.world.lifecycle import product_lifecycle, range_appeal
@@ -728,6 +729,9 @@ class WorldOptions:
     # Shorter Sundays and winter days, and an owner who comes late now and then (opening_hours.py,
     # THE-STREET.md). Off, a shop is open for the same hours on every day it opens.
     opening_hours: bool = False
+    # Dates that everybody knows ahead (known_dates.py, THE-STREET.md): a tax holiday, the days
+    # before Easter, the weeks in which refunds are paid, and a street fair. Off, none of them.
+    known_dates: bool = False
     # A seasonal shoe that is left over is last year's model when its season comes back
     # (ml/docs/world/CARRY-OVER.md): it is wanted a part of what it was the season before, and less
     # again the year after. Each item draws its part, so a classic comes back nearly as it was and
@@ -1614,6 +1618,7 @@ class WorldDemand:
     school: School | None = None  # None: nobody buys more before school
     times: Economy | None = None  # None: no year is better than another
     around: Neighbours | None = None  # None: no shop near by opens or closes
+    dates: KnownDates | None = None  # None: no date but the holidays of the calendar
     hours: OpeningHours | None = None  # None: the same hours on every day it opens
     # The menu of the day that was asked for last. It only saves making it twice.
     _last: dict[object, Offers | MixedOffers] = field(
@@ -1661,6 +1666,9 @@ class WorldDemand:
             calendar = replace(calendar, calendar_factor=calendar.calendar_factor * comes)
         if self.around is not None:
             comes = share_that_comes_by(seed, store.store_id, self.around, day.day)
+            calendar = replace(calendar, calendar_factor=calendar.calendar_factor * comes)
+        if self.dates is not None:
+            comes = share_that_comes_on(self.dates, seed, day.day)
             calendar = replace(calendar, calendar_factor=calendar.calendar_factor * comes)
         # Every effect on traffic is already in these numbers. Do not multiply them again.
         effects = {"seasonal": options.seasonal, "hourly": options.hourly}
@@ -2247,6 +2255,9 @@ def world_store(
     around = neighbours(seed, store.store_id, first_day) if options.neighbours else None
     if around is not None:
         resolved["neighbours"] = _plain(asdict(around))
+    dates = known_dates(seed, store.store_id, store.currency) if options.known_dates else None
+    if dates is not None:
+        resolved["known_dates"] = _plain(asdict(dates))
     hours = None
     if options.opening_hours:
         kind = owner_type(seed, store.store_id) if options.owner_types else None
@@ -2698,6 +2709,7 @@ def world_store(
         times=times,
         around=around,
         hours=hours,
+        dates=dates,
     )
     return StoreScenario(
         store=store,

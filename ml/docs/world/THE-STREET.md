@@ -1,6 +1,6 @@
-# The street: good and bad times, the shops around, and the hours of a door
+# The street: good and bad times, the shops around, the hours of a door, and known dates
 
-Three settings, each off by default: `economy`, `neighbours` and `opening_hours`. Ishnoor asked for them on 1 January 2027: a shop stands in an
+Four settings, each off by default: `economy`, `neighbours`, `opening_hours` and `known_dates`. Ishnoor asked for them on 1 January 2027: a shop stands in an
 economy with booms and recessions, similar shops open and close near it, and owners differ in when they are there. Before, a shop was alone. The audits
 said so as well (no competitor exists; shops share no economy; opening hours are the same every day).
 
@@ -17,6 +17,10 @@ Who works in the shop, who is ill or leaves, and when the owner is away belong t
 | A Walmart closes | Shops near by: -5% after a month, -17% after nine, -20% after a year. Those that had competed with it did better | R6-094 | 39 closings. Such places may have been in decline |
 | A rival closes | Sales rose in the shops near it | R6-096, abstract | Direction only |
 | Shops short of staff shorten their hours | 25% (Ireland, winter of 2021 to 2022), 40% would consider it (UK) | Search extracts of trade surveys | Weak. Two other countries, a pandemic and an energy crisis |
+| Tax holidays | 18 American states in 2026, mostly three days in early August. Households buy 45% more shoes on them (another study: spending on children's shoes +98%). One study found no drop around them, New York's own said much was moved from other weeks | R4-059, R6-048, R6-050, Michigan's Ford School 2010 | Good for the days, open for the weeks around |
+| Easter | In March 2005 a family shoe chain sold 13.0% more, in April 9.9% less. All chains together: about 1.5 points | R6-043, R6-044 | One chain |
+| Refund weeks | Late refunds in 2017 moved February's shoe sales | R6-045, R6-046 | The companies' own reading |
+| Street fairs and closed streets | From half the usual sales to nearly three times. In one survey 89 of 104 businesses said that a festival was not good for them | Merchant surveys in Pittsburgh, Sarasota and Hamilton, search extracts | Weak, and both ways |
 
 **We looked and did not find:** how often a similar shop opens or closes near an independent shoe shop, what a rival's sale takes from it for a week, and how
 often an independent shop opens late.
@@ -35,6 +39,11 @@ shop that draws people comes for 10 in 100 and goes for 12. Similar shops also h
 
 **`opening_hours`.** Shorter Sundays in 55 shops of 100, shorter days in January and February in 30, and a door that opens late or shuts early on 0 to 20% of
 days, most often in a shop whose owner is careless in other things too (`owner_types`). Of those who find it shut, 30 to 70% come at another hour.
+
+**`known_dates`.** 35 American shops of 100 have a tax holiday: 10 to 90% more people for three days (a week in some), of whom up to 80% are taken from the two
+weeks on each side. Up to 20% more in the 16 days before Easter, wherever it falls. Up to 12% more in five weeks from the middle of February in 60 American
+shops of 100, two weeks later in 15 years of 100. Six shops of ten have one to three fairs a year, on the same weekend each year, with 0.55 to 2 times the
+people. These dates are public, so a model may be told of them, and what they do to a shop it has to learn.
 
 **All numbers of this section that are not in the table above are our assumptions.** Ranges are wide on purpose.
 

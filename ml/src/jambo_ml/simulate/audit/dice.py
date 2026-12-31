@@ -147,6 +147,7 @@ SHARED_WITH_SHOPS: Final[Mapping[str, str]] = {
     "rescues-shares-v1": "each run has its own share of anxious, early and late owners",
     "new-openings-v1": "each run has its own share of new openings",
     "smallest-shop-v1": "each run has its own line for the smallest shop",
+    "refund-year-v1": "tax refunds are late for every store or for none",
     "slumps-v1": "good and bad times are one for every store of a run",
     "largest-shop-v1": "each run has its own line for the largest shop",
 }

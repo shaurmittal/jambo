@@ -8,6 +8,7 @@ from statistics import mean
 import pytest
 
 from jambo_ml.simulate.world import economy as eco
+from jambo_ml.simulate.world import known_dates as dates
 from jambo_ml.simulate.world import neighbours as near
 from jambo_ml.simulate.world import opening_hours as door
 from jambo_ml.simulate.world.owner_types import OwnerType
@@ -47,7 +48,8 @@ def test_a_slump_is_worst_at_its_end_and_is_made_good() -> None:
     assert min(levels) == pytest.approx(-spell.depth)
     assert all(abs(a - b) < 0.01 for a, b in zip(levels, levels[1:], strict=False))
     half = spell.begins + (spell.ends - spell.begins) / 2
-    assert -spell.depth / 2 < eco.times(7, "USD", half)  # slowly at first
+    before = eco.times(7, "USD", spell.begins)
+    assert eco.times(7, "USD", half) == pytest.approx(before / 2 - spell.depth / 4, abs=0.002)
 
 
 def test_every_day_of_80_years_has_a_level_without_a_jump() -> None:
@@ -219,3 +221,67 @@ def test_careless_owners_come_late_more_often() -> None:
 def test_what_cannot_be_is_refused(wrong: Callable[[], object]) -> None:
     with pytest.raises(ValueError, match="impossible"):
         wrong()
+
+
+# --- Dates that everybody knows ---
+
+
+def test_the_dates_of_a_shop_come_back_every_year() -> None:
+    fair = dates.Fair("street fair", 24, 2, 1.5)
+    rule = dates.KnownDates(3, 0.4, 0.5, 0.1, 0.1, (fair,))
+    on = {d: dates.names_of(rule, d) for d in (date(2026, 1, 1) + n * DAY for n in range(730))}
+    assert [d for d, names in on.items() if dates.TAX_HOLIDAY in names] == [
+        *(date(2026, 8, 7) + n * DAY for n in range(3)),
+        *(date(2027, 8, 6) + n * DAY for n in range(3)),
+    ]
+    assert [d for d, names in on.items() if "street fair" in names] == [
+        *(date(2026, 6, 13) + n * DAY for n in range(2)),
+        *(date(2027, 6, 19) + n * DAY for n in range(2)),
+    ]
+    assert dates.share_that_comes_on(rule, 1, date(2026, 6, 13)) == pytest.approx(1.5)
+    assert dates.share_that_comes_on(rule, 1, date(2026, 6, 15)) == 1
+
+
+def test_a_tax_holiday_takes_a_part_from_the_weeks_around_it() -> None:
+    for days in (3, 7):
+        rule = dates.KnownDates(days, 0.4, 0.5, 0.0, 0.0, ())
+        july = [dates.share_that_comes_on(rule, 1, date(2026, 7, 1) + n * DAY) for n in range(80)]
+        assert max(july) == pytest.approx(1.4)
+        assert sum(july) - 80 == pytest.approx(0.4 * days * 0.5)
+
+
+def test_easter_moves_and_the_people_with_it() -> None:
+    rule = dates.KnownDates(0, 0.0, 0.0, 0.2, 0.0, ())
+
+    def more(year: int, month: int) -> float:
+        days = [date(year, month, n) for n in range(1, 31)]
+        return sum(dates.share_that_comes_on(rule, 1, day) for day in days) - 30
+
+    assert more(2027, 3) > 3 and more(2027, 4) == pytest.approx(0)  # Easter is on 28 March
+    assert more(2028, 4) > 2.8 and more(2028, 3) < 0.4  # and on 16 April
+
+
+def test_refunds_are_late_for_everybody_or_nobody() -> None:
+    rule = dates.KnownDates(0, 0.0, 0.0, 0.0, 0.1, ())
+    first = {
+        seed: next(
+            d
+            for d in (date(2026, 2, 1) + n * DAY for n in range(60))
+            if dates.share_that_comes_on(rule, seed, d) > 1
+        )
+        for seed in range(300)
+    }
+    assert set(first.values()) == {date(2026, 2, 16), date(2026, 3, 2)}
+    assert mean(d.month == 3 for d in first.values()) == pytest.approx(0.15, abs=0.06)
+
+
+def test_what_shops_draw_of_the_dates() -> None:
+    here = [dates.known_dates(42, shop, "USD") for shop in SHOPS]
+    assert mean(rule.tax_days > 0 for rule in here) == pytest.approx(0.35, abs=0.04)
+    assert mean(rule.refund_lift > 0 for rule in here) == pytest.approx(0.6, abs=0.04)
+    assert mean(bool(rule.fairs) for rule in here) == pytest.approx(0.6, abs=0.04)
+    north = [dates.known_dates(42, shop, "CAD") for shop in SHOPS]
+    assert not any(rule.tax_days or rule.refund_lift for rule in north)
+    assert [rule.fairs for rule in north] == [rule.fairs for rule in here]
+    with pytest.raises(ValueError, match="impossible"):
+        dates.KnownDates(3, -0.1, 0.0, 0.0, 0.0, ())
