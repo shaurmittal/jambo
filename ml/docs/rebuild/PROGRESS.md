@@ -147,3 +147,6 @@ own re-audit, the five reports. Deferred with a reason: sales tax held and remit
 - Unpacking was counted twice (staff hours and freight are paid already): now 2-15 dollars a shipment, 10-50 cents a unit. `sound_shops` LOST 0.09 -> 0.15, read off
   13 established shops. After it, established shops: middle +4.0% (seed 42, 10 shops) and -2.0% (seed 7, 7 shops), 8 of 17 lose, the worst 9% of sales.
   The evidence says 15-35 of 100 lose, so this is still a little too many, on few shops. Not tuned further. New openings: 4 of 7 lose, up to 39%.
+- 31 Dec 18:35 IST, agreed on issue #1: everything comes together on this branch. From Shaurya's side come `stock_is_bought`, `scorecard.py`, `rr-ageing` (C01), and their
+  register (1,407 entries with a check) and evidence as the one register. World lane: sizes (C15) and four gaps in `goods`/`place`. Wiring lane: `rr-staff`, to be measured
+  against `floor_staff`/`owner_time`, one of them stays. Cloud: checker (`cloud/rebuild-check`) and messy records.
