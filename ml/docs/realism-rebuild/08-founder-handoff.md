@@ -14,9 +14,9 @@ The three audits were right, and most of what they found is now built or measure
 | This lane's line, its reports and scripts | Branch `shaurya/realism-rebuild`, folder `ml/docs/realism-rebuild/` |
 | What was run, and what it says | `05-before-and-after.md` |
 | Progress, batch by batch | `00-CHECKPOINT.md` |
-| Every audit finding and what became of it (256 issues) | `register/` (the newest copy is on `shaurya/mend-register-nf77`) |
+| Every audit finding and what became of it (257 issues) | `register/` (the newest copy is on `shaurya/mend-register-nf77`) |
 | What outside sources say (716 claims, each with how it was read) | `evidence/` |
-| What the audits did not find (76 lines, numbered N-01 to N-95 with gaps) | `02-newly-found-issues.md` |
+| What the audits did not find (77 lines, numbered N-01 to N-96 with gaps) | `02-newly-found-issues.md` |
 | Two audits by agents that built none of it | `06-independent-audit.md`, `07-second-audit.md` |
 | What each of the product's tasks can be tested on today | `04-readiness-by-task.md` (beside the register) |
 | Mends that wait for the checks lane | `shaurya/mend-first-evening`, `shaurya/mend-price-kink`, `shaurya/mend-audit2-tests` |
@@ -43,6 +43,7 @@ For this lane's own line, from `ml/` in a checkout of `shaurya/realism-rebuild`:
 ## What you cannot rely on
 
 - **Any figure for what an assistant, an adviser or a request book is worth.** A rule that keeps a few weeks of stock beats the simulated owner by 1 to 5% of takings on both lines. The rule that reads the request book adds 0.2 of a point over the one that reads the till, and that is the rule's weakness, not a measure of the book.
+- **A count of missed requests as a count of sales to win.** In a four-shop sample, for 36 of 100 misses the owner had already ordered that size, for 17 the record showed a pair, and for 5 the supplier had said no. A reorder suggestion could reach 42 (report section 7, N-96).
 - **Any best depth, price or policy chosen on one seed.** The buying depth chosen on seed 42 was three or four weeks; on seed 7 it is two. An adviser that lost in 9 shops of 12 on seed 42 is even on seed 7.
 - **Anything about markdowns.** Never marking down earns more in 10 to 12 shops of 12. One cause is mended on a branch (N-83). What stays: a cleared pair is worth little in this world, because cash never binds and owners reorder what they clear (N-85, N-86).
 - **A lower price.** It pays in no shop on the base and in 1 of 12 with the price mend. Upward the mend gives two sides.

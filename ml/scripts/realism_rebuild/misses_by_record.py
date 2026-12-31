@@ -25,6 +25,76 @@ def read(folder: Path, part: str, name: str) -> pl.DataFrame:
     return pl.read_parquet(folder / part / f"synthetic_{part}_{name}.parquet")
 
 
+SOON = 14  # days: an open order due within this time is one the owner is waiting for
+
+
+def acted(folder: Path, missed: pl.DataFrame, before: pl.DataFrame) -> None:
+    """What the owner had already done about each miss: was an order for that size open?"""
+    missed = missed.with_row_index("i").join(before, on=["first_choice", "day"], how="left")
+    due = (
+        read(folder, "hidden", "delivery_plans")
+        .group_by("order_id")
+        .agg(pl.col("arrives_day").max().alias("until"), pl.col("units_to_receive").sum())
+    )
+    orders = (
+        read(folder, "observed", "purchase_orders")
+        .select("order_id", pl.col("variant_id").alias("first_choice"), pl.col("day").alias("on"))
+        .join(due, on="order_id", how="left")
+    )
+    waits = (
+        missed.select("i", "first_choice", "day")
+        .join(orders, on="first_choice")
+        .filter((pl.col("on") < pl.col("day")) & (pl.col("until") >= pl.col("day")))
+        .group_by("i")
+        .agg(
+            pl.col("units_to_receive").sum().alias("coming"),
+            (pl.col("until") - pl.col("day")).dt.total_days().min().alias("days_to_go"),
+        )
+    )
+    answers = read(folder, "observed", "supplier_answers").select(
+        pl.col("variant_id").alias("first_choice"), pl.col("day").alias("said_on"), "more_from_day"
+    )
+    refused = (
+        missed.select("i", "first_choice", "day")
+        .join(answers, on="first_choice")
+        .filter(
+            (pl.col("said_on") <= pl.col("day"))
+            & (pl.col("more_from_day").is_null() | (pl.col("more_from_day") > pl.col("day")))
+        )
+        .select("i")
+        .unique()
+        .with_columns(pl.lit(True).alias("refused"))
+    )
+    rows = missed.join(waits, on="i", how="left").join(refused, on="i", how="left")
+    state = (
+        pl.when(pl.col("recorded_units").is_null())
+        .then(pl.lit(NO_RECORD))
+        .when(pl.col("recorded_units") > 0)
+        .then(pl.lit("the record said a pair was there"))
+        .when(pl.col("coming").is_null() & pl.col("refused").is_null())
+        .then(pl.lit("the record said none, no order was open, and nothing was known to stop one"))
+        .when(pl.col("coming").is_null())
+        .then(pl.lit("the record said none, and the supplier had said it has none"))
+        .when(pl.col("coming") == 0)
+        .then(pl.lit("the record said none, an order was open, and it would be cancelled"))
+        .when(pl.col("days_to_go") <= SOON)
+        .then(pl.lit(f"the record said none, and an order was due within {SOON} days"))
+        .otherwise(pl.lit(f"the record said none, and an order was open, due in over {SOON} days"))
+    )
+    rows = rows.with_columns(state.alias("state"))
+    shops = sorted(rows["store_id"].unique())
+    whole = rows.group_by("state").agg(pl.len().alias("n")).sort("n", descending=True)
+    print("\n| What the owner had done | Missed | Of 100 misses | By shop, of 100 |")
+    print("| --- | ---: | ---: | --- |")
+    for name, n in whole.iter_rows():
+        each = []
+        for shop in shops:
+            mine = rows.filter(pl.col("store_id") == shop)
+            each.append(f"{100 * mine.filter(pl.col('state') == name).height / mine.height:.0f}")
+        print(f"| {name.capitalize()} | {n:,} | {100 * n / rows.height:.1f} | {', '.join(each)} |")
+    print(f"\nShops in that order: {', '.join(shops)}.")
+
+
 def main(folder: Path) -> None:
     key = ["variant_id", "day"]
     record = read(folder, "observed", "snapshots").select(*key, "recorded_units")
@@ -66,6 +136,8 @@ def main(folder: Path) -> None:
     print("| --- | ---: | ---: | ---: |")
     for name, n, nothing in rows.iter_rows():
         print(f"| {name.capitalize()} | {n:,} | {100 * n / missed.height:.1f} | {nothing:,} |")
+
+    acted(folder, missed, before)
 
     ghost = both.with_columns(
         ((pl.col("recorded_units") > 0) & (pl.col("physical_units") <= 0)).alias("g")

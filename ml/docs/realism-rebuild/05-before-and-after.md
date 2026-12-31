@@ -537,6 +537,26 @@ The same dataset, every first wish that was not served (`misses_by_record.py`):
 
 **One miss in seven is for a size the record shows in stock.** A rule that reads the stock record cannot see those as a shelf that ran out. In this sample a record stands above zero over an empty shelf in 685 of 3,577 sizes at some time, for 15 days in the middle case and for over 48 days in a quarter of them.
 
+**What the owner had already done about each miss** (the brief: "track what the owner already knew"):
+
+| On the evening before the miss | Missed | Of 100 misses | By shop, of 100 |
+| --- | ---: | ---: | --- |
+| The record said none, no order was open, and nothing was known to stop one | 4,369 | 41.8 | 30, 80, 37, 51 |
+| The record said none, and an order was open, due in over 14 days | 1,908 | 18.2 | 34, 3, 21, 6 |
+| The record said a pair was there | 1,800 | 17.2 | 12, 9, 16, 24 |
+| The record said none, and an order was due within 14 days | 1,468 | 14.0 | 17, 4, 15, 13 |
+| The record said none, and the supplier had said it has none | 555 | 5.3 | 5, 3, 6, 4 |
+| The record said none, an order was open, and it would be cancelled | 345 | 3.3 | 2, 1, 4, 2 |
+
+The shops are `store-0`, `store-1`, `store-2` and `store-2000003`. The second is the shop at the edge, which has no money to order with.
+
+- **For 36 of 100 misses an order for that very size was already on its way.** The owner had seen the gap and acted. "Reorder this" has nothing to add there, though "this will come too late, find it elsewhere" might.
+- **For 42 of 100 nothing had been done and nothing was known to stand in the way.** These are the misses a reorder suggestion can reach, 30 to 51 of 100 in the three shops that have money. Some of them are out of season, and some wait for the owner's order day.
+- **For 17 of 100 the record showed a pair,** which is a reason to count and not to buy (N-95).
+- **For 5 of 100 the supplier had already said no.**
+
+So less than half of what a request book could hold is news the owner can act on by ordering. The missed-demand test of section 4 counts all of it alike (N-96). Four shops and one seed: the split is an example, and the shares should not be quoted.
+
 On four days of the year, 26 to 43 of 100 records are wrong among the sizes with a pair on the record or the shelf, and by shop it is 2 to 54. One study of a large US chain found 65 of 100 (R1-001, read as an abstract only, and a chain is not a shop like these). No range was set from it.
 
 ## Still to run
