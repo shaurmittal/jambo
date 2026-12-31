@@ -39,7 +39,7 @@ Every number is **our assumption**, from general knowledge, and none is fitted t
 - Each number does what this paper says, over up to 600 shops.
 - `goods.py` and `place.py` now have tests of their own for the seasons and the weather. The price part has not: the integrator writes those tests with their change of it.
 - 37 mistakes were planted in the four files, 9 of them in the change of `goods.py` below. The first tests missed nine, so tests were added. Now all are caught.
-- **Nothing was run in a shop.** What these rules do to sales and to missed wishes is not known.
+- **Tried on 32 shops** ([TRADES-CALENDAR.md](TRADES-CALENDAR.md), third column). Missed wishes, sales and closings stay the same beyond chance. School and the winters show up where they should.
 
 ## A fault in `goods.py`, corrected here
 

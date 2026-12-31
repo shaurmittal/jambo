@@ -6,9 +6,9 @@ Branch `shaurya/world`. **From today this branch holds `ishnoor/realism-rebuild`
 
 - **Sizes** ([SIZE-RUNS.md](SIZE-RUNS.md)): half sizes, wide fits, and runs for men, women and children. Tried on 32 stores: missed wishes stay the same, shoe shops have 13 of 100 more pairs left.
 - **`goods.py` is changed:** shoppers knew the coming winter. Runs with `goods` on from before this carry the fault.
-- **Departments, school and winters** ([DEPARTMENTS.md](DEPARTMENTS.md)): on top of `goods` and `place`, which have tests for the seasons and the weather now. Not tried in a shop.
+- **Departments, school and winters** ([DEPARTMENTS.md](DEPARTMENTS.md)): on top of `goods` and `place`, which have tests for the seasons and the weather now. Tried on 32 stores.
 
-- **The trade's calendar** ([TRADES-CALENDAR.md](TRADES-CALENDAR.md)): with `goods` on, 40 of 100 seasonal items were wanted at the wrong time of the year. One part of the mend holds as soon as `goods` is on, the other needs a setting. The trial on 32 stores is running.
+- **The trade's calendar** ([TRADES-CALENDAR.md](TRADES-CALENDAR.md)): with `goods` on, 40 of 100 seasonal items were wanted at the wrong time of the year. One part of the mend holds as soon as `goods` is on, the other needs a setting. Tried on 32 stores: the year has seasons now, missed wishes stay the same, two more shops close.
 
 - **People get used to a sale** ([USED-TO-A-SALE.md](USED-TO-A-SALE.md)): it needs a memory in `WorldDemand`. The branch holds `shaurya/port-price-2` from this commit on. `c56d0ab` is the last one without it.
 
