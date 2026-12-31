@@ -7,8 +7,9 @@ is not charged for what it holds (reality audit, Agent 3, findings 1 and 2). So 
 whole run:
 
     trading result = sales - refunds + what leftovers fetched in bulk
-                     - goods bought (supplier bills less credits)
-                     - rent, wages and every other bill that is not the bank's or the owner's
+                     - goods bought (supplier bills less the suppliers' credits)
+                     - rent, wages, freight, card fees, interest on a credit line and every
+                       other bill of trading
                      + stock at the end - stock at the start
 
 and it values the stock at the end three ways, side by side, because nobody has measured which is
@@ -19,11 +20,22 @@ right for a small shop:
   weeks (26, and 13 beside it) are worth their cost. The rest fetch what a bulk buyer pays this
   shop for leftovers. How fast a variant is asked for is the truth of the run: first choices in
   the last 91 days, or over the whole run when that is faster (a seasonal item out of its season).
-- **sold up**: every unit fetches only what the bulk buyer pays. For a shop that closed.
+- **sold up**: every unit fetches only what the bulk buyer pays.
 
-Money the owner took home, loans and what goes back to the bank are not in the trading result:
-they move money between the shop and the people behind it, and say nothing of how it traded. They
-are listed beside it.
+**A shop that closed has only the last of these.** Its stock is worth what a bulk buyer pays and
+nothing else, so all four results of a closed shop are the sold-up one. Without that a shop that
+bought ten times its stock and went under in March scored better at cost than one that traded all
+year (found by an audit, Dec 31, 2026).
+
+Money the owner took home, a loan, what is paid back on it, and a bill that the owner paid from
+their own pocket are not in the trading result: they move money between the shop and the people
+behind it, and say nothing of how it traded. They are listed beside it. **The interest of a loan
+is inside its repayments and cannot be told apart, so it is not in the result either:** a plan
+that only works with a loan is flattered by that much.
+
+A bill from somebody this does not know stops it. The first version took every unknown name for
+a supplier, and everything from the bank for financing, which left the card fees (1 to 3% of
+takings) out of every result.
 
 This reads the hidden layer. It is for judging the simulator and the ways to run a shop in it,
 after the fact. Nothing here may become a model's feature or an owner's knowledge.
@@ -44,9 +56,14 @@ import polars as pl
 HORIZONS_WEEKS: Final = (26, 13)
 LOOKS_BACK_DAYS: Final = 91
 USUAL_SALVAGE_PCT: Final = 25
-# Who sends a bill that is neither for goods nor a cost of trading.
+# Whose every bill is a cost of trading. "events" is what a shop spends to win shoppers back.
+_TRADING: Final = ("landlord", "staff", "carrier", "premises", "events")
+# What the bank bills. The first two are costs of trading: what cards cost, and the interest on
+# a credit line. The rest moves money to and from the bank.
+_BANK_COSTS: Final = {"cards": "card fees", "line": "interest"}
+_BANK_MONEY: Final = ("loan", "new-loan", "line-taken", "line-back")
 _FINANCING: Final = ("bank", "owner")
-_NOT_GOODS: Final = ("bank", "owner", "landlord", "staff", "carrier", "card", "win-back", "line")
+_UNKNOWN: Final = "unknown"
 
 
 def _observed(run: Path, table: str) -> pl.DataFrame:
@@ -85,14 +102,43 @@ def _shops(run: Path) -> pl.DataFrame:
 
 
 def _who(reference: pl.Expr) -> pl.Expr:
-    """Who a bill is from: the first part of its name, and "goods" for a supplier's."""
-    first = reference.str.split("/").list.first()
-    return pl.when(first.is_in(_NOT_GOODS)).then(first).otherwise(pl.lit("goods"))
+    """Who a line of the books is about, by the first parts of its name.
+
+    "goods" for a supplier's, "bank" and "owner" for money that only moves, and the name of the
+    cost for every bill of trading.
+    """
+    parts = reference.str.split("/")
+    first, second = parts.list.first(), parts.list.get(1, null_on_oob=True)
+    bank = (
+        pl.when(second.is_in(list(_BANK_COSTS)))
+        .then(second.replace_strict(_BANK_COSTS, default=None, return_dtype=pl.Utf8))
+        .when(second.is_in(_BANK_MONEY))
+        .then(pl.lit("bank"))
+        .otherwise(pl.lit(_UNKNOWN))
+    )
+    return (
+        pl.when(first.str.starts_with("supplier-"))
+        .then(pl.lit("goods"))
+        .when(first == "bank")
+        .then(bank)
+        .when(first == "owner")
+        .then(pl.lit("owner"))
+        .when(first.is_in(_TRADING))
+        .then(first)
+        .otherwise(pl.lit(_UNKNOWN))
+    )
 
 
 def money(run: Path) -> pl.DataFrame:
     """One row per shop: every kind of line in its books, added up over the run."""
     postings = _observed(run, "postings").with_columns(_who(pl.col("reference")).alias("who"))
+    # A sale, a refund and a sale to the bulk buyer are named by their own line. Everything else
+    # has to be somebody's.
+    named = pl.col("kind").is_in(("invoice", "credit", "payment", "loan", "owner"))
+    strangers = postings.filter(named & (pl.col("who") == _UNKNOWN))
+    if strangers.height:
+        some = sorted(strangers["reference"].unique().to_list())[:5]
+        raise ValueError(f"The scorecard does not know who these are from: {some}")
 
     def total(name: str, *, kind: str, who: str | None = None, but: bool = False) -> pl.Expr:
         rows = pl.col("kind") == kind
@@ -106,10 +152,15 @@ def money(run: Path) -> pl.DataFrame:
         total("refunds_cents", kind="refund"),
         total("clearing_cents", kind="clearing"),
         total("goods_billed_cents", kind="invoice", who="goods"),
-        total("credits_cents", kind="credit"),
+        # A credit on a supplier's bill is the supplier's. A credit on any other bill is the owner
+        # paying it from their own pocket: the bill stays a cost, and the money is the owner's.
+        total("credits_cents", kind="credit", who="goods"),
+        total("owner_paid_bills_cents", kind="credit", who="goods", but=True),
         pl.col("cents").filter(trading_bill).sum().alias("bills_cents"),
         total("wages_cents", kind="invoice", who="staff"),
         total("rent_cents", kind="invoice", who="landlord"),
+        total("card_fees_cents", kind="invoice", who="card fees"),
+        total("interest_cents", kind="invoice", who="interest"),
         total("bank_billed_cents", kind="invoice", who="bank"),
         total("paid_cents_out", kind="payment"),
         total("loans_cents", kind="loan"),
@@ -224,13 +275,23 @@ def scorecard(run: Path) -> pl.DataFrame:
         - pl.col("bills_cents")
         - pl.col("opening_stock_cost_cents")
     )
+
+    def result(end_stock: str) -> pl.Expr:
+        # A closed shop's stock goes to the bulk buyer, whichever way the result is read.
+        worth = (
+            pl.when(pl.col("closed_day").is_null())
+            .then(pl.col(end_stock))
+            .otherwise(pl.col("end_stock_sold_up_cents"))
+        )
+        return before_stock + worth
+
     return table.with_columns(
-        (before_stock + pl.col("end_stock_cost_cents")).alias("result_at_cost_cents"),
+        result("end_stock_cost_cents").alias("result_at_cost_cents"),
         *(
-            (before_stock + pl.col(f"end_stock_{weeks}w_cents")).alias(f"result_{weeks}w_cents")
+            result(f"end_stock_{weeks}w_cents").alias(f"result_{weeks}w_cents")
             for weeks in HORIZONS_WEEKS
         ),
-        (before_stock + pl.col("end_stock_sold_up_cents")).alias("result_sold_up_cents"),
+        result("end_stock_sold_up_cents").alias("result_sold_up_cents"),
         # What the bank account did, set beside what the books say went in and out of it.
         (
             pl.col("sales_cents")
