@@ -20,12 +20,15 @@ from typing import Final
 from .business import Store
 from .catalog import Variant
 from .markdown_steps import shoe_of
+from .size_runs import sizes_next_to
 
 # Of the shoppers whose size is gone, how many would take the next one: the least and the most.
 # Our shoes come in whole sizes only, and few feet fit two of those. A shirt is more forgiving.
 TAKES_IT: Final[Mapping[str, tuple[float, float]]] = MappingProxyType(
     {"footwear": (0.0, 0.25), "apparel": (0.0, 0.5)}
 )
+# Half a size is half as far, so where shoes come in half sizes more people do.
+TAKES_HALF_A_SIZE: Final = (0.1, 0.5)
 # Of those, who goes a size up. The others go down.
 UP: Final = (0.5, 0.95)
 
@@ -50,33 +53,42 @@ class Beside:
     above: str | None
 
 
-def next_size(seed: int, store: Store) -> NextSize:
-    """One store's draw, the same for the whole run. Each part has a stream of its own."""
+def next_size(seed: int, store: Store, *, half_sizes: bool = False) -> NextSize:
+    """One store's draw, the same for the whole run. Each part has a stream of its own.
+
+    half_sizes says that the store's shoes come in them (size_runs.py).
+    """
+    between = TAKES_IT[store.segment]
+    if half_sizes and store.segment == "footwear":
+        between = TAKES_HALF_A_SIZE
 
     def draw(name: str) -> Random:
         return Random(f"next-size-v1/{seed}/{store.store_id}/{name}")
 
-    return NextSize(
-        takes_it=draw("takes-it").uniform(*TAKES_IT[store.segment]), up=draw("up").uniform(*UP)
-    )
+    return NextSize(takes_it=draw("takes-it").uniform(*between), up=draw("up").uniform(*UP))
 
 
 def sizes_beside(rows: Sequence[Variant]) -> dict[str, Beside]:
     """For every variant of a store the next size down and up of the same style and colour.
 
-    A size that the shop leaves out stays left out: whoever wears 9 does not go to 11.
+    A size that the shop leaves out stays left out: whoever wears 9 does not go to 11. In a shoe
+    that comes in whole sizes only they do go from 9 to 10 (size_runs.py).
     """
     shoes: defaultdict[str, dict[int, str]] = defaultdict(dict)
+    labels: defaultdict[str, dict[int, str]] = defaultdict(dict)
     for row in rows:
         if shoes[shoe_of(row.variant_id)].setdefault(row.size_index, row.variant_id) != (
             row.variant_id
         ):
             raise ValueError("a shoe has one size twice")
-    return {
-        name: Beside(sizes.get(index - 1), sizes.get(index + 1))
-        for sizes in shoes.values()
-        for index, name in sizes.items()
-    }
+        labels[shoe_of(row.variant_id)][row.size_index] = row.size
+    found = {}
+    for shoe, sizes in shoes.items():
+        for index, (below, above) in sizes_next_to(labels[shoe]).items():
+            found[sizes[index]] = Beside(
+                None if below is None else sizes[below], None if above is None else sizes[above]
+            )
+    return found
 
 
 def makes_do(

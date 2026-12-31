@@ -10,6 +10,7 @@ from random import Random
 from .business import Store
 from .catalog_habits import USUAL, CatalogHabits, believed_appeal
 from .collections import collection_rule, collections_in_run
+from .size_runs import ALWAYS_THERE, SizeRuns, always_there, comes_in, owners_guess, size_runs
 
 # A range drawn for the store. All four are assumptions and come from no real store.
 RANGE_BASE = 1.2  # times the root of the weekly requests: 12 styles at 100, as the usual rule gives
@@ -107,7 +108,9 @@ def drawn_range(seed: int, store: Store, *, habits: CatalogHabits = USUAL) -> Ra
     return _limited(weekly, factor, wanted, FEWEST_STYLES, MOST_STYLES)
 
 
-def sized_range(seed: int, store: Store, *, habits: CatalogHabits = USUAL) -> RangeDraw:
+def sized_range(
+    seed: int, store: Store, *, habits: CatalogHabits = USUAL, own_sizes: bool = False
+) -> RangeDraw:
     """The range of a smaller or a mid-sized shop, or of an exception.
 
     The stock stays the weeks the owner wants to cover, times what they expect to sell. So how
@@ -122,7 +125,8 @@ def sized_range(seed: int, store: Store, *, habits: CatalogHabits = USUAL) -> Ra
     # round. It is part of the draw and does not cut one off, so no two quiet shops end up on it.
     of_one_color = _opening_depth(seed, store, weekly, 1, replace(habits, cover_weeks=1))
     of_one_color *= WEEKS_OF_SINGLES / habits.traffic_guess
-    most = max(FEWEST_STYLES, int(1 + (of_one_color / len(store.size_weights) - 1) * 3 / 2))
+    singles = ALWAYS_THERE[store.segment] if own_sizes else len(store.size_weights)
+    most = max(FEWEST_STYLES, int(1 + (of_one_color / singles - 1) * 3 / 2))
     kinds = [FAR_FEWER, SMALLER, MID_SIZED, FAR_MORE]
     share = next(share for below, share in MID_SIZED_SHARE if store.weekly_visits < below)
     kind = MID_SIZED if draw("size").random() < share else SMALLER
@@ -296,6 +300,7 @@ def _style_rows(
     announced: date | None = None,
     one_of_each: bool = False,
     steady_start: bool = False,
+    comes: tuple[int, ...] | None = None,
 ) -> list[Variant]:
     """Every row of one style, drawn from its key.
 
@@ -303,7 +308,14 @@ def _style_rows(
     The draws stay in one order for both, because a draw more or less would move every run. With
     habits of the store's own too: a habit makes something of a draw, or has a stream of its own.
     With a steady start what would launch in the first 60 days is there on the first.
+    With comes, the style has only these places of labels, and mix is made to fit them.
     """
+    places, sure = range(len(labels)), [True] * len(labels)
+    if comes is not None:
+        share = sum(mix[j] for j in comes)
+        sure = always_there(store.segment, [mix[j] for j in comes])
+        places, labels = comes, tuple(labels[j] for j in comes)
+        mix = tuple(mix[j] / share for j in comes)
     rng = Random(key)
     supplier = habits.supplier(key, f"supplier-{rng.randrange(4)}")
     cost = habits.cost(rng.randint(500, 12000))
@@ -327,7 +339,7 @@ def _style_rows(
             if j != anchor and draw.random() < omit:
                 continue
             units = int(depth * mix[j] * draw.uniform(0.3, 1.7) + rounding.random())
-            if one_of_each:
+            if one_of_each and sure[j]:
                 # Who holds two of a size does not leave out the ends of the size run.
                 units = max(1, units)
             if launch > start or gaps.random() < 0.12:
@@ -337,7 +349,7 @@ def _style_rows(
                     store.store_id,
                     f"style-{number}",
                     color,
-                    j,
+                    places[j],
                     label,
                     supplier,
                     launch,
@@ -390,6 +402,9 @@ def catalog(
     habits: CatalogHabits = USUAL,
     shop_sizes: bool = False,
     steady_start: bool = False,
+    when_the_trade_delivers: bool = False,
+    for_the_cold: float = 0.5,
+    own_sizes: bool = False,
 ) -> tuple[Variant, ...]:
     """None sizes the range to traffic, and own_range draws it for the store instead.
 
@@ -407,6 +422,12 @@ def catalog(
     the first day, for the same money, and what is new after it comes with the store's own
     collections, also in the first 60 days.
 
+    With when_the_trade_delivers the collections come in late winter and late summer, with smaller
+    ones between, and the part for_the_cold of their styles in the second half of the year.
+
+    With own_sizes a style is for men, women or children and comes in the sizes of that run
+    (size_runs.py). The store has to be the one that with_size_runs gives.
+
     habits are the store's own (catalog_habits.py): how dear it is, how it prices, whom it buys
     from, and how deep and how well it buys. They hold for the styles of collections too.
     """
@@ -418,6 +439,8 @@ def catalog(
         raise ValueError("shop_sizes must be a boolean")
     if shop_sizes and not own_range:
         raise ValueError("shop_sizes needs own_range")
+    if type(own_sizes) is not bool:
+        raise ValueError("own_sizes must be a boolean")
     if type(steady_start) is not bool:
         raise ValueError("steady_start must be a boolean")
     if type(collections) is not bool:
@@ -426,6 +449,8 @@ def catalog(
         raise ValueError("habits must be CatalogHabits")
     if days is not None and (type(days) is not int or days < 1):
         raise ValueError("days must be a positive integer or None")
+    if when_the_trade_delivers and not collections:
+        raise ValueError("when_the_trade_delivers is about collections")
     if collections and days is None:
         raise ValueError("collections needs the days of the run")
     if informed_opening is None:
@@ -436,7 +461,8 @@ def catalog(
     adaptive = styles is None
     if styles is None:
         draw = sized_range if shop_sizes else drawn_range if own_range else usual_range
-        styles = draw(seed, store, habits=habits).styles
+        own = {"own_sizes": own_sizes} if shop_sizes else {}
+        styles = draw(seed, store, habits=habits, **own).styles
     if type(styles) is not int or styles < 1:
         raise ValueError("styles must be a positive integer or None")
     labels = (
@@ -444,9 +470,18 @@ def catalog(
         if store.segment == "footwear"
         else ("XS", "S", "M", "L", "XL")
     )
-    if len(labels) != len(store.size_weights):
+    runs: SizeRuns | None = size_runs(seed, store) if own_sizes else None
+    if runs is not None:
+        labels = runs.labels
+    if len(labels) != len(store.size_weights) or (runs and runs.weights != store.size_weights):
         raise ValueError("size count mismatch")
-    mix = _buying_weights(seed, store)
+    if runs is None:
+        mix = _buying_weights(seed, store)
+    else:
+        mix = owners_guess(seed, store.store_id, runs)
+
+    def comes(number: int) -> tuple[int, ...] | None:
+        return None if runs is None else comes_in(seed, store.store_id, runs, number)
 
     def opening_range(steady: bool) -> tuple[float, tuple[Variant, ...]]:
         typical = _opening_depth(seed, store, weekly, styles if adaptive else 24, habits, steady)
@@ -464,6 +499,7 @@ def catalog(
                 habits,
                 one_of_each=shop_sizes,
                 steady_start=steady,
+                comes=comes(i),
             )
             result.extend(rows)
         if habits.cover_weeks is not None:
@@ -483,7 +519,15 @@ def catalog(
     added = []
     number = styles
     for arriving in collections_in_run(
-        seed, store.store_id, rule, styles, start, days, steady_start=steady_start
+        seed,
+        store.store_id,
+        rule,
+        styles,
+        start,
+        days,
+        steady_start=steady_start,
+        when_the_trade_delivers=when_the_trade_delivers,
+        for_the_cold=for_the_cold,
     ):
         announced = arriving.day - timedelta(days=rule.notice_days)
         for _ in range(arriving.styles):
@@ -500,6 +544,7 @@ def catalog(
                     habits,
                     arrives=arriving.day,
                     announced=announced if announced > start else None,
+                    comes=comes(number),
                 )
             )
             number += 1

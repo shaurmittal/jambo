@@ -78,7 +78,6 @@ from jambo_ml.simulate.world.goods import (
     Goods,
     goods_of,
     in_the_trades_seasons,
-    markdown_factor,
 )
 from jambo_ml.simulate.world.hears import Ears, HearsRule, hears_rule
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
@@ -1575,7 +1574,9 @@ class WorldDemand:
         if self.goods is not None:
             known["draws"] = self.goods.draws(day)
             if self.goods.prices_matter:
-                known["takes_off"] = partial(markdown_factor, self.goods.rule)
+                known["priced"] = partial(self.goods.priced, day)
+                known["plain"] = partial(self.goods.plain, day)
+                known["new_buyers"] = self.goods.rule.new_buyers
         if types is None:
             return prepare(seed, store, day, self.rows, self.policy, **known)
         policies = types.policies(self.policy)
