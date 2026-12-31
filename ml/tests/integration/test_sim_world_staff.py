@@ -32,6 +32,7 @@ from jambo_ml.simulate.audit.dice import EVERYTHING
 from jambo_ml.simulate.core.clock import BusinessDay, business_days, local_day
 from jambo_ml.simulate.core.interfaces import Evening, FloorDay, StoreScenario, Visible
 from jambo_ml.simulate.core.run import RunResult, run_batch
+from jambo_ml.simulate.decision_table import compare_policies, table_markdown
 from jambo_ml.simulate.export import export_run
 from jambo_ml.simulate.generate import Settings, make_dataset
 from jambo_ml.simulate.observations.features import FEATURE_ALLOWLIST
@@ -388,6 +389,24 @@ def test_fewer_hours_lose_shoppers_where_they_were_tight_and_none_where_nobody_c
     assert sold(2, SMALL, least=True) == pytest.approx(sold(2, SMALL, least=False), rel=0.03)
     # With a floor that is never full, only the wages change.
     assert sold(1, TIGHT, least=True) == sold(1, TIGHT, least=False)
+
+
+def test_the_policy_table_counts_who_left_because_nobody_was_free(tmp_path: Path) -> None:
+    run_dir = make_dataset(Settings(SEED, 3, 30, MONDAY, ALL), "one", tmp_path)
+    table = compare_policies([run_dir, run_dir], labels=["one", "other"])
+    ones = [one for one, _ in table.currencies.values()]
+    why = Counter(row.why for row in read_hidden(run_dir).not_served)
+    assert why[NOT_WON] > 0
+    # They wanted something, so they are among the requests. Whom nobody won over is not.
+    assert sum(money.nobody_free_requests for money in ones) == why[NOBODY_FREE] > 0
+    for money in ones:
+        assert money.nobody_free_requests <= money.lost_requests < money.requests
+        assert money.nobody_free_cents <= money.lost_sales_cents
+        assert (money.nobody_free_cents > 0) is (money.nobody_free_requests > 0)
+    assert "| Left because nobody was free |" in table_markdown(table)
+    off = make_dataset(Settings(SEED, 1, 30, MONDAY, NONE), "off", tmp_path)
+    (money, _), *_ = compare_policies([off, off], labels=["one", "other"]).currencies.values()
+    assert money.nobody_free_requests is None
 
 
 # --- What stays hidden ---
