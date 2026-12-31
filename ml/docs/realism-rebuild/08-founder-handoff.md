@@ -63,7 +63,7 @@ A rule or a model that learned from this world as it is would learn these, and e
 
 1. **Never mark down.** It wins in 10 to 12 shops of 12 here. A real shop that never clears runs out of cash and room. Room does not bind in this world, and money has almost no price.
 2. **Never lower a price.** A cut earns more in 0 to 2 shops of 12 on the base. No shop is drawn too dear for its street, because a shoe's price is measured against the shop's own tags.
-3. **Put every shoe at the same markup.** It earns more in 8 shops of 12 on the base with the first-evening mend (one seed), and in 12 of 12 with the price mend (N-97). A real shop prices a shoe by what shoppers will pay for it, and this world has no such thing.
+3. **Put every shoe at the same markup,** if the price mend were ever joined: with it the plan earns more in 11 or 12 shops of 12 on two seeds (N-97). On the base as it is the plan is two-sided, 8 shops of 12 on one seed and 4 on the other. A real shop prices a shoe by what shoppers will pay for it, and this world has no such thing.
 4. **Send staff home.** It pays in most shops under both staff rules, and loses only in the largest.
 5. **Buy deeper than the owner does.** At six or eight weeks it beats the simulated owner with the stock at cost and gains nothing or loses once the leftover is sold up. Where the supplier has none, ordering more does nothing (report section 7, the first history).
 6. **Trust the stock record.** One missed first wish in six is for a size the record shows in stock, and in one of seven the shelf is empty (N-95).

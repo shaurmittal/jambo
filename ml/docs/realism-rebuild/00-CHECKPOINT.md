@@ -326,11 +326,15 @@ The depth in bold is the one chosen for each rule, on this seed. **Seeds 7 and 1
 
 What held on both seeds: counting and record errors are worth 0.4 of a point at most; a supplier never out and orders on any day save first wishes and no money; 7 to 10 shops of 12 earn more without the floor-staff rule.
 
+### Batch 14, Jan 1, 2027 (04:47 IST): the flat-markup plan on the base, and a third reading corrected
+
+The plan (every tag at the shop's middle markup) on the base as it is: +1.1 / +0.6 / +1.2 points in 8 shops of 12 on seed 42, and −0.4 / −0.5 / −0.5 in 4 of 12 on seed 7. On the first-evening mend on seed 7: −0.6, 4 of 12. **So the base is two-sided for this plan and the price mend is what makes it one-sided.** Batch 9 said, from seed 42 alone, that the base "already has a mild form of it". That is taken back here, in the report, in N-97 and on issue #1.
+
+Three readings in one night were made from seed 42 alone and did not hold on seed 7: this one, "money to spare has no use" and "pairs gain more than the sum". The rule this lane takes from it: no sentence about a direction goes into the handoff from one seed.
+
 ### Running now
 
-| What | Who | Output |
-| --- | --- | --- |
-| The flat-markup plan on seed 7 before the price mend, and on the base as it is on both seeds | `flat7.sh` in the scratch folder | `../jambo-port-price/…/mflat-7`, `../jambo-base-runs/…/bflat-42`, `bflat-7` |
+Nothing. All of this session's queues have ended.
 
 ### Next
 

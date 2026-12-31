@@ -26,11 +26,14 @@ Seed 42, 12 shops, 365 days. Every tag is put at the shop's own middle markup ti
 | Before it (`e8b171b`) | −4.0% | −0.9% | +1.2 | +0.9 | +1.0 | 8 of 12 on every valuation |
 | With the mend, only half way to the middle markup | −0.5% | +2.1% | +2.6 | +2.8 | +2.7 | 11 of 12 on every valuation |
 | With the mend, seed 7 | +0.7% | +4.3% | +2.7 | +2.5 | +2.0 | 11 / 11 / 12 of 12 |
+| Before it (`e8b171b`), seed 7 | −3.3% | −1.8% | −0.6 | −0.7 | −0.9 | 4 of 12 on every valuation |
+| The base as it is (`7912a77`), seed 42 | −4.8% | −1.2% | +1.1 | +0.6 | +1.2 | 8 / 7 / 8 of 12 |
+| The base as it is, seed 7 | −3.2% | −2.2% | −0.4 | −0.5 | −0.5 | 4 of 12 on every valuation |
 
 - **The review's second finding holds in whole shops.** With the mend the plan earns more in 12 shops of 12, by 3.4 points of sales. The owner needs nothing hidden for it.
-- **The plan pays in 8 of 12 before the mend too,** by a third as much. That is a finding about the base: the spread of a shop's drawn tags around its middle markup costs it money in two shops of three, because nothing gives a dear shoe a reason to be dear.
+- **On the base the plan is two-sided:** it earns more in 8 shops of 12 on seed 42 and in 4 of 12 on seed 7, on the base as it is and on the first-evening mend alike. This page first said, from seed 42 alone, that the base already had a mild form of the plan. Seed 7 says it has not. The mend is what makes it one-sided.
 - By the rule alone the count before the mend was 6 of 12, so here again the rule alone did not predict the run (N-93).
-- Half way to the middle markup already gives most of the gain, and on seed 7 the plan wins in 11 or 12 shops of 12. The plan was not run on seed 7 on the code before the mend.
+- With the mend, half way to the middle markup already gives most of the gain, and on seed 7 the plan wins in 11 or 12 shops of 12.
 - Posted on issue #1 at 02:08 IST.
 
 ## The reviewer's report, word for word

@@ -171,8 +171,11 @@ The picture is seed 42's: no level is a pump, a small rise is about even, a cut 
   | Before it (`e8b171b`) | −4.0% | −0.9% | +1.2 | +0.9 | +1.0 | 8 of 12 on every valuation |
   | With the mend, only half way to the middle markup | −0.5% | +2.1% | +2.6 | +2.8 | +2.7 | 11 of 12 on every valuation |
   | With the mend, seed 7 | +0.7% | +4.3% | +2.7 | +2.5 | +2.0 | 11 / 11 / 12 of 12 |
+  | Before it (`e8b171b`), seed 7 | −3.3% | −1.8% | −0.6 | −0.7 | −0.9 | 4 of 12 on every valuation |
+  | The base as it is (`7912a77`), seed 42 | −4.8% | −1.2% | +1.1 | +0.6 | +1.2 | 8 / 7 / 8 of 12 |
+  | The base as it is, seed 7 | −3.2% | −2.2% | −0.4 | −0.5 | −0.5 | 4 of 12 on every valuation |
 
-  So the mend turns a plan that paid in 8 shops of 12 into one that pays in all 12, and three times as much. And it pays in 8 of 12 before the mend too: in two shops of three the spread of the drawn tags around the shop's middle markup costs money, and nothing in this world gives a dear shoe a reason to be dear.
+  **So the plan is two-sided on the base and one-sided with the mend.** On the base it earns more in 8 shops of 12 on seed 42 and in 4 of 12 on seed 7, and less in the rest. With the mend it earns more in 11 or 12 of 12 on both. An earlier version of this page, written from seed 42 alone, said the base already had a mild form of the plan. Seed 7 says it has not.
 - It also found that a shoe which crosses the line upward keeps a part of the old share, that three planted mistakes survive the mend's tests, and that a rise by a brand's price list and the same rise by the owner are treated by two rules (N-98).
 
 **So the branch is not to be joined as it is,** and this lane said so on issue #1. The mend that would close the fault is a usual price that comes from outside the shop. That is a new rule. And whether a typical shop sits under or over its best price is not something a rule can settle: it rests on how elastic a whole shop is, which nobody measured for shops like these. Two secondary sources put clothing as a whole near −0.7 and single items near −1.9 (evidence R6-068, R6-069).
@@ -692,7 +695,7 @@ Not probed here: linked copies of one shop across training and test, and anythin
 
 | What | State |
 | --- | --- |
-| The flat-markup plan on seed 7 on the code before the price mend | Not started |
+| Nothing is queued | |
 
 ## The commands
 
