@@ -260,6 +260,53 @@ def the_best_seller(arms: Mapping, poor: Callable[[Shop], bool]) -> None:
     table("The best seller leaves", head, lines)
 
 
+def scored(arms: Mapping, one: str, two: str, worth: str = "earned_26w") -> dict[Shop, float]:
+    """What two earns more than one on the joint branch's scorecard, as a share of one's sales."""
+    return {
+        shop: (arms[two][shop]["paired"][worth] - row["paired"][worth]) / row["paired"]["sales"]
+        for shop, row in arms[one].items()
+        if shop in arms[two] and "paired" in row
+    }
+
+
+def counted(values: Iterable[float]) -> str:
+    values = list(values)
+    better = sum(value > 0.0005 for value in values)
+    return f"{better} / {sum(value < -0.0005 for value in values)}"
+
+
+def fewer_hours(arms: Mapping) -> None:
+    """Fewer hours by a rule, with either set of rules, in the shops that pay wages at all."""
+    lines = []
+    for usual, before in (("all, no cuts", ""), ("the other two, no cuts", "the other two, ")):
+        for rule in ("least hours", "half the hours", "everybody home"):
+            two = before + rule
+            if usual not in arms or two not in arms:
+                continue
+            for size, places in (
+                ("all", range(1, 1000)),
+                ("1 to 5", range(1, 6)),
+                ("6 or more", range(6, 1000)),
+            ):
+                shops = {
+                    shop
+                    for shop, row in arms["all"].items()
+                    if (team := row["team"]["staff_roster"])["paid_hours"]
+                    and team["places"] in places
+                }
+                sales = {
+                    shop: arms[two][shop]["paired"]["sales"] / row["paired"]["sales"] - 1
+                    for shop, row in arms[usual].items()
+                    if shop in shops and shop in arms[two]
+                }
+                earned = {k: v for k, v in scored(arms, usual, two).items() if k in shops}
+                cells = (percent(sales.values()), counted(sales.values()))
+                cells += (percent(earned.values()), counted(earned.values()))
+                lines.append(f"{two} | {size} | " + " | ".join(cells))
+    head = "run | on the team | sales | more / fewer | earned, of sales | better / worse"
+    table("Fewer hours, in the shops that pay wages, with leftovers at 26 weeks", head, lines)
+
+
 def levels(arms: Mapping) -> None:
     lines = []
     for arm, rows in arms.items():
@@ -301,6 +348,7 @@ def main() -> None:
     compare(arms, "today", "the other two", poor)
     compare(arms, "the other two, no cuts", "the other two", poor)
     compare(arms, "the other two, no cuts", "the other two, least hours", poor)
+    fewer_hours(arms)
     shop_by_shop(arms, poor)
     the_best_seller(arms, poor)
     evenings(arms)
