@@ -3,11 +3,17 @@
 from datetime import date
 from math import exp, log
 from random import Random
+from typing import Final
 
 from .business import Store
 from .calendar import USUAL_CALENDAR, StoreCalendar, calendar_factor, holidays
 from .demand_habits import USUAL, DemandHabits
 from .environment import Conditions
+from .place import PlaceRule, fair_weather, trade
+
+# OUR ASSUMPTION: what one strange day can do to a shop whose region is known.
+PLACE_LEAST: Final = 0.2
+PLACE_MOST: Final = 2.5
 
 
 def conditions(
@@ -17,12 +23,18 @@ def conditions(
     *,
     habits: DemandHabits = USUAL,
     calendar: StoreCalendar = USUAL_CALENDAR,
+    place: PlaceRule | None = None,
 ) -> Conditions:
     """Regional weather shared in three-day blocks, local disruptions and holidays.
 
     The store's habits say how often, how much and which way. The luck of a day stays the same.
     With a calendar of its own a store also has seasons, a week, good and bad months, and
     holidays on which it is closed. A holiday it stays open on has its one holiday factor.
+
+    With a place the weather comes in spells and the shops of a region have good and bad months
+    together (place.py). One strange day is then a street that is dug up or a fair next door, so it
+    brings at most PLACE_MOST times as many people, and at least PLACE_LEAST. Without one a day
+    could bring eight times as many for no reason at all.
     """
     region = f"weather-v1/{seed}/{store.timezone}/{day.toordinal() // 3}"
     key = f"exposure-v1/{seed}/{store.store_id}"
@@ -41,7 +53,11 @@ def conditions(
         sensitivity = habits.weather_reach
     if not special:
         holiday = 1.0
-    weather = 1 + sensitivity * Random(region).uniform(-1, 1)
+    if place is None:
+        weather = 1 + sensitivity * Random(region).uniform(-1, 1)
+    else:
+        weather = 1 + sensitivity * fair_weather(seed, store.timezone, day)
+        weather *= trade(seed, store.timezone, day) ** place.trade_reach
     local = Random(f"{key}/{day}")
     closed = local.random() < habits.closed_chance
     shock = 1.0
@@ -50,6 +66,8 @@ def conditions(
             shock = local.choice((0.1, 2.0, 6.0))
         else:
             shock = exp(local.uniform(log(habits.shock_least), log(habits.shock_most)))
+    if place is not None:
+        shock = min(PLACE_MOST, max(PLACE_LEAST, shock))
     if not own_calendar:
         return Conditions(closed, holiday, weather, shock)
     return Conditions(

@@ -1,6 +1,6 @@
 """Prepare V2 shopper choices once per offer change. Inputs exclude availability."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from hashlib import blake2b
@@ -127,6 +127,8 @@ def prepare(
     drawn_spells: bool = False,
     opening: tuple[float, ...] | None = None,
     wishes: Mapping[tuple[str, str], float] | None = None,
+    draws: Mapping[tuple[str, str], float] | None = None,
+    takes_off: Callable[[int], float] | None = None,
 ) -> Offers:
     """Build a hidden daily menu. Keep every offered SKU, even at zero stock.
 
@@ -147,6 +149,8 @@ def prepare(
         drawn_spells=drawn_spells,
         opening=opening,
         wishes=wishes,
+        draws=draws,
+        takes_off=takes_off,
     )[""]
 
 
@@ -166,6 +170,8 @@ def prepare_kinds(
     drawn_spells: bool = False,
     opening: tuple[float, ...] | None = None,
     wishes: Mapping[tuple[str, str], float] | None = None,
+    draws: Mapping[tuple[str, str], float] | None = None,
+    takes_off: Callable[[int], float] | None = None,
 ) -> dict[str, Offers]:
     """One hidden daily menu for each kind of shopper, from the same styles on the same day.
 
@@ -173,7 +179,10 @@ def prepare_kinds(
     region's trends and moods then begin on no fixed grid. opening is the range_appeal of the
     range on the store's first day, which habits.range_pull compares today's range with. Without
     it there is no such pull. wishes says how wanted a style in a colour is today against its season
-    (core_styles.py), and it only moves shoppers from one style to another.
+    (core_styles.py), and it only moves shoppers from one style to another. draws says how many
+    times as many people ask for it as usual, for its price or the weather (goods.py): that also
+    changes how many ask for anything. takes_off says the same of a discount, for shoppers whom a
+    discount would otherwise not move.
     """
     if opening is not None and len(opening) != len(store.size_weights):
         raise ValueError("opening needs one number for each size")
@@ -204,7 +213,7 @@ def prepare_kinds(
     deals = {} if discounts is None else discounts
     ids: list[list[str]] = [[] for _ in store.size_weights]
     # For each size, how wanted every item is at its full price, and what is taken off it today.
-    wanted: list[list[tuple[float, int]]] = [[] for _ in store.size_weights]
+    wanted: list[list[tuple[float, int, float]]] = [[] for _ in store.size_weights]
     base = [0.0] * len(ids)
     seen: set[str] = set()
     for v in sorted(rows, key=lambda v: v.variant_id):
@@ -230,7 +239,8 @@ def prepare_kinds(
             place, sizes = in_its_run(store.size_weights, i)
             w *= exp(habits.size_lean * size_lean(seed, v, sizes, place))
         ids[i].append(vid)
-        wanted[i].append((w, discount))
+        more = 1.0 if draws is None else draws.get((v.style_id, v.color), 1.0)
+        wanted[i].append((w, discount, more))
         base[i] += w
     if set(deals) - seen:
         raise ValueError("discount on unknown variant")
@@ -238,11 +248,17 @@ def prepare_kinds(
     if habits.range_pull and opening is not None:
         now = range_appeal(seed, store, rows, day, habits)
         pulls = [_pull(*pair, habits.range_pull) for pair in zip(now, opening, strict=True)]
+    by_price = None if takes_off is None else {off: takes_off(off) for off in {0, *deals.values()}}
     offers = {}
     for kind, policy in policies.items():
         menus = []
         for options, items, total, pull in zip(ids, wanted, base, pulls, strict=True):
-            scores = [w * _lift(policy, products, discount) for w, discount in items]
+            scores = [
+                w
+                * more
+                * max(_lift(policy, products, off), 1.0 if by_price is None else by_price[off])
+                for w, off, more in items
+            ]
             cumulative = tuple(accumulate(scores))
             chance = min(1.0, policy.conversion * (cumulative[-1] / total) * pull) if total else 0.0
             menus.append(

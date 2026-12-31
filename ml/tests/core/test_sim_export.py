@@ -61,6 +61,7 @@ from jambo_ml.simulate.observations.observed import ObservedLog
 from jambo_ml.simulate.storage.parquet import run_fingerprint, write_run
 from jambo_ml.simulate.truth import weekly_true_demand
 from jambo_ml.simulate.weekly import daily_sales_table, weekly_sales_table
+from jambo_ml.simulate.world.adviser import Advice
 
 A_MOMENT = timedelta(microseconds=1)
 A_DAY = timedelta(days=1)
@@ -85,6 +86,15 @@ def columns_of(log_type: type) -> dict[str, list[str]]:
 
 OBSERVED = columns_of(ObservedLog)
 MAY_BE_THERE = {**EXPORTED, **EXPORTED_WITH_ROWS}
+
+
+class Notebook:
+    """Whoever leaves without what they asked for is written down."""
+
+    notebook = True
+
+    def heard_as(self, request_id: str, wanted: str, asks_today: int) -> str | None:
+        return wanted
 
 
 def the_store(**changes: object) -> StoreScenario:
@@ -112,7 +122,12 @@ def the_store(**changes: object) -> StoreScenario:
                 planned=(plan,),
                 deferred=(SIZE_9,),
             ),
-            DAY_THREE: Evening(cash_cents=300, payable_cents=50000, postings=(bill,)),
+            DAY_THREE: Evening(
+                cash_cents=300,
+                payable_cents=50000,
+                postings=(bill,),
+                advice=(Advice(SIZE_9, 2, "will run out", "skip", 0),),
+            ),
         },
     )
     scenario = two_size_store(
@@ -130,6 +145,7 @@ def the_store(**changes: object) -> StoreScenario:
         scenario,
         variants=(replace(boot("8", 0, SIZE_8), new_prices=(DEARER,)), boot("9", 1, SIZE_9)),
         back_office=office,
+        ears=Notebook(),
         late_entries={"late": LateEntry(timedelta(minutes=30), "written on paper")},
         return_visits={"on-time": ReturnVisit(timedelta(hours=2), True, "unworn")},
         **changes,
@@ -537,7 +553,11 @@ def test_every_table_has_the_rows_the_systems_had_shown_by_then(
 
 def test_the_tables_that_may_be_missing_are_those_that_a_run_may_lack() -> None:
     marked = {table.name for table in fields(ObservedLog) if table.metadata.get("only_with_rows")}
-    assert set(EXPORTED_WITH_ROWS) == {"price_list_changes"} == marked - {"supplier_answers"}
+    assert (
+        set(EXPORTED_WITH_ROWS)
+        == {"price_list_changes", "request_notes", "advice_given"}
+        == marked - {"supplier_answers"}
+    )
 
 
 def test_before_the_first_new_price_nothing_in_an_export_says_that_one_will_come(

@@ -37,6 +37,7 @@ from jambo_ml.simulate.demand.arrivals import arrival_times
 from jambo_ml.simulate.observations.hidden import ASKED_AGAIN
 from jambo_ml.simulate.record_habits import record_habits
 from jambo_ml.simulate.troubles import DrawnTroubles, daily_loss_chance
+from jambo_ml.simulate.world.adviser import KNOWS
 from jambo_ml.simulate.world.baskets import Baskets, baskets, second_wish
 from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.calendar import USUAL_CALENDAR, StoreCalendar, store_calendar
@@ -66,12 +67,20 @@ from jambo_ml.simulate.world.core_styles import (
     style_seasons,
     wanted_by_the_owner,
 )
-from jambo_ml.simulate.world.costs_of_sales import costs_of_sales, is_new_opening
+from jambo_ml.simulate.world.costs_of_sales import costs_of_sales, is_new_opening, usual_week_cents
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
 from jambo_ml.simulate.world.exchanges import Exchanges, asks_instead, exchanges
 from jambo_ml.simulate.world.fixed_costs import expected_margin, fixed_costs
+from jambo_ml.simulate.world.floor_staff import FloorStaff, floor_rule
+from jambo_ml.simulate.world.goods import (
+    Goods,
+    goods_of,
+    in_the_trades_seasons,
+    markdown_factor,
+)
+from jambo_ml.simulate.world.hears import Ears, HearsRule, hears_rule
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
 from jambo_ml.simulate.world.level_shelves import level_shelves, start_cents, usual_depth
 from jambo_ml.simulate.world.lifecycle import product_lifecycle, range_appeal
@@ -96,6 +105,7 @@ from jambo_ml.simulate.world.on_the_wall import OnTheWall, Wants, on_the_wall, w
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.other_costs import other_costs
 from jambo_ml.simulate.world.owner_pay import opening_cents, owner_pay
+from jambo_ml.simulate.world.owner_time import owner_time
 from jambo_ml.simulate.world.owner_types import owner_type
 from jambo_ml.simulate.world.patient_shoppers import (
     PatientShoppers,
@@ -104,8 +114,10 @@ from jambo_ml.simulate.world.patient_shoppers import (
     one_day,
     patient_shoppers,
 )
+from jambo_ml.simulate.world.place import place_rule
 from jambo_ml.simulate.world.price_rises import Rise, cost_on, price_on, rises
 from jambo_ml.simulate.world.product import ProductRules
+from jambo_ml.simulate.world.reasoned_sales import reasoned_sales
 from jambo_ml.simulate.world.rescues import A_MONTH, weekly_cents
 from jambo_ml.simulate.world.runs_small import Asks, Fit, Fitting, asks_for, fits, fitting
 from jambo_ml.simulate.world.scenarios import conditions
@@ -127,6 +139,9 @@ from jambo_ml.simulate.world.shopper_types import (
     shopper_types,
 )
 from jambo_ml.simulate.world.smallest_order import smallest_order
+from jambo_ml.simulate.world.sound_returns import return_rule
+from jambo_ml.simulate.world.sound_shops import sound_costs
+from jambo_ml.simulate.world.stock_costs import BackRoom, stock_rule, without_keeping
 from jambo_ml.simulate.world.stock_counts import stock_counts
 from jambo_ml.simulate.world.supplier_stock import (
     SupplierStock,
@@ -417,6 +432,34 @@ class WorldOptions:
     # means nothing without fixed_costs. Every range is an assumption and comes from no real
     # store. Off, whatever is left after goods, rent and wages stays in the bank.
     other_costs: bool = False
+    # Whether the owner has no time for the stock on some evenings and is away now and then
+    # (world/owner_time.py). Off, they never miss an evening on which they would look.
+    owner_time: bool = False
+    # Whether the owner hears of some who did not get what they asked for (world/hears.py) and
+    # orders by it. Some shops keep a notebook, which is then a table that a model may read. Off,
+    # the owner knows sales and shelves and nothing of whom they lost.
+    owner_hears: bool = False
+    # Whether an adviser puts a short list before the owner in the evening, and what it knows:
+    # "sales", "notes" (sales and the shop's notebook, which every such shop then keeps) or "all
+    # requests", a diagnosis that no shop could give (world/adviser.py). None: there is none.
+    adviser: str | None = None
+    # Whether the owner does everything the adviser says, at once. For asking what the advice itself
+    # is worth. No owner is like that.
+    always_follows: bool = False
+    # Whether most owners mark down for a reason: what is left of a season before it ends, and
+    # everything at most twice a year (world/reasoned_sales.py). Off, sales fall by chance.
+    reasoned_sales: bool = False
+    # Whether the rent and the staff of a shop that exists already fit what it keeps
+    # (world/sound_shops.py). New openings stay as they are. Off, a shop can owe more than it could
+    # ever earn from its first day on.
+    sound_shops: bool = False
+    # Whether as much comes back as to a shop with a door, 2 to 16%, within the shop's own window,
+    # and mostly not worn (world/sound_returns.py). Off, a shop draws any share up to 40%.
+    sound_returns: bool = False
+    # Whether stock costs something to keep and to take in, fills a back room, and is not always
+    # found (world/stock_costs.py). It is paid like rent and needs fixed_costs. Off, three times the
+    # stock is free.
+    stock_costs: bool = False
     # Some owners lay what the store earned beside what it owed every few weeks, and pay for fewer
     # hours of their staff after a loss (ml/docs/world/CUTS-HOURS.md). The hours come back once the
     # store could pay for them. Each store draws whether its owner looks, how often, how much one
@@ -425,6 +468,11 @@ class WorldOptions:
     # for ever. It is about the wages of fixed_costs and is refused without them. Two buying rules
     # then no longer pay the same wages.
     cuts_hours: bool = False
+    # Whether the people on the floor can only help so many shoppers an hour (world/floor_staff.py).
+    # In a full hour some walk out. People fall ill, leave and learn, and the hours that the owner
+    # cuts (cuts_hours) are missed. Every range is an assumption. Off, everybody is served at once,
+    # whatever the shop pays its staff.
+    floor_staff: bool = False
     # Whether an owner's belief in a new shoe is told against the average shoe of the range, and not
     # against the middle one (ml/docs/world/FAIR-BELIEFS.md). A buy that goes by what the store
     # sells goes by an average, and a few hits lift that far above the middle, so they counted
@@ -595,6 +643,26 @@ class WorldOptions:
     # without shop_sizes, a few places get another shop: there the number of styles goes by the
     # owner's guess. Off, every shop has all of its shoppers on the first day.
     new_openings: bool = False
+    # What kind of goods a seasonal style is: for the cold or for the warmth (ml/docs/rebuild). The
+    # season of what a shop has on its first day is that of the trade and no longer any day of the
+    # year. A warm autumn moves the season of all boots of a region and makes it a poorer one, a
+    # cold week sells boots, and last year's seasonal goods are wanted less than this year's. The
+    # owner knows the usual date and nothing of the weather to come. All of it is hidden. Every
+    # number is an assumption unless goods.py names its source. Off, a season starts on any date
+    # and sells the same every year. It is about seasonal styles, so it needs core_styles.
+    goods: bool = False
+    # What the tag says matters: at a higher price fewer people ask, at a lower one more, by one
+    # price elasticity a shop. A shop as it was drawn has the shoppers its prices bring, so only a
+    # style that is dear or cheap beside the shop's others is wanted less or more, and every later
+    # change of a tag counts. A markdown moves shoppers in every shop then, not in some. Off, a
+    # shop could triple every price and lose nobody.
+    tag_price: bool = False
+    # Every tag times this, for asking "what if this shop were dearer?". Without tag_price nobody
+    # minds.
+    price_level: float = 1.0
+    # The weather comes in spells and the shops of a region have good and bad weeks together
+    # (place.py). Off, the weather is a new draw every three days and shops share nothing else.
+    local_trade: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -679,6 +747,35 @@ class WorldOptions:
             raise ValueError(
                 "level_shelves is about what owners drop, and what they think they will sell. It "
                 "needs range_drops and catalog_habits"
+            )
+        if not math.isfinite(self.price_level) or self.price_level <= 0:
+            raise ValueError(f"The price level cannot be {self.price_level}")
+        if self.goods and not self.core_styles:
+            raise ValueError(
+                "goods is about what seasonal styles are for, and without core_styles no style is "
+                "seasonal. It needs core_styles"
+            )
+        if self.local_trade and not self.conditions:
+            raise ValueError("local_trade is about the weather. It needs conditions")
+        if self.adviser and self.adviser not in KNOWS:
+            raise ValueError(f"no adviser knows {self.adviser!r}. There is: {', '.join(KNOWS)}")
+        if self.adviser not in (None, "sales") and not self.owner_hears:
+            raise ValueError(
+                "an adviser that knows requests has to be told of them. It needs owner_hears"
+            )
+        if self.reasoned_sales and not self.core_styles:
+            raise ValueError(
+                "reasoned_sales is about clearing a season before it ends. It needs core_styles"
+            )
+        if self.sound_shops and not (self.fixed_costs and self.costs_of_sales):
+            raise ValueError(
+                "sound_shops is about rent and staff as shares of what a shop sells. It needs "
+                "costs_of_sales"
+            )
+        if self.stock_costs and not self.fixed_costs:
+            raise ValueError(
+                "stock_costs is about a bill that comes with the rent, and without fixed_costs a "
+                "store has no such bills. It needs fixed_costs"
             )
         if self.steady_start and not self.collections:
             raise ValueError(
@@ -873,7 +970,8 @@ def _stock_settings(
 
 def _demand_habits(seed: int, store: Store, options: WorldOptions) -> DemandHabits:
     """The store's own demand habits, or what every store has without them."""
-    return demand_habits(seed, store.store_id) if options.demand_habits else USUAL_DEMAND
+    habits = demand_habits(seed, store.store_id) if options.demand_habits else USUAL_DEMAND
+    return return_rule(seed, store.store_id).habits(habits) if options.sound_returns else habits
 
 
 @lru_cache(maxsize=256)
@@ -902,6 +1000,7 @@ def _conditions(seed: int, store: Store, day: date, options: WorldOptions) -> Co
         day,
         habits=_demand_habits(seed, store, options),
         calendar=_calendar(seed, store, options),
+        place=place_rule(seed, store.store_id) if options.local_trade else None,
     )
 
 
@@ -1356,6 +1455,7 @@ class WorldDemand:
     # How a shop begins that opens on first_day. None: everybody knows it already
     begins: NewOpening | None = None
     first_day: date = date.min
+    goods: Goods | None = None  # None: no price, weather or age changes how many people ask
     # The menu of the day that was asked for last. It only saves making it twice.
     _last: dict[object, Offers | MixedOffers] = field(
         init=False, repr=False, compare=False, default_factory=dict
@@ -1465,6 +1565,10 @@ class WorldDemand:
         }
         if self.seasons is not None or self.stock_of is not None:
             known["wishes"] = self._wishes(day)
+        if self.goods is not None:
+            known["draws"] = self.goods.draws(day)
+            if self.goods.prices_matter:
+                known["takes_off"] = partial(markdown_factor, self.goods.rule)
         if types is None:
             return prepare(seed, store, day, self.rows, self.policy, **known)
         policies = types.policies(self.policy)
@@ -1472,7 +1576,12 @@ class WorldDemand:
 
     def _wishes(self, day: date) -> dict[tuple[str, str], float]:
         """How wanted each shoe is today, for those that are wanted less than usual."""
-        wishes = {} if self.seasons is None else self.seasons.wishes(day)
+        if self.seasons is None:
+            wishes = {}
+        elif self.goods is None or not self.goods.has_kinds:
+            wishes = self.seasons.wishes(day)
+        else:
+            wishes = self.goods.wishes(self.seasons, day)
         if self.stock_of is not None:
             # It is the same for every size of a shoe.
             for item, row in {(row.style_id, row.color): row for row in self.rows}.items():
@@ -1646,6 +1755,32 @@ def _record_at_first(
     return {**units, **says}
 
 
+def _staff_of(seed: int, store: Store, conversion: float) -> FloorStaff:
+    """Who works in this shop. Planned for the hours and the shoppers of a usual week."""
+    asks_an_hour = store.weekly_visits * conversion / (7 * (store.close_hour - store.open_hour))
+    return FloorStaff(seed, store.store_id, floor_rule(seed, store.store_id, asks_an_hour))
+
+
+def _beside(rows: Sequence[Variant]) -> dict[str, tuple[str, ...]]:
+    """The sizes next to each one, in the same colour."""
+    places = {(row.style_id, row.color, row.size_index): row.variant_id for row in rows}
+    return {
+        name: tuple(
+            places[style, color, near]
+            for near in (at - 1, at + 1)
+            if (style, color, near) in places
+        )
+        for (style, color, at), name in places.items()
+    }
+
+
+def _tag(row: Variant, options: WorldOptions) -> Variant:
+    """The variant at the price this run asks for it. What the shop planned with stays as it was."""
+    if options.price_level == 1:
+        return row
+    return replace(row, price_cents=max(1, round(row.price_cents * options.price_level)))
+
+
 def _new_price_lists(
     seed: int, store: Store, rows: Sequence[Variant], first_day: date, days: int
 ) -> dict[str, tuple[Rise, ...]]:
@@ -1784,6 +1919,10 @@ def world_store(
         store_product_rules=options.store_product_rules,
         markdown_response_share=options.markdown_response_share,
     )
+    if options.sound_returns:
+        takes_back = return_rule(seed, store.store_id)
+        shoppers = replace(shoppers, return_probability=takes_back.rate)
+        resolved["sound_returns"] = asdict(takes_back)
     if products is not None:
         resolved["product_rules"] = asdict(products) | {"mix": list(products.mix)}
         # Either of the two can take trends away, and this says what the store really got.
@@ -1814,7 +1953,13 @@ def world_store(
         resolved["lost_shoppers"] = asdict(rule) | (
             {} if rule.strength else {"half_life_days": None}
         )
+    reasoned = reasoned_sales(seed, store.store_id) if options.reasoned_sales else None
+    if options.reasoned_sales:
+        # null for an owner who is always on sale.
+        resolved["reasoned_sales"] = None if reasoned is None else asdict(reasoned)
     types = shopper_types(seed, store.store_id) if options.shopper_types else None
+    if types is not None and options.sound_returns:
+        types = return_rule(seed, store.store_id).types(types)
     if types is not None:
         shares = dict(zip(KINDS, types.shares, strict=True))
         resolved["shopper_types"] = asdict(types) | {"shares": shares}
@@ -1882,9 +2027,11 @@ def world_store(
             supplier_id=row.supplier_id,
             launch_day=row.launch,
             cost_cents=row.cost_cents,
-            list_price_cents=row.price_cents,
+            list_price_cents=_tag(row, options).price_cents,
             announced_day=row.announced,
-            new_prices=_new_prices(row, dearer.get(row.style_id, ()), habits or USUAL_CATALOG),
+            new_prices=_new_prices(
+                _tag(row, options), dearer.get(row.style_id, ()), habits or USUAL_CATALOG
+            ),
         )
         for row in rows
     )
@@ -1907,6 +2054,10 @@ def world_store(
         launches = {(row.style_id, row.color): row.launch for row in rows}
         until = first_day + timedelta(days=launch_days)
         known_seasons = style_seasons(seed, store.store_id, profiles, launches, first_day, until)
+        if options.goods:
+            known_seasons = in_the_trades_seasons(
+                seed, store.store_id, known_seasons, launches, first_day
+            )
         styles = {style for style, _ in profiles}
         resolved["core_styles"] = asdict(known_seasons.rule) | {
             "core": len(known_seasons.core),
@@ -1949,6 +2100,20 @@ def world_store(
         )
         opening_record = says(opening_units)
         counted = opening_record if counted == opening_units else says(counted)
+    ears = None
+    if options.owner_hears:
+        asks_a_day = store.weekly_visits * shoppers.conversion / 7
+        hears = hears_rule(seed, store.store_id)
+        if options.adviser == "notes":
+            hears = replace(hears, notebook=True)
+        elif options.adviser == "all-requests":
+            hears = HearsRule(1, 1, 1, 0, hears.taken_for, notebook=True)
+        ears = Ears(seed, store.store_id, hears, _beside(rows), asks_a_day)
+    stock = None
+    if options.stock_costs:
+        there = [row for row in opening if row.launch <= first_day]
+        stock = stock_rule(seed, store.store_id, sum(row.opening_units for row in there))
+        usual_at_cost = sum(row.opening_units * row.cost_cents for row in there)
     back_office = None
     if options.buying:
         owner = owner_type(seed, store.store_id) if options.owner_types else None
@@ -1990,7 +2155,21 @@ def world_store(
                 costs = costs_of_sales(
                     seed, store, costs, opening, keep, habits=habits or USUAL_CATALOG
                 )
+                if options.sound_shops and not is_new_opening(seed, store.store_id):
+                    full = sum(row.opening_units * row.price_cents for row in opening)
+                    paid = sum(row.opening_units * row.cost_cents for row in opening)
+                    costs = sound_costs(
+                        seed,
+                        store.store_id,
+                        costs,
+                        week_cents=usual_week_cents(store, opening, keep, hoped=False),
+                        tag_margin=1 - paid / full if full else 0.5,
+                    )
                 resolved["costs_of_sales"] = {"new_opening": is_new_opening(seed, store.store_id)}
+            if stock is not None:
+                # Rent and wages were drawn to be all that it costs to be there. What a usual stock
+                # costs to keep is part of that, so it comes off, or every shop would pay it twice.
+                costs = without_keeping(costs, stock, usual_at_cost)
             # Only now, or suppliers would agree to other packs because of the rent.
             opening_cash += costs.opening_reserve_cents
             margin = expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
@@ -2024,7 +2203,7 @@ def world_store(
             store_id=store.store_id,
             currency=store.currency,
             first_day=first_day,
-            rows=rows,
+            rows=[_tag(row, options) for row in rows],
             opening_cash=opening_cash,
             pack_limit=pack_limit,
             markdowns=options.markdowns,
@@ -2060,6 +2239,13 @@ def world_store(
             first_units=first_units,
             fixed_costs=costs,
             other_costs=others,
+            stock_rule=stock,
+            sales_rule=reasoned,
+            time_rule=owner_time(seed, store.store_id) if options.owner_time else None,
+            hears_as=0.0 if ears is None else ears.rule.taken_for,
+            keeps_notebook=ears is not None and ears.notebook,
+            adviser=options.adviser,
+            always_follows=options.always_follows,
             expected_margin=margin,
             cuts_hours=options.cuts_hours,
             rescues=options.rescues,
@@ -2114,6 +2300,39 @@ def world_store(
     if interim:
         note = "INTERIM: chosen by the runtime until simulate/world/ generates them"
         source["interim"] = {"note": note, **interim}
+    sorts = None
+    if options.goods or options.tag_price:
+        tags = {row.style_id: row.price_cents for row in rows}
+        sorts = goods_of(
+            seed,
+            store,
+            rows,
+            known_seasons if options.goods else None,
+            first_day,
+            {
+                style: [
+                    (rise.day, price_on(tags[style], found, rise.day, habits or USUAL_CATALOG))
+                    for rise in found
+                ]
+                for style, found in dearer.items()
+            },
+            price_level=options.price_level,
+            prices_matter=options.tag_price,
+            appeal={
+                (row.style_id, row.color): product_lifecycle(
+                    seed,
+                    store.store_id,
+                    row.style_id,
+                    row.color,
+                    products.mix if products else None,
+                    spread=demand.appeal_spread,
+                    pace=demand.ageing_pace,
+                ).appeal
+                for row in rows
+            },
+        )
+        # All of it is hidden.
+        resolved["goods"] = asdict(sorts.rule) | {"kinds": dict(sorts.kinds)}
     wants = WorldDemand(
         seed,
         store,
@@ -2135,6 +2354,7 @@ def world_store(
         stock_of=stock_of,
         begins=begins,
         first_day=first_day,
+        goods=sorts,
     )
     return StoreScenario(
         store=store,
@@ -2142,7 +2362,7 @@ def world_store(
         days=days,
         opening_units=opening_units,
         opening_record=opening_record,
-        price_cents={row.variant_id: row.price_cents for row in rows},
+        price_cents={row.variant_id: _tag(row, options).price_cents for row in rows},
         launch_day={row.variant_id: row.launch for row in rows},
         demand=wants,
         memory=memory,
@@ -2152,10 +2372,15 @@ def world_store(
         exchanges=swaps,
         till=till,
         floor=shop_floor,
+        ears=ears,
+        room=None if stock is None else BackRoom(seed, store.store_id, stock),
+        staff=_staff_of(seed, store, shoppers.conversion) if options.floor_staff else None,
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),
         source=source,
         variants=variants,
         back_office=back_office,
         closed_days=closed,
-        troubles=troubles,
+        troubles=troubles
+        if troubles is None or not options.sound_returns
+        else replace(troubles, takes_worn=return_rule(seed, store.store_id).takes_worn),
     )

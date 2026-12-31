@@ -28,6 +28,7 @@ if TYPE_CHECKING:
         ObservedReturn,
         ObservedSale,
     )
+    from jambo_ml.simulate.world.adviser import Advice
 
 
 class StoreLike(Protocol):
@@ -502,6 +503,8 @@ class Morning:
     # How many more people come today because the owner tried to win shoppers back, as a share of
     # the usual visits. 0: nobody. The owner does not know it.
     more_visits: float = 0.0
+    # What is left of the usual staff hours after what the owner cut. 1: all of them.
+    hours_share: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -617,6 +620,8 @@ class Evening:
     # The seasonal items the owner decided tonight to order again in their season. The store's
     # records only show what is ordered then, if anything. Hidden layer only.
     wants_more: tuple[WantsMore, ...] = ()
+    # What an adviser suggested tonight and what the owner did with it.
+    advice: "tuple[Advice, ...]" = ()
     # Whether the store closes for good tonight. The run then ends here for this store: tomorrow
     # has no shoppers, no owner and no rows.
     closes_for_good: bool = False
@@ -671,6 +676,10 @@ class Visible(Protocol):
 
     def cleared_on(self, day: date) -> tuple[Cleared, ...]:
         """What left the store that day because the owner cleared it out."""
+        ...
+
+    def heard_on(self, day: date) -> tuple[str, ...]:
+        """What the owner was told that day that somebody had wanted and not got. Not all of it."""
         ...
 
     def found_empty_on(self, day: date) -> frozenset[str]:
@@ -738,6 +747,32 @@ class Troubles(Protocol):
         ...
 
 
+class ServingStaff(Protocol):
+    """Who on the floor has time for whom. It hears nothing of the shelf."""
+
+    def who_walks_out(
+        self, day: date, asks: Sequence[tuple[str, int]], hours_share: float
+    ) -> frozenset[str]:
+        """The requests, given as an id and an hour of the store's clock, nobody has time for."""
+
+
+class StoreRoom(Protocol):
+    """How well things are found in the building."""
+
+    def not_found(self, units: int, asks: Sequence[str]) -> frozenset[str]:
+        """The requests, by id, for a unit that is there and that nobody finds."""
+
+
+class ShopEars(Protocol):
+    """What the owner hears of those who did not get what they asked for."""
+
+    @property
+    def notebook(self) -> bool:
+        """Whether what they hear is also written down."""
+
+    def heard_as(self, request_id: str, wanted: str, asks_today: int) -> str | None: ...
+
+
 @dataclass(frozen=True)
 class StoreScenario:
     """One store over some days in a row: its opening stock, its prices and what happens."""
@@ -770,6 +805,12 @@ class StoreScenario:
     till: Till | None = None
     # Has a pair end up in the box of another size now and then. None: never.
     floor: Floor | None = None
+    # Leaves some of those out for whom nobody on the floor has time. None: everybody is served.
+    staff: ServingStaff | None = None
+    # Has a unit that is there not be found now and then. None: it always is.
+    room: StoreRoom | None = None
+    # Tells the owner of some who did not get what they asked for. None: they hear of nobody.
+    ears: ShopEars | None = None
     # What the stock system says on the first morning, for exactly the variants in opening_units,
     # when that is not what is really there. None: the record starts right.
     opening_record: Mapping[str, int] | None = None

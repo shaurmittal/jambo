@@ -81,7 +81,7 @@ FEW_VALUES: Final = 10
 # switched on is not judged, because the option may change the range, the traffic or a limit.
 KNOWN_OPTIONS: Final = frozenset(
     (
-        "styles trends stock_multiplier conditions seasonal hourly traffic_floor "
+        "styles trends stock_multiplier price_level conditions seasonal hourly traffic_floor "
         "store_traffic_rules traffic_yearly traffic_weekends traffic_hours traffic_counts "
         "buying markdowns campaigns split_packs stock_aware_buying adaptive_buying "
         "seen_wait_buying wait_floor buying_rule returns shrinkage receipt_errors late_entries "
@@ -103,7 +103,13 @@ KNOWN_OPTIONS: Final = frozenset(
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
-ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(("one_back", "seasonal_sells_out"))
+ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
+    (
+        "one_back seasonal_sells_out goods tag_price local_trade floor_staff stock_costs "
+        "owner_time owner_hears adviser always_follows "
+        "sound_returns sound_shops reasoned_sales"
+    ).split()
+)
 
 ROWS: Final[dict[str, str]] = {
     "1": "No number of styles is carried by more than 10% of the stores",

@@ -207,6 +207,7 @@ def decide(
     one_back: bool = False,
     at_most: int | None = None,
     phase: int | None = None,
+    late_by: int = 0,
 ) -> Decision:
     """Single line. Caller reserves budget and increments on_order on acceptance.
 
@@ -215,6 +216,8 @@ def decide(
     at_most is the most a careful owner orders of this line tonight (careful_refills.py), before the
     supplier's packs and the owner's own hand. None: no limit. phase says on which of the
     review_days the owner looks at this line (order_days.py). None: on one of its own.
+    late_by is how many evenings before this one the owner had no time for (owner_time.py): what was
+    due on those is looked at tonight.
     """
     if s.look_back_days != habits.look_back_days:
         raise ValueError("snapshot does not look back over the days this owner looks at")
@@ -228,6 +231,8 @@ def decide(
         or type(phase) not in (int, type(None))
         or type(allowance_floor) is not bool
         or type(keep_stocked) is not bool
+        or type(late_by) is not int
+        or late_by < 0
         or type(review_days) is not int
         or review_days < 1
         or not 0 <= skip_probability <= 1
@@ -242,7 +247,7 @@ def decide(
         review_days = min(review_days, 7)
         if skip_probability < 1:
             skip_probability = min(skip_probability, 0.1)
-    review = since_review % review_days == 0
+    review = since_review % review_days <= late_by
     recount = _needs_count(s, habits)
     if not review or Random(f"{key}/{s.as_of}").random() < skip_probability:
         return Decision(0, 0, recount)

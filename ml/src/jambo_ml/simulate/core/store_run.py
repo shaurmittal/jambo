@@ -34,6 +34,7 @@ to days that have already been.
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from jambo_ml.simulate.core.checks import (
     check_closed_day,
@@ -79,6 +80,8 @@ from jambo_ml.simulate.inventory.checkout import checkout
 from jambo_ml.simulate.inventory.ledger import Inventory
 from jambo_ml.simulate.observations.hidden import (
     EXCHANGE,
+    NOBODY_FREE,
+    NOT_FOUND,
     AdjustmentCause,
     Clearance,
     DeferredOrder,
@@ -105,12 +108,14 @@ from jambo_ml.simulate.observations.hidden import (
     TriedOn,
     UnspokenWish,
     WaitingShopper,
+    WalkedOut,
     WonBack,
     WrongBox,
     WrongRing,
     is_first_ask,
 )
 from jambo_ml.simulate.observations.observed import (
+    AdviceGiven,
     CashBalance,
     CatalogRow,
     ObservedAdjustment,
@@ -124,6 +129,7 @@ from jambo_ml.simulate.observations.observed import (
     OpeningStock,
     PriceChange,
     PriceListChange,
+    RequestNote,
     StockSnapshot,
     StoreDay,
     StoreProfile,
@@ -155,6 +161,8 @@ class _Rows:
     stores: list[StoreProfile] = field(default_factory=list)
     store_days: list[StoreDay] = field(default_factory=list)
     supplier_answers: list[ObservedAnswer] = field(default_factory=list)
+    request_notes: list[RequestNote] = field(default_factory=list)
+    advice_given: list[AdviceGiven] = field(default_factory=list)
     price_list_changes: list[PriceListChange] = field(default_factory=list)
 
     outcomes: list[RequestOutcome] = field(default_factory=list)
@@ -181,6 +189,7 @@ class _Rows:
     waiting_shoppers: list[WaitingShopper] = field(default_factory=list)
     unspoken_wishes: list[UnspokenWish] = field(default_factory=list)
     not_on_the_wall: list[NotOnTheWall] = field(default_factory=list)
+    walked_out: list[WalkedOut] = field(default_factory=list)
     wrong_rings: list[WrongRing] = field(default_factory=list)
     wrong_boxes: list[WrongBox] = field(default_factory=list)
     orders_too_small: list[OrderTooSmall] = field(default_factory=list)
@@ -281,6 +290,8 @@ class StoreRun:
         # is another one now, by its id, and each wish that is asked for another shoe, by its own.
         self.on_the_wall: set[tuple[str, ...]] = set()
         self.unheard: list[_LeavesUnheard] = []
+        self.asks_today = 0
+        self.answered_from = 0  # the row of outcomes that the shopper at the till begins
         self.wanted_today: Mapping[str, Request] = {}
         self.wanted_instead: dict[str, Request] = {}
         self.patience = None if scenario.patience is None else scenario.patience.fresh()
@@ -464,6 +475,7 @@ class StoreRun:
             demand = self._who_waits(day, demand)
             # After those above, so that none sends somebody home or to the wall who comes again.
             demand = self._who_comes_again(day, demand)
+            demand = self._who_is_helped(day, demand)
             for person in self.unheard:
                 check_request(self.scenario, person.wants, [day])
                 key = person.wants.request_id
@@ -473,6 +485,7 @@ class StoreRun:
             for visitor in demand.tried_on:
                 check_try_on(self.scenario, visitor, day)
             requests.extend(demand.requests)
+            self.asks_today = len(demand.requests)
             events.append(Scheduled(day.closes_at, EventKind.CLOSE, f"traffic/{day.day}", demand))
         events.extend(Scheduled(r.at, EventKind.REQUEST, r.request_id, r) for r in requests)
         return events
@@ -579,6 +592,43 @@ class StoreRun:
         check_who_comes_again(self.scenario, made, said, self.let_down)
         self.again_today = said.again
         return said.demand
+
+    def _who_is_helped(self, day: BusinessDay, made: DayDemand) -> DayDemand:
+        """These shoppers, less those who walk out: nobody has time, or nobody finds it."""
+        staff, room = self.scenario.staff, self.scenario.room
+        if (staff is None and room is None) or not self._is_open(day):
+            return made
+        gone: dict[str, str] = {}
+        there = self._there_at_the_opening()
+        if room is not None:
+            units = sum(units for units in self.inventory.shelf.values() if units > 0)
+            asks = [r.request_id for r in made.requests if r.first_choice in there]
+            gone |= dict.fromkeys(room.not_found(units, asks), NOT_FOUND)
+        if staff is not None:
+            zone = ZoneInfo(self.scenario.store.timezone)
+            at_hours = [(r.request_id, r.at.astimezone(zone).hour) for r in made.requests]
+            share = 1.0 if self.morning is None else self.morning.hours_share
+            # Nobody looks for anything for whoever nobody has time for.
+            gone |= dict.fromkeys(staff.who_walks_out(day.day, at_hours, share), NOBODY_FREE)
+        for request in made.requests:
+            if request.request_id not in gone:
+                continue
+            wanted = self.wanted_instead.pop(request.request_id, request).first_choice
+            self.rows.walked_out.append(
+                WalkedOut(
+                    **self._hidden(request.at, request.request_id),
+                    wanted=wanted,
+                    was_there=wanted in there,
+                    why=gone[request.request_id],
+                )
+            )
+            # Whoever came again goes on hoping, and to everybody else the shop was no help.
+            self.again_today.pop(request.request_id, None)
+            if is_first_ask(request.request_id):
+                self.asked += 1
+                self.disappointed += 1
+        left = tuple(r for r in made.requests if r.request_id not in gone)
+        return replace(made, requests=left)
 
     def _let_hope(self, day: BusinessDay) -> None:
         """Say who left with nothing at all today, and what came in."""
@@ -715,6 +765,7 @@ class StoreRun:
     def _serve(self, event: Scheduled, request: Request) -> None:
         """One shopper, who can want two things. One receipt has both, so both are late or none."""
         late = self._late_entry_of(event)
+        self.answered_from = len(self.rows.outcomes)
         bought = [self._sell(request, late)]
         wants = self.wanted_today.get(request.request_id, request)
         if (second := request.second) is not None:
@@ -725,6 +776,8 @@ class StoreRun:
                 self._write_unspoken(wants.second)
         elif wants.second is not None:
             self._keep_quiet(wants.second, its_turn=bool(bought[0]) or wants.second_anyway)
+        if self.scenario.ears is not None and is_first_ask(request.request_id):
+            self._tell_the_owner(event, request)
         sold = [one for one in bought if one is not None]
         if late is not None and sold:
             self._put_off(sold, late)
@@ -734,6 +787,32 @@ class StoreRun:
         if is_first_ask(request.request_id):
             self.asked += 1
             self.disappointed += not sold
+
+    def _tell_the_owner(self, event: Scheduled, request: Request) -> None:
+        """Somebody did not get the shoe they named. Perhaps the owner hears of it."""
+        ears, answer = self.scenario.ears, self.rows.outcomes[self.answered_from]
+        if answer.fulfilled_variant == request.first_choice:
+            return
+        heard = ears.heard_as(request.request_id, request.first_choice, self.asks_today)
+        if heard is None:
+            return
+        day = self._local_day(event.at)
+        self.owner_records.add_heard(day, heard)
+        if ears.notebook:
+            # They write it up when the shop has shut.
+            closed = self.day_of[day].closes_at
+            self.rows.request_notes.append(
+                RequestNote(
+                    run_id=self.run_id,
+                    store_id=self.scenario.store.store_id,
+                    event_id=f"note/{len(self.rows.request_notes) + 1}",
+                    sequence=len(self.rows.request_notes) + 1,
+                    at=closed,
+                    available_at=closed,
+                    day=day,
+                    variant_id=heard,
+                )
+            )
 
     def _leave_unheard(self, person: _LeavesUnheard) -> None:
         """Somebody sees that their shoe is not there and says nothing. Their first wish is not met.
@@ -1341,6 +1420,24 @@ class StoreRun:
                     pace=wish.pace,
                     sold=wish.sold,
                     season_began=wish.season_began,
+                )
+            )
+        for one in evening.advice:
+            number = len(self.rows.advice_given) + 1
+            self.rows.advice_given.append(
+                AdviceGiven(
+                    run_id=self.run_id,
+                    store_id=self.scenario.store.store_id,
+                    event_id=f"advice/{number}",
+                    sequence=number,
+                    at=day.closes_at,
+                    available_at=day.closes_at,
+                    day=day.day,
+                    variant_id=one.variant_id,
+                    units=one.units,
+                    why=one.why,
+                    answer=one.answer,
+                    ordered=one.ordered,
                 )
             )
         if evening.closes_for_good:

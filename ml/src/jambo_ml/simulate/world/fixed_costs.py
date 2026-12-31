@@ -48,7 +48,7 @@ OWN_MONEY_MONTHS: Final = (1.0, 12.0)
 PATIENCE_DAYS: Final = (30, 90)
 # How the bills begin that are paid before any supplier. The last two only come with
 # other_costs.py.
-COMES_FIRST: Final = ("landlord/", "staff/", "bank/", "carrier/")
+COMES_FIRST: Final = ("landlord/", "staff/", "bank/", "carrier/", "premises/")
 
 
 @dataclass(frozen=True, slots=True)

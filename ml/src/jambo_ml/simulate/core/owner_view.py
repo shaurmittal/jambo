@@ -43,6 +43,7 @@ class OwnerView:
         cleared: Mapping[date, list[Cleared]],
         answered: Mapping[date, list[ObservedAnswer]],
         found_empty: Mapping[date, set[str]],
+        heard: Mapping[date, list[str]],
     ) -> None:
         self._record = record
         self._units = units
@@ -54,6 +55,7 @@ class OwnerView:
         self._cleared = cleared
         self._answered = answered
         self._found_empty = found_empty
+        self._heard = heard
 
     def recorded_units(self, variant_id: str) -> int:
         return self._record[self._known(variant_id)]
@@ -102,6 +104,9 @@ class OwnerView:
     def found_empty_on(self, day: date) -> frozenset[str]:
         return frozenset(self._found_empty.get(day, ()))
 
+    def heard_on(self, day: date) -> tuple[str, ...]:
+        return tuple(self._heard.get(day, ()))
+
     def _known(self, variant_id: str) -> str:
         if variant_id not in self._record:
             raise KeyError(f"The store does not carry {variant_id}")
@@ -126,6 +131,7 @@ class OwnerRecords:
         self._cleared: dict[date, list[Cleared]] = {}
         self._answered: dict[date, list[ObservedAnswer]] = {}
         self._found_empty: dict[date, set[str]] = {}
+        self._heard: dict[date, list[str]] = {}
         self._view = OwnerView(
             record,
             self._units,
@@ -137,6 +143,7 @@ class OwnerRecords:
             self._cleared,
             self._answered,
             self._found_empty,
+            self._heard,
         )
 
     def add(self, row: Entry) -> None:
@@ -154,6 +161,10 @@ class OwnerRecords:
         only the variant and the day: not who asked, how many did or what they did then.
         """
         self._found_empty.setdefault(day, set()).add(variant_id)
+
+    def add_heard(self, day: date, variant_id: str) -> None:
+        """Add what the owner is told that somebody wanted and did not get."""
+        self._heard.setdefault(day, []).append(variant_id)
 
     def view_at(self, now: datetime) -> OwnerView:
         """What the owner can see at this instant."""

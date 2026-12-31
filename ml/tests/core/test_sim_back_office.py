@@ -71,6 +71,7 @@ from jambo_ml.simulate.observations.observed import (
     PriceChange,
 )
 from jambo_ml.simulate.reconcile import reconcile
+from jambo_ml.simulate.world.adviser import Advice
 
 LIST_PRICE = 12000
 LIST_PRICES = {SIZE_8: LIST_PRICE, SIZE_9: LIST_PRICE}
@@ -644,7 +645,7 @@ def test_a_pair_that_is_not_keyed_in_yet_is_still_on_the_record_when_the_next_on
     assert found_empty(late, 2) == {("evening", DAY_ONE): frozenset({SIZE_8})}
 
 
-def test_the_view_offers_ten_questions_and_no_way_to_the_shelf() -> None:
+def test_the_view_offers_eleven_questions_and_no_way_to_the_shelf() -> None:
     views: list[Visible] = []
     run(store_with(WrittenOffice(look=lambda name, day, visible: views.append(visible))))
     for view in views:
@@ -652,6 +653,7 @@ def test_the_view_offers_ten_questions_and_no_way_to_the_shelf() -> None:
         assert public == {
             *("recorded_units", "units_sold", "last_sale_day", "sales_on", "returns_on"),
             *("sales_entered_since", "receipts_on", "cleared_on", "answers_on", "found_empty_on"),
+            "heard_on",
         }
         with pytest.raises(KeyError, match="boot-black-13"):
             view.recorded_units("boot-black-13")
@@ -1097,7 +1099,7 @@ class EverybodyComes:
 
 
 class TheFirstDayWaits:
-    """Whoever asks on the first day goes home to wait for a markdown. Nobody else ever does."""
+    """On the first day whoever did not come for the cards goes home to wait for a markdown."""
 
     def fresh(self) -> "TheFirstDayWaits":
         return self
@@ -1107,8 +1109,10 @@ class TheFirstDayWaits:
     ) -> PatientDemand:
         if day.day != DAY_ONE:
             return PatientDemand(demand)
-        left = replace(demand, visits=demand.visits - len(demand.requests), requests=())
-        return PatientDemand(left, waits=demand.requests)
+        stays = tuple(r for r in demand.requests if r.request_id.endswith("/cards"))
+        waits = tuple(r for r in demand.requests if r not in stays)
+        left = replace(demand, visits=demand.visits - len(waits), requests=stays)
+        return PatientDemand(left, waits=waits)
 
 
 class OneOfEachKind:
@@ -1128,8 +1132,8 @@ class OneOfEachKind:
     def more_requests(
         self, day: BusinessDay, discount_bps: Mapping[str, int], share: float
     ) -> DayDemand:
-        """One more who comes for the owner's cards, and only looks around."""
-        return DayDemand(1)
+        """Two more who come for the owner's cards. One only looks around."""
+        return DayDemand(2, (Request(f"{day.day}/cards", at(day.day, 16), SIZE_9),))
 
 
 class AnotherBoxForAn8:
@@ -1146,6 +1150,24 @@ class AlwaysTheOtherSize:
 
     def rung_up_as(self, request_id: str, bought: str) -> str:
         return SIZE_9 if bought == SIZE_8 else SIZE_8
+
+
+class EverythingIsWrittenDown:
+    """Whoever does not get what they asked for is in the notebook."""
+
+    notebook = True
+
+    def heard_as(self, request_id: str, wanted: str, asks_today: int) -> str | None:
+        return wanted
+
+
+class TheFirstOfTheDemandWalksOut:
+    """On the first day nobody has time for the first shopper that the demand source made."""
+
+    def who_walks_out(
+        self, day: date, asks: Sequence[tuple[str, int]], hours_share: float
+    ) -> frozenset[str]:
+        return frozenset(name for name, _ in asks[:1] if day == DAY_ONE)
 
 
 class TheThirdSaysNothing:
@@ -1184,6 +1206,7 @@ def a_run_that_fills_every_table() -> RunResult:
             closes_for_good=True,
             rescue_steps=gives_up,
             too_small=((SIZE_9, "sum"),),
+            advice=(Advice(SIZE_8, 2, "will run out", "approve", 2),),
             wants_more=(WantsMore("boot", "black", 2.0, 3, DAY_ONE),),
         )
         mornings = {DAY_ONE: cheap, DAY_TWO: cleared(SIZE_8)}
@@ -1207,6 +1230,8 @@ def a_run_that_fills_every_table() -> RunResult:
             late_entries={"r1": LateEntry(timedelta(minutes=30), "connection down")},
             till=AlwaysTheOtherSize(),
             floor=AnotherBoxForAn8(),
+            staff=TheFirstOfTheDemandWalksOut(),
+            ears=EverythingIsWrittenDown(),
         )
 
     return run(store("store-0"), store("store-1"))

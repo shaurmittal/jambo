@@ -401,11 +401,13 @@ def plan(
     due_cents: int,
     reserved_cents: int,
     sales_from: Sequence[Line] | None = None,
+    late_by: int = 0,
 ) -> Plan:
     """One daily review per store. Due and reservations must be disjoint.
 
     An owner with first_buy_by_sales reads what the store sells from sales_from, for a caller
-    that asks about a part of the lines only. None: from lines.
+    that asks about a part of the lines only. None: from lines. late_by is how many evenings before
+    this one the owner had no time for: they catch up on what was due.
     """
     if (
         not store_id
@@ -514,6 +516,7 @@ def plan(
             one_back=policy.one_back,
             at_most=line.at_most,
             phase=phases.get(line.supplier_id),
+            late_by=late_by,
         )
         if line.marked_bps and steps is not None and steps.refills == "runs out":
             proposal = replace(proposal, order_units=0, over_budget=False)

@@ -196,6 +196,46 @@ class ObservedAnswer:
 
 
 @dataclass(frozen=True)
+class AdviceGiven:
+    """One suggestion of the adviser, and what the owner did with it that evening.
+
+    This is the adviser's own log and in no till system. What the owner orders without it is in
+    purchase_orders. Only a run with an adviser (WorldOptions) has these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    available_at: datetime
+    day: date
+    variant_id: str
+    units: int  # suggested. 0: do not buy
+    why: str
+    answer: str  # approve, edit, put off or skip
+    ordered: int  # the owner's own order after it. A brand or the bank can still stop it
+
+
+@dataclass(frozen=True)
+class RequestNote:
+    """A line in the shop's notebook: somebody asked for this and did not get it.
+
+    Only some shops keep one (owner_hears in WorldOptions). It has a part of those who asked, a
+    smaller part on busy days, and now and then the wrong size. No note says nothing.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str  # counts the notes. It leads to no shopper and no sale
+    sequence: int
+    at: datetime
+    available_at: datetime
+    day: date
+    variant_id: str
+
+
+@dataclass(frozen=True)
 class PriceChange:
     """A new price at the till, from the opening of this day until the next change.
 
@@ -356,6 +396,8 @@ class ObservedLog:
     store_days: tuple[StoreDay, ...] = ()
     supplier_answers: tuple[ObservedAnswer, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     price_list_changes: tuple[PriceListChange, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    request_notes: tuple[RequestNote, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    advice_given: tuple[AdviceGiven, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "ObservedLog":
         return self._where(lambda row: row.store_id == store_id)

@@ -95,6 +95,8 @@ class DrawnTroubles:
     # no till makes its sales on the whole second. So the return then gets a part of a second,
     # from dice of its own: every other draw stays as it was.
     to_the_moment: bool = False
+    # Whether worn goods get their money back. Otherwise the buyer keeps them.
+    takes_worn: bool = True
 
     def return_visit(self, request_id: str, day: BusinessDay) -> ReturnVisit | None:
         """When this buyer walks in with the item, and whether it can be sold again.
@@ -111,6 +113,8 @@ class DrawnTroubles:
             after_opening += timedelta(microseconds=part.randrange(1_000_000))
         sellable = rng.random() < self.sellable_share
         reason = SELLABLE_REASON if sellable else rng.choice(UNSELLABLE_REASONS)
+        if reason == "worn" and not self.takes_worn:
+            return None
         return ReturnVisit(after_opening, sellable, reason)
 
     def losses_on(self, day: BusinessDay, shelf: Mapping[str, int]) -> tuple[Loss, ...]:

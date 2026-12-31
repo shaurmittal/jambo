@@ -260,6 +260,30 @@ EXPORTED_WITH_ROWS: Final[Mapping[str, Sequence[str]]] = {
         "cost_cents",
         "list_price_cents",
     ),
+    # The shop's notebook of what people asked for in vain. Only a shop that keeps one has a row.
+    "request_notes": (
+        "store_id",
+        "event_id",
+        "sequence",
+        "at",
+        "available_at",
+        "day",
+        "variant_id",
+    ),
+    # The adviser's own log: what it suggested and what the owner said. Only a shop with one has it.
+    "advice_given": (
+        "store_id",
+        "event_id",
+        "sequence",
+        "at",
+        "available_at",
+        "day",
+        "variant_id",
+        "units",
+        "why",
+        "answer",
+        "ordered",
+    ),
 }
 
 # The observed columns that an export leaves out on purpose. To leave out a whole table, name
@@ -281,6 +305,8 @@ LEFT_OUT: Final[Mapping[str, Sequence[str]]] = {
     "stores": ("run_id",),
     "store_days": ("run_id",),
     "price_list_changes": ("run_id",),
+    "request_notes": ("run_id",),
+    "advice_given": ("run_id",),
     # The whole table. What a supplier says is usually an email and in no till system, and the
     # founders have not decided whether Jambo would be told. Its rows have the numbers of rows in
     # receipts, so nothing in an export shows that a table is missing.

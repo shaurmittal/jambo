@@ -1,0 +1,131 @@
+"""Owners who mark down for a reason: the season is ending and too much is left.
+
+Without it a sale falls on the whole shop, or on any one style, by chance, every few weeks, and a
+classic that did not sell for a month is reduced like a boot in March. Half of all units went out
+on offer, and never marking down was the best plan in 9 shops of 10. Here most owners clear what is
+left of a season before it ends, hold a storewide sale at most twice a year, and leave classics
+alone until they are truly dead. Some go on as before: they are always on sale.
+
+It uses only what the owner knows: when they think a season ends, what the record says is there,
+and what sold lately. It does not say that a markdown pays. That depends on what is left, on the
+shoppers, and on what an old pair is worth later.
+
+Trade advice names the end of the season and slow sellers as the reasons (EC-020 and suppliers.md,
+section 6, in docs/rebuild/evidence). How many owners do so, and when, is OUR ASSUMPTION.
+"""
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import date, timedelta
+from random import Random
+from typing import Final
+
+ALWAYS_ON_SALE: Final = 0.2  # of owners go on as without this
+WEEKS_BEFORE: Final = (1, 8)  # before the season's last day, the first cut
+FIRST_BPS: Final = (15, 35)  # percent
+STEP: Final = (10, 25)  # percent more, each time
+STEP_DAYS: Final = (14, 35)
+DEEPEST_BPS: Final = (40, 70)  # percent
+TOO_MUCH: Final = (1.0, 2.0)  # times what would still sell at the pace of the last four weeks
+CLASSIC_DEAD_DAYS: Final = (120, 365)
+STOREWIDE: Final = (0, 1, 1, 2)  # a year
+STOREWIDE_PERCENT: Final = (10, 25)
+STOREWIDE_DAYS: Final = (3, 10)
+# The weekend after Thanksgiving, and the middle of summer: month and day around which they lie.
+WHEN: Final = ((11, 27), (7, 15))
+
+
+@dataclass(frozen=True, slots=True)
+class Shoe:
+    """One item, all its sizes together, as the owner sees it tonight."""
+
+    names: tuple[str, ...]
+    units: int
+    sold_28d: int
+    quiet_days: int  # since any size of it last sold
+    ends: date | None  # the last day of its season. None: a classic
+    off_season: bool
+    now_bps: int
+
+
+@dataclass(frozen=True, slots=True)
+class ReasonedSales:
+    """One owner's way. A few of them wait too long, and a few give it away too soon."""
+
+    weeks_before: int
+    first_bps: int
+    step_bps: int
+    step_days: int
+    deepest_bps: int
+    too_much: float
+    classic_dead_days: int
+    storewide: int
+    storewide_bps: int
+    storewide_days: int
+
+    def cut(self, shoe: Shoe, today: date) -> int:
+        """What is taken off this shoe from tomorrow on, at least what is off it already."""
+        if shoe.units <= 0:
+            return 0
+        if shoe.ends is None:
+            dead = shoe.quiet_days >= self.classic_dead_days
+            return max(shoe.now_bps, self.first_bps if dead else 0)
+        if shoe.now_bps == 0:
+            left = (shoe.ends - today).days
+            late = shoe.off_season or left <= 7 * self.weeks_before
+            would_sell = 0.0 if shoe.off_season else shoe.sold_28d / 28 * max(left, 0)
+            return self.first_bps if late and shoe.units > self.too_much * would_sell else 0
+        return shoe.now_bps
+
+    def deeper(self, bps: int) -> int:
+        return max(bps, min(self.deepest_bps, bps + self.step_bps))
+
+    def storewide_today(self, today: date) -> tuple[date, int] | None:
+        """The end and the discount of a sale of everything that begins today."""
+        for month, day in WHEN[: self.storewide]:
+            if (today.month, today.day) == (month, day):
+                return today + timedelta(days=self.storewide_days), self.storewide_bps
+        return None
+
+
+def reasoned_sales(seed: int, store_id: str) -> ReasonedSales | None:
+    """One owner's draw. None: this one is always on sale, as before."""
+    if not store_id.strip():
+        raise ValueError("missing store identity")
+
+    def draw(name: str) -> Random:
+        return Random(f"reasoned-sales-v1/{seed}/{store_id}/{name}")
+
+    if draw("always").random() < ALWAYS_ON_SALE:
+        return None
+    first = draw("first").randint(*FIRST_BPS)
+    return ReasonedSales(
+        weeks_before=draw("weeks").randint(*WEEKS_BEFORE),
+        first_bps=first * 100,
+        step_bps=draw("step").randint(*STEP) * 100,
+        step_days=draw("step-days").randint(*STEP_DAYS),
+        deepest_bps=draw("deepest").randint(*DEEPEST_BPS) * 100,
+        too_much=draw("too-much").uniform(*TOO_MUCH),
+        classic_dead_days=draw("dead").randint(*CLASSIC_DEAD_DAYS),
+        storewide=draw("storewide").choice(STOREWIDE),
+        storewide_bps=draw("storewide-off").randint(*STOREWIDE_PERCENT) * 100,
+        storewide_days=draw("storewide-days").randint(*STOREWIDE_DAYS),
+    )
+
+
+def tonight(
+    rule: ReasonedSales, shoes: Iterable[Shoe], since: dict[str, date], today: date
+) -> dict[str, int]:
+    """The markdowns from tomorrow on, by variant. since is kept: when each was last cut."""
+    found: dict[str, int] = {}
+    for shoe in shoes:
+        cut, key = rule.cut(shoe, today), shoe.names[0].rpartition("/")[0]
+        if not cut:
+            since.pop(key, None)
+            continue
+        if not shoe.now_bps:
+            since[key] = today
+        elif (today - since.setdefault(key, today)).days >= rule.step_days:
+            cut, since[key] = rule.deeper(cut), today
+        found |= dict.fromkeys(shoe.names, cut)
+    return found

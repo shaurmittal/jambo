@@ -485,6 +485,29 @@ class UnspokenWish:
     alternatives: tuple[str, ...]
 
 
+NOBODY_FREE: Final = "nobody free"
+NOT_FOUND: Final = "not found"
+
+
+@dataclass(frozen=True)
+class WalkedOut:
+    """Somebody who wanted something and left, and not because it was gone.
+
+    Either nobody had time for them (floor_staff in WorldOptions), or it was in the building and
+    nobody found it (stock_costs). They have no row in the outcomes. This is never a loss for want
+    of stock: buying more would not have helped.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str  # the id of the request
+    sequence: int
+    at: datetime  # UTC
+    wanted: str  # the variant they would have asked for
+    was_there: bool  # in the store that morning. What more staff could have sold
+    why: str  # NOBODY_FREE or NOT_FOUND
+
+
 @dataclass(frozen=True)
 class NotOnTheWall:
     """A wish for a shoe that was there in no size that morning, and that was not asked for.
@@ -632,6 +655,7 @@ class HiddenLog:
     waiting_shoppers: tuple[WaitingShopper, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     unspoken_wishes: tuple[UnspokenWish, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     not_on_the_wall: tuple[NotOnTheWall, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    walked_out: tuple[WalkedOut, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     wrong_rings: tuple[WrongRing, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     wrong_boxes: tuple[WrongBox, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     orders_too_small: tuple[OrderTooSmall, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
