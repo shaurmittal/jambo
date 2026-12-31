@@ -122,10 +122,14 @@ REBUILT: Final = replace(
     EVERYTHING,
     goods=True,
     tag_price=True,
-    floor_staff=True,
+    staff_roster=True,
+    busy_floor=True,
+    able_staff=True,
+    stretched_mistakes=True,
+    boxes_wait=True,
+    owner_evenings=True,
     stock_costs=True,
     local_trade=True,
-    owner_time=True,
     owner_hears=True,
     sound_returns=True,
     sound_shops=True,
@@ -173,12 +177,17 @@ SHARED_WITH_SHOPS: Final[Mapping[str, str]] = {
     "rescues-shares-v1": "each run has its own share of anxious, early and late owners",
     "new-openings-v1": "each run has its own share of new openings",
     "smallest-shop-v1": "each run has its own line for the smallest shop",
+    "largest-shop-v1": "each run has its own line for the largest shop",
+}
+# And with the rules of the rebuild.
+SHARED_WITH_REBUILT: Final[Mapping[str, str]] = {
     "place-v1": "shops of one region have the same weather and the same months of trade",
     "season-lean-v1": "a mild winter is mild for every shop of a region",
     "refund-year-v1": "tax refunds are late for every store or for none",
     "slumps-v1": "good and bad times are one for every store of a run",
-    "largest-shop-v1": "each run has its own line for the largest shop",
 }
+
+SHARED: Final = SHARED_ON_PURPOSE | SHARED_WITH_HABITS | SHARED_WITH_SHOPS | SHARED_WITH_REBUILT
 
 # Two places that throw the same dice on purpose, by how the names end that they may share.
 SAME_LOOK: Final = frozenset(
@@ -260,7 +269,7 @@ def shared_by_stores(stores: Sequence[Dice], seed: int) -> dict[str, str]:
     found: dict[str, str] = {}
     for dice in stores:
         for name in sorted(seen & dice.keys()):
-            if effect(name, seed) not in SHARED_ON_PURPOSE | SHARED_WITH_HABITS | SHARED_WITH_SHOPS:
+            if effect(name, seed) not in SHARED:
                 found.setdefault(effect(name, seed), name)
         seen |= dice.keys()
     return found

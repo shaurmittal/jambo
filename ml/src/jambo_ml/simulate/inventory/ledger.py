@@ -3,7 +3,7 @@
 physical is what is really on the shelf. recorded is what the store's stock system says.
 They start equal, but for a store that was wrong before its first day (opening_record). A delivery
 raises both, a sale lowers both, and an item that comes back and can be sold again raises both.
-Leftovers that are cleared out leave both at 0. Six things set them apart:
+Leftovers that are cleared out leave both at 0. Seven things set them apart:
 
 - An adjustment (a recount, or a typing mistake) changes only the record, because writing a
   number down never creates or removes a pair of shoes.
@@ -15,6 +15,8 @@ Leftovers that are cleared out leave both at 0. Six things set them apart:
   the other. If the item comes back, each goes up again where it went down.
 - A pair that is put back into the box of another size lowers the shelf of the one and raises that
   of the other. The record of neither moves.
+- A delivery that is booked in at the door and unpacked later raises the record first and the shelf
+  then.
 """
 
 from collections.abc import Mapping
@@ -72,6 +74,14 @@ class Inventory:
         self._apply_once(event_id)
         self._physical[variant_id] += units
         self._recorded[variant_id] += typed
+
+    def book_in(self, event_id: str, variant_id: str, units: int) -> None:
+        """Put units on the record that are in the building and not on the shelf yet."""
+        self._known(variant_id)
+        if units < 0:
+            raise ValueError(f"The delivery {event_id!r} cannot bring {units} units")
+        self._apply_once(event_id)
+        self._recorded[variant_id] += units
 
     def sell(self, event_id: str, variant_id: str, *, on_record: bool = True) -> None:
         """Take one unit off the shelf and off the record.

@@ -146,6 +146,12 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
         assert listed.pop("price_rises") is False
         assert listed.pop("season_orders") is False
         assert listed.pop("hits_again") is False
+        assert listed.pop("staff_roster") is False
+        assert listed.pop("busy_floor") is False
+        assert listed.pop("able_staff") is False
+        assert listed.pop("stretched_mistakes") is False
+        assert listed.pop("boxes_wait") is False
+        assert listed.pop("owner_evenings") is False
         assert listed.pop("seasonal_sells_out") is False
         assert listed.pop("credit_line") is False
         assert listed.pop("one_shipment") is False
@@ -160,7 +166,7 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
         assert listed.pop("owner_pay") is False
         # The settings of the realism rebuild, all off.
         for name in (
-            "goods tag_price local_trade floor_staff stock_costs owner_time owner_hears "
+            "goods tag_price local_trade stock_costs owner_hears "
             "always_follows settled_stock sound_shops sound_returns stock_is_bought reasoned_sales "
             "carry_over next_versions trades_calendar departments size_runs "
             "economy neighbours opening_hours known_dates"

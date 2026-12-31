@@ -324,6 +324,20 @@ LEFT_OUT: Final[Mapping[str, Sequence[str]]] = {
         "variant_id",
         "more_from_day",
     ),
+    # The whole table. A shop has its schedule on paper or in a system of its own, and nobody has
+    # decided whether Jambo would be told.
+    "shifts": (
+        "run_id",
+        "store_id",
+        "event_id",
+        "sequence",
+        "at",
+        "available_at",
+        "day",
+        "person_id",
+        "starts_at",
+        "ends_at",
+    ),
 }
 
 

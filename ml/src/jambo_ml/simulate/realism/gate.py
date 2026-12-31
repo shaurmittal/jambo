@@ -105,11 +105,12 @@ KNOWN_OPTIONS: Final = frozenset(
 # until this lane has read its code and moved the name to the list above.
 ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
     (
-        "one_back seasonal_sells_out goods tag_price local_trade floor_staff stock_costs "
-        "owner_time owner_hears adviser always_follows "
+        "one_back seasonal_sells_out goods tag_price local_trade stock_costs "
+        "owner_hears adviser always_follows "
         "sound_returns settled_stock sound_shops reasoned_sales stock_is_bought carry_over "
         "next_versions trades_calendar departments size_runs economy neighbours "
-        "opening_hours known_dates"
+        "opening_hours known_dates staff_roster busy_floor able_staff stretched_mistakes "
+        "boxes_wait owner_evenings"
     ).split()
 )
 

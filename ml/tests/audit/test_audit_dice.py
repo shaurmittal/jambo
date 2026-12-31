@@ -102,3 +102,12 @@ def test_the_wider_shops_share_nothing_else_either() -> None:
     effects = {dice.effect(name, 42) for names in made for name in names}
     assert {"shop-sizes-v1", "opening-move-v1"} <= effects
     assert dice.SHARED_WITH_SHOPS.keys() <= effects
+
+
+def test_the_rebuilt_world_shares_nothing_else_either() -> None:
+    """Half the shops: with people on the floor a run throws many more dice."""
+    made = dice.dice_of_stores(42, dice.STORES // 2, dice.DAYS, MONDAY, dice.REBUILT)
+    assert dice.shared_by_stores(made, 42) == {}
+    assert dice.used_in_two_places(made) == {}
+    effects = {dice.effect(name, 42) for names in made for name in names}
+    assert dice.SHARED_WITH_REBUILT.keys() <= effects

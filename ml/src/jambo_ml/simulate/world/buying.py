@@ -401,13 +401,15 @@ def plan(
     due_cents: int,
     reserved_cents: int,
     sales_from: Sequence[Line] | None = None,
-    late_by: int = 0,
+    looks_tonight: bool = False,
 ) -> Plan:
     """One daily review per store. Due and reservations must be disjoint.
 
+    With looks_tonight the owner looks at each of these lines this evening, whatever the days on
+    which they usually do: somebody else worked that out (owner_evenings.py).
+
     An owner with first_buy_by_sales reads what the store sells from sales_from, for a caller
-    that asks about a part of the lines only. None: from lines. late_by is how many evenings before
-    this one the owner had no time for: they catch up on what was due.
+    that asks about a part of the lines only. None: from lines.
     """
     if (
         not store_id
@@ -515,8 +517,9 @@ def plan(
             marks_down=policy.style_markdowns is None,
             one_back=policy.one_back,
             at_most=line.at_most,
-            phase=phases.get(line.supplier_id),
-            late_by=late_by,
+            phase=-day.toordinal() % policy.orders_every_days
+            if looks_tonight
+            else phases.get(line.supplier_id),
         )
         if line.marked_bps and steps is not None and steps.refills == "runs out":
             proposal = replace(proposal, order_units=0, over_budget=False)
@@ -536,7 +539,10 @@ def plan(
             line for line in lines if line.announced_launch is None or line.announced_launch <= day
         ]
         tags = [Tagged(x.visible, x.marked_bps, x.tag_days, x.came_in) for x in on_sale]
-        looks = {"review_days": policy.review_days, "skip_probability": policy.skip_probability}
+        looks = {
+            "review_days": 1 if looks_tonight else policy.review_days,
+            "skip_probability": policy.skip_probability,
+        }
         more = {}
         if steps is not None:
             full_price = back_to_full_price(tags, steps)

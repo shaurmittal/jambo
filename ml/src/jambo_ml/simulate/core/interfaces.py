@@ -27,6 +27,7 @@ if TYPE_CHECKING:
         ObservedReceipt,
         ObservedReturn,
         ObservedSale,
+        WorkedShift,
     )
     from jambo_ml.simulate.world.adviser import Advice
 
@@ -364,11 +365,103 @@ class ShopperExchanges(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class OnShift:
+    """Some hours of one day that one person was on the floor."""
+
+    person_id: str
+    starts_at: datetime  # UTC
+    ends_at: datetime  # UTC
+
+
+@dataclass(frozen=True)
+class NewFace:
+    """Somebody who is there for the first time since the run began."""
+
+    person_id: str
+    began: date | None  # None: the owner, or somebody who only helps out
+    ability: float | None
+
+
+@dataclass(frozen=True)
+class Service:
+    """How somebody was helped who asks for something today."""
+
+    person_id: str
+    waited_minutes: float
+    rush: float
+    offered: bool
+    mistakes: float = 1.0  # how much likelier than usual one is now
+
+
+@dataclass(frozen=True)
+class Unserved:
+    """Somebody who came for something and left without asking."""
+
+    request: Request
+    nobody_free: bool  # if not, somebody helped them and they did not want it after all
+    waited_minutes: float
+    person_id: str | None = None
+
+
+@dataclass(frozen=True)
+class FloorDay:
+    """One day on the floor: who was there, whom they helped, and what they unpacked."""
+
+    shifts: tuple[OnShift, ...]
+    # Who asks for something, and for what. Whoever left unserved is still a visit. The others can
+    # have less in their request than they came with: nobody spoke of the rest.
+    demand: DayDemand
+    # How each of these requests was served, by its id. Empty when nobody is ever kept waiting.
+    served: Mapping[str, Service] = field(default_factory=dict)
+    left: tuple[Unserved, ...] = ()
+    # When each box is on the shelf that gets there today, by the delivery's id, also of boxes that
+    # landed days ago. Empty when no box ever waits (Staff.books_boxes).
+    on_the_shelf: Mapping[str, datetime] = field(default_factory=dict)
+    new_faces: tuple[NewFace, ...] = ()
+    mistakes: float = 1.0  # how much likelier than usual one is today, over the whole day
+
+
+class Staff(Protocol):
+    """The people of a store, and what depends on whether there are enough of them.
+
+    It hears who comes in and what they want, and which boxes landed, and never what is on the
+    shelf. So the same people come in whoever is there to help them.
+    """
+
+    # Whether a box waits until somebody unpacks it, and when it is on the record then: from the
+    # moment it lands, or only once it is on the shelf. None: every box is there when it lands.
+    books_boxes: Literal["at the door", "when unpacked"] | None
+
+    def fresh(self) -> "Staff":
+        """The same people on the first morning, with nothing unpacked yet to do."""
+        ...
+
+    def day(
+        self,
+        day: "BusinessDay",
+        demand: DayDemand,
+        landed: "Sequence[Delivery]",
+        *,
+        hours_bps: int,
+        is_open: bool,
+    ) -> FloorDay:
+        """One day. It is asked every day, in order, also on those the store is shut.
+
+        demand is everybody who comes in and asks, once all else that has a say in it has had it.
+        landed: what a supplier brought this morning, without news of what never comes. hours_bps:
+        how much of the usual hours the owner pays for (Morning.hours_bps).
+        """
+        ...
+
+
 class Till(Protocol):
     """What the till is told when an item is sold. Now and then that is another size or colour."""
 
-    def rung_up_as(self, request_id: str, bought: str) -> str:
+    def rung_up_as(self, request_id: str, bought: str, likelier: float = 1.0) -> str:
         """The variant that goes in the books when bought is sold: nearly always bought itself.
+
+        likelier: how much likelier a mistake is than usual, by how busy it is (Staff).
 
         It is asked once for every sale, at the moment the item leaves the shelf, and never hears
         what is on the shelf or on the record. request_id: the request it was bought with.
@@ -380,9 +473,11 @@ class Floor(Protocol):
     """What happens to the pairs that a shopper leaves lying about. Hidden: nobody sees it."""
 
     def put_back_as(
-        self, request_id: str, asked_for: str, shelf: Mapping[str, int]
+        self, request_id: str, asked_for: str, shelf: Mapping[str, int], likelier: float = 1.0
     ) -> tuple[str, str] | None:
         """The size a pair is of and the size of the box it is in now. None: all is where it was.
+
+        likelier: how much likelier a mistake is than usual, by how busy it is (Staff).
 
         It is asked once for every wish, right after it was answered, whether they got it or not.
         shelf is what is really there by then, to look at only. Both sizes are of one shoe, and
@@ -503,8 +598,8 @@ class Morning:
     # How many more people come today because the owner tried to win shoppers back, as a share of
     # the usual visits. 0: nobody. The owner does not know it.
     more_visits: float = 0.0
-    # What is left of the usual staff hours after what the owner cut. 1: all of them.
-    hours_share: float = 1.0
+    # How much of the usual hours the owner pays the staff for today, in hundredths of a percent.
+    hours_bps: int = 10_000
 
 
 @dataclass(frozen=True)
@@ -591,6 +686,22 @@ class WantsMore:
 
 
 @dataclass(frozen=True)
+class TimeSpent:
+    """What an owner had time for this evening. See OwnerEvening in observations/hidden.py."""
+
+    away: str | None
+    minutes: float
+    minutes_used: float
+    shoes_due: int
+    shoes_seen: int
+    orders_left: int
+    tags_left: int
+    checks_left: int
+    bills_left: int
+    counts_left: int
+
+
+@dataclass(frozen=True)
 class Evening:
     """What the owner did after closing time."""
 
@@ -622,6 +733,8 @@ class Evening:
     wants_more: tuple[WantsMore, ...] = ()
     # What an adviser suggested tonight and what the owner did with it.
     advice: "tuple[Advice, ...]" = ()
+    # What the owner had time for. None: for everything, as always. Hidden layer only.
+    time_spent: TimeSpent | None = None
     # Whether the store closes for good tonight. The run then ends here for this store: tomorrow
     # has no shoppers, no owner and no rows.
     closes_for_good: bool = False
@@ -680,6 +793,9 @@ class Visible(Protocol):
 
     def heard_on(self, day: date) -> tuple[str, ...]:
         """What the owner was told that day that somebody had wanted and not got. Not all of it."""
+
+    def shifts_on(self, day: date) -> "tuple[WorkedShift, ...]":
+        """Who was on the floor that day, by the shop's own schedule. Empty without a roster."""
         ...
 
     def found_empty_on(self, day: date) -> frozenset[str]:
@@ -746,22 +862,17 @@ class Troubles(Protocol):
         """
         ...
 
-    def typed_units(self, delivery: Delivery) -> int:
-        """The units someone types into the stock system for this delivery."""
+    def typed_units(self, delivery: Delivery, likelier: float = 1.0) -> int:
+        """The units someone types into the stock system for this delivery.
+
+        likelier, here and below: how much likelier a mistake is than usual, by how busy the day is
+        (Staff).
+        """
         ...
 
-    def late_spell(self, day: "BusinessDay") -> LateSpell | None:
+    def late_spell(self, day: "BusinessDay", likelier: float = 1.0) -> LateSpell | None:
         """From when on this day's sales are late, or None on an ordinary day."""
         ...
-
-
-class ServingStaff(Protocol):
-    """Who on the floor has time for whom. It hears nothing of the shelf."""
-
-    def who_walks_out(
-        self, day: date, asks: Sequence[tuple[str, int]], hours_share: float
-    ) -> frozenset[str]:
-        """The requests, given as an id and an hour of the store's clock, nobody has time for."""
 
 
 class StoreRoom(Protocol):
@@ -809,12 +920,12 @@ class StoreScenario:
     # Has some of those who bring an item back ask for another size of it. None: everybody only
     # takes their money.
     exchanges: ShopperExchanges | None = None
+    # Who is there to help them, and to unpack what comes. None: there is always somebody.
+    crew: Staff | None = None
     # Has a sale go into the books as another size or colour now and then. None: never.
     till: Till | None = None
     # Has a pair end up in the box of another size now and then. None: never.
     floor: Floor | None = None
-    # Leaves some of those out for whom nobody on the floor has time. None: everybody is served.
-    staff: ServingStaff | None = None
     # Has a unit that is there not be found now and then. None: it always is.
     room: StoreRoom | None = None
     # Tells the owner of some who did not get what they asked for. None: they hear of nobody.
