@@ -304,6 +304,7 @@ NEEDS = {
     "trades_calendar": ("core_styles", "goods", "collections"),
     "departments": ("core_styles", "goods"),
     "stock_costs": ("fixed_costs",),
+    "settled_stock": ("catalog_habits",),
     "sound_shops": ("fixed_costs", "costs_of_sales"),
     "reasoned_sales": ("core_styles",),
     "one_shipment": ("supplier_habits",),

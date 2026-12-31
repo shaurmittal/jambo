@@ -144,6 +144,7 @@ from jambo_ml.simulate.world.runs_small import Asks, Fit, Fitting, asks_for, fit
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.season_orders import CLOSES_DAYS, SHOWS_DAYS, book_of, shown_on
 from jambo_ml.simulate.world.season_view import season_view
+from jambo_ml.simulate.world.settled_stock import settled_weeks
 from jambo_ml.simulate.world.shop_limits import (
     AGAIN,
     drawn_again,
@@ -475,6 +476,11 @@ class WorldOptions:
     # (world/sound_shops.py). New openings stay as they are. Off, a shop can owe more than it could
     # ever earn from its first day on.
     sound_shops: bool = False
+    # A shop that has been there for years begins the run with the stock such a shop has, 10 to 40
+    # weeks of it (world/settled_stock.py). Off, some begin with three weeks of stock and with the
+    # money for the rest in the bank, and miss half of what is asked for until it is bought. New
+    # openings stay as they are. It needs catalog_habits, which draws the weeks.
+    settled_stock: bool = False
     # Whether as much comes back as to a shop with a door, 2 to 16%, within the shop's own window,
     # and mostly not worn (world/sound_returns.py). Off, a shop draws any share up to 40%.
     sound_returns: bool = False
@@ -833,6 +839,11 @@ class WorldOptions:
         if self.reasoned_sales and not self.core_styles:
             raise ValueError(
                 "reasoned_sales is about clearing a season before it ends. It needs core_styles"
+            )
+        if self.settled_stock and not self.catalog_habits:
+            raise ValueError(
+                "settled_stock is about the weeks of stock a shop begins with, and without "
+                "catalog_habits no shop draws them"
             )
         if self.sound_shops and not (self.fixed_costs and self.costs_of_sales):
             raise ValueError(
@@ -1808,6 +1819,10 @@ def _range_rule(
             # First of all, so that whatever asks for the habits later gets these: the opening
             # range, what is in the bank, the rent and the wages.
             habits = what_the_owner_knows(new_opening(seed, store.store_id), habits)
+        if options.settled_stock and not (
+            options.new_openings and is_new_opening(seed, store.store_id)
+        ):
+            habits = replace(habits, cover_weeks=settled_weeks(habits.cover_weeks))
     if habits is not None:
         range_rule["habits"] = habits
     return informed_opening, demand, habits, range_rule

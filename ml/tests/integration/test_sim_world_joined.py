@@ -203,6 +203,7 @@ def test_a_run_with_all_of_it_adds_up_and_comes_out_the_same_twice() -> None:
         owner_time=True,
         owner_hears=True,
         sound_returns=True,
+        settled_stock=True,
         sound_shops=True,
         adviser="notes",
     )
