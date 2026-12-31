@@ -130,6 +130,19 @@ Two causes can be named, and both are in how the rule is drawn and not in what a
 
 So "never marking down wins" is, for the larger part, a statement about this owner's rule. It does not show that a markdown cannot pay here, and no run has yet shown one that does.
 
+### The first evening mended, and run again
+
+The first cause is mended on a branch of its own (`shaurya/mend-first-evening`, `e8b171b`, cut from the base at `e273d4f`, not joined). An owner makes no first cut in season before the days they look back on have passed, opening stock for a season that has not come yet is no leftover, a classic is not dead for days before the run began, and the pace is divided by the owner's own look-back days. The same 12 shops and seed, computed once:
+
+| Comparison | Units sold at a cut, points | Units | Dead stock | Earned at cost | At 26 weeks | At 13 weeks | Shops that earned more |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| The base as it is, then with the mend | −3.6 | −0.5% | +2.8% | +0.6 | +1.1 | +1.1 | 11 / 11 / 10 of 12 |
+| Before the mend: markdowns, then none (the row above) | −18.8 | −5.9% | +24.5% | +3.6 | +1.7 | +2.0 | 11 / 11 / 12 |
+| After the mend: markdowns, then none | −15.7 | −5.3% | +20.1% | +2.3 | +1.2 | +1.2 | 11 / 11 / 11 |
+| After the mend: markdowns and offers, then none | −19.1 | −5.8% | +21.4% | +2.5 | +1.4 | +1.2 | 11 / 11 / 11 |
+
+**The mend is worth about one point of sales to the middle shop, and never marking down still earns more in 11 shops of 12,** by 1.2 to 2.3 points where it was 1.7 to 3.6. What is left is the second cause. With markdowns switched off the mended code gives the same rows as the base, field for field in every shop, so the mend moves nothing else.
+
 ### How the shops stand
 
 At cost the year's result is between −58% and +17% of sales, about +4% in the middle shop, and 5 shops of 12 lose money. That has not been set against any measured spread of shop results.
@@ -243,7 +256,7 @@ On this lane's line every rule beats the owner by 3 to 5% of takings. On the joi
 
 | Decision | What the runs show | What never happens |
 | --- | --- | --- |
-| Mark down | Loses in 11 or 12 of 12 | A markdown that pays. Two causes are in the owner's rule (section 3) |
+| Mark down | Loses in 11 or 12 of 12, and in 11 of 12 with the first evening mended | A markdown that pays. Two causes are in the owner's rule (section 3), one is mended on a branch |
 | Lower a price | Loses in every shop, on both lines and every seed run | A shop that was priced too high |
 | Raise a price | Wins in 4 to 8 shops of 12 on this line, in 2 to 4 on the base | Not one-sided |
 | Follow the base's adviser | Loses in 9 or 10 of 12 | An owner who buys worse than the adviser |
@@ -266,7 +279,7 @@ On this lane's line every rule beats the owner by 3 to 5% of takings. On the joi
 | This line, seed 7: section 4a at the chosen depths | Running |
 | The base, seed 7: price level, markdowns and the six adviser runs | Running |
 | The base, seeds 42 and 7: a plain rule in place of the owner, the brief's benchmark | In the queue |
-| The base with the first evening mended (`shaurya/mend-first-evening`): markdowns against none, seed 42 | Being tested |
+| The base with the first evening mended: the same on a second seed | Not started |
 | This line, seed 11, and the audited world on seed 11 | In the queue |
 | Section 4c at the chosen depths | Not started |
 
