@@ -2,14 +2,17 @@
 
 from dataclasses import replace
 from datetime import date
+from itertools import pairwise
 
 import pytest
 
 from jambo_ml.simulate.world.adviser import (
     LEAST_TRUST,
     LEAST_WRITTEN,
+    STANDS_DAYS,
     TRUST_DOWN,
     TRUST_UP,
+    WAITS_DAYS,
     Listener,
     Suggestion,
     paces,
@@ -178,6 +181,50 @@ def test_owners_do_all_four_things_and_a_skip_leaves_their_own_order() -> None:
     assert not owner.wants_to_hear(
         next(advice.variant_id for advice in said if advice.answer == "skip"), TODAY
     )
+
+
+def test_a_no_stands_when_the_adviser_asks_again() -> None:
+    """Asked every day for eight weeks, an owner changes between yes and no at most twice a size."""
+    owner = Listener(42, "store-1")
+    days = [date.fromordinal(TODAY.toordinal() + n) for n in range(2 * STANDS_DAYS)]
+    ever, first = 0, 0
+    for n in range(200):
+        refused = [owner.answers(one(f"v{n}"), day, own=1).answer == "skip" for day in days]
+        assert sum(a != b for a, b in pairwise(refused)) <= 2
+        first += not refused[0]
+        ever += not all(refused[: WAITS_DAYS * 3])
+    # Asked again for a fortnight, a no becomes a yes only where the size's four weeks ended in it.
+    # With new dice on every evening nearly every no would.
+    assert first / 200 == pytest.approx(owner.trust, abs=0.1)
+    assert ever / 200 < first / 200 + (1 - owner.trust) * 0.6
+
+
+def test_what_the_owner_cut_is_not_brought_up_again_while_that_stands() -> None:
+    owner = Listener(42, "store-1")
+    said = [owner.answers(one(f"v{n}"), TODAY, own=1) for n in range(400)]
+    cut = [advice.variant_id for advice in said if advice.answer == "edit"]
+    taken = [advice.variant_id for advice in said if advice.answer == "approve"]
+    last = date.fromordinal(TODAY.toordinal() + STANDS_DAYS - 1)
+    assert cut and not any(owner.wants_to_hear(name, last) for name in cut)
+    assert all(owner.wants_to_hear(name, date.fromordinal(last.toordinal() + 1)) for name in cut)
+    # What they took whole may come up again the next evening, if the size needs still more.
+    assert all(owner.wants_to_hear(name, TODAY) for name in taken)
+
+
+def test_an_owner_who_trusts_more_takes_what_they_took_before_and_more() -> None:
+    owner = Listener(42, "store-1")
+    names = [f"v{n}" for n in range(300)]
+
+    def taken() -> set[str]:
+        return {name for name in names if owner.answers(one(name), TODAY, 1).answer != "skip"}
+
+    owner.trust = 0.3
+    few = taken()
+    owner.trust = 0.7
+    many = taken()
+    assert few < many
+    assert len(few) / 300 == pytest.approx(0.3, abs=0.08)
+    assert len(many) / 300 == pytest.approx(0.7, abs=0.08)
 
 
 def test_trust_goes_up_slowly_and_down_twice_as_fast() -> None:
