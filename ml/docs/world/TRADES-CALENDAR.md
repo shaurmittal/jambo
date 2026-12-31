@@ -12,15 +12,16 @@ With `goods` on, the season of what a shop has on its first day lay on the trade
 | Before it | 695 | **660** | 0 |
 | Later, with a collection | 1,086 | **1,174** | 0 |
 
-So 40 of 100 were wrong, and 7 to 71 of 100 from shop to shop. Two causes:
+So 40 of 100 were wrong, and 7 to 71 of 100 from shop to shop. Three causes:
 
 1. **Colours of one style were for different seasons.** What a style is for was read off the day its first colour came, and its season was drawn for each colour. So there were boots that were wanted in March, and that sold better in a cold week.
-2. **Collections came on any day of the year,** and the season of what they brought began on that day, every year.
+2. **What came in the months before the run was nearly all for the cold.** `kind_of` says of itself that a style the shop had before the run is for either season, as likely. It did that only for what came on the first day itself. A run begins in January, so everything else had come in autumn, and there were twice as many styles for the cold as for the warmth.
+3. **Collections came on any day of the year,** and the season of what they brought began on that day, every year.
 
 ## What the rules do now
 
-- **One kind for all colours of a style** (`kinds_of`). It holds whenever `goods` is on.
-- **A season begins with the trade's,** also for what came before the run and what comes later (`in_the_trades_seasons(..., all_of_them=True)`). Boots that arrive in November have a season that began in September.
+- **One kind for all colours of a style** (`kinds_of`), and all that a shop had before the run is for either season, as likely, with the season of the trade. This holds whenever `goods` is on. It puts all 3,760 items right that were there on the first day.
+- **What comes later has the season of the trade too** (`in_the_trades_seasons(..., all_of_them=True)`). Boots that arrive in November have a season that began in September.
 - **Collections come when the trade delivers** (`when_the_trade_delivers`, off by default): the large ones in late February and late August, smaller ones between. Each shop lies up to 10 days before or after, with all of its collections alike. A shop with one a year has either spring or autumn.
 - **A year brings as many styles as before.** With `for_the_cold` a shop with hard winters gets more of them in the second half of the year (`climate.py`). So a shop in Los Angeles no longer drifts back towards half boots.
 

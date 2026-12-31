@@ -91,6 +91,10 @@ def goods_rule(seed: int, store_id: str) -> GoodsRule:
     )
 
 
+def _comes_in_the_season(launch: date) -> Kind:
+    return "cold" if 7 <= launch.month <= 12 else "warm"
+
+
 def kind_of(seed: int, store_id: str, style: str, core: bool, launch: date, first: date) -> Kind:
     """What a style is for. A core style is for all year.
 
@@ -99,8 +103,8 @@ def kind_of(seed: int, store_id: str, style: str, core: bool, launch: date, firs
     """
     if core:
         return "all_year"
-    if launch != first:
-        return "cold" if 7 <= launch.month <= 12 else "warm"
+    if launch > first:
+        return _comes_in_the_season(launch)
     lot = Random(f"goods-kind-v1/{seed}/{store_id}/{style}").random()
     return "cold" if lot < 0.5 else "warm"
 
@@ -261,9 +265,9 @@ def in_the_trades_seasons(
 ) -> StyleSeasons:
     """The same seasons, with those of the opening range on the calendar of the trade.
 
-    With all_of_them so are those of what came before the run and of what comes later: boots that
-    arrive in November have a season that began in September, and not one that begins every year in
-    November. It belongs with collections that come when the trade delivers (collections.py).
+    With all_of_them so are those of what comes later: boots that arrive in November have a season
+    that began in September, and not one that begins every year in November. It belongs with
+    collections that come when the trade delivers (collections.py).
     """
     begins = dict(seasons.begins)
     kinds = kinds_of(seed, store_id, seasons.core, launches, first)
@@ -275,7 +279,7 @@ def in_the_trades_seasons(
             begins[item] = usual_start(seed, store_id, item, kind, first.year - 1)
         # A colour that comes in the other half of the year than its style did is no reason for a
         # season of its own.
-        elif all_of_them or kind_of(seed, store_id, item[0], False, launch, first) != kind:
+        elif launch < first or all_of_them or _comes_in_the_season(launch) != kind:
             begins[item] = _nearest_start(seed, store_id, item, kind, launch)
     return replace(seasons, begins=begins)
 
