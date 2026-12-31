@@ -44,7 +44,7 @@ The fields that say so:
 | `evidence_ids` | Claims in `../evidence/` (`R1-` to `R7-`) and in `docs/rebuild/evidence/` (`EC-`, `EM-`, `ES-`, `EV-`). Empty means that nothing was found or looked for |
 | `assumptions_and_ranges` | The ranges in the code and what they rest on, as the code or its paper says |
 | `test` | Branch and file of the tests |
-| `result` | Only what a document on a branch reports as measured, and which document. Otherwise `not measured`: 198 of 259 |
+| `result` | Only what a document on a branch reports as measured, and which document. Otherwise `not measured`: 197 of 259 |
 | `checked_by_hand` | `true`: the code named was read, or the code of the gap was opened or searched for on the base branch, and the issue was held against every setting the rebuild branches add. `false`: only the last of these. 219 are `true`. The others are 23 P2, 16 P3, 1 no priority |
 | `their_issue`, `their_proposal`, `their_proposal_share`, `their_notes`, `their_code` | What the other register (`docs/rebuild/register/`) says. The proposal is word for word the most common one, and the share says how common. `their_notes` holds each line it only partly agrees with, and why |
 
