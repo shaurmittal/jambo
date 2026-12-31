@@ -1,154 +1,252 @@
 # Before and after
 
-Written Dec 31, 2026. What the audits found, run again; what the rebuilt rules change; and what they do not. For both founders.
+Written anew on Dec 31, 2026 (night). It replaces the version of that afternoon, which an audit took apart (`06-independent-audit.md`). What the audits found, run again; what the rebuilt rules change; what they do not change. For both founders.
 
-**Read this first.** Every number here is from a simulated world. None says anything about a real shop. "Built" means the code is there and its own tests pass. Nothing here is validated. Most runs are one seed of 12 shops for one year, computed once: the second and third seed are named where they exist.
+**Read this first.**
 
-**Withdrawn after an audit, Dec 31.** An agent that built none of this was set to break it (`06-independent-audit.md`). Three statements of section 3 do not stand and are struck there: that the request book adds nothing, that knowing every wish is worth 2.6% of takings, and that an owner with a say gives up a fifth to a half. The tables themselves are as they were run, with two faults in how they were scored: **card fees (1 to 3% of takings) are in no result, and a shop that closed is scored as if its leftover stock were worth its cost.** Every table of sections 2 and 3 is to be run again once those are mended. Until then read them for direction only.
+- Every number here is from a simulated world. None says anything about a real shop.
+- "Built" means the code is there and its own tests pass. **Nothing here is validated.** No real shop's records were used to set or to check a number.
+- Each table is 12 shops for one year, computed once. Where a second seed exists it is shown. Where a run is still to come the report says so and writes no number in its place.
+- No model was trained. Every "assistant" below is a plain rule of a few lines.
+
+## The three worlds
+
+Three sets of code are compared. They are not three steps of one line, so a number from one must not be set beside a number from another.
+
+| World | What it is | Code | Runs |
+| --- | --- | --- | --- |
+| **Audited** | The settings the three reality audits ran (`EVERYTHING` at `b289c9c`), scored with the rebuild's scorecard | `shaurya/realism-rebuild` at `5cf2e6e` | `b42`, `b7` |
+| **This lane's line** | The audited settings and five more (`REBUILT`): the price moves shoppers, the owner hears some of what was asked for, extra stock is paid for, an owner who does not always follow advice, returns on the scale of a shop | `shaurya/realism-rebuild` at `5cf2e6e` | `r42`, part of `r7` |
+| **Joined base** | Every lane's work joined by the checks lane, with 16 settings on. This is where the work goes on. This lane's line is not joined into it whole: the base has its own price rule and its own adviser | `ishnoor/realism-rebuild` at `7912a77` | `*-42` |
 
 ## How to read the tables
 
 - **The same shops, the same shoppers, one thing changed.** Each row is a run that differs from its control in the one setting named.
-- **Money columns** are the change in the middle shop's trading result, as a share of that shop's takings in the control. After the comma: in how many shops of 12 the result went up.
-- **Four results, because leftover stock has no one price.** "At cost" values what is on the shelf at the end at what was paid for it. "26 weeks" and "13 weeks" value only what the shop's own demand would take in that time. "Sold up" values none of it. A plan that fills the shelf looks good at cost and bad sold up. (`simulate/scorecard.py`)
+- **Money columns** are the change in the middle shop's result for the year, as a share of that shop's takings in the control. After the comma: in how many shops of 12 the result went up.
+- **Four results, because leftover stock has no one price.** "At cost" values what is on the shelf at the end at what was paid for it. "26 weeks" and "13 weeks" value only what the shop's own demand would take in that time. "Sold up" values none of it. A plan that fills the shelf looks good at cost and bad sold up. These are for comparing two runs of one shop. They do not say what a shop earned (`simulate/scorecard.py`).
+- **Results are after returns, card fees, what the goods cost and every bill.** A shopper who took another shoe is a sale and not a miss. A shop that closed is sold up.
 - The commands are at the end.
 
-## 1. The audits' findings, run again
+## 1. The audited world: the audits' findings, run again
 
-The audited settings (`EVERYTHING` at `b289c9c`), 12 shops, 365 days.
+12 shops, 365 days, seeds 42 and 7. Seed 11 is still to run.
 
-| What was changed | Seed | Units | At cost | 26 weeks | Sold up |
-| --- | --- | ---: | ---: | ---: | ---: |
-| No markdowns, no offers | 42 | −0.2% | +6.3%, 12 of 12 | +5.4%, 12 of 12 | +5.3%, 12 of 12 |
-| | 7 | +1.8% | +11.3%, 12 of 12 | +10.8%, 12 of 12 | +7.3%, 12 of 12 |
-| Staff hours never cut | 42 | 0.0% | 0.0% | 0.0% | 0.0% |
-| | 7 | 0.0% | −0.3%, 1 of 12 | −0.3%, 1 of 12 | −0.2%, 1 of 12 |
-| Three times the opening stock, for nothing | 42 | +6.5% | +0.3%, 7 of 12 | −10.0%, 2 of 12 | −12.1%, 2 of 12 |
-| | 7 | +17.9% | −0.5%, 4 of 12 | −12.0%, 1 of 12 | −17.6%, 1 of 12 |
-| No record errors | 42 | +0.2% | +0.8%, 10 of 12 | +0.1%, 9 of 12 | 0.0%, 7 of 12 |
-| | 7 | +0.7% | +0.7%, 12 of 12 | +0.4%, 9 of 12 | +0.5%, 11 of 12 |
-| A rule: six weeks of stock, in place of the owner | 42 | +9.9% | +3.0%, 7 of 12 | +1.5%, 7 of 12 | −0.8%, 6 of 12 |
-| | 7 | +8.7% | −0.9%, 5 of 12 | +1.8%, 7 of 12 | −1.1%, 6 of 12 |
+| What was changed | Seed | Units | At cost | 26 weeks | Sold up | Closed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| No markdowns, no offers | 42 | −0.2% | +6.1%, 12 of 12 | +5.3%, 12 of 12 | +5.2%, 12 of 12 | 0 |
+| | 7 | +1.8% | +11.2%, 12 of 12 | +10.9%, 12 of 12 | +7.6%, 12 of 12 | 0 |
+| Every price times 1.25 | 42 | 0.0% | +21.1%, 12 of 12 | +20.3%, 12 of 12 | +20.3%, 12 of 12 | 0 |
+| | 7 | +3.5% | +23.3%, 12 of 12 | +22.4%, 12 of 12 | +19.9%, 12 of 12 | 0 |
+| Every price times 0.8 | 42 | 0.0% | −17.1%, 0 of 12 | −16.9%, 0 of 12 | −15.9%, 0 of 12 | 1 |
+| | 7 | −5.3% | −16.3%, 0 of 12 | −14.3%, 0 of 12 | −12.4%, 0 of 12 | 3 |
+| Three times the opening stock, for nothing | 42 | +6.5% | −0.2%, 6 of 12 | −10.0%, 2 of 12 | −12.2%, 2 of 12 | 0 |
+| | 7 | +17.9% | −0.2%, 6 of 12 | −9.8%, 2 of 12 | −12.5%, 1 of 12 | 0 |
+| Staff hours never cut | 42 | 0.0% | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0 |
+| | 7 | 0.0% | −0.7%, 0 of 12 | −0.7%, 0 of 12 | −0.5%, 0 of 12 | 1 |
+| No record errors | 42 | +0.2% | +0.8%, 10 of 12 | +0.1%, 9 of 12 | 0.0%, 7 of 12 | 0 |
+| | 7 | +0.7% | +0.8%, 12 of 12 | +0.5%, 9 of 12 | +0.4%, 11 of 12 | 1 |
+| A rule: six weeks of stock, in place of the owner | 42 | +9.9% | +2.7%, 7 of 12 | +0.7%, 6 of 12 | −0.9%, 6 of 12 | 0 |
+| | 7 | +8.7% | −0.3%, 6 of 12 | +1.1%, 8 of 12 | −2.5%, 5 of 12 | 1 |
 
-**The audits were right on this code.** Never marking down is better in every shop on both seeds. Cutting hours does nothing. Extra stock costs nothing unless somebody values the leftover, and no tool did until the scorecard. Wrong records cost next to nothing.
+On seed 7 one shop of 12 closes in the control. The owner in that world misses 26.0% of first wishes on seed 42 and 31.6% on seed 7 (the middle shop).
 
-## 2. The same questions in the rebuilt world
+**The audits were right on this code.**
 
-`REBUILT` on `shaurya/realism-rebuild` at `15f8814`: the audited settings and five more (the price moves shoppers, the owner hears some of what was asked for, extra stock is paid for, an owner who does not always follow advice, returns on the scale of a shop). Seed 42, 12 shops, 365 days. **Seeds 7 and 11 are running and are not in this table.**
+- **A higher price is free money.** A quarter on every tag loses no sale and adds a fifth of takings to the result in 24 shops of 24. Nobody minds a tag.
+- **Never marking down earns more in every shop** on both seeds.
+- **Extra stock costs nothing** unless somebody values the leftover. Valued at what would sell, three times the stock loses a tenth of takings. No tool valued it before the scorecard.
+- **Cutting staff hours changes no sale.** The hours come off the wage bill and nothing else follows.
+- **Wrong records cost under one percent.**
+- **A one-line rule does about as well as the owner**, so the owner's skill is not set against anything (register RB-075).
+
+## 2. This lane's line: the same questions
+
+`REBUILT` at `5cf2e6e`, seed 42, 12 shops, 365 days. The control's owner misses 24.4% of first wishes. **Of seed 7 only the first row has run:** never marking down gives −10.4% units and +10.3% at cost, +10.3% at 26 weeks and +8.9% sold up, in 12 shops of 12.
 
 | What was changed | Units | At cost | 26 weeks | 13 weeks | Sold up | Closed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| No markdowns, no offers | −13.4% | +5.0%, 11 of 12 | +2.4%, 11 of 12 | +2.8%, 11 of 12 | +3.7%, 11 of 12 | 0 |
-| Prices times 0.8 | +39.6% | −3.0%, 2 of 12 | −3.1%, 3 of 12 | −3.0%, 3 of 12 | −3.6%, 2 of 12 | 0 |
-| Prices times 1.25 | −32.4% | −3.6%, 5 of 12 | −4.3%, 3 of 12 | −4.2%, 3 of 12 | −3.0%, 4 of 12 | 0 |
-| Opening stock times 1.5, paid for | +3.9% | +0.8%, 8 of 12 | −1.4%, 4 of 12 | −1.6%, 4 of 12 | −2.0%, 4 of 12 | 1 |
-| Opening stock times 0.7 | −0.3% | +0.2%, 9 of 12 | +1.0%, 9 of 12 | +1.0%, 8 of 12 | +1.1%, 8 of 12 | 0 |
-| Opening stock times 3, paid for | +5.8% | +2.3%, 8 of 12 | −7.8%, 4 of 12 | −8.3%, 3 of 12 | −9.3%, 2 of 12 | 3 |
-| The owner hears nothing | −0.2% | −0.1%, 2 of 12 | −0.1%, 4 of 12 | −0.1%, 4 of 12 | −0.1%, 5 of 12 | 0 |
-| Staff hours never cut | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0 |
+| No markdowns, no offers | −7.3% | +8.3%, 12 of 12 | +6.8%, 12 of 12 | +6.8%, 12 of 12 | +6.7%, 12 of 12 | 0 |
+| Every price times 0.8 | +21.7% | −9.7%, 0 of 12 | −9.3%, 0 of 12 | −9.4%, 0 of 12 | −10.2%, 0 of 12 | 0 |
+| Every price times 1.25 | −29.2% | −3.0%, 4 of 12 | −3.6%, 4 of 12 | −3.3%, 4 of 12 | −3.6%, 4 of 12 | 0 |
+| Opening stock times 1.5, paid for | +2.2% | −0.4%, 5 of 12 | −1.7%, 4 of 12 | −1.9%, 4 of 12 | −2.4%, 4 of 12 | 1 |
+| Opening stock times 0.7 | −0.7% | 0.0%, 6 of 12 | +0.2%, 6 of 12 | +0.3%, 8 of 12 | +0.4%, 9 of 12 | 0 |
+| Opening stock times 3, paid for | +4.5% | −4.1%, 5 of 12 | −12.0%, 2 of 12 | −12.7%, 2 of 12 | −13.3%, 2 of 12 | 3 |
+| The owner hears nothing | −0.5% | −0.1%, 2 of 12 | −0.1%, 3 of 12 | −0.1%, 4 of 12 | −0.1%, 4 of 12 | 0 |
+| Staff hours never cut | 0.0% | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0 |
+| Every shop keeps a request book, the owner buys as before | 0.0% | 0.0%, 4 of 12 | 0.0%, 5 of 12 | 0.0%, 7 of 12 | 0.0%, 7 of 12 | 0 |
 
-### What changed
+- **A price is a decision.** Cheaper sells a fifth more and earns less in every shop. Dearer sells three in ten fewer and earns less in 8 shops of 12 and more in 4.
+- **Stock is paid for.** Three times the stock closes 3 shops of 12 and loses an eighth of takings once the leftover is valued. Half again as much loses in 8 shops of 12.
+- **Never marking down still earns more, in every shop, on both seeds that ran.** This line did not mend it.
+- **Staff hours and what the owner hears still change next to nothing.**
 
-- **A price is a decision now.** Cheaper sells 40% more and earns less in most shops. Dearer sells a third less and earns less in most shops. In two to five shops of 12 each of them earns more. Before, nobody minded a tag at all.
-- **Stock is no longer free.** Three times the stock, paid for, closes 3 shops of 12 and puts 6 below zero at the bank on some evening. Valued at what would sell, it loses 8 to 9% of takings. Half again as much stock loses in 8 shops of 12 once the leftover is valued. Opening with less is slightly better in 8 or 9 of 12: the shops as drawn open with a little too much.
-- **The same change wins in one shop and loses in another** in every row but the last.
+## 3. The joined base
 
-### What did not change
+`ishnoor/realism-rebuild` at `7912a77`, the base's own tool (`python -m jambo_ml.simulate.audit.paired`), seed 42, shops 0 to 11, 365 days, the 16 joined settings on. In the control 24.1% of all first wishes are missed and no shop closes. Money here is in points of the shop's sales, and the three counts are the shops that earned more at cost, at 26 weeks and sold up. **Seed 7 is in the queue.** The checks lane ran seeds 101 and 202 by itself and reads them the same way: no markdowns up in 21 shops of 24, a tenth off every tag up in 3 of 24, three times the stock up in none and 14 closed.
 
-- **Never marking down still earns more, in 11 shops of 12.** By less than before: at 26 weeks +5.4% became +2.4%. It sells 13% fewer units and keeps 61.4% of its takings against 55.3%. **This is the largest open fault.** Two causes were found on Dec 31 and are not yet mended: more than half of what is sold at a cut is core stock, which loses nothing by waiting (52% and 70% in the two shops counted), and an old range drives no shopper away. Ageing leftovers alone did not turn it (two shops, 500 days, on `shaurya/rr-ageing`).
-- **Cutting staff hours still does nothing here.** Staff are on other branches (`floor_staff` on `ishnoor/realism-rebuild`, a roster on `shaurya/rr-staff`), and nobody has run the two on the same shops.
-- **What the owner hears is worth a tenth of a percent.** An owner who hears nothing sells 0.2% fewer units. Either hearing matters little to an owner who restocks by the till, or the rule is too weak. Nothing here can tell the two apart.
+### The price level
 
-## 3. The missed-demand test of the brief
+| Every tag times | Units | Margin | Earned at cost | At 26 weeks | Sold up | Shops that earned more |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 0.8 | +25.4% | −21.8% | −10.5 | −9.7 | −10.0 | 0 / 0 / 0 of 12 |
+| 0.9 | +11.1% | −11.5% | −4.7 | −4.0 | −4.3 | 0 / 0 / 0 |
+| 1.1 | −16.4% | −7.0% | −2.5 | −2.4 | −1.1 | 2 / 2 / 4 |
+| 1.25 | −36.4% | −20.2% | −7.6 | −7.9 | −6.1 | 0 / 1 / 3 |
+
+No price level is a money pump. The drawn tags are close to the best level for most shops, a little higher pays in 2 to 4 of 12, and **a lower level pays in no shop**. That last part is one-sided: a shop that is priced too high for its street cannot be found in these 12 (see section 5).
+
+### Markdowns and offers
+
+| What was changed | Units sold at a cut, points | Units | Margin | Dead stock | Earned at cost | At 26 weeks | Sold up | Shops that earned more |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| No markdowns and no offers | −23.5 | −6.5% | +8.9% | +24.1% | +4.1 | +2.1 | +2.3 | 11 / 11 / 12 of 12 |
+| No markdowns, offers kept | −18.8 | −5.9% | +8.7% | +24.5% | +3.6 | +1.7 | +2.0 | 11 / 11 / 12 |
+| No offers, markdowns kept | −1.8 | −0.5% | 0.0% | +0.9% | 0.0 | 0.0 | 0.0 | 6 / 4 / 6 |
+
+**Never marking down still earns more in 11 shops of 12, and it is the owner's markdowns and not the offers.** About 19 of 100 units go at a markdown and about 6 fewer are sold without any, so two in three marked-down pairs would have sold at the full price. Dead stock is a quarter higher without markdowns and the shop still earns more, even sold up. One measured chain found that more than half of its promotions did not pay (evidence R6-113, abstract only), so an offer that loses is no fault by itself. **What is missing is a single case where clearing something pays.**
+
+### How the shops stand
+
+At cost the year's result is between −58% and +17% of sales, about +4% in the middle shop, and 5 shops of 12 lose money. That has not been set against any measured spread of shop results.
+
+**One shop decides every "closed" on this seed.** `store-1` takes 104,000 in the year, loses 60,000 of it and misses half of all first wishes. It stays open in the control and closes in 8 of the 10 changed runs here, on day 352 in seven of them, whether the change is a higher price, a lower price, no markdowns or an adviser. So a closed shop in these tables says that this shop was at the edge, and nothing about the change.
+
+## 4. The missed-demand test of the brief
 
 The question: what is it worth to know what shoppers asked for and did not get?
 
-Seed 42, 12 shops, 365 days, `REBUILT`. In every arm every shop keeps a request book, so that the book is tested where there is one. The control is the owner alone. In the first four arms a rule decides every refill and is obeyed to the unit. In the last three the owner looks at the advice on some evenings and takes some of it.
+### 4a. On this lane's line: rules obeyed to the unit
 
-| Who decides the refills | Units | First choices missed | At cost | 26 weeks | 13 weeks | Sold up |
+Seed 42, 12 shops, 365 days. In every arm every shop keeps a request book. The control is the owner alone, who misses 24.4% of first wishes. Each rule decides every refill and is obeyed. "Depth" is the weeks of stock the rule aims for (`rule_weeks`).
+
+The middle shop's change in the result at 26 weeks, and the shops of 12 that did better:
+
+| Who decides the refills | 2 weeks | 3 weeks | 4 weeks | 6 weeks | 8 weeks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Benchmark: weeks of stock by the units sold in the last 28 days | +2.0%, 8 | +3.1%, 8 | **+3.7%, 8** | +3.5%, 7 | +2.1%, 8 |
+| Assistant with the till and the stock record | +4.2%, 8 | **+4.5%, 8** | +3.6%, 7 | +0.1%, 6 | −1.0%, 5 |
+| Assistant with those and the request book | +3.8%, 8 | **+4.7%, 7** | +3.8%, 8 | +0.3%, 8 | −0.8%, 5 |
+| **Diagnostic only:** told every wish, which no shop could be | +3.3%, 8 | **+5.0%, 8** | +4.9%, 9 | +3.8%, 9 | +2.5%, 8 |
+
+Each rule at the depth in bold, with every valuation:
+
+| Who decides the refills | Units | First wishes missed | At cost | 26 weeks | 13 weeks | Sold up |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| The owner alone (control) | | 24.8% | | | | |
-| Benchmark: six weeks of stock by the last 28 days | +16.6% | 16.8% | +5.8%, 9 of 12 | +4.5%, 9 of 12 | +4.0%, 9 of 12 | +0.2%, 7 of 12 |
-| Assistant with the till only | +17.4% | 11.8% | +5.3%, 10 of 12 | +2.4%, 10 of 12 | +2.2%, 8 of 12 | +0.2%, 6 of 12 |
-| Assistant with the till and the request book | +17.4% | 11.8% | +4.8%, 10 of 12 | +2.3%, 9 of 12 | +2.1%, 7 of 12 | +0.2%, 6 of 12 |
-| **Diagnostic only:** told every wish, which no shop could be | +18.6% | 12.9% | +5.0%, 11 of 12 | +5.0%, 10 of 12 | +4.7%, 10 of 12 | +2.0%, 9 of 12 |
-| Till only, and an owner with a say | +17.1% | 11.8% | +4.1%, 10 of 12 | +2.0%, 9 of 12 | +0.9%, 7 of 12 | −0.1%, 6 of 12 |
-| Till and book, and an owner with a say | +17.1% | 11.8% | +4.2%, 10 of 12 | +2.0%, 9 of 12 | +1.0%, 7 of 12 | −0.5%, 5 of 12 |
-| Diagnostic, and an owner with a say | +17.2% | 12.6% | +4.5%, 9 of 12 | +3.8%, 10 of 12 | +2.0%, 10 of 12 | +0.5%, 7 of 12 |
+| The owner alone (control) | | 24.4% | | | | |
+| Benchmark, 4 weeks | +9.9% | 23.9% | +2.3%, 9 of 12 | +3.7%, 8 of 12 | +3.4%, 7 of 12 | +2.3%, 7 of 12 |
+| Till and stock record, 3 weeks | +12.0% | 19.7% | +3.0%, 9 of 12 | +4.5%, 8 of 12 | +4.6%, 7 of 12 | +2.2%, 7 of 12 |
+| And the request book, 3 weeks | +12.2% | 19.4% | +3.0%, 9 of 12 | +4.7%, 7 of 12 | +4.4%, 7 of 12 | +2.9%, 7 of 12 |
+| Diagnostic, 3 weeks | +11.2% | 21.4% | +2.9%, 9 of 12 | +5.0%, 8 of 12 | +4.6%, 8 of 12 | +3.5%, 7 of 12 |
 
-The money columns are after returns, after what the goods cost, after every bill, and with the stock that is left valued as the column says. A shopper who took another shoe is a sale and not a miss.
+What it says, and how far that goes:
 
-**What the books held.** Of what was said aloud and not served, over the 12 shops:
+1. **The depth matters more than what the rule reads.** Between two and eight weeks one rule moves by 1.7 to 5.5 points of takings. Between the four rules at their best depths the spread is 1.3 points.
+2. **The request book adds 0.2 of a point at 26 weeks and takes 0.2 away at 13 weeks.** That is no difference. The rule that reads the book takes the higher of two paces, so a book counts only for a size that sold nothing at all (`06-independent-audit.md`). This says the rule is weak. It does not say a book is worth nothing.
+3. **Knowing every wish adds 0.5 of a point over the till,** and it misses more first wishes than the till does (21.4% against 19.7%). The diagnostic is no ceiling: a second wish that nobody speaks never reaches it, and its rule is as plain as the others.
+4. **The depths were chosen on these 12 shops, so the bold column flatters every rule.** Seeds 7 and 11 are the test, at the depths chosen here. They are running. Until they are read this table is a description of one seed.
+5. **Every rule beats the simulated owner by 3 to 5% of takings, in 7 to 9 shops of 12.** That is large, and it is a fact about the owner. Shop by shop the till rule at three weeks ranges from 48% more units to 19% fewer. In the shop that loses most, that rule misses 41.6% of first wishes where the owner misses 15.1%: the same three shops lose under all four rules, and two of them are among the four shops whose owner misses least.
 
-| Kind of day | Said and not served | Written in the book | Reached the owner by word |
-| --- | ---: | ---: | ---: |
-| Quiet | 10,056 | 13.5% | 43.7% |
-| Usual | 15,038 | 9.6% | 38.7% |
-| Busy | 19,880 | 6.3% | 25.4% |
+### 4b. What a request book holds, on a quiet day and on a busy one
 
-By shop the book holds 3 to 18 of 100. Who said nothing is in no column, and neither is anything the shop does not carry.
+The same seed, the run where every shop keeps a book and the owner buys. Of what was said aloud and not served, on the days where a book kept at least one line:
 
-### What it says, and what it was wrongly said to say
-
-1. **Withdrawn: "the request book added nothing to the till."** That is true of the rule that read the book here, and not of a book. The rule takes the higher of two paces, so a book counts only for a size that sold nothing at all. The auditor gave the same rule a book with every spoken miss in it, and it still added nothing. Then it read the same thin book another way, each line divided by the share of misses the shop writes down, and got most of what the diagnostic gets in the one shop of four where anything was to be got. **What a request book is worth here is not known yet.**
-2. **Withdrawn: "knowing every wish is worth about 2.6% of takings more than the till."** The plain six-weeks rule, which reads no request, earns +4.5% at 26 weeks where the diagnostic earns +5.0%. So most of the 2.6 points is the till-only assistant doing its own job badly: it divides the units sold by the days in stock, and a size that was hardly there and sold once looks like a fast one. The 2.6 was also a difference of two middle shops and not the middle of the differences. And the diagnostic is no ceiling: a second wish that nobody speaks never reaches it.
-3. **What stands: the plainest rule does as well as either assistant,** and all of them beat the simulated owner by 4 to 6% of takings at cost.
-4. **Withdrawn: "an owner with a say gives up a fifth to a half."** By the table it is a tenth to three quarters, and the owner in these runs is hardly one with a say: new dice are thrown every evening, the rule asks again for what was not taken, and after a week 98 of 100 advised units are ordered.
-
-### Why none of this is a result about Jambo
-
-- **The owner it is compared with loses to a one-line rule in 9 shops of 12.** Nobody has set that owner's skill against a real owner's orders (register RB-075). Every "+5%" above is a distance from an invented person. If real owners buy better than this one, the figures shrink. If worse, they grow.
-- **Nobody asks for what the shop does not carry** (N-05). The most useful line in a real want book, "you should stock this", cannot be written here.
-- **The shares that are said, passed on and written are our assumptions.** No study of them was found (`docs/world/HEARING.md`).
-- **One seed.**
-
-## 4. On the branch that everything moves to
-
-The price rule there was patched (`shaurya/port-price`) and run with its own tool on the same 12 shops (seed 42, 365 days, its settings `goods` and `tag_price` on). "Earned" is that tool's figure: it counts goods and takings, not rent and wages.
-
-| Prices times | Units | Earned | Shops where it went up | Closed |
+| Kind of day | Said and not served | Written in the book | Written, the middle shop | Reached the owner by word |
 | --- | ---: | ---: | ---: | ---: |
-| 0.9 | +22.3% | +1.4% | 6 of 12 | 0 |
-| 1.1 | −16.7% | −17.1% | 3 of 12 | 0 |
-| 1.25 | −36.4% | −37.3% | 1 of 12 | 0 |
-| 2 | −78.7% | −189.7% | 0 of 12 | 2 |
-| 20 | −100% | −250.4% | 1 of 12 | 5 |
+| Quiet (under 0.8 of the shop's usual trade) | 8,641 | 13.6% | 7.3% | 43.4% |
+| Usual | 15,023 | 9.3% | 8.0% | 39.4% |
+| Busy (over 1.25) | 16,805 | 6.5% | 5.0% | 25.5% |
 
-Before the patch that branch's own notes had prices times 1.1 earning more in 7 shops of 12. The one shop that earns "more" at twenty times its prices sells nothing and buys nothing, and the figure leaves its rent out.
+A book holds more on a quiet day than on a busy one in 12 shops of 12. Over the year a shop's book holds 3 to 18 of 100 spoken misses. **The book is thinnest on the days with the most misses.** Who said nothing is in no column, and neither is anything the shop does not carry (N-05). The shares that are said, passed on and written are this project's assumptions: no study of them was found (`docs/world/HEARING.md`).
 
-Five more faults of that branch were mended on hand-over branches and **have not been through a paired run yet**: heard requests divided by the days in stock, the adviser's trust, 60 failing tests. Its earlier results for the adviser and the notebook were made with the first of those and should not be used.
+### 4c. An owner with a say
 
-## 5. What is still as the audits found it
+Run at six weeks only, which section 4a shows to be too deep for the two assistants. So these rows say what a say costs at the wrong depth and are kept for the record. Runs at the chosen depths are still to do.
 
-From the register (`shaurya/port-register`, `04-readiness-by-task.md`): of the 51 most important issues, none is "implemented and tested" by the strict meaning, 31 are experimental and 19 have nothing built. The ones that bend a decision most:
+| Who decides the refills, six weeks | Units | At cost | 26 weeks | 13 weeks | Sold up |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Till and stock record, obeyed | +16.5% | +4.0%, 8 of 12 | +0.1%, 6 of 12 | 0.0%, 6 of 12 | −1.7%, 3 of 12 |
+| The same, and the owner has a say | +15.6% | +4.1%, 8 of 12 | +0.7%, 8 of 12 | −0.2%, 6 of 12 | −1.9%, 4 of 12 |
+| With the request book, obeyed | +16.4% | +3.4%, 8 of 12 | +0.3%, 8 of 12 | +0.4%, 7 of 12 | −1.2%, 3 of 12 |
+| The same, and the owner has a say | +15.6% | +3.3%, 8 of 12 | +1.5%, 8 of 12 | 0.0%, 6 of 12 | −1.9%, 3 of 12 |
+| Diagnostic, obeyed | +17.7% | +4.3%, 10 of 12 | +3.8%, 9 of 12 | +2.3%, 7 of 12 | −0.1%, 6 of 12 |
+| The same, and the owner has a say | +14.9% | +3.7%, 10 of 12 | +2.8%, 8 of 12 | +1.6%, 8 of 12 | −1.0%, 5 of 12 |
 
-- Markdowns lose (above).
-- The simulated owner's skill is unknown (RB-075).
-- Sizes: half sizes and separate runs are written on `shaurya/world` and not wired.
-- A bank balance below zero costs nothing (N-01).
-- No competitor, no supplier offer, no sale that brings anybody in.
-- Gross margin is high for the trade: the middle shop keeps 55 to 57% where shoe and clothing shops measured 47.5 to 51% (N-02).
+### 4d. On the joined base: its own adviser
+
+The base has its own adviser (`world/adviser.py`): it asks for cover of the lead time and 14 days more, in the supplier's packs. Seed 42, 12 shops, 365 days, each adviser obeyed in full (`always_follows`). The control is the base's owner alone.
+
+| Adviser, obeyed | Units | First wishes missed, points | Stock | Dead stock | Earned at cost | At 26 weeks | Sold up | Shops that earned more |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Reads the till (`sales`) | +4.0% | −3.7 | +10.6% | +19.3% | −0.8 | −2.0 | −3.1 | 5 / 2 / 2 of 12 |
+| Reads the till and the shop's notes (`notes`) | +4.3% | −4.2 | +9.9% | +17.1% | −0.8 | −2.7 | −3.7 | 5 / 2 / 2 |
+| **Diagnostic:** told every miss (`all-requests`) | +4.2% | −3.8 | +10.1% | +11.4% | −1.2 | −1.6 | −2.2 | 5 / 3 / 2 |
+
+**On the base an obeyed adviser sells more, misses less and earns less, in 9 or 10 shops of 12, and so does the one that is told everything.** So what loses is the adviser's buying rule and not what it knows: it places three quarters more orders and holds a tenth more stock for 4% more units. Under each of the three one shop closes that stays open under its owner (the shop at the edge of section 3). The runs with an owner who has a say (`as_o`, `an_o`, `aa_o`) are running and are not in this table.
+
+### The two answers do not agree, and that is the finding
+
+On this lane's line every rule beats the owner by 3 to 5% of takings. On the joined base every adviser loses to the owner by 1 to 4 points of sales once the leftover is valued. The shops are drawn from the same seed. The owners, the rules, the price rule and the costs of stock all differ, so no one cause can be named from these runs. **What a missed-demand record is worth in this simulator depends more on who it is compared with and on how deep the rule buys than on the record.** Neither world's answer should be quoted as what such a record is worth.
+
+## 5. What changed, what did not, and what is one-sided
+
+**Changed, and shown by a run:**
+
+- A price is a decision. In the audited world a quarter on every tag added a fifth of takings to the result in every shop. On the base no level earns more in more than 4 shops of 12.
+- Stock is paid for and can close a shop. Three times the stock was free and harmless at cost. Now it closes 3 shops of 12 on this line, and 14 of 24 on the base by the checks lane's runs.
+- The result of a plan no longer depends on pretending leftover stock is worth what it cost: every table shows four valuations.
+- The same change wins in some shops and loses in others for price rises, stock depth and every buying rule.
+
+**Not changed:**
+
+- **Never marking down earns more**, in 11 or 12 shops of 12, in all three worlds.
+- **Cutting staff hours changes no sale** on this line. On the base, wages buy nothing when `floor_staff` is on (the wiring lane's fault list). No run in this report shows a staffing decision that can be wrong.
+- **What the owner hears is worth a tenth of a percent** on this line.
+
+**One-sided: only one direction of the decision can come out right.** The brief asks that the same decision succeed in one situation and fail in another. These do not yet:
+
+| Decision | What the runs show | What never happens |
+| --- | --- | --- |
+| Mark down | Loses in 11 of 12 | A markdown that pays |
+| Lower a price | Loses in 12 of 12 | A shop that was priced too high |
+| Follow the base's adviser | Loses in 9 or 10 of 12 | An owner who buys worse than the adviser |
+| Follow a rule on this line | Wins in 7 to 9 of 12 | Not one-sided, but the size rests on an owner nobody measured |
+| Schedule more or fewer hours | No effect | Either direction |
+
+## 6. Why none of this is a result about Jambo
+
+- **The owner is drawn, not observed.** Every figure in section 4 is a distance from an invented person. On one line that person loses to a one-line rule and on the other beats every adviser. Nobody has set either owner's buying against a real owner's orders (register RB-075).
+- **The rules are plain rules.** No forecast, no model, no learning. What a better rule would do is not known from this.
+- **Nobody asks for what the shop does not carry** (N-05). The most useful line in a real want book, "you should stock this", cannot be written here.
+- **How much is said, passed on and written is assumed.**
+- **One seed for most tables,** two for a few. The depths of section 4a were chosen on the seed they are shown on.
+- **Nothing was compared with the reserved real datasets**, and nothing was tuned on them.
+
+## Still to run
+
+| What | State |
+| --- | --- |
+| This line, seed 7: the rest of section 2 and section 4a at the chosen depths | Running |
+| The base, seed 7: price level and markdowns | In the queue |
+| This line, seed 11, and the audited world on seed 11 | In the queue |
+| The base, seed 42: advisers with an owner who has a say | Running |
+| Section 4c at the chosen depths; the base's advisers on seed 7 | Not started |
 
 ## The commands
 
-From `ml/`, in a clean checkout of `shaurya/realism-rebuild` (so that a run's code revision is not marked `-dirty`):
+From `ml/` in a clean checkout of `shaurya/realism-rebuild` (a run's code revision is otherwise marked `-dirty`). One run at a time on a laptop: a run of 12 shops for a year takes 5 to 10 minutes and its folder is deleted once it is summarised.
 
 ```bash
-# One paired batch: the control and the runs that change one thing each.
-scripts/realism_rebuild/paired.sh EVERYTHING 42 b42 c0 -- nomarkdown markdowns=False campaigns=False -- stock3 stock_multiplier=3
-# All the runs of sections 2 and 3 for one seed.
-scripts/realism_rebuild/rebuilt_batch.sh 42 r42
-# The table.
-uv run python scripts/realism_rebuild/compare.py data/rebuild/summaries r42 c0 nomarkdown p080 p125 stock15 stock07 stock3 deaf nocuts
-uv run python scripts/realism_rebuild/compare.py data/rebuild/summaries r42 books weeks as ar at as_a ar_a at_a
+scripts/realism_rebuild/baseline_batch.sh 42 b42      # section 1
+scripts/realism_rebuild/rebuilt_batch.sh 42 r42       # section 2, and sections 4a to 4c at six weeks
+scripts/realism_rebuild/cover_batch.sh 42 r42         # section 4a at 2, 3, 4 and 8 weeks
+uv run python scripts/realism_rebuild/compare.py data/rebuild/summaries r42_c0 r42_nomarkdown
+uv run python scripts/realism_rebuild/report_tables.py data/rebuild/summaries books as_w3,ar_w3,at_w3 r42 r7
 ```
 
-A run folder is deleted once it is summarised. The summaries are small Parquet files in `data/rebuild/summaries/`, which is not in git.
-
-Section 4, in a checkout of `shaurya/port-price`:
+From `ml/` in a clean checkout of the base (`ishnoor/realism-rebuild`), with this branch's script:
 
 ```bash
-uv run python -m jambo_ml.simulate.audit.paired run pp-base goods=true tag_price=true
-uv run python -m jambo_ml.simulate.audit.paired run pp-110 goods=true tag_price=true price_level=1.1
-uv run python -m jambo_ml.simulate.audit.paired compare pp-base pp-110
+/path/to/base_runs.sh 42 price        # section 3, the price level
+/path/to/base_runs.sh 42 markdowns    # section 3, markdowns and offers
+/path/to/base_runs.sh 42 advisers 2   # section 4d
 ```
