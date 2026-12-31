@@ -8,6 +8,8 @@ Branch `shaurya/world`. **From today this branch holds `ishnoor/realism-rebuild`
 - **`goods.py` is changed:** shoppers knew the coming winter. Runs with `goods` on from before this carry the fault.
 - **Departments, school and winters** ([DEPARTMENTS.md](DEPARTMENTS.md)): on top of `goods` and `place`, which have tests for the seasons and the weather now. Not tried in a shop.
 
+- **The trade's calendar** ([TRADES-CALENDAR.md](TRADES-CALENDAR.md)): with `goods` on, 40 of 100 seasonal items were wanted at the wrong time of the year. One part of the mend holds as soon as `goods` is on, the other needs a setting. The trial on 32 stores is running.
+
 Each paper ends with what the runtime has to change.
 
 ## 30 December, 08:05 IST • Everything below down to `new_openings` is wired

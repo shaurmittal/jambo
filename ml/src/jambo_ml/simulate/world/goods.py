@@ -11,7 +11,7 @@ shoppers between styles, as before (core_styles.py).
 Every number is OUR ASSUMPTION unless a comment names a source (docs/rebuild/evidence).
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from math import exp, isfinite, log
@@ -103,6 +103,26 @@ def kind_of(seed: int, store_id: str, style: str, core: bool, launch: date, firs
         return "cold" if 7 <= launch.month <= 12 else "warm"
     lot = Random(f"goods-kind-v1/{seed}/{store_id}/{style}").random()
     return "cold" if lot < 0.5 else "warm"
+
+
+def kinds_of(
+    seed: int,
+    store_id: str,
+    core: Collection[str] | None,
+    launches: Mapping[tuple[str, str], date],
+    first: date,
+) -> dict[str, Kind]:
+    """What each style is for, by the day its first colour came. All its colours are for the same.
+
+    core is None in a shop without seasons, where every style is for all year.
+    """
+    first_seen: dict[str, date] = {}
+    for (style, _), day in launches.items():
+        first_seen[style] = min(day, first_seen.get(style, day))
+    return {
+        style: kind_of(seed, store_id, style, core is None or style in core, day, first)
+        for style, day in first_seen.items()
+    }
 
 
 def usual_start(seed: int, store_id: str, item: tuple[str, str], kind: Kind, year: int) -> date:
@@ -236,14 +256,36 @@ def in_the_trades_seasons(
     seasons: StyleSeasons,
     launches: Mapping[tuple[str, str], date],
     first: date,
+    *,
+    all_of_them: bool = False,
 ) -> StyleSeasons:
-    """The same seasons, with those of the opening range on the calendar of the trade."""
+    """The same seasons, with those of the opening range on the calendar of the trade.
+
+    With all_of_them so are those of what came before the run and of what comes later: boots that
+    arrive in November have a season that began in September, and not one that begins every year in
+    November. It belongs with collections that come when the trade delivers (collections.py).
+    """
     begins = dict(seasons.begins)
+    kinds = kinds_of(seed, store_id, seasons.core, launches, first)
     for item, launch in launches.items():
-        if launch == first and item[0] not in seasons.core:
-            kind = kind_of(seed, store_id, item[0], False, launch, first)
+        kind = kinds[item[0]]
+        if kind == "all_year":
+            continue
+        if launch == first:
             begins[item] = usual_start(seed, store_id, item, kind, first.year - 1)
+        # A colour that comes in the other half of the year than its style did is no reason for a
+        # season of its own.
+        elif all_of_them or kind_of(seed, store_id, item[0], False, launch, first) != kind:
+            begins[item] = _nearest_start(seed, store_id, item, kind, launch)
     return replace(seasons, begins=begins)
+
+
+def _nearest_start(
+    seed: int, store_id: str, item: tuple[str, str], kind: Kind, launch: date
+) -> date:
+    years = range(launch.year - 1, launch.year + 2)
+    starts = [usual_start(seed, store_id, item, kind, year) for year in years]
+    return min(starts, key=lambda start: abs(start - launch))
 
 
 def goods_of(
@@ -260,15 +302,8 @@ def goods_of(
 ) -> Goods:
     """The goods of one shop. Without seasons every style is for all year."""
     launches = {(row.style_id, row.color): row.launch for row in rows}
-    first_seen: dict[str, date] = {}
-    for (style, _), day in launches.items():
-        first_seen[style] = min(day, first_seen.get(style, day))
-    kinds = {
-        style: kind_of(
-            seed, store.store_id, style, seasons is None or style in seasons.core, day, first
-        )
-        for style, day in first_seen.items()
-    }
+    core = None if seasons is None else seasons.core
+    kinds = kinds_of(seed, store.store_id, core, launches, first)
     goods = Goods(
         seed=seed,
         region=store.timezone,

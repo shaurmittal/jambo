@@ -60,6 +60,6 @@ Now a season begins early or late by the weather of the **30 days before it** (4
 
 ## Known limits
 
-- **A style that comes later is for the season it comes in** (`kind_of`), also in Los Angeles. So the mix of a warm place drifts towards half and half with each new collection.
+- **The mix of a warm place holds for later collections only with `when_the_trade_delivers`** ([TRADES-CALENDAR.md](TRADES-CALENDAR.md)). Without it a style is for the season in which it happens to come, and the mix drifts back towards half and half.
 - One shop has one winter for good. There is no warming over the years.
 - A basic, a dress shoe and a boot know no school.

@@ -402,6 +402,8 @@ def catalog(
     habits: CatalogHabits = USUAL,
     shop_sizes: bool = False,
     steady_start: bool = False,
+    when_the_trade_delivers: bool = False,
+    for_the_cold: float = 0.5,
     own_sizes: bool = False,
 ) -> tuple[Variant, ...]:
     """None sizes the range to traffic, and own_range draws it for the store instead.
@@ -419,6 +421,9 @@ def catalog(
     every store, and nothing else is new until then. With it the whole opening range is there on
     the first day, for the same money, and what is new after it comes with the store's own
     collections, also in the first 60 days.
+
+    With when_the_trade_delivers the collections come in late winter and late summer, with smaller
+    ones between, and the part for_the_cold of their styles in the second half of the year.
 
     With own_sizes a style is for men, women or children and comes in the sizes of that run
     (size_runs.py). The store has to be the one that with_size_runs gives.
@@ -444,6 +449,8 @@ def catalog(
         raise ValueError("habits must be CatalogHabits")
     if days is not None and (type(days) is not int or days < 1):
         raise ValueError("days must be a positive integer or None")
+    if when_the_trade_delivers and not collections:
+        raise ValueError("when_the_trade_delivers is about collections")
     if collections and days is None:
         raise ValueError("collections needs the days of the run")
     if informed_opening is None:
@@ -512,7 +519,15 @@ def catalog(
     added = []
     number = styles
     for arriving in collections_in_run(
-        seed, store.store_id, rule, styles, start, days, steady_start=steady_start
+        seed,
+        store.store_id,
+        rule,
+        styles,
+        start,
+        days,
+        steady_start=steady_start,
+        when_the_trade_delivers=when_the_trade_delivers,
+        for_the_cold=for_the_cold,
     ):
         announced = arriving.day - timedelta(days=rule.notice_days)
         for _ in range(arriving.styles):

@@ -49,6 +49,7 @@ Start with the [current handoff](HANDOFF.md) for the latest integration status.
 | Why shoppers do not get what they wanted: a count | [Why missed](WHY-MISSED.md) |
 | Half sizes, wide fits, and sizes for men, women and children | [Size runs](SIZE-RUNS.md) |
 | What the till files a style under, the weeks before school, and how hard the winters are | [Departments](DEPARTMENTS.md) |
+| When new goods come, and in which months they are wanted | [The trade's calendar](TRADES-CALENDAR.md) |
 | Bring a pair back for another size | [Exchanges](EXCHANGES.md) |
 | Suppliers that have none left, or stop making a shoe | [Supplier stock](SUPPLIER-STOCK.md) |
 | Let shoppers stay away after an empty shelf | [Lost shoppers](LOST-SHOPPERS.md) |
