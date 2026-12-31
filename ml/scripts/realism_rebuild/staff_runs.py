@@ -47,6 +47,8 @@ SETTINGS = (
     "owner_evenings",
 )
 ALL = replace(EVERYTHING, **dict.fromkeys(SETTINGS, True))
+# The two rules that the joint branch had for a part of the same.
+THE_OTHER_TWO = replace(EVERYTHING, floor_staff=True, owner_time=True)
 MORE = 4 / 3  # of the hours, for "a third more hours"
 EXTRA_HOURS = 4  # of one more person, on one day of the week
 # The best seller leaves on this day, and somebody new begins six weeks later.
@@ -142,12 +144,15 @@ ARMS: dict[str, tuple[WorldOptions, Change]] = {
         _without("cuts_hours"),
         lambda shop: best_seller_leaves(nobody_leaves(shop)),
     ),
+    "the other two": (THE_OTHER_TWO, as_it_is),
+    "the other two, no cuts": (replace(THE_OTHER_TWO, cuts_hours=False), as_it_is),
+    "the other two, least hours": (THE_OTHER_TWO, as_it_is),  # and see _run
     **{f"all but {name}": (_without(name), as_it_is) for name in SETTINGS[2:]},
 }
 
 
 def _run(arm: str, seed: int, index: int, days: int) -> dict[str, object]:
-    if arm == "least hours":
+    if arm.endswith("least hours"):
         # From the first evening on, whatever the books say. Only in this process.
         office.hours_from_now_on = lambda rule, hours_bps, books: rule.least_bps
         office.looks_tonight = lambda rule, first_day, today: True
@@ -187,6 +192,8 @@ def sums(shop: StoreScenario, observed: ObservedLog, hidden: HiddenLog) -> dict[
     for row in hidden.not_served:
         now = week(local_day(row.at, zone))
         now["left_alone" if row.why == NOBODY_FREE else "not_won"] += 1
+    for row in hidden.walked_out:  # floor_staff
+        week(local_day(row.at, zone))["left_alone"] += 1
     for row in hidden.traffic:
         week(row.day)["visits"] += row.visits
     for row in observed.shifts:

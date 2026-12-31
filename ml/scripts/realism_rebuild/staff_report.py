@@ -57,6 +57,8 @@ def change(arms: Mapping, one: str, two: str, name: str, weeks: slice = slice(No
     """What two has more of than one, shop by shop, as a share of what one has."""
     found = {}
     for shop, row in arms[one].items():
+        if shop not in arms[two]:  # some questions were asked of fewer shops
+            continue
         before, after = total(row, weeks)[name], total(arms[two][shop], weeks)[name]
         if before:
             found[shop] = after / before - 1
@@ -68,7 +70,7 @@ def of_sales(arms: Mapping, one: str, two: str, name: str, weeks: slice = slice(
     return {
         shop: (total(arms[two][shop], weeks)[name] - total(row, weeks)[name]) / takes
         for shop, row in arms[one].items()
-        if (takes := total(row, weeks)["kept_cents"])
+        if shop in arms[two] and (takes := total(row, weeks)["kept_cents"])
     }
 
 
@@ -90,6 +92,13 @@ def table(title: str, head: str, lines: Iterable[str]) -> None:
     print(f"\n### {title}\n\n| {head} |\n|{' --- |' * columns}")
     for line in lines:
         print(f"| {line} |")
+
+
+def same_shops(arms: Mapping, *names: str) -> dict[str, list[Row]]:
+    """The rows of these runs, for the shops that are in each of them."""
+    there = [name for name in names if name in arms]
+    shops = set.intersection(*(set(arms[name]) for name in there))
+    return {name: [arms[name][shop] for shop in sorted(shops)] for name in there}
 
 
 def compare(arms: Mapping, one: str, two: str, poor: Callable[[Shop], bool]) -> None:
@@ -146,11 +155,11 @@ def shop_by_shop(arms: Mapping, poor: Callable[[Shop], bool]) -> None:
 
 def evenings(arms: Mapping) -> None:
     lines = []
-    for arm in ("today", "all but owner_evenings", "all"):
-        if arm not in arms:
-            continue
+    for arm, rows in same_shops(
+        arms, "today", "all but owner_evenings", "all", "the other two"
+    ).items():
         paid, longest, no_bills = [], [], []
-        for row in arms[arm].values():
+        for row in rows:
             bills = {k: n for k, n in row["bills"].items() if k != "unpaid"}
             if bills:
                 paid.append(bills.get("0", 0) / sum(bills.values()))
@@ -167,13 +176,11 @@ def evenings(arms: Mapping) -> None:
 
 def mistakes(arms: Mapping) -> None:
     lines = []
-    for arm in ("all but stretched_mistakes", "all"):
-        if arm not in arms:
-            continue
+    for arm, shops in same_shops(arms, "all but stretched_mistakes", "all").items():
         for kind, at in (("wrong size at the till", 2), ("back in the wrong box", 3)):
-            hours = [h for row in arms[arm].values() for h in row["mistakes"].get("hours", ())]
+            hours = [h for row in shops for h in row["mistakes"].get("hours", ())]
             lines.append(f"{arm} | {kind} | " + " | ".join(rates(hours, at)))
-        days = [d for row in arms[arm].values() for d in row["mistakes"].get("days", ())]
+        days = [d for row in shops for d in row["mistakes"].get("days", ())]
         lines.append(f"{arm} | box typed in wrong | " + " | ".join(rates(days, 3, of=2)))
         late = " | ".join(rates(days, 4, of=None))
         lines.append(f"{arm} | sales keyed in late (days) | {late}")
@@ -194,11 +201,9 @@ def rates(rows: list[list[float]], what: int, of: int | None = 1) -> list[str]:
 
 def boxes(arms: Mapping) -> None:
     lines = []
-    for arm in ("all but boxes_wait", "all"):
-        if arm not in arms:
-            continue
+    for arm, shops in same_shops(arms, "all but boxes_wait", "all").items():
         for month, name in ((2, "February"), (7, "July"), (12, "December")):
-            rows = [box for row in arms[arm].values() for box in row["boxes"] if box[0] == month]
+            rows = [box for row in shops for box in row["boxes"] if box[0] == month]
             waits = [box[1] for box in rows if box[1] is not None]
             # From the shop's own records: a box and the first sale of that size after it.
             sold = [box[2] for box in rows if box[2] is not None and box[2] <= 14]
@@ -243,6 +248,7 @@ def levels(arms: Mapping) -> None:
         closed = sum(row["closed"] is not None for row in rows.values())
         came = n["asks"] + n["left_alone"] + n["not_won"]
         cells = (
+            f"{len(rows)}",
             f"{n['units']}",
             f"{n['left_alone'] / came:.1%}",
             f"{n['not_won'] / came:.1%}",
@@ -251,8 +257,8 @@ def levels(arms: Mapping) -> None:
             f"{closed}",
         )
         lines.append(f"{arm} | " + " | ".join(cells))
-    head = "run | units | nobody free | not won | missed and saved | second items | closed"
-    table("All shops together", head, lines)
+    head = "run | shops | units | nobody free | not won | missed and saved | second items | closed"
+    table("All shops of each run together", head, lines)
 
 
 def main() -> None:
@@ -271,6 +277,9 @@ def main() -> None:
     compare(arms, "all, no cuts", "a third more hours", poor)
     compare(arms, "all, no cuts", "one more, busiest", poor)
     compare(arms, "all, no cuts", "one more, quietest", poor)
+    compare(arms, "today", "the other two", poor)
+    compare(arms, "the other two, no cuts", "the other two", poor)
+    compare(arms, "the other two, no cuts", "the other two, least hours", poor)
     shop_by_shop(arms, poor)
     the_best_seller(arms, poor)
     evenings(arms)
