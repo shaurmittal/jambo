@@ -211,12 +211,14 @@ def _leans(seed: int, store_id: str, style_id: str, color: str, sizes: int) -> t
     return tuple(shift * (i / middle - 1) + 0.3 * own.gauss(0, 1) for i in range(sizes))
 
 
-def size_lean(seed: int, v: Variant, sizes: int) -> float:
+def size_lean(seed: int, v: Variant, sizes: int, place: int | None = None) -> float:
     """On a log scale. Above 0, shoppers of this size want this style more than others do.
 
-    A style that runs small sells its large sizes. sizes is how many sizes the store has.
+    A style that runs small sells its large sizes. sizes is how many sizes the store has. In a store
+    with more than one run (size_runs.py) it is those of its run, and place is where v is in it.
     """
-    return _leans(seed, v.store_id, v.style_id, v.color, sizes)[v.size_index]
+    leans = _leans(seed, v.store_id, v.style_id, v.color, sizes)
+    return leans[v.size_index if place is None else place]
 
 
 def range_appeal(

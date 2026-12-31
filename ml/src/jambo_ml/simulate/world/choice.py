@@ -14,6 +14,7 @@ from .demand_habits import USUAL, DemandHabits
 from .lifecycle import Market, market, range_appeal, size_lean, weight
 from .product import ProductRules
 from .shopper import Intent, Preferences, return_delay
+from .size_runs import in_its_run
 
 
 @dataclass(frozen=True, slots=True)
@@ -226,7 +227,8 @@ def prepare_kinds(
         if wishes is not None:
             w *= wishes.get((v.style_id, v.color), 1.0)
         if habits.size_lean:
-            w *= exp(habits.size_lean * size_lean(seed, v, len(ids)))
+            place, sizes = in_its_run(store.size_weights, i)
+            w *= exp(habits.size_lean * size_lean(seed, v, sizes, place))
         ids[i].append(vid)
         wanted[i].append((w, discount))
         base[i] += w
