@@ -559,6 +559,21 @@ So less than half of what a request book could hold is news the owner can act on
 
 On four days of the year, 26 to 43 of 100 records are wrong among the sizes with a pair on the record or the shelf, and by shop it is 2 to 54. One study of a large US chain found 65 of 100 (R1-001, read as an abstract only, and a chain is not a shop like these). No range was set from it.
 
+### Shortcuts looked for in what a shop can see
+
+The brief asks for tests of row order, time stamps, identifiers and shortcuts that only a generator has. Six probes of the same dataset (`leak_probes.py`). A probe that finds nothing shows only that this one shortcut is not there.
+
+| Probe | What came out |
+| --- | --- |
+| The observed rows of a shop share one counter. A gap in it would count hidden events | No gap in any of the four shops, over 155,000 to 534,000 rows. The numbers used twice belong to four tables that count from 1 |
+| A row that is known before it happened | None, in all 16 observed tables. 359 of 33,483 sales are known later, by up to 44 hours |
+| A day's stock record that is written again later | None |
+| A style's number against how much it is asked for a day | −0.15 to −0.36 over all styles. Among the styles there from the first day it is +0.01, −0.07 and +0.07 in three shops and −0.21 in the fourth (69 styles). So the number carries the order of launch, which the catalog shows anyway. The base's export already forbids it as a feature |
+| A supplier's number against the share of pairs it never sends | +0.18 over 51 suppliers, which cannot be told from none |
+| The order of a style's rows in the catalog | The order of their names, and nothing else |
+
+Not probed here: linked copies of one shop across training and test, and anything in an export, which is the checks lane's ground (`simulate/realism/`).
+
 ## Still to run
 
 | What | State |
