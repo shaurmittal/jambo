@@ -2613,3 +2613,39 @@ new(
     "None found: no price level was a money pump on the seed that was run. A lower level paid in no shop.",
     "Paired runs at 0.8, 0.9, 1.1 and 1.25 times the price on the joined version before any mend.",
 )
+new(
+    "81",
+    "WP-12",
+    "The adviser does not know what an order costs, nor on which days the owner orders anyway",
+    "`suggest` weighs a pack against the margin of the pairs it would save and nothing else. Obeyed in full it places 74 to 77% more orders and buys 9 to 11% more units for 4% more sold. The margin on goods is up in 7 shops and down in 5, and what is paid after it (shipments taken in, freight, keeping) is up in 12 of 12.",
+    "R F",
+    "Every adviser loses to the owner, the diagnosis that is told every miss too, so no run can say what knowing more is worth to an adviser.",
+    "An adviser that puts its lines on the owner's next order to that supplier and counts what a shipment costs. A new rule: not before the stress tests are run again.",
+)
+new(
+    "82",
+    "WP-04",
+    "A count of closed shops can be one shop",
+    "On seed 42 `store-1` takes 104,000 in the year, loses 58% of that at cost and misses half of all first wishes, with `sound_shops` on. It stays open under its owner and closes in 10 of 13 changed runs, on day 352 in nine of them, whichever way the change goes.",
+    "P T",
+    '"Closed" reads as a consequence of the change and is the edge that one shop stands on.',
+    "Say beside every count of closed shops which shops they are. The opening cash against the year's buying is on the world lane's list.",
+)
+new(
+    "83",
+    "WP-02",
+    "On the first evening of a run the owner marks down a quarter to six tenths of what the shop holds",
+    "The shop opens holding shoes that are out of season, and `reasoned_sales` takes each for a leftover. A shoe in season near its end is cut too: the pace is the units of the days the owner looks back on divided by 28, and one day has been sold. The owners look back 15 to 47 days and the rule divides by 28 for all of them. A classic's quiet days are counted from a launch before the run.",
+    "M K",
+    "Markdowns lose more than the rule itself would make them lose: these items sell a fifth of the year's marked-down pairs in the first three months and carry a fifth to a third of the loss in four shops.",
+    "A first cut waits for the days the owner looks back on; what the shop opens with for a season to come is no leftover; the pace is of the owner's own days; quiet days are counted from the first day.",
+)
+new(
+    "84",
+    "WP-02",
+    "The owner cuts every pair of a shoe when a third of them are too many",
+    "`reasoned_sales` cuts when the stock is over 1.0 to 2.0 times what would still sell before the season ends. At 1.5 two thirds of the pairs would sell at the full price by the rule's own sum. Outside the first evening 3,482 pairs sold at a markdown bring 1,112 pairs more, so 68 of 100 would have sold anyway.",
+    "M K",
+    "The larger part of why never marking down earns more in 11 shops of 12. With half of a sale kept and a quarter to a third off, a cut pays only when fewer than a third to a half would have sold.",
+    "Ask a retailer what they wait for before a first cut. Until then run markdowns at a higher threshold beside the drawn one, and read never-marking-down as a result about this rule.",
+)
