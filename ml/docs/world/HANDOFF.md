@@ -10,6 +10,8 @@ Branch `shaurya/world`. **From today this branch holds `ishnoor/realism-rebuild`
 
 - **The trade's calendar** ([TRADES-CALENDAR.md](TRADES-CALENDAR.md)): with `goods` on, 40 of 100 seasonal items were wanted at the wrong time of the year. One part of the mend holds as soon as `goods` is on, the other needs a setting. The trial on 32 stores is running.
 
+- **People get used to a sale** ([USED-TO-A-SALE.md](USED-TO-A-SALE.md)): it needs a memory in `WorldDemand`. The branch holds `shaurya/port-price-2` from this commit on. `c56d0ab` is the last one without it.
+
 Each paper ends with what the runtime has to change.
 
 ## 30 December, 08:05 IST • Everything below down to `new_openings` is wired
