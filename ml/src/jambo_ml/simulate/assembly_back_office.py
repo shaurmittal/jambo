@@ -2723,19 +2723,7 @@ class WorldBackOffice:
         heard = {}
         if self.adviser != "sales" and self.keeps_notebook:
             heard = {name: sum(day >= since for day in days) for name, days in self._heard.items()}
-        if heard and self.hears_as:
-            # What the owner already took for sales is in the pace, and must not count twice.
-            lines = [
-                replace(
-                    line,
-                    visible=replace(
-                        line.visible,
-                        sold_28d=line.visible.sold_28d
-                        - self._heard_as_sales.get(line.visible.variant_id, 0),
-                    ),
-                )
-                for line in lines
-            ]
+        lines = [self._as_the_till_has_it(line) for line in lines]
         days_left = {}
         for line in lines:
             row = self._row[line.visible.variant_id]
@@ -2778,6 +2766,17 @@ class WorldBackOffice:
             given.append(replace(said, ordered=units))
         self._advice_tonight = tuple(given)
         return replace(own, orders=tuple(orders.values()), remaining_cents=free)
+
+    def _as_the_till_has_it(self, line: Line) -> Line:
+        """The same without what the owner takes for sales because they heard of it.
+
+        That is in the owner's head. No adviser sees it, whatever else it knows: one that reads the
+        notes would count the same person twice, and one that knows sales only would know more.
+        """
+        more = self._heard_as_sales.get(line.visible.variant_id, 0)
+        if not more:
+            return line
+        return replace(line, visible=replace(line.visible, sold_28d=line.visible.sold_28d - more))
 
     def _has_time(self, today: date, visible: Visible) -> bool:
         """Whether the owner gets to the stock tonight."""
