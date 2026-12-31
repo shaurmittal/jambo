@@ -34,11 +34,14 @@ changed the advice for a size changes it the same way every evening of that spel
 evening's numbers. Each size has spells of its own, so the whole shop never thinks again on one
 day. The four weeks are OUR ASSUMPTION.
 
-**And the stock they settled on stands with it.** An owner who met the advice half way ordered 8
-where it said 12. The next evening the rule advises the missing 4, and half way to that is 2, then
-1: within days the owner had bought what was advised after all. So the first evening of a spell
-fixes the stock of that size the owner agreed to, and until the spell ends they refill to that and
-no further, unless their own plan asks for more (settled_units).
+**And the owner remembers the stock each side wanted.** An owner who met the advice half way
+ordered 6 where it said 12. The next evening the rule advises the missing 6, and half way to that
+is 3, then 1 or 2: within days the owner had bought what was advised after all. The other way
+round was as wrong: advised to buy less than they meant to, they bought the rest of their own
+number over the next evenings. Both come from reading an order as if it were a wish. An order
+says how much is missing up to the stock somebody wants, and says nothing once that is reached.
+So the owner keeps, for each size, the stock the advice last wanted and the stock they last wanted
+themselves, and orders up to a point between the two (agreed_units).
 """
 
 from dataclasses import dataclass
@@ -117,23 +120,30 @@ def taken(
     return round(advised + how.own_weight * (own - advised))
 
 
-def settled_units(
-    settled: dict[str, tuple[int, int]],
-    now: int,
+def agreed_units(
+    wanted: dict[str, tuple[int, int]],
+    how: Adoption,
     variant_id: str,
     *,
-    units: int,
+    advised: int,
     own: int,
     position: int,
 ) -> int:
-    """What an owner orders who changed the advice, once what they settled on is remembered.
+    """What an owner orders of one size who changed the advice, and remembers what each wanted.
 
-    units is what they would order tonight between the advice and their own number, own is their
-    own number, position is what the records say is in the shop and on its way, and now is the
-    spell. settled is the owner's memory: of each size the spell and the stock they agreed to.
+    advised and own are tonight's two orders for it, and position is what the records say is in
+    the shop and on its way. wanted is the owner's memory and is written to: of each size the
+    stock the advice last wanted and the stock the owner last wanted.
+
+    An order above 0 says exactly what stock is wanted: what is there and the order. An order of
+    0 only says that no more is wanted than is there, so what was known before stands, and is
+    never above what is there. The owner orders up to a point between the two stocks, own_weight
+    of the way from the advice's to their own.
     """
-    was = settled.get(variant_id)
-    if was is None or was[0] != now:
-        settled[variant_id] = (now, position + units)
-        return units
-    return max(own, min(units, max(0, was[1] - position)))
+    if advised < 0 or own < 0:
+        raise ValueError("units are never below 0")
+    before = wanted.get(variant_id, (position, position))
+    advice = position + advised if advised else min(before[0], position)
+    mine = position + own if own else min(before[1], position)
+    wanted[variant_id] = (advice, mine)
+    return max(0, round(advice + how.own_weight * (mine - advice)) - position)

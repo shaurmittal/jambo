@@ -26,10 +26,9 @@ from typing import Final
 
 from jambo_ml.simulate.world.adoption import (
     Adoption,
+    agreed_units,
     follows,
     looks_tonight,
-    settled_units,
-    spell,
     taken,
 )
 from jambo_ml.simulate.world.buying import Line, Plan
@@ -260,8 +259,9 @@ def adopted(
 ) -> Refills:
     """What an owner orders who was given a rule's refills as advice (world/adoption.py).
 
-    settled is the owner's memory of the stock they agreed to where they changed the advice. It
-    is written to. Without it an owner who meets the advice half way gets all the way in days.
+    settled is the owner's memory of the stock each side last wanted of a size, where they
+    changed the advice. It is written to. Without it an owner who meets the advice half way gets
+    all the way in days.
 
     own is what the same owner would have ordered tonight of the same lines without any advice.
     On an evening they do not look, that is what they order. Otherwise each line is the advice as
@@ -281,12 +281,17 @@ def adopted(
                 for line in lines
             }
             for name in sorted(wanted):
-                if name in position and not follows(how, seed, store_id, day, name):
-                    wanted[name] = settled_units(
+                if name not in position:
+                    continue
+                if follows(how, seed, store_id, day, name):
+                    # Taken as it stands. What was remembered from an older spell is out of date.
+                    settled.pop(name, None)
+                else:
+                    wanted[name] = agreed_units(
                         settled,
-                        spell(seed, store_id, day, name),
+                        how,
                         name,
-                        units=wanted[name],
+                        advised=advised.get(name, 0),
                         own=mine.get(name, 0),
                         position=position[name],
                     )

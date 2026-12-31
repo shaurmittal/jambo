@@ -19,9 +19,8 @@ from jambo_ml.simulate.world.adoption import (
     STANDS_DAYS,
     Adoption,
     adoption,
+    agreed_units,
     looks_tonight,
-    settled_units,
-    spell,
     taken,
 )
 
@@ -103,29 +102,50 @@ def test_an_owners_answer_to_a_line_stands_and_is_not_asked_again_every_evening(
     assert 0.45 < share < 0.55
 
 
-@pytest.mark.parametrize("remembers", [False, True])
-def test_an_owner_who_meets_the_advice_half_way_does_not_get_all_the_way(remembers: bool) -> None:
-    """The rule wants 12 more and the owner none. Half way is 6, and the rule asks again."""
-    how = Adoption(looks=1.0, follows=0.0, own_weight=0.5)
-    settled: dict[str, tuple[int, int]] = {}
-    position, wants = 3, 15
-    day = MONDAY
-    first = spell(SEED, "s", day, "v")
-    while spell(SEED, "s", day, "v") == first:
-        units = taken(how, SEED, "s", day, "v", wants - position, 0)
+def evenings(
+    how: Adoption, advice_wants: int, owner_wants: int, position: int, *, remembers: bool
+) -> list[int]:
+    """The stock on ten evenings, when a rule and an owner each order what is missing to theirs."""
+    memory: dict[str, tuple[int, int]] = {}
+    seen = []
+    for n in range(10):
+        day = date.fromordinal(MONDAY.toordinal() + n)
+        advised, own = max(0, advice_wants - position), max(0, owner_wants - position)
         if remembers:
-            units = settled_units(settled, first, "v", units=units, own=0, position=position)
-        position += units
-        day = date.fromordinal(day.toordinal() + 1)
-    # Without the memory this is the fault: the owner has all but one of what was advised.
-    assert position == (9 if remembers else 14)
-    if remembers:
-        # Three sell. The owner refills to what they settled on, and their own plan can go above.
-        assert settled_units(settled, first, "v", units=5, own=0, position=6) == 3
-        assert settled_units(settled, first, "v", units=5, own=4, position=6) == 4
-        # A new spell is a new answer.
-        assert settled_units(settled, first + 1, "v", units=5, own=0, position=6) == 5
-        assert settled["v"] == (first + 1, 11)
+            position += agreed_units(memory, how, "v", advised=advised, own=own, position=position)
+        else:
+            position += taken(how, SEED, "s", day, "v", advised, own)
+        seen.append(position)
+    return seen
+
+
+def test_an_owner_who_meets_the_advice_half_way_does_not_get_all_the_way() -> None:
+    how = Adoption(looks=1.0, follows=0.0, own_weight=0.5)
+    # The rule wants 15 in the shop and the owner 3. Without the memory: all but one of them.
+    assert evenings(how, 15, 3, 3, remembers=False)[-1] == 14
+    assert evenings(how, 15, 3, 3, remembers=True) == [9] * 10
+    # The other way round: the rule wants 3 and the owner 15. Without it: the owner's own number.
+    assert evenings(how, 3, 15, 3, remembers=False)[-1] >= 14
+    assert evenings(how, 3, 15, 3, remembers=True) == [9] * 10
+    # Both want more than is there.
+    assert evenings(how, 12, 8, 2, remembers=True) == [10] * 10
+
+
+def test_the_owner_who_changed_the_advice_still_refills_and_still_hears_a_new_number() -> None:
+    how = Adoption(looks=1.0, follows=0.0, own_weight=0.5)
+    memory: dict[str, tuple[int, int]] = {}
+    assert agreed_units(memory, how, "v", advised=12, own=0, position=3) == 6
+    assert agreed_units(memory, how, "v", advised=6, own=0, position=9) == 0
+    # Three sell. They refill to what they agreed to, no further.
+    assert agreed_units(memory, how, "v", advised=9, own=0, position=6) == 3
+    # The rule now wants 21 and the owner 13 where 9 are: half way is 17.
+    assert agreed_units(memory, how, "v", advised=12, own=4, position=9) == 8
+    assert memory["v"] == (21, 13)
+    # An owner who goes all the way to their own number never takes the advice.
+    stubborn = Adoption(looks=1.0, follows=0.0, own_weight=1.0)
+    assert agreed_units({}, stubborn, "v", advised=12, own=0, position=3) == 0
+    with pytest.raises(ValueError):
+        agreed_units({}, how, "v", advised=-1, own=0, position=0)
 
 
 def test_an_owner_who_always_obeys_orders_what_the_rule_alone_orders() -> None:
