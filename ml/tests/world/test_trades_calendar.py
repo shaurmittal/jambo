@@ -141,20 +141,25 @@ def off(day: date, kind: str) -> int:
 
 
 def test_all_colours_of_a_style_are_for_the_same() -> None:
-    launches = {(f"style-{n}", "red"): date(2025, 11, 6) for n in range(200)}
-    launches |= {(f"style-{n}", "blue"): FIRST for n in range(200)}
+    launches = {(f"style-{n}", "red"): date(2025, 11, 6) for n in range(400)}
+    launches |= {(f"style-{n}", "blue"): FIRST for n in range(400)}
     kinds = kinds_of(42, "s", frozenset(), launches, FIRST)
-    assert set(kinds.values()) == {"cold"}
-    for (_, colour), begins in seasons_of(launches).begins.items():
-        assert off(begins, "cold") <= 60
-        if colour == "blue":
-            assert off(begins, "cold") <= STARTS["cold"][1] + 1
+    for (style, _), begins in seasons_of(launches).begins.items():
+        assert off(begins, kinds[style]) <= STARTS[kinds[style]][1] + 1
+
+
+def test_what_a_shop_had_before_the_run_is_for_either_season_whenever_it_came() -> None:
+    launches = {(f"style-{n}", "red"): date(2025, 11, 6) for n in range(1000)}
+    kinds = list(kinds_of(42, "s", frozenset(), launches, FIRST).values())
+    assert kinds.count("cold") / 1000 == pytest.approx(0.5, abs=0.05)
+    later = {item: date(2026, 11, 6) for item in launches}
+    assert set(kinds_of(42, "s", frozenset(), later, FIRST).values()) == {"cold"}
 
 
 def test_a_colour_that_comes_in_the_other_half_of_the_year_keeps_the_season_of_its_style() -> None:
-    launches = {("boot", "red"): date(2025, 11, 6), ("boot", "blue"): date(2026, 3, 20)}
+    launches = {("boot", "red"): date(2026, 9, 6), ("boot", "blue"): date(2027, 3, 20)}
     begins = seasons_of(launches).begins
-    assert begins["boot", "red"] == date(2025, 11, 6)
+    assert begins["boot", "red"] == date(2026, 9, 6)
     assert off(begins["boot", "blue"], "cold") <= STARTS["cold"][1] + 1
 
 
@@ -186,10 +191,10 @@ def test_a_shop_without_seasons_has_goods_for_all_year() -> None:
 
 def test_a_colour_that_comes_late_joins_the_season_that_is_nearest() -> None:
     boot = ("boot", "red"), ("boot", "blue")
-    launches = dict(zip(boot, (date(2025, 11, 6), date(2026, 2, 1)), strict=True))
-    assert seasons_of(launches).begins[boot[1]].year == 2025
-    launches[boot[1]] = date(2026, 5, 1)
+    launches = dict(zip(boot, (date(2026, 11, 6), date(2027, 2, 1)), strict=True))
     assert seasons_of(launches).begins[boot[1]].year == 2026
+    launches[boot[1]] = date(2027, 5, 1)
+    assert seasons_of(launches).begins[boot[1]].year == 2027
 
 
 def test_styles_left_over_go_where_most_was_cut_off() -> None:

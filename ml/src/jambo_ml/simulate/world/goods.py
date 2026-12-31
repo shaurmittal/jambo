@@ -55,6 +55,10 @@ ELASTICITY: Final = (1.4, 3.5, 2.2)
 # A markdown is seen as a bargain, so it moves a little more than a price that is simply low. Only
 # the part of the cut that ends below the usual price counts as one (asked_factor).
 BARGAIN: Final = (1.0, 1.6)
+# A bargain is one beside the price that people know. While a sale goes on they get used to it, and
+# after so many days half of the cut is no news any more. The same holds the other way round once it
+# is over. So a sale that never ends is only a lower price.
+GETS_USED_TO: Final = (20.0, 60.0)
 # No price brings the whole town. There is no least: any floor under the wish is money for asking
 # enough, and at a hundred times the price nobody buys.
 MOST: Final = 4.0
@@ -70,6 +74,10 @@ HUNTER: Final = (1.2, 2.2)
 NEW_BUYERS: Final = (0.45, 0.75)
 
 
+# A style in a colour.
+Item = tuple[str, str]
+
+
 @dataclass(frozen=True, slots=True)
 class GoodsRule:
     """How one shop's shoppers take prices, weather and age. Hidden."""
@@ -81,6 +89,8 @@ class GoodsRule:
     hunter: float = 1.0
     # At 1 no shoe takes a sale from another, which is the rule as it was first written.
     new_buyers: float = 1.0
+    # After so many days of a sale half of the cut is no bargain any more. 0: it always is one.
+    used_to_after: float = 0.0
 
     def __post_init__(self) -> None:
         numbers = (
@@ -90,6 +100,7 @@ class GoodsRule:
             self.a_year_later,
             self.hunter,
             self.new_buyers,
+            self.used_to_after,
         )
         if (
             any(not isfinite(number) or number < 0 for number in numbers)
@@ -115,7 +126,12 @@ def goods_rule(seed: int, store_id: str) -> GoodsRule:
         a_year_later=draw("a-year-later").uniform(*A_YEAR_LATER),
         hunter=draw("hunter").uniform(*HUNTER),
         new_buyers=draw("new-buyers").uniform(*NEW_BUYERS),
+        used_to_after=draw("used-to").uniform(*GETS_USED_TO),
     )
+
+
+def _comes_in_the_season(launch: date) -> Kind:
+    return "cold" if 7 <= launch.month <= 12 else "warm"
 
 
 def kind_of(seed: int, store_id: str, style: str, core: bool, launch: date, first: date) -> Kind:
@@ -126,8 +142,8 @@ def kind_of(seed: int, store_id: str, style: str, core: bool, launch: date, firs
     """
     if core:
         return "all_year"
-    if launch != first:
-        return "cold" if 7 <= launch.month <= 12 else "warm"
+    if launch > first:
+        return _comes_in_the_season(launch)
     lot = Random(f"goods-kind-v1/{seed}/{store_id}/{style}").random()
     return "cold" if lot < 0.5 else "warm"
 
@@ -211,6 +227,26 @@ def asked_factor(
     return min(MOST, factor)
 
 
+def a_day_later(
+    rule: GoodsRule, used_to: Mapping[Item, float], cuts: Mapping[Item, int]
+) -> dict[Item, float]:
+    """What cut people are used to on the morning after this day, of each item, in basis points.
+
+    used_to is the same of this morning, and cuts is what was off the tag today. An item that is in
+    neither is at its tag and nobody expects otherwise. It has to be asked for every day of the
+    calendar, also when the shop is closed.
+    """
+    if not rule.used_to_after:
+        return {}
+    keeps = 0.5 ** (1 / rule.used_to_after)
+    found = {
+        item: keeps * used_to.get(item, 0.0) + (1 - keeps) * cuts.get(item, 0)
+        for item in {*used_to, *cuts}
+    }
+    # Less than a hundredth of a percent is nothing.
+    return {item: off for item, off in sorted(found.items()) if off >= 1}
+
+
 @dataclass(frozen=True)
 class Goods:
     """The kinds of all styles of one shop, and what moves the wish for them. Hidden."""
@@ -265,11 +301,18 @@ class Goods:
         return tag
 
     def priced(
-        self, today: date, item: tuple[str, str], discount_bps: int, hunter: bool = False
+        self,
+        today: date,
+        item: tuple[str, str],
+        discount_bps: int,
+        hunter: bool = False,
+        *,
+        used_to: Mapping[Item, float] | None = None,
     ) -> float:
         """How many times as many ask for an item at today's tag with this much off it.
 
-        A bargain hunter minds it more, dearer and cheaper.
+        A bargain hunter minds it more, dearer and cheaper. used_to says of each item what cut
+        people have got used to (a_day_later): that part of a markdown is no bargain any more.
         """
         style = item[0]
         known = self.tag(style, today)
@@ -277,6 +320,8 @@ class Goods:
         # price_level is the shop asking more or less than it was drawn to: its shoppers know
         # the tags it was drawn with, so a cut that only takes a raised tag back is no bargain.
         tag = self.price_level * known
+        no_news = 0.0 if used_to is None else used_to.get(item, 0.0)
+        known *= 1 - no_news / 10_000
         asked = asked_factor(self.rule, tag, usual, discount_bps, known, hunter)
         return asked / self.at_first
 
@@ -363,9 +408,9 @@ def in_the_trades_seasons(
 ) -> StyleSeasons:
     """The same seasons, with those of the opening range on the calendar of the trade.
 
-    With all_of_them so are those of what came before the run and of what comes later: boots that
-    arrive in November have a season that began in September, and not one that begins every year in
-    November. It belongs with collections that come when the trade delivers (collections.py).
+    With all_of_them so are those of what comes later: boots that arrive in November have a season
+    that began in September, and not one that begins every year in November. It belongs with
+    collections that come when the trade delivers (collections.py).
     """
     begins = dict(seasons.begins)
     kinds = kinds_of(seed, store_id, seasons.core, launches, first)
@@ -377,7 +422,7 @@ def in_the_trades_seasons(
             begins[item] = usual_start(seed, store_id, item, kind, first.year - 1)
         # A colour that comes in the other half of the year than its style did is no reason for a
         # season of its own.
-        elif all_of_them or kind_of(seed, store_id, item[0], False, launch, first) != kind:
+        elif launch < first or all_of_them or _comes_in_the_season(launch) != kind:
             begins[item] = _nearest_start(seed, store_id, item, kind, launch)
     return replace(seasons, begins=begins)
 
