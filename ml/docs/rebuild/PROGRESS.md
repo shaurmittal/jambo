@@ -183,3 +183,17 @@ own re-audit, the five reports. Deferred with a reason: sales tax held and remit
 - Folder on the Mac: `~/jambo-ishnoor-connect`, branch `ishnoor/rebuild-connect`, pushed to `ishnoor/realism-rebuild`. The branch in `~/jambo-ishnoor-rebuild` holds a first try with a
   wrong merge message and conflict marks. It was never pushed: do not use it.
 - Next, in this order: the staff branch when it is ready; the mends listed in CONSOLIDATION.md; then all stress tests again on fresh seeds; only then new rules.
+
+### 31 Dec, late evening: first runs of the joined version (`7912a775`), seeds 101 and 202, 24 shops, a year
+All settings of the rebuild but the adviser on (`join1-*`). Points of what the shop sold before the change, middle shop, computed once.
+
+| Against the owner as they are | At cost | Leftovers at 26 weeks' demand | Up in (26 weeks) | Closed (the owner: 6) |
+| --- | ---: | ---: | ---: | ---: |
+| No markdowns, no campaigns | +4.6 | +1.8 | **21 of 24** | 6 |
+| Three times the opening stock, paid for | -31.4 | -35.2 | 0 of 24 | 14 |
+| All prices 10% lower | -3.6 | -2.0 | 3 of 24 | 5 |
+
+- **C01 is still open.** Fair value for leftovers takes away more than half of what never marking down wins, and it still wins in nearly every shop, on both seeds.
+- Three times the stock loses everywhere. A lower price for good rarely pays in these runs, though the rule alone says it pays in two shops of three.
+- **How many shops lose money cannot be read off yet.** At cost 10 of 24 lose, middle +4.6% (new openings are in it). With leftovers at 26 weeks 15 lose, middle -11.1%, but
+  that takes the opening stock at full cost and the stock at the end at less, so it is too low for a level. Both ends have to be valued alike first. Comparisons of two plans are not touched by it.
