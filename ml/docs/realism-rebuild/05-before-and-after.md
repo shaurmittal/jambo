@@ -16,7 +16,7 @@ Three sets of code are compared. They are not three steps of one line, so a numb
 | World | What it is | Code | Runs |
 | --- | --- | --- | --- |
 | **Audited** | The settings the three reality audits ran (`EVERYTHING` at `b289c9c`), scored with the rebuild's scorecard | `shaurya/realism-rebuild` at `5cf2e6e` | `b42`, `b7` |
-| **This lane's line** | The audited settings and five more (`REBUILT`): the price moves shoppers, the owner hears some of what was asked for, extra stock is paid for, an owner who does not always follow advice, returns on the scale of a shop | `shaurya/realism-rebuild` at `5cf2e6e` | `r42`, part of `r7` |
+| **This lane's line** | The audited settings and five more (`REBUILT`): the price moves shoppers, the owner hears some of what was asked for, extra stock is paid for, an owner who does not always follow advice, returns on the scale of a shop | `shaurya/realism-rebuild` at `5cf2e6e` | `r42`, `r7` in part |
 | **Joined base** | Every lane's work joined by the checks lane, with 16 settings on. This is where the work goes on. This lane's line is not joined into it whole: the base has its own price rule and its own adviser | `ishnoor/realism-rebuild` at `7912a77` | `*-42` |
 
 ## How to read the tables
@@ -61,24 +61,33 @@ On seed 7 one shop of 12 closes in the control. The owner in that world misses 2
 
 ## 2. This lane's line: the same questions
 
-`REBUILT` at `5cf2e6e`, seed 42, 12 shops, 365 days. The control's owner misses 24.4% of first wishes. **Of seed 7 only the first row has run:** never marking down gives −10.4% units and +10.3% at cost, +10.3% at 26 weeks and +8.9% sold up, in 12 shops of 12.
+`REBUILT` at `5cf2e6e`, 12 shops, 365 days, seeds 42 and 7. The control's owner misses 24.4% of first wishes on seed 42 and 28.6% on seed 7, and no shop closes in either control. Seed 11 is still to run.
 
-| What was changed | Units | At cost | 26 weeks | 13 weeks | Sold up | Closed |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| No markdowns, no offers | −7.3% | +8.3%, 12 of 12 | +6.8%, 12 of 12 | +6.8%, 12 of 12 | +6.7%, 12 of 12 | 0 |
-| Every price times 0.8 | +21.7% | −9.7%, 0 of 12 | −9.3%, 0 of 12 | −9.4%, 0 of 12 | −10.2%, 0 of 12 | 0 |
-| Every price times 1.25 | −29.2% | −3.0%, 4 of 12 | −3.6%, 4 of 12 | −3.3%, 4 of 12 | −3.6%, 4 of 12 | 0 |
-| Opening stock times 1.5, paid for | +2.2% | −0.4%, 5 of 12 | −1.7%, 4 of 12 | −1.9%, 4 of 12 | −2.4%, 4 of 12 | 1 |
-| Opening stock times 0.7 | −0.7% | 0.0%, 6 of 12 | +0.2%, 6 of 12 | +0.3%, 8 of 12 | +0.4%, 9 of 12 | 0 |
-| Opening stock times 3, paid for | +4.5% | −4.1%, 5 of 12 | −12.0%, 2 of 12 | −12.7%, 2 of 12 | −13.3%, 2 of 12 | 3 |
-| The owner hears nothing | −0.5% | −0.1%, 2 of 12 | −0.1%, 3 of 12 | −0.1%, 4 of 12 | −0.1%, 4 of 12 | 0 |
-| Staff hours never cut | 0.0% | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0 |
-| Every shop keeps a request book, the owner buys as before | 0.0% | 0.0%, 4 of 12 | 0.0%, 5 of 12 | 0.0%, 7 of 12 | 0.0%, 7 of 12 | 0 |
+| What was changed | Seed | Units | At cost | 26 weeks | 13 weeks | Sold up | Closed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| No markdowns, no offers | 42 | −7.3% | +8.3%, 12 of 12 | +6.8%, 12 of 12 | +6.8%, 12 of 12 | +6.7%, 12 of 12 | 0 |
+| | 7 | −10.4% | +10.3%, 12 of 12 | +10.3%, 12 of 12 | +10.0%, 12 of 12 | +8.9%, 12 of 12 | 0 |
+| Every price times 0.8 | 42 | +21.7% | −9.7%, 0 of 12 | −9.3%, 0 of 12 | −9.4%, 0 of 12 | −10.2%, 0 of 12 | 0 |
+| | 7 | +11.7% | −13.8%, 0 of 12 | −13.0%, 0 of 12 | −11.4%, 0 of 12 | −11.0%, 0 of 12 | 3 |
+| Every price times 1.25 | 42 | −29.2% | −3.0%, 4 of 12 | −3.6%, 4 of 12 | −3.3%, 4 of 12 | −3.6%, 4 of 12 | 0 |
+| | 7 | −21.0% | +1.5%, 7 of 12 | +1.1%, 7 of 12 | +1.1%, 7 of 12 | +1.6%, 8 of 12 | 1 |
+| Opening stock times 1.5, paid for | 42 | +2.2% | −0.4%, 5 of 12 | −1.7%, 4 of 12 | −1.9%, 4 of 12 | −2.4%, 4 of 12 | 1 |
+| | 7 | +4.6% | −1.9%, 4 of 12 | −3.3%, 1 of 12 | −3.9%, 1 of 12 | −5.1%, 1 of 12 | 3 |
+| Opening stock times 0.7 | 42 | −0.7% | 0.0%, 6 of 12 | +0.2%, 6 of 12 | +0.3%, 8 of 12 | +0.4%, 9 of 12 | 0 |
+| | 7 | −2.0% | 0.0%, 5 of 12 | +0.3%, 7 of 12 | +0.6%, 8 of 12 | +1.2%, 8 of 12 | 0 |
+| Opening stock times 3, paid for | 42 | +4.5% | −4.1%, 5 of 12 | −12.0%, 2 of 12 | −12.7%, 2 of 12 | −13.3%, 2 of 12 | 3 |
+| | 7 | −46.7% | −27.8%, 3 of 12 | −21.5%, 1 of 12 | −20.3%, 1 of 12 | −17.8%, 0 of 12 | 7 |
+| The owner hears nothing | 42 | −0.5% | −0.1%, 2 of 12 | −0.1%, 3 of 12 | −0.1%, 4 of 12 | −0.1%, 4 of 12 | 0 |
+| | 7 | −0.5% | −0.3%, 3 of 12 | −0.3%, 1 of 12 | −0.2%, 2 of 12 | 0.0%, 4 of 12 | 0 |
+| Staff hours never cut | 42 | 0.0% | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0.0%, 0 of 12 | 0 |
+| | 7 | 0.0% | −0.4%, 0 of 12 | −0.5%, 0 of 12 | −0.4%, 0 of 12 | −0.3%, 0 of 12 | 1 |
+| Every shop keeps a request book, the owner buys as before | 42 | 0.0% | 0.0%, 4 of 12 | 0.0%, 5 of 12 | 0.0%, 7 of 12 | 0.0%, 7 of 12 | 0 |
+| | 7 | 0.0% | 0.0%, 3 of 12 | 0.0%, 3 of 12 | 0.0%, 2 of 12 | 0.0%, 1 of 12 | 0 |
 
-- **A price is a decision.** Cheaper sells a fifth more and earns less in every shop. Dearer sells three in ten fewer and earns less in 8 shops of 12 and more in 4.
-- **Stock is paid for.** Three times the stock closes 3 shops of 12 and loses an eighth of takings once the leftover is valued. Half again as much loses in 8 shops of 12.
-- **Never marking down still earns more, in every shop, on both seeds that ran.** This line did not mend it.
-- **Staff hours and what the owner hears still change next to nothing.**
+- **A price is a decision, and its answer differs by shop and by seed.** Cheaper sells a tenth to a fifth more and earns less in 24 shops of 24. A quarter dearer sells a fifth to three tenths fewer: it earns more in 4 shops of 12 on one seed and in 7 or 8 of 12 on the other.
+- **Stock is paid for and can close a shop.** Three times the stock closes 3 shops of 12 on one seed and 7 on the other, and loses an eighth to a fifth of takings once the leftover is valued. Half again as much loses in 8 to 11 shops of 12 and closes 1 to 3.
+- **Never marking down still earns more, in 24 shops of 24.** This line did not mend it.
+- **Staff hours and what the owner hears still change next to nothing.** Never cutting hours costs the wage and brings no sale. An owner who hears nothing loses a tenth to three tenths of a point.
 
 ## 3. The joined base
 
@@ -234,8 +243,9 @@ On this lane's line every rule beats the owner by 3 to 5% of takings. On the joi
 
 | Decision | What the runs show | What never happens |
 | --- | --- | --- |
-| Mark down | Loses in 11 of 12 | A markdown that pays |
-| Lower a price | Loses in 12 of 12 | A shop that was priced too high |
+| Mark down | Loses in 11 or 12 of 12 | A markdown that pays. Two causes are in the owner's rule (section 3) |
+| Lower a price | Loses in every shop, on both lines and every seed run | A shop that was priced too high |
+| Raise a price | Wins in 4 to 8 shops of 12 on this line, in 2 to 4 on the base | Not one-sided |
 | Follow the base's adviser | Loses in 9 or 10 of 12 | An owner who buys worse than the adviser |
 | Follow a rule on this line | Wins in 7 to 9 of 12 | Not one-sided, but the size rests on an owner nobody measured |
 | Schedule more or fewer hours | No effect | Either direction |
@@ -253,10 +263,12 @@ On this lane's line every rule beats the owner by 3 to 5% of takings. On the joi
 
 | What | State |
 | --- | --- |
-| This line, seed 7: the rest of section 2 and section 4a at the chosen depths | Running |
-| The base, seed 7: price level and markdowns | In the queue |
+| This line, seed 7: section 4a at the chosen depths | Running |
+| The base, seed 7: price level, markdowns and the six adviser runs | Running |
+| The base, seeds 42 and 7: a plain rule in place of the owner, the brief's benchmark | In the queue |
+| The base with the first evening mended (`shaurya/mend-first-evening`): markdowns against none, seed 42 | Being tested |
 | This line, seed 11, and the audited world on seed 11 | In the queue |
-| Section 4c at the chosen depths; the base's advisers on seed 7 | Not started |
+| Section 4c at the chosen depths | Not started |
 
 ## The commands
 
