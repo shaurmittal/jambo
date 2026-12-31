@@ -77,4 +77,4 @@ Each step is a branch cut from B, small enough to read in one sitting.
 - **Never marking down still earns more.** On both branches, after price, seasons and ageing. On `shaurya/rr-ageing` it won in both shops that were run (500 days, seed 42). Two causes were found there: 52 to 70% of what is sold at a cut is core stock that loses nothing by waiting, and an old range drives no shopper away.
 - **A bank balance below zero costs nothing** (issue N-01).
 - **No competitor, and a sale brings nobody in.**
-- **The rest is in `02-newly-found-issues.md`,** 53 entries.
+- **The rest is in `02-newly-found-issues.md`,** 43 entries (its numbers run to N-62 with gaps).

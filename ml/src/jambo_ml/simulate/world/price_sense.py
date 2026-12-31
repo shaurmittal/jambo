@@ -31,7 +31,7 @@ from typing import Final
 
 # By what power the wish for a shoe falls as its price rises: at 2, a shoe at 80% of its usual price
 # is wanted 1.56 times as much. Above the usual price the power is times the ratio, so at 120% it
-# is wanted 0.65 times and at twice the price a thirtieth. The least, the most and the likeliest a
+# is wanted 0.65 times and at twice the price a sixteenth. The least, the most and the likeliest a
 # shop draws. Below 1 a shop would take in more at every higher price, and no shop with a
 # competitor is like that. See PRICE-MATTERS.md for the studies the ends stand on.
 ELASTICITY: Final = (1.0, 3.5, 2.0)

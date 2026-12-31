@@ -1,6 +1,6 @@
 # What a shop keeps of the requests it could not meet
 
-Without this an owner learns of a missed request in one case only: the record said there was a unit and the shelf had none (`found_empty_on`). Somebody who asks for a size that the record says is gone is told no, and nothing of it reaches anybody. Three audits found this (register issues RB-021 and RB-022, Agent 2's N-3, Agent 3's "the owner hears nothing").
+Without this an owner learns of a missed request in one case only: the record said there was a unit and the shelf had none (`found_empty_on`). Somebody who asks for a size that the record says is gone is told no, and nothing of it reaches anybody. Three audits found this (register issues RB-014 and RB-015, Agent 2's N-3, Agent 3's "the owner hears nothing").
 
 A real shop is between hearing nothing and hearing everything. This setting puts it there, and says plainly how little of the range is measured.
 
