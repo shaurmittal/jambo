@@ -82,7 +82,8 @@ What they say: the audits' findings hold on this code. Markdowns lose money in e
 | `shaurya/port-scorecard` (`ddf32cd`) | `2a2fd4e` | `scorecard.py`, `stock_is_bought`, and the base's own twelve settings added to two test lists that failed without them | 222 pass |
 | `shaurya/port-heard-pace` (`9b4f970`) | port-scorecard | What the owner heard is no longer divided by the days in stock (`hears.as_sales`) | 157 pass |
 | `shaurya/port-adviser-trust` (`561dce6`) | port-heard-pace | Half of an advised order has to sell for it to count as good advice | 11 pass |
-| `shaurya/port-price` (`f541506`, **not pushed**) | port-scorecard | One price rule for the tag and the markdown, no floor, bargain hunters mind more, and the first tests of `goods.py` prices | All of `tests/world` and 193 more. A paired run at five price levels is being read first |
+| `shaurya/port-price` (`f541506`) | port-scorecard | One price rule for the tag and the markdown, no floor, bargain hunters mind more, and the first tests of `goods.py` prices | All of `tests/world` and 193 more. Paired run at five price levels: prices times 1.1 earn more in 3 shops of 12 (7 before the patch), times 2 in none |
+| `shaurya/port-green` (`54e5fd4`) | port-adviser-trust | The 58 tests that failed on the base pass again. No source file changes | Those 7 files pass |
 | `shaurya/port-ageing` | `2a2fd4e` | `carry_over` and `next_versions`, beside the base's own ageing | Being moved by its builder |
 
 **The whole suite has run on none of these.** A cloud session reported that the base itself fails 60 tests in 7 files at `2a2fd4e` (issue #1, 13:06 UTC).
@@ -117,7 +118,7 @@ What they say so far: **a price change now helps some shops and hurts most, in b
 
 ### Next
 
-1. Read the missed-demand runs of this branch (owner alone, till only, till and book, the labelled diagnostic; obeyed and with an owner who has a say) and write them into the before-and-after report.
+1. **Done for seed 42:** the before-and-after report, `05-before-and-after.md`, with the missed-demand test. In short: the request book added nothing to the till, and knowing every wish is worth about 2.6% of takings more than the till at 26 weeks. Add seeds 7 and 11 when `logs/rebuilt.log` says `ALL REBUILT DONE`.
 2. Push `shaurya/port-price` once its paired run is read. Decide with the ageing builder's report what would make an owner's markdowns fall on seasonal leftovers, and build the smallest version.
 3. The whole suite on the hand-over branches, one at a time, when the machine is free.
 4. The before-and-after report, the founder handoff, and an audit of the result by an agent that built none of it.
