@@ -128,6 +128,7 @@ from jambo_ml.simulate.observations.observed import (
     OpeningStock,
     PriceChange,
     PriceListChange,
+    RequestNote,
     StockSnapshot,
     StoreDay,
     StoreProfile,
@@ -159,6 +160,7 @@ class _Rows:
     stores: list[StoreProfile] = field(default_factory=list)
     store_days: list[StoreDay] = field(default_factory=list)
     supplier_answers: list[ObservedAnswer] = field(default_factory=list)
+    request_notes: list[RequestNote] = field(default_factory=list)
     price_list_changes: list[PriceListChange] = field(default_factory=list)
 
     outcomes: list[RequestOutcome] = field(default_factory=list)
@@ -286,6 +288,8 @@ class StoreRun:
         # is another one now, by its id, and each wish that is asked for another shoe, by its own.
         self.on_the_wall: set[tuple[str, ...]] = set()
         self.unheard: list[_LeavesUnheard] = []
+        self.asks_today = 0
+        self.answered_from = 0  # the row of outcomes that the shopper at the till begins
         self.wanted_today: Mapping[str, Request] = {}
         self.wanted_instead: dict[str, Request] = {}
         self.patience = None if scenario.patience is None else scenario.patience.fresh()
@@ -479,6 +483,7 @@ class StoreRun:
             for visitor in demand.tried_on:
                 check_try_on(self.scenario, visitor, day)
             requests.extend(demand.requests)
+            self.asks_today = len(demand.requests)
             events.append(Scheduled(day.closes_at, EventKind.CLOSE, f"traffic/{day.day}", demand))
         events.extend(Scheduled(r.at, EventKind.REQUEST, r.request_id, r) for r in requests)
         return events
@@ -758,6 +763,7 @@ class StoreRun:
     def _serve(self, event: Scheduled, request: Request) -> None:
         """One shopper, who can want two things. One receipt has both, so both are late or none."""
         late = self._late_entry_of(event)
+        self.answered_from = len(self.rows.outcomes)
         bought = [self._sell(request, late)]
         wants = self.wanted_today.get(request.request_id, request)
         if (second := request.second) is not None:
@@ -768,6 +774,8 @@ class StoreRun:
                 self._write_unspoken(wants.second)
         elif wants.second is not None:
             self._keep_quiet(wants.second, its_turn=bool(bought[0]) or wants.second_anyway)
+        if self.scenario.ears is not None and is_first_ask(request.request_id):
+            self._tell_the_owner(event, request)
         sold = [one for one in bought if one is not None]
         if late is not None and sold:
             self._put_off(sold, late)
@@ -777,6 +785,32 @@ class StoreRun:
         if is_first_ask(request.request_id):
             self.asked += 1
             self.disappointed += not sold
+
+    def _tell_the_owner(self, event: Scheduled, request: Request) -> None:
+        """Somebody did not get the shoe they named. Perhaps the owner hears of it."""
+        ears, answer = self.scenario.ears, self.rows.outcomes[self.answered_from]
+        if answer.fulfilled_variant == request.first_choice:
+            return
+        heard = ears.heard_as(request.request_id, request.first_choice, self.asks_today)
+        if heard is None:
+            return
+        day = self._local_day(event.at)
+        self.owner_records.add_heard(day, heard)
+        if ears.notebook:
+            # They write it up when the shop has shut.
+            closed = self.day_of[day].closes_at
+            self.rows.request_notes.append(
+                RequestNote(
+                    run_id=self.run_id,
+                    store_id=self.scenario.store.store_id,
+                    event_id=f"note/{len(self.rows.request_notes) + 1}",
+                    sequence=len(self.rows.request_notes) + 1,
+                    at=closed,
+                    available_at=closed,
+                    day=day,
+                    variant_id=heard,
+                )
+            )
 
     def _leave_unheard(self, person: _LeavesUnheard) -> None:
         """Somebody sees that their shoe is not there and says nothing. Their first wish is not met.

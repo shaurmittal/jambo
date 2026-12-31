@@ -644,7 +644,7 @@ def test_a_pair_that_is_not_keyed_in_yet_is_still_on_the_record_when_the_next_on
     assert found_empty(late, 2) == {("evening", DAY_ONE): frozenset({SIZE_8})}
 
 
-def test_the_view_offers_ten_questions_and_no_way_to_the_shelf() -> None:
+def test_the_view_offers_eleven_questions_and_no_way_to_the_shelf() -> None:
     views: list[Visible] = []
     run(store_with(WrittenOffice(look=lambda name, day, visible: views.append(visible))))
     for view in views:
@@ -652,6 +652,7 @@ def test_the_view_offers_ten_questions_and_no_way_to_the_shelf() -> None:
         assert public == {
             *("recorded_units", "units_sold", "last_sale_day", "sales_on", "returns_on"),
             *("sales_entered_since", "receipts_on", "cleared_on", "answers_on", "found_empty_on"),
+            "heard_on",
         }
         with pytest.raises(KeyError, match="boot-black-13"):
             view.recorded_units("boot-black-13")
@@ -1150,6 +1151,15 @@ class AlwaysTheOtherSize:
         return SIZE_9 if bought == SIZE_8 else SIZE_8
 
 
+class EverythingIsWrittenDown:
+    """Whoever does not get what they asked for is in the notebook."""
+
+    notebook = True
+
+    def heard_as(self, request_id: str, wanted: str, asks_today: int) -> str | None:
+        return wanted
+
+
 class TheFirstOfTheDemandWalksOut:
     """On the first day nobody has time for the first shopper that the demand source made."""
 
@@ -1219,6 +1229,7 @@ def a_run_that_fills_every_table() -> RunResult:
             till=AlwaysTheOtherSize(),
             floor=AnotherBoxForAn8(),
             staff=TheFirstOfTheDemandWalksOut(),
+            ears=EverythingIsWrittenDown(),
         )
 
     return run(store("store-0"), store("store-1"))

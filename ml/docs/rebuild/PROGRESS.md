@@ -107,3 +107,8 @@ never seen by the owner); chance rises with askers per staffed hour. Then `stock
   no markdowns earns more in 24 of 24 shops; stock x3 earns more margin in 19 of 24; `cuts_hours` changes no sales on seed 42.
   First sight, seed 42, 6 shops: with `stock_costs`, stock x3 earns less in 6 of 6 (before: 4 of 6, and units +5%).
 - Known simplification: whoever hears that a pair cannot be found leaves; in life some take another pair.
+- 31 Dec ~18:10 IST: `owner_time` (missed evenings are caught up on; without catching up it cost 8 points more missed, which was too harsh) and
+  `owner_hears` (+ observed table `request_notes`) built, tested, in the data card. Fingerprint eb5db267 unchanged with all off.
+- AFTER, first five settings, seed 42, 12 shops (`new1-*`): stock x3 earns less in 12 of 12; prices x1.1 earn more in 7 of 12 (before: free money);
+  NO markdowns and campaigns still earns more in 10 of 12 (before 12 of 12). OPEN: C01 is not solved. Shops sell half their units on offer in campaigns.
+- Split with the two cloud Claudes is on issue #1 (comment 8253771055): checker on `cloud/rebuild-check`, messy records and offers on `cloud/messy-records`.

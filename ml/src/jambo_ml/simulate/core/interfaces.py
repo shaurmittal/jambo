@@ -675,6 +675,10 @@ class Visible(Protocol):
         """What left the store that day because the owner cleared it out."""
         ...
 
+    def heard_on(self, day: date) -> tuple[str, ...]:
+        """What the owner was told that day that somebody had wanted and not got. Not all of it."""
+        ...
+
     def found_empty_on(self, day: date) -> frozenset[str]:
         """What somebody asked for that day and the shelf had none of, though the record had some.
 
@@ -756,6 +760,16 @@ class StoreRoom(Protocol):
         """The requests, by id, for a unit that is there and that nobody finds."""
 
 
+class ShopEars(Protocol):
+    """What the owner hears of those who did not get what they asked for."""
+
+    @property
+    def notebook(self) -> bool:
+        """Whether what they hear is also written down."""
+
+    def heard_as(self, request_id: str, wanted: str, asks_today: int) -> str | None: ...
+
+
 @dataclass(frozen=True)
 class StoreScenario:
     """One store over some days in a row: its opening stock, its prices and what happens."""
@@ -792,6 +806,8 @@ class StoreScenario:
     staff: ServingStaff | None = None
     # Has a unit that is there not be found now and then. None: it always is.
     room: StoreRoom | None = None
+    # Tells the owner of some who did not get what they asked for. None: they hear of nobody.
+    ears: ShopEars | None = None
     # What the stock system says on the first morning, for exactly the variants in opening_units,
     # when that is not what is really there. None: the record starts right.
     opening_record: Mapping[str, int] | None = None

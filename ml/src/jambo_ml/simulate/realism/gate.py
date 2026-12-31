@@ -104,7 +104,10 @@ KNOWN_OPTIONS: Final = frozenset(
 # Options that are being built. The builder may merge them, and a run that uses one is not judged
 # until this lane has read its code and moved the name to the list above.
 ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
-    ("one_back seasonal_sells_out goods tag_price local_trade floor_staff stock_costs").split()
+    (
+        "one_back seasonal_sells_out goods tag_price local_trade floor_staff stock_costs "
+        "owner_time owner_hears"
+    ).split()
 )
 
 ROWS: Final[dict[str, str]] = {

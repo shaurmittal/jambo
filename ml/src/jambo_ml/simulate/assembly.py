@@ -79,6 +79,7 @@ from jambo_ml.simulate.world.goods import (
     in_the_trades_seasons,
     markdown_factor,
 )
+from jambo_ml.simulate.world.hears import Ears, hears_rule
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
 from jambo_ml.simulate.world.level_shelves import level_shelves, start_cents, usual_depth
 from jambo_ml.simulate.world.lifecycle import product_lifecycle, range_appeal
@@ -103,6 +104,7 @@ from jambo_ml.simulate.world.on_the_wall import OnTheWall, Wants, on_the_wall, w
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.other_costs import other_costs
 from jambo_ml.simulate.world.owner_pay import opening_cents, owner_pay
+from jambo_ml.simulate.world.owner_time import owner_time
 from jambo_ml.simulate.world.owner_types import owner_type
 from jambo_ml.simulate.world.patient_shoppers import (
     PatientShoppers,
@@ -426,6 +428,13 @@ class WorldOptions:
     # means nothing without fixed_costs. Every range is an assumption and comes from no real
     # store. Off, whatever is left after goods, rent and wages stays in the bank.
     other_costs: bool = False
+    # Whether the owner has no time for the stock on some evenings and is away now and then
+    # (world/owner_time.py). Off, they never miss an evening on which they would look.
+    owner_time: bool = False
+    # Whether the owner hears of some who did not get what they asked for (world/hears.py) and
+    # orders by it. Some shops keep a notebook, which is then a table that a model may read. Off,
+    # the owner knows sales and shelves and nothing of whom they lost.
+    owner_hears: bool = False
     # Whether stock costs something to keep and to take in, fills a back room, and is not always
     # found (world/stock_costs.py). It is paid like rent and needs fixed_costs. Off, three times the
     # stock is free.
@@ -1715,6 +1724,19 @@ def _staff_of(seed: int, store: Store, conversion: float) -> FloorStaff:
     return FloorStaff(seed, store.store_id, floor_rule(seed, store.store_id, asks_an_hour))
 
 
+def _beside(rows: Sequence[Variant]) -> dict[str, tuple[str, ...]]:
+    """The sizes next to each one, in the same colour."""
+    places = {(row.style_id, row.color, row.size_index): row.variant_id for row in rows}
+    return {
+        name: tuple(
+            places[style, color, near]
+            for near in (at - 1, at + 1)
+            if (style, color, near) in places
+        )
+        for (style, color, at), name in places.items()
+    }
+
+
 def _tag(row: Variant, options: WorldOptions) -> Variant:
     """The variant at the price this run asks for it. What the shop planned with stays as it was."""
     if options.price_level == 1:
@@ -2031,6 +2053,12 @@ def world_store(
         )
         opening_record = says(opening_units)
         counted = opening_record if counted == opening_units else says(counted)
+    ears = None
+    if options.owner_hears:
+        asks_a_day = store.weekly_visits * shoppers.conversion / 7
+        ears = Ears(
+            seed, store.store_id, hears_rule(seed, store.store_id), _beside(rows), asks_a_day
+        )
     stock = None
     if options.stock_costs:
         there = [row for row in opening if row.launch <= first_day]
@@ -2152,6 +2180,8 @@ def world_store(
             fixed_costs=costs,
             other_costs=others,
             stock_rule=stock,
+            time_rule=owner_time(seed, store.store_id) if options.owner_time else None,
+            hears_as=0.0 if ears is None else ears.rule.taken_for,
             expected_margin=margin,
             cuts_hours=options.cuts_hours,
             rescues=options.rescues,
@@ -2278,6 +2308,7 @@ def world_store(
         exchanges=swaps,
         till=till,
         floor=shop_floor,
+        ears=ears,
         room=None if stock is None else BackRoom(seed, store.store_id, stock),
         staff=_staff_of(seed, store, shoppers.conversion) if options.floor_staff else None,
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),
