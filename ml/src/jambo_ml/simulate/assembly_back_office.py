@@ -137,6 +137,7 @@ from jambo_ml.simulate.world.lower_rent import (
 )
 from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, Tagged, markdown_steps
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
+from jambo_ml.simulate.world.mishaps import Mishaps, repair_bills
 from jambo_ml.simulate.world.nearest_box import one_more_share
 from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.new_openings import NewOpening, takes_a_pay, takes_home
@@ -480,6 +481,8 @@ class WorldBackOffice:
     store: Store | None = None
     # What it pays the bank and the carrier, and how its rent goes up. None: nothing, and it stays.
     other_costs: OtherCosts | None = None
+    # How often something breaks (world/mishaps.py). None: never.
+    breaks: Mishaps | None = None
     # What an adviser goes by (KNOWS in world/adviser.py), if there is one. With always_follows the
     # owner does all it says, which no owner does.
     adviser: str | None = None
@@ -1636,6 +1639,7 @@ class WorldBackOffice:
             *bills(self.seed, self.store, self._costs_billed(today), today),
             *self._others(today),
             *self._for_the_stock(today, visible),
+            *self._repairs(today),
             *self._back_to_the_bank(today),
             *self._interest(today),
             *self._efforts(today),
@@ -1721,6 +1725,14 @@ class WorldBackOffice:
         if today.day == 1:
             self._sold_unbilled = self._goods_unbilled = 0
         self._loan_bills += any(name == "bank/loan" for name, _ in due)
+        return self._bills_of_today(due, today)
+
+    def _repairs(self, today: date) -> list[Posting]:
+        """What broke today and has to be paid at once. On most days nothing."""
+        if self.breaks is None:
+            return []
+        rent = self.fixed_costs.rent_cents
+        due = repair_bills(self.breaks, self.seed, self.store_id, today, rent_cents=rent)
         return self._bills_of_today(due, today)
 
     def _for_the_stock(self, today: date, visible: Visible) -> list[Posting]:

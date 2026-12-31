@@ -127,6 +127,7 @@ from jambo_ml.simulate.world.lost_shoppers import (
 )
 from jambo_ml.simulate.world.markdown import markdown_profile
 from jambo_ml.simulate.world.markdown_steps import shoe_of
+from jambo_ml.simulate.world.mishaps import is_shut, mishaps, rent_without
 from jambo_ml.simulate.world.neighbours import (
     Neighbours,
     minds_a_rival,
@@ -740,6 +741,10 @@ class WorldOptions:
     # Dates that everybody knows ahead (known_dates.py, THE-STREET.md): a tax holiday, the days
     # before Easter, the weeks in which refunds are paid, and a street fair. Off, none of them.
     known_dates: bool = False
+    # Repairs that nobody planned for, and now and then a building that cannot be used for days
+    # (mishaps.py, THE-STREET.md). What a usual year of it costs comes off the rent. Off, every bill
+    # comes on a day that the owner knew. It is about bills and is refused without fixed_costs.
+    mishaps: bool = False
     # The shop gets people (ml/docs/world/PEOPLE.md). Its wages buy hours, the hours become shifts,
     # and the owner works on the floor too. People are off sick and leave, and a new one comes weeks
     # later. The store's records have a table shifts: who was there, and when. With cuts_hours there
@@ -916,6 +921,11 @@ class WorldOptions:
         if self.reasoned_sales and not self.core_styles:
             raise ValueError(
                 "reasoned_sales is about clearing a season before it ends. It needs core_styles"
+            )
+        if self.mishaps and not self.fixed_costs:
+            raise ValueError(
+                "mishaps is about bills that nobody planned for, and without fixed_costs there "
+                "is no rent that they are a part of"
             )
         if self.settled_stock and not self.catalog_habits:
             raise ValueError(
@@ -1176,6 +1186,8 @@ def _conditions(seed: int, store: Store, day: date, options: WorldOptions) -> Co
     It looks the habits and the calendar up by itself, so that the two can never ask with
     different ones and shoppers never arrive on a day on which the store is shut.
     """
+    if options.mishaps and is_shut(mishaps(seed, store.store_id), seed, store.store_id, day):
+        return Conditions(closed=True)
     if not options.conditions:
         return Conditions()
     return conditions(
@@ -2596,7 +2608,7 @@ def world_store(
         pack_limit = None
         if options.split_packs:
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
-        others = takes = margin = None
+        others = takes = margin = breaks = None
         planned_week_cents = goods = 0.0
         if options.owner_pay or options.season_orders:
             # The goods of a usual week, by the owner's own plan.
@@ -2630,6 +2642,10 @@ def world_store(
                 # Rent and wages were drawn to be all that it costs to be there. What a usual stock
                 # costs to keep is part of that, so it comes off, or every shop would pay it twice.
                 costs = without_keeping(costs, stock, usual_at_cost)
+            if options.mishaps:
+                breaks = mishaps(seed, store.store_id)
+                costs = replace(costs, rent_cents=rent_without(breaks, costs.rent_cents))
+                resolved["mishaps"] = asdict(breaks)
             # Only now, or suppliers would agree to other packs because of the rent.
             opening_cash += costs.opening_reserve_cents
             margin = expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
@@ -2726,6 +2742,7 @@ def world_store(
             first_units=first_units,
             fixed_costs=costs,
             other_costs=others,
+            breaks=breaks,
             stock_rule=stock,
             sales_rule=reasoned,
             hears_as=0.0 if ears is None else ears.rule.taken_for,

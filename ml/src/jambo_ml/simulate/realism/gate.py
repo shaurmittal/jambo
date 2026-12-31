@@ -109,7 +109,7 @@ ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
         "owner_hears adviser always_follows "
         "sound_returns settled_stock sound_shops reasoned_sales stock_is_bought carry_over "
         "next_versions trades_calendar departments size_runs economy neighbours "
-        "opening_hours known_dates staff_roster busy_floor able_staff stretched_mistakes "
+        "opening_hours known_dates mishaps staff_roster busy_floor able_staff stretched_mistakes "
         "boxes_wait owner_evenings"
     ).split()
 )
