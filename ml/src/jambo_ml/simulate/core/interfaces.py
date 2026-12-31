@@ -714,6 +714,14 @@ class BackOffice(Protocol):
         """Asked right after closing time, when the day's stock snapshots are taken."""
         ...
 
+    def tell_the_adviser(self, day: date, variant_id: str) -> None:
+        """Somebody did not get this first choice, whether or not they told anybody.
+
+        That is hidden truth. It is only called for a scenario with adviser_knows_all, which is a
+        diagnosis. It is for the adviser, and nothing the owner decides alone may go by it.
+        """
+        ...
+
 
 class Troubles(Protocol):
     """What goes wrong in one store, apart from what shoppers want and what the owner decides.
@@ -811,6 +819,9 @@ class StoreScenario:
     room: StoreRoom | None = None
     # Tells the owner of some who did not get what they asked for. None: they hear of nobody.
     ears: ShopEars | None = None
+    # A diagnosis and no shop: the adviser in the back office is told of everybody who does not get
+    # their first choice. What the owner hears stays what ears makes of it.
+    adviser_knows_all: bool = False
     # What the stock system says on the first morning, for exactly the variants in opening_units,
     # when that is not what is really there. None: the record starts right.
     opening_record: Mapping[str, int] | None = None
