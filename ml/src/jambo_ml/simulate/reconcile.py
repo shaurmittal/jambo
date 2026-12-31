@@ -21,6 +21,10 @@ only that, puts the unit on the variant that was bought.
 A pair that was put back into the box of another size is a term of the first line only: one unit
 less of the one and one more of the other. Nobody wrote that down, so only its hidden row says it.
 
+A box that was booked in at the door is on its receipt from then on, and on the shelf once somebody
+has unpacked it. In between its hidden row takes the units off the first line. A box that is only
+booked in when it is unpacked moves both at that moment, like any delivery.
+
 The two lines start apart, each from its own opening table. So a store whose record was wrong
 before the first day adds up like any other. That it was meant to start wrong, and by how much, is
 not for this check.
@@ -118,9 +122,26 @@ def reconcile(
         for row in hidden.wrong_boxes
         for variant_id, units in ((row.pair, -1), (row.box, 1))
     ]
+    # What was booked in at the door was in the building, and only later on the shelf.
+    waited = [
+        (_Entry(at, row.variant_id), units)
+        for row in hidden.waiting_boxes
+        if row.booked_at_the_door
+        for at, units in ((row.at, -row.units), (row.on_shelf_at, row.units))
+        if at is not None
+    ]
     really_bought = _really_bought(observed, hidden)
     shelf_changes = _by_close(
-        instants, typed_in, not_typed_in, put_back, sold, really_bought, mixed_up, lost, cleared
+        instants,
+        typed_in,
+        not_typed_in,
+        put_back,
+        sold,
+        really_bought,
+        mixed_up,
+        lost,
+        cleared,
+        waited,
     )
     record_changes = _by_close(instants, typed_in, put_back, entered, corrected)
 

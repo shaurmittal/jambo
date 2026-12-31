@@ -932,6 +932,13 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
             "orders_too_small",  # and test_sim_world_smallest_order.py one with these
             "hits_again",  # and test_sim_world_hits_again.py one with these
             "price_list_changes",  # and test_sim_world_price_rises.py one with these
+            # and test_sim_world_staff.py one with these six
+            "shifts",
+            "not_served",
+            "helped",
+            "employees",
+            "waiting_boxes",
+            "owner_evenings",
         }
         names = {table.name for table in fields(log)} - with_a_setting
         assert all(getattr(log, name) for name in names), "every table has rows"

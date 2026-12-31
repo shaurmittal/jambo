@@ -39,6 +39,7 @@ from jambo_ml.simulate.core.checks import (
     check_closed_day,
     check_evening,
     check_exchange,
+    check_floor_day,
     check_late_entry,
     check_late_spell,
     check_loss,
@@ -62,6 +63,7 @@ from jambo_ml.simulate.core.interfaces import (
     Cleared,
     DayDemand,
     Delivery,
+    FloorDay,
     LateEntry,
     LateSpell,
     Loss,
@@ -69,7 +71,9 @@ from jambo_ml.simulate.core.interfaces import (
     PatientDemand,
     Request,
     ReturnVisit,
+    Service,
     StoreScenario,
+    Unserved,
     VariantInfo,
     first_open_day,
 )
@@ -79,17 +83,23 @@ from jambo_ml.simulate.inventory.checkout import checkout
 from jambo_ml.simulate.inventory.ledger import Inventory
 from jambo_ml.simulate.observations.hidden import (
     EXCHANGE,
+    NOBODY_FREE,
+    NOT_WON,
     AdjustmentCause,
     Clearance,
     DeferredOrder,
     DeliveryPlan,
+    Employee,
+    HelpedShopper,
     HiddenLog,
     HitAgain,
     LastingLossBegun,
     NotOnTheWall,
+    NotServed,
     OpeningBalance,
     OrderTooSmall,
     OwnerCancellation,
+    OwnerEvening,
     PhysicalBalance,
     RangeDrop,
     ReceiptError,
@@ -104,6 +114,7 @@ from jambo_ml.simulate.observations.hidden import (
     TrafficDay,
     TriedOn,
     UnspokenWish,
+    WaitingBox,
     WaitingShopper,
     WonBack,
     WrongBox,
@@ -127,6 +138,7 @@ from jambo_ml.simulate.observations.observed import (
     StockSnapshot,
     StoreDay,
     StoreProfile,
+    WorkedShift,
 )
 
 # The hidden cause of a change to the record that came from counting the shelf.
@@ -156,6 +168,7 @@ class _Rows:
     store_days: list[StoreDay] = field(default_factory=list)
     supplier_answers: list[ObservedAnswer] = field(default_factory=list)
     price_list_changes: list[PriceListChange] = field(default_factory=list)
+    shifts: list[WorkedShift] = field(default_factory=list)
 
     outcomes: list[RequestOutcome] = field(default_factory=list)
     balances: list[PhysicalBalance] = field(default_factory=list)
@@ -185,6 +198,11 @@ class _Rows:
     wrong_boxes: list[WrongBox] = field(default_factory=list)
     orders_too_small: list[OrderTooSmall] = field(default_factory=list)
     hits_again: list[HitAgain] = field(default_factory=list)
+    not_served: list[NotServed] = field(default_factory=list)
+    helped: list[HelpedShopper] = field(default_factory=list)
+    employees: list[Employee] = field(default_factory=list)
+    waiting_boxes: list[WaitingBox] = field(default_factory=list)
+    owner_evenings: list[OwnerEvening] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -249,6 +267,27 @@ class _LeavesUnheard:
 
 
 @dataclass(frozen=True)
+class _LeavesUnserved:
+    """The event of somebody who came for something and leaves because of the staff."""
+
+    person: Unserved
+
+
+@dataclass(frozen=True)
+class _Lands:
+    """The event of a box that is booked in at the door and waits to be unpacked."""
+
+    delivery: Delivery
+
+
+@dataclass(frozen=True)
+class _Unpacked:
+    """The event of a box that has waited, and is on the shelf now."""
+
+    delivery_id: str
+
+
+@dataclass(frozen=True)
 class _KeyedIn:
     """The event of a late sale reaching the records."""
 
@@ -300,6 +339,10 @@ class StoreRun:
         # Today's requests of everybody who left with nothing at all, also of who came again.
         self.empty_handed: list[Request] = []
         self.morning: Morning | None = None  # today's, of the back office
+        self.staff = None if scenario.staff is None else scenario.staff.fresh()
+        self.floor_day: FloorDay | None = None  # today's, of the staff
+        # What landed and is not on the shelf yet, by the delivery's id, with when it landed.
+        self.in_the_back: dict[str, tuple[Delivery, datetime]] = {}
         # What the till charges today, and the discounts already in those prices.
         self.price_cents = dict(scenario.price_cents)
         self.discount_bps: dict[str, int] = {}
@@ -339,7 +382,8 @@ class StoreRun:
             self._process([event for event in adjustments if event.at < day.opens_at])
             self._write_catalog(self.to_list.pop(day.day, ()), day)
             self._write_new_prices(day)
-            self.late_spell = self._late_spell_of(day)
+            if self.staff is None:
+                self.late_spell = self._late_spell_of(day)
             self.asked = self.disappointed = 0
             self.empty_handed = []
             due = [event for event in adjustments if day.opens_at <= event.at <= day.closes_at]
@@ -355,6 +399,7 @@ class StoreRun:
             )
             self._remember()
             self._let_hope(day)
+            self._write_shifts(day)
             if self._evening(day):
                 adjustments = []  # of days that this store does not have any more
                 break
@@ -364,6 +409,8 @@ class StoreRun:
         # numbers what else happens before that moment.
         still_to_come = [event for events in self.to_key_in.values() for event in events]
         self._process([*adjustments, *still_to_come])
+        for delivery, landed in self.in_the_back.values():
+            self._write_waiting_box(delivery, landed, None)
         return self.rows.as_logs()
 
     # --- Which days the store is open ---
@@ -404,7 +451,11 @@ class StoreRun:
         """The part of today, if any, whose sales reach the records late."""
         if self.scenario.troubles is None or not self._is_open(day):
             return None
-        spell = self.scenario.troubles.late_spell(day)
+        troubles = self.scenario.troubles
+        if self.floor_day is None:
+            spell = troubles.late_spell(day)
+        else:
+            spell = troubles.late_spell(day, likelier=self.floor_day.mistakes)
         if spell is not None:
             check_late_spell(self.scenario, spell, day)
         return spell
@@ -422,7 +473,11 @@ class StoreRun:
             return Scheduled(day.opens_at, kind, key, payload)
 
         return [
-            *(event(EventKind.RECEIPT, d.event_id, d) for d in morning.deliveries),
+            *(
+                event(EventKind.RECEIPT, d.event_id, d)
+                for d in morning.deliveries
+                if not self._waits_to_be_unpacked(d)
+            ),
             *(
                 event(
                     EventKind.PRICE_CHANGE, f"price/{day.day}/{variant_id}", _NewPrice(variant_id)
@@ -464,6 +519,8 @@ class StoreRun:
             demand = self._who_waits(day, demand)
             # After those above, so that none sends somebody home or to the wall who comes again.
             demand = self._who_comes_again(day, demand)
+            demand, more = self._who_is_served(day, demand)
+            events.extend(more)
             for person in self.unheard:
                 check_request(self.scenario, person.wants, [day])
                 key = person.wants.request_id
@@ -474,6 +531,8 @@ class StoreRun:
                 check_try_on(self.scenario, visitor, day)
             requests.extend(demand.requests)
             events.append(Scheduled(day.closes_at, EventKind.CLOSE, f"traffic/{day.day}", demand))
+        elif self.staff is not None:
+            events.extend(self._who_is_served(day, DayDemand(0))[1])
         events.extend(Scheduled(r.at, EventKind.REQUEST, r.request_id, r) for r in requests)
         return events
 
@@ -533,7 +592,8 @@ class StoreRun:
         """The variants with a unit when the doors open today, once the boxes are in."""
         there = {v for v, units in self.inventory.shelf.items() if units > 0}
         if self.morning is not None:
-            there |= {box.variant_id for box in self.morning.deliveries if box.received}
+            boxes = [d for d in self.morning.deliveries if not self._waits_to_be_unpacked(d)]
+            there |= {box.variant_id for box in boxes if box.received}
             there -= set(self.morning.clearings)
         return there
 
@@ -580,6 +640,68 @@ class StoreRun:
         self.again_today = said.again
         return said.demand
 
+    def _who_is_served(
+        self, day: BusinessDay, made: DayDemand
+    ) -> tuple[DayDemand, list[Scheduled]]:
+        """These shoppers as far as somebody helps them, and what else happens on the floor today.
+
+        That is who leaves without being served, and the boxes that land and are unpacked.
+        """
+        if self.staff is None:
+            return made, []
+        landed = () if self.morning is None else self.morning.deliveries
+        landed = tuple(d for d in landed if self._waits_to_be_unpacked(d))
+        hours_bps = 10_000 if self.morning is None else self.morning.hours_bps
+        said = self.staff.day(day, made, landed, hours_bps=hours_bps, is_open=self._is_open(day))
+        self.in_the_back |= {d.event_id: (d, day.opens_at) for d in landed}
+        check_floor_day(self.scenario, day, made, said, self._is_open(day))
+        self.floor_day = said
+        self.late_spell = self._late_spell_of(day)
+        for new in said.new_faces:
+            self.rows.employees.append(
+                Employee(
+                    **self._hidden(day.opens_at, f"employee/{new.person_id}"),
+                    person_id=new.person_id,
+                    began=new.began,
+                    ability=new.ability,
+                )
+            )
+        came = {request.request_id: request for request in made.requests}
+        quiet = {}
+        for request in said.demand.requests:
+            whole = came[request.request_id]
+            if whole.second is not None and request.second is None:
+                # Nobody asked them what else they need, and they said nothing.
+                quiet[request.request_id] = self.wanted_today.get(request.request_id, whole)
+        self.wanted_today = {**self.wanted_today, **quiet}
+        events = [
+            Scheduled(
+                one.request.at, EventKind.REQUEST, one.request.request_id, _LeavesUnserved(one)
+            )
+            for one in said.left
+        ]
+        if self.staff.books_boxes == "at the door":
+            events += [
+                Scheduled(day.opens_at, EventKind.RECEIPT, d.event_id, _Lands(d)) for d in landed
+            ]
+        for delivery_id, at in said.on_the_shelf.items():
+            if delivery_id in self.in_the_back:  # if not, it was cleared out before
+                events.append(
+                    Scheduled(at, EventKind.RECEIPT, f"shelf/{delivery_id}", _Unpacked(delivery_id))
+                )
+        return said.demand, events
+
+    def _waits_to_be_unpacked(self, delivery: Delivery) -> bool:
+        """Whether this is a box that somebody has to unpack, and not only news of an order."""
+        return bool(delivery.received) and self.staff is not None and bool(self.staff.books_boxes)
+
+    def _service_of(self, request_id: str) -> Service | None:
+        """Who helps this visitor today. What else they want is for the same person."""
+        if self.floor_day is None:
+            return None
+        served = self.floor_day.served
+        return served.get(request_id) or served.get(request_id.removesuffix("/2"))
+
     def _let_hope(self, day: BusinessDay) -> None:
         """Say who left with nothing at all today, and what came in."""
         if self.hope is None or not self._is_open(day):
@@ -619,6 +741,12 @@ class StoreRun:
                     self._serve(event, request)
                 case _LeavesUnheard() as person:
                     self._leave_unheard(person)
+                case _LeavesUnserved(person):
+                    self._leave_unserved(person)
+                case _Lands(delivery):
+                    self._book_in(event, delivery)
+                case _Unpacked(delivery_id):
+                    self._unpack(event, delivery_id)
                 case _KeyedIn() as entry:
                     self._key_in(event, entry)
                 case Loss() as loss:
@@ -627,9 +755,11 @@ class StoreRun:
                     self._adjust(event, variant_id, units, cause)
                 case _Recount(variant_id):
                     # Only now does anyone look at the shelf. The record is set to what is there.
-                    difference = self.inventory.physical(variant_id) - self.inventory.recorded(
+                    # A box that is booked in and still closed counts too: it stands there.
+                    there = self.inventory.physical(variant_id) + self._booked_and_closed(
                         variant_id
                     )
+                    difference = there - self.inventory.recorded(variant_id)
                     self._adjust(event, variant_id, difference, RECOUNT)
                 case _ClearOut(variant_id):
                     self._clear_out(event, variant_id)
@@ -647,6 +777,46 @@ class StoreRun:
         )
         if delivery.received:
             self.came_in.add(delivery.variant_id)
+        self._write_receipt(event, delivery, typed)
+
+    def _book_in(self, event: Scheduled, delivery: Delivery) -> None:
+        """Somebody goes by the slip on the box. What is in it is not on the shelf yet."""
+        typed = self._typed_units(delivery)
+        self.inventory.book_in(delivery.event_id, delivery.variant_id, typed)
+        self._write_receipt(event, delivery, typed)
+
+    def _unpack(self, event: Scheduled, delivery_id: str) -> None:
+        """What was in this box is on the shelf now, and on the record if it was not before."""
+        delivery, landed = self.in_the_back.pop(delivery_id)
+        if self.staff.books_boxes == "at the door":
+            self.inventory.receive(event.key, delivery.variant_id, delivery.received, 0)
+            self.came_in.add(delivery.variant_id)
+        else:
+            self._take_id(delivery_id, counts=False)
+            self._receive(replace(event, key=delivery_id), delivery)
+        self._write_waiting_box(delivery, landed, event.at)
+
+    def _booked_and_closed(self, variant_id: str) -> int:
+        """The units of this variant that are on the record, in boxes nobody has opened."""
+        if self.staff is None or self.staff.books_boxes != "at the door":
+            return 0
+        boxes = (delivery for delivery, _ in self.in_the_back.values())
+        return sum(box.received for box in boxes if box.variant_id == variant_id)
+
+    def _write_waiting_box(
+        self, delivery: Delivery, landed: datetime, on_shelf_at: datetime | None
+    ) -> None:
+        self.rows.waiting_boxes.append(
+            WaitingBox(
+                **self._hidden(landed, delivery.event_id),
+                variant_id=delivery.variant_id,
+                units=delivery.received,
+                booked_at_the_door=self.staff.books_boxes == "at the door",
+                on_shelf_at=on_shelf_at,
+            )
+        )
+
+    def _write_receipt(self, event: Scheduled, delivery: Delivery, typed: int) -> None:
         seen = ObservedReceipt(
             **self._observed(event.at),
             day=self._local_day(event.at),
@@ -697,7 +867,12 @@ class StoreRun:
         typed = self.scenario.typed_units.get(delivery.event_id)
         if typed is None:
             troubles = self.scenario.troubles
-            typed = delivery.received if troubles is None else troubles.typed_units(delivery)
+            if troubles is None:
+                typed = delivery.received
+            elif self.floor_day is None:
+                typed = troubles.typed_units(delivery)
+            else:
+                typed = troubles.typed_units(delivery, likelier=self.floor_day.mistakes)
         check_typed_units(self.scenario, delivery, typed)
         return typed
 
@@ -715,6 +890,16 @@ class StoreRun:
     def _serve(self, event: Scheduled, request: Request) -> None:
         """One shopper, who can want two things. One receipt has both, so both are late or none."""
         late = self._late_entry_of(event)
+        if (service := self._service_of(request.request_id)) is not None:
+            self.rows.helped.append(
+                HelpedShopper(
+                    **self._hidden(request.at, request.request_id),
+                    person_id=service.person_id,
+                    waited_minutes=service.waited_minutes,
+                    rush=service.rush,
+                    offered=service.offered,
+                )
+            )
         bought = [self._sell(request, late)]
         wants = self.wanted_today.get(request.request_id, request)
         if (second := request.second) is not None:
@@ -735,6 +920,29 @@ class StoreRun:
             self.asked += 1
             self.disappointed += not sold
 
+    def _leave_unserved(self, person: Unserved) -> None:
+        """Somebody leaves without having asked. Whom nobody helped goes home with nothing."""
+        request = person.request
+        wanted = self.wanted_instead.get(request.request_id, request).first_choice
+        self.rows.not_served.append(
+            NotServed(
+                **self._hidden(request.at, request.request_id),
+                wanted=wanted,
+                why=NOBODY_FREE if person.nobody_free else NOT_WON,
+                waited_minutes=person.waited_minutes,
+                person_id=person.person_id,
+            )
+        )
+        if request.request_id in self.again_today:
+            self.empty_handed.append(request)  # they still want what they came back for
+        if not person.nobody_free:
+            return
+        if request.second is not None:
+            self._keep_quiet(request.second, its_turn=False)
+        if is_first_ask(request.request_id):
+            self.asked += 1
+            self.disappointed += 1
+
     def _leave_unheard(self, person: _LeavesUnheard) -> None:
         """Somebody sees that their shoe is not there and says nothing. Their first wish is not met.
 
@@ -752,7 +960,10 @@ class StoreRun:
         the first, so it falls away like one whose turn never came.
         """
         self._take_id(second.request_id)
-        if its_turn and self.scenario.shoes[second.first_choice] not in self.on_the_wall:
+        sees_it = self.scenario.wall is None or (
+            self.scenario.shoes[second.first_choice] in self.on_the_wall
+        )
+        if its_turn and not sees_it:
             self._write_not_on_the_wall(second, None)
         else:
             self._write_unspoken(second)
@@ -802,7 +1013,10 @@ class StoreRun:
             return None
         rung_up = variant_id
         if till is not None:
-            rung_up = till.rung_up_as(request.request_id, variant_id)
+            if (service := self._service_of(request.request_id)) is None:
+                rung_up = till.rung_up_as(request.request_id, variant_id)
+            else:
+                rung_up = till.rung_up_as(request.request_id, variant_id, service.mistakes)
             if rung_up != variant_id:
                 check_rung_up(self.scenario, request, variant_id, rung_up)
             if late is None:
@@ -841,9 +1055,12 @@ class StoreRun:
         """
         if self.scenario.floor is None:
             return
-        mixed = self.scenario.floor.put_back_as(
-            request.request_id, request.first_choice, self.inventory.shelf
-        )
+        service = self._service_of(request.request_id)
+        about = (request.request_id, request.first_choice, self.inventory.shelf)
+        if service is None:
+            mixed = self.scenario.floor.put_back_as(*about)
+        else:
+            mixed = self.scenario.floor.put_back_as(*about, service.mistakes)
         if mixed is None:
             return
         check_put_back(self.scenario, request, *mixed)
@@ -1024,6 +1241,10 @@ class StoreRun:
 
     def _clear_out(self, event: Scheduled, variant_id: str) -> None:
         """What is left of this variant leaves the store, and the owner hears how many it was."""
+        # Somebody opens what is still in a box. It leaves with the rest.
+        boxes = [d.event_id for d, _ in self.in_the_back.values() if d.variant_id == variant_id]
+        for delivery_id in boxes:
+            self._unpack(replace(event, key=f"shelf/{delivery_id}"), delivery_id)
         units, said = self.inventory.clear_out(event.key, variant_id)
         if units == said == 0:
             return
@@ -1226,6 +1447,23 @@ class StoreRun:
             )
         )
 
+    def _write_shifts(self, day: BusinessDay) -> None:
+        """Write down who was on the floor today, for the shop's own schedule."""
+        if self.floor_day is None:
+            return
+        rows = tuple(
+            WorkedShift(
+                **self._observed(day.closes_at),
+                day=day.day,
+                person_id=one.person_id,
+                starts_at=one.starts_at,
+                ends_at=one.ends_at,
+            )
+            for one in self.floor_day.shifts
+        )
+        self.rows.shifts.extend(rows)
+        self.owner_records.add_shifts(day.day, rows)
+
     def _evening(self, day: BusinessDay) -> bool:
         """Write down what the owner did after the close: orders, books and cash.
 
@@ -1341,6 +1579,12 @@ class StoreRun:
                     pace=wish.pace,
                     sold=wish.sold,
                     season_began=wish.season_began,
+                )
+            )
+        if evening.time_spent is not None:
+            self.rows.owner_evenings.append(
+                OwnerEvening(
+                    **self._hidden(day.closes_at, key), day=day.day, **asdict(evening.time_spent)
                 )
             )
         if evening.closes_for_good:

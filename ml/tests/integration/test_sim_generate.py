@@ -304,6 +304,12 @@ NEEDS = {
     "supplier_kinds": ("supplier_habits", "one_shipment"),
     "season_orders": ("core_styles",),
     "hits_again": ("core_styles",),
+    "staff_roster": ("fixed_costs",),
+    "busy_floor": ("fixed_costs", "staff_roster"),
+    "able_staff": ("fixed_costs", "staff_roster", "busy_floor"),
+    "stretched_mistakes": ("fixed_costs", "staff_roster", "busy_floor"),
+    "boxes_wait": ("fixed_costs", "staff_roster", "busy_floor"),
+    "owner_evenings": ("fixed_costs", "staff_roster"),
     "seasonal_sells_out": ("core_styles", "on_the_wall", "supplier_stock"),
 }
 

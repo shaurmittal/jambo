@@ -141,14 +141,15 @@ class DrawnTroubles:
             cause=rng.choices(list(causes), weights=list(causes.values()))[0],
         )
 
-    def typed_units(self, delivery: Delivery) -> int:
+    def typed_units(self, delivery: Delivery, likelier: float = 1.0) -> int:
         """What someone types in for this delivery."""
         came = delivery.received
         if not self.receipt_errors or came == 0:  # nothing came, so there is nothing to type
             return came
         rng = stream(self.seed, "receipt-error", self.store_id, delivery.event_id)
         own = self.habits
-        if rng.random() >= (RECEIPT_ERROR_CHANCE if own is None else own.receipt_error_chance):
+        chance = RECEIPT_ERROR_CHANCE if own is None else own.receipt_error_chance
+        if rng.random() >= chance * likelier:
             return came
         if own is None:
             return max(0, came + rng.choice(TYPED_WRONG_BY))
@@ -156,7 +157,7 @@ class DrawnTroubles:
         too_many = rng.random() < own.typed_too_many_share
         return came + wrong_by if too_many else max(0, came - wrong_by)
 
-    def late_spell(self, day: BusinessDay) -> LateSpell | None:
+    def late_spell(self, day: BusinessDay, likelier: float = 1.0) -> LateSpell | None:
         """From when on this day's sales are late, if they are.
 
         One pile of slips is keyed in at one go, so the whole spell has one time of entry.
@@ -165,7 +166,7 @@ class DrawnTroubles:
             return None
         rng = stream(self.seed, "late-spell", self.store_id, day.day.isoformat())
         own = self.habits
-        if rng.random() >= self._late_day_chance():
+        if rng.random() >= self._late_day_chance() * likelier:
             return None
         begins_at = day.opens_at + _during(rng, day)
         most = MOST_MINUTES_AFTER_OPENING if own is None else own.most_minutes_after_opening

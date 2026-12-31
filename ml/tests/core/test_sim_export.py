@@ -238,8 +238,8 @@ def test_a_column_nobody_decided_about_does_not_get_into_an_export(
 
 def test_an_export_is_the_observed_tables_and_one_note_and_nothing_else(whole: Path) -> None:
     tables = {f"observed/synthetic_observed_{table}.parquet" for table in MAY_BE_THERE}
-    # The one table that stays behind as a whole.
-    assert set(OBSERVED) - set(MAY_BE_THERE) == {"supplier_answers"}
+    # The two tables that stay behind as a whole.
+    assert set(OBSERVED) - set(MAY_BE_THERE) == {"supplier_answers", "shifts"}
     assert files_in(whole) == {"export.json", *tables}
 
 
@@ -537,7 +537,8 @@ def test_every_table_has_the_rows_the_systems_had_shown_by_then(
 
 def test_the_tables_that_may_be_missing_are_those_that_a_run_may_lack() -> None:
     marked = {table.name for table in fields(ObservedLog) if table.metadata.get("only_with_rows")}
-    assert set(EXPORTED_WITH_ROWS) == {"price_list_changes"} == marked - {"supplier_answers"}
+    left_out = {"supplier_answers", "shifts"}
+    assert set(EXPORTED_WITH_ROWS) == {"price_list_changes"} == marked - left_out
 
 
 def test_before_the_first_new_price_nothing_in_an_export_says_that_one_will_come(

@@ -102,7 +102,7 @@ from typing import Final
 import polars as pl
 
 from jambo_ml.simulate.assembly import WorldOptions
-from jambo_ml.simulate.observations.hidden import ASKED_AGAIN
+from jambo_ml.simulate.observations.hidden import ASKED_AGAIN, NOBODY_FREE
 from jambo_ml.simulate.storage.parquet import read_manifest
 from jambo_ml.simulate.truth import (
     ASKED_THEN,
@@ -164,6 +164,8 @@ class PolicyMoney:
     silent_requests: int | None = None
     unspoken_requests: int | None = None  # baskets, and the next one
     unspoken_cents: int | None = None
+    nobody_free_requests: int | None = None  # busy_floor, and the next one
+    nobody_free_cents: int | None = None
     wages_cents: int | None = None  # cuts_hours
     owner_took_cents: int | None = None  # owner_pay
     closed_stores: int | None = None  # None: no store closed under any of the policies
@@ -672,6 +674,14 @@ def _count_store(
         unheard = asked.join(unspoken, on="event_id", how="semi")
         counts["unspoken_requests"] = unheard.height
         counts["unspoken_cents"] = unheard["list_price_cents"].sum()
+    if "busy_floor" in settings:
+        counts |= {"nobody_free_requests": 0, "nobody_free_cents": 0}
+        if has_hidden(run, "not_served"):
+            left_alone = of_store(hidden_table(run, "not_served"), "event_id", "why")
+            alone = left_alone.filter(pl.col("why") == NOBODY_FREE)
+            unheard = asked.join(alone, on="event_id", how="semi")
+            counts["nobody_free_requests"] = unheard.height
+            counts["nobody_free_cents"] = unheard["list_price_cents"].sum()
     if "cuts_hours" in settings:
         bills = observed_table(run, "postings").filter(
             pl.col("kind") == "invoice", pl.col("reference").str.starts_with(TO_STAFF)
@@ -980,13 +990,30 @@ _MORE_LINES: Final = (
         "It is part of the sales lost to empty shelves, at the full price like all of them.",
     ),
     _Line(
+        "busy_floor",
+        "Left because nobody was free",
+        "nobody_free_requests",
+        _count,
+        "They wanted something, waited, and left before somebody had time for them. They are "
+        "among the requests that ended with nothing, whatever was on the shelf, and the store "
+        "never heard of them.",
+    ),
+    _Line(
+        "busy_floor",
+        "List price of what they wanted",
+        "nobody_free_cents",
+        _dollars,
+        "It is part of the sales lost to empty shelves, though the shelf may not have been empty.",
+    ),
+    _Line(
         "cuts_hours",
         "Wages that fell due",
         "wages_cents",
         _dollars,
-        "All wage bills of the run, paid by its last day or not. With fewer hours the shop is open "
-        "as long and serves nobody worse, so in these stores a lower wage bill costs no sale. That "
-        "is an assumption, and it flatters an owner who had to cut.",
+        "All wage bills of the run, paid by its last day or not. Without `busy_floor` a shop with "
+        "fewer hours is open as long and serves nobody worse, so a lower wage bill costs no sale. "
+        "That is an assumption, and it flatters an owner who had to cut. With it fewer hours can "
+        "cost sales, and those are in the lines about who left because nobody was free.",
     ),
     _Line(
         "owner_pay",

@@ -4,8 +4,9 @@ simulate/world/ decides what a store is like: its profile, its assortment, its c
 how its shoppers choose. The runtime decides what happens: who arrives when, what the checkout
 can sell them and what goes wrong (troubles.py). The owner's side (buying, prices, money) is
 joined in assembly_back_office.py, with the simple rules for refills in assembly_buying_rules.py.
-These three are the only runtime files that import the world, so a change on one side meets the
-other side here and nowhere else.
+assembly_staff.py and assembly_evenings.py put a day of the staff and an evening of the owner
+together. These five are the only runtime files that import the world, so a change on one side
+meets the other side here and nowhere else.
 """
 
 import math
@@ -18,7 +19,8 @@ from itertools import count
 
 from jambo_ml.simulate.assembly_back_office import WorldBackOffice
 from jambo_ml.simulate.assembly_buying_rules import BUYING_RULES
-from jambo_ml.simulate.core.clock import BusinessDay
+from jambo_ml.simulate.assembly_staff import WorldStaff, usual_loads, usual_week, year_before
+from jambo_ml.simulate.core.clock import BusinessDay, business_days
 from jambo_ml.simulate.core.interfaces import (
     AgainDemand,
     CrowdLoss,
@@ -37,8 +39,11 @@ from jambo_ml.simulate.demand.arrivals import arrival_times
 from jambo_ml.simulate.observations.hidden import ASKED_AGAIN
 from jambo_ml.simulate.record_habits import record_habits
 from jambo_ml.simulate.troubles import DrawnTroubles, daily_loss_chance
+from jambo_ml.simulate.world.able_staff import COULD_BE_WON, able_staff
 from jambo_ml.simulate.world.baskets import Baskets, baskets, second_wish
+from jambo_ml.simulate.world.boxes_wait import boxes_wait
 from jambo_ml.simulate.world.business import Store, business
+from jambo_ml.simulate.world.busy_floor import busy_floor
 from jambo_ml.simulate.world.calendar import USUAL_CALENDAR, StoreCalendar, store_calendar
 from jambo_ml.simulate.world.catalog import (
     RangeDraw,
@@ -66,7 +71,12 @@ from jambo_ml.simulate.world.core_styles import (
     style_seasons,
     wanted_by_the_owner,
 )
-from jambo_ml.simulate.world.costs_of_sales import costs_of_sales, is_new_opening
+from jambo_ml.simulate.world.costs_of_sales import (
+    STAFF,
+    costs_of_sales,
+    is_new_opening,
+    usual_week_cents,
+)
 from jambo_ml.simulate.world.demand_habits import USUAL as USUAL_DEMAND
 from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
@@ -104,6 +114,7 @@ from jambo_ml.simulate.world.patient_shoppers import (
     one_day,
     patient_shoppers,
 )
+from jambo_ml.simulate.world.people import people, team
 from jambo_ml.simulate.world.price_rises import Rise, cost_on, price_on, rises
 from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.rescues import A_MONTH, weekly_cents
@@ -128,6 +139,7 @@ from jambo_ml.simulate.world.shopper_types import (
 )
 from jambo_ml.simulate.world.smallest_order import smallest_order
 from jambo_ml.simulate.world.stock_counts import stock_counts
+from jambo_ml.simulate.world.stretched import stretched
 from jambo_ml.simulate.world.supplier_stock import (
     SupplierStock,
     still_wanted,
@@ -595,6 +607,48 @@ class WorldOptions:
     # without shop_sizes, a few places get another shop: there the number of styles goes by the
     # owner's guess. Off, every shop has all of its shoppers on the first day.
     new_openings: bool = False
+    # The shop gets people (ml/docs/world/PEOPLE.md). Its wages buy hours, the hours become shifts,
+    # and the owner works on the floor too. People are off sick and leave, and a new one comes weeks
+    # later. The store's records have a table shifts: who was there, and when. With cuts_hours there
+    # are fewer shifts when the owner pays for fewer hours. Alone it sells nothing more or less, for
+    # everybody is still served at once. Which people the shop has is hidden, but for that table.
+    # Every range is an assumption and comes from no real store. Off, staff are a wage bill. It goes
+    # by the wages of fixed_costs and is refused without them.
+    staff_roster: bool = False
+    # Each person on the floor helps one shopper at a time (ml/docs/world/BUSY-FLOOR.md). Whoever
+    # finds nobody free waits, and leaves without a word when their patience is over. When others
+    # wait, whoever is helped hears less often of another size or a second thing. Who left is in the
+    # hidden table not_served, and who helped the others in helped. Every range is an assumption and
+    # comes from no real store. Off, everybody is served the moment they walk in. It needs
+    # staff_roster.
+    busy_floor: bool = False
+    # Some sell better than others, and whoever is new begins below what they can do and learns
+    # (ml/docs/world/ABLE-STAFF.md). A better seller wins more of the same shoppers, and speaks more
+    # often of what else there is. More people come in who could be won than without it, so that
+    # with a usual seller about as many buy. Whom nobody won is in not_served. Every range is an
+    # assumption and comes from no real store. Off, all staff are alike. It needs busy_floor.
+    able_staff: bool = False
+    # Wrong rings, wrong boxes, deliveries typed in wrong and sales keyed in late are likelier when
+    # there is much to do for each person on the floor, and with able_staff with somebody new
+    # (ml/docs/world/STRETCHED.md). How often they happen in a usual year stays what the shop drew.
+    # Which of them there are at all is for the settings of each. Every range is an assumption and
+    # comes from no real store. Off, a mistake is as likely on the fullest day as on the quietest.
+    # It needs busy_floor.
+    stretched_mistakes: bool = False
+    # A box is unpacked in the time that shoppers leave free (ml/docs/world/BOXES-WAIT.md). Until
+    # then it is in the building and not for sale. Some shops book it in when it lands, and the
+    # others when they unpack it. When it landed is in the hidden table waiting_boxes. Every range
+    # is an assumption and comes from no real store. Off, a box is on the shelf before the first
+    # shopper of the day. It needs busy_floor.
+    boxes_wait: bool = False
+    # The owner has only so many minutes in an evening, fewer after a long day on the floor and none
+    # on a day away (ml/docs/world/OWNER-EVENINGS.md). Looking at the stock, ordering, checking and
+    # paying bills, changing tags and counting odd sizes each take some of them, and what does not
+    # fit waits. So a bill can be late that there was money for. What there was time for is in the
+    # hidden table owner_evenings. Every range is an assumption and comes from no real store. Off,
+    # the owner gets to everything, every evening. It goes by the owner's hours on the floor and is
+    # refused without staff_roster.
+    owner_evenings: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -727,6 +781,22 @@ class WorldOptions:
                 "a new opening has no such time. It needs stock_counts for the first and "
                 "costs_of_sales, with fixed_costs, for the second"
             )
+        # What builds on another comes first, so each says for itself what is missing.
+        on_the_floor = ("fixed_costs", "staff_roster", "busy_floor")
+        for name, what, needs in (
+            ("able_staff", "how well somebody helps a shopper", on_the_floor),
+            ("stretched_mistakes", "mistakes when everybody has much to do", on_the_floor),
+            ("boxes_wait", "boxes that wait until no shopper needs help", on_the_floor),
+            ("busy_floor", "shoppers who wait for somebody", on_the_floor[:2]),
+            ("owner_evenings", "what is left of a day in the shop", on_the_floor[:2]),
+            ("staff_roster", "the people that the wages of a shop pay for", on_the_floor[:1]),
+        ):
+            missing = [other for other in needs if not getattr(self, other)]
+            if getattr(self, name) and missing:
+                raise ValueError(
+                    f"{name} is about {what}, and there is nothing to go by without "
+                    f"{' and '.join(missing)}. It needs {', '.join(needs)}"
+                )
         if self.new_openings and not (self.costs_of_sales and self.fixed_costs):
             raise ValueError(
                 "new_openings is about what a new shop does not have yet, and which shops are new "
@@ -1248,8 +1318,9 @@ class WorldTill:
     share: float  # of its sales that are rung up wrong
     alike: Mapping[str, Alike]  # of every variant, what it can be mistaken for
 
-    def rung_up_as(self, request_id: str, bought: str) -> str:
-        return rung_up_as(self.share, self.seed, self.store_id, request_id, bought, self.alike)
+    def rung_up_as(self, request_id: str, bought: str, likelier: float = 1.0) -> str:
+        share = min(1.0, self.share * likelier)
+        return rung_up_as(share, self.seed, self.store_id, request_id, bought, self.alike)
 
 
 @dataclass(frozen=True)
@@ -1262,10 +1333,11 @@ class WorldFloor:
     alike: Mapping[str, Alike]  # of every variant, the sizes beside it
 
     def put_back_as(
-        self, request_id: str, asked_for: str, shelf: Mapping[str, int]
+        self, request_id: str, asked_for: str, shelf: Mapping[str, int], likelier: float = 1.0
     ) -> tuple[str, str] | None:
+        share = min(1.0, self.share * likelier)
         return put_back_as(
-            self.share, self.seed, self.store_id, request_id, asked_for, self.alike, shelf
+            share, self.seed, self.store_id, request_id, asked_for, self.alike, shelf
         )
 
 
@@ -1674,6 +1746,83 @@ def _new_prices(row: Variant, found: Sequence[Rise], habits: CatalogHabits) -> t
     )
 
 
+# How much worse the owner of a shop that opens plans the shifts, who knows no year before.
+PLANS_AT_FIRST = 0.5
+
+
+def _staff(
+    seed: int,
+    wants: WorldDemand,
+    first_day: date,
+    days: int,
+    options: WorldOptions,
+    wages_a_week_cents: float,
+    sells_a_week_cents: float,
+) -> WorldStaff:
+    """The people of one store, for the wages it pays.
+
+    The owner plans by the year before the first day, and so do the mistakes of a usual year. What
+    is to come is in neither, nor what made the street quieter for good.
+    """
+    store, shoes = wants.store, wants.store.segment != "apparel"
+    usual_demand = replace(wants, loss=None, begins=None)
+
+    def expected(day: date) -> tuple[float, ...]:
+        return usual_demand._traffic(*business_days(store, day, 1))
+
+    year = year_before(expected, first_day)
+    usual = usual_week(year)
+    crew = team(
+        seed,
+        store.store_id,
+        wages_a_week_cents=wages_a_week_cents,
+        would_pay_cents=sells_a_week_cents * math.sqrt(math.prod(STAFF)),
+        open_hours=store.close_hour - store.open_hour,
+        days_open=sum(any(hours) for hours in usual),
+    )
+    if wants.begins is not None:
+        crew = replace(crew, plans_well=crew.plans_well * PLANS_AT_FIRST)
+    last_day = first_day + timedelta(days=days - 1)
+    floor = busy_floor(seed, store.store_id, shoes=shoes) if options.busy_floor else None
+    by_hour = by_day = None
+    if options.stretched_mistakes:
+        hours, whole = usual_loads(
+            seed,
+            store.store_id,
+            crew,
+            year,
+            usual,
+            open_hour=store.open_hour,
+            asks_share=_share_who_ask(wants),
+            minutes_each=floor.minutes_each,
+        )
+        by_hour = stretched(seed, store.store_id, hours)
+        by_day = stretched(seed, store.store_id, whole)
+    return WorldStaff(
+        seed,
+        store.store_id,
+        store.open_hour,
+        crew,
+        usual,
+        tuple(people(crew, seed, store.store_id, first_day, last_day)),
+        floor=floor,
+        able=able_staff(seed, store.store_id) if options.able_staff else None,
+        by_hour=by_hour,
+        by_day=by_day,
+        boxes=boxes_wait(seed, store.store_id) if options.boxes_wait else None,
+    )
+
+
+def _share_who_ask(wants: WorldDemand) -> float:
+    """Of a store's visitors, the share who take somebody's time on a day without discounts."""
+    if wants.types is None:
+        return wants.policy.conversion
+    kinds = wants.types.policies(wants.policy)
+    shares = dict(zip(KINDS, wants.types.shares, strict=True))
+    asks = sum(shares[kind] * min(1.0, rule.conversion) for kind, rule in kinds.items())
+    return asks + (1 - asks) * wants.types.tries
+
+
 def world_store(
     seed: int, index: int, first_day: date, days: int, options: WorldOptions = WorldOptions()
 ) -> StoreScenario:
@@ -1949,7 +2098,7 @@ def world_store(
         )
         opening_record = says(opening_units)
         counted = opening_record if counted == opening_units else says(counted)
-    back_office = None
+    back_office = costs = None
     if options.buying:
         owner = owner_type(seed, store.store_id) if options.owner_types else None
         # Both are worked out from the opening range, before stock_multiplier, so that asking about
@@ -1971,7 +2120,7 @@ def world_store(
         pack_limit = None
         if options.split_packs:
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
-        costs = others = takes = margin = None
+        others = takes = margin = None
         planned_week_cents = goods = 0.0
         if options.owner_pay or options.season_orders:
             # The goods of a usual week, by the owner's own plan.
@@ -2080,6 +2229,7 @@ def world_store(
             one_shipment=options.one_shipment,
             supplier_kinds=options.supplier_kinds,
             stock_counts=options.stock_counts,
+            owner_evenings=options.owner_evenings,
             store=store,
             expected_buying=_expected_buying(store, opening, shoppers, habits)
             if options.supplier_credit
@@ -2104,16 +2254,10 @@ def world_store(
         )
         resolved |= back_office.settings()
         interim |= back_office.interim_settings()
-    source = {
-        "generator": "world",
-        "seed": seed,
-        "index": index,
-        "options": asdict(options),
-        "resolved": resolved,
-    }
-    if interim:
-        note = "INTERIM: chosen by the runtime until simulate/world/ generates them"
-        source["interim"] = {"note": note, **interim}
+    if options.able_staff:
+        # More people come in who could be won, and the staff win about as many as buy without it.
+        could = min(1.0, buyers.conversion * COULD_BE_WON)
+        buyers = replace(buyers, conversion=could)
     wants = WorldDemand(
         seed,
         store,
@@ -2136,6 +2280,29 @@ def world_store(
         begins=begins,
         first_day=first_day,
     )
+    staff = None
+    if options.staff_roster:
+        sells = usual_week_cents(
+            store,
+            opening,
+            shoppers if operations.returns else replace(shoppers, return_probability=0.0),
+            habits=habits or USUAL_CATALOG,
+            hoped=False,
+        )
+        staff = _staff(
+            seed, wants, first_day, days, options, weekly_cents(replace(costs, rent_cents=0)), sells
+        )
+        resolved |= staff.settings()
+    source = {
+        "generator": "world",
+        "seed": seed,
+        "index": index,
+        "options": asdict(options),
+        "resolved": resolved,
+    }
+    if interim:
+        note = "INTERIM: chosen by the runtime until simulate/world/ generates them"
+        source["interim"] = {"note": note, **interim}
     return StoreScenario(
         store=store,
         first_day=first_day,
@@ -2158,4 +2325,5 @@ def world_store(
         back_office=back_office,
         closed_days=closed,
         troubles=troubles,
+        staff=staff,
     )
