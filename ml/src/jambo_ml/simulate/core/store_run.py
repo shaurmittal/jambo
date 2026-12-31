@@ -930,7 +930,11 @@ class StoreRun:
             self.notes += 1
             self.rows.request_notes.append(
                 RequestNote(
-                    **self._about_the_store(request.at, f"note/{request.request_id}", self.notes),
+                    # A book has the day and no clock, and a line of it must not say who asked:
+                    # the id of a request has the visitor's number in it, which is hidden.
+                    **self._about_the_store(
+                        self.day_of[day].closes_at, f"note-{self.notes:06d}", self.notes
+                    ),
                     day=day,
                     variant_id=request.first_choice,
                 )

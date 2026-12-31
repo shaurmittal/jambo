@@ -33,9 +33,10 @@ Classes are those of `docs/realism-rebuild/evidence/README.md`. "Our assumption"
 
 1. **`WorldOptions.owner_hears`**, off by default. `resolved["owner_hears"]` holds what the shop drew. `request_books` replaces the share of shops with a book: 1 gives every shop one, to ask what a book is worth where there is one. A shop that has a book at a small share has the same book at every larger one.
 2. **After each wish is answered** (`StoreRun._hear`): when the first choice was not what they left with, the shop's ears are asked once. "written" adds a line to `request_notes` and a hidden row. "told" adds a hidden row only. Both reach the owner's view (`Visible.heard_units`).
-3. **The owner's refills** (`WorldBackOffice._decide`) go by `Snapshot.with_what_was_heard`. First buys, counts and markdowns do not.
+3. **The owner's own plan** (`WorldBackOffice._decide`) goes by `Snapshot.with_what_was_heard`: under the owner's own rule, and with `advice_adoption` in the plan of their own that advice is set against. The lines go to the world's whole buying policy, so with `first_buys_by_sales` a first buy can move too. Counts and markdowns can as well, where they go by how fast an item sells.
 4. **Dice:** `hearing-v1/` for the shop, `heard-v1/` for each request. A request meets the same luck in every run.
-5. **Tables:** observed `request_notes` and hidden `heard_requests`, each with a file only in a run that has a row. **No export has `request_notes`** until the founders decide whether a model may read it.
+5. **A line of the book has the day and the item.** Its time is the close of that day and its name is its own number, so nothing in it says who asked or when in the day.
+6. **Tables:** observed `request_notes` and hidden `heard_requests`, each with a file only in a run that has a row. **No export has `request_notes`** until the founders decide whether a model may read it.
 
 Hearing changes what the shop knows and nothing that happens in it. Under a buying rule that does not read it, every sale, order and posting is the same row with the same number. A test holds that.
 

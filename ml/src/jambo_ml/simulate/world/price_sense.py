@@ -15,6 +15,11 @@ keeps its shoppers.
 One rule serves the dear and the cheap side. It has to: a shop where a markdown sells more and a
 higher tag costs nothing would be told to raise every price and then mark it down.
 
+Above the usual price the wish falls faster the further the tag goes. The brand's list is what the
+same shoe costs elsewhere, so a shop above it loses shoppers to the next one, and a shop far above
+it sells nothing. Without that a shop whose shoppers hardly mind could ask twenty times the price
+and take in more (found by setting this rule beside another, Dec 31, 2026).
+
 The numbers are in docs/world/PRICE-MATTERS.md with where each comes from. How strongly a shop's
 shoppers react is hidden. It belongs in the private manifest and never among a model's features.
 """
@@ -25,13 +30,16 @@ from random import Random
 from typing import Final
 
 # By what power the wish for a shoe falls as its price rises: at 2, a shoe at 80% of its usual price
-# is wanted 1.56 times as much and one at 120% 0.69 times. The least, the most and the likeliest a
-# shop draws. See PRICE-MATTERS.md for the studies the ends stand on.
-ELASTICITY: Final = (0.7, 3.5, 1.8)
+# is wanted 1.56 times as much. Above the usual price the power is times the ratio, so at 120% it
+# is wanted 0.65 times and at twice the price a thirtieth. The least, the most and the likeliest a
+# shop draws. Below 1 a shop would take in more at every higher price, and no shop with a
+# competitor is like that. See PRICE-MATTERS.md for the studies the ends stand on.
+ELASTICITY: Final = (1.0, 3.5, 2.0)
 # How many times as strongly a bargain hunter reacts (shopper_types.py: they come for the price).
 HUNTER_TIMES: Final = (1.2, 2.2)
-# A wish is never more than this many times what it is at the usual price, or less than one in so
-# many. It only cuts off prices that no shop sets: a shoe at a hundredth of its price.
+# A wish is never more than this many times what it is at the usual price. It only cuts off prices
+# that no shop sets: a shoe at a hundredth of its price. There is no least: any floor under the
+# wish is money for asking enough, and a shoe at a thousand times its price is wanted by nobody.
 MOST_TIMES: Final = 12.0
 
 
@@ -64,8 +72,10 @@ class PriceSense:
         power = self.elasticity * (self.hunter_times if hunter else 1.0)
         if asked_cents == 0:
             return MOST_TIMES
-        wanted = exp(-power * log(asked_cents / usual_cents))
-        return min(MOST_TIMES, max(1 / MOST_TIMES, wanted))
+        ratio = asked_cents / usual_cents
+        # Dearer than usual, the power grows with the ratio. At the usual price both sides meet.
+        wanted = exp(-power * max(1.0, ratio) * log(ratio))
+        return min(MOST_TIMES, wanted)
 
 
 def price_sense(seed: int, store_id: str) -> PriceSense:

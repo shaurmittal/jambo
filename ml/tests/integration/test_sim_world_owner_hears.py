@@ -77,11 +77,14 @@ def test_the_book_is_the_written_part_and_takes_no_number_of_the_records(index: 
     result = lived(index, HEARS)
     written = [row for row in result.hidden.heard_requests if row.how == "written"]
     notes = result.observed.request_notes
-    assert [(f"note/{row.event_id}", row.variant_id) for row in written] == [
-        (note.event_id, note.variant_id) for note in notes
-    ]
+    assert [row.variant_id for row in written] == [note.variant_id for note in notes]
     assert [note.sequence for note in notes] == list(range(1, len(notes) + 1))
-    assert all(note.available_at == note.at for note in notes)
+    assert [note.event_id for note in notes] == [f"note-{n:06d}" for n in range(1, len(notes) + 1)]
+    # A line says the day and the item. It has no time of day and nothing of who asked: the id of
+    # a request holds the visitor's number, and that is hidden.
+    closes = {day.day: day.closes_at for day in result.observed.store_days}
+    assert all(note.at == note.available_at == closes[note.day] for note in notes)
+    assert not {note.event_id for note in notes} & {row.event_id for row in result.hidden.outcomes}
     # No export has the book until the founders say that a model may read it.
     assert "request_notes" not in EXPORTED_WITH_ROWS and "request_notes" not in EXPORTED
     assert sorted(LEFT_OUT["request_notes"]) == sorted(f.name for f in fields(notes[0]))

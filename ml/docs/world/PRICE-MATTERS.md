@@ -7,7 +7,9 @@ Without this a shop's shoppers either react to a published discount or do not, b
 ## How it works
 
 - **Every shop's shoppers set the price they would pay beside the price they are used to.** The usual price of a shoe is the brand's list price of the day. What they would pay is what the till says this morning: after a markdown, an offer, or a tag the owner changed.
-- **One rule for cheaper and dearer.** A shoe at `r` times its usual price is wanted `r` to the power of minus the shop's elasticity times as much. At an elasticity of 2, a shoe at 80% is wanted 1.56 times as much, and one at 120% 0.69 times.
+- **One rule for cheaper and dearer.** A shoe at `r` times its usual price is wanted `r` to the power of minus the shop's elasticity times as much. At an elasticity of 2, a shoe at 80% is wanted 1.56 times as much.
+- **Above the usual price the wish falls faster the further the tag goes.** There the power is the elasticity times `r`. At an elasticity of 2 a shoe at 120% is wanted 0.65 times as much, one at 150% 0.30 times, and one at twice the price a sixteenth. The usual price is what the same shoe costs elsewhere, so a shop above it loses its shoppers to the next shop. A cent above and a cent below the usual price move the wish by the same amount, so there is no step at the usual price.
+- **Only the price asked counts.** A tag put up by a quarter and marked down by a fifth is the usual price, and sells exactly as much. A test holds that.
 - **A shoe at its usual price is wanted exactly as much as without the setting.** So a shop that changes no price keeps every shopper, and a run with it on and no offers is the same run. A test holds that.
 - **Bargain hunters react more strongly** (`shopper_types`: those who come for the price).
 - **It takes the place of two older draws** that decided whether a discount moves anybody (`shopper.py` and `product.py`). Those stay as they are when it is off.
@@ -20,9 +22,30 @@ Classes are those of `docs/realism-rebuild/evidence/README.md`.
 
 | What | Range | Class | Why this range |
 | --- | --- | --- | --- |
-| A shop's elasticity (`ELASTICITY`) | 0.7 to 3.5, most often 1.8, drawn by ratio | measured-adjacent | For clothing and footwear as a whole category it is about 0.7 (R6-068, read second-hand). Published estimates for clothing items average 1.9 with a spread of 1.1 (R6-069, a student's review, extract only). An item in one shop has closer substitutes than a whole category, so a shop is rarely below the category. **No causal figure for an independent shoe shop was found** |
+| A shop's elasticity (`ELASTICITY`) | 1.0 to 3.5, most often 2.0, drawn by ratio. Half the shops are below 1.93 | measured-adjacent | For clothing and footwear as a whole category it is about 0.7 (R6-068, read second-hand). Published estimates for clothing items average 1.9 with a spread of 1.1 (R6-069, a student's review, extract only). An item in one shop has closer substitutes than a whole category, so no shop is at the category's figure: below 1 a shop takes in more money at every higher price, which no shop with a competitor does. **No causal figure for an independent shoe shop was found** |
+| How much faster the wish falls above the usual price | the power is times `r` | our assumption | No study gives the shape far above the usual price. What it has to do is certain: at some price nobody buys. Loss aversion in reference-price studies points the same way, and this rule has none at the usual price itself |
 | How many times as strongly a bargain hunter reacts (`HUNTER_TIMES`) | 1.2 to 2.2 | our assumption | About 18 to 20 shoppers in 100 are led by price and wait for it (R6-023, R6-075). The studies give the share and not how much more they react |
-| The most a wish can grow or shrink (`MOST_TIMES`) | 12 times | our assumption | It only cuts off prices that no shop sets |
+| The most a wish can grow (`MOST_TIMES`) | 12 times | our assumption | It only cuts off prices that no shop sets. There is no least: a floor under the wish is money for asking enough |
+
+### What changed on Dec 31, 2026, and why
+
+The first rule fell by one power all the way and stopped at a twelfth. Set beside the other rebuild's rule, three faults showed:
+
+- **A shop asking twenty times the price took in 1.7 to 2.5 times the money,** because the wish could not fall below a twelfth.
+- **In 9 shops of 100 the elasticity was below 1,** so every higher price took in more.
+- **In 59 shops of 100 a higher price earned more gross profit** at the gross margin the shops of this world have (56.7% at the median, itself above the 47.5 to 51% measured).
+
+With the rule as it is now, counted over 2,000 drawn shops and on the first wish only:
+
+| Prices times | Shops where it earns more gross profit, at a 50% margin | At a 56.7% margin |
+| --- | --- | --- |
+| 1.05 | 44 in 100 | 28 in 100 |
+| 1.10 | 34 in 100 | 22 in 100 |
+| 1.25 | 16 in 100 | 9 in 100 |
+| 1.5 | 2 in 100 | fewer than 1 in 100 |
+| 2 and above | none | none |
+
+**This is a count on the rule, not a run of the world.** It leaves out the second choice, the shopper who does not come back, and the stock left over. That a small rise pays in some shops and not in others is meant: whether it pays is a question the shop's own records have to answer. Whether a third of the shops being priced too low is true of real shops is not known.
 
 ## What it does
 

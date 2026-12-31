@@ -2666,15 +2666,16 @@ class WorldBackOffice:
         as the world's policy does with what sells, and the first buys get what is left.
         """
         reserved_cents = self.book.reserved_cents - self._far_cents
-        if self.buying_rule == "owner" and self.hearing is not None:
+        believed = lines
+        if self.hearing is not None and (self.buying_rule == "owner" or self.adoption is not None):
             # The owner's own refills go by the sales and by who asked in vain, as far as they
-            # know of it. A simple rule says for itself what it reads.
+            # know of it: under their own rule, and in the plan of their own that advice is set
+            # against. A simple rule that is obeyed says for itself what it reads.
             believed = [
                 replace(line, visible=line.visible.with_what_was_heard(self.hearing.acts_from))
                 for line in lines
             ]
-            return self._ask_the_world(today, believed, reserved_cents)
-        whole = self._ask_the_world(today, lines, reserved_cents)
+        whole = self._ask_the_world(today, believed, reserved_cents)
         if self.buying_rule == "owner":
             return whole
         waiting = [

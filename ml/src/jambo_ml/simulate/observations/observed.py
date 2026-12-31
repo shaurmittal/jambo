@@ -186,9 +186,9 @@ class RequestNote:
 
     run_id: str
     store_id: str
-    event_id: str  # "note/" and the id of the request
+    event_id: str  # "note-" and the line's number. Nothing of who asked is in it
     sequence: int  # the line's place in the book, from 1
-    at: datetime  # when they asked
+    at: datetime  # the close of that day. A book has no time of day
     available_at: datetime
     day: date
     variant_id: str
