@@ -46,6 +46,7 @@ class Shoe:
     ends: date | None  # the last day of its season. None: a classic
     off_season: bool
     now_bps: int
+    days: int = 28  # that sold_28d is of: an owner looks back two to eight weeks, not always four
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,13 +68,15 @@ class ReasonedSales:
         """What is taken off this shoe from tomorrow on, at least what is off it already."""
         if shoe.units <= 0:
             return 0
+        if shoe.days < 1:
+            raise ValueError(f"a pace needs at least a day of sales: {shoe!r}")
         if shoe.ends is None:
             dead = shoe.quiet_days >= self.classic_dead_days
             return max(shoe.now_bps, self.first_bps if dead else 0)
         if shoe.now_bps == 0:
             left = (shoe.ends - today).days
             late = shoe.off_season or left <= 7 * self.weeks_before
-            would_sell = 0.0 if shoe.off_season else shoe.sold_28d / 28 * max(left, 0)
+            would_sell = 0.0 if shoe.off_season else shoe.sold_28d / shoe.days * max(left, 0)
             return self.first_bps if late and shoe.units > self.too_much * would_sell else 0
         return shoe.now_bps
 
