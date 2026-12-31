@@ -1,6 +1,6 @@
 # The sizes in which shoes and clothes really come
 
-31 December 2026, world lane. Off by default and **not wired**. WP-07 and issue C15 of the realism rebuild. The rule is `simulate/world/size_runs.py`, with small additions in `catalog.py`, `choice.py` and `lifecycle.py`.
+31 December 2026, world lane. Off by default. Connected on 31 December as the setting `size_runs`. WP-07 and issue C15 of the realism rebuild. The rule is `simulate/world/size_runs.py`, with small additions in `catalog.py`, `choice.py` and `lifecycle.py`.
 
 ## What was wrong
 

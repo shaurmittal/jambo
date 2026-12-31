@@ -5,7 +5,7 @@ The founders said that our shops are a mix: most exist already, and some open on
 - **A shop that exists already has an owner who may think that twice as many come as really do.** They have stood there for years and know better.
 - **A new shop is known to everybody on its first day,** and in its first January its owner takes home what Christmas left over. It had no Christmas.
 
-**The setting is `new_openings`, off by default and not wired yet.** The code is `world/new_openings.py`. It needs `costs_of_sales`.
+**The setting is `new_openings`, off by default and connected since 30 December.** The code is `world/new_openings.py`. It needs `costs_of_sales`.
 
 ## How it works
 
@@ -55,4 +55,25 @@ Every number is our assumption. The founders gave none.
 - **Nobody is curious.** Some new shops are full in their first weeks and empty afterwards.
 - **A new shop that nobody ever finds** is only one with few shoppers.
 - **A shop that exists starts with a perfect till,** although its records have been going wrong for months.
-- **It has no old stock either,** beyond what the range already draws.
+- **It has no old stock either,** beyond what the range already draws. **Since 1 January the new one has none at all** (last section).
+
+## Mended: a shop that opens today has nothing of last summer (1 January, 00:43 IST)
+
+**The fault.** The opening range has styles for all seasons, and every size of what is out of season kept at least one pair, as leftovers. That holds for a shop that exists. A shop that opens on 5 January had sandals from a summer in which it did not exist: 20 of 100 pairs in the middle one of 25 new shops, and 71 in the worst.
+
+**The rule.** A new opening has nothing of what is out of season (`wanted_by_the_owner(..., just_opened=True)`, `stock_in_season`). What is in season is as deep as it was drawn. **What the rest would have cost is still in the bank** (`not_spent_cents`), and the owner buys the summer range when its time comes. What went out of season less than three weeks ago, or comes in within three, still is there. A shop that exists opens as before.
+
+**The trial.** All 25 new openings among the first 24 places on each of seeds 42, 7, 11 and 23, 480 days, both columns with the money for a near season ([OWNER-PAY.md](OWNER-PAY.md)). Computed once.
+
+| | Before | Its pairs go to what is in season | **The money stays in the bank** |
+| --- | ---: | ---: | ---: |
+| Of 100 first wishes missed, average | 42.6 | 44.3 | **43.7** |
+| Shops closed | 9 | 10 | **9** |
+| Pairs and pieces sold | 296,399 | 289,010 | **299,536** |
+| Evenings on which money was short, share | 0.48 | 0.51 | **0.42** |
+
+- **Nothing moves beyond chance:** missed wishes +1.1 (chance alone gives 1.3), worse in 19 of 25 shops. So a few more are missed in most shops, which has its reason: before, the first summer shoes were a present.
+- **I built the middle column first and threw it away.** It filled a new shop with winter goods at the end of the winter, and left no money for spring.
+- **Not touched:** in a shop that exists 88 of 100 sizes of what is out of season are there in January, about two pairs each. In the same shops a year later it is 61 of 100 sizes, and six pairs each. A quarter of all pairs is out of season then, against 13 of 100 on the first day. So these shops do not begin with too many old pairs, as was thought. They are only spread too evenly. That is left for a later round.
+
+**What the runtime has to change:** three small places in `assembly.py`, in [trial/opening-runtime.diff](trial/opening-runtime.diff). Without them nothing changes. With the patch the four test files about seasons, new openings, the owner's pay and the first day pass (144 tests).

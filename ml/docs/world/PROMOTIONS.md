@@ -36,3 +36,13 @@ From ml/ run `PYTHONPATH=src python -m jambo_ml.simulate.world.promotion_audit`.
 | 40% | 2341 | 251 | 2090 | 80 |
 
 The audit also compares simulated first-choice IDs for identical visits. Switching counts depend on how the random draws are paired. The V2 choice rule can change which item is chosen as selection weights move. An increase in promoted requests alone does not measure incremental store demand. Neutral-response stores must have identical intents in every arm.
+
+## The two sales of everything (1 January 2027, 00:59 IST)
+
+With the setting `reasoned_sales` most owners hold a sale of the whole shop at most twice a year (`world/reasoned_sales.py`): none for a quarter of them, one at Thanksgiving for half, and a second one in the summer for the last quarter. **Every one of them began on 27 November or on 15 July, in every shop and every year** (second audit of the rebuild, finding 8). In 2026 that is the Friday after Thanksgiving, but in 2027 it is a Saturday and in 2028 a Monday. And all shops together had one spike on one day.
+
+- **The Friday after Thanksgiving goes by the year.** Half of the owners begin on it. The others begin on a day from a week before it to the day after.
+- **The summer sale** begins on a day up to three weeks before or after 15 July.
+- **An owner keeps their day,** counted from the same Friday or from 15 July, every year.
+
+How many begin when is **our assumption**. No setting is new, and nothing changes with `reasoned_sales` off. Not tried in whole shops.

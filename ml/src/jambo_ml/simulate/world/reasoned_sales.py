@@ -31,8 +31,12 @@ CLASSIC_DEAD_DAYS: Final = (120, 365)
 STOREWIDE: Final = (0, 1, 1, 2)  # a year
 STOREWIDE_PERCENT: Final = (10, 25)
 STOREWIDE_DAYS: Final = (3, 10)
-# The weekend after Thanksgiving, and the middle of summer: month and day around which they lie.
-WHEN: Final = ((11, 27), (7, 15))
+# One is at the Friday after Thanksgiving, whatever its date that year. Half of the owners begin on
+# that day, and the rest up to a week before it or a day after. The other is in the summer, up to
+# three weeks before or after 15 July. Each owner begins the same way every year.
+ON_THE_FRIDAY: Final = 0.5
+AROUND_THE_FRIDAY: Final = (-7, 1)
+AROUND_MID_JULY: Final = (-21, 21)
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +67,8 @@ class ReasonedSales:
     storewide: int
     storewide_bps: int
     storewide_days: int
+    # In days, against the Friday after Thanksgiving and against 15 July.
+    storewide_shifts: tuple[int, int] = (0, 0)
 
     def cut(self, shoe: Shoe, today: date) -> int:
         """What is taken off this shoe from tomorrow on, at least what is off it already."""
@@ -85,10 +91,17 @@ class ReasonedSales:
 
     def storewide_today(self, today: date) -> tuple[date, int] | None:
         """The end and the discount of a sale of everything that begins today."""
-        for month, day in WHEN[: self.storewide]:
-            if (today.month, today.day) == (month, day):
+        usual = friday_after_thanksgiving(today.year), date(today.year, 7, 15)
+        for day, shift in list(zip(usual, self.storewide_shifts, strict=True))[: self.storewide]:
+            if today == day + timedelta(days=shift):
                 return today + timedelta(days=self.storewide_days), self.storewide_bps
         return None
+
+
+def friday_after_thanksgiving(year: int) -> date:
+    """The day after the fourth Thursday of November."""
+    first = date(year, 11, 1)
+    return first + timedelta(days=(3 - first.weekday()) % 7 + 22)
 
 
 def reasoned_sales(seed: int, store_id: str) -> ReasonedSales | None:
@@ -101,6 +114,9 @@ def reasoned_sales(seed: int, store_id: str) -> ReasonedSales | None:
 
     if draw("always").random() < ALWAYS_ON_SALE:
         return None
+    around, friday = draw("storewide-winter"), 0
+    if around.random() >= ON_THE_FRIDAY:
+        friday = around.randint(*AROUND_THE_FRIDAY)
     first = draw("first").randint(*FIRST_BPS)
     return ReasonedSales(
         weeks_before=draw("weeks").randint(*WEEKS_BEFORE),
@@ -113,6 +129,7 @@ def reasoned_sales(seed: int, store_id: str) -> ReasonedSales | None:
         storewide=draw("storewide").choice(STOREWIDE),
         storewide_bps=draw("storewide-off").randint(*STOREWIDE_PERCENT) * 100,
         storewide_days=draw("storewide-days").randint(*STOREWIDE_DAYS),
+        storewide_shifts=(friday, draw("storewide-summer").randint(*AROUND_MID_JULY)),
     )
 
 

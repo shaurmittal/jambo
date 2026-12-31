@@ -262,12 +262,16 @@ def stock_in_season(
     wanted is how wanted the owner thinks each style in a colour is that day, 1 in its season.
     Within a size, units go from what is little wanted to what is wanted. Every line that opens with
     something keeps one, because no store sells out of all its old stock, and no line gets a first.
+    What is not wanted at all (0) opens with nothing. That is for a shop that opens today and has no
+    old stock. Nothing else gets those units: what they cost was not spent (not_spent_cents).
     """
     by_size: dict[int, list[int]] = defaultdict(list)
-    for i, row in enumerate(rows):
-        if row.opening_units:
-            by_size[row.size_index].append(i)
     result = list(rows)
+    for i, row in enumerate(rows):
+        if row.opening_units and not wanted[row.style_id, row.color]:
+            result[i] = replace(row, opening_units=0)
+        elif row.opening_units:
+            by_size[row.size_index].append(i)
     for indices in by_size.values():
         pool = sum(rows[i].opening_units - 1 for i in indices)
         weights = {
@@ -285,6 +289,19 @@ def stock_in_season(
             units = 1 + shares[i][0] + (rank < leftover)
             result[i] = replace(rows[i], opening_units=units)
     return tuple(result)
+
+
+def not_spent_cents(drawn: Sequence[Variant], opens_with: Sequence[Variant]) -> int:
+    """What a shop that opens today still has, since it bought nothing that is out of season.
+
+    drawn is its range before stock_in_season, and opens_with after it. It is the cost of all that
+    it opens without.
+    """
+    return sum(
+        old.opening_units * old.cost_cents
+        for old, new in zip(drawn, opens_with, strict=True)
+        if not new.opening_units
+    )
 
 
 def _style_rows(

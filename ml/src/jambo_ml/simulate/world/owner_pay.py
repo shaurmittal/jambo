@@ -16,7 +16,7 @@ knows shoe shops was asked how much they keep, and the ranges are wide around th
 docs/world/OWNER-PAY.md says why each is what it is.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date
 from math import exp, isfinite, log
@@ -25,6 +25,7 @@ from types import MappingProxyType
 from typing import Final, Literal
 
 from .buying import Line
+from .catalog import Variant
 
 Kind = Literal["steady", "into stock", "as it comes"]
 KINDS: Final[Mapping[Kind, float]] = MappingProxyType(  # of owners
@@ -56,6 +57,8 @@ FULLER_FROM: Final = (12, 26)
 FULLER_UNTIL: Final = (2, 15)
 # Who has less on the shelf than this on the first day has the money for it.
 SHELF_WEEKS: Final = 20.0
+# An owner thinks so many days ahead when they ask what the goods of the coming season will cost.
+SEASON_AHEAD_DAYS: Final = 182
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,6 +142,55 @@ def shelves_short_cents(*, goods_cents: float, stock_cents: int) -> int:
     return round(max(0.0, SHELF_WEEKS * goods_cents - stock_cents))
 
 
+def goods_to_come(
+    rows: Iterable[Variant],
+    today: date,
+    *,
+    starts: Mapping[tuple[str, str], date],
+    units: float,
+    have: Mapping[str, int],
+) -> list[tuple[int, int]]:
+    """What the owner reckons to buy for the seasons to come: in how many days, and at what cost.
+
+    It is a style that comes later, on its first day, and an item that is there but has its next
+    season still before it, on the first day of that. starts has the season of each style and color
+    that is on or comes next. units is how deep the owner buys a size, and have what is there or on
+    order of each. An order that is placed already stands in the books, so it is left out here.
+    """
+    if not 0 <= units < float("inf"):
+        raise ValueError("a size is bought some units deep, from 0")
+    coming = []
+    for row in rows:
+        day = row.launch if row.launch > today else starts.get((row.style_id, row.color), today)
+        short = round(units * row.cost_cents) - have.get(row.variant_id, 0) * row.cost_cents
+        if day > today and short > 0:
+            coming.append(((day - today).days, short))
+    return coming
+
+
+def season_cents(coming: Iterable[tuple[int, int]], *, goods_cents: float) -> int:
+    """What the owner has to have saved for the goods that are still to come.
+
+    Many shops buy a season in one go, and some a whole year. What sells until then brings back what
+    it cost, and the rest of the bill has to be there already. coming has what the owner reckons to
+    buy: in how many days it is there, and what it costs. It is what the shop bought at the same
+    time a year ago, or about that. goods_cents is what the goods cost that the owner expects to
+    sell in a week. Nobody looks further ahead than half a year.
+    """
+    if not 0 <= goods_cents < float("inf"):
+        raise ValueError("a week costs something from 0")
+    bills = sorted(coming)
+    if any(type(n) is not int or n < 0 for bill in bills for n in bill):
+        raise ValueError("a bill is for a day from today, in cents from 0")
+    due = most = 0.0
+    for days, cents in bills:
+        if days > SEASON_AHEAD_DAYS:
+            break
+        due += cents
+        most = max(most, due - goods_cents * days / 7)
+    return round(most)
+
+
 def opening_cents(
     rule: OwnerPay,
     first_day: date,
@@ -147,23 +199,29 @@ def opening_cents(
     bills_cents: float,
     stock_cents: int,
     is_new: bool = False,
+    coming_cents: int = 0,
 ) -> int:
-    """What is in the bank on the first day: the cushion, and what the shelves are short of.
+    """What is in the bank on the first day: the cushion, and what the goods to come will take.
 
     goods_cents is what the goods cost that the owner expects to sell in a week, and bills_cents
     what else falls due in one (rescues.weekly_cents). stock_cents is what the stock cost that is
-    there on the first day. An owner who takes money as it comes has taken the second part already.
+    there on the first day, and coming_cents is season_cents. The first buys of a season fill the
+    shelves too, so of the two only the larger counts, and what lies there after the holidays is
+    already part of what was saved for them. An owner who takes money as it comes has taken it.
     A new opening (new_openings.py) has spent it on the opening stock, and had no holidays.
     """
     if not 0 <= goods_cents < float("inf") or not 0 <= bills_cents < float("inf"):
         raise ValueError("a week costs something from 0")
+    if type(coming_cents) is not int or coming_cents < 0:
+        raise ValueError("what is to come costs something from 0")
     on = first_day.month, first_day.day
     after_the_holidays = on >= FULLER_FROM or on <= FULLER_UNTIL
     times = FULLER if after_the_holidays and not is_new else 1.0
-    cushion = rule.cushion_weeks * times * (goods_cents + bills_cents)
+    a_week = rule.cushion_weeks * (goods_cents + bills_cents)
     if is_new or rule.kind == "as it comes":
-        return round(cushion)
-    return round(cushion) + shelves_short_cents(goods_cents=goods_cents, stock_cents=stock_cents)
+        return round(a_week * times)
+    short = shelves_short_cents(goods_cents=goods_cents, stock_cents=stock_cents)
+    return round(a_week * times) + max(short, coming_cents - round(a_week * (times - 1)))
 
 
 def weekly_spending(paid_out_cents: int, days: int, *, planned_cents: float) -> float:
