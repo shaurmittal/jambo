@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 
-from jambo_ml.simulate.world.adviser import Listener, Suggestion, suggest
+from jambo_ml.simulate.world.adviser import LEAST_TRUST, Listener, Suggestion, suggest
 from jambo_ml.simulate.world.buying import Line
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 
@@ -52,6 +52,18 @@ def test_a_shelf_that_was_empty_half_the_time_means_twice_the_pace() -> None:
     assert half[NINE] > full[NINE]
 
 
+def test_what_was_asked_for_on_empty_days_is_not_divided_by_the_days_in_stock() -> None:
+    """3 sold in 4 days there and 9 asked for in 24 empty days is 12 in 28 days, not 3 a day."""
+    short = line(NINE, sold=3, there=0, days=4)
+    wanted = asked(short, heard={NINE: 9})[NINE]
+    # The same shoe, had it been there all 28 days and sold all 12.
+    assert wanted == asked(line(NINE, sold=12, there=0))[NINE]
+    # Before, the 12 were divided by the week that 4 days count as: 48 in 28 days.
+    assert wanted < asked(line(NINE, sold=48, there=0))[NINE]
+    # What was heard never lowers a pace that the sales alone show.
+    assert wanted >= asked(short)[NINE]
+
+
 def test_a_notebook_can_speak_for_a_size_that_never_sold() -> None:
     silent = line(NINE, sold=0, there=0)
     assert asked(silent) == {}
@@ -89,6 +101,30 @@ def test_trust_follows_what_became_of_the_advice() -> None:
         owner.looks_back(later, {("v", TODAY): sold})
         assert (owner.trust > before) is better
         assert owner.due(later) == []
+
+
+def test_one_unit_sold_of_a_large_order_is_a_disappointment() -> None:
+    """Half of what was ordered on the adviser's word has to go. One unit of twelve is not it."""
+    later = TODAY + timedelta(days=40)
+    for units, sold, better in ((12, 1, False), (12, 5, False), (12, 6, True), (1, 1, True)):
+        owner = Listener(42, "store-1")
+        before = owner.trust
+        owner.ordered("v", units, TODAY)
+        owner.looks_back(later, {("v", TODAY): sold})
+        assert (owner.trust > before) is better
+
+
+def test_an_adviser_that_orders_what_does_not_sell_loses_the_owner() -> None:
+    """Twenty orders of which one unit sold each: before, trust went up every time."""
+    owner = Listener(42, "store-1")
+    before = owner.trust
+    for n in range(20):
+        day = TODAY + timedelta(days=n)
+        owner.ordered(f"v{n}", 8, day)
+    later = TODAY + timedelta(days=60)
+    owner.looks_back(later, {(f"v{n}", TODAY + timedelta(days=n)): 1 for n in range(20)})
+    assert owner.trust < before
+    assert owner.trust == LEAST_TRUST
 
 
 def test_only_for_a_diagnosis_is_everything_done() -> None:

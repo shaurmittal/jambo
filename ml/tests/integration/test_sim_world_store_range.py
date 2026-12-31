@@ -151,6 +151,14 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
             len(NAMES) + len(LATER)
         )
         assert options.pop("markdown_response_share") is None  # it came after too
+        # The settings of the realism rebuild, all off.
+        for name in (
+            "goods tag_price local_trade floor_staff stock_costs owner_time owner_hears "
+            "always_follows sound_shops sound_returns stock_is_bought"
+        ).split():
+            assert options.pop(name) is False
+        assert options.pop("adviser") is None
+        assert options.pop("price_level") == 1.0
         before.append(now | {"options": options})
     assert sha256(json.dumps(before, sort_keys=True).encode()).hexdigest() == SOURCES
 

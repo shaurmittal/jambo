@@ -932,6 +932,10 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
             "orders_too_small",  # and test_sim_world_smallest_order.py one with these
             "hits_again",  # and test_sim_world_hits_again.py one with these
             "price_list_changes",  # and test_sim_world_price_rises.py one with these
+            # With floor_staff or stock_costs, with owner_hears, and with an adviser.
+            "walked_out",
+            "request_notes",
+            "advice_given",
         }
         names = {table.name for table in fields(log)} - with_a_setting
         assert all(getattr(log, name) for name in names), "every table has rows"
@@ -1028,6 +1032,9 @@ class WrittenView:
     def returns_on(self, day: date) -> tuple[ObservedReturn, ...]:
         return ()
 
+    def heard_on(self, day: date) -> tuple[str, ...]:
+        return ()
+
 
 def small_office(launch: date, **changes: object) -> tuple[WorldBackOffice, Variant]:
     """Store 1's back office with one variant to look after, and plenty of cash."""
@@ -1081,8 +1088,13 @@ def test_the_review_is_given_the_record_the_last_28_days_and_the_open_orders(
     assert second.visible.on_order == order.units > 0
     assert (second.visible.sold_28d, second.visible.days_since_sale) == (9, 2)
     assert money == [
-        {"cash_cents": 1_000_000, "due_cents": 0, "reserved_cents": 0},
-        {"cash_cents": 1_000_000, "due_cents": 0, "reserved_cents": order.units * 1000},
+        {"cash_cents": 1_000_000, "due_cents": 0, "reserved_cents": 0, "late_by": 0},
+        {
+            "cash_cents": 1_000_000,
+            "due_cents": 0,
+            "reserved_cents": order.units * 1000,
+            "late_by": 0,
+        },
     ]
 
 

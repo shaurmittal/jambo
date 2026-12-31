@@ -22,6 +22,21 @@ TAKEN_FOR: Final = (0.0, 1.0)  # of a sale, when the owner next orders
 KEEPS_A_NOTEBOOK: Final = 0.25
 
 
+def as_sales(sold: int, heard: float, days_there: int, days_looked_at: int) -> int:
+    """How many units to add to what sold, for what was asked for and not there.
+
+    An owner works out a pace as the units sold over the days the size was on the shelf. A request
+    is heard on a day it was not: put on top of the sales and divided by the days on the shelf, a
+    size that sold 3 in 4 days there and was asked for 9 times in 24 empty days comes out at 3 a
+    day. What it shows is 12 wanted in 28 days. So the pace is the higher of two: what sold a day
+    it was there, and what sold or was asked for a day that was looked at. The answer is what has
+    to be added to the units sold for that pace to come out over the days on the shelf.
+    """
+    if sold < 0 or heard < 0 or days_there < 1 or days_looked_at < days_there:
+        raise ValueError("impossible days or units")
+    return max(0, round((sold + heard) * days_there / days_looked_at) - sold)
+
+
 @dataclass(frozen=True, slots=True)
 class HearsRule:
     says_it: float
