@@ -10,6 +10,8 @@ Without this a simple buying rule decides every refill of a shop, on every eveni
 - **Not looked at.** On some evenings the owner does not open the advice, and orders by their own plan.
 - **Followed.** A line of the advice is ordered as it stands.
 - **Changed.** Or the owner moves it towards their own number. Some go all the way, which is ignoring the advice.
+- **An answer stands for four weeks.** An owner who changed the advice for a size changes it the same way every evening of that spell, with that evening's numbers. Each size has spells of its own. As first written the dice were thrown again every evening, and since a rule repeats tomorrow what was not ordered today, an owner who "follows half the advice" had followed 98 lines of 100 within a week (independent audit, Dec 31, 2026). **Every result with this setting from before that day measured near-obedience.**
+- **The stock they settled on stands too.** An owner who met the advice half way ordered 6 where it said 12. The next evening the rule advises the missing 6, half way to that is 3, and within days the owner had bought 11 of the 12. So the first evening of a spell fixes the stock of that size the owner agreed to. Until the spell ends they refill to that and no further, unless their own plan asks for more. A test shows both: 14 in the shop without the memory, 9 with it.
 - **The money is the same.** The best sellers come first, and a line that does not fit is put off.
 
 No record says what was advised. The orders only come out differently.
@@ -20,6 +22,7 @@ No record says what was advised. The orders only come out differently.
 | --- | --- | --- | --- |
 | Advised lines taken as given (`FOLLOWS`) | 25 to 80 of 100, most often 50 | measured-adjacent | The country managers of a fashion chain took a pricing tool's advice as given in 61 of 100 decisions where the chain owned the stores and 46 of 100 where franchisees did, in the first season (R7-001). After one change to the screen the average was still under 70, which is one chain's figure and no ceiling (R7-004). Those are a chain's managers and prices, not owners and refills, so the range is wide |
 | Evenings on which the owner looks (`LOOKS`) | 50 to 100 of 100 | our assumption | Nobody has measured how often an owner opens a daily list |
+| How long an answer to one line stands (`STANDS_DAYS`) | 28 days | our assumption | Nothing was found on how soon an owner reconsiders a refill they turned down. Four weeks is the span the owner's own plan looks back |
 | How far a changed line moves to the owner's number (`OWN_WEIGHT`) | 30 to 100 of 100 | our assumption | People order towards what they have seen before, by 20 to 79 of 100 of the way in ordering experiments (R7-046). That is a pull towards average demand and not towards an own plan |
 
 ## What it does not do

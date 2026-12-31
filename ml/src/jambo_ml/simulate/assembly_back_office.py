@@ -736,6 +736,9 @@ class WorldBackOffice:
     _dropped: dict[tuple[str, str], date] = field(init=False, default_factory=dict)
     # Of those, the items whose leftovers were cleared out, and the variants that go tomorrow.
     _cleared: set[tuple[str, str]] = field(init=False, default_factory=set)
+    # With adoption: of each size whose advice the owner changed, the spell and the stock they
+    # settled on (world/adoption.py, settled_units).
+    _settled: dict[str, tuple[int, int]] = field(init=False, default_factory=dict)
     _to_clear: tuple[str, ...] = field(init=False, default=())
     _campaigns: list[Campaign] = field(init=False, default_factory=list)
     _to_count: tuple[str, ...] = field(init=False, default=())
@@ -2701,6 +2704,7 @@ class WorldBackOffice:
                 self.store_id,
                 day=today,
                 free_cents=whole.available_cents,
+                settled=self._settled,
             )
         left = whole.available_cents - refilled.cost_cents
         launches = self._ask_the_world(

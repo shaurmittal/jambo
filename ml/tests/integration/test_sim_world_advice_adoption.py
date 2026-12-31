@@ -3,6 +3,7 @@
 from dataclasses import replace
 from datetime import date
 from functools import lru_cache
+from itertools import pairwise
 
 import pytest
 
@@ -15,9 +16,12 @@ from jambo_ml.simulate.world.adoption import (
     LOOKS,
     OBEDIENT,
     OWN_WEIGHT,
+    STANDS_DAYS,
     Adoption,
     adoption,
     looks_tonight,
+    settled_units,
+    spell,
     taken,
 )
 
@@ -76,6 +80,52 @@ def test_a_line_is_the_advice_or_something_between_it_and_the_owners_number() ->
     days = [date.fromordinal(MONDAY.toordinal() + n) for n in range(400)]
     looked = sum(looks_tonight(Adoption(0.7, 1.0, 0.0), SEED, "s", day) for day in days)
     assert 0.6 < looked / 400 < 0.8
+
+
+def test_an_owners_answer_to_a_line_stands_and_is_not_asked_again_every_evening() -> None:
+    """A rule repeats tomorrow what was not ordered today. New dice every evening made an owner
+    who follows half the advice follow 98 lines of 100 within a week (independent audit)."""
+    how = Adoption(looks=1.0, follows=0.5, own_weight=1.0)
+    days = [date.fromordinal(MONDAY.toordinal() + n) for n in range(6 * STANDS_DAYS)]
+    sizes = [f"v{n}" for n in range(300)]
+    answers = {name: [taken(how, SEED, "s", day, name, 12, 4) for day in days] for name in sizes}
+    # Within a week, half the sizes were ordered as advised on some evening, not nearly all.
+    in_a_week = sum(12 in got[:7] for got in answers.values()) / len(sizes)
+    assert 0.4 < in_a_week < 0.68
+    # An answer changes only when a spell ends, and a spell is four weeks.
+    changes = [sum(a != b for a, b in pairwise(got)) for got in answers.values()]
+    assert max(changes) <= len(days) // STANDS_DAYS
+    # The sizes do not all think again on the same day.
+    turns = {n for got in answers.values() for n, (a, b) in enumerate(pairwise(got)) if a != b}
+    assert len(turns) > STANDS_DAYS // 2
+    # Over the whole time the share is still the owner's.
+    share = sum(got.count(12) for got in answers.values()) / (len(sizes) * len(days))
+    assert 0.45 < share < 0.55
+
+
+@pytest.mark.parametrize("remembers", [False, True])
+def test_an_owner_who_meets_the_advice_half_way_does_not_get_all_the_way(remembers: bool) -> None:
+    """The rule wants 12 more and the owner none. Half way is 6, and the rule asks again."""
+    how = Adoption(looks=1.0, follows=0.0, own_weight=0.5)
+    settled: dict[str, tuple[int, int]] = {}
+    position, wants = 3, 15
+    day = MONDAY
+    first = spell(SEED, "s", day, "v")
+    while spell(SEED, "s", day, "v") == first:
+        units = taken(how, SEED, "s", day, "v", wants - position, 0)
+        if remembers:
+            units = settled_units(settled, first, "v", units=units, own=0, position=position)
+        position += units
+        day = date.fromordinal(day.toordinal() + 1)
+    # Without the memory this is the fault: the owner has all but one of what was advised.
+    assert position == (9 if remembers else 14)
+    if remembers:
+        # Three sell. The owner refills to what they settled on, and their own plan can go above.
+        assert settled_units(settled, first, "v", units=5, own=0, position=6) == 3
+        assert settled_units(settled, first, "v", units=5, own=4, position=6) == 4
+        # A new spell is a new answer.
+        assert settled_units(settled, first + 1, "v", units=5, own=0, position=6) == 5
+        assert settled["v"] == (first + 1, 11)
 
 
 def test_an_owner_who_always_obeys_orders_what_the_rule_alone_orders() -> None:

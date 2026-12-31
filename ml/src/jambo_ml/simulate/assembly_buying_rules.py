@@ -24,7 +24,14 @@ from fractions import Fraction
 from math import ceil
 from typing import Final
 
-from jambo_ml.simulate.world.adoption import Adoption, looks_tonight, taken
+from jambo_ml.simulate.world.adoption import (
+    Adoption,
+    follows,
+    looks_tonight,
+    settled_units,
+    spell,
+    taken,
+)
 from jambo_ml.simulate.world.buying import Line, Plan
 from jambo_ml.simulate.world.cartons import CartonOffer, CartonQuote, compare_tiers
 from jambo_ml.simulate.world.merchant import Terms
@@ -174,8 +181,12 @@ def adopted(
     *,
     day: date,
     free_cents: int,
+    settled: dict[str, tuple[int, int]] | None = None,
 ) -> Refills:
     """What an owner orders who was given a rule's refills as advice (world/adoption.py).
+
+    settled is the owner's memory of the stock they agreed to where they changed the advice. It
+    is written to. Without it an owner who meets the advice half way gets all the way in days.
 
     own is what the same owner would have ordered tonight of the same lines without any advice.
     On an evening they do not look, that is what they order. Otherwise each line is the advice as
@@ -189,6 +200,21 @@ def adopted(
             name: taken(how, seed, store_id, day, name, advised.get(name, 0), mine.get(name, 0))
             for name in advised.keys() | mine.keys()
         }
+        if settled is not None:
+            position = {
+                line.visible.variant_id: line.visible.recorded + line.visible.on_order
+                for line in lines
+            }
+            for name in sorted(wanted):
+                if name in position and not follows(how, seed, store_id, day, name):
+                    wanted[name] = settled_units(
+                        settled,
+                        spell(seed, store_id, day, name),
+                        name,
+                        units=wanted[name],
+                        own=mine.get(name, 0),
+                        position=position[name],
+                    )
     else:
         wanted = mine
     orders, deferred = [], [name for name in advice.deferred if name not in wanted]
