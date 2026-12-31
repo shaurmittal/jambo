@@ -1,8 +1,17 @@
 """The adviser's short list, and an owner who does with it as they like."""
 
-from datetime import date, timedelta
+from datetime import date
 
-from jambo_ml.simulate.world.adviser import LEAST_TRUST, Listener, Suggestion, suggest
+import pytest
+
+from jambo_ml.simulate.world.adviser import (
+    LEAST_TRUST,
+    TRUST_DOWN,
+    TRUST_UP,
+    Listener,
+    Suggestion,
+    suggest,
+)
 from jambo_ml.simulate.world.buying import Line
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 
@@ -92,38 +101,19 @@ def test_owners_do_all_four_things_and_a_skip_leaves_their_own_order() -> None:
     )
 
 
-def test_trust_follows_what_became_of_the_advice() -> None:
-    later = TODAY + timedelta(days=40)
-    for sold, better in ((3, True), (0, False)):
-        owner = Listener(42, "store-1")
-        before = owner.trust
-        owner.ordered("v", 4, TODAY)
-        owner.looks_back(later, {("v", TODAY): sold})
-        assert (owner.trust > before) is better
-        assert owner.due(later) == []
-
-
-def test_one_unit_sold_of_a_large_order_is_a_disappointment() -> None:
-    """Half of what was ordered on the adviser's word has to go. One unit of twelve is not it."""
-    later = TODAY + timedelta(days=40)
-    for units, sold, better in ((12, 1, False), (12, 5, False), (12, 6, True), (1, 1, True)):
-        owner = Listener(42, "store-1")
-        before = owner.trust
-        owner.ordered("v", units, TODAY)
-        owner.looks_back(later, {("v", TODAY): sold})
-        assert (owner.trust > before) is better
-
-
-def test_an_adviser_that_orders_what_does_not_sell_loses_the_owner() -> None:
-    """Twenty orders of which one unit sold each: before, trust went up every time."""
+def test_trust_goes_up_slowly_and_down_twice_as_fast() -> None:
     owner = Listener(42, "store-1")
     before = owner.trust
-    for n in range(20):
-        day = TODAY + timedelta(days=n)
-        owner.ordered(f"v{n}", 8, day)
-    later = TODAY + timedelta(days=60)
-    owner.looks_back(later, {(f"v{n}", TODAY + timedelta(days=n)): 1 for n in range(20)})
-    assert owner.trust < before
+    owner.memory._verdicts = [True]
+    owner.looks_back()
+    assert owner.trust == pytest.approx(before + TRUST_UP)
+    owner.looks_back()  # nothing new became clear
+    assert owner.trust == pytest.approx(before + TRUST_UP)
+    owner.memory._verdicts = [False]
+    owner.looks_back()
+    assert owner.trust == pytest.approx(before + TRUST_UP - TRUST_DOWN)
+    owner.memory._verdicts = [False] * 40
+    owner.looks_back()
     assert owner.trust == LEAST_TRUST
 
 

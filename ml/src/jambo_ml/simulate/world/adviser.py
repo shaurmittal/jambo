@@ -3,7 +3,8 @@
 The benchmarks used to be buying rules that ran the shop: what they said was done, at once and to
 the letter. No shop works so. Here an adviser puts a few refills and a few "do not buy this"s
 before the owner on an evening on which they have time. The owner approves, changes, puts off or
-skips each one. They follow more of it when earlier advice sold, and less when it did not.
+skips each one. They follow more of it when earlier advice turned out well by their own records,
+and less when it did not (looks_back.py).
 
 The adviser is a plain rule and no model: the pace of a size over the days on which it was there,
 and stock for the wait and two weeks more. It stands for "advice of this kind", so that good and
@@ -25,6 +26,7 @@ from typing import Final, Literal
 
 from .buying import Line
 from .hears import as_sales
+from .looks_back import Memory
 from .merchant import Snapshot
 
 KNOWS: Final = ("sales", "notes", "all-requests")
@@ -35,14 +37,7 @@ FOLLOWS: Final = (0.25, 0.75)  # of the suggestions, at the start
 EDITS: Final = 0.25  # of those they do not skip
 PUTS_OFF: Final = 0.2
 WAITS_DAYS: Final = 5  # before a skipped suggestion may come back
-AFTER_DAYS: Final = 35  # the owner looks at what became of it
 TRUST_UP, TRUST_DOWN = 0.03, 0.06  # a disappointment weighs twice as much
-# Of what they ordered on the adviser's word, so much has to have sold when they look back for it
-# to count as good advice. With "one unit" nearly every order did, and every owner came to trust
-# the adviser as far as anybody can. OUR ASSUMPTION. In experiments one error that is seen lowers
-# reliance by 0.11 to 0.27 of 1 at once (docs/realism-rebuild/evidence, R7-013), which is more
-# than TRUST_DOWN, but there the error is plain and here a slow shoe is one of many.
-SOLD_ENOUGH: Final = 0.5
 LEAST_TRUST, MOST_TRUST = 0.05, 0.95
 SPARE_DAYS: Final = 14
 TOO_LONG_DAYS: Final = 150  # with this much on the shelf nothing more is needed
@@ -148,7 +143,7 @@ class Listener:
         self.key, self.always = f"adviser-v1/{seed}/{store_id}", always
         self.trust = Random(f"{self.key}/trust").uniform(*FOLLOWS)
         self._rests: dict[str, date] = {}
-        self._watched: list[tuple[date, str, int]] = []
+        self.memory = Memory()
 
     def wants_to_hear(self, variant_id: str, today: date) -> bool:
         until = self._rests.get(variant_id)
@@ -170,18 +165,8 @@ class Listener:
             return Advice(one.variant_id, one.units, one.why, "edit", max(own, one.units // 2))
         return Advice(one.variant_id, one.units, one.why, "approve", one.units)
 
-    def ordered(self, variant_id: str, units: int, today: date) -> None:
-        """They ordered this on the adviser's word, and will remember."""
-        if units:
-            self._watched.append((today, variant_id, units))
-
-    def looks_back(self, today: date, sold_since: Mapping[tuple[str, date], int]) -> None:
-        """What was ordered long enough ago sold, or not enough of it did."""
-        for when, name, units in self.due(today):
-            enough = max(1, ceil(SOLD_ENOUGH * units))
-            moved = TRUST_UP if sold_since[name, when] >= enough else -TRUST_DOWN
+    def looks_back(self) -> None:
+        """They trust the adviser more or less, by what became clear since they last had time."""
+        for good in self.memory.verdicts():
+            moved = TRUST_UP if good else -TRUST_DOWN
             self.trust = min(MOST_TRUST, max(LEAST_TRUST, self.trust + moved))
-        self._watched = [one for one in self._watched if (today - one[0]).days < AFTER_DAYS]
-
-    def due(self, today: date) -> list[tuple[date, str, int]]:
-        return [one for one in self._watched if (today - one[0]).days >= AFTER_DAYS]

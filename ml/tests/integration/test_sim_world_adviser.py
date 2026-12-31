@@ -114,3 +114,34 @@ def test_each_adviser_is_told_of_the_misses_it_may_know_and_of_no_other(
         assert len(rows) > 2 * len(observed.request_notes)
     told = {name: count for name, count in given[evening].items() if count}
     assert told == {name: rows.count(name) for name in set(rows)}
+
+
+def test_a_whole_shop_judges_what_came_and_what_was_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An adviser that adds to what is overstocked used to end near the most trust there is."""
+
+    def more_of_the_fullest(lines: Sequence[Line], **more: object) -> list[Suggestion]:
+        full = [line for line in lines if line.visible.recorded >= 5 and line.visible.sold_28d >= 2]
+        full.sort(key=lambda line: -line.visible.recorded / line.visible.sold_28d)
+        orders = more["owner_orders"]
+        return [
+            Suggestion(name, orders.get(name, 0) + line.terms.pack, "will run out", 1.0)
+            for line in full[:5]
+            if (name := line.visible.variant_id)
+        ]
+
+    monkeypatch.setattr(assembly_back_office, "suggest", more_of_the_fullest)
+    monkeypatch.setattr(adviser, "FOLLOWS", (0.6, 0.6))
+    trust = []
+    take = WorldBackOffice._take_advice
+
+    def spy(self: WorldBackOffice, *evening: object) -> Plan:
+        plan = take(self, *evening)
+        trust.append(self._listener.trust)
+        return plan
+
+    monkeypatch.setattr(WorldBackOffice, "_take_advice", spy)
+    life(WorldOptions(adviser="sales"), days=150, index=1)
+    assert trust[0] == 0.6
+    assert trust[-1] < 0.2
