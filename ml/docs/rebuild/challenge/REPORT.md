@@ -45,6 +45,8 @@ the plan. Plans of the second list ran on 36 of the shops. "Earned" is money in,
 
 8. **With the new rules the middle shop loses money** (found). Same 72 shops: without the five rules 7 close and with them 12, and 68 of 72 earn less, by 12.8 points of sales in the
    middle one, which now earns -2.1 of 100. Existing shops that lose money in the middle are not what a founder should expect to see in a normal year.
+   For comparison (found, from Statistics Canada, 2012 to 2017): all small Canadian shoe shops together kept 3.3 to 6.9 of 100 after costs. That is a sum over shops and not a middle shop, and
+   it leaves out what an owner takes home. Their wages, 17 to 20 of 100, are what the simulator has too (18.9).
    The checks lane has added `sound_shops` since. I have not checked it.
 
 ## All plans
@@ -128,7 +130,7 @@ None of the ten looks for item 6, which is no column but the sales themselves.
 
 - `local_trade` has nothing that an owner decides, so there is no plan to try against it. I only read it and worked it out on paper.
 - Whether any number fits a real shop. No real shop was looked at.
-- The pages behind the sources: this machine may not open them. See `REGISTER-AND-EVIDENCE.md`.
+- The pages behind 13 of the 20 sources: a search showed parts of 12, and one (EC-017) stays open. See `REGISTER-AND-EVIDENCE.md`.
 - The fixes that others have pushed since `cabec2e`.
 - Mistakes of my own that I found: my plans for staff first did not reach the owner (corrected and run again), and my first count for item 5 mixed up visits of different shops (corrected before it was written down).
 

@@ -1,4 +1,6 @@
+# ruff: noqa: ANN, B023, B905, E501
 """Does the rent really go down by what a usual stock costs to keep? From ml/. Nothing is run."""
+
 from dataclasses import replace
 from statistics import median
 
@@ -6,7 +8,9 @@ from jambo_ml.simulate.assembly import world_store
 from jambo_ml.simulate.audit.dice import EVERYTHING
 from jambo_ml.simulate.audit.paired import FIRST_DAY
 
-new = replace(EVERYTHING, goods=True, tag_price=True, local_trade=True, floor_staff=True, stock_costs=True)
+new = replace(
+    EVERYTHING, goods=True, tag_price=True, local_trade=True, floor_staff=True, stock_costs=True
+)
 paid_twice, sellers, all_shops = [], [], 0
 for seed in (313, 577, 911):
     for index in range(24):
@@ -24,8 +28,15 @@ for seed in (313, 577, 911):
             paid_twice.append((keeping - off) / keeping)
         wages = before.wages_cents * 365 / 12 / before.pay_every
         sellers.append((with_it.staff.rule.sellers, wages / 100, with_it.store.currency))
-print(f"{len(paid_twice)} of {all_shops} shops pay some of it twice; of what they pay, middle {median(paid_twice):.0%}")
-print("shops with no wages at all, and the sellers on their floor:", sorted(s for s, w, _ in sellers if w == 0))
+print(
+    f"{len(paid_twice)} of {all_shops} shops pay some of it twice; of what they pay, middle {median(paid_twice):.0%}"
+)
+print(
+    "shops with no wages at all, and the sellers on their floor:",
+    sorted(s for s, w, _ in sellers if w == 0),
+)
 per = sorted(w / s for s, w, _ in sellers if w)
-print(f"wages a month for each seller on the floor: from {per[0]:,.0f} to {per[-1]:,.0f}, middle {median(per):,.0f}")
+print(
+    f"wages a month for each seller on the floor: from {per[0]:,.0f} to {per[-1]:,.0f}, middle {median(per):,.0f}"
+)
 print("tenths:", [round(per[len(per) * n // 10]) for n in range(10)])
