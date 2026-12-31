@@ -127,7 +127,9 @@ def prepare(
     opening: tuple[float, ...] | None = None,
     wishes: Mapping[tuple[str, str], float] | None = None,
     draws: Mapping[tuple[str, str], float] | None = None,
-    takes_off: Callable[[int], float] | None = None,
+    priced: Callable[[tuple[str, str], int, bool], float] | None = None,
+    plain: Callable[[tuple[str, str], bool], float] | None = None,
+    new_buyers: float | None = None,
 ) -> Offers:
     """Build a hidden daily menu. Keep every offered SKU, even at zero stock.
 
@@ -149,7 +151,9 @@ def prepare(
         opening=opening,
         wishes=wishes,
         draws=draws,
-        takes_off=takes_off,
+        priced=priced,
+        plain=plain,
+        new_buyers=new_buyers,
     )[""]
 
 
@@ -170,7 +174,9 @@ def prepare_kinds(
     opening: tuple[float, ...] | None = None,
     wishes: Mapping[tuple[str, str], float] | None = None,
     draws: Mapping[tuple[str, str], float] | None = None,
-    takes_off: Callable[[int], float] | None = None,
+    priced: Callable[[tuple[str, str], int, bool], float] | None = None,
+    plain: Callable[[tuple[str, str], bool], float] | None = None,
+    new_buyers: float | None = None,
 ) -> dict[str, Offers]:
     """One hidden daily menu for each kind of shopper, from the same styles on the same day.
 
@@ -179,9 +185,19 @@ def prepare_kinds(
     range on the store's first day, which habits.range_pull compares today's range with. Without
     it there is no such pull. wishes says how wanted a style in a colour is today against its season
     (core_styles.py), and it only moves shoppers from one style to another. draws says how many
-    times as many people ask for it as usual, for its price or the weather (goods.py): that also
-    changes how many ask for anything. takes_off says the same of a discount, for shoppers whom a
-    discount would otherwise not move.
+    times as many people ask for it as usual, for the weather, its season or its age (goods.py):
+    that also changes how many ask for anything. priced says the same of the price that is asked
+    for it today, the tag and the discount together, and whether the shopper is one who comes
+    for the price. With it the price moves every kind of shopper by that one rule, and the older
+    rules of who a discount moves are not asked: two rules for one price let a tag that was put
+    up and marked back down sell more than before.
+
+    plain and new_buyers let one shoe take a sale from another (goods.py, NEW_BUYERS). plain says
+    what priced would say of the shop's own tag with nothing off. Where the owner made a shoe
+    cheaper than that, new_buyers of the buyers it wins are new and the rest are taken from the
+    shoes beside it. Where they made it dearer, some of its shoppers take the next shoe. A shop
+    as it was drawn is not touched. Without them the chance that a visitor buys rises by all
+    that a cheaper shoe wins, and a markdown is all gain.
     """
     if opening is not None and len(opening) != len(store.size_weights):
         raise ValueError("opening needs one number for each size")
@@ -212,7 +228,7 @@ def prepare_kinds(
     deals = {} if discounts is None else discounts
     ids: list[list[str]] = [[] for _ in store.size_weights]
     # For each size, how wanted every item is at its full price, and what is taken off it today.
-    wanted: list[list[tuple[float, int, float]]] = [[] for _ in store.size_weights]
+    wanted: list[list[tuple[float, int, float, tuple[str, str]]]] = [[] for _ in store.size_weights]
     base = [0.0] * len(ids)
     seen: set[str] = set()
     for v in sorted(rows, key=lambda v: v.variant_id):
@@ -237,8 +253,9 @@ def prepare_kinds(
         if habits.size_lean:
             w *= exp(habits.size_lean * size_lean(seed, v, len(ids)))
         ids[i].append(vid)
-        more = 1.0 if draws is None else draws.get((v.style_id, v.color), 1.0)
-        wanted[i].append((w, discount, more))
+        item = (v.style_id, v.color)
+        more = 1.0 if draws is None else draws.get(item, 1.0)
+        wanted[i].append((w, discount, more, item))
         base[i] += w
     if set(deals) - seen:
         raise ValueError("discount on unknown variant")
@@ -246,19 +263,51 @@ def prepare_kinds(
     if habits.range_pull and opening is not None:
         now = range_appeal(seed, store, rows, day, habits)
         pulls = [_pull(*pair, habits.range_pull) for pair in zip(now, opening, strict=True)]
-    by_price = None if takes_off is None else {off: takes_off(off) for off in {0, *deals.values()}}
     offers = {}
+    by_price: dict[tuple[tuple[str, str], int, bool], float] = {}
+
+    def price(item: tuple[str, str], off: int, hunter: bool) -> float:
+        if (item, off, hunter) not in by_price:
+            by_price[item, off, hunter] = priced(item, off, hunter)
+        return by_price[item, off, hunter]
+
+    if (plain is None) != (new_buyers is None) or (plain is not None and priced is None):
+        raise ValueError("plain and new_buyers go together, and with priced")
+    if new_buyers is not None and not 0 < new_buyers <= 1:
+        raise ValueError("new_buyers is a share above 0")
+    as_drawn: dict[tuple[tuple[str, str], bool], float] = {}
+
+    def drawn(item: tuple[str, str], hunter: bool) -> float:
+        if (item, hunter) not in as_drawn:
+            as_drawn[item, hunter] = plain(item, hunter)
+        return as_drawn[item, hunter]
+
+    def beside(item: tuple[str, str], off: int, hunter: bool) -> float:
+        """How wanted an item is next to the others, where one shoe takes from another."""
+        before, now = drawn(item, hunter), price(item, off, hunter)
+        if now >= before or not before:
+            return now
+        return before * (now / before) ** (1 / new_buyers)
+
     for kind, policy in policies.items():
         menus = []
+        hunter = policy.comes_for_the_price
         for options, items, total, pull in zip(ids, wanted, base, pulls, strict=True):
-            scores = [
-                w
-                * more
-                * max(_lift(policy, products, off), 1.0 if by_price is None else by_price[off])
-                for w, off, more in items
-            ]
+            if priced is None:
+                scores = [w * more * _lift(policy, products, off) for w, off, more, _ in items]
+            elif plain is None:
+                scores = [w * more * price(it, off, hunter) for w, off, more, it in items]
+            else:
+                scores = [w * more * beside(it, off, hunter) for w, off, more, it in items]
             cumulative = tuple(accumulate(scores))
-            chance = min(1.0, policy.conversion * (cumulative[-1] / total) * pull) if total else 0.0
+            more_buy = cumulative[-1] / total if total else 0.0
+            if plain is not None and more_buy:
+                # What the shop's own tags make of it stays. Of what the owner's changes add, only
+                # the share that is new brings a buyer more.
+                usual = sum(w * more * drawn(it, hunter) for w, _, more, it in items)
+                if usual:
+                    more_buy = (usual / total) * (cumulative[-1] / usual) ** new_buyers
+            chance = min(1.0, policy.conversion * more_buy * pull)
             menus.append(
                 SizeMenu(tuple(options), cumulative, chance, tuple(scores) if price_replay else ())
             )
