@@ -93,7 +93,7 @@ On seed 7 one shop of 12 closes in the control. The owner in that world misses 2
 | 1.1 | −16.4% | −7.0% | −2.5 | −2.4 | −1.1 | 2 / 2 / 4 |
 | 1.25 | −36.4% | −20.2% | −7.6 | −7.9 | −6.1 | 0 / 1 / 3 |
 
-No price level is a money pump. The drawn tags are close to the best level for most shops, a little higher pays in 2 to 4 of 12, and **a lower level pays in no shop**. That last part is one-sided: a shop that is priced too high for its street cannot be found in these 12 (see section 5).
+No price level is a money pump. The drawn tags are close to the best level for most shops, a little higher pays in 2 to 4 of 12, and **a lower level pays in no shop**. That last part is one-sided: a shop that is priced too high for its street cannot be found in these 12. The cause is in the rule: of the buyers a lower tag wins only 45 to 75 of 100 are new to the shop, and a dearer tag loses the whole reaction, so every shop's demand has a kink at its own tags (N-80). For one shoe that is one shoe taking sales from the next. For every tag at once nothing in the shop got cheaper beside anything else, and the rule damps the gain all the same.
 
 ### Markdowns and offers
 
@@ -181,7 +181,19 @@ The base has its own adviser (`world/adviser.py`): it asks for cover of the lead
 | Reads the till and the shop's notes (`notes`) | +4.3% | −4.2 | +9.9% | +17.1% | −0.8 | −2.7 | −3.7 | 5 / 2 / 2 |
 | **Diagnostic:** told every miss (`all-requests`) | +4.2% | −3.8 | +10.1% | +11.4% | −1.2 | −1.6 | −2.2 | 5 / 3 / 2 |
 
-**On the base an obeyed adviser sells more, misses less and earns less, in 9 or 10 shops of 12, and so does the one that is told everything.** So what loses is the adviser's buying rule and not what it knows: it places three quarters more orders and holds a tenth more stock for 4% more units. Under each of the three one shop closes that stays open under its owner (the shop at the edge of section 3). The runs with an owner who has a say (`as_o`, `an_o`, `aa_o`) are running and are not in this table.
+**On the base an obeyed adviser sells more, misses less and earns less, in 9 or 10 shops of 12, and so does the one that is told everything.** So what loses is the adviser's buying rule and not what it knows: it places three quarters more orders and holds a tenth more stock for 4% more units. Under each of the three one shop closes that stays open under its owner (the shop at the edge of section 3).
+
+**Where the loss comes from** (the `sales` adviser, shop by shop, from the same rows). The margin on goods moves little: up in 7 shops and down in 5, and in the middle shop by a tenth of a point of sales. What the shop pays after that margin goes up in 12 shops of 12, by 0.2 to 4.3 points of sales in the 11 that stay open. That is shipments taken in, freight, and stock that is kept. Divided by the orders the adviser adds it comes to 16 to 130 dollars an order in the ten shops where it adds more than 50 orders, and to 55 in the middle shop. The adviser weighs a pack against the margin of the pairs it would save. It does not know what an order costs, nor on which days the owner orders anyway, and it sends its own. More of what it buys also ends at a markdown (23 of 100 units become 25 in the middle shop). So this is a plain adviser that is wrong for a reason a shop would know, and a world in which it can be wrong. It is not evidence that advice does not pay.
+
+**The same three advisers before an owner who has a say.** The owner starts by taking 25 to 75 of 100 suggestions, an answer stands for 28 days, and trust goes up when a followed suggestion sold and down twice as fast when it did not (`world/adviser.py`, our choices and no measurement).
+
+| Adviser, the owner has a say | Suggestions taken, of 100 (least, middle shop, most) | Units | First wishes missed, points | Dead stock | Earned at cost | At 26 weeks | Sold up | Shops that earned more |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Reads the till (`sales`) | 5, 14, 24 | +0.8% | −0.5 | +6.2% | −0.2 | −0.2 | −0.8 | 4 / 2 / 2 of 12 |
+| Reads the till and the shop's notes (`notes`) | 6, 13, 25 | +0.9% | −0.6 | +6.8% | −0.2 | −0.2 | −0.9 | 5 / 4 / 2 |
+| **Diagnostic:** told every miss (`all-requests`) | 7, 13, 28 | +1.3% | −1.0 | +3.6% | 0.0 | −0.5 | −0.8 | 6 / 4 / 1 |
+
+Over the year these owners take about one suggestion in eight, and the loss shrinks with it, to a few tenths of a point. **An owner who stops listening to advice that loses is what this world should do with such an adviser.** Whether the trust falls for the right reason has not been looked at: the rule that moves it was mended on Dec 31 and its honest-adviser case has not been measured since.
 
 ### The two answers do not agree, and that is the finding
 
@@ -228,7 +240,6 @@ On this lane's line every rule beats the owner by 3 to 5% of takings. On the joi
 | This line, seed 7: the rest of section 2 and section 4a at the chosen depths | Running |
 | The base, seed 7: price level and markdowns | In the queue |
 | This line, seed 11, and the audited world on seed 11 | In the queue |
-| The base, seed 42: advisers with an owner who has a say | Running |
 | Section 4c at the chosen depths; the base's advisers on seed 7 | Not started |
 
 ## The commands
