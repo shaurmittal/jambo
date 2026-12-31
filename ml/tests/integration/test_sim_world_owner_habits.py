@@ -158,6 +158,14 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
         assert listed.pop("smallest_shop") is False
         assert listed.pop("largest_shop") is False
         assert listed.pop("owner_pay") is False
+        # The settings of the realism rebuild, all off.
+        for name in (
+            "goods tag_price local_trade floor_staff stock_costs owner_time owner_hears "
+            "always_follows sound_shops sound_returns stock_is_bought"
+        ).split():
+            assert listed.pop(name) is False
+        assert listed.pop("adviser") is None
+        assert listed.pop("price_level") == 1.0
         said.append(now | {"options": listed})
     assert sha256(json.dumps(said).encode()).hexdigest() == SOURCES[options]
 

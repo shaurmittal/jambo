@@ -111,7 +111,7 @@ def test_with_new_openings_the_world_is_asked_with_what_the_owner_knows(
     (first,), (then,) = asked_first, asked_then
     assert first[-1] == then[-1] == {"habits": knows}
     assert then[:2] + then[3:] == first
-    assert first[2] == on.back_office.rows
+    assert tuple(first[2]) == tuple(on.back_office.rows)
     assert on.back_office.catalog_habits == knows
 
 
