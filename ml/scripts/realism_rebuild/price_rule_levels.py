@@ -29,7 +29,6 @@ NAMES = (
 )
 JOINED = replace(EVERYTHING, **dict.fromkeys(NAMES.split(), True))
 LEVELS = (0.8, 0.9, 0.95, 1.05, 1.1, 1.25)
-n = int(sys.argv[1]) if len(sys.argv) > 1 else 12
 
 
 def profit(s: StoreScenario, level: float, mode: str) -> tuple[float, float]:
@@ -69,37 +68,42 @@ def profit(s: StoreScenario, level: float, mode: str) -> tuple[float, float]:
     return tot, asks
 
 
-modes = ("share", "market", "alone")
-res = {(level, m): [] for level in LEVELS for m in modes}
-asks = {k: [] for k in res}
-best = {m: [] for m in modes}
-side = []
-for seed in (42, 7, 11, 101):
-    for i in range(n):
-        s = world_store(seed, i, DAY, 2, JOINED)
-        g = s.demand.goods
-        items = sorted({(r.style_id, r.color) for r in s.demand.rows})
-        side.append(sum(g.plain(DAY, it) < g.at_usual for it in items) / len(items))
-        for m in modes:
-            a, q = profit(s, 1.0, m)
-            got = []
-            for level in LEVELS:
-                b, q2 = profit(s, level, m)
-                res[level, m].append(b / a - 1)
-                asks[level, m].append(q2 / q - 1)
-                got.append((b / a - 1, level))
-            top = max(got)
-            best[m].append(1.0 if top[0] <= 0 else top[1])
-print(
-    "shops:",
-    len(side),
-    "| share of a shop's shoes tagged above the usual price: least, middle, most",
-    [round(x, 2) for x in (min(side), median(side), max(side))],
-)
-for m in modes:
-    print(m)
-    for level in LEVELS:
-        r = res[level, m]
-        more = f"earns more in {sum(x > 0 for x in r)}/{len(r)}, middle {median(r):+.1%}"
-        print(f"  x{level}: {more}, asks {median(asks[level, m]):+.1%}")
-    print("  best level:", sorted(Counter(best[m]).items()))
+def main(n: int) -> None:
+    modes = ("share", "market", "alone")
+    res = {(level, m): [] for level in LEVELS for m in modes}
+    asks = {k: [] for k in res}
+    best = {m: [] for m in modes}
+    side = []
+    for seed in (42, 7, 11, 101):
+        for i in range(n):
+            s = world_store(seed, i, DAY, 2, JOINED)
+            g = s.demand.goods
+            items = sorted({(r.style_id, r.color) for r in s.demand.rows})
+            side.append(sum(g.plain(DAY, it) < g.at_usual for it in items) / len(items))
+            for m in modes:
+                a, q = profit(s, 1.0, m)
+                got = []
+                for level in LEVELS:
+                    b, q2 = profit(s, level, m)
+                    res[level, m].append(b / a - 1)
+                    asks[level, m].append(q2 / q - 1)
+                    got.append((b / a - 1, level))
+                top = max(got)
+                best[m].append(1.0 if top[0] <= 0 else top[1])
+    print(
+        "shops:",
+        len(side),
+        "| share of a shop's shoes tagged above the usual price: least, middle, most",
+        [round(x, 2) for x in (min(side), median(side), max(side))],
+    )
+    for m in modes:
+        print(m)
+        for level in LEVELS:
+            r = res[level, m]
+            more = f"earns more in {sum(x > 0 for x in r)}/{len(r)}, middle {median(r):+.1%}"
+            print(f"  x{level}: {more}, asks {median(asks[level, m]):+.1%}")
+        print("  best level:", sorted(Counter(best[m]).items()))
+
+
+if __name__ == "__main__":
+    main(int(sys.argv[1]) if len(sys.argv) > 1 else 12)

@@ -229,23 +229,48 @@ The depth in bold is the one chosen for each rule, on this seed. **Seeds 7 and 1
 
 **The base's seed 7, price and markdowns** (control: 33.7% missed, 2 of 12 closed): the same directions as seed 42. A fifth off loses in 12 of 12 and a tenth off in 12 of 12 at cost; a tenth on earns more in 4 of 12, a quarter on in 3; no markdowns and no offers earns more in 10 of 12 (+7.7 / +4.8 points). A shop that takes 525,000 dollars closes under all four price levels, lower and higher, and stays open in the control (N-82 again).
 
+### Batch 8, Jan 1, 2027 (01:26 IST): a second audit, a claim taken back, and the price rule mended on a branch
+
+**A second audit of the joined base, by an agent that built none of it** (`07-second-audit.md`, its report word for word with what was done about each finding). It trusts, with caveats, the reorder depth, the stock depth, the scorecard and the paired tool. It does not trust markdowns, the price level, staff hours or an adviser with trust. Eleven findings; N-85 to N-92 are the ones this list did not have.
+
+**A claim of Batch 7 was tested and did not hold.** Batch 7 said the owner's rule was the larger part of "never marking down wins". A diagnostic that lets the owner take a first cut only on a shoe with over 32 weeks of stock (`markdown_deep_only.py`, no setting) halves the loss and does not turn it: never marking down still earns more in 10 or 11 shops of 12. Item by item, a markdown pays only on the 61 shoes with over 32 weeks of stock, and on all others the pairs it sells are taken from full-price shoes or bought again. So the open question is what a cleared pair is worth (N-85, N-01), and three owners in ten reorder a shoe they are clearing (N-86). Corrected on issue #1, in the report and in N-84.
+
+**The price rule (N-80, the audit's first finding).** Two mends on `shaurya/mend-price-kink`:
+
+- The first read the share of new buyers the same way up and down. It passed its tests and failed its runs: a tenth on every tag earned more in 12 shops of 12. Thrown away, and said so on issue #1.
+- The second moves the kink from each shop's own tags to each shoe's usual price (`2cd887d`, pushed). A first formula for it overshot and one of its own tests caught that before any run was read. Seed 42, 12 shops: a fifth off and a quarter on both lose in nearly every shop, a twentieth on earns more in 8 or 9 of 12, a tenth on in 5 or 6. **A lower price pays in 1 shop of 12, so the down side is still one-sided.** Never marking down still wins in 11 of 12.
+- **A count by the rule alone said the opposite of the runs** for the same 12 shops (N-93), so the sentence "20 priced too high, 13 too low" was taken back.
+
+**Tests** (`shaurya/mend-audit2-tests`, `529a011`, and in the mend): the scorecard's three valuations summed by hand, a price level followed through a whole run, and the tests of the price rule. Planted mistakes were tried in a copy of the code, never in a worktree: each of three in the scorecard, one in the assembly and five in the price rule fails a test. The audit's other 29 surviving mistakes are in files of other lanes; the world lane has since caught fourteen.
+
+**Run on the mend:** ruff, `tests/world` (1,921), 1,149 tests chosen by name. The whole suite was started at about 01:20 and its result is not in this checkpoint.
+
+**The base on seed 7, and the brief's benchmark on both seeds** (report section 4d):
+
+- The base's three advisers, obeyed, are even with the owner on seed 7 (0.0 to +0.4 points at cost, 6 or 7 shops of 12). On seed 42 they lost in 9 or 10.
+- A rule that keeps six weeks of stock beats the base's owner on both seeds: +4.7 / +4.9 points at cost and 26 weeks on seed 42, +7.5 / +5.2 on seed 7, in 7 to 9 shops of 12, and nothing once the leftover is sold up.
+- On seed 7 a rule that buys only what sold last month beats the owner too, in seven small shops.
+- **So the two lines agree:** a plain rule beats the simulated owner on both, and the owner's skill (RB-075) is the open question under every benchmark.
+- Before the owner is paid, the 12 shops together earn 6.9% of sales at cost on seed 42 and 0.9% on seed 7. Beside three measured sources that is in range and low. At 26 weeks 8 and 10 shops of 12 are below zero.
+
+**This line's seed 7 by depth:** its best depth is two weeks for every rule, where seed 42's was three or four. At two weeks the rules gain 1.7 to 2.8% at 26 weeks in 8 or 9 shops of 12, and the request book adds 0.2 of a point over the till.
+
+**The register:** NF-85 to NF-93 added and NF-80 moved to `experimental` on `shaurya/mend-register-nf77`.
+
 ### Running now
 
 | What | Who | Output |
 | --- | --- | --- |
-| This line's seed 7 (the rebuilt world, then the depth runs), then seed 11 with the audited world. One run at a time, four workers | one background queue (`all_seeds4.sh` in the session's scratch folder) | `…-runs/ml/data/rebuild/summaries/` (code `5cf2e6e`) |
-| The base, seed 7: price level, markdowns, the six adviser runs. Two workers | `base_runs.sh 7 …` | `../jambo-base-runs/ml/data/audit/paired/*-7.jsonl` (base `7912a77`) |
-| The base, seeds 42 and 7: a plain rule in place of the owner (`buying_rule` `weeks_of_stock` and `last_month`), the brief's benchmarks. Starts when the line above ends | `base_bench.sh` in the scratch folder | `ws-*.jsonl`, `lm-*.jsonl` there |
-| The second audit, on the joined base | an agent, checkout `../jambo-audit2` | `audit2/REPORT.md` in the session's scratch folder |
-| Two four-shop datasets on the mended code, with and without markdowns, to see on which shoes a markdown pays | `base_sample.py` in `../jambo-port-price` | the session's scratch folder (`md/mc`, `md/mn`) |
+| This line's seed 11: the audited world, then the rebuilt world, then the depth runs. One run at a time, four workers | one background queue (`all_seeds4.sh` in the session's scratch folder) | `…-runs/ml/data/rebuild/summaries/` (code `5cf2e6e`) |
+| The whole test suite on `shaurya/mend-price-kink` | one background `pytest` in `../jambo-port-price` | this session |
 
 ### Next
 
-1. Read seeds 7 and 11 as they end, at the depths chosen on seed 42, and put them in the report. Then the owner with a say at those depths.
-2. Read the base's seed 7 and the plain-rule benchmarks. If a plain rule beats the base's owner too, the owner's skill is the open question on both lines (RB-075).
-3. Read the second audit, write it up as `07-second-audit.md`, and mend what it finds that is this lane's (file named on issue #1 first).
-4. N-81, N-82 and the audit's findings into the register on `shaurya/mend-register-nf77`, and `04-readiness-by-task.md` brought up to the joined base.
-5. The founder handoff.
+1. Read the whole suite on the price mend and post the result on issue #1.
+2. A second seed for both mends (the first evening, the price rule), on the base's paired tool.
+3. Read seed 11 as it ends and put it in the report.
+4. The owner with a say at two weeks' depth (section 4c was run at six).
+5. The test of N-93: the same price levels with stock that never runs out.
 
 ## Failed checks and open questions
 
