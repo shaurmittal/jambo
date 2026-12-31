@@ -403,7 +403,7 @@ Three things stand, and none is about a request record. The simulated owner buys
 
 The brief asks for single histories beside the aggregates. These are from one dataset: four shops of seed 42 for a year, on the base with the first evening mended (`base_sample.py`). Each history is picked by a rule that is named with it, and none by eye. `shop_histories.py` prints them. They read the hidden tables, so they are a look at the world and nothing a model may see. **Four shops and one seed: these are examples, and no rate should be taken from them.**
 
-### A size that was asked for 62 times and sold 6: the owner knew, and the supplier had none
+### A size that was asked for 62 times and sold 6: the owner knew, and the supplier did not deliver
 
 Picked as: the size most often missed, among those with a line in the request book. A women's item in white, size L, cost 56.97, tagged at 109.95, new in the range on Mar 3.
 
@@ -422,11 +422,11 @@ Picked as: the size most often missed, among those with a line in the request bo
 | Really there, month's end |  |  | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  |
 
 - **Before the season the owner ordered 4.** They came on Mar 7 and Mar 9. The second delivery, one pair, was typed in as four, so the record said 7 with 4 on the shelf. All 4 were sold by Mar 21, and the record went on saying 3 until a recount on Apr 9.
-- **The owner ordered again three times.** Eight on Mar 23: the supplier's answer came on May 12, seven weeks later, and it was none. One on May 29, which came. Three on Jun 17, cancelled on Jul 8.
+- **The owner ordered again three times.** Eight on Mar 23: nothing was heard until May 12, seven weeks later, when all 8 were cancelled. One on May 29, which came. Three on Jun 17, cancelled on Jul 8. This brand fails to deliver 30 of 100 pairs this shop orders from it in the year (365 of 1,233). In the four shops 8 to 16 of 100 ordered pairs never come.
 - **From May to July 47 shoppers asked for it first.** Two got it, 14 bought something else and 31 left with nothing. The request book holds 3 lines for the year's 57 misses.
 - **In October the owner ordered 21 for next spring.** The hidden plan already has all 21 cancelled.
 
-What it shows: a miss is not always something the owner did not know. Here the owner knew by March and could do nothing about it. A request record would have changed this year only if it had changed the 4 pairs ordered in January. And the owner learns of a cancellation only on the day the delivery was due (N-94).
+What it shows: a miss is not always something the owner did not know. Here the owner knew by March, ordered, and waited. A request record would have changed this year only if it had changed the 4 pairs ordered in January, or the brand they were ordered from. A supplier that is sold out of a size says so in 1 to 5 days (`supplier_stock`). One that cancels for any other reason says nothing until the day the delivery was due (N-94).
 
 ### A size the record shows in stock all spring, and no pair was ever there
 
