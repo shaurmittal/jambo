@@ -299,7 +299,6 @@ The depth in bold is the one chosen for each rule, on this seed. **Seeds 7 and 1
 | --- | --- | --- |
 | This line's seed 11: the audited world, then the rebuilt world, then the depth runs. One run at a time, four workers | one background queue (`all_seeds4.sh` in the session's scratch folder) | `…-runs/ml/data/rebuild/summaries/` (code `5cf2e6e`) |
 | The whole test suite on `shaurya/mend-price-kink` | one background `pytest` in `../jambo-port-price` | this session |
-| The price mend on seed 7 at a fifth off and a quarter on; the first-evening mend on seed 7. Three workers | `kink8.sh` in the scratch folder | `../jambo-port-price/ml/data/audit/paired/` (`up080-7`, `up125-7`, `mj-7`) |
 | The base with one thing switched off at a time: counts, order days, the owner's pay, record errors, the supplier's stock, supplier credit, staff cuts, floor staff; then four pairs together | `base_indep.sh` and `base_indep2.sh`, behind the queue above | `../jambo-base-runs/ml/data/audit/paired/` |
 | An owner with a say at the chosen depths (section 4c): seed 7 at two weeks, seed 42 at three | `fourc.sh`, behind the line-A queue | `…-runs/ml/data/rebuild/summaries/` (`r7_a*_a2`, `r42_a*_a3`) |
 

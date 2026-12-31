@@ -93,7 +93,7 @@ A rule or a model that learned from this world as it is would learn these, and e
 5. **For a retailer: when is a first markdown taken, and does an owner reorder a shoe they are clearing?** (N-84, N-86.)
 6. **For a retailer: after how many weeks does an owner judge advice, and how often may it be wrong?** (N-87, question 35 in the world lane's notes.)
 7. **What is a shoe's "usual price" measured against?** Today it is the shop's own tags, so no shop can be too dear. The honest choices are a price from outside the shop (the brand's list price, or what the shops around ask) or a hidden figure per shop for how far it sits from its best price. Either is a new rule, and the world lane has offered to build it. No measurement tells us how many real shops are priced too high, so the share is yours to set and to label as chosen.
-8. **Should `shaurya/mend-first-evening` be joined?** It is measured on seed 42, and seed 7 is in the queue. The tests near it pass; the whole suite has not been run on it. `shaurya/mend-price-kink` should not be joined.
+8. **Should `shaurya/mend-first-evening` be joined?** On seed 42 it is worth about one point of sales to the middle shop and 10 or 11 shops of 12 earn more. On seed 7 it is worth half a point, with six shops better, two worse and four unchanged. With markdowns off it changes nothing. The tests near it pass; the whole suite has not been run on it. `shaurya/mend-price-kink` should not be joined.
 
 ## What comes next, in order
 

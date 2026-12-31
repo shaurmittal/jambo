@@ -146,6 +146,20 @@ Each cell is the middle shop's change at cost and at 26 weeks, in points of sale
   - By the rule alone and with every wish served the count came out the other way round (N-93), so no count by the rule alone is quoted.
 - **The control hardly moves** (+0.1 to +0.2 points against the mended first evening), and never marking down still earns more in 11 shops of 12 (+2.1 / +0.8).
 
+**The second try on seed 7,** each run against the mend's own control there (32.8% of first wishes missed, 2 shops closed), in points of sales at cost / at 26 weeks / sold up, and the shops of 12 that earn more:
+
+| Every tag times | Units | Earned | Shops that earn more |
+| --- | ---: | --- | --- |
+| 0.8 | +17.8% | −9.4 / −6.6 / −6.9 | 2 / 2 / 2 |
+| 0.9 | +11.9% | −2.2 / −1.9 / −2.4 | 2 / 3 / 2 |
+| 0.95 | +5.5% | −1.3 / −0.6 / −1.0 | 3 / 4 / 3 |
+| 1.05 | −5.2% | +0.4 / +0.2 / +0.2 | 7 / 6 / 7 |
+| 1.1 | −13.7% | −0.3 / −0.9 / −0.5 | 6 / 5 / 5 |
+| 1.25 | −28.5% | −0.8 / −2.0 / −0.9 | 6 / 4 / 4 |
+| No markdowns | −5.2% | +5.0 / +3.5 / +2.8 | 12 / 10 / 10 |
+
+The picture is seed 42's: no level is a pump, a small rise is about even, a cut pays in 2 to 4 shops, and never marking down still wins.
+
 **A review by an agent that built none of it took the second try apart** (`09-review-of-the-price-mend.md`). Its two main findings were checked by this lane and hold:
 
 - **The audit's first fault is not closed.** A shop drawn at seven times its cost reacts exactly as one drawn at 1.4 times, because the line is its own middle. A shop that is too dear as a whole still cannot be found out.
@@ -201,6 +215,8 @@ The first cause is mended on a branch of its own (`shaurya/mend-first-evening`, 
 | After the mend: markdowns and offers, then none | −19.1 | −5.8% | +21.4% | +2.5 | +1.4 | +1.2 | 11 / 11 / 11 |
 
 **The mend is worth about one point of sales to the middle shop, and never marking down still earns more in 11 shops of 12,** by 1.2 to 2.3 points where it was 1.7 to 3.6. With markdowns switched off the mended code gives the same rows as the base, field for field in every shop, so the mend moves nothing else.
+
+**On seed 7 the mend does less.** The base as it is, then with the mend: 1.4 points fewer units sold at a cut, the same units in the middle shop, and +0.5 / +0.4 / +0.4 points earned. Six shops of 12 earn more, two less, and four are unchanged to the cent. Never marking down was not run on the mended code on seed 7.
 
 ### Is it the owner's aim? A test that did not hold
 
@@ -607,9 +623,8 @@ Not probed here: linked copies of one shop across training and test, and anythin
 
 | What | State |
 | --- | --- |
-| This line, seed 7: section 4c at the chosen depths | Not started |
-| The price mend on seed 7 at a fifth off and a quarter on; the first-evening mend on seed 7 | Running |
-| The base with one thing switched off at a time: counts, order days, the owner's pay, record errors | Queued |
+| Section 4c at the chosen depths: seed 7 at two weeks, seed 42 at three | Queued behind seed 11 |
+| The base with one thing switched off at a time: counts, order days, the owner's pay, record errors, the supplier's stock, supplier credit, staff cuts, floor staff, and four pairs together | Running |
 | This line on seed 11: the buying rules of section 4 | The stress tests are in section 2. The rules at six weeks are ending; the depth runs follow |
 
 ## The commands
