@@ -150,3 +150,25 @@ own re-audit, the five reports. Deferred with a reason: sales tax held and remit
 - 31 Dec 18:35 IST, agreed on issue #1: everything comes together on this branch. From Shaurya's side come `stock_is_bought`, `scorecard.py`, `rr-ageing` (C01), and their
   register (1,407 entries with a check) and evidence as the one register. World lane: sizes (C15) and four gaps in `goods`/`place`. Wiring lane: `rr-staff`, to be measured
   against `floor_staff`/`owner_time`, one of them stays. Cloud: checker (`cloud/rebuild-check`) and messy records.
+
+### 31 Dec ~18:55 IST: three fresh seeds (101, 202, 303; 36 shops, a year, nine settings), `adv2-*`
+| Against the owner alone | Earned, points of sales (middle) | Up in | Missed, points | Worst / best shop |
+|---|---|---|---|---|
+| Adviser, sales only, some of it followed | +0.6 | 25 of 36 | -1.6 | -2.0 / +6.0 |
+| Adviser, sales and notebook | +0.7 | 22 of 36 | -1.4 | -5.6 / +6.1 |
+| Sales only, all followed | +1.5 | 27 of 36 | -5.1 | -12.0 / +15.0 |
+| Sales and notebook, all followed | +1.4 | 27 of 36 | -5.1 | -12.0 / +15.0 |
+| All requests known (diagnosis only) | +0.9 | 26 of 36 | -5.9 | -13.3 / +18.2 |
+| No markdowns, no campaigns | +3.5 | 30 of 36 | -0.6 | -12.0 / +23.5 |
+| Three times the opening stock | -15.3 | 1 of 36 | -6.3 | -52.8 / +7.2 |
+
+- The notebook adds nothing measurable, and knowing every request does not beat sales only: the rule buys more for it and does not earn more. Not hidden, not tuned.
+- Fewer misses is not the same as more money: "all followed" misses 5 points less and one shop in four still earns less.
+- **C12:** on the fresh seeds 9 of 29 established shops lose (31%), middle +3.0, +5.5, +6.0%. With seeds 42 and 7: 17 of 46 (37%). The evidence says 15-35 of 100 lose
+  and 3-5.5% in the middle. Seeds 42 and 7 set the number LOST, so only the fresh ones count as a check.
+- Reference fingerprints eb5db267 and 5ac9bc26 unchanged at `ea39beb`.
+- **C01, a cause found:** campaigns fell on the whole shop or on a random style, and a classic quiet for a few weeks was marked down like a boot in March. New setting
+  `reasoned_sales` (experimental): 4 owners in 5 clear a season before it ends. Seed 101, 12 shops, of which 7 have the new rule: the seven sit between random sales and none.
+  None is still better in most. A year that ends in January counts winter leftovers at cost, which flatters "none". Running: `two-*`, two years, seeds 101 and 202.
+- Next for C01: `origin/shaurya/port-scorecard` (leftovers at what they would really sell for) and `origin/shaurya/rr-ageing`, then judge again. Mind that `goods` already takes
+  a year of age off (`a_year_later`): never both.

@@ -117,6 +117,7 @@ from jambo_ml.simulate.world.patient_shoppers import (
 from jambo_ml.simulate.world.place import place_rule
 from jambo_ml.simulate.world.price_rises import Rise, cost_on, price_on, rises
 from jambo_ml.simulate.world.product import ProductRules
+from jambo_ml.simulate.world.reasoned_sales import reasoned_sales
 from jambo_ml.simulate.world.rescues import A_MONTH, weekly_cents
 from jambo_ml.simulate.world.runs_small import Asks, Fit, Fitting, asks_for, fits, fitting
 from jambo_ml.simulate.world.scenarios import conditions
@@ -445,6 +446,9 @@ class WorldOptions:
     # Whether the owner does everything the adviser says, at once. For asking what the advice itself
     # is worth. No owner is like that.
     always_follows: bool = False
+    # Whether most owners mark down for a reason: what is left of a season before it ends, and
+    # everything at most twice a year (world/reasoned_sales.py). Off, sales fall by chance.
+    reasoned_sales: bool = False
     # Whether the rent and the staff of a shop that exists already fit what it keeps
     # (world/sound_shops.py). New openings stay as they are. Off, a shop can owe more than it could
     # ever earn from its first day on.
@@ -758,6 +762,10 @@ class WorldOptions:
         if self.adviser not in (None, "sales") and not self.owner_hears:
             raise ValueError(
                 "an adviser that knows requests has to be told of them. It needs owner_hears"
+            )
+        if self.reasoned_sales and not self.core_styles:
+            raise ValueError(
+                "reasoned_sales is about clearing a season before it ends. It needs core_styles"
             )
         if self.sound_shops and not (self.fixed_costs and self.costs_of_sales):
             raise ValueError(
@@ -1945,6 +1953,10 @@ def world_store(
         resolved["lost_shoppers"] = asdict(rule) | (
             {} if rule.strength else {"half_life_days": None}
         )
+    reasoned = reasoned_sales(seed, store.store_id) if options.reasoned_sales else None
+    if options.reasoned_sales:
+        # null for an owner who is always on sale.
+        resolved["reasoned_sales"] = None if reasoned is None else asdict(reasoned)
     types = shopper_types(seed, store.store_id) if options.shopper_types else None
     if types is not None and options.sound_returns:
         types = return_rule(seed, store.store_id).types(types)
@@ -2228,6 +2240,7 @@ def world_store(
             fixed_costs=costs,
             other_costs=others,
             stock_rule=stock,
+            sales_rule=reasoned,
             time_rule=owner_time(seed, store.store_id) if options.owner_time else None,
             hears_as=0.0 if ears is None else ears.rule.taken_for,
             keeps_notebook=ears is not None and ears.notebook,

@@ -303,6 +303,7 @@ NEEDS = {
     "goods": ("core_styles",),
     "stock_costs": ("fixed_costs",),
     "sound_shops": ("fixed_costs", "costs_of_sales"),
+    "reasoned_sales": ("core_styles",),
     "one_shipment": ("supplier_habits",),
     "supplier_kinds": ("supplier_habits", "one_shipment"),
     "season_orders": ("core_styles",),

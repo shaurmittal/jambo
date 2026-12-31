@@ -161,6 +161,8 @@ from jambo_ml.simulate.world.range_drops import (
     drops,
     is_review,
 )
+from jambo_ml.simulate.world.reasoned_sales import ReasonedSales, Shoe
+from jambo_ml.simulate.world.reasoned_sales import tonight as cuts_tonight
 from jambo_ml.simulate.world.rescues import (
     A_MONTH,
     HARD,
@@ -376,6 +378,10 @@ def first_campaign_day(seed: int, store_id: str, review_days: int = CAMPAIGN_REV
 # --- The owner ---
 
 
+# Days before a season within which its goods are not cleared any more.
+FAR_AHEAD = 60
+
+
 @dataclass(frozen=True)
 class _Proof:
     """A supplier shows that it was right about a part of a bill that the owner held back."""
@@ -469,6 +475,8 @@ class WorldBackOffice:
     keeps_notebook: bool = False
     # What it costs to keep stock and to take it in. None: nothing. It needs fixed_costs.
     stock_rule: StockRule | None = None
+    # When this owner marks down and why (world/reasoned_sales.py). None: as the policy proposes.
+    sales_rule: ReasonedSales | None = None
     # Whether this owner may be one who pays for fewer hours after a loss. It needs fixed_costs.
     cuts_hours: bool = False
     # Whether this owner tries to save the shop when the money runs out. It needs fixed_costs.
@@ -748,6 +756,7 @@ class WorldBackOffice:
     _cleared: set[tuple[str, str]] = field(init=False, default_factory=set)
     _to_clear: tuple[str, ...] = field(init=False, default=())
     _campaigns: list[Campaign] = field(init=False, default_factory=list)
+    _cut_since: dict[str, date] = field(init=False, default_factory=dict)
     _to_count: tuple[str, ...] = field(init=False, default=())
     # With stock_counts: this owner's way to count. Hidden. None: everything that is due.
     _counts_rule: StockCounts | None = field(init=False, default=None)
@@ -1401,6 +1410,13 @@ class WorldBackOffice:
         self._campaigns = [offer for offer in self._campaigns if offer.stop > today]
         days_in = (today - self.first_day).days - self._first_campaign_day
         habits = self.policy.habits
+        if self.sales_rule is not None:
+            sale = self.sales_rule.storewide_today(today) if self.campaigns else None
+            if sale is not None:
+                self._campaigns.append(
+                    Campaign(self.store_id, today, today, sale[0], sale[1], None, None)
+                )
+            return
         if self.campaigns and days_in >= 0 and days_in % habits.campaign_review_days == 0:
             offer = campaign(self.seed, self.store_id, today, self._known(today), habits=habits)
             if offer is not None:
@@ -2246,6 +2262,8 @@ class WorldBackOffice:
         if self.markdowns:
             # INTERIM: the owner accepts every markdown the policy proposes.
             proposed = dict(decided.discounts)
+            if self.sales_rule is not None:
+                proposed = self._with_a_reason(self.sales_rule, lines, today)
             if any(effort == "clear" for effort, _ in self._trouble.begun):
                 # But not one that would take a tag back up: what this owner cleared is cheaper
                 # than that, and stays so when the clearing ends.
@@ -2282,6 +2300,41 @@ class WorldBackOffice:
         orders = [order for order, _ in placed]
         planned = [event for _, schedule in placed for event in schedule]
         return orders, planned, deferred, too_small
+
+    def _with_a_reason(
+        self, rule: ReasonedSales, lines: Sequence[Line], today: date
+    ) -> dict[str, int]:
+        """The markdowns of an owner who clears a season before it ends."""
+        if self._evenings_missed:
+            return {}
+        sizes: dict[tuple[str, str], list[Line]] = defaultdict(list)
+        for line in lines:
+            row = self._row[line.visible.variant_id]
+            sizes[row.style_id, row.color].append(line)
+        shoes = []
+        for item, own in sizes.items():
+            there = [line for line in own if line.visible.recorded > 0]
+            if not there:
+                continue
+            ends, off = None, False
+            begins = self._seasons_begin.get(item)
+            if self._core_rule is not None and begins is not None:
+                start, ends = season_of(begins, self._core_rule.season_days, today)
+                off = start > today
+                if off and (start - today).days <= FAR_AHEAD:
+                    continue  # it is nearly time for it again
+            shoes.append(
+                Shoe(
+                    names=tuple(line.visible.variant_id for line in there),
+                    units=sum(line.visible.recorded for line in there),
+                    sold_28d=sum(line.visible.sold_28d for line in own),
+                    quiet_days=min(line.visible.days_since_sale for line in own),
+                    ends=ends,
+                    off_season=off,
+                    now_bps=max(self._marked_down.get(x.visible.variant_id, 0) for x in there),
+                )
+            )
+        return cuts_tonight(rule, shoes, self._cut_since, today)
 
     def _order_ahead(
         self, today: date, lines: Sequence[Line]
