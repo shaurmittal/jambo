@@ -135,3 +135,15 @@ Found while looking at why shops earn so little (seeds 42 and 7, 24 shops, five 
 Next in order: `sound_returns`, fix `margin`, `sound_shops`, `more_bills` (utilities, insurance, marketing 2-7% of sales; late fees 1.5% a month),
 `word_of_mouth` (C08), dice.py shared streams (place-v1, season-lean-v1), statuses for each register line, two fresh-seed reruns of all stress tests,
 own re-audit, the five reports. Deferred with a reason: sales tax held and remitted (C18, needs money that is in the bank and not the shop's).
+
+### 31 Dec ~19:15 IST
+- `sound_returns` (C22), `sound_shops` (C12) built and tested; `margin` in `paired.py` corrected. All tests in core, world, generate and gate pass.
+- **C01, two years, seed 42, 10 shops, first seven settings:** no markdowns or campaigns earns more than today's habits in 9 of 10 (+25%). Markdowns on slow shoes
+  only beat today's habits in 6 of 10 (+4.5%), and beat no markdowns in 1 of 10. So C01 is still open. Stock nobody buys grows 9% without markdowns.
+- Sound shops, seed 7: middle operating result -10.6%, 8 of 12 lose. Hardly better than before. Two new openings (stores 10, 11) and stock paid for but not sold
+  explain part. Unpacking costs up to 19% of sales in store-9: **too dear, look at it**. Owner's pay is not in that number.
+- Adviser on fresh seed 101 (12 shops, before the two new settings): sales only: earned up in 9 of 12 (+2.5%), missed -1.7 points; with the notebook: 9 of 12
+  (+3.0%), -1.5 points. The notebook adds next to nothing. Running: `adv2-*` on seeds 101, 202, 303 with all nine settings.
+- Unpacking was counted twice (staff hours and freight are paid already): now 2-15 dollars a shipment, 10-50 cents a unit. `sound_shops` LOST 0.09 -> 0.15, read off
+  13 established shops. After it, established shops: middle +4.0% (seed 42, 10 shops) and -2.0% (seed 7, 7 shops), 8 of 17 lose, the worst 9% of sales.
+  The evidence says 15-35 of 100 lose, so this is still a little too many, on few shops. Not tuned further. New openings: 4 of 7 lose, up to 39%.

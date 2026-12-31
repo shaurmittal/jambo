@@ -11,8 +11,8 @@ losses that were there before the first decision are gone, mostly.
 
 Independent shoe and clothing shops keep 3 to 7 of 100 dollars before the owner's pay, and an
 estimated 15 to 35 of 100 lose money in a year (EM-002, EM-004, EM-006 in
-docs/rebuild/evidence/money.md). LOST and OTHERS are read off this world's own shops (seed 42, six
-shops) and have to be looked at again when prices or costs change.
+docs/rebuild/evidence/money.md). LOST and OTHERS are read off this world's own shops (seeds 42 and
+7, 13 shops that exist already) and have to be looked at again when prices or costs change.
 """
 
 from dataclasses import replace
@@ -22,7 +22,7 @@ from typing import Final
 from .fixed_costs import FixedCosts
 
 PROFIT: Final = (-0.05, 0.15, 0.04)  # of sales: least, most, likeliest
-LOST: Final = 0.09  # of sales: what markdowns and losses take off the margin on the tag
+LOST: Final = 0.15  # of sales: what markdowns and losses take off the margin on the tag
 OTHERS: Final = 0.07  # of sales: cards, freight, a loan, keeping and unpacking stock
 LEAST, MOST = 0.12, 0.42  # of sales, rent and staff together
 

@@ -22,8 +22,10 @@ from typing import Final
 from .fixed_costs import FixedCosts
 
 KEEPING_BPS: Final = (400, 1600, 900)  # of the stock at cost, a year: least, most, likeliest
-SHIPMENT_CENTS: Final = (1000, 6000)  # to take in one shipment, small or large
-PAIR_CENTS: Final = (15, 80)  # to unpack, tag and put away one unit
+# Labels, hangers and extra hours. The hours the staff is there anyway are in the wages, and the
+# way here is in the freight. Counted again, a shop with small boxes every day paid 19% of sales.
+SHIPMENT_CENTS: Final = (200, 1500)  # to take in one shipment, small or large
+PAIR_CENTS: Final = (10, 50)  # to unpack, tag and put away one unit
 ROOM: Final = (1.15, 2.2)  # of the units the shop opens with
 OUTSIDE_CENTS: Final = (25, 120)  # a unit a month that has to be kept elsewhere
 NOT_FOUND: Final = (0.01, 0.12, 0.03)  # of the units asked for that are there, in a full room

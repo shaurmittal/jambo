@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from jambo_ml.simulate.world.fixed_costs import FixedCosts
-from jambo_ml.simulate.world.sound_shops import LEAST, MOST, sound_costs
+from jambo_ml.simulate.world.sound_shops import LEAST, LOST, MOST, OTHERS, sound_costs
 
 WEEK = 20_000_00
 COSTS = FixedCosts(
@@ -32,7 +32,7 @@ def test_no_shop_starts_with_costs_it_could_never_carry() -> None:
     ]
     assert all(LEAST - 0.01 <= one <= MOST + 0.01 for one in shares)
     # Some are close to a loss before anything happens, and most are not.
-    losing = sum(one > 0.5 - 0.09 - 0.07 for one in shares) / 300
+    losing = sum(one > 0.5 - LOST - OTHERS for one in shares) / 300
     assert 0.05 < losing < 0.3
 
 
