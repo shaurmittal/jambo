@@ -173,7 +173,7 @@ def season_begins(
     return date(first.year - 1, 1, 1) + timedelta(days=(day - 1) % 365)
 
 
-def _in_year(begins: date, year: int) -> date:
+def in_year(begins: date, year: int) -> date:
     """The day on which the season begins in this year, for the owner and for the shoppers."""
     try:
         return begins.replace(year=year)
@@ -184,7 +184,7 @@ def _in_year(begins: date, year: int) -> date:
 def season_of(begins: date, length: int, today: date) -> tuple[date, date]:
     """The season that is on, or the next one: its first day and its last."""
     for year in range(max(begins.year, today.year - 1), max(begins.year, today.year) + 2):
-        start = _in_year(begins, year)
+        start = in_year(begins, year)
         end = start + timedelta(days=length - 1)
         if end >= today:
             return start, end
@@ -227,7 +227,7 @@ def wanted_now(rule: CoreRule, begins: date, today: date) -> float:
     """How wanted a seasonal item is today, against its season. 1 on every day of the season."""
     outside = []
     for year in range(today.year - 1, today.year + 2):
-        start = _in_year(begins, year)
+        start = in_year(begins, year)
         end = start + timedelta(days=rule.season_days - 1)
         outside.append(max(0, (start - today).days, (today - end).days))
     faded = min(1.0, min(outside) / FADES_DAYS)

@@ -64,6 +64,7 @@ core. exceptions are always there", and seasonal ones are "mostly bought once be
 - **The audit tool `ceiling.py` refuses such a run.** It works out demand again and knows no seasons of styles. `luck.py` does.
 - **The opening stock is as large as it was,** also of a store that opens in the middle of a season. Only what it is made of changes.
 - **A shoe of a new collection comes back a year later,** unless the owner drops it. A real owner would often take the next model.
+  It is wanted as much as in its first season. [`carry_over`](CARRY-OVER.md) makes it last year's model.
 - **Nobody finds out the other mistake,** a seasonal style taken for core. It is refilled by what it sells, so its orders shrink by themselves.
 - **A missed first choice is not always a customer who hears "not in your size".** Shoppers here go on wanting a seasonal shoe that is
   sold out in every size, and in a real shop it would not be on show any more. That is most of the misses in a season.
