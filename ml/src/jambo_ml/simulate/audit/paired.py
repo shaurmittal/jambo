@@ -28,7 +28,7 @@ from typing import Final
 from jambo_ml.simulate.assembly import WorldOptions, world_store
 from jambo_ml.simulate.audit.dice import EVERYTHING
 from jambo_ml.simulate.core.run import run_stores
-from jambo_ml.simulate.observations.hidden import HiddenLog
+from jambo_ml.simulate.observations.hidden import NOBODY_FREE, NOT_FOUND, HiddenLog
 from jambo_ml.simulate.observations.observed import ObservedLog
 
 FOLDER: Final = Path("data/audit/paired")
@@ -111,6 +111,9 @@ def boiled_down(observed: ObservedLog, hidden: HiddenLog, days: int) -> dict[str
         "asked": sum(asked.values()),
         "missed": sum(missed.values()),
         "left_with_nothing": nothing,
+        "walked_out": sum(row.why == NOBODY_FREE for row in hidden.walked_out),
+        "not_found": sum(row.why == NOT_FOUND for row in hidden.walked_out),
+        "walked_out_from_stock": sum(row.was_there for row in hidden.walked_out),
         "units": sum(row.units for row in observed.sales),
         "returns": len(observed.returns),
         "on_offer": on_offer,

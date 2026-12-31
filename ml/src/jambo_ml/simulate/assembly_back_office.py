@@ -197,6 +197,7 @@ from jambo_ml.simulate.world.smallest_order import (
     large_enough,
     takes_more,
 )
+from jambo_ml.simulate.world.stock_costs import StockRule, stock_bills
 from jambo_ml.simulate.world.stock_counts import StockCounts, counts_tonight, stock_counts
 from jambo_ml.simulate.world.style_markdowns import style_markdowns
 from jambo_ml.simulate.world.supplier_credit import (
@@ -455,6 +456,8 @@ class WorldBackOffice:
     store: Store | None = None
     # What it pays the bank and the carrier, and how its rent goes up. None: nothing, and it stays.
     other_costs: OtherCosts | None = None
+    # What it costs to keep stock and to take it in. None: nothing. It needs fixed_costs.
+    stock_rule: StockRule | None = None
     # Whether this owner may be one who pays for fewer hours after a loss. It needs fixed_costs.
     cuts_hours: bool = False
     # Whether this owner tries to save the shop when the money runs out. It needs fixed_costs.
@@ -656,6 +659,9 @@ class WorldBackOffice:
     # cents. And how many times the loan was billed.
     _sold_unbilled: int = field(init=False, default=0)
     _goods_unbilled: int = field(init=False, default=0)
+    # The same for what it costs to take goods in: the shipments, and the units in them.
+    _shipments: set[tuple[date, str]] = field(init=False, default_factory=set)
+    _came_in: int = field(init=False, default=0)
     _loan_bills: int = field(init=False, default=0)
     # With cuts_hours: how this owner sets the hours of the staff, and the hours that are paid from
     # now on, of the usual ones. The first is hidden, and only the wage bills show the second.
@@ -1245,6 +1251,7 @@ class WorldBackOffice:
             recounts=recounts,
             clearings=clearings,
             more_visits=self._come_for_it(today),
+            hours_share=self._hours_bps / ALL_HOURS,
         )
 
     def _settle(self, order: Order, event: Fulfillment, today: date) -> Delivery:
@@ -1266,6 +1273,9 @@ class WorldBackOffice:
             self._days_waited[supplier_id] += (today - order.placed).days
         self._received[order_id] += event.received
         self._goods_unbilled += event.received * order.terms.unit_cents
+        if event.received:
+            self._shipments.add((today, supplier_id))
+            self._came_in += event.received
         if self._first_buy.get(variant_id) == order_id and event.cancelled:
             # The supplier's last word on this order. If nothing of it ever came, the launch
             # still needs a first buy.
@@ -1408,7 +1418,7 @@ class WorldBackOffice:
             self._posted.append(credit)
         record_was_wrong = self._hear_from_suppliers(today)
         clearings = self._sell_the_leftovers(today, visible)
-        self._owe_rent_and_wages(today)
+        self._owe_rent_and_wages(today, visible)
         self._pay_bills(today)
         self._pay_the_line_back(today)
         self._look_at_trouble(today, visible)
@@ -1478,7 +1488,7 @@ class WorldBackOffice:
             lines.append(BookPosting("clearing", name, cents))
         return tuple(lines)
 
-    def _owe_rent_and_wages(self, today: date) -> None:
+    def _owe_rent_and_wages(self, today: date, visible: Visible) -> None:
         """Post the rent and the wages that fall due today, ahead of what suppliers are owed.
 
         And whatever else a store owes for being there. Of that, only what cannot wait goes ahead
@@ -1489,6 +1499,7 @@ class WorldBackOffice:
         for bill in (
             *bills(self.seed, self.store, self._costs_billed(today), today),
             *self._others(today),
+            *self._for_the_stock(today, visible),
             *self._back_to_the_bank(today),
             *self._interest(today),
             *self._efforts(today),
@@ -1574,6 +1585,22 @@ class WorldBackOffice:
         if today.day == 1:
             self._sold_unbilled = self._goods_unbilled = 0
         self._loan_bills += any(name == "bank/loan" for name, _ in due)
+        return self._bills_of_today(due, today)
+
+    def _for_the_stock(self, today: date, visible: Visible) -> list[Posting]:
+        """What keeping the stock and taking it in cost, by what the record says is there."""
+        if self.stock_rule is None or today.day != 1:
+            return []
+        there = {name: max(0, visible.recorded_units(name)) for name in self._as_drawn}
+        due = stock_bills(
+            self.stock_rule,
+            today,
+            units=sum(there.values()),
+            at_cost=sum(n * self._as_drawn[name].cost_cents for name, n in there.items()),
+            shipments=len(self._shipments),
+            came_in=self._came_in,
+        )
+        self._shipments, self._came_in = set(), 0
         return self._bills_of_today(due, today)
 
     def _efforts(self, today: date) -> list[Posting]:

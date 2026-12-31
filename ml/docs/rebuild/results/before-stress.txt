@@ -1,0 +1,92 @@
+seed 42
+old-base-42 -> old-nomark-42
+  units, %                                   -0.2   up   6  down   6  of 12
+  margin, %                                 +14.2   up  12  down   0  of 12
+  earned, %                                 +50.4   up  12  down   0  of 12
+  earned_if_dead_is_worth_less, %           +33.7   up  12  down   0  of 12
+  cash, %                                    +9.5   up  10  down   2  of 12
+  stock_units, %                             +1.5   up   9  down   3  of 12
+  bought_units, %                            +0.4   up   6  down   6  of 12
+  missed, points                             -0.5   up   2  down  10  of 12
+old-base-42 -> old-stock3-42
+  units, %                                   +6.5   up  12  down   0  of 12
+  margin, %                                  +5.0   up   9  down   3  of 12
+  earned, %                                 -13.7   up   5  down   7  of 12
+  earned_if_dead_is_worth_less, %           -35.1   up   3  down   9  of 12
+  cash, %                                   +25.5   up  10  down   2  of 12
+  stock_units, %                            +98.8   up  12  down   0  of 12
+  bought_units, %                           -18.2   up   1  down  11  of 12
+  missed, points                             -5.3   up   0  down  12  of 12
+old-base-42 -> old-weeks-42
+  units, %                                   +9.9   up  10  down   2  of 12
+  margin, %                                  +6.1   up   7  down   5  of 12
+  earned, %                                 +23.6   up   7  down   5  of 12
+  earned_if_dead_is_worth_less, %           +16.1   up   7  down   5  of 12
+  cash, %                                    +1.5   up   6  down   6  of 12
+  stock_units, %                             +8.9   up   8  down   4  of 12
+  bought_units, %                            +3.7   up   9  down   3  of 12
+  missed, points                             -8.7   up   2  down  10  of 12
+old-base-42 -> old-hours-42
+  units, %                                   +0.0   up   0  down   0  of 12
+  margin, %                                  +0.0   up   0  down   1  of 12
+  earned, %                                  +0.0   up   0  down   2  of 12
+  earned_if_dead_is_worth_less, %            +0.0   up   0  down   2  of 12
+  cash, %                                    +0.0   up   0  down   1  of 12
+  stock_units, %                             +0.0   up   0  down   1  of 12
+  bought_units, %                            +0.0   up   0  down   1  of 12
+  missed, points                             +0.0   up   1  down   0  of 12
+old-base-42 -> old-records-42
+  units, %                                   +0.6   up   8  down   4  of 12
+  margin, %                                  +0.2   up   6  down   6  of 12
+  earned, %                                  +4.1   up   9  down   3  of 12
+  earned_if_dead_is_worth_less, %            +2.0   up   8  down   4  of 12
+  cash, %                                    -0.6   up   5  down   7  of 12
+  stock_units, %                             +2.8   up  12  down   0  of 12
+  bought_units, %                            +0.4   up   6  down   6  of 12
+  missed, points                             -0.4   up   4  down   8  of 12
+seed 7
+old-base-7 -> old-nomark-7
+  units, %                                   +1.8   up   8  down   4  of 12
+  margin, %                                 +35.2   up  12  down   0  of 12
+  earned, %                                 +53.0   up  12  down   0  of 12
+  earned_if_dead_is_worth_less, %          +100.5   up  12  down   0  of 12
+  cash, %                                   +43.9   up   9  down   3  of 12
+  stock_units, %                             -0.1   up   6  down   6  of 12
+  bought_units, %                            +0.7   up   6  down   6  of 12
+  missed, points                             -0.4   up   4  down   8  of 12
+old-base-7 -> old-stock3-7
+  units, %                                  +17.9   up  12  down   0  of 12
+  margin, %                                 +10.6   up  10  down   2  of 12
+  earned, %                                  -7.1   up   4  down   8  of 12
+  earned_if_dead_is_worth_less, %           -84.9   up   2  down  10  of 12
+  cash, %                                  +116.3   up  11  down   1  of 12
+  stock_units, %                           +143.5   up  12  down   0  of 12
+  bought_units, %                            +3.7   up   6  down   6  of 12
+  missed, points                            -13.2   up   0  down  12  of 12
+old-base-7 -> old-weeks-7
+  units, %                                   +8.7   up  11  down   1  of 12
+  margin, %                                 -12.6   up   4  down   8  of 12
+  earned, %                                  -6.6   up   5  down   7  of 12
+  earned_if_dead_is_worth_less, %            +8.0   up   7  down   5  of 12
+  cash, %                                    -1.0   up   6  down   6  of 12
+  stock_units, %                            +22.7   up   7  down   5  of 12
+  bought_units, %                            +9.8   up   7  down   5  of 12
+  missed, points                             -7.7   up   1  down  11  of 12
+old-base-7 -> old-hours-7
+  units, %                                   +0.0   up   1  down   5  of 12
+  margin, %                                  +0.0   up   1  down   5  of 12
+  earned, %                                  -1.8   up   1  down   6  of 12
+  earned_if_dead_is_worth_less, %            -6.0   up   1  down   6  of 12
+  cash, %                                    -4.2   up   1  down   6  of 12
+  stock_units, %                             +0.0   up   1  down   5  of 12
+  bought_units, %                            -0.1   up   0  down   6  of 12
+  missed, points                             +0.0   up   5  down   1  of 12
+old-base-7 -> old-records-7
+  units, %                                   +1.1   up  10  down   2  of 12
+  margin, %                                  +0.3   up   7  down   5  of 12
+  earned, %                                  +7.6   up  11  down   1  of 12
+  earned_if_dead_is_worth_less, %            +3.8   up   9  down   3  of 12
+  cash, %                                    -1.2   up   5  down   7  of 12
+  stock_units, %                             +2.8   up  10  down   2  of 12
+  bought_units, %                            +0.3   up   7  down   5  of 12
+  missed, points                             -1.0   up   2  down  10  of 12

@@ -502,6 +502,8 @@ class Morning:
     # How many more people come today because the owner tried to win shoppers back, as a share of
     # the usual visits. 0: nobody. The owner does not know it.
     more_visits: float = 0.0
+    # What is left of the usual staff hours after what the owner cut. 1: all of them.
+    hours_share: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -738,6 +740,22 @@ class Troubles(Protocol):
         ...
 
 
+class ServingStaff(Protocol):
+    """Who on the floor has time for whom. It hears nothing of the shelf."""
+
+    def who_walks_out(
+        self, day: date, asks: Sequence[tuple[str, int]], hours_share: float
+    ) -> frozenset[str]:
+        """The requests, given as an id and an hour of the store's clock, nobody has time for."""
+
+
+class StoreRoom(Protocol):
+    """How well things are found in the building."""
+
+    def not_found(self, units: int, asks: Sequence[str]) -> frozenset[str]:
+        """The requests, by id, for a unit that is there and that nobody finds."""
+
+
 @dataclass(frozen=True)
 class StoreScenario:
     """One store over some days in a row: its opening stock, its prices and what happens."""
@@ -770,6 +788,10 @@ class StoreScenario:
     till: Till | None = None
     # Has a pair end up in the box of another size now and then. None: never.
     floor: Floor | None = None
+    # Leaves some of those out for whom nobody on the floor has time. None: everybody is served.
+    staff: ServingStaff | None = None
+    # Has a unit that is there not be found now and then. None: it always is.
+    room: StoreRoom | None = None
     # What the stock system says on the first morning, for exactly the variants in opening_units,
     # when that is not what is really there. None: the record starts right.
     opening_record: Mapping[str, int] | None = None

@@ -83,3 +83,27 @@ range loses no buyers (DEM-013). NEW-03 colours of one style are independent (DE
 (SUP-022, 024). NEW-07 every wrong bill is caught (SUP-028). NEW-08 the owner sweeps every surplus, making cash crises (FIN-018).
 NEW-09 the owner's memory of last season comes from hidden truth (OWN-021). NEW-10 no check against real shops: transfer is unproven.
 NEW-11 one door only, no transfers between two shops of one owner (RUN-002).
+- 31 Dec 17:45 IST: elasticity (1.4, 3.5, 2.2) kept; `evidence/customers.md` independently suggests 1 / 2 / 3.5 (EC-017, very low confidence).
+  Seed 42, 4 shops, 200 days, `tag_price` on: prices x3 -> asks -89%, earned falls in 4 of 4; prices x1.1 -> asks -19%, margin up in 2 of 4.
+- Old rules, frozen copy, are running: `old-*` (see above).
+
+| For (customers.md) | Low / middle / high | Basis |
+| --- | --- | --- |
+| Size missing: next size / other style / leaves | .15/.30/.50; .10/.20/.30; .25/.50/.65 | EC-001, 002 |
+| Sales grow with traffic to the power | .4/.7/.85 (crowds convert less) | EC-010, 011 |
+| Sales lost for too few staff at peak hours | 0/5/10 % | EC-012, 013 |
+| Full-price sell-through; first markdown; shoppers who wait | .45/.60/.75; 10/20/40 %; .05/.20/.35 | EC-018 to 020 |
+| Returns in a physical shop; window | 3/7/12 %; 14-30 days | EC-024 to 026 |
+| Later buying after a failed visit | -5/-15/-25 % | EC-005 (catalogue) |
+| Weather: sales lost mostly do not come back | - | EC-029 |
+
+**Next step:** `floor_staff` (C03): Morning carries the share of usual hours; shoppers who find nobody free leave unserved (own hidden rows,
+never seen by the owner); chance rises with askers per staffed hour. Then `stock_costs`, `owner_time`, `owner_hears` + `request_log`, `more_bills`.
+- 31 Dec 17:55 IST: all seven helper reports are in. Register files: a1 (two), a2, a3. `world/floor_staff.py` is written, NOT wired and untested.
+  To wire: Morning.hours_share from the back office, a FloorStaff on StoreScenario, walkouts in `core/store_run.py` with their own hidden rows
+  (written only when there are rows), and truth.py / measure.py must count them as a loss of their own, never as "missed for stock".
+- 31 Dec, evening IST: built and wired `floor_staff`, `stock_costs`, `local_trade` (all off by default). Reference fingerprint eb5db267 unchanged
+  with them off (32 shops, 365 days, checked). The BEFORE stress tests are done: `results/before-stress.txt` (seeds 42 and 7, 12 shops each):
+  no markdowns earns more in 24 of 24 shops; stock x3 earns more margin in 19 of 24; `cuts_hours` changes no sales on seed 42.
+  First sight, seed 42, 6 shops: with `stock_costs`, stock x3 earns less in 6 of 6 (before: 4 of 6, and units +5%).
+- Known simplification: whoever hears that a pair cannot be found leaves; in life some take another pair.

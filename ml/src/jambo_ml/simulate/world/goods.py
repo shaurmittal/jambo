@@ -39,9 +39,9 @@ DAY_SWING: Final = (0.05, 0.35)
 # What a year on the shelf leaves of the wish for a style that goes with a season. Last year's
 # boot is still a boot, and last year's fashion is not.
 A_YEAR_LATER: Final = (0.35, 0.85)
-# The price elasticity of one shop's own shoppers: least, most and likeliest. No study of small shops
-# gives it. Independents keep about 45% of a sale (docs/rebuild/evidence, EM-001 and EM-004), and a
-# shop that asks a sensible price keeps one part in its elasticity, so the likeliest is 1 / 0.45.
+# The price elasticity of one shop's own shoppers: least, most and likeliest. No study of small
+# shops gives it. Independents keep about 45% of a sale (docs/rebuild/evidence, EM-001, EM-004),
+# and a shop with a sensible price keeps one part in its elasticity, so the likeliest is 1 / 0.45.
 ELASTICITY: Final = (1.4, 3.5, 2.2)
 # A markdown is seen as a bargain, so it moves a little more than a price that is simply low.
 BARGAIN: Final = (1.0, 1.6)

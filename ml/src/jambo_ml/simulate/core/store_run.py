@@ -34,6 +34,7 @@ to days that have already been.
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from jambo_ml.simulate.core.checks import (
     check_closed_day,
@@ -79,6 +80,8 @@ from jambo_ml.simulate.inventory.checkout import checkout
 from jambo_ml.simulate.inventory.ledger import Inventory
 from jambo_ml.simulate.observations.hidden import (
     EXCHANGE,
+    NOBODY_FREE,
+    NOT_FOUND,
     AdjustmentCause,
     Clearance,
     DeferredOrder,
@@ -105,6 +108,7 @@ from jambo_ml.simulate.observations.hidden import (
     TriedOn,
     UnspokenWish,
     WaitingShopper,
+    WalkedOut,
     WonBack,
     WrongBox,
     WrongRing,
@@ -181,6 +185,7 @@ class _Rows:
     waiting_shoppers: list[WaitingShopper] = field(default_factory=list)
     unspoken_wishes: list[UnspokenWish] = field(default_factory=list)
     not_on_the_wall: list[NotOnTheWall] = field(default_factory=list)
+    walked_out: list[WalkedOut] = field(default_factory=list)
     wrong_rings: list[WrongRing] = field(default_factory=list)
     wrong_boxes: list[WrongBox] = field(default_factory=list)
     orders_too_small: list[OrderTooSmall] = field(default_factory=list)
@@ -464,6 +469,7 @@ class StoreRun:
             demand = self._who_waits(day, demand)
             # After those above, so that none sends somebody home or to the wall who comes again.
             demand = self._who_comes_again(day, demand)
+            demand = self._who_is_helped(day, demand)
             for person in self.unheard:
                 check_request(self.scenario, person.wants, [day])
                 key = person.wants.request_id
@@ -579,6 +585,43 @@ class StoreRun:
         check_who_comes_again(self.scenario, made, said, self.let_down)
         self.again_today = said.again
         return said.demand
+
+    def _who_is_helped(self, day: BusinessDay, made: DayDemand) -> DayDemand:
+        """These shoppers, less those who walk out: nobody has time, or nobody finds it."""
+        staff, room = self.scenario.staff, self.scenario.room
+        if (staff is None and room is None) or not self._is_open(day):
+            return made
+        gone: dict[str, str] = {}
+        there = self._there_at_the_opening()
+        if room is not None:
+            units = sum(units for units in self.inventory.shelf.values() if units > 0)
+            asks = [r.request_id for r in made.requests if r.first_choice in there]
+            gone |= dict.fromkeys(room.not_found(units, asks), NOT_FOUND)
+        if staff is not None:
+            zone = ZoneInfo(self.scenario.store.timezone)
+            at_hours = [(r.request_id, r.at.astimezone(zone).hour) for r in made.requests]
+            share = 1.0 if self.morning is None else self.morning.hours_share
+            # Nobody looks for anything for whoever nobody has time for.
+            gone |= dict.fromkeys(staff.who_walks_out(day.day, at_hours, share), NOBODY_FREE)
+        for request in made.requests:
+            if request.request_id not in gone:
+                continue
+            wanted = self.wanted_instead.pop(request.request_id, request).first_choice
+            self.rows.walked_out.append(
+                WalkedOut(
+                    **self._hidden(request.at, request.request_id),
+                    wanted=wanted,
+                    was_there=wanted in there,
+                    why=gone[request.request_id],
+                )
+            )
+            # Whoever came again goes on hoping, and to everybody else the shop was no help.
+            self.again_today.pop(request.request_id, None)
+            if is_first_ask(request.request_id):
+                self.asked += 1
+                self.disappointed += 1
+        left = tuple(r for r in made.requests if r.request_id not in gone)
+        return replace(made, requests=left)
 
     def _let_hope(self, day: BusinessDay) -> None:
         """Say who left with nothing at all today, and what came in."""

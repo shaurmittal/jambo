@@ -72,6 +72,7 @@ from jambo_ml.simulate.world.demand_habits import DemandHabits, demand_habits
 from jambo_ml.simulate.world.environment import Conditions, environment
 from jambo_ml.simulate.world.exchanges import Exchanges, asks_instead, exchanges
 from jambo_ml.simulate.world.fixed_costs import expected_margin, fixed_costs
+from jambo_ml.simulate.world.floor_staff import FloorStaff, floor_rule
 from jambo_ml.simulate.world.goods import (
     Goods,
     goods_of,
@@ -110,6 +111,7 @@ from jambo_ml.simulate.world.patient_shoppers import (
     one_day,
     patient_shoppers,
 )
+from jambo_ml.simulate.world.place import place_rule
 from jambo_ml.simulate.world.price_rises import Rise, cost_on, price_on, rises
 from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.rescues import A_MONTH, weekly_cents
@@ -133,6 +135,7 @@ from jambo_ml.simulate.world.shopper_types import (
     shopper_types,
 )
 from jambo_ml.simulate.world.smallest_order import smallest_order
+from jambo_ml.simulate.world.stock_costs import BackRoom, stock_rule, without_keeping
 from jambo_ml.simulate.world.stock_counts import stock_counts
 from jambo_ml.simulate.world.supplier_stock import (
     SupplierStock,
@@ -423,6 +426,10 @@ class WorldOptions:
     # means nothing without fixed_costs. Every range is an assumption and comes from no real
     # store. Off, whatever is left after goods, rent and wages stays in the bank.
     other_costs: bool = False
+    # Whether stock costs something to keep and to take in, fills a back room, and is not always
+    # found (world/stock_costs.py). It is paid like rent and needs fixed_costs. Off, three times the
+    # stock is free.
+    stock_costs: bool = False
     # Some owners lay what the store earned beside what it owed every few weeks, and pay for fewer
     # hours of their staff after a loss (ml/docs/world/CUTS-HOURS.md). The hours come back once the
     # store could pay for them. Each store draws whether its owner looks, how often, how much one
@@ -431,6 +438,11 @@ class WorldOptions:
     # for ever. It is about the wages of fixed_costs and is refused without them. Two buying rules
     # then no longer pay the same wages.
     cuts_hours: bool = False
+    # Whether the people on the floor can only help so many shoppers an hour (world/floor_staff.py).
+    # In a full hour some walk out. People fall ill, leave and learn, and the hours that the owner
+    # cuts (cuts_hours) are missed. Every range is an assumption. Off, everybody is served at once,
+    # whatever the shop pays its staff.
+    floor_staff: bool = False
     # Whether an owner's belief in a new shoe is told against the average shoe of the range, and not
     # against the middle one (ml/docs/world/FAIR-BELIEFS.md). A buy that goes by what the store
     # sells goes by an average, and a few hits lift that far above the middle, so they counted
@@ -715,6 +727,11 @@ class WorldOptions:
             )
         if self.local_trade and not self.conditions:
             raise ValueError("local_trade is about the weather. It needs conditions")
+        if self.stock_costs and not self.fixed_costs:
+            raise ValueError(
+                "stock_costs is about a bill that comes with the rent, and without fixed_costs a "
+                "store has no such bills. It needs fixed_costs"
+            )
         if self.steady_start and not self.collections:
             raise ValueError(
                 "steady_start is about a range that is on the shelf from the first day, and "
@@ -937,6 +954,7 @@ def _conditions(seed: int, store: Store, day: date, options: WorldOptions) -> Co
         day,
         habits=_demand_habits(seed, store, options),
         calendar=_calendar(seed, store, options),
+        place=place_rule(seed, store.store_id) if options.local_trade else None,
     )
 
 
@@ -1691,6 +1709,12 @@ def _record_at_first(
     return {**units, **says}
 
 
+def _staff_of(seed: int, store: Store, conversion: float) -> FloorStaff:
+    """Who works in this shop. Planned for the hours and the shoppers of a usual week."""
+    asks_an_hour = store.weekly_visits * conversion / (7 * (store.close_hour - store.open_hour))
+    return FloorStaff(seed, store.store_id, floor_rule(seed, store.store_id, asks_an_hour))
+
+
 def _tag(row: Variant, options: WorldOptions) -> Variant:
     """The variant at the price this run asks for it. What the shop planned with stays as it was."""
     if options.price_level == 1:
@@ -2007,6 +2031,11 @@ def world_store(
         )
         opening_record = says(opening_units)
         counted = opening_record if counted == opening_units else says(counted)
+    stock = None
+    if options.stock_costs:
+        there = [row for row in opening if row.launch <= first_day]
+        stock = stock_rule(seed, store.store_id, sum(row.opening_units for row in there))
+        usual_at_cost = sum(row.opening_units * row.cost_cents for row in there)
     back_office = None
     if options.buying:
         owner = owner_type(seed, store.store_id) if options.owner_types else None
@@ -2049,6 +2078,10 @@ def world_store(
                     seed, store, costs, opening, keep, habits=habits or USUAL_CATALOG
                 )
                 resolved["costs_of_sales"] = {"new_opening": is_new_opening(seed, store.store_id)}
+            if stock is not None:
+                # Rent and wages were drawn to be all that it costs to be there. What a usual stock
+                # costs to keep is part of that, so it comes off, or every shop would pay it twice.
+                costs = without_keeping(costs, stock, usual_at_cost)
             # Only now, or suppliers would agree to other packs because of the rent.
             opening_cash += costs.opening_reserve_cents
             margin = expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
@@ -2118,6 +2151,7 @@ def world_store(
             first_units=first_units,
             fixed_costs=costs,
             other_costs=others,
+            stock_rule=stock,
             expected_margin=margin,
             cuts_hours=options.cuts_hours,
             rescues=options.rescues,
@@ -2244,6 +2278,8 @@ def world_store(
         exchanges=swaps,
         till=till,
         floor=shop_floor,
+        room=None if stock is None else BackRoom(seed, store.store_id, stock),
+        staff=_staff_of(seed, store, shoppers.conversion) if options.floor_staff else None,
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),
         source=source,
         variants=variants,

@@ -1097,7 +1097,7 @@ class EverybodyComes:
 
 
 class TheFirstDayWaits:
-    """Whoever asks on the first day goes home to wait for a markdown. Nobody else ever does."""
+    """On the first day whoever did not come for the cards goes home to wait for a markdown."""
 
     def fresh(self) -> "TheFirstDayWaits":
         return self
@@ -1107,8 +1107,10 @@ class TheFirstDayWaits:
     ) -> PatientDemand:
         if day.day != DAY_ONE:
             return PatientDemand(demand)
-        left = replace(demand, visits=demand.visits - len(demand.requests), requests=())
-        return PatientDemand(left, waits=demand.requests)
+        stays = tuple(r for r in demand.requests if r.request_id.endswith("/cards"))
+        waits = tuple(r for r in demand.requests if r not in stays)
+        left = replace(demand, visits=demand.visits - len(waits), requests=stays)
+        return PatientDemand(left, waits=waits)
 
 
 class OneOfEachKind:
@@ -1128,8 +1130,8 @@ class OneOfEachKind:
     def more_requests(
         self, day: BusinessDay, discount_bps: Mapping[str, int], share: float
     ) -> DayDemand:
-        """One more who comes for the owner's cards, and only looks around."""
-        return DayDemand(1)
+        """Two more who come for the owner's cards. One only looks around."""
+        return DayDemand(2, (Request(f"{day.day}/cards", at(day.day, 16), SIZE_9),))
 
 
 class AnotherBoxForAn8:
@@ -1146,6 +1148,15 @@ class AlwaysTheOtherSize:
 
     def rung_up_as(self, request_id: str, bought: str) -> str:
         return SIZE_9 if bought == SIZE_8 else SIZE_8
+
+
+class TheFirstOfTheDemandWalksOut:
+    """On the first day nobody has time for the first shopper that the demand source made."""
+
+    def who_walks_out(
+        self, day: date, asks: Sequence[tuple[str, int]], hours_share: float
+    ) -> frozenset[str]:
+        return frozenset(name for name, _ in asks[:1] if day == DAY_ONE)
 
 
 class TheThirdSaysNothing:
@@ -1207,6 +1218,7 @@ def a_run_that_fills_every_table() -> RunResult:
             late_entries={"r1": LateEntry(timedelta(minutes=30), "connection down")},
             till=AlwaysTheOtherSize(),
             floor=AnotherBoxForAn8(),
+            staff=TheFirstOfTheDemandWalksOut(),
         )
 
     return run(store("store-0"), store("store-1"))
