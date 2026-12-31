@@ -4,7 +4,8 @@ Without this the owner does everything, every evening: looks at every size of ev
 what came and pays each on its day. The code is `world/owner_evenings.py`, what the owner has not got to is kept in `assembly_evenings.py`, the setting is
 `owner_evenings`, and it needs `staff_roster` ([PEOPLE](PEOPLE.md)), which says how long the owner stood in the shop and when they were away.
 
-**Every number below is our assumption.** None was measured in a store, and none comes from a dataset. **It is off by default.**
+**Every number below is our assumption.** How long an owner's week is has been asked (38 to 65 hours, R7-050 and R7-051), and how long an evening at the
+desk is has not. None comes from a dataset. **It is off by default.**
 
 ## How it works
 
@@ -43,6 +44,7 @@ Rent, wages and the bank are paid without anybody sitting down for them.
 ## What it does not do
 
 - **Nobody helps the owner.** Many have a bookkeeper or a manager, and pay bills from a list that the bank works off.
+- **What is unpleasant is not put off for longer.** Owners are said to put off markdowns and hard talks (R7-056). Here price tags only come last.
 - **No mornings and no quiet hours.** A shop owner does much of this at the counter on a Tuesday.
 - **Campaigns, choosing next season's range and rescues cost no time yet.**
 - **A late bill costs nothing here but patience.** `supplier_credit` can make a supplier who waits too long stricter.

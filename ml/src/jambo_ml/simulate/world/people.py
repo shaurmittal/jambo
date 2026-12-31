@@ -14,8 +14,9 @@ shifts, and the others stay where they were.
 The schedule is the shop's own record. Everything here depends on the day alone and not on the days
 before it, so a short run is the beginning of a longer one.
 
-Every number is OUR ASSUMPTION. None was measured in a store or taken from a dataset.
-docs/world/PEOPLE.md says why each is what it is.
+Pay, absence, leaving and the weeks until somebody new begins lie in ranges found outside
+(docs/realism-rebuild/evidence, R2, R4 and R7), of which hardly any is about shops like these. All
+else is OUR ASSUMPTION. docs/world/PEOPLE.md says which is which.
 """
 
 from collections.abc import Mapping, Sequence
@@ -33,19 +34,19 @@ SHORTEST: Final = 3
 # The hours a week that one person usually has. It says how many people share the shifts.
 HOURS_EACH: Final = (16, 38)
 PLANS_WELL: Final = (0.0, 1.0)  # 0: as many people at every hour. 1: as busy as it usually is
-OWNER_THERE: Final = (0.2, 0.9)  # of the open hours of a day that the owner works on the floor
+OWNER_THERE: Final = (0.4, 0.95)  # of the open hours of a day that the owner works on the floor
 OWNER_DAYS_OFF: Final = (0, 2)  # a week, as far as somebody else is there
-SICK: Final = (0.01, 0.06)  # of shifts that somebody planned does not come to
+SICK: Final = (0.015, 0.08)  # of shifts that somebody planned does not come to
 COVERS: Final = (0.3, 0.95)  # of those that a colleague takes
-LEAVES_A_YEAR: Final = (0.15, 1.2)  # how often a year a place becomes free, by ratio
-HIRES_AFTER_DAYS: Final = (10, 75)  # until somebody new begins, by ratio
+LEAVES_A_YEAR: Final = (0.1, 0.8)  # how often a year a place becomes free, by ratio
+HIRES_AFTER_DAYS: Final = (14, 56)  # until somebody new begins, by ratio
 FAMILY: Final = (1, 4)  # the people beside the owner in a shop that pays no wages, at most
 FAMILY_HOURS: Final = 40  # a week for each of them, at most
 # Days on which the owner is not there at all. How often a year, and how many days each time.
 AWAY: Final[Mapping[str, tuple[tuple[int, int], tuple[int, int]]]] = {
-    "a trade show": ((0, 4), (2, 4)),
-    "a holiday": ((0, 3), (3, 12)),
-    "ill": ((0, 3), (1, 8)),
+    "a trade show": ((0, 2), (2, 4)),
+    "a holiday": ((0, 2), (3, 10)),
+    "ill": ((0, 2), (1, 5)),
 }
 OWNER: Final = "owner"
 STANDS_IN: Final = "stand-in"  # opens the door when nobody else is there

@@ -8,7 +8,7 @@ with somebody new. The shop's own chance stays what it was for a usual year at i
 what changes is when mistakes happen, and to whom. There are more of them in all only when the owner
 pays for fewer hours than usual, or when people are missing.
 
-Hidden. Every number is OUR ASSUMPTION. None was measured in a store or taken from a dataset.
+Hidden. Every number is OUR ASSUMPTION, held against docs/realism-rebuild/evidence/R1 where it can be.
 docs/world/STRETCHED.md says why each is what it is.
 """
 
@@ -19,8 +19,8 @@ from random import Random
 from typing import Final
 
 # How much likelier a mistake is with as much to do as there are hands, against an empty floor.
-WHEN_FULL: Final = (1.3, 5.0)
-WHEN_NEW: Final = (1.2, 3.0)  # and on somebody's first day, against later
+WHEN_FULL: Final = (1.5, 3.0)
+WHEN_NEW: Final = (1.2, 2.0)  # and on somebody's first day, against later
 MOST_LOAD: Final = 2.0  # it gets no worse than this
 MOST: Final = 6.0  # times the shop's own chance, whatever comes together
 STEPS: Final = 20  # to find what a usual year is divided by. No assumption, only arithmetic

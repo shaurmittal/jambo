@@ -8,21 +8,23 @@ of a second thing.
 
 Those whom nobody won over ask for nothing, and the shop knows nothing of them, as with whoever
 only looked around. So that a seller can do better than the usual one, somewhat more people come in
-who could be won than in a shop without this. With a usual seller about as many buy as before.
+who could be won than in a shop without this. With the shop's usual team as many buy as before.
 
-Hidden: no shop has a number for this. Every number is OUR ASSUMPTION. None was measured in a store
-or taken from a dataset. docs/world/ABLE-STAFF.md says why each is what it is.
+Hidden: no shop has a number for this. How far sellers are apart and how they learn lie in ranges
+found outside (docs/realism-rebuild/evidence, R2 and R7), in department stores and from one owner.
+All else is OUR ASSUMPTION. docs/world/ABLE-STAFF.md says which is which.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
-from math import exp
+from math import exp, log
 from random import Random
 from typing import Final
 
-SPREAD: Final = (0.05, 0.25)  # how far the staff of one shop are apart, as the width of ln
-STARTS_AT: Final = (0.5, 0.9)  # of their ability, on the first day
-HALF_LEARNED_DAYS: Final = (10, 60)  # after which half of the rest is learned
+SPREAD: Final = (0.15, 0.3)  # how far the staff of one shop are apart, as the width of ln
+STARTS_AT: Final = (0.4, 0.8)  # of their ability, on the first day
+HALF_LEARNED_DAYS: Final = (20, 90)  # after which half of the rest is learned
 # With a usual seller one in USUAL of those who could be won is won.
 COULD_BE_WON: Final = 1.25
 WIDEST: Final = 2.0  # nobody is further from the usual seller than so many widths
@@ -81,6 +83,35 @@ def skill(
     """
     knows = 1.0 if began is None else learned(rule, (day - began).days)
     return ability(rule, seed, store_id, person_id) * knows
+
+
+def usual_skill(
+    rule: AbleStaff, seed: int, store_id: str, hours: Mapping[str, float], leaves_a_year: float
+) -> float:
+    """What the team of a shop can do in a usual year. Everybody's skill is held against this.
+
+    What a shop sells is drawn, and it is what it sells with the people it has. So a shop with a
+    weak team is not made to sell less for that, and only what changes in the team moves its sales.
+
+    hours: a week, of each person who is there on the first day. leaves_a_year: how often a place
+    becomes free, because in a usual year somebody is new.
+    """
+    if not (whole := sum(hours.values())):
+        return 1.0
+    able = sum(ability(rule, seed, store_id, name) * each for name, each in hours.items()) / whole
+    # What is still to learn halves every half_learned_days. This is its mean over everybody's time
+    # in the shop, when they leave at that rate.
+    learns_a_year = 365 * log(2) / rule.half_learned_days
+    missing = (1 - rule.starts_at) * leaves_a_year / (leaves_a_year + learns_a_year)
+    return able * (1 - missing)
+
+
+def could_be(share: float) -> float:
+    """The share of shoppers to draw for something, so that with a usual seller it comes to share.
+
+    For who could be won, and for who would hear of another size, another style or a second thing.
+    """
+    return min(1.0, share * COULD_BE_WON)
 
 
 def is_won(seed: int, store_id: str, visit_id: str, skill_now: float) -> bool:

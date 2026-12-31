@@ -112,6 +112,18 @@ def test_a_shoe_shop_takes_longer_than_a_clothes_shop() -> None:
     assert busy_floor(SEED, SHOP, shoes=True) == busy_floor(SEED, SHOP, shoes=True)
 
 
+def test_a_shop_with_few_hands_lets_more_people_help_themselves() -> None:
+    rule = replace(RULE, most_at_work=0.5)
+    # 100 shoppers a week at 11 minutes are 18 hours, and half of 60 hours are there for them.
+    assert rule.with_hands(shoppers=100, hours=60) == rule
+    tight = rule.with_hands(shoppers=400, hours=60)
+    assert tight.minutes_each * 400 / 60 == pytest.approx(30)
+    assert replace(tight, help_themselves=0.0) == rule
+    # Nobody can be faster than the till.
+    assert rule.with_hands(shoppers=9_000, hours=60).help_themselves == 1.0
+    assert rule.with_hands(shoppers=0, hours=60) == rule.with_hands(shoppers=10, hours=0) == rule
+
+
 def test_what_makes_no_sense_is_refused() -> None:
     with pytest.raises(ValueError, match="identity"):
         busy_floor(SEED, "", shoes=True)

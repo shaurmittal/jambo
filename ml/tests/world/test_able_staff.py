@@ -11,10 +11,12 @@ from jambo_ml.simulate.world.able_staff import (
     AbleStaff,
     ability,
     able_staff,
+    could_be,
     is_told,
     is_won,
     learned,
     skill,
+    usual_skill,
 )
 
 SEED, SHOP = 42, "store-7"
@@ -28,6 +30,11 @@ def won(skill_now: float) -> float:
 
 def test_the_usual_seller_wins_about_as_many_as_a_shop_without_this() -> None:
     assert won(1.0) * COULD_BE_WON == pytest.approx(1.0, abs=0.03)
+
+
+def test_the_pool_is_as_much_larger_as_a_usual_seller_leaves() -> None:
+    assert could_be(0.2) == pytest.approx(0.2 * COULD_BE_WON)
+    assert (could_be(0.0), could_be(0.9)) == (0.0, 1.0)
 
 
 def test_a_better_seller_wins_the_same_shoppers_and_more() -> None:
@@ -57,6 +64,18 @@ def test_somebody_new_learns_and_never_forgets() -> None:
     whole = ability(RULE, SEED, SHOP, "p1")
     assert skill(RULE, SEED, SHOP, "p1", began, later) == pytest.approx(0.8 * whole)
     assert skill(RULE, SEED, SHOP, "p1", None, later) == whole
+
+
+def test_a_team_is_held_against_itself() -> None:
+    crew = {f"p{n}": 20.0 for n in range(6)}
+    alike = replace(RULE, spread=0.0)
+    assert usual_skill(alike, SEED, SHOP, crew, 0.0) == 1.0
+    # A place free once a year, and half of 40% learned in 30 days: 0.4 / (1 + 8.4) is missing.
+    assert usual_skill(alike, SEED, SHOP, crew, 1.0) == pytest.approx(0.9576, abs=1e-3)
+    best = max(crew, key=lambda name: ability(RULE, SEED, SHOP, name))
+    more = usual_skill(RULE, SEED, SHOP, crew | {best: 200.0}, 0.0)
+    assert usual_skill(RULE, SEED, SHOP, crew, 0.0) < more < ability(RULE, SEED, SHOP, best)
+    assert usual_skill(RULE, SEED, SHOP, {}, 1.0) == 1.0
 
 
 def test_what_makes_no_sense_is_refused() -> None:

@@ -66,6 +66,7 @@ class WorldStaff:
     everybody: tuple[Person, ...]
     floor: BusyFloor | None = None
     able: AbleStaff | None = None
+    usual_skill: float = 1.0  # of this shop's team, which everybody's is held against
     by_hour: Stretched | None = None  # mistakes that happen with a shopper
     by_day: Stretched | None = None  # and those that go by the whole day
     boxes: BoxesWait | None = None
@@ -146,11 +147,13 @@ class WorldStaff:
         return ability(self.able, self.seed, self.store_id, person_id)
 
     def _skill(self, person_id: str, today: date) -> float:
-        """What they do today, against the usual seller who knows the shop."""
+        """What they do today, against what the team of this shop usually does."""
         if person_id == STANDS_IN or person_id.startswith("extra-"):
             return self._ability(person_id)
         began = self._began(person_id)
-        return skill(self.able, self.seed, self.store_id, person_id, began, today)
+        return (
+            skill(self.able, self.seed, self.store_id, person_id, began, today) / self.usual_skill
+        )
 
     def _unlearned(self, person_id: str, today: date) -> float:
         """1 for somebody on their first day, 0 for somebody who knows the shop."""

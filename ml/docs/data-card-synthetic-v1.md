@@ -932,21 +932,21 @@ These are the numbers without `owner_habits`. With it each owner draws their own
 
 ### Staff and the owner's time
 
-Only with the six settings named here, which are off unless asked for. Every number is our own assumption and none was measured in a store. The papers in `ml/docs/world/` have the reasons.
+Only with the six settings named here, which are off unless asked for. None was measured in a store like these. Where a row says evidence, the range was moved to what `ml/docs/realism-rebuild/evidence/` found, mostly about chains, and the paper in `ml/docs/world/` names the claim. All else is our own assumption.
 
 | What | Range | Source |
 |---|---|---|
 | Hours worked in a week, with `staff_roster` | The wages of the store over the cost of an hour, $15 to $28, one value per store. A store without wages is run by 1 to 4 relatives with up to 40 hours each | Assumption (world), `people.py` |
 | Shifts, with `staff_roster` | 4 to 8 hours long, 16 to 38 hours a week for each person. From as many people at every hour to as many as usually shoppers come, evenly. The plan goes by the year before the run | Assumption (world), `people.py`. A store that has just opened plans half as well: assumption (runtime) |
-| The owner on the floor, with `staff_roster` | 20% to 90% of the open hours of a day, 0 to 2 days off a week, and every hour that nobody else has | Assumption (world), `people.py` |
-| The owner away, with `staff_roster` | Trade shows 0 to 4 times a year for 2 to 4 days, holidays 0 to 3 times for 3 to 12, ill 0 to 3 times for 1 to 8 | Assumption (world), `people.py` |
-| People who are missing or leave, with `staff_roster` | 1% to 6% of shifts, of which a colleague takes 30% to 95%. A place becomes free 0.15 to 1.2 times a year and is empty for 10 to 75 days | Assumption (world), `people.py` |
-| Minutes with one shopper, with `busy_floor` | 7 to 18 in a shoe store and 4 to 12 in a clothes store, few near the most. 0 to 20% and 20% to 70% need only the till | Assumption (world), `busy_floor.py` |
-| How long a shopper waits, with `busy_floor` | 3 to 15 minutes on average, one value per store, and each shopper's own around it | Assumption (world), `busy_floor.py` |
+| The owner on the floor, with `staff_roster` | 40% to 95% of the open hours of a day, 0 to 2 days off a week, and every hour that nobody else has | The first from evidence, else assumption (world), `people.py` |
+| The owner away, with `staff_roster` | Trade shows 0 to 2 times a year for 2 to 4 days, holidays 0 to 2 times for 3 to 10, ill 0 to 2 times for 1 to 5 | Held against evidence for the days in all, else assumption (world), `people.py` |
+| People who are missing or leave, with `staff_roster` | 1.5% to 8% of shifts, of which a colleague takes 30% to 95%. A place becomes free 0.1 to 0.8 times a year and is empty for 14 to 56 days | Evidence, but for the colleague: assumption (world), `people.py` |
+| Minutes with one shopper, with `busy_floor` | 7 to 18 in a shoe store and 4 to 12 in a clothes store, few near the most. 0 to 20% and 20% to 70% need only the till, and more of them where help for all would take more than 25% to 70% of the hours of a usual week | Assumption (world), `busy_floor.py` |
+| How long a shopper waits, with `busy_floor` | 10 to 60 minutes on average, one value per store, and each shopper's own around it | Assumption (world), `busy_floor.py` |
 | Help while others wait, with `busy_floor` | Up to 40% shorter, and 20% to 90% of the shoppers hear of nothing but what they asked for | Assumption (world), `busy_floor.py` |
-| How good the staff are, with `able_staff` | People of one store are 5% to 25% apart, as the spread of a bell curve on a log scale. On the first day 50% to 90% of what they can do, and half of the rest is learned in 10 to 60 days | Assumption (world), `able_staff.py` |
-| People who could be won, with `able_staff` | 1.25 for each one that a usual seller wins | Assumption (world), `able_staff.py` |
-| Mistakes on a full floor, with `stretched_mistakes` | 1.3 to 5 times as likely with as much to do as there are hands as on an empty floor, and 1.2 to 3 times on somebody's first day. Divided by what that is in a usual year of the store | Assumption (world), `stretched.py` |
+| How good the staff are, with `able_staff` | People of one store are 15% to 30% apart, as the spread of a bell curve on a log scale. On the first day 40% to 80% of what they can do, and half of the rest is learned in 20 to 90 days. All of it is held against the usual team of the store | Evidence, `able_staff.py` |
+| People who could be won, with `able_staff` | 1.25 for each one that the usual team wins, and as many more who would hear of something else | Assumption (world), `able_staff.py` |
+| Mistakes on a full floor, with `stretched_mistakes` | 1.5 to 3 times as likely with as much to do as there are hands as on an empty floor, and 1.2 to 2 times on somebody's first day. Divided by what that is in a usual year of the store | Assumption (world), `stretched.py` |
 | Unpacking, with `boxes_wait` | 0.5 to 3 minutes for a size and 0.4 to 2 for a unit, in 20% to 80% of the time that no shopper needs, and after 5 to 21 days whatever happens. 35% of stores book a box in when it lands | Assumption (world), `boxes_wait.py` |
 | The owner's evening, with `owner_evenings` | 20 to 150 minutes. A day of ten hours on the floor takes 20% to 80% of them, and the busiest day up to half of the rest | Assumption (world), `owner_evenings.py` |
 | What things take the owner, with `owner_evenings` | A look at a shoe 0.15 to 1 minute, an order to a brand 4 to 20, a price tag 0.5 to 3, the bills of one supplier 1 to 6 to check and 1 to 5 to pay, asking for a count 0.5 to 3 | Assumption (world), `owner_evenings.py` |

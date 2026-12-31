@@ -3,7 +3,9 @@
 Without this every kind of mistake has one chance for each shop, on the busiest Saturday as on the quietest morning. The code is `world/stretched.py`, the
 setting is `stretched_mistakes`, and it needs [`busy_floor`](BUSY-FLOOR.md).
 
-**Every number below is our assumption.** None was measured in a store, and none comes from a dataset. **It is off by default.**
+**Every number below is our assumption.** Studies say that errors grow with handling, with a full floor and with new staff (R1-005, R1-093 and R1-105 in
+`docs/realism-rebuild/evidence/`). None says by how much for wrong entries. The two ranges are those the evidence lane suggests. None comes from a dataset.
+**It is off by default.**
 
 ## How it works
 
@@ -21,8 +23,8 @@ are done over the day and not at the moment a shopper stands there.
 
 | What | Range | Drawn | Why this range |
 | --- | --- | --- | --- |
-| As much to do as there are hands, against an empty floor | 1.3 to 5 times as likely | By ratio | |
-| Somebody's first day, against later | 1.2 to 3 times | By ratio | |
+| As much to do as there are hands, against an empty floor | 1.5 to 3 times as likely | By ratio | Suggested by R1, section 2.2 |
+| Somebody's first day, against later | 1.2 to 2 times | By ratio | Suggested by R1-105, for the first 60 days |
 | It gets no worse than at | Twice as much to do as there are hands | Fixed | |
 | The most, whatever comes together | 6 times the shop's own chance | Fixed | |
 

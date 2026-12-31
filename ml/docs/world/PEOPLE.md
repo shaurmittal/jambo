@@ -3,7 +3,9 @@
 Without this a shop's staff are one number: the wage bill. Nobody is new, good, ill or gone, and nobody can say who was there at noon. This paper gives
 each shop a small team with a schedule. The code is `world/people.py`, the setting is `staff_roster`, and it needs `fixed_costs`.
 
-**Every number below is our assumption.** None was measured in a store, and none comes from a dataset. **It is off by default.** Alone it changes
+**Where a number comes from is in the last column.** An id such as R7-080 is a claim in `docs/realism-rebuild/evidence/`. Almost none of them is about small
+shoe or clothes shops, so an id means "somebody found something like this", not "this is measured". Everything without an id is our assumption, and no range
+comes from a dataset. **It is off by default.** Alone it changes
 nothing but two tables: who worked when (`shifts`, the shop's own schedule) and who they are (`employees`, hidden). What people do to sales is in
 [BUSY-FLOOR](BUSY-FLOOR.md), [ABLE-STAFF](ABLE-STAFF.md), [STRETCHED](STRETCHED.md) and [BOXES-WAIT](BOXES-WAIT.md).
 
@@ -22,22 +24,22 @@ nothing but two tables: who worked when (`shifts`, the shop's own schedule) and 
 
 ## What a shop draws
 
-| What | Range | Drawn | Why this range |
+| What | Range | Drawn | Where it comes from |
 | --- | --- | --- | --- |
-| Cost of an hour | $15 to $28 | Evenly | From near a minimum wage to an experienced seller, with what is paid on top |
+| Cost of an hour | $15 to $28 | Evenly | A stand-in: $15.85 to $17.77 an hour in independent shops of one US city (R4-065), C$15.50 to C$29 in Canada (R4-080), and what is paid on top |
 | Usual shift | 4 to 8 hours | Evenly | Half a day to a whole one. Nobody comes in for less than 3 |
 | Hours a week for each person | 16 to 38 | Evenly | Students to full time. It says how many people share the hours |
 | How well the owner plans | 0 to 1 | Evenly | 0 is the same number at every hour, 1 follows the shoppers of a usual week |
-| Owner on the floor | 20 to 90% of the open hours | Evenly | From one who does the books to one who sells all day |
+| Owner on the floor | 40 to 95% of the open hours | Evenly | A stand-in: the owner of a single shop is almost always on the floor (R7-054), and works 38 to 65 hours a week (R7-050, R7-051) |
 | Owner's days off | 0 to 2 a week | Evenly | As far as somebody else is there |
-| Shifts that somebody misses | 1 to 6% | Evenly | A few days a year to one shift in sixteen |
+| Shifts that somebody misses | 1.5 to 8% | Evenly | Outside evidence: 3.4% of full-time shop staff are away in a week (R7-081), 8% of shifts are missed in small firms (R7-082) |
 | Of those, taken by a colleague | 30 to 95% | Evenly | |
-| How often a place becomes free | 0.15 to 1.2 times a year | By ratio | A team that stays for years to one that changes every year |
-| Until somebody new begins | 10 to 75 days, and half to one and a half of it each time | By ratio | |
+| How often a place becomes free | 0.1 to 0.8 times a year | By ratio | Outside evidence, made lower for small shops: 46% a year in all US retail (R7-080), 24% by hours in a UK chain (R7-085), and some shops lose nobody (R7-091) |
+| Until somebody new begins | 14 to 56 days, and half to one and a half of it each time | By ratio | A range the evidence lane suggests, 2 to 8 weeks (R2-050) |
 | Family in a shop without wages | 1 to 4 people, at most 40 hours each | Evenly | |
-| Owner away: a trade show | 0 to 4 times a year, 2 to 4 days | Evenly | |
-| Owner away: a holiday | 0 to 3 times, 3 to 12 days | Evenly | |
-| Owner away: ill | 0 to 3 times, 1 to 8 days | Evenly | |
+| Owner away: a trade show | 0 to 2 times a year, 2 to 4 days | Evenly | All three together come to 0 to about 30 days, 12 on average. Owners report 0 to 25, with 10 or 12 in the middle (R7-051) |
+| Owner away: a holiday | 0 to 2 times, 3 to 10 days | Evenly | |
+| Owner away: ill | 0 to 2 times, 1 to 5 days | Evenly | |
 
 ## What it does not do
 

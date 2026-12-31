@@ -3,7 +3,8 @@
 Without this a delivery is on the shelf before the first shopper of the day. The code is `world/boxes_wait.py`, the setting is `boxes_wait`, and it needs
 [`busy_floor`](BUSY-FLOOR.md).
 
-**Every number below is our assumption.** None was measured in a store, and none comes from a dataset. **It is off by default.**
+**Every number below is our assumption.** The evidence lane looked for the time from the door to the shelf and found nothing usable (R1, section 2.7).
+None comes from a dataset. **It is off by default.**
 
 ## How it works
 

@@ -10,13 +10,14 @@ gets less: nobody says what else would do, and nobody brings a second thing.
 
 Some shoppers help themselves and only need somebody at the till.
 
-It never hears what is on the shelf. Every number is OUR ASSUMPTION. None was measured in a store or
-taken from a dataset. docs/world/BUSY-FLOOR.md says why each is what it is.
+It never hears what is on the shelf. The minutes and the patience are held against what was found
+outside (docs/realism-rebuild/evidence/R2). No source is about shops like these, so every number is
+still OUR ASSUMPTION. docs/world/BUSY-FLOOR.md says why each is what it is.
 """
 
 from bisect import bisect_right
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import exp, log
 from random import Random
 from typing import Final
@@ -28,8 +29,11 @@ SWING: Final = 0.45  # how far one shopper's minutes are from the usual ones, as
 SHOES_THEMSELVES: Final = (0.0, 0.2)  # of shoppers who need nobody until the till
 CLOTHES_THEMSELVES: Final = (0.2, 0.7)
 AT_THE_TILL: Final = 2.0  # minutes for those
-PATIENCE: Final = (3, 15)  # minutes that a shopper waits before they leave, on average
+PATIENCE: Final = (10, 60)  # minutes that a shopper waits before they leave, on average
 HURRIES: Final = (0.0, 0.4)  # of the minutes that are saved on each shopper when many wait
+# The most of a usual week's hours that go to shoppers. A shop where help would take more has put
+# its goods where people can help themselves.
+MOST_AT_WORK: Final = (0.25, 0.7)
 LESS_HELP: Final = (0.2, 0.9)  # of the shoppers who get only what they asked for when many wait
 
 
@@ -42,9 +46,10 @@ class BusyFloor:
     patience: float
     hurries: float
     less_help: float
+    most_at_work: float = 1.0  # of all the hours of a usual week, that goes to shoppers
 
     def __post_init__(self) -> None:
-        shares = (self.help_themselves, self.hurries, self.less_help)
+        shares = (self.help_themselves, self.hurries, self.less_help, self.most_at_work)
         if self.minutes <= 0 or self.patience <= 0 or any(not 0 <= n <= 1 for n in shares):
             raise ValueError(f"impossible floor: {self!r}")
 
@@ -52,7 +57,23 @@ class BusyFloor:
     def minutes_each(self) -> float:
         """The minutes that a shopper takes on average, those who help themselves among them."""
         alone = self.help_themselves
-        return alone * AT_THE_TILL + (1 - alone) * self.minutes * exp(SWING**2 / 2)
+        return alone * AT_THE_TILL + (1 - alone) * self._with_help
+
+    @property
+    def _with_help(self) -> float:
+        return self.minutes * exp(SWING**2 / 2)
+
+    def with_hands(self, *, shoppers: float, hours: float) -> "BusyFloor":
+        """The same shop once it has found a way to serve so many shoppers in so many hours a week.
+
+        Where help for everybody would take more of the hours than most_at_work, more is out on the
+        shelf and more shoppers help themselves. A shop with enough hands stays as it was drawn.
+        """
+        if shoppers <= 0 or hours <= 0 or self._with_help <= AT_THE_TILL:
+            return self
+        there_is = self.most_at_work * hours * 60 / shoppers
+        alone = (self._with_help - there_is) / (self._with_help - AT_THE_TILL)
+        return replace(self, help_themselves=min(1.0, max(self.help_themselves, alone)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +129,7 @@ def busy_floor(seed: int, store_id: str, *, shoes: bool) -> BusyFloor:
         patience=by_ratio("patience", PATIENCE),
         hurries=draw("hurries").uniform(*HURRIES),
         less_help=draw("less-help").uniform(*LESS_HELP),
+        most_at_work=draw("most-at-work").uniform(*MOST_AT_WORK),
     )
 
 

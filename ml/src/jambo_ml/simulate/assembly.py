@@ -39,7 +39,7 @@ from jambo_ml.simulate.demand.arrivals import arrival_times
 from jambo_ml.simulate.observations.hidden import ASKED_AGAIN
 from jambo_ml.simulate.record_habits import record_habits
 from jambo_ml.simulate.troubles import DrawnTroubles, daily_loss_chance
-from jambo_ml.simulate.world.able_staff import COULD_BE_WON, able_staff
+from jambo_ml.simulate.world.able_staff import able_staff, could_be, usual_skill
 from jambo_ml.simulate.world.baskets import Baskets, baskets, second_wish
 from jambo_ml.simulate.world.boxes_wait import boxes_wait
 from jambo_ml.simulate.world.business import Store, business
@@ -114,7 +114,7 @@ from jambo_ml.simulate.world.patient_shoppers import (
     one_day,
     patient_shoppers,
 )
-from jambo_ml.simulate.world.people import people, team
+from jambo_ml.simulate.world.people import OWNER, people, team
 from jambo_ml.simulate.world.price_rises import Rise, cost_on, price_on, rises
 from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.rescues import A_MONTH, weekly_cents
@@ -1785,6 +1785,13 @@ def _staff(
     last_day = first_day + timedelta(days=days - 1)
     floor = busy_floor(seed, store.store_id, shoes=shoes) if options.busy_floor else None
     by_hour = by_day = None
+    asks_share = _share_who_ask(wants)
+    days_there = max(0, sum(any(hours) for hours in usual) - crew.owner_days_off)
+    owner_hours = crew.owner_there * (store.close_hour - store.open_hour) * days_there
+    if floor is not None:
+        floor = floor.with_hands(
+            shoppers=sum(map(sum, usual)) * asks_share, hours=crew.hours + owner_hours
+        )
     if options.stretched_mistakes:
         hours, whole = usual_loads(
             seed,
@@ -1793,20 +1800,28 @@ def _staff(
             year,
             usual,
             open_hour=store.open_hour,
-            asks_share=_share_who_ask(wants),
+            asks_share=asks_share,
             minutes_each=floor.minutes_each,
         )
         by_hour = stretched(seed, store.store_id, hours)
         by_day = stretched(seed, store.store_id, whole)
+    everybody = tuple(people(crew, seed, store.store_id, first_day, last_day))
+    able, usually = None, 1.0
+    if options.able_staff:
+        able = able_staff(seed, store.store_id)
+        at_first = [one.person_id for one in everybody if one.works_on(first_day)]
+        hours_of = {name: crew.hours / len(at_first) for name in at_first} | {OWNER: owner_hours}
+        usually = usual_skill(able, seed, store.store_id, hours_of, crew.leaves_a_year)
     return WorldStaff(
         seed,
         store.store_id,
         store.open_hour,
         crew,
         usual,
-        tuple(people(crew, seed, store.store_id, first_day, last_day)),
+        everybody,
         floor=floor,
-        able=able_staff(seed, store.store_id) if options.able_staff else None,
+        able=able,
+        usual_skill=usually,
         by_hour=by_hour,
         by_day=by_day,
         boxes=boxes_wait(seed, store.store_id) if options.boxes_wait else None,
@@ -2257,9 +2272,21 @@ def world_store(
         resolved |= back_office.settings()
         interim |= back_office.interim_settings()
     if options.able_staff:
-        # More people come in who could be won, and the staff win about as many as buy without it.
-        could = min(1.0, buyers.conversion * COULD_BE_WON)
-        buyers = replace(buyers, conversion=could)
+        # More people come in who could be won and who would hear of something else. The staff win
+        # and tell about as many as buy and hear of it without this.
+        buyers = replace(
+            buyers,
+            conversion=could_be(buyers.conversion),
+            substitution=could_be(buyers.substitution),
+        )
+        if types is not None:
+            types = replace(types, swaps=could_be(types.swaps))
+        if makes_do_with is not None:
+            makes_do_with = replace(makes_do_with, takes_it=could_be(makes_do_with.takes_it))
+        if two is not None and two.second_wish:
+            # Who asks for a second thing anyway needs nobody to speak of it, so they stay as many.
+            wish = could_be(two.second_wish)
+            two = replace(two, second_wish=wish, anyway=two.anyway * two.second_wish / wish)
     wants = WorldDemand(
         seed,
         store,

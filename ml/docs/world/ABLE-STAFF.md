@@ -3,7 +3,8 @@
 With [`busy_floor`](BUSY-FLOOR.md) everybody on the floor is as good as everybody else. Here they are not, and somebody new is not yet what they will be.
 The code is `world/able_staff.py`, the setting is `able_staff`.
 
-**Every number below is our assumption.** None was measured in a store, and none comes from a dataset. **It is off by default.**
+**Where a number comes from is in the last column.** An id such as R2-034 is a claim in `docs/realism-rebuild/evidence/`. None is about shops like these.
+Everything without an id is our assumption, and no range comes from a dataset. **It is off by default.**
 
 ## How it works
 
@@ -12,24 +13,26 @@ The code is `world/able_staff.py`, the setting is `able_staff`.
 3. **It decides two things for each shopper they help.** Whether the shopper buys at all, and whether they hear of something else when their size is
    missing or of a second thing.
 4. **The throw is the shopper's.** Whom a poor seller wins, a better one wins too. So a better seller only ever adds.
-5. **The owner is a usual seller who has learned everything.** Whoever stands in for a day is at 0.6 of one.
+5. **Everybody is held against the shop's own usual team.** What a shop sells was drawn, and that is what it sells with the people it has. So a shop with a
+   weak team does not sell less for it. Its sales move when the team changes: somebody good leaves, or somebody new is still learning.
+6. **The owner has an ability like everybody else** and is never new. Whoever stands in for a day is at 0.6 of the shop's team.
 
-**Where the extra shoppers come from.** Today's number of buyers is what a usual seller wins. A better one has to be able to win more, so with this
-setting a quarter more people could be won (`COULD_BE_WON`, 1.25), and a usual seller wins one of each 1.25. A shop whose people are all usual and
-know the shop sells what it sold before.
+**Where the extra shoppers come from.** Today's number of buyers is what the usual team wins. A better seller has to be able to win more, so with this
+setting a quarter more people could be won (`COULD_BE_WON`, 1.25), and the usual team wins one of each 1.25. As many more could be told of another size,
+another style or a second thing. A shop whose team stays as it usually is sells what it sold before, as long as the floor is not full: people who are not won
+over take somebody's time too.
 
 ## What a shop draws
 
-| What | Range | Drawn | Why this range |
+| What | Range | Drawn | Where it comes from |
 | --- | --- | --- | --- |
-| How far its people are apart | 0.05 to 0.25 | Evenly, as a spread on a log scale | From a team of equals to one where the best wins half as many again as the weakest |
-| The first day | 50 to 90% of their ability | Evenly | |
-| Half of the rest is learned after | 10 to 60 days | Evenly | |
-| Somebody who stands in | 60% of a usual seller | Fixed | |
+| How far its people are apart | 0.15 to 0.3 | Evenly, as a spread on a log scale | Outside evidence: 36% of the mean among 3,776 sellers of US department stores, a part of it season and department (R2-034) |
+| The first day | 40 to 80% of their ability | Evenly | Suggested by the evidence lane (R2-036, R7-089, R7-095) |
+| Half of the rest is learned after | 20 to 90 days | Evenly | One owner: of use after 2 to 3 weeks, and still growing for months (R2-036). Trainers say 3 to 12 months to their best (R7-095) |
+| Somebody who stands in | 60% of the shop's team | Fixed | |
 
 ## What it does not do
 
-- **A shop with this on wins a little less than without,** because somebody is always new. The paper of the package has the number.
 - **The best do not get the best hours,** and no owner sees who is good. A good owner would.
 - **Nobody has regulars of their own** who leave with them.
 - **Ability has no price.** A good seller costs what the others cost.

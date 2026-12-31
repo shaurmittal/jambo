@@ -55,9 +55,9 @@ mechanisms leave other draw keys alone.
 | Exchanges | Store | Off by default. Of what comes back unworn, 20 to 80% in a shoe store and 10 to 60% in a clothes store is for the size, and 30 to 100% of those people ask for the size beside it on the spot. See the [table](EXCHANGES.md#what-a-store-draws). |
 | Cuts hours | Store | Off by default. 70% of owners look at the books every 28 to 91 days and take 5 to 30% off the paid hours after a loss, down to 30 to 90% of the usual ones. See the [table](CUTS-HOURS.md#what-an-owner-draws). |
 | People | Store | Off by default. The wages buy the hours at $15 to $28 each, in shifts of 4 to 8 hours. See the [table](PEOPLE.md#what-a-shop-draws). |
-| Busy floor | Store and shopper | Off by default. 7 to 18 minutes for each shopper of shoes and 4 to 12 of clothes, and they wait 3 to 15 minutes on average. See the [table](BUSY-FLOOR.md#what-a-shop-draws). |
-| Able staff | Store and person | Off by default. People 5% to 25% apart, who begin at 50% to 90% of what they can do. See the [table](ABLE-STAFF.md#what-a-shop-draws). |
-| Stretched | Store | Off by default. A mistake is 1.3 to 5 times as likely on a full floor as on an empty one, and the year stays as it was. See the [table](STRETCHED.md#what-a-shop-draws). |
+| Busy floor | Store and shopper | Off by default. 7 to 18 minutes for each shopper of shoes and 4 to 12 of clothes, and they wait 10 to 60 minutes on average. See the [table](BUSY-FLOOR.md#what-a-shop-draws). |
+| Able staff | Store and person | Off by default. People 15% to 30% apart, who begin at 40% to 80% of what they can do. See the [table](ABLE-STAFF.md#what-a-shop-draws). |
+| Stretched | Store | Off by default. A mistake is 1.5 to 3 times as likely on a full floor as on an empty one, and the year stays as it was. See the [table](STRETCHED.md#what-a-shop-draws). |
 | Boxes wait | Store | Off by default. Unpacked in 20% to 80% of the time that no shopper needs, and after 5 to 21 days in any case. See the [table](BOXES-WAIT.md#what-a-shop-draws). |
 | Owner evenings | Store | Off by default. 20 to 150 minutes for the bills, the stock and the price tags, fewer after a long day. See the [table](OWNER-EVENINGS.md#what-an-owner-draws). |
 | Late orders | Store | Off by default. One owner in three never cancels. The others cancel what is missing 7 to 90 days after the promised day. See the [table](LATE-ORDERS.md#what-an-owner-draws). |
