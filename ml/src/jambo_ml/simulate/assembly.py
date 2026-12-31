@@ -156,6 +156,7 @@ from jambo_ml.simulate.world.opening_hours import (
 )
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.other_costs import other_costs
+from jambo_ml.simulate.world.overheads import overheads, wages_without
 from jambo_ml.simulate.world.owner_pay import (
     goods_to_come,
     opening_cents,
@@ -749,6 +750,10 @@ class WorldOptions:
     # Dates that everybody knows ahead (known_dates.py, THE-STREET.md): a tax holiday, the days
     # before Easter, the weeks in which refunds are paid, and a street fair. Off, none of them.
     known_dates: bool = False
+    # The bills of every month that are neither rent nor staff: energy, insurance, phone, software,
+    # the accountant, advertising (overheads.py, ml/docs/world/COSTS-OF-SALES.md). They come off the
+    # wages, which held them. Off, there are none. It needs costs_of_sales.
+    overheads: bool = False
     # Repairs that nobody planned for, and now and then a building that cannot be used for days
     # (mishaps.py, THE-STREET.md). What a usual year of it costs comes off the rent. Off, every bill
     # comes on a day that the owner knew. It is about bills and is refused without fixed_costs.
@@ -938,6 +943,11 @@ class WorldOptions:
         if self.reasoned_sales and not self.core_styles:
             raise ValueError(
                 "reasoned_sales is about clearing a season before it ends. It needs core_styles"
+            )
+        if self.overheads and not (self.fixed_costs and self.costs_of_sales):
+            raise ValueError(
+                "overheads is about bills that go by what a shop usually sells. It needs "
+                "costs_of_sales, and that needs fixed_costs"
             )
         if self.mishaps and not self.fixed_costs:
             raise ValueError(
@@ -2642,6 +2652,7 @@ def world_store(
         if options.split_packs:
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
         others = takes = margin = breaks = None
+        every_month = 0
         planned_week_cents = goods = 0.0
         if options.owner_pay or options.season_orders:
             # The goods of a usual week, by the owner's own plan.
@@ -2675,6 +2686,12 @@ def world_store(
                 # Rent and wages were drawn to be all that it costs to be there. What a usual stock
                 # costs to keep is part of that, so it comes off, or every shop would pay it twice.
                 costs = without_keeping(costs, stock, usual_at_cost)
+            if options.overheads:
+                sells = usual_week_cents(store, opening, keep, hoped=False)
+                every_month = overheads(seed, store.store_id, week_cents=sells)
+                costs = wages_without(costs, every_month)
+                opening_cash += round(every_month * costs.months_in_bank)
+                resolved["overheads"] = {"a_month_cents": every_month}
             if options.mishaps:
                 breaks = mishaps(seed, store.store_id)
                 costs = replace(costs, rent_cents=rent_without(breaks, costs.rent_cents))
@@ -2689,7 +2706,8 @@ def world_store(
                     others = sound_loan(seed, store.store_id, others, week_cents=sells)
             if options.owner_pay:
                 # Rent, wages and the loan of a usual week.
-                bills = weekly_cents(costs, 0 if others is None else others.loan_cents)
+                loan_cents = 0 if others is None else others.loan_cents
+                bills = weekly_cents(costs, loan_cents + every_month)
                 takes = owner_pay(seed, store.store_id, (margin - bills) / 7 * A_MONTH)
                 # What the seasons to come will cost, at the depth of what is in season today.
                 starts = {}
@@ -2779,6 +2797,7 @@ def world_store(
             fixed_costs=costs,
             other_costs=others,
             breaks=breaks,
+            every_month_cents=every_month,
             stock_rule=stock,
             sales_rule=reasoned,
             hears_as=0.0 if ears is None else ears.rule.taken_for,

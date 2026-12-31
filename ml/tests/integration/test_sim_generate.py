@@ -305,6 +305,7 @@ NEEDS = {
     "departments": ("core_styles", "goods"),
     "stock_costs": ("fixed_costs",),
     "mishaps": ("fixed_costs",),
+    "overheads": ("fixed_costs", "costs_of_sales"),
     "settled_stock": ("catalog_habits",),
     "sound_shops": ("fixed_costs", "costs_of_sales"),
     "reasoned_sales": ("core_styles",),

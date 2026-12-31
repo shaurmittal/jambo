@@ -483,6 +483,8 @@ class WorldBackOffice:
     other_costs: OtherCosts | None = None
     # How often something breaks (world/mishaps.py). None: never.
     breaks: Mishaps | None = None
+    # The bills of every month that are neither rent nor staff (world/overheads.py). 0: none.
+    every_month_cents: int = 0
     # What it cost to find somebody for hours that nobody was there for, from one day to another at
     # so much of the usual hours (world/thin_floor.py). None: nobody is paid for that.
     cover: Callable[[date, date, int], int] | None = None
@@ -1643,6 +1645,7 @@ class WorldBackOffice:
             *self._others(today),
             *self._for_the_stock(today, visible),
             *self._repairs(today),
+            *self._every_month(today),
             *self._covers(today),
             *self._back_to_the_bank(today),
             *self._interest(today),
@@ -1738,6 +1741,12 @@ class WorldBackOffice:
         rent = self.fixed_costs.rent_cents
         due = repair_bills(self.breaks, self.seed, self.store_id, today, rent_cents=rent)
         return self._bills_of_today(due, today)
+
+    def _every_month(self, today: date) -> list[Posting]:
+        """Energy, insurance and the like, on the first of each month."""
+        if self.every_month_cents == 0 or today.day != 1:
+            return []
+        return self._bills_of_today([("premises/overheads", self.every_month_cents)], today)
 
     def _covers(self, today: date) -> list[Posting]:
         """On a payday, what whoever stood in since the last one is owed."""
@@ -1915,7 +1924,7 @@ class WorldBackOffice:
         weeks = weeks_left(
             cash_cents=self.book.cash_cents,
             late_cents=late_cents,
-            a_week_cents=weekly_cents(self._costs_now(today), self._to_the_bank_cents()),
+            a_week_cents=weekly_cents(self._costs_now(today), self._monthly_cents()),
         )
         books = self.books_since(self._trouble_looked)
         self._trouble_looked = self.books_so_far()
@@ -1960,6 +1969,10 @@ class WorldBackOffice:
             if not narrowed(rule, items):
                 idle.add("narrow")
         return frozenset(idle)
+
+    def _monthly_cents(self) -> int:
+        """What falls due each month beside the rent: to a bank, and for energy and the like."""
+        return self._to_the_bank_cents() + self.every_month_cents
 
     def _to_the_bank_cents(self) -> int:
         """What the store pays back to a bank in a month, as long as something is left to pay."""
@@ -2051,7 +2064,7 @@ class WorldBackOffice:
         late_cents = sum(cents for due, cents in unpaid if due <= today)
         # What is open on a credit line is owed as well, and never late.
         owed_cents = sum(cents for _, cents in unpaid) + self._debt.open_cents
-        a_week = weekly_cents(self._costs_now(today), self._to_the_bank_cents())
+        a_week = weekly_cents(self._costs_now(today), self._monthly_cents())
         days = min((today - self.first_day).days + 1, SPENDING_DAYS)
         in_a_loss = takes_nothing(rule, days, self._left_lately_cents(today))
         pay = pay_tonight(

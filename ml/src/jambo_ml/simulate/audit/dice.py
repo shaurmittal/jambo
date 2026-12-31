@@ -147,6 +147,7 @@ REBUILT: Final = replace(
     opening_hours=True,
     known_dates=True,
     mishaps=True,
+    overheads=True,
 )
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.

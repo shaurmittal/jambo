@@ -61,3 +61,14 @@ Without this both are shares of what the owner hopes to keep once the goods are 
 - **A new opening differs from the others only by its rent.** It has as many regulars as any shop, and its owner knows as much.
 - **Loans still go by what the owner hopes to keep** (`other_costs.py`).
 - **The rent still says something about how busy a shop is,** as FIXED-COSTS.md says, and in a shop that exists already more than before: it now follows the true number of visits and not the owner's guess. Keep it out of what a model sees until the founders have thought about it.
+
+## Bills that are neither rent nor staff (`overheads`, 1 January 2027)
+
+Off by default. Energy, insurance, the phone, software, the accountant and advertising had no bill. They were inside the shares above, and since the rents are about
+right they sat in the wages: over 24 shops of the rebuilt world the middle established shop that pays wages paid about 26 of 100 dollars sold to its staff. Small Canadian shoe and
+clothing shops pay 17 to 20 for labour and 20 to 23 for everything else (EM-002, EM-004). The founders' 15 to 25 for staff is of what a shop is planned to sell, and shops of
+the rebuilt world sell about a quarter less than that.
+
+With the setting they are one bill on the first of the month, 2 to 9% of what the shop usually sells, likeliest 5%. It comes off the wages, so a shop with
+staff is no dearer in all. A family shop pays it on top. Nobody can cut it, and an owner reckons with it. **The share is our assumption:** it is what is left of those 20 to 23 when rent,
+cards, freight and the keeping of stock are paid. No source for small shoe shops was found (R4-066, R4-076 and R4-077 have pieces of it).
