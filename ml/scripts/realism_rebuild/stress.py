@@ -29,6 +29,8 @@ AS_IT_IS: Final = "as it is"
 ARMS: Final[Mapping[str, Mapping[str, object]]] = {
     AS_IT_IS: {},
     "never marks down": {"markdowns": False, "campaigns": False},
+    "holds no sales": {"campaigns": False},
+    "slow shoes stay at full price": {"markdowns": False},
     "three times the stock": {"stock_multiplier": 3.0, "stock_is_bought": True},
     "tags 10% lower": {"price_level": 0.9},
     "tags 10% higher": {"price_level": 1.1},

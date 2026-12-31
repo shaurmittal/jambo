@@ -199,7 +199,7 @@ from jambo_ml.simulate.world.shopper_types import (
 from jambo_ml.simulate.world.size_runs import size_runs, with_size_runs
 from jambo_ml.simulate.world.smallest_order import smallest_order
 from jambo_ml.simulate.world.sound_returns import return_rule
-from jambo_ml.simulate.world.sound_shops import sound_costs
+from jambo_ml.simulate.world.sound_shops import sound_costs, sound_loan
 from jambo_ml.simulate.world.stock_costs import BackRoom, stock_rule, without_keeping
 from jambo_ml.simulate.world.stock_counts import stock_counts
 from jambo_ml.simulate.world.stretched import stretched
@@ -508,7 +508,8 @@ class WorldOptions:
     # everything at most twice a year (world/reasoned_sales.py). Off, sales fall by chance.
     reasoned_sales: bool = False
     # Whether the rent and the staff of a shop that exists already fit what it keeps
-    # (world/sound_shops.py). New openings stay as they are. Off, a shop can owe more than it could
+    # (world/sound_shops.py). New openings stay as they are. With other_costs a loan is one that a
+    # bank would have given, in every shop. Off, a shop can owe more than it could
     # ever earn from its first day on.
     sound_shops: bool = False
     # A shop that has been there for years begins the run with the stock such a shop has, 10 to 40
@@ -2683,6 +2684,9 @@ def world_store(
             margin = expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
             if options.other_costs:
                 others = other_costs(seed, store.store_id, margin)
+                if options.sound_shops:
+                    sells = usual_week_cents(store, opening, keep, hoped=False)
+                    others = sound_loan(seed, store.store_id, others, week_cents=sells)
             if options.owner_pay:
                 # Rent, wages and the loan of a usual week.
                 bills = weekly_cents(costs, 0 if others is None else others.loan_cents)
