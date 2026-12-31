@@ -14,7 +14,7 @@ from jambo_ml.simulate.world.catalog import catalog
 from jambo_ml.simulate.world.choice import prepare
 from jambo_ml.simulate.world.demand_habits import USUAL
 from jambo_ml.simulate.world.lifecycle import size_lean
-from jambo_ml.simulate.world.next_size import sizes_beside
+from jambo_ml.simulate.world.next_size import next_size, sizes_beside
 from jambo_ml.simulate.world.shopper import preferences
 from jambo_ml.simulate.world.size_runs import (
     FOR_WHOM,
@@ -30,8 +30,10 @@ from jambo_ml.simulate.world.size_runs import (
     in_its_run,
     owners_guess,
     size_runs,
+    sizes_next_to,
     with_size_runs,
 )
+from jambo_ml.simulate.world.wrong_rings import all_alike
 
 FIRST = date(2026, 1, 5)
 SHOPS = [business(42, n) for n in range(600)]
@@ -268,3 +270,45 @@ def test_impossible_runs_are_refused() -> None:
     for runs, trade in (((), ()), ((run, run), (0.5, 0.5)), ((run,), (0.9,))):
         with pytest.raises(ValueError, match="impossible runs"):
             SizeRuns(runs, trade)
+
+
+def test_the_next_size_of_a_whole_size_shoe_is_a_whole_size_away() -> None:
+    whole = {0: "mens-7", 2: "mens-8", 4: "mens-9", 11: "mens-13", 12: "mens-14"}
+    wide = {14: "mens-7-wide", 16: "mens-8-wide"}
+    next_to = sizes_next_to(whole | wide)
+    assert next_to[2] == (0, 4)
+    assert next_to[0] == (None, 2)
+    assert next_to[4] == (2, None)
+    assert next_to[11] == (None, 12)
+    assert next_to[12] == (11, None)  # and no wide 7
+    assert next_to[14] == (None, 16)
+    halves = {0: "mens-7", 1: "mens-7.5", 3: "mens-8.5", 5: "mens-9.5"}
+    assert sizes_next_to(halves) == {0: (None, 1), 1: (0, None), 3: (None, None), 5: (None, None)}
+    # As it was, a size that is left out stays left out.
+    assert sizes_next_to({0: "6", 2: "8", 3: "9"}) == {0: (None, None), 2: (None, 3), 3: (2, None)}
+    assert sizes_next_to({0: "mens-S", 2: "mens-L"}) == {0: (None, None), 2: (None, None)}
+
+
+def test_shoppers_and_tills_know_the_next_size_of_every_shoe() -> None:
+    shop, _ = a_shop("mens", "womens")
+    shop = with_size_runs(42, shop)
+    rows = {row.variant_id: row for row in catalog(42, shop, FIRST, own_sizes=True, **OPENING)}
+    beside, alike = sizes_beside(list(rows.values())), all_alike(list(rows.values()))
+    halves = {row.style_id for row in rows.values() if ".5" in row.size}
+    alone = []
+    for name, row in rows.items():
+        found = {other for other in (beside[name].below, beside[name].above) if other}
+        assert set(alike[name].beside) == found
+        if row.style_id not in halves:
+            alone.append(not found)
+        for other in found:
+            assert rows[other].size.split("-")[0] == row.size.split("-")[0]
+    # The shop leaves out a size here and there, so a few have none beside them.
+    assert len(alone) > 100 and mean(alone) < 0.15
+
+
+def test_more_people_take_half_a_size_than_a_whole_one() -> None:
+    shops = SHOES
+    whole = [next_size(42, shop) for shop in shops]
+    half = [next_size(42, shop, half_sizes=True) for shop in shops]
+    assert all(a.takes_it < b.takes_it and a.up == b.up for a, b in zip(whole, half, strict=True))

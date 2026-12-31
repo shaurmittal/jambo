@@ -295,3 +295,30 @@ def in_its_run(weights: Sequence[float], place: int) -> tuple[int, int]:
     while last + 1 < len(weights) and weights[last + 1] > 0:
         last += 1
     return place - first, last - first + 1
+
+
+def sizes_next_to(labels: Mapping[int, str]) -> dict[int, tuple[int | None, int | None]]:
+    """The sizes that one shoe comes in, by their place, each with the next one down and up.
+
+    A size that the shop leaves out stays left out: whoever wears 9 does not go to 11. In a shoe
+    that comes in whole sizes only the next one lies two places away, and whoever wears 9 goes to
+    10. Nobody goes from the largest usual size to the smallest wide one.
+    """
+
+    def run(place: int) -> tuple[str, bool]:
+        name, _, rest = labels[place].partition("-")
+        return (name, rest.endswith(WIDE)) if rest else ("", False)
+
+    def number(place: int) -> str:
+        return labels[place].partition("-")[2].removesuffix(WIDE)
+
+    whole_only = all(number(place).isdigit() for place in labels)
+
+    def beside(place: int, way: int) -> int | None:
+        for steps in (1, 2) if whole_only else (1,):
+            other = place + way * steps
+            if other in labels:
+                return other if run(other) == run(place) else None
+        return None
+
+    return {place: (beside(place, -1), beside(place, 1)) for place in labels}

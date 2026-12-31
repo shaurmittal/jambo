@@ -82,4 +82,6 @@ My first count sorted the sizes by how much they are wanted instead of by their 
 2. `_profile`: `with_size_runs(seed, store)` around what `business` gives.
 3. `_range_rule`: `own_sizes=True` among what `catalog` is told, and the same for `sized_range` in `_range_settings`.
 4. For the manifest, as hidden truth: `asdict(size_runs(seed, store))`.
-5. **To look at:** `brand_has` (`seasonal_sells_out`, off) finds the core sizes in the middle of all sizes of a shoe. For a style with a wide fit that is the seam between the two widths. It should ask `in_its_run`.
+5. `next_size(seed, store, half_sizes=True)`: 10 to 50 of 100 shoppers take the next half size when theirs is gone, by shop. For a whole size it stays 0 to 25. Both are our assumption. The trial above ran without this.
+6. `brand_has` (`seasonal_sells_out`, off) finds the core sizes in the middle of all sizes of a shoe. For a style with a wide fit that is the seam between the two widths. In `_none_this_season`, take place and number of sizes from `in_its_run(self.store.size_weights, row.size_index)`.
+7. `_beside` in `assembly.py` (`floor_staff`) looks one place up and down. For a style in whole sizes the next size is two places away. `next_size.sizes_beside` knows that now, and so does `wrong_rings`.
