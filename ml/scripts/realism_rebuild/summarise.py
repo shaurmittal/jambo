@@ -14,6 +14,8 @@ from pathlib import Path
 
 import polars as pl
 
+from jambo_ml.simulate.scorecard import scorecard
+
 ROOT = Path(__file__).resolve().parents[2] / "data" / "rebuild"
 
 
@@ -159,6 +161,8 @@ def summarise(name: str) -> None:
     per_day.write_parquet(out_dir / f"{name}_days.parquet")
     kinds = postings.group_by("store_id", "kind").agg(pl.col("cents").sum())
     kinds.with_columns(pl.lit(name).alias("run")).write_parquet(out_dir / f"{name}_kinds.parquet")
+    score = scorecard(run).with_columns(pl.lit(name).alias("run"))
+    score.write_parquet(out_dir / f"{name}_score.parquet")
     meta = {"name": name, "code": manifest["code_revision"], "stores": len(shops)}
     (out_dir / f"{name}_meta.json").write_text(json.dumps(meta) + "\n")
     print("summarised", name, per_shop.height, "shops", per_day.height, "shop-days")
