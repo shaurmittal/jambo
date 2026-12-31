@@ -35,6 +35,7 @@ from collections import deque
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import date, datetime, timedelta
+from functools import partial
 
 from jambo_ml.simulate.core.checks import (
     check_closed_day,
@@ -89,6 +90,7 @@ from jambo_ml.simulate.observations.hidden import (
     HiddenLog,
     HitAgain,
     LastingLossBegun,
+    NotFound,
     NotOnTheWall,
     OpeningBalance,
     OrderTooSmall,
@@ -195,6 +197,7 @@ class _Rows:
     orders_too_small: list[OrderTooSmall] = field(default_factory=list)
     hits_again: list[HitAgain] = field(default_factory=list)
     heard_requests: list[HeardRequest] = field(default_factory=list)
+    not_found: list[NotFound] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -340,6 +343,8 @@ class StoreRun:
         self.asks_lately: deque[int] = deque(maxlen=USUAL_DAYS)
         self.busy_today = 1.0
         self.notes = 0
+        # What the whole shop holds today, once somebody has asked for something.
+        self.units_today: int | None = None
         self.sequence = 0
         self.observed_count = 0
         self.used_ids: set[str] = set()
@@ -357,6 +362,7 @@ class StoreRun:
             self._write_catalog(self.to_list.pop(day.day, ()), day)
             self._write_new_prices(day)
             self.late_spell = self._late_spell_of(day)
+            self.units_today = None
             self.asked = self.disappointed = 0
             self.empty_handed = []
             due = [event for event in adjustments if day.opens_at <= event.at <= day.closes_at]
@@ -812,7 +818,12 @@ class StoreRun:
         """Answer one wish, and say what was sold. A late sale has no row yet."""
         till = self.scenario.till
         # With a till the record waits a moment: until it is known what the till was told.
-        variant_id = checkout(request, self.inventory, on_record=late is None and till is None)
+        variant_id = checkout(
+            request,
+            self.inventory,
+            on_record=late is None and till is None,
+            is_found=None if self.scenario.stockroom is None else partial(self._is_found, request),
+        )
         self._look_for_it(request, variant_id)
         self._hear(request, variant_id)
         self._put_back(request)
@@ -868,6 +879,23 @@ class StoreRun:
             self._write_sale(sold, available_at=request.at)
         return sold
 
+    def _is_found(self, request: Request, variant_id: str) -> bool:
+        """Whether a pair that is there is found for this shopper. If not, a hidden row says so."""
+        if self.units_today is None:
+            # Once a day: the boxes of the morning are in, and adding up the shelf takes long.
+            self.units_today = sum(self.inventory.shelf.values())
+        if self.scenario.stockroom.finds(request.request_id, variant_id, self.units_today):
+            return True
+        self.rows.not_found.append(
+            NotFound(
+                **self._hidden(request.at, request.request_id),
+                variant_id=variant_id,
+                units_there=self.inventory.physical(variant_id),
+                units_in_shop=self.units_today,
+            )
+        )
+        return False
+
     def _put_back(self, request: Request) -> None:
         """What they tried on goes back into its box, or now and then into that of another size.
 
@@ -890,6 +918,7 @@ class StoreRun:
     def _look_for_it(self, request: Request, got: str | None) -> None:
         """Whoever serves a shopper finds the shelf empty of what the record says is there.
 
+        Or they do not find what is there (Stockroom). To them and to the owner it is the same.
         This goes by what the shopper asked for and did not get, and by the store's own record.
         """
         for variant_id in (request.first_choice, *request.alternatives):

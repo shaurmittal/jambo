@@ -137,6 +137,7 @@ from jambo_ml.simulate.world.supplier_stock import (
     supplier_stock,
 )
 from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
+from jambo_ml.simulate.world.tight_space import Room, is_found, planned_units, room
 from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
 from jambo_ml.simulate.world.wrong_boxes import (
     put_back_as,
@@ -617,6 +618,13 @@ class WorldOptions:
     # world's own share. 1 gives every shop a book, to ask what a book is worth to a shop that has
     # one. Left out, the world's share.
     request_books: float | None = None
+    # A shop has room for so many units (ml/docs/world/TIGHT-SPACE.md): the stock it opens with, or
+    # full shelves by its owner's plan if that is more, times a headroom that the shop draws. Above
+    # that a pair that is there is now and then not found, and the shopper is told no as if it were
+    # gone. The chance grows with how far over the shop is, up to 3 to 16 in 100. The owner knows
+    # neither the number nor what was not found. stock_multiplier does not change the room. Off,
+    # any number of units fits and whatever is there is found.
+    tight_space: bool = False
     # The opening units times this, rounded. 0 empties the store. It is for asking "what if the
     # same shoppers had met another stock?", so it changes nothing but the opening units.
     stock_multiplier: float = 1.0
@@ -1313,6 +1321,18 @@ class WorldEars:
 
     def hears(self, request_id: str, busy: float) -> str | None:
         return heard(self.way, self.seed, self.store_id, request_id, busy)
+
+
+@dataclass(frozen=True)
+class WorldStockroom:
+    """Whether one generated store finds a pair that it has."""
+
+    seed: int
+    store_id: str
+    room: Room
+
+    def finds(self, request_id: str, variant_id: str, units: int) -> bool:
+        return is_found(self.room, self.seed, self.store_id, request_id, variant_id, units)
 
 
 @dataclass
@@ -2045,6 +2065,20 @@ def world_store(
     if options.owner_hears:
         way = hearing(seed, store.store_id, books=options.request_books)
         resolved["owner_hears"] = asdict(way)
+    stockroom = None
+    if options.tight_space:
+        # By the stock as it was drawn, before stock_multiplier, and by what the owner expects: a
+        # shop that is given more stock has no more room for it.
+        guess = (habits or USUAL_CATALOG).traffic_guess
+        planned = planned_units(
+            sum(row.opening_units for row in opening),
+            store.weekly_visits * shoppers.conversion * guess,
+        )
+        has_room = room(seed, store.store_id, planned)
+        resolved["tight_space"] = asdict(has_room) | {
+            "comfortable_units": has_room.comfortable_units
+        }
+        stockroom = WorldStockroom(seed, store.store_id, has_room)
     back_office = None
     if options.buying:
         owner = owner_type(seed, store.store_id) if options.owner_types else None
@@ -2256,6 +2290,7 @@ def world_store(
         till=till,
         floor=shop_floor,
         ears=None if way is None else WorldEars(seed, store.store_id, way),
+        stockroom=stockroom,
         knows_every_wish=options.buying and options.buying_rule == DIAGNOSTIC_RULE,
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),
         source=source,

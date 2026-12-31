@@ -332,6 +332,25 @@ class HeardRequest:
 
 
 @dataclass(frozen=True)
+class NotFound:
+    """A pair that was there and was not found for somebody who would have taken it.
+
+    See world/tight_space.py. They were told no, as if the shelf were empty. One request can have a
+    row for each variant that was looked for in vain, best first, also when it ended in a sale of
+    the next one. A missed first choice without a row here was truly not there.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str  # the id of the request
+    sequence: int
+    at: datetime
+    variant_id: str  # what was there and not found
+    units_there: int  # of this variant, at that moment
+    units_in_shop: int  # of everything, when somebody first asked that day
+
+
+@dataclass(frozen=True)
 class WrongBox:
     """A pair that was put back into the box of another size. See world/wrong_boxes.py.
 
@@ -656,6 +675,7 @@ class HiddenLog:
     orders_too_small: tuple[OrderTooSmall, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     hits_again: tuple[HitAgain, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     heard_requests: tuple[HeardRequest, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    not_found: tuple[NotFound, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.

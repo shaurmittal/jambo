@@ -453,6 +453,12 @@ _REASONS: Final = (
         "those of the first day too",
     ),
 )
+# With tight_space there is one more, and only a run in which it happened has the row.
+_NOT_FOUND: Final = (
+    "there_but_not_found",
+    "There, and not found",
+    "There was a real unit at that moment. The shop was too full, and nobody found it in time",
+)
 
 
 def measure_run(run_dir: Path) -> RunMeasures:
@@ -590,6 +596,7 @@ def _count_store(
     tried_on = if_there(hidden, "tried_on", "visit_id")
     waiting = if_there(hidden, "waiting_shoppers", "came_back_day")
     unasked = if_there(hidden, "not_on_the_wall", "asked_for")
+    not_found = if_there(hidden, "not_found", "event_id", "variant_id")
     if unasked is not None:
         wishes = first_wishes(run_dir).filter(pl.col("store_id") == store_id)
         wishes = wishes.select("first_choice", "fulfilled_variant").collect()
@@ -680,7 +687,7 @@ def _count_store(
                 _count_deferred(deferred, orders, days),
                 _count_deliveries(receipts, receipt_errors),
                 _count_disagreements(closing),
-                _count_unmet(outcomes, closing, opening),
+                _count_unmet(outcomes, closing, opening, not_found),
                 _count_hours(seed, store, paydays),
             ]
         ),
@@ -830,19 +837,26 @@ def _count_disagreements(closing: pl.DataFrame) -> Counter[str]:
 
 
 def _count_unmet(
-    outcomes: pl.DataFrame, closing: pl.DataFrame, opening: pl.DataFrame | None
+    outcomes: pl.DataFrame,
+    closing: pl.DataFrame,
+    opening: pl.DataFrame | None,
+    not_found: pl.DataFrame | None = None,
 ) -> Counter[str]:
     """First choices not met, by what the shelf and the record held at the close before.
 
-    That the shelf was empty at the moment of the request is certain: a first choice is always
-    sold when there is one. The record at that moment is in no row, so this looks at the close
-    before. The first day of the run has the opening stock before it. The day a variant
-    launches has nothing before it, so a request on that day has no such close.
+    Those that were there and not found (tight_space) have hidden rows of their own and are counted
+    by those alone. For all others the shelf was certainly empty at the moment of the request: a
+    first choice that is there and found is always sold. The record at that moment is in no row, so
+    this looks at the close before. The first day of the run has the opening stock before it. The
+    day a variant launches has nothing before it, so a request on that day has no such close.
     """
     before = [closing.with_columns(pl.col("day").dt.offset_by("1d"))]
     if opening is not None:
         before.append(opening)
-    unmet = outcomes.filter("unmet").select("day", variant_id="first_choice")
+    unmet = outcomes.filter("unmet").select("event_id", "day", variant_id="first_choice")
+    all_unmet = unmet.height
+    if not_found is not None:
+        unmet = unmet.join(not_found, on=["event_id", "variant_id"], how="anti")
     evening = unmet.join(pl.concat(before), on=["variant_id", "day"], how="left")
     on_record, on_shelf = pl.col("recorded_units") > 0, pl.col("physical_units") > 0
     # A comparison with a missing close is neither true nor false, and filter leaves it out.
@@ -852,6 +866,7 @@ def _count_unmet(
         unmet_on_empty_record=evening.filter(~on_record & ~on_shelf).height,
         unmet_with_stock_on_shelf=evening.filter(on_shelf).height,
         unmet_without_a_close=evening.filter(pl.col("physical_units").is_null()).height,
+        unmet_and_not_found=all_unmet - unmet.height,
     )
 
 
@@ -1137,9 +1152,10 @@ def _unmet_reasons(n: Counter[str], unmet: int) -> tuple[UnmetReason, ...]:
         "ran_out_on_the_day": n["unmet_with_stock_on_shelf"],
         "no_close_before": n["unmet_without_a_close"],
     }
+    if n["unmet_and_not_found"]:
+        counted[_NOT_FOUND[0]] = n["unmet_and_not_found"]
     return tuple(
-        UnmetReason(reason, counted[reason], _share(counted[reason], unmet))
-        for reason, _, _ in _REASONS
+        UnmetReason(reason, count, _share(count, unmet)) for reason, count in counted.items()
     )
 
 
@@ -1570,7 +1586,7 @@ def _cash_rows(cash: dict[str, Cash]) -> list[str]:
 
 
 def _unmet_reason_lines(reasons: Sequence[UnmetReason]) -> list[str]:
-    in_words = {reason: (name, meaning) for reason, name, meaning in _REASONS}
+    in_words = {reason: (name, meaning) for reason, name, meaning in (*_REASONS, _NOT_FOUND)}
     rows = []
     for row in reasons:
         name, meaning = in_words[row.reason]

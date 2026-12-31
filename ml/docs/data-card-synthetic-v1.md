@@ -143,6 +143,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
 | `price_times` | Only in code | Multiplies every price the shop asks, to ask what the same shoppers would have done at dearer or cheaper tags. The brand's list, the cost of the goods and what shoppers are used to stay as drawn. Without `price_matters` nobody minds |
 | `owner_hears` | `--owner-hears` | The shop keeps some of what people asked for aloud and did not get. The owner comes to know a part of it for some days and counts it in their own refills, once the same item came up often enough. About one shop in seven also writes a small part into a book, the observed table `request_notes`. On a busier day less is kept. Who said nothing is in neither. Off, the owner knows of a missed request only when the record said there was a unit. Every share is our assumption (`docs/world/HEARING.md`) |
 | `request_books` | Only in code | With `owner_hears`: the share of shops that keep a book of missed requests, in place of the world's own. 1 gives every shop one, to ask what a book is worth where there is one |
+| `tight_space` | `--tight-space` | Off unless asked for. A shop has room for so many units: the stock it was drawn to open with, or 20 weeks of the sales its owner expects if that is more, times a headroom of 1.0 to 1.9 that the shop draws. Above that a pair that is there is now and then not found when somebody asks, and they are told no as if the shelf were empty. The chance grows with how far over the shop is, up to 3 to 16 in 100. The hidden table `not_found` has every such time, and the manifest has what the shop drew under `resolved`. `stock_multiplier` does not change the room. The owner knows neither the number nor what was not found: only that somebody asked for what the record has and left without it. Up to its room a shop is the same as without the setting. More in `ml/docs/world/TIGHT-SPACE.md` |
 | `buying` | `--no-buying` | The owner at work. Without it nothing is ordered, delivered, counted or discounted |
 | `buying_rule` | `--buying-rule last_month` or `weeks_of_stock` | Who decides how much to reorder of what already sells. `owner` unless asked otherwise: the rules under [The owner](#the-owner). The other two are simple rules to compare it with. First buys of a launch, counts and markdowns are the owner's under all three |
 | `markdowns` | `--no-markdowns` | Lower prices for stock that does not sell |
@@ -739,6 +740,16 @@ A request that was not met and that the shop kept, with the setting `owner_hears
 | `variant_id` | What they asked for first and did not leave with | Never |
 | `how` | `written`: it is in the shop's book. `told`: the owner came to know of it and nothing was written | Never |
 | `busy` | That day's number of requests over the mean of the shop's last open days, 28 at most. 1 is a usual day, and so are the first 7 open days of a run. Above 1 less is kept | Never |
+
+#### `not_found`
+
+A pair that was in the shop and was not found for somebody who would have taken it, with the setting `tight_space`: the shop held more than it has room for. They were told no, as if the shelf were empty, so they took their next choice or left. A request can have several rows, one for each variant that was looked for in vain, and then it can still have ended in a sale of another one. A first choice that was missed and has no row here was truly not there. The pair stays where it is, and the next shopper has luck of their own. This table has a file only in a run with at least one such row.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `variant_id` | What was there and not found | Never |
+| `units_there` | How many of this variant were on the shelf at that moment | Never |
+| `units_in_shop` | How many units of everything the shop held, counted when somebody first asked that day. The room it is set against is in the manifest under `resolved`, as `comfortable_units` of `tight_space` | Never |
 
 ## Where every number comes from
 

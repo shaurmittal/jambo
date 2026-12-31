@@ -56,7 +56,7 @@ class Request:
 
     A variant is one style in one colour and one size. alternatives are the other variants
     this shopper would accept, best first. With none, the shopper leaves when the first choice
-    is not on the shelf.
+    is not on the shelf, or is there and not found (Stockroom).
     """
 
     request_id: str
@@ -412,6 +412,19 @@ class Ears(Protocol):
         It is asked once for every wish that was said aloud and whose first choice was not what
         they left with, also when they took something instead. busy is today's number of requests
         over the shop's usual number, 1 on a usual day.
+        """
+        ...
+
+
+class Stockroom(Protocol):
+    """Whether a pair that is in the shop is found while the shopper waits. Hidden: nobody knows."""
+
+    def finds(self, request_id: str, variant_id: str, units: int) -> bool:
+        """It is asked about each variant of a wish that is there, best first, until one is found.
+        Never about one that is not there.
+
+        units is what the whole shop holds, counted once a day when somebody first asks. What it
+        does not find stays where it is, and the next shopper has luck of their own.
         """
         ...
 
@@ -817,6 +830,8 @@ class StoreScenario:
     floor: Floor | None = None
     # Has the shop keep some of what people asked for and did not get. None: nothing of it.
     ears: Ears | None = None
+    # Has a pair that is there not be found now and then. None: whatever is there is found.
+    stockroom: Stockroom | None = None
     # A DIAGNOSTIC, and never a shop: the owner's view also answers what everybody truly came for
     # (Visible.wanted_units). No real owner and no product can know that. It is there to measure
     # how much a perfect request log would be worth at most.
