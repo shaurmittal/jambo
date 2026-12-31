@@ -72,33 +72,100 @@ def _weeks_of_stock(line: Line, evening: int) -> int:
     return _missing(line, max(1, target))
 
 
-def _cover(pace: Fraction) -> int:
+def _cover(pace: Fraction | float) -> int:
     """The units that last WEEKS_OF_STOCK weeks at this many a day, rounded up, and one at least."""
-    return max(1, ceil(pace * 7 * WEEKS_OF_STOCK))
+    # Rounded first, so that a pace worked out with fractions of a day is not pushed over a whole
+    # unit by its last binary digit.
+    return max(1, ceil(round(pace * 7 * WEEKS_OF_STOCK, 9)))
 
 
-def _assist_sales(line: Line, evening: int) -> int:
-    """Six weeks of stock at the pace of the days it was in stock: what the till alone can say.
+# How many in-stock days of its style's pace a size is believed to sell at before it has sold
+# anything, and a style of the shop's. Our choice, and not fitted to any result: a week.
+PRIOR_DAYS: Final = 7
+# The least share of missed requests a book is taken to hold. Below it one line would stand for
+# more than fifty people.
+LEAST_WRITTEN: Final = 0.02
 
-    It stands for an assistant that reads the shop's sales and stock records and nothing else. It
-    differs from weeks_of_stock in one thing: an item that was sold out for half the month is not
-    taken for one that sells half as fast.
-    """
+
+def _style(variant_id: str) -> str:
+    """A style in one colour: every size of it."""
+    return variant_id.rsplit("/", 1)[0]
+
+
+def _days_in_stock(line: Line) -> int:
     seen = line.visible
-    return _missing(line, _cover(Fraction(seen.sold_28d, seen.exposure_days)))
+    return seen.look_back_days if seen.in_stock_days_28d is None else seen.in_stock_days_28d
 
 
-def _assist_requests(line: Line, evening: int) -> int:
-    """The same, and it also reads the shop's book of what people asked for and did not get.
+def paces(lines: Sequence[Line], *, book: bool) -> dict[str, float]:
+    """Of every size, the units a day an assistant believes it would sell if it were always there.
 
-    A line of the book counts as a sale that was lost. The book never has all of them, and this
-    rule does not guess how many are missing. As the owner does (Snapshot.with_what_was_heard), it
-    takes the higher of two paces, so nobody is counted twice.
+    What an assistant can work out from a shop's till and stock records, and with book from its
+    book of missed requests too. Nothing in it comes from the hidden world.
+
+    **The till.** A size sold `sold` units on the `days in` that the record said there was stock.
+    Few sizes sell more than a pair or two a month, so sold over days in is mostly luck: one pair
+    in the one week a size was there is not a size that sells four a month. So each size starts
+    from the pace of its style in that colour, as if it had been watched at that pace for a week,
+    and each style starts the same way from the pace of the whole shop:
+
+        pace = (sold + 7 x its style's pace) / (days in + 7)
+
+    The first version divided sold by days in, at least seven. A rule that read no stock record at
+    all beat it (independent audit, Dec 31, 2026).
+
+    **The book.** A day without stock is a day on which a share c of those who came for the size
+    is written down. So such a day is worth c of a day, and a line of the book is worth a sale:
+
+        pace = (sold + lines + 7 x its style's pace) / (days in + c x days out + 7)
+
+    c is not known to anybody. It is worked out from the shop's own records: all the lines the
+    book has, over all the people the till's paces say came on days without stock. The first
+    version took the higher of the till's pace and (sold + lines) over all days, which is c = 1
+    or no book at all, so a book that held every tenth miss added nothing.
+
+    What it gets wrong on purpose, like any reader of a real book: it cannot tell a shopper who
+    asked and then bought another shoe from one who left, and it takes a day before a new shoe
+    came out for a day without stock.
     """
-    seen = line.visible
-    by_sales = Fraction(seen.sold_28d, seen.exposure_days)
-    by_asks = Fraction(seen.sold_28d + seen.noted_28d, seen.look_back_days)
-    return _missing(line, _cover(max(by_sales, by_asks)))
+    seen = {line.visible.variant_id: line.visible for line in lines}
+    days_in = {line.visible.variant_id: _days_in_stock(line) for line in lines}
+    shop_days = sum(days_in.values())
+    shop = sum(one.sold_28d for one in seen.values()) / shop_days if shop_days else 0.0
+    sold_of: dict[str, int] = {}
+    days_of: dict[str, int] = {}
+    for name, one in seen.items():
+        style = _style(name)
+        sold_of[style] = sold_of.get(style, 0) + one.sold_28d
+        days_of[style] = days_of.get(style, 0) + days_in[name]
+    sizes_of: dict[str, int] = {}
+    for name in seen:
+        sizes_of[_style(name)] = sizes_of.get(_style(name), 0) + 1
+
+    def of_its_style(name: str) -> float:
+        # A size's pace: the style's sales over the days its sizes were there, begun at the shop's.
+        style = _style(name)
+        return (sold_of[style] + PRIOR_DAYS * sizes_of[style] * shop) / (
+            days_of[style] + PRIOR_DAYS * sizes_of[style]
+        )
+
+    till = {
+        name: (one.sold_28d + PRIOR_DAYS * of_its_style(name)) / (days_in[name] + PRIOR_DAYS)
+        for name, one in seen.items()
+    }
+    if not book:
+        return till
+    days_out = {name: one.look_back_days - days_in[name] for name, one in seen.items()}
+    came = sum(till[name] * days_out[name] for name in seen)
+    lines_kept = sum(one.noted_28d for one in seen.values())
+    # One line more than was kept over two people more than came: a shop with nothing to go on is
+    # taken to write down half, and a shop with a lot to go on is taken at its word.
+    written = min(1.0, max(LEAST_WRITTEN, (lines_kept + 1) / (came + 2)))
+    return {
+        name: (one.sold_28d + one.noted_28d + PRIOR_DAYS * of_its_style(name))
+        / (days_in[name] + written * days_out[name] + PRIOR_DAYS)
+        for name, one in seen.items()
+    }
 
 
 def _assist_truth(line: Line, evening: int) -> int:
@@ -128,14 +195,15 @@ def _missing(line: Line, target: int) -> int:
 _SIMPLE_RULES: Final[Mapping[str, Callable[[Line, int], int]]] = {
     "last_month": _last_month,
     "weeks_of_stock": _weeks_of_stock,
-    "assist_sales": _assist_sales,
-    "assist_requests": _assist_requests,
     "assist_truth": _assist_truth,
 }
+# The rules that look at the whole shop before they say anything of one size (paces): whether
+# each reads the book of missed requests.
+_ASSISTANTS: Final[Mapping[str, bool]] = {"assist_sales": False, "assist_requests": True}
 # The one rule that is told what nobody can know. A run under it is a diagnostic.
 DIAGNOSTIC_RULE: Final = "assist_truth"
 # "owner" is the world's own buying policy, which decides about refills itself.
-BUYING_RULES: Final = ("owner", *_SIMPLE_RULES)
+BUYING_RULES: Final = ("owner", *_SIMPLE_RULES, *_ASSISTANTS)
 
 
 def refills(
@@ -147,11 +215,18 @@ def refills(
     left is put off, and one after it that does fit is still bought. first_day is the first day
     of the run.
     """
-    if rule not in _SIMPLE_RULES:
-        raise ValueError(f"{rule!r} is not one of the simple rules: {', '.join(_SIMPLE_RULES)}")
-    wanted = _SIMPLE_RULES[rule]
+    if rule not in _SIMPLE_RULES and rule not in _ASSISTANTS:
+        known = ", ".join((*_SIMPLE_RULES, *_ASSISTANTS))
+        raise ValueError(f"{rule!r} is not one of the simple rules: {known}")
     evening = (day - first_day).days + 1
     on_offer = [line for line in lines if _on_offer(line, day)]
+    if rule in _ASSISTANTS:
+        believed = paces(on_offer, book=_ASSISTANTS[rule])
+
+        def wanted(line: Line, evening: int) -> int:
+            return _missing(line, _cover(believed[line.visible.variant_id]))
+    else:
+        wanted = _SIMPLE_RULES[rule]
     orders, deferred = [], []
     for line in sorted(
         on_offer, key=lambda item: (-item.visible.sold_28d, item.visible.variant_id)

@@ -833,6 +833,14 @@ def refused(run_dir: Path, out: Path, message: str, as_of: datetime | None = Non
     assert (files_in(out.parent) if out.parent.exists() else set()) == before
 
 
+def test_a_run_whose_buying_rule_knew_every_wish_is_refused(tmp_path: Path) -> None:
+    """Its purchase orders are sized by what no shop can know (independent audit, Dec 31, 2026)."""
+    usual = save(tmp_path, the_store(), run_id="usual")
+    assert export_run(usual, tmp_path / "x")
+    told = save(tmp_path, replace(the_store(), knows_every_wish=True), run_id="told")
+    refused(told, tmp_path / "y", "diagnostic")
+
+
 def test_a_moment_that_is_not_in_utc_is_refused(run_dir: Path, tmp_path: Path) -> None:
     refused(run_dir, tmp_path / "x", "UTC", datetime(2026, 3, 3, 9))  # noqa: DTZ001
     toronto = timezone(timedelta(hours=-5))

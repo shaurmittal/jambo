@@ -169,3 +169,29 @@ def test_the_diagnostic_counts_every_first_wish_once() -> None:
     result = lived(0, replace(HEARS, buying_rule=DIAGNOSTIC_RULE))
     first = [row for row in result.hidden.outcomes if is_first_ask(row.event_id)]
     assert 0 < len(first) <= len(result.hidden.outcomes)
+
+
+def test_the_diagnostic_is_told_of_each_first_wish_exactly_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The test above could not tell a diagnostic that counted every wish three times (audit)."""
+    from jambo_ml.simulate.core.owner_view import OwnerRecords
+
+    told: Counter[tuple[date, str]] = Counter()
+    real = OwnerRecords.add_wanted
+
+    def add_wanted(self: OwnerRecords, day: date, variant_id: str) -> None:
+        told[day, variant_id] += 1
+        real(self, day, variant_id)
+
+    monkeypatch.setattr(OwnerRecords, "add_wanted", add_wanted)
+    scenario = world_store(SEED, 4, MONDAY, 30, replace(HEARS, buying_rule=DIAGNOSTIC_RULE))
+    result = run_batch(run_id="run-1", seed=SEED, scenarios=[scenario], code_revision="test")
+    first = Counter(
+        row.first_choice for row in result.hidden.outcomes if is_first_ask(row.event_id)
+    )
+    by_variant: Counter[str] = Counter()
+    for (_, variant_id), times in told.items():
+        by_variant[variant_id] += times
+    assert sum(first.values()) > 100
+    assert by_variant == first

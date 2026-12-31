@@ -146,4 +146,7 @@ def store_settings(scenario: StoreScenario) -> dict[str, object]:
         **stock,
         "requests": len(scenario.requests),
         "adjustments": len(scenario.adjustments),
+        # Only on a store whose owner was told what every shopper came for. Its orders give that
+        # away, so an export refuses the run (export.py).
+        **({"diagnostic": "knows every wish"} if scenario.knows_every_wish else {}),
     }

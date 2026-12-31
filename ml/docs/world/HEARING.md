@@ -48,9 +48,25 @@ Hearing changes what the shop knows and nothing that happens in it. Under a buyi
 | --- | --- | --- |
 | `assist_sales` | Sales, over the days the record said there was stock | An assistant that has the till and nothing else |
 | `assist_requests` | The same, and the shop's book of missed requests | The same assistant in a shop that keeps a book, however thin |
-| `assist_truth` | What everybody truly came for | **A diagnostic. No shop, owner or product can know this.** It says what a perfect log would be worth at most |
+| `assist_truth` | What everybody truly came for as a first wish | **A diagnostic. No shop, owner or product can know this.** It is not an upper bound either: a second wish that nobody speaks never reaches it |
 
-Under `assist_truth` the scenario says `knows_every_wish`, and the owner's view answers `wanted_units`. In every other run that question raises an error.
+Under `assist_truth` the scenario says `knows_every_wish`, and the owner's view answers `wanted_units`. In every other run that question raises an error. The run's manifest marks each such store, and **an export refuses the run**: its purchase orders are sized by what no shop can know.
+
+### How the two real ones work out a pace (rewritten Dec 31, 2026)
+
+Both are in `paces` (`assembly_buying_rules.py`), and neither reads anything of the hidden world.
+
+- **The till.** Few sizes sell more than a pair or two a month, so sold over days in stock is mostly luck. Each size starts from the pace of its style in that colour, as if it had been watched at that pace for a week, and each style starts the same way from the pace of the whole shop: `pace = (sold + 7 x its style's pace) / (days in + 7)`. A size that was never in stock is believed to sell as its style does.
+- **The book.** A day without stock is a day on which a share `c` of those who came is written down. So such a day counts as `c` of a day and a line of the book as a sale: `pace = (sold + lines + 7 x its style's pace) / (days in + c x days out + 7)`.
+- **Nobody knows `c`, so it is worked out from the shop's own records:** all the lines the book has, over all the people the till's paces say came on days without stock. One line is added above and two people below, so a shop with nothing to go on is taken to write down half. It is never taken below 2 in 100.
+- **The week is our choice** and was fitted to no result.
+
+**Why they were rewritten.** An independent audit found two faults in the first versions, and both made the request book look worthless:
+
+- The first `assist_requests` took the higher of the till's pace and (sold + lines) over all 28 days. That is `c = 1` or no book at all. A book that held every tenth miss added nothing, and so did one that held every miss whenever the till's pace was the higher.
+- The first `assist_sales` divided sold by days in stock, at least seven. One pair in the one week a size was there became four a month. A rule that reads no stock record at all (`weeks_of_stock`) earned more.
+
+**What they still get wrong, as any reader of a real book would:** a shopper who asked and then bought another shoe is counted as lost, a day before a new shoe came out counts as a day without stock, and a size whose record says one pair that is not on the shelf has no day without stock at all.
 
 ## What it does not do
 

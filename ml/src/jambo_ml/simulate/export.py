@@ -326,6 +326,7 @@ def export_run(run_dir: Path, out: Path, *, as_of: datetime | None = None) -> Pa
     # Where the folder really ends up, whatever links are on the way.
     _check_path(run_dir, out.parent.resolve() / out.name)
     seed = _seed_of(run_dir)
+    _check_no_diagnostic(run_dir)
     _check_columns(run_dir)
     if as_of is not None:
         _check_moment(run_dir, as_of)
@@ -461,6 +462,25 @@ def _seed_of(run_dir: Path) -> int:
             f"{run_dir} was made from more than one seed, and an export has the code for one"
         )
     return manifest["seed"]
+
+
+def _check_no_diagnostic(run_dir: Path) -> None:
+    """Refuse a run in which somebody was told what no shop can know.
+
+    Under the diagnostic buying rule the orders are sized by what every shopper truly came for. An
+    export of such a run would carry the answer inside its purchase orders, looking like any other
+    shop's records.
+    """
+    told = [
+        store["store_id"]
+        for store in read_manifest(run_dir)["scenario"]["stores"]
+        if store.get("diagnostic")
+    ]
+    if told:
+        raise ValueError(
+            f"{run_dir.name} is a diagnostic: in {len(told)} of its stores the buying rule was "
+            "told what every shopper came for, and the orders show it. It is never exported"
+        )
 
 
 def _path(folder: Path, table: str) -> Path:
