@@ -2748,3 +2748,12 @@ new(
     "An assistant that reads the till and the stock record is blind to these misses, so the missed-demand test understates what a request record could do where the brief's own example sits.",
     "An adviser's action that asks for a count of one size, at the cost of somebody's time, and a rule that proposes it where the book and the record disagree.",
 )
+new(
+    "96",
+    "WP-12",
+    "Over a third of missed first wishes are for a size the owner has already ordered",
+    "A miss is counted the same whether nothing was done, an order is on its way, the supplier has said no, or the record shows a pair. The assistants' rules and the missed-demand test treat every miss as news to the owner.",
+    "D R",
+    "The value of a request record is overstated where the owner already acted and understated where the record is wrong.",
+    "Split the answer key by what the owner had done on the evening before each miss, and score a suggestion only against the misses it could have changed.",
+)
