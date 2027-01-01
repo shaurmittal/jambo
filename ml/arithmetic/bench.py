@@ -34,8 +34,8 @@ from jambo_ml.simulate.export import export_run, exports_that_share_a_seed
 
 ROOT = Path("data/synthetic_v1")
 TABLES = ("stores", "store_days", "catalog", "sales", "snapshots", "adjustments")
-# The first 90 days of a run are a shop finding its feet. Half a year later a rule has a season.
-EVENINGS = range(180, 720, 60)
+# The first 26 weeks of a run are a shop finding its feet (the recipe): no evening before that.
+EVENINGS = range(182, 720, 60)
 HORIZONS = (28, 91, 182)
 ID = ["shop", "evening", *SHOE]
 

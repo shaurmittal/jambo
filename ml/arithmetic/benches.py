@@ -77,7 +77,7 @@ def shorts(export: Path, run: Path, store: str) -> pl.DataFrame:
     boxes = lines.group_by("supplier_id", "day", "promised_day").agg(
         pl.len().alias("lines"), short=pl.col("short").any()
     )
-    boxes = boxes.filter(pl.col("day") >= first + timedelta(180)).sort("day", "supplier_id")
+    boxes = boxes.filter(pl.col("day") >= first + timedelta(182)).sort("day", "supplier_id")
     out = []
     for (day,), tonight in boxes.group_by("day", maintain_order=True):
         known = seen(shop, day)
@@ -137,7 +137,7 @@ def records(export: Path, run: Path, store: str, lists: Mapping[str, Lister]) ->
     shop = load(export, store, TABLES)
     days = shop["store_days"]["day"]
     out = []
-    for n in range(180, 720, 60):
+    for n in range(182, 720, 60):
         day = days.min() + timedelta(n)
         if day > days.max():
             break
@@ -212,7 +212,7 @@ def money(export: Path, run: Path, store: str, tellers: Mapping[str, Teller]) ->
     shop = load(export, store, TABLES)
     days = shop["store_days"]["day"]
     out = []
-    for n in range(180, 720, 30):
+    for n in range(182, 720, 30):
         day = days.min() + timedelta(n)
         for ahead in (30, 60):
             if day + timedelta(ahead) > days.max():
@@ -283,7 +283,7 @@ def deliveries(export: Path, run: Path, store: str, judges: Mapping[str, Judge])
     real = lines.group_by("supplier_id", "day", "promised_day").agg(
         days=(pl.col("arrives") - pl.col("promised_day")).dt.total_days().median()
     )
-    start = shop["store_days"]["day"].min() + timedelta(180)
+    start = shop["store_days"]["day"].min() + timedelta(182)
     real = real.filter(pl.col("day") >= start).sort("day", "supplier_id", "promised_day")
     out = []
     for (day,), tonight in real.group_by("day", maintain_order=True):
