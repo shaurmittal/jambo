@@ -32,8 +32,8 @@ opens the code they are not verified. In all, 98 lines are "not checked".
 
 ## The evidence: 20 records
 
-10 are those that numbers in the code rest on. 10 were drawn (`Random("rebuild-check-evidence")`). Seven sources I opened
-myself, after Ishnoor allowed the sites: marked **read**. For the others I went by what a web search shows of the same page, which is weaker than reading it.
+10 are those that numbers in the code rest on. 10 were drawn (`Random("rebuild-check-evidence")`). Seven records I checked on the page
+itself, after the sites were allowed: marked **read**. For the others I went by what a web search shows of the same page, which is weaker than reading it.
 Of all 150 records 61 say themselves that nobody opened the source.
 
 | Record | What it is for | What I saw | Result |

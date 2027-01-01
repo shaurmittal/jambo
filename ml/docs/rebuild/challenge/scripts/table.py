@@ -1,4 +1,4 @@
-# ruff: noqa: ANN, B023, B905, E501
+# ruff: noqa: ANN001, ANN201, ANN202, B023, B905, E501
 """The tables of the report, from data/audit/paired. From ml/: python .../table.py [base plan]"""
 
 import json

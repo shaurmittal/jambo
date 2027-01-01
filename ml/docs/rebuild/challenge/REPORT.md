@@ -1,7 +1,7 @@
 # The new rules, challenged
 
 Independent checker, 31 December 2026, commit `cabec2e`. Every number is about that commit. The joined version of the same evening (`7912a77`) is not
-in here, and others say that several of these faults are mended there (table below).
+in here. **What is left of these faults in the joined version is in [JOINED.md](JOINED.md).**
 Nothing in this file says that a rule is right. It says what broke, what did not break when I tried, and what I could not try.
 
 Labels: **found** = counted in a run or worked out from the code. **estimated** = from a source by a step of my own.
@@ -15,6 +15,7 @@ the plan. Plans of the second list ran on 36 of the shops. "Earned" is money in,
 1. **A pretend sale wins in 72 of 72 shops** (found). Tags up 25%, 20% off for ever: the shopper pays the old price.
    The middle shop earns 8.6 points of its sales more and sells 6% more pairs.
    Cause: `goods.py:markdown_factor` counts a discount more strongly than the same change of the tag, and it never wears off.
+   It is not only that higher tags soften the owner's own markdowns: with no markdowns at all it still wins in 35 of 36 shops, by 6.0 points.
 2. **Wages buy nothing in most shops** (found). Everybody sent home for the whole year: 61 of the 65 shops that pay wages earn more, by 15 points in the middle one, and only
    5 of 72 shops close instead of 12. By size:
 
@@ -87,9 +88,10 @@ Clearing late beats no markdowns in only 6 of the 24. A second year does not men
 **Against what I wrote down before the runs:** price times 100, the pretend sale, nobody paid, no markdowns and half a year of stock came out as expected. I was wrong on one:
 I expected that clearing at the end of a season beats no markdowns, and it does not.
 
-## Said to be mended since, not checked by me
+## Said to be mended since
 
-This is what the other lanes write on issue #1. None of it is confirmed here.
+This is what the other lanes wrote on issue #1 when these runs ended. Items 1 to 5 were tried again afterwards, see [JOINED.md](JOINED.md): 1 and 4 did not come back, 2, 3 and 5 are still there.
+Items 6 to 8 I have not checked.
 
 | Item | What they say |
 | --- | --- |
