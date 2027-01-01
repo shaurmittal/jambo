@@ -231,6 +231,7 @@ from jambo_ml.simulate.world.wall_room import (
     wall_room,
 )
 from jambo_ml.simulate.world.worn_out import steady_hours, tired_owner
+from jambo_ml.simulate.world.worn_range import left_of_range
 from jambo_ml.simulate.world.wrong_boxes import (
     put_back_as,
     weeks_since_a_count,
@@ -670,6 +671,12 @@ class WorldOptions:
     # and comes from no real store. Off, every size that has not sold for some weeks is counted,
     # again and again, so the record is right on nearly every day.
     stock_counts: bool = False
+    # Whoever counts is paid for the hours, or is the owner of a shop without staff. One to three
+    # sizes of a hundred are written down wrong, mostly by one pair. And one owner in three has the
+    # fifth of the shoes that sells best counted once a week (ml/docs/world/COUNTS-ARE-WORK.md).
+    # Every width is an assumption and comes from no real store. Refused without stock_counts, and
+    # without staff_roster, which says what an hour costs.
+    counts_are_work: bool = False
     # Now and then a pair is rung up as another size or colour of the same shoe
     # (ml/docs/world/WRONG-RINGS.md). The books then say that one was sold, at its price, and the
     # record of both is one unit off until somebody counts. Each store draws how often. In some it
@@ -756,6 +763,12 @@ class WorldOptions:
     # usual price is what the shop's own middle markup makes of the cost, so no shop is dear as a
     # whole. Every number is an assumption, and all of it is hidden. It needs tag_price.
     price_elsewhere: bool = False
+    # A shoe that is not new any more is less range, and keeps nobody from asking for the others
+    # (ml/docs/world/WORN-RANGE.md). Off, how many ask goes by the average wish over every shoe the
+    # shop ever had, so each pair that nobody wants any more drives people off the new ones and
+    # every shop sells less from year to year. Nothing is drawn for it. All of it is hidden. It
+    # needs goods and demand_habits.
+    worn_range: bool = False
     # Every tag times this, for asking "what if this shop were dearer?". Without tag_price nobody
     # minds.
     price_level: float = 1.0
@@ -876,6 +889,12 @@ class WorldOptions:
     # paid. Every width is an assumption and comes from no real store. Refused without
     # supplier_credit, for nobody else waits for money.
     pays_first: bool = False
+    # A supplier that has waited for months ends it: it gives no credit again, and lets the money
+    # go, sends a collector or goes to court (ml/docs/world/ENDS-IT.md). On the day of the court
+    # the money is taken before anything else, and a shop that does not have it closes for good.
+    # Every number is an assumption. Refused without supplier_credit, and without fixed_costs, for
+    # without rent no shop ever closes.
+    supplier_ends_it: bool = False
     # A seasonal shoe that is left over is last year's model when its season comes back
     # (ml/docs/world/CARRY-OVER.md): it is wanted a part of what it was the season before, and less
     # again the year after. Each item draws its part, so a classic comes back nearly as it was and
@@ -1008,6 +1027,11 @@ class WorldOptions:
         if self.price_elsewhere and not self.tag_price:
             raise ValueError(
                 "price_elsewhere is about shoppers who mind a price. It needs tag_price"
+            )
+        if self.worn_range and not (self.goods and self.core_styles and self.demand_habits):
+            raise ValueError(
+                "worn_range is about what an old shoe is worth to the range. It needs goods with "
+                "core_styles, which age it, and demand_habits, with the pull of the range"
             )
         if self.trades_calendar and not (self.goods and self.core_styles and self.collections):
             raise ValueError(
@@ -1148,6 +1172,7 @@ class WorldOptions:
             ("boxes_wait", "boxes that wait until no shopper needs help", on_the_floor),
             ("busy_floor", "shoppers who wait for somebody", on_the_floor[:2]),
             ("owner_evenings", "what is left of a day in the shop", on_the_floor[:2]),
+            ("counts_are_work", "what a count costs", ("stock_counts", *on_the_floor[:2])),
             ("staff_roster", "the people that the wages of a shop pay for", on_the_floor[:1]),
         ):
             missing = [other for other in needs if not getattr(self, other)]
@@ -1180,6 +1205,11 @@ class WorldOptions:
             raise ValueError(
                 "hits_again is about seasonal shoes that sell faster than planned, and without "
                 "core_styles no shoe is seasonal. It needs core_styles"
+            )
+        if self.supplier_ends_it and not (self.supplier_credit and self.fixed_costs):
+            raise ValueError(
+                "supplier_ends_it is about suppliers who have waited for their money for months, "
+                "and about shops that close over it. It needs supplier_credit and fixed_costs"
             )
         if self.pays_first and not self.supplier_credit:
             raise ValueError(
@@ -2055,6 +2085,8 @@ class WorldDemand:
             "minds": self._minds(day),
             "opening": self.opening,
         }
+        if options.worn_range:
+            known["left"] = self._left(day)
         if self.seasons is not None or self.stock_of is not None:
             known["wishes"] = self._wishes(day)
         if self.goods is not None:
@@ -2093,8 +2125,20 @@ class WorldDemand:
                     wishes[item] = wishes.get(item, 1.0) * wanted
         return wishes
 
+    def _left(self, day: date) -> dict[tuple[str, str], float]:
+        """What is left of every shoe that is not new any more, for how much range there is."""
+        return left_of_range(self.seed, self.rows, self._aged(day), self.stock_of, day)
+
+    def range_on(self, day: date) -> tuple[float, ...]:
+        """How much there is to want in each size that day, a worn shoe for what is left of it."""
+        return range_appeal(
+            self.seed, self.store, self.rows, day, self.habits, left=self._left(day)
+        )
+
     def _aged(self, day: date) -> dict[tuple[str, str], float]:
         """What age leaves of the wish for last year's models, wherever it is counted."""
+        if self.goods is not None and self.goods.worn_range and self.goods.has_kinds:
+            return self.goods.left(day)
         if not isinstance(self.seasons, AgeingSeasons):
             return {}
         if self.goods is not None and self.goods.last_years is not None:
@@ -3041,6 +3085,7 @@ def world_store(
             one_shipment=options.one_shipment,
             supplier_kinds=options.supplier_kinds,
             stock_counts=options.stock_counts,
+            counts_are_work=options.counts_are_work,
             owner_evenings=options.owner_evenings,
             quiet_minutes_each=busy_floor(
                 seed, store.store_id, shoes=store.segment != "apparel"
@@ -3048,6 +3093,7 @@ def world_store(
             if options.quiet_hours
             else None,
             pays_first=options.pays_first,
+            supplier_ends_it=options.supplier_ends_it,
             typed_in_later=options.boxes_wait
             and not boxes_wait(seed, store.store_id).booked_at_the_door,
             store=store,
@@ -3113,6 +3159,7 @@ def world_store(
         if isinstance(shoppers_seasons, AgeingSeasons) and sorts.has_kinds:
             # Their seasons come from the goods then, and so does the one loss by age.
             sorts = replace(sorts, last_years=shoppers_seasons)
+        sorts = replace(sorts, worn_range=options.worn_range)
         # All of it is hidden.
         resolved["goods"] = asdict(sorts.rule) | {"kinds": dict(sorts.kinds)}
         if sorts.elsewhere is not None:
@@ -3181,6 +3228,8 @@ def world_store(
         dates=dates,
         window=window,
     )
+    if options.worn_range:
+        wants = replace(wants, opening=wants.range_on(first_day))
     crew = None
     if options.staff_roster:
         sells = usual_week_cents(
@@ -3196,6 +3245,8 @@ def world_store(
             seed, wants, first_day, days, options, weekly_cents(replace(costs, rent_cents=0)), sells
         )
         resolved |= crew.settings()
+        if options.counts_are_work and crew.team.paid_hours:
+            back_office = replace(back_office, hour_cents=crew.team.hour_costs_cents)
         if options.paid_cover:
             back_office = replace(back_office, cover=partial(crew.cover_cents, closed))
             resolved["paid_cover"] = {"owner_can": crew.owner_can, "usual_cover": crew.usual_cover}

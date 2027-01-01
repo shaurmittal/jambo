@@ -299,6 +299,7 @@ NEEDS = {
     "costs_of_sales": ("fixed_costs",),
     "new_openings": ("fixed_costs", "costs_of_sales"),
     "wrong_boxes": ("stock_counts", "fixed_costs", "costs_of_sales"),
+    "counts_are_work": ("stock_counts", "fixed_costs", "staff_roster"),
     "fair_beliefs": ("catalog_habits",),
     "goods": ("core_styles",),
     "trades_calendar": ("core_styles", "goods", "collections"),
@@ -308,7 +309,9 @@ NEEDS = {
     "closeouts": ("core_styles",),
     "overheads": ("fixed_costs", "costs_of_sales"),
     "price_elsewhere": ("tag_price",),
+    "worn_range": ("goods", "core_styles", "demand_habits"),
     "pays_first": ("supplier_credit",),
+    "supplier_ends_it": ("supplier_credit", "fixed_costs"),
     "sale_draws": ("tag_price",),
     "settled_stock": ("catalog_habits",),
     "fits_its_sales": (

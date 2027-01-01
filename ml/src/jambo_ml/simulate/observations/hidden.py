@@ -402,6 +402,27 @@ class StoreClosing:
 
 
 @dataclass(frozen=True)
+class SupplierEnding:
+    """A supplier that has waited long enough for its money, on the evening it ends it with a shop.
+
+    It lets the money go, sends a collector, or goes to court. A shop that closes on court_day and
+    has no "close" among its rescue_steps closed because it did not have what the court asked for.
+    Only a run with supplier_ends_it on (WorldOptions) can have these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    day: date  # the store's own day
+    supplier_id: str
+    does: str  # "lets go", "collector" or "court"
+    late_cents: int  # what was past its day that evening
+    court_day: date | None  # when the court takes the money. None: it does not sue
+
+
+@dataclass(frozen=True)
 class RescueStep:
     """Something an owner began or stopped on an evening, to save a shop that runs out of money.
 
@@ -775,6 +796,7 @@ class HiddenLog:
     employees: tuple[Employee, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     waiting_boxes: tuple[WaitingBox, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     owner_evenings: tuple[OwnerEvening, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    supplier_endings: tuple[SupplierEnding, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.

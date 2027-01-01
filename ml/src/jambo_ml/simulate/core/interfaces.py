@@ -606,6 +606,9 @@ class Morning:
     # Variants the owner counts this morning. The back office only names them. What the count
     # finds is on the shelf, which it cannot see.
     recounts: tuple[str, ...] = ()
+    # By how many pairs a count of this morning is written down wrong, by variant. A shelf with
+    # nothing on it is counted right, and nobody writes down less than nothing.
+    miscounts: Mapping[str, int] = field(default_factory=dict)
     # Variants of which everything that is left leaves the store this morning, and not to a
     # shopper. The back office only names them here too.
     clearings: tuple[str, ...] = ()
@@ -655,7 +658,17 @@ class BookPosting:
     due_day: date | None = None  # for an invoice: the last day to pay it
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
+class SupplierEnds:
+    """A supplier that has had enough of a shop that does not pay, and what it does about it."""
+
+    supplier_id: str
+    does: str  # as in world/ends_it.py, for example "court"
+    late_cents: int
+    court_day: date | None  # only for one who sues
+
+
+@dataclass(frozen=True, slots=True)
 class OwnerCancels:
     """An owner will wait for the rest of an order until a day, and cancel it then.
 
@@ -754,6 +767,8 @@ class Evening:
     # Whether the store closes for good tonight. The run then ends here for this store: tomorrow
     # has no shoppers, no owner and no rows.
     closes_for_good: bool = False
+    # Suppliers that end it tonight with a shop that does not pay.
+    ended_by: tuple[SupplierEnds, ...] = ()
 
 
 class Visible(Protocol):

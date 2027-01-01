@@ -112,6 +112,7 @@ from jambo_ml.simulate.observations.hidden import (
     StayedHome,
     StockLoss,
     StoreClosing,
+    SupplierEnding,
     TrafficDay,
     TriedOn,
     UnspokenWish,
@@ -193,6 +194,7 @@ class _Rows:
     owner_cancellations: list[OwnerCancellation] = field(default_factory=list)
     clearances: list[Clearance] = field(default_factory=list)
     closings: list[StoreClosing] = field(default_factory=list)
+    supplier_endings: list[SupplierEnding] = field(default_factory=list)
     rescue_steps: list[RescueStep] = field(default_factory=list)
     shopper_kinds: list[ShopperKind] = field(default_factory=list)
     tried_on: list[TriedOn] = field(default_factory=list)
@@ -804,11 +806,14 @@ class StoreRun:
                 case Adjustment(variant_id=variant_id, delta_units=units, cause=cause):
                     self._adjust(event, variant_id, units, cause)
                 case _Recount(variant_id):
-                    # Only now does anyone look at the shelf. The record is set to what is there.
+                    # Only now does anyone look at the shelf. The record is set to what is there,
+                    # or to what whoever counts writes down.
                     # A box that is booked in and still closed counts too: it stands there.
                     there = self.inventory.physical(variant_id) + self._booked_and_closed(
                         variant_id
                     )
+                    if there:
+                        there = max(0, there + self.morning.miscounts.get(variant_id, 0))
                     difference = there - self.inventory.recorded(variant_id)
                     self._adjust(event, variant_id, difference, RECOUNT)
                 case _ClearOut(variant_id):
@@ -1651,6 +1656,18 @@ class StoreRun:
             self.rows.rescue_steps.append(
                 RescueStep(
                     **self._hidden(day.closes_at, key), day=day.day, effort=effort, step=step
+                )
+            )
+        # Nor does what a supplier does in the end about money that is late.
+        for end in evening.ended_by:
+            self.rows.supplier_endings.append(
+                SupplierEnding(
+                    **self._hidden(day.closes_at, key),
+                    day=day.day,
+                    supplier_id=end.supplier_id,
+                    does=end.does,
+                    late_cents=end.late_cents,
+                    court_day=end.court_day,
                 )
             )
         # Nor does the wish for more of a hit. An order can follow it, and need not.

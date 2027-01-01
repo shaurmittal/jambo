@@ -80,6 +80,7 @@ def with_a_file(layer: str) -> dict[str, type]:
         "employees",
         "waiting_boxes",
         "owner_evenings",
+        "supplier_endings",
     )
     without = {ONLY_WITH_ROWS, ANSWERS, NEW_PRICES, NOTES, ADVICE, SHIFTS, OFFERS} | {
         ("hidden", name) for name in others
