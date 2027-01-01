@@ -17,3 +17,16 @@
 - The owner does not know what a sale draws. Their till and their door counter show it.
 
 **Written before the first run in whole shops, so that it can be held against us:** the plan "never marks down" should lose part of its lead, about 1 point of sales in the middle shop, and lose money in more shops than 3 of 24. If it does not, the reason that it pays lies elsewhere, and the numbers above are **not** to be raised until it loses.
+
+## What came of it: the expectation was wrong
+
+24 shops (606, 707, 313), a year, computed once, points of sales at 26 weeks, each side against its own control:
+
+| Plan: never marks down | Middle (90 of 100 draws of shops) | Gain / lose over 1 point |
+| --- | --- | --- |
+| without this rule | +0.8 (+0.3 to +1.5) | 11 / 1 |
+| with it | +0.7 (+0.2 to +1.4) | 10 / 1 |
+
+- **It hardly matters.** A sale draws 4 to 40% more people on its best day in nine of the ten shops looked at, and none in the tenth. Over the year it was 1.4% or less in eight of them, and part of the people would have come later.
+- **So the reason that not marking down pays lies elsewhere,** and the numbers above stay as they were drawn. The rule stays too, because the gap it fills was real.
+- By itself it moves what the middle shop earns by 0.05 points.

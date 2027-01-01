@@ -129,3 +129,24 @@ The same 24 shops, one thing changed in the owner at a time, on `c1a47bb2`.
 
 - **It is the markdown fault again.** An owner who knows no seasons clears less. Without markdowns the lead is 0.5 points, and its range holds zero.
 - **How deep this owner buys and what they refill is about right in this world.** More is worse, less is even. Nothing was changed there.
+
+## Fourth run: with the prices of other shops and a sale that draws
+
+The same 24 shops, now with `price_elsewhere` and `sale_draws`. Each plan is against the same version without the plan, and not against the third run.
+
+| Changed | 26 weeks (90 of 100) | Gain / lose over 1 point | In the third run |
+| --- | --- | --- | --- |
+| never marks down | +0.7 (+0.2 to +1.4) | 10 / 1 | +1.0, 12 / 3 |
+| holds no sales | +0.1 (+0.0 to +0.4) | 1 / 2 | +0.1, 3 / 0 |
+| slow shoes stay at full price | +0.5 (+0.1 to +1.2) | 9 / 0 | +0.4, 6 / 3 |
+| tags 10% lower | -1.9 (-4.2 to +0.2) | 6 / 13 | -4.3, 1 / 20 |
+| tags 10% higher | -0.4 (-2.1 to +0.6) | 7 / 11 | -1.8, 2 / 16 |
+| half the staff hours, 19 shops | +0.9 (+0.4 to +1.6) | 9 / 5 | +1.7, 11 / 3 |
+| refills to six weeks, the owner left whole | +0.8 (+0.0 to +1.4) | 9 / 5 | +0.5, 6 / 4 |
+| a buyer who only knows six weeks | +3.2 (+1.3 to +4.2) | 17 / 7 | +3.3, 16 / 6 |
+| an adviser with a notebook | +0.0 (-0.2 to +0.4) | 5 / 2 | -0.1, 2 / 6 |
+
+- **Better: whether another price pays now goes by the shop.** Before, every shop's own prices were the best it could ask.
+- **Better: cutting hours hurts 5 shops of 19 and not 3.** It still leans the easy way.
+- **Not better: never marking down.** It gains in 10 and loses in 1. A sale that draws people was expected to mend part of it and did not ([SALE-DRAWS.md](../world/SALE-DRAWS.md)). **This is the largest fault left.** One lead: two thirds of what the
+  owner marks down as too much would have sold at the full price (NF-84). Whether real owners cut too much as well is a question for a retailer.

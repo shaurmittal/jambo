@@ -17,8 +17,8 @@ In `issues.jsonl` the title, statement, error direction and proposed mechanism w
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `verified existing` | 0 | 1 | 0 | 0 | 1 | 34 | 0 | 36 |
 | `implemented and tested` | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
-| `experimental` | 12 | 22 | 18 | 7 | 27 | 0 | 0 | 86 |
-| `deferred pending evidence` | 1 | 14 | 37 | 23 | 49 | 0 | 0 | 124 |
+| `experimental` | 12 | 22 | 19 | 7 | 27 | 0 | 0 | 87 |
+| `deferred pending evidence` | 1 | 14 | 36 | 23 | 49 | 0 | 0 | 123 |
 | `superseded` | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 1 |
 | `out of scope` | 0 | 0 | 0 | 1 | 1 | 0 | 9 | 11 |
 | **All** | 13 | 38 | 55 | 31 | 79 | 34 | 9 | 259 |
@@ -44,7 +44,7 @@ The fields that say so:
 | `evidence_ids` | Claims in `../evidence/` (`R1-` to `R7-`) and in `docs/rebuild/evidence/` (`EC-`, `EM-`, `ES-`, `EV-`). Empty means that nothing was found or looked for |
 | `assumptions_and_ranges` | The ranges in the code and what they rest on, as the code or its paper says |
 | `test` | Branch and file of the tests |
-| `result` | Only what a document on a branch reports as measured, and which document. Otherwise `not measured`: 183 of 259 |
+| `result` | Only what a document on a branch reports as measured, and which document. Otherwise `not measured`: 182 of 259 |
 | `checked_by_hand` | `true`: the code named was read, or the code of the gap was opened or searched for on the base branch, and the issue was held against every setting the rebuild branches add. `false`: only the last of these. 222 are `true`. The others are 22 P2, 14 P3, 1 no priority |
 | `their_issue`, `their_proposal`, `their_proposal_share`, `their_notes`, `their_code` | What the other register (`docs/rebuild/register/`) says. The proposal is word for word the most common one, and the share says how common. `their_notes` holds each line it only partly agrees with, and why |
 
