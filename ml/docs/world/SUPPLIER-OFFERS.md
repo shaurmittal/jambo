@@ -66,7 +66,7 @@ Tests: `tests/integration/test_sim_world_closeouts.py`.
 ## What it did in the whole world
 
 16 shops of seeds 101 and 606, a year, `REBUILT` with and without `closeouts`, computed once. They saw 279 offers, 14 of the 16 saw any, and 9 took something: 55 offers
-and 240 pairs, of 222,487 bought in all. What a shop earned moved by less than a point in every one of them. **So the offers are there to be judged, and as this owner handles them they
+and 240 pairs, of 222,487 bought in all. What a shop earned moved by less than a point in 15 of them, and one lost 1.3 points. **So the offers are there to be judged, and as this owner handles them they
 decide nothing.** The owner only takes what their own sales say they lack of a shoe whose season has just ended, and by then they mostly have enough. Whether real owners are as careful was not found.
 
 ## What the Mac has to do to connect it (point 1 for closeouts, and 3 to 5, are done)
