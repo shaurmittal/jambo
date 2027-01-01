@@ -150,6 +150,7 @@ REBUILT: Final = replace(
     overheads=True,
     closeouts=True,
     price_elsewhere=True,
+    sale_draws=True,
 )
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
