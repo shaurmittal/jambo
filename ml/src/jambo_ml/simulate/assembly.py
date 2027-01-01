@@ -171,6 +171,7 @@ from jambo_ml.simulate.world.opening_hours import (
 from jambo_ml.simulate.world.operations import OperationRules, operation_rules
 from jambo_ml.simulate.world.other_costs import other_costs
 from jambo_ml.simulate.world.overheads import overheads, wages_without
+from jambo_ml.simulate.world.owner_leaves import leaves
 from jambo_ml.simulate.world.owner_pay import (
     goods_to_come,
     opening_cents,
@@ -202,8 +203,10 @@ from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.season_orders import CLOSES_DAYS, SHOWS_DAYS, book_of, shown_on
 from jambo_ml.simulate.world.season_view import season_view
 from jambo_ml.simulate.world.settled_stock import REALLY_SELLS, settled_weeks
+from jambo_ml.simulate.world.settled_stock import SOLD_OF_ASKED as SOLD_OF_ASKED_NOW
 from jambo_ml.simulate.world.shop_limits import (
     AGAIN,
+    SOLD_OF_ASKED,
     drawn_again,
     is_left_out,
     largest_year_cents,
@@ -958,6 +961,11 @@ class WorldOptions:
     # Without it nobody can tell what a markdown does from what the owner saw in the shoe. It means
     # nothing without buying or without markdowns.
     markdown_coin: bool = False
+    # About 2 in 100 owners of older shops a year retire or fall ill, and their shop closes with
+    # money in the bank (ml/docs/world/OWNER-LEAVES.md). Who retires holds a last sale of 6 to 17
+    # weeks. Refused without rescues, which closes a shop on purpose, and without costs_of_sales,
+    # which says which shop is new.
+    owner_leaves: bool = False
     # A seasonal shoe that is left over is last year's model when its season comes back
     # (ml/docs/world/CARRY-OVER.md): it is wanted a part of what it was the season before, and less
     # again the year after. Each item draws its part, so a classic comes back nearly as it was and
@@ -1196,6 +1204,12 @@ class WorldOptions:
             raise ValueError(
                 "cuts_hours is about the wages a store owes, and without them there is nothing to "
                 "cut. It needs fixed_costs"
+            )
+        if self.owner_leaves and not (self.rescues and self.costs_of_sales and self.fixed_costs):
+            raise ValueError(
+                "owner_leaves is about owners of older shops who close on purpose. It needs "
+                "rescues, which knows a last sale, and costs_of_sales, which draws the new shops. "
+                "Both need fixed_costs"
             )
         if self.rescues and not self.fixed_costs:
             raise ValueError(
@@ -2412,6 +2426,7 @@ def _number_of_the_shop(seed: int, index: int, first_day: date, options: WorldOp
             catalog(seed, store, first_day, options.styles, **range_rule),
             smallest_shop=options.smallest_shop,
             largest_shop=options.largest_shop,
+            sells=SOLD_OF_ASKED_NOW if options.fits_its_sales else SOLD_OF_ASKED,
         ):
             return number
     raise AssertionError("count() has no end")
@@ -3135,6 +3150,11 @@ def world_store(
                     for name in sorted({row.supplier_id for row in rows})
                 },
             }
+        leaving = None
+        if options.owner_leaves:
+            if not is_new_opening(seed, store.store_id):
+                leaving = leaves(seed, store.store_id, first_day)
+            resolved["owner_leaves"] = _plain(leaving and asdict(leaving))
         planned_week_cents = goods = 0.0
         if options.owner_pay or options.season_orders:
             # The goods of a usual week, by the owner's own plan.
@@ -3336,6 +3356,7 @@ def world_store(
             else None,
             pays_first=options.pays_first,
             supplier_ends_it=options.supplier_ends_it,
+            leaving=leaving,
             typed_in_later=options.boxes_wait
             and not boxes_wait(seed, store.store_id).booked_at_the_door,
             store=store,

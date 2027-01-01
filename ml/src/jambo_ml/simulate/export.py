@@ -277,6 +277,19 @@ EXPORTED_WITH_ROWS: Final[Mapping[str, Sequence[str]]] = {
         "reason",
     ),
     # The shop's notebook of what people asked for in vain. Only a shop that keeps one has a row.
+    # What a supplier said to an order it refused. Shaurya decided on 2 January 2027 that Jambo may
+    # see it. A row has the event_id and the number of its row in receipts: one piece of news.
+    "supplier_answers": (
+        "store_id",
+        "event_id",
+        "sequence",
+        "at",
+        "available_at",
+        "day",
+        "order_id",
+        "variant_id",
+        "more_from_day",
+    ),
     "request_notes": (
         "store_id",
         "event_id",
@@ -375,21 +388,7 @@ LEFT_OUT: Final[Mapping[str, Sequence[str]]] = {
         "until_day",
         "ordered",
     ),
-    # The whole table. What a supplier says is usually an email and in no till system, and the
-    # founders have not decided whether Jambo would be told. Its rows have the numbers of rows in
-    # receipts, so nothing in an export shows that a table is missing.
-    "supplier_answers": (
-        "run_id",
-        "store_id",
-        "event_id",
-        "sequence",
-        "at",
-        "available_at",
-        "day",
-        "order_id",
-        "variant_id",
-        "more_from_day",
-    ),
+    "supplier_answers": ("run_id",),
     # The whole table. A shop has its schedule on paper or in a system of its own, and nobody has
     # decided whether Jambo would be told.
     "shifts": (

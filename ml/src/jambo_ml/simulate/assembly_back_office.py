@@ -156,6 +156,7 @@ from jambo_ml.simulate.world.new_openings import NewOpening, takes_a_pay, takes_
 from jambo_ml.simulate.world.order_days import OrderDays, order_days
 from jambo_ml.simulate.world.other_costs import LAST_LOAN_DAY, OtherCosts, other_bills, rent_now
 from jambo_ml.simulate.world.owner_evenings import owner_evenings, uses_quiet
+from jambo_ml.simulate.world.owner_leaves import Leaving, last_sale
 from jambo_ml.simulate.world.owner_pay import (
     LOOKS_BACK_DAYS as SPENDING_DAYS,
 )
@@ -610,6 +611,8 @@ class WorldBackOffice:
     pays_first: bool = False
     # Whether a supplier that has waited for months ends it (ENDS-IT.md). It needs expected_buying.
     supplier_ends_it: bool = False
+    # When the owner retires or falls ill (OWNER-LEAVES.md). None: they stay.
+    leaving: Leaving | None = None
     # Whether what lands is typed in only when somebody unpacks it (BOXES-WAIT.md). The owner sees
     # the box in the back room and does not order again what is in it.
     typed_in_later: bool = False
@@ -832,6 +835,8 @@ class WorldBackOffice:
     # have begun, and what the books said at their own last look. All three are hidden.
     _rescue_rule: Rescues | None = field(init=False, default=None)
     _trouble: Trouble = field(init=False, default_factory=Trouble)
+    # Whether it closes because the owner leaves, and not for want of money.
+    _leaves: bool = field(init=False, default=False)
     _trouble_looked: Books | None = field(init=False, default=None)
     # The loan they got: the evening it came in, what is due each month, and how many payments are
     # left. And its line in tonight's books.
@@ -2202,6 +2207,7 @@ class WorldBackOffice:
         The owner has the store's own records and nothing else: the bank balance, the bills, and
         what was earned and owed since they last looked. Asked after tonight's payments.
         """
+        self._see_whether_the_owner_leaves(today)
         rule = self._rescue_rule
         if rule is None or not looks_at_the_bank(rule, self.first_day, today):
             return
@@ -2229,6 +2235,23 @@ class WorldBackOffice:
         self._rescue_steps += [(effort, "ends") for effort in sorted(was.on - self._trouble.on)]
         # Nothing begins or ends but in a look, so this is the only time to say so.
         self._win_back(*self._trouble.since("win back"))
+
+    def _see_whether_the_owner_leaves(self, today: date) -> None:
+        """The evening on which an owner settles that they stop, whatever the bank says.
+
+        Nothing is bought after it, as for who closes for want of money. Who closes for that
+        already goes on with it.
+        """
+        gone = self.leaving
+        if gone is None or today != gone.tells or self._trouble.closes is not None:
+            return
+        self._rescue_steps += [(effort, "ends") for effort in sorted(self._trouble.on)]
+        self._rescue_steps.append((gone.why, "begins"))
+        self._trouble = replace(self._trouble, on=frozenset(), closes=gone.closes)
+        self._leaves = True
+        sale = last_sale(gone, self.store_id)
+        if sale is not None and self.campaigns:
+            self._campaigns.append(sale)
 
     def _would_do_nothing(self, today: date, visible: Visible) -> frozenset[Effort]:
         """What the owner passes over tonight, for in this shop it would change nothing.
@@ -2528,7 +2551,8 @@ class WorldBackOffice:
         if self.fixed_costs is None:
             return False
         if self.rescues and self._trouble.closes == today:
-            self._rescue_steps.append(("close", "ends"))
+            why = self.leaving.why if self.leaving is not None and self._leaves else "close"
+            self._rescue_steps.append((why, "ends"))
             return True
         if self._court_closes:
             return True

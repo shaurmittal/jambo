@@ -220,6 +220,7 @@ SHARED_WITH_REBUILT: Final[Mapping[str, str]] = {
     "brand-turns-v1": "a brand gets worse or better for all its stores on the same day",
     "network-spells-v1": "a brand's trouble begins on the same day for all its stores",
     "network-spell-v1": "a brand in trouble is in trouble for all its stores",
+    "owner-leaves-shares-v1": "how many owners of a run retire in a year, and how many fall ill",
 }
 
 SHARED: Final = SHARED_ON_PURPOSE | SHARED_WITH_HABITS | SHARED_WITH_SHOPS | SHARED_WITH_REBUILT

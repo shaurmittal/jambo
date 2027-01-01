@@ -430,7 +430,8 @@ class RescueStep:
     not placed. They never say why. An effort that is done in one evening or ends by itself, such as
     a sale, has no row for its end. One that the owner still goes on with has none either. "close"
     begins with the last sale, and ends on the evening on which the shop closes on purpose. A store
-    without that second row that closed for good did not do so on purpose. Only a run with rescues
+    without that second row that closed for good did not do so on purpose. With owner_leaves the
+    two rows say "retires" or "illness" when it was not the money. Only a run with rescues
     on (WorldOptions) can have these.
     """
 

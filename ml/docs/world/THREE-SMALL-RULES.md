@@ -1,6 +1,6 @@
 # Three small rules: who makes the good shoes, picked-over shoes, and brands that change
 
-2 January 2027. The independent checker looked at what Jambo's five parts could learn from the made-up shops (`docs/rebuild/readiness/` on `cloud/rebuild-check`). Three things could not be learned at all, because the world did not have them. Each is a file of its own and off by default. **Nothing calls them yet:** the patch that connects them is `trial/four-rules-runtime.diff`, for the Mac to apply.
+2 January 2027. The independent checker looked at what Jambo's five parts could learn from the made-up shops (`docs/rebuild/readiness/` on `cloud/rebuild-check`). Three things could not be learned at all, because the world did not have them. Each is a file of its own and off by default. They are connected and in `REBUILT` since the same day.
 
 Every number is **our assumption**. None was measured in a shoe shop. Nothing was set to reach a result.
 

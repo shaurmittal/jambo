@@ -316,6 +316,7 @@ NEEDS = {
     "keeps_up": ("collections", "core_styles", "carry_over"),
     "bad_spells": ("supplier_habits",),
     "supplier_ends_it": ("supplier_credit", "fixed_costs"),
+    "owner_leaves": ("rescues", "costs_of_sales", "fixed_costs"),
     "sale_draws": ("tag_price",),
     "settled_stock": ("catalog_habits",),
     "fits_its_sales": (
