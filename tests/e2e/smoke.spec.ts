@@ -5,6 +5,6 @@ test("the home address opens Today", async ({ page }) => {
   await expect(page).toHaveURL("/today");
   await expect(page).toHaveTitle("Today · Jambo");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Today" }),
+    page.getByRole("heading", { level: 1, name: /^Good .+, Maya\.$/ }),
   ).toBeVisible();
 });

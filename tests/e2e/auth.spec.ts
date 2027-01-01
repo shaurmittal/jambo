@@ -51,7 +51,7 @@ for (const path of ["/today", "/", "/suppliers"]) {
 test("the demo button signs in and opens Today", async ({ page }) => {
   await signInAsDemoOwner(page);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Today" }),
+    page.getByRole("heading", { level: 1, name: /^Good .+, Maya\.$/ }),
   ).toBeVisible();
 });
 

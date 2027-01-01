@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { OWNER_SESSION } from "./tests/e2e/helpers";
 
 const baseURL = "http://localhost:3000";
+const TODAY_TESTS = "today.spec.ts";
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -29,8 +30,18 @@ export default defineConfig({
     // something else.
     {
       name: "chromium",
+      testIgnore: TODAY_TESTS,
       use: { ...devices["Desktop Chrome"], storageState: OWNER_SESSION },
       dependencies: ["setup"],
+    },
+    // Last, because approving a suggestion changes the week that the Schedule
+    // tests look at. To run only this one: --project=today --no-deps, after the
+    // sessions were saved once.
+    {
+      name: "today",
+      testMatch: TODAY_TESTS,
+      use: { ...devices["Desktop Chrome"], storageState: OWNER_SESSION },
+      dependencies: ["chromium"],
     },
   ],
   webServer: {

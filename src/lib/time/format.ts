@@ -158,6 +158,12 @@ export function formatDayMedium(day: string): string {
   return `${weekday}, ${month} ${date}`;
 }
 
+/** Without the weekday, for a day that is weeks away: "Jan 6". */
+export function formatMonthDay(day: string): string {
+  const { month, date } = dayPieces(day, shortNames);
+  return `${month} ${date}`;
+}
+
 /** In full, for screen readers: "Saturday, December 26". */
 export function formatDayLong(day: string): string {
   const { weekday, month, date } = dayPieces(day, longNames);

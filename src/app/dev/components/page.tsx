@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { CategoryTag } from "@/components/ui/category-tag";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
+import { ChartsSection } from "./charts-section";
 import {
   ButtonSection,
   CardSection,
@@ -106,6 +107,8 @@ export default function ComponentsPage() {
           />
         </div>
       </Section>
+
+      <ChartsSection />
 
       <ScheduleSection />
 

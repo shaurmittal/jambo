@@ -7,7 +7,8 @@ import { addDays, todayInTimeZone } from "../../src/lib/time/calendar-day";
  * The seed runs once and the tests run side by side, so they stay out of each
  * other's way by never sharing a week they write to:
  *
- * - `seededWeeks.last` and `.this` are only looked at. No test changes them.
+ * - `seededWeeks.last` and `.this` are only looked at. Only today.spec.ts adds
+ *   a shift to `.this`, and it runs after all the others.
  * - `seededWeeks.empty` belongs to the test of "Copy last week".
  * - Every other test that writes has a week of its own: `ownWeek("…")`.
  *

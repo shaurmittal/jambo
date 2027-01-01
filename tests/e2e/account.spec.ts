@@ -117,7 +117,7 @@ test("the owner of another store sees her own store and nothing of Northside", a
   await expect(topBar.getByText(demoStores.lakeshore.name)).toBeVisible();
   await expect(accountButton(page, lakeshoreOwner.fullName)).toBeVisible();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Today" }),
+    page.getByRole("heading", { level: 1, name: /^Good .+, Noor\.$/ }),
   ).toBeVisible();
 
   // Her store is past day 7. Everything has loaded by now, so a missing card

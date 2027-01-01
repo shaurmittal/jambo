@@ -8,6 +8,7 @@ import {
   formatHourLabel,
   formatHours,
   formatHourSpan,
+  formatMonthDay,
   formatTime,
   formatTimeOfDay,
   formatTimeRange,
@@ -216,6 +217,7 @@ describe("days", () => {
   test("a day of the month below 10 has no leading zero", () => {
     expect(formatDayShort("2027-01-03")).toBe("Sun 3");
     expect(formatDayMedium("2027-01-03")).toBe("Sun, Jan 3");
+    expect(formatMonthDay("2027-01-03")).toBe("Jan 3");
     expect(formatDayLong("2027-01-03")).toBe("Sunday, January 3");
   });
 
@@ -231,6 +233,7 @@ describe("days", () => {
   test.each([
     formatDayShort,
     formatDayMedium,
+    formatMonthDay,
     formatDayLong,
     formatWeekday,
     formatWeekdayShort,
