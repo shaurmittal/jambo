@@ -72,6 +72,16 @@ HUNTER: Final = (1.2, 2.2)
 # (docs/realism-rebuild/evidence, R6-111, abstract only). For a style that is a fifth of what its
 # size has to offer this range takes 20 to 48% of the gain from the others. Our assumption.
 NEW_BUYERS: Final = (0.45, 0.75)
+# What the trade asks for goods that cost 1: the middle of what the shops here ask
+# (catalog_habits.py, markup_middle, from 1.6 to 3.2 by ratio).
+TRADE_MARKUP: Final = 2.26
+# How much of what makes a shop dearer than the trade, or a shoe dearer than the rest of its shop,
+# has a reason: better service, a better place, a shoe that is worth more than it cost. For that
+# part it costs as much elsewhere too, and the rest is only dear. The same for cheaper. Nobody
+# measured it. Our assumption is that most of it has one, for a brand names the price of most shoes.
+HAS_A_REASON: Final = (0.4, 0.9)
+# And one shoe costs up to so much more or less elsewhere for no reason at all.
+ELSEWHERE_APART: Final = 0.08
 
 
 # A style in a colour.
@@ -287,6 +297,9 @@ class Goods:
     # What is left of the wish for last year's model, item by item (carry_over.py). An item has one
     # loss by age: the larger of that and _age, and never both. None: _age alone.
     last_years: AgeingSeasons | None = None
+    # What each style cost elsewhere on its first day (prices_elsewhere). None: what this shop's
+    # own middle markup makes of its cost, so that no shop is dear or cheap as a whole.
+    elsewhere: Mapping[str, float] | None = None
 
     @property
     def has_kinds(self) -> bool:
@@ -315,6 +328,23 @@ class Goods:
                 tag = cents
         return tag
 
+    def usual(self, style: str, today: date) -> float:
+        """What such a shoe costs elsewhere today, in cents. Hidden: the owner can only guess it.
+
+        When its brand raises its price the shoe gets dearer everywhere, by as much as here.
+        """
+        if self.elsewhere is None:
+            return self.usual_markup * self.costs[style]
+        return self.elsewhere[style] * self.tag(style, today) / self.tags[style]
+
+    @property
+    def at_usual(self) -> float | None:
+        """What priced says of any shoe at the price it has elsewhere (choice.py, at_usual).
+
+        None where nobody knows a price from outside the shop.
+        """
+        return None if self.elsewhere is None else 1.0 / self.at_first
+
     def priced(
         self,
         today: date,
@@ -331,7 +361,7 @@ class Goods:
         """
         style = item[0]
         known = self.tag(style, today)
-        usual = self.usual_markup * self.costs[style]
+        usual = self.usual(style, today)
         # price_level is the shop asking more or less than it was drawn to: its shoppers know
         # the tags it was drawn with, so a cut that only takes a raised tag back is no bargain.
         tag = self.price_level * known
@@ -348,7 +378,7 @@ class Goods:
         """
         style = item[0]
         known = self.tag(style, today)
-        usual = self.usual_markup * self.costs[style]
+        usual = self.usual(style, today)
         return asked_factor(self.rule, known, usual, 0, known, hunter) / self.at_first
 
     def draws(self, today: date) -> dict[tuple[str, str], float]:
@@ -451,6 +481,33 @@ def _nearest_start(
     return min(starts, key=lambda start: abs(start - launch))
 
 
+def prices_elsewhere(
+    seed: int, store_id: str, costs: Mapping[str, int], tags: Mapping[str, int]
+) -> dict[str, float]:
+    """What each style costs elsewhere, in cents. Hidden.
+
+    It lies between what the trade asks for goods of that cost and what this shop asks. A shop
+    whose tags are far above the trade's is dearer than others for a part of that, and a shoe that
+    is far above the rest of the shop is dearer than elsewhere for a part of that.
+    """
+    if not costs or set(costs) != set(tags) or min(*costs.values(), *tags.values()) <= 0:
+        raise ValueError("every style needs a cost and a tag above 0")
+
+    def draw(name: str) -> Random:
+        return Random(f"goods-elsewhere-v1/{seed}/{store_id}/{name}")
+
+    of_the_shop = draw("of-the-shop").uniform(*HAS_A_REASON)
+    of_a_shoe = draw("of-a-shoe").uniform(*HAS_A_REASON)
+    middle = median(tags[style] / costs[style] for style in tags)
+    level = TRADE_MARKUP * (middle / TRADE_MARKUP) ** of_the_shop
+    found = {}
+    for style, cost in costs.items():
+        stands_out = tags[style] / (cost * middle)
+        luck = draw(f"style/{style}").uniform(-ELSEWHERE_APART, ELSEWHERE_APART)
+        found[style] = cost * level * stands_out**of_a_shoe * exp(luck)
+    return found
+
+
 def goods_of(
     seed: int,
     store: Store,
@@ -463,8 +520,14 @@ def goods_of(
     prices_matter: bool,
     appeal: Mapping[tuple[str, str], float],
     for_the_cold: float = 0.5,
+    price_elsewhere: bool = False,
 ) -> Goods:
-    """The goods of one shop. Without seasons every style is for all year."""
+    """The goods of one shop. Without seasons every style is for all year.
+
+    With price_elsewhere shoppers know what a shoe costs outside this shop (prices_elsewhere).
+    """
+    if price_elsewhere and not prices_matter:
+        raise ValueError("a price elsewhere needs shoppers who mind the price")
     launches = {(row.style_id, row.color): row.launch for row in rows}
     core = None if seasons is None else seasons.core
     kinds = kinds_of(seed, store.store_id, core, launches, first, for_the_cold=for_the_cold)
@@ -483,11 +546,13 @@ def goods_of(
     )
     if not prices_matter:
         return goods
-    usual = goods.usual_markup
+    if price_elsewhere:
+        known = prices_elsewhere(seed, store.store_id, goods.costs, goods.tags)
+        goods = replace(goods, elsewhere=known)
     there = [item for item, day in launches.items() if day <= first]
     wanted = sum(appeal[item] for item in there)
     by_price = sum(
-        appeal[item] * price_factor(goods.rule, goods.tags[item[0]], usual * goods.costs[item[0]])
+        appeal[item] * price_factor(goods.rule, goods.tags[item[0]], goods.usual(item[0], first))
         for item in there
     )
     return replace(goods, at_first=by_price / wanted) if wanted else goods

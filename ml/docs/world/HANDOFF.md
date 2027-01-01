@@ -1,5 +1,11 @@
 # Store generator integration
 
+## 1 January, 06:18 IST • `price_elsewhere`, to be connected
+
+Branch `shaurya/world`, on top of `bec76cc`. Off by default, needs `tag_price` ([PRICE-ELSEWHERE.md](PRICE-ELSEWHERE.md)). The runtime's part, the data card's row and a test in `tests/integration` are one patch: [trial/price-elsewhere-runtime.diff](trial/price-elsewhere-runtime.diff). Whoever connects it decides whether it joins `REBUILT`.
+
+`opening-runtime.diff` is connected.
+
 ## 1 January, 00:43 IST • Two mends of the first day, to be connected
 
 1. **A shop has saved for a large buy that is near** ([OWNER-PAY.md](OWNER-PAY.md), last section).

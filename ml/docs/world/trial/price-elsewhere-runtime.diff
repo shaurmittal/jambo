@@ -1,0 +1,134 @@
+diff --git a/ml/docs/data-card-synthetic-v1.md b/ml/docs/data-card-synthetic-v1.md
+index 12107ef..b1f31a6 100644
+--- a/ml/docs/data-card-synthetic-v1.md
++++ b/ml/docs/data-card-synthetic-v1.md
+@@ -119,6 +119,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
+ | `other_costs` | `--other-costs` | Off unless asked for. It does nothing without `fixed_costs`. A store also pays card fees on what it sells, in most stores freight on what it buys, in 40% of stores a loan, and its rent goes up once a year. All of it is paid before any supplier, and a store that stays behind with it closes, as with rent. They are ordinary lines in `postings`, with a `reference` that begins with `bank/` or `carrier/`, so not every invoice there is for goods. Off, what is left after goods, rent and wages stays in the bank. What the store drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. More in `ml/docs/world/OTHER-COSTS.md` |
+ | `goods` | `--goods` | Off unless asked for, and refused without `core_styles`. Seasonal shoes are for the cold or the warm months, begin when the trade puts them out, follow the weather, and are wanted less a year later. Every number is our assumption (`docs/rebuild/evidence/`) |
+ | `tag_price` | `--tag-price` | Off unless asked for. A dearer price brings fewer shoppers and a cheaper one more, by a price elasticity that each shop draws (1.4 to 3.5, likeliest 2.2). What counts is the price asked in the end, the tag and the markdown together: a tag put up and marked back down sells as before. Above the usual price the wish falls faster the further the price goes, and there is no least, so nothing is won by asking far too much. A markdown is a bargain, and moves a little more than a low tag, only for its own part of the way below what shoppers took the shoe to cost. A bargain hunter (`shopper_types`) minds every price 1.2 to 2.2 times as much. Where the owner made a shoe cheaper than the shop's own tag, only a share of the buyers it wins are new (each shop draws it, 0.45 to 0.75) and the rest are taken from the shoes beside it. A shop as it was drawn is not touched. With it the older rules of who a discount moves are not asked. Every number is our assumption (`docs/rebuild/evidence/`) |
++| `price_elsewhere` | `--price-elsewhere` | Off unless asked for. Shoppers know what each shoe costs in other shops. Each shop draws it on the first day, and it is hidden: between what the trade asks for goods of that cost (2.26 times the cost) and the shop's own tag. Of what makes a shop or a shoe dearer or cheaper than others a part has a reason (0.4 to 0.9), and one shoe is off by up to 8% for none. Above that price every buyer lost is lost to the shop and every buyer won back is new. Below it only the share of `tag_price` is. Without it the usual price is the shop's own middle markup on the cost, so no shop is too dear as a whole. Needs `tag_price`. Every number is our assumption |
+ | `price_level` | `--price-level 1.1` | Every price times this number, for asking what a dearer shop would sell. What the shop planned with stays the same. Every number is our assumption (`docs/rebuild/evidence/`) |
+ | `local_trade` | `--local-trade` | Off unless asked for, and refused without `conditions`. Weather in spells, good and bad months that the shops of a region share, and no day with eight times the visitors. Every number is our assumption (`docs/rebuild/evidence/`) |
+ | `economy` | `--economy` | Off unless asked for. Slumps of 6 to 18 months and good times of 2 to 10 years that all shops of a run share, and a large employer or new homes in the town of some. In a slump fewer people come and they mind prices more. How long slumps last and how much shoe shops lost in 2009 is from public statistics, all else is our assumption. What the shop drew is in the manifest under `resolved`. More in `ml/docs/world/THE-STREET.md` |
+diff --git a/ml/src/jambo_ml/simulate/assembly.py b/ml/src/jambo_ml/simulate/assembly.py
+index 0c2b5d5..f1edbb1 100644
+--- a/ml/src/jambo_ml/simulate/assembly.py
++++ b/ml/src/jambo_ml/simulate/assembly.py
+@@ -718,6 +718,11 @@ class WorldOptions:
+     # change of a tag counts. A markdown moves shoppers in every shop then, not in some. Off, a
+     # shop could triple every price and lose nobody.
+     tag_price: bool = False
++    # Shoppers know what a shoe costs in other shops (ml/docs/world/PRICE-ELSEWHERE.md). A shop that
++    # is dearer than the trade can then be too dear, and one that is cheaper too cheap. Off, the
++    # usual price is what the shop's own middle markup makes of the cost, so no shop is dear as a
++    # whole. Every number is an assumption, and all of it is hidden. It needs tag_price.
++    price_elsewhere: bool = False
+     # Every tag times this, for asking "what if this shop were dearer?". Without tag_price nobody
+     # minds.
+     price_level: float = 1.0
+@@ -922,6 +927,10 @@ class WorldOptions:
+             )
+         if not math.isfinite(self.price_level) or self.price_level <= 0:
+             raise ValueError(f"The price level cannot be {self.price_level}")
++        if self.price_elsewhere and not self.tag_price:
++            raise ValueError(
++                "price_elsewhere is about shoppers who mind a price. It needs tag_price"
++            )
+         if self.trades_calendar and not (self.goods and self.core_styles and self.collections):
+             raise ValueError(
+                 "trades_calendar is about when new seasonal goods come. It needs goods, with "
+@@ -1896,6 +1905,7 @@ class WorldDemand:
+                 )
+                 known["plain"] = partial(self.goods.plain, day)
+                 known["new_buyers"] = self.goods.rule.new_buyers
++                known["at_usual"] = self.goods.at_usual
+         if types is None:
+             return prepare(seed, store, day, self.rows, self.policy, **known)
+         policies = types.policies(self.policy)
+@@ -2889,6 +2899,7 @@ def world_store(
+             },
+             price_level=options.price_level,
+             prices_matter=options.tag_price,
++            price_elsewhere=options.price_elsewhere,
+             appeal={
+                 (row.style_id, row.color): product_lifecycle(
+                     seed,
+@@ -2911,6 +2922,8 @@ def world_store(
+             sorts = replace(sorts, last_years=shoppers_seasons)
+         # All of it is hidden.
+         resolved["goods"] = asdict(sorts.rule) | {"kinds": dict(sorts.kinds)}
++        if sorts.elsewhere is not None:
++            resolved["goods"]["elsewhere"] = dict(sorts.elsewhere)
+     if options.able_staff:
+         # More people come in who could be won and who would hear of something else. The staff win
+         # and tell about as many as buy and hear of it without this.
+diff --git a/ml/tests/integration/test_sim_world_price_elsewhere.py b/ml/tests/integration/test_sim_world_price_elsewhere.py
+new file mode 100644
+index 0000000..8df0c7b
+--- /dev/null
++++ b/ml/tests/integration/test_sim_world_price_elsewhere.py
+@@ -0,0 +1,64 @@
++"""Shoppers who know what a shoe costs in other shops, in a run (world/goods.py)."""
++
++from dataclasses import replace
++from datetime import date, timedelta
++from functools import lru_cache
++
++import pytest
++
++from jambo_ml.simulate import assembly
++from jambo_ml.simulate.assembly import WorldOptions, world_store
++from jambo_ml.simulate.audit.dice import EVERYTHING
++from jambo_ml.simulate.core.interfaces import StoreScenario
++from jambo_ml.simulate.core.run import run_stores
++from jambo_ml.simulate.observations.hidden import HiddenLog
++from jambo_ml.simulate.observations.observed import ObservedLog
++from jambo_ml.simulate.reconcile import reconcile
++from jambo_ml.simulate.world.choice import prepare_kinds
++
++MONDAY = date(2026, 1, 5)
++DAYS = 60
++WITHOUT = replace(EVERYTHING, goods=True, tag_price=True)
++WITH = replace(WITHOUT, price_elsewhere=True)
++
++
++@lru_cache(maxsize=8)
++def ran(known: bool) -> tuple[StoreScenario, ObservedLog, HiddenLog]:
++    options = WITH if known else WITHOUT
++    scenario = world_store(42, 2, MONDAY, DAYS, options)
++    ((observed, hidden),) = run_stores(run_id="elsewhere", scenarios=[scenario])
++    return scenario, observed, hidden
++
++
++def test_it_needs_shoppers_who_mind_the_price() -> None:
++    with pytest.raises(ValueError, match="tag_price"):
++        WorldOptions(price_elsewhere=True)
++
++
++def test_every_style_has_a_hidden_price_elsewhere_and_only_with_the_setting() -> None:
++    (shop, _, _), (usual, _, _) = ran(True), ran(False)
++    known = shop.source["resolved"]["goods"]["elsewhere"]
++    assert set(known) == {row.style_id for row in shop.demand.rows}
++    assert all(cents > 0 for cents in known.values())
++    assert "elsewhere" not in usual.source["resolved"]["goods"]
++
++
++def test_the_menu_of_a_day_hears_where_the_line_is(monkeypatch: pytest.MonkeyPatch) -> None:
++    heard = []
++
++    def menu(*args: object, **given: object) -> object:
++        heard.append(given["at_usual"])
++        return prepare_kinds(*args, **given)
++
++    monkeypatch.setattr(assembly, "prepare_kinds", menu)
++    for known in (True, False):
++        demand = ran(known)[0].demand
++        demand._prepare(MONDAY + timedelta(days=1), {})
++        assert heard.pop() == demand.goods.at_usual
++        assert (demand.goods.at_usual is not None) == known
++
++
++def test_a_run_with_it_adds_up() -> None:
++    _, observed, hidden = ran(True)
++    assert observed.sales
++    assert not reconcile(observed, hidden)
