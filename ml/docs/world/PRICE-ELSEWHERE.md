@@ -39,7 +39,33 @@
 - **What got worse:** one markup for the whole shop gains in 31 of 48 shops and gained in 19. The middle gain is small.
 - **Knowing the prices elsewhere is worth a lot, 4 points.** That is what a look at other shops' prices would bring here. It hangs on the assumed ranges, so it is no finding about real shops.
 
-RUNS
+## In whole shops
+
+12 shops on each of the seeds 42 and 7, 365 days, on `d9771cc` with the 16 joined settings, each against its own control, computed once. What a shop earns is in points of its sales, with what is left valued at 26 weeks: the middle shop, then how many of the 12 earn more.
+
+| Plan | Seed 42 | Seed 7 |
+| --- | --- | --- |
+| Every tag times 0.8 | -6.4, 0 | not run |
+| times 0.9 | -1.8, 4 | -2.8, 3 |
+| times 0.95 | -0.3, 4 | -1.0, 3 |
+| times 1.05 | -0.8, 5 | +1.0, 9 |
+| times 1.1 | -2.2, 3 | -0.5, 4 |
+| times 1.25 | -9.2, 0 | not run |
+| Every tag at the shop's own middle markup | +0.3, 7 | 0.0, 6 |
+| The same without this setting | +0.9, 8 | -0.6, 4 |
+| Half way to what each shoe costs elsewhere, which no owner knows | +1.5, 10 | +1.0, 9 |
+
+**Who gains goes by how dear the shop is.** The same 24 shops, by what they ask for goods that cost 1:
+
+| The shop asks | Shops | Earn more at 0.95 | Earn more at 1.05 |
+| --- | ---: | ---: | ---: |
+| under 2.2 | 11 | 0 | 10 |
+| 2.2 to 2.5 | 3 | 1 | 2 |
+| over 2.5 | 10 | 6 | 2 |
+
+- **No plan wins nearly everywhere** but the one that needs to know the hidden prices.
+- **The setting by itself changes little:** 0.5% and 1.2% more pairs sold. One shop fewer closes on seed 42, and as many on seed 7.
+- **No finding here comes from one seed alone,** but two seeds are few.
 
 ## What it does not do
 

@@ -1,5 +1,5 @@
 diff --git a/ml/docs/data-card-synthetic-v1.md b/ml/docs/data-card-synthetic-v1.md
-index 86a2597..d7667b5 100644
+index 12107ef..b1f31a6 100644
 --- a/ml/docs/data-card-synthetic-v1.md
 +++ b/ml/docs/data-card-synthetic-v1.md
 @@ -119,6 +119,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
@@ -9,12 +9,12 @@ index 86a2597..d7667b5 100644
 +| `price_elsewhere` | `--price-elsewhere` | Off unless asked for. Shoppers know what each shoe costs in other shops. Each shop draws it on the first day, and it is hidden: between what the trade asks for goods of that cost (2.26 times the cost) and the shop's own tag. Of what makes a shop or a shoe dearer or cheaper than others a part has a reason (0.4 to 0.9), and one shoe is off by up to 8% for none. Above that price every buyer lost is lost to the shop and every buyer won back is new. Below it only the share of `tag_price` is. Without it the usual price is the shop's own middle markup on the cost, so no shop is too dear as a whole. Needs `tag_price`. Every number is our assumption |
  | `price_level` | `--price-level 1.1` | Every price times this number, for asking what a dearer shop would sell. What the shop planned with stays the same. Every number is our assumption (`docs/rebuild/evidence/`) |
  | `local_trade` | `--local-trade` | Off unless asked for, and refused without `conditions`. Weather in spells, good and bad months that the shops of a region share, and no day with eight times the visitors. Every number is our assumption (`docs/rebuild/evidence/`) |
- | `floor_staff` | `--floor-staff` | Off unless asked for. So many shoppers can be helped in an hour. In a full one some walk out (`walked_out`). People fall ill, leave and learn, and hours that are cut are missed. Every number is our assumption (`docs/rebuild/evidence/`) |
+ | `economy` | `--economy` | Off unless asked for. Slumps of 6 to 18 months and good times of 2 to 10 years that all shops of a run share, and a large employer or new homes in the town of some. In a slump fewer people come and they mind prices more. How long slumps last and how much shoe shops lost in 2009 is from public statistics, all else is our assumption. What the shop drew is in the manifest under `resolved`. More in `ml/docs/world/THE-STREET.md` |
 diff --git a/ml/src/jambo_ml/simulate/assembly.py b/ml/src/jambo_ml/simulate/assembly.py
-index 0e15c14..27c2070 100644
+index 0c2b5d5..f1edbb1 100644
 --- a/ml/src/jambo_ml/simulate/assembly.py
 +++ b/ml/src/jambo_ml/simulate/assembly.py
-@@ -679,6 +679,11 @@ class WorldOptions:
+@@ -718,6 +718,11 @@ class WorldOptions:
      # change of a tag counts. A markdown moves shoppers in every shop then, not in some. Off, a
      # shop could triple every price and lose nobody.
      tag_price: bool = False
@@ -26,7 +26,7 @@ index 0e15c14..27c2070 100644
      # Every tag times this, for asking "what if this shop were dearer?". Without tag_price nobody
      # minds.
      price_level: float = 1.0
-@@ -807,6 +812,10 @@ class WorldOptions:
+@@ -922,6 +927,10 @@ class WorldOptions:
              )
          if not math.isfinite(self.price_level) or self.price_level <= 0:
              raise ValueError(f"The price level cannot be {self.price_level}")
@@ -37,7 +37,7 @@ index 0e15c14..27c2070 100644
          if self.trades_calendar and not (self.goods and self.core_styles and self.collections):
              raise ValueError(
                  "trades_calendar is about when new seasonal goods come. It needs goods, with "
-@@ -1714,6 +1723,7 @@ class WorldDemand:
+@@ -1896,6 +1905,7 @@ class WorldDemand:
                  )
                  known["plain"] = partial(self.goods.plain, day)
                  known["new_buyers"] = self.goods.rule.new_buyers
@@ -45,7 +45,7 @@ index 0e15c14..27c2070 100644
          if types is None:
              return prepare(seed, store, day, self.rows, self.policy, **known)
          policies = types.policies(self.policy)
-@@ -2550,6 +2560,7 @@ def world_store(
+@@ -2889,6 +2899,7 @@ def world_store(
              },
              price_level=options.price_level,
              prices_matter=options.tag_price,
@@ -53,15 +53,15 @@ index 0e15c14..27c2070 100644
              appeal={
                  (row.style_id, row.color): product_lifecycle(
                      seed,
-@@ -2572,6 +2583,8 @@ def world_store(
+@@ -2911,6 +2922,8 @@ def world_store(
              sorts = replace(sorts, last_years=shoppers_seasons)
          # All of it is hidden.
          resolved["goods"] = asdict(sorts.rule) | {"kinds": dict(sorts.kinds)}
 +        if sorts.elsewhere is not None:
 +            resolved["goods"]["elsewhere"] = dict(sorts.elsewhere)
-     school = None
-     if winters is not None:
-         sold = departments(seed, store)
+     if options.able_staff:
+         # More people come in who could be won and who would hear of something else. The staff win
+         # and tell about as many as buy and hear of it without this.
 diff --git a/ml/tests/integration/test_sim_world_price_elsewhere.py b/ml/tests/integration/test_sim_world_price_elsewhere.py
 new file mode 100644
 index 0000000..8df0c7b
