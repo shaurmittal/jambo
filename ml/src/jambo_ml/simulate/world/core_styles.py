@@ -252,12 +252,23 @@ class StyleSeasons:
         }
 
 
-def wanted_by_the_owner(seasons: StyleSeasons, today: date) -> dict[tuple[str, str], float]:
-    """How wanted its owner thinks each item is today. What they call core is always wanted."""
-    return {
-        item: 1.0 if item[0] in seasons.called_core else wanted_now(seasons.rule, begins, today)
-        for item, begins in seasons.begins.items()
-    }
+def wanted_by_the_owner(
+    seasons: StyleSeasons, today: date, *, just_opened: bool = False
+) -> dict[tuple[str, str], float]:
+    """How wanted its owner thinks each item is today. What they call core is always wanted.
+
+    With just_opened, for a shop that opens today, what is out of season is not wanted at all. It
+    has no leftovers, and nobody opens a shop in January with sandals (stock_in_season).
+    """
+
+    def wanted(item: tuple[str, str], begins: date) -> float:
+        if item[0] in seasons.called_core:
+            return 1.0
+        if just_opened and is_out_of_season(begins, seasons.rule.season_days, today):
+            return 0.0
+        return wanted_now(seasons.rule, begins, today)
+
+    return {item: wanted(item, begins) for item, begins in seasons.begins.items()}
 
 
 def style_seasons(

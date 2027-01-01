@@ -69,7 +69,7 @@ How many collections a year a shop has, and how much of its range they renew, st
 - **School shows up where it should.** In the 11 departments of a shop to which school matters most, the four weeks before it have 3.0 times the wishes of an ordinary week, and 1.6 times without the rule (August is a good month for them anyway).
 - **The place shows up.** With mild winters 37 of 100 seasonal items are for the cold, and with hard ones 52.
 
-**An open fault that this made visible: the bank does not know when the year's buying falls.** A run begins on 5 January, and what is in the bank that day is drawn without a look at the next collection. A real shop that buys once a year in February has saved for it. It is not mended here.
+**A fault that this made visible: the bank does not know when the year's buying falls.** A run begins on 5 January, and what is in the bank that day is drawn without a look at the next collection. A real shop that buys once a year in February has saved for it. **Mended on 31 December** ([OWNER-PAY.md](OWNER-PAY.md), last section), and 23/7 stays open with it. The runtime has to pass one more number for it.
 
 ## What the runtime has to change to switch it on
 

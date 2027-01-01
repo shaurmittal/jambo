@@ -1,8 +1,17 @@
 # Store generator integration
 
+## 1 January, 00:43 IST • Two mends of the first day, to be connected
+
+1. **A shop has saved for a large buy that is near** ([OWNER-PAY.md](OWNER-PAY.md), last section).
+2. **A shop that opens today has nothing of last summer,** and still has the money ([NEW-OPENINGS.md](NEW-OPENINGS.md), last section).
+
+One patch of `assembly.py` for both: [trial/opening-runtime.diff](trial/opening-runtime.diff). Without it nothing changes. No new setting.
+
+**Not to be connected, only to be joined:** sales of the whole shop no longer begin on the same two dates everywhere ([PROMOTIONS.md](PROMOTIONS.md), last section), and tests for what the second audit could break in `adviser.py` and `reasoned_sales.py`.
+
 ## 31 December, evening IST • `size_runs`, `departments` and `climate`, to be wired
 
-Branch `shaurya/world`. **From today this branch holds `ishnoor/realism-rebuild` and goes back there only, no longer into `shaurya/simulation`.** All off by default, and nothing calls them.
+Branch `shaurya/world`. **From today this branch holds `ishnoor/realism-rebuild` and goes back there only, no longer into `shaurya/simulation`.** All off by default. Connected since, see the papers.
 
 - **Sizes** ([SIZE-RUNS.md](SIZE-RUNS.md)): half sizes, wide fits, and runs for men, women and children. Tried on 32 stores: missed wishes stay the same, shoe shops have 13 of 100 more pairs left.
 - **`goods.py` is changed:** shoppers knew the coming winter. Runs with `goods` on from before this carry the fault.

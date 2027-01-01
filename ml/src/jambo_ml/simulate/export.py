@@ -309,6 +309,23 @@ LEFT_OUT: Final[Mapping[str, Sequence[str]]] = {
     "price_list_changes": ("run_id",),
     "request_notes": ("run_id",),
     "advice_given": ("run_id",),
+    # The whole table: a brand's offer is an email or a call, and in no till system.
+    "supplier_offers": (
+        "run_id",
+        "store_id",
+        "event_id",
+        "sequence",
+        "at",
+        "available_at",
+        "day",
+        "offer_id",
+        "supplier_id",
+        "variant_id",
+        "units_left",
+        "unit_cost_cents",
+        "until_day",
+        "ordered",
+    ),
     # The whole table. What a supplier says is usually an email and in no till system, and the
     # founders have not decided whether Jambo would be told. Its rows have the numbers of rows in
     # receipts, so nothing in an export shows that a table is missing.
@@ -323,6 +340,20 @@ LEFT_OUT: Final[Mapping[str, Sequence[str]]] = {
         "order_id",
         "variant_id",
         "more_from_day",
+    ),
+    # The whole table. A shop has its schedule on paper or in a system of its own, and nobody has
+    # decided whether Jambo would be told.
+    "shifts": (
+        "run_id",
+        "store_id",
+        "event_id",
+        "sequence",
+        "at",
+        "available_at",
+        "day",
+        "person_id",
+        "starts_at",
+        "ends_at",
     ),
 }
 

@@ -2,7 +2,7 @@
 
 **In plain words:** in the simulator a brand has a price and a box size, and that is all. A real one calls with a deal that ends on Friday, gives a discount to whoever orders months ahead, and now and then takes back what did not sell. An owner who bought wrong has a way out, and one who jumps at a deal has a new way to go wrong.
 
-**These are the rules on their own. Nothing calls them yet, so no run changes.** Code: `world/supplier_offers.py`. Tests: `tests/world/test_supplier_offers.py`.
+**Closeouts are connected since 1 January 2027 (`closeouts` in `WorldOptions`, off by default). The other four rules are on their own, and nothing calls them.** Code: `world/supplier_offers.py`. Tests: `tests/world/test_supplier_offers.py`.
 
 ## The five rules
 
@@ -52,7 +52,24 @@ What the rules give, 400 brands, a year, seeds 42 and 7, computed once: 2.5 to 2
 - **The season of closeouts.** They come evenly over the year here. In life likely after a season, but nothing was found.
 - Shops do not take closeouts from each other. Each has pairs of its own.
 
-## What the Mac has to do to connect it
+## How closeouts are connected
+
+- **What is offered** is one of the brand's shoes in this shop whose season is over. A shoe the shop never had cannot be offered: in this world nobody chooses a new style (RB-084).
+- **When:** the shop sees it once, on the first evening it is shown, and decides then. The money is what the usual orders of that evening left.
+- **What the owner thinks they sell** is their own record of that size since the run began, a year at most. So in the first months they know little and take little.
+- **An owner who is closing, or who gave the brand up, or whom the brand gives no credit** takes nothing.
+- **Every offer is in the observed table `supplier_offers`,** with 0 for what was refused. An export leaves it out until the founders say whether Jambo may read a shop's email.
+- **A known flaw:** the scorecard and the owner's books value a pair at the brand's list cost of the day, not at what was paid. So a cheap pair that is still there counts for too much "at cost", and less so after 26 or 13 weeks.
+
+Tests: `tests/integration/test_sim_world_closeouts.py`.
+
+## What it did in the whole world
+
+16 shops of seeds 101 and 606, a year, `REBUILT` with and without `closeouts`, computed once. They saw 279 offers, 14 of the 16 saw any, and 9 took something: 55 offers
+and 240 pairs, of 222,487 bought in all. What a shop earned moved by less than a point in 15 of them, and one lost 1.3 points. **So the offers are there to be judged, and as this owner handles them they
+decide nothing.** The owner only takes what their own sales say they lack of a shoe whose season has just ended, and by then they mostly have enough. Whether real owners are as careful was not found.
+
+## What the Mac has to do to connect it (point 1 for closeouts, and 3 to 5, are done)
 
 1. **A setting for each,** off by default: `closeouts`, `booking_discount`, `swaps`. `booking_discount` needs `season_orders`. Returns can go with swaps. They need `supplier_credit` only if a late payer is to lose them: without it pass "credit".
 2. **`offer_habits(seed, supplier_id)`** and **`deal_habits(seed, store_id)`** go into the hidden record of the run.

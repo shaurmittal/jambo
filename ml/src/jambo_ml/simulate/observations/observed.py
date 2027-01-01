@@ -218,6 +218,31 @@ class AdviceGiven:
 
 
 @dataclass(frozen=True)
+class ObservedOffer:
+    """One size of a shoe that a brand wants to be rid of, as it was offered to this shop.
+
+    The refused ones are here as well: ordered is 0. What was taken is in purchase_orders too. It is
+    an email and in no till system, so an export leaves the table out (export.py). Only a run with
+    closeouts (WorldOptions) has these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    available_at: datetime
+    day: date
+    offer_id: str
+    supplier_id: str
+    variant_id: str
+    units_left: int
+    unit_cost_cents: int
+    until_day: date
+    ordered: int
+
+
+@dataclass(frozen=True)
 class RequestNote:
     """A line in the shop's notebook: somebody asked for this and did not get it.
 
@@ -368,6 +393,26 @@ class StoreDay:
     is_open: bool
 
 
+@dataclass(frozen=True)
+class WorkedShift:
+    """Some hours that somebody was on the floor, from the shop's own schedule after the close.
+
+    It says who was there, and not who was planned: somebody who was ill has no row. Only a run
+    with staff_roster on (WorldOptions) has these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    available_at: datetime
+    day: date
+    person_id: str  # "owner" for the owner. The others have a number and no name
+    starts_at: datetime  # UTC
+    ends_at: datetime  # UTC
+
+
 class _Row(Protocol):
     """What every observed row has, whichever table it is in."""
 
@@ -398,6 +443,8 @@ class ObservedLog:
     price_list_changes: tuple[PriceListChange, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     request_notes: tuple[RequestNote, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     advice_given: tuple[AdviceGiven, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    shifts: tuple[WorkedShift, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    supplier_offers: tuple[ObservedOffer, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "ObservedLog":
         return self._where(lambda row: row.store_id == store_id)

@@ -17,7 +17,7 @@ not mean that the rule is right.** Everything is off by default, and both refere
 | Messy till records | `cloud/messy-records` | Joined. Runs after the export, by its own command | - |
 | Independent audit | `cloud/rebuild-check`, `shaurya/port-register` | Joined: the checker's draft, the second audit, the register | **`docs/realism-rebuild/register/`** |
 | Owner adoption | `advice_adoption` on `shaurya/realism-rebuild`, `adviser` here | One stays. See below | **`adviser`** |
-| Employee behaviour | `shaurya/port-staff` | **Not joined yet.** Its lane is still measuring it | Open: `busy_floor` or `floor_staff`, `owner_evenings` or `owner_time` |
+| Employee behaviour | `shaurya/port-staff` (`62bbe2c`) | Connected on 1 January: `staff_roster`, `busy_floor`, `able_staff`, `stretched_mistakes`, `boxes_wait`, `owner_evenings` | **Those six. `floor_staff` and `owner_time` are gone, with their files.** With them a family shop with nobody to send home still lost a third of its sales when hours were cut, and nobody could see who had worked |
 
 ## Why `adviser` and not `advice_adoption`
 
@@ -43,8 +43,8 @@ They have to be run again on this version.
 
 ## Joined, but it does nothing in a run yet
 
-- **Supplier offers.** To connect them a run needs a table of what was offered and refused, and a bill with other days to pay.
-  `docs/world/SUPPLIER-OFFERS.md` has the ten steps.
+- **Booking early, swaps and returns to a brand.** Closeouts are connected since 1 January (`closeouts`), the rest of
+  `docs/world/SUPPLIER-OFFERS.md` is not.
 - **What the clerk typed as a department** (`filed_under`). The true department works in a run. The store's own catalog has no such
   field, so a model cannot see one either.
 
@@ -52,10 +52,16 @@ They have to be run again on this version.
 
 | Fault | Who |
 | --- | --- |
-| **Wages buy nothing in most shops with `floor_staff`.** Sellers and wages are drawn apart. With everybody sent home for a year 61 of 65 shops earn more (independent checker, on `cabec2e`) | Decides which of the two staff rules stays. Wiring lane and Mac |
+| **Half the staff hours still leans the easy way:** 7 of 16 fresh shops gain over a point by it and 1 loses over one. Sending everybody home is even, 6 and 6. The owner's own hours have no price and nobody leaves over cut hours ([11-stress-tests.md](../realism-rebuild/11-stress-tests.md)) | Mac |
+| **A plain rule of six weeks of stock beats the simulated owner** in 13 of 16 shops, on two sets of seeds | Nobody yet. It needs a real owner's orders (RB-075) |
 | How strongly shoppers mind a price does not look at the shop's own margin, so a plainly lower price pays in two shops of three | Rebuild lane |
 | The money in the bank on the first day does not look at when the year's buying falls: one shop of 32 fell over it | World lane |
-| Whoever walked out is not in the answer key (`truth.py`) | Comes with `port-staff` |
+
+## Added on 1 January 2027, after the joining
+
+Ishnoor lifted the stop on new rules for what surrounds a shop: `economy`, `neighbours`, `opening_hours`, `known_dates`, `mishaps`
+([THE-STREET.md](../world/THE-STREET.md)), `settled_stock` (a shop that has been there for years does not open its first day with five weeks of stock), and the two
+staff rules above. Then `overheads` (energy, insurance and the like as a bill, out of the wages), a loan that a bank would have given (`sound_shops`) and `closeouts`. **`REBUILT` in `simulate/audit/dice.py` is the whole rebuilt world in one name**, and `--rebuilt` switches it on in `audit.paired` and `audit.dice`.
 
 ## How it was checked
 

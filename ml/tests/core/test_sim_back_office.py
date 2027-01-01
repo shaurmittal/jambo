@@ -29,19 +29,25 @@ from jambo_ml.simulate.core.interfaces import (
     DayDemand,
     Delivery,
     Evening,
+    FloorDay,
     LateEntry,
     Loss,
     Morning,
+    NewFace,
     NewPrice,
     NoneToSend,
+    OnShift,
     OwnerCancels,
     PatientDemand,
     PlacedOrder,
     PlannedDelivery,
     Request,
     ReturnVisit,
+    Service,
     StoreScenario,
+    TimeSpent,
     TryOn,
+    Unserved,
     VariantInfo,
     Visible,
     WallDemand,
@@ -72,6 +78,7 @@ from jambo_ml.simulate.observations.observed import (
 )
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.world.adviser import Advice
+from jambo_ml.simulate.world.supplier_offers import Offered
 
 LIST_PRICE = 12000
 LIST_PRICES = {SIZE_8: LIST_PRICE, SIZE_9: LIST_PRICE}
@@ -654,6 +661,7 @@ def test_the_view_offers_eleven_questions_and_no_way_to_the_shelf() -> None:
             *("recorded_units", "units_sold", "last_sale_day", "sales_on", "returns_on"),
             *("sales_entered_since", "receipts_on", "cleared_on", "answers_on", "found_empty_on"),
             "heard_on",
+            "shifts_on",
         }
         with pytest.raises(KeyError, match="boot-black-13"):
             view.recorded_units("boot-black-13")
@@ -1117,7 +1125,8 @@ class TheFirstDayWaits:
 
 class OneOfEachKind:
     """Every day one shopper of a known kind who would want a second thing, had there been a first,
-    one visitor who only tries something on, and one who asks for nothing they do not see."""
+    one visitor who only tries something on, one who asks for nothing they do not see, and one who
+    does not wait."""
 
     def requests_for(self, day: BusinessDay, discount_bps: Mapping[str, int]) -> DayDemand:
         asks = Request(f"{day.day}/visit-1", at(day.day, 17), SIZE_9, kind="exact")
@@ -1127,7 +1136,10 @@ class OneOfEachKind:
             more = replace(early, request_id=f"{asks.request_id}/2")
             asks = replace(early, first_choice=SIZE_8, second=more)
         looks = replace(asks, request_id=f"{day.day}/visit-3", second=None)
-        return DayDemand(4, (asks, looks), (TryOn(f"{day.day}/visit-2", day.opens_at, SIZE_8),))
+        hurries = replace(asks, request_id=f"{day.day}/visit-4", second=None)
+        return DayDemand(
+            4, (asks, looks, hurries), (TryOn(f"{day.day}/visit-2", day.opens_at, SIZE_8),)
+        )
 
     def more_requests(
         self, day: BusinessDay, discount_bps: Mapping[str, int], share: float
@@ -1140,7 +1152,7 @@ class AnotherBoxForAn8:
     """Whenever there is an 8 left, one of them goes into the box of a 9."""
 
     def put_back_as(
-        self, request_id: str, asked_for: str, shelf: Mapping[str, int]
+        self, request_id: str, asked_for: str, shelf: Mapping[str, int], likelier: float = 1.0
     ) -> tuple[str, str] | None:
         return (SIZE_8, SIZE_9) if shelf[SIZE_8] else None
 
@@ -1148,7 +1160,7 @@ class AnotherBoxForAn8:
 class AlwaysTheOtherSize:
     """Every sale is rung up as the other size."""
 
-    def rung_up_as(self, request_id: str, bought: str) -> str:
+    def rung_up_as(self, request_id: str, bought: str, likelier: float = 1.0) -> str:
         return SIZE_9 if bought == SIZE_8 else SIZE_8
 
 
@@ -1161,13 +1173,11 @@ class EverythingIsWrittenDown:
         return wanted
 
 
-class TheFirstOfTheDemandWalksOut:
-    """On the first day nobody has time for the first shopper that the demand source made."""
+class WhoeverHasACardFindsNothing:
+    """The shoe is somewhere in the back, and the one with the card leaves without it."""
 
-    def who_walks_out(
-        self, day: date, asks: Sequence[tuple[str, int]], hours_share: float
-    ) -> frozenset[str]:
-        return frozenset(name for name, _ in asks[:1] if day == DAY_ONE)
+    def not_found(self, units: int, asks: Sequence[str]) -> frozenset[str]:
+        return frozenset(name for name in asks if name.endswith("/cards"))
 
 
 class TheThirdSaysNothing:
@@ -1182,8 +1192,44 @@ class TheThirdSaysNothing:
     ) -> WallDemand:
         if day.day == DAY_ONE:
             return WallDemand(demand)
-        asks, looks = demand.requests
-        return WallDemand(replace(demand, requests=(asks,)), wanted={looks.request_id: looks})
+        asks, looks, hurries = demand.requests
+        heard = replace(demand, requests=(asks, hurries))
+        return WallDemand(heard, wanted={looks.request_id: looks})
+
+
+class OnePersonOnTheFloor:
+    """The owner alone. They unpack for half an hour, and whoever does not wait leaves."""
+
+    books_boxes = "at the door"
+
+    def __init__(self) -> None:
+        self.has_been_there = False
+
+    def fresh(self) -> "OnePersonOnTheFloor":
+        return OnePersonOnTheFloor()
+
+    def day(
+        self,
+        day: BusinessDay,
+        demand: DayDemand,
+        landed: Sequence[Delivery],
+        *,
+        hours_bps: int,
+        is_open: bool,
+    ) -> FloorDay:
+        new = () if self.has_been_there else (NewFace("owner", None, 1.0),)
+        self.has_been_there = True
+        left = [ask for ask in demand.requests if ask.request_id.endswith("visit-4")]
+        asks = tuple(ask for ask in demand.requests if ask not in left)
+        later = day.opens_at + timedelta(minutes=30)
+        return FloorDay(
+            (OnShift("owner", day.opens_at, day.closes_at),),
+            replace(demand, requests=asks),
+            served={ask.request_id: Service("owner", 0.0, 0.0, True) for ask in asks},
+            left=tuple(Unserved(ask, nobody_free=True, waited_minutes=2.0) for ask in left),
+            on_the_shelf={box.event_id: later for box in landed},
+            new_faces=new,
+        )
 
 
 def a_run_that_fills_every_table() -> RunResult:
@@ -1207,7 +1253,9 @@ def a_run_that_fills_every_table() -> RunResult:
             rescue_steps=gives_up,
             too_small=((SIZE_9, "sum"),),
             advice=(Advice(SIZE_8, 2, "will run out", "approve", 2),),
+            offers=(Offered("deal", "brand", SIZE_8, 3, 2500, DAY_TWO, 0),),
             wants_more=(WantsMore("boot", "black", 2.0, 3, DAY_ONE),),
+            time_spent=TimeSpent(None, 30.0, 12.5, 4, 2, 1, 0, 0, 0, 0),
         )
         mornings = {DAY_ONE: cheap, DAY_TWO: cleared(SIZE_8)}
         office = WrittenOffice(mornings, {DAY_ONE: evening, DAY_TWO: last})
@@ -1230,7 +1278,8 @@ def a_run_that_fills_every_table() -> RunResult:
             late_entries={"r1": LateEntry(timedelta(minutes=30), "connection down")},
             till=AlwaysTheOtherSize(),
             floor=AnotherBoxForAn8(),
-            staff=TheFirstOfTheDemandWalksOut(),
+            room=WhoeverHasACardFindsNothing(),
+            crew=OnePersonOnTheFloor(),
             ears=EverythingIsWrittenDown(),
         )
 

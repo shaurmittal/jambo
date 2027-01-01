@@ -41,3 +41,16 @@ def test_what_changed_is_given_in_points_of_what_the_shop_sold_before() -> None:
     for name in RESULTS:
         middle, ups, downs, shops = found[f"{name}, points of sales"]
         assert middle == pytest.approx(2, abs=0.01) and (ups, downs, shops) == (1, 0, 1)
+
+
+def test_the_rebuilt_world_has_every_rule_of_the_rebuild_and_the_audited_ones() -> None:
+    from dataclasses import fields
+
+    from jambo_ml.simulate.audit.dice import EVERYTHING, REBUILT
+
+    for field in fields(EVERYTHING):
+        before, now = (getattr(one, field.name) for one in (EVERYTHING, REBUILT))
+        assert now == before or (before is False and now is True), field.name
+    assert REBUILT.settled_stock
+    assert REBUILT.economy
+    assert REBUILT.neighbours

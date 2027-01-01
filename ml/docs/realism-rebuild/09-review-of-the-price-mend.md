@@ -84,7 +84,10 @@ All numbers are measured by me unless marked "reasoning". Scripts are in `/priva
 - In whole shops (seed 42, mean of 12, `b_level.py`) it hardly matters near x1. Pairs at x1.05 are 0.901 against 0.900 with the fix. At x1.5 they are 0.320 against 0.284, and at x2 0.103 against 0.067. It does not explain your x1.05 result.
 - Fix, tried in `choice_fix.py`. It matches all my hand cases and passes all 200 tests in the file:
 ```python
-both = sum(w*more*max(0.0, min(price(it,off,hunter), drawn(it,hunter)) - at_usual) for w,off,more,it in items)
+both = sum(
+    w * more * max(0.0, min(price(it, off, hunter), drawn(it, hunter)) - at_usual)
+    for w, off, more, it in items
+)
 more_buy *= ((dear + both) / (was + both)) ** (1 - new_buyers)
 ```
 - By the algebra, cuts are unchanged by it. At x0.8 to x0.95 the shop averages came out identical.

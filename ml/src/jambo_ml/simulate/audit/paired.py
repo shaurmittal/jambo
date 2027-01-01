@@ -30,7 +30,7 @@ from statistics import median
 from typing import Final
 
 from jambo_ml.simulate.assembly import WorldOptions, world_store
-from jambo_ml.simulate.audit.dice import EVERYTHING
+from jambo_ml.simulate.audit.dice import EVERYTHING, REBUILT
 from jambo_ml.simulate.core.run import run_stores
 from jambo_ml.simulate.observations.hidden import NOBODY_FREE, NOT_FOUND, HiddenLog
 from jambo_ml.simulate.observations.observed import ObservedLog
@@ -124,7 +124,7 @@ def boiled_down(
         "left_with_nothing": nothing,
         "advised": len(observed.advice_given),
         "followed": sum(row.answer in ("approve", "edit") for row in observed.advice_given),
-        "walked_out": sum(row.why == NOBODY_FREE for row in hidden.walked_out),
+        "walked_out": sum(row.why == NOBODY_FREE for row in hidden.not_served),
         "not_found": sum(row.why == NOT_FOUND for row in hidden.walked_out),
         "walked_out_from_stock": sum(row.was_there for row in hidden.walked_out),
         "units": sum(row.units for row in observed.sales),
@@ -234,13 +234,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     runs.add_argument("--first", type=int, default=0, help="the first shop of the seed")
     runs.add_argument("--stores", type=int, default=12)
     runs.add_argument("--days", type=int, default=365)
+    runs.add_argument("--rebuilt", action="store_true", help="begin from REBUILT in dice.py")
     runs.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 4))
     compares = todo.add_parser("compare")
     compares.add_argument("before")
     compares.add_argument("after", nargs="+")
     given = parser.parse_args(argv)
     if given.todo == "run":
-        options = options_with(given.changes)
+        options = options_with(given.changes, REBUILT if given.rebuilt else EVERYTHING)
         shops = range(given.first, given.first + given.stores)
         rows = run(given.name, [(given.seed, i, given.days, options) for i in shops], given.jobs)
         missed = sum(r["missed"] for r in rows) / max(1, sum(r["asked"] for r in rows))

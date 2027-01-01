@@ -3,6 +3,8 @@
 from dataclasses import replace
 from datetime import date, timedelta
 
+import pytest
+
 from jambo_ml.simulate.world.reasoned_sales import Shoe, reasoned_sales, tonight
 
 SHOPS = [f"store-{n}" for n in range(400)]
@@ -44,3 +46,14 @@ def test_it_gets_deeper_in_steps_and_stops_at_the_owners_limit() -> None:
         day += timedelta(days=1)
     assert seen == sorted(seen) and seen[0] == RULE.first_bps
     assert seen[-1] == max(RULE.first_bps, RULE.deepest_bps)
+
+
+def test_the_pace_is_of_the_days_the_owner_looks_back_on() -> None:
+    # Four pairs in four weeks leave most of twenty unsold in twenty days. Four pairs in two days
+    # sell all of them, and the same four read as four weeks would cut a shoe that is running out.
+    assert tonight(RULE, [BOOT], {}, TODAY)
+    assert tonight(RULE, [replace(BOOT, days=2)], {}, TODAY) == {}
+    slow = replace(BOOT, days=56)
+    assert tonight(RULE, [slow], {}, TODAY) == dict.fromkeys(BOOT.names, RULE.first_bps)
+    with pytest.raises(ValueError, match="at least a day"):
+        tonight(RULE, [replace(BOOT, days=0)], {}, TODAY)

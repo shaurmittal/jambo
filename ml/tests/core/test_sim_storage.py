@@ -46,11 +46,13 @@ def row_types(layer: str) -> dict[str, type]:
 # A table that came with a setting. It has a file only when there is a row for it. So have the
 # other tables in with_a_file. One is enough for the tests here.
 ONLY_WITH_ROWS = ("hidden", "range_drops")
-# And so have the four observed tables that came with one.
+# And so have the observed tables that came with one.
 ANSWERS = ("observed", "supplier_answers")
 NEW_PRICES = ("observed", "price_list_changes")
 NOTES = ("observed", "request_notes")
 ADVICE = ("observed", "advice_given")
+SHIFTS = ("observed", "shifts")
+OFFERS = ("observed", "supplier_offers")
 
 
 def with_a_file(layer: str) -> dict[str, type]:
@@ -73,8 +75,13 @@ def with_a_file(layer: str) -> dict[str, type]:
         "wrong_boxes",
         "orders_too_small",
         "hits_again",
+        "not_served",
+        "helped",
+        "employees",
+        "waiting_boxes",
+        "owner_evenings",
     )
-    without = {ONLY_WITH_ROWS, ANSWERS, NEW_PRICES, NOTES, ADVICE} | {
+    without = {ONLY_WITH_ROWS, ANSWERS, NEW_PRICES, NOTES, ADVICE, SHIFTS, OFFERS} | {
         ("hidden", name) for name in others
     }
     return {name: row for name, row in row_types(layer).items() if (layer, name) not in without}

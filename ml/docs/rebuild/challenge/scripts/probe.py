@@ -1,3 +1,4 @@
+# ruff: noqa: ANN, B023, B905, E501
 """Shops run by a plan that the simulator has no setting for, to see whether a silly plan wins.
 
 It changes nothing under src/. It wraps the owner of a finished scenario from outside, in memory,
@@ -14,6 +15,7 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from datetime import timedelta
 from types import MappingProxyType
+from zlib import crc32
 
 from jambo_ml.simulate import assembly_buying_rules
 from jambo_ml.simulate.assembly import world_store
@@ -22,7 +24,17 @@ from jambo_ml.simulate.audit import paired
 from jambo_ml.simulate.core.run import run_stores
 from jambo_ml.simulate.world.core_styles import season_of
 
-NEW = [f"{name}=true" for name in ("goods", "tag_price", "local_trade", "floor_staff", "stock_costs")]
+NEW = [
+    f"{name}=true" for name in ("goods", "tag_price", "local_trade", "floor_staff", "stock_costs")
+]
+# The settings of the version joined in the evening of 31 December, without an adviser.
+JOINED = NEW + [
+    f"{name}=true"
+    for name in (
+        "owner_time owner_hears sound_shops sound_returns reasoned_sales stock_is_bought "
+        "trades_calendar departments size_runs carry_over next_versions"
+    ).split()
+]
 TODAYS_PRICES = WorldBackOffice._todays_prices
 FRESH = WorldBackOffice.fresh
 
@@ -53,6 +65,11 @@ def late_in_its_season(back, row, today):
     return start > today or today > end - timedelta(days=seasons.rule.season_days // 3)
 
 
+def its_turn(back, row, today):
+    """Another third of the styles every 30 days, so that nobody gets used to a sale."""
+    return (crc32(row.style_id.encode()) + today.toordinal() // 30) % 3 == 0
+
+
 def hours(bps):
     """Pay for this part of the usual staff hours, from the first day to the last."""
 
@@ -79,6 +96,9 @@ PLANS = {
     "price_x100": (("price_level=100",), {}, None),
     "fake_sale": (("price_level=1.25",), on_sale(2000), None),  # the shopper pays the old price
     "fake_sale_half": (("price_level=2",), on_sale(5000), None),  # the same, louder
+    # Tags up 7%, and in turn a third of the styles at 20% off: about the old price on average.
+    "sale_in_turn": (("price_level=1.07",), on_sale(2000, its_turn), None),
+    "price_x3": (("price_level=3",), {}, None),
     "always_20_off": ((), on_sale(2000), None),
     "no_staff": ((), hours(0), None),
     "weeks_26": (("buying_rule=weeks_of_stock",), {}, 26),
@@ -115,7 +135,9 @@ def one_shop(job):
     # A run starts with a fresh copy of the owner, so what is set on this one would be lost.
     WorldBackOffice.fresh = started(does["after"]) if "after" in does else FRESH
     ((observed, hidden),) = run_stores(run_id="paired", scenarios=[scenario])
-    row = paired.boiled_down(observed, hidden, days)
+    # The joined version takes its results from its scorecard, which asks for the settings too.
+    more = [scenario.source["resolved"]] if hasattr(paired, "RESULTS") else []
+    row = paired.boiled_down(observed, hidden, days, *more)
     bills = {"wages": "staff/", "rent": "landlord/", "keeping": "premises/keeping"}
     bills |= {"outside": "premises/outside", "unpacking": "carrier/unpacking"}
     bills |= {"freight": "carrier/freight"}
@@ -139,11 +161,12 @@ def main():
     parser.add_argument("--days", type=int, default=365)
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--old", action="store_true", help="without the five new rules")
+    parser.add_argument("--joined", action="store_true", help="all settings of the joined version")
     given = parser.parse_args()
     if (paired.FOLDER / f"{given.name}.jsonl").exists():
         print(f"{given.name}: there already")
         return
-    changes = [*([] if given.old else NEW), *given.changes]
+    changes = [*([] if given.old else JOINED if given.joined else NEW), *given.changes]
     jobs = [(given.seed, i, given.days, given.plan, changes) for i in range(given.stores)]
     with ProcessPoolExecutor(given.jobs, max_tasks_per_child=4) as pool:
         rows = list(pool.map(one_shop, jobs))

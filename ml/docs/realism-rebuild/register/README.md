@@ -16,9 +16,9 @@ In `issues.jsonl` the title, statement, error direction and proposed mechanism w
 | Disposition | P0 | P1 | P2 | P3 | Newly found | Working behaviour | Usage rules | All |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `verified existing` | 0 | 1 | 0 | 0 | 1 | 34 | 0 | 36 |
-| `implemented and tested` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `experimental` | 12 | 22 | 15 | 5 | 23 | 0 | 0 | 77 |
-| `deferred pending evidence` | 1 | 15 | 40 | 25 | 54 | 0 | 0 | 135 |
+| `implemented and tested` | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| `experimental` | 12 | 22 | 18 | 7 | 27 | 0 | 0 | 86 |
+| `deferred pending evidence` | 1 | 14 | 37 | 23 | 50 | 0 | 0 | 125 |
 | `superseded` | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 1 |
 | `out of scope` | 0 | 0 | 0 | 1 | 1 | 0 | 9 | 11 |
 | **All** | 13 | 38 | 55 | 31 | 80 | 34 | 9 | 260 |
@@ -32,7 +32,7 @@ The six words, and what each one takes:
 - `superseded`: another issue or rule took its place.
 - `out of scope`: nobody means to build it. The usage rules are here too: they stay in force, and there is nothing to build.
 
-**No issue is `implemented and tested`, and that is not a slip.** Every rule on the base branch has a fault listed against it, a second version on another branch, no test of its own, or answers only a part of its issue. Every rule on another branch is not on the base yet.
+
 
 The fields that say so:
 
@@ -44,8 +44,8 @@ The fields that say so:
 | `evidence_ids` | Claims in `../evidence/` (`R1-` to `R7-`) and in `docs/rebuild/evidence/` (`EC-`, `EM-`, `ES-`, `EV-`). Empty means that nothing was found or looked for |
 | `assumptions_and_ranges` | The ranges in the code and what they rest on, as the code or its paper says |
 | `test` | Branch and file of the tests |
-| `result` | Only what a document on a branch reports as measured, and which document. Otherwise `not measured`: 197 of 260 |
-| `checked_by_hand` | `true`: the code named was read, or the code of the gap was opened or searched for on the base branch, and the issue was held against every setting the rebuild branches add. `false`: only the last of these. 220 are `true`. The others are 23 P2, 16 P3, 1 no priority |
+| `result` | Only what a document on a branch reports as measured, and which document. Otherwise `not measured`: 183 of 260 |
+| `checked_by_hand` | `true`: the code named was read, or the code of the gap was opened or searched for on the base branch, and the issue was held against every setting the rebuild branches add. `false`: only the last of these. 223 are `true`. The others are 22 P2, 14 P3, 1 no priority |
 | `their_issue`, `their_proposal`, `their_proposal_share`, `their_notes`, `their_code` | What the other register (`docs/rebuild/register/`) says. The proposal is word for word the most common one, and the share says how common. `their_notes` holds each line it only partly agrees with, and why |
 
 821 of its 890 lines name an entry of ours: 685 by the same id, 116 under another spelling, and 20 stand for a group of entries. A line for a group is used only where no other line speaks about the issue.
@@ -70,7 +70,6 @@ P0 and P1 gaps that no branch answers.
 | RB-084 | P1 | The owner never chooses which styles to buy | How many styles an owner is shown and how many they take, for one season and brand. |
 | RB-095 | P1 | Rent and wages are tuned to a constant measured on the simulator itself | No evidence needed. A decision to work out the share per shop, or to check it again in every release. |
 | RB-098 | P1 | Owners never learn, tire or have an off day | What an owner changed after a bad season, from interviews. |
-| RB-123 | P1 | No competitor exists, on the street or online | Before and after figures of one shop whose street gained a rival. Large-store openings and closings nearby have been measured. |
 | RB-134 | P1 | The one real shop behind many numbers has not been confirmed as North American | Whichever founder spoke to the shop: which country it is in. |
 
 ## What this register does not say

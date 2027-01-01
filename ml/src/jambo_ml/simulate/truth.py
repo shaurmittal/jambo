@@ -21,6 +21,10 @@ here for the shoe they wanted, which they did not get. So the requests here are 
 rows of outcomes, and got_first_choice is less than what those rows say. Who saw another shoe and
 went home to wait for a markdown of it (patient_shoppers) is not here, like everybody who waits.
 
+With busy_floor some leave because nobody was free to help them. They count here for what they
+wanted, and left with nothing, though the shop heard of none of them. Whom somebody helped and did
+not win over (able_staff) wanted nothing after all, and is not here.
+
 With exchanges some of those who bring a pair back ask for another size of it. Each such ask is a
 demand for that size on that day, because a unit is wanted and the shelf decides. But it is no new
 person and no first choice, so it has a column of its own, exchange_requests, and is in none of the
@@ -43,7 +47,12 @@ from typing import Final
 
 import polars as pl
 
-from jambo_ml.simulate.observations.hidden import ASKED_AGAIN, EXCHANGE, LATER_ASK
+from jambo_ml.simulate.observations.hidden import (
+    ASKED_AGAIN,
+    EXCHANGE,
+    LATER_ASK,
+    NOBODY_FREE,
+)
 from jambo_ml.simulate.storage.parquet import read_manifest
 from jambo_ml.simulate.weekly import (
     Level,
@@ -205,21 +214,28 @@ def first_wishes(run_dir: Path) -> pl.LazyFrame:
 
     With on_the_wall first_choice is what they wanted, also when they asked for another shoe.
     Whoever left without a word is here too. They have no row in the outcomes, so all that comes
-    from one is empty, and so is what they left with.
+    from one is empty, and so is what they left with. And so is, with busy_floor, whoever left
+    because nobody was free.
     """
     asked = hidden_table(run_dir, "outcomes").filter(FIRST_ASK)
-    if not _hidden_file(run_dir, "not_on_the_wall").is_file():  # only a run with a row has it
-        return asked
-    changed, person = hidden_table(run_dir, "not_on_the_wall"), ["store_id", "event_id"]
-    instead = asked.join(changed.select(*person, "wanted"), on=person, how="left")
-    silent = changed.filter(pl.col("asked_for").is_null())
-    return pl.concat(
-        [
+    parts, person = [asked], ["store_id", "event_id"]
+    if has_hidden(run_dir, "not_on_the_wall"):  # only a run with a row has it
+        changed = hidden_table(run_dir, "not_on_the_wall")
+        instead = asked.join(changed.select(*person, "wanted"), on=person, how="left")
+        silent = changed.filter(pl.col("asked_for").is_null())
+        parts = [
             instead.with_columns(first_choice=pl.coalesce("wanted", "first_choice")).drop("wanted"),
             silent.select(*person, "sequence", "at", first_choice="wanted"),
-        ],
-        how="diagonal",
-    )
+        ]
+    if has_hidden(run_dir, "not_served"):
+        alone = _nobody_was_free(run_dir).filter(FIRST_ASK)
+        parts.append(alone.select(*person, "sequence", "at", first_choice="wanted"))
+    return parts[0] if len(parts) == 1 else pl.concat(parts, how="diagonal")
+
+
+def _nobody_was_free(run_dir: Path) -> pl.LazyFrame:
+    """Those who left because nobody had time for them, also if they came again for it."""
+    return hidden_table(run_dir, "not_served").filter(pl.col("why") == NOBODY_FREE)
 
 
 def who_set_out(run_dir: Path) -> pl.DataFrame:
@@ -231,7 +247,10 @@ def who_set_out(run_dir: Path) -> pl.DataFrame:
     markdown, on the day they went and not on the day they came back. With comes_again nobody is
     here for the second time. So two owners of one world have the same visits here. Their requests
     can still differ, because a discount wins some over. With on_the_wall who left without a word
-    wanted something too. Who only came because the owner tried to win shoppers back is not here.
+    wanted something too, and with busy_floor so did who left because nobody was free. Whom nobody
+    won over (able_staff) is a visit and no request, so there the requests of two owners differ
+    when one of them pays for fewer hours. Who only came because the owner tried to win shoppers
+    back is not here.
     """
     keys = ["store_id", "day"]
     parts = [hidden_table(run_dir, "traffic").select(*keys, "visits", "requests")]
@@ -263,6 +282,16 @@ def who_set_out(run_dir: Path) -> pl.DataFrame:
         unheard = first.join(spoke, on=["store_id", "event_id"], how="anti")
         rows = unheard.with_columns(day=local_day(run_dir))
         parts.append(rows.select(*keys, visits=pl.lit(0, pl.Int64), requests=pl.lit(1, pl.Int64)))
+    if has_hidden(run_dir, "not_served"):
+        # The visits have all of them, and the requests nobody.
+        unserved = hidden_table(run_dir, "not_served").with_columns(day=local_day(run_dir))
+        back = pl.col("event_id").str.contains(ASKED_AGAIN)
+        first = unserved.filter(~back, pl.col("why") == NOBODY_FREE)
+        for people, visits, requests in ((first, 0, 1), (unserved.filter(back), -1, 0)):
+            counts = {"visits": visits, "requests": requests}
+            parts.append(
+                people.select(*keys, **{n: pl.lit(c, pl.Int64) for n, c in counts.items()})
+            )
     if has_hidden(run_dir, "won_back"):
         won = hidden_table(run_dir, "won_back")
         parts.append(won.select(*keys, visits=-pl.col("visits"), requests=-pl.col("requests")))
