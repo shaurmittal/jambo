@@ -108,6 +108,24 @@ The two rows on staff leave out five family shops, which have no paid hours. In 
 - **Deep stock loses by itself,** also when somebody gives the owner the money for it: 0 of 24 gain. A price change for good loses in most shops, either way.
 - **Two crude rules still lean the easy way.** Halving the staff's hours gains over a point in 11 of 19 and loses in 3. Never marking down gains in 12 of 24 and loses in 3. **A model trained here today would lean to both.**
 - **A buyer who knows no seasons does better than this owner** in 16 of 24, by about 3 points, while the size of a refill gives only 0.5. So the fault is not in how much the owner refills. It is in how they treat seasonal shoes: when they
-  buy, how deep, or when they mark down. Which of these was not taken apart. **This is the next thing to look at.**
+  buy, how deep, or when they mark down. It was taken apart below: mostly when they mark down.
 - **The plain adviser gains nothing here,** with a notebook or without.
 - 3 of 24 closed within the year.
+
+## What the owner's seasons cost, taken apart
+
+The same 24 shops, one thing changed in the owner at a time, on `c1a47bb2`.
+
+| Changed | 26 weeks (90 of 100) | Gain / lose over 1 point | First wishes missed, points | Pairs on offer |
+| --- | --- | --- | --- | --- |
+| knows no seasons at all | +1.8 (+0.4 to +2.8) | 14 / 7 | -1.6 | times 0.76 |
+| **the same, where nobody marks down in either** | **+0.5 (-0.2 to +1.8)** | 10 / 6 | | |
+| orders nothing ahead | +0.3 (-0.1 to +1.2) | 9 / 3 | +0.3 | 0.99 |
+| no careful refills | -0.4 (-0.9 to -0.1) | 1 / 7 | -0.2 | 1.01 |
+| buys half as deep again | -1.2 (-1.9 to -0.7) | 0 / 13 | -0.7 | 0.99 |
+| buys a third less deep | +0.1 (-0.2 to +1.0) | 8 / 2 | +0.8 | 0.96 |
+| refills every fast seasonal shoe | -0.2 (-0.5 to +0.1) | 3 / 5 | -1.2 | 1.06 |
+| refills every seasonal shoe | -2.1 (-2.9 to -0.8) | 3 / 16 | -2.8 | 1.29 |
+
+- **It is the markdown fault again.** An owner who knows no seasons clears less. Without markdowns the lead is 0.5 points, and its range holds zero.
+- **How deep this owner buys and what they refill is about right in this world.** More is worse, less is even. Nothing was changed there.

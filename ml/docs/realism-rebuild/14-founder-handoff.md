@@ -13,7 +13,7 @@ shops tried, and closed 20 of them when it was bought on credit. The same decisi
 | --- | --- | --- |
 | **"Cut your staff's hours"** | Here it pays in 11 of 19 shops with staff and hurts 3. The owner's own extra hours cost nothing, and nobody quits over it | Worn-out owner, good people gone, worse service than we count |
 | **"Never mark down"** | Here it gains a little in half the shops and hurts one in eight. A sale brings nobody in off the street here | Old shoes pile up, and no room or cash for the new ones |
-| **"Don't bother with seasons"** | A buyer who knows no seasons does better here than our owner in 16 of 24 shops. That is a weakness of our owner, and no discovery | Winter boots bought in February |
+| **"Don't bother with seasons"** | A buyer who knows no seasons does better here than our owner in 16 of 24 shops. Mostly because that buyer marks down less, so it is the line above in another dress | Winter boots bought in February |
 | **"Writing down what people ask for changes nothing"** | Here the notebook adds almost nothing: it holds one in seven of the people who left | The opposite may be true, and it is the heart of the product. **Do not read our result as a verdict on it** |
 | **"Count more often", "pay this brand first"** | Counts are always right here and cost nothing, and owners cannot choose whom to pay | Advice that was never tested |
 
