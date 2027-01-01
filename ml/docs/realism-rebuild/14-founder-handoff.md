@@ -2,6 +2,8 @@
 
 Written 1 January 2027. Plain words, no formulas. **Everything below is about shops we made up.** Nothing has been compared with a real shop yet, so nothing here says how good Jambo would be in one.
 
+**Added the same evening: Ishnoor answered the questions below, and the shops were set beside his answers.** They held 40 weeks of stock where he said 13 to 20, and paid too much rent and staff. That is mended. Halving the staff hours now hurts more shops (8) than it helps (4). Never marking down still pays a little. **The newer numbers are in [15-beside-the-founders-answers.md](15-beside-the-founders-answers.md), and where they differ from this page they count.**
+
 ## In one paragraph
 
 The simulated shops now live in a world with other shops, good and bad years, staff who differ, owners who are away, bills that surprise, and money that runs out. A clearly bad decision hurts: three times the stock lost money in all 24

@@ -52,9 +52,10 @@ They have to be run again on this version.
 
 | Fault | Who |
 | --- | --- |
-| **Half the staff hours still leans the easy way:** of 19 shops with paid staff 9 gain over a point by it and 5 lose. The owner's own hours have no price ([11-stress-tests.md](../realism-rebuild/11-stress-tests.md)) | Mac |
-| **Never marking down still gains** over a point in 10 of 24 shops and loses in 1. `sale_draws` was expected to mend part of it and did not | Mac |
-| **A buyer who knows no seasons does better than the simulated owner** in 16 of 24 shops, by about 3 points. Mostly because they mark down less: where nobody marks down the lead is 0.5 points ([11-stress-tests.md](../realism-rebuild/11-stress-tests.md)) | Mac |
+| Half the staff hours: mended on 1 January. Of 19 shops with paid staff 4 gain over a point by it and 8 lose ([15-beside-the-founders-answers.md](../realism-rebuild/15-beside-the-founders-answers.md)) | Done |
+| **Never marking down still gains** over a point in 8 of 24 shops and loses in 3. Why: [WHY-MARKDOWNS-LOSE.md](../world/WHY-MARKDOWNS-LOSE.md) | Open, for a shop owner |
+| A buyer who knows no seasons does better than the simulated owner in 14 of 24 shops and worse in 9, by 1.6 points, which cannot be told from nothing | Mac |
+| **Six of 24 shops miss over half of the first choices.** Five did before the newest settings | Mac |
 | How strongly shoppers mind a price does not look at the shop's own margin, so a plainly lower price pays in two shops of three | Rebuild lane |
 | The money in the bank on the first day does not look at when the year's buying falls: one shop of 32 fell over it | World lane |
 
