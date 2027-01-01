@@ -869,6 +869,13 @@ class WorldOptions:
     # people on the floor. The range is an assumption. Off, all of it waits for the evening. It
     # needs owner_evenings and busy_floor.
     quiet_hours: bool = False
+    # When the money does not cover everybody, most owners pay rent, wages and the one or two brands
+    # they live on, and the small suppliers wait for some weeks (ml/docs/world/PAYS-FIRST.md). One
+    # in five pays the oldest bill first, as without it. A large brand loses its patience sooner
+    # than a small one, and whoever has lost it keeps the boxes that are ready to go until it is
+    # paid. Every width is an assumption and comes from no real store. Refused without
+    # supplier_credit, for nobody else waits for money.
+    pays_first: bool = False
     # A seasonal shoe that is left over is last year's model when its season comes back
     # (ml/docs/world/CARRY-OVER.md): it is wanted a part of what it was the season before, and less
     # again the year after. Each item draws its part, so a classic comes back nearly as it was and
@@ -1173,6 +1180,11 @@ class WorldOptions:
             raise ValueError(
                 "hits_again is about seasonal shoes that sell faster than planned, and without "
                 "core_styles no shoe is seasonal. It needs core_styles"
+            )
+        if self.pays_first and not self.supplier_credit:
+            raise ValueError(
+                "pays_first is about suppliers who wait for their money, and without "
+                "supplier_credit none of them ever loses patience. It needs supplier_credit"
             )
         if self.supplier_kinds and not (self.supplier_habits and self.one_shipment):
             raise ValueError(
@@ -3035,6 +3047,7 @@ def world_store(
             ).minutes_each
             if options.quiet_hours
             else None,
+            pays_first=options.pays_first,
             typed_in_later=options.boxes_wait
             and not boxes_wait(seed, store.store_id).booked_at_the_door,
             store=store,

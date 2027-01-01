@@ -2,7 +2,7 @@
 
 Without this a shop pays the rent and the wages, and then the oldest bill of a supplier, whoever that is, down to the last dollar. **So the money for Friday's wages goes to whoever happened to send a bill,** and every brand waits the same way.
 
-**The setting is `pays_first`, off by default and not connected yet.** The code is `world/pays_first.py`, the patch for the runtime is [trial/pays-first-runtime.diff](trial/pays-first-runtime.diff).
+**The setting is `pays_first`, off by default.** It was connected on 1 January 2027. The code is `world/pays_first.py`, the patch for the runtime is [trial/pays-first-runtime.diff](trial/pays-first-runtime.diff).
 
 ## What Ishnoor said (1 January 2027), as the checks lane wrote it down
 

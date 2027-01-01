@@ -100,6 +100,7 @@ from jambo_ml.simulate.world.credit_line import (
     pays_back_cents,
     takes_cents,
 )
+from jambo_ml.simulate.world.credit_line import free_cents as lends_cents
 from jambo_ml.simulate.world.cuts_hours import ALL as ALL_HOURS
 from jambo_ml.simulate.world.cuts_hours import (
     Books,
@@ -158,6 +159,14 @@ from jambo_ml.simulate.world.owner_pay import (
     weekly_spending,
 )
 from jambo_ml.simulate.world.owner_types import OwnerType
+from jambo_ml.simulate.world.pays_first import (
+    Owed,
+    PaysFirst,
+    lives_on,
+    pays_first,
+    trust_of_its_kind,
+    waits_tonight,
+)
 from jambo_ml.simulate.world.people import owner_away
 from jambo_ml.simulate.world.promotions import Campaign, Prices, campaign, prices
 from jambo_ml.simulate.world.range_drops import (
@@ -558,6 +567,10 @@ class WorldBackOffice:
     owner_evenings: bool = False
     # With quiet_hours: the minutes that a shopper takes here. None: the owner has the evening only.
     quiet_minutes_each: float | None = None
+    # Whether this owner picks whom to pay when the money is short, and a brand that waits for its
+    # money keeps what is ready to go (PAYS-FIRST.md). Off: the oldest bill first, and every box
+    # comes. It needs expected_buying.
+    pays_first: bool = False
     # Whether what lands is typed in only when somebody unpacks it (BOXES-WAIT.md). The owner sees
     # the box in the back room and does not order again what is in it.
     typed_in_later: bool = False
@@ -724,6 +737,12 @@ class WorldBackOffice:
     _credit_rules: dict[str, SupplierCredit] = field(init=False, default_factory=dict)
     # The last evening on which a supplier had waited too long for its money, by id.
     _last_late: dict[str, date] = field(init=False, default_factory=dict)
+    # With pays_first: how this owner picks (None: the oldest bill first), the brands that are paid
+    # on their day, the bills that wait tonight, and who keeps their boxes until they are paid.
+    _picks: PaysFirst | None = field(init=False, default=None)
+    _lives_on: frozenset[str] = field(init=False, default=frozenset())
+    _kept_for_later: frozenset[str] = field(init=False, default=frozenset())
+    _keeps_boxes: frozenset[str] = field(init=False, default=frozenset())
     # How each supplier treats the store tonight, by id. Only what is not "credit".
     _standing: dict[str, Standing] = field(init=False, default_factory=dict)
     # What the owner may spend tonight on top of the cash.
@@ -985,6 +1004,16 @@ class WorldBackOffice:
                 for name, habits in self.habits_of.items()
             }
             self.habits_of = {name: kind.habits for name, kind in self._kinds.items()}
+        if self.pays_first:
+            if self.expected_buying is None:
+                raise ValueError("Who waits for their money needs the trust of the suppliers")
+            self._picks = pays_first(self.seed, self.store_id)
+            if self._picks is not None:
+                self._lives_on = lives_on(self._picks, self.expected_buying)
+            self._credit_rules |= {
+                name: trust_of_its_kind(self.seed, name, self._credit_rules[name], kind.kind)
+                for name, kind in self._kinds.items()
+            }
         self.suppliers = {
             name: supplier_terms(
                 self.seed,
@@ -1266,6 +1295,11 @@ class WorldBackOffice:
                 "expected_buying_cents": dict(self.expected_buying),
                 "rules": {name: asdict(rule) for name, rule in self._credit_rules.items()},
             }
+        if self.pays_first:
+            settings["pays_first"] = {
+                "rule": None if self._picks is None else asdict(self._picks),
+                "lives_on": sorted(self._lives_on),
+            }
         return settings
 
     def interim_settings(self) -> dict[str, object]:
@@ -1342,7 +1376,8 @@ class WorldBackOffice:
     def morning(self, day: BusinessDay, visible: Visible) -> Morning:
         today = day.day
         arrived = tuple(
-            self._settle(order, event, today) for order, event in self._coming.pop(today, ())
+            self._settle(order, event, today)
+            for order, event in self._without_what_is_kept(self._coming.pop(today, ()), today)
         )
         self._read_the_new_lists(today)
         self._maybe_start_a_campaign(today)
@@ -1358,6 +1393,28 @@ class WorldBackOffice:
             more_visits=self._come_for_it(today),
             hours_bps=self._hours_bps,
         )
+
+    def _without_what_is_kept(
+        self, coming: Sequence[tuple[Order, Fulfillment]], today: date
+    ) -> list[tuple[Order, Fulfillment]]:
+        """What really comes this morning. The boxes of a brand that waits for its money do not.
+
+        INTERIM: it is asked again every morning, so they land on the morning after the bill is
+        paid. Whatever else would happen to the same order waits with them, a cancellation too.
+        """
+        comes, kept, orders = [], [], set()
+        for order, event in coming:
+            keeps = self._row[order.variant_id].supplier_id in self._keeps_boxes
+            if (event.received and keeps) or order.order_id in orders:
+                orders.add(order.order_id)
+                kept.append((order, replace(event, due=today + timedelta(days=1))))
+            else:
+                comes.append((order, event))
+        if kept:
+            # Before what is due tomorrow anyway: the events of one order keep their order.
+            tomorrow = today + timedelta(days=1)
+            self._coming[tomorrow] = kept + self._coming.get(tomorrow, [])
+        return comes
 
     def _settle(self, order: Order, event: Fulfillment, today: date) -> Delivery:
         """Book one delivery in. Settling posts the bill for what came, so nothing else may."""
@@ -1884,7 +1941,11 @@ class WorldBackOffice:
         cash_cents, debt, helped = self.book.cash_cents, self._debt, set()
         for bill in self._unpaid:
             cents = self.book.payable_cents(bill.reference)
-            if self._due(bill) > today or _who_sent(bill) in self._not_tonight:
+            if (
+                self._due(bill) > today
+                or _who_sent(bill) in self._not_tonight
+                or bill.reference in self._kept_for_later
+            ):
                 continue
             taken = takes_cents(rule, debt, today, bill_cents=cents, cash_cents=cash_cents)
             if taken:
@@ -2299,7 +2360,7 @@ class WorldBackOffice:
                 supplier_id = bill.reference.partition("/receipt/")[0]
                 due = self._due(bill)
                 oldest[supplier_id] = min(due, oldest.get(supplier_id, due))
-        self._standing = {}
+        self._standing, keeps = {}, set()
         for name, rule in self._credit_rules.items():
             due = oldest.get(name)
             now = standing(rule, today, oldest_due=due, last_late=self._last_late.get(name))
@@ -2307,18 +2368,63 @@ class WorldBackOffice:
                 self._standing[name] = now
             if is_too_late(rule, today, due):
                 self._last_late[name] = today
+                keeps.add(name)
+        if self.pays_first:
+            self._keeps_boxes = frozenset(keeps)
 
-        taken = sum(self._takings[today - timedelta(days=n)] for n in range(SALES_DAYS))
-        a_week = taken / 4
-        if self.planned_sales_cents is not None:
-            days = min(SALES_DAYS, (today - self.first_day).days + 1)
-            a_week = sales_of_a_week(taken, days, planned_cents=self.planned_sales_cents)
+        a_week = self._takes_in_a_week(today)
         limits = [
             int(self._credit_rules[name].limit_weeks * cents)
             for name, cents in self.expected_buying.items()
             if name not in self._standing and self._net_days(name) > 0
         ]
         self._credit += credit_cents(self._weeks_ahead, a_week, limits)
+
+    def _takes_in_a_week(self, today: date) -> float:
+        """What the shop takes in a week by its sales of late."""
+        taken = sum(self._takings[today - timedelta(days=n)] for n in range(SALES_DAYS))
+        if self.planned_sales_cents is None:
+            return taken / 4
+        days = min(SALES_DAYS, (today - self.first_day).days + 1)
+        return sales_of_a_week(taken, days, planned_cents=self.planned_sales_cents)
+
+    def _who_can_wait(self, today: date) -> frozenset[str]:
+        """The bills that this owner keeps for later tonight, and the others in their order.
+
+        What comes first stays first. Then come the brands the shop lives on, with whoever keeps
+        boxes of the shop, and then the others, the oldest first. Without rent and wages in the run
+        there is nothing that the owner keeps money for but the brands.
+        """
+        rule = self._picks
+        if rule is None:
+            return frozenset()
+        on_time = self._lives_on | self._keeps_boxes
+        self._unpaid.sort(key=lambda bill: (not _comes_first(bill), _who_sent(bill) not in on_time))
+        owed, first = [], Counter()
+        for bill in self._unpaid:
+            due, cents = self._due(bill), self.book.payable_cents(bill.reference)
+            if _comes_first(bill):
+                first[max(due, today)] += cents
+            elif cents:
+                owed.append(Owed(bill.reference, _who_sent(bill), cents, due))
+        # The rent and the wages to come are on a day that the owner knows. INTERIM: what falls due
+        # each month besides is spread over the month, as the sales are over the week.
+        ahead = 0 if self.fixed_costs is None else rule.looks_ahead_days
+        costs = self._costs_billed(today) if ahead else None
+        for n in range(1, ahead + 1):
+            day = today + timedelta(days=n)
+            first[day] += sum(bill.cents for bill in bills(self.seed, self.store, costs, day))
+        line = self._line_of_credit
+        lends = 0 if line is None else lends_cents(line, self._debt, today)
+        return waits_tonight(
+            rule,
+            today,
+            owed,
+            on_time=on_time,
+            has_cents=self.book.cash_cents + lends,
+            a_day_cents=self._takes_in_a_week(today) / 7 - self._monthly_cents() / A_MONTH,
+            comes_first=first,
+        )
 
     def _pay_bills(self, today: date) -> None:
         """INTERIM: pay each bill in full from its due day on, once the cash covers it.
@@ -2337,10 +2443,11 @@ class WorldBackOffice:
         self._not_tonight = frozenset()
         if self._time is not None:
             self._not_tonight = self._time.not_tonight(self._to_pay_by_hand(today), today)
+        self._kept_for_later = self._who_can_wait(today)
         by_line = self._paid_with_the_line(today)
         waiting = []
         for bill in self._unpaid:
-            if _who_sent(bill) in self._not_tonight:
+            if _who_sent(bill) in self._not_tonight or bill.reference in self._kept_for_later:
                 waiting.append(bill)
                 continue
             cents = self.book.payable_cents(bill.reference)
