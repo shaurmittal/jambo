@@ -847,10 +847,10 @@ index 0000000..2d1b575
 +    assert on.settings.options == WorldOptions(supplier_habits=True, bad_spells=True)
 diff --git a/ml/tests/integration/test_sim_world_keeps_up.py b/ml/tests/integration/test_sim_world_keeps_up.py
 new file mode 100644
-index 0000000..daf79d0
+index 0000000..818546a
 --- /dev/null
 +++ b/ml/tests/integration/test_sim_world_keeps_up.py
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,64 @@
 +"""A shop that replaces what wears out, in the runtime (world/keeps_up.py)."""
 +
 +from dataclasses import asdict, replace
@@ -867,6 +867,7 @@ index 0000000..daf79d0
 +from jambo_ml.simulate.world.collections import collection_rule
 +from jambo_ml.simulate.world.core_styles import core_rule
 +from jambo_ml.simulate.world.keeps_up import keeps_up
++from jambo_ml.simulate.world.line_sheets import place_of
 +
 +SEED, MONDAY, YEAR = 42, date(2026, 1, 5), 364
 +OFF, ON = replace(REBUILT, keeps_up=False), replace(REBUILT, keeps_up=True)
@@ -884,7 +885,7 @@ index 0000000..daf79d0
 +    return {
 +        replace(row, new_prices=()): shop.opening_units[row.variant_id]
 +        for row in shop.variants
-+        if int(row.style_id.removeprefix("style-")) < drawn
++        if place_of(row.style_id) < drawn
 +    }
 +
 +
