@@ -27,9 +27,9 @@ from tempfile import TemporaryDirectory
 
 import polars as pl
 
-from arithmetic import answers
+from arithmetic import answers, buying
 from arithmetic.check import agree
-from arithmetic.shop import SHOE, Tables, load, seen, shoes, sizes
+from arithmetic.shop import SHOE, Tables, days_on_sale, load, seen, shoes, sizes
 from jambo_ml.simulate.export import export_run, exports_that_share_a_seed
 
 ROOT = Path("data/synthetic_v1")
@@ -61,29 +61,21 @@ def nothing(known: Tables, evening: date, days: int) -> pl.DataFrame:
 
 def last_four_weeks(known: Tables, evening: date, days: int) -> pl.DataFrame:
     rows = shoes(known, evening, {"recent": (-28, 0)})
-    return _range(rows.with_columns(expected=pl.col("recent") * days / _on_sale(evening, 28)))
+    return _range(
+        rows.with_columns(expected=pl.col("recent") * days / days_on_sale(known, evening, 28))
+    )
 
 
 def last_quarter(known: Tables, evening: date, days: int) -> pl.DataFrame:
     rows = shoes(known, evening, {"recent": (-91, 0)})
-    return _range(rows.with_columns(expected=pl.col("recent") * days / _on_sale(evening, 91)))
-
-
-def _on_sale(evening: date, most: int) -> pl.Expr:
-    """Days of the window on which the shoe was on sale, at least a week."""
-    days = (pl.lit(evening) - pl.col("launch_day")).dt.total_days() + 1
-    return days.clip(7, most)
+    return _range(
+        rows.with_columns(expected=pl.col("recent") * days / days_on_sale(known, evening, 91))
+    )
 
 
 def half_and_half(known: Tables, evening: date, days: int) -> pl.DataFrame:
     """Half the last days, half the same days of last year, where there was a last year."""
-    a_year_ago = evening - timedelta(364)
-    old = known["store_days"]["day"].min() <= a_year_ago
-    rows = shoes(known, evening, {"recent": (-91, 0), "then": (-364, -364 + days)})
-    recent = pl.col("recent") * days / _on_sale(evening, 91)
-    there = (pl.col("launch_day") <= a_year_ago) & pl.lit(old)
-    x = pl.when(there).then((recent + pl.col("then")) / 2).otherwise(recent)
-    return _range(rows.with_columns(expected=x))
+    return _range(buying.usual_demand(known, evening, days))
 
 
 def while_in_stock(known: Tables, evening: date, days: int) -> pl.DataFrame:
@@ -101,7 +93,9 @@ def while_in_stock(known: Tables, evening: date, days: int) -> pl.DataFrame:
     rows = rows.join(there, on="variant_id", how="left").join(sold, on="variant_id", how="left")
     rows = rows.with_columns(pl.col("there", "sold").fill_null(0))
     # Everything that was sold on the last day of a size was on the shelf that morning.
-    shelf = pl.max_horizontal("there", pl.min_horizontal(pl.lit(14), _on_sale(evening, 91)))
+    shelf = pl.max_horizontal(
+        "there", pl.min_horizontal(pl.lit(14), days_on_sale(known, evening, 91))
+    )
     pace = (pl.col("sold") / shelf).sum() * days
     return _range(rows.group_by(SHOE, maintain_order=True).agg(expected=pace))
 

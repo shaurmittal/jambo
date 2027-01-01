@@ -85,6 +85,7 @@ def test_weeks_of_stock_go_by_the_best_pace() -> None:
         "snapshots": snapshot(**{"x/mens-9": 20, "boot/mens-9": 12}),
         # x sold 5 in 13 weeks: 10 in 26. The boot sold 12 in the coming half of last year.
         "sales": sales(("x/mens-9", 10, 5), ("boot/mens-9", 200, 12)),
+        "store_days": days(600),
     }
     got = {r["style_id"]: r for r in deadstock.slow_shoes(known, DAY).to_dicts()}
     assert got["x"]["weeks"] == pytest.approx(26 * 20 / 10.5)
@@ -102,6 +103,7 @@ def test_the_most_money_left_comes_first_and_an_empty_shoe_is_not_listed() -> No
         ),
         "snapshots": snapshot(**{"cheap/mens-9": 5, "dear/mens-9": 3, "gone/mens-9": 0}),
         "sales": sales(("gone/mens-9", 3, 1)),
+        "store_days": days(600),
     }
     assert deadstock.slow_shoes(known, DAY)["style_id"].to_list() == ["dear", "cheap"]
 
@@ -121,16 +123,35 @@ def test_a_broken_run_has_under_a_third_of_its_sizes() -> None:
 
 def test_usual_demand_is_half_recent_and_half_last_year() -> None:
     known = {
-        "catalog": catalog(("old", "mens-9", 100, ago(600)), ("new", "mens-9", 100, ago(50))),
+        "catalog": catalog(("old", "mens-9", 100, ago(600)), ("new", "mens-9", 100, ago(41))),
         "snapshots": snapshot(**{"old/mens-9": 1}),
-        "sales": sales(("old/mens-9", 5, 2), ("old/mens-9", 350, 6), ("new/mens-9", 5, 3)),
+        # old: 13 in 13 weeks is 4 in 4, and 6 then. new: 3 in its 6 weeks is 2 in 4.
+        "sales": sales(("old/mens-9", 50, 13), ("old/mens-9", 350, 6), ("new/mens-9", 5, 3)),
         "store_days": days(500),
     }
     got = dict(buying.usual_demand(known, DAY, 28).select("style_id", "expected").iter_rows())
-    assert got == {"old": 4.0, "new": 3.0}
+    assert got == {"old": 5.0, "new": 2.0}
     # A shop that is not a year old has no last year to look at.
     got = buying.usual_demand({**known, "store_days": days(200)}, DAY, 28)
-    assert dict(got.select("style_id", "expected").iter_rows()) == {"old": 2.0, "new": 3.0}
+    assert dict(got.select("style_id", "expected").iter_rows()) == {"old": 4.0, "new": 2.0}
+
+
+def test_a_shoe_of_one_week_is_judged_by_that_week() -> None:
+    """The Mac's cases: one week old, 4 sold, 20 left. It said 61 weeks, and 4 pairs in 13."""
+    known = {
+        "catalog": catalog(("new", "mens-9", 100, ago(6)), ("old", "mens-9", 100, ago(600))),
+        "snapshots": snapshot(**{"new/mens-9": 20, "old/mens-9": 1}),
+        "sales": sales(("new/mens-9", 2, 4)),
+        "store_days": days(600),
+    }
+    slow = deadstock.slow_shoes(known, DAY)
+    assert slow["style_id"].to_list() == ["old", "new"]  # too new to be first
+    new = slow.row(1, named=True)
+    assert new["weeks"] == pytest.approx(5, abs=0.1)
+    assert (new["likely_left"], new["too_new"]) == (0, True)
+    assert slow["too_new"].to_list() == [False, True]
+    got = buying.usual_demand(known, DAY, 91).filter(pl.col("style_id") == "new")
+    assert got["expected"].item() == pytest.approx(52)
 
 
 def test_share_out_loses_no_pair() -> None:
@@ -153,11 +174,20 @@ def test_sizes_are_shared_within_their_kind() -> None:
 
 def test_how_many_to_order() -> None:
     # 2 a week, two weeks until it comes and six after: 16. There are 5 and 3 are coming.
-    assert buying.how_many(2, 14, 6, 5, 3) == 8
-    assert buying.how_many(2, 14, 6, 5, 3, pack=6) == 12
-    assert buying.how_many(2, 14, 6, 30, 0) == 0
+    assert buying.how_many(2, 14, 6, 5, 3) == buying.Reorder(8, 8.0, False)
+    assert buying.how_many(2, 14, 6, 5, 3, pack=6).units == 12
+    assert buying.how_many(2, 14, 6, 30, 0).units == 0
     # A record below zero is a wrong record and no debt of pairs.
-    assert buying.how_many(1, 0, 4, -3, 0) == 4
+    assert buying.how_many(1, 0, 4, -3, 0).units == 4
+    assert buying.how_many(0, 14, 6, 0, 0) == buying.Reorder(0, None, False)
+
+
+def test_a_box_that_is_years_of_a_slow_size_says_so() -> None:
+    """The Mac's case: one pair in 20 weeks, and boxes of 12."""
+    got = buying.how_many(1 / 20, 14, 6, 0, 0, pack=12)
+    assert (got.units, got.weeks, got.too_much) == (12, pytest.approx(240), True)
+    # Much stock and no order is a slow shoe and no order that is too large.
+    assert not buying.how_many(1 / 20, 14, 6, 9, 0, pack=12).too_much
 
 
 def test_an_order_is_filled_up_with_what_runs_out_first() -> None:
@@ -262,19 +292,40 @@ def test_check_bills() -> None:
     assert suppliers.check_bills(delivery(6, None)).is_empty()
 
 
-def test_vanished_and_count_next() -> None:
-    known = {
+def counted_shop(**more: pl.DataFrame) -> dict:
+    return {
         "catalog": catalog(("a", "mens-9", 100, ago(99)), ("b", "mens-9", 900, ago(99))),
         "snapshots": snapshot(**{"a/mens-9": 30, "b/mens-9": 10}),
         "adjustments": rows(
             [{"day": ago(3), "variant_id": "a/mens-9", "delta_units": n} for n in (-3, 1, 0)]
             + [{"day": ago(1), "variant_id": "b/mens-9", "delta_units": -7}]
         ),
-        # A bulk buyer took the seven.
-        "postings": books((1, "clearing", f"clearing/b/mens-9/{ago(1)}", 800, None)),
-    }
-    assert stock.vanished(known) == pytest.approx(5.0)
-    assert stock.count_next(known, DAY, 1)["variant_id"].to_list() == ["b/mens-9"]
+        "postings": books((9, "sale", "s", 1, None)),
+        "sales": sales(("a/mens-9", 2, 1), ("b/mens-9", 5, 1)),
+        "receipts": rows([{"day": ago(50), "variant_id": "b/mens-9", "received_units": 1}]),
+        "store_days": days(99),
+    } | more
+
+
+def test_what_a_bulk_buyer_or_a_brand_took_did_not_vanish() -> None:
+    assert stock.vanished(counted_shop()) == pytest.approx(22.5)
+    sold_off = books((1, "clearing", f"clearing/b/mens-9/{ago(1)}", 800, None))
+    assert stock.vanished(counted_shop(postings=sold_off)) == pytest.approx(5.0)
+
+    def asked(day: int, agreed: bool) -> pl.DataFrame:
+        return rows([{"day": ago(day), "variant_id": "b/mens-9", "agreed": agreed}])
+
+    assert stock.vanished(counted_shop(brand_deals=asked(2, True))) == pytest.approx(5.0)
+    assert stock.vanished(counted_shop(brand_deals=asked(2, False))) == pytest.approx(22.5)
+    assert stock.vanished(counted_shop(brand_deals=asked(40, True))) == pytest.approx(22.5)
+
+
+def test_a_size_that_was_counted_does_not_come_again_until_it_moves() -> None:
+    """The Mac's case. b is by far the dearer one, and nothing moved since its count."""
+    assert stock.count_next(counted_shop(), DAY)["variant_id"].to_list() == ["a/mens-9"]
+    moved = sales(("a/mens-9", 2, 1), ("b/mens-9", 0, 1))
+    got = stock.count_next(counted_shop(sales=moved), DAY)["variant_id"].to_list()
+    assert got == ["b/mens-9", "a/mens-9"]
 
 
 # ---- brands
@@ -421,7 +472,26 @@ def test_overdue_bills_that_could_be_paid_tonight() -> None:
     )
     shop["postings"] = pl.concat([shop["postings"], extra])
     got = cash.overdue(shop, DAY).select("reference", "can_pay_now").rows()
-    assert got == [("b/receipt/0", True), ("b/receipt/1", True), ("b/receipt/9", False)]
+    # 3600 in the bank, and the rent of 1000 is due again within two weeks. 2600 pays the first.
+    assert got == [("b/receipt/0", True), ("b/receipt/1", False), ("b/receipt/9", False)]
+
+
+def test_tomorrows_wages_come_before_a_brand() -> None:
+    """The Mac's case: 2000 in the bank, a brand's 1500 is overdue, and wages of 1800 tomorrow."""
+
+    def can_pay(*wages: tuple) -> bool:
+        shop = {
+            "cash": rows([{"day": DAY, "cash_cents": 2000}]),
+            "postings": books((40, "invoice", "b/receipt/1", 1500, -10), *wages),
+        }
+        return cash.overdue(shop, DAY)["can_pay_now"].item()
+
+    assert can_pay()
+    assert not can_pay((1, "invoice", "staff/june", 1800, 1))
+    # Not in the books yet, but paid on that day of last month.
+    may = [(29, kind, "staff/may", 1800, due) for kind, due in (("invoice", 0), ("payment", None))]
+    assert not can_pay(*may)
+    assert can_pay((1, "invoice", "staff/july", 1800, 31))
 
 
 def test_the_rest_of_a_bill_paid_in_part_is_a_question_and_no_late_bill() -> None:
@@ -437,7 +507,19 @@ def test_the_rest_of_a_bill_paid_in_part_is_a_question_and_no_late_bill() -> Non
 
 def test_weeks_in_the_bank() -> None:
     # 300 + 1000 + 200 + 300 went out in 13 weeks.
-    assert cash.weeks_in_the_bank(money_shop(), DAY) == pytest.approx(3600 / (1800 / 13))
+    old = {**money_shop(), "store_days": days(500)}
+    assert cash.weeks_in_the_bank(old, DAY) == pytest.approx(3600 / (1800 / 13))
+
+
+def test_a_young_shop_is_judged_by_the_weeks_it_has() -> None:
+    """The Mac's case: five weeks old, pays 1000 a week, has 2000. It said 5.2 weeks."""
+    shop = {
+        "cash": rows([{"day": DAY, "cash_cents": 2000}]),
+        "postings": books(*((7 * n, "payment", f"p{n}", 1000, None) for n in range(5))),
+        "store_days": days(34),
+    }
+    assert cash.weeks_in_the_bank(shop, DAY) == pytest.approx(2)
+    assert cash.weeks_in_the_bank({**shop, "store_days": days(20)}, DAY) is None
 
 
 def test_free_for_stock() -> None:
@@ -446,6 +528,9 @@ def test_free_for_stock() -> None:
     assert got.on_the_way == 0
     assert (got.bank, got.takings, got.bills, got.other, got.owner) == (3600, 4000, 1100, 1000, 300)
     assert got.cents == 3600 + 4000 - 200 - 1100 - 1000 - 300 - 500
-    wide = cash.free_for_stock(money_shop(), DAY, reserve_cents=10**9, days=31)
+    assert got.short_cents == 0
+    wide = cash.free_for_stock(money_shop(), DAY, reserve_cents=0, days=31)
     assert wide.on_the_way == 150
-    assert wide.cents == 0
+    # Nothing free, and 4800 short: two different evenings.
+    short = cash.free_for_stock(money_shop(), DAY, reserve_cents=500 + got.cents + 4800)
+    assert (short.cents, short.short_cents) == (0, 4800)

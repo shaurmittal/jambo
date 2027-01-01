@@ -52,6 +52,16 @@ def sold(known: Tables, evening: date, first: int, last: int, name: str) -> pl.D
     return rows.group_by("variant_id").agg(pl.col("units").sum().alias(name))
 
 
+def days_on_sale(known: Tables, evening: date, most: int) -> pl.Expr:
+    """Days of the last `most` on which a shoe was on sale and the shop was keeping records.
+
+    At least a week: what sold in two days says nothing about a month.
+    """
+    opened = known["store_days"]["day"].min()
+    begins = pl.max_horizontal(pl.col("launch_day"), pl.lit(opened))
+    return ((pl.lit(evening) - begins).dt.total_days() + 1).clip(7, most)
+
+
 def shoes(known: Tables, evening: date, windows: Mapping[str, tuple[int, int]]) -> pl.DataFrame:
     """Every shoe (a style in a colour) on sale: its stock, its sizes and its sales by window."""
     rows = sizes(known).filter(pl.col("launch_day") <= evening)
