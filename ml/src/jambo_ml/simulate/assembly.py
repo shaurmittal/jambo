@@ -133,7 +133,7 @@ from jambo_ml.simulate.world.lost_shoppers import (
 )
 from jambo_ml.simulate.world.markdown import markdown_profile
 from jambo_ml.simulate.world.markdown_steps import shoe_of
-from jambo_ml.simulate.world.mishaps import is_shut, mishaps, rent_without
+from jambo_ml.simulate.world.mishaps import A_USUAL_RENT, is_shut, mishaps, rent_without
 from jambo_ml.simulate.world.neighbours import (
     Neighbours,
     minds_a_rival,
@@ -2234,7 +2234,8 @@ def _staff(
         thin, hours_a_day = thin_floor(seed, store.store_id), usual_hours(a_year)
     if options.paid_cover:
         can = owner_can(seed, store.store_id)
-        covered = cover_hours(a_year, can) / len(a_year)
+        whole = [min(a_year) + timedelta(n) for n in range((max(a_year) - min(a_year)).days + 1)]
+        covered = cover_hours({day: a_year.get(day, ()) for day in whole}, can) / len(a_year)
     return WorldStaff(
         seed,
         store.store_id,
@@ -2661,7 +2662,7 @@ def world_store(
         if options.split_packs:
             pack_limit = opening_pack_limit(opening, first_day, cash_cents=opening_cash)
         others = takes = margin = breaks = None
-        every_month = 0
+        every_month = as_rent = 0
         deals = None
         if options.closeouts:
             deals = deal_habits(seed, store.store_id)
@@ -2693,12 +2694,17 @@ def world_store(
                 if options.sound_shops and not is_new_opening(seed, store.store_id):
                     full = sum(row.opening_units * row.price_cents for row in opening)
                     paid = sum(row.opening_units * row.cost_cents for row in opening)
+                    sells = usual_week_cents(store, opening, keep, hoped=False)
+                    on_top = 0
+                    if options.overheads and not costs.wages_cents:
+                        on_top = overheads(seed, store.store_id, week_cents=sells)
                     costs = sound_costs(
                         seed,
                         store.store_id,
                         costs,
-                        week_cents=usual_week_cents(store, opening, keep, hoped=False),
+                        week_cents=sells,
                         tag_margin=1 - paid / full if full else 0.5,
+                        on_top_cents=on_top,
                     )
                 resolved["costs_of_sales"] = {"new_opening": is_new_opening(seed, store.store_id)}
             if stock is not None:
@@ -2713,6 +2719,9 @@ def world_store(
                 resolved["overheads"] = {"a_month_cents": every_month}
             if options.mishaps:
                 breaks = mishaps(seed, store.store_id)
+                if not costs.rent_cents:
+                    sells = usual_week_cents(store, opening, keep, hoped=False)
+                    as_rent = round(A_USUAL_RENT * sells * 365 / 7 / 12)
                 costs = replace(costs, rent_cents=rent_without(breaks, costs.rent_cents))
                 resolved["mishaps"] = asdict(breaks)
             # Only now, or suppliers would agree to other packs because of the rent.
@@ -2816,6 +2825,7 @@ def world_store(
             fixed_costs=costs,
             other_costs=others,
             breaks=breaks,
+            rent_if_rented_cents=as_rent,
             every_month_cents=every_month,
             deals=deals,
             stock_rule=stock,

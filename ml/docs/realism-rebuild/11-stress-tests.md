@@ -33,7 +33,7 @@ Two things were outside of what is known about small shops, and one was at its e
 | Fault | In this world | Outside | Mend | After |
 | --- | --- | --- | --- | --- |
 | Shoppers noticed the staff only when nobody was free, and extra hours of the owner were free of charge | 10% fewer hours cost 2.3% of the sales (1.2 to 3.5, World lane, a year), 1% in our 120 days | 1.5 to 6.5% (R2-013, R2-014, R7-084) | `thin_floor`, `paid_cover` | About 3.4% in 120 days |
-| A loan ate the shop | 5 to 25 of 100 dollars sold, in two shops of five | About 1 to 6, worked out by us from R4-040 and R4-067 | `sound_shops` fits the loan too | 0.6 to 9.6 of what was really sold. Closed in a year: 6 of 24 before, 4 after |
+| A loan ate the shop | 5 to 25 of 100 dollars sold, in two shops of five | About 1 to 6, worked out by us from R4-040 and R4-067 | `sound_shops` fits the loan too | 0.6 to 9.6 of what was really sold in those shops, and 20 in one new opening seen later. Closed in a year: 6 of 24 before, 4 after |
 | Wages held the everyday bills | About 26 of 100 dollars sold for staff, 15 for all else | 17 to 20, and 20 to 23 (EM-002, EM-004) | `overheads` | About 20 for staff |
 
 **After all three, 24 shops of seeds 101, 202 and 303** (21 of them established): the middle established shop keeps 6.5 of 100 dollars sold before a loan and the owner's pay (outside 3 to

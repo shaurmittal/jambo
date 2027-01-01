@@ -493,6 +493,8 @@ class WorldBackOffice:
     other_costs: OtherCosts | None = None
     # How often something breaks (world/mishaps.py). None: never.
     breaks: Mishaps | None = None
+    # What a shop like it pays in rent a month, for one that owns its building.
+    rent_if_rented_cents: int = 0
     # The bills of every month that are neither rent nor staff (world/overheads.py). 0: none.
     every_month_cents: int = 0
     # What this owner makes of a brand's closeouts (world/supplier_offers.py). None: there are none.
@@ -1755,7 +1757,8 @@ class WorldBackOffice:
         """What broke today and has to be paid at once. On most days nothing."""
         if self.breaks is None:
             return []
-        rent = self.fixed_costs.rent_cents
+        # Who owns the building pays for what breaks in it too.
+        rent = self.fixed_costs.rent_cents or self.rent_if_rented_cents
         due = repair_bills(self.breaks, self.seed, self.store_id, today, rent_cents=rent)
         return self._bills_of_today(due, today)
 

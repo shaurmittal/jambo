@@ -47,3 +47,25 @@ def test_the_rent_is_lower_by_a_usual_year_of_it() -> None:
     plan = rule.mishaps(42, now.store.store_id)
     assert new.rent_cents == rule.rent_without(plan, old.rent_cents) < old.rent_cents
     assert new.wages_cents == old.wages_cents
+
+
+def test_who_owns_the_building_pays_for_what_breaks_in_it() -> None:
+    world = replace(ON, costs_of_sales=True, sound_shops=True)
+    shops = [world_store(42, index, FIRST, 365, world).back_office for index in range(40)]
+    owners = [shop for shop in shops if shop.fixed_costs.rent_cents == 0]
+    assert owners
+    assert all(shop.rent_if_rented_cents > 0 for shop in owners)
+    assert all(not s.rent_if_rented_cents for s in shops if s not in owners)
+    bills = [
+        cents
+        for shop in owners
+        for n in range(365)
+        for _, cents in rule.repair_bills(
+            shop.breaks,
+            42,
+            shop.store_id,
+            FIRST + timedelta(days=n),
+            rent_cents=shop.rent_if_rented_cents,
+        )
+    ]
+    assert bills

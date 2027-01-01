@@ -243,12 +243,12 @@ class WorldStaff:
         hours the owner pays for now, also when they were cut in between.
         """
         days = [since + timedelta(days=n) for n in range((today - since).days + 1)]
-        there = {
-            day: self.shifts_on(day, hours_bps)
-            for day in days
-            if day not in closed and any(self.usual[day.weekday()])
-        }
-        hours = cover_hours(there, self.owner_can) - self.usual_cover * len(there)
+        open_days = [day for day in days if day not in closed and any(self.usual[day.weekday()])]
+        # A day on which the shop is shut is part of the owner's week all the same.
+        there = dict.fromkeys(days, ()) | {day: self.shifts_on(day, hours_bps) for day in open_days}
+        # The wages hold the usual cover, and with fewer hours paid for they hold less of it.
+        held = self.usual_cover * len(open_days) * min(1.0, hours_bps / 10_000)
+        hours = cover_hours(there, self.owner_can) - held
         return round(max(0.0, hours) * self.team.hour_costs_cents)
 
     def shifts_on(self, day: date, hours_bps: int) -> tuple[Shift, ...]:

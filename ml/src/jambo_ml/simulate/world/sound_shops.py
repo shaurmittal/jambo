@@ -37,12 +37,19 @@ LEAST, MOST = 0.12, 0.42  # of sales, rent and staff together
 
 
 def sound_costs(
-    seed: int, store_id: str, costs: FixedCosts, *, week_cents: float, tag_margin: float
+    seed: int,
+    store_id: str,
+    costs: FixedCosts,
+    *,
+    week_cents: float,
+    tag_margin: float,
+    on_top_cents: int = 0,
 ) -> FixedCosts:
     """The same rent and wages, both larger or smaller by one factor.
 
     week_cents is what a usual shop like this one sells in a week, tag_margin what is left of a sale
-    at the full price.
+    at the full price. on_top_cents is what else falls due each month and is in neither: a family
+    that draws no wages has nothing that its everyday bills could come out of.
     """
     if not store_id.strip() or week_cents < 0 or not tag_margin < 1:
         raise ValueError("missing store identity or impossible sales")
@@ -50,7 +57,8 @@ def sound_costs(
     if a_year == 0 or week_cents == 0:
         return costs
     profit = Random(f"sound-shops-v1/{seed}/{store_id}").triangular(*PROFIT)
-    can_pay = min(MOST, max(LEAST, tag_margin - LOST - OTHERS - profit))
+    on_top = on_top_cents * 12 / (week_cents * 365 / 7)
+    can_pay = min(MOST, max(LEAST, tag_margin - LOST - OTHERS - profit - on_top))
     # A family that draws no wages, or that owns the building, has the more left for it.
     owed = a_year / (week_cents * 365 / 7)
     factor = (

@@ -14,7 +14,7 @@ The quietest and the fullest quarter of each shop's days. For this table every s
 | full | 643,211 | 44,936 | 6,266 (14%) | 24,615 |
 
 - **A notebook has about one in seven.** A few lines in it name the wrong size.
-- **On a full day something larger is missed that no record shows:** 24,615 people left because nobody was free, against 44,936 whose size was gone. On quiet days it is 1 to 12.
+- **On a full day many leave whom no record shows:** 24,615 people because nobody was free, four times what the notebook holds, beside 44,936 whose size was gone. On quiet days it is 1 to 12.
   A tool that only logs requests cannot see them.
 - **One size of one shoe:** 37 people wanted a women's 6.5 in vain. Six were written down, and the till shows 17 sales. Another was wanted 32 times in vain, written 4 times and sold 3 times.
   (Widths are not in this world, so the 9.5 wide of the brief is a size like any other.)
