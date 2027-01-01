@@ -29,7 +29,7 @@ Own pay goes first, then small suppliers wait (30 or 60 days become 45 to 75), t
 
 ## What it does
 
-48 shops (seeds 42, 7, 11 and 23), 365 days, `REBUILT` on `b4f6f64`, each shop against its own control. Computed once. **The money is ever short in 19 of them.** In 26 of 48 the sales do not move by a cent.
+48 shops (seeds 42, 7, 11 and 23), 365 days, `REBUILT` on `b4f6f64` (**before `fits_its_sales` and `quiet_hours`, so the numbers are old**), each shop against its own control. Computed once. **The money is ever short in 19 of them.** In 26 of 48 the sales do not move by a cent.
 
 | All 48 shops together | Without | With |
 | --- | ---: | ---: |
