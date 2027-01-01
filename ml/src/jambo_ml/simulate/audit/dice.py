@@ -135,6 +135,12 @@ REBUILT: Final = replace(
     quiet_hours=True,
     wall_room=True,
     pays_first=True,
+    supplier_ends_it=True,
+    counts_are_work=True,
+    worn_range=True,
+    shared_shoppers=True,
+    booking_discount=True,
+    brand_swaps=True,
     stock_costs=True,
     local_trade=True,
     owner_hears=True,
@@ -202,6 +208,7 @@ SHARED_WITH_REBUILT: Final[Mapping[str, str]] = {
     "closeout-v1": "a brand shows its closeout to all its stores on the same day",
     "slumps-v1": "good and bad times are one for every store of a run",
     "pays-first-v1": "a brand waits as long for its money from every store",
+    "ends-it-v1": "a supplier has had enough after as long with every store, and does the same",
 }
 
 SHARED: Final = SHARED_ON_PURPOSE | SHARED_WITH_HABITS | SHARED_WITH_SHOPS | SHARED_WITH_REBUILT

@@ -309,6 +309,22 @@ LEFT_OUT: Final[Mapping[str, Sequence[str]]] = {
     "price_list_changes": ("run_id",),
     "request_notes": ("run_id",),
     "advice_given": ("run_id",),
+    # The whole table: what a shop asks its brands is an email or a call, and in no till system.
+    "brand_deals": (
+        "run_id",
+        "store_id",
+        "event_id",
+        "sequence",
+        "at",
+        "available_at",
+        "day",
+        "supplier_id",
+        "kind",
+        "variant_id",
+        "units",
+        "credit_cents",
+        "agreed",
+    ),
     # The whole table: a brand's offer is an email or a call, and in no till system.
     "supplier_offers": (
         "run_id",

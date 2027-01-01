@@ -227,6 +227,10 @@ class OwnersTime:
         self._left["counts_left"] = wanted - can
         return can
 
+    def counts_best(self, wanted: int, minutes: float) -> int:
+        """How many sizes of the shoes that sell best an owner without staff counts tonight."""
+        return self._with_the_rest(wanted, minutes / wanted) if minutes else wanted
+
     def _with_the_rest(self, wanted: int, each: float) -> int:
         can = min(wanted, int(max(0.0, self._minutes - self._used) / each + 1e-9))
         self._used += can * each

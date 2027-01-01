@@ -12,7 +12,7 @@ marked INTERIM.
 """
 
 from collections import Counter, defaultdict, deque
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from fractions import Fraction
@@ -31,6 +31,7 @@ from jambo_ml.simulate.core.interfaces import (
     OwnerCancels,
     PlacedOrder,
     PlannedDelivery,
+    SupplierEnds,
     TooSmall,
     Visible,
     WantsMore,
@@ -51,6 +52,7 @@ from jambo_ml.simulate.world.billing import (
     billing_rules,
     scheduled_credit,
 )
+from jambo_ml.simulate.world.brand_deals import Asked, BrandAccounts, UnsoldShoe, half_of
 from jambo_ml.simulate.world.business import Store
 from jambo_ml.simulate.world.buying import (
     MOST_TIMES_USUAL,
@@ -89,6 +91,12 @@ from jambo_ml.simulate.world.core_styles import (
     season_of,
     sells_all_year,
 )
+from jambo_ml.simulate.world.counts_are_work import (
+    CountsAreWork,
+    best_shoes,
+    counts_are_work,
+    miscounted,
+)
 from jambo_ml.simulate.world.credit_line import (
     NO_DEBT,
     CreditLine,
@@ -110,6 +118,7 @@ from jambo_ml.simulate.world.cuts_hours import (
     looks_tonight,
     with_hours,
 )
+from jambo_ml.simulate.world.ends_it import Ended, EndsIt, ends_it, ends_tonight
 from jambo_ml.simulate.world.finance import Kind, Posting
 from jambo_ml.simulate.world.fixed_costs import (
     COMES_FIRST,
@@ -209,6 +218,7 @@ from jambo_ml.simulate.world.season_orders import (
     orders_ahead,
 )
 from jambo_ml.simulate.world.season_view import SeasonView
+from jambo_ml.simulate.world.shared_shoppers import SharedShoppers, shared_shoppers
 from jambo_ml.simulate.world.shipments import ships
 from jambo_ml.simulate.world.size_runs import in_its_run
 from jambo_ml.simulate.world.smallest_order import (
@@ -241,6 +251,7 @@ from jambo_ml.simulate.world.supplier_offers import (
     closeout_sizes,
     closeout_style,
     closeouts_open,
+    deal_habits,
     offer_habits,
     with_percent_off,
 )
@@ -398,6 +409,10 @@ def _waits_for_money(bill: Posting) -> str | None:
     return supplier_id if receipt else None
 
 
+# A shop that is younger than this in the run has no pace of buying yet.
+QUARTER_DAYS = 91
+
+
 def first_campaign_day(seed: int, store_id: str, review_days: int = CAMPAIGN_REVIEW_DAYS) -> int:
     """INTERIM: how many days into a run a store first thinks about an offer.
 
@@ -484,6 +499,9 @@ class WorldBackOffice:
     # Whether this owner goes by how fast a seasonal hit sells against their plan when they order it
     # again in its season (HITS-AGAIN.md). It needs style_seasons.
     hits_again: bool = False
+    # Whether this owner knows that more shoes share the same shoppers, when they buy for a season
+    # (SHARED-SHOPPERS.md). It needs style_seasons. Off: each sells as one does today.
+    shared_shoppers: bool = False
     # How this owner keeps the shelves from filling up, and how many units of a size a first buy is
     # while nothing tells what sells. None: what is left of a dropped item stays until it is sold,
     # and such a first buy is the usual number of packs.
@@ -508,6 +526,9 @@ class WorldBackOffice:
     every_month_cents: int = 0
     # What this owner makes of a brand's closeouts (world/supplier_offers.py). None: there are none.
     deals: DealHabits | None = None
+    # The same owner booking early, and sending back what nobody buys (world/brand_deals.py).
+    booking_discount: bool = False
+    brand_swaps: bool = False
     # What it cost to find somebody for hours that nobody was there for, from one day to another at
     # so much of the usual hours (world/thin_floor.py). None: nobody is paid for that.
     cover: Callable[[date, date, int], int] | None = None
@@ -562,6 +583,10 @@ class WorldBackOffice:
     # Whether this owner counts in a way of their own (STOCK-COUNTS.md). Off: every size that the
     # buying routine would like to have counted is counted.
     stock_counts: bool = False
+    # Whether a count costs hours and can be wrong (COUNTS-ARE-WORK.md). It needs stock_counts.
+    counts_are_work: bool = False
+    # What an hour of the staff costs, for the counts. 0: there is no staff, and the owner counts.
+    hour_cents: int = 0
     # Whether this owner has only so much time in an evening (OWNER-EVENINGS.md). Off: the owner
     # gets to everything, every evening.
     owner_evenings: bool = False
@@ -571,6 +596,8 @@ class WorldBackOffice:
     # money keeps what is ready to go (PAYS-FIRST.md). Off: the oldest bill first, and every box
     # comes. It needs expected_buying.
     pays_first: bool = False
+    # Whether a supplier that has waited for months ends it (ENDS-IT.md). It needs expected_buying.
+    supplier_ends_it: bool = False
     # Whether what lands is typed in only when somebody unpacks it (BOXES-WAIT.md). The owner sees
     # the box in the back room and does not order again what is in it.
     typed_in_later: bool = False
@@ -743,6 +770,14 @@ class WorldBackOffice:
     _lives_on: frozenset[str] = field(init=False, default=frozenset())
     _kept_for_later: frozenset[str] = field(init=False, default=frozenset())
     _keeps_boxes: frozenset[str] = field(init=False, default=frozenset())
+    # With supplier_ends_it: when each supplier has had enough and what it does then, which ones
+    # have ended it, the bills that each court is about, tonight's, and whether a court closes the
+    # shop.
+    _ends_rules: dict[str, EndsIt] = field(init=False, default_factory=dict)
+    _ended: dict[str, Ended] = field(init=False, default_factory=dict)
+    _claimed: dict[str, frozenset[str]] = field(init=False, default_factory=dict)
+    _ended_tonight: list[SupplierEnds] = field(init=False, default_factory=list)
+    _court_closes: bool = field(init=False, default=False)
     # How each supplier treats the store tonight, by id. Only what is not "credit".
     _standing: dict[str, Standing] = field(init=False, default_factory=dict)
     # What the owner may spend tonight on top of the cash.
@@ -840,6 +875,10 @@ class WorldBackOffice:
     _cut_since: dict[str, date] = field(init=False, default_factory=dict)
     _most_units: dict[tuple[str, str], int] = field(init=False, default_factory=dict)
     _to_count: tuple[str, ...] = field(init=False, default=())
+    # With counts_are_work: what a count takes and how often it is wrong, and what the staff are
+    # owed for the hours since the last payday, in cents.
+    _count_work: CountsAreWork | None = field(init=False, default=None)
+    _count_cents: float = field(init=False, default=0.0)
     # With stock_counts: this owner's way to count. Hidden. None: everything that is due.
     _counts_rule: StockCounts | None = field(init=False, default=None)
     # With smallest_orders: how much more than they need this owner takes to get an order through.
@@ -852,6 +891,10 @@ class WorldBackOffice:
     # had something on the record then. It is written down once and never changed, also when the
     # record turns out to have been wrong.
     _in_stock: deque[tuple[date, frozenset[str]]] = field(init=False)
+    # With shared_shoppers: how far this owner allows for it, and tonight's answers by the day a
+    # season begins.
+    _shares: SharedShoppers | None = field(init=False, default=None)
+    _parts: tuple[date, dict[date, float]] = field(init=False, default=(date.min, {}))
     # The same for the evenings of this owner's days of proof.
     _had_stock: deque[tuple[date, frozenset[str]]] = field(init=False)
     # What sells fast tonight, and the sizes of it that were there since it began to.
@@ -865,6 +908,15 @@ class WorldBackOffice:
     # The closeouts this owner has made up their mind about, and those of tonight.
     _offers_seen: set[str] = field(init=False, default_factory=set)
     _offers_tonight: list[Offered] = field(init=False, default_factory=list)
+    # With booking_discount or brand_swaps: this shop's account with its brands, what it asked them
+    # tonight, and what went back this morning. By item: the boxes that came, and the variants of
+    # which some came from a closeout.
+    _accounts: BrandAccounts | None = field(init=False, default=None)
+    _asked_brands: list[Asked] = field(init=False, default_factory=list)
+    _went_back: set[str] = field(init=False, default_factory=set)
+    _boxes: dict[tuple[str, str], list[tuple[date, int]]] = field(init=False, default_factory=dict)
+    _bought_of: dict[str, list[tuple[date, int]]] = field(init=False, default_factory=dict)
+    _from_closeouts: set[tuple[str, str]] = field(init=False, default_factory=set)
 
     def __post_init__(self) -> None:
         self.policy = buyer(
@@ -927,6 +979,20 @@ class WorldBackOffice:
             }
             if self._core_rule is not None:
                 self._ahead_rule = orders_ahead(self.seed, self.store_id)
+        if self.booking_discount or self.brand_swaps:
+            self._accounts = BrandAccounts(
+                self.seed,
+                self.store_id,
+                deal_habits(self.seed, self.store_id),
+                {row.supplier_id: offer_habits(self.seed, row.supplier_id) for row in self.rows},
+                sends_back=self.brand_swaps,
+                books_early=self.booking_discount,
+            )
+        if self.shared_shoppers:
+            if self.style_seasons is None:
+                raise ValueError("Who shares the shoppers of a season needs to know the seasons")
+            if self._core_rule is not None:
+                self._shares = shared_shoppers(self.seed, self.store_id)
         if self.hits_again and self.style_seasons is None:
             raise ValueError("Who orders a hit again needs to know what is seasonal")
         if self.wanted_truly is not None and None in (self.style_seasons, self.stock_of):
@@ -960,6 +1026,10 @@ class WorldBackOffice:
                 self._win_rule = wins_back(self.seed, self.store_id, self.expected_margin)
         if self.stock_counts:
             self._counts_rule = stock_counts(self.seed, self.store_id)
+        if self.counts_are_work:
+            if self._counts_rule is None:
+                raise ValueError("What a count takes needs somebody who counts")
+            self._count_work = counts_are_work(self.seed, self.store_id)
         if self.smallest_orders is not None:
             self._takes_more = takes_more(self.seed, self.store_id)
         if self.owner_pay is not None and self.fixed_costs is None:
@@ -1013,6 +1083,14 @@ class WorldBackOffice:
             self._credit_rules |= {
                 name: trust_of_its_kind(self.seed, name, self._credit_rules[name], kind.kind)
                 for name, kind in self._kinds.items()
+            }
+        if self.supplier_ends_it:
+            if self.expected_buying is None or self.fixed_costs is None:
+                raise ValueError("Who ends it needs the trust of the suppliers, and rent or wages")
+            kinds = {name: kind.kind for name, kind in self._kinds.items()}
+            self._ends_rules = {
+                name: ends_it(self.seed, name, kinds.get(name, "small"))
+                for name in self._credit_rules
             }
         self.suppliers = {
             name: supplier_terms(
@@ -1284,6 +1362,10 @@ class WorldBackOffice:
                 settings["quiet_hours"] = {"uses": share, "minutes_each": minutes_each}
         if self._counts_rule is not None:
             settings["stock_counts"] = _counts(self._counts_rule)
+        if self.shared_shoppers:
+            settings["shared_shoppers"] = None if self._shares is None else asdict(self._shares)
+        if self._count_work is not None:
+            settings["counts_are_work"] = asdict(self._count_work)
         if self._takes_more is not None:
             settings["smallest_order"] = {
                 "brands": {name: asdict(rule) for name, rule in self.smallest_orders.items()},
@@ -1294,6 +1376,10 @@ class WorldBackOffice:
                 "weeks_ahead": self._weeks_ahead,
                 "expected_buying_cents": dict(self.expected_buying),
                 "rules": {name: asdict(rule) for name, rule in self._credit_rules.items()},
+            }
+        if self.supplier_ends_it:
+            settings["supplier_ends_it"] = {
+                name: asdict(rule) for name, rule in sorted(self._ends_rules.items())
             }
         if self.pays_first:
             settings["pays_first"] = {
@@ -1383,12 +1469,15 @@ class WorldBackOffice:
         self._maybe_start_a_campaign(today)
         published = self._todays_prices(today)
         recounts, self._to_count = self._to_count, ()
+        work = self._count_work
+        wrong = {} if work is None else miscounted(work, self.seed, self.store_id, today, recounts)
         clearings, self._to_clear = self._to_clear, ()
         return Morning(
             price_cents=dict(published.cents),
             discount_bps=dict(published.discounts),
             deliveries=arrived,
             recounts=recounts,
+            miscounts=wrong,
             clearings=clearings,
             more_visits=self._come_for_it(today),
             hours_bps=self._hours_bps,
@@ -1427,6 +1516,7 @@ class WorldBackOffice:
         if invoice is not None:
             self._posted.append(invoice)
             self._unpaid.append(invoice)
+            self._note_for_the_brands(order, event, invoice, today)
         ahead = self._ahead.pop(order_id, None)
         if event.received > 0 and self._received[order_id] == 0 and ahead is None:
             # The first box of this order. A later one says nothing new about the wait, and one
@@ -1467,6 +1557,45 @@ class WorldBackOffice:
         return Delivery(
             event.event_id, order_id, variant_id, event.received, event.cancelled, answer
         )
+
+    def _note_for_the_brands(
+        self, order: Order, event: Fulfillment, invoice: Posting, today: date
+    ) -> None:
+        """Remember this box for what may go back, and how its bill is to be paid."""
+        if self._accounts is None:
+            return
+        row, cents = self._row[order.variant_id], event.received * order.terms.unit_cents
+        self._boxes.setdefault((row.style_id, row.color), []).append((today, event.received))
+        self._bought_of.setdefault(row.supplier_id, []).append((today, cents))
+        days = self._accounts.bill(
+            invoice.reference,
+            row.supplier_id,
+            order.order_id,
+            order.placed,
+            cents,
+            standing=self._standing.get(row.supplier_id, "credit"),
+        )
+        if days is not None:
+            self._put_off[invoice.reference] = today + timedelta(days=days)
+
+    def _take_off_the_credits(self, today: date) -> None:
+        """What the brands take off the bills, for booking early and for what went back.
+
+        Once the owner is done comparing a bill with the box. What they dispute stays disputed: no
+        credit for something else may pay for it.
+        """
+        if self._accounts is None:
+            return
+        open_still = {one[2].reference for one in self._to_compare}
+        for bill in self._unpaid:
+            name = bill.reference
+            if name in open_still:
+                continue
+            cents = self._accounts.credit(name, self.book.payable_cents(name), today)
+            if cents:
+                held = self.book.held_cents(name)
+                self._post(f"deal/{name}", "credit", name, cents, today)
+                self.book.hold(name, held)
 
     def _settle_with_a_bill(
         self, supplier_id: str, order: Order, event: Fulfillment, today: date
@@ -1645,10 +1774,14 @@ class WorldBackOffice:
         for credit in self._credits.pop(today, ()):
             self.book.post(credit)
             self._posted.append(credit)
+        self._take_off_the_credits(today)
         record_was_wrong = self._hear_from_suppliers(today)
+        self._see_what_went_back(today, visible)
         clearings = self._sell_the_leftovers(today, visible)
         self._owe_rent_and_wages(today, visible)
+        self._court_takes(today)
         self._pay_bills(today)
+        self._see_who_ends_it(today)
         self._pay_the_line_back(today)
         self._look_at_trouble(today, visible)
         self._pay_the_owner(today, visible)
@@ -1670,6 +1803,8 @@ class WorldBackOffice:
         lent, self._lent = self._lent, []
         offers, self._offers_tonight = self._offers_tonight, []
         taken, self._taken = self._taken, []
+        asked, self._asked_brands = self._asked_brands, []
+        ended, self._ended_tonight = self._ended_tonight, []
         return Evening(
             cash_cents=self.book.cash_cents,
             payable_cents=self.book.due_through(date.max),
@@ -1687,8 +1822,10 @@ class WorldBackOffice:
             wants_more=tuple(wants_more),
             advice=self._advice_tonight,
             offers=tuple(offers),
+            brand_deals=tuple(asked),
             time_spent=None if self._time is None else self._time.spent(),
             closes_for_good=closes,
+            ended_by=tuple(ended),
         )
 
     def _post(self, event_id: str, kind: Kind, reference: str, cents: int, today: date) -> None:
@@ -1702,6 +1839,15 @@ class WorldBackOffice:
         if kind == "payment":
             self._paid_out[today] += cents
 
+    def _see_what_went_back(self, today: date, visible: Visible) -> None:
+        """Tell the brands' accounts how many pairs really left for them this morning."""
+        if self._accounts is not None:
+            self._went_back = {
+                gone.variant_id
+                for gone in visible.cleared_on(today)
+                if self._accounts.left(today, gone.variant_id, gone.units)
+            }
+
     def _sell_the_leftovers(self, today: date, visible: Visible) -> tuple[BookPosting, ...]:
         """Book the money for what was cleared out this morning, as a line of a kind of its own.
 
@@ -1712,6 +1858,8 @@ class WorldBackOffice:
             return ()
         lines = []
         for gone in visible.cleared_on(today):
+            if gone.variant_id in self._went_back:
+                continue
             cost_cents = self._row[gone.variant_id].cost_cents
             cents = clearing_cents(self.level_shelves, cost_cents, gone.units)
             if cents == 0:
@@ -1736,6 +1884,7 @@ class WorldBackOffice:
             *self._repairs(today),
             *self._every_month(today),
             *self._covers(today),
+            *self._counted(today),
             *self._back_to_the_bank(today),
             *self._interest(today),
             *self._efforts(today),
@@ -1846,6 +1995,14 @@ class WorldBackOffice:
         since = max(self.first_day, today - timedelta(days=costs.pay_every - 1))
         cents = self.cover(since, today, self._hours_bps)
         return self._bills_of_today([("staff/cover", cents)] if cents else [], today)
+
+    def _counted(self, today: date) -> list[Posting]:
+        """On a payday, what the staff are owed for the hours of the counts since the last one."""
+        costs = self.fixed_costs
+        if (today.toordinal() + costs.payday_phase) % costs.pay_every:
+            return []
+        cents, self._count_cents = round(self._count_cents), 0.0
+        return self._bills_of_today([("staff/count", cents)] if cents else [], today)
 
     def _for_the_stock(self, today: date, visible: Visible) -> list[Posting]:
         """What keeping the stock and taking it in cost, by what the record says is there."""
@@ -2331,15 +2488,76 @@ class WorldBackOffice:
     def _closes_for_good(self, today: date) -> bool:
         """Whether the landlord or the staff have waited long enough. Asked after the payments.
 
-        Or whether tonight is the evening on which the owner said they would close on purpose.
+        Or whether a court asked for money tonight that the shop does not have, or the owner said
+        they would close on purpose tonight.
         """
         if self.fixed_costs is None:
             return False
         if self.rescues and self._trouble.closes == today:
             self._rescue_steps.append(("close", "ends"))
             return True
+        if self._court_closes:
+            return True
         late = [self._due(bill) for bill in self._unpaid if _comes_first(bill)]
         return closes_down(self.fixed_costs, today, min(late, default=None))
+
+    def _late_with(self, supplier_id: str, today: date) -> list[Posting]:
+        """The bills of this supplier that are past their day and of which there is some to pay."""
+        return [
+            bill
+            for bill in self._unpaid
+            if not _comes_first(bill)
+            and _who_sent(bill) == supplier_id
+            and self._due(bill) < today
+            and self.book.payable_cents(bill.reference)
+        ]
+
+    def _chased_by(self) -> frozenset[str]:
+        """Whose collector or court is after the owner."""
+        return frozenset(name for name, ended in self._ended.items() if ended.chases)
+
+    def _see_who_ends_it(self, today: date) -> None:
+        """Which suppliers have had enough tonight, after the payments."""
+        for name, rule in self._ends_rules.items():
+            if name in self._ended:
+                continue
+            late = self._late_with(name, today)
+            ended = ends_tonight(
+                rule,
+                today,
+                oldest_due=min(map(self._due, late), default=None),
+                late_cents=(cents := sum(self.book.payable_cents(b.reference) for b in late)),
+            )
+            if ended is not None:
+                self._ended[name] = ended
+                self._claimed[name] = frozenset(bill.reference for bill in late)
+                self._ended_tonight.append(SupplierEnds(name, ended.does, cents, ended.court_day))
+
+    def _court_takes(self, today: date) -> None:
+        """What a court has given a supplier leaves the bank before anything else tonight.
+
+        A shop that does not have it closes for good, and what there is stays for whoever sorts it
+        out. INTERIM: nobody settles for a part of it, and the owner's own money is for the rent
+        and the wages only, as everywhere.
+        """
+        for name, ended in self._ended.items():
+            if ended.court_day != today:
+                continue
+            claimed = [b for b in self._unpaid if b.reference in self._claimed[name]]
+            for bill in claimed:
+                cents = self.book.payable_cents(bill.reference)
+                if cents <= max(0, self.book.cash_cents):
+                    if cents:
+                        key = f"payment/{bill.reference}"
+                        if bill.reference in self._part_paid:
+                            key += "/rest"
+                        self._post(key, "payment", bill.reference, cents, today)
+                        if self.pays_by_record and self.book.held_cents(bill.reference):
+                            self._part_paid.add(bill.reference)
+                else:
+                    self._court_closes = True
+                    return
+                self._unpaid.remove(bill)
 
     def _ask_who_gives_credit(self, today: date) -> None:
         """How each supplier treats the store tonight, once the bills are paid.
@@ -2364,6 +2582,9 @@ class WorldBackOffice:
         for name, rule in self._credit_rules.items():
             due = oldest.get(name)
             now = standing(rule, today, oldest_due=due, last_late=self._last_late.get(name))
+            if name in self._ended:
+                # It never gives credit again, and sends nothing while anything is past its day.
+                now = "stopped" if self._late_with(name, today) else "cash"
             if now != "credit":
                 self._standing[name] = now
             if is_too_late(rule, today, due):
@@ -2398,7 +2619,7 @@ class WorldBackOffice:
         rule = self._picks
         if rule is None:
             return frozenset()
-        on_time = self._lives_on | self._keeps_boxes
+        on_time = self._lives_on | self._keeps_boxes | self._chased_by()
         self._unpaid.sort(key=lambda bill: (not _comes_first(bill), _who_sent(bill) not in on_time))
         owed, first = [], Counter()
         for bill in self._unpaid:
@@ -2533,6 +2754,9 @@ class WorldBackOffice:
             tonight = self._take_advice(today, visible, looked, tonight)
         decided, too_small = self._as_large_as_the_brands_want(today, looked, tonight, fast, lines)
         self._to_clear = self._leftovers(today, visible)
+        ordered = {order.variant_id for order in decided.orders}
+        ordered |= {order.variant_id for order, _ in ahead}
+        self._to_clear += self._send_back(today, visible, ordered)
         self._to_count = tuple(
             v
             for v in decided.recounts
@@ -2659,6 +2883,68 @@ class WorldBackOffice:
             )
         return cuts_tonight(rule, shoes, self._cut_since, today)
 
+    def _send_back(self, today: date, visible: Visible, ordered: set[str]) -> tuple[str, ...]:
+        """Ask the brands to take back what nobody buys. What they agree to leaves in the morning.
+
+        The shoe is out of the range then, as if the owner had dropped it. Nobody sends back what
+        is still coming, what is not on sale yet, or what they got in a closeout.
+        """
+        if self._accounts is None or not self.brand_swaps or self._trouble.closes is not None:
+            return ()
+        own: dict[tuple[str, str], list[Variant]] = defaultdict(list)
+        for row in self._known(today):
+            own[row.style_id, row.color].append(row)
+        shoes = []
+        for item, rows in own.items():
+            there = [row for row in rows if visible.recorded_units(row.variant_id) > 0]
+            if (
+                not there
+                or item in self._dropped
+                or item in self._from_closeouts
+                or any(
+                    row.launch > today
+                    or row.variant_id in ordered
+                    or self._on_order(row.variant_id)
+                    for row in rows
+                )
+            ):
+                continue
+            boxes = tuple(self._boxes.get(item, ()))
+            sold = [visible.last_sale_day(row.variant_id) for row in rows]
+            since = [day for day in sold if day is not None]
+            since += [self.first_day, max(row.launch for row in rows)]
+            since += [day for day, _ in boxes[-1:]]
+            shoes.append(
+                UnsoldShoe(
+                    item="/".join(item),
+                    supplier_id=rows[0].supplier_id,
+                    sizes=tuple(
+                        (
+                            row.variant_id,
+                            visible.recorded_units(row.variant_id),
+                            self._as_drawn[row.variant_id].cost_cents,
+                        )
+                        for row in there
+                    ),
+                    quiet_days=(today - max(since)).days,
+                    boxes=boxes,
+                )
+            )
+        # A year of buying at the pace of this run: the brand has known the shop for longer.
+        begin = today - timedelta(days=363)
+        days = max(QUARTER_DAYS, min(364, (today - self.first_day).days + 1))
+        bought = {
+            name: sum(cents for day, cents in came if day >= begin) * 364 // days
+            for name, came in self._bought_of.items()
+        }
+        asked = self._accounts.ask(today, shoes, bought_a_year=bought, standing=self._standing)
+        self._asked_brands += asked
+        back = tuple(one.variant_id for one in asked if one.agreed)
+        for name in back:
+            item = self._row[name].style_id, self._row[name].color
+            self._dropped.setdefault(item, today)
+        return back
+
     def _look_at_closeouts(
         self,
         today: date,
@@ -2707,6 +2993,7 @@ class WorldBackOffice:
                 for v, deal in wanted.items():
                     order = Order(f"{today}/{v}", v, today, deal.units, deal.terms)
                     taken.append(self._place(order, has_it=True))
+                    self._from_closeouts.add((rows[v].style_id, rows[v].color))
                     free_cents -= deal.units * deal.terms.unit_cents
                     tonight.add(v)
                 self._offers_tonight += [
@@ -2796,7 +3083,26 @@ class WorldBackOffice:
                 free_cents=ANY_SUM_CENTS,
             )
         starts = {line.visible.variant_id: line.season.starts for line in wanted}
+        if self._accounts is not None:
+            sent = self._as_bookings(sent, starts)
         return [self._place_ahead(order, starts[order.variant_id]) for order in sent]
+
+    def _as_bookings(self, sent: Sequence[Order], starts: Mapping[str, date]) -> list[Order]:
+        """Tonight's orders ahead, with what this owner adds to earn a brand's next discount."""
+        booked: dict[tuple[str, str], list[Order]] = defaultdict(list)
+        for order in sent:
+            name = self._row[order.variant_id].supplier_id
+            booked[name, half_of(starts[order.variant_id])].append(order)
+        return [
+            order
+            for (name, _), orders in booked.items()
+            for order in self._accounts.fill_up(
+                name,
+                starts[orders[0].variant_id],
+                orders,
+                standing=self._standing.get(name, "credit"),
+            )
+        ]
 
     def _line_ahead(self, line: Line, today: date) -> Line | None:
         """Tonight's line for the next season of a shoe, if its order goes out ahead tonight."""
@@ -2850,6 +3156,9 @@ class WorldBackOffice:
         """Accept one order for the season that begins on this day."""
         self._ahead[order.order_id] = order, order.units, starts
         self._bought_ahead.add((order.variant_id, starts))
+        if self._accounts is not None:
+            name, cents = self._row[order.variant_id].supplier_id, _cents([order])
+            self._accounts.book(order.order_id, name, starts, cents)
         return self._place(order)
 
     def _note_what_is_far(self, today: date) -> None:
@@ -3722,14 +4031,53 @@ class WorldBackOffice:
             for row in self._known(today)
             if row.launch <= today and row.variant_id not in self._to_clear
         }
-        return counts_tonight(
-            rule,
-            self.seed,
-            today,
-            odd=[line.visible for line in lines if line.visible.variant_id in due],
-            empty=visible.found_empty_on(today) & there,
-            known=there,
-        )
+        asked = {
+            "odd": [line.visible for line in lines if line.visible.variant_id in due],
+            "empty": visible.found_empty_on(today) & there,
+        }
+        tonight = counts_tonight(rule, self.seed, today, **asked, known=there)
+        if self._count_work is None:
+            return tonight
+        # What is odd or was found empty is looked up in passing. The rest is a job for somebody.
+        whole = set(tonight) - set(counts_tonight(rule, self.seed, today, **asked, known=()))
+        best = self._the_best(self._count_work, today, visible, lines, there)
+        self._pay_to_count(whole | best, visible)
+        return tuple(dict.fromkeys((*tonight, *sorted(best))))
+
+    def _the_best(
+        self,
+        work: CountsAreWork,
+        today: date,
+        visible: Visible,
+        lines: Sequence[Line],
+        there: Collection[str],
+    ) -> set[str]:
+        """Every size of the shoes that sell best, on the evening of the week for them.
+
+        In a shop without staff the owner counts them of an evening, as far as there is time.
+        """
+        sizes: dict[tuple[str, str], list[str]] = defaultdict(list)
+        sold: Counter[tuple[str, str]] = Counter()
+        for line in lines:
+            row = self._row[line.visible.variant_id]
+            if row.variant_id in there:
+                shoe = row.style_id, row.color
+                sizes[shoe].append(row.variant_id)
+                sold[shoe] += line.visible.sold_28d
+        found = [name for shoe in best_shoes(work, today, sold) for name in sizes[shoe]]
+        if self._time is not None and not self.hour_cents and found:
+            pairs = sum(max(0, visible.recorded_units(name)) for name in found)
+            found = found[: self._time.counts_best(len(found), work.hours(pairs) * 60)]
+        return set(found)
+
+    def _pay_to_count(self, names: Collection[str], visible: Visible) -> None:
+        """The hours that it takes, by what the record says is there.
+
+        INTERIM: the staff come earlier for it and are paid as for any other hour. The owner of a
+        shop without staff comes earlier too, and nobody pays them.
+        """
+        pairs = sum(max(0, visible.recorded_units(name)) for name in names)
+        self._count_cents += self._count_work.hours(pairs) * self.hour_cents
 
     def _count_is_due(self, variant_id: str, today: date, visible: Visible) -> bool:
         """INTERIM: whether a count the policy asks for is really made.
@@ -3842,7 +4190,51 @@ class WorldBackOffice:
         """
         begins = self._seasons_begin[row.style_id, row.color]
         new_in = first_season(begins, self._core_rule.season_days, row.launch, self.first_day)
-        return self.last_years_sells if starts > new_in else 1.0
+        last_years = self.last_years_sells if starts > new_in else 1.0
+        return last_years * self._part_of_the_shoppers(starts)
+
+    def _part_of_the_shoppers(self, starts: date) -> float:
+        """What a size sells in the season that begins then, against the days that its pace is from.
+
+        By the owner's own list: the sizes that were in stock and in season on the evenings they
+        look back on, against those that will be on offer over that season. INTERIM: the evenings
+        are the first and the last of them, and the season is five days spread over it.
+        """
+        if self._shares is None or not self._in_stock:
+            return 1.0
+        today = self._in_stock[-1][0]
+        if self._parts[0] != today:
+            self._parts = today, {}
+        part = self._parts[1].get(starts)
+        if part is None:
+            rows = self._known(today)
+            seen = (self._in_stock[0], self._in_stock[-1])
+            now = [
+                sum(row.variant_id in there and self._is_wanted_on(row, day) for row in rows)
+                for day, there in seen
+            ]
+            # Who buys late buys for what is left of it.
+            ends = starts + timedelta(days=self._core_rule.season_days - 1)
+            begins = min(max(starts, today), ends)
+            step = (ends - begins).days / 4
+            days = [begins + timedelta(days=round(n * step)) for n in range(5)]
+            then = [
+                sum(
+                    row.launch <= day
+                    and (row.style_id, row.color) not in self._dropped
+                    and self._is_wanted_on(row, day)
+                    for row in rows
+                )
+                for day in days
+            ]
+            part = self._shares.part(now=sum(now) / len(now), then=sum(then) / len(then))
+            self._parts[1][starts] = part
+        return part
+
+    def _is_wanted_on(self, row: Variant, day: date) -> bool:
+        """Whether its owner thinks that day is in its season. A core shoe is always wanted."""
+        starts = self._season_start(row, day)
+        return starts is None or starts <= day
 
     def _sold_out_of_season(self, row: Variant, today: date) -> bool:
         """Whether the middle of the days this owner looks back on is outside the item's season."""

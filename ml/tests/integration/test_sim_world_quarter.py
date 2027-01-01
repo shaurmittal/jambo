@@ -926,6 +926,7 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
             "not_on_the_wall",
             "waiting_shoppers",
             "supplier_answers",
+            "supplier_endings",  # test_sim_world_ends_it.py has a run with these
             "rescue_steps",  # test_sim_world_rescues.py saves and reads a run with these
             "wrong_rings",  # and test_sim_world_wrong_rings.py one with these
             "wrong_boxes",  # and test_sim_world_wrong_boxes.py one with these
@@ -937,6 +938,7 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
             "request_notes",
             "advice_given",
             "supplier_offers",  # and test_sim_world_closeouts.py one with these
+            "brand_deals",  # and test_sim_world_brand_deals.py one with these
             # and test_sim_world_staff.py one with these six
             "shifts",
             "not_served",

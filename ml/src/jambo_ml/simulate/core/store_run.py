@@ -112,6 +112,7 @@ from jambo_ml.simulate.observations.hidden import (
     StayedHome,
     StockLoss,
     StoreClosing,
+    SupplierEnding,
     TrafficDay,
     TriedOn,
     UnspokenWish,
@@ -125,6 +126,7 @@ from jambo_ml.simulate.observations.hidden import (
 )
 from jambo_ml.simulate.observations.observed import (
     AdviceGiven,
+    BrandDeal,
     CashBalance,
     CatalogRow,
     ObservedAdjustment,
@@ -175,6 +177,7 @@ class _Rows:
     request_notes: list[RequestNote] = field(default_factory=list)
     advice_given: list[AdviceGiven] = field(default_factory=list)
     supplier_offers: list[ObservedOffer] = field(default_factory=list)
+    brand_deals: list[BrandDeal] = field(default_factory=list)
     price_list_changes: list[PriceListChange] = field(default_factory=list)
     shifts: list[WorkedShift] = field(default_factory=list)
 
@@ -193,6 +196,7 @@ class _Rows:
     owner_cancellations: list[OwnerCancellation] = field(default_factory=list)
     clearances: list[Clearance] = field(default_factory=list)
     closings: list[StoreClosing] = field(default_factory=list)
+    supplier_endings: list[SupplierEnding] = field(default_factory=list)
     rescue_steps: list[RescueStep] = field(default_factory=list)
     shopper_kinds: list[ShopperKind] = field(default_factory=list)
     tried_on: list[TriedOn] = field(default_factory=list)
@@ -804,11 +808,14 @@ class StoreRun:
                 case Adjustment(variant_id=variant_id, delta_units=units, cause=cause):
                     self._adjust(event, variant_id, units, cause)
                 case _Recount(variant_id):
-                    # Only now does anyone look at the shelf. The record is set to what is there.
+                    # Only now does anyone look at the shelf. The record is set to what is there,
+                    # or to what whoever counts writes down.
                     # A box that is booked in and still closed counts too: it stands there.
                     there = self.inventory.physical(variant_id) + self._booked_and_closed(
                         variant_id
                     )
+                    if there:
+                        there = max(0, there + self.morning.miscounts.get(variant_id, 0))
                     difference = there - self.inventory.recorded(variant_id)
                     self._adjust(event, variant_id, difference, RECOUNT)
                 case _ClearOut(variant_id):
@@ -1653,6 +1660,18 @@ class StoreRun:
                     **self._hidden(day.closes_at, key), day=day.day, effort=effort, step=step
                 )
             )
+        # Nor does what a supplier does in the end about money that is late.
+        for end in evening.ended_by:
+            self.rows.supplier_endings.append(
+                SupplierEnding(
+                    **self._hidden(day.closes_at, key),
+                    day=day.day,
+                    supplier_id=end.supplier_id,
+                    does=end.does,
+                    late_cents=end.late_cents,
+                    court_day=end.court_day,
+                )
+            )
         # Nor does the wish for more of a hit. An order can follow it, and need not.
         for wish in evening.wants_more:
             self.rows.hits_again.append(
@@ -1682,6 +1701,24 @@ class StoreRun:
                     why=one.why,
                     answer=one.answer,
                     ordered=one.ordered,
+                )
+            )
+        for number, one in enumerate(evening.brand_deals, len(self.rows.brand_deals) + 1):
+            self.rows.brand_deals.append(
+                BrandDeal(
+                    run_id=self.run_id,
+                    store_id=self.scenario.store.store_id,
+                    event_id=f"brand-deal/{number}",
+                    sequence=number,
+                    at=day.closes_at,
+                    available_at=day.closes_at,
+                    day=day.day,
+                    supplier_id=one.supplier_id,
+                    kind=one.kind,
+                    variant_id=one.variant_id,
+                    units=one.units,
+                    credit_cents=one.credit_cents,
+                    agreed=one.agreed,
                 )
             )
         for number, one in enumerate(evening.offers, len(self.rows.supplier_offers) + 1):

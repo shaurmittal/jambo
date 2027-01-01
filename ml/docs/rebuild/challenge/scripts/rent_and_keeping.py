@@ -1,4 +1,4 @@
-# ruff: noqa: ANN, B023, B905, E501
+# ruff: noqa: ANN001, ANN201, ANN202, B023, B905, E501
 """Does the rent really go down by what a usual stock costs to keep? From ml/. Nothing is run."""
 
 from dataclasses import replace

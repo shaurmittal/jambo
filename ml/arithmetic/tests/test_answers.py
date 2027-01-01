@@ -1,0 +1,85 @@
+"""The answer tables, on a handful of wishes."""
+
+from datetime import date, timedelta
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+from arithmetic.answers import after_two_weeks, left_over, wanted, why_late, why_left
+
+DAY = date(2026, 6, 30)
+
+
+def asked(*after: int) -> pl.DataFrame:
+    days = [DAY + timedelta(n) for n in after]
+    return pl.DataFrame(
+        {"day": days, "style_id": "x", "color": "red"}, schema_overrides={"day": pl.Date}
+    )
+
+
+def test_the_evening_itself_is_not_the_future() -> None:
+    got = wanted(asked(-1, 0, 1, 28, 29), DAY, 0, 28)
+    assert got["wanted"].to_list() == [2]
+
+
+def test_left_over_and_awake() -> None:
+    stock = pl.DataFrame({"style_id": ["x", "y"], "color": ["red", "red"], "stock": [4, 3]})
+    got = left_over(stock, asked(5, 182, 183), DAY)
+    assert got["left"].to_list() == [2, 3]
+    assert got["wakes"].to_list() == [True, False]
+
+
+def test_weeks_three_to_thirteen() -> None:
+    # On sale from DAY on: its first two weeks are days 0 to 13, and week 13 ends on day 90.
+    got = after_two_weeks(asked(0, 13, 14, 90, 91), DAY)
+    assert got["wanted"].to_list() == [2]
+
+
+@pytest.mark.parametrize(
+    ("then", "before", "ahead", "why"),
+    [
+        (1, 0, 0, "never wanted"),
+        (8, 2, 3, "faded"),
+        (3, 9, 3, "season over"),
+        (4, 4, 4, "too many"),
+    ],
+)
+def test_why_left(then: int, before: int, ahead: int, why: str) -> None:
+    stock = pl.DataFrame({"style_id": ["x"], "color": ["red"], "stock": [20]})
+    got = why_left(stock, asked(*[-200] * then, *[-100] * before, *[50] * ahead), DAY)
+    assert got["why"].to_list() == [why]
+
+
+def test_why_late(tmp_path: Path) -> None:
+    def bill(name: str, cents: int, due: int, paid: int | None) -> list[dict]:
+        ref = {"reference": f"b/receipt/{name}", "cents": cents}
+        sent = {**ref, "kind": "invoice", "day": DAY, "due_day": DAY + timedelta(due)}
+        if paid is None:
+            return [sent]
+        return [sent, {**ref, "kind": "payment", "day": DAY + timedelta(paid), "due_day": None}]
+
+    lines = [
+        *bill("in time", 5, 3, 3),
+        *bill("busy", 5, 3, 4),
+        *bill("poor", 500, 4, 9),
+        *bill("dispute", 5, 5, 20),
+        *bill("never", 500, 4, None),
+    ]
+    days = [DAY + timedelta(n) for n in range(31)]
+    shop = {
+        "postings": pl.DataFrame(lines, schema_overrides={"due_day": pl.Date}),
+        "cash": pl.DataFrame({"day": days, "cash_cents": [100] * 31}),
+    }
+    (tmp_path / "hidden").mkdir()
+    pl.DataFrame({"store_id": "s", "day": days, "bills_left": [n == 3 for n in range(31)]}).cast(
+        {"bills_left": pl.Int64}
+    ).write_parquet(tmp_path / "hidden/synthetic_hidden_owner_evenings.parquet")
+    got = why_late(tmp_path, "s", shop).sort("reference")
+    assert dict(got.select("reference", "why").iter_rows()) == {
+        "b/receipt/busy": "no time",
+        "b/receipt/dispute": "other",
+        "b/receipt/never": "no money",
+        "b/receipt/poor": "no money",
+    }
+    assert got["days_late"].to_list() == [1, 15, 26, 5]

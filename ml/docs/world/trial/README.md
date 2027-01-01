@@ -15,3 +15,5 @@ It is here to be read beside the list in that paper. Do not merge it: it switche
 `order-days-runtime.diff` was made on `7ef7537` and has the ones for `rescues` and `owner_pay` in it. It adds `order_days` (`OD`) and the money that stays for the shelves (`SH`, `_short`).
 
 `owner-pay-runtime.diff` is the same for the trial of [OWNER-PAY.md](../OWNER-PAY.md), also on `7ef7537`. It has the first one in it, and `smallest_shop`, `largest_shop` and `nearest_box` in a short form.
+
+`brand-deals-runtime.diff` is for booking early, swaps and returns in [SUPPLIER-OFFERS.md](../SUPPLIER-OFFERS.md), on `d0ce9c0c` of `ishnoor/realism-rebuild`. Unlike the others it is meant to be merged: both settings are off by default, and it has its tests, the tables and the data card in it. It needs `world/brand_deals.py`, which is in the same commit.

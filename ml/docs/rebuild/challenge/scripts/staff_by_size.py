@@ -1,4 +1,4 @@
-# ruff: noqa: ANN, B023, B905, E501
+# ruff: noqa: ANN001, ANN201, ANN202, B023, B905, E501
 """What sending everybody home does, by how many sellers the shop has. From ml/, after run_all.sh."""
 
 import json
