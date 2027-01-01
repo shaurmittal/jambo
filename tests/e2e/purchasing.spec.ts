@@ -1,6 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
-import { demoAccounts } from "../../src/lib/demo/accounts";
-import { openWith, signInByEmail } from "./helpers";
+import {
+  LAKESHORE_OWNER_SESSION,
+  openWith,
+  LAKESHORE_STAFF_SESSION,
+} from "./helpers";
 
 /**
  * The Purchasing page on the seeded orders. The test that approves the Nike
@@ -20,6 +23,10 @@ const stat = (page: Page, label: string) =>
     .getByText(label, { exact: true })
     .locator("xpath=ancestor::*[@data-slot='card'][1]");
 
+/** The number itself. The label can hold a number too. */
+const valueOf = (page: Page, label: string) =>
+  stat(page, label).locator("dd > span").first();
+
 async function openPurchasing(page: Page, query = "") {
   await page.goto(`/purchasing${query}`);
   await expect(
@@ -30,9 +37,14 @@ async function openPurchasing(page: Page, query = "") {
 test("the cards and the lists tell the same story", async ({ page }) => {
   await openPurchasing(page);
   await expect(page).toHaveTitle("Purchasing · Jambo");
-  await expect(stat(page, "Open orders")).toContainText("3240 pairs to come");
-  await expect(stat(page, "Money on order")).toContainText("$15,984");
-  await expect(stat(page, "Arriving in 14 days")).toContainText("1");
+  await expect(valueOf(page, "Open orders")).toHaveText("3");
+  await expect(stat(page, "Open orders")).toContainText("240 pairs to come");
+  await expect(valueOf(page, "Money on order")).toHaveText("$15,984");
+  await expect(valueOf(page, "Arriving in 14 days")).toHaveText("1");
+  await expect(stat(page, "Arriving in 14 days")).toContainText(
+    "48 pairs to come",
+  );
+  await expect(valueOf(page, "Late")).toHaveText("1");
   await expect(stat(page, "Late")).toContainText(/Brooks, \d+ days late/);
 
   const open = region(page, "On their way").locator("details");
@@ -116,12 +128,17 @@ test("the supplier filter is in the address and can be cleared", async ({
   await expect(
     region(page, "No reorders from Brooks to decide on"),
   ).toBeVisible();
-  await expect(stat(page, "Money on order")).toContainText("$5,328");
+  await expect(valueOf(page, "Money on order")).toHaveText("$5,328");
 
   await page.reload();
   await expect(select.locator("option:checked")).toHaveText("Brooks");
   await page.getByRole("link", { name: "Show all suppliers" }).click();
   await expect(page).toHaveURL("/purchasing");
+  // The link is gone, and the keyboard is still at the filter.
+  await expect(
+    page.getByRole("link", { name: "Show all suppliers" }),
+  ).toHaveCount(0);
+  await expect(select).toBeFocused();
   await expect(region(page, "On their way").locator("details")).toHaveCount(3);
 });
 
@@ -138,12 +155,11 @@ test("fits a phone without scrolling sideways", async ({ page }) => {
 });
 
 test.describe("signed in as a staff member", () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
+  test.use({ storageState: LAKESHORE_STAFF_SESSION });
 
   test("both pages say who they are for, and send no costs", async ({
     page,
   }) => {
-    await signInByEmail(page, demoAccounts.lakeshoreStaff.email);
     for (const path of ["/purchasing", "/suppliers"]) {
       const response = await page.goto(path);
       await expect(
@@ -154,4 +170,20 @@ test.describe("signed in as a staff member", () => {
       expect(html).not.toContain("Great Lakes Outerwear");
     }
   });
+});
+
+// Without this, the check above would also pass if it looked for the wrong
+// words.
+test("the owner's pages do hold what the staff test looks for", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    storageState: LAKESHORE_OWNER_SESSION,
+  });
+  for (const path of ["/purchasing", "/suppliers"]) {
+    const html = await (await context.request.get(path)).text();
+    expect(html).toContain("PO-10");
+    expect(html).toContain("Great Lakes Outerwear");
+  }
+  await context.close();
 });

@@ -7,6 +7,9 @@ export const OWNER_SESSION = "tests/e2e/.auth/owner.json";
 /** The same for the owner of the second store. */
 export const LAKESHORE_OWNER_SESSION = "tests/e2e/.auth/lakeshore-owner.json";
 
+/** The same for its staff member. */
+export const LAKESHORE_STAFF_SESSION = "tests/e2e/.auth/lakeshore-staff.json";
+
 /** Presses the development-only button and waits until Today is open. */
 export async function signInAsDemoOwner(page: Page) {
   await page.goto("/login");

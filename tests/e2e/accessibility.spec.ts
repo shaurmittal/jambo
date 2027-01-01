@@ -43,6 +43,10 @@ for (const { name, size } of [
           page.getByRole("main").getByRole("heading", { level: 1 }),
         ).toBeVisible();
         await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+        // A page that failed has a heading too, and nothing worth scanning.
+        await expect(page.getByRole("main")).not.toContainText(
+          /couldn't load|something went wrong/i,
+        );
         await page.waitForLoadState("networkidle");
         expect(await seriousProblems(page)).toEqual([]);
       });

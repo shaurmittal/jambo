@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
-import { demoAccounts, demoStores } from "../../src/lib/demo/accounts";
+import { demoStores } from "../../src/lib/demo/accounts";
 import { addDays } from "../../src/lib/time/calendar-day";
 import { signIn } from "../db/clients";
-import { signInByEmail } from "./helpers";
+import { LAKESHORE_STAFF_SESSION } from "./helpers";
 import { shiftButton, visitWeek } from "./schedule-page";
 import { seededWeeks } from "./weeks";
 
@@ -26,7 +26,9 @@ const REORDER = "Reorder Nike Air Max 90";
 const MARKDOWN = "Mark down Fall Boots 25%";
 const SHIFT = "Add Sam on Saturday, 12 to 4 PM";
 const NOTHING_SENT =
-  "Approved. Nothing was sent, because no POS is connected yet. Jambo will carry this out once it is.";
+  "Approved. Nothing was sent, because no supplier is connected. Copy the order on Purchasing and send it yourself.";
+const PRICE_NOT_CHANGED =
+  "Approved. No price was changed, because no POS is connected. Change it at your register.";
 
 // ---------------------------------------------------------------------------
 // Finding things
@@ -174,12 +176,12 @@ test.describe("on a phone", () => {
 });
 
 test.describe("signed in as a staff member", () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
+  test.use({ storageState: LAKESHORE_STAFF_SESSION });
 
   test("there are no numbers and no suggestions, and the page says why", async ({
     page,
   }) => {
-    await signInByEmail(page, demoAccounts.lakeshoreStaff.email);
+    await page.goto("/today");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       /^Good (morning|afternoon|evening), Theo\.$/,
     );
@@ -265,7 +267,7 @@ test("editing the markdown to 15% keeps both versions in the log", async ({
   await expect(dialog.getByText("$102", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Approve with changes" }).click();
   await expect(
-    page.getByText(`${NOTHING_SENT} You changed it to 15% off.`),
+    page.getByText(`${PRICE_NOT_CHANGED} You changed it to 15% off.`),
   ).toBeVisible();
 
   const { decision, action } = await lastWritten(MARKDOWN);

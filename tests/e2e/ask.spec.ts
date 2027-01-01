@@ -112,3 +112,38 @@ test("the bar on Today opens Ask Jambo with the answer", async ({ page }) => {
   await expect(newest(page)).toContainText("Your gross margin was");
   await expect(page).toHaveURL(/\/ask$/);
 });
+
+test("an order is not taken, and it says where to go", async ({ page }) => {
+  await askInTheAddress(page, "order 10 samba");
+  await expect(newest(page)).toContainText("Jambo doesn't place");
+  await expect(newest(page)).not.toContainText("You have");
+  await newest(page).getByRole("link", { name: "Open Purchasing" }).click();
+  await expect(page).toHaveURL("/purchasing");
+});
+
+test("coming back starts a new conversation, and Today's question still gets through", async ({
+  page,
+}) => {
+  const turns = page.getByRole("log").locator("> ol > li");
+  await page.goto("/ask");
+  await openWith(
+    () => page.getByRole("button", { name: /gross margin on target/ }).click(),
+    page.getByRole("log"),
+  );
+  await expect(newest(page)).toContainText("Your gross margin was");
+
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Stock and sizes" }).click();
+  await expect(page).toHaveURL("/stock");
+  await nav.getByRole("link", { name: "Ask Jambo" }).click();
+  await expect(page.getByText("Everything you can ask")).toBeVisible();
+  await expect(page.getByRole("log")).toHaveCount(0);
+
+  await nav.getByRole("link", { name: "Today" }).click();
+  await expect(page).toHaveURL("/today");
+  await box(page).fill("which sizes are out");
+  await box(page).press("Enter");
+  await expect(page).toHaveURL("/ask");
+  await expect(newest(page)).toContainText("at least one size out");
+  await expect(turns).toHaveCount(1);
+});

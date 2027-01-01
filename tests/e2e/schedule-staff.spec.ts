@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { demoAccounts } from "../../src/lib/demo/accounts";
 import { addDays } from "../../src/lib/time/calendar-day";
 import { formatDayLong } from "../../src/lib/time/format";
-import { OWNER_SESSION, signInByEmail } from "./helpers";
+import { OWNER_SESSION, LAKESHORE_STAFF_SESSION } from "./helpers";
 import {
   cellOf,
   expectSummary,
@@ -32,7 +31,7 @@ function payIn(html: string): string[] {
 
 test.describe("signed in as a staff member", () => {
   test.use({
-    storageState: { cookies: [], origins: [] },
+    storageState: LAKESHORE_STAFF_SESSION,
     viewport: { width: 1440, height: 900 },
   });
 
@@ -40,7 +39,6 @@ test.describe("signed in as a staff member", () => {
     page,
   }) => {
     const saturday = addDays(lakeshoreWeek, 5);
-    await signInByEmail(page, demoAccounts.lakeshoreStaff.email);
     await visitWeek(page, lakeshoreWeek);
 
     await test.step("the shifts are there", async () => {

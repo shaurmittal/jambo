@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { demoAccounts } from "../../src/lib/demo/accounts";
-import { openWith, signInByEmail } from "./helpers";
+import { openWith, LAKESHORE_STAFF_SESSION } from "./helpers";
 
 const styles = (page: Page) => page.getByRole("list", { name: "Styles" });
 const searchBox = (page: Page) =>
@@ -105,17 +104,24 @@ test.describe("on a phone", () => {
 });
 
 test.describe("signed in as a staff member", () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
+  test.use({ storageState: LAKESHORE_STAFF_SESSION });
 
-  test("neither page shows or sends anything about stock", async ({ page }) => {
-    await signInByEmail(page, demoAccounts.lakeshoreStaff.email);
-    for (const path of ["/stock", "/missed-demand"]) {
+  test("no page for owners shows or sends its numbers", async ({ page }) => {
+    for (const path of [
+      "/stock",
+      "/missed-demand",
+      "/profit-and-loss",
+      "/ask",
+      "/ask?q=sales+yesterday",
+    ]) {
       const response = await page.goto(path);
       await expect(
         page.getByText("only an owner or a manager can open it"),
       ).toBeVisible();
       const html = (await response?.text()) ?? "";
-      expect(html).not.toMatch(/unitCostCents|priceCents|valueCents/);
+      expect(html).not.toMatch(
+        /unitCostCents|priceCents|valueCents|grossProfit|endCents|You sold/,
+      );
     }
   });
 });

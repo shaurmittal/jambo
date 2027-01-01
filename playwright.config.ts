@@ -25,7 +25,7 @@ export default defineConfig({
     actionTimeout: 15_000,
   },
   projects: [
-    // Signs in as the owner of each demo store once and saves both sessions.
+    // Signs in once as each owner and as a staff member, and saves the sessions.
     { name: "setup", testMatch: "owner-session.setup.ts" },
     // Every other test starts signed in as the demo owner, unless it says
     // something else.
