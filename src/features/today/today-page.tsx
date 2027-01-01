@@ -2,6 +2,7 @@ import { CalendarDaysIcon } from "lucide-react";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { AskBar } from "@/features/ask/ask-bar";
 import { cn } from "@/lib/utils";
 import { ComingUpPanel } from "./coming-up-panel";
 import { FloorPanel } from "./floor-panel";
@@ -56,6 +57,7 @@ export function TodayPage({
         <FloorPanel floor={floor} activity={activity} />
         <ComingUpPanel {...comingUp} />
       </div>
+      <AskBar />
     </div>
   );
 }

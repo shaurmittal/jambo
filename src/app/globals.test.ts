@@ -51,7 +51,8 @@ const TEXT_PAIRS: { text: Token; on: Token[] }[] = [
   },
   { text: "ink-muted", on: ["bg", "surface", "surface-inset"] },
   { text: "ink-subtle", on: ["surface"] }, // too faint anywhere else
-  { text: "surface", on: ["ink"] }, // primary button
+  // The primary button, and the send button of Ask Jambo.
+  { text: "surface", on: ["ink", "brand", "brand-ink"] },
   { text: "brand", on: ["bg", "surface", "surface-inset"] },
   { text: "brand-ink", on: ["brand-tint"] },
   { text: "mustard-ink", on: ["mustard-tint"] },

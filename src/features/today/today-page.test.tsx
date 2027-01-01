@@ -56,6 +56,7 @@ test("a store without any data yet has dashes, not zeros", () => {
           period: "today",
           range: { from: "2026-12-20", to: "2026-12-20" },
           comparedWith: { from: "2026-12-13", to: "2026-12-13" },
+          daysRecorded: 0,
           sales: null,
           grossMargin: null,
           missedDemand: null,

@@ -88,7 +88,11 @@ export function parseCashPoints(json: unknown): CashPoint[] {
 export type DayRange = { from: string; to: string };
 
 /** How many full days each setting covers. */
-const PERIOD_DAYS: Record<KpiPeriod, number> = { today: 1, week: 7, month: 30 };
+export const PERIOD_DAYS: Record<KpiPeriod, number> = {
+  today: 1,
+  week: 7,
+  month: 30,
+};
 export const SALES_SERIES_DAYS = 14;
 export const MISSED_DEMAND_SERIES_DAYS = 10;
 
@@ -162,6 +166,8 @@ export type Kpis = {
   range: DayRange;
   /** The days sales are compared with. */
   comparedWith: DayRange;
+  /** How many days of `range` have sales on record. */
+  daysRecorded: number;
   /** `null`: no data for this period. The card shows a dash, "No data yet". */
   sales: SalesKpi | null;
   grossMargin: GrossMarginKpi | null;
@@ -286,6 +292,7 @@ export function buildKpis({
     period,
     range,
     comparedWith,
+    daysRecorded: current.length,
     sales: hasData
       ? {
           salesCents: sumOf(current, "salesCents"),
