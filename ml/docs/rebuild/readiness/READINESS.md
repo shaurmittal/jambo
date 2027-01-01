@@ -4,15 +4,17 @@
 
 ## The answer
 
-**Yes, for five capabilities, if you approve.** Ten more can be tried within limits. Sixteen need no training, because arithmetic does the job. Sixteen have to wait, each for one named thing.
+**Yes, for five capabilities, if you approve.** Eleven more can be tried within limits. Seventeen need no training, because arithmetic does the job. Fourteen have to wait, each for one named thing.
+
+**Corrected on 2 January:** 3.5 and 5.5 stood under C. Their answers can be worked out from rows that the simulator writes already, so they need no change to it (`ml/arithmetic/reasons.py`). The arithmetic of class E is written and tested in [`ml/arithmetic/`](../../../arithmetic/README.md), and the bench for experiment 1 stands beside it.
 
 | Class | Meaning | How many |
 | :---: | --- | ---: |
 | **A** | Ready for experimental training, if you approve | 5 |
-| **B** | Ready for limited experiments | 10 |
-| **C** | The simulator needs one specific thing first | 14 |
+| **B** | Ready for limited experiments | 11 |
+| **C** | The simulator needs one specific thing first | 12 |
 | **D** | Needs evidence from real stores | 2 |
-| **E** | Better as arithmetic or optimisation than as a trained model | 16 |
+| **E** | Better as arithmetic or optimisation than as a trained model | 17 |
 
 - **Deadstock and purchasing are the most ready.** Four of the five A's are there, and one forecast of demand serves all four.
 - **Inventory is ready to predict, and worth little in this world.** Perfect records earn a shop 0.2 points of sales, which cannot be told from nothing.
@@ -45,7 +47,7 @@
 | 2.1 Will this box be late | **B** | 15 of 100 are. Score 0.64 (0.58), and 0.68 (0.63) with more history than a shop has | Mostly chance |
 | 2.2 When will an overdue box come | **E** | A week over: half come within 8 more days | |
 | 2.3 Is the brand in trouble now | **B** | Another box overdue: 25 of 100 late, else 12 | Trouble comes in fixed fortnights |
-| 2.4 Will something be missing | **B** | 2.9 of 100 lines. Score 0.76 by number of lines, 0.72 (0.65) by brand | One column mixes three causes |
+| 2.4 Will something be missing | **B** | 2.9 of 100 lines. Score 0.76 by number of lines, 0.72 (0.65) by brand | Mended on 2 January: the dates tell the three causes apart in 96 of 100 lines. By hand 0.79, inside shops 0.76 |
 | 2.5 Will the brand have it at all | **C** | Score 0.48 to 0.62 | What a brand answers is in no export |
 | 2.6 Wrong bills | **E** | A plain check misses 25 of 11,860 | |
 | 2.7 A score for each brand | **E** | Year to year: late 0.57, missing 0.75 | 18 boxes a brand in two years |
@@ -60,7 +62,7 @@
 | 3.2 Pairs left in 26 weeks | **A** | A plain rule ranks at 0.78 and comes out a quarter too low | Nothing for an experiment. Rates are too high to quote |
 | 3.3 New shoe that will not make it | **B** | 0.78 (0.83) | 23 shops have enough new shoes |
 | 3.4 Asleep or dead | **A** | 18 of 100 silent shoes wake up. Score 0.79 (0.81) | Needs a year of history |
-| 3.5 Why it is dead | **C** | | No answer key for the cause |
+| 3.5 Why it is dead | **B** | 48 of 100 faded, 27 were never wanted, 16 were too many, 9 are out of season. A rule by hand gets 56 of 100 right | The answer says what the wishes did, and not why people stopped |
 | 3.6 Broken size runs: finding them | **E** | Counting | |
 | 3.7 Broken size runs: what they cost | **C** | The sizes left sell as well or better | The effect does not exist |
 | 3.8 How much more sells at a discount | **B** | By a coin toss 2.4 times as much. Before-and-after says 1.1 | Only on runs made with the coin. Average effect, no best depth |
@@ -90,7 +92,7 @@
 | 5.2 Bills that are coming | **E** | Half of a month's payments are in the books already | |
 | 5.3 Bank balance in 30 and 60 days | **B** | "As today" misses by 26%. With takings and goods known, 10% | The same |
 | 5.4 Running low within 60 days | **E** | Weeks of bills in the bank: 0.91 | |
-| 5.5 Which bills go late | **C** | Of short delays 88 of 100 had the money | Two causes in one, and no row says which |
+| 5.5 Which bills go late | **E** | Told apart: late for want of *money* 0.92 by weeks in the bank. Late for want of *time* 0.53, a coin | |
 | 5.6 Will the shop close | **C** | Score 0.92 on 18 closings | Too many closings to believe |
 | 5.7 Whom to pay first | **C** | Two weeks late costs nothing | No choice yet, and paying late is nearly free |
 | 5.8 Free for stock | **E** | | |
@@ -143,14 +145,12 @@
 | 2.5 Will the brand have it | Anything a shop hears of a brand's stock | **You decide** whether Jambo is told what brands answer. If yes, export `supplier_answers`. Only a stock list from the brand would make it a forecast |
 | 2.8 Brand getting worse | A brand that changes | For some brands one lasting change on a drawn day, and a hidden row that says when |
 | 2.9 Whom to order from | A shoe with two sellers | Ask an owner whether they ever have that choice. If not, drop it |
-| 3.5 Why it is dead | An answer key | One hidden row a month for each shoe with the factors that the run works out already: season, age, newer version, price, too many bought |
 | 3.7 Cost of a broken run | Shoppers who mind | One factor for a shoe with under a third of its sizes, drawn from a range that *includes no effect* |
 | 3.9 Whether to mark down | A reason to clear a shelf | An owner's answer first: is it room, money or looks? Room was tried today and did not change it. Then that one rule, and never a rule chosen so that markdowns win |
 | 3.10 Worth of leftovers | Real prices | **From outside:** five to ten real offers for leftover shoes, with pairs, cost, tag and month |
 | 4.4 Shoe never sold before | Something visible that goes with what sells | Let the brand and the kind of shoe carry a drawn part of its appeal (the range may begin at nothing), and put the kind in the catalogue |
 | 4.7 Buying for a season | A choice | 4.4 first. Then a collection that shows more styles than the owner takes (RB-084) |
 | 4.10 Learning from owners | A real owner to compare with | **From outside:** one season of one owner's orders, with the stock and sales they had in front of them (RB-075) |
-| 5.5 Late bills | Which of the two causes it was | One word on a hidden row for each late bill: no time, or no money |
 | 5.6 Closing | A believable number of closings | Repeat the trial without `owner_pay` on 40 shops. If it holds, let owners of small shops take less when the bank is low. Set the result beside a published closing rate |
 | 5.7 Whom to pay first | A choice, and a price for being late | Connect `pays_first` (built, waiting), and let a brand that waited 90 days end it, as the World lane proposes |
 | 5.9 Borrowing | A line that is switched on | `credit_line` on in a trial, after 5.6. Otherwise it only hides the closings |
@@ -163,7 +163,7 @@ Each has a plain rule to beat, chosen now, and a point at which it is dropped. A
 | ---: | --- | --- | --- | --- | --- |
 | 0 | **No training.** Write the arithmetic of class E as tested functions | All five | | They repeat the figures here | |
 | 1 | **One forecast of wishes for a shoe** over 4, 13 and 26 weeks, with a range | 4.1, 4.5, 3.2, 3.4, then 3.3 | Last 28 days (misses 0.69), half recent and half last year (0.66), cover rule for what is left (0.78) | It misses a tenth less on shops it never saw | It wins only in the first year, or only between shops |
-| 2 | **Wrong records** | 1.1, 1.2, then 1.3 | 20 counts by value: 10 of 100 wrong dollars | 14 or more (best possible 29) | Under 11 |
+| 2 | **Wrong records** | 1.1, 1.2, then 1.3 | 20 counts by movements, units and cost: 12 of 100 wrong dollars (raised on 2 January) | 15 or more (best possible 30) | Under 13 |
 | 3 | **Discount effect, with the coin** | 3.8 | One average effect for all shoes | It says better than the average which shoes gain | The gain is only taken from the shop's other shoes |
 | 4 | **Takings and bank balance** | 5.1, 5.3 | "As last month" (20%), "as today" (26%) | A fifth better | It has only learned the slide |
 | 5 | **Deliveries** | 2.1, 2.3, 2.4 | The brand's share, pulled to the shop's average (0.64) | 0.03 better inside shops | Less, **which I expect** |
