@@ -24,7 +24,7 @@ ROOT = Path("data/synthetic_v1")
 TABLES = (
     "stores store_days catalog sales snapshots adjustments purchase_orders receipts postings cash"
 ).split()
-EVENINGS = (180, 300, 365, 450, 540)
+EVENINGS = (182, 300, 365, 450, 540)
 Row = dict[str, float | int | str | bool | None]
 
 

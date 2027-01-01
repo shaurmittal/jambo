@@ -59,7 +59,7 @@ def one_shop(job: tuple[str, str]) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataF
         )
         rows = rows.with_columns(said=guess("ahead")).join(real, on=SHOE)
         dead.append(rows.select(*SHOE, "cost_cents", "why", "said", "left", evening=pl.lit(n)))
-    for n in range(120, 700, 60):
+    for n in range(182, 700, 60):
         day = first + timedelta(n)
         if day + timedelta(74) > last:
             break

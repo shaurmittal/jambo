@@ -92,7 +92,7 @@
 | 5.2 Bills that are coming | **E** | Half of a month's payments are in the books already | |
 | 5.3 Bank balance in 30 and 60 days | **B** | "As today" misses by 26%. With takings and goods known, 10% | The same |
 | 5.4 Running low within 60 days | **E** | Weeks of bills in the bank: 0.91 | |
-| 5.5 Which bills go late | **E, not read by another yet** | Told apart: late for want of *money* 0.92 by weeks in the bank. Late for want of *time* 0.53, a coin | |
+| 5.5 Which bills go late | **E, read by the third cloud Claude** | Told apart: late for want of *money* 0.92 by weeks in the bank. Late for want of *time* 0.53, a coin | |
 | 5.6 Will the shop close | **C** | Score 0.92 on 18 closings | Too many closings to believe |
 | 5.7 Whom to pay first | **C** | Two weeks late costs nothing | No choice yet, and paying late is nearly free |
 | 5.8 Free for stock | **E** | | |

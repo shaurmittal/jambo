@@ -69,9 +69,9 @@ def said(job: bench.Job, **where: object) -> dict[str, float]:
 
 
 def test_the_plain_rules_by_hand(tmp_path: Path) -> None:
-    # On the evening of day 180: 4 in the last four weeks and 9 more in the quarter.
+    # On the evening of day 182: 4 in the last four weeks and 9 more in the quarter.
     job = make(tmp_path, [(175, "a", 4), (100, "a", 9), (89, "a", 50)])
-    got = said(job, evening=180, ahead=28)
+    got = said(job, evening=182, ahead=28)
     assert got["nothing"] == 0
     assert got["last four weeks"] == 4
     assert got["last quarter"] == pytest.approx(13 * 28 / 91)
@@ -80,27 +80,27 @@ def test_the_plain_rules_by_hand(tmp_path: Path) -> None:
 
 def test_a_size_that_was_gone_is_read_by_the_days_it_was_there(tmp_path: Path) -> None:
     job = make(tmp_path, [(100, "a", 6)], gone=range(120, 400))
-    got = said(job, evening=180, ahead=28)
-    # There from day 90 to 119, the last 91 days being days 90 to 180.
-    assert got["while in stock"] == pytest.approx(6 * 28 / 30)
+    got = said(job, evening=182, ahead=28)
+    # There from day 92 to 119, the last 91 days being days 92 to 182.
+    assert got["while in stock"] == pytest.approx(6 * 28 / 28)
 
 
 def test_a_new_shoe_goes_by_its_own_days(tmp_path: Path) -> None:
     job = make(tmp_path, [(310, "b", 8), (310, "a", 1)])
-    rows = bench.forecasts(job).filter(pl.col("evening") == 360, pl.col("ahead") == 28)
+    rows = bench.forecasts(job).filter(pl.col("evening") == 362, pl.col("ahead") == 28)
     got = rows.filter(pl.col("style_id") == "b", pl.col("method") == "last quarter")
-    assert got["expected"].item() == pytest.approx(8 * 28 / 61)
-    assert got["age"].item() == 60
+    assert got["expected"].item() == pytest.approx(8 * 28 / 63)
+    assert got["age"].item() == 62
     # Before it is on sale nobody is asked about it.
-    early = bench.forecasts(job).filter(pl.col("evening") == 240)
+    early = bench.forecasts(job).filter(pl.col("evening") == 242)
     assert early["style_id"].unique().to_list() == ["a"]
 
 
 def test_what_happens_later_changes_no_forecast(tmp_path: Path) -> None:
     sales = [(175, "a", 4), (100, "a", 9)]
     early = bench.forecasts(make(tmp_path / "1", sales))
-    late = bench.forecasts(make(tmp_path / "2", [*sales, (181, "a", 99)], gone=range(181, 190)))
-    both = [x.filter(pl.col("evening") == 180) for x in (early, late)]
+    late = bench.forecasts(make(tmp_path / "2", [*sales, (183, "a", 99)], gone=range(183, 190)))
+    both = [x.filter(pl.col("evening") == 182) for x in (early, late)]
     assert both[0].equals(both[1])
     assert not early.equals(late)  # the later evenings do see it
 
@@ -133,7 +133,7 @@ def rows(**misses: list[float]) -> pl.DataFrame:
             {
                 "method": [m] * len(off),
                 "shop": list(range(len(off))),
-                "evening": 180,
+                "evening": 182,
                 "ahead": 28,
                 "style_id": "a",
                 "color": "red",
@@ -170,7 +170,7 @@ def test_told_everything_puts_wishes_for_sales(tmp_path: Path) -> None:
     day = START + timedelta(174)
     asked = pl.DataFrame({"variant_id": ["a"] * 3, "day": [day] * 3})
     shop = bench.told_everything(bench.load(job.export, "s", bench.TABLES), asked)
-    got = bench._forecasts(job, shop).filter(pl.col("evening") == 180, pl.col("ahead") == 28)
+    got = bench._forecasts(job, shop).filter(pl.col("evening") == 182, pl.col("ahead") == 28)
     assert got.filter(pl.col("method") == "last four weeks")["expected"].item() == 3
 
 
