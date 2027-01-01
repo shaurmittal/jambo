@@ -79,6 +79,7 @@ from jambo_ml.simulate.observations.observed import (
 )
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.world.adviser import Advice
+from jambo_ml.simulate.world.brand_deals import Asked
 from jambo_ml.simulate.world.supplier_offers import Offered
 
 LIST_PRICE = 12000
@@ -1256,6 +1257,7 @@ def a_run_that_fills_every_table() -> RunResult:
             too_small=((SIZE_9, "sum"),),
             advice=(Advice(SIZE_8, 2, "will run out", "approve", 2),),
             offers=(Offered("deal", "brand", SIZE_8, 3, 2500, DAY_TWO, 0),),
+            brand_deals=(Asked("brand", "swap", SIZE_8, 3, 2500, False),),
             wants_more=(WantsMore("boot", "black", 2.0, 3, DAY_ONE),),
             time_spent=TimeSpent(None, 30.0, 12.5, 4, 2, 1, 0, 0, 0, 0),
         )

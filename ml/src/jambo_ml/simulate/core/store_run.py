@@ -126,6 +126,7 @@ from jambo_ml.simulate.observations.hidden import (
 )
 from jambo_ml.simulate.observations.observed import (
     AdviceGiven,
+    BrandDeal,
     CashBalance,
     CatalogRow,
     ObservedAdjustment,
@@ -176,6 +177,7 @@ class _Rows:
     request_notes: list[RequestNote] = field(default_factory=list)
     advice_given: list[AdviceGiven] = field(default_factory=list)
     supplier_offers: list[ObservedOffer] = field(default_factory=list)
+    brand_deals: list[BrandDeal] = field(default_factory=list)
     price_list_changes: list[PriceListChange] = field(default_factory=list)
     shifts: list[WorkedShift] = field(default_factory=list)
 
@@ -1699,6 +1701,24 @@ class StoreRun:
                     why=one.why,
                     answer=one.answer,
                     ordered=one.ordered,
+                )
+            )
+        for number, one in enumerate(evening.brand_deals, len(self.rows.brand_deals) + 1):
+            self.rows.brand_deals.append(
+                BrandDeal(
+                    run_id=self.run_id,
+                    store_id=self.scenario.store.store_id,
+                    event_id=f"brand-deal/{number}",
+                    sequence=number,
+                    at=day.closes_at,
+                    available_at=day.closes_at,
+                    day=day.day,
+                    supplier_id=one.supplier_id,
+                    kind=one.kind,
+                    variant_id=one.variant_id,
+                    units=one.units,
+                    credit_cents=one.credit_cents,
+                    agreed=one.agreed,
                 )
             )
         for number, one in enumerate(evening.offers, len(self.rows.supplier_offers) + 1):

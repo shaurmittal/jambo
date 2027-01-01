@@ -307,6 +307,7 @@ NEEDS = {
     "stock_costs": ("fixed_costs",),
     "mishaps": ("fixed_costs",),
     "closeouts": ("core_styles",),
+    "booking_discount": ("core_styles", "season_orders"),
     "overheads": ("fixed_costs", "costs_of_sales"),
     "price_elsewhere": ("tag_price",),
     "worn_range": ("goods", "core_styles", "demand_habits"),

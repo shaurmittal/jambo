@@ -810,6 +810,13 @@ class WorldOptions:
     # (supplier_offers.py, ml/docs/world/SUPPLIER-OFFERS.md). Off, no supplier ever offers anything.
     # It needs core_styles, which knows whose season is over.
     closeouts: bool = False
+    # Who orders a season ahead gets a discount by the size of the booking, and longer to pay
+    # (brand_deals.py, SUPPLIER-OFFERS.md). Off, a booking costs the list price. It needs
+    # season_orders.
+    booking_discount: bool = False
+    # An owner asks a brand to swap what nobody buys, and a few brands take new goods back for a fee
+    # (the same two). Off, there is no way back. It needs buying.
+    brand_swaps: bool = False
     # The bills of every month that are neither rent nor staff: energy, insurance, phone, software,
     # the accountant, advertising (overheads.py, ml/docs/world/COSTS-OF-SALES.md). They come off the
     # wages, which held them. Off, there are none. It needs costs_of_sales.
@@ -1196,6 +1203,13 @@ class WorldOptions:
                 "fair_beliefs is about what an owner believes of a shoe before it has sold, and "
                 "without catalog_habits no owner believes anything. It needs catalog_habits"
             )
+        if self.booking_discount and not (self.buying and self.season_orders and self.core_styles):
+            raise ValueError(
+                "booking_discount is about orders months ahead. It needs buying, core_styles and "
+                "season_orders"
+            )
+        if self.brand_swaps and not self.buying:
+            raise ValueError("brand_swaps is about what an owner bought. It needs buying")
         if self.season_orders and not self.core_styles:
             raise ValueError(
                 "season_orders is about what is bought for a season, months ahead, and without "
@@ -2899,6 +2913,14 @@ def world_store(
                     for name in sorted({row.supplier_id for row in rows})
                 },
             }
+        if options.booking_discount or options.brand_swaps:
+            resolved["brand_deals"] = {
+                "owner": asdict(deal_habits(seed, store.store_id)),
+                "brands": {
+                    name: asdict(offer_habits(seed, name))
+                    for name in sorted({row.supplier_id for row in rows})
+                },
+            }
         planned_week_cents = goods = 0.0
         if options.owner_pay or options.season_orders:
             # The goods of a usual week, by the owner's own plan.
@@ -3058,6 +3080,8 @@ def world_store(
             rent_if_rented_cents=as_rent,
             every_month_cents=every_month,
             deals=deals,
+            booking_discount=options.booking_discount,
+            brand_swaps=options.brand_swaps,
             stock_rule=stock,
             sales_rule=reasoned,
             no_empty_signs=options.sale_draws,

@@ -938,6 +938,7 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
             "request_notes",
             "advice_given",
             "supplier_offers",  # and test_sim_world_closeouts.py one with these
+            "brand_deals",  # and test_sim_world_brand_deals.py one with these
             # and test_sim_world_staff.py one with these six
             "shifts",
             "not_served",
