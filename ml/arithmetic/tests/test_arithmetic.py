@@ -301,6 +301,34 @@ def test_a_brand_score_is_pulled_to_the_average() -> None:
     assert got["short"] == 0
 
 
+def test_three_reasons_why_a_line_does_not_come() -> None:
+    def line(order: str, ordered: int, promised: int, day: int, got: int, gone: int) -> tuple:
+        about = {"order_id": order, "day": ago(ordered), "promised_day": ago(promised)}
+        bought = {**about, "supplier_id": "b", "units": got + gone}
+        came = {"order_id": order, "delivery_id": order, "day": ago(day)}
+        return bought, {**came, "received_units": got, "cancelled_units": gone}
+
+    both = [
+        line("in the box", 60, 40, 40, 6, 0),
+        line("not in the box", 60, 40, 40, 0, 2),
+        line("half of it", 60, 40, 40, 3, 1),
+        line("gave up", 60, 40, 30, 0, 4),
+        line("brand has none", 60, 40, 57, 0, 5),
+    ]
+    shop = {
+        "purchase_orders": pl.DataFrame([x for x, _ in both]),
+        "receipts": pl.DataFrame([x for _, x in both]),
+    }
+    got = suppliers.why_missing(shop)
+    assert dict(got.select("order_id", "why").iter_rows()) == {
+        "not in the box": "short",
+        "half of it": "short",
+        "gave up": "called off",
+        "brand has none": "refused",
+    }
+    assert suppliers.boxes(shop).select("lines", "short", "came").rows() == [(3, True, ago(40))]
+
+
 def test_further_wait() -> None:
     shop = brand_shop([0, 0, *range(8, 20)])
     # Twelve boxes were a week over. They came 1 to 12 days after that.

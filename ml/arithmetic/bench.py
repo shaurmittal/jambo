@@ -196,8 +196,10 @@ def run_bench(
     runs: Sequence[Path], methods: Mapping[str, Method] = RULES, *, diagnose: bool = False
 ) -> pl.DataFrame:
     """One row for each method, shop, evening, days ahead and shoe."""
-    with TemporaryDirectory() as place:
-        exports = [export_run(run, Path(place) / f"part-{i}") for i, run in enumerate(runs)]
+    spawn = get_context("spawn")
+    with TemporaryDirectory() as place, ProcessPoolExecutor(4, mp_context=spawn) as pool:
+        goals = [Path(place) / f"part-{i}" for i in range(len(runs))]
+        exports = list(pool.map(export_run, runs, goals))
         if exports_that_share_a_seed(exports):
             raise ValueError("two of these runs were made from one seed")
         jobs = [
@@ -208,8 +210,7 @@ def run_bench(
             )
         ]
         jobs = [Job(n, *job, methods, diagnose) for n, job in enumerate(jobs)]
-        with ProcessPoolExecutor(4, mp_context=get_context("spawn")) as pool:
-            parts = [p for p in pool.map(scored, jobs) if not p.is_empty()]
+        parts = [p for p in pool.map(scored, jobs) if not p.is_empty()]
     return pl.concat(parts)
 
 

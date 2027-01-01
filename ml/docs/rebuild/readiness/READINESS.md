@@ -47,7 +47,7 @@
 | 2.1 Will this box be late | **B** | 15 of 100 are. Score 0.64 (0.58), and 0.68 (0.63) with more history than a shop has | Mostly chance |
 | 2.2 When will an overdue box come | **E** | A week over: half come within 8 more days | |
 | 2.3 Is the brand in trouble now | **B** | Another box overdue: 25 of 100 late, else 12 | Trouble comes in fixed fortnights |
-| 2.4 Will something be missing | **B** | 2.9 of 100 lines. Score 0.76 by number of lines, 0.72 (0.65) by brand | One column mixes three causes |
+| 2.4 Will something be missing | **B** | 2.9 of 100 lines. Score 0.76 by number of lines, 0.72 (0.65) by brand | Mended on 2 January: the dates tell the three causes apart in 96 of 100 lines. By hand 0.79, inside shops 0.76 |
 | 2.5 Will the brand have it at all | **C** | Score 0.48 to 0.62 | What a brand answers is in no export |
 | 2.6 Wrong bills | **E** | A plain check misses 25 of 11,860 | |
 | 2.7 A score for each brand | **E** | Year to year: late 0.57, missing 0.75 | 18 boxes a brand in two years |
@@ -163,7 +163,7 @@ Each has a plain rule to beat, chosen now, and a point at which it is dropped. A
 | ---: | --- | --- | --- | --- | --- |
 | 0 | **No training.** Write the arithmetic of class E as tested functions | All five | | They repeat the figures here | |
 | 1 | **One forecast of wishes for a shoe** over 4, 13 and 26 weeks, with a range | 4.1, 4.5, 3.2, 3.4, then 3.3 | Last 28 days (misses 0.69), half recent and half last year (0.66), cover rule for what is left (0.78) | It misses a tenth less on shops it never saw | It wins only in the first year, or only between shops |
-| 2 | **Wrong records** | 1.1, 1.2, then 1.3 | 20 counts by value: 10 of 100 wrong dollars | 14 or more (best possible 29) | Under 11 |
+| 2 | **Wrong records** | 1.1, 1.2, then 1.3 | 20 counts by movements, units and cost: 12 of 100 wrong dollars (raised on 2 January) | 15 or more (best possible 30) | Under 13 |
 | 3 | **Discount effect, with the coin** | 3.8 | One average effect for all shoes | It says better than the average which shoes gain | The gain is only taken from the shop's other shoes |
 | 4 | **Takings and bank balance** | 5.1, 5.3 | "As last month" (20%), "as today" (26%) | A fifth better | It has only learned the slide |
 | 5 | **Deliveries** | 2.1, 2.3, 2.4 | The brand's share, pulled to the shop's average (0.64) | 0.03 better inside shops | Less, **which I expect** |

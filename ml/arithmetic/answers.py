@@ -64,6 +64,22 @@ def unpacked(run: Path, store_id: str, evening: date) -> pl.DataFrame:
     return rows.group_by("variant_id").agg(back=pl.col("units").sum().cast(pl.Int64))
 
 
+def why_missing(run: Path, store_id: str, shop: Tables) -> pl.DataFrame:
+    """2.4: who ended each order line that did not come in full, as the simulator knows it."""
+    off = load(run, store_id, ("owner_cancellations",), "hidden")
+    off = off["owner_cancellations"]["delivery_id"].to_list() if off else []
+    no = shop["supplier_answers"]["order_id"].to_list() if "supplier_answers" in shop else []
+    rows = shop["receipts"].filter(pl.col("cancelled_units") > 0)
+    why = (
+        pl.when(pl.col("delivery_id").is_in(off))
+        .then(pl.lit("called off"))
+        .when(pl.col("order_id").is_in(no))
+        .then(pl.lit("refused"))
+        .otherwise(pl.lit("short"))
+    )
+    return rows.select("delivery_id", why=why)
+
+
 def why_late(run: Path, store_id: str, shop: Tables) -> pl.DataFrame:
     """5.5: every goods bill that was paid late or never, and what stood in the way on its day.
 

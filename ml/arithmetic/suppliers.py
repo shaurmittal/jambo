@@ -8,6 +8,8 @@ from arithmetic.shop import Tables
 from arithmetic.stock import delivery_lines
 
 GRACE = 2  # days after the promised day that do not count as late: few boxes come at a weekend
+GAVE_UP = 7  # days late from which a line that ends without a box was called off by the shop
+ANSWER = 5  # days within which a brand says that it does not have something
 
 
 def check_bills(known: Tables) -> pl.DataFrame:
@@ -17,28 +19,53 @@ def check_bills(known: Tables) -> pl.DataFrame:
     return rows.with_columns(off_cents=pl.col("bill_cents") - due)
 
 
+def why_missing(known: Tables) -> pl.DataFrame:
+    """Order lines with pairs that will not come (2.4), and why, worked out from the dates.
+
+    The records have one column for three things. `short`: the box came and the pairs were not in
+    it. `called off`: the shop gave up on a line that was a week late. `refused`: the brand said no
+    within days of the order. A shop that notes who cancelled does better than this.
+    """
+    made = ("supplier_id", "promised_day")
+    orders = known["purchase_orders"].select("order_id", *made, "units", ordered="day")
+    lines = known["receipts"].join(orders, on="order_id")
+    box = ("supplier_id", "ordered", "promised_day", "day")
+    landed = lines.filter(pl.col("received_units") > 0).select(box).unique()
+    gone = lines.filter(pl.col("cancelled_units") > 0)
+    rows = gone.join(landed.with_columns(box=pl.lit(True)), on=box, how="left")
+    why = (
+        pl.when(pl.col("box").fill_null(False))
+        .then(pl.lit("short"))
+        .when((pl.col("day") - pl.col("promised_day")).dt.total_days() >= GAVE_UP)
+        .then(pl.lit("called off"))
+        .when((pl.col("day") - pl.col("ordered")).dt.total_days() <= ANSWER)
+        .then(pl.lit("refused"))
+        .otherwise(pl.lit("short"))
+    )
+    keep = ("order_id", "delivery_id", "supplier_id", "day", "cancelled_units")
+    return rows.with_columns(why=why).select(*keep, "why")
+
+
 def boxes(known: Tables) -> pl.DataFrame:
     """What was ordered from a brand on one day for one day. Booked in on `came`, or null.
 
     The day is the one on which somebody typed it in. The box may have stood in the back before.
+    Lines that were refused or called off are in no box. `short` says whether a line was short.
     """
-    got = (
-        known["receipts"]
-        .group_by("order_id")
-        .agg(
-            booked=pl.col("day").filter(pl.col("received_units") > 0).min(),
-            got=pl.col("received_units").sum(),
-            gone=pl.col("cancelled_units").sum(),
-        )
-    )
+    booked = pl.col("day").filter(pl.col("received_units") > 0).min()
+    got = known["receipts"].group_by("order_id").agg(booked=booked)
+    why = why_missing(known).group_by("order_id").agg(short=(pl.col("why") == "short").any())
     rows = known["purchase_orders"].join(got, on="order_id", how="left")
-    called_off = (pl.col("gone") > 0) & (pl.col("got") == 0)  # refused or called off: no short box
-    rows = rows.with_columns(called_off=called_off.fill_null(False))
+    rows = rows.join(why, on="order_id", how="left")
+    in_it = pl.col("booked").is_not_null() | pl.col("short").fill_null(True)
     return (
-        rows.filter(~pl.col("called_off"))
+        rows.filter(in_it)
         .group_by("supplier_id", "day", "promised_day")
-        .agg(came=pl.col("booked").median().cast(pl.Date), short=(pl.col("gone") > 0).any())
-        .with_columns(short=pl.col("short").fill_null(False))
+        .agg(
+            came=pl.col("booked").median().cast(pl.Date),
+            lines=pl.len(),
+            short=pl.col("short").fill_null(False).any(),
+        )
         .sort("supplier_id", "day", "promised_day")
     )
 

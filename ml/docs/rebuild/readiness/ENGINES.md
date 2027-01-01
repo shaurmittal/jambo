@@ -81,7 +81,7 @@ The evidence behind [READINESS.md](READINESS.md), which has the classes, the exa
 - **Shortcut:** bad spells run on blocks of 14 days that start on the same days for all brands. A model that is given the date could find the grid. Leave the date out.
 
 ### 2.4 Will something be missing
-- **Frequency:** 2.9 of 100 lines, in 15 of 100 boxes. Apart from that, 6.5 lines are refused at once and 4.8 called off by the owner. **Three different things in one column** (`cancelled_units`), so the answer table has to keep them apart.
+- **Frequency:** 2.9 of 100 lines, in 15 of 100 boxes. Apart from that, 6.5 lines are refused at once and 4.8 called off by the owner. **Three different things in one column** (`cancelled_units`), so the answer table has to keep them apart. **It does now** (2 January): `why_missing` in `ml/arithmetic/answers.py` has the truth, and a rule on the dates alone gets 96 of 100 lines right.
 - **Information:** number of lines 0.76, which is arithmetic (more lines, more chances). The brand's share 0.72 (0.65).
 
 ### 2.5 Will the brand have it at all

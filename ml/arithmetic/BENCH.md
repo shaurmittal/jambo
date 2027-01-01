@@ -1,4 +1,4 @@
-# The bench for the first experiment, with plain rules only
+# The benches, with plain rules only
 
 2 January 2027, independent checker. `bench.py` answers one question for any method: **how many of each shoe will people ask for in the next 4, 13 and 26 weeks?** No method in it was trained.
 
@@ -41,3 +41,47 @@
 ```bash
 PYTHONPATH=src uv run python -m arithmetic.bench ready-3301 ready-3407 ready-3511
 ```
+
+## The bars for the other experiments
+
+`benches.py`, the same 59 shops and the same care. Ranges hold the middle shop in 90 of 100 draws of shops.
+
+**Wrong records (experiment 2).** Twenty sizes to count, every 60 days.
+
+| The list is made by | Of 100 wrong dollars it catches | Wrong ones among the 20 |
+| --- | ---: | ---: |
+| Chance | 1.7 | 1.9 |
+| Longest not counted | 3.8 | 2.4 |
+| Units times cost, the list so far | 10.3 | 6.1 |
+| Movements since the last count times cost | 10.1 | 7.4 |
+| **Movements, units and cost together** | **12.4** | **7.9** |
+| The best possible list | 30.0 | |
+
+READINESS.md asked a model for 14, when the best rule by hand was thought to be 10. It is 12.4. **So the bar goes up to 15.** I raise it before anybody has tried.
+
+**Money (experiment 4).** How far off, as a share of what is taken in over those days.
+
+| | 30 days | 60 days |
+| --- | ---: | ---: |
+| Takings, as the same days before | 0.22 | 0.26 |
+| Takings, as last year | 0.29 | 0.30 |
+| **Takings, half before, half last year and the trend** | **0.22** | **0.25** |
+| The bank, added up from bills and takings | 0.28 | 0.27 |
+| **The bank, as it is today** | **0.26** | **0.21** |
+
+With 15 months behind it the bold rule for takings is at 0.19 and 0.21. For the bank a model has to beat "as it is today", which sounds silly and wins.
+
+**Late boxes and short boxes (experiment 5).**
+
+| | How often | Score over all shops | Score inside the middle shop |
+| --- | ---: | ---: | --- |
+| Late, by the brand's own share | 15 of 100 | 0.66 | 0.61 (0.57 to 0.62) |
+| A line missing, by the brand's share and the number of lines | 14 of 100 | 0.79 | 0.76 (0.72 to 0.77) |
+
+The second is a formula on one line. A model has to beat it, and not the 0.72 that the audit gave for the brand alone.
+
+```bash
+PYTHONPATH=src uv run python -m arithmetic.benches ready-3301 ready-3407 ready-3511
+```
+
+Not checked: whether the best of several rules by hand is a little lucky, because they were compared on the same shops. So a later comparison has to run all of them on fresh shops again, and not copy these numbers.
