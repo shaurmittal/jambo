@@ -2,6 +2,14 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 1 Jan 2027, 16:21 IST: why shops missed over half, and a wall with an end
+
+**On `ishnoor/realism-rebuild`, paper `ml/docs/realism-rebuild/15-beside-the-founders-answers.md`.** No training, no dataset, nothing on `main`.
+
+- **Owners had no time to order.** `quiet_hours` gives them the quiet hours of the shop: shops of 24 that miss over half went from six to two. `wall_room` ends the wall, and changed little.
+- **The adviser by rules is worth nothing now** (0.0 points, it was 0.3 to 0.5). Never marking down pays more again (11 gain, 4 lose).
+- **Next:** join `pays_first` (World lane, `691f346`) and then the deals with brands (third cloud session). Run the same plans on fresh shops: these 24 are those in which the fault was found.
+
 ## 1 Jan 2027, 15:02 IST: the world beside Ishnoor's answers
 
 **On `ishnoor/realism-rebuild`. Start with `ml/docs/realism-rebuild/15-beside-the-founders-answers.md`.** No training, no dataset, nothing on `main`.
