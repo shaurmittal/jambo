@@ -43,8 +43,8 @@ They have to be run again on this version.
 
 ## Joined, but it does nothing in a run yet
 
-- **Supplier offers.** To connect them a run needs a table of what was offered and refused, and a bill with other days to pay.
-  `docs/world/SUPPLIER-OFFERS.md` has the ten steps.
+- **Booking early, swaps and returns to a brand.** Closeouts are connected since 1 January (`closeouts`), the rest of
+  `docs/world/SUPPLIER-OFFERS.md` is not.
 - **What the clerk typed as a department** (`filed_under`). The true department works in a run. The store's own catalog has no such
   field, so a model cannot see one either.
 
@@ -52,7 +52,8 @@ They have to be run again on this version.
 
 | Fault | Who |
 | --- | --- |
-| **Cutting the hours of the staff still pays in most shops.** Sales reacted to hours less than any study found. `thin_floor` and `paid_cover` ([THIN-FLOOR.md](../world/THIN-FLOOR.md)) bring them into the range that was found, and that paper says how many shops cutting still pays in | Mac |
+| **Half the staff hours still leans the easy way:** 7 of 16 fresh shops gain over a point by it and 1 loses over one. Sending everybody home is even, 6 and 6. The owner's own hours have no price and nobody leaves over cut hours ([11-stress-tests.md](../realism-rebuild/11-stress-tests.md)) | Mac |
+| **A plain rule of six weeks of stock beats the simulated owner** in 13 of 16 shops, on two sets of seeds | Nobody yet. It needs a real owner's orders (RB-075) |
 | How strongly shoppers mind a price does not look at the shop's own margin, so a plainly lower price pays in two shops of three | Rebuild lane |
 | The money in the bank on the first day does not look at when the year's buying falls: one shop of 32 fell over it | World lane |
 
@@ -60,7 +61,7 @@ They have to be run again on this version.
 
 Ishnoor lifted the stop on new rules for what surrounds a shop: `economy`, `neighbours`, `opening_hours`, `known_dates`, `mishaps`
 ([THE-STREET.md](../world/THE-STREET.md)), `settled_stock` (a shop that has been there for years does not open its first day with five weeks of stock), and the two
-staff rules above. **`REBUILT` in `simulate/audit/dice.py` is the whole rebuilt world in one name**, and `--rebuilt` switches it on in `audit.paired` and `audit.dice`.
+staff rules above. Then `overheads` (energy, insurance and the like as a bill, out of the wages), a loan that a bank would have given (`sound_shops`) and `closeouts`. **`REBUILT` in `simulate/audit/dice.py` is the whole rebuilt world in one name**, and `--rebuilt` switches it on in `audit.paired` and `audit.dice`.
 
 ## How it was checked
 

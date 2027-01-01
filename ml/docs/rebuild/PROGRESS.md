@@ -197,3 +197,12 @@ All settings of the rebuild but the adviser on (`join1-*`). Points of what the s
 - Three times the stock loses everywhere. A lower price for good rarely pays in these runs, though the rule alone says it pays in two shops of three.
 - **How many shops lose money cannot be read off yet.** At cost 10 of 24 lose, middle +4.6% (new openings are in it). With leftovers at 26 weeks 15 lose, middle -11.1%, but
   that takes the opening stock at full cost and the stock at the end at less, so it is too low for a level. Both ends have to be valued alike first. Comparisons of two plans are not touched by it.
+
+**1 January 2027, 02:00 to 06:30 IST, the Mac, while Ishnoor slept.** Joined the staff package, added what surrounds a shop, and ran the stress tests three times.
+
+- New settings, all off by default and all in `REBUILT`: `economy`, `neighbours`, `opening_hours`, `known_dates`, `mishaps`, `settled_stock`, `thin_floor`, `paid_cover`, `overheads`, `closeouts`. A loan is fitted in `sound_shops`.
+- Measured: [11-stress-tests.md](../realism-rebuild/11-stress-tests.md) (ten crude rules on 16 fresh shops) and [12-missed-demand.md](../realism-rebuild/12-missed-demand.md) (who learns of a missing size, and what it is worth).
+- `settled_stock` over a year and 32 shops (1109, 1213): first wishes missed 34.1 to 30.8% and 30.6 to 27.0%, and what a shop earns does not move.
+- Corrected: the reason first given for `thin_floor` was too strong. The World lane showed it with errors beside the numbers.
+- Found by a long run and mended: a box cleared out on the morning it was to be unpacked stopped the run.
+- **Next:** `price_elsewhere` from the World lane when it says ready, a slump year measured over many shops, runs of two years, a second audit of this version by somebody who did not build it.
