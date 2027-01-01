@@ -84,6 +84,15 @@ The same 24 shops on `bec76cc`, a year, computed once. Earned at 26 weeks in poi
 - **It is no gain of any plan,** since nobody in the shop did anything. But a run with it and a run without must never be compared as if an owner had done better.
 - **Neither 5% up nor 5% down wins nearly everywhere.**
 
+**Never marking down, on the same 24 shops** (no markdowns and no offers, each against its own control; in brackets where the middle lands in 90 of 100 draws of shops):
+
+| | Middle shop | Gain / lose over 1 point |
+| --- | ---: | ---: |
+| Without the setting | +1.2 (-0.1 to +2.3) | 12 / 4 |
+| With it | +1.2 (+0.6 to +1.6) | 16 / 0 |
+
+- **This got worse, or at least no better.** The middle gain is the same, and no shop loses by it any more. The four that lost before are small, and a small shop moves by a few points for no reason, so it may be luck. Either way the setting does not mend the fault that markdowns seldom pay.
+
 ## What it does not do
 
 - **No other shop is near.** This is one price for the whole trade, the same all year. Shops that open, close and hold sales near by are `neighbours` (THE-STREET.md), and their factor belongs in `Goods.usual`.
