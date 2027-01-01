@@ -513,6 +513,8 @@ class WorldBackOffice:
     stock_rule: StockRule | None = None
     # When this owner marks down and why (world/reasoned_sales.py). None: as the policy proposes.
     sales_rule: ReasonedSales | None = None
+    # With sale_draws: a shoe of which no pair is left has no sign in the window, whoever cut it.
+    no_empty_signs: bool = False
     # Whether this owner may be one who pays for fewer hours after a loss. It needs fixed_costs.
     cuts_hours: bool = False
     # Whether this owner tries to save the shop when the money runs out. It needs fixed_costs.
@@ -815,6 +817,7 @@ class WorldBackOffice:
     _to_clear: tuple[str, ...] = field(init=False, default=())
     _campaigns: list[Campaign] = field(init=False, default_factory=list)
     _cut_since: dict[str, date] = field(init=False, default_factory=dict)
+    _most_units: dict[tuple[str, str], int] = field(init=False, default_factory=dict)
     _to_count: tuple[str, ...] = field(init=False, default=())
     # With stock_counts: this owner's way to count. Hidden. None: everything that is due.
     _counts_rule: StockCounts | None = field(init=False, default=None)
@@ -2439,14 +2442,23 @@ class WorldBackOffice:
             if "clear" in self._trouble.on:
                 marked |= self._sell_off(today, lines, marked)
         # A season begins at the full price, whatever was left of the last one.
-        self._mark_down(
-            {
+        marked = {
+            v: bps
+            for v, bps in marked.items()
+            if self._season_start(self._row[v], today + timedelta(1)) != today + timedelta(1)
+        }
+        if self.no_empty_signs:
+            there = {
+                (self._row[x.visible.variant_id].style_id, self._row[x.visible.variant_id].color)
+                for x in lines
+                if x.visible.recorded > 0
+            }
+            marked = {
                 v: bps
                 for v, bps in marked.items()
-                if self._season_start(self._row[v], today + timedelta(1)) != today + timedelta(1)
-            },
-            today,
-        )
+                if (self._row[v].style_id, self._row[v].color) in there
+            }
+        self._mark_down(marked, today)
         if not self.cartons:
             placed = [self._place(order) for order in decided.orders]
             deferred = decided.deferred + decided.trimmed
@@ -2497,6 +2509,8 @@ class WorldBackOffice:
             there = [line for line in own if line.visible.recorded > 0]
             if not there:
                 continue
+            units = sum(line.visible.recorded for line in there)
+            most = self._most_units[item] = max(units, self._most_units.get(item, 0))
             now_bps = max(self._marked_down.get(x.visible.variant_id, 0) for x in there)
             ends, off = None, False
             begins = self._seasons_begin.get(item)
@@ -2516,13 +2530,14 @@ class WorldBackOffice:
             shoes.append(
                 Shoe(
                     names=tuple(line.visible.variant_id for line in there),
-                    units=sum(line.visible.recorded for line in there),
+                    units=units,
                     sold_28d=sum(line.visible.sold_28d for line in own),
                     quiet_days=min(watched, *(line.visible.days_since_sale for line in own)),
                     ends=ends,
                     off_season=off,
                     now_bps=now_bps,
                     days=looks_back,
+                    most=most,
                 )
             )
         return cuts_tonight(rule, shoes, self._cut_since, today)

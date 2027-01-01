@@ -5,7 +5,7 @@ The rules are the world's: who works (world/people.py), who is helped (busy_floo
 This puts one day together from them, and remembers what still stands in the back.
 """
 
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta
@@ -37,6 +37,7 @@ from jambo_ml.simulate.world.busy_floor import (
     serve,
 )
 from jambo_ml.simulate.world.people import (
+    OWNER,
     STANDS_IN,
     Person,
     Shift,
@@ -47,6 +48,17 @@ from jambo_ml.simulate.world.people import (
 )
 from jambo_ml.simulate.world.stretched import Stretched
 from jambo_ml.simulate.world.thin_floor import ThinFloor, cover_hours, hours_of, won_with
+from jambo_ml.simulate.world.worn_out import (
+    REMEMBERS_DAYS,
+    SteadyHours,
+    TiredOwner,
+    falls_ill,
+    needed,
+    somebody_new,
+    wants_to_leave,
+    without,
+    worn,
+)
 
 # The days before the first one that an owner knows the shop from, and that a usual year is made of.
 YEAR_BEFORE = 364
@@ -81,8 +93,26 @@ class WorldStaff:
     # More shifts than the owner plans, by the day, in hours since the opening. Only for asking what
     # one more person would have done.
     extra: Mapping[date, tuple[tuple[int, int], ...]] = field(default_factory=dict)
+    steady: SteadyHours | None = None  # people leave when their hours are cut
+    tires: TiredOwner | None = None
     _in_the_back: tuple[Box, ...] = field(init=False, default=())
     _seen: set[str] = field(init=False, default_factory=set)
+    # With steady: everybody as it really went, who has had too few hours and since when, and what
+    # it cost to show somebody round on which day.
+    _people: tuple[Person, ...] = field(init=False)
+    _fewer_since: dict[str, date] = field(init=False, default_factory=dict)
+    _shown_round: list[tuple[date, int]] = field(init=False, default_factory=list)
+    _left_over_hours: list[int] = field(init=False, default_factory=list)  # the free places
+    # With tires: the owner's hours of the last weeks, by the day, and the days they were too ill.
+    _own_hours: deque[int] = field(init=False)
+    _too_ill: set[date] = field(init=False, default_factory=set)
+    _worn: float = field(init=False, default=0.0)
+
+    def __post_init__(self) -> None:
+        self._people = tuple(self.everybody)
+        # An owner begins as tired as their usual week makes them, or the first weeks were a rest.
+        a_day = round(self._usual_own_hours() / 7) if self.tires is not None else 0
+        self._own_hours = deque([a_day] * REMEMBERS_DAYS, maxlen=REMEMBERS_DAYS)
 
     @property
     def books_boxes(self) -> Literal["at the door", "when unpacked"] | None:
@@ -92,6 +122,87 @@ class WorldStaff:
 
     def fresh(self) -> "WorldStaff":
         return replace(self)
+
+    def _usual_own_hours(self) -> float:
+        """The owner's hours on the floor of a week in which nobody is missing."""
+        days = [max(len(hours) for hours in self.usual)] * sum(any(day) for day in self.usual)
+        return self.team.owner_there * sum(days[: max(0, len(days) - self.team.owner_days_off)])
+
+    def _look_around(self, today: date, hours_bps: int) -> None:
+        """Who goes because their hours were cut, and whom the owner looks for instead."""
+        there = [one for one in self._people if one.works_on(today)]
+        places = self.team.places
+        if not there or not self.team.paid_hours:
+            return
+        # Fewer people share the hours that are left, so each has more of them.
+        each = min(1.0, hours_bps / 10_000 * places / len(there))
+        for one in there:
+            if each >= 1:
+                self._fewer_since.pop(one.person_id, None)
+                continue
+            since = self._fewer_since.setdefault(one.person_id, today)
+            if wants_to_leave(
+                self.seed,
+                self.store_id,
+                one.person_id,
+                today,
+                lost=1 - each,
+                for_days=(today - since).days,
+            ):
+                self._people, _ = without(self._people, one.person_id, today)
+                self._fewer_since.pop(one.person_id)
+                self._left_over_hours.append(one.place)
+                break  # the others wait and see what they get now
+        self._find_somebody(today, hours_bps)
+
+    def _find_somebody(self, today: date, hours_bps: int) -> None:
+        """Fill a place that somebody left over their hours, once the others no longer reach."""
+        places = self.team.places
+        soon = today + timedelta(days=self.team.hires_after_days)
+        taken = {
+            one.place
+            for one in self._people
+            if one.begins <= soon and (one.leaves is None or one.leaves > today)
+        }
+        for place in list(self._left_over_hours):
+            if place in taken:
+                self._left_over_hours.remove(place)
+            elif len(taken) < needed(places, hours_bps):
+                self._left_over_hours.remove(place)
+                self._people = somebody_new(
+                    self._people, place, len(self._people), today, self.team.hires_after_days
+                )
+                cents = self.steady.shown_round_hours * self.team.hour_costs_cents
+                self._shown_round.append((today, cents))
+                return
+
+    def _tire(self, today: date) -> None:
+        """How worn out the owner is this morning, and whether they stay at home."""
+        self._worn = worn(self.tires, sum(self._own_hours) * 7 / REMEMBERS_DAYS)
+        if today not in self._too_ill and self._worn:
+            days = falls_ill(self.tires, self.seed, self.store_id, today, self._worn)
+            self._too_ill |= {today + timedelta(days=n) for n in range(days)}
+
+    def _without_the_ill(self, day: date, shifts: tuple[Shift, ...]) -> tuple[Shift, ...]:
+        """A stand-in opens the door in the hours that nobody else is there, and no more."""
+        if day not in self._too_ill:
+            return shifts
+        others = [shift for shift in shifts if shift.person_id != OWNER]
+        alone = [
+            hour
+            for shift in shifts
+            if shift.person_id == OWNER
+            for hour in range(shift.starts, shift.ends)
+            if not on_the_floor(others, hour)
+        ]
+        found, begins = others, None
+        for hour in alone:
+            if begins is None:
+                begins = hour
+            if hour + 1 not in alone:
+                found.append(Shift(begins, hour + 1, STANDS_IN))
+                begins = None
+        return tuple(sorted(found))
 
     def day(
         self,
@@ -107,19 +218,14 @@ class WorldStaff:
             self._in_the_back += tuple(
                 Box(d.event_id, d.received, number, self.boxes.minutes(d.received)) for d in landed
             )
+        if self.steady is not None:
+            self._look_around(day.day, hours_bps)
+        if self.tires is not None:
+            self._tire(day.day)
+        shifts = self.shifts_on(day.day, hours_bps) if is_open else ()
+        self._own_hours.append(hours_of(s for s in shifts if s.person_id == OWNER))
         if not is_open:
             return FloorDay((), demand)
-        shifts = works_today(
-            self.team,
-            self.seed,
-            self.store_id,
-            day.day,
-            self.usual,
-            self.everybody,
-            open_hour=self.open_hour,
-            hours_bps=hours_bps,
-            extra=self.extra.get(day.day, ()),
-        )
         there = FloorDay(
             tuple(self._on_shift(day, shift) for shift in shifts),
             demand,
@@ -143,7 +249,7 @@ class WorldStaff:
 
     def _began(self, person_id: str) -> date | None:
         """The day they began. None for the owner, and for whoever only helps out."""
-        return next((one.begins for one in self.everybody if one.person_id == person_id), None)
+        return next((one.begins for one in self._people if one.person_id == person_id), None)
 
     def _ability(self, person_id: str) -> float | None:
         if self.able is None:
@@ -159,9 +265,10 @@ class WorldStaff:
         if person_id == STANDS_IN or person_id.startswith("extra-"):
             return self._ability(person_id)
         began = self._began(person_id)
-        return (
-            skill(self.able, self.seed, self.store_id, person_id, began, today) / self.usual_skill
-        )
+        does = skill(self.able, self.seed, self.store_id, person_id, began, today)
+        if person_id == OWNER and self.tires is not None:
+            does *= 1 - self.tires.worse * self._worn
+        return does / self.usual_skill
 
     def _unlearned(self, person_id: str, today: date) -> float:
         """1 for somebody on their first day, 0 for somebody who knows the shop."""
@@ -222,6 +329,8 @@ class WorldStaff:
             if self.by_hour is not None:
                 load = loads[int(minutes(request.at) // _HOUR)]
                 likelier = self.by_hour.times(load, self._unlearned(how.person_id, today))
+                if how.person_id == OWNER and self.tires is not None:
+                    likelier *= 1 + (self.tires.slips - 1) * self._worn
             served[name] = Service(how.person_id, how.waited, how.rush, offered, likelier)
             asks.append(request if offered else _not_told(request))
         tried = tuple(one for one in demand.tried_on if isinstance(said[one.visit_id], Helped))
@@ -251,20 +360,22 @@ class WorldStaff:
         part = min(1.0, hours_bps / 10_000) if self.team.paid_hours else 1.0
         held = self.usual_cover * len(open_days) * part
         hours = cover_hours(there, self.owner_can) - held
-        return round(max(0.0, hours) * self.team.hour_costs_cents)
+        shown = sum(cents for day, cents in self._shown_round if since <= day <= today)
+        return round(max(0.0, hours) * self.team.hour_costs_cents) + shown
 
     def shifts_on(self, day: date, hours_bps: int) -> tuple[Shift, ...]:
-        return works_today(
+        shifts = works_today(
             self.team,
             self.seed,
             self.store_id,
             day,
             self.usual,
-            self.everybody,
+            self._people,
             open_hour=self.open_hour,
             hours_bps=hours_bps,
             extra=self.extra.get(day, ()),
         )
+        return self._without_the_ill(day, shifts)
 
     def _of_the_whole_day(self, comes: int, hours: int) -> float:
         if self.by_day is None:
@@ -308,6 +419,8 @@ class WorldStaff:
             ("able_staff", self.able),
             ("boxes_wait", self.boxes),
             ("thin_floor", self.thin),
+            ("steady_hours", self.steady),
+            ("tired_owner", self.tires),
         ):
             if rule is not None:
                 found[name] = asdict(rule)
