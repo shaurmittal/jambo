@@ -941,6 +941,25 @@ class WorldOptions:
     store_operation_rules: bool = False
 
     def __post_init__(self) -> None:
+        # These two build on others that are refused further down, and say first what they miss.
+        if self.sale_ladder and not (self.reasoned_sales and self.core_styles):
+            raise ValueError(
+                "sale_ladder is about owners who mark down for a reason. It needs reasoned_sales "
+                "and core_styles"
+            )
+        if self.fits_its_sales and not (
+            self.catalog_habits
+            and self.settled_stock
+            and self.store_range
+            and self.shop_sizes
+            and self.collections
+            and self.steady_start
+        ):
+            raise ValueError(
+                "fits_its_sales is about a range that is as large as the stock is enough for. It "
+                "needs settled_stock with catalog_habits, shop_sizes with store_range, and "
+                "steady_start with collections"
+            )
         if not math.isfinite(self.stock_multiplier) or self.stock_multiplier < 0:
             raise ValueError(f"The stock multiplier cannot be {self.stock_multiplier}")
         if self.buying_rule not in BUYING_RULES:
@@ -1005,21 +1024,10 @@ class WorldOptions:
                 "mishaps is about bills that nobody planned for, and without fixed_costs there "
                 "is no rent that they are a part of"
             )
-        if self.sale_ladder and not self.reasoned_sales:
-            raise ValueError(
-                "sale_ladder is about owners who mark down for a reason. It needs reasoned_sales"
-            )
         if self.settled_stock and not self.catalog_habits:
             raise ValueError(
                 "settled_stock is about the weeks of stock a shop begins with, and without "
                 "catalog_habits no shop draws them"
-            )
-        if self.fits_its_sales and not (
-            self.settled_stock and self.shop_sizes and self.steady_start
-        ):
-            raise ValueError(
-                "fits_its_sales is about a range that is as large as the stock is enough for. It "
-                "needs settled_stock, shop_sizes and steady_start"
             )
         if self.sound_shops and not (self.fixed_costs and self.costs_of_sales):
             raise ValueError(
