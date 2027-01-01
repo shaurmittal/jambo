@@ -1,5 +1,11 @@
 # Store generator integration
 
+## 2 January, 05:00 IST • `two_sellers` waits for the checks lane
+
+- **Some shoes can be had from a second seller too** ([TWO-SELLERS.md](TWO-SELLERS.md), patch `trial/two-sellers-runtime.diff`, cut from `5b084950`). Off by default, needs `supplier_stock`. It is 2.9 after Shaurya's answer. Somebody who did not build it should judge it.
+- **Paying the largest brand late costs nothing in this world** ([PAYING-LATE.md](PAYING-LATE.md)). A finding for 5.7, and no change.
+- The three small rules below are connected and in `REBUILT`.
+
 ## 2 January, 01:55 IST • Three small rules wait for the checks lane
 
 - **`writes_off`** ([BROKEN-PAIRS.md](BROKEN-PAIRS.md)): most shops take a part of their broken pairs off the record, with the reason. It brings an observed table, `write_offs`, that is in the export.
