@@ -140,7 +140,7 @@ The evidence behind [READINESS.md](READINESS.md), which has the classes, the exa
 - **The trap:** owners cut what has stopped selling. So before-and-after says a cut does next to nothing (1.1 times), and a coin toss says 2.4 times for the same shoes.
 - **Machinery:** in place, strengths are guesses. With a coin for each proposed first cut the question can be asked today (READINESS.md).
 - **Limit:** 95 of 100 tested cuts were 20 to 29%, so the average effect can be learned and the best depth cannot. And about six of ten extra pairs are taken from the shop's other shoes (World lane's count).
-- **On the joined code** (`c8930fef`, 20 shops, 400 days, seed 5011, the coin as a setting): 1.43 times as much (1.06 to 1.88). By eye 0.82, so an owner would think that the cut hurt. 840 shoes were cut and 872 kept their price. By chance the cut ones had sold less before (44 against 53 of 100 pairs), so this one run is rough.
+- **On the joined code** (`c8930fef`, 400 days, the coin as a setting, seeds 5011 and 5023, 38 shops, 3,026 shoes): **1.50 times as much (1.20 to 1.89).** By eye 0.83, so an owner would think that the cut hurt. The two seeds alone give 1.43 (1.06 to 1.88) and 1.76 (1.39 to 2.44), and by eye 0.82 and 0.87.
 
 ### 3.9 Whether and when to mark down
 - **The world's answer is not one to learn:** never marking down still wins. +1.5 points in my 18 shops of this morning, +0.8 in 24 shops of the checks lane on today's version. A wall with an end did not change it (`WALL-ROOM.md`). Money that is freed earns nothing.

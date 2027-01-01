@@ -67,7 +67,7 @@
 | 3.5 Why it is dead | **B, read by the third cloud Claude** | On the joined code 49 of 100 faded, 27 were never wanted. A rule by hand gets 47 of 100 right, always saying "faded" 49 | The reason is worked out from the seed, and the shop never sees it |
 | 3.6 Broken size runs: finding them | **E** | Counting | |
 | 3.7 Broken size runs: what they cost | **C** | The sizes left sell as well or better | The effect does not exist |
-| 3.8 How much more sells at a discount | **B** | By a coin toss 2.4 times as much, and 1.43 on the joined code. Before-and-after says 1.1 and 0.82 | Only on runs made with the coin. Average effect, no best depth |
+| 3.8 How much more sells at a discount | **B** | By a coin toss 2.4 times as much, and 1.50 on the joined code. Before-and-after says 1.1 and 0.83 | Only on runs made with the coin. Average effect, no best depth |
 | 3.9 Whether and when to mark down | **C** | Never doing it wins | Freed money earns nothing |
 | 3.10 What leftovers still fetch | **D** | One price a shop, for ever | Real offers |
 
