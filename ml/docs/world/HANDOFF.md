@@ -1,8 +1,10 @@
 # Store generator integration
 
-## 1 January, 15:14 IST • `pays_first` waits for the checks lane
+## 1 January, 17:19 IST • `counts_are_work` waits for the checks lane
 
-Whom an owner pays first, and brands that keep their boxes until they are paid ([PAYS-FIRST.md](PAYS-FIRST.md), patch `trial/pays-first-runtime.diff`, cut again from `b55f44e`). Off by default, needs `supplier_credit`. **Fewer shops close with it (3 of 48 in a year, not 7), and most of those only later:** the checks lane joins it and has asked for the supplier who ends it, as a setting of its own. `counts_are_work` is being measured and comes next.
+- **Counts that take hours and can be wrong, and a weekly look at the best fifth** ([COUNTS-ARE-WORK.md](COUNTS-ARE-WORK.md), patch `trial/counts-are-work-runtime.diff`, cut from `d0ce9c0`). Off by default, needs `stock_counts` and `staff_roster`.
+- **`pays_first` is connected** and in `REBUILT` ([PAYS-FIRST.md](PAYS-FIRST.md)).
+- **Next: `supplier_ends_it`,** a supplier who has waited for months, asked for by the checks lane. The rule and the wiring are written and tested, and two years of 48 shops are running.
 
 ## 1 January, 12:10 IST • Nothing waits to be connected
 
