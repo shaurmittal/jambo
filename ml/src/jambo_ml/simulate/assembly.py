@@ -526,6 +526,11 @@ class WorldOptions:
     # money for the rest in the bank, and miss half of what is asked for until it is bought. New
     # openings stay as they are. It needs catalog_habits, which draws the weeks.
     settled_stock: bool = False
+    # An established shop holds 9 to 34 weeks of what it sells, 17 in the middle, and a quiet one
+    # has no more shoes than that is enough for (ml/docs/world/STOCK-FITS-SALES.md). Off, the weeks
+    # are of what people ask for, and a shop that sells 16 pairs a week can have 200 shoes in every
+    # size. It needs settled_stock, shop_sizes and steady_start.
+    stock_fits_sales: bool = False
     # Whether as much comes back as to a shop with a door, 2 to 16%, within the shop's own window,
     # and mostly not worn (world/sound_returns.py). Off, a shop draws any share up to 40%.
     sound_returns: bool = False
@@ -990,6 +995,13 @@ class WorldOptions:
                 "settled_stock is about the weeks of stock a shop begins with, and without "
                 "catalog_habits no shop draws them"
             )
+        if self.stock_fits_sales and not (
+            self.settled_stock and self.shop_sizes and self.steady_start
+        ):
+            raise ValueError(
+                "stock_fits_sales is about a range that is as large as the stock is enough for. It "
+                "needs settled_stock, shop_sizes and steady_start"
+            )
         if self.sound_shops and not (self.fixed_costs and self.costs_of_sales):
             raise ValueError(
                 "sound_shops is about rent and staff as shares of what a shop sells. It needs "
@@ -1162,6 +1174,8 @@ def _range_settings(
     own: dict[str, object] = {} if habits is None else {"habits": habits}
     if options.size_runs and options.store_range and options.shop_sizes:
         own["own_sizes"] = True
+    if options.stock_fits_sales:
+        own["fits_sales"] = True
     draw = _range_draw(options)(seed, store, **own)
     drawn_visits = business(seed, index, traffic_floor=False).weekly_visits
     settings: dict[str, object] = {
@@ -2026,6 +2040,8 @@ def _range_rule(
         range_rule["own_sizes"] = True
     if options.steady_start:
         range_rule["steady_start"] = True
+    if options.stock_fits_sales:
+        range_rule["fits_sales"] = True
     demand = _demand_habits(seed, store, options)
     habits = None
     if options.catalog_habits:
@@ -2043,7 +2059,8 @@ def _range_rule(
         if options.settled_stock and not (
             options.new_openings and is_new_opening(seed, store.store_id)
         ):
-            habits = replace(habits, cover_weeks=settled_weeks(habits.cover_weeks))
+            weeks = settled_weeks(habits.cover_weeks, of_sales=options.stock_fits_sales)
+            habits = replace(habits, cover_weeks=weeks)
     if habits is not None:
         range_rule["habits"] = habits
     return informed_opening, demand, habits, range_rule

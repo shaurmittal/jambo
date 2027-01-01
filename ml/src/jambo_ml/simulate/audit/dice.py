@@ -136,6 +136,7 @@ REBUILT: Final = replace(
     sound_returns=True,
     sound_shops=True,
     settled_stock=True,
+    stock_fits_sales=True,
     reasoned_sales=True,
     carry_over=True,
     next_versions=True,
