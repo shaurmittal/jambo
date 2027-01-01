@@ -118,6 +118,8 @@ describe("filtering", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show all styles" }));
     expect(names()).toHaveLength(3);
     expect(address()).toBe("/stock");
+    // The button is gone, so the keyboard goes to the search box.
+    expect(document.activeElement).toBe(search());
   });
 
   test("the address decides what a reload shows", () => {
@@ -212,5 +214,6 @@ describe("the sheet", () => {
       screen.getByRole("button", { name: "Dismiss this message" }),
     );
     expect(address()).toBe("/stock");
+    expect(document.activeElement).toBe(search());
   });
 });

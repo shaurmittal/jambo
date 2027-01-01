@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/notice";
@@ -18,6 +19,12 @@ import { StyleSheet } from "./style-sheet";
  */
 export function StockBrowser({ items, today, currency }: StockData) {
   const [address, choose] = useAddress(readStockAddress, stockHref);
+  const searchRef = useRef<HTMLInputElement>(null);
+  /** For a button that goes away when it is pressed: the keyboard moves on. */
+  const chooseAndGoToSearch = (change: Parameters<typeof choose>[0]) => {
+    choose(change);
+    searchRef.current?.focus();
+  };
   const { styleId, show } = address;
   const shown = chooseStock(items, address, today);
   const open = items.find(({ id }) => id === styleId) ?? null;
@@ -33,12 +40,16 @@ export function StockBrowser({ items, today, currency }: StockData) {
       <StockToolbar
         choice={address}
         categories={categories}
+        searchRef={searchRef}
         onChange={choose}
       />
       {/* Always there, so that a screen reader says what appears in it. */}
       <div role="status" className="flex flex-col gap-3 empty:hidden">
         {styleId !== null && !open && (
-          <Notice kind="warning" onDismiss={() => choose({ styleId: null })}>
+          <Notice
+            kind="warning"
+            onDismiss={() => chooseAndGoToSearch({ styleId: null })}
+          >
             The style in this link isn&apos;t in your stock list. It may have
             been removed. Here is everything else.
           </Notice>
@@ -59,7 +70,9 @@ export function StockBrowser({ items, today, currency }: StockData) {
           action={
             <Button
               variant="secondary"
-              onClick={() => choose({ query: "", show: "all", category: null })}
+              onClick={() =>
+                chooseAndGoToSearch({ query: "", show: "all", category: null })
+              }
             >
               Show all styles
             </Button>

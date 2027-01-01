@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import type { Ref } from "react";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import type { DemandOutcome } from "@/lib/domain/catalog-enums";
@@ -8,7 +8,7 @@ import type { DemandRequest } from "@/lib/domain/missed-demand";
 import { formatMoney } from "@/lib/money/format";
 import { formatTime } from "@/lib/time/format";
 import { dayWords, outcomeNames } from "./demand-words";
-import { ShowMore } from "./show-more";
+import { ShowMore, useShowMore } from "./show-more";
 
 /** How many are shown before "Show more", and how many each press adds. */
 const PAGE = 12;
@@ -34,7 +34,11 @@ export function RequestList({
   currency,
   timeZone,
 }: RequestListProps) {
-  const [limit, setLimit] = useState(PAGE);
+  const { limit, firstNew, firstNewRef, showMore } = useShowMore<HTMLLIElement>(
+    PAGE,
+    requests.length,
+  );
+  const firstNewId = firstNew === null ? null : requests[firstNew]?.id;
   const shown = requests.slice(0, limit);
   const days = [...new Set(shown.map(({ day }) => day))];
   return (
@@ -63,6 +67,7 @@ export function RequestList({
               .map((request) => (
                 <RequestRow
                   key={request.id}
+                  rowRef={request.id === firstNewId ? firstNewRef : undefined}
                   request={request}
                   currency={currency}
                   timeZone={timeZone}
@@ -71,11 +76,7 @@ export function RequestList({
           </ul>
         </section>
       ))}
-      <ShowMore
-        shown={limit}
-        total={requests.length}
-        onShowMore={() => setLimit(limit + PAGE)}
-      />
+      <ShowMore shown={limit} total={requests.length} onShowMore={showMore} />
     </Card>
   );
 }
@@ -90,15 +91,22 @@ function RequestRow({
     loggedBy,
     requestedAt,
   },
+  rowRef,
   currency,
   timeZone,
 }: {
   request: DemandRequest;
+  /** Only for the row that takes the keyboard after "Show more". */
+  rowRef: Ref<HTMLLIElement> | undefined;
   currency: string;
   timeZone: string;
 }) {
   return (
-    <li className="flex flex-col gap-1.5 py-3">
+    <li
+      ref={rowRef}
+      tabIndex={rowRef ? -1 : undefined}
+      className="flex flex-col gap-1.5 py-3"
+    >
       <div className="flex items-baseline justify-between gap-4">
         <span className="min-w-0 wrap-anywhere">
           {styleName}

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { demoStores } from "@/lib/demo/accounts";
@@ -17,8 +18,9 @@ import {
 // The demo has no manager account, so managers are not tested on their own:
 // every policy here asks for "owner or manager" in the same way.
 //
-// The requests this file logs cannot be removed through the app. They are
-// dated in 2001, so no page shows them, and the next seed clears them.
+// The requests this file logs are dated now, by the database, and cannot be
+// removed through the app. So it seeds again at the end: only the seed can clear
+// them, and it is the only code that may use the secret key.
 
 const northside = demoStores.northside.storeId;
 const lakeshore = demoStores.lakeshore.storeId;
@@ -37,6 +39,7 @@ const catalogueTables = [
 ] as const;
 type CatalogueTable = (typeof catalogueTables)[number];
 
+const SEED_TIMEOUT_MS = 60_000;
 const LONG_AGO = "2001-01-01T12:00:00.000Z";
 /** The duplicate a retry or a second press gives. */
 const ALREADY_THERE = "23505";
@@ -57,7 +60,8 @@ afterAll(async () => {
   for (const person of [maya, noor, theo]) {
     await person?.db.auth.signOut({ scope: "local" });
   }
-});
+  execFileSync("pnpm", ["db:seed"], { stdio: "pipe" });
+}, SEED_TIMEOUT_MS);
 
 /** Every row of one table this person can read, with no filter at all. */
 async function seenBy({ db }: Person, table: CatalogueTable) {
@@ -72,14 +76,12 @@ const request = (
 ): Tables["demand_requests"]["Insert"] => ({
   id: randomUUID(),
   store_id: northside,
-  requested_at: LONG_AGO,
   style_id: null,
   style_name: "Something (database test)",
   size: "9",
   outcome: "left",
   bought_instead: null,
   value_cents: 10_000,
-  logged_by_name: "Database test",
   ...changes,
 });
 
@@ -208,14 +210,18 @@ describe("adding rows", () => {
     expect(
       (await maya.db.from("demand_requests").insert(mine)).error,
     ).toBeNull();
-    expect(await findRequest(maya, mine.id)).toMatchObject([
+    const [saved] = await findRequest(maya, mine.id);
+    expect([saved]).toMatchObject([
       {
         store_id: northside,
         outcome: "bought_other",
         bought_instead: "Adidas Samba OG",
-        logged_by_name: "Database test",
+        // From her own profile, "Maya Okonkwo".
+        logged_by_name: "Maya",
       },
     ]);
+    // The database's own moment, the same one as when it got the row.
+    expect(saved.requested_at).toBe(saved.created_at);
     expect(await findRequest(noor, mine.id)).toEqual([]);
 
     // The same one again, as when the button is pressed twice.
@@ -265,15 +271,7 @@ describe("adding rows", () => {
     expect(error?.code).toBe(BROKEN_LINK);
   });
 
-  test("a request cannot lie ahead, and its words must make sense", async () => {
-    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-    expect(
-      await howBlocked(
-        maya.db
-          .from("demand_requests")
-          .insert(request({ requested_at: tomorrow })),
-      ),
-    ).toBe("refused by policy");
+  test("the words of a request must make sense", async () => {
     for (const wrong of [
       request({ style_name: "  " }),
       request({ value_cents: -1 }),
@@ -285,10 +283,18 @@ describe("adding rows", () => {
     }
   });
 
-  test("nobody can choose when the database got the row", async () => {
-    const backdated = { ...request(), created_at: LONG_AGO };
-    expect(
-      await howBlocked(maya.db.from("demand_requests").insert(backdated)),
-    ).toBe("no privilege");
+  test("nobody can choose when it was asked, or who wrote it down", async () => {
+    for (const made of [
+      { requested_at: LONG_AGO },
+      { requested_at: new Date().toISOString() },
+      { logged_by_name: "Priya" },
+      { created_at: LONG_AGO },
+    ]) {
+      const wanted = request(made);
+      expect(
+        await howBlocked(maya.db.from("demand_requests").insert(wanted)),
+      ).toBe("no privilege");
+      expect(await findRequest(maya, wanted.id)).toEqual([]);
+    }
   });
 });

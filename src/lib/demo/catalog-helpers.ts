@@ -5,6 +5,14 @@ type Tables = Database["public"]["Tables"];
 export type Row<Table extends keyof Tables> = Tables[Table]["Insert"];
 /** A row whose id is known, so that other rows can point at it. */
 export type RowWithId<Table extends keyof Tables> = Row<Table> & { id: string };
+/**
+ * The database fills in the moment and the name when a person logs a request.
+ * For the seed it does not, so here both are required.
+ */
+export type DemandRequestRow = RowWithId<"demand_requests"> & {
+  requested_at: string;
+  logged_by_name: string;
+};
 
 /**
  * Works out a row's id from what the row is about, so running the seed again

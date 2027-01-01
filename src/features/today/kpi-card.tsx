@@ -11,6 +11,8 @@ type KpiCardProps = {
   /** Why there is no number. */
   noValue?: string;
   chip?: ReactNode;
+  /** What to know about the number, such as the days it is missing. */
+  note?: string | null;
   chart?: ReactNode;
 };
 
@@ -21,6 +23,7 @@ export function KpiCard({
   isBrand = false,
   noValue = "No data yet",
   chip,
+  note,
   chart,
 }: KpiCardProps) {
   return (
@@ -42,6 +45,7 @@ export function KpiCard({
           ) : (
             chip
           )}
+          {note && <p className="text-caption text-ink-muted">{note}</p>}
         </div>
         {/* On a small screen the cards are narrow, and the numbers matter most. */}
         {chart && (

@@ -14,7 +14,12 @@
  * and end in ".ts".
  */
 import { addDays } from "../time/calendar-day.ts";
-import { type MakeId, type RowWithId, sum } from "./catalog-helpers.ts";
+import {
+  type DemandRequestRow,
+  type MakeId,
+  type RowWithId,
+  sum,
+} from "./catalog-helpers.ts";
 import {
   lakeshoreMoney,
   lakeshoreOrders,
@@ -167,7 +172,7 @@ function lakeshoreRequest(
   seedDay: string,
   store_id: string,
   makeId: MakeId,
-): RowWithId<"demand_requests"> {
+): DemandRequestRow {
   const style = styles.find((row) => row.name === "Rain Shells");
   if (!style) throw new Error("No demo style Rain Shells");
   return {

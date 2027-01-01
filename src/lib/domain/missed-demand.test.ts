@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { addDays } from "@/lib/time/calendar-day";
-import { buildKpis, kpiRanges } from "./kpis";
+import { buildKpis, kpiRanges, type KpiPeriod } from "./kpis";
 import {
   buildDemandView,
-  countRequestsInto,
+  demandByDay,
   demandByStyle,
   demandRange,
   demandTotals,
@@ -164,7 +164,7 @@ describe("buildDemandView", () => {
         grossMarginTargetPct: 48,
       }).missedDemand;
       const { totals } = buildDemandView(requests, period, TODAY);
-      expect(card).toEqual({
+      expect(card).toMatchObject({
         missedCents: totals.valueCents,
         requests: totals.requests,
       });
@@ -189,35 +189,99 @@ test("findStyle only takes a whole name", () => {
   expect(findStyle(styles, "")).toBeNull();
 });
 
-test("a request logged in the app counts in the daily numbers too", () => {
-  const stored = (day: string) => ({
+describe("missed demand on Today", () => {
+  const sold = (day: string) => ({
     day,
     salesCents: 5_000_00,
     cogsCents: 2_000_00,
+    // What the metrics row says is never what Today shows.
     missedDemandCents: 999_00,
     missedDemandRequests: 9,
   });
-  const yesterday = addDays(TODAY, -1);
-  const quiet = addDays(TODAY, -2);
-  const old = addDays(TODAY, -31);
-  const counted = countRequestsInto(
-    [stored(yesterday), stored(quiet), stored(old)],
-    [
-      request({ day: yesterday, valueCents: 150_00 }),
-      request({ day: yesterday, valueCents: null }),
-      request({ day: TODAY, valueCents: 70_00 }),
-    ],
-    TODAY,
-  );
-  expect(counted).toEqual([
-    // The one without a price is a request, and adds no dollars.
-    {
-      ...stored(yesterday),
-      missedDemandCents: 150_00,
-      missedDemandRequests: 2,
+  const ago = (days: number) => addDays(TODAY, -days);
+  const onToday = (
+    period: KpiPeriod,
+    salesDays: readonly string[],
+    requests: readonly DemandRequest[],
+  ) =>
+    buildKpis({
+      period,
+      today: TODAY,
+      days: salesDays.map(sold),
+      demand: demandByDay(requests, TODAY, salesDays),
+      cash: null,
+      grossMarginTargetPct: 48,
+    });
+
+  // Yesterday has no sales row yet, as on the morning after the last import.
+  const salesDays = Array.from({ length: 29 }, (_, i) => ago(i + 2));
+  const requests = [
+    request({ day: TODAY, valueCents: 70_00 }),
+    request({ day: ago(1), valueCents: 150_00 }),
+    request({ day: ago(1), valueCents: null }),
+    request({ day: ago(5), valueCents: 80_00 }),
+    request({ day: ago(30), valueCents: 20_00 }),
+    request({ day: ago(31), valueCents: 10_00 }),
+  ];
+
+  test.each([
+    ["today", { missedCents: 150_00, requests: 2, withoutPrice: 1 }, 0],
+    ["week", { missedCents: 230_00, requests: 3, withoutPrice: 1 }, 6],
+    ["month", { missedCents: 250_00, requests: 4, withoutPrice: 1 }, 29],
+  ] as const)(
+    "%s counts a day that has no sales row",
+    (period, missed, daysRecorded) => {
+      const kpis = onToday(period, salesDays, requests);
+      expect(kpis.missedDemand).toEqual(missed);
+      // Sales still say how many of their own days they have.
+      expect(kpis.daysRecorded).toBe(daysRecorded);
     },
-    { ...stored(quiet), missedDemandCents: 0, missedDemandRequests: 0 },
-    // Too old to have been read, so the stored count stands.
-    stored(old),
-  ]);
+  );
+
+  test.each(["week", "month"] as const)(
+    "%s is the same as on the Missed demand page",
+    (period) => {
+      for (const days of [salesDays, [], [ago(1)]]) {
+        const { totals } = buildDemandView(requests, period, TODAY);
+        expect(onToday(period, days, requests).missedDemand).toEqual({
+          missedCents: totals.valueCents,
+          requests: totals.requests,
+          withoutPrice: totals.withoutValue,
+        });
+      }
+    },
+  );
+
+  test("the small chart has the day too", () => {
+    const { missedDemandSeries, highestMissedDay } = onToday(
+      "today",
+      salesDays,
+      requests,
+    );
+    expect(missedDemandSeries?.at(-1)).toEqual({ day: ago(1), cents: 150_00 });
+    // A day with sales and no request is a real zero.
+    expect(missedDemandSeries?.at(-2)).toEqual({ day: ago(2), cents: 0 });
+    expect(highestMissedDay).toBe(ago(1));
+  });
+
+  test("requests without one known price are not worth $0", () => {
+    const unpriced = [request({ day: ago(1), valueCents: null })];
+    const yesterday = onToday("today", [ago(1)], unpriced);
+    expect(yesterday.missedDemand).toEqual({
+      missedCents: null,
+      requests: 1,
+      withoutPrice: 1,
+    });
+    expect(yesterday.missedDemandSeries).toBeNull();
+    // Days without a request are still $0 days, and do not make it known.
+    expect(onToday("week", salesDays, unpriced).missedDemand).toMatchObject({
+      missedCents: null,
+    });
+  });
+
+  test("a day with neither sales nor requests has no data", () => {
+    const kpis = onToday("today", [], [request({ day: ago(4) })]);
+    expect(kpis.missedDemand).toBeNull();
+    expect(kpis.missedDemandSeries?.at(-1)?.cents).toBeNull();
+  });
 });

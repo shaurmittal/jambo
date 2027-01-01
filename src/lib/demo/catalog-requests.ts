@@ -2,6 +2,7 @@
 import { addDays, weekdayOf } from "../time/calendar-day.ts";
 import { timeOfMinutes, zonedTimeToUtc } from "../time/zoned.ts";
 import {
+  type DemandRequestRow,
   diceFor,
   type MakeId,
   pickWeighted,
@@ -157,7 +158,7 @@ export function buildRequests({
   storeId: string;
   timeZone: string;
   makeId: MakeId;
-}): RowWithId<"demand_requests">[] {
+}): DemandRequestRow[] {
   const styleNamed = new Map(styles.map((style) => [style.name, style]));
   const airMax = styleNamed.get(AIR_MAX);
   if (!airMax) throw new Error(`No demo style ${AIR_MAX}`);
@@ -261,7 +262,7 @@ export function buildRequests({
             bought_instead: instead,
             value_cents,
             logged_by_name: by,
-          }) satisfies RowWithId<"demand_requests">,
+          }) satisfies DemandRequestRow,
       );
   });
 
@@ -276,7 +277,7 @@ export function buildRequests({
     bought_instead: SAMBA,
     value_cents: airMax.price_cents,
     logged_by_name: today.actor_name,
-  } satisfies RowWithId<"demand_requests">;
+  } satisfies DemandRequestRow;
 
   return [...perDay.reverse().flat(), priyas];
 }

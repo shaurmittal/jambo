@@ -46,7 +46,7 @@ export function StockCards({ styles, today, currency }: StockCardsProps) {
         value={formatMoney(totals.slowCostCents, currency)}
         note={
           totals.slowStyles === 0
-            ? `Everything sold in the last ${SLOW_AFTER_DAYS} days`
+            ? "No slow styles"
             : `${countOf(totals.slowStyles, "style")} with no sale in ${SLOW_AFTER_DAYS} days`
         }
       />

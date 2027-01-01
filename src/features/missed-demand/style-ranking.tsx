@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { BarList } from "@/components/charts/bar-list";
 import { Card } from "@/components/ui/card";
 import type { StyleDemand } from "@/lib/domain/missed-demand";
@@ -12,7 +11,7 @@ import {
   requestsWords,
   valueWords,
 } from "./demand-words";
-import { ShowMore } from "./show-more";
+import { ShowMore, useShowMore } from "./show-more";
 
 /** How many are shown before "Show more", and how many each press adds. */
 const PAGE = 8;
@@ -25,7 +24,8 @@ export function StyleRanking({
   styles: readonly StyleDemand[];
   currency: string;
 }) {
-  const [limit, setLimit] = useState(PAGE);
+  const { limit, firstNew, firstNewRef, showMore } =
+    useShowMore<HTMLSpanElement>(PAGE, styles.length);
   return (
     <Card role="region" aria-labelledby="asked-most" className="gap-5">
       <h2 id="asked-most" className="px-(--card-spacing) section-label">
@@ -39,20 +39,24 @@ export function StyleRanking({
         <BarList
           aria-label="Styles by number of requests"
           className="gap-5 px-(--card-spacing)"
-          items={styles.slice(0, limit).map((style) => ({
+          items={styles.slice(0, limit).map((style, index) => ({
             id: style.key,
-            label: <StyleName styleId={style.styleId} name={style.name} />,
+            label: (
+              <span
+                ref={index === firstNew ? firstNewRef : undefined}
+                tabIndex={index === firstNew ? -1 : undefined}
+                className="rounded-sm"
+              >
+                <StyleName styleId={style.styleId} name={style.name} />
+              </span>
+            ),
             value: style.totals.requests,
             valueText: requestsWords(style.totals.requests),
             detail: <Details style={style} currency={currency} />,
           }))}
         />
       )}
-      <ShowMore
-        shown={limit}
-        total={styles.length}
-        onShowMore={() => setLimit(limit + PAGE)}
-      />
+      <ShowMore shown={limit} total={styles.length} onShowMore={showMore} />
     </Card>
   );
 }

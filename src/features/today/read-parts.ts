@@ -15,7 +15,7 @@ import {
   type KpiPeriod,
   type Kpis,
 } from "@/lib/domain/kpis";
-import { countRequestsInto } from "@/lib/domain/missed-demand";
+import { demandByDay } from "@/lib/domain/missed-demand";
 import { weekStatus } from "@/lib/domain/schedule-status";
 import type { ForecastHour } from "@/lib/domain/schedule-types";
 import { timeAgo } from "@/lib/domain/today-words";
@@ -68,7 +68,7 @@ export async function readKpis(
       .throwOnError(),
     readDemand({ supabase, store, today }),
   ]);
-  const stored = days.data.map((row) => ({
+  const salesDays = days.data.map((row) => ({
     day: row.business_date,
     salesCents: row.sales_cents,
     cogsCents: row.cogs_cents,
@@ -78,7 +78,13 @@ export async function readKpis(
   return buildKpis({
     period,
     today,
-    days: countRequestsInto(stored, requests, today),
+    days: salesDays,
+    // The Missed demand page counts the same requests, so the two agree.
+    demand: demandByDay(
+      requests,
+      today,
+      salesDays.map(({ day }) => day),
+    ),
     cash: cash.data && {
       asOfDay: cash.data.as_of_date,
       horizonDays: cash.data.horizon_days,

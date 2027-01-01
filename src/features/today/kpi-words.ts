@@ -2,16 +2,52 @@
  * The words around the four numbers: labels, chips, and what each small chart
  * shows for somebody who cannot see it. The numbers come from `buildKpis`.
  */
-import type { CashPoint, KpiPeriod, Kpis, SalesKpi } from "@/lib/domain/kpis";
-import type { KpiSeriesPoint } from "@/lib/domain/kpis";
+import {
+  PERIOD_DAYS,
+  type CashOutlook,
+  type CashPoint,
+  type KpiPeriod,
+  type Kpis,
+  type KpiSeriesPoint,
+  type SalesKpi,
+} from "@/lib/domain/kpis";
 import { formatMoney, formatMoneyCompact } from "@/lib/money/format";
-import { formatDayMedium, formatWeekdayShort } from "@/lib/time/format";
+import {
+  formatDayMedium,
+  formatMonthDay,
+  formatWeekdayShort,
+} from "@/lib/time/format";
 
 export const salesLabels: Record<KpiPeriod, string> = {
   today: "Sales yesterday",
   week: "Sales, last 7 days",
   month: "Sales, last 30 days",
 };
+
+/**
+ * "6 of 7 days recorded", when the sum is missing some of its days. With none
+ * there is no sum, and the card already says that.
+ */
+export function recordedNote({
+  period,
+  daysRecorded,
+}: Pick<Kpis, "period" | "daysRecorded">): string | null {
+  const days = PERIOD_DAYS[period];
+  return daysRecorded > 0 && daysRecorded < days
+    ? `${daysRecorded} of ${days} days recorded`
+    : null;
+}
+
+/**
+ * "As of Jan 1", when the cash was worked out before today: its 14 days count
+ * from then. Every range ends yesterday, which is how this knows what today is.
+ */
+export function cashAsOf(
+  { asOfDay }: Pick<CashOutlook, "asOfDay">,
+  range: Kpis["range"],
+): string | null {
+  return asOfDay <= range.to ? `As of ${formatMonthDay(asOfDay)}` : null;
+}
 
 /** "vs last Tue", or the days before the ones shown. */
 function comparedWords({
@@ -53,7 +89,7 @@ export function seriesSummary(
   const over = `${what} over the last ${series.length} days`;
   return highest
     ? `${over}, highest on ${formatDayMedium(highest.day)} at ${formatMoney(highest.cents, currency)}.`
-    : `${over}, nothing on any of them.`;
+    : `${over}, no amount on any of them.`;
 }
 
 /** "Expected cash, from $23.1k on Sat, Jan 2 to $18.4k on Sat, Jan 16." */

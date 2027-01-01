@@ -160,6 +160,7 @@ describe("missed demand", () => {
     expect(build([dayAgo(1)]).missedDemand).toEqual({
       missedCents: 0,
       requests: 0,
+      withoutPrice: 0,
     });
     expect(build([dayAgo(2)]).missedDemand).toBeNull();
   });
@@ -246,7 +247,11 @@ it("gives the demo store the numbers in the spec", () => {
     marginWholePct: 46,
     meetsTarget: false,
   });
-  expect(kpis.missedDemand).toEqual({ missedCents: 124_000, requests: 9 });
+  expect(kpis.missedDemand).toEqual({
+    missedCents: 124_000,
+    requests: 9,
+    withoutPrice: 0,
+  });
   expect(kpis.cash?.cashAfterBillsCents).toBe(1_840_000);
   expect(kpis.cash?.horizonDays).toBe(14);
   expect(kpis.cash?.points).toHaveLength(15);

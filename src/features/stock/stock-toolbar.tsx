@@ -1,6 +1,7 @@
 "use client";
 
 import { SearchIcon } from "lucide-react";
+import type { Ref } from "react";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
@@ -12,6 +13,7 @@ type StockToolbarProps = {
   choice: StockChoice;
   /** The categories this store has. */
   categories: readonly StyleCategory[];
+  searchRef: Ref<HTMLInputElement>;
   onChange: (change: Partial<StockChoice>) => void;
 };
 
@@ -19,6 +21,7 @@ type StockToolbarProps = {
 export function StockToolbar({
   choice: { query, show, category },
   categories,
+  searchRef,
   onChange,
 }: StockToolbarProps) {
   return (
@@ -33,6 +36,7 @@ export function StockToolbar({
           className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted"
         />
         <Input
+          ref={searchRef}
           type="search"
           aria-label="Search by style or supplier"
           placeholder="Search a style"

@@ -11,7 +11,7 @@
  * unknown and never added up as $0.
  */
 import type { DemandOutcome } from "./catalog-enums.ts";
-import { kpiRanges, type DailyMetrics, type DayRange } from "./kpis.ts";
+import { kpiRanges, type DailyDemand, type DayRange } from "./kpis.ts";
 import { foldText } from "./stock.ts";
 
 // ---------------------------------------------------------------------------
@@ -217,27 +217,31 @@ export function findStyle<Style extends { name: string }>(
 }
 
 /**
- * The daily numbers, with the missed demand counted from the requests
- * themselves for the days that were read (`demandRange` of a month). A stored
- * daily count does not know about a request somebody logged in the app, and
- * then Today and Missed demand would disagree about the same day.
+ * The requests of each finished day, for the Missed demand card on Today. They
+ * are counted from the same requests as the Missed demand page, and apart from
+ * the sales, so a day whose sales have not come in yet still counts and both
+ * pages agree. It reaches back as far as the requests are read: a month.
  *
- * A day nobody recorded stays away. Older days keep what was stored.
+ * `salesDays` are the days with sales on record. One of those without a request
+ * is a real zero. A day with neither is left out, because nobody recorded it.
  */
-export function countRequestsInto(
-  days: readonly DailyMetrics[],
+export function demandByDay(
   requests: readonly DemandRequest[],
   today: string,
-): DailyMetrics[] {
+  salesDays: readonly string[],
+): DailyDemand[] {
   const { from, to } = demandRange("month", today);
   const byDay = groupBy(requests, ({ day }) => day);
-  return days.map((day) => {
-    if (day.day < from || day.day > to) return day;
-    const totals = demandTotals(byDay.get(day.day) ?? []);
-    return {
-      ...day,
-      missedDemandCents: totals.valueCents ?? 0,
-      missedDemandRequests: totals.requests,
-    };
-  });
+  return [...new Set([...salesDays, ...byDay.keys()])]
+    .filter((day) => day >= from && day <= to)
+    .sort()
+    .map((day) => {
+      const totals = demandTotals(byDay.get(day) ?? []);
+      return {
+        day,
+        missedCents: totals.valueCents,
+        requests: totals.requests,
+        withoutPrice: totals.withoutValue,
+      };
+    });
 }

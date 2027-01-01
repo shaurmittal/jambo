@@ -10,7 +10,6 @@ import { canManageSchedule, type StoreRole } from "@/lib/domain/roles";
 /** Somebody who may change the schedule, and the store they are doing it in. */
 export type Scheduler = {
   supabase: Viewer["supabase"];
-  user: Viewer["user"];
   role: StoreRole;
   store: CurrentStore;
 };
@@ -49,7 +48,7 @@ export async function asScheduler<
   try {
     const viewer = await getViewer();
     if (!viewer) return refuse("You're signed out. Sign in again to go on.");
-    const { supabase, user, membership } = viewer;
+    const { supabase, membership } = viewer;
     if (!membership || !canManageSchedule(membership.role)) {
       return refuse(`Only an owner or a manager can change ${subject}.`);
     }
@@ -59,7 +58,7 @@ export async function asScheduler<
     const parsed = rules.safeParse(input);
     if (!parsed.success) return refuse(parsed.error.issues[0].message);
 
-    const result = await work({ supabase, user, role, store }, parsed.data);
+    const result = await work({ supabase, role, store }, parsed.data);
     refresh();
     return result;
   } catch (error) {

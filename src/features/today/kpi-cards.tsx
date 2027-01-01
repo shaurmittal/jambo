@@ -8,7 +8,7 @@ import { MiniBars } from "@/components/charts/mini-bars";
 import { Sparkline } from "@/components/charts/sparkline";
 import { TargetBar } from "@/components/charts/target-bar";
 import { Chip } from "@/components/ui/chip";
-import type { GrossMarginKpi, Kpis } from "@/lib/domain/kpis";
+import type { Kpis } from "@/lib/domain/kpis";
 import { countOf } from "@/lib/domain/recommendation-words";
 import {
   formatMoney,
@@ -17,7 +17,9 @@ import {
 } from "@/lib/money/format";
 import { KpiCard } from "./kpi-card";
 import {
+  cashAsOf,
   cashSummary,
+  recordedNote,
   salesChange,
   salesLabels,
   seriesSummary,
@@ -43,7 +45,7 @@ export function KpiCards({
         {kpis.ok ? (
           <>
             <SalesCard kpis={kpis.data} currency={currency} />
-            <MarginCard margin={kpis.data.grossMargin} />
+            <MarginCard kpis={kpis.data} />
             <MissedCard kpis={kpis.data} currency={currency} />
             <CashCard kpis={kpis.data} currency={currency} />
           </>
@@ -75,6 +77,7 @@ function SalesCard({ kpis, currency }: CardProps) {
       label={salesLabels[period]}
       value={sales && formatMoney(sales.salesCents, currency)}
       chip={change && <ChangeChip {...change} />}
+      note={recordedNote(kpis)}
       chart={
         salesSeries && (
           <Sparkline
@@ -105,7 +108,8 @@ function ChangeChip({ text, direction }: ReturnType<typeof salesChange>) {
   );
 }
 
-function MarginCard({ margin }: { margin: GrossMarginKpi | null }) {
+function MarginCard({ kpis }: Pick<CardProps, "kpis">) {
+  const margin = kpis.grossMargin;
   if (!margin) return <KpiCard label="Gross margin" value={null} />;
   const { marginWholePct, targetPct, meetsTarget } = margin;
   const value = formatPercent(marginWholePct, 0);
@@ -124,6 +128,7 @@ function MarginCard({ margin }: { margin: GrossMarginKpi | null }) {
           <span className="sr-only">, {standing}</span>
         </Chip>
       }
+      note={recordedNote(kpis)}
       chart={
         <TargetBar
           aria-label={`Gross margin ${value} against a target of ${target}.`}
@@ -142,7 +147,17 @@ function MissedCard({ kpis, currency }: CardProps) {
     <KpiCard
       label="Missed demand"
       isBrand
-      value={missedDemand && formatMoney(missedDemand.missedCents, currency)}
+      value={
+        missedDemand && missedDemand.missedCents !== null
+          ? formatMoney(missedDemand.missedCents, currency)
+          : null
+      }
+      noValue={missedDemand ? "No price known" : undefined}
+      note={
+        missedDemand && missedDemand.withoutPrice > 0
+          ? `${countOf(missedDemand.withoutPrice, "request")} without a price`
+          : null
+      }
       chip={
         missedDemand && (
           <Chip variant="brown">
@@ -169,12 +184,13 @@ function MissedCard({ kpis, currency }: CardProps) {
   );
 }
 
-function CashCard({ kpis: { cash }, currency }: CardProps) {
+function CashCard({ kpis: { cash, range }, currency }: CardProps) {
   return (
     <KpiCard
       label="Cash after bills due"
       value={cash && formatMoneyCompact(cash.cashAfterBillsCents, currency)}
       chip={cash && <Chip>Next {cash.horizonDays} days</Chip>}
+      note={cash && cashAsOf(cash, range)}
       chart={
         cash &&
         cash.points.length > 1 && (

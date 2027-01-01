@@ -1,7 +1,7 @@
 "use client";
 
 import { PlusIcon } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,6 +22,8 @@ type LogRequestButtonProps = {
 /** Opens the form. The one thing on this page that saves something. */
 export function LogRequestButton(props: LogRequestButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
+  // A page that was left must not come back with this open.
+  useLayoutEffect(() => () => setIsOpen(false), []);
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger render={<Button />}>

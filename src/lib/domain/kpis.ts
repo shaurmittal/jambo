@@ -45,6 +45,17 @@ export type DailyMetrics = {
   missedDemandRequests: number;
 };
 
+/** What was asked for on one finished day and could not be sold. */
+export type DailyDemand = {
+  /** A calendar day in the store's time zone. */
+  day: string;
+  /** `null` when there were requests and nobody knows a price for any. */
+  missedCents: number | null;
+  requests: number;
+  /** How many of them are not in `missedCents`, because of that. */
+  withoutPrice: number;
+};
+
 export type CashPoint = { day: string; balanceCents: number };
 
 /** One row of `cash_outlook`. */
@@ -158,7 +169,7 @@ export type GrossMarginKpi = {
   meetsTarget: boolean;
 };
 
-export type MissedDemandKpi = { missedCents: number; requests: number };
+export type MissedDemandKpi = Omit<DailyDemand, "day">;
 
 export type Kpis = {
   period: KpiPeriod;
@@ -189,12 +200,14 @@ export type Kpis = {
 // The sums
 // ---------------------------------------------------------------------------
 
-const inRange = (days: readonly DailyMetrics[], { from, to }: DayRange) =>
-  days.filter(({ day }) => day >= from && day <= to);
+const inRange = <Day extends { day: string }>(
+  days: readonly Day[],
+  { from, to }: DayRange,
+) => days.filter(({ day }) => day >= from && day <= to);
 
-const sumOf = (
-  days: readonly DailyMetrics[],
-  key: Exclude<keyof DailyMetrics, "day">,
+const sumOf = <Key extends string>(
+  days: readonly Record<Key, number>[],
+  key: Key,
 ) => days.reduce((sum, day) => sum + day[key], 0);
 
 /** Rounds halves away from zero, so +7.5% and -7.5% read the same way. */
@@ -239,11 +252,26 @@ function grossMargin(
   };
 }
 
-function seriesOf(
-  days: readonly DailyMetrics[],
+/** Requests nobody knows a price for are never shown as worth $0. */
+function missedDemandOn(days: readonly DailyDemand[]): MissedDemandKpi | null {
+  if (days.length === 0) return null;
+  const requests = sumOf(days, "requests");
+  const withoutPrice = sumOf(days, "withoutPrice");
+  return {
+    missedCents:
+      requests > 0 && withoutPrice === requests
+        ? null
+        : days.reduce((sum, { missedCents }) => sum + (missedCents ?? 0), 0),
+    requests,
+    withoutPrice,
+  };
+}
+
+function seriesOf<Key extends string>(
+  days: readonly (Record<Key, number | null> & { day: string })[],
   today: string,
   length: number,
-  key: "salesCents" | "missedDemandCents",
+  key: Key,
 ): KpiSeriesPoint[] | null {
   const byDay = new Map(days.map((row) => [row.day, row[key]]));
   const series = Array.from({ length }, (_, index) => {
@@ -264,48 +292,53 @@ function highestDay(series: KpiSeriesPoint[] | null): string | null {
 /**
  * Everything the four cards show. `today` is the calendar day it is now in the
  * store's time zone. `days` may hold more than is needed, in any order.
+ *
+ * `demand` is counted from the requests themselves (`demandByDay`), and has its
+ * own days. Left out, the daily numbers' own count is used.
  */
 export function buildKpis({
   period,
   today,
   days,
+  demand = days.map((day) => ({
+    day: day.day,
+    missedCents: day.missedDemandCents,
+    requests: day.missedDemandRequests,
+    withoutPrice: 0,
+  })),
   cash,
   grossMarginTargetPct,
 }: {
   period: KpiPeriod;
   today: string;
   days: readonly DailyMetrics[];
+  demand?: readonly DailyDemand[];
   /** The newest outlook, or `null` when the store has none. */
   cash: CashOutlook | null;
   grossMarginTargetPct: number;
 }): Kpis {
   const { current: range, previous: comparedWith } = kpiRanges(period, today);
   const current = inRange(days, range);
-  const hasData = current.length > 0;
+  const asked = inRange(demand, range);
   const missedDemandSeries = seriesOf(
-    days,
+    demand,
     today,
     MISSED_DEMAND_SERIES_DAYS,
-    "missedDemandCents",
+    "missedCents",
   );
   return {
     period,
     range,
     comparedWith,
     daysRecorded: current.length,
-    sales: hasData
+    sales: current.length
       ? {
           salesCents: sumOf(current, "salesCents"),
           changePct: changePct(current, inRange(days, comparedWith), period),
         }
       : null,
     grossMargin: grossMargin(current, grossMarginTargetPct),
-    missedDemand: hasData
-      ? {
-          missedCents: sumOf(current, "missedDemandCents"),
-          requests: sumOf(current, "missedDemandRequests"),
-        }
-      : null,
+    missedDemand: missedDemandOn(asked),
     cash,
     salesSeries: seriesOf(days, today, SALES_SERIES_DAYS, "salesCents"),
     missedDemandSeries,

@@ -10,7 +10,6 @@ vi.mock("next/cache", () => ({ refresh }));
 
 const ID = "33333333-3333-4333-8333-333333333333";
 const STYLE = "11111111-1111-4111-8111-111111111111";
-const maya = { data: { full_name: "Maya Okonkwo" } };
 const samba = { data: { name: "Adidas Samba OG", price_cents: 100_00 } };
 
 const typed: LogRequestInput = {
@@ -54,25 +53,24 @@ test("only an owner or a manager can log one", async () => {
 });
 
 test("free text without a price is saved as an unknown amount", async () => {
-  const db = signIn("manager", maya, {});
+  // Not the moment or the name: the database sets those, and refuses them.
+  const db = signIn("manager", {});
   expect(await logRequest(typed)).toEqual({ ok: true, id: ID });
   expect(db.written("insert")).toEqual({
     id: ID,
     store_id: "store-1",
-    requested_at: expect.any(String),
     style_id: null,
     style_name: "Red boots",
     size: null,
     outcome: "left",
     bought_instead: null,
     value_cents: null,
-    logged_by_name: "Maya",
   });
   expect(refresh).toHaveBeenCalled();
 });
 
 test("a style's name and price come from the store, not from the browser", async () => {
-  const db = signIn("owner", samba, maya, {});
+  const db = signIn("owner", samba, {});
   await logRequest({
     ...typed,
     styleId: STYLE,
@@ -97,28 +95,20 @@ test("a style's name and price come from the store, not from the browser", async
 });
 
 test("a typed price is saved to the cent", async () => {
-  const db = signIn("owner", maya, {});
+  const db = signIn("owner", {});
   await logRequest({ ...typed, amount: "$89.50" });
   expect(db.written("insert")).toMatchObject({ value_cents: 89_50 });
 });
 
 test("what they took counts only when they bought something", async () => {
-  const db = signIn("owner", maya, {});
+  const db = signIn("owner", {});
   await logRequest({ ...typed, outcome: "left", boughtInstead: "Samba" });
   expect(db.written("insert")).toMatchObject({ bought_instead: null });
 });
 
-test("somebody without a name is known by their email address", async () => {
-  const db = signIn("owner", { data: { full_name: null } }, {});
-  await logRequest(typed);
-  expect(db.written("insert")).toMatchObject({
-    logged_by_name: "maya@example.com",
-  });
-});
-
 describe("refusals", () => {
   test("a style that is gone", async () => {
-    const db = signIn("owner", { data: null }, maya);
+    const db = signIn("owner", { data: null });
     expect(await logRequest({ ...typed, styleId: STYLE })).toMatchObject({
       ok: false,
       error: expect.stringContaining("isn't in your stock list"),
@@ -127,7 +117,7 @@ describe("refusals", () => {
   });
 
   test("the same request twice is not an error of ours", async () => {
-    signIn("owner", maya, { error: { code: "23505", message: "taken" } });
+    signIn("owner", { error: { code: "23505", message: "taken" } });
     expect(await logRequest(typed)).toEqual({
       ok: false,
       error: "This request is already in the list. Close this to see it.",
@@ -136,7 +126,7 @@ describe("refusals", () => {
   });
 
   test("anything else is a plain apology", async () => {
-    signIn("owner", maya, { error: { code: "XX000", message: "secret" } });
+    signIn("owner", { error: { code: "XX000", message: "secret" } });
     expect(await logRequest(typed)).toEqual({
       ok: false,
       error: "Jambo couldn't save that change. Try again in a minute.",
@@ -154,7 +144,7 @@ describe("refusals", () => {
     [{ amount: "9999" }, "Type a price of 5000 or less."],
     [{ requestId: "1" }, "Jambo can't tell which request this is."],
   ])("%j is refused with a sentence", async (wrong, error) => {
-    const db = signIn("owner", maya, {});
+    const db = signIn("owner", {});
     expect(await logRequest({ ...typed, ...wrong })).toEqual({
       ok: false,
       error,
