@@ -71,7 +71,7 @@ test("Copy last week is off in a week that has shifts, and says why", async ({
 
   // It can still be reached with the keyboard, and then it shows the reason.
   const why = page.getByRole("dialog", { name: "Can't copy into this week" });
-  await page.getByRole("button", { name: "Print" }).focus();
+  await page.getByRole("button", { name: "Check coverage" }).focus();
   await page.keyboard.press("Tab");
   await expect(copyButton(page)).toBeFocused();
   await expect(why).toContainText(reason);

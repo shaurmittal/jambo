@@ -69,7 +69,7 @@ test("logging a request puts it in the list at once", async ({ page }) => {
   const asked = `Red clogs ${Date.now()}`;
   await page.goto("/missed-demand");
   const button = page.getByRole("button", { name: "Log a request" });
-  const dollars = await card(page, "Value asked for").innerText();
+  const dollars = await card(page, "Value asked for").textContent();
 
   await openWith(() => button.click(), dialog(page));
   await dialog(page).getByRole("button", { name: "Save request" }).click();
@@ -94,9 +94,7 @@ test("logging a request puts it in the list at once", async ({ page }) => {
   // Nobody typed a price, so it is unknown and not $0.
   await expect(row).toContainText("No price");
   // It is from today, and the totals stop at yesterday.
-  await expect(card(page, "Value asked for")).toHaveText(
-    dollars.replace(/\n+/g, ""),
-  );
+  await expect(card(page, "Value asked for")).toHaveText(dollars ?? "");
 
   await page.reload();
   await expect(row).toBeVisible();

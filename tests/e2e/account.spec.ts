@@ -97,7 +97,10 @@ test("on a phone the initials open the menu, and Sign out works", async ({
   await signInAsDemoOwner(page);
   const button = accountButton(page);
   await expect(button.getByText("MO", { exact: true })).toBeVisible();
-  await expect(button.getByText(northsideOwner.fullName)).toBeHidden();
+  // There is no room for the name. Only a screen reader gets it here.
+  await expect(
+    button.locator("span:not(.sr-only)", { hasText: northsideOwner.fullName }),
+  ).toBeHidden();
 
   await openMenu(page);
   await expect(menu(page).getByText(northsideOwner.fullName)).toBeVisible();
