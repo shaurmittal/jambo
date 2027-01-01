@@ -2,11 +2,12 @@
 
 from datetime import date, timedelta
 from pathlib import Path
+from random import Random
 
 import polars as pl
 import pytest
 
-from arithmetic.answers import after_two_weeks, left_over, wanted, why_late, why_left
+from arithmetic.answers import after_two_weeks, left_over, reason, wanted, why_late, why_left
 
 DAY = date(2026, 6, 30)
 
@@ -40,15 +41,34 @@ def test_weeks_three_to_thirteen() -> None:
     ("then", "before", "ahead", "why"),
     [
         (1, 0, 0, "never wanted"),
-        (8, 2, 3, "faded"),
-        (3, 9, 3, "season over"),
-        (4, 4, 4, "too many"),
+        (12, 2, 2, "faded"),
+        (3, 12, 2, "season over"),
+        (12, 12, 8, "too many"),
+        # Half of last year, or as much as last year, and too few to call it either.
+        (5, 2, 2, "too few to say"),
+        (4, 4, 4, "too few to say"),
     ],
 )
 def test_why_left(then: int, before: int, ahead: int, why: str) -> None:
     stock = pl.DataFrame({"style_id": ["x"], "color": ["red"], "stock": [20]})
     got = why_left(stock, asked(*[-200] * then, *[-100] * before, *[50] * ahead), DAY)
     assert got["why"].to_list() == [why]
+
+
+def test_a_shoe_that_is_wanted_as_ever_is_seldom_called_faded() -> None:
+    """The third cloud Claude's case: demand never changes, and over half of the stock is left.
+
+    Half of them were called faded or out of season by luck alone.
+    """
+    dice, halves = Random(1), ("then", "before", "ahead")
+    for usual in (2, 3, 6, 10, 15):
+        rows = [
+            [sum(dice.random() < usual / 182 for _ in range(182)) for _ in halves]
+            for _ in range(1500)
+        ]
+        rows = pl.DataFrame(rows, schema=list(halves), orient="row")
+        left = rows.filter(pl.col("ahead") < usual).with_columns(why=reason("ahead"))
+        assert left["why"].is_in(["faded", "season over"]).mean() < 0.12, usual
 
 
 def test_why_late(tmp_path: Path) -> None:

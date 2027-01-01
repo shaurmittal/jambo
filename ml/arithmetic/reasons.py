@@ -20,6 +20,20 @@ from arithmetic.shop import SHOE, load, seen, shoes
 EVENINGS = (365, 450, 540)
 
 
+def guess(ahead: str) -> pl.Expr:
+    """What a shop would say from its own sales. It has to say something, so it has no doubt."""
+    x = pl.col(ahead)
+    return (
+        pl.when(pl.max_horizontal("before", "then") < 2)
+        .then(pl.lit("never wanted"))
+        .when(x < pl.col("then") / 2)
+        .then(pl.lit("faded"))
+        .when(x < pl.col("before") / 2)
+        .then(pl.lit("season over"))
+        .otherwise(pl.lit("too many"))
+    )
+
+
 def one_shop(job: tuple[str, str]) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]:
     name, store = job
     run = ROOT / name
@@ -43,7 +57,7 @@ def one_shop(job: tuple[str, str]) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataF
         rows = rows.with_columns(
             ahead=pl.when(fading).then(pl.col("then") / 2 - 0.1).otherwise(pl.col("then"))
         )
-        rows = rows.with_columns(said=answers.reason("ahead")).join(real, on=SHOE)
+        rows = rows.with_columns(said=guess("ahead")).join(real, on=SHOE)
         dead.append(rows.select(*SHOE, "cost_cents", "why", "said", "left", evening=pl.lit(n)))
     for n in range(120, 700, 60):
         day = first + timedelta(n)
@@ -113,7 +127,10 @@ def main(names: list[str]) -> None:
         right=(pl.col("said") == pl.col("why")).mean(),
     )
     print(by.sort("shoes", descending=True).rows(named=True))
-    print("the shop's own guess right:", round((dead["said"] == dead["why"]).mean(), 2))
+    clear = dead.filter(pl.col("why") != "too few to say")
+    print("the shop's own guess right:", round((clear["said"] == clear["why"]).mean(), 2))
+    most = clear["why"].value_counts()["count"].max()
+    print("always the commonest reason:", round(most / clear.height, 2))
     print(dead.group_by("why", "said").len().sort("why", "len").rows())
 
 

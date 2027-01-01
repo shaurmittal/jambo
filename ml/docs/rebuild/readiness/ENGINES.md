@@ -125,8 +125,8 @@ The evidence behind [READINESS.md](READINESS.md), which has the classes, the exa
 
 ### 3.5 Why a shoe is dead
 - **Diagnose:** of a shoe with over half its pairs left after 26 weeks: never wanted, faded, out of season, or too many bought. **Target:** `why_left` in `ml/arithmetic/answers.py`, from everybody's first wishes. (Corrected on 2 January: I had said that there was no answer key.)
-- **Frequency:** 13,300 dead shoes in 47 shops: 48 of 100 faded, 27 were never wanted, 16 were too many, 9 are out of season.
-- **Information:** some. A rule by hand on the shop's own sales is right in 56 of 100. It takes most faded shoes for "too many", because it cannot see a fade coming.
+- **Frequency:** 13,300 dead shoes in 47 shops: 27 of 100 were never wanted, 27 faded, 7 are out of season, 5 were too many, and **34 had too few wishes to say.** (Corrected on 2 January, after the third cloud Claude read it: I had called half of them faded. A slow shoe that is wanted as ever reaches half of last year by luck alone in up to 46 of 100 cases.)
+- **Information:** some. Where the answer is clear, a rule by hand on the shop's own sales is right in 66 of 100, and always saying the commonest reason in 41. It takes most faded shoes for "too many", because it cannot see a fade coming.
 - **Limit:** it says what the wishes did. Whether age, a newer version or the price did it still has no row.
 
 ### 3.6 Broken size runs: finding them
@@ -140,6 +140,7 @@ The evidence behind [READINESS.md](READINESS.md), which has the classes, the exa
 - **The trap:** owners cut what has stopped selling. So before-and-after says a cut does next to nothing (1.1 times), and a coin toss says 2.4 times for the same shoes.
 - **Machinery:** in place, strengths are guesses. With a coin for each proposed first cut the question can be asked today (READINESS.md).
 - **Limit:** 95 of 100 tested cuts were 20 to 29%, so the average effect can be learned and the best depth cannot. And about six of ten extra pairs are taken from the shop's other shoes (World lane's count).
+- **On the joined code** (`c8930fef`, 20 shops, 400 days, seed 5011, the coin as a setting): 1.43 times as much (1.06 to 1.88). By eye 0.82, so an owner would think that the cut hurt. 840 shoes were cut and 872 kept their price. By chance the cut ones had sold less before (44 against 53 of 100 pairs), so this one run is rough.
 
 ### 3.9 Whether and when to mark down
 - **The world's answer is not one to learn:** never marking down still wins. +1.5 points in my 18 shops of this morning, +0.8 in 24 shops of the checks lane on today's version. A wall with an end did not change it (`WALL-ROOM.md`). Money that is freed earns nothing.

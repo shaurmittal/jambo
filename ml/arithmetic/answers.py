@@ -122,6 +122,7 @@ def why_left(stock: pl.DataFrame, asked: pl.DataFrame, evening: date) -> pl.Data
     `faded`: under half of what the same 26 weeks of last year had.
     `season over`: as last year, and under half of the 26 weeks before. It comes back.
     `too many`: wanted as before. There are simply more pairs than that.
+    `too few to say`: it fell or it did not, and luck alone could have done either.
     """
     rows = left_over(stock, asked, evening).filter(~pl.col("wakes"))
     for name, first, last in (("before", -182, 0), ("then", -364, -182)):
@@ -131,15 +132,29 @@ def why_left(stock: pl.DataFrame, asked: pl.DataFrame, evening: date) -> pl.Data
     return rows.with_columns(why=reason("wanted"))
 
 
+ENOUGH = 10  # wishes in 26 weeks, before which nobody can say that a shoe is as wanted as ever
+
+
 def reason(ahead: str) -> pl.Expr:
-    """The four reasons, from `then` (a year ago), `before` (the last 26 weeks) and the next 26."""
-    x = pl.col(ahead)
+    """Why, from the wishes of a year ago (`then`), of the last 26 weeks and of the next 26.
+
+    A slow shoe has so few wishes that half of last year is soon reached by luck. So a fall counts
+    only when it is more than twice what luck does to two such counts.
+    """
+    x, best = pl.col(ahead), pl.max_horizontal("before", "then")
+
+    def fell(was: str) -> pl.Expr:
+        luck = (pl.col(was) + x).sqrt()
+        return (x < pl.col(was) / 2) & (pl.col(was) - x > 2 * luck)
+
     return (
-        pl.when(pl.max_horizontal("before", "then") < 2)
+        pl.when(best < 2)
         .then(pl.lit("never wanted"))
-        .when(x < pl.col("then") / 2)
+        .when(fell("then"))
         .then(pl.lit("faded"))
-        .when(x < pl.col("before") / 2)
+        .when(fell("before"))
         .then(pl.lit("season over"))
-        .otherwise(pl.lit("too many"))
+        .when(best >= ENOUGH, x >= best / 2)
+        .then(pl.lit("too many"))
+        .otherwise(pl.lit("too few to say"))
     )

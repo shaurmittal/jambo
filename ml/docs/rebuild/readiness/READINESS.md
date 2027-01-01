@@ -62,10 +62,10 @@
 | 3.2 Pairs left in 26 weeks | **A** | A plain rule ranks at 0.78 and comes out a quarter too low | Nothing for an experiment. Rates are too high to quote |
 | 3.3 New shoe that will not make it | **B** | 0.78 (0.83) | 23 shops have enough new shoes |
 | 3.4 Asleep or dead | **A** | 18 of 100 silent shoes wake up. Score 0.79 (0.81) | Needs a year of history |
-| 3.5 Why it is dead | **B, not read by another yet** | 48 of 100 faded, 27 were never wanted, 16 were too many, 9 are out of season. A rule by hand gets 56 of 100 right | The answer says what the wishes did, and not why people stopped |
+| 3.5 Why it is dead | **B, read by the third cloud Claude and mended** | 34 of 100 have too few wishes to say. Of the others a rule by hand gets 66 of 100 right, the commonest reason 41 | The answer says what the wishes did, and not why people stopped |
 | 3.6 Broken size runs: finding them | **E** | Counting | |
 | 3.7 Broken size runs: what they cost | **C** | The sizes left sell as well or better | The effect does not exist |
-| 3.8 How much more sells at a discount | **B** | By a coin toss 2.4 times as much. Before-and-after says 1.1 | Only on runs made with the coin. Average effect, no best depth |
+| 3.8 How much more sells at a discount | **B** | By a coin toss 2.4 times as much, and 1.43 on the joined code. Before-and-after says 1.1 and 0.82 | Only on runs made with the coin. Average effect, no best depth |
 | 3.9 Whether and when to mark down | **C** | Never doing it wins | Freed money earns nothing |
 | 3.10 What leftovers still fetch | **D** | One price a shop, for ever | Real offers |
 
