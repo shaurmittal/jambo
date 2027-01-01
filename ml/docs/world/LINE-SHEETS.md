@@ -1,6 +1,6 @@
 # A brand shows more shoes than the shop takes (`line_sheets`)
 
-2 January 2027. Off by default. The rule is `world/line_sheets.py`, and `catalog()` uses it when it is given one. **No run does yet:** the setting `line_sheets` and the table `passed_over` are in `trial/four-rules-runtime.diff`, for the Mac to apply.
+2 January 2027. Off by default, and in `REBUILT` since the same day. The rule is `world/line_sheets.py`, and `catalog()` uses it when it is given one.
 
 **What a shop owner would say:** "The rep showed me six boots. I took two, and I still think about the third."
 

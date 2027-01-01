@@ -2803,6 +2803,15 @@ new(
     "Places for so many shoes. What does not fit waits in the back, where only who asks by name gets it.",
 )
 new(
+    "102",
+    "WP-09",
+    "The owner's pay cannot be switched off without changing the first day's money",
+    "With `owner_pay` the bank on the first day is the owner's cushion, in the place of every older rule. Switched off, the older rules give 7 to 12 shops of 12 more money, 1.2 to 3.8 times as much in the middle shop and 12 to 21 times in the small shops that close in most runs.",
+    "P R",
+    "A run read as the owner's pay left in the shop is mostly a run with fuller banks. Which small shops close follows the money they are drawn with on the first day.",
+    "Keep the two apart in every test of cash: stop the pay with the rule on, and change the first day's money by itself. A retailer's figure for what a small shop has in the bank after the holidays.",
+)
+new(
     "103",
     "WP-09",
     "An owner bought every shoe of a fuller season as if nothing shared its shoppers",

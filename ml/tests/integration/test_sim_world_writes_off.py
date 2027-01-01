@@ -110,7 +110,10 @@ def test_what_the_shop_drew_is_in_the_manifest() -> None:
     for shop in shops:
         drawn = broken_pairs.writes_off(42, shop.store.store_id).share
         assert shop.source["resolved"]["writes_off"] == {"share": drawn}
-    assert "writes_off" not in world_store(42, 0, MONDAY, 7, REBUILT).source["resolved"]
+    assert (
+        "writes_off"
+        not in world_store(42, 0, MONDAY, 7, replace(REBUILT, writes_off=False)).source["resolved"]
+    )
 
 
 def test_a_run_with_them_is_saved_and_read(tmp_path: Path) -> None:

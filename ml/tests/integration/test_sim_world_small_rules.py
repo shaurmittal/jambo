@@ -26,8 +26,10 @@ from jambo_ml.simulate.world.markdown_steps import shoe_of
 
 SEED, MONDAY = 42, date(2026, 1, 5)
 NAMES = "brand_turns", "brand_taste", "broken_runs", "line_sheets"
-ALL = replace(REBUILT, **dict.fromkeys(NAMES, True))
-NONE = replace(REBUILT, **dict.fromkeys(NAMES, False))
+# keeps_up gives other shops new shoes, and these tests look at shops that have some without it.
+BASE = replace(REBUILT, keeps_up=False)
+ALL = replace(BASE, **dict.fromkeys(NAMES, True))
+NONE = replace(BASE, **dict.fromkeys(NAMES, False))
 WALL = WorldOptions(core_styles=True, on_the_wall=True, baskets=True)
 BOXES = WorldOptions(
     supplier_habits=True, one_shipment=True, owner_habits=True, supplier_kinds=True, buying=True

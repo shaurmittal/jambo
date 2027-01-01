@@ -1,6 +1,6 @@
 # A broken pair that somebody writes off
 
-*World lane, 2 January 2027. `world/broken_pairs.py`, setting `writes_off`, off by default. Every number is our assumption.*
+*World lane, 2 January 2027. `world/broken_pairs.py`, setting `writes_off`, off by default, and in `REBUILT` since the same day. Every number is our assumption.*
 
 **What was wrong.** Pairs disappear in our shops in two ways: stolen, or broken (a torn strap, a mark that does not
 come off). Both left the same trace: none, until somebody counted and found a pair fewer. But who breaks a shoe, or

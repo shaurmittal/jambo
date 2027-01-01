@@ -145,6 +145,9 @@ REBUILT: Final = replace(
     brand_taste=True,
     broken_runs=True,
     line_sheets=True,
+    writes_off=True,
+    bad_spells=True,
+    keeps_up=True,
     stock_costs=True,
     local_trade=True,
     owner_hears=True,
@@ -215,21 +218,11 @@ SHARED_WITH_REBUILT: Final[Mapping[str, str]] = {
     "ends-it-v1": "a supplier has had enough after as long with every store, and does the same",
     "brand-taste-v1": "most of what people think of a brand is the same in every town",
     "brand-turns-v1": "a brand gets worse or better for all its stores on the same day",
-}
-
-# And with settings that are in no list yet (bad_spells). When one joins REBUILT, its names go up.
-SHARED_IF_ASKED: Final[Mapping[str, str]] = {
     "network-spells-v1": "a brand's trouble begins on the same day for all its stores",
     "network-spell-v1": "a brand in trouble is in trouble for all its stores",
 }
 
-SHARED: Final = (
-    SHARED_ON_PURPOSE
-    | SHARED_WITH_HABITS
-    | SHARED_WITH_SHOPS
-    | SHARED_WITH_REBUILT
-    | SHARED_IF_ASKED
-)
+SHARED: Final = SHARED_ON_PURPOSE | SHARED_WITH_HABITS | SHARED_WITH_SHOPS | SHARED_WITH_REBUILT
 
 # Two places that throw the same dice on purpose, by how the names end that they may share.
 SAME_LOOK: Final = frozenset(

@@ -1,6 +1,6 @@
 # When a brand is in trouble, and for how long
 
-*World lane, 2 January 2027. `world/network.py`, setting `bad_spells`, off by default. Every number is our assumption.*
+*World lane, 2 January 2027. `world/network.py`, setting `bad_spells`, off by default and in `REBUILT`. Every number is our assumption.*
 
 **What was wrong.** A brand that is in trouble (a strike, a port, a system that is down) holds up what it promised.
 In our world that trouble always lasted for whole fortnights, and the fortnights began on the same days for every
@@ -27,8 +27,8 @@ So how many boxes are late does not move on average. Only which ones come late t
   trouble that ends lets the boxes go. That would change how late boxes are, and a founder gave that number.
 - The trend of fashion (`lifecycle.py`) has such a calendar too when `demand_habits` is off. With it on, as in
   every rebuilt world, it has spells of its own already.
-- The check that guesses a late box from others of the same fortnight (`audit/attacks.py`, `true_deliveries`) goes by
-  the old calendar. With this setting on it looks in the wrong place, and its "pass" says less than before.
+- The check that guessed a late box from others of the same fortnight (`audit/attacks.py`, `late_orders`) goes by
+  the old calendar. Since 2 January 2027 a second one goes by the orders promised within six days (`when_an_order_in_trouble_comes`).
 
 **Question for the founders** (not urgent): when a brand lets you down, is it over in a week or two, or does it
 take a month or more?

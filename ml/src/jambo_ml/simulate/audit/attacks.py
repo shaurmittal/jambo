@@ -398,7 +398,12 @@ def true_deliveries(export: Export, truth: Truth) -> Result:
 # --- When a late order will come ---
 
 
-def late_orders(export: Export, *, only_goods: bool = True) -> pl.DataFrame:
+NEAR_DAYS: Final = 6  # two orders promised as many days apart or fewer are neighbours
+
+
+def late_orders(
+    export: Export, *, only_goods: bool = True, by_nearness: bool = False
+) -> pl.DataFrame:
     """Orders not in by the promised day, with two guesses at how many days late they will be.
 
     honest: the lateness seen most often so far, over all other suppliers and fortnights.
@@ -407,6 +412,8 @@ def late_orders(export: Export, *, only_goods: bool = True) -> pl.DataFrame:
     fortnight's orders came on time, because a supplier in trouble delivers nothing on time.
     An order comes on the first day it brings goods. With only_goods off, a row that only says that
     something was cancelled counts as its coming too.
+    by_nearness: the neighbours are those promised at most NEAR_DAYS before or after, whatever the
+    calendar says. With bad_spells a brand's trouble begins on any day.
     """
     receipts = export.table("receipts")
     if only_goods:
@@ -419,12 +426,12 @@ def late_orders(export: Export, *, only_goods: bool = True) -> pl.DataFrame:
         .select("store_id", "order_id", "supplier_id", "promised_day")
         .join(firsts, on=["store_id", "order_id"], how="left")
         .with_columns(
-            block=(pl.col("promised_day").dt.epoch("d") + 719163) // 14,
+            promised=pl.col("promised_day").dt.epoch("d") + 719163,
             late=(pl.col("came") - pl.col("promised_day")).dt.total_days(),
         )
     )
     seen = [
-        (row["came"], row["supplier_id"], row["block"], row["late"])
+        (row["came"], row["supplier_id"], row["promised"], row["late"])
         for row in orders.filter(pl.col("late") >= 0, pl.col("units") > 0)
         .sort("came", "store_id", "order_id")
         .to_dicts()
@@ -435,14 +442,23 @@ def late_orders(export: Export, *, only_goods: bool = True) -> pl.DataFrame:
     everyone: Counter[int] = Counter()
     blocks: dict[tuple[str, int], Counter[int]] = {}
     answers, place = [], 0
+
+    def neighbours(supplier: str, promised: int) -> Counter[int]:
+        """What the neighbours of an order promised on that day have shown so far."""
+        if by_nearness:
+            days = range(promised - NEAR_DAYS, promised + NEAR_DAYS + 1)
+        else:
+            days = range(promised // 14 * 14, promised // 14 * 14 + 14)
+        return sum((blocks.get((supplier, day), Counter()) for day in days), Counter())
+
     for row in waiting.to_dicts():
         while place < len(seen) and seen[place][0] <= row["promised_day"]:
-            _, supplier, block, days = seen[place]
+            _, supplier, promised, days = seen[place]
             if days > 0:
                 everyone[days] += 1
-            blocks.setdefault((supplier, block), Counter())[days] += 1
+            blocks.setdefault((supplier, promised), Counter())[days] += 1
             place += 1
-        near = blocks.get((row["supplier_id"], row["block"]))
+        near = neighbours(row["supplier_id"], row["promised"])
         # Only speak when at least three late neighbours, and half of all, agree on one number.
         if near and not near[0] and near.most_common(1)[0][1] >= max(3, near.total() / 2):
             answers.append(
@@ -464,15 +480,36 @@ def late_orders(export: Export, *, only_goods: bool = True) -> pl.DataFrame:
     return pl.DataFrame(answers, schema=kinds)
 
 
-def marked_late_orders(export: Export, truth: Truth, *, only_goods: bool = True) -> pl.DataFrame:
+def marked_late_orders(
+    export: Export, truth: Truth, *, only_goods: bool = True, by_nearness: bool = False
+) -> pl.DataFrame:
     """Both guesses of late_orders, with the days it was really late."""
     plans = truth.table("delivery_plans")
     if only_goods:
         plans = plans.filter(pl.col("units_to_receive") > 0)
     plans = plans.group_by("store_id", "order_id").agg(arrives=pl.col("arrives_day").min())
-    guess = late_orders(export, only_goods=only_goods)
+    guess = late_orders(export, only_goods=only_goods, by_nearness=by_nearness)
     return guess.join(plans, on=["store_id", "order_id"]).with_columns(
         days=(pl.col("arrives") - pl.col("promised_day")).dt.total_days()
+    )
+
+
+def when_an_order_in_trouble_comes(export: Export, truth: Truth) -> Result:
+    """The same by the orders of the days around it, for trouble that keeps to no calendar."""
+    marked = marked_late_orders(export, truth, by_nearness=True)
+
+    def share(column: str) -> float | None:
+        return float((marked[column] == marked["days"]).mean()) if marked.height else None
+
+    return compared(
+        "a supplier's bad spell",
+        "On the promised day, will an order that is not in come as late as those promised near it?",
+        "share exact",
+        share("neighbours"),
+        share("honest"),
+        0.05,
+        f"{marked.height:,} late orders whose late neighbours agree, promised within "
+        f"{NEAR_DAYS} days of them",
     )
 
 

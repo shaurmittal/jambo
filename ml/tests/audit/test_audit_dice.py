@@ -1,7 +1,6 @@
 """No two stores and no two effects may share dice, unless they are meant to."""
 
 import random
-from dataclasses import replace
 from datetime import date
 from random import Random
 from types import ModuleType
@@ -112,12 +111,3 @@ def test_the_rebuilt_world_shares_nothing_else_either() -> None:
     assert dice.used_in_two_places(made) == {}
     effects = {dice.effect(name, 42) for names in made for name in names}
     assert dice.SHARED_WITH_REBUILT.keys() <= effects
-
-
-def test_what_no_list_has_on_yet_shares_only_what_it_says() -> None:
-    asked = replace(dice.REBUILT, bad_spells=True, writes_off=True)
-    made = dice.dice_of_stores(42, dice.STORES // 2, dice.DAYS, MONDAY, asked)
-    assert dice.shared_by_stores(made, 42) == {}
-    assert dice.used_in_two_places(made) == {}
-    effects = {dice.effect(name, 42) for names in made for name in names}
-    assert dice.SHARED_IF_ASKED.keys() <= effects

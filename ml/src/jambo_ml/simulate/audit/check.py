@@ -39,6 +39,7 @@ def attack_run(run_dir: Path, *, twin: Path | None = None, fits: bool = True) ->
             attacks.words_from_the_hidden_layer(export),
             attacks.true_deliveries(export, truth),
             attacks.when_a_late_order_comes(export, truth),
+            attacks.when_an_order_in_trouble_comes(export, truth),
         ]
         if fits:
             results += fitted.lost_shoppers(export, truth)
