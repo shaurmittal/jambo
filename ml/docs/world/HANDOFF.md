@@ -1,5 +1,11 @@
 # Store generator integration
 
+## 1 January, 23:12 IST • `worn_range` waits for the checks lane too
+
+- **What:** an old shoe is less range and keeps nobody from asking for the new ones. It halves the slide of sales in year 2 (-17.7% becomes -8.4%, 33 shops that stay open). [WORN-RANGE.md](WORN-RANGE.md), patch `trial/worn-range-runtime.diff`, cut from `d0ce9c0`.
+- **Waiting with it:** `counts_are_work` and `supplier_ends_it`, below.
+- **Next:** the other half of the slide. The shops that never take in a new shoe are a part of it (question 39).
+
 ## 1 January, 20:09 IST • Shoes of next year no longer change what is wanted today
 
 What shoppers find a usual price went by the middle markup of every style of the run, also those that arrive next year (`world/goods.py`, `usual_markup` and `prices_elsewhere`). So a short run was not the beginning of a longer one in `REBUILT`. Now it goes by the styles that are there on the first day. **Every shop with `tag_price` moves a little,** and the usual price by 0.3% or less. Both reference fingerprints hold.
