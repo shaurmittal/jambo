@@ -162,7 +162,7 @@ function Row({
         ) : (
           <>
             <span aria-hidden>–</span>
-            <span className="sr-only">Nothing to compare with yet</span>
+            <span className="sr-only">Not compared</span>
           </>
         )}
       </td>

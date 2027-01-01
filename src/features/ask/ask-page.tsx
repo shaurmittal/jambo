@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { BearMark } from "@/components/bear-mark";
 import { cn } from "@/lib/utils";
 import { askJambo } from "./actions";
@@ -27,6 +33,22 @@ export function AskPage({ opening, all, first }: AskData) {
   const nextId = useRef(1);
   const isWaiting = turns.some(({ result }) => result === null);
   const newest = turns.at(-1)?.id;
+  const clearing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const wasCleared = useRef(false);
+
+  // Next.js keeps a page that was left and shows it again later. Its answers
+  // would then look like today's numbers, so they are cleared on leaving. Not
+  // at once: development runs every effect twice, and the second run has to be
+  // able to call it off.
+  useLayoutEffect(() => {
+    clearTimeout(clearing.current);
+    return () => {
+      clearing.current = setTimeout(() => {
+        wasCleared.current = true;
+        setTurns([]);
+      });
+    };
+  }, []);
 
   // Shows the new question at the top of the screen, and again when its answer
   // is there, because only then is the page long enough to scroll that far.
@@ -52,12 +74,16 @@ export function AskPage({ opening, all, first }: AskData) {
     return true;
   }
 
-  // Somebody typed a question on Today and came here for the answer.
-  const askHandedOver = useEffectEvent(() => {
-    const question = takeHandedOver();
+  // On arrival: the question typed on Today, or the one in the address when the
+  // page was left since it was answered. It waits until nothing else does.
+  const askOnArrival = useEffectEvent(() => {
+    if (isWaiting) return;
+    const question =
+      takeHandedOver() ?? (wasCleared.current ? first?.question : undefined);
+    wasCleared.current = false;
     if (question) ask(question);
   });
-  useEffect(() => askHandedOver(), []);
+  useEffect(() => askOnArrival(), [isWaiting]);
 
   function askAgain({ id, question }: Turn) {
     if (isWaiting) return;
@@ -67,6 +93,7 @@ export function AskPage({ opening, all, first }: AskData) {
     void lookUp(id, question);
   }
 
+  // The chips below are only there without turns, so nothing is waiting then.
   const hasTurns = turns.length > 0;
   return (
     <div className="mx-auto flex min-h-[calc(100svh-5.5rem)] max-w-3xl flex-col md:min-h-[calc(100svh-7.5rem)]">
@@ -90,7 +117,12 @@ export function AskPage({ opening, all, first }: AskData) {
         </h1>
       </header>
       {hasTurns && (
-        <Conversation turns={turns} onAsk={ask} onRetry={askAgain} />
+        <Conversation
+          turns={turns}
+          isWaiting={isWaiting}
+          onAsk={ask}
+          onRetry={askAgain}
+        />
       )}
       <div
         className={cn(

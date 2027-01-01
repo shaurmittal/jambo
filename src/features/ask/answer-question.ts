@@ -13,6 +13,7 @@ import { readFloor, readKpis } from "@/features/today/read-parts";
 import type { CurrentStore, Viewer } from "@/lib/auth/current-store";
 import type { Answer, OpenSuggestion } from "@/lib/domain/ask/answers/answer";
 import {
+  bestSupplierAnswer,
   onTheWayAnswer,
   supplierAnswer,
 } from "@/lib/domain/ask/answers/buying";
@@ -27,6 +28,7 @@ import {
   marginAnswer,
   profitAnswer,
   salesAnswer,
+  worstStylesAnswer,
 } from "@/lib/domain/ask/answers/money";
 import {
   sizesOutAnswer,
@@ -106,6 +108,11 @@ export async function answerQuestion(
         styleProfits(await readStyleSales(reader)),
         context,
       );
+    case "worst_styles":
+      return worstStylesAnswer(
+        styleProfits(await readStyleSales(reader)),
+        context,
+      );
     case "cash":
       return cashAnswer(await readCashAhead(reader), context);
     case "style_stock": {
@@ -178,15 +185,22 @@ export async function answerQuestion(
     }
     case "on_the_way":
       return onTheWayAnswer(await readOrders(reader), context);
-    case "suppliers": {
+    case "suppliers":
+    case "best_supplier": {
       const [suppliers, orders] = await Promise.all([
         readSuppliers(reader),
         readOrders(reader),
       ]);
       // The answer says nothing about bills, so they are not read.
-      return supplierAnswer(
-        supplierSummaries({ suppliers, orders, bills: [], today }),
-      );
+      const summaries = supplierSummaries({
+        suppliers,
+        orders,
+        bills: [],
+        today,
+      });
+      return asked.id === "suppliers"
+        ? supplierAnswer(summaries)
+        : bestSupplierAnswer(summaries);
     }
     case "staffing": {
       const day = dayAsked(asked, today);

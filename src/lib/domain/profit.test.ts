@@ -269,6 +269,79 @@ describe("when something is missing", () => {
   });
 });
 
+describe("records that stop before yesterday", () => {
+  /** The same rows, looked at some days later. */
+  const later = (count: number) => addDays(TODAY, count);
+  const wages = recorded(60, 1, 0, 0).map(({ day }) => ({
+    category: "wages" as const,
+    day,
+    amountCents: 100_00,
+    note: null,
+  }));
+  const rent = [spent("rent", 23, 4400_00), spent("rent", 53, 4400_00)];
+
+  test("up to date, everything is compared and nothing is missing", () => {
+    const { missing, running } = statement({ expenses: [...wages, ...rent] });
+    expect(missing).toEqual([]);
+    expect(running?.left.change).not.toBeNull();
+  });
+
+  test("four days later, wages and sales are not called better or worse", () => {
+    const { missing, sales, margin, running } = statement({
+      today: later(4),
+      expenses: [...wages, ...rent],
+    });
+    expect(missing).toEqual([
+      { what: "sales", lastDay: daysAgo(1) },
+      { what: "wages", lastDay: daysAgo(1) },
+    ]);
+    expect(sales.change).toBeNull();
+    expect(margin?.changePoints).toBeNull();
+    const lineOf = (name: string) =>
+      running?.lines.find(({ category }) => category === name);
+    expect(lineOf("wages")?.change).toBeNull();
+    // The rent is up to date: it comes once a month.
+    expect(lineOf("rent")?.change).not.toBeNull();
+    expect(running?.total.change).toBeNull();
+    expect(running?.beforeOwnerPay.change).toBeNull();
+    expect(running?.left.change).toBeNull();
+  });
+
+  test("missing wages alone are enough to compare nothing that is left", () => {
+    const { missing, sales, running } = statement({
+      expenses: [...wages.filter(({ day }) => day < daysAgo(4)), ...rent],
+    });
+    expect(missing).toEqual([{ what: "wages", lastDay: daysAgo(5) }]);
+    expect(sales.change).not.toBeNull();
+    expect(running?.left.change).toBeNull();
+  });
+
+  test("a day the store is always closed is not missing", () => {
+    // The seventh day of each week has no row, and that was yesterday.
+    const isOpen = ({ day }: { day: string }) =>
+      new Date(`${day}T00:00:00Z`).getUTCDay() !==
+      new Date(`${daysAgo(1)}T00:00:00Z`).getUTCDay();
+    expect(
+      statement({
+        days: days.filter(isOpen),
+        expenses: [...wages.filter(isOpen), ...rent],
+      }).missing,
+    ).toEqual([]);
+  });
+
+  test("rent that fell in one of the periods only makes neither look better", () => {
+    const { missing, unevenRent, running } = statement({
+      expenses: [...wages, spent("rent", 31, 4400_00)],
+    });
+    expect(missing).toEqual([]);
+    expect(unevenRent).toEqual({ now: 0, before: 1 });
+    expect(
+      running?.lines.find(({ category }) => category === "rent"),
+    ).toMatchObject({ cents: 0, change: null });
+    expect(running?.left.change).toBeNull();
+  });
+});
+
 describe("gross profit by week", () => {
   test("covers the last 8 full weeks, ending yesterday", () => {
     const weeks = weeklyGrossProfit(days, TODAY);
@@ -276,6 +349,7 @@ describe("gross profit by week", () => {
     expect(weeks[0].range).toEqual({ from: daysAgo(56), to: daysAgo(50) });
     expect(weeks[7]).toEqual({
       range: { from: daysAgo(7), to: daysAgo(1) },
+      daysRecorded: 7,
       grossProfitCents: 7 * 460_00,
     });
     expect(weeks[0].grossProfitCents).toBe(7 * 450_00);
@@ -288,6 +362,23 @@ describe("gross profit by week", () => {
       7 * 460_00,
       7 * 460_00,
     ]);
+  });
+
+  test("a week that misses days is unknown, and says how many it has", () => {
+    const weeks = weeklyGrossProfit(
+      days.filter(({ day }) => day < daysAgo(6)),
+      TODAY,
+    );
+    expect(weeks[7]).toMatchObject({ daysRecorded: 1, grossProfitCents: null });
+    expect(weeks[6].grossProfitCents).toBe(7 * 460_00);
+  });
+
+  test("a new store's gaps are not taken for days it is closed", () => {
+    const weeks = weeklyGrossProfit(
+      [...recorded(8, 8, 1000_00, 540_00), ...recorded(1, 1, 1000_00, 540_00)],
+      TODAY,
+    );
+    expect(weeks[7]).toMatchObject({ daysRecorded: 1, grossProfitCents: null });
   });
 
   test("a store that closes one day a week still has its weeks", () => {
@@ -460,6 +551,40 @@ describe("cash ahead", () => {
     const { outlook } = cashAhead({ today: TODAY, cash, bills });
     expect(outlook?.endCents).toBe(cash.cashAfterBillsCents);
     expect(outlook?.lowest).toEqual(cash.points[2]);
+  });
+
+  describe("an outlook worked out four days ago", () => {
+    const today = addDays(TODAY, 4);
+    const ahead = cashAhead({
+      today,
+      cash,
+      bills: [bill("Nike", 3, 3372_00), ...bills],
+    });
+
+    test("bills go by the store's own today", () => {
+      expect(ahead.overdue.map(({ id }) => id)).toEqual(["late", "Nike"]);
+      expect(ahead.range).toEqual({ from: today, to: addDays(today, 14) });
+      expect(
+        ahead.billDays.flatMap(({ bills: due }) => due.map(({ id }) => id)),
+      ).toEqual(["rent", "power", "payroll", "far"]);
+      // The outlook stops before this one.
+      expect(ahead.billDays.at(-1)?.balanceCents).toBeNull();
+    });
+
+    test("it says which day it is from, and keeps to the days ahead", () => {
+      expect(ahead.outlook).toMatchObject({
+        asOfDay: TODAY,
+        endDay: addDays(TODAY, 14),
+        isOld: true,
+        lowest: cash.points[2],
+      });
+      expect(ahead.outlook?.points).toEqual(cash.points.slice(1));
+    });
+
+    test("one that has ended says nothing about the days ahead", () => {
+      const ended = cashAhead({ today: addDays(TODAY, 15), cash, bills });
+      expect(ended.outlook).toBeNull();
+    });
   });
 
   test("without an outlook the bills are still there, without a balance", () => {

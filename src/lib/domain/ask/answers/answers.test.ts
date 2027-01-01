@@ -13,7 +13,7 @@ import { stockTotals, type StockStyle } from "../../stock";
 import { supplierSummaries } from "../../suppliers";
 import { demoWeekInput } from "../../test-support/demo-week";
 import type { Answer } from "./answer";
-import { onTheWayAnswer, supplierAnswer } from "./buying";
+import { bestSupplierAnswer, onTheWayAnswer, supplierAnswer } from "./buying";
 import {
   missedDemandAnswer,
   sizesAskedAnswer,
@@ -25,6 +25,7 @@ import {
   marginAnswer,
   profitAnswer,
   salesAnswer,
+  worstStylesAnswer,
 } from "./money";
 import {
   sizesOutAnswer,
@@ -192,6 +193,21 @@ describe("profit", () => {
     expect(answer.unknown).toContain("No pay for the owner is recorded.");
   });
 
+  test("costs that stopped being recorded are said", () => {
+    const wages = days.slice(0, -4).map(({ day }) => ({
+      category: "wages" as const,
+      day,
+      amountCents: 100_00,
+      note: null,
+    }));
+    expect(
+      profitAnswer(
+        buildStatement({ today: TODAY, days, expenses: wages }),
+        store,
+      ).text,
+    ).toContain("nothing is recorded for wages after Dec 27");
+  });
+
   test("days without records are said", () => {
     const expenses = [spent("rent", 1_000_00)];
     const half = days.slice(-14);
@@ -223,6 +239,33 @@ test("the styles that made the most, and those that sold nothing", () => {
     "High margin made the most over Dec 25 – Dec 31: $1,400 of gross profit from 20 sales. Unsold sold nothing.",
   );
   expect(bestStylesAnswer(null, store).numbers).toEqual([]);
+});
+
+test("the styles that made the least come first when that was asked", () => {
+  const answer = worstStylesAnswer(styleProfits(styleSales), store);
+  expect(answer.text).toBe("Unsold sold nothing over Dec 25 – Dec 31.");
+  expect(answer.numbers).toEqual([{ label: "Unsold", value: "$0" }]);
+  const sold = worstStylesAnswer(
+    {
+      range: { from: ago(28), to: ago(1) },
+      weeks: 4,
+      most: [],
+      least: [
+        {
+          id: "a",
+          name: "Low",
+          units: 3,
+          salesCents: 90_00,
+          grossProfitCents: -6_00,
+        },
+      ],
+    },
+    store,
+  );
+  expect(sold.text).toBe(
+    "Low made the least over Dec 4 – Dec 31: -$6 of gross profit from 3 sales.",
+  );
+  expect(worstStylesAnswer(null, store).numbers).toEqual([]);
 });
 
 describe("cash", () => {
@@ -261,13 +304,28 @@ describe("cash", () => {
     expect(valueOf(answer, "These bills together")).toBe("$7,772");
   });
 
+  test("four days later a bill is overdue, and the outlook says its age", () => {
+    const answer = cashAnswer(
+      cashAhead({
+        today: addDays(TODAY, 4),
+        cash,
+        bills: [bill("Rent", 8, 4400_00), bill("Nike", 3, 3372_00)],
+      }),
+      store,
+    );
+    expect(answer.text).toBe(
+      "About $18,400 is expected to be left on Fri, Jan 15. That was worked out on Fri, Jan 1 and has not been updated since. 1 bill is past due: Nike, $3,372. The next bill is Rent, $4,400, due Sat, Jan 9.",
+    );
+    expect(valueOf(answer, "Expected on Fri, Jan 15")).toBe("$18,400");
+  });
+
   test("no outlook and no bills", () => {
     const answer = cashAnswer(
       cashAhead({ today: TODAY, cash: null, bills: [bill("Late", -2, 5_00)] }),
       store,
     );
     expect(answer.text).toBe(
-      "There is no cash outlook yet, so Jambo can't say how much will be left. No bill is recorded as due by Fri, Jan 15. 1 bill is past due.",
+      "There is no cash outlook for these days, so Jambo can't say how much will be left. 1 bill is past due: Late, $5. No bill is recorded as due by Fri, Jan 15.",
     );
   });
 });
@@ -318,7 +376,7 @@ describe("one style", () => {
   test("how many, what is out, and every size", () => {
     const answer = answerFor();
     expect(answer.text).toBe(
-      "You have 3 pairs of Nike Air Max 90. Sizes 9 and 9.5 are out. None are on order.",
+      "You have 3 pairs of Nike Air Max 90. Sizes 9 and 9.5 are out. 12 were sold in the last 28 days. None are on order.",
     );
     expect(valueOf(answer, "Size 8")).toBe("3 pairs");
     expect(valueOf(answer, "Size 9")).toBe("Out");
@@ -351,7 +409,7 @@ describe("one style", () => {
   test("sold out", () => {
     const sizes = airMax.sizes.map((size) => ({ ...size, onHand: 0 }));
     expect(answerFor({ style: { ...airMax, sizes } }).text).toBe(
-      "Nike Air Max 90 is sold out in every size. None are on order.",
+      "Nike Air Max 90 is sold out in every size. 12 were sold in the last 28 days. None are on order.",
     );
   });
 });
@@ -371,7 +429,9 @@ describe("the whole shelf", () => {
 
   test("sizes out", () => {
     const answer = sizesOutAnswer({ styles, suggestion: null }, store);
-    expect(answer.text).toMatch(/^1 style has at least one size out\./);
+    expect(answer.text).toBe(
+      "1 style has at least one size out. Nike Air Max 90 has the most out: 2 of its 3 sizes.",
+    );
     expect(valueOf(answer, "Nike Air Max 90")).toBe("9, 9.5");
     expect(
       sizesOutAnswer({ styles: [full], suggestion: null }, store).text,
@@ -401,6 +461,27 @@ describe("the whole shelf", () => {
     );
     expect(numbers).toHaveLength(6);
     expect(numbers[5].label).toBe("And 2 more styles");
+  });
+
+  test("the style with the most sizes out is on top, and a tie names nobody", () => {
+    const oneOut = {
+      ...airMax,
+      id: "one",
+      name: "One out",
+      sizes: [
+        // It sells fast, so it runs out before the others do.
+        { size: "8", onHand: 1, soldLast28Days: 90 },
+        { size: "9", onHand: 0, soldLast28Days: 9 },
+      ],
+    };
+    const answerFor = (all: StockStyle[]) =>
+      sizesOutAnswer({ styles: all, suggestion: null }, store);
+    expect(answerFor([oneOut, airMax]).numbers[0].label).toBe(
+      "Nike Air Max 90",
+    );
+    expect(answerFor([oneOut, { ...oneOut, id: "two" }]).text).toBe(
+      "2 styles have at least one size out.",
+    );
   });
 });
 
@@ -546,10 +627,31 @@ describe("the least reliable supplier", () => {
       expectedOn: ago(20),
       receivedOn: addDays(ago(20), daysLate),
     });
+  const summariesOf = (orders: PurchaseOrder[]) =>
+    supplierSummaries({ suppliers, orders, bills: [], today: TODAY });
   const answerFor = (orders: PurchaseOrder[]) =>
-    supplierAnswer(
-      supplierSummaries({ suppliers, orders, bills: [], today: TODAY }),
+    supplierAnswer(summariesOf(orders));
+
+  test("the most reliable is the one with the highest share", () => {
+    const answer = bestSupplierAnswer(
+      summariesOf([
+        ...[0, 0, 0].map((late) => received("vans", late)),
+        ...[0, 3, 4].map((late) => received("nike", late)),
+      ]),
     );
+    expect(answer.text).toBe(
+      "Vans has the highest share of orders on time: 100%.",
+    );
+    expect(answer.numbers.map(({ label }) => label)).toEqual(["Vans", "Nike"]);
+  });
+
+  test("with too few orders none is called the most reliable", () => {
+    const answer = bestSupplierAnswer(summariesOf([received("nike", 0)]));
+    expect(answer.text).toBe(
+      "It is too early to call one the most reliable: no supplier has 3 received orders on record yet.",
+    );
+    expect(valueOf(answer, "Nike")).toBe("1 of 1 order on time");
+  });
 
   test("with too few orders it names nobody, and shows what there is", () => {
     const answer = answerFor([

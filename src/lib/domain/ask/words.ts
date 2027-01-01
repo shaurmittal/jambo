@@ -35,6 +35,13 @@ export const ignored: ReadonlySet<string> = new Set(
   ),
 );
 
+/** They turn a question around. `Reading.isNegated` keeps that. */
+const negations =
+  "not no never nobody none nothing neither nor without except isnt arent dont doesnt didnt wasnt werent havent hasnt hadnt wont cant cannot couldnt shouldnt wouldnt aint".split(
+    " ",
+  );
+const negation = new RegExp(`\\b(${negations.join("|")})\\b`);
+
 /** Different words for the same thing. The first is the one we keep. */
 const synonyms = [
   "sale sell sold selling revenue turnover takings sales",
@@ -53,13 +60,20 @@ const synonyms = [
   "who",
   "cash",
   "money",
-  "bill invoice owe owed due rent",
+  "bill invoice owe owed due",
+  "rent",
   "order ordered ordering reorder restock buy",
+  "arrived delivered received",
   "deliver delivery shipment arrive arriving arrival incoming coming come way",
   "late delayed overdue behind",
   "supplier vendor brand distributor",
-  "reliable unreliable trust dependable worst least",
-  "cost expense spend spent spending",
+  "reliable trust dependable",
+  "least worst lowest fewest unreliable",
+  "best top",
+  "should",
+  "paid",
+  "cost",
+  "spend spent spending expense",
   "why reason",
 ];
 
@@ -97,6 +111,25 @@ const times = new Map<string, TimeWord>([
 
 /** Words that mean something else together than apart. */
 const phrases: [RegExp, string][] = [
+  // These have a "not" in them that does not turn anything around.
+  [/\b(that )?(we|i) (did ?nt|did not|do ?nt|do not) have\b/g, " miss "],
+  [/\bleft without (buying|anything|a purchase)\b/g, " walkout "],
+  [/\bmiss(ed|ing)? out\b/g, " miss "],
+  [/\bunpaid\b/g, " not paid "],
+  // "Did I pay" is about what was done, "what do I pay" about what is ahead.
+  [/\b(did|has|was|were|already)\b(.*)\bpay\b/g, " $2 paid "],
+  [/\bmost (reliable|dependable)\b|\bon time\b/g, " best reliable "],
+  [/\b(sells?|selling|sold) (the )?most\b/g, " best sales "],
+  [
+    /^what( is|s| are|re)?( we)? (sells?|selling)\b(?!.*\b(not|best|worst|least|slow\w*)\b)/g,
+    " best sales ",
+  ],
+  // What was bought before is not what is on its way now.
+  [/\b(did|have|had) (we|i) (buy|order|bought|ordered)\b/g, " bought "],
+  [/\bcash\b(.*)\bdid\b|\bcash\b(?=.*\blast\b)/g, " past cash $1 "],
+  [/\bto (order|buy|reorder)\b/g, " should order "],
+  // "Off" alone is ignored, and would make this "who is on".
+  [/\bwho\b(.*)\boff\b/g, " who absent $1 "],
   [/\bwalk(ed|s|ing)? (out|away)\b/g, " walkout "],
   [/\bmark(ed|ing)? down\b/g, " markdown "],
   // "Pairs" alone says nothing, because every shoe is one.
@@ -142,6 +175,14 @@ export type Reading = {
   times: TimeWord[];
   /** 0 is Sunday. `null` when no weekday was named. */
   weekday: number | null;
+  /** "Not", "nobody", "isn't": it asks the opposite. */
+  isNegated: boolean;
+  /** "How many", so an answer in dollars is no answer. */
+  isCount: boolean;
+  /** "Will". Most of what Jambo knows is about days that are over. */
+  isFuture: boolean;
+  /** "Who worked last Saturday". */
+  isPastShift: boolean;
   /** "back-to-school". `null` when no season was named. */
   season: string | null;
 };
@@ -159,7 +200,14 @@ export function readQuestion(
   known: ReadonlySet<string> = new Set(),
 ): Reading {
   let rest = plain(text.slice(0, MAX_LETTERS)).replace(/\d+(\.\d+)?\s*%/g, " ");
+  const isCount = /\bhow many\b|\bnumber of\b/.test(rest);
   for (const [pattern, word] of phrases) rest = rest.replace(pattern, word);
+  const isNegated = negation.test(rest);
+  const isFuture = /\b(will|going to|gonna)\b/.test(rest);
+  const isPastShift =
+    /\bworked\b|\b(was|were|did) .*\b(on|work|working)\b/.test(rest) ||
+    new RegExp(`\\blast (${weekdays.join("|")})\\b`).test(rest);
+  rest = rest.replace(new RegExp(negation, "g"), " ");
   const found = new Set<TimeWord>();
   const cut = (pattern: RegExp, time: TimeWord) => {
     rest = rest.replace(pattern, () => {
@@ -198,6 +246,10 @@ export function readQuestion(
     words: [...words],
     times: [...found],
     weekday,
+    isNegated,
+    isCount,
+    isFuture,
+    isPastShift,
     season,
   };
 }

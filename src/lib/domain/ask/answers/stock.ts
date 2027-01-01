@@ -82,6 +82,7 @@ export function styleStockAnswer(
       !facts.isSoldOut &&
         facts.sizesOut.length > 0 &&
         `${facts.sizesOut.length === 1 ? "Size" : "Sizes"} ${listOf(facts.sizesOut)} ${facts.sizesOut.length === 1 ? "is" : "are"} out.`,
+      `${facts.soldLast28Days === 0 ? "None" : facts.soldLast28Days.toLocaleString("en-US")} ${facts.soldLast28Days === 1 ? "was" : "were"} sold in the last 28 days.`,
       coming[0]
         ? `${unitsWords(coming[0].toCome, noun)} ${coming[0].toCome === 1 ? "is" : "are"} on order, ${promised(coming[0].order.expectedOn, today)}.`
         : "None are on order.",
@@ -166,7 +167,7 @@ export function stockTotalAnswer(
   };
 }
 
-/** Styles with a size out, the ones that run out first on top. */
+/** Styles with a size out, the ones with the most sizes out on top. */
 export function sizesOutAnswer(
   {
     styles,
@@ -177,7 +178,13 @@ export function sizesOutAnswer(
   },
   { today }: AnswerContext,
 ): Answer {
-  const out = chooseStock(styles, { ...everything, show: "sizes_out" }, today);
+  const out = chooseStock(
+    styles,
+    { ...everything, show: "sizes_out" },
+    today,
+  ).toSorted((a, b) => b.sizesOut.length - a.sizesOut.length);
+  const [most, second] = out;
+  const isClear = most && most.sizesOut.length > (second?.sizesOut.length ?? 0);
   const totals = stockTotals(styles, today);
   const soldOut = totals.stylesSoldOut;
   return {
@@ -186,7 +193,10 @@ export function sizesOutAnswer(
         ? "No size is out. Every style has every size on the shelf."
         : sentences(
             `${countOf(totals.stylesWithSizeOut, "style")} ${totals.stylesWithSizeOut === 1 ? "has" : "have"} at least one size out${soldOut > 0 ? `, and ${soldOut} of them ${soldOut === 1 ? "is" : "are"} sold out completely` : ""}.`,
-            `${out[0].name} is the one that runs out first at its recent pace.`,
+            isClear &&
+              (most.isSoldOut
+                ? `${most.name} has the most out: every size.`
+                : `${most.name} has the most out: ${most.sizesOut.length} of its ${most.sizes.length} sizes.`),
           ),
     numbers: firstOf(
       out,

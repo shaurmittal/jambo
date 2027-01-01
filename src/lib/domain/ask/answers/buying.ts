@@ -72,18 +72,66 @@ const onTimeWords = ({ received, onTime }: OnTimeRecord) =>
     ? "nothing received yet"
     : `${onTime} of ${countOf(received, "order")} on time`;
 
-/**
- * The lowest share of orders on time, among suppliers with enough orders to
- * judge. When none has enough it names nobody, and shows what there is.
- */
-export function supplierAnswer(summaries: readonly SupplierSummary[]): Answer {
-  const judged = summaries
+const nameOf = ({ supplier }: SupplierSummary) => supplier.name;
+
+/** Suppliers with enough orders to judge, the lowest share on time first. */
+const judge = (summaries: readonly SupplierSummary[]) =>
+  summaries
     .flatMap((summary) =>
       summary.onTime.pct === null
         ? []
         : [{ ...summary, pct: summary.onTime.pct }],
     )
     .toSorted((a, b) => a.pct - b.pct);
+
+const supplierBase = {
+  unknown:
+    "This is only about being on time. It says nothing about quality, mistakes in a delivery or how they treat you.",
+  source:
+    "From the orders that arrived in the last 12 months and the open ones.",
+  link: { href: "/suppliers", label: "Open Suppliers" },
+  suggestion: null,
+};
+
+const supplierNumbers = (shown: readonly SupplierSummary[]) =>
+  firstOf(
+    shown,
+    ({ supplier, onTime, lateCount }) => ({
+      label: supplier.name,
+      value: `${onTimeWords(onTime)}${lateCount > 0 ? `, ${lateCount} late now` : ""}`,
+    }),
+    "supplier",
+  );
+
+/** The highest share of orders on time, by the same rules as the lowest. */
+export function bestSupplierAnswer(
+  summaries: readonly SupplierSummary[],
+): Answer {
+  const judged = judge(summaries).toReversed();
+  const highest = judged.filter(({ pct }) => pct === judged[0].pct);
+  const shown = summaries
+    .filter(({ onTime }) => onTime.received > 0)
+    .toSorted(
+      (a, b) =>
+        (b.onTime.pct ?? -1) - (a.onTime.pct ?? -1) ||
+        b.onTime.received - a.onTime.received,
+    );
+  return {
+    ...supplierBase,
+    text:
+      judged.length === 0
+        ? `It is too early to call one the most reliable: no supplier has ${MIN_ORDERS_TO_JUDGE} received orders on record yet.`
+        : `${listOf(highest.map(nameOf))} ${highest.length === 1 ? "has" : "have"} the highest share of orders on time: ${judged[0].pct}%.`,
+    numbers: supplierNumbers(shown),
+  };
+}
+
+/**
+ * The lowest share of orders on time, among suppliers with enough orders to
+ * judge. When none has enough it names nobody, and shows what there is.
+ */
+export function supplierAnswer(summaries: readonly SupplierSummary[]): Answer {
+  const judged = judge(summaries);
   const lowest = judged.filter(({ pct }) => pct === judged[0].pct);
   const lateNow = summaries.filter(({ lateCount }) => lateCount > 0);
   // The ones with something to say: late now, then late before.
@@ -99,9 +147,9 @@ export function supplierAnswer(summaries: readonly SupplierSummary[]): Answer {
           b.onTime.onTime -
           (a.onTime.received - a.onTime.onTime),
     );
-  const nameOf = ({ supplier }: SupplierSummary) => supplier.name;
 
   return {
+    ...supplierBase,
     text: sentences(
       judged.length === 0
         ? `It is too early to call one unreliable: no supplier has ${MIN_ORDERS_TO_JUDGE} received orders on record yet.`
@@ -112,19 +160,6 @@ export function supplierAnswer(summaries: readonly SupplierSummary[]): Answer {
         `${listOf(lateNow.map(nameOf))} ${lateNow.length === 1 ? "has" : "have"} an order that is late now.`,
       shown.length === 0 && "No order was late so far.",
     ),
-    numbers: firstOf(
-      shown,
-      ({ supplier, onTime, lateCount }) => ({
-        label: supplier.name,
-        value: `${onTimeWords(onTime)}${lateCount > 0 ? `, ${lateCount} late now` : ""}`,
-      }),
-      "supplier",
-    ),
-    unknown:
-      "This is only about being on time. It says nothing about quality, mistakes in a delivery or how they treat you.",
-    source:
-      "From the orders that arrived in the last 12 months and the open ones.",
-    link: { href: "/suppliers", label: "Open Suppliers" },
-    suggestion: null,
+    numbers: supplierNumbers(shown),
   };
 }

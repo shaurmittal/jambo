@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { matchQuestion } from "./match";
+import { questionIds } from "./questions";
 import {
   allWordings,
   askWording,
@@ -20,7 +21,7 @@ test("every button asks a question Jambo can answer", () => {
     ...allWordings("Nike Air Max 90"),
     ...openingWordings(TODAY, "Nike Air Max 90"),
   ];
-  expect(buttons).toHaveLength(20);
+  expect(buttons).toHaveLength(questionIds.length + 4);
   for (const text of buttons) {
     expect(matchQuestion(text, styles, TODAY), text).toMatchObject({
       kind: "asked",

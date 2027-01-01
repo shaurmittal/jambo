@@ -1,10 +1,9 @@
 import { StatCard, StatRow } from "@/features/pages/stat-card";
 import type { Change, Statement } from "@/lib/domain/profit";
+import { incompleteWords } from "@/lib/domain/profit-records";
 import { formatMoneyCompact, formatPercent } from "@/lib/money/format";
 import { ChangeNote } from "./change-note";
 import { changeWords, leftName, pointsWords } from "./profit-words";
-
-const NO_COMPARISON = "No comparison yet";
 
 /** The four numbers at the top. Each is also a line of the statement. */
 export function ProfitCards({
@@ -14,6 +13,10 @@ export function ProfitCards({
   statement: Statement | null;
   currency: string;
 }) {
+  const notCompared =
+    statement && incompleteWords(statement)
+      ? "Not compared, see below"
+      : "No comparison yet";
   const noteOn = (change: Change | null) =>
     change ? (
       <ChangeNote
@@ -21,7 +24,7 @@ export function ProfitCards({
         verdict={change.verdict}
       />
     ) : (
-      NO_COMPARISON
+      notCompared
     );
   const margin = statement?.margin;
   const running = statement?.running ?? null;
@@ -50,7 +53,7 @@ export function ProfitCards({
               verdict={margin.verdict}
             />
           ) : (
-            NO_COMPARISON
+            notCompared
           )
         }
       />

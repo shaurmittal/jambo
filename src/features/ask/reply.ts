@@ -4,7 +4,9 @@ import { readPending } from "@/features/recommendations/read-pending";
 import type { StyleName } from "@/lib/domain/ask/find-style";
 import { matchQuestion } from "@/lib/domain/ask/match";
 import { nearestWordings, wordingsForStyles } from "@/lib/domain/ask/wordings";
+import type { QuestionId } from "@/lib/domain/ask/questions";
 import { answerQuestion, type AskReader } from "./answer-question";
+import { commandReplies } from "./command-replies";
 import { readStyleNames } from "./read-stock";
 import { askSchema } from "./schema";
 import type { AskResult, Reply } from "./types";
@@ -40,6 +42,8 @@ export async function ask(
 
 async function replyTo(text: string, reader: AskReader): Promise<Reply> {
   const styles = await readStyleNames(reader);
+  const wordings = async (ids: readonly QuestionId[]) =>
+    nearestWordings(ids, await readExampleStyle(reader, styles));
   const match = matchQuestion(text, styles, reader.today);
   switch (match.kind) {
     case "asked":
@@ -53,14 +57,15 @@ async function replyTo(text: string, reader: AskReader): Promise<Reply> {
             : "More than one style fits that. Which one do you mean?",
         instead: wordingsForStyles(match.id, match.styles),
       };
+    case "command": {
+      const { questions, ...words } = commandReplies[match.about];
+      return { kind: "cannot", ...words, instead: await wordings(questions) };
+    }
     case "unknown":
       return {
         kind: "cannot",
         text: "Jambo can't answer that yet. Here is something you could ask instead:",
-        instead: nearestWordings(
-          match.nearest,
-          await readExampleStyle(reader, styles),
-        ),
+        instead: await wordings(match.nearest),
       };
   }
 }

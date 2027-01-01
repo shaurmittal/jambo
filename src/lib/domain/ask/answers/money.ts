@@ -8,6 +8,7 @@ import type {
   StyleProfits,
   stylesUnderTarget,
 } from "../../profit.ts";
+import { incompleteWords, outlookWords } from "../../profit-records.ts";
 import { countOf } from "../../recommendation-words.ts";
 import { listOf } from "../../words.ts";
 import {
@@ -217,6 +218,7 @@ export function profitAnswer(
         ? `The store lost ${money(-left.cents)} over ${daysWords(range)}, after all costs on record${ownerPay ? " and the owner's pay" : ""}.`
         : `The store had ${money(left.cents)} left over ${daysWords(range)}, after all costs on record${ownerPay ? " and the owner's pay" : ""}.`,
       missing,
+      incompleteWords({ missing: statement.missing, unevenRent: null }),
       ownerPay &&
         `Before the owner's pay it was ${money(beforeOwnerPay.cents)}.`,
     ),
@@ -235,37 +237,63 @@ export function profitAnswer(
   };
 }
 
+const STYLE_SALES = {
+  source: "From weekly sales by style and today's cost prices.",
+  link: PROFIT,
+  suggestion: null,
+};
+const NO_WEEKS = {
+  ...STYLE_SALES,
+  text: "No full week of sales by style is recorded yet.",
+  numbers: [],
+  unknown: null,
+};
+const profitsOf = (
+  styles: readonly { name: string; grossProfitCents: number }[],
+  money: (cents: number) => string,
+) =>
+  styles.map(({ name, grossProfitCents }) => ({
+    label: name,
+    value: money(grossProfitCents),
+  }));
+
+/** The other end of the same list. */
+export function worstStylesAnswer(
+  styles: StyleProfits | null,
+  { currency }: AnswerContext,
+): Answer {
+  const money = moneyIn(currency);
+  const lowest = styles?.least[0];
+  if (!styles || !lowest) return NO_WEEKS;
+  const nothing = styles.least.filter(({ units }) => units === 0);
+  return {
+    ...STYLE_SALES,
+    text:
+      nothing.length > 0
+        ? `${listOf(nothing.map(({ name }) => name))} sold nothing over ${daysWords(styles.range)}.`
+        : `${lowest.name} made the least over ${daysWords(styles.range)}: ${money(lowest.grossProfitCents)} of gross profit from ${countOf(lowest.units, "sale")}.`,
+    numbers: profitsOf(styles.least, money),
+    unknown:
+      "Jambo doesn't know why: a style can be out of season, new, or out of stock.",
+  };
+}
+
 export function bestStylesAnswer(
   styles: StyleProfits | null,
   { currency }: AnswerContext,
 ): Answer {
   const money = moneyIn(currency);
-  const base = {
-    source: "From weekly sales by style and today's cost prices.",
-    link: PROFIT,
-    suggestion: null,
-  };
   const top = styles?.most[0];
-  if (!styles || !top) {
-    return {
-      ...base,
-      text: "No full week of sales by style is recorded yet.",
-      numbers: [],
-      unknown: null,
-    };
-  }
+  if (!styles || !top) return NO_WEEKS;
   const nothing = styles.least.filter(({ units }) => units === 0);
   return {
-    ...base,
+    ...STYLE_SALES,
     text: sentences(
       `${top.name} made the most over ${daysWords(styles.range)}: ${money(top.grossProfitCents)} of gross profit from ${countOf(top.units, "sale")}.`,
       nothing.length > 0 &&
         `${listOf(nothing.map(({ name }) => name))} sold nothing.`,
     ),
-    numbers: styles.most.map(({ name, grossProfitCents }) => ({
-      label: name,
-      value: money(grossProfitCents),
-    })),
+    numbers: profitsOf(styles.most, money),
     unknown:
       "This is profit before rent, wages and other running costs. It is by style, so it doesn't say which sizes did best.",
   };
@@ -281,19 +309,19 @@ export function cashAnswer(
   return {
     text: sentences(
       outlook
-        ? `About ${money(outlook.endCents)} is expected to be left after the bills of the next ${outlook.horizonDays} days.`
-        : "There is no cash outlook yet, so Jambo can't say how much will be left.",
+        ? outlookWords(outlook, currency)
+        : "There is no cash outlook for these days, so Jambo can't say how much will be left.",
+      overdue.length > 0 &&
+        `${countOf(overdue.length, "bill")} ${overdue.length === 1 ? "is" : "are"} past due: ${listOf(overdue.map(({ payee, amountCents }) => `${payee}, ${money(amountCents)}`))}.`,
       next
         ? `The next bill is ${next.payee}, ${money(next.amountCents)}, due ${formatDayMedium(next.dueOn)}.`
         : `No bill is recorded as due by ${formatDayMedium(range.to)}.`,
-      overdue.length > 0 &&
-        `${countOf(overdue.length, "bill")} ${overdue.length === 1 ? "is" : "are"} past due.`,
     ),
     numbers: [
       ...(outlook
         ? [
             {
-              label: `Expected on ${formatDayMedium(range.to)}`,
+              label: `Expected on ${formatDayMedium(outlook.endDay)}`,
               value: money(outlook.endCents),
             },
           ]

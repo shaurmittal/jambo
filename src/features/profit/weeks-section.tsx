@@ -2,7 +2,7 @@ import { Card } from "@/components/ui/card";
 import type { ProfitWeek } from "@/lib/domain/profit";
 import { formatMoney } from "@/lib/money/format";
 import { formatWeekRange } from "@/lib/time/format";
-import { weeksSummary } from "./profit-words";
+import { lastWeekMissing, weeksSummary } from "./profit-words";
 import { WeeksChart } from "./weeks-chart";
 
 /** Gross profit by week, with the last week's number as text. */
@@ -15,6 +15,7 @@ export function WeeksSection({
   currency: string;
 }) {
   const last = weeks?.at(-1);
+  const whyNot = last && lastWeekMissing(last);
   const hasAny = weeks?.some((week) => week.grossProfitCents !== null);
   const isShort = weeks?.some((week) => week.grossProfitCents === null);
   return (
@@ -31,6 +32,7 @@ export function WeeksSection({
             in the last seven days, {formatWeekRange(last.range.from)}.
           </p>
         )}
+        {whyNot && <p className="mt-1 text-small text-ink-muted">{whyNot}</p>}
       </div>
       <div className="px-(--card-spacing)">
         {weeks && hasAny ? (

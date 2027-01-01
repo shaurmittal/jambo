@@ -9,6 +9,8 @@ export type Reply =
       text: string;
       /** Questions to ask instead, as buttons. */
       instead: string[];
+      /** Where to do what Jambo does not do from here. */
+      link?: { href: string; label: string };
     };
 
 export type AskInput = { text: string };

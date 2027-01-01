@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
-import type { Statement } from "@/lib/domain/profit";
+import { cashAhead, type Statement } from "@/lib/domain/profit";
 import {
   cashIntro,
+  lastWeekMissing,
   changeWords,
   leftName,
   leftOutWords,
@@ -56,6 +57,7 @@ describe("what is left out", () => {
 test("the chart of weeks says the last one and the highest", () => {
   const week = (from: string, to: string, grossProfitCents: number | null) => ({
     range: { from, to },
+    daysRecorded: 7,
     grossProfitCents,
   });
   expect(
@@ -68,7 +70,44 @@ test("the chart of weeks says the last one and the highest", () => {
       "USD",
     ),
   ).toBe(
-    "Gross profit by week, $17,020 in the last one. The highest was $17,100, Dec 18 – 24.",
+    "Gross profit by week, $17,020 in the last full one. The highest was $17,100, Dec 18 – 24.",
+  );
+});
+
+describe("the last seven days", () => {
+  const week = (daysRecorded: number, grossProfitCents: number | null) => ({
+    range: { from: "2026-12-25", to: "2026-12-31" },
+    daysRecorded,
+    grossProfitCents,
+  });
+  test.each([
+    [
+      week(1, null),
+      "Sales are recorded for 1 of the last seven days, Dec 25 – 31, so there is no number for them yet.",
+    ],
+    [
+      week(0, null),
+      "No sales are recorded for the last seven days, Dec 25 – 31.",
+    ],
+    [week(6, 100_00), null],
+  ])("%j", (last, words) => {
+    expect(lastWeekMissing(last)).toBe(words);
+  });
+});
+
+test("an outlook from an earlier day says which day, and for which", () => {
+  const ahead = cashAhead({
+    today: "2027-01-05",
+    cash: {
+      asOfDay: "2027-01-01",
+      horizonDays: 14,
+      cashAfterBillsCents: 18_400_00,
+      points: [],
+    },
+    bills: [],
+  });
+  expect(cashIntro(ahead, "USD")).toBe(
+    "About $18,400 is expected to be left on Fri, Jan 15. That was worked out on Fri, Jan 1 and has not been updated since. No bill is recorded as due by Tue, Jan 19.",
   );
 });
 
@@ -81,6 +120,6 @@ test("without an outlook it says so, and still says what is due", () => {
     overdue: [],
   };
   expect(cashIntro(ahead, "USD")).toBe(
-    "There is no cash outlook yet, so Jambo can't say how much you will have. No bill is recorded as due by Fri, Jan 15.",
+    "There is no cash outlook for these days, so Jambo can't say how much you will have. No bill is recorded as due by Fri, Jan 15.",
   );
 });

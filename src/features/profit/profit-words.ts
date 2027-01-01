@@ -11,6 +11,7 @@ import type {
   StyleProfits,
   Verdict,
 } from "@/lib/domain/profit";
+import { outlookWords } from "@/lib/domain/profit-records";
 import { formatMoney, formatPercent } from "@/lib/money/format";
 import {
   formatDayMedium,
@@ -80,11 +81,24 @@ export function weeksSummary(
     grossProfitCents === null ? [] : [{ range, cents: grossProfitCents }],
   );
   const last = known.at(-1);
-  if (!last) return "Gross profit by week, nothing recorded yet.";
+  if (!last) return "Gross profit by week, no full week recorded yet.";
   const highest = known.reduce((best, week) =>
     week.cents > best.cents ? week : best,
   );
-  return `Gross profit by week, ${formatMoney(last.cents, currency)} in the last one. The highest was ${formatMoney(highest.cents, currency)}, ${formatWeekRange(highest.range.from)}.`;
+  return `Gross profit by week, ${formatMoney(last.cents, currency)} in the last full one. The highest was ${formatMoney(highest.cents, currency)}, ${formatWeekRange(highest.range.from)}.`;
+}
+
+/** Why there is no number for the last seven days. `null` when there is one. */
+export function lastWeekMissing({
+  range,
+  daysRecorded,
+  grossProfitCents,
+}: ProfitWeek): string | null {
+  if (grossProfitCents !== null) return null;
+  const days = `the last seven days, ${formatWeekRange(range.from)}`;
+  return daysRecorded === 0
+    ? `No sales are recorded for ${days}.`
+    : `Sales are recorded for ${daysRecorded} of ${days}, so there is no number for them yet.`;
 }
 
 /** Which days the two lists of styles cover, and why they differ from the rest. */
@@ -103,8 +117,8 @@ export function cashIntro(
       ? `Bills of ${formatMoney(billsCents, currency)} fall due by ${until}.`
       : `No bill is recorded as due by ${until}.`;
   return outlook
-    ? `About ${formatMoney(outlook.endCents, currency)} is expected to be left after the bills of the next ${outlook.horizonDays} days. ${due}`
-    : `There is no cash outlook yet, so Jambo can't say how much you will have. ${due}`;
+    ? `${outlookWords(outlook, currency)} ${due}`
+    : `There is no cash outlook for these days, so Jambo can't say how much you will have. ${due}`;
 }
 
 /** The cash line, for somebody who cannot see it. */

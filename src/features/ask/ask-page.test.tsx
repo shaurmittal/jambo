@@ -7,6 +7,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import { Activity, StrictMode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Answer } from "@/lib/domain/ask/answers/answer";
 import { askJambo } from "./actions";
@@ -171,4 +172,150 @@ test("a question typed on Today is asked once, on arrival", async () => {
   cleanup();
   await act(async () => void show());
   expect(action).toHaveBeenCalledTimes(1);
+});
+
+/** The page as Next.js keeps it: hidden when left, and shown again later. */
+const kept = (isShown: boolean) => (
+  <StrictMode>
+    <Activity mode={isShown ? "visible" : "hidden"}>
+      <AskPage
+        opening={["Is my gross margin on target?"]}
+        all={[]}
+        first={null}
+      />
+    </Activity>
+  </StrictMode>
+);
+/** Long enough for what the page does right after it is left or opened. */
+const settle = () => act(() => new Promise((done) => setTimeout(done, 5)));
+
+test("leaving the page clears the conversation, so no old number comes back", async () => {
+  action.mockResolvedValue(answer());
+  const { rerender } = render(kept(true));
+  await press("Is my gross margin on target?");
+  expect(within(log()).getByText("You have 3 pairs of Pegasus.")).toBeTruthy();
+  rerender(kept(false));
+  await settle();
+  rerender(kept(true));
+  await settle();
+  expect(screen.queryByRole("log")).toBeNull();
+});
+
+test("an answer that arrives after leaving is not shown either", async () => {
+  let finish: (result: AskResult) => void = () => {};
+  action.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  const { rerender } = render(kept(true));
+  await press("Is my gross margin on target?");
+  rerender(kept(false));
+  await settle();
+  await act(async () => finish(answer()));
+  rerender(kept(true));
+  await settle();
+  expect(screen.queryByRole("log")).toBeNull();
+});
+
+test("a question from Today is asked once on a page that was left before", async () => {
+  action.mockResolvedValue(answer());
+  const { rerender } = render(kept(true));
+  await press("Is my gross margin on target?");
+  rerender(kept(false));
+  await settle();
+  handOver("how many pegasus");
+  rerender(kept(true));
+  await settle();
+  expect(action).toHaveBeenCalledTimes(2);
+  expect(action).toHaveBeenLastCalledWith({ text: "how many pegasus" });
+  expect(log().querySelectorAll("li p.self-end")).toHaveLength(1);
+});
+
+test("in development's double run it is asked once and stays", async () => {
+  action.mockResolvedValue(answer());
+  handOver("how many pegasus");
+  render(kept(true));
+  await settle();
+  expect(action).toHaveBeenCalledExactlyOnceWith({ text: "how many pegasus" });
+  expect(within(log()).getByText("how many pegasus")).toBeTruthy();
+});
+
+test("a question from Today waits for the one before it", async () => {
+  let finish: (result: AskResult) => void = () => {};
+  action.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  action.mockResolvedValue(answer());
+  const page = (isShown: boolean) => (
+    <Activity mode={isShown ? "visible" : "hidden"}>
+      <AskPage
+        opening={["Is my gross margin on target?"]}
+        all={[]}
+        first={null}
+      />
+    </Activity>
+  );
+  const { rerender } = render(page(true));
+  await press("Is my gross margin on target?");
+  // Away and back at once, before anything was cleared.
+  rerender(page(false));
+  handOver("how many pegasus");
+  rerender(page(true));
+  await act(async () => finish(answer()));
+  await settle();
+  expect(action).toHaveBeenLastCalledWith({ text: "how many pegasus" });
+  expect(within(log()).getByText("how many pegasus")).toBeTruthy();
+});
+
+test("a question from the address is asked again on coming back", async () => {
+  action.mockResolvedValue(answer({ text: "You have 2 pairs of Pegasus." }));
+  const page = (isShown: boolean) => (
+    <StrictMode>
+      <Activity mode={isShown ? "visible" : "hidden"}>
+        <AskPage
+          opening={[]}
+          all={[]}
+          first={{ question: "how many pegasus", result: answer() }}
+        />
+      </Activity>
+    </StrictMode>
+  );
+  const { rerender } = render(page(true));
+  await settle();
+  expect(within(log()).getByText("You have 3 pairs of Pegasus.")).toBeTruthy();
+  expect(action).not.toHaveBeenCalled();
+  rerender(page(false));
+  await settle();
+  rerender(page(true));
+  await settle();
+  expect(action).toHaveBeenCalledExactlyOnceWith({ text: "how many pegasus" });
+  expect(within(log()).queryByText("You have 3 pairs of Pegasus.")).toBeNull();
+  expect(within(log()).getByText("You have 2 pairs of Pegasus.")).toBeTruthy();
+});
+
+test("while one is being answered, the buttons are off and keep the keyboard", async () => {
+  let finish: (result: AskResult) => void = () => {};
+  action.mockResolvedValueOnce({
+    ok: true,
+    reply: {
+      kind: "cannot",
+      text: "Jambo doesn't place orders from here.",
+      instead: ["What should I order?"],
+      link: { href: "/purchasing", label: "Open Purchasing" },
+    },
+  });
+  action.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  show();
+  type("order 10 pegasus");
+  await pressEnter();
+  expect(
+    within(log())
+      .getByRole("link", { name: "Open Purchasing" })
+      .getAttribute("href"),
+  ).toBe("/purchasing");
+  const chip = screen.getByRole("button", { name: "What should I order?" });
+  expect(chip.getAttribute("aria-disabled")).toBeNull();
+  chip.focus();
+  await press("What should I order?");
+  expect(chip.getAttribute("aria-disabled")).toBe("true");
+  expect(document.activeElement).toBe(chip);
+  await press("What should I order?");
+  expect(action).toHaveBeenCalledTimes(2);
+  await act(async () => finish(answer()));
+  expect(chip.getAttribute("aria-disabled")).toBeNull();
 });

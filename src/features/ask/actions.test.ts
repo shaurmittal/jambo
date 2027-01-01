@@ -53,6 +53,20 @@ test("a question it does not know gets others to ask instead", async () => {
   expect(answerQuestion).not.toHaveBeenCalled();
 });
 
+test("told to do something, it says where that is done", async () => {
+  as("owner");
+  const result = await askJambo({ text: "order 10 samba" });
+  expect(result).toMatchObject({
+    ok: true,
+    reply: {
+      kind: "cannot",
+      text: expect.stringContaining("doesn't place"),
+      link: { href: "/purchasing" },
+    },
+  });
+  expect(answerQuestion).not.toHaveBeenCalled();
+});
+
 test("a failure is logged without the question", async () => {
   as("owner");
   vi.mocked(answerQuestion).mockRejectedValue({

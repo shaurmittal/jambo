@@ -1,6 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { Statement } from "@/lib/domain/profit";
+import { incompleteWords } from "@/lib/domain/profit-records";
 import { daysWords } from "./profit-words";
 import { StatementTable } from "./statement-table";
 
@@ -14,6 +15,7 @@ export function StatementSection({
   couldNotLoad: boolean;
   currency: string;
 }) {
+  const incomplete = statement && incompleteWords(statement);
   return (
     <Card role="region" aria-labelledby="statement" className="gap-3">
       <div className="px-(--card-spacing)">
@@ -26,6 +28,11 @@ export function StatementSection({
             {daysWords(statement.comparedWith)}).
             {statement.daysWithSales < 30 &&
               ` Sales are recorded for ${statement.daysWithSales} of the 30 days.`}
+          </p>
+        )}
+        {incomplete && (
+          <p className="mt-2">
+            {incomplete} What that touches is not compared with the days before.
           </p>
         )}
       </div>

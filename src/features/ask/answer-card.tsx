@@ -49,10 +49,17 @@ export function AnswerCard({ answer }: { answer: Answer }) {
         {unknown && <p>{unknown}</p>}
         <p>{source}</p>
       </div>
-      <Link href={link.href} className={cn(linkLook, "w-fit")}>
-        {link.label}
-        <ArrowRightIcon aria-hidden className="size-4" />
-      </Link>
+      <PageLink {...link} />
     </div>
+  );
+}
+
+/** To the page an answer is about. */
+export function PageLink({ href, label }: Answer["link"]) {
+  return (
+    <Link href={href} className={cn(linkLook, "w-fit")}>
+      {label}
+      <ArrowRightIcon aria-hidden className="size-4" />
+    </Link>
   );
 }
