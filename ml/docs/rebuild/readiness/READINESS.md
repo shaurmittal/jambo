@@ -163,7 +163,7 @@ Each has a plain rule to beat, chosen now, and a point at which it is dropped. A
 | ---: | --- | --- | --- | --- | --- |
 | 0 | **No training.** Write the arithmetic of class E as tested functions | All five | | They repeat the figures here | |
 | 1 | **One forecast of wishes for a shoe** over 4, 13 and 26 weeks, with a range | 4.1, 4.5, 3.2, 3.4, then 3.3 | Last 28 days (misses 0.69), half recent and half last year (0.66), cover rule for what is left (0.78) | It misses a tenth less on shops it never saw | It wins only in the first year, or only between shops |
-| 2 | **Wrong records** | 1.1, 1.2, then 1.3 | 20 counts by movements, units and cost: 12 of 100 wrong dollars (raised on 2 January) | 15 or more (best possible 30) | Under 13 |
+| 2 | **Wrong records** | 1.1, 1.2, then 1.3 | The better of two lists by hand on the same shops, 12 to 15 of 100 wrong dollars (`BENCH.md`, 2 January) | 3 more than that (best possible 28 to 30) | Under 1 more |
 | 3 | **Discount effect, with the coin** | 3.8 | One average effect for all shoes | It says better than the average which shoes gain | The gain is only taken from the shop's other shoes |
 | 4 | **Takings and bank balance** | 5.1, 5.3 | "As last month" (20%), "as today" (26%) | A fifth better | It has only learned the slide |
 | 5 | **Deliveries** | 2.1, 2.3, 2.4 | The brand's share, pulled to the shop's average (0.64) | 0.03 better inside shops | Less, **which I expect** |

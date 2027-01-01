@@ -24,6 +24,8 @@
 
 "Chance alone" is what would still be missed by somebody who knew exactly how much each shoe is liked. Real wishes come in bursts, so nobody gets down to it.
 
+**All of it holds on 58 other shops** (seeds 2203, 2309, 2411, an older version of the simulator): the same three best rules with 0.71, 0.70 and 0.72, the days in stock worse in 57 of 58 shops over four weeks and in all of them after that, and chance at 0.23, 0.14 and 0.10.
+
 ## What that says
 
 1. **There is a lot to win:** 0.66 against 0.13 over 13 weeks. Whether a model can win it is open.
@@ -57,7 +59,9 @@ PYTHONPATH=src uv run python -m arithmetic.bench ready-3301 ready-3407 ready-351
 | **Movements, units and cost together** | **12.4** | **7.9** |
 | The best possible list | 30.0 | |
 
-READINESS.md asked a model for 14, when the best rule by hand was thought to be 10. It is 12.4. **So the bar goes up to 15.** I raise it before anybody has tried.
+**The new rule's win does not hold up.** On 58 other shops (seeds 2203, 2309, 2411, an older version of the simulator) units times cost catches 14.6 and the new rule 13.6, with 27.7 possible. In the middle shop the new rule is ahead both times (15.3 against 9.8, and 11.8 against 10.6, with ranges that overlap the second time). So neither is the better one for sure.
+
+**The bar for a model:** 3 of 100 more than the better of these two *on the same shops*. A fixed number would be wrong, because the two sets of shops differ by 4 themselves. I set this before anybody has tried.
 
 **Money (experiment 4).** How far off, as a share of what is taken in over those days.
 
@@ -84,4 +88,6 @@ The second is a formula on one line. A model has to beat it, and not the 0.72 th
 PYTHONPATH=src uv run python -m arithmetic.benches ready-3301 ready-3407 ready-3511
 ```
 
-Not checked: whether the best of several rules by hand is a little lucky, because they were compared on the same shops. So a later comparison has to run all of them on fresh shops again, and not copy these numbers.
+**On the 58 other shops** the same rules win for money (0.26 and 0.24 for takings, 0.27 and 0.23 for the bank) and for a missing line (0.77, inside shops 0.74). The brand's share of late boxes is weaker there: 0.55 inside shops (0.51 to 0.59), hardly more than a coin.
+
+So a later comparison has to run all rules again on the shops it uses, and not copy these numbers.
