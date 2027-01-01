@@ -2,7 +2,7 @@
 
 **In plain words:** in the simulator a brand has a price and a box size, and that is all. A real one calls with a deal that ends on Friday, gives a discount to whoever orders months ahead, and now and then takes back what did not sell. An owner who bought wrong has a way out, and one who jumps at a deal has a new way to go wrong.
 
-**Closeouts are connected since 1 January 2027 (`closeouts` in `WorldOptions`, off by default). The other four rules are on their own, and nothing calls them.** Code: `world/supplier_offers.py`. Tests: `tests/world/test_supplier_offers.py`.
+**Closeouts are connected since 1 January 2027 (`closeouts` in `WorldOptions`, off by default). Booking early, swaps and returns are ready to be: `world/brand_deals.py` keeps a shop's account with its brands, and the patch `trial/brand-deals-runtime.diff` connects it (`booking_discount` and `brand_swaps`, off by default). Until the Mac applies it, nothing calls them. Losing the discount over a changed booking is on its own: no owner here changes one.** Code: `world/supplier_offers.py` and `world/brand_deals.py`. Tests: `tests/world/test_supplier_offers.py` and `tests/world/test_brand_deals.py`.
 
 ## The five rules
 
@@ -69,7 +69,41 @@ Tests: `tests/integration/test_sim_world_closeouts.py`.
 and 240 pairs, of 222,487 bought in all. What a shop earned moved by less than a point in 15 of them, and one lost 1.3 points. **So the offers are there to be judged, and as this owner handles them they
 decide nothing.** The owner only takes what their own sales say they lack of a shoe whose season has just ended, and by then they mostly have enough. Whether real owners are as careful was not found.
 
-## What the Mac has to do to connect it (point 1 for closeouts, and 3 to 5, are done)
+## How booking, swaps and returns are connected
+
+**Is there a need?** In 12 shops (seeds 42 and 7, a year, `REBUILT` of 1 January 2027, computed once) 11 had shoes that nobody had bought for 26 weeks. They were worth from nothing to 17 of 100 of what the shop buys in a year.
+
+- **Booking** (`booking_discount`, needs `season_orders`). Orders for one brand and one half of the year count together, also when they go out on several evenings. Some owners add to them to reach the next step. The discount is a credit on each bill when the box comes, and the bill may be paid later.
+- **Swap** (`brand_swaps`). For a shoe that nobody bought for as many weeks as this owner waits. An owner asks a brand once in half a year, with the dearest shoes first. Whole shoes go, in all sizes, up to the share of a year's buying that the brand allows.
+- **Return** (the same setting). For a new shoe of which nothing sold, with the one brand in five that takes returns, in the last two weeks it does so.
+- **What a brand agreed to leaves the next morning.** The stock record shows it like goods that are cleared out, but no bulk buyer pays for it. The shoe is then out of the range.
+- **The credit is never cash.** It comes off later bills of that brand. For a swap only off what was ordered afterwards, and only in part, so the shop has to order more than it gave back.
+- **A bill that the owner disputes or has not checked yet** gets its credit afterwards. A credit never pays for what is in dispute.
+- **Not sent back:** what came from a closeout, what is still on order, and anything while the shop is closing. A late payer gets nothing.
+- **Every question is in the observed table `brand_deals`,** the refused ones too. An export leaves it out, like the closeouts.
+
+Added here, all **assumed**: nobody asks about fewer than 6 pairs, a swap credit is good for 180 days, and "nothing sells" for a new shoe means 28 days. A shop's year of buying is taken from its pace so far, over 91 days at least.
+
+**Known simplifications.** The pairs are credited at what the shoe cost when the run began, also when its price has changed since. Nobody pays freight for what goes back. Booked pairs that are sent back later keep their booking discount, so a shop can gain a few dollars too much. What a real brand does there was not found.
+
+Tests in the patch: `tests/integration/test_sim_world_brand_deals.py`.
+
+## What booking, swaps and returns did in the whole world
+
+16 shops of seeds 101 and 606, a year, `REBUILT` without and with each setting, computed once, on `b3f7b27a`, so before `quiet_hours` and `wall_room`. Nobody tuned anything to it. "Points" are of a year's sales, and dead stock counts as what it could fetch (the 26-week result of the scorecard).
+
+| | Booking early | Swaps and returns |
+| --- | --- | --- |
+| Shops where nothing changed | 7 | 7 |
+| Shops that earned more, and less | 6 and 3 | 7 and 2 |
+| From worst to best | 1.2 points less to 2.5 more | 0.3 points less to 3.4 more |
+| The same with every pair counted at cost | 7 more, 2 less | 1 more, 9 less |
+
+- **Brands were asked 111 times** (one shoe or more, one brand, one evening) and agreed 71 times. 1,406 pairs went back, for credits of 55,758 dollars.
+- **A swap is no present.** By cost it is a small loss in 9 shops of 10: the fee, and credit that is not used yet when the year ends, which the scorecard counts as nothing. Of the 55,758 dollars 41,607 had come off a bill by then. 14,040 dollars were only agreed to in the last 60 days. It helps because the shoes would hardly have sold.
+- **Part of a change is chance.** One order that differs moves everything that comes after, so a shop that earned more did not earn it by the discount alone. 16 shops are too few to say that either setting makes shops richer.
+
+## What the Mac has to do to connect it (1 to 6 and 8 to 10 are done or in the patch. 7 waits for an owner who changes a booking)
 
 1. **A setting for each,** off by default: `closeouts`, `booking_discount`, `swaps`. `booking_discount` needs `season_orders`. Returns can go with swaps. They need `supplier_credit` only if a late payer is to lose them: without it pass "credit".
 2. **`offer_habits(seed, supplier_id)`** and **`deal_habits(seed, store_id)`** go into the hidden record of the run.
