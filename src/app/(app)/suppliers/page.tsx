@@ -1,13 +1,31 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/features/shell/coming-soon";
+import { Suspense } from "react";
+import { OwnersOnly } from "@/features/pages/owners-only";
+import { PageSkeleton } from "@/features/pages/page-skeleton";
+import { getSuppliers } from "@/features/suppliers/queries";
+import { SuppliersPage } from "@/features/suppliers/suppliers-page";
 
 export const metadata: Metadata = { title: "Suppliers" };
 
-export default function SuppliersPage() {
+export default function Page() {
   return (
-    <ComingSoon
-      title="Suppliers"
-      description="You'll see whether a supplier's offer, such as a volume discount, is worth taking."
-    />
+    <Suspense fallback={<PageSkeleton page="Suppliers" />}>
+      <Suppliers />
+    </Suspense>
   );
+}
+
+/** Who is asking is only known per visit. */
+async function Suppliers() {
+  const result = await getSuppliers();
+  switch (result.kind) {
+    case "no_store":
+      return null;
+    case "not_allowed":
+      return (
+        <OwnersOnly title="Suppliers" holds="what the store owes and to whom" />
+      );
+    case "suppliers":
+      return <SuppliersPage {...result} />;
+  }
 }
