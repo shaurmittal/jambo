@@ -96,7 +96,7 @@ describe("the seeded week, as the owner", () => {
     const cells = cellsOf(/^Forecast/);
     const short = within(cells[5]).getByRole("button");
     expect(short.textContent).toBe("Short 12–4");
-    expect(short.getAttribute("aria-label")).toBe("Short from 12 to 4 PM");
+    expect(short.getAttribute("aria-label")).toBe("Short 12–4, 12 to 4 PM");
     const others = cells.filter((_, index) => index !== 5);
     expect(
       others.map((cell) => within(cell).getByRole("button").textContent),

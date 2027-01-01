@@ -26,13 +26,15 @@ export function CoverageChip({ view, timeZone }: CoverageChipProps) {
   if (coverage.kind === "closed") return null;
 
   const isShort = coverage.kind === "short";
-  // The chip has no room for AM and PM, so its spoken name has the full times.
-  const [text, name] = isShort
-    ? [
-        `Short ${formatHourSpan(coverage.largest.start, coverage.largest.end, timeZone)}`,
-        `Short from ${formatTimeRangeWords(coverage.largest.start, coverage.largest.end, timeZone)}`,
-      ]
-    : ["Covered", "Covered"];
+  const text = isShort
+    ? `Short ${formatHourSpan(coverage.largest.start, coverage.largest.end, timeZone)}`
+    : "Covered";
+  // The chip has no room for AM and PM, so its spoken name adds the full times.
+  // It starts with the words on the chip, which is what somebody who works by
+  // voice says to press it.
+  const name = isShort
+    ? `${text}, ${formatTimeRangeWords(coverage.largest.start, coverage.largest.end, timeZone)}`
+    : text;
 
   return (
     <InfoPopover

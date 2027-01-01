@@ -177,7 +177,7 @@ test("Saturday is short from 12 to 4 PM, every other day is covered, and the hou
   const chip = coverageChip(page, saturday);
   const hours = coverageHours(page, saturday);
   await expect(chip).toBeFocused();
-  await expect(chip).toHaveAccessibleName("Short from 12 to 4 PM");
+  await expect(chip).toHaveAccessibleName("Short 12–4, 12 to 4 PM");
 
   // Hour, needed, scheduled.
   for (const row of [

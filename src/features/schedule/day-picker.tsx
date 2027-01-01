@@ -26,7 +26,6 @@ export function DayPicker({ days, selectedDay, onSelect }: DayPickerProps) {
             key={day}
             type="button"
             aria-pressed={isSelected}
-            aria-label={`${isToday ? "Today, " : ""}${formatDayLong(day)}, ${hours} hours`}
             onClick={() => onSelect(day)}
             className={cn(
               "flex min-w-0 flex-col items-center rounded-control border py-2 text-caption tabular-nums transition-colors duration-150 ease-out",
@@ -35,10 +34,18 @@ export function DayPicker({ days, selectedDay, onSelect }: DayPickerProps) {
                 : "bg-surface text-ink-muted hover:bg-surface-inset",
             )}
           >
-            <span className={cn(isToday && "underline underline-offset-2")}>
+            {/* Said in full, in place of the short forms that fit here. */}
+            <span className="sr-only">
+              {`${isToday ? "Today, " : ""}${formatDayLong(day)}, ${hours} hours`}
+            </span>
+            <span
+              aria-hidden
+              className={cn(isToday && "underline underline-offset-2")}
+            >
               {formatWeekdayShort(day)}
             </span>
             <span
+              aria-hidden
               className={cn(
                 "text-title",
                 isSelected ? "font-bold" : "font-medium text-ink",
@@ -46,7 +53,7 @@ export function DayPicker({ days, selectedDay, onSelect }: DayPickerProps) {
             >
               {Number(day.slice(-2))}
             </span>
-            <span>{hours} h</span>
+            <span aria-hidden>{hours} h</span>
             {/* The chosen day also has a bar under it, for people who cannot
                 tell the dark one from the others. */}
             <span
