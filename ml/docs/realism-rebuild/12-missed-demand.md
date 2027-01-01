@@ -41,8 +41,8 @@ Two of the 24 closed in every arm. The result counts returns, freight, handling 
 ## What it says, and what it does not
 
 - **A realistic notebook adds nothing that can be told from zero to what the sales say already.** That is an unfavourable result for a tool whose promise is to capture missed demand, and it stands as it is.
-- **Even knowing everybody is worth little:** 0.3 points in the middle, and about one in hurried shops. Half of the value or more is lost between knowing and acting: the owner follows a part, the
-  brand wants a minimum, the season is over.
+- **Even knowing everybody is worth little:** 0.3 points in the middle, and about one in hurried shops. Likely reasons are that the owner follows a
+  part, a brand wants a minimum and the season ends. They were not taken apart.
 - **It is no verdict on Jambo.** The adviser is one plain rule with five lines a day. It does not know a hurried shop from a quiet one, and it only orders more of what the shop has: in this world nobody asks for
   what is not carried (NF-05), and that may be the most valuable thing a request log holds. So this example cannot show that part.
 - **What would turn it round:** owners who follow more, a log that has half of the requests and not a seventh, or requests for shoes the shop does not carry. None was run.
