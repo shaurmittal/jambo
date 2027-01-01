@@ -166,6 +166,7 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
         assert listed.pop("owner_pay") is False
         # The settings of the realism rebuild, all off.
         for name in (
+            "fits_its_sales sale_ladder steady_hours tired_owner "
             "goods tag_price price_elsewhere sale_draws local_trade stock_costs owner_hears "
             "always_follows settled_stock sound_shops sound_returns stock_is_bought reasoned_sales "
             "carry_over next_versions trades_calendar departments size_runs "

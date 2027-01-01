@@ -534,9 +534,9 @@ class WorldOptions:
     settled_stock: bool = False
     # An established shop knows what it sells. Its rent, staff, other bills and loan fit that, where
     # sound_shops goes by a third more. It holds 9 to 34 weeks of it, 17 in the middle, and a quiet
-    # one has no more shoes than that is enough for (ml/docs/world/FITS-ITS-SALES.md). Off, the weeks
-    # are of what people ask for, and a shop that sells 16 pairs a week can have 200 shoes in every
-    # size. It needs settled_stock, shop_sizes and steady_start.
+    # one has no more shoes than that is enough for (ml/docs/world/FITS-ITS-SALES.md). Off, the
+    # weeks are of what people ask for, and a shop that sells 16 pairs a week can have 200 shoes in
+    # every size. It needs settled_stock, shop_sizes and steady_start.
     fits_its_sales: bool = False
     # Whether as much comes back as to a shop with a door, 2 to 16%, within the shop's own window,
     # and mostly not worn (world/sound_returns.py). Off, a shop draws any share up to 40%.
