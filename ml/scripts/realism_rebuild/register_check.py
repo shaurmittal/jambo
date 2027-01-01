@@ -229,7 +229,7 @@ def main() -> int:
     )
     evidence = known_evidence()
     listed = (REGISTER.parent / "02-newly-found-issues.md").read_text(encoding="utf-8")
-    new = {f"NF-{n}" for n in re.findall(r"^\| N-(\d\d) \|", listed, re.M)}
+    new = {f"NF-{n}" for n in re.findall(r"^\| N-(\d\d+) \|", listed, re.M)}
     check(not new - names.keys(), f"newly found and missing: {sorted(new - names.keys())}")
     for i in issues:
         name = i.get("issue")

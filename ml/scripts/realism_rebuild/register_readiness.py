@@ -45,7 +45,7 @@ TASKS = [
     (
         "Markdowns",
         "markdown and clearance",
-        "Never marking down still earns a little more: 0.7 to 1.0 points of sales in the middle shop, in four runs (`11-stress-tests.md`). It was 3.5. The owner cuts every pair of a shoe when a third are too many (NF-84). How many people an offer brings in off the street is our assumption (RB-086).",
+        "Never marking down still earns a little more: 0.4 to 1.0 points of sales in the middle shop, in six runs (`11-stress-tests.md`, `15-beside-the-founders-answers.md`). It was 3.5. The owner cuts every pair of a shoe when a third are too many (NF-84). How many people an offer brings in off the street is our assumption (RB-086).",
         "Trust that a markdown can pay and can cost, by shop. Do not trust a gain of a point or two: an adviser that always said no would still look slightly good.",
     ),
     (
