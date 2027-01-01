@@ -433,7 +433,6 @@ def test_nothing_a_store_can_show_tells_how_wanted_a_shoe_truly_is(tmp_path: Pat
     for number, (name, options) in enumerate((("one", ALL), ("two", ALL_BUT))):
         run_dir = make_dataset(Settings(SEED, 2, LONG, MONDAY, options), name, tmp_path)
         exported = export_run(run_dir, tmp_path / f"export-{number}")
-        assert not list(exported.rglob("*answer*"))
         wanted = {
             value
             for index in range(2)

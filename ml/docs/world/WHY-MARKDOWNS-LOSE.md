@@ -61,12 +61,13 @@ Two runs of the same shop, one with the owner's cuts on single shoes and one wit
 
 ## What a real shop may have that this one has not
 
-1. **Place.** Here old boots take no room from new sandals. No shelf is ever full.
-   (That was so on `b4f6f64`, when this was measured. Since the same afternoon `wall_room` gives a shop so many places, and it is on in `REBUILT`. The numbers on this page are from before it.)
+1. **Place.** When this was measured old boots took no room from new sandals. **Since the evening of 1 January a wall has an end ([WALL-ROOM.md](WALL-ROOM.md)), and never marking down still gains:** +0.6 (+0.2 to +1.4) on 24 fresh shops, 10 gain and 1 loses. An owner who chooses well hides the slow shoes in the back for nothing.
 2. **A use for the money.** A shop with money to spare earns nothing with it here, and one without pays no price for that.
 3. **More people for a real clearance.** `sale_draws` has some of it.
 
-None of the three was added, for that would be a number chosen so that markdowns win. Question 37 in [NOTES-FOR-SHAURYA.md](NOTES-FOR-SHAURYA.md) asks shop owners which it is.
+Place was added at a founder's word and not for what it did. The other two were not, for that would be a number chosen so that markdowns win. Question 37 in [NOTES-FOR-SHAURYA.md](NOTES-FOR-SHAURYA.md) asks shop owners which it is.
+
+**Shaurya answered on 2 January 2027:** an owner marks down a shoe that does not sell, or to clear space, and in both cases because "lower price will attract customers". Money and looks were offered and not named. So what matters is how many of those who buy a cut shoe are new, and how many would have bought another shoe here. Our range for that is an assumption (`NEW_BUYERS`), and the World lane looks for evidence.
 
 **Until then:** a model that learns here will find that cutting hardly pays. Nobody may take that as advice for a real shop.
 

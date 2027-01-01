@@ -28,3 +28,12 @@
 - **A table in the middle, a window and a tent outside** are not in it.
 - **The wall does not grow** when a shop takes on more brands.
 - **The adviser does not know how many places there are.**
+
+## Does the wall fill up over two years?
+
+Looked at on 2 January 2027, because the World lane found four times as many hidden wishes in the second year as at the start. 16 shops (seeds 2121 and 2222), two years, with the rules of that night but without `keeps_up`, computed once. In the middle shop 1 to 4 of 100 wishes meet a shoe that is there and is not seen, in the first year and in the second. It is much in three shops:
+
+- **One shop took in twice the shoes it had room for** (283, then 560, for 262 places), and its owner never takes an old one down. 20 to 35 of 100 wishes.
+- **In two shops most of it is odd pairs,** which are also passed over by `broken_runs`. That is meant.
+
+**So the wall is not at fault, and no number was changed.** A range that doubles was: `keeps_up` now ties what comes in to what wears out.

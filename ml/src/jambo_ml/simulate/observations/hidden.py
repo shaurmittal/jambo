@@ -430,7 +430,8 @@ class RescueStep:
     not placed. They never say why. An effort that is done in one evening or ends by itself, such as
     a sale, has no row for its end. One that the owner still goes on with has none either. "close"
     begins with the last sale, and ends on the evening on which the shop closes on purpose. A store
-    without that second row that closed for good did not do so on purpose. Only a run with rescues
+    without that second row that closed for good did not do so on purpose. With owner_leaves the
+    two rows say "retires" or "illness" when it was not the money. Only a run with rescues
     on (WorldOptions) can have these.
     """
 
@@ -533,7 +534,8 @@ class WalkedOut:
 class NotOnTheWall:
     """A wish for a shoe that was there in no size that morning, and that was not asked for.
 
-    With wall_room also one for a shoe that was there and had no place on the wall.
+    With wall_room also one for a shoe that was there and had no place on the wall, and with
+    broken_runs one for a shoe with so few sizes left that they did not notice it.
 
     They saw that it was not there, and asked for another one or for nothing. The outcomes have what
     was asked for. What was wanted is here and in no other table, and the answer key (truth.py) goes
@@ -739,6 +741,28 @@ class WaitingBox:
 
 
 @dataclass(frozen=True)
+class MarkdownCoin:
+    """A shoe whose first markdown a coin decided. Only a run with markdown_coin on has these.
+
+    Each shoe has at most one. cut says what the coin said, and not whether the shoe is ever cut:
+    from free_on a shoe that kept its price may be cut as any other, and an owner who clears out to
+    save the shop cuts it before. Compare by cut, and never by what became of the shoe.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    day: date  # the new price, if it gets one, holds from the next morning
+    style_id: str
+    color: str
+    markdown_bps: int  # what the owner had in mind
+    cut: bool
+    free_on: date | None  # when one that kept its price may be cut. None: it was cut
+
+
+@dataclass(frozen=True)
 class OwnerEvening:
     """What an owner had time for, on one evening. Only a run with owner_evenings on has these."""
 
@@ -797,6 +821,7 @@ class HiddenLog:
     waiting_boxes: tuple[WaitingBox, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     owner_evenings: tuple[OwnerEvening, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     supplier_endings: tuple[SupplierEnding, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    markdown_coins: tuple[MarkdownCoin, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.

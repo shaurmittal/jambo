@@ -55,6 +55,9 @@ def usually_held(known: Tables) -> float:
 def vanished(known: Tables) -> float | None:
     """Units that counts took off, less those they added, for 100 units usually held.
 
+    Pairs that were typed in and never came are taken off: a count misses them too, and nobody
+    took them.
+
     What a bulk buyer took is no loss: the books have money for that size on that day. Nor is what
     went back to a brand. Only `brand_deals` says which that was, and an export has no such table:
     without it those pairs look lost.
@@ -71,7 +74,19 @@ def vanished(known: Tables) -> float | None:
         gone = gone.filter(after.is_between(1, 4), pl.col("delta_units") < 0)
         counts = counts.join(gone, on=["day", "variant_id"], how="anti")
     held = usually_held(known)
-    return -100 * counts["delta_units"].sum() / held if held else None
+    gone = -counts["delta_units"].sum() - typed_too_many(known)
+    return 100 * gone / held if held else None
+
+
+def typed_too_many(known: Tables) -> float:
+    """Pairs that were typed in beyond those on the brand's bill, less those typed in too few.
+
+    Only of lines that differ from the order as well: a bill alone can be the one that is wrong.
+    """
+    if not {"receipts", "purchase_orders", "postings"} <= known.keys():
+        return 0.0
+    odd = check_deliveries(known).filter(pl.col("verdict") == "ask", pl.col("bill_cents") > 0)
+    return (odd["received_units"] - odd["bill_cents"] / odd["unit_cost_cents"]).sum()
 
 
 def since_counted(known: Tables, evening: date) -> pl.DataFrame:

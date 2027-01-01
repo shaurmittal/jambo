@@ -101,3 +101,20 @@ So a later comparison has to run all rules again on the shops it uses, and not c
 | The gain is known to about, points of 100 | 2 to 7 | 2 to 6 | 1 to 4 | 1 to 3 | 1 to 3 |
 
 **So 60 shops are enough to see a gain of 10,** which is what experiment 1 asks for, and 30 hardly. More than 120 say little more. This is about the test alone. How many shops a model needs to *learn* from cannot be known before one is trained.
+
+## How much room a model has
+
+`ceiling.py` puts two forecasters beside the rule whom nobody can be. One has the true rate of the last four weeks. The other has the true rate of every day to come, and only luck and the owner's markdowns are left to it. 60 shops of `c8930fef` (seeds 4001, 4003, 4007), middle shop, pairs off for each pair wanted:
+
+| Shoes | Days ahead | The rule | Knows today | Knows all | Room above the rule |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All | 28 | 0.77 | 0.80 | 0.51 | 34 of 100 |
+| All | 91 | 0.71 | 0.79 | 0.34 | 52 of 100 |
+| All | 182 | 0.71 | 0.82 | 0.29 | 59 of 100 |
+| On sale under 13 weeks | 91 | 0.84 | 0.74 | 0.33 | 60 of 100 |
+| 13 weeks to a year | 91 | 0.75 | 0.83 | 0.32 | 58 of 100 |
+| Over a year | 91 | 0.65 | 0.76 | 0.38 | 42 of 100 |
+
+**There is room, and most of it is in young shoes.** A gain of 10 of 100, which experiment 1 asks for, is about a fifth of it at 13 weeks. Knowing today perfectly does not help, because shoes, seasons and ages move: what is to be learned is how a shoe goes on, and not how it stands. **It does not say that a model can get there.** Nobody can see in the records a part of what the second one knows, and no model was trained.
+
+Does the rate fit? Looked at in 20 shops: where I checked and the shop stayed open, the people who came were 0.97 to 1.01 of those it expects, and wishes 0.93 in the middle shop. It expects too few for the slowest shoes, which is the markdown that it leaves out, and too many for the best ones.

@@ -72,7 +72,9 @@ def test_the_menu_of_a_day_hears_what_is_left_of_each_shoe(monkeypatch: pytest.M
 
 
 def test_age_counts_without_last_years_models_too() -> None:
-    options = replace(REBUILT, worn_range=True, carry_over=False, next_versions=False)
+    options = replace(
+        REBUILT, worn_range=True, carry_over=False, next_versions=False, keeps_up=False
+    )
     demand = world_store(42, 3, MONDAY, 400, options).demand
     day = MONDAY + timedelta(days=399)
     by_age = demand.goods.left(day)

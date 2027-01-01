@@ -37,7 +37,9 @@ from jambo_ml.simulate.core.interfaces import (
     Delivery,
     Evening,
     LateEntry,
+    Loss,
     NewPrice,
+    NoneToSend,
     PlacedOrder,
     PlannedDelivery,
     Request,
@@ -110,7 +112,11 @@ def the_store(**changes: object) -> StoreScenario:
             ),
             DAY_THREE: normal_morning(
                 price_cents={SIZE_8: DEARER.list_price_cents, SIZE_9: 12000},
-                deliveries=(Delivery("po-1/final", "po-1", SIZE_8, 10, 2),),
+                deliveries=(
+                    Delivery("po-1/final", "po-1", SIZE_8, 10, 2),
+                    # An order from before the first day, of which the brand has none left.
+                    Delivery("po-2/final", "po-2", SIZE_9, 0, 6, answer=NoneToSend(None)),
+                ),
                 recounts=(SIZE_9,),
             ),
         },
@@ -146,6 +152,7 @@ def the_store(**changes: object) -> StoreScenario:
         variants=(replace(boot("8", 0, SIZE_8), new_prices=(DEARER,)), boot("9", 1, SIZE_9)),
         back_office=office,
         ears=Notebook(),
+        losses=(Loss("broke", at(DAY_TWO, 16), SIZE_8, 1, "damage", written_off=True),),
         late_entries={"late": LateEntry(timedelta(minutes=30), "written on paper")},
         return_visits={"on-time": ReturnVisit(timedelta(hours=2), True, "unworn")},
         **changes,
@@ -255,7 +262,7 @@ def test_a_column_nobody_decided_about_does_not_get_into_an_export(
 def test_an_export_is_the_observed_tables_and_one_note_and_nothing_else(whole: Path) -> None:
     tables = {f"observed/synthetic_observed_{table}.parquet" for table in MAY_BE_THERE}
     # The four tables that stay behind as a whole.
-    behind = {"supplier_answers", "shifts", "supplier_offers", "brand_deals"}
+    behind = {"shifts", "supplier_offers", "brand_deals", "passed_over"}
     assert set(OBSERVED) - set(MAY_BE_THERE) == behind
     assert files_in(whole) == {"export.json", *tables}
 
@@ -554,10 +561,10 @@ def test_every_table_has_the_rows_the_systems_had_shown_by_then(
 
 def test_the_tables_that_may_be_missing_are_those_that_a_run_may_lack() -> None:
     marked = {table.name for table in fields(ObservedLog) if table.metadata.get("only_with_rows")}
-    left_out = {"supplier_answers", "shifts", "supplier_offers", "brand_deals"}
+    left_out = {"shifts", "supplier_offers", "brand_deals", "passed_over"}
     assert (
         set(EXPORTED_WITH_ROWS)
-        == {"price_list_changes", "request_notes", "advice_given"}
+        == {"price_list_changes", "write_offs", "supplier_answers", "request_notes", "advice_given"}
         == marked - left_out
     )
 

@@ -28,7 +28,7 @@ from typing import Final
 from jambo_ml.simulate import assembly_back_office as office
 from jambo_ml.simulate import assembly_buying_rules as rules
 from jambo_ml.simulate.assembly_buying_rules import refills
-from jambo_ml.simulate.audit.dice import REBUILT
+from jambo_ml.simulate.audit.dice import EVERYTHING, REBUILT
 from jambo_ml.simulate.audit.paired import one_shop
 from jambo_ml.simulate.core.interfaces import Visible
 from jambo_ml.simulate.world.buying import Line, Plan
@@ -71,17 +71,39 @@ ARMS: Final[Mapping[str, Mapping[str, object]]] = {
     },
     "an adviser with the sales": {"adviser": "sales"},
     "an adviser with a notebook": {"adviser": "notes"},
+    # One of the newest rules taken away, or put in, and nothing else.
+    "no brand turns": {"brand_turns": False},
+    "no brand is liked more": {"brand_taste": False},
+    "picked-over shoes sell as ever": {"broken_runs": False},
+    "no more shoes shown than taken": {"line_sheets": False},
+    "broken pairs are written off": {"writes_off": True},
+    "trouble on days of its own": {"bad_spells": True},
+    "the range keeps up": {"keeps_up": True},
+    # What counting more is worth (capability 1.8). The records of the first day stay the same.
+    "nobody counts the best every week": {},
+    "the best are counted every week": {},
+    "the whole shop is counted once a year": {},
+    "the whole shop is counted four times a year": {},
 }
 # Parts of the usual hours, in hundredths of a percent, from the first evening on.
 HOURS: Final = {"half the staff hours": 5_000, "nobody but the owner": 0}
 OWNER_REVIEWS: Final = office.WorldBackOffice._review
 OWNER_DECIDES: Final = office.WorldBackOffice._decide
 OWNER_BEGINS: Final = office.WorldBackOffice.__post_init__
+# "before" is every setting that was there when the rebuild began on 31 December 2026.
+WORLDS: Final = {"rebuilt": REBUILT, "before": EVERYTHING}
 AT: Final = ("earned", "earned_26w", "earned_13w")
 
 
-def live(job: tuple[str, int, int, int, tuple[str, ...]]) -> dict[str, object]:
-    arm, seed, index, days, without = job
+WEEKLY: Final = {"nobody counts the best every week": None, "the best are counted every week": 1}
+A_YEAR: Final = {
+    "the whole shop is counted once a year": 1,
+    "the whole shop is counted four times a year": 4,
+}
+
+
+def live(job: tuple[str, int, int, int, tuple[str, ...], str]) -> dict[str, object]:
+    arm, seed, index, days, without, world = job
     if arm in HOURS:
         office.hours_from_now_on = lambda rule, hours_bps, books: HOURS[arm]
         office.looks_tonight = lambda rule, first_day, today: True
@@ -92,7 +114,17 @@ def live(job: tuple[str, int, int, int, tuple[str, ...]]) -> dict[str, object]:
         rules._SIMPLE_RULES = {"weeks_of_stock": only_what_sold}
     if arm in ("an owner who knows no seasons", "no seasons, and never marks down"):
         office.WorldBackOffice.__post_init__ = forgets_the_seasons
-    options = replace(REBUILT, **dict.fromkeys(without, False))
+    if arm in WEEKLY:
+        drawn = office.counts_are_work
+        office.counts_are_work = lambda seed, store: replace(
+            drawn(seed, store), weekday=WEEKLY[arm]
+        )
+    if arm in A_YEAR:
+        habit = office.stock_counts
+        office.stock_counts = lambda seed, store: replace(
+            habit(seed, store), times_a_year=A_YEAR[arm]
+        )
+    options = replace(WORLDS[world], **dict.fromkeys(without, False))
     return {"arm": arm, **one_shop((seed, index, days, replace(options, **ARMS[arm])))}
 
 
@@ -216,6 +248,7 @@ def main() -> None:
     parser.add_argument("--shops", type=int, default=8)
     parser.add_argument("--days", type=int, default=365)
     parser.add_argument("--without", default="", help="settings to turn off, with commas")
+    parser.add_argument("--world", choices=WORLDS, default="rebuilt")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--out", type=Path, required=True)
     given = parser.parse_args()
@@ -224,7 +257,7 @@ def main() -> None:
         parser.error(f"there is no arm called {unknown[0]!r}")
     without = tuple(name for name in given.without.split(",") if name)
     jobs = [
-        (arm, int(seed), index, given.days, without)
+        (arm, int(seed), index, given.days, without, given.world)
         for arm in arms
         for seed in given.seeds.split(",")
         for index in range(given.shops)

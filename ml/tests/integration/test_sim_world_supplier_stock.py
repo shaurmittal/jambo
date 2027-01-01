@@ -651,14 +651,18 @@ def numbers_in(value: object) -> set[float]:
     return {value} if isinstance(value, float) else set()
 
 
-def test_no_export_and_no_feature_has_the_answers_and_nothing_shows_they_are_left_out(
-    run_dir: Path, tmp_path: Path
-) -> None:
+def test_an_export_has_the_answers_and_no_feature_does(run_dir: Path, tmp_path: Path) -> None:
     exported = export_run(run_dir, tmp_path / "export")
-    assert "supplier_answers" not in EXPORTED
-    assert set(LEFT_OUT["supplier_answers"]) == {field.name for field in fields(ObservedAnswer)}
-    assert not list(exported.rglob("*answer*"))
-    assert "answer" not in (exported / "export.json").read_text(encoding="utf-8")
+    columns = {field.name for field in fields(ObservedAnswer)}
+    assert set(EXPORTED_WITH_ROWS["supplier_answers"]) == columns - set(
+        LEFT_OUT["supplier_answers"]
+    )
+    assert LEFT_OUT["supplier_answers"] == ("run_id",)
+    told = pl.read_parquet(exported / "observed" / FILE)
+    boxes = pl.read_parquet(exported / "observed" / "synthetic_observed_receipts.parquet")
+    assert told.height == len(read_observed(run_dir).supplier_answers) > 0
+    # An answer and the line that takes the order off are one piece of news with one number.
+    assert told.join(boxes, on=["store_id", "event_id", "sequence"], how="anti").is_empty()
     for table, columns in EXPORTED.items():
         assert "more_from_day" not in columns
         path = exported / "observed" / f"synthetic_observed_{table}.parquet"
@@ -666,7 +670,8 @@ def test_no_export_and_no_feature_has_the_answers_and_nothing_shows_they_are_lef
     # The numbers of the rows have no gap where an answer was.
     there = {path.stem.removeprefix("synthetic_observed_") for path in exported.rglob("*.parquet")}
     listed = [*EXPORTED, *(table for table in EXPORTED_WITH_ROWS if table in there)]
-    numbered = [t for t in listed if t not in ("opening_stock", "stores", "store_days")]
+    unnumbered = ("opening_stock", "stores", "store_days", "supplier_answers")
+    numbered = [t for t in listed if t not in unnumbered]
     for store_id in ("store-0", "store-1"):
         found = []
         for table in numbered:

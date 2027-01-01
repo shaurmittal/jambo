@@ -1,6 +1,6 @@
 # A shop that replaces what wears out
 
-*World lane, 2 January 2027. `world/keeps_up.py`, setting `keeps_up`, off by default. Every number is our assumption.*
+*World lane, 2 January 2027. `world/keeps_up.py`, setting `keeps_up`, off by default, and in `REBUILT` since the same day. Every number is our assumption.*
 
 **What was wrong.** Every shop has a habit of taking in new shoes: none, one, two, four or six times a year, and
 between 10 and 80 of 100 of its styles again in a year. Both were drawn without looking at the shop. So a shop in

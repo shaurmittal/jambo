@@ -17,6 +17,7 @@ from sim_fixture import two_size_store as plain_store
 from jambo_ml.simulate import troubles as troubles_module
 from jambo_ml.simulate.core.clock import BusinessDay, business_days
 from jambo_ml.simulate.core.interfaces import (
+    Adjustment,
     BookPosting,
     Delivery,
     Evening,
@@ -320,6 +321,29 @@ def test_nothing_the_store_can_see_changes_when_a_unit_is_lost() -> None:
     kept = run(store_with(shopper, size_8_units=3))
     assert lost.observed == kept.observed
     assert lost.hidden != kept.hidden
+
+
+def test_somebody_who_writes_off_what_broke_takes_it_off_the_record_too() -> None:
+    broke = Loss("loss-1", at(DAY_ONE, 12), SIZE_8, 2, "damage", written_off=True)
+    result = run(store_with(size_8_units=3, losses=(broke,)))
+    assert closing(result) == [(1, 1), (1, 1), (1, 1)]
+    (row,), (change,) = result.observed.write_offs, result.observed.adjustments
+    assert (row.units, row.reason, row.adjustment_id) == (2, "damage", change.event_id)
+    assert [loss.units for loss in result.hidden.losses] == [2]
+    assert adds_up(result)
+
+
+def test_a_till_takes_off_no_more_than_it_says_there_is() -> None:
+    # The record has one pair less than the shelf, by a mistake made before.
+    mistake = Adjustment("wrong", at(DAY_ONE, 11), SIZE_8, -1, "typed in wrong")
+    for units, said in ((2, 1), (1, 0)):
+        broke = Loss("loss-1", at(DAY_ONE, 12), SIZE_8, units, "damage", written_off=True)
+        scenario = store_with(size_8_units=units, losses=(broke,))
+        result = run(replace(scenario, adjustments=(mistake,)))
+        assert closing(result)[0] == (0, 0)
+        assert [row.units for row in result.observed.write_offs] == [said][: bool(said)]
+        assert len(result.observed.adjustments) == 1 + bool(said)
+        assert adds_up(result)
 
 
 def test_a_shopper_after_the_loss_finds_an_empty_shelf_while_the_record_says_one() -> None:

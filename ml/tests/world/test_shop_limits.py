@@ -65,6 +65,28 @@ def test_the_lines_are_told_in_sales_and_a_shop_sells_seven_of_ten() -> None:
             assert out is ((one and small) or (other and large))
 
 
+def test_the_lines_move_with_what_a_shop_really_sells() -> None:
+    """In the rebuilt world a shop sells half of what it is made for, and a line is in sales."""
+    for line, year in (
+        ("smallest_shop", smallest_year_cents),
+        ("largest_shop", largest_year_cents),
+    ):
+        per_visit = 365 / 7 * 0.2 * mean(row.price_cents for row in ROWS)
+        alone = {"smallest_shop": False, "largest_shop": False, line: True}
+        for share in (0.5, 0.7):
+            edge = int(year(42) / (per_visit * share))
+            out = [
+                is_left_out(
+                    42, replace(STORE, weekly_visits=visits), 0.2, ROWS, sells=share, **alone
+                )
+                for visits in (edge, edge + 1)
+            ]
+            assert out == [line == "smallest_shop", line == "largest_shop"]
+    for wrong in (0.0, -0.5, 1.1, float("nan")):
+        with pytest.raises(ValueError, match="share of what it is asked for"):
+            is_left_out(42, STORE, 0.2, ROWS, sells=wrong, **BOTH)
+
+
 def test_another_shop_has_another_number_and_the_first_keeps_its_own() -> None:
     assert drawn_again(7, 0) == 7
     assert drawn_again(7, 1) == AGAIN + 7 and drawn_again(7, 2) == 2 * AGAIN + 7

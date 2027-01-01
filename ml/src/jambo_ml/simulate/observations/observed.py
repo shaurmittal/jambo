@@ -267,6 +267,54 @@ class BrandDeal:
 
 
 @dataclass(frozen=True)
+class PassedOver:
+    """A shoe that a brand showed this shop for a later season and that the owner did not take.
+
+    It is never in the shop. What was taken of the same sheet is in the catalog. It is a paper from
+    a rep and in no till system, so an export leaves the table out (export.py). Only a run with
+    line_sheets (WorldOptions) has these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # opening time
+    available_at: datetime
+    day: date
+    instead_of: str  # the style that was taken for the same place in the range
+    style_id: str
+    color: str
+    supplier_id: str
+    sizes: int  # how many it comes in
+    launch_day: date
+    cost_cents: int
+    list_price_cents: int
+
+
+@dataclass(frozen=True)
+class WriteOff:
+    """Units that somebody took off the stock record when they broke, with the reason typed in.
+
+    The change itself is in adjustments, like every other. Only some shops do this, and none does
+    it every time (writes_off in WorldOptions). No row says nothing: the pair may have been stolen,
+    or broken and not written down.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str  # counts the write-offs
+    sequence: int
+    at: datetime
+    available_at: datetime
+    day: date
+    adjustment_id: str  # event_id in adjustments
+    variant_id: str
+    units: int
+    reason: str
+
+
+@dataclass(frozen=True)
 class RequestNote:
     """A line in the shop's notebook: somebody asked for this and did not get it.
 
@@ -465,11 +513,13 @@ class ObservedLog:
     store_days: tuple[StoreDay, ...] = ()
     supplier_answers: tuple[ObservedAnswer, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     price_list_changes: tuple[PriceListChange, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    write_offs: tuple[WriteOff, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     request_notes: tuple[RequestNote, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     advice_given: tuple[AdviceGiven, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     shifts: tuple[WorkedShift, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     supplier_offers: tuple[ObservedOffer, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     brand_deals: tuple[BrandDeal, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    passed_over: tuple[PassedOver, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "ObservedLog":
         return self._where(lambda row: row.store_id == store_id)

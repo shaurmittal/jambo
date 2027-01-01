@@ -102,6 +102,12 @@ def check_who_comes(scenario: StoreScenario, made: DayDemand, came: DayDemand) -
         raise ValueError(f"{scenario.store.store_id}: somebody came who was never made")
 
 
+def _wishes(wants: Request) -> set[str]:
+    """Every variant that somebody thought of, of both things they may want."""
+    both = (wants,) if wants.second is None else (wants, wants.second)
+    return {one for wish in both for one in (wish.first_choice, *wish.alternatives)}
+
+
 def check_who_asks(
     scenario: StoreScenario, made: DayDemand, said: WallDemand, there: Set[str]
 ) -> None:
@@ -109,13 +115,16 @@ def check_who_asks(
     nothing, somebody asks for a shoe that is not there instead, nobody says what they wanted, or
     somebody could go home with one pair twice who did not want two of it.
 
-    there has the variants with a unit at the opening.
+    there has the variants with a unit at the opening. A shoe that somebody overlooked is not there
+    for them.
     """
     shoes = scenario.shoes
     on_the_wall = {shoes[variant_id] for variant_id in there}
+    missed: set[tuple[str, ...]] = set()  # by the shopper who is looked at
 
     def is_there(variant_id: str) -> bool:
-        return shoes.get(variant_id) in on_the_wall
+        shoe = shoes.get(variant_id)
+        return shoe in on_the_wall and shoe not in missed
 
     def may_ask(wish: Request, ask: Request, taken: Sequence[str] = ()) -> bool:
         """Whether somebody with this wish may ask for this. A second wish is looked at apart.
@@ -160,17 +169,21 @@ def check_who_asks(
     asks = {request.request_id: request for request in said.demand.requests}
     expected, right = [], True
     for wants in made.requests:
+        unseen = said.overlooked.get(wants.request_id, frozenset())
+        right &= unseen <= _wishes(wants)
         if wants.request_id not in said.wanted:
             expected.append(wants)
             continue
         ask = asks.get(wants.request_id)
         alone = None if wants.second is None else asks.get(wants.second.request_id)
+        missed = {shoes[variant_id] for variant_id in unseen if variant_id in shoes}
         expected.extend(one for one in (ask, alone) if one is not None)
         right &= said.wanted[wants.request_id] == wants and adds_up(wants, ask, alone)
     if (
         not right
         or tuple(expected) != said.demand.requests
         or not said.wanted.keys() <= {request.request_id for request in made.requests}
+        or not said.overlooked.keys() <= {request.request_id for request in made.requests}
         or said.demand.visits != made.visits
         or said.demand.tried_on != made.tried_on
     ):

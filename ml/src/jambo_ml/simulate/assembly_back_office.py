@@ -53,6 +53,7 @@ from jambo_ml.simulate.world.billing import (
     scheduled_credit,
 )
 from jambo_ml.simulate.world.brand_deals import Asked, BrandAccounts, UnsoldShoe, half_of
+from jambo_ml.simulate.world.brand_turns import as_it_is_now, turns
 from jambo_ml.simulate.world.business import Store
 from jambo_ml.simulate.world.buying import (
     MOST_TIMES_USUAL,
@@ -145,15 +146,17 @@ from jambo_ml.simulate.world.lower_rent import (
     rent_due,
     yes_per_late,
 )
+from jambo_ml.simulate.world.markdown_coin import Toss, still_waits, tossed
 from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, Tagged, markdown_steps
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.mishaps import Mishaps, repair_bills
 from jambo_ml.simulate.world.nearest_box import one_more_share
-from jambo_ml.simulate.world.network import deliveries
+from jambo_ml.simulate.world.network import SPELL_DAYS, deliveries
 from jambo_ml.simulate.world.new_openings import NewOpening, takes_a_pay, takes_home
 from jambo_ml.simulate.world.order_days import OrderDays, order_days
 from jambo_ml.simulate.world.other_costs import LAST_LOAN_DAY, OtherCosts, other_bills, rent_now
 from jambo_ml.simulate.world.owner_evenings import owner_evenings, uses_quiet
+from jambo_ml.simulate.world.owner_leaves import Leaving, last_sale
 from jambo_ml.simulate.world.owner_pay import (
     LOOKS_BACK_DAYS as SPENDING_DAYS,
 )
@@ -279,6 +282,9 @@ ANY_SUM_CENTS = 10**15
 # The simple buying rules read four weeks of sales, whatever the owner's own habit is.
 SIMPLE_RULE_LOOK_BACK_DAYS = 28
 
+
+# The manifest has the turns of a brand for this long after the first day.
+TOLD_YEARS = 3
 
 # Habits that can do nothing when another one is 0. They are drawn all the same, so the manifest
 # has None for them and nobody takes them for numbers the store goes by.
@@ -545,6 +551,8 @@ class WorldBackOffice:
     sales_rule: ReasonedSales | None = None
     # With sale_draws: a shoe of which no pair is left has no sign in the window, whoever cut it.
     no_empty_signs: bool = False
+    # Whether a coin decides which shoes get their first markdown (world/markdown_coin.py).
+    markdown_coin: bool = False
     # Whether this owner may be one who pays for fewer hours after a loss. It needs fixed_costs.
     cuts_hours: bool = False
     # Whether this owner tries to save the shop when the money runs out. It needs fixed_costs.
@@ -577,6 +585,11 @@ class WorldBackOffice:
     # Whether each brand is established, small or badly run, and has its lateness from that
     # (SUPPLIER-KINDS.md). It needs supplier_habits and one_shipment.
     supplier_kinds: bool = False
+    # Whether a brand can change for good on a day of the run (world/brand_turns.py).
+    brand_turns: bool = False
+    # Whether a brand's trouble begins and ends on days of its own (BAD-SPELLS.md). It needs
+    # supplier_habits.
+    bad_spells: bool = False
     # What each brand sends at least, by id (SMALLEST-ORDER.md). It is on the brand's price list, so
     # the owner knows it. None: every brand sends any order.
     smallest_orders: Mapping[str, SmallestOrder] | None = None
@@ -598,6 +611,8 @@ class WorldBackOffice:
     pays_first: bool = False
     # Whether a supplier that has waited for months ends it (ENDS-IT.md). It needs expected_buying.
     supplier_ends_it: bool = False
+    # When the owner retires or falls ill (OWNER-LEAVES.md). None: they stay.
+    leaving: Leaving | None = None
     # Whether what lands is typed in only when somebody unpacks it (BOXES-WAIT.md). The owner sees
     # the box in the back room and does not order again what is in it.
     typed_in_later: bool = False
@@ -820,6 +835,8 @@ class WorldBackOffice:
     # have begun, and what the books said at their own last look. All three are hidden.
     _rescue_rule: Rescues | None = field(init=False, default=None)
     _trouble: Trouble = field(init=False, default_factory=Trouble)
+    # Whether it closes because the owner leaves, and not for want of money.
+    _leaves: bool = field(init=False, default=False)
     _trouble_looked: Books | None = field(init=False, default=None)
     # The loan they got: the evening it came in, what is due each month, and how many payments are
     # left. And its line in tonight's books.
@@ -862,6 +879,9 @@ class WorldBackOffice:
     # What went into the books today. A bill is posted in the morning and handed over at night.
     _posted: list[Posting] = field(init=False, default_factory=list)
     _marked_down: dict[str, int] = field(init=False, default_factory=dict)
+    # With markdown_coin: the coin of each shoe, by style and colour, and those of this evening.
+    _coins: dict[tuple[str, str], Toss] = field(init=False, default_factory=dict)
+    _coins_tonight: list[Toss] = field(init=False, default_factory=list)
     # With markdown_steps: the evening on which the owner last changed the markdown of a variant,
     # up or down. The new price is there from the next morning on.
     _tag_changed: dict[str, date] = field(init=False, default_factory=dict)
@@ -1065,6 +1085,8 @@ class WorldBackOffice:
             name: supplier_habits(self.seed, name) if self.supplier_habits else None
             for name in sorted({row.supplier_id for row in self.rows})
         }
+        if self.bad_spells and not self.supplier_habits:
+            raise ValueError("A brand's bad spells go by its habits")
         if self.supplier_kinds:
             if not (self.supplier_habits and self.one_shipment):
                 raise ValueError("A kind of brand is about its habits and its boxes")
@@ -1074,6 +1096,8 @@ class WorldBackOffice:
                 for name, habits in self.habits_of.items()
             }
             self.habits_of = {name: kind.habits for name, kind in self._kinds.items()}
+        elif self.brand_turns:
+            raise ValueError("A turn is about what kind a brand is. It needs supplier_kinds")
         if self.pays_first:
             if self.expected_buying is None:
                 raise ValueError("Who waits for their money needs the trust of the suppliers")
@@ -1292,6 +1316,9 @@ class WorldBackOffice:
         drawn = {name: _written(habits) for name, habits in self.habits_of.items() if habits}
         if drawn:
             settings["supplier_habits"] = drawn
+        if self.bad_spells:
+            # The days themselves are for nobody: they follow from the seed.
+            settings["bad_spells"] = {"days": list(SPELL_DAYS)}
         if self.one_shipment:
             settings["one_shipment"] = {
                 name: {"apart": rule.apart, "no_box_on": list(rule.no_box_on)}
@@ -1303,6 +1330,16 @@ class WorldBackOffice:
             settings["supplier_kinds"] = {
                 name: {"kind": kind.kind, "short_boxes": kind.short_boxes}
                 for name, kind in self._kinds.items()
+            }
+        if self.brand_turns:
+            # All that it can meet in TOLD_YEARS, for it is not told here how long the run is.
+            until = self.first_day + timedelta(days=365 * TOLD_YEARS)
+            settings["brand_turns"] = {
+                name: [
+                    {"day": turn.day.isoformat(), "times": turn.times}
+                    for turn in turns(self.seed, name, self.first_day, until)
+                ]
+                for name in self._kinds
             }
         if self._drop_rule is not None:
             settings["range_drops"] = asdict(self._drop_rule)
@@ -1805,6 +1842,7 @@ class WorldBackOffice:
         taken, self._taken = self._taken, []
         asked, self._asked_brands = self._asked_brands, []
         ended, self._ended_tonight = self._ended_tonight, []
+        coins, self._coins_tonight = self._coins_tonight, []
         return Evening(
             cash_cents=self.book.cash_cents,
             payable_cents=self.book.due_through(date.max),
@@ -1824,6 +1862,7 @@ class WorldBackOffice:
             offers=tuple(offers),
             brand_deals=tuple(asked),
             time_spent=None if self._time is None else self._time.spent(),
+            coins=tuple(coins),
             closes_for_good=closes,
             ended_by=tuple(ended),
         )
@@ -2168,6 +2207,7 @@ class WorldBackOffice:
         The owner has the store's own records and nothing else: the bank balance, the bills, and
         what was earned and owed since they last looked. Asked after tonight's payments.
         """
+        self._see_whether_the_owner_leaves(today)
         rule = self._rescue_rule
         if rule is None or not looks_at_the_bank(rule, self.first_day, today):
             return
@@ -2195,6 +2235,23 @@ class WorldBackOffice:
         self._rescue_steps += [(effort, "ends") for effort in sorted(was.on - self._trouble.on)]
         # Nothing begins or ends but in a look, so this is the only time to say so.
         self._win_back(*self._trouble.since("win back"))
+
+    def _see_whether_the_owner_leaves(self, today: date) -> None:
+        """The evening on which an owner settles that they stop, whatever the bank says.
+
+        Nothing is bought after it, as for who closes for want of money. Who closes for that
+        already goes on with it.
+        """
+        gone = self.leaving
+        if gone is None or today != gone.tells or self._trouble.closes is not None:
+            return
+        self._rescue_steps += [(effort, "ends") for effort in sorted(self._trouble.on)]
+        self._rescue_steps.append((gone.why, "begins"))
+        self._trouble = replace(self._trouble, on=frozenset(), closes=gone.closes)
+        self._leaves = True
+        sale = last_sale(gone, self.store_id)
+        if sale is not None and self.campaigns:
+            self._campaigns.append(sale)
 
     def _would_do_nothing(self, today: date, visible: Visible) -> frozenset[Effort]:
         """What the owner passes over tonight, for in this shop it would change nothing.
@@ -2494,7 +2551,8 @@ class WorldBackOffice:
         if self.fixed_costs is None:
             return False
         if self.rescues and self._trouble.closes == today:
-            self._rescue_steps.append(("close", "ends"))
+            why = self.leaving.why if self.leaving is not None and self._leaves else "close"
+            self._rescue_steps.append((why, "ends"))
             return True
         if self._court_closes:
             return True
@@ -2773,8 +2831,13 @@ class WorldBackOffice:
             proposed = dict(decided.discounts)
             if self.sales_rule is not None:
                 proposed = self._with_a_reason(self.sales_rule, lines, today)
+            if self.markdown_coin:
+                waits = still_waits(self._coins.values(), today)
+                proposed = {v: bps for v, bps in proposed.items() if self._shoe(v) not in waits}
             if self._time is not None:
                 proposed = self._time.tags_now(proposed)
+            if self.markdown_coin:
+                proposed = self._toss(proposed, marked, today)
             if any(effort == "clear" for effort, _ in self._trouble.begun):
                 # But not one that would take a tag back up: what this owner cleared is cheaper
                 # than that, and stays so when the clearing ends.
@@ -2823,6 +2886,21 @@ class WorldBackOffice:
         self._remember_the_advice(today, visible, orders)
         planned = [event for _, schedule in placed for event in schedule]
         return orders, planned, deferred, too_small
+
+    def _shoe(self, variant_id: str) -> tuple[str, str]:
+        row = self._row[variant_id]
+        return row.style_id, row.color
+
+    def _toss(
+        self, proposed: dict[str, int], marked: Mapping[str, int], today: date
+    ) -> dict[str, int]:
+        """The markdowns of tonight without those of shoes whose coin says to wait."""
+        known = self._coins.keys() | {self._shoe(v) for v, bps in marked.items() if bps}
+        shoe_of = {v: self._shoe(v) for v in proposed}
+        self._coins_tonight = tossed(self.seed, self.store_id, today, proposed, shoe_of, known)
+        self._coins |= {(toss.style_id, toss.color): toss for toss in self._coins_tonight}
+        waits = still_waits(self._coins_tonight, today)
+        return {v: bps for v, bps in proposed.items() if shoe_of[v] not in waits}
 
     def _with_a_reason(
         self, rule: ReasonedSales, lines: Sequence[Line], today: date
@@ -4308,16 +4386,24 @@ class WorldBackOffice:
         if not has_it and (said := self._none_left(order)) is not None:
             self._answers[order.order_id] = said
             return self._expect(order, refused(self.seed, order))
-        kind = self._kinds.get(supplier_id)
+        kind = self._kind_on(order.placed, supplier_id)
         schedule = deliveries(
             self.seed,
             supplier_id,
             order,
-            habits=self.habits_of[supplier_id],
+            habits=self.habits_of[supplier_id] if kind is None else kind.habits,
             one_shipment=self.one_shipment,
             short_boxes=None if kind is None else kind.short_boxes,
+            own_spells=self.bad_spells,
         )
         return self._expect(order, schedule)
+
+    def _kind_on(self, today: date, supplier_id: str) -> SupplierKind | None:
+        """How this brand handles what is ordered today. None without supplier_kinds."""
+        kind = self._kinds.get(supplier_id)
+        if kind is None or not self.brand_turns:
+            return kind
+        return as_it_is_now(kind, self.seed, supplier_id, self.first_day, today)
 
     def _none_left(self, order: Order) -> NoneLeft | None:
         """What the supplier will say to this order if it has none. None: it has some.
@@ -4373,9 +4459,11 @@ class WorldBackOffice:
             return self._refuse_the_carton(lines, said)
         schedule: dict[str, list[Fulfillment]] = {line.order_id: [] for line in lines}
         habits = self.habits_of[quote.offer.supplier_id]
-        if (kind := self._kinds.get(quote.offer.supplier_id)) is not None:
+        if (kind := self._kind_on(today, quote.offer.supplier_id)) is not None:
             habits = kind.carton_habits
-        for order_id, event in carton_deliveries_by_habit(self.seed, quote, today, habits=habits):
+        for order_id, event in carton_deliveries_by_habit(
+            self.seed, quote, today, habits=habits, own_spells=self.bad_spells
+        ):
             schedule[order_id].append(event)
         return [self._expect(line, schedule[line.order_id]) for line in lines]
 

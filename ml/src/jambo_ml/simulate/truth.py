@@ -321,7 +321,8 @@ def closed_on_purpose(run_dir: Path) -> frozenset[str]:
     if not has_hidden(run_dir, "rescue_steps"):  # only a run with an owner who tried something
         return frozenset()
     steps = hidden_table(run_dir, "rescue_steps")
-    ended = steps.filter(pl.col("effort") == "close", pl.col("step") == "ends")
+    why = pl.col("effort").is_in(["close", "retires", "illness"])
+    ended = steps.filter(why, pl.col("step") == "ends")
     return frozenset(ended.select("store_id").collect()["store_id"])
 
 

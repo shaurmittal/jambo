@@ -20,6 +20,10 @@ Without these settings the world has shops that no founder would call one: a thi
 | What a shop sells of what it is asked for (`SOLD_OF_ASKED`) | 0.7 | The founders' numbers are sales. In 32 of our shops the middle one sold 0.71 of what it was made to sell |
 | Canadian dollars for a US dollar (`CAD_PER_USD`) | 1.4 | A round number |
 
+**The 0.7 no longer holds in the rebuilt world (1 January 2027).** In 60 shops with the rebuilt settings (seeds 3401 to 3410, `d0ce9c0c`, one year, computed once) the middle one of those that existed already sold 0.46 of what it was made to sell, and the middle new opening 0.23. So 23 of 60 ended under 120,000 dollars. `fits_its_sales` had met the same thing and uses 0.5 (`SOLD_OF_ASKED` in `settled_stock.py`). `is_left_out` now takes that number from the runtime as `sells`, and the patch `trial/closings-runtime.diff` gives it when `fits_its_sales` is on. Shops differ so much that some still end under the line: 8 of 10 older shops lie between 0.26 and 0.64.
+
+**What the corrected line does.** Six places whose shop changes were run for two years with both lines (seeds 5201 to 5211, `c8930fef`, computed once). Three of the six old shops closed, and none of the six that took their place. Six are few, and it touches only one place in eight, so a whole run changes by much less. The trial was stopped there to make room for others.
+
 **On our 128 stores** (seeds 42, 7, 11, 23): 42 are too small and 3 too large. 45 shops are drawn again, one of them five times. After it the smallest is made for 114,000 dollars of sales a year and the largest for 3.3 million. 35 lie between 120,000
 and 250,000, and Ishnoor wanted those in.
 

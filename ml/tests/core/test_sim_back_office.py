@@ -80,6 +80,7 @@ from jambo_ml.simulate.observations.observed import (
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.world.adviser import Advice
 from jambo_ml.simulate.world.brand_deals import Asked
+from jambo_ml.simulate.world.markdown_coin import Toss
 from jambo_ml.simulate.world.supplier_offers import Offered
 
 LIST_PRICE = 12000
@@ -1260,6 +1261,7 @@ def a_run_that_fills_every_table() -> RunResult:
             brand_deals=(Asked("brand", "swap", SIZE_8, 3, 2500, False),),
             wants_more=(WantsMore("boot", "black", 2.0, 3, DAY_ONE),),
             time_spent=TimeSpent(None, 30.0, 12.5, 4, 2, 1, 0, 0, 0, 0),
+            coins=(Toss("boot", "black", 2000, None),),
         )
         mornings = {DAY_ONE: cheap, DAY_TWO: cleared(SIZE_8)}
         office = WrittenOffice(mornings, {DAY_ONE: evening, DAY_TWO: last})
@@ -1269,6 +1271,7 @@ def a_run_that_fills_every_table() -> RunResult:
         return replace(
             listed,
             variants=(eight, dearer_to_buy),
+            passed_over=((replace(eight, style_id="clog", variant_id="clog-8"), "boot"),),
             store=FixtureStore(store_id=store_id),
             demand=OneOfEachKind(),
             memory=EverybodyComes(),
@@ -1277,7 +1280,10 @@ def a_run_that_fills_every_table() -> RunResult:
             crowd_loss=CrowdLoss(DAY_TWO, 0.4, 0, None),
             return_visits={"r1": ReturnVisit(timedelta(hours=1), True, "unworn")},
             # Both pairs in the boxes of a 9: the 9, and the 8 that went into another box.
-            losses=(Loss("loss-1", at(DAY_ONE, 12), SIZE_9, 2, "theft"),),
+            losses=(
+                Loss("loss-1", at(DAY_ONE, 12), SIZE_9, 2, "theft"),
+                Loss("loss-2", at(DAY_ONE, 12), SIZE_8, 1, "damage", written_off=True),
+            ),
             typed_units={"po-1/final": 6},
             late_entries={"r1": LateEntry(timedelta(minutes=30), "connection down")},
             till=AlwaysTheOtherSize(),
