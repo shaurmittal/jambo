@@ -2243,7 +2243,7 @@ class WorldBackOffice:
         already goes on with it.
         """
         gone = self.leaving
-        if gone is None or today != gone.tells or self._trouble.closes is not None:
+        if gone is None or today < gone.tells or self._trouble.closes is not None:
             return
         self._rescue_steps += [(effort, "ends") for effort in sorted(self._trouble.on)]
         self._rescue_steps.append((gone.why, "begins"))
