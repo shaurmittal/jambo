@@ -34,4 +34,29 @@ When the owner buys for a season, they set two counts beside each other, both fr
 - **More shoes do bring some more people to ask** (`range_pull`). The owner does not work that out. It is a part of why nobody has to allow for all of it.
 - **Styles that are not announced yet** are not in the count, for the owner has not heard of them.
 
-RESULTS
+## What it did
+
+24 shops (seeds 1818, 1919, 2020), a year, `REBUILT` with the five rules that were joined the same night, each shop against its own control, computed once. Earned at 26 weeks, in points of sales. In brackets: where the middle shop lands in 90 of 100 draws of shops.
+
+| | Middle shop | Gain / lose over 1 point |
+| --- | ---: | ---: |
+| With it, against without | +0.4 (0.0 to +0.7) | 7 / 1 |
+| An owner who forgets the seasons, against one without it | +2.0 (+0.8 to +4.1) | 16 / 5 |
+| The same, against one with it | +1.2 (-0.9 to +3.4) | 12 / 6 |
+| **The same when nobody marks anything down** | **-0.2 (-1.0 to +1.7)** | **10 / 8** |
+
+- **For what is bought, knowing the seasons does no more harm now.** It does no good either, and a real owner would say that it should.
+- **What is left lies in the clearing at the end of a season.** An owner who forgets the seasons clears nothing, and here that pays. Why it should not is question 37, for a shop owner: [WHY-MARKDOWNS-LOSE.md](WHY-MARKDOWNS-LOSE.md).
+
+**What it is not,** each tried alone on the same 24 shops before the five rules were joined:
+
+| Our owner, or the buyer who knows only six weeks, with one thing changed | Against our owner |
+| --- | ---: |
+| The buyer who knows only six weeks | +4.7 (+2.7 to +6.4) |
+| The same, and it puts back no pair of what did not sell | +4.4 (+1.7 to +7.0) |
+| The same, where brands run out in the season, against our owner there | +3.0 (+1.3 to +5.3) |
+| Our owner, who forgets the seasons | +2.7 (+0.5 to +4.8) |
+| Our owner, who orders nothing months ahead | +0.2 (-0.3 to +1.0) |
+| Our owner, never careful with refills | -0.8 (-1.2 to -0.2) |
+
+**So about a third of that buyer's lead is a world in which a brand always has more.** `seasonal_sells_out` stays off until an owner has said what a brand still has in mid-season.
