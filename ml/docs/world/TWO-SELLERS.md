@@ -45,6 +45,11 @@ So it is a real choice, and a rare one. **2.9 has something to learn from now, a
 
 - `audit/dice.py`, `SHARED_WITH_REBUILT`: `"two-sellers-v1": "a brand sells through the same wholesaler to every store"`. I looked with it on: nothing else is shared, and no two places use the same dice.
 
+## After the judging (third cloud Claude, 2 January)
+
+- **No brand takes back a shoe of which some came from a second seller.** And no carton can bring a size that is ordered at the second seller on the same evening. Neither had happened in any run, and each now has a test that forces the case.
+- **Whoever scores 2.9 has to take the money from `purchase_orders`.** The shop's own margin still goes by the brand's cost, also for pairs that were cheaper or dearer elsewhere.
+
 ## What is left out (INTERIM)
 
 - Whoever asks a second seller is told at once, and asking costs the owner no time.

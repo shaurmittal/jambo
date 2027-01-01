@@ -48,7 +48,7 @@ index 725e7b6..6f9e57c 100644
              counts_are_work=options.counts_are_work,
              owner_evenings=options.owner_evenings,
 diff --git a/ml/src/jambo_ml/simulate/assembly_back_office.py b/ml/src/jambo_ml/simulate/assembly_back_office.py
-index dab5c17..0937847 100644
+index dab5c17..86ad8e3 100644
 --- a/ml/src/jambo_ml/simulate/assembly_back_office.py
 +++ b/ml/src/jambo_ml/simulate/assembly_back_office.py
 @@ -261,6 +261,13 @@ from jambo_ml.simulate.world.supplier_offers import (
@@ -87,7 +87,15 @@ index dab5c17..0937847 100644
      # Credits the suppliers will give, by the day they come. As private as _coming.
      _credits: dict[date, list[Posting]] = field(init=False, default_factory=dict)
      # With owner_evenings: what this owner has time for. None: for everything. And the
-@@ -1087,6 +1102,10 @@ class WorldBackOffice:
+@@ -937,6 +952,7 @@ class WorldBackOffice:
+     _boxes: dict[tuple[str, str], list[tuple[date, int]]] = field(init=False, default_factory=dict)
+     _bought_of: dict[str, list[tuple[date, int]]] = field(init=False, default_factory=dict)
+     _from_closeouts: set[tuple[str, str]] = field(init=False, default_factory=set)
++    _from_others: set[tuple[str, str]] = field(init=False, default_factory=set)  # two_sellers
+ 
+     def __post_init__(self) -> None:
+         self.policy = buyer(
+@@ -1087,6 +1103,10 @@ class WorldBackOffice:
          }
          if self.bad_spells and not self.supplier_habits:
              raise ValueError("A brand's bad spells go by its habits")
@@ -98,7 +106,7 @@ index dab5c17..0937847 100644
          if self.supplier_kinds:
              if not (self.supplier_habits and self.one_shipment):
                  raise ValueError("A kind of brand is about its habits and its boxes")
-@@ -1319,6 +1338,15 @@ class WorldBackOffice:
+@@ -1319,6 +1339,15 @@ class WorldBackOffice:
          if self.bad_spells:
              # The days themselves are for nobody: they follow from the seed.
              settings["bad_spells"] = {"days": list(SPELL_DAYS)}
@@ -114,7 +122,7 @@ index dab5c17..0937847 100644
          if self.one_shipment:
              settings["one_shipment"] = {
                  name: {"apart": rule.apart, "no_box_on": list(rule.no_box_on)}
-@@ -1530,7 +1558,7 @@ class WorldBackOffice:
+@@ -1530,7 +1559,7 @@ class WorldBackOffice:
          """
          comes, kept, orders = [], [], set()
          for order, event in coming:
@@ -123,7 +131,7 @@ index dab5c17..0937847 100644
              if (event.received and keeps) or order.order_id in orders:
                  orders.add(order.order_id)
                  kept.append((order, replace(event, due=today + timedelta(days=1))))
-@@ -1545,15 +1573,16 @@ class WorldBackOffice:
+@@ -1545,15 +1574,16 @@ class WorldBackOffice:
      def _settle(self, order: Order, event: Fulfillment, today: date) -> Delivery:
          """Book one delivery in. Settling posts the bill for what came, so nothing else may."""
          order_id, variant_id = order.order_id, order.variant_id
@@ -143,7 +151,7 @@ index dab5c17..0937847 100644
          ahead = self._ahead.pop(order_id, None)
          if event.received > 0 and self._received[order_id] == 0 and ahead is None:
              # The first box of this order. A later one says nothing new about the wait, and one
-@@ -2768,6 +2797,7 @@ class WorldBackOffice:
+@@ -2768,6 +2798,7 @@ class WorldBackOffice:
          """
          self._advice_tonight = ()
          self._changed_tonight = {}
@@ -151,7 +159,7 @@ index dab5c17..0937847 100644
          self._see_what_became_of_advice(today, visible)
          self._read_the_answers(today, visible)
          for variant_id in visible.heard_on(today):
-@@ -2810,9 +2840,14 @@ class WorldBackOffice:
+@@ -2810,9 +2841,14 @@ class WorldBackOffice:
              tonight = self._decide(today, looked, everything=lines)
          if self.adviser:
              tonight = self._take_advice(today, visible, looked, tonight)
@@ -166,7 +174,15 @@ index dab5c17..0937847 100644
          ordered |= {order.variant_id for order, _ in ahead}
          self._to_clear += self._send_back(today, visible, ordered)
          self._to_count = tuple(
-@@ -2880,7 +2915,7 @@ class WorldBackOffice:
+@@ -2870,6 +2906,7 @@ class WorldBackOffice:
+         else:
+             gone = frozenset(v for v, day in self._more_from.items() if day > today)
+             gone |= {order.variant_id for order, _ in ahead}
++            gone |= {order.variant_id for order in others}
+             choice = cartons_instead(decided, self.carton_offers, gone)
+             placed = [self._place(order) for order in choice.orders]
+             free_cents = choice.free_cents
+@@ -2880,7 +2917,7 @@ class WorldBackOffice:
              # A carton brings some of it after all.
              coming = {name for quote in choice.quotes for name in quote.quantities}
              too_small = tuple(waits for waits in too_small if waits[0] not in coming)
@@ -175,7 +191,25 @@ index dab5c17..0937847 100644
          placed += self._look_at_closeouts(today, visible, placed, free_cents)
          orders = [order for order, _ in placed]
          self._remember_the_advice(today, visible, orders)
-@@ -3186,6 +3221,8 @@ class WorldBackOffice:
+@@ -2965,7 +3002,8 @@ class WorldBackOffice:
+         """Ask the brands to take back what nobody buys. What they agree to leaves in the morning.
+ 
+         The shoe is out of the range then, as if the owner had dropped it. Nobody sends back what
+-        is still coming, what is not on sale yet, or what they got in a closeout.
++        is still coming, what is not on sale yet, or what they got in a closeout. Nor a shoe that
++        came from a second seller too: no brand pays for a pair that it did not sell.
+         """
+         if self._accounts is None or not self.brand_swaps or self._trouble.closes is not None:
+             return ()
+@@ -2979,6 +3017,7 @@ class WorldBackOffice:
+                 not there
+                 or item in self._dropped
+                 or item in self._from_closeouts
++                or item in self._from_others
+                 or any(
+                     row.launch > today
+                     or row.variant_id in ordered
+@@ -3186,6 +3225,8 @@ class WorldBackOffice:
          """Tonight's line for the next season of a shoe, if its order goes out ahead tonight."""
          name = line.visible.variant_id
          row = self._row[name]
@@ -184,7 +218,7 @@ index dab5c17..0937847 100644
          starts = self._next_season(row, today)
          if starts is None or self._is_given_up(row) or (name, starts) in self._bought_ahead:
              return None
-@@ -3834,6 +3871,7 @@ class WorldBackOffice:
+@@ -3834,6 +3875,7 @@ class WorldBackOffice:
          """
          if self.smallest_orders is None:
              return decided, ()
@@ -192,7 +226,7 @@ index dab5c17..0937847 100644
          brand_of = {line.visible.variant_id: line.supplier_id for line in lines}
          ask = partial(
              large_enough,
-@@ -4207,7 +4245,7 @@ class WorldBackOffice:
+@@ -4207,7 +4249,7 @@ class WorldBackOffice:
              observed_lead_days=self._observed_lead_days(row.supplier_id),
              look_back_days=self.policy.habits.look_back_days,
          )
@@ -201,7 +235,7 @@ index dab5c17..0937847 100644
              self._with_what_was_heard(seen, today),
              self.terms[variant_id],
              announced_launch=announced_launch,
-@@ -4225,6 +4263,43 @@ class WorldBackOffice:
+@@ -4225,6 +4267,43 @@ class WorldBackOffice:
              out_of_season=self._sold_out_of_season(row, today),
              last_season=self._last_season.get((row.style_id, row.color)),
          )
@@ -245,7 +279,7 @@ index dab5c17..0937847 100644
  
      def _season_start(self, row: Variant, today: date) -> date | None:
          """The first day of this item's season that is on, or of the next one. None: it has none."""
-@@ -4405,6 +4480,21 @@ class WorldBackOffice:
+@@ -4405,6 +4484,23 @@ class WorldBackOffice:
              return kind
          return as_it_is_now(kind, self.seed, supplier_id, self.first_day, today)
  
@@ -260,6 +294,8 @@ index dab5c17..0937847 100644
 +        """
 +        who = self._elsewhere[order.variant_id].supplier_id
 +        self._sold_by[order.order_id] = who
++        row = self._row[order.variant_id]
++        self._from_others.add((row.style_id, row.color))
 +        self.book.accept(order, who, net_days=0)
 +        event = Fulfillment(f"{order.order_id}/final", order.promised, order.units, 0)
 +        return self._expect(order, [event])
@@ -267,7 +303,7 @@ index dab5c17..0937847 100644
      def _none_left(self, order: Order) -> NoneLeft | None:
          """What the supplier will say to this order if it has none. None: it has some.
  
-@@ -4508,7 +4598,7 @@ class WorldBackOffice:
+@@ -4508,7 +4604,7 @@ class WorldBackOffice:
          placed = PlacedOrder(
              order_id=order.order_id,
              variant_id=order.variant_id,
@@ -329,13 +365,14 @@ index 585827d..ca2ad70 100644
              "economy neighbours opening_hours known_dates mishaps overheads "
 diff --git a/ml/tests/integration/test_sim_world_two_sellers.py b/ml/tests/integration/test_sim_world_two_sellers.py
 new file mode 100644
-index 0000000..a4001bb
+index 0000000..faa0d41
 --- /dev/null
 +++ b/ml/tests/integration/test_sim_world_two_sellers.py
-@@ -0,0 +1,227 @@
+@@ -0,0 +1,275 @@
 +"""The same shoe from a second seller, in a run (ml/docs/world/TWO-SELLERS.md)."""
 +
 +from collections import defaultdict
++from collections.abc import Sequence
 +from dataclasses import asdict, replace
 +from datetime import date, timedelta
 +from functools import lru_cache
@@ -346,11 +383,14 @@ index 0000000..a4001bb
 +from jambo_ml.simulate.assembly import WorldOptions, world_store
 +from jambo_ml.simulate.assembly_back_office import WorldBackOffice
 +from jambo_ml.simulate.audit.dice import REBUILT
++from jambo_ml.simulate.core.interfaces import Visible
 +from jambo_ml.simulate.core.run import RunResult, run_batch
 +from jambo_ml.simulate.generate import parse
 +from jambo_ml.simulate.reconcile import reconcile
++from jambo_ml.simulate.world.brand_deals import Asked, UnsoldShoe
 +from jambo_ml.simulate.world.buying import Line
 +from jambo_ml.simulate.world.catalog import Variant
++from jambo_ml.simulate.world.supply import Order
 +from jambo_ml.simulate.world.two_sellers import (
 +    LooksAround,
 +    SecondSeller,
@@ -531,6 +571,50 @@ index 0000000..a4001bb
 +    for row in there:
 +        item = rows[row.variant_id]
 +        assert told[item.style_id, item.color] <= row.day
++
++
++def test_no_brand_takes_back_what_came_from_somebody_else(monkeypatch: pytest.MonkeyPatch) -> None:
++    everywhere(monkeypatch, WHOLESALER)
++    send, offered, kept = WorldBackOffice._send_back, set(), set()
++
++    def watched(
++        office: WorldBackOffice, today: date, visible: Visible, ordered: set[str]
++    ) -> tuple[str, ...]:
++        ask = office._accounts.ask
++
++        def spy(day: date, shoes: Sequence[UnsoldShoe], **rest: object) -> tuple[Asked, ...]:
++            offered.update(shoe.item for shoe in shoes)
++            assert not {tuple(shoe.item.split("/")) for shoe in shoes} & office._from_others
++            return ask(day, shoes, **rest)
++
++        monkeypatch.setattr(office._accounts, "ask", spy)
++        back = send(office, today, visible, ordered)
++        monkeypatch.setattr(office._accounts, "ask", ask)
++        kept.update("/".join(item) for item in office._from_others)
++        return back
++
++    monkeypatch.setattr(WorldBackOffice, "_send_back", watched)
++    lived.__wrapped__(3, ALL, 90)
++    assert offered & kept, "no shoe was offered to its brand before some came from elsewhere"
++
++
++def test_no_carton_brings_what_is_ordered_elsewhere(monkeypatch: pytest.MonkeyPatch) -> None:
++    everywhere(monkeypatch, WHOLESALER)
++    swap, place, told = assembly_back_office.cartons_instead, WorldBackOffice._place_elsewhere, []
++
++    def cartons(*given: object) -> object:
++        told.append(given[2])
++        return swap(*given)
++
++    def elsewhere(office: WorldBackOffice, order: Order) -> object:
++        assert order.variant_id in told[-1]
++        return place(office, order)
++
++    monkeypatch.setattr(assembly_back_office, "cartons_instead", cartons)
++    monkeypatch.setattr(WorldBackOffice, "_place_elsewhere", elsewhere)
++    result = lived.__wrapped__(3, replace(ALL, cartons=True), 60)
++    assert told
++    assert from_there(result)
 +
 +
 +def test_nobody_goes_there_who_does_not_want_to(monkeypatch: pytest.MonkeyPatch) -> None:
