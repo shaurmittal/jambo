@@ -12,10 +12,16 @@ shoppers, and on what an old pair is worth later.
 
 Trade advice names the end of the season and slow sellers as the reasons (EC-020 and suppliers.md,
 section 6, in docs/rebuild/evidence). How many owners do so, and when, is OUR ASSUMPTION.
+
+With sale_ladder the steps are those a founder heard from shops in the US and Canada on 1 January
+2027: 20 to 30 percent first, 40 to 50 after 4 to 6 weeks more, 60 to 75 at the end. Many owners
+hold on 3 to 6 weeks too long. And a seasonal shoe of which 1 to 3 odd pairs are left is cut in the
+middle of its season. They are directions and no measurements, so each owner draws around them, and
+how many hold on, and how many clear odd pairs, is OUR ASSUMPTION. docs/world/SALE-LADDER.md.
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from random import Random
 from typing import Final
@@ -28,6 +34,14 @@ STEP_DAYS: Final = (14, 35)
 DEEPEST_BPS: Final = (40, 70)  # percent
 TOO_MUCH: Final = (1.0, 2.0)  # times what would still sell at the pace of the last four weeks
 CLASSIC_DEAD_DAYS: Final = (120, 365)
+# With sale_ladder, in percent off the tag: least, most, likeliest.
+RUNGS: Final = ((15, 35, 25), (35, 55, 45), (55, 80, 65))
+RUNG_DAYS: Final = (21, 56, 35)
+HOLDS_ON: Final = 0.5  # of owners
+HOLDS_ON_WEEKS: Final = (3, 6)
+CLEARS_ODD_PAIRS: Final = 0.7  # of owners
+ODD_PAIRS: Final = (1, 3)  # that are left, at most
+ODD_SHARE: Final = (0.2, 0.35)  # of the most there ever were, at most
 STOREWIDE: Final = (0, 1, 1, 2)  # a year
 STOREWIDE_PERCENT: Final = (10, 25)
 STOREWIDE_DAYS: Final = (3, 10)
@@ -51,6 +65,7 @@ class Shoe:
     off_season: bool
     now_bps: int
     days: int = 28  # that sold_28d is of: an owner looks back two to eight weeks, not always four
+    most: int = 0  # the most units of it that the record ever said. 0: nobody kept that
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +84,10 @@ class ReasonedSales:
     storewide_days: int
     # In days, against the Friday after Thanksgiving and against 15 July.
     storewide_shifts: tuple[int, int] = (0, 0)
+    # With sale_ladder: what comes after the first cut, and when a few odd pairs are cut too.
+    rungs_bps: tuple[int, ...] = ()
+    odd_pairs: int = 0
+    odd_share: float = 0.0
 
     def cut(self, shoe: Shoe, today: date) -> int:
         """What is taken off this shoe from tomorrow on, at least what is off it already."""
@@ -83,10 +102,14 @@ class ReasonedSales:
             left = (shoe.ends - today).days
             late = shoe.off_season or left <= 7 * self.weeks_before
             would_sell = 0.0 if shoe.off_season else shoe.sold_28d / shoe.days * max(left, 0)
-            return self.first_bps if late and shoe.units > self.too_much * would_sell else 0
+            odd = shoe.units <= min(self.odd_pairs, self.odd_share * shoe.most)
+            too_many = late and shoe.units > self.too_much * would_sell
+            return self.first_bps if too_many or odd else 0
         return shoe.now_bps
 
     def deeper(self, bps: int) -> int:
+        if self.rungs_bps:
+            return min((rung for rung in self.rungs_bps if rung > bps), default=bps)
         return max(bps, min(self.deepest_bps, bps + self.step_bps))
 
     def storewide_today(self, today: date) -> tuple[date, int] | None:
@@ -104,7 +127,7 @@ def friday_after_thanksgiving(year: int) -> date:
     return first + timedelta(days=(3 - first.weekday()) % 7 + 22)
 
 
-def reasoned_sales(seed: int, store_id: str) -> ReasonedSales | None:
+def reasoned_sales(seed: int, store_id: str, *, ladder: bool = False) -> ReasonedSales | None:
     """One owner's draw. None: this one is always on sale, as before."""
     if not store_id.strip():
         raise ValueError("missing store identity")
@@ -118,7 +141,7 @@ def reasoned_sales(seed: int, store_id: str) -> ReasonedSales | None:
     if around.random() >= ON_THE_FRIDAY:
         friday = around.randint(*AROUND_THE_FRIDAY)
     first = draw("first").randint(*FIRST_BPS)
-    return ReasonedSales(
+    rule = ReasonedSales(
         weeks_before=draw("weeks").randint(*WEEKS_BEFORE),
         first_bps=first * 100,
         step_bps=draw("step").randint(*STEP) * 100,
@@ -130,6 +153,23 @@ def reasoned_sales(seed: int, store_id: str) -> ReasonedSales | None:
         storewide_bps=draw("storewide-off").randint(*STOREWIDE_PERCENT) * 100,
         storewide_days=draw("storewide-days").randint(*STOREWIDE_DAYS),
         storewide_shifts=(friday, draw("storewide-summer").randint(*AROUND_MID_JULY)),
+    )
+    if not ladder:
+        return rule
+    rungs = [
+        100 * round(draw(f"rung-{number}").triangular(*rung)) for number, rung in enumerate(RUNGS)
+    ]
+    holds_on, odd = draw("holds-on"), draw("odd-pairs")
+    late = holds_on.randint(*HOLDS_ON_WEEKS) if holds_on.random() < HOLDS_ON else 0
+    clears = odd.random() < CLEARS_ODD_PAIRS
+    return replace(
+        rule,
+        weeks_before=max(0, rule.weeks_before - late),
+        first_bps=rungs[0],
+        rungs_bps=tuple(rungs),
+        step_days=round(draw("rung-days").triangular(*RUNG_DAYS)),
+        odd_pairs=odd.randint(*ODD_PAIRS) if clears else 0,
+        odd_share=odd.uniform(*ODD_SHARE) if clears else 0.0,
     )
 
 

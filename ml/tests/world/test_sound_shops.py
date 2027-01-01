@@ -53,6 +53,15 @@ def test_a_thin_margin_carries_less_rent() -> None:
     assert thin == pytest.approx(wide - 0.2, abs=0.01) or wide == pytest.approx(MOST, abs=0.01)
 
 
+def test_a_family_that_pays_for_light_on_top_can_pay_less_rent() -> None:
+    family = replace(COSTS, wages_cents=0)
+    without, on_top = (
+        sound_costs(42, "store-1", family, week_cents=WEEK, tag_margin=0.5, on_top_cents=cents)
+        for cents in (0, 4_000_00)
+    )
+    assert without.rent_cents - on_top.rent_cents == pytest.approx(4_000_00, abs=2_000)
+
+
 def test_a_family_shop_does_not_get_a_dearer_rent_because_it_pays_no_wages() -> None:
     family = replace(COSTS, wages_cents=0, rent_cents=5_000_00)
     assert sound_costs(42, "store-1", family, week_cents=WEEK, tag_margin=0.6) == family

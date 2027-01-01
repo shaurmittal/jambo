@@ -2777,6 +2777,33 @@ new(
 )
 new(
     "99",
+    "WP-08",
+    "Shops were planned for twice the shoppers they serve",
+    "Stock, the number of shoes, rent and wages all went by the visits a shop was made for times how many ask for something. Shops sell about half of that. The middle shop held 40 weeks of stock where a founder says 13 to 20, and staff cost 26 to 41 of 100 dollars sold in four shops where the founders say 15 to 25.",
+    "R M C",
+    "Cutting staff and buying less pay in the simulator for a reason that no real shop has.",
+    "An established shop knows what it sells, and its stock, range, rent and wages go by that.",
+)
+new(
+    "100",
+    "WP-07",
+    "An owner had no time to order in the shop, and everyday shoes that sold stayed away",
+    "The list, the orders and the bills had the evening only: under ten minutes for some 400 shoes in the shops that missed most. Another rule of the same world counts 4 to 14 hours of office work a week.",
+    "R D",
+    "An adviser looks good for finding what the owner would have seen on a quiet morning.",
+    "Part of the quiet time on the floor goes to office work. A full day, or fewer people, leaves less of it.",
+)
+new(
+    "101",
+    "WP-09",
+    "A wall without an end",
+    "Every shoe that is there is seen. Five of nine shops had over 15% more shoes than on their first day for most of a year, and one 65% more.",
+    "M T",
+    "An old shoe that hangs costs nothing in the sale of a new one, which speaks against clearing it.",
+    "Places for so many shoes. What does not fit waits in the back, where only who asks by name gets it.",
+)
+new(
+    "102",
     "WP-09",
     "The owner's pay cannot be switched off without changing the first day's money",
     "With `owner_pay` the bank on the first day is the owner's cushion, in the place of every older rule. Switched off, the older rules give 7 to 12 shops of 12 more money, 1.2 to 3.8 times as much in the middle shop and 12 to 21 times in the small shops that close in most runs.",

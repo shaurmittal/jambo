@@ -127,16 +127,23 @@ REBUILT: Final = replace(
     able_staff=True,
     thin_floor=True,
     paid_cover=True,
+    steady_hours=True,
+    tired_owner=True,
     stretched_mistakes=True,
     boxes_wait=True,
     owner_evenings=True,
+    quiet_hours=True,
+    wall_room=True,
+    pays_first=True,
     stock_costs=True,
     local_trade=True,
     owner_hears=True,
     sound_returns=True,
     sound_shops=True,
     settled_stock=True,
+    fits_its_sales=True,
     reasoned_sales=True,
+    sale_ladder=True,
     carry_over=True,
     next_versions=True,
     trades_calendar=True,
@@ -149,6 +156,8 @@ REBUILT: Final = replace(
     mishaps=True,
     overheads=True,
     closeouts=True,
+    price_elsewhere=True,
+    sale_draws=True,
 )
 
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
@@ -192,6 +201,7 @@ SHARED_WITH_REBUILT: Final[Mapping[str, str]] = {
     "supplier-offers-v1": "a brand makes the same kind of offers to every store",
     "closeout-v1": "a brand shows its closeout to all its stores on the same day",
     "slumps-v1": "good and bad times are one for every store of a run",
+    "pays-first-v1": "a brand waits as long for its money from every store",
 }
 
 SHARED: Final = SHARED_ON_PURPOSE | SHARED_WITH_HABITS | SHARED_WITH_SHOPS | SHARED_WITH_REBUILT

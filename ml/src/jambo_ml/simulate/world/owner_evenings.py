@@ -14,6 +14,9 @@ first. How often they would like to look is a habit they have already (habits.py
 What an evening holds is worked out from the shop's own records and from what the owner knows of
 themselves. Every number is OUR ASSUMPTION. None was measured in a store or taken from a dataset.
 docs/world/OWNER-EVENINGS.md says why each is what it is.
+
+With quiet_hours, a setting of its own, an owner also does some of it in the shop while no shopper
+needs them.
 """
 
 from collections.abc import Mapping, Sequence
@@ -44,6 +47,13 @@ CHECKS: Final = (1.0, 6.0)  # for the bills of one supplier beside what came
 PAYS: Final = (1.0, 5.0)  # for all that is due to one supplier
 COUNTS: Final = (0.5, 3.0)  # for one odd size
 REMINDED_AFTER: Final = (3, 21)  # days after which the supplier of a late bill calls
+# quiet_hours: the part of the time without a shopper that an owner on the floor gets to use for the
+# list and the bills. The rest goes to shelves, boxes, the phone and waiting for the door. An owner
+# is there 30 to 45 hours a week and half of that is quiet, so these are 2 to 11 hours a week. With
+# the evenings that is about the 4 to 14 hours of office work that worn_out.py already counts.
+USES_QUIET: Final = (0.1, 0.5)
+# For each pair sold this many shoppers were helped, those who bought nothing among them.
+HELPED_PER_SALE: Final = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,6 +130,28 @@ def minutes_tonight(
     day = min(1.0, on_the_floor / WHOLE_DAY_HOURS)
     full = sold / most_sold if most_sold else 0.0
     return rule.minutes * (1 - rule.tired * day) * (1 - rule.full_day * day * full)
+
+
+def uses_quiet(seed: int, store_id: str) -> float:
+    """The part of the quiet time on the floor that this owner works at the list and the bills."""
+    return Random(f"owner-evenings-v1/{seed}/{store_id}/quiet").uniform(*USES_QUIET)
+
+
+def quiet_minutes(
+    share: float, *, on_the_floor: float, all_hours: float, sold: int, minutes_each: float
+) -> float:
+    """What an owner got done at the counter today, in minutes.
+
+    on_the_floor: the hours the owner was there. all_hours: those of everybody, the owner too.
+    sold: what the shop sold. minutes_each: what a shopper takes. The fuller the day for those who
+    were there, the less of it is quiet, so a shop with fewer people has fewer quiet hours too.
+    """
+    if not 0 <= share <= 1 or not 0 <= on_the_floor <= all_hours or sold < 0 or minutes_each < 0:
+        raise ValueError("impossible day")
+    if not on_the_floor:
+        return 0.0
+    full = min(1.0, sold * HELPED_PER_SALE * minutes_each / (60 * all_hours))
+    return 60 * on_the_floor * (1 - full) * share
 
 
 def order_of_tasks(rule: OwnerEvenings, seed: int, store_id: str, day: object) -> tuple[Task, ...]:

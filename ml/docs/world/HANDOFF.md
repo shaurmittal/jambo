@@ -1,5 +1,16 @@
 # Store generator integration
 
+## 1 January, 15:14 IST • `pays_first` waits for the checks lane
+
+Whom an owner pays first, and brands that keep their boxes until they are paid ([PAYS-FIRST.md](PAYS-FIRST.md), patch `trial/pays-first-runtime.diff`, cut again from `b55f44e`). Off by default, needs `supplier_credit`. **Fewer shops close with it (3 of 48 in a year, not 7), and most of those only later:** the checks lane joins it and has asked for the supplier who ends it, as a setting of its own. `counts_are_work` is being measured and comes next.
+
+## 1 January, 12:10 IST • Nothing waits to be connected
+
+- **`price_elsewhere` is connected** in `ishnoor/realism-rebuild` `b4f6f64` and in `REBUILT` ([PRICE-ELSEWHERE.md](PRICE-ELSEWHERE.md)). So are the two mends of the first day below. The patches in `trial/` are kept as they were made and need not be applied again.
+- **A finding, and no change:** why never marking down still wins ([WHY-MARKDOWNS-LOSE.md](WHY-MARKDOWNS-LOSE.md)). It waits for shop owners, question 37 in [NOTES-FOR-SHAURYA.md](NOTES-FOR-SHAURYA.md).
+- **Open with the checks lane:** sold-out shoes count in the window of `sale_draws` (issue #1, 1 January, 08:27 and 11:11 IST).
+- **Open for the founders:** questions 29, 31 to 37.
+
 ## 1 January, 00:43 IST • Two mends of the first day, to be connected
 
 1. **A shop has saved for a large buy that is near** ([OWNER-PAY.md](OWNER-PAY.md), last section).

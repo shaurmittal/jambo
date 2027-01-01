@@ -14,8 +14,11 @@ from jambo_ml.simulate.world.owner_evenings import (
     minutes_tonight,
     order_of_tasks,
     owner_evenings,
+    quiet_minutes,
     shares,
+    uses_quiet,
 )
+from jambo_ml.simulate.world.worn_out import OFFICE_HOURS
 
 RULE = OwnerEvenings(
     minutes=100,
@@ -97,3 +100,32 @@ def test_what_makes_no_sense_is_refused() -> None:
     ):
         with pytest.raises(ValueError, match="impossible evenings"):
             replace(RULE, **wrong)
+
+
+def quiet(sold: int, everybody: float = 20, share: float = 0.5) -> float:
+    return quiet_minutes(share, on_the_floor=10, all_hours=everybody, sold=sold, minutes_each=12)
+
+
+def test_a_quiet_day_leaves_time_at_the_counter_and_a_full_one_none() -> None:
+    assert quiet(0) == 300
+    assert quiet(0) > quiet(10) > quiet(40) > quiet(100) == 0
+    assert quiet_minutes(0.5, on_the_floor=0, all_hours=20, sold=3, minutes_each=12) == 0
+
+
+def test_fewer_people_on_the_floor_leave_the_owner_less_of_it() -> None:
+    assert quiet(15, everybody=10) < quiet(15, everybody=20)
+
+
+def test_the_office_hours_are_about_those_that_tire_an_owner() -> None:
+    """Two rules of this world count them, so they should not be far apart."""
+    shares = [uses_quiet(42, f"s{n}") for n in range(300)]
+    assert all(0.1 <= share <= 0.5 for share in shares)
+    # 38 hours a week on the floor, half of them quiet.
+    week = [38 * 0.5 * share for share in shares]
+    low, high = OFFICE_HOURS
+    assert low - 3 < min(week) and max(week) < high
+
+
+def test_an_impossible_day_at_the_counter_is_refused() -> None:
+    with pytest.raises(ValueError, match="impossible day"):
+        quiet_minutes(0.5, on_the_floor=10, all_hours=8, sold=0, minutes_each=12)

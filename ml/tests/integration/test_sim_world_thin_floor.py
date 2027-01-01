@@ -74,5 +74,6 @@ def test_whoever_sends_everybody_home_pays_for_what_the_owner_cannot_work() -> N
         month = (frozenset(), FIRST, FIRST + timedelta(days=27))
         usual, nobody = (crew.cover_cents(*month, bps) for bps in (10_000, 0))
         assert nobody >= usual
+        assert crew.team.paid_hours or nobody == usual  # a family has nobody to send home
         more += nobody > usual
     assert more

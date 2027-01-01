@@ -35,6 +35,7 @@ from jambo_ml.simulate.core.run import run_stores
 from jambo_ml.simulate.observations.hidden import NOBODY_FREE, NOT_FOUND, HiddenLog
 from jambo_ml.simulate.observations.observed import ObservedLog
 from jambo_ml.simulate.scorecard import InMemory, scorecard
+from jambo_ml.simulate.world.people import OWNER
 
 FOLDER: Final = Path("data/audit/paired")
 FIRST_DAY: Final = date(2026, 1, 5)
@@ -152,6 +153,12 @@ def boiled_down(
         "out_top_tenth": out(top),
         "out_slow_half": out(slow),
         "deepest": max(stock.values(), default=0),
+        "own_hours": sum(
+            (row.ends_at - row.starts_at).total_seconds() / 3600
+            for row in observed.shifts
+            if row.person_id == OWNER
+        ),
+        "people": len({row.person_id for row in observed.shifts}),
         "adjustments": len(observed.adjustments),
         "price_changes": len(observed.price_changes),
     }

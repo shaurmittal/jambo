@@ -21,6 +21,7 @@ from jambo_ml.simulate.world.owner_evenings import (
     looked_at,
     minutes_tonight,
     order_of_tasks,
+    quiet_minutes,
     shares,
 )
 from jambo_ml.simulate.world.people import OWNER, owner_away
@@ -58,6 +59,9 @@ class OwnersTime:
     store_id: str
     policy: Buyer
     first_day: date
+    # With quiet_hours: the part of the quiet time in the shop that this owner uses for it, and the
+    # minutes that one shopper takes. None: everything waits for the evening.
+    quiet: tuple[float, float] | None = None
     # The evening on which the owner last looked at each shoe, or would have before the run began.
     _looked: dict[str, date] = field(default_factory=dict)
     # Since when a first buy or the buy for a season is due, for each shoe that has one.
@@ -91,11 +95,11 @@ class OwnersTime:
         """
         rule = self.rule
         self._away = owner_away(self.seed, self.store_id, today)
-        hours = sum(
-            (one.ends_at - one.starts_at).total_seconds() / 3600
+        worked = [
+            (one.person_id, (one.ends_at - one.starts_at).total_seconds() / 3600)
             for one in visible.shifts_on(today)
-            if one.person_id == OWNER
-        )
+        ]
+        hours = sum(each for who, each in worked if who == OWNER)
         sold = len(visible.sales_on(today))
         self._most_sold = max(self._most_sold, sold)
         self._minutes = minutes_tonight(
@@ -105,6 +109,15 @@ class OwnersTime:
             most_sold=self._most_sold,
             away=self._away is not None,
         )
+        if self.quiet is not None and self._away is None:
+            share, minutes_each = self.quiet
+            self._minutes += quiet_minutes(
+                share,
+                on_the_floor=hours,
+                all_hours=sum(each for _, each in worked),
+                sold=sold,
+                minutes_each=minutes_each,
+            )
         due = self._due(today, sizes)
         # Whoever has called about their money goes before everything else.
         piles, oldest = len(set(to_check)), _oldest(bills)

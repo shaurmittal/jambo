@@ -1,0 +1,512 @@
+diff --git a/ml/docs/data-card-synthetic-v1.md b/ml/docs/data-card-synthetic-v1.md
+index 77df9c6..92850e8 100644
+--- a/ml/docs/data-card-synthetic-v1.md
++++ b/ml/docs/data-card-synthetic-v1.md
+@@ -116,6 +116,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
+ | `runs_small` | `--runs-small` | Off unless asked for. Some styles run small and fewer run large, in all their colours and for good. Of the people who want such a style, many need the size beside their own. Most of those find out in the shop and ask for that size, so the style sells larger or smaller sizes than the others. The rest ask for their own size, and most of them are back within two weeks. With `exchanges` they then ask for the size that fits and get it if it is there, before that setting's own rule is asked. Without it they only take their money, and in a store that takes nothing back they keep what does not fit. Each style draws how many need the other size, and each store draws how many find out and how many come back. **It changes the size that somebody asks for, and never which shoe they like or how many people come.** `first_choice` in `outcomes` is the size they asked for. For whoever found out, that is the size that fits, and it is what the answer key (`truth.py`) counts. What else they would take is still in their own size, except the next size of the same shoe (`next_size`), which goes by the size they asked for. Where the shop has no such size of the shoe, they ask for their own. With `baskets` one person has one foot for both things: whoever wants two of one shirt asks for one size of it. The plan to be back takes the place of the one they had, also when they leave with something else, and then the older rule says what they want. What shoppers want does not depend on the shelf, so the table that compares buying rules takes runs with it. **Which styles they are is in no table that a store has.** That more of them come back, and that their sizes are shifted, can be found in the sales and the returns, and is meant to be. The owner is told nothing: a refill follows what each size sells, and a first buy still goes by the sizes of the whole shop. What the styles and the store drew is in the manifest under `resolved`, and none of it is ever a feature. All of it is an assumption and comes from no real store. Off, a 9 is a 9 in every shoe. More in `ml/docs/world/RUNS-SMALL.md` |
+ | `record_habits` | `--record-habits` | Off unless asked for. Each store keeps its records in its own way, which it draws once and keeps for the whole run: how often a delivery is typed in wrong, by how much and which way, how often sales are late and by how long, how much stock vanishes, and why. Off, every store goes by the numbers under [What goes wrong](#what-goes-wrong). The ranges are there too. All of them are assumptions and come from no real store. It never gives a store something that `returns`, `shrinkage`, `receipt_errors`, `late_entries` or `store_operation_rules` takes away |
+ | `supplier_credit` | `--supplier-credit` | Off unless asked for. Owners buy on credit: on top of the cash they spend up to 8 weeks of the sales to come, as far as their suppliers' limits allow. One owner in five never does. A supplier whose bill is too late wants cash on delivery, and later takes no orders until it is paid. Off, an owner only orders what the cash covers after all that is owed and on order, so hardly a bill is ever late. What the store and its suppliers drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. Without an owner (`--no-buying`) it does nothing. More in `ml/docs/world/SUPPLIER-CREDIT.md` |
++| `pays_first` | `--pays-first` | Off unless asked for, and refused without `supplier_credit`. When the money does not cover everybody, the owner picks. **Four owners in five look 7 to 21 days ahead,** day by day, and keep the money for the rent, the wages and the like. The one or two brands that the shop buys most from come next, and the small suppliers wait, each for 10 to 30 days at most while the rent and the wages are covered. One in five pays the oldest bill first, as every owner does without it. **With `supplier_kinds` a large brand loses patience sooner:** after 3 to 20 days late it wants cash, and a small one after 10 to 45. Whoever has waited that long keeps the boxes that are ready to go until the bill is paid, so a delivery can come later than `delivery_plans` says. What the owner and the brands drew is in the manifest under `resolved` and never in the store's records |
+ | `lasting_loss` | `--lasting-loss` | Off unless asked for. In three stores of ten fewer people come from one day on, for months or for good, as when a big neighbour leaves or a road is dug up. It begins 60 to 730 days after the run does, so a shorter run has fewer of them. The store's records do not say so. The hidden table `lasting_losses` says which day it begins, and what the store drew is in the manifest under `resolved`. Off, every good or bad stretch turns round by itself. All of it is an assumption and comes from no real store. More in `ml/docs/world/LASTING-LOSS.md` |
+ | `other_costs` | `--other-costs` | Off unless asked for. It does nothing without `fixed_costs`. A store also pays card fees on what it sells, in most stores freight on what it buys, in 40% of stores a loan, and its rent goes up once a year. All of it is paid before any supplier, and a store that stays behind with it closes, as with rent. They are ordinary lines in `postings`, with a `reference` that begins with `bank/` or `carrier/`, so not every invoice there is for goods. Off, what is left after goods, rent and wages stays in the bank. What the store drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. More in `ml/docs/world/OTHER-COSTS.md` |
+ | `goods` | `--goods` | Off unless asked for, and refused without `core_styles`. Seasonal shoes are for the cold or the warm months, begin when the trade puts them out, follow the weather, and are wanted less a year later. Every number is our assumption (`docs/rebuild/evidence/`) |
+@@ -1067,6 +1068,7 @@ These are the numbers without `supplier_habits`. With it each supplier draws its
+ | Money for them, with `fixed_costs` | In the bank on the first day: 0 to 6 months of both, on top of the opening cash above. Kept out of the money for stock: 0 to all of the next rent and payday. The owner's own: none in half of the stores, else 1 to 12 months of both | Assumption (world), `fixed_costs.py` |
+ | When a store closes, with `fixed_costs` | When the oldest unpaid rent or wages are 30 to 90 days late, one value per store. It orders nothing on that evening | Assumption (world), `fixed_costs.py`. That it orders nothing is the runtime's, `assembly_back_office.py` |
+ | Buying on credit, with `supplier_credit` | None in 20% of stores. In the others 1 to 8 weeks of coming sales, up to 4 to 16 weeks of expected buying per supplier. Cash on delivery once a bill is 5 to 45 days late, no more orders 10 to 60 days after that, and credit again after 30 to 180 days without a bill that late | Assumption (Ishnoor's checks lane), `supplier_credit.py` |
++| Whom an owner pays first, with `pays_first` | The oldest bill for 20% of owners. The others keep 1 or 2 brands paid on their day, look 7 to 21 days ahead and let a small supplier wait 10 to 30 days. An established brand wants cash and keeps its boxes 3 to 20 days late and takes no orders 5 to 30 days after that, a small one 10 to 45 and 10 to 60 | The order, and that small ones wait 15 to 30 days: a founder (Ishnoor, Jan 1). The widths and the rest: assumption (world), `pays_first.py` |
+ | A lasting loss of customers, with `lasting_loss` | None in 70% of stores. In the others 15% to 60% fewer people from a day 60 to 730 days into the run. Half of these are complete on the first day, and the others after 14 to 120. Half last for good, and in the others people come back from 60 to 365 days after it began | Assumption (Ishnoor's checks lane), `lasting_loss.py` |
+ | Money that leaks away, with `other_costs` | Card fees of 1% to 3.5% of sales. Freight of 1% to 8% of what the goods cost, none in 30% of stores. A loan in 40% of stores: 3% to 20% of the margin the owner expects, a month, for 6 to 60 more months. A rent that goes up by 1% to 10% a year, and stays in 20% of stores | Assumption (Ishnoor's checks lane), `other_costs.py` |
+ | Smallest carton order, with `cartons` | One of 1, 2 or 3 cartons per supplier and store | Assumption (world), `cartons.py` |
+diff --git a/ml/src/jambo_ml/simulate/assembly.py b/ml/src/jambo_ml/simulate/assembly.py
+index 46c7680..7bd4315 100644
+--- a/ml/src/jambo_ml/simulate/assembly.py
++++ b/ml/src/jambo_ml/simulate/assembly.py
+@@ -869,6 +869,13 @@ class WorldOptions:
+     # people on the floor. The range is an assumption. Off, all of it waits for the evening. It
+     # needs owner_evenings and busy_floor.
+     quiet_hours: bool = False
++    # When the money does not cover everybody, most owners pay rent, wages and the one or two brands
++    # they live on, and the small suppliers wait for some weeks (ml/docs/world/PAYS-FIRST.md). One
++    # in five pays the oldest bill first, as without it. A large brand loses its patience sooner
++    # than a small one, and whoever has lost it keeps the boxes that are ready to go until it is
++    # paid. Every width is an assumption and comes from no real store. Refused without
++    # supplier_credit, for nobody else waits for money.
++    pays_first: bool = False
+     # A seasonal shoe that is left over is last year's model when its season comes back
+     # (ml/docs/world/CARRY-OVER.md): it is wanted a part of what it was the season before, and less
+     # again the year after. Each item draws its part, so a classic comes back nearly as it was and
+@@ -1174,6 +1181,11 @@ class WorldOptions:
+                 "hits_again is about seasonal shoes that sell faster than planned, and without "
+                 "core_styles no shoe is seasonal. It needs core_styles"
+             )
++        if self.pays_first and not self.supplier_credit:
++            raise ValueError(
++                "pays_first is about suppliers who wait for their money, and without "
++                "supplier_credit none of them ever loses patience. It needs supplier_credit"
++            )
+         if self.supplier_kinds and not (self.supplier_habits and self.one_shipment):
+             raise ValueError(
+                 "supplier_kinds is about how late a supplier's boxes are, all causes together, and "
+@@ -3035,6 +3047,7 @@ def world_store(
+             ).minutes_each
+             if options.quiet_hours
+             else None,
++            pays_first=options.pays_first,
+             typed_in_later=options.boxes_wait
+             and not boxes_wait(seed, store.store_id).booked_at_the_door,
+             store=store,
+diff --git a/ml/src/jambo_ml/simulate/assembly_back_office.py b/ml/src/jambo_ml/simulate/assembly_back_office.py
+index 5340f41..16d6ce3 100644
+--- a/ml/src/jambo_ml/simulate/assembly_back_office.py
++++ b/ml/src/jambo_ml/simulate/assembly_back_office.py
+@@ -100,6 +100,7 @@ from jambo_ml.simulate.world.credit_line import (
+     pays_back_cents,
+     takes_cents,
+ )
++from jambo_ml.simulate.world.credit_line import free_cents as lends_cents
+ from jambo_ml.simulate.world.cuts_hours import ALL as ALL_HOURS
+ from jambo_ml.simulate.world.cuts_hours import (
+     Books,
+@@ -158,6 +159,14 @@ from jambo_ml.simulate.world.owner_pay import (
+     weekly_spending,
+ )
+ from jambo_ml.simulate.world.owner_types import OwnerType
++from jambo_ml.simulate.world.pays_first import (
++    Owed,
++    PaysFirst,
++    lives_on,
++    pays_first,
++    trust_of_its_kind,
++    waits_tonight,
++)
+ from jambo_ml.simulate.world.people import owner_away
+ from jambo_ml.simulate.world.promotions import Campaign, Prices, campaign, prices
+ from jambo_ml.simulate.world.range_drops import (
+@@ -558,6 +567,10 @@ class WorldBackOffice:
+     owner_evenings: bool = False
+     # With quiet_hours: the minutes that a shopper takes here. None: the owner has the evening only.
+     quiet_minutes_each: float | None = None
++    # Whether this owner picks whom to pay when the money is short, and a brand that waits for its
++    # money keeps what is ready to go (PAYS-FIRST.md). Off: the oldest bill first, and every box
++    # comes. It needs expected_buying.
++    pays_first: bool = False
+     # Whether what lands is typed in only when somebody unpacks it (BOXES-WAIT.md). The owner sees
+     # the box in the back room and does not order again what is in it.
+     typed_in_later: bool = False
+@@ -724,6 +737,12 @@ class WorldBackOffice:
+     _credit_rules: dict[str, SupplierCredit] = field(init=False, default_factory=dict)
+     # The last evening on which a supplier had waited too long for its money, by id.
+     _last_late: dict[str, date] = field(init=False, default_factory=dict)
++    # With pays_first: how this owner picks (None: the oldest bill first), the brands that are paid
++    # on their day, the bills that wait tonight, and who keeps their boxes until they are paid.
++    _picks: PaysFirst | None = field(init=False, default=None)
++    _lives_on: frozenset[str] = field(init=False, default=frozenset())
++    _kept_for_later: frozenset[str] = field(init=False, default=frozenset())
++    _keeps_boxes: frozenset[str] = field(init=False, default=frozenset())
+     # How each supplier treats the store tonight, by id. Only what is not "credit".
+     _standing: dict[str, Standing] = field(init=False, default_factory=dict)
+     # What the owner may spend tonight on top of the cash.
+@@ -985,6 +1004,16 @@ class WorldBackOffice:
+                 for name, habits in self.habits_of.items()
+             }
+             self.habits_of = {name: kind.habits for name, kind in self._kinds.items()}
++        if self.pays_first:
++            if self.expected_buying is None:
++                raise ValueError("Who waits for their money needs the trust of the suppliers")
++            self._picks = pays_first(self.seed, self.store_id)
++            if self._picks is not None:
++                self._lives_on = lives_on(self._picks, self.expected_buying)
++            self._credit_rules |= {
++                name: trust_of_its_kind(self.seed, name, self._credit_rules[name], kind.kind)
++                for name, kind in self._kinds.items()
++            }
+         self.suppliers = {
+             name: supplier_terms(
+                 self.seed,
+@@ -1266,6 +1295,11 @@ class WorldBackOffice:
+                 "expected_buying_cents": dict(self.expected_buying),
+                 "rules": {name: asdict(rule) for name, rule in self._credit_rules.items()},
+             }
++        if self.pays_first:
++            settings["pays_first"] = {
++                "rule": None if self._picks is None else asdict(self._picks),
++                "lives_on": sorted(self._lives_on),
++            }
+         return settings
+ 
+     def interim_settings(self) -> dict[str, object]:
+@@ -1342,7 +1376,8 @@ class WorldBackOffice:
+     def morning(self, day: BusinessDay, visible: Visible) -> Morning:
+         today = day.day
+         arrived = tuple(
+-            self._settle(order, event, today) for order, event in self._coming.pop(today, ())
++            self._settle(order, event, today)
++            for order, event in self._without_what_is_kept(self._coming.pop(today, ()), today)
+         )
+         self._read_the_new_lists(today)
+         self._maybe_start_a_campaign(today)
+@@ -1359,6 +1394,28 @@ class WorldBackOffice:
+             hours_bps=self._hours_bps,
+         )
+ 
++    def _without_what_is_kept(
++        self, coming: Sequence[tuple[Order, Fulfillment]], today: date
++    ) -> list[tuple[Order, Fulfillment]]:
++        """What really comes this morning. The boxes of a brand that waits for its money do not.
++
++        INTERIM: it is asked again every morning, so they land on the morning after the bill is
++        paid. Whatever else would happen to the same order waits with them, a cancellation too.
++        """
++        comes, kept, orders = [], [], set()
++        for order, event in coming:
++            keeps = self._row[order.variant_id].supplier_id in self._keeps_boxes
++            if (event.received and keeps) or order.order_id in orders:
++                orders.add(order.order_id)
++                kept.append((order, replace(event, due=today + timedelta(days=1))))
++            else:
++                comes.append((order, event))
++        if kept:
++            # Before what is due tomorrow anyway: the events of one order keep their order.
++            tomorrow = today + timedelta(days=1)
++            self._coming[tomorrow] = kept + self._coming.get(tomorrow, [])
++        return comes
++
+     def _settle(self, order: Order, event: Fulfillment, today: date) -> Delivery:
+         """Book one delivery in. Settling posts the bill for what came, so nothing else may."""
+         order_id, variant_id = order.order_id, order.variant_id
+@@ -1884,7 +1941,11 @@ class WorldBackOffice:
+         cash_cents, debt, helped = self.book.cash_cents, self._debt, set()
+         for bill in self._unpaid:
+             cents = self.book.payable_cents(bill.reference)
+-            if self._due(bill) > today or _who_sent(bill) in self._not_tonight:
++            if (
++                self._due(bill) > today
++                or _who_sent(bill) in self._not_tonight
++                or bill.reference in self._kept_for_later
++            ):
+                 continue
+             taken = takes_cents(rule, debt, today, bill_cents=cents, cash_cents=cash_cents)
+             if taken:
+@@ -2299,7 +2360,7 @@ class WorldBackOffice:
+                 supplier_id = bill.reference.partition("/receipt/")[0]
+                 due = self._due(bill)
+                 oldest[supplier_id] = min(due, oldest.get(supplier_id, due))
+-        self._standing = {}
++        self._standing, keeps = {}, set()
+         for name, rule in self._credit_rules.items():
+             due = oldest.get(name)
+             now = standing(rule, today, oldest_due=due, last_late=self._last_late.get(name))
+@@ -2307,12 +2368,11 @@ class WorldBackOffice:
+                 self._standing[name] = now
+             if is_too_late(rule, today, due):
+                 self._last_late[name] = today
++                keeps.add(name)
++        if self.pays_first:
++            self._keeps_boxes = frozenset(keeps)
+ 
+-        taken = sum(self._takings[today - timedelta(days=n)] for n in range(SALES_DAYS))
+-        a_week = taken / 4
+-        if self.planned_sales_cents is not None:
+-            days = min(SALES_DAYS, (today - self.first_day).days + 1)
+-            a_week = sales_of_a_week(taken, days, planned_cents=self.planned_sales_cents)
++        a_week = self._takes_in_a_week(today)
+         limits = [
+             int(self._credit_rules[name].limit_weeks * cents)
+             for name, cents in self.expected_buying.items()
+@@ -2320,6 +2380,52 @@ class WorldBackOffice:
+         ]
+         self._credit += credit_cents(self._weeks_ahead, a_week, limits)
+ 
++    def _takes_in_a_week(self, today: date) -> float:
++        """What the shop takes in a week by its sales of late."""
++        taken = sum(self._takings[today - timedelta(days=n)] for n in range(SALES_DAYS))
++        if self.planned_sales_cents is None:
++            return taken / 4
++        days = min(SALES_DAYS, (today - self.first_day).days + 1)
++        return sales_of_a_week(taken, days, planned_cents=self.planned_sales_cents)
++
++    def _who_can_wait(self, today: date) -> frozenset[str]:
++        """The bills that this owner keeps for later tonight, and the others in their order.
++
++        What comes first stays first. Then come the brands the shop lives on, with whoever keeps
++        boxes of the shop, and then the others, the oldest first. Without rent and wages in the run
++        there is nothing that the owner keeps money for but the brands.
++        """
++        rule = self._picks
++        if rule is None:
++            return frozenset()
++        on_time = self._lives_on | self._keeps_boxes
++        self._unpaid.sort(key=lambda bill: (not _comes_first(bill), _who_sent(bill) not in on_time))
++        owed, first = [], Counter()
++        for bill in self._unpaid:
++            due, cents = self._due(bill), self.book.payable_cents(bill.reference)
++            if _comes_first(bill):
++                first[max(due, today)] += cents
++            elif cents:
++                owed.append(Owed(bill.reference, _who_sent(bill), cents, due))
++        # The rent and the wages to come are on a day that the owner knows. INTERIM: what falls due
++        # each month besides is spread over the month, as the sales are over the week.
++        ahead = 0 if self.fixed_costs is None else rule.looks_ahead_days
++        costs = self._costs_billed(today) if ahead else None
++        for n in range(1, ahead + 1):
++            day = today + timedelta(days=n)
++            first[day] += sum(bill.cents for bill in bills(self.seed, self.store, costs, day))
++        line = self._line_of_credit
++        lends = 0 if line is None else lends_cents(line, self._debt, today)
++        return waits_tonight(
++            rule,
++            today,
++            owed,
++            on_time=on_time,
++            has_cents=self.book.cash_cents + lends,
++            a_day_cents=self._takes_in_a_week(today) / 7 - self._monthly_cents() / A_MONTH,
++            comes_first=first,
++        )
++
+     def _pay_bills(self, today: date) -> None:
+         """INTERIM: pay each bill in full from its due day on, once the cash covers it.
+ 
+@@ -2337,10 +2443,11 @@ class WorldBackOffice:
+         self._not_tonight = frozenset()
+         if self._time is not None:
+             self._not_tonight = self._time.not_tonight(self._to_pay_by_hand(today), today)
++        self._kept_for_later = self._who_can_wait(today)
+         by_line = self._paid_with_the_line(today)
+         waiting = []
+         for bill in self._unpaid:
+-            if _who_sent(bill) in self._not_tonight:
++            if _who_sent(bill) in self._not_tonight or bill.reference in self._kept_for_later:
+                 waiting.append(bill)
+                 continue
+             cents = self.book.payable_cents(bill.reference)
+diff --git a/ml/src/jambo_ml/simulate/realism/gate.py b/ml/src/jambo_ml/simulate/realism/gate.py
+index b96fcc4..53519ab 100644
+--- a/ml/src/jambo_ml/simulate/realism/gate.py
++++ b/ml/src/jambo_ml/simulate/realism/gate.py
+@@ -111,6 +111,7 @@ ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
+         "next_versions trades_calendar departments size_runs economy neighbours "
+         "price_elsewhere sale_draws fits_its_sales sale_ladder steady_hours tired_owner "
+         "quiet_hours wall_room "
++        "pays_first "
+         "opening_hours known_dates closeouts overheads mishaps staff_roster busy_floor "
+         "able_staff thin_floor paid_cover stretched_mistakes boxes_wait owner_evenings"
+     ).split()
+diff --git a/ml/tests/integration/test_sim_generate.py b/ml/tests/integration/test_sim_generate.py
+index 37c4ddd..2ebbacf 100644
+--- a/ml/tests/integration/test_sim_generate.py
++++ b/ml/tests/integration/test_sim_generate.py
+@@ -308,6 +308,7 @@ NEEDS = {
+     "closeouts": ("core_styles",),
+     "overheads": ("fixed_costs", "costs_of_sales"),
+     "price_elsewhere": ("tag_price",),
++    "pays_first": ("supplier_credit",),
+     "sale_draws": ("tag_price",),
+     "settled_stock": ("catalog_habits",),
+     "fits_its_sales": (
+diff --git a/ml/tests/integration/test_sim_world_pays_first.py b/ml/tests/integration/test_sim_world_pays_first.py
+new file mode 100644
+index 0000000..299e734
+--- /dev/null
++++ b/ml/tests/integration/test_sim_world_pays_first.py
+@@ -0,0 +1,200 @@
++"""Whom an owner pays first, and who keeps their boxes, in a run (world/pays_first.py)."""
++
++from collections import defaultdict
++from dataclasses import replace
++from datetime import date, timedelta
++
++import pytest
++from test_sim_world_supplier_credit import MONDAY, ON, lived, poor, rows
++
++from jambo_ml.simulate import assembly, assembly_back_office
++from jambo_ml.simulate.assembly import WorldOptions, world_store
++from jambo_ml.simulate.world.fixed_costs import FixedCosts
++from jambo_ml.simulate.world.pays_first import PaysFirst
++from jambo_ml.simulate.world.supplier_credit import SupplierCredit
++
++DAY = timedelta(days=1)
++PICKS = replace(ON, one_shipment=True, supplier_kinds=True, pays_first=True)
++DAYS = 240
++SEVERAL_BRANDS = 16  # a small shop that buys from three of them
++DEAR = 5.5  # times the rent and the wages, and an owner who has no money of their own
++# An owner who keeps money for one brand and lets the others wait for three weeks.
++OWNER = PaysFirst(main_brands=1, looks_ahead_days=14, lets_wait_days=21)
++TRUST = SupplierCredit(limit_weeks=100.0, cash_after=8, stop_after=200, trust_days=30)
++
++
++def a_poor_shop(owner: PaysFirst | None, seen: list[frozenset[str]] | None = None) -> tuple:
++    """seen: gets, for each evening, the brands that the owner pays on their day."""
++    with pytest.MonkeyPatch.context() as patch:
++        poor(patch)
++        usual = assembly.fixed_costs
++
++        def dear(*args: object, **more: object) -> FixedCosts:
++            costs = usual(*args, **more)
++            return replace(
++                costs,
++                rent_cents=round(costs.rent_cents * DEAR),
++                wages_cents=round(costs.wages_cents * DEAR),
++                set_aside=0.0,
++                patience_days=900,
++            )
++
++        patch.setattr(assembly, "fixed_costs", dear)
++        patch.setattr(assembly_back_office, "weeks_ahead", lambda *_: 12.0)
++        patch.setattr(assembly_back_office, "pays_first", lambda *_: owner)
++        patch.setattr(assembly_back_office, "trust_of_its_kind", lambda *_: TRUST)
++        if seen is not None:
++            decide = assembly_back_office.waits_tonight
++
++            def noted(*args: object, **more: object) -> frozenset[str]:
++                seen.append(more["on_time"])
++                return decide(*args, **more)
++
++            patch.setattr(assembly_back_office, "waits_tonight", noted)
++        return lived(PICKS, SEVERAL_BRANDS, days=DAYS)
++
++
++@pytest.fixture(scope="module")
++def picking() -> tuple:
++    return a_poor_shop(OWNER)
++
++
++@pytest.fixture(scope="module")
++def as_it_lies() -> tuple:
++    return a_poor_shop(None)
++
++
++def days_late(observed: object, main: set[str]) -> tuple[float, float]:
++    """How late the bills of the main brand are paid on average, and those of the others."""
++    last = max(row.day for row in observed.store_days)
++    paid = {p.reference: p.day for p in observed.postings if p.kind == "payment"}
++    late = {True: [], False: []}
++    for p in observed.postings:
++        if p.kind == "invoice" and "/receipt/" in p.reference and p.due_day <= last:
++            waited = (paid.get(p.reference, last) - p.due_day).days
++            late[p.reference.split("/receipt/")[0] in main].append(max(0, waited))
++    return tuple(sum(late[one]) / len(late[one]) for one in (True, False))
++
++
++def test_it_is_off_and_needs_suppliers_who_give_credit() -> None:
++    assert not WorldOptions().pays_first
++    with pytest.raises(ValueError, match="needs supplier_credit"):
++        world_store(42, 3, MONDAY, 1, replace(PICKS, supplier_credit=False))
++
++
++def test_the_manifest_says_what_was_drawn() -> None:
++    drawn = world_store(42, 3, MONDAY, 1, PICKS).source["resolved"]
++    assert set(drawn["pays_first"]) == {"rule", "lives_on"}
++    plain = world_store(42, 3, MONDAY, 1, replace(PICKS, pays_first=False)).source["resolved"]
++    assert "pays_first" not in plain
++    before, now = (one["supplier_credit"]["rules"] for one in (plain, drawn))
++    assert set(before) == set(now)
++    for name, rule in now.items():
++        same = drawn["supplier_kinds"][name]["kind"] == "badly run"
++        assert (rule == before[name]) is same, name
++        assert rule["limit_weeks"] == before[name]["limit_weeks"]
++
++
++def test_a_shop_with_money_for_everybody_is_as_before() -> None:
++    (_, before, _), (_, after, _) = lived(replace(PICKS, pays_first=False), 3), lived(PICKS, 3)
++    # The bills of one evening may be written down in another order.
++    (orders, bills, cash, sales), (orders_now, bills_now, cash_now, sales_now) = (
++        rows(observed) for observed in (before, after)
++    )
++    assert (orders, sales) == (orders_now, sales_now)
++    assert [row.cash_cents for row in cash] == [row.cash_cents for row in cash_now]
++    paid, paid_now = (
++        {(p.day, p.kind, p.reference, p.cents) for p in some} for some in (bills, bills_now)
++    )
++    assert paid == paid_now
++
++
++def test_the_small_ones_wait_longest(picking: tuple, as_it_lies: tuple) -> None:
++    main = set(picking[0]["pays_first"]["lives_on"])
++    assert len(main) == 1
++    first, others = days_late(picking[1], main)
++    _, others_before = days_late(as_it_lies[1], main)
++    assert others > others_before
++    assert others > first
++
++
++def paid_shortly_before(observed: object, days: int = 7) -> int:
++    """The bills of suppliers that were paid in the days before a payday without the money."""
++    paid = {p.reference: p.day for p in observed.postings if p.kind == "payment"}
++    missed = [
++        p.due_day
++        for p in observed.postings
++        if p.kind == "invoice"
++        and p.reference.startswith("staff/")
++        and paid.get(p.reference) != p.due_day
++    ]
++    evenings = [day for name, day in paid.items() if "/receipt/" in name]
++    return sum(any(0 <= (due - day).days <= days for due in missed) for day in evenings)
++
++
++def test_the_money_for_the_wages_does_not_go_to_a_supplier(
++    picking: tuple, as_it_lies: tuple
++) -> None:
++    assert paid_shortly_before(as_it_lies[1]) > 10
++    assert paid_shortly_before(picking[1]) == 0
++
++
++def test_whoever_keeps_boxes_is_paid_like_a_main_brand(picking: tuple) -> None:
++    seen: list[frozenset[str]] = []
++    _, observed, _ = a_poor_shop(OWNER, seen)
++    assert rows(observed) == rows(picking[1])
++    main = set(picking[0]["pays_first"]["lives_on"])
++    assert all(main <= on_time for on_time in seen)
++    assert any(on_time == main for on_time in seen)
++    assert any(on_time > main for on_time in seen)
++
++
++def test_nothing_comes_from_a_brand_that_waits_for_its_money(picking: tuple) -> None:
++    """Worked out again from the store's books alone, and held against what came in."""
++    _, observed, hidden = picking
++    paid = {p.reference: p.day for p in observed.postings if p.kind == "payment"}
++    bills, came = defaultdict(list), defaultdict(set)
++    for p in observed.postings:
++        if p.kind == "invoice" and "/receipt/" in p.reference:
++            supplier_id, delivery_id = p.reference.split("/receipt/")
++            bills[supplier_id].append(p)
++            came[supplier_id].add((p.day, delivery_id))
++    checked = 0
++    for supplier_id, theirs in bills.items():
++        for day, _ in came[supplier_id]:
++            evening = day - DAY
++            open_since = [
++                p.due_day for p in theirs if p.day <= evening < paid.get(p.reference, date.max)
++            ]
++            assert not open_since or (evening - min(open_since)).days < TRUST.cash_after
++            checked += 1
++    assert checked
++    planned = {row.delivery_id: row.arrives_day for row in hidden.delivery_plans}
++    kept = [
++        (day - planned[name]).days
++        for theirs in came.values()
++        for day, name in theirs
++        if day != planned[name]
++    ]
++    assert kept, "no box was ever kept back, so this proves nothing"
++    assert min(kept) > 0  # a box never comes earlier for it
++
++
++def waits_beside_the_money(observed: object) -> set[str]:
++    """The suppliers of whom a bill was late on an evening with enough in the bank to pay it."""
++    paid = {p.reference: p.day for p in observed.postings if p.kind == "payment"}
++    cash = {row.day: row.cash_cents for row in observed.cash}
++    found = set()
++    for p in observed.postings:
++        if p.kind == "invoice" and "/receipt/" in p.reference:
++            waited = (day for day in cash if p.due_day <= day < paid.get(p.reference, date.max))
++            if any(cash[day] >= p.cents for day in waited):
++                found.add(p.reference.split("/receipt/")[0])
++    return found
++
++
++def test_a_bill_waits_although_there_is_money(picking: tuple, as_it_lies: tuple) -> None:
++    """It is kept for the rent, the wages and the brand the shop lives on."""
++    main = set(picking[0]["pays_first"]["lives_on"])
++    assert waits_beside_the_money(picking[1]) - main
++    assert not waits_beside_the_money(as_it_lies[1])

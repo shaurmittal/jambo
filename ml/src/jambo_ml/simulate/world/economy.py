@@ -205,5 +205,6 @@ def share_that_comes_out(rule: Economy, seed: int, currency: str, day: date) -> 
 
 def minds_prices(rule: Economy, seed: int, currency: str, day: date) -> float:
     """What the times add to how much people of this shop mind a price. Above 0 in bad times."""
-    here = times(seed, currency, day) * rule.reach
+    # Also in a shop that gains: those who come to it from dearer ones are the ones who mind.
+    here = times(seed, currency, day) * abs(rule.reach)
     return -here * (1 - rule.stay_away) * 10 * MINDS
