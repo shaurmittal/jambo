@@ -24,6 +24,14 @@ export type Applier<Kind extends RecommendationKind> = {
     edited: PayloadOf<Kind>,
     store: Scheduler["store"],
   ) => { ok: true; payload: PayloadOf<Kind> } | Refusal;
+  /**
+   * Whether what Jambo saw is still so. It gets the saved payload and not the
+   * edited one, because the evidence on the card is about that one.
+   */
+  stillNeeded?: (
+    scheduler: Scheduler,
+    saved: PayloadOf<Kind>,
+  ) => Promise<{ ok: true } | Refusal>;
   /** Checks that it can be done right now, and says what the answer will be. */
   prepare: (
     scheduler: Scheduler,

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { loadCheckRows } from "@/features/schedule/actions/check-rows";
+import { readWeekInput } from "@/features/schedule/read-week";
 import { fakeSupabase } from "@/features/schedule/test-support/fake-supabase";
 import { getViewer } from "@/lib/auth/current-store";
 import { demoEmployees } from "@/lib/demo/schedule";
@@ -22,6 +23,7 @@ vi.mock("@/lib/auth/current-store", () => ({ getViewer: vi.fn() }));
 vi.mock("@/features/schedule/actions/check-rows", () => ({
   loadCheckRows: vi.fn(),
 }));
+vi.mock("@/features/schedule/read-week", () => ({ readWeekInput: vi.fn() }));
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/cache", () => ({ refresh }));
 
@@ -79,6 +81,7 @@ const refusedWith = (code: string) => ({ error: { code, message: "no" } });
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.mocked(readWeekInput).mockResolvedValue(week);
   vi.mocked(loadCheckRows).mockImplementation(
     async (_supabase, _store, employeeId) => ({
       ...week,
@@ -161,6 +164,23 @@ describe("approving a shift", () => {
     expect(db.rpcs()).toEqual([]);
   });
 
+  test("adds nobody when the gap was filled since", async () => {
+    const db = asOwner(savedShift);
+    vi.mocked(readWeekInput).mockResolvedValue({
+      ...week,
+      shifts: [
+        ...week.shifts,
+        draftShift("by hand", "lena", SATURDAY, "12:00", "16:00"),
+      ],
+    });
+    expect(await approve()).toEqual({
+      ok: false,
+      error:
+        "Those hours have enough people now, so nothing was added. Skip this one, or add a shift on the Schedule page.",
+    });
+    expect(db.rpcs()).toEqual([]);
+  });
+
   test("with changes: sends the changed shift", async () => {
     const db = asOwner(savedShift, {});
     const payload = { ...shiftPayload, endsAt: "2026-12-26T22:00:00.000Z" };
@@ -214,32 +234,39 @@ describe("approving a shift", () => {
   });
 });
 
-describe("approving what needs a POS", () => {
-  const notSent = {
-    ok: true,
-    outcome: "needs_connection",
-    message:
-      "Approved. Nothing was sent, because no POS is connected yet. Jambo will carry this out once it is.",
-    weekStart: null,
-  };
+describe("approving what Jambo cannot carry out", () => {
   const approveWith = (payload: ReorderPayload | MarkdownPayload) =>
     approveRecommendation({ recommendationId: ID, payload });
 
   test.each([
-    ["reorder", reorderPayload],
-    ["markdown", markdownPayload],
-  ])("a %s says that nothing was sent", async (kind, payload) => {
-    const db = asOwner(saved(kind, payload), {});
-    expect(await approveRecommendation({ recommendationId: ID })).toEqual(
-      notSent,
-    );
-    expect(db.rpcs()).toEqual([
-      [
-        "approve_recommendation",
-        { target_recommendation: ID, outcome: "needs_connection" },
-      ],
-    ]);
-  });
+    [
+      "reorder",
+      reorderPayload,
+      "Approved. Nothing was sent, because no supplier is connected. Copy the order on Purchasing and send it yourself.",
+    ],
+    [
+      "markdown",
+      markdownPayload,
+      "Approved. No price was changed, because no POS is connected. Change it at your register.",
+    ],
+  ])(
+    "a %s says what did not happen, and what to do now",
+    async (kind, payload, message) => {
+      const db = asOwner(saved(kind, payload), {});
+      expect(await approveRecommendation({ recommendationId: ID })).toEqual({
+        ok: true,
+        outcome: "needs_connection",
+        message,
+        weekStart: null,
+      });
+      expect(db.rpcs()).toEqual([
+        [
+          "approve_recommendation",
+          { target_recommendation: ID, outcome: "needs_connection" },
+        ],
+      ]);
+    },
+  );
 
   test("an edited reorder changes the quantities and nothing else", async () => {
     const db = asOwner(saved("reorder", reorderPayload), {});

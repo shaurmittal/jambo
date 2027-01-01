@@ -21,12 +21,18 @@ export function RecommendationsSection({
   timeZone,
 }: RecommendationsSectionProps) {
   const decisions = useDecisions(recommendations);
-  const pendingCount = decisions.entries.filter(
+  const pending = decisions.entries.filter(
     ({ resolution }) => resolution === null,
-  ).length;
+  );
+  const pendingCount = pending.length;
 
   return (
-    <RecommendationsFrame count={pendingCount}>
+    <RecommendationsFrame
+      count={pendingCount}
+      isFromLastNight={pending.every(
+        ({ recommendation }) => recommendation.isFromToday,
+      )}
+    >
       {decisions.entries.length > 0 && (
         <ul
           aria-labelledby="recommendations"
@@ -63,10 +69,13 @@ export function RecommendationsSection({
 /** The heading with the bear, and whatever belongs under it. */
 export function RecommendationsFrame({
   count,
+  isFromLastNight = true,
   children,
 }: {
   /** `null` when it is not known. */
   count: number | null;
+  /** False when one of them has waited since an earlier day. */
+  isFromLastNight?: boolean;
   children: ReactNode;
 }) {
   const noun = count === 1 ? "recommendation" : "recommendations";
@@ -80,7 +89,8 @@ export function RecommendationsFrame({
           <BearMark size={24} />
           <h2 id="recommendations" className="section-label">
             {count ? `${count} ` : ""}
-            {noun} from last night
+            {noun}
+            {isFromLastNight && " from last night"}
           </h2>
         </div>
         <span aria-hidden className="h-px flex-1 bg-border max-md:hidden" />

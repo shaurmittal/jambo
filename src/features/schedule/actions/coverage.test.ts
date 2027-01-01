@@ -75,6 +75,7 @@ test("hands over the Sam suggestion for the viewer's own store", async () => {
     waiting: 1,
     hasGaps: true,
     hasForecast: true,
+    shortUntil: null,
   });
   const [name, given] = savedWith(supabase);
   expect(name).toBe("save_staffing_suggestions");

@@ -34,9 +34,10 @@ const [reorderRow] = buildDemoToday(
   new Date("2027-01-02T13:00:00Z"),
   { storeId: "store-1", timeZone: "America/New_York" },
 ).recommendations;
-const nike = mapPendingRows([
-  { ...reorderRow, id: "rec-1" } as never,
-])[0] as PendingReorder;
+const nike = mapPendingRows(
+  [{ ...reorderRow, id: "rec-1" } as never],
+  "2027-01-02",
+)[0] as PendingReorder;
 
 const approved: ApprovedReorder = {
   id: "rec-1",

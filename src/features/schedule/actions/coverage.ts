@@ -3,6 +3,7 @@
 import { parsePayload } from "@/lib/domain/recommendation-payloads";
 import { suggestShifts } from "@/lib/domain/suggest-shifts";
 import { todayInTimeZone } from "@/lib/time/calendar-day";
+import { formatTime } from "@/lib/time/format";
 import { weekBounds } from "@/lib/time/zoned";
 import { calibrationFor, isCalibrating } from "../../shell/calibration";
 import { readWeekInput } from "../read-week";
@@ -41,7 +42,7 @@ export async function checkCoverage(
         timeZone: store.timeZone,
         now,
       });
-      const { suggestions, filledIds, hasGaps } = suggestShifts({
+      const { suggestions, filledIds, hasGaps, shortUntil } = suggestShifts({
         week,
         now,
         currency: store.currency,
@@ -68,6 +69,7 @@ export async function checkCoverage(
         waiting: stillWaiting + added.length,
         hasGaps,
         hasForecast: week.forecastHours.length > 0,
+        shortUntil: shortUntil && formatTime(shortUntil, store.timeZone),
       };
     },
   );

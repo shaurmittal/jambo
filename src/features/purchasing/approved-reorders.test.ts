@@ -39,6 +39,7 @@ test("shows the newest approval that was not undone, as the owner left it", () =
     [
       {
         id: "rec-1",
+        for_date: "2027-01-02",
         actions: [
           action("2027-01-02T15:00:00Z", "needs_connection", {
             decision: "edited",
@@ -63,6 +64,7 @@ test("the day is the store's, not the one in UTC", () => {
     [
       {
         id: "rec-1",
+        for_date: "2027-01-02",
         actions: [action("2027-01-03T02:00:00Z", "needs_connection")],
       },
     ],
@@ -76,10 +78,12 @@ test("newest approval first", () => {
     [
       {
         id: "old",
+        for_date: "2027-01-02",
         actions: [action("2027-01-01T15:00:00Z", "needs_connection")],
       },
       {
         id: "new",
+        for_date: "2027-01-02",
         actions: [action("2027-01-02T15:00:00Z", "needs_connection")],
       },
     ],
@@ -92,10 +96,15 @@ test("leaves out what was undone, and what cannot be read", () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const orders = mapApprovedRows(
     [
-      { id: "none", actions: [] },
-      { id: "undone", actions: [action("2027-01-02T15:00:00Z", "undone")] },
+      { id: "none", for_date: "2027-01-02", actions: [] },
+      {
+        id: "undone",
+        for_date: "2027-01-02",
+        actions: [action("2027-01-02T15:00:00Z", "undone")],
+      },
       {
         id: "broken",
+        for_date: "2027-01-02",
         actions: [
           action("2027-01-02T15:00:00Z", "needs_connection", {
             final_payload: { secret: 1 },
@@ -109,4 +118,18 @@ test("leaves out what was undone, and what cannot be read", () => {
   expect(log.mock.calls.flat().join()).toBe(
     "Approved reorder broken does not fit its shape.",
   );
+});
+
+test("a suggestion approved a week late arrives a week later, as the owner was told", () => {
+  const [order] = mapApprovedRows(
+    [
+      {
+        id: "rec-1",
+        for_date: "2027-01-02",
+        actions: [action("2027-01-09T15:00:00Z", "needs_connection")],
+      },
+    ],
+    store,
+  );
+  expect(order.payload.arrivesOn).toBe("2027-01-23");
 });

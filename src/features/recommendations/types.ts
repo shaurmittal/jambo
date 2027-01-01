@@ -21,6 +21,8 @@ export type PendingRecommendation = RecommendationContent & {
   confidence: RecommendationConfidence;
   /** The money the action itself moves. Cards are in this order, largest first. */
   impactCents: number;
+  /** Whether it was made for today, and has not waited since an earlier day. */
+  isFromToday: boolean;
 };
 
 export type PendingRecommendations = {

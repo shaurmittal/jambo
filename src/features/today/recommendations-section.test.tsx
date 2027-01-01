@@ -16,6 +16,7 @@ import {
 } from "@/features/recommendations/actions";
 import { mapPendingRows } from "@/features/recommendations/map-rows";
 import type {
+  ApproveInput,
   ApproveResult,
   PendingRecommendation,
 } from "@/features/recommendations/types";
@@ -47,6 +48,7 @@ const [reorder, markdown] = mapPendingRows(
     storeId: "any",
     timeZone: TIME_ZONE,
   }).recommendations.map((row, index) => ({ ...row, id: `seeded-${index}` })),
+  MONDAY,
 );
 const [made] = suggestShifts({
   week,
@@ -61,6 +63,7 @@ const shift: PendingRecommendation = {
   id: "made",
   kind: "add_shift",
   category: "staffing",
+  isFromToday: true,
 };
 const all = [reorder, markdown, shift];
 
@@ -68,7 +71,9 @@ const REORDER = "Reorder Nike Air Max 90";
 const MARKDOWN = "Mark down Fall Boots 25%";
 const SHIFT = "Add Sam on Saturday, 12 to 4 PM";
 const NOTHING_SENT =
-  "Approved. Nothing was sent, because no POS is connected yet. Jambo will carry this out once it is.";
+  "Approved. Nothing was sent, because no supplier is connected. Copy the order on Purchasing and send it yourself.";
+const PRICE_NOT_CHANGED =
+  "Approved. No price was changed, because no POS is connected. Change it at your register.";
 
 const section = (recommendations: PendingRecommendation[]) => (
   <RecommendationsSection
@@ -91,9 +96,14 @@ const needsConnection: ApproveResult = {
   message: NOTHING_SENT,
   weekStart: null,
 };
+/** The order and the price each have words of their own. */
+const answerOf = async ({ recommendationId }: ApproveInput) =>
+  recommendationId === markdown.id
+    ? { ...needsConnection, message: PRICE_NOT_CHANGED }
+    : needsConnection;
 
 beforeEach(() => {
-  vi.mocked(approveRecommendation).mockResolvedValue(needsConnection);
+  vi.mocked(approveRecommendation).mockImplementation(answerOf);
   vi.mocked(skipRecommendation).mockResolvedValue({ ok: true });
   vi.mocked(undoRecommendation).mockResolvedValue({ ok: true });
 });
@@ -111,6 +121,13 @@ describe("the cards", () => {
     const heading = screen.getByRole("heading", { name: title });
     return within(heading.closest<HTMLElement>("[data-slot=card]")!);
   };
+
+  test("one that has waited is not called last night's", () => {
+    render(section([{ ...reorder, isFromToday: false }, markdown]));
+    expect(
+      screen.getByRole("heading", { name: "2 recommendations" }),
+    ).toBeTruthy();
+  });
 
   test("each has its evidence, its numbers, a reason for and one against", () => {
     render(section(all));
@@ -207,7 +224,7 @@ describe("approve", () => {
   test("a markdown goes the same way", async () => {
     render(section([markdown]));
     press(`Approve: ${MARKDOWN}`);
-    expect(await screen.findByText(NOTHING_SENT)).toBeTruthy();
+    expect(await screen.findByText(PRICE_NOT_CHANGED)).toBeTruthy();
     expect(approveRecommendation).toHaveBeenCalledWith({
       recommendationId: "seeded-1",
     });
@@ -296,7 +313,7 @@ describe("edit", () => {
       payload: { ...markdown.payload, percentOff: 15 },
     });
     expect(
-      screen.getByText(`${NOTHING_SENT} You changed it to 15% off.`),
+      screen.getByText(`${PRICE_NOT_CHANGED} You changed it to 15% off.`),
     ).toBeTruthy();
   });
 
@@ -304,7 +321,7 @@ describe("edit", () => {
     render(section([markdown]));
     press(`Edit: ${MARKDOWN}`);
     fireEvent.click(dialog().getByRole("button", { name: "Approve" }));
-    await screen.findByText(NOTHING_SENT);
+    await screen.findByText(PRICE_NOT_CHANGED);
     expect(approveRecommendation).toHaveBeenCalledWith({
       recommendationId: "seeded-1",
     });

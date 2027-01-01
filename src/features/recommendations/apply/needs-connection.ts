@@ -3,18 +3,19 @@ import type { ApproveResult } from "../types";
 import type { Applier } from "./types";
 
 /**
- * The kinds Jambo cannot carry out until a POS is connected. The approval is
- * written down and nothing is sent anywhere, and the answer says exactly that.
+ * The kinds Jambo cannot carry out, because nothing is connected to the store
+ * yet. The approval is written down and that is all that happens. The answer
+ * says so, and what is left for the owner to do. It promises nothing for later:
+ * somebody who waits for Jambo would not order, and somebody who does not would
+ * order twice.
  */
-async function prepare(): Promise<ApproveResult> {
-  return {
+const notCarriedOut =
+  (message: string) => async (): Promise<ApproveResult> => ({
     ok: true,
     outcome: "needs_connection",
-    message:
-      "Approved. Nothing was sent, because no POS is connected yet. Jambo will carry this out once it is.",
+    message,
     weekStart: null,
-  };
-}
+  });
 
 export const reorder: Applier<"reorder"> = {
   withEdits(saved, edited) {
@@ -39,7 +40,9 @@ export const reorder: Applier<"reorder"> = {
     }
     return { ok: true, payload: { ...saved, sizes } };
   },
-  prepare,
+  prepare: notCarriedOut(
+    "Approved. Nothing was sent, because no supplier is connected. Copy the order on Purchasing and send it yourself.",
+  ),
 };
 
 export const markdown: Applier<"markdown"> = {
@@ -47,5 +50,7 @@ export const markdown: Applier<"markdown"> = {
     ok: true,
     payload: { ...saved, percentOff },
   }),
-  prepare,
+  prepare: notCarriedOut(
+    "Approved. No price was changed, because no POS is connected. Change it at your register.",
+  ),
 };

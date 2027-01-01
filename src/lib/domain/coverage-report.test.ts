@@ -6,6 +6,7 @@ const check = (changes: Partial<CoverageCheck> = {}): CoverageCheck => ({
   waiting: 0,
   hasGaps: false,
   hasForecast: true,
+  shortUntil: null,
   ...changes,
 });
 
@@ -37,6 +38,14 @@ test.each([
   [
     { hasForecast: false },
     "No shift to add. There is no forecast for this week yet, so Jambo only checked the fewest people you want on the floor.",
+  ],
+  [
+    { shortUntil: "4 PM" },
+    "You're short of staff right now, until 4 PM. Jambo only suggests shifts that haven't started, so add one yourself if you can.",
+  ],
+  [
+    { shortUntil: "4 PM", added: 1, waiting: 1, hasGaps: true },
+    "Jambo suggests 1 shift. Nothing happens until you approve. You're also short of staff right now, until 4 PM.",
   ],
 ])("%o", (changes, sentence) => {
   expect(coverageReport(check(changes))).toBe(sentence);

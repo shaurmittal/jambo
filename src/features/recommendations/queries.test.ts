@@ -40,6 +40,7 @@ const rows = [
     reasons_for: sam.reasonsFor,
     reasons_against: sam.reasonsAgainst,
     evidence: sam.evidence,
+    for_date: sam.forDate,
     payload: sam.payload,
     confidence: sam.confidence,
     impact_cents: sam.impactCents,
@@ -98,4 +99,15 @@ test("an owner gets the cards, and the week of the suggested shift", async () =>
     "impact_cents",
     { ascending: false },
   ]);
+});
+
+test("the day a reorder arrives is counted from the store's own today", async () => {
+  // Jan 5 in Delhi and in UTC, still Jan 4 in the store.
+  vi.setSystemTime(new Date("2027-01-05T03:00:00Z"));
+  signIn("owner", fakeSupabase({ data: [rows[0]] }));
+  const { recommendations } = await getPendingRecommendations();
+  // It was made on Dec 21, with a delivery 14 days later.
+  expect(recommendations[0].payload).toMatchObject({
+    arrivesOn: "2027-01-18",
+  });
 });

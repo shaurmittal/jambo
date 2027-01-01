@@ -43,6 +43,9 @@ export async function prepareApproval<Kind extends RecommendationKind>(
     return refuse("Jambo can't read this suggestion any more. Skip it.");
   }
 
+  const needed = await applier.stillNeeded?.(scheduler, original.data);
+  if (needed && !needed.ok) return needed;
+
   let payload = original.data;
   if (edited !== undefined) {
     const typed = parsePayload(saved.kind, edited);

@@ -97,6 +97,11 @@ export type SuggestShiftsResult = {
   filledIds: string[];
   /** Whether any gap still to come is left, decided or not. */
   hasGaps: boolean;
+  /**
+   * When a gap that is going on right now ends. Nobody can work a shift that
+   * has begun, so it gets no suggestion, but it must not be passed over either.
+   */
+  shortUntil: Date | null;
 };
 
 /** A gap with the shift that would cover it. Nobody has it yet. */
@@ -111,7 +116,11 @@ export function suggestShifts(input: SuggestShiftsInput): SuggestShiftsResult {
   const { week, now, existing } = input;
   const { timeZone } = week.settings;
 
-  const proposals = coverageForWeek(week)
+  const coverage = coverageForWeek(week);
+  const running = coverage
+    .flatMap(({ gaps }) => gaps)
+    .find(({ start, end }) => start <= now && end > now);
+  const proposals = coverage
     .flatMap((day) => day.gaps.map((gap) => propose(day, gap, timeZone)))
     // Nobody can work a shift that has already begun.
     .filter(({ gap, shift }) => gap.start > now && shift.startsAt > now)
@@ -164,7 +173,23 @@ export function suggestShifts(input: SuggestShiftsInput): SuggestShiftsResult {
     suggestions,
     filledIds: pending.filter((one) => !kept.includes(one)).map(({ id }) => id),
     hasGaps: proposals.length > 0,
+    shortUntil: running?.end ?? null,
   };
+}
+
+/**
+ * Whether the hours of a suggested shift are still short of people. A shift the
+ * owner added since may have filled them, and nobody has run the rule again.
+ */
+export function isStillShort(
+  { startsAt, endsAt }: Pick<AddShiftPayload, "startsAt" | "endsAt">,
+  week: WeekViewInput,
+): boolean {
+  const from = new Date(startsAt);
+  const to = new Date(endsAt);
+  return coverageForWeek(week).some(({ hours }) =>
+    hours.some((hour) => hour.short > 0 && hour.start < to && hour.end > from),
+  );
 }
 
 // ---------------------------------------------------------------------------

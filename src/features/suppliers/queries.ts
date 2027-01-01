@@ -4,6 +4,7 @@ import { requireViewer } from "@/lib/auth/current-store";
 import type { PurchaseOrder } from "@/lib/domain/purchasing";
 import { canManageSchedule } from "@/lib/domain/roles";
 import type { Bill, Supplier } from "@/lib/domain/suppliers";
+import { everyRow } from "@/lib/supabase/every-row";
 import { todayInTimeZone } from "@/lib/time/calendar-day";
 
 export type SuppliersData = {
@@ -38,29 +39,39 @@ export async function getSuppliers(): Promise<SuppliersResult> {
   // `store_id` repeats what Row Level Security enforces. It also keeps two
   // stores apart for somebody who belongs to both.
   const [suppliers, orders, bills] = await Promise.all([
-    supabase
-      .from("suppliers")
-      .select(
-        "id, name, lead_time_days, payment_terms_days, minimum_order_cents, order_email, notes",
-      )
-      .eq("store_id", store.id)
-      .throwOnError(),
+    everyRow((first, last) =>
+      supabase
+        .from("suppliers")
+        .select(
+          "id, name, lead_time_days, payment_terms_days, minimum_order_cents, order_email, notes",
+        )
+        .eq("store_id", store.id)
+        .order("name")
+        .order("id")
+        .range(first, last)
+        .throwOnError(),
+    ),
     readOrders({ supabase, store, today }),
-    supabase
-      .from("bills")
-      .select(
-        "id, payee, kind, amount_cents, due_on, paid_on, supplier_id, order:purchase_orders(number)",
-      )
-      .eq("store_id", store.id)
-      .is("paid_on", null)
-      .throwOnError(),
+    everyRow((first, last) =>
+      supabase
+        .from("bills")
+        .select(
+          "id, payee, kind, amount_cents, due_on, paid_on, supplier_id, order:purchase_orders(number)",
+        )
+        .eq("store_id", store.id)
+        .is("paid_on", null)
+        .order("due_on")
+        .order("id")
+        .range(first, last)
+        .throwOnError(),
+    ),
   ]);
 
   return {
     kind: "suppliers",
     today,
     currency: store.currency,
-    suppliers: suppliers.data.map((row) => ({
+    suppliers: suppliers.map((row) => ({
       id: row.id,
       name: row.name,
       leadTimeDays: row.lead_time_days,
@@ -70,7 +81,7 @@ export async function getSuppliers(): Promise<SuppliersResult> {
       notes: row.notes,
     })),
     orders,
-    bills: bills.data.map((row) => ({
+    bills: bills.map((row) => ({
       id: row.id,
       payee: row.payee,
       kind: row.kind,

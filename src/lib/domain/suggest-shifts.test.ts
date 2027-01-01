@@ -7,7 +7,11 @@ import {
   type AddShiftPayload,
 } from "./recommendation-payloads";
 import type { WeekViewInput } from "./schedule-view";
-import { suggestShifts, type ExistingSuggestion } from "./suggest-shifts";
+import {
+  isStillShort,
+  suggestShifts,
+  type ExistingSuggestion,
+} from "./suggest-shifts";
 import { demoWeekInput, draftShift, TIME_ZONE } from "./test-support/demo-week";
 
 const MONDAY = "2026-12-21";
@@ -301,7 +305,12 @@ describe("which gaps", () => {
     const answer = suggest(
       emptyWeek((day, time) => (day === SATURDAY && oneHour(time) ? 4 : 0)),
     );
-    expect(answer).toEqual({ suggestions: [], filledIds: [], hasGaps: false });
+    expect(answer).toEqual({
+      suggestions: [],
+      filledIds: [],
+      hasGaps: false,
+      shortUntil: null,
+    });
   });
 
   it("keeps the three with the most missing staff-hours", () => {
@@ -410,6 +419,7 @@ describe("the suggestions there already are", () => {
       suggestions: [],
       filledIds: [],
       hasGaps: true,
+      shortUntil: null,
     });
   });
 
@@ -426,6 +436,7 @@ describe("the suggestions there already are", () => {
       suggestions: [],
       filledIds: ["saved"],
       hasGaps: false,
+      shortUntil: null,
     });
   });
 
@@ -454,7 +465,12 @@ describe("the suggestions there already are", () => {
   it("does not ask again about a gap the owner decided on", () => {
     expect(
       suggest(seeded(), { existing: [saved({ isPending: false })] }),
-    ).toEqual({ suggestions: [], filledIds: [], hasGaps: true });
+    ).toEqual({
+      suggestions: [],
+      filledIds: [],
+      hasGaps: true,
+      shortUntil: null,
+    });
   });
 
   it("counts the pending ones in the limit of three", () => {
@@ -479,4 +495,29 @@ describe("the suggestions there already are", () => {
     expect(skipped.suggestions).toHaveLength(1);
     expect(skipped.suggestions[0].dedupeKey).not.toBe(a.dedupeKey);
   });
+});
+
+describe("a gap that is going on", () => {
+  test.each([
+    ["11:59", 1, null],
+    ["12:00", 0, "16:00"],
+    ["13:59", 0, "16:00"],
+    ["16:00", 0, null],
+  ])("at %s on Saturday", (time, count, until) => {
+    const answer = suggest(seeded(), { now: at(SATURDAY, time) });
+    expect(answer.suggestions).toHaveLength(count);
+    expect(answer.shortUntil).toEqual(until && at(SATURDAY, until));
+  });
+});
+
+test("the hours of a suggestion are short until somebody covers them", () => {
+  const week = seeded();
+  const [{ payload }] = suggest(week).suggestions;
+  expect(isStillShort(payload, week)).toBe(true);
+  const covering = (from: string, to: string) => ({
+    ...week,
+    shifts: [...week.shifts, draftShift("new", "lena", SATURDAY, from, to)],
+  });
+  expect(isStillShort(payload, covering("12:00", "15:00"))).toBe(true);
+  expect(isStillShort(payload, covering("12:00", "16:00"))).toBe(false);
 });

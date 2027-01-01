@@ -1,8 +1,21 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SupplierFilter } from "./supplier-filter";
 
+// The real link needs Next's router around it.
+vi.mock("next/link", () => ({
+  default: ({ onClick, ...link }: ComponentProps<"a">) => (
+    <a
+      {...link}
+      onClick={(event) => {
+        event.preventDefault();
+        onClick?.(event);
+      }}
+    />
+  ),
+}));
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
@@ -39,4 +52,12 @@ test("a chosen supplier can be cleared with a link", () => {
       .getByRole("link", { name: "Show all suppliers" })
       .getAttribute("href"),
   ).toBe("/purchasing");
+});
+
+test("clearing keeps the keyboard at the filter, because the link goes away", () => {
+  render(<SupplierFilter suppliers={suppliers} selectedId="b" />);
+  const link = screen.getByRole("link", { name: "Show all suppliers" });
+  link.focus();
+  fireEvent.click(link);
+  expect(document.activeElement).toBe(screen.getByLabelText("Supplier"));
 });

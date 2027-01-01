@@ -1,6 +1,7 @@
 import "server-only";
 import type { CurrentStore, Viewer } from "@/lib/auth/current-store";
 import { shiftWeekStart } from "@/lib/domain/shifts";
+import { todayInTimeZone } from "@/lib/time/calendar-day";
 import {
   isShiftSuggestion,
   mapPendingRows,
@@ -31,7 +32,7 @@ export async function readPending({
     // The ids settle a tie, so two cards never swap places between visits.
     .order("id")
     .throwOnError();
-  return mapPendingRows(data);
+  return mapPendingRows(data, todayInTimeZone(store.timeZone));
 }
 
 /** The first day of the schedule week a suggested shift belongs to. */

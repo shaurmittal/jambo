@@ -1,11 +1,14 @@
 import { refuse } from "@/features/schedule/actions/as-scheduler";
 import { checkBeforeSaving } from "@/features/schedule/actions/check-shift";
+import { readWeekInput } from "@/features/schedule/read-week";
 import type { AddShiftPayload } from "@/lib/domain/recommendation-payloads";
 import type { PlannedShift } from "@/lib/domain/schedule-types";
 import { isInSameWeek } from "@/lib/domain/shift-edit";
 import { breakMinutesAllowed } from "@/lib/domain/shift-form";
 import { firstName } from "@/lib/domain/shift-messages";
 import { shiftWeekStart } from "@/lib/domain/shifts";
+import { isStillShort } from "@/lib/domain/suggest-shifts";
+import { todayInTimeZone } from "@/lib/time/calendar-day";
 import { formatTimeRangeWords, formatWeekdayShort } from "@/lib/time/format";
 import { businessDayOf, snapToQuarterHour } from "@/lib/time/zoned";
 import type { Applier } from "./types";
@@ -39,6 +42,20 @@ export const addShift: Applier<"add_shift"> = {
     }
     // Everything in this payload is in the Edit form.
     return { ok: true, payload: edited };
+  },
+
+  async stillNeeded(scheduler, saved) {
+    const { store } = scheduler;
+    const week = await readWeekInput(
+      scheduler,
+      shiftWeekStart(startOf(saved), store),
+      todayInTimeZone(store.timeZone),
+    );
+    return isStillShort(saved, week)
+      ? { ok: true }
+      : refuse(
+          "Those hours have enough people now, so nothing was added. Skip this one, or add a shift on the Schedule page.",
+        );
   },
 
   async prepare(scheduler, payload, recommendationId) {

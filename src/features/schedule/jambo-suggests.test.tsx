@@ -45,6 +45,7 @@ const sam: PendingShiftSuggestion = {
   id: "rec-1",
   kind: "add_shift",
   category: "staffing",
+  isFromToday: true,
 };
 
 const board = (suggestions: PendingShiftSuggestion[] | null) => (
@@ -118,6 +119,7 @@ test("Check coverage asks for the week shown, and says what it found", async () 
     waiting: 0,
     hasGaps: false,
     hasForecast: true,
+    shortUntil: null,
   });
   render(board([]));
   fireEvent.click(screen.getByRole("button", { name: "Check coverage" }));

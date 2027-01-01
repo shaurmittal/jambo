@@ -1,6 +1,7 @@
 import "server-only";
 import type { CurrentStore, Viewer } from "@/lib/auth/current-store";
 import type { PurchaseOrder } from "@/lib/domain/purchasing";
+import { everyRow } from "@/lib/supabase/every-row";
 import { addDays } from "@/lib/time/calendar-day";
 
 type Reader = {
@@ -21,17 +22,22 @@ export async function readOrders({
   store,
   today,
 }: Reader): Promise<PurchaseOrder[]> {
-  const { data } = await supabase
-    .from("purchase_orders")
-    .select(
-      "id, number, status, ordered_on, expected_on, received_on, supplier:suppliers(id, name), lines:purchase_order_lines(size, quantity, received_quantity, unit_cost_cents, style:styles(name, category))",
-    )
-    // `store_id` repeats what Row Level Security enforces. It also keeps two
-    // stores apart for somebody who belongs to both.
-    .eq("store_id", store.id)
-    .or(`received_on.is.null,received_on.gte.${addDays(today, -365)}`)
-    .throwOnError();
-  return data.map((row) => ({
+  const rows = await everyRow((first, last) =>
+    supabase
+      .from("purchase_orders")
+      .select(
+        "id, number, status, ordered_on, expected_on, received_on, supplier:suppliers(id, name), lines:purchase_order_lines(size, quantity, received_quantity, unit_cost_cents, style:styles(name, category))",
+      )
+      // `store_id` repeats what Row Level Security enforces. It also keeps two
+      // stores apart for somebody who belongs to both.
+      .eq("store_id", store.id)
+      .or(`received_on.is.null,received_on.gte.${addDays(today, -365)}`)
+      .order("ordered_on")
+      .order("id")
+      .range(first, last)
+      .throwOnError(),
+  );
+  return rows.map((row) => ({
     id: row.id,
     number: row.number,
     supplierId: row.supplier.id,

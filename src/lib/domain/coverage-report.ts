@@ -12,12 +12,23 @@ export type CoverageCheck = {
   hasGaps: boolean;
   /** Without a forecast Jambo only knows the store's minimum. */
   hasForecast: boolean;
+  /** "4 PM", when the store is short of people right now. */
+  shortUntil: string | null;
 };
 
 const shifts = (count: number, isMore: boolean) =>
   `${count} ${isMore ? "more " : ""}${count === 1 ? "shift" : "shifts"}`;
 
-export function coverageReport({
+export function coverageReport(check: CoverageCheck): string {
+  const { shortUntil } = check;
+  if (shortUntil === null) return stillToCome(check);
+  // Saying "nothing is short" during a shortage would be untrue.
+  return check.added === 0 && check.waiting === 0 && !check.hasGaps
+    ? `You're short of staff right now, until ${shortUntil}. Jambo only suggests shifts that haven't started, so add one yourself if you can.`
+    : `${stillToCome(check)} You're also short of staff right now, until ${shortUntil}.`;
+}
+
+function stillToCome({
   added,
   waiting,
   hasGaps,

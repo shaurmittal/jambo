@@ -86,7 +86,7 @@ export type SkipReason = z.infer<typeof skipReasonSchema>;
 
 /**
  * What became of an approval. "needs_connection" means nothing was sent,
- * because no POS is connected. (`action_status`)
+ * because nothing is connected. (`action_status`)
  */
 export const actionStatuses = [
   "pending",

@@ -4,6 +4,7 @@ import type { PendingRecommendation } from "@/features/recommendations/types";
 import { requireViewer } from "@/lib/auth/current-store";
 import type { PurchaseOrder } from "@/lib/domain/purchasing";
 import { canManageSchedule } from "@/lib/domain/roles";
+import { everyRow } from "@/lib/supabase/every-row";
 import { todayInTimeZone } from "@/lib/time/calendar-day";
 import {
   APPROVED_COLUMNS,
@@ -55,37 +56,44 @@ export async function getPurchasing(
 
   const today = todayInTimeZone(store.timeZone);
   const [suppliers, pending, approved, orders] = await Promise.all([
-    supabase
-      .from("suppliers")
-      .select("id, name")
-      .eq("store_id", store.id)
-      .order("name")
-      .throwOnError(),
+    everyRow((first, last) =>
+      supabase
+        .from("suppliers")
+        .select("id, name")
+        .eq("store_id", store.id)
+        .order("name")
+        .order("id")
+        .range(first, last)
+        .throwOnError(),
+    ),
     readPending({ supabase, store }),
-    supabase
-      .from("recommendations")
-      .select(APPROVED_COLUMNS)
-      .eq("store_id", store.id)
-      .eq("kind", "reorder")
-      .in("status", ["approved", "edited"])
-      .throwOnError(),
+    everyRow((first, last) =>
+      supabase
+        .from("recommendations")
+        .select(APPROVED_COLUMNS)
+        .eq("store_id", store.id)
+        .eq("kind", "reorder")
+        .in("status", ["approved", "edited"])
+        .order("id")
+        .range(first, last)
+        .throwOnError(),
+    ),
     readOrders({ supabase, store, today }),
   ]);
 
-  const supplier =
-    suppliers.data.find(({ id }) => id === supplierParam) ?? null;
+  const supplier = suppliers.find(({ id }) => id === supplierParam) ?? null;
   // A suggestion knows its supplier by name, an order by id.
   const isShown = (name: string) => !supplier || supplier.name === name;
   return {
     kind: "purchasing",
     today,
     currency: store.currency,
-    suppliers: suppliers.data,
+    suppliers: suppliers,
     supplier,
     pending: pending
       .filter((one): one is PendingReorder => one.kind === "reorder")
       .filter(({ payload }) => isShown(payload.supplier)),
-    approved: mapApprovedRows(approved.data, store).filter(({ payload }) =>
+    approved: mapApprovedRows(approved, store).filter(({ payload }) =>
       isShown(payload.supplier),
     ),
     orders: orders.filter(
