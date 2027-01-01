@@ -24,6 +24,8 @@
 
 "Chance alone" is what would still be missed by somebody who knew exactly how much each shoe is liked. Real wishes come in bursts, so nobody gets down to it.
 
+**All of it holds on 58 other shops** (seeds 2203, 2309, 2411, an older version of the simulator): the same three best rules with 0.71, 0.70 and 0.72, the days in stock worse in 57 of 58 shops over four weeks and in all of them after that, and chance at 0.23, 0.14 and 0.10.
+
 ## What that says
 
 1. **There is a lot to win:** 0.66 against 0.13 over 13 weeks. Whether a model can win it is open.
