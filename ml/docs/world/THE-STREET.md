@@ -84,4 +84,19 @@ sees the new shop across the street and hears of a recession. May Jambo be told 
 | All four | -0.7% | -1.3% | -0.7 (5 up, 7 down) |
 
 In a year without a slump the middle shop hardly notices, as it should be: these things happen to few shops, and hard. **It is one seed and one economy.** What
-a slump does to a shop is tested on made-up dates (`tests/integration/test_sim_world_the_street.py`) and not measured on many shops yet.
+a slump does to a shop is tested on made-up dates (`tests/integration/test_sim_world_the_street.py`), and measured below.
+
+## A year in a deep slump
+
+20 shops of two economies (seeds 803 and 880) in 2026, each with and without `economy`, everything else the same, `REBUILT` at `44e1fd10`, computed once (`scripts/realism_rebuild/slump.py`). **The two
+were picked because they are bad:** of 100 economies they are the deepest and the third deepest in that year, so this is what a hard slump does and not a usual one.
+
+| | Middle shop | All together |
+| --- | ---: | ---: |
+| Visitors | -7.5% | -8.1% |
+| Sales in money | -7.1% | -7.8% |
+| Cash at the end | -11.1% | -9.3% |
+| Earned, 26 weeks, points of sales | -3.8 | |
+
+17 of 20 earned less, three did not, and one closed that would not have. Outside, US shoe shops took 5% less in 2009 than in 2008 and 10 to 12% less in the worst months. So these two are somewhat harder than 2009.
+Costs, suppliers and wages still do not move with the times.

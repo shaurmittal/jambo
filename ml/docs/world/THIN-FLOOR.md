@@ -46,7 +46,7 @@ too. Now an owner can only work so many hours a week. What is beyond it, and the
 
 ## What it does not do
 
-- Nobody whose hours are cut leaves sooner.
+- Nobody whose hours are cut leaves sooner. Looked at on 1 January and left out: no number was found for how many do in a small shop, and in a chain 10% more turnover cost about as much as 0.6% higher wages (R7-090), so it would hardly move a result.
 - The owner who works 70 hours a week does not get tired, and does not value their evenings. No number here says what an owner's own time is worth.
 - Tidying, cleaning and the window are inside the one number and are no jobs of their own.
 - When the hours were cut in the middle of a pay period, the cover goes by the new hours for all of it.

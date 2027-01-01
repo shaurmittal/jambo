@@ -27,7 +27,7 @@ TASKS = [
     (
         "Replenishment",
         "replenishment",
-        "Obeyed in full, the base's adviser loses to the simulated owner on seed 42 (in 7 shops of 12 at cost, 10 once the leftover is valued) and is even on seed 7: it does not know what an order costs (NF-81). A plain rule that keeps six weeks of stock beats the owner of the rebuilt world in 13 of 16 shops on two sets of seeds (`11-stress-tests.md`). Earlier, on the joined base: it beats the base's owner on both seeds at cost and gains nothing once the leftover is sold up. On the rebuild lane's own line the same rule gains on two seeds and is even on a third. Neither owner was measured against a person (RB-075).",
+        "Obeyed in full, the base's adviser loses to the simulated owner on seed 42 (in 7 shops of 12 at cost, 10 once the leftover is valued) and is even on seed 7: it does not know what an order costs (NF-81). A plain rule that keeps six weeks of stock beats the base's owner on both seeds at cost and gains nothing once the leftover is sold up. On the rebuild lane's own line the same rule gains on two seeds and is even on a third. Neither owner was measured against a person (RB-075).",
         "Trust the direction that three times the stock no longer pays (seeds 42, 7, 101 and 202), and that an owner stops taking advice that loses. Do not trust any figure for what a rule, an adviser or a request book is worth: the answer changes with the seed, the depth and how the leftover is valued, and beating or losing to this owner proves nothing.",
     ),
     (
@@ -45,7 +45,7 @@ TASKS = [
     (
         "Markdowns",
         "markdown and clearance",
-        "Never marking down still earns a little more: 0.7 and 0.8 points of sales in the middle of 16 shops, two sets of seeds (`11-stress-tests.md`). It was 3.5. The owner cuts every pair of a shoe when a third are too many (NF-84). An offer brings nobody in off the street (RB-086).",
+        "Never marking down still earns a little more: 0.7 to 1.0 points of sales in the middle shop, in three runs (`11-stress-tests.md`). It was 3.5. The owner cuts every pair of a shoe when a third are too many (NF-84). An offer brings nobody in off the street (RB-086).",
         "Trust that a markdown can pay and can cost, by shop. Do not trust a gain of a point or two: an adviser that always said no would still look slightly good.",
     ),
     (
@@ -69,7 +69,7 @@ TASKS = [
     (
         "Staffing",
         "staffing and owner workflow",
-        "Sending everybody home gains over a point in 6 of 16 fresh shops and loses over one in 6. Halving the hours gains in 7 and loses in 1 (`11-stress-tests.md`). The owner's own hours have no price, and nobody leaves because their hours were cut. How sales go with hours is in the middle of what was found (`thin_floor`) and at the low end without it.",
+        "Of 19 shops with paid staff, sending everybody home gains over a point in 8 and loses in 9. Halving the hours gains in 11 and loses in 3 (`11-stress-tests.md`). The owner's own hours have no price, and nobody leaves because their hours were cut. How sales go with hours is in the middle of what was found (`thin_floor`) and at the low end without it.",
         "Trust that the same cut can help one shop and ruin another. Do not score advice to cut hours without running it with `thin_floor` on and off, and without a price on the owner's time.",
     ),
     (

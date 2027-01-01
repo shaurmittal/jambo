@@ -28,6 +28,7 @@ from typing import Final
 REPAIRS_A_YEAR: Final = (0.5, 5.0)  # mostly few, for half as many are as likely as twice as many
 REPAIR_CENTS: Final = (250_00, 4_000_00)  # one bill, likewise
 MOST_OF_A_RENT: Final = 1.0  # no single repair is dearer than this many months of rent
+A_USUAL_RENT: Final = 0.08  # of sales, for the same limit where nobody pays any
 SHUT_A_YEAR: Final = 0.06  # chance that the building cannot be used for some days
 SHUT_DAYS: Final = (2, 14)
 SHUT_CENTS: Final = (500_00, 8_000_00)  # what the insurance leaves to the owner

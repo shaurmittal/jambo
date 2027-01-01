@@ -70,5 +70,6 @@ clothing shops pay 17 to 20 for labour and 20 to 23 for everything else (EM-002,
 the rebuilt world sell about a quarter less than that.
 
 With the setting they are one bill on the first of the month, 2 to 9% of what the shop usually sells, likeliest 5%. It comes off the wages, so a shop with
-staff is no dearer in all. A family shop pays it on top. Nobody can cut it, and an owner reckons with it. **The share is our assumption:** it is what is left of those 20 to 23 when rent,
+staff is no dearer in all, but for one with so few paid hours that the wages cannot hold it (at least 60 of 100 of them stay): two of 16 shops paid about 5,000 dollars a year more.
+A family shop pays it on top, and `sound_shops` allows for that in its rent. **The 2 to 9% is of planned sales.** Of what was really sold it was over 9% in 4 of 16 shops, at most 21%. Nobody can cut it, and an owner reckons with it. **The share is our assumption:** it is what is left of those 20 to 23 when rent,
 cards, freight and the keeping of stock are paid. No source for small shoe shops was found (R4-066, R4-076 and R4-077 have pieces of it).

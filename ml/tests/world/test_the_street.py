@@ -77,7 +77,8 @@ def test_bad_times_bring_fewer_people_who_mind_prices_more() -> None:
     assert eco.minds_prices(rule, 7, "USD", spell.ends) == pytest.approx(1.5 * spell.depth)
     gains = eco.Economy(-0.5, 0.7)
     assert eco.share_that_comes_out(gains, 7, "USD", spell.ends) > 1
-    assert eco.minds_prices(gains, 7, "USD", spell.ends) < 0
+    # Those who come to it used to buy somewhere dearer, so they mind a price as well.
+    assert eco.minds_prices(gains, 7, "USD", spell.ends) == pytest.approx(0.75 * spell.depth)
 
 
 def test_the_town() -> None:
