@@ -3,6 +3,7 @@ import { OWNER_SESSION } from "./tests/e2e/helpers";
 
 const baseURL = "http://localhost:3000";
 const TODAY_TESTS = "today.spec.ts";
+const SUGGESTION_TESTS = "schedule-suggestions.spec.ts";
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -30,7 +31,7 @@ export default defineConfig({
     // something else.
     {
       name: "chromium",
-      testIgnore: TODAY_TESTS,
+      testIgnore: [TODAY_TESTS, SUGGESTION_TESTS],
       use: { ...devices["Desktop Chrome"], storageState: OWNER_SESSION },
       dependencies: ["setup"],
     },
@@ -42,6 +43,13 @@ export default defineConfig({
       testMatch: TODAY_TESTS,
       use: { ...devices["Desktop Chrome"], storageState: OWNER_SESSION },
       dependencies: ["chromium"],
+    },
+    // After that one, and not beside it: both approve the same suggestion.
+    {
+      name: "suggestions",
+      testMatch: SUGGESTION_TESTS,
+      use: { ...devices["Desktop Chrome"], storageState: OWNER_SESSION },
+      dependencies: ["today"],
     },
   ],
   webServer: {
