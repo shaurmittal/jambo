@@ -9,7 +9,7 @@ from random import Random
 
 from .business import Store
 from .catalog_habits import USUAL, CatalogHabits, believed_appeal
-from .collections import collection_rule, collections_in_run
+from .collections import CollectionRule, collection_rule, collections_in_run
 from .size_runs import ALWAYS_THERE, SizeRuns, always_there, comes_in, owners_guess, size_runs
 
 # A range drawn for the store. All four are assumptions and come from no real store.
@@ -444,6 +444,7 @@ def catalog(
     own_range: bool = False,
     days: int | None = None,
     collections: bool = False,
+    renews: CollectionRule | None = None,
     habits: CatalogHabits = USUAL,
     shop_sizes: bool = False,
     steady_start: bool = False,
@@ -461,7 +462,8 @@ def catalog(
 
     With collections, the styles that the store hears of in a run of this many days come after
     the opening range (collections.py), also those that launch after it. The rows of the opening
-    range stay as they are without it.
+    range stay as they are without it. renews says how much comes and how often (keeps_up.py). None:
+    what collection_rule draws.
 
     Without steady_start a third of the opening range goes on sale within the first 60 days, in
     every store, and nothing else is new until then. With it the whole opening range is there on
@@ -493,6 +495,8 @@ def catalog(
         raise ValueError("steady_start must be a boolean")
     if type(fits_sales) is not bool:
         raise ValueError("fits_sales must be a boolean")
+    if renews is not None and not collections:
+        raise ValueError("renews is about what collections bring")
     if fits_sales and not shop_sizes:
         raise ValueError("fits_sales needs shop_sizes")
     if type(collections) is not bool:
@@ -570,7 +574,7 @@ def catalog(
         opening = _for_the_same_money(opening, before, start)
     if not collections:
         return opening
-    rule = collection_rule(seed, store.store_id)
+    rule = collection_rule(seed, store.store_id) if renews is None else renews
     added = []
     number = styles
     for arriving in collections_in_run(
