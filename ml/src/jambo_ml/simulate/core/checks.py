@@ -578,6 +578,10 @@ def check_morning(
 
     if unknown := sorted(set(morning.recounts) - set(scenario.opening_units)):
         raise ValueError(f"{store} cannot count {unknown}, which it does not carry")
+    if unasked := sorted(set(morning.miscounts) - set(morning.recounts)):
+        raise ValueError(f"{store} counts {unasked} wrong, and nobody counts them")
+    if any(type(pairs) is not int for pairs in morning.miscounts.values()):
+        raise ValueError(f"{store} counts wrong by what is no whole number of pairs")
     for variant_id in morning.recounts:
         _check_heard_of(scenario, variant_id, day, f"{store}: the count of {variant_id}")
     for number, variant_id in enumerate(morning.clearings):

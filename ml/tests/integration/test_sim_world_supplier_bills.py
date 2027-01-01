@@ -368,7 +368,7 @@ def test_the_suppliers_habits_are_in_the_manifest_and_not_in_what_the_store_sees
         # there are no shifts.
         may_be_empty = ("supplier_answers", "price_list_changes", "request_notes", "advice_given")
         assert len({type(row) for row in rows}) == (
-            table.name not in (*may_be_empty, "shifts", "supplier_offers")
+            table.name not in (*may_be_empty, "shifts", "supplier_offers", "brand_deals")
         )
         columns |= {column.name for row in rows[:1] for column in fields(row)}
     assert not columns & {field.name for field in fields(BillingRules)}

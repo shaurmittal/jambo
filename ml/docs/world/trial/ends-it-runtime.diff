@@ -1,0 +1,663 @@
+diff --git a/ml/docs/data-card-synthetic-v1.md b/ml/docs/data-card-synthetic-v1.md
+index 92850e8..965706e 100644
+--- a/ml/docs/data-card-synthetic-v1.md
++++ b/ml/docs/data-card-synthetic-v1.md
+@@ -117,6 +117,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
+ | `record_habits` | `--record-habits` | Off unless asked for. Each store keeps its records in its own way, which it draws once and keeps for the whole run: how often a delivery is typed in wrong, by how much and which way, how often sales are late and by how long, how much stock vanishes, and why. Off, every store goes by the numbers under [What goes wrong](#what-goes-wrong). The ranges are there too. All of them are assumptions and come from no real store. It never gives a store something that `returns`, `shrinkage`, `receipt_errors`, `late_entries` or `store_operation_rules` takes away |
+ | `supplier_credit` | `--supplier-credit` | Off unless asked for. Owners buy on credit: on top of the cash they spend up to 8 weeks of the sales to come, as far as their suppliers' limits allow. One owner in five never does. A supplier whose bill is too late wants cash on delivery, and later takes no orders until it is paid. Off, an owner only orders what the cash covers after all that is owed and on order, so hardly a bill is ever late. What the store and its suppliers drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. Without an owner (`--no-buying`) it does nothing. More in `ml/docs/world/SUPPLIER-CREDIT.md` |
+ | `pays_first` | `--pays-first` | Off unless asked for, and refused without `supplier_credit`. When the money does not cover everybody, the owner picks. **Four owners in five look 7 to 21 days ahead,** day by day, and keep the money for the rent, the wages and the like. The one or two brands that the shop buys most from come next, and the small suppliers wait, each for 10 to 30 days at most while the rent and the wages are covered. One in five pays the oldest bill first, as every owner does without it. **With `supplier_kinds` a large brand loses patience sooner:** after 3 to 20 days late it wants cash, and a small one after 10 to 45. Whoever has waited that long keeps the boxes that are ready to go until the bill is paid, so a delivery can come later than `delivery_plans` says. What the owner and the brands drew is in the manifest under `resolved` and never in the store's records |
++| `supplier_ends_it` | `--supplier-ends-it` | Off unless asked for, and refused without `supplier_credit` and `fixed_costs`. Without it only the landlord and the staff can close a shop, and a supplier who is not paid waits for ever. With it a supplier has had enough once its oldest bill is 60 to 120 days late (an established brand) or 90 to 240 (any other). **It never gives credit again,** and does one of three things: it lets the money go, it sends a collector, or it goes to court, if enough is late to be worth it. An owner who is chased pays that one before the other suppliers. 45 to 180 days after it sued, the court takes what was claimed from the bank before the rent and the wages. **A shop that does not have it closes for good.** Each ending is in the hidden table `supplier_endings`, and what each supplier drew is in the manifest under `resolved` (`supplier_ends_it`). Every number is an assumption, and none comes from a real store. More in `ml/docs/world/ENDS-IT.md` |
+ | `lasting_loss` | `--lasting-loss` | Off unless asked for. In three stores of ten fewer people come from one day on, for months or for good, as when a big neighbour leaves or a road is dug up. It begins 60 to 730 days after the run does, so a shorter run has fewer of them. The store's records do not say so. The hidden table `lasting_losses` says which day it begins, and what the store drew is in the manifest under `resolved`. Off, every good or bad stretch turns round by itself. All of it is an assumption and comes from no real store. More in `ml/docs/world/LASTING-LOSS.md` |
+ | `other_costs` | `--other-costs` | Off unless asked for. It does nothing without `fixed_costs`. A store also pays card fees on what it sells, in most stores freight on what it buys, in 40% of stores a loan, and its rent goes up once a year. All of it is paid before any supplier, and a store that stays behind with it closes, as with rent. They are ordinary lines in `postings`, with a `reference` that begins with `bank/` or `carrier/`, so not every invoice there is for goods. Off, what is left after goods, rent and wages stays in the bank. What the store drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. More in `ml/docs/world/OTHER-COSTS.md` |
+ | `goods` | `--goods` | Off unless asked for, and refused without `core_styles`. Seasonal shoes are for the cold or the warm months, begin when the trade puts them out, follow the weather, and are wanted less a year later. Every number is our assumption (`docs/rebuild/evidence/`) |
+@@ -879,6 +880,18 @@ What the owner had time for on one evening. Only a run with `owner_evenings` has
+ | `bills_left` | Bills of suppliers that were due and that nobody got to | Never |
+ | `counts_left` | Odd sizes that they would have had counted | Never |
+ 
++#### `supplier_endings`
++
++A supplier that has waited long enough for its money, on the evening it ends it with the shop, with the setting `supplier_ends_it`. This table has a file only in a run with at least one such row.
++
++| Column | What it means | May a model see it? |
++|---|---|---|
++| `day` | The evening on which it had enough, on the store's own calendar | Never |
++| `supplier_id` | Which supplier | Never |
++| `does` | `lets go`, `collector` or `court` | Never |
++| `late_cents` | What the store owed it past its day that evening, in cents | Never |
++| `court_day` | The day on which the court takes the money. Empty when it does not sue. A store that closes on that day closed because of it | Never |
++
+ ## Where every number comes from
+ 
+ **Every row here is an assumption.** No measurement of a real store is behind any range. "Assumption (world)" means Ishnoor chose it: his register is in `ml/docs/world/README.md` and the code in `ml/src/jambo_ml/simulate/world/`. "Assumption (runtime)" means it was chosen in the rest of the simulator. "Interim" means it is a stand-in until `world/` has its own version.
+@@ -1069,6 +1082,7 @@ These are the numbers without `supplier_habits`. With it each supplier draws its
+ | When a store closes, with `fixed_costs` | When the oldest unpaid rent or wages are 30 to 90 days late, one value per store. It orders nothing on that evening | Assumption (world), `fixed_costs.py`. That it orders nothing is the runtime's, `assembly_back_office.py` |
+ | Buying on credit, with `supplier_credit` | None in 20% of stores. In the others 1 to 8 weeks of coming sales, up to 4 to 16 weeks of expected buying per supplier. Cash on delivery once a bill is 5 to 45 days late, no more orders 10 to 60 days after that, and credit again after 30 to 180 days without a bill that late | Assumption (Ishnoor's checks lane), `supplier_credit.py` |
+ | Whom an owner pays first, with `pays_first` | The oldest bill for 20% of owners. The others keep 1 or 2 brands paid on their day, look 7 to 21 days ahead and let a small supplier wait 10 to 30 days. An established brand wants cash and keeps its boxes 3 to 20 days late and takes no orders 5 to 30 days after that, a small one 10 to 45 and 10 to 60 | The order, and that small ones wait 15 to 30 days: a founder (Ishnoor, Jan 1). The widths and the rest: assumption (world), `pays_first.py` |
++| What a supplier does in the end, with `supplier_ends_it` | 60 to 120 days late for an established brand, 90 to 240 for any other. Of 100 established brands 20 let it go, 50 send a collector and 30 sue, of 100 others 60, 30 and 10. Nobody sues for less than 500 to 5,000 dollars, by ratio. The court takes the money 45 to 180 days later | Assumption (world), `ends_it.py`. Nobody has told us yet |
+ | A lasting loss of customers, with `lasting_loss` | None in 70% of stores. In the others 15% to 60% fewer people from a day 60 to 730 days into the run. Half of these are complete on the first day, and the others after 14 to 120. Half last for good, and in the others people come back from 60 to 365 days after it began | Assumption (Ishnoor's checks lane), `lasting_loss.py` |
+ | Money that leaks away, with `other_costs` | Card fees of 1% to 3.5% of sales. Freight of 1% to 8% of what the goods cost, none in 30% of stores. A loan in 40% of stores: 3% to 20% of the margin the owner expects, a month, for 6 to 60 more months. A rent that goes up by 1% to 10% a year, and stays in 20% of stores | Assumption (Ishnoor's checks lane), `other_costs.py` |
+ | Smallest carton order, with `cartons` | One of 1, 2 or 3 cartons per supplier and store | Assumption (world), `cartons.py` |
+diff --git a/ml/src/jambo_ml/simulate/assembly.py b/ml/src/jambo_ml/simulate/assembly.py
+index 7bd4315..64de778 100644
+--- a/ml/src/jambo_ml/simulate/assembly.py
++++ b/ml/src/jambo_ml/simulate/assembly.py
+@@ -876,6 +876,12 @@ class WorldOptions:
+     # paid. Every width is an assumption and comes from no real store. Refused without
+     # supplier_credit, for nobody else waits for money.
+     pays_first: bool = False
++    # A supplier that has waited for months ends it: it gives no credit again, and lets the money
++    # go, sends a collector or goes to court (ml/docs/world/ENDS-IT.md). On the day of the court
++    # the money is taken before anything else, and a shop that does not have it closes for good.
++    # Every number is an assumption. Refused without supplier_credit, and without fixed_costs, for
++    # without rent no shop ever closes.
++    supplier_ends_it: bool = False
+     # A seasonal shoe that is left over is last year's model when its season comes back
+     # (ml/docs/world/CARRY-OVER.md): it is wanted a part of what it was the season before, and less
+     # again the year after. Each item draws its part, so a classic comes back nearly as it was and
+@@ -1181,6 +1187,11 @@ class WorldOptions:
+                 "hits_again is about seasonal shoes that sell faster than planned, and without "
+                 "core_styles no shoe is seasonal. It needs core_styles"
+             )
++        if self.supplier_ends_it and not (self.supplier_credit and self.fixed_costs):
++            raise ValueError(
++                "supplier_ends_it is about suppliers who have waited for their money for months, "
++                "and about shops that close over it. It needs supplier_credit and fixed_costs"
++            )
+         if self.pays_first and not self.supplier_credit:
+             raise ValueError(
+                 "pays_first is about suppliers who wait for their money, and without "
+@@ -3048,6 +3059,7 @@ def world_store(
+             if options.quiet_hours
+             else None,
+             pays_first=options.pays_first,
++            supplier_ends_it=options.supplier_ends_it,
+             typed_in_later=options.boxes_wait
+             and not boxes_wait(seed, store.store_id).booked_at_the_door,
+             store=store,
+diff --git a/ml/src/jambo_ml/simulate/assembly_back_office.py b/ml/src/jambo_ml/simulate/assembly_back_office.py
+index 16d6ce3..d9f560c 100644
+--- a/ml/src/jambo_ml/simulate/assembly_back_office.py
++++ b/ml/src/jambo_ml/simulate/assembly_back_office.py
+@@ -31,6 +31,7 @@ from jambo_ml.simulate.core.interfaces import (
+     OwnerCancels,
+     PlacedOrder,
+     PlannedDelivery,
++    SupplierEnds,
+     TooSmall,
+     Visible,
+     WantsMore,
+@@ -110,6 +111,7 @@ from jambo_ml.simulate.world.cuts_hours import (
+     looks_tonight,
+     with_hours,
+ )
++from jambo_ml.simulate.world.ends_it import Ended, EndsIt, ends_it, ends_tonight
+ from jambo_ml.simulate.world.finance import Kind, Posting
+ from jambo_ml.simulate.world.fixed_costs import (
+     COMES_FIRST,
+@@ -571,6 +573,8 @@ class WorldBackOffice:
+     # money keeps what is ready to go (PAYS-FIRST.md). Off: the oldest bill first, and every box
+     # comes. It needs expected_buying.
+     pays_first: bool = False
++    # Whether a supplier that has waited for months ends it (ENDS-IT.md). It needs expected_buying.
++    supplier_ends_it: bool = False
+     # Whether what lands is typed in only when somebody unpacks it (BOXES-WAIT.md). The owner sees
+     # the box in the back room and does not order again what is in it.
+     typed_in_later: bool = False
+@@ -743,6 +747,14 @@ class WorldBackOffice:
+     _lives_on: frozenset[str] = field(init=False, default=frozenset())
+     _kept_for_later: frozenset[str] = field(init=False, default=frozenset())
+     _keeps_boxes: frozenset[str] = field(init=False, default=frozenset())
++    # With supplier_ends_it: when each supplier has had enough and what it does then, which ones
++    # have ended it, the bills that each court is about, tonight's, and whether a court closes the
++    # shop.
++    _ends_rules: dict[str, EndsIt] = field(init=False, default_factory=dict)
++    _ended: dict[str, Ended] = field(init=False, default_factory=dict)
++    _claimed: dict[str, frozenset[str]] = field(init=False, default_factory=dict)
++    _ended_tonight: list[SupplierEnds] = field(init=False, default_factory=list)
++    _court_closes: bool = field(init=False, default=False)
+     # How each supplier treats the store tonight, by id. Only what is not "credit".
+     _standing: dict[str, Standing] = field(init=False, default_factory=dict)
+     # What the owner may spend tonight on top of the cash.
+@@ -1014,6 +1026,14 @@ class WorldBackOffice:
+                 name: trust_of_its_kind(self.seed, name, self._credit_rules[name], kind.kind)
+                 for name, kind in self._kinds.items()
+             }
++        if self.supplier_ends_it:
++            if self.expected_buying is None or self.fixed_costs is None:
++                raise ValueError("Who ends it needs the trust of the suppliers, and rent or wages")
++            kinds = {name: kind.kind for name, kind in self._kinds.items()}
++            self._ends_rules = {
++                name: ends_it(self.seed, name, kinds.get(name, "small"))
++                for name in self._credit_rules
++            }
+         self.suppliers = {
+             name: supplier_terms(
+                 self.seed,
+@@ -1295,6 +1315,10 @@ class WorldBackOffice:
+                 "expected_buying_cents": dict(self.expected_buying),
+                 "rules": {name: asdict(rule) for name, rule in self._credit_rules.items()},
+             }
++        if self.supplier_ends_it:
++            settings["supplier_ends_it"] = {
++                name: asdict(rule) for name, rule in sorted(self._ends_rules.items())
++            }
+         if self.pays_first:
+             settings["pays_first"] = {
+                 "rule": None if self._picks is None else asdict(self._picks),
+@@ -1648,7 +1672,9 @@ class WorldBackOffice:
+         record_was_wrong = self._hear_from_suppliers(today)
+         clearings = self._sell_the_leftovers(today, visible)
+         self._owe_rent_and_wages(today, visible)
++        self._court_takes(today)
+         self._pay_bills(today)
++        self._see_who_ends_it(today)
+         self._pay_the_line_back(today)
+         self._look_at_trouble(today, visible)
+         self._pay_the_owner(today, visible)
+@@ -1670,6 +1696,7 @@ class WorldBackOffice:
+         lent, self._lent = self._lent, []
+         offers, self._offers_tonight = self._offers_tonight, []
+         taken, self._taken = self._taken, []
++        ended, self._ended_tonight = self._ended_tonight, []
+         return Evening(
+             cash_cents=self.book.cash_cents,
+             payable_cents=self.book.due_through(date.max),
+@@ -1689,6 +1716,7 @@ class WorldBackOffice:
+             offers=tuple(offers),
+             time_spent=None if self._time is None else self._time.spent(),
+             closes_for_good=closes,
++            ended_by=tuple(ended),
+         )
+ 
+     def _post(self, event_id: str, kind: Kind, reference: str, cents: int, today: date) -> None:
+@@ -2331,16 +2359,77 @@ class WorldBackOffice:
+     def _closes_for_good(self, today: date) -> bool:
+         """Whether the landlord or the staff have waited long enough. Asked after the payments.
+ 
+-        Or whether tonight is the evening on which the owner said they would close on purpose.
++        Or whether a court asked for money tonight that the shop does not have, or the owner said
++        they would close on purpose tonight.
+         """
+         if self.fixed_costs is None:
+             return False
+         if self.rescues and self._trouble.closes == today:
+             self._rescue_steps.append(("close", "ends"))
+             return True
++        if self._court_closes:
++            return True
+         late = [self._due(bill) for bill in self._unpaid if _comes_first(bill)]
+         return closes_down(self.fixed_costs, today, min(late, default=None))
+ 
++    def _late_with(self, supplier_id: str, today: date) -> list[Posting]:
++        """The bills of this supplier that are past their day and of which there is some to pay."""
++        return [
++            bill
++            for bill in self._unpaid
++            if not _comes_first(bill)
++            and _who_sent(bill) == supplier_id
++            and self._due(bill) < today
++            and self.book.payable_cents(bill.reference)
++        ]
++
++    def _chased_by(self) -> frozenset[str]:
++        """Whose collector or court is after the owner."""
++        return frozenset(name for name, ended in self._ended.items() if ended.chases)
++
++    def _see_who_ends_it(self, today: date) -> None:
++        """Which suppliers have had enough tonight, after the payments."""
++        for name, rule in self._ends_rules.items():
++            if name in self._ended:
++                continue
++            late = self._late_with(name, today)
++            ended = ends_tonight(
++                rule,
++                today,
++                oldest_due=min(map(self._due, late), default=None),
++                late_cents=(cents := sum(self.book.payable_cents(b.reference) for b in late)),
++            )
++            if ended is not None:
++                self._ended[name] = ended
++                self._claimed[name] = frozenset(bill.reference for bill in late)
++                self._ended_tonight.append(SupplierEnds(name, ended.does, cents, ended.court_day))
++
++    def _court_takes(self, today: date) -> None:
++        """What a court has given a supplier leaves the bank before anything else tonight.
++
++        A shop that does not have it closes for good, and what there is stays for whoever sorts it
++        out. INTERIM: nobody settles for a part of it, and the owner's own money is for the rent
++        and the wages only, as everywhere.
++        """
++        for name, ended in self._ended.items():
++            if ended.court_day != today:
++                continue
++            claimed = [b for b in self._unpaid if b.reference in self._claimed[name]]
++            for bill in claimed:
++                cents = self.book.payable_cents(bill.reference)
++                if cents <= max(0, self.book.cash_cents):
++                    if cents:
++                        key = f"payment/{bill.reference}"
++                        if bill.reference in self._part_paid:
++                            key += "/rest"
++                        self._post(key, "payment", bill.reference, cents, today)
++                        if self.pays_by_record and self.book.held_cents(bill.reference):
++                            self._part_paid.add(bill.reference)
++                else:
++                    self._court_closes = True
++                    return
++                self._unpaid.remove(bill)
++
+     def _ask_who_gives_credit(self, today: date) -> None:
+         """How each supplier treats the store tonight, once the bills are paid.
+ 
+@@ -2364,6 +2453,9 @@ class WorldBackOffice:
+         for name, rule in self._credit_rules.items():
+             due = oldest.get(name)
+             now = standing(rule, today, oldest_due=due, last_late=self._last_late.get(name))
++            if name in self._ended:
++                # It never gives credit again, and sends nothing while anything is past its day.
++                now = "stopped" if self._late_with(name, today) else "cash"
+             if now != "credit":
+                 self._standing[name] = now
+             if is_too_late(rule, today, due):
+@@ -2398,7 +2490,7 @@ class WorldBackOffice:
+         rule = self._picks
+         if rule is None:
+             return frozenset()
+-        on_time = self._lives_on | self._keeps_boxes
++        on_time = self._lives_on | self._keeps_boxes | self._chased_by()
+         self._unpaid.sort(key=lambda bill: (not _comes_first(bill), _who_sent(bill) not in on_time))
+         owed, first = [], Counter()
+         for bill in self._unpaid:
+diff --git a/ml/src/jambo_ml/simulate/core/interfaces.py b/ml/src/jambo_ml/simulate/core/interfaces.py
+index 413059b..e44da87 100644
+--- a/ml/src/jambo_ml/simulate/core/interfaces.py
++++ b/ml/src/jambo_ml/simulate/core/interfaces.py
+@@ -655,7 +655,17 @@ class BookPosting:
+     due_day: date | None = None  # for an invoice: the last day to pay it
+ 
+ 
+-@dataclass(frozen=True)
++@dataclass(frozen=True, slots=True)
++class SupplierEnds:
++    """A supplier that has had enough of a shop that does not pay, and what it does about it."""
++
++    supplier_id: str
++    does: str  # as in world/ends_it.py, for example "court"
++    late_cents: int
++    court_day: date | None  # only for one who sues
++
++
++@dataclass(frozen=True, slots=True)
+ class OwnerCancels:
+     """An owner will wait for the rest of an order until a day, and cancel it then.
+ 
+@@ -754,6 +764,8 @@ class Evening:
+     # Whether the store closes for good tonight. The run then ends here for this store: tomorrow
+     # has no shoppers, no owner and no rows.
+     closes_for_good: bool = False
++    # Suppliers that end it tonight with a shop that does not pay.
++    ended_by: tuple[SupplierEnds, ...] = ()
+ 
+ 
+ class Visible(Protocol):
+diff --git a/ml/src/jambo_ml/simulate/core/store_run.py b/ml/src/jambo_ml/simulate/core/store_run.py
+index 3bac2dc..c622660 100644
+--- a/ml/src/jambo_ml/simulate/core/store_run.py
++++ b/ml/src/jambo_ml/simulate/core/store_run.py
+@@ -112,6 +112,7 @@ from jambo_ml.simulate.observations.hidden import (
+     StayedHome,
+     StockLoss,
+     StoreClosing,
++    SupplierEnding,
+     TrafficDay,
+     TriedOn,
+     UnspokenWish,
+@@ -193,6 +194,7 @@ class _Rows:
+     owner_cancellations: list[OwnerCancellation] = field(default_factory=list)
+     clearances: list[Clearance] = field(default_factory=list)
+     closings: list[StoreClosing] = field(default_factory=list)
++    supplier_endings: list[SupplierEnding] = field(default_factory=list)
+     rescue_steps: list[RescueStep] = field(default_factory=list)
+     shopper_kinds: list[ShopperKind] = field(default_factory=list)
+     tried_on: list[TriedOn] = field(default_factory=list)
+@@ -1653,6 +1655,18 @@ class StoreRun:
+                     **self._hidden(day.closes_at, key), day=day.day, effort=effort, step=step
+                 )
+             )
++        # Nor does what a supplier does in the end about money that is late.
++        for end in evening.ended_by:
++            self.rows.supplier_endings.append(
++                SupplierEnding(
++                    **self._hidden(day.closes_at, key),
++                    day=day.day,
++                    supplier_id=end.supplier_id,
++                    does=end.does,
++                    late_cents=end.late_cents,
++                    court_day=end.court_day,
++                )
++            )
+         # Nor does the wish for more of a hit. An order can follow it, and need not.
+         for wish in evening.wants_more:
+             self.rows.hits_again.append(
+diff --git a/ml/src/jambo_ml/simulate/observations/hidden.py b/ml/src/jambo_ml/simulate/observations/hidden.py
+index ae66800..b1fdaf8 100644
+--- a/ml/src/jambo_ml/simulate/observations/hidden.py
++++ b/ml/src/jambo_ml/simulate/observations/hidden.py
+@@ -401,6 +401,27 @@ class StoreClosing:
+     day: date  # the store's own day
+ 
+ 
++@dataclass(frozen=True)
++class SupplierEnding:
++    """A supplier that has waited long enough for its money, on the evening it ends it with a shop.
++
++    It lets the money go, sends a collector, or goes to court. A shop that closes on court_day and
++    has no "close" among its rescue_steps closed because it did not have what the court asked for.
++    Only a run with supplier_ends_it on (WorldOptions) can have these.
++    """
++
++    run_id: str
++    store_id: str
++    event_id: str
++    sequence: int
++    at: datetime  # closing time
++    day: date  # the store's own day
++    supplier_id: str
++    does: str  # "lets go", "collector" or "court"
++    late_cents: int  # what was past its day that evening
++    court_day: date | None  # when the court takes the money. None: it does not sue
++
++
+ @dataclass(frozen=True)
+ class RescueStep:
+     """Something an owner began or stopped on an evening, to save a shop that runs out of money.
+@@ -775,6 +796,7 @@ class HiddenLog:
+     employees: tuple[Employee, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+     waiting_boxes: tuple[WaitingBox, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+     owner_evenings: tuple[OwnerEvening, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
++    supplier_endings: tuple[SupplierEnding, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+ 
+     def for_store(self, store_id: str) -> "HiddenLog":
+         # It goes over every table, so none is forgotten.
+diff --git a/ml/src/jambo_ml/simulate/realism/gate.py b/ml/src/jambo_ml/simulate/realism/gate.py
+index 142f9da..099c963 100644
+--- a/ml/src/jambo_ml/simulate/realism/gate.py
++++ b/ml/src/jambo_ml/simulate/realism/gate.py
+@@ -111,6 +111,8 @@ ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
+         "next_versions trades_calendar departments size_runs economy neighbours "
+         "price_elsewhere sale_draws fits_its_sales sale_ladder steady_hours tired_owner "
+         "quiet_hours wall_room pays_first "
++        "quiet_hours wall_room "
++        "pays_first supplier_ends_it "
+         "opening_hours known_dates closeouts overheads mishaps staff_roster busy_floor "
+         "able_staff thin_floor paid_cover stretched_mistakes boxes_wait owner_evenings"
+     ).split()
+diff --git a/ml/tests/core/test_sim_back_office.py b/ml/tests/core/test_sim_back_office.py
+index 47147db..a225cbd 100644
+--- a/ml/tests/core/test_sim_back_office.py
++++ b/ml/tests/core/test_sim_back_office.py
+@@ -45,6 +45,7 @@ from jambo_ml.simulate.core.interfaces import (
+     ReturnVisit,
+     Service,
+     StoreScenario,
++    SupplierEnds,
+     TimeSpent,
+     TryOn,
+     Unserved,
+@@ -1251,6 +1252,7 @@ def a_run_that_fills_every_table() -> RunResult:
+             QUIET_EVENING,
+             closes_for_good=True,
+             rescue_steps=gives_up,
++            ended_by=(SupplierEnds("brand", "court", 2500, DAY_TWO),),
+             too_small=((SIZE_9, "sum"),),
+             advice=(Advice(SIZE_8, 2, "will run out", "approve", 2),),
+             offers=(Offered("deal", "brand", SIZE_8, 3, 2500, DAY_TWO, 0),),
+diff --git a/ml/tests/core/test_sim_storage.py b/ml/tests/core/test_sim_storage.py
+index d75e305..101fd2d 100644
+--- a/ml/tests/core/test_sim_storage.py
++++ b/ml/tests/core/test_sim_storage.py
+@@ -80,6 +80,7 @@ def with_a_file(layer: str) -> dict[str, type]:
+         "employees",
+         "waiting_boxes",
+         "owner_evenings",
++        "supplier_endings",
+     )
+     without = {ONLY_WITH_ROWS, ANSWERS, NEW_PRICES, NOTES, ADVICE, SHIFTS, OFFERS} | {
+         ("hidden", name) for name in others
+diff --git a/ml/tests/integration/test_sim_generate.py b/ml/tests/integration/test_sim_generate.py
+index 2ebbacf..76d4813 100644
+--- a/ml/tests/integration/test_sim_generate.py
++++ b/ml/tests/integration/test_sim_generate.py
+@@ -309,6 +309,7 @@ NEEDS = {
+     "overheads": ("fixed_costs", "costs_of_sales"),
+     "price_elsewhere": ("tag_price",),
+     "pays_first": ("supplier_credit",),
++    "supplier_ends_it": ("supplier_credit", "fixed_costs"),
+     "sale_draws": ("tag_price",),
+     "settled_stock": ("catalog_habits",),
+     "fits_its_sales": (
+diff --git a/ml/tests/integration/test_sim_world_ends_it.py b/ml/tests/integration/test_sim_world_ends_it.py
+new file mode 100644
+index 0000000..b24e204
+--- /dev/null
++++ b/ml/tests/integration/test_sim_world_ends_it.py
+@@ -0,0 +1,207 @@
++"""Suppliers who end it with a shop that does not pay, in a run (world/ends_it.py)."""
++
++from dataclasses import asdict, replace
++from datetime import date, timedelta
++from pathlib import Path
++
++import pytest
++from test_sim_world_pays_first import DEAR, OWNER, PICKS, SEVERAL_BRANDS, TRUST
++from test_sim_world_supplier_credit import MONDAY, lived, poor, rows
++
++from jambo_ml.simulate import assembly, assembly_back_office
++from jambo_ml.simulate.assembly import WorldOptions, world_store
++from jambo_ml.simulate.assembly_back_office import WorldBackOffice
++from jambo_ml.simulate.core.run import run_batch
++from jambo_ml.simulate.reconcile import reconcile
++from jambo_ml.simulate.storage.parquet import read_hidden, write_run
++from jambo_ml.simulate.world.ends_it import EndsIt, ends_it
++from jambo_ml.simulate.world.fixed_costs import FixedCosts
++
++DAY = timedelta(days=1)
++ENDS = replace(PICKS, supplier_ends_it=True)
++DAYS = 240
++LETS_GO = EndsIt(after_days=40, does="lets go", worth_cents=0, court_days=30)
++COLLECTS = replace(LETS_GO, does="collector")
++SUES = replace(LETS_GO, after_days=20, does="court", court_days=3)
++
++
++def a_poor_shop(
++    rule: EndsIt | None, *, own_months: float = 0.0, chased: list[frozenset[str]] | None = None
++) -> tuple:
++    """A shop that owes its suppliers, and whose landlord and staff wait for ever.
++
++    chased: gets, for each evening, the brands that the owner pays before the others.
++    """
++    with pytest.MonkeyPatch.context() as patch:
++        poor(patch)
++        usual = assembly.fixed_costs
++
++        def dear(*args: object, **more: object) -> FixedCosts:
++            costs = usual(*args, **more)
++            rent, wages = (round(one * DEAR) for one in (costs.rent_cents, costs.wages_cents))
++            return replace(
++                costs,
++                rent_cents=rent,
++                wages_cents=wages,
++                set_aside=0.0,
++                patience_days=900,
++                own_money_months=own_months,
++            )
++
++        patch.setattr(assembly, "fixed_costs", dear)
++        patch.setattr(assembly_back_office, "weeks_ahead", lambda *_: 12.0)
++        patch.setattr(assembly_back_office, "pays_first", lambda *_: OWNER)
++        patch.setattr(assembly_back_office, "trust_of_its_kind", lambda *_: TRUST)
++        patch.setattr(assembly_back_office, "ends_it", lambda *_: rule)
++        if chased is not None:
++            decide = assembly_back_office.waits_tonight
++
++            def noted(*args: object, **more: object) -> frozenset[str]:
++                chased.append(more["on_time"])
++                return decide(*args, **more)
++
++            patch.setattr(assembly_back_office, "waits_tonight", noted)
++        scenario = world_store(42, SEVERAL_BRANDS, MONDAY, DAYS, ENDS if rule else PICKS)
++        result = run_batch(run_id="run-1", seed=42, scenarios=[scenario], code_revision="test")
++    return result, result.observed, result.hidden
++
++
++@pytest.fixture(scope="module")
++def lets_go() -> tuple:
++    return a_poor_shop(LETS_GO)
++
++
++@pytest.fixture(scope="module")
++def sues() -> tuple:
++    return a_poor_shop(SUES)
++
++
++def owed_on(observed: object, supplier_id: str, day: date) -> int:
++    """What is past its day with this supplier after the close, by the store's own books."""
++    paid = {
++        p.reference for p in observed.postings if p.kind in ("payment", "credit") and p.day <= day
++    }
++    return sum(
++        p.cents
++        for p in observed.postings
++        if p.kind == "invoice"
++        and p.reference.startswith(f"{supplier_id}/receipt/")
++        and p.due_day < day
++        and p.reference not in paid
++    )
++
++
++@pytest.mark.parametrize("missing", ["supplier_credit", "fixed_costs"])
++def test_it_is_off_and_needs_credit_and_rent(missing: str) -> None:
++    assert not WorldOptions().supplier_ends_it
++    needs = {"supplier_credit": True, "fixed_costs": True} | {missing: False}
++    with pytest.raises(ValueError, match="supplier_ends_it is about"):
++        WorldOptions(supplier_ends_it=True, **needs)
++
++
++def test_the_manifest_says_what_was_drawn() -> None:
++    plain, drawn = (world_store(42, 3, MONDAY, 1, one).source["resolved"] for one in (PICKS, ENDS))
++    assert set(drawn) - set(plain) == {"supplier_ends_it"}
++    rules = drawn["supplier_ends_it"]
++    assert set(rules) == set(drawn["supplier_credit"]["rules"])
++    kinds = {name: one["kind"] for name, one in drawn["supplier_kinds"].items()}
++    assert len(set(kinds.values())) > 1
++    assert rules == {name: asdict(ends_it(42, name, kinds[name])) for name in rules}
++
++
++def test_a_shop_that_pays_is_as_before() -> None:
++    (_, before, _), (_, after, hidden) = lived(PICKS, 3), lived(ENDS, 3)
++    assert hidden.supplier_endings == ()
++    assert rows(before) == rows(after)
++
++
++def test_a_supplier_ends_it_when_the_bill_is_that_late(lets_go: tuple) -> None:
++    _, observed, hidden = lets_go
++    assert len(hidden.supplier_endings) >= 1
++    names = [row.supplier_id for row in hidden.supplier_endings]
++    assert len(names) == len(set(names))  # once, and for good
++    for row in hidden.supplier_endings:
++        assert (row.does, row.court_day) == ("lets go", None)
++        # What a credit took off a bill is not owed, and that is under one part in fifty.
++        owed = owed_on(observed, row.supplier_id, row.day)
++        assert row.late_cents == pytest.approx(owed, rel=0.02)
++        before = owed_on(observed, row.supplier_id, row.day - LETS_GO.after_days * DAY + DAY)
++        assert before > 0
++    assert not hidden.closings
++    assert reconcile(observed, hidden) == ()
++
++
++def test_it_never_gives_credit_again(monkeypatch: pytest.MonkeyPatch) -> None:
++    usual, seen = WorldBackOffice._ask_who_gives_credit, []
++
++    def noted(self: WorldBackOffice, today: date) -> None:
++        usual(self, today)
++        for name, ended in self._ended.items():
++            owes = bool(self._late_with(name, today))
++            seen.append(((today - ended.day).days, self._standing.get(name), owes))
++
++    monkeypatch.setattr(WorldBackOffice, "_ask_who_gives_credit", noted)
++    # After three days late, which TRUST alone would not mind. The court gets it paid.
++    a_poor_shop(replace(SUES, after_days=3), own_months=4.0)
++    assert {(standing, owes) for _, standing, owes in seen} == {("stopped", True), ("cash", False)}
++
++
++@pytest.mark.parametrize("does", ["collector", "lets go"])
++def test_only_whoever_is_chased_is_paid_like_a_main_brand(does: str) -> None:
++    before_others: list[frozenset[str]] = []
++    # After three days late. A brand keeps its boxes, and is paid early for that, only after eight.
++    rule = replace(LETS_GO, after_days=3, does=does)
++    result, _, hidden = a_poor_shop(rule, chased=before_others)
++    main = set.intersection(*map(set, before_others))
++    others = [row for row in hidden.supplier_endings if row.supplier_id not in main]
++    assert others
++    for row in others:
++        next_evening = before_others[(row.day - MONDAY).days + 1]
++        assert (row.supplier_id in next_evening) is (does == "collector")
++    assert not hidden.closings
++
++
++def test_a_shop_without_the_money_closes_on_the_day_of_the_court(sues: tuple) -> None:
++    _, observed, hidden = sues
++    (closing,) = hidden.closings
++    first = min(hidden.supplier_endings, key=lambda one: one.day)
++    assert closing.day == first.court_day == first.day + SUES.court_days * DAY
++    assert max(row.day for row in observed.store_days) == closing.day
++    assert reconcile(observed, hidden) == ()
++
++
++def test_the_court_takes_what_it_asked_for_before_anything_else(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    usual, paid = WorldBackOffice._court_takes, []
++
++    def noted(self: WorldBackOffice, today: date) -> None:
++        before = self.book.cash_cents, len(self._unpaid)
++        usual(self, today)
++        if before != (after := (self.book.cash_cents, len(self._unpaid))):
++            paid.append((today, before[0] - after[0], before[1] - after[1]))
++
++    monkeypatch.setattr(WorldBackOffice, "_court_takes", noted)
++    _, observed, hidden = a_poor_shop(SUES, own_months=4.0)
++    assert not hidden.closings
++    first = min(hidden.supplier_endings, key=lambda one: one.day)
++    claimed = {
++        p.reference: p.cents
++        for p in observed.postings
++        if p.kind == "invoice"
++        and p.reference.startswith(f"{first.supplier_id}/receipt/")
++        and p.due_day < first.day
++    }
++    settled = {p.reference: p.day for p in observed.postings if p.kind in ("payment", "credit")}
++    assert all(settled[name] <= first.court_day for name in claimed)
++    day, cash, bills = paid[0]
++    assert day == first.court_day
++    left = [cents for name, cents in claimed.items() if settled[name] == day]
++    assert (cash, bills) == (pytest.approx(sum(left), rel=0.05), len(left))
++    assert cash > 0
++
++
++def test_it_is_saved_and_read_back(sues: tuple, tmp_path: Path) -> None:
++    result, _, hidden = sues
++    run_dir = write_run(result, tmp_path)
++    assert read_hidden(run_dir).supplier_endings == hidden.supplier_endings != ()
+diff --git a/ml/tests/integration/test_sim_world_quarter.py b/ml/tests/integration/test_sim_world_quarter.py
+index 9a4ccd3..26f126a 100644
+--- a/ml/tests/integration/test_sim_world_quarter.py
++++ b/ml/tests/integration/test_sim_world_quarter.py
+@@ -926,6 +926,7 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
+             "not_on_the_wall",
+             "waiting_shoppers",
+             "supplier_answers",
++            "supplier_endings",  # test_sim_world_ends_it.py has a run with these
+             "rescue_steps",  # test_sim_world_rescues.py saves and reads a run with these
+             "wrong_rings",  # and test_sim_world_wrong_rings.py one with these
+             "wrong_boxes",  # and test_sim_world_wrong_boxes.py one with these

@@ -1,0 +1,606 @@
+diff --git a/ml/docs/data-card-synthetic-v1.md b/ml/docs/data-card-synthetic-v1.md
+index e592c445..f50c9d50 100644
+--- a/ml/docs/data-card-synthetic-v1.md
++++ b/ml/docs/data-card-synthetic-v1.md
+@@ -116,6 +116,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
+ | `runs_small` | `--runs-small` | Off unless asked for. Some styles run small and fewer run large, in all their colours and for good. Of the people who want such a style, many need the size beside their own. Most of those find out in the shop and ask for that size, so the style sells larger or smaller sizes than the others. The rest ask for their own size, and most of them are back within two weeks. With `exchanges` they then ask for the size that fits and get it if it is there, before that setting's own rule is asked. Without it they only take their money, and in a store that takes nothing back they keep what does not fit. Each style draws how many need the other size, and each store draws how many find out and how many come back. **It changes the size that somebody asks for, and never which shoe they like or how many people come.** `first_choice` in `outcomes` is the size they asked for. For whoever found out, that is the size that fits, and it is what the answer key (`truth.py`) counts. What else they would take is still in their own size, except the next size of the same shoe (`next_size`), which goes by the size they asked for. Where the shop has no such size of the shoe, they ask for their own. With `baskets` one person has one foot for both things: whoever wants two of one shirt asks for one size of it. The plan to be back takes the place of the one they had, also when they leave with something else, and then the older rule says what they want. What shoppers want does not depend on the shelf, so the table that compares buying rules takes runs with it. **Which styles they are is in no table that a store has.** That more of them come back, and that their sizes are shifted, can be found in the sales and the returns, and is meant to be. The owner is told nothing: a refill follows what each size sells, and a first buy still goes by the sizes of the whole shop. What the styles and the store drew is in the manifest under `resolved`, and none of it is ever a feature. All of it is an assumption and comes from no real store. Off, a 9 is a 9 in every shoe. More in `ml/docs/world/RUNS-SMALL.md` |
+ | `record_habits` | `--record-habits` | Off unless asked for. Each store keeps its records in its own way, which it draws once and keeps for the whole run: how often a delivery is typed in wrong, by how much and which way, how often sales are late and by how long, how much stock vanishes, and why. Off, every store goes by the numbers under [What goes wrong](#what-goes-wrong). The ranges are there too. All of them are assumptions and come from no real store. It never gives a store something that `returns`, `shrinkage`, `receipt_errors`, `late_entries` or `store_operation_rules` takes away |
+ | `supplier_credit` | `--supplier-credit` | Off unless asked for. Owners buy on credit: on top of the cash they spend up to 8 weeks of the sales to come, as far as their suppliers' limits allow. One owner in five never does. A supplier whose bill is too late wants cash on delivery, and later takes no orders until it is paid. Off, an owner only orders what the cash covers after all that is owed and on order, so hardly a bill is ever late. What the store and its suppliers drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. Without an owner (`--no-buying`) it does nothing. More in `ml/docs/world/SUPPLIER-CREDIT.md` |
++| `markdown_coin` | `--markdown-coin` | Off unless asked for, and **an experiment that a made-up shop runs, no habit of shops**. It does nothing without `buying` or `markdowns`. On the evening on which a shoe would get its first markdown a coin is tossed, once for the shoe and all its sizes. Half are cut as usual. The others keep their price for 13 weeks, and then the owner does as they like. The hidden table `markdown_coins` has every coin. Without it a markdown cannot be told from what the owner saw in the shoe. More in `ml/docs/world/MARKDOWN-COIN.md` |
+ | `pays_first` | `--pays-first` | Off unless asked for, and refused without `supplier_credit`. When the money does not cover everybody, the owner picks. **Four owners in five look 7 to 21 days ahead,** day by day, and keep the money for the rent, the wages and the like. The one or two brands that the shop buys most from come next, and the small suppliers wait, each for 10 to 30 days at most while the rent and the wages are covered. One in five pays the oldest bill first, as every owner does without it. **With `supplier_kinds` a large brand loses patience sooner:** after 3 to 20 days late it wants cash, and a small one after 10 to 45. Whoever has waited that long keeps the boxes that are ready to go until the bill is paid, so a delivery can come later than `delivery_plans` says. What the owner and the brands drew is in the manifest under `resolved` and never in the store's records |
+ | `supplier_ends_it` | `--supplier-ends-it` | Off unless asked for, and refused without `supplier_credit` and `fixed_costs`. Without it only the landlord and the staff can close a shop, and a supplier who is not paid waits for ever. With it a supplier has had enough once its oldest bill is 60 to 120 days late (an established brand) or 90 to 240 (any other). **It never gives credit again,** and does one of three things: it lets the money go, it sends a collector, or it goes to court, if enough is late to be worth it. An owner who is chased pays that one before the other suppliers. 45 to 180 days after it sued, the court takes what was claimed from the bank before the rent and the wages. **A shop that does not have it closes for good.** Each ending is in the hidden table `supplier_endings`, and what each supplier drew is in the manifest under `resolved` (`supplier_ends_it`). Every number is an assumption, and none comes from a real store. More in `ml/docs/world/ENDS-IT.md` |
+ | `lasting_loss` | `--lasting-loss` | Off unless asked for. In three stores of ten fewer people come from one day on, for months or for good, as when a big neighbour leaves or a road is dug up. It begins 60 to 730 days after the run does, so a shorter run has fewer of them. The store's records do not say so. The hidden table `lasting_losses` says which day it begins, and what the store drew is in the manifest under `resolved`. Off, every good or bad stretch turns round by itself. All of it is an assumption and comes from no real store. More in `ml/docs/world/LASTING-LOSS.md` |
+@@ -910,6 +911,19 @@ A supplier that has waited long enough for its money, on the evening it ends it
+ | `late_cents` | What the store owed it past its day that evening, in cents | Never |
+ | `court_day` | The day on which the court takes the money. Empty when it does not sue. A store that closes on that day closed because of it | Never |
+ 
++#### `markdown_coins`
++
++A shoe whose first markdown a coin decided. Only a run with `markdown_coin` has it. Each shoe has at most one row. To learn what a markdown does, compare these shoes by `cut`, and take it for how the experiment was made and never for something a shop could know.
++
++| Column | What it means | May a model see it? |
++|---|---|---|
++| `day` | The evening of the coin. A new price holds from the next morning | Never |
++| `style_id` | The style | Never |
++| `color` | Its colour | Never |
++| `markdown_bps` | The largest markdown the owner had in mind for one of its sizes, in hundredths of a percent | Never |
++| `cut` | Whether the coin said to cut it. Not whether it was ever cut | Never |
++| `free_on` | The day from which a shoe that kept its price may be cut. Empty for one that was cut | Never |
++
+ ## Where every number comes from
+ 
+ **Every row here is an assumption.** No measurement of a real store is behind any range. "Assumption (world)" means Ishnoor chose it: his register is in `ml/docs/world/README.md` and the code in `ml/src/jambo_ml/simulate/world/`. "Assumption (runtime)" means it was chosen in the rest of the simulator. "Interim" means it is a stand-in until `world/` has its own version.
+diff --git a/ml/docs/world/MARKDOWN-COIN.md b/ml/docs/world/MARKDOWN-COIN.md
+new file mode 100644
+index 00000000..b67bce66
+--- /dev/null
++++ b/ml/docs/world/MARKDOWN-COIN.md
+@@ -0,0 +1,25 @@
++# A coin for first markdowns (`markdown_coin`)
++
++2 January 2027, independent checker. Off by default, and **not for the settings of a usual made-up shop**: it is an experiment and no habit of shops.
++
++**Why.** An owner cuts a shoe because it has stopped selling. So "sales before and after a cut" mixes two things: what the cut does, and what the owner saw in the shoe. On today's version the first way says that a cut shoe sells 1.1 times as much, and a coin says 2.4 times (`docs/rebuild/readiness/READINESS.md`, 16 shops). A model that learns from usual runs would learn that markdowns hardly work.
++
++**What it does.** On the evening on which a shoe would get its first markdown a coin is tossed, once in its life and for all its sizes.
++
++| | |
++| --- | --- |
++| Half of the shoes | Cut as without the coin, the next morning |
++| The other half | Keep their price for 13 weeks. After that the owner does as they like |
++
++- The owner does not know of it. Orders, drops and clearing out go on as before. An owner who clears out to save the shop does cut a shoe that is waiting.
++- The hidden table `markdown_coins` has one row for each coin: the shoe, the evening, the markdown that the owner had in mind, what the coin said, and when the shoe is free.
++- A shoe has the same coin whatever else happens in the shop.
++
++**How to read it.** Compare the shoes by what the coin said (`cut`), and never by what became of them later. Within one shop, because shops differ more than the cut does.
++
++**What it does not say.**
++- Which depth is best. The owner picks the depth, and 95 of 100 first cuts in the trial were 20 to 29%.
++- What the shop as a whole gains. The pairs that a cheap shoe sells more are in part taken from the shop's other shoes, and a shoe that waits loses some to one that is cut. So the coin makes the effect look larger than it is for the shop. Two runs of the same shop, with and without markdowns, answer that.
++- Anything about real shoppers. How much they mind a price is our assumption.
++
++**Not checked:** whether shops that toss the coin close more or less often than others.
+diff --git a/ml/src/jambo_ml/simulate/assembly.py b/ml/src/jambo_ml/simulate/assembly.py
+index c0a23fc5..51c38b44 100644
+--- a/ml/src/jambo_ml/simulate/assembly.py
++++ b/ml/src/jambo_ml/simulate/assembly.py
+@@ -909,6 +909,11 @@ class WorldOptions:
+     # Every number is an assumption. Refused without supplier_credit, and without fixed_costs, for
+     # without rent no shop ever closes.
+     supplier_ends_it: bool = False
++    # An experiment and no habit of shops (markdown_coin.py, ml/docs/world/MARKDOWN-COIN.md): a coin
++    # decides which shoes get their first markdown, and the others keep their price for 13 weeks.
++    # Without it nobody can tell what a markdown does from what the owner saw in the shoe. It means
++    # nothing without buying or without markdowns.
++    markdown_coin: bool = False
+     # A seasonal shoe that is left over is last year's model when its season comes back
+     # (ml/docs/world/CARRY-OVER.md): it is wanted a part of what it was the season before, and less
+     # again the year after. Each item draws its part, so a classic comes back nearly as it was and
+@@ -3098,6 +3103,7 @@ def world_store(
+             stock_rule=stock,
+             sales_rule=reasoned,
+             no_empty_signs=options.sale_draws,
++            markdown_coin=options.markdown_coin,
+             hears_as=0.0 if ears is None else ears.rule.taken_for,
+             keeps_notebook=ears is not None and ears.notebook,
+             adviser=options.adviser,
+diff --git a/ml/src/jambo_ml/simulate/assembly_back_office.py b/ml/src/jambo_ml/simulate/assembly_back_office.py
+index 2fd10991..f50331c0 100644
+--- a/ml/src/jambo_ml/simulate/assembly_back_office.py
++++ b/ml/src/jambo_ml/simulate/assembly_back_office.py
+@@ -145,6 +145,7 @@ from jambo_ml.simulate.world.lower_rent import (
+     rent_due,
+     yes_per_late,
+ )
++from jambo_ml.simulate.world.markdown_coin import Toss, still_waits, tossed
+ from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, Tagged, markdown_steps
+ from jambo_ml.simulate.world.merchant import Snapshot, Terms
+ from jambo_ml.simulate.world.mishaps import Mishaps, repair_bills
+@@ -545,6 +546,8 @@ class WorldBackOffice:
+     sales_rule: ReasonedSales | None = None
+     # With sale_draws: a shoe of which no pair is left has no sign in the window, whoever cut it.
+     no_empty_signs: bool = False
++    # Whether a coin decides which shoes get their first markdown (world/markdown_coin.py).
++    markdown_coin: bool = False
+     # Whether this owner may be one who pays for fewer hours after a loss. It needs fixed_costs.
+     cuts_hours: bool = False
+     # Whether this owner tries to save the shop when the money runs out. It needs fixed_costs.
+@@ -862,6 +865,9 @@ class WorldBackOffice:
+     # What went into the books today. A bill is posted in the morning and handed over at night.
+     _posted: list[Posting] = field(init=False, default_factory=list)
+     _marked_down: dict[str, int] = field(init=False, default_factory=dict)
++    # With markdown_coin: the coin of each shoe, by style and colour, and those of this evening.
++    _coins: dict[tuple[str, str], Toss] = field(init=False, default_factory=dict)
++    _coins_tonight: list[Toss] = field(init=False, default_factory=list)
+     # With markdown_steps: the evening on which the owner last changed the markdown of a variant,
+     # up or down. The new price is there from the next morning on.
+     _tag_changed: dict[str, date] = field(init=False, default_factory=dict)
+@@ -1805,6 +1811,7 @@ class WorldBackOffice:
+         taken, self._taken = self._taken, []
+         asked, self._asked_brands = self._asked_brands, []
+         ended, self._ended_tonight = self._ended_tonight, []
++        coins, self._coins_tonight = self._coins_tonight, []
+         return Evening(
+             cash_cents=self.book.cash_cents,
+             payable_cents=self.book.due_through(date.max),
+@@ -1824,6 +1831,7 @@ class WorldBackOffice:
+             offers=tuple(offers),
+             brand_deals=tuple(asked),
+             time_spent=None if self._time is None else self._time.spent(),
++            coins=tuple(coins),
+             closes_for_good=closes,
+             ended_by=tuple(ended),
+         )
+@@ -2773,8 +2781,13 @@ class WorldBackOffice:
+             proposed = dict(decided.discounts)
+             if self.sales_rule is not None:
+                 proposed = self._with_a_reason(self.sales_rule, lines, today)
++            if self.markdown_coin:
++                waits = still_waits(self._coins.values(), today)
++                proposed = {v: bps for v, bps in proposed.items() if self._shoe(v) not in waits}
+             if self._time is not None:
+                 proposed = self._time.tags_now(proposed)
++            if self.markdown_coin:
++                proposed = self._toss(proposed, marked, today)
+             if any(effort == "clear" for effort, _ in self._trouble.begun):
+                 # But not one that would take a tag back up: what this owner cleared is cheaper
+                 # than that, and stays so when the clearing ends.
+@@ -2824,6 +2837,21 @@ class WorldBackOffice:
+         planned = [event for _, schedule in placed for event in schedule]
+         return orders, planned, deferred, too_small
+ 
++    def _shoe(self, variant_id: str) -> tuple[str, str]:
++        row = self._row[variant_id]
++        return row.style_id, row.color
++
++    def _toss(
++        self, proposed: dict[str, int], marked: Mapping[str, int], today: date
++    ) -> dict[str, int]:
++        """The markdowns of tonight without those of shoes whose coin says to wait."""
++        known = self._coins.keys() | {self._shoe(v) for v, bps in marked.items() if bps}
++        shoe_of = {v: self._shoe(v) for v in proposed}
++        self._coins_tonight = tossed(self.seed, self.store_id, today, proposed, shoe_of, known)
++        self._coins |= {(toss.style_id, toss.color): toss for toss in self._coins_tonight}
++        waits = still_waits(self._coins_tonight, today)
++        return {v: bps for v, bps in proposed.items() if shoe_of[v] not in waits}
++
+     def _with_a_reason(
+         self, rule: ReasonedSales, lines: Sequence[Line], today: date
+     ) -> dict[str, int]:
+diff --git a/ml/src/jambo_ml/simulate/core/interfaces.py b/ml/src/jambo_ml/simulate/core/interfaces.py
+index 324eafe7..1726c147 100644
+--- a/ml/src/jambo_ml/simulate/core/interfaces.py
++++ b/ml/src/jambo_ml/simulate/core/interfaces.py
+@@ -31,6 +31,7 @@ if TYPE_CHECKING:
+     )
+     from jambo_ml.simulate.world.adviser import Advice
+     from jambo_ml.simulate.world.brand_deals import Asked
++    from jambo_ml.simulate.world.markdown_coin import Toss
+     from jambo_ml.simulate.world.supplier_offers import Offered
+ 
+ 
+@@ -767,6 +768,8 @@ class Evening:
+     brand_deals: "tuple[Asked, ...]" = ()
+     # What the owner had time for. None: for everything, as always. Hidden layer only.
+     time_spent: TimeSpent | None = None
++    # The shoes whose first markdown a coin decided tonight (markdown_coin). Hidden layer only.
++    coins: "tuple[Toss, ...]" = ()
+     # Whether the store closes for good tonight. The run then ends here for this store: tomorrow
+     # has no shoppers, no owner and no rows.
+     closes_for_good: bool = False
+diff --git a/ml/src/jambo_ml/simulate/core/store_run.py b/ml/src/jambo_ml/simulate/core/store_run.py
+index 5e9b6d36..0f13988f 100644
+--- a/ml/src/jambo_ml/simulate/core/store_run.py
++++ b/ml/src/jambo_ml/simulate/core/store_run.py
+@@ -95,6 +95,7 @@ from jambo_ml.simulate.observations.hidden import (
+     HiddenLog,
+     HitAgain,
+     LastingLossBegun,
++    MarkdownCoin,
+     NotOnTheWall,
+     NotServed,
+     OpeningBalance,
+@@ -216,6 +217,7 @@ class _Rows:
+     employees: list[Employee] = field(default_factory=list)
+     waiting_boxes: list[WaitingBox] = field(default_factory=list)
+     owner_evenings: list[OwnerEvening] = field(default_factory=list)
++    markdown_coins: list[MarkdownCoin] = field(default_factory=list)
+ 
+     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
+         """The two output layers. A table without a list here is an error, never a gap."""
+@@ -1653,6 +1655,18 @@ class StoreRun:
+                     color=color,
+                 )
+             )
++        for toss in evening.coins:
++            self.rows.markdown_coins.append(
++                MarkdownCoin(
++                    **self._hidden(day.closes_at, key),
++                    day=day.day,
++                    style_id=toss.style_id,
++                    color=toss.color,
++                    markdown_bps=toss.bps,
++                    cut=toss.free_on is None,
++                    free_on=toss.free_on,
++                )
++            )
+         # Nor does what an owner tries when the money runs out.
+         for effort, step in evening.rescue_steps:
+             self.rows.rescue_steps.append(
+diff --git a/ml/src/jambo_ml/simulate/observations/hidden.py b/ml/src/jambo_ml/simulate/observations/hidden.py
+index b1fdaf87..e08146dc 100644
+--- a/ml/src/jambo_ml/simulate/observations/hidden.py
++++ b/ml/src/jambo_ml/simulate/observations/hidden.py
+@@ -738,6 +738,28 @@ class WaitingBox:
+     on_shelf_at: datetime | None  # None: not while the run lasted
+ 
+ 
++@dataclass(frozen=True)
++class MarkdownCoin:
++    """A shoe whose first markdown a coin decided. Only a run with markdown_coin on has these.
++
++    Each shoe has at most one. cut says what the coin said, and not whether the shoe is ever cut:
++    from free_on a shoe that kept its price may be cut as any other, and an owner who clears out to
++    save the shop cuts it before. Compare by cut, and never by what became of the shoe.
++    """
++
++    run_id: str
++    store_id: str
++    event_id: str
++    sequence: int
++    at: datetime  # closing time
++    day: date  # the new price, if it gets one, holds from the next morning
++    style_id: str
++    color: str
++    markdown_bps: int  # what the owner had in mind
++    cut: bool
++    free_on: date | None  # when one that kept its price may be cut. None: it was cut
++
++
+ @dataclass(frozen=True)
+ class OwnerEvening:
+     """What an owner had time for, on one evening. Only a run with owner_evenings on has these."""
+@@ -797,6 +819,7 @@ class HiddenLog:
+     waiting_boxes: tuple[WaitingBox, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+     owner_evenings: tuple[OwnerEvening, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+     supplier_endings: tuple[SupplierEnding, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
++    markdown_coins: tuple[MarkdownCoin, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+ 
+     def for_store(self, store_id: str) -> "HiddenLog":
+         # It goes over every table, so none is forgotten.
+diff --git a/ml/src/jambo_ml/simulate/realism/gate.py b/ml/src/jambo_ml/simulate/realism/gate.py
+index b2219573..f1b9da60 100644
+--- a/ml/src/jambo_ml/simulate/realism/gate.py
++++ b/ml/src/jambo_ml/simulate/realism/gate.py
+@@ -112,7 +112,7 @@ ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
+         "next_versions trades_calendar departments size_runs economy neighbours "
+         "price_elsewhere worn_range sale_draws fits_its_sales sale_ladder steady_hours tired_owner "
+         "quiet_hours wall_room pays_first booking_discount brand_swaps supplier_ends_it "
+-        "shared_shoppers "
++        "shared_shoppers markdown_coin "
+         "opening_hours known_dates closeouts overheads mishaps staff_roster busy_floor "
+         "able_staff thin_floor paid_cover stretched_mistakes boxes_wait owner_evenings"
+     ).split()
+diff --git a/ml/src/jambo_ml/simulate/world/markdown_coin.py b/ml/src/jambo_ml/simulate/world/markdown_coin.py
+new file mode 100644
+index 00000000..818f216f
+--- /dev/null
++++ b/ml/src/jambo_ml/simulate/world/markdown_coin.py
+@@ -0,0 +1,68 @@
++"""A coin for first markdowns, so that what a markdown does can be learned at all.
++
++Off by default (markdown_coin), and no habit of shops: it is an experiment that a made-up shop runs.
++Owners cut what has stopped selling. So whoever compares a shoe before and after its first cut, or
++cut shoes with the others, measures the owner's eye and not the cut. In the checker's trial the
++first way said 1.1 times as many sales, and a coin 2.4 times.
++
++Here a coin is tossed for a shoe on the evening on which it would get its first markdown, once in
++its life and for all its sizes. Half of them are cut, as without the coin. The others keep their
++price for 13 weeks, and then the owner does as they like. Nothing else of the shop changes: the
++owner does not know why, and orders, drops and clears as before.
++"""
++
++from collections.abc import Container, Hashable, Iterable, Mapping
++from dataclasses import dataclass
++from datetime import date, timedelta
++from random import Random
++from typing import Final
++
++KEEPS_ITS_PRICE: Final = 0.5  # of the shoes. Half is what says most with the fewest shoes
++WAITS: Final = timedelta(weeks=13)  # as long as the 13 weeks that are looked at afterwards
++
++
++@dataclass(frozen=True, slots=True)
++class Toss:
++    """One shoe on the evening of its coin. free_on: when it may be cut. None: it was cut."""
++
++    style_id: str
++    color: str
++    bps: int  # the largest first markdown that the owner had in mind for one of its sizes
++    free_on: date | None
++
++
++def tossed(
++    seed: int,
++    store_id: str,
++    today: date,
++    proposed: Mapping[str, int],
++    shoe_of: Mapping[str, tuple[str, str]],
++    known: Container[Hashable],
++) -> list[Toss]:
++    """The coins of tonight: one for each shoe that gets a markdown and is not in known.
++
++    proposed has the markdown of each variant, and known the shoes that had a coin or a markdown.
++    """
++    most: dict[tuple[str, str], int] = {}
++    for name, bps in proposed.items():
++        shoe = shoe_of[name]
++        if bps and shoe not in known:
++            most[shoe] = max(bps, most.get(shoe, 0))
++    return [
++        Toss(*shoe, bps, today + WAITS if _keeps(seed, store_id, shoe) else None)
++        for shoe, bps in sorted(most.items())
++    ]
++
++
++def _keeps(seed: int, store_id: str, shoe: tuple[str, str]) -> bool:
++    dice = Random(f"markdown-coin-v1/{seed}/{store_id}/{shoe[0]}/{shoe[1]}")
++    return dice.random() < KEEPS_ITS_PRICE
++
++
++def still_waits(tosses: Iterable[Toss], today: date) -> frozenset[tuple[str, str]]:
++    """The shoes that keep their price tonight because of a coin of an earlier evening."""
++    return frozenset(
++        (toss.style_id, toss.color)
++        for toss in tosses
++        if toss.free_on is not None and today < toss.free_on
++    )
+diff --git a/ml/tests/core/test_sim_back_office.py b/ml/tests/core/test_sim_back_office.py
+index 832dba5f..739e2605 100644
+--- a/ml/tests/core/test_sim_back_office.py
++++ b/ml/tests/core/test_sim_back_office.py
+@@ -80,6 +80,7 @@ from jambo_ml.simulate.observations.observed import (
+ from jambo_ml.simulate.reconcile import reconcile
+ from jambo_ml.simulate.world.adviser import Advice
+ from jambo_ml.simulate.world.brand_deals import Asked
++from jambo_ml.simulate.world.markdown_coin import Toss
+ from jambo_ml.simulate.world.supplier_offers import Offered
+ 
+ LIST_PRICE = 12000
+@@ -1260,6 +1261,7 @@ def a_run_that_fills_every_table() -> RunResult:
+             brand_deals=(Asked("brand", "swap", SIZE_8, 3, 2500, False),),
+             wants_more=(WantsMore("boot", "black", 2.0, 3, DAY_ONE),),
+             time_spent=TimeSpent(None, 30.0, 12.5, 4, 2, 1, 0, 0, 0, 0),
++            coins=(Toss("boot", "black", 2000, None),),
+         )
+         mornings = {DAY_ONE: cheap, DAY_TWO: cleared(SIZE_8)}
+         office = WrittenOffice(mornings, {DAY_ONE: evening, DAY_TWO: last})
+diff --git a/ml/tests/core/test_sim_storage.py b/ml/tests/core/test_sim_storage.py
+index 6f1e9257..7a8593d3 100644
+--- a/ml/tests/core/test_sim_storage.py
++++ b/ml/tests/core/test_sim_storage.py
+@@ -82,6 +82,7 @@ def with_a_file(layer: str) -> dict[str, type]:
+         "waiting_boxes",
+         "owner_evenings",
+         "supplier_endings",
++        "markdown_coins",
+     )
+     without = {ONLY_WITH_ROWS, ANSWERS, NEW_PRICES, NOTES, ADVICE, SHIFTS, OFFERS, DEALS} | {
+         ("hidden", name) for name in others
+diff --git a/ml/tests/integration/test_sim_world_markdown_coin.py b/ml/tests/integration/test_sim_world_markdown_coin.py
+new file mode 100644
+index 00000000..16f4e4f1
+--- /dev/null
++++ b/ml/tests/integration/test_sim_world_markdown_coin.py
+@@ -0,0 +1,110 @@
++"""The coin for first markdowns, in a run (world/markdown_coin.py)."""
++
++from datetime import date, timedelta
++from functools import lru_cache
++from pathlib import Path
++
++import pytest
++
++from jambo_ml.simulate.assembly import WorldOptions, world_store
++from jambo_ml.simulate.core.run import run_batch, run_stores
++from jambo_ml.simulate.storage.parquet import read_hidden, write_run
++from jambo_ml.simulate.world.markdown_steps import shoe_of
++
++FIRST, DAYS = date(2026, 1, 5), 240
++# Without campaigns a price that is not the list price is a markdown.
++OWNERS = {
++    "each size by itself": {},
++    "whole shoes, in steps": {"style_markdowns": True, "markdown_steps": True},
++    "for a reason": {
++        "core_styles": True,
++        "goods": True,
++        "reasoned_sales": True,
++        "sale_ladder": True,
++        "tag_price": True,
++        "sale_draws": True,
++    },
++}
++
++
++@lru_cache
++def lived(owner: str, coin: bool = True):  # noqa: ANN201
++    options = WorldOptions(campaigns=False, markdown_coin=coin, **OWNERS[owner])
++    scenario = world_store(5003, 1, FIRST, DAYS, options)
++    ((observed, hidden),) = run_stores(run_id="coin", scenarios=[scenario])
++    return observed, hidden
++
++
++def changes(observed) -> dict[str, list[tuple[date, int]]]:  # noqa: ANN001
++    found = {}
++    for row in observed.price_changes:
++        found.setdefault(shoe_of(row.variant_id), []).append((row.day, row.discount_bps))
++    return found
++
++
++@pytest.mark.parametrize("owner", OWNERS)
++def test_a_shoe_that_the_coin_lets_be_keeps_its_price_until_it_is_free(owner: str) -> None:
++    observed, hidden = lived(owner)
++    coins, found = hidden.markdown_coins, changes(observed)
++    assert len({(c.style_id, c.color) for c in coins}) == len(coins) > 5
++    item = {(r.style_id, r.color): shoe_of(r.variant_id) for r in observed.catalog}
++    kept = [c for c in coins if not c.cut]
++    cut = [c for c in coins if c.cut]
++    assert kept and cut
++    for coin in coins:
++        assert (coin.free_on is None) == coin.cut
++        mine = found.get(item[coin.style_id, coin.color], ())
++        first = min((d for d, bps in mine if bps), default=None)
++        if coin.cut:
++            # Its season can begin that very morning, or its last pair was sold.
++            assert first is None or first > coin.day
++        else:
++            assert first is None or first > coin.free_on
++    at_once = [
++        c
++        for c in cut
++        if (c.day + timedelta(1), c.markdown_bps) in found.get(item[c.style_id, c.color], ())
++    ]
++    there = [c for c in cut if c.day < FIRST + timedelta(DAYS - 2)]
++    assert len(at_once) > 0.9 * len(there)
++
++
++@pytest.mark.parametrize("owner", OWNERS)
++def test_every_first_markdown_had_a_coin(owner: str) -> None:
++    observed, hidden = lived(owner)
++    item = {(r.style_id, r.color): shoe_of(r.variant_id) for r in observed.catalog}
++    with_coin = {item[c.style_id, c.color] for c in hidden.markdown_coins}
++    marked = {shoe for shoe, rows in changes(observed).items() if any(bps for _, bps in rows)}
++    assert marked <= with_coin
++
++
++@pytest.mark.parametrize("owner", OWNERS)
++def test_nothing_changes_before_the_first_shoe_keeps_its_price(owner: str) -> None:
++    observed, hidden = lived(owner)
++    plain, none = lived(owner, coin=False)
++    assert none.markdown_coins == ()
++    day = min(c.day for c in hidden.markdown_coins if not c.cut)
++    for table in ("sales", "receipts", "purchase_orders", "price_changes"):
++        # By what the rows say and not by their number, which also counts the hidden rows.
++        rows = [
++            [
++                {k: v for k, v in vars(r).items() if k not in ("event_id", "sequence")}
++                for r in getattr(log, table)
++                if r.day <= day
++            ]
++            for log in (observed, plain)
++        ]
++        assert rows[0] == rows[1], table
++    assert observed.sales != plain.sales
++
++
++def test_the_coins_are_saved_and_read_again(tmp_path: Path) -> None:
++    scenario = world_store(5003, 1, FIRST, 60, WorldOptions(markdown_coin=True))
++    result = run_batch(run_id="run-1", seed=5003, scenarios=[scenario], code_revision="test")
++    assert result.hidden.markdown_coins
++    assert read_hidden(write_run(result, tmp_path)).markdown_coins == result.hidden.markdown_coins
++
++
++def test_the_store_is_told_nothing_of_it() -> None:
++    observed, _ = lived("for a reason")
++    assert not [name for name in vars(observed) if "coin" in name]
+diff --git a/ml/tests/integration/test_sim_world_owner_habits.py b/ml/tests/integration/test_sim_world_owner_habits.py
+index c8b8b8db..369842f4 100644
+--- a/ml/tests/integration/test_sim_world_owner_habits.py
++++ b/ml/tests/integration/test_sim_world_owner_habits.py
+@@ -169,6 +169,7 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
+             "fits_its_sales sale_ladder steady_hours tired_owner quiet_hours wall_room pays_first "
+             "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "
+             "owner_hears supplier_ends_it counts_are_work shared_shoppers "
++            "markdown_coin "
+             "always_follows settled_stock sound_shops sound_returns stock_is_bought reasoned_sales "
+             "carry_over next_versions trades_calendar departments size_runs "
+             "economy neighbours opening_hours known_dates mishaps overheads "
+diff --git a/ml/tests/integration/test_sim_world_quarter.py b/ml/tests/integration/test_sim_world_quarter.py
+index abc32de7..e9d05f5c 100644
+--- a/ml/tests/integration/test_sim_world_quarter.py
++++ b/ml/tests/integration/test_sim_world_quarter.py
+@@ -945,6 +945,7 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
+             "helped",
+             "employees",
+             "waiting_boxes",
++            "markdown_coins",
+             "owner_evenings",
+         }
+         names = {table.name for table in fields(log)} - with_a_setting
+diff --git a/ml/tests/integration/test_sim_world_store_range.py b/ml/tests/integration/test_sim_world_store_range.py
+index da391471..b94c331d 100644
+--- a/ml/tests/integration/test_sim_world_store_range.py
++++ b/ml/tests/integration/test_sim_world_store_range.py
+@@ -162,6 +162,7 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
+             "fits_its_sales sale_ladder steady_hours tired_owner quiet_hours wall_room pays_first "
+             "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "
+             "owner_hears supplier_ends_it counts_are_work shared_shoppers "
++            "markdown_coin "
+             "always_follows settled_stock sound_shops sound_returns stock_is_bought reasoned_sales "
+             "carry_over next_versions trades_calendar departments size_runs "
+             "economy neighbours opening_hours known_dates mishaps overheads "
+diff --git a/ml/tests/integration/test_sim_world_week.py b/ml/tests/integration/test_sim_world_week.py
+index fc0e57a0..66484e24 100644
+--- a/ml/tests/integration/test_sim_world_week.py
++++ b/ml/tests/integration/test_sim_world_week.py
+@@ -222,6 +222,7 @@ def test_the_manifest_says_how_the_store_was_generated() -> None:
+             "supplier_ends_it": False,
+             "counts_are_work": False,
+             "shared_shoppers": False,
++            "markdown_coin": False,
+             "opening_hours": False,
+             "known_dates": False,
+             "trades_calendar": False,
+@@ -704,6 +705,7 @@ def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
+         "supplier_ends_it": False,
+         "counts_are_work": False,
+         "shared_shoppers": False,
++        "markdown_coin": False,
+         "opening_hours": False,
+         "known_dates": False,
+         "trades_calendar": False,
+diff --git a/ml/tests/world/test_markdown_coin.py b/ml/tests/world/test_markdown_coin.py
+new file mode 100644
+index 00000000..65c7ff0f
+--- /dev/null
++++ b/ml/tests/world/test_markdown_coin.py
+@@ -0,0 +1,38 @@
++"""The coin for first markdowns (world/markdown_coin.py)."""
++
++from datetime import date, timedelta
++
++from jambo_ml.simulate.world.markdown_coin import WAITS, Toss, still_waits, tossed
++
++DAY = date(2026, 3, 2)
++SHOES = {f"{s}-{z}": (f"style-{s}", "red") for s in range(2000) for z in (8, 9)}
++
++
++def test_half_of_the_shoes_keep_their_price() -> None:
++    coins = tossed(5003, "s", DAY, dict.fromkeys(SHOES, 2000), SHOES, ())
++    assert len(coins) == 2000  # one for a shoe and not one for a size
++    assert 920 < sum(c.free_on is None for c in coins) < 1080
++    assert {c.free_on for c in coins} == {None, DAY + WAITS}
++
++
++def test_one_shoe_has_the_same_coin_whatever_else_is_cut() -> None:
++    every = {c.style_id: c for c in tossed(5003, "s", DAY, dict.fromkeys(SHOES, 2000), SHOES, ())}
++    for name in ("3-8", "4-9", "5-8"):
++        (alone,) = tossed(5003, "s", DAY, {name: 2000}, SHOES, ())
++        assert alone == every[alone.style_id]
++    other = tossed(5003, "t", DAY, dict.fromkeys(SHOES, 2000), SHOES, ())
++    same = sum(c == every[c.style_id] for c in other)
++    assert 920 < same < 1080  # another shop has coins of its own
++
++
++def test_no_coin_for_a_shoe_that_had_one_and_none_without_a_markdown() -> None:
++    proposed = {"1-8": 2000, "1-9": 3000, "2-8": 0, "3-8": 1000}
++    (coin,) = tossed(5003, "s", DAY, proposed, SHOES, {("style-3", "red")})
++    assert (coin.style_id, coin.color, coin.bps) == ("style-1", "red", 3000)
++
++
++def test_it_waits_thirteen_weeks_and_no_longer() -> None:
++    coins = [Toss("a", "red", 2000, DAY + WAITS), Toss("b", "red", 2000, None)]
++    assert still_waits(coins, DAY) == {("a", "red")}
++    assert still_waits(coins, DAY + timedelta(90)) == {("a", "red")}
++    assert still_waits(coins, DAY + timedelta(91)) == frozenset()

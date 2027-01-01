@@ -1,8 +1,20 @@
 # Store generator integration
 
-## 1 January, 15:14 IST • `pays_first` waits for the checks lane
+## 1 January, 23:12 IST • `worn_range` waits for the checks lane too
 
-Whom an owner pays first, and brands that keep their boxes until they are paid ([PAYS-FIRST.md](PAYS-FIRST.md), patch `trial/pays-first-runtime.diff`, cut again from `b55f44e`). Off by default, needs `supplier_credit`. **Fewer shops close with it (3 of 48 in a year, not 7), and most of those only later:** the checks lane joins it and has asked for the supplier who ends it, as a setting of its own. `counts_are_work` is being measured and comes next.
+- **What:** an old shoe is less range and keeps nobody from asking for the new ones. It halves the slide of sales in year 2 (-17.7% becomes -8.4%, 33 shops that stay open). [WORN-RANGE.md](WORN-RANGE.md), patch `trial/worn-range-runtime.diff`, cut from `d0ce9c0`.
+- **Waiting with it:** `counts_are_work` and `supplier_ends_it`, below.
+- **Next:** the other half of the slide. The shops that never take in a new shoe are a part of it (question 39).
+
+## 1 January, 20:09 IST • Shoes of next year no longer change what is wanted today
+
+What shoppers find a usual price went by the middle markup of every style of the run, also those that arrive next year (`world/goods.py`, `usual_markup` and `prices_elsewhere`). So a short run was not the beginning of a longer one in `REBUILT`. Now it goes by the styles that are there on the first day. **Every shop with `tag_price` moves a little,** and the usual price by 0.3% or less. Both reference fingerprints hold.
+
+## 1 January, 17:19 IST • `counts_are_work` and `supplier_ends_it` wait for the checks lane
+
+- **Counts that take hours and can be wrong, and a weekly look at the best fifth** ([COUNTS-ARE-WORK.md](COUNTS-ARE-WORK.md), patch `trial/counts-are-work-runtime.diff`, cut from `d0ce9c0`). Off by default, needs `stock_counts` and `staff_roster`.
+- **`pays_first` is connected** and in `REBUILT` ([PAYS-FIRST.md](PAYS-FIRST.md)).
+- **`supplier_ends_it` is ready too,** a supplier who has waited for months ([ENDS-IT.md](ENDS-IT.md), patch `trial/ends-it-runtime.diff`, cut from `d0ce9c0`, and it brings a hidden table). Off by default. **It changes very little,** because the landlord closes such a shop first. We would leave it out of `REBUILT` until question 38 is answered.
 
 ## 1 January, 12:10 IST • Nothing waits to be connected
 

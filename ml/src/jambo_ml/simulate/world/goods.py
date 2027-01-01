@@ -300,6 +300,11 @@ class Goods:
     # What each style cost elsewhere on its first day (prices_elsewhere). None: what this shop's
     # own middle markup makes of its cost, so that no shop is dear or cheap as a whole.
     elsewhere: Mapping[str, float] | None = None
+    # The styles that are there on the first day. What is usual in this shop goes by these alone,
+    # so that no shoe of next year has a say today. Empty: by all of them.
+    opening: frozenset[str] = frozenset()
+    # A worn shoe is less range, and keeps nobody from asking for the others (worn_range.py).
+    worn_range: bool = False
 
     @property
     def has_kinds(self) -> bool:
@@ -314,12 +319,30 @@ class Goods:
             year = season_of(begins, seasons.rule.season_days, today)[0]
             late = moved_by(self.seed, self.region, self.kinds[item[0]], year)
             found[item] = wanted_now(seasons.rule, begins, today - timedelta(days=late))
+        if self.worn_range:
+            for item, part in self.left(today).items():
+                found[item] = found.get(item, 1.0) * part
+        return found
+
+    def left(self, today: date) -> dict[tuple[str, str], float]:
+        """What is left of the wish for every item that is not new any more. The others are out.
+
+        An item has one loss: the larger of its age and of being last year's model.
+        """
+        last_years = {} if self.last_years is None else self.last_years.aged(today)
+        found = {}
+        for item in self.launches:
+            part = last_years.get(item, 1.0)
+            if self.kinds[item[0]] != "all_year":
+                part = min(part, self._age(item, today))
+            if part < 1:
+                found[item] = part
         return found
 
     @cached_property
     def usual_markup(self) -> float:
         """The middle tag of the shop as it was drawn, as a part of the cost."""
-        return median(self.tags[style] / self.costs[style] for style in self.tags)
+        return _middle_markup(self.costs, self.tags, self.opening)
 
     def tag(self, style: str, today: date) -> int:
         tag = self.tags[style]
@@ -385,10 +408,10 @@ class Goods:
         """For every item, how many more or fewer people ask for it today than usual.
 
         The weather, the season and the age. The price is not in it: that is priced, which has to
-        know the markdown too.
+        know the markdown too. With worn_range the age is not in it either, but in wishes.
         """
         lean = warmth(self.seed, self.region, today)
-        last_years = {} if self.last_years is None else self.last_years.aged(today)
+        worn = {} if self.worn_range else self.left(today)
         found = {}
         for item in self.launches:
             style = item[0]
@@ -397,18 +420,20 @@ class Goods:
             if kind != "all_year":
                 way = 1 if kind == "warm" else -1
                 factor *= exp(way * self.rule.weather * lean)
-                left = min(self._age(item, today), last_years.get(item, 1.0))
-                factor *= self._season(kind, today) * left
+                factor *= self._season(kind, today) * worn.get(item, 1.0)
             else:
-                factor *= last_years.get(item, 1.0)
+                factor *= worn.get(item, 1.0)
             found[item] = factor
         return found
 
     def aged(self, today: date) -> dict[tuple[str, str], float]:
         """What age leaves of the wish, for what last_years has a say in and for nothing else.
 
-        It is in draws already. This is for a caller with another loss of the same cause.
+        It is in draws already. This is for a caller with another loss of the same cause. With
+        worn_range it is what is left of every item, for there every loss is counted once.
         """
+        if self.worn_range:
+            return self.left(today)
         if self.last_years is None:
             return {}
         found = self.last_years.aged(today)
@@ -481,14 +506,26 @@ def _nearest_start(
     return min(starts, key=lambda start: abs(start - launch))
 
 
+def _middle_markup(
+    costs: Mapping[str, int], tags: Mapping[str, int], opening: Collection[str]
+) -> float:
+    """The middle tag as a part of the cost, of the opening range. Empty: of all styles."""
+    return median(tags[style] / costs[style] for style in opening or tags)
+
+
 def prices_elsewhere(
-    seed: int, store_id: str, costs: Mapping[str, int], tags: Mapping[str, int]
+    seed: int,
+    store_id: str,
+    costs: Mapping[str, int],
+    tags: Mapping[str, int],
+    opening: Collection[str] = (),
 ) -> dict[str, float]:
     """What each style costs elsewhere, in cents. Hidden.
 
     It lies between what the trade asks for goods of that cost and what this shop asks. A shop
     whose tags are far above the trade's is dearer than others for a part of that, and a shoe that
-    is far above the rest of the shop is dearer than elsewhere for a part of that.
+    is far above the rest of the shop is dearer than elsewhere for a part of that. What is usual in
+    the shop goes by its opening range. Without one it goes by all the styles there are.
     """
     if not costs or set(costs) != set(tags) or min(*costs.values(), *tags.values()) <= 0:
         raise ValueError("every style needs a cost and a tag above 0")
@@ -498,7 +535,7 @@ def prices_elsewhere(
 
     of_the_shop = draw("of-the-shop").uniform(*HAS_A_REASON)
     of_a_shoe = draw("of-a-shoe").uniform(*HAS_A_REASON)
-    middle = median(tags[style] / costs[style] for style in tags)
+    middle = _middle_markup(costs, tags, opening)
     level = TRADE_MARKUP * (middle / TRADE_MARKUP) ** of_the_shop
     found = {}
     for style, cost in costs.items():
@@ -543,11 +580,12 @@ def goods_of(
         new_tags=new_tags,
         price_level=price_level,
         prices_matter=prices_matter,
+        opening=frozenset(style for (style, _), day in launches.items() if day <= first),
     )
     if not prices_matter:
         return goods
     if price_elsewhere:
-        known = prices_elsewhere(seed, store.store_id, goods.costs, goods.tags)
+        known = prices_elsewhere(seed, store.store_id, goods.costs, goods.tags, goods.opening)
         goods = replace(goods, elsewhere=known)
     there = [item for item, day in launches.items() if day <= first]
     wanted = sum(appeal[item] for item in there)

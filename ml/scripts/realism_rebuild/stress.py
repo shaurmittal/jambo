@@ -26,6 +26,7 @@ from statistics import median
 from typing import Final
 
 from jambo_ml.simulate import assembly_back_office as office
+from jambo_ml.simulate import assembly_buying_rules as rules
 from jambo_ml.simulate.assembly_buying_rules import refills
 from jambo_ml.simulate.audit.dice import REBUILT
 from jambo_ml.simulate.audit.paired import one_shop
@@ -50,6 +51,24 @@ ARMS: Final[Mapping[str, Mapping[str, object]]] = {
     "refills to six weeks": {},
     # The whole buyer swapped: it knows no seasons and orders nothing ahead. Not the same question.
     "a buyer who only knows six weeks": {"buying_rule": "weeks_of_stock"},
+    # What the buyer above does differently, one thing at a time (paper 15).
+    "six weeks, and nothing for what did not sell": {"buying_rule": "weeks_of_stock"},
+    "only six weeks, and never marks down": {
+        "buying_rule": "weeks_of_stock",
+        "markdowns": False,
+        "campaigns": False,
+    },
+    "an owner who is never careful": {"careful_refills": False},
+    "an owner who knows no seasons": {},
+    # Beside "never marks down": what the seasons do to what is bought, and to nothing else.
+    "no seasons, and never marks down": {"markdowns": False, "campaigns": False},
+    "an owner who orders nothing ahead": {"season_orders": False},
+    # Set these two beside each other: a brand is often out of a seasonal shoe in its season.
+    "brands run out in the season": {"seasonal_sells_out": True},
+    "brands run out, and only six weeks": {
+        "seasonal_sells_out": True,
+        "buying_rule": "weeks_of_stock",
+    },
     "an adviser with the sales": {"adviser": "sales"},
     "an adviser with a notebook": {"adviser": "notes"},
 }
@@ -57,6 +76,7 @@ ARMS: Final[Mapping[str, Mapping[str, object]]] = {
 HOURS: Final = {"half the staff hours": 5_000, "nobody but the owner": 0}
 OWNER_REVIEWS: Final = office.WorldBackOffice._review
 OWNER_DECIDES: Final = office.WorldBackOffice._decide
+OWNER_BEGINS: Final = office.WorldBackOffice.__post_init__
 AT: Final = ("earned", "earned_26w", "earned_13w")
 
 
@@ -68,8 +88,26 @@ def live(job: tuple[str, int, int, int, tuple[str, ...]]) -> dict[str, object]:
     if arm == "refills to six weeks":
         office.WorldBackOffice._decide = refills_to_six_weeks
         office.WorldBackOffice._review = keeps_the_records_open
+    if arm == "six weeks, and nothing for what did not sell":
+        rules._SIMPLE_RULES = {"weeks_of_stock": only_what_sold}
+    if arm in ("an owner who knows no seasons", "no seasons, and never marks down"):
+        office.WorldBackOffice.__post_init__ = forgets_the_seasons
     options = replace(REBUILT, **dict.fromkeys(without, False))
     return {"arm": arm, **one_shop((seed, index, days, replace(options, **ARMS[arm])))}
+
+
+def only_what_sold(line: Line, evening: int) -> int:
+    """Six weeks of stock of what sold in the last four, and no pair of what did not."""
+    return rules._weeks_of_stock(line, evening) if line.visible.sold_28d else 0
+
+
+def forgets_the_seasons(self: office.WorldBackOffice) -> None:
+    """The same careful owner, to whom every shoe is one for the whole year."""
+    OWNER_BEGINS(self)
+    self._core_rule = self._ahead_rule = None
+    self._core = frozenset()
+    self._seasons_begin = {}
+    self._proof = self._careful
 
 
 def keeps_the_records_open(

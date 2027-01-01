@@ -1,0 +1,518 @@
+diff --git a/ml/docs/data-card-synthetic-v1.md b/ml/docs/data-card-synthetic-v1.md
+index 92850e8..69fa7bc 100644
+--- a/ml/docs/data-card-synthetic-v1.md
++++ b/ml/docs/data-card-synthetic-v1.md
+@@ -171,6 +171,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
+ | `one_shipment` | `--one-shipment` | Off unless asked for, and it needs `supplier_habits`. What a store orders from a supplier on one evening comes in one box. Without it each size on an order is late, early or cut in two by itself, so ten sizes come on three or four days, and as often on a Sunday as on a Tuesday. **With it the day is drawn once** for a store, a supplier and an evening. What is missing in the first box comes in one later box, and which sizes and how many units those are is still drawn for each size. A bad fortnight holds up the whole box, and whether it costs a size altogether is drawn for each size. **Some suppliers send a part of the sizes apart,** and most bring nothing on a weekend. A box that would come on such a day comes on the nearest day that is allowed, and never on the evening of the order. How often a size is late, cut in two or called off stays with the supplier's habits. But the promise knows no weekends, so more sizes come a day or two after the day that was promised. What is ordered in cartons travels as it did: a whole order together, on any day. It does most with `order_days`, because only what is ordered on one evening can come together. How each supplier sends its goods is in the manifest under `resolved` (`one_shipment`) and in no record of the store. Every number is an assumption, and none comes from a real store. More in `ml/docs/world/SHIPMENTS.md` |
+ | `supplier_kinds` | `--supplier-kinds` | Off unless asked for, and refused without `supplier_habits` and `one_shipment`. **Each brand is established, small or badly run,** the same in all its stores. Without it each cause of a late box has a range of its own, and all of them together make half of what is ordered late. **With it the whole is drawn first,** by the kind: how many of a brand's boxes are late, how many of those by more than two weeks, and how much never comes. That is shared out to the brand's own lateness and its bad fortnights as its habits have them, so a brand that mostly has bad fortnights still mostly has those. **A box is short as a whole.** One throw says whether anything is missing in it, and only then is there a throw for each size, so `split_probability` in the manifest is then the share of the sizes in a short box. A carton order is a box by itself. A badly run brand stays as every brand is without this. What a brand promises, its packs, its days to pay, its bills and how often it is early stay the same, and so does how a supplier runs out of a size (`supplier_stock`). An owner orders another amount and calls off less, because less is late. The kinds are in the manifest under `resolved` (`supplier_kinds`) and in no record of the store. A store learns what a brand is like from its boxes alone. How many come on time is from a founder. All the rest is an assumption, and none of it comes from a real store. Without an owner (`--no-buying`) it does nothing. More in `ml/docs/world/SUPPLIER-KINDS.md` |
+ | `stock_counts` | `--stock-counts` | Off unless asked for. Every owner has a way of their own to keep the stock record right. Without it every size that the buying routine finds odd is counted, and again after some weeks, so a shop counts its slow shelves all year and the record is right on nearly every day. **Three things are counted.** The whole shop: once a year in 50 of 100 shops, twice in 36, four times in 7 and never in 7, shoe by shoe over as many mornings as it takes, 150 to 1,500 sizes each. It begins in January or February for 60 of 100, and on any day for the others. A few odd sizes an evening, the oddest first: 1 to 20 at most, and none for 30 of 100 owners. And what somebody asked for today that was gone, although the record had some: 20% to 100% of those times it is put down to be counted before the shop opens again. That last one is the only thing here that does not come from the records. Whoever served the shopper stood at the empty shelf, so the owner hears which size it was and nothing else. A record below zero is still counted at once by everybody. **So a record that is wrong stays wrong for longer,** and in some shops that is common. A count is in `adjustments` as before, and no row says why it was made. What the owner drew is in the manifest under `resolved` (`stock_counts`) and in no record of the store. Every number is an assumption, and none comes from a real store. Without an owner (`--no-buying`) it does nothing. More in `ml/docs/world/STOCK-COUNTS.md` |
++| `counts_are_work` | `--counts-are-work` | Off unless asked for, and refused without `stock_counts` and `staff_roster`. **A count takes hours.** Somebody counts 150 to 600 pairs an hour, and a shop with paid staff owes them for it on payday (`staff/count/` in `postings`). In a shop without staff the owner does it, and nobody is paid. An odd size that is looked up in passing costs nothing. **A count can be wrong.** Of 100 sizes that are counted, 0.5 to 3.5 are written down wrong, mostly by one pair and more often too few than too many. An empty shelf is counted right, and no row says that a count was wrong. **One owner in three has every size of the best-selling fifth of the shoes counted once a week,** on a fixed evening. What was drawn is in the manifest under `resolved` (`counts_are_work`). Every width is an assumption around what a founder said, and none comes from a real store. More in `ml/docs/world/COUNTS-ARE-WORK.md` |
+ | `wrong_rings` | `--wrong-rings` | Off unless asked for. Now and then a pair is rung up as another size or colour of the same shoe, because somebody scanned the wrong box or touched the wrong line. Without it the till always knows what went out of the door. **The books then have what was rung up:** the row in `sales`, its price and its markdown, which the shopper pays, and the stock record goes down for that one. The shelf goes down for what was really bought. So one mistake makes two records wrong, one unit too many and one too few, until somebody counts. The till may say that there was none left, and then the record goes below zero. **If the item comes back,** the return has the variant and the money of the sale, the record of that one goes up again, and the shelf gets what was really bought. Who asks for another size (`exchanges`) goes by what they have at home. A sale that is keyed in late can be wrong as well: they paid the price of the day they bought it, and the record of the wrong one goes down on the day of the entry. In 25 of 100 stores it never happens. No row of the store says for which sales it did: that is in the hidden table `wrong_rings`, and the share of the store's sales is in the manifest under `resolved` (`wrong_rings`). Nobody rings up another style or a shoe that is not on sale yet, and nobody notices while the shopper is still there. Every number is an assumption, and none comes from a real store. More in `ml/docs/world/WRONG-RINGS.md` |
+ | `wrong_boxes` | `--wrong-boxes` | Off unless asked for, and refused without `stock_counts` and `costs_of_sales`. Now and then a pair goes back into the box of the size beside it. By its boxes the shop then has one pair less of the one size and one more of the other. Nobody writes that down, and the record knows of neither until somebody counts. No unit is lost by it. It can happen after everybody who asked for something and got an answer, also when they come back for another size or for a markdown, and not after those who only try something on or leave without asking. In 10 of 100 stores it never happens, and with clothes it is less than a third as often. **The first day:** a shop that exists already has done this since it last counted everything, and has lost a unit now and then, so what its record says on the first day is wrong for some sizes. What is really there stays as it was drawn. A new opening begins with a record that is right. When a shop counted last is the owner's habit of `stock_counts`, and which shops are new is drawn by `costs_of_sales`, so it needs both. Without shrinkage (`--no-shrinkage`, or a store where `store_operation_rules` says so) nothing has vanished before the first day either. **The money:** with `owner_pay` the bank holds money for shelves with less than 20 weeks of goods, and that goes by the record, which is all an owner knows. Whose record says too much opens with less in the bank. **No row of the store says any of it:** `opening_stock` has what the record says and `opening_balances`, which is hidden, what is there. Which pair went into which box is in the hidden table `wrong_boxes`, and the store's share is in the manifest under `resolved` (`wrong_boxes`). Nobody gets the wrong size home, and no box is put on the wrong shelf. Every number is an assumption, and none comes from a real store. More in `ml/docs/world/WRONG-BOXES.md` |
+ | `costs_of_sales` | `--costs-of-sales` | Off unless asked for, and refused without `fixed_costs`. Without it rent and wages are shares of what the owner hopes to keep, and the middle shop paid about a quarter of all it sold for rent, which no shop can. With it both are shares of what a shop sells: rent mostly 5 to 12 of 100 dollars and staff mostly 15 to 25, with one shop in twenty drawn outside. **Both founders named the two ranges.** A shop that exists already pays a rent that fits what a shop like it sells, because its lease was signed long ago. The owner of a new opening signed for what they hope to sell, which can be far too much, and each run draws how many shops are new openings, 1 to 3 in 10 (the founders said mostly existing shops; the share is an assumption). Staff fits what a shop like it sells in both. One owner in ten owns the building, and in one shop in ten only the family works. Only the rent and the wages change, and everything that goes by them takes the new ones: the money kept back in the bank, the owner's pay (`owner_pay`) and what an owner in trouble tries (`rescues`). The loan of `other_costs` still goes by what the owner hopes to keep. A finished shop can still be outside the ranges, because one sells more of what it is asked for than the usual shop and another less. **A store shows its rent and wages in its books as before. Which shops are new openings is hidden** (the manifest). The rent of a shop that exists already now follows its true number of visits, so it says more about how busy the shop is than before, and it is in no feature a model is given. A new opening differs from the others only by its rent, but for a run with `new_openings` |
+@@ -979,6 +980,7 @@ These are the numbers without `owner_habits`. With it each owner draws their own
+ | Counting the shelf | When stock has not sold for 28 days, when the record is below zero, or when an item that was selling goes quiet. Quiet means at least 3 sold in the last 28 days, now at least 3 days without a sale, and that is twice the usual time between two sales | Assumption (world), `merchant.py` |
+ | Rest between two counts | 28 days, unless the record is below zero | Interim assumption (runtime), `assembly_back_office.py` |
+ | How an owner counts, with `stock_counts` | The whole shop 0, 1, 2 or 4 times a year (7%, 50%, 36%, 7%), begun from 2 January to 28 February for 60%, 150 to 1,500 sizes a morning. Of the odd sizes, at most 1 to 20 an evening, and none for 30% of owners. Of the sizes that somebody asked for and were gone while the record had some, 20% to 100% | That most count everything once or twice a year: both founders (Dec 29). The rest: assumption (world), `stock_counts.py` |
++| What a count takes, with `counts_are_work` | 150 to 600 pairs an hour. 0.5% to 3.5% of the sizes that are counted are written down wrong, 85% of those by one pair and the others by two, 60% of them too few. 35% of owners have the best-selling fifth counted once a week | Wrong 1 to 3 times in 100, and a weekly look at the best fifth: Ishnoor (Jan 1, 2027). The rest: assumption (world), `counts_are_work.py` |
+ | Sales rung up as another size or colour, with `wrong_rings` | None in 25% of stores. In the others 0.1% to 4% of sales, few of them near the most (even by ratio), one value per store. 70% of the mistakes are in the size and the others in the colour. 80% of the wrong sizes are one up or down, the others any size of the shoe | Assumption (world), `wrong_rings.py` |
+ | Pairs in the box of another size, with `wrong_boxes` | None in 10% of stores. In the others after 1% to 15% of the people who ask, half of the stores under 4%, one value per store. With clothes 0.3 times as often. Before the first day: since the last count of everything, and 156 weeks for who never counts everything, with the loss of a unit now and then by the store's own chance. The runtime takes that chance from `record_habits`, or from its own losses without it | Assumption (world), `wrong_boxes.py`. Which chance: assumption (runtime) |
+ | Markdowns | After 60 days without a sale: one of 0%, 15%, 25% or 40% off | Assumption (world), `merchant.py` |
+diff --git a/ml/src/jambo_ml/simulate/assembly.py b/ml/src/jambo_ml/simulate/assembly.py
+index 7bd4315..72fb70a 100644
+--- a/ml/src/jambo_ml/simulate/assembly.py
++++ b/ml/src/jambo_ml/simulate/assembly.py
+@@ -670,6 +670,12 @@ class WorldOptions:
+     # and comes from no real store. Off, every size that has not sold for some weeks is counted,
+     # again and again, so the record is right on nearly every day.
+     stock_counts: bool = False
++    # Whoever counts is paid for the hours, or is the owner of a shop without staff. One to three
++    # sizes of a hundred are written down wrong, mostly by one pair. And one owner in three has the
++    # fifth of the shoes that sells best counted once a week (ml/docs/world/COUNTS-ARE-WORK.md).
++    # Every width is an assumption and comes from no real store. Refused without stock_counts, and
++    # without staff_roster, which says what an hour costs.
++    counts_are_work: bool = False
+     # Now and then a pair is rung up as another size or colour of the same shoe
+     # (ml/docs/world/WRONG-RINGS.md). The books then say that one was sold, at its price, and the
+     # record of both is one unit off until somebody counts. Each store draws how often. In some it
+@@ -1148,6 +1154,7 @@ class WorldOptions:
+             ("boxes_wait", "boxes that wait until no shopper needs help", on_the_floor),
+             ("busy_floor", "shoppers who wait for somebody", on_the_floor[:2]),
+             ("owner_evenings", "what is left of a day in the shop", on_the_floor[:2]),
++            ("counts_are_work", "what a count costs", ("stock_counts", *on_the_floor[:2])),
+             ("staff_roster", "the people that the wages of a shop pay for", on_the_floor[:1]),
+         ):
+             missing = [other for other in needs if not getattr(self, other)]
+@@ -3041,6 +3048,7 @@ def world_store(
+             one_shipment=options.one_shipment,
+             supplier_kinds=options.supplier_kinds,
+             stock_counts=options.stock_counts,
++            counts_are_work=options.counts_are_work,
+             owner_evenings=options.owner_evenings,
+             quiet_minutes_each=busy_floor(
+                 seed, store.store_id, shoes=store.segment != "apparel"
+@@ -3196,6 +3204,8 @@ def world_store(
+             seed, wants, first_day, days, options, weekly_cents(replace(costs, rent_cents=0)), sells
+         )
+         resolved |= crew.settings()
++        if options.counts_are_work and crew.team.paid_hours:
++            back_office = replace(back_office, hour_cents=crew.team.hour_costs_cents)
+         if options.paid_cover:
+             back_office = replace(back_office, cover=partial(crew.cover_cents, closed))
+             resolved["paid_cover"] = {"owner_can": crew.owner_can, "usual_cover": crew.usual_cover}
+diff --git a/ml/src/jambo_ml/simulate/assembly_back_office.py b/ml/src/jambo_ml/simulate/assembly_back_office.py
+index 16d6ce3..c87e869 100644
+--- a/ml/src/jambo_ml/simulate/assembly_back_office.py
++++ b/ml/src/jambo_ml/simulate/assembly_back_office.py
+@@ -12,7 +12,7 @@ marked INTERIM.
+ """
+ 
+ from collections import Counter, defaultdict, deque
+-from collections.abc import Callable, Iterable, Mapping, Sequence
++from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+ from dataclasses import asdict, dataclass, field, replace
+ from datetime import UTC, date, datetime, timedelta
+ from fractions import Fraction
+@@ -89,6 +89,12 @@ from jambo_ml.simulate.world.core_styles import (
+     season_of,
+     sells_all_year,
+ )
++from jambo_ml.simulate.world.counts_are_work import (
++    CountsAreWork,
++    best_shoes,
++    counts_are_work,
++    miscounted,
++)
+ from jambo_ml.simulate.world.credit_line import (
+     NO_DEBT,
+     CreditLine,
+@@ -562,6 +568,10 @@ class WorldBackOffice:
+     # Whether this owner counts in a way of their own (STOCK-COUNTS.md). Off: every size that the
+     # buying routine would like to have counted is counted.
+     stock_counts: bool = False
++    # Whether a count costs hours and can be wrong (COUNTS-ARE-WORK.md). It needs stock_counts.
++    counts_are_work: bool = False
++    # What an hour of the staff costs, for the counts. 0: there is no staff, and the owner counts.
++    hour_cents: int = 0
+     # Whether this owner has only so much time in an evening (OWNER-EVENINGS.md). Off: the owner
+     # gets to everything, every evening.
+     owner_evenings: bool = False
+@@ -840,6 +850,10 @@ class WorldBackOffice:
+     _cut_since: dict[str, date] = field(init=False, default_factory=dict)
+     _most_units: dict[tuple[str, str], int] = field(init=False, default_factory=dict)
+     _to_count: tuple[str, ...] = field(init=False, default=())
++    # With counts_are_work: what a count takes and how often it is wrong, and what the staff are
++    # owed for the hours since the last payday, in cents.
++    _count_work: CountsAreWork | None = field(init=False, default=None)
++    _count_cents: float = field(init=False, default=0.0)
+     # With stock_counts: this owner's way to count. Hidden. None: everything that is due.
+     _counts_rule: StockCounts | None = field(init=False, default=None)
+     # With smallest_orders: how much more than they need this owner takes to get an order through.
+@@ -960,6 +974,10 @@ class WorldBackOffice:
+                 self._win_rule = wins_back(self.seed, self.store_id, self.expected_margin)
+         if self.stock_counts:
+             self._counts_rule = stock_counts(self.seed, self.store_id)
++        if self.counts_are_work:
++            if self._counts_rule is None:
++                raise ValueError("What a count takes needs somebody who counts")
++            self._count_work = counts_are_work(self.seed, self.store_id)
+         if self.smallest_orders is not None:
+             self._takes_more = takes_more(self.seed, self.store_id)
+         if self.owner_pay is not None and self.fixed_costs is None:
+@@ -1284,6 +1302,8 @@ class WorldBackOffice:
+                 settings["quiet_hours"] = {"uses": share, "minutes_each": minutes_each}
+         if self._counts_rule is not None:
+             settings["stock_counts"] = _counts(self._counts_rule)
++        if self._count_work is not None:
++            settings["counts_are_work"] = asdict(self._count_work)
+         if self._takes_more is not None:
+             settings["smallest_order"] = {
+                 "brands": {name: asdict(rule) for name, rule in self.smallest_orders.items()},
+@@ -1383,12 +1403,15 @@ class WorldBackOffice:
+         self._maybe_start_a_campaign(today)
+         published = self._todays_prices(today)
+         recounts, self._to_count = self._to_count, ()
++        work = self._count_work
++        wrong = {} if work is None else miscounted(work, self.seed, self.store_id, today, recounts)
+         clearings, self._to_clear = self._to_clear, ()
+         return Morning(
+             price_cents=dict(published.cents),
+             discount_bps=dict(published.discounts),
+             deliveries=arrived,
+             recounts=recounts,
++            miscounts=wrong,
+             clearings=clearings,
+             more_visits=self._come_for_it(today),
+             hours_bps=self._hours_bps,
+@@ -1736,6 +1759,7 @@ class WorldBackOffice:
+             *self._repairs(today),
+             *self._every_month(today),
+             *self._covers(today),
++            *self._counted(today),
+             *self._back_to_the_bank(today),
+             *self._interest(today),
+             *self._efforts(today),
+@@ -1847,6 +1871,14 @@ class WorldBackOffice:
+         cents = self.cover(since, today, self._hours_bps)
+         return self._bills_of_today([("staff/cover", cents)] if cents else [], today)
+ 
++    def _counted(self, today: date) -> list[Posting]:
++        """On a payday, what the staff are owed for the hours of the counts since the last one."""
++        costs = self.fixed_costs
++        if (today.toordinal() + costs.payday_phase) % costs.pay_every:
++            return []
++        cents, self._count_cents = round(self._count_cents), 0.0
++        return self._bills_of_today([("staff/count", cents)] if cents else [], today)
++
+     def _for_the_stock(self, today: date, visible: Visible) -> list[Posting]:
+         """What keeping the stock and taking it in cost, by what the record says is there."""
+         if self.stock_rule is None or today.day != 1:
+@@ -3722,14 +3754,53 @@ class WorldBackOffice:
+             for row in self._known(today)
+             if row.launch <= today and row.variant_id not in self._to_clear
+         }
+-        return counts_tonight(
+-            rule,
+-            self.seed,
+-            today,
+-            odd=[line.visible for line in lines if line.visible.variant_id in due],
+-            empty=visible.found_empty_on(today) & there,
+-            known=there,
+-        )
++        asked = {
++            "odd": [line.visible for line in lines if line.visible.variant_id in due],
++            "empty": visible.found_empty_on(today) & there,
++        }
++        tonight = counts_tonight(rule, self.seed, today, **asked, known=there)
++        if self._count_work is None:
++            return tonight
++        # What is odd or was found empty is looked up in passing. The rest is a job for somebody.
++        whole = set(tonight) - set(counts_tonight(rule, self.seed, today, **asked, known=()))
++        best = self._the_best(self._count_work, today, visible, lines, there)
++        self._pay_to_count(whole | best, visible)
++        return tuple(dict.fromkeys((*tonight, *sorted(best))))
++
++    def _the_best(
++        self,
++        work: CountsAreWork,
++        today: date,
++        visible: Visible,
++        lines: Sequence[Line],
++        there: Collection[str],
++    ) -> set[str]:
++        """Every size of the shoes that sell best, on the evening of the week for them.
++
++        In a shop without staff the owner counts them of an evening, as far as there is time.
++        """
++        sizes: dict[tuple[str, str], list[str]] = defaultdict(list)
++        sold: Counter[tuple[str, str]] = Counter()
++        for line in lines:
++            row = self._row[line.visible.variant_id]
++            if row.variant_id in there:
++                shoe = row.style_id, row.color
++                sizes[shoe].append(row.variant_id)
++                sold[shoe] += line.visible.sold_28d
++        found = [name for shoe in best_shoes(work, today, sold) for name in sizes[shoe]]
++        if self._time is not None and not self.hour_cents and found:
++            pairs = sum(max(0, visible.recorded_units(name)) for name in found)
++            found = found[: self._time.counts_best(len(found), work.hours(pairs) * 60)]
++        return set(found)
++
++    def _pay_to_count(self, names: Collection[str], visible: Visible) -> None:
++        """The hours that it takes, by what the record says is there.
++
++        INTERIM: the staff come earlier for it and are paid as for any other hour. The owner of a
++        shop without staff comes earlier too, and nobody pays them.
++        """
++        pairs = sum(max(0, visible.recorded_units(name)) for name in names)
++        self._count_cents += self._count_work.hours(pairs) * self.hour_cents
+ 
+     def _count_is_due(self, variant_id: str, today: date, visible: Visible) -> bool:
+         """INTERIM: whether a count the policy asks for is really made.
+diff --git a/ml/src/jambo_ml/simulate/assembly_evenings.py b/ml/src/jambo_ml/simulate/assembly_evenings.py
+index 08ebed7..82323a5 100644
+--- a/ml/src/jambo_ml/simulate/assembly_evenings.py
++++ b/ml/src/jambo_ml/simulate/assembly_evenings.py
+@@ -227,6 +227,10 @@ class OwnersTime:
+         self._left["counts_left"] = wanted - can
+         return can
+ 
++    def counts_best(self, wanted: int, minutes: float) -> int:
++        """How many sizes of the shoes that sell best an owner without staff counts tonight."""
++        return self._with_the_rest(wanted, minutes / wanted) if minutes else wanted
++
+     def _with_the_rest(self, wanted: int, each: float) -> int:
+         can = min(wanted, int(max(0.0, self._minutes - self._used) / each + 1e-9))
+         self._used += can * each
+diff --git a/ml/src/jambo_ml/simulate/core/checks.py b/ml/src/jambo_ml/simulate/core/checks.py
+index fdd39d6..73e8c09 100644
+--- a/ml/src/jambo_ml/simulate/core/checks.py
++++ b/ml/src/jambo_ml/simulate/core/checks.py
+@@ -578,6 +578,10 @@ def check_morning(
+ 
+     if unknown := sorted(set(morning.recounts) - set(scenario.opening_units)):
+         raise ValueError(f"{store} cannot count {unknown}, which it does not carry")
++    if unasked := sorted(set(morning.miscounts) - set(morning.recounts)):
++        raise ValueError(f"{store} counts {unasked} wrong, and nobody counts them")
++    if any(type(pairs) is not int for pairs in morning.miscounts.values()):
++        raise ValueError(f"{store} counts wrong by what is no whole number of pairs")
+     for variant_id in morning.recounts:
+         _check_heard_of(scenario, variant_id, day, f"{store}: the count of {variant_id}")
+     for number, variant_id in enumerate(morning.clearings):
+diff --git a/ml/src/jambo_ml/simulate/core/interfaces.py b/ml/src/jambo_ml/simulate/core/interfaces.py
+index 413059b..8712ae4 100644
+--- a/ml/src/jambo_ml/simulate/core/interfaces.py
++++ b/ml/src/jambo_ml/simulate/core/interfaces.py
+@@ -606,6 +606,9 @@ class Morning:
+     # Variants the owner counts this morning. The back office only names them. What the count
+     # finds is on the shelf, which it cannot see.
+     recounts: tuple[str, ...] = ()
++    # By how many pairs a count of this morning is written down wrong, by variant. A shelf with
++    # nothing on it is counted right, and nobody writes down less than nothing.
++    miscounts: Mapping[str, int] = field(default_factory=dict)
+     # Variants of which everything that is left leaves the store this morning, and not to a
+     # shopper. The back office only names them here too.
+     clearings: tuple[str, ...] = ()
+diff --git a/ml/src/jambo_ml/simulate/core/store_run.py b/ml/src/jambo_ml/simulate/core/store_run.py
+index 3bac2dc..b5a82d7 100644
+--- a/ml/src/jambo_ml/simulate/core/store_run.py
++++ b/ml/src/jambo_ml/simulate/core/store_run.py
+@@ -804,11 +804,14 @@ class StoreRun:
+                 case Adjustment(variant_id=variant_id, delta_units=units, cause=cause):
+                     self._adjust(event, variant_id, units, cause)
+                 case _Recount(variant_id):
+-                    # Only now does anyone look at the shelf. The record is set to what is there.
++                    # Only now does anyone look at the shelf. The record is set to what is there,
++                    # or to what whoever counts writes down.
+                     # A box that is booked in and still closed counts too: it stands there.
+                     there = self.inventory.physical(variant_id) + self._booked_and_closed(
+                         variant_id
+                     )
++                    if there:
++                        there = max(0, there + self.morning.miscounts.get(variant_id, 0))
+                     difference = there - self.inventory.recorded(variant_id)
+                     self._adjust(event, variant_id, difference, RECOUNT)
+                 case _ClearOut(variant_id):
+diff --git a/ml/src/jambo_ml/simulate/realism/gate.py b/ml/src/jambo_ml/simulate/realism/gate.py
+index 142f9da..f66ecfa 100644
+--- a/ml/src/jambo_ml/simulate/realism/gate.py
++++ b/ml/src/jambo_ml/simulate/realism/gate.py
+@@ -96,6 +96,7 @@ KNOWN_OPTIONS: Final = frozenset(
+         "patient_shoppers comes_again pays_by_record baskets markdown_steps next_size on_the_wall "
+         "cuts_hours exchanges supplier_stock fair_beliefs "
+         "rescues owner_pay smallest_shop largest_shop nearest_box "
++        "counts_are_work "
+         "order_days stock_counts wrong_rings one_shipment costs_of_sales new_openings "
+         "wrong_boxes smallest_order price_rises runs_small "
+         "steady_start season_orders credit_line supplier_kinds hits_again"
+diff --git a/ml/tests/integration/test_sim_generate.py b/ml/tests/integration/test_sim_generate.py
+index 2ebbacf..820482d 100644
+--- a/ml/tests/integration/test_sim_generate.py
++++ b/ml/tests/integration/test_sim_generate.py
+@@ -299,6 +299,7 @@ NEEDS = {
+     "costs_of_sales": ("fixed_costs",),
+     "new_openings": ("fixed_costs", "costs_of_sales"),
+     "wrong_boxes": ("stock_counts", "fixed_costs", "costs_of_sales"),
++    "counts_are_work": ("stock_counts", "fixed_costs", "staff_roster"),
+     "fair_beliefs": ("catalog_habits",),
+     "goods": ("core_styles",),
+     "trades_calendar": ("core_styles", "goods", "collections"),
+diff --git a/ml/tests/integration/test_sim_world_counts_are_work.py b/ml/tests/integration/test_sim_world_counts_are_work.py
+new file mode 100644
+index 0000000..206505a
+--- /dev/null
++++ b/ml/tests/integration/test_sim_world_counts_are_work.py
+@@ -0,0 +1,193 @@
++"""Counts that cost hours, can be wrong, and are made weekly of the best shoes, in a run."""
++
++from collections import defaultdict
++from dataclasses import replace
++from datetime import date, timedelta
++from functools import lru_cache
++
++import pytest
++
++from jambo_ml.simulate import assembly_back_office
++from jambo_ml.simulate.assembly import WorldOptions, world_store
++from jambo_ml.simulate.audit.dice import REBUILT
++from jambo_ml.simulate.core.run import run_batch
++from jambo_ml.simulate.core.store_run import RECOUNT
++from jambo_ml.simulate.reconcile import reconcile
++from jambo_ml.simulate.world.counts_are_work import CountsAreWork
++from jambo_ml.simulate.world.stock_counts import StockCounts
++
++MONDAY = date(2026, 1, 5)
++DAY = timedelta(days=1)
++OFF = replace(REBUILT, counts_are_work=False)
++ON = replace(OFF, counts_are_work=True)
++STAFFED, FAMILY = 5, 19  # shops of seed 42. Nobody is paid in the second
++# A count of everything on the third evening, 400 sizes a morning, and nothing else.
++WHOLE = StockCounts(
++    times_a_year=1,
++    begins=(MONDAY + 2 * DAY).toordinal() % 365,
++    sizes_a_morning=400,
++    odd_a_night=0,
++    writes_down=0.0,
++)
++NEVER = replace(WHOLE, times_a_year=0)
++WELL = CountsAreWork(pairs_an_hour=300.0, wrong=0.0, weekday=None)
++
++
++@lru_cache(maxsize=16)
++def lived(index: int, counts: StockCounts, work: CountsAreWork | None, days: int = 30) -> tuple:
++    with pytest.MonkeyPatch.context() as patch:
++        patch.setattr(assembly_back_office, "stock_counts", lambda *_: counts)
++        patch.setattr(assembly_back_office, "counts_are_work", lambda *_: work)
++        scenario = world_store(42, index, MONDAY, days, OFF if work is None else ON)
++        result = run_batch(run_id="run-1", seed=42, scenarios=[scenario], code_revision="test")
++    return scenario, result
++
++
++def counted(result: object) -> dict[date, set[str]]:
++    causes = {
++        row.observed_event_id for row in result.hidden.adjustment_causes if row.cause == RECOUNT
++    }
++    found = defaultdict(set)
++    for row in result.observed.adjustments:
++        if row.event_id in causes:
++            found[row.day].add(row.variant_id)
++    return found
++
++
++def paid_for_counts(result: object) -> int:
++    return sum(
++        row.cents
++        for row in result.observed.postings
++        if row.kind == "invoice" and row.reference.startswith("staff/count/")
++    )
++
++
++def test_it_is_off_and_needs_somebody_who_counts_and_what_an_hour_costs() -> None:
++    assert not WorldOptions().counts_are_work
++    for missing in ("stock_counts", "staff_roster"):
++        others = {"fixed_costs": True, "stock_counts": True, "staff_roster": True}
++        with pytest.raises(ValueError, match="counts_are_work is about"):
++            WorldOptions(**others | {missing: False, "counts_are_work": True})
++
++
++def test_the_manifest_says_what_was_drawn() -> None:
++    off, on = (world_store(42, 3, MONDAY, 1, one).source["resolved"] for one in (OFF, ON))
++    assert set(on) - set(off) == {"counts_are_work"}
++    assert set(on["counts_are_work"]) == {"pairs_an_hour", "wrong", "weekday"}
++
++
++def test_the_staff_are_paid_for_the_pairs_they_count() -> None:
++    _, free = lived(STAFFED, WHOLE, None)
++    scenario, result = lived(STAFFED, WHOLE, WELL)
++    assert counted(free) == counted(result)  # the same is counted, and somebody is paid for it
++    assert paid_for_counts(free) == 0
++    hour = scenario.source["resolved"]["staff_roster"]["hour_costs_cents"]
++    first = min(counted(result))
++    there = {
++        row.variant_id: row.physical_units
++        for row in result.hidden.balances
++        if row.day == first - DAY
++    }
++    names = set().union(*counted(result).values())
++    hours = sum(there.get(name, 0) for name in names) / WELL.pairs_an_hour
++    assert paid_for_counts(result) == pytest.approx(hours * hour, rel=0.1)
++    assert reconcile(result.observed, result.hidden) == ()
++
++
++def test_who_counts_twice_as_fast_costs_half() -> None:
++    slow, fast = (
++        paid_for_counts(lived(STAFFED, WHOLE, replace(WELL, pairs_an_hour=pace))[1])
++        for pace in (300.0, 600.0)
++    )
++    assert fast == pytest.approx(slow / 2, rel=0.02)
++
++
++def test_nobody_is_paid_in_a_family_shop() -> None:
++    _, result = lived(FAMILY, WHOLE, WELL)
++    assert counted(result)
++    assert paid_for_counts(result) == 0
++
++
++def test_nobody_is_paid_to_look_up_an_odd_size() -> None:
++    _, result = lived(STAFFED, replace(NEVER, odd_a_night=20, writes_down=1.0), WELL)
++    assert counted(result)
++    assert paid_for_counts(result) == 0
++
++
++def record_less_shelf(result: object) -> dict[tuple[date, str], int]:
++    shelf = {(row.day, row.variant_id): row.physical_units for row in result.hidden.balances}
++    return {
++        (row.day, row.variant_id): row.recorded_units - shelf[row.day, row.variant_id]
++        for row in result.observed.snapshots
++        if (row.day, row.variant_id) in shelf
++    }
++
++
++def test_a_count_that_is_wrong_leaves_the_record_wrong() -> None:
++    always = replace(WELL, wrong=1.0)
++    _, right = lived(STAFFED, WHOLE, WELL)
++    _, wrong = lived(STAFFED, WHOLE, always)
++    for result, most in ((right, 0.1), (wrong, 1.0)):
++        off = record_less_shelf(result)
++        shelf = {(r.day, r.variant_id): r.physical_units for r in result.hidden.balances}
++        on_the_day = [
++            off[day, name]
++            for day, names in counted(result).items()
++            for name in names
++            if (day, name) in off and shelf[day, name]
++        ]
++        assert len(on_the_day) > 500
++        share = sum(gap != 0 for gap in on_the_day) / len(on_the_day)
++        assert share < most if most < 1 else share > 0.9
++    assert min(row.recorded_units for row in wrong.observed.snapshots) >= -5
++    assert reconcile(wrong.observed, wrong.hidden) == ()
++
++
++def test_an_empty_shelf_is_counted_right() -> None:
++    _, result = lived(STAFFED, WHOLE, replace(WELL, wrong=1.0))
++    shelf = {(row.day, row.variant_id): row.physical_units for row in result.hidden.balances}
++    off = record_less_shelf(result)
++    empty = [
++        off[day, name]
++        for day, names in counted(result).items()
++        for name in names
++        if (day, name) in off and shelf[day, name] == 0 == shelf.get((day - DAY, name))
++    ]
++    assert len(empty) > 20
++    assert sum(gap != 0 for gap in empty) < 0.02 * len(empty)
++
++
++def test_the_best_shoes_are_counted_once_a_week() -> None:
++    _, result = lived(STAFFED, NEVER, replace(WELL, weekday=2))
++    days = {day: names for day, names in counted(result).items() if len(names) > 5}
++    assert {day.weekday() for day in days} == {3}  # on the morning after that evening
++    assert len(days) == 4
++    assert paid_for_counts(result) > 0
++    scenario, _ = lived(STAFFED, NEVER, WELL)
++    shoe = {row.variant_id: (row.style_id, row.color) for row in scenario.demand.rows}
++    sold = defaultdict(int)
++    last = max(days)
++    for row in result.observed.sales:
++        if last - 28 * DAY <= row.day < last:
++            sold[shoe[row.variant_id]] += row.units
++    best = {shoe[name] for name in days[last]}
++    others = [sold[one] for one in sold if one not in best]
++    # The owner looks back over some weeks of their own, so it is not the very same list.
++    assert sum(sold[one] for one in best) / len(best) > 3 * sum(others) / len(others)
++
++
++def test_an_owner_without_staff_does_it_in_the_evening() -> None:
++    _, without = lived(FAMILY, NEVER, WELL)
++    _, result = lived(FAMILY, NEVER, replace(WELL, weekday=2, pairs_an_hour=40.0))
++    assert counted(result)
++    used = [
++        {row.day: row.minutes_used for row in one.hidden.owner_evenings}
++        for one in (without, result)
++    ]
++    first = min(day for day in used[0] if day.weekday() == 2)
++    assert used[1][first] > used[0][first]
++    names = counted(result)[first + DAY] - counted(without)[first + DAY]
++    there = {r.variant_id: r.recorded_units for r in result.observed.snapshots if r.day == first}
++    minutes = sum(there[name] for name in names) / 40 * 60
++    assert used[1][first] - used[0][first] == pytest.approx(minutes, rel=0.5)
++    assert all(row.minutes_used <= row.minutes + 1e-6 for row in result.hidden.owner_evenings)

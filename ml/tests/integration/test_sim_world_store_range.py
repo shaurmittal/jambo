@@ -160,11 +160,12 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
         # The settings of the realism rebuild, all off.
         for name in (
             "fits_its_sales sale_ladder steady_hours tired_owner quiet_hours wall_room pays_first "
-            "goods tag_price price_elsewhere sale_draws local_trade stock_costs owner_hears "
+            "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "
+            "owner_hears supplier_ends_it counts_are_work shared_shoppers "
             "always_follows settled_stock sound_shops sound_returns stock_is_bought reasoned_sales "
             "carry_over next_versions trades_calendar departments size_runs "
             "economy neighbours opening_hours known_dates mishaps overheads "
-            "closeouts thin_floor paid_cover"
+            "closeouts booking_discount brand_swaps thin_floor paid_cover"
         ).split():
             assert options.pop(name) is False
         assert options.pop("adviser") is None

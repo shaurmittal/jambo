@@ -133,6 +133,7 @@ def prepare(
     plain: Callable[[tuple[str, str], bool], float] | None = None,
     new_buyers: float | None = None,
     at_usual: float | None = None,
+    left: Mapping[tuple[str, str], float] | None = None,
 ) -> Offers:
     """Build a hidden daily menu. Keep every offered SKU, even at zero stock.
 
@@ -159,6 +160,7 @@ def prepare(
         plain=plain,
         new_buyers=new_buyers,
         at_usual=at_usual,
+        left=left,
     )[""]
 
 
@@ -184,6 +186,7 @@ def prepare_kinds(
     plain: Callable[[tuple[str, str], bool], float] | None = None,
     new_buyers: float | None = None,
     at_usual: float | None = None,
+    left: Mapping[tuple[str, str], float] | None = None,
 ) -> dict[str, Offers]:
     """One hidden daily menu for each kind of shopper, from the same styles on the same day.
 
@@ -213,6 +216,9 @@ def prepare_kinds(
     is lost to this one, and each is new when the price comes down. Below that only new_buyers of
     those it wins are new, and only as many are lost when it gets dearer again. What a shoe brings
     the shop goes by its price alone, so no order of changes brings more than another.
+
+    left is what is left of the wish for each shoe that is not new any more (worn_range.py). It
+    says only how much range there is for range_pull. The wish itself has it in wishes.
     """
     if opening is not None and len(opening) != len(store.size_weights):
         raise ValueError("opening needs one number for each size")
@@ -280,7 +286,7 @@ def prepare_kinds(
         raise ValueError("discount on unknown variant")
     pulls = [1.0] * len(ids)
     if habits.range_pull and opening is not None:
-        now = range_appeal(seed, store, rows, day, habits)
+        now = range_appeal(seed, store, rows, day, habits, left=left)
         pulls = [_pull(*pair, habits.range_pull) for pair in zip(now, opening, strict=True)]
     offers = {}
     by_price: dict[tuple[tuple[str, str], int, bool], float] = {}

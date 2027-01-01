@@ -222,11 +222,18 @@ def size_lean(seed: int, v: Variant, sizes: int, place: int | None = None) -> fl
 
 
 def range_appeal(
-    seed: int, store: Store, rows: Sequence[Variant], day: date, habits: DemandHabits = USUAL
+    seed: int,
+    store: Store,
+    rows: Sequence[Variant],
+    day: date,
+    habits: DemandHabits = USUAL,
+    *,
+    left: Mapping[tuple[str, str], float] | None = None,
 ) -> tuple[float, ...]:
     """How much there is to want in each size on this day: the appeal of all that has launched.
 
-    It knows the range and never the stock. How far a style has aged is not in it.
+    It knows the range and never the stock. left is what is left of the wish for a shoe that is
+    not new any more (worn_range.py). Without it an old shoe counts as much as a new one.
     """
     found = [0.0] * len(store.size_weights)
     for v in rows:
@@ -238,7 +245,7 @@ def range_appeal(
                 v.color,
                 spread=habits.appeal_spread,
                 pace=habits.ageing_pace,
-            ).appeal
+            ).appeal * (1.0 if left is None else left.get((v.style_id, v.color), 1.0))
     return tuple(found)
 
 

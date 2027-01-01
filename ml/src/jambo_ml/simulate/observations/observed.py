@@ -243,6 +243,30 @@ class ObservedOffer:
 
 
 @dataclass(frozen=True)
+class BrandDeal:
+    """One size of a shoe that the owner asked a brand to take back, and what the brand said.
+
+    The refused ones are here as well. What went back is in adjustments the next morning, and what
+    came off a later bill is a credit in postings. It is an email and in no till system, so an
+    export leaves the table out (export.py). Only a run with brand_swaps (WorldOptions) has these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    available_at: datetime
+    day: date
+    supplier_id: str
+    kind: str  # swap or return
+    variant_id: str
+    units: int  # on the record that evening
+    credit_cents: int  # for each pair that arrives
+    agreed: bool
+
+
+@dataclass(frozen=True)
 class RequestNote:
     """A line in the shop's notebook: somebody asked for this and did not get it.
 
@@ -445,6 +469,7 @@ class ObservedLog:
     advice_given: tuple[AdviceGiven, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     shifts: tuple[WorkedShift, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     supplier_offers: tuple[ObservedOffer, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    brand_deals: tuple[BrandDeal, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "ObservedLog":
         return self._where(lambda row: row.store_id == store_id)

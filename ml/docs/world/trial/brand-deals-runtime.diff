@@ -1,0 +1,920 @@
+diff --git a/ml/docs/data-card-synthetic-v1.md b/ml/docs/data-card-synthetic-v1.md
+--- a/ml/docs/data-card-synthetic-v1.md
++++ b/ml/docs/data-card-synthetic-v1.md
+@@ -133,6 +133,8 @@
+ | `neighbours` | `--neighbours` | Off unless asked for. Similar shops near by open, sell out, close and hold sales, and large ones that draw people to the street come and go. The records do not say so. How often is our assumption. What the shop drew is in the manifest under `resolved`. More in `ml/docs/world/THE-STREET.md` |
+ | `opening_hours` | `--opening-hours` | Off unless asked for. Shorter Sundays and winter days in some shops, and an owner who opens late or shuts early now and then, some nearly every week. The hours on the door (`open_hour`, `close_hour`) are the longest of the year. Every number is our assumption. More in `ml/docs/world/THE-STREET.md` |
+ | `closeouts` | `--closeouts` | Off unless asked for, and refused without `core_styles`. A brand that wants to be rid of a shoe whose season is over offers it 20 to 60% cheaper for a few days, in broken sizes. Some owners never look at these, the others buy what they think they sell in 6 to 26 weeks. Every offer is in `supplier_offers`, the refused ones too. See `docs/world/SUPPLIER-OFFERS.md` |
++| `booking_discount` | `--booking-discount` | Off unless asked for, and refused without `season_orders`. Half of the brands give 2, 4, 6 or 8% off what is ordered a season ahead, by the size of the booking, and more days to pay. It comes as a credit on the bill. Some owners buy a little more to reach the next step. See `docs/world/SUPPLIER-OFFERS.md` |
++| `brand_swaps` | `--brand-swaps` | Off unless asked for. An owner asks a brand once in half a year to swap the shoes that nobody bought for 13 to 52 weeks, and mostly hears no. One brand in five takes new goods back for a fee. The credit comes off later bills. Everything asked is in `brand_deals`. See `docs/world/SUPPLIER-OFFERS.md` |
+ | `overheads` | `--overheads` | Off unless asked for, and refused without `costs_of_sales`. Bills of every month that are neither rent nor staff (energy, insurance, phone, software, accountant, advertising): 2 to 9% of what the shop usually sells, on a bill `premises/overheads` on the first of the month. They come off the wages, which held them. See `docs/world/COSTS-OF-SALES.md` |
+ | `mishaps` | `--mishaps` | Off unless asked for, and refused without `fixed_costs`. Repair bills that nobody planned for (`premises/repair`), and now and then a building that cannot be used for 2 to 14 days (`premises/damage`). A usual year of it comes off the rent, so no shop pays more in all. Every number is our assumption. More in `ml/docs/world/THE-STREET.md` |
+ | `known_dates` | `--known-dates` | Off unless asked for. A tax holiday in August in some American shops, the days before Easter, the weeks of tax refunds, and a street fair in six shops of ten. They are public dates; what they do to a shop is hidden and in the manifest under `resolved`. The tax holiday and Easter go by studies, all else is our assumption. More in `ml/docs/world/THE-STREET.md` |
+@@ -228,7 +230,7 @@
+ ```
+ 
+ - **What is in it:** all 13 observed tables, with the rows whose `available_at` is strictly before the moment. Without `--as-of` it is every row of the run, also sales that were keyed in after its last day. The columns are the ones named in `EXPORTED` in `export.py`. A new column stays out until someone adds it there on purpose. The table `price_list_changes` is in it too, but only when it had a row by that moment. Before that the export has no file for it and `export.json` does not name it, because an empty file would say that prices are going to rise. The same goes for `request_notes`, the notebook that some shops keep, and `advice_given`, the log of an adviser.
+-- **What is not in it:** the table `supplier_answers` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `order_id`, `variant_id` and `more_from_day`), the table `shifts` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `person_id`, `starts_at` and `ends_at`), the table `supplier_offers` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `offer_id`, `supplier_id`, `variant_id`, `units_left`, `unit_cost_cents`, `until_day` and `ordered`), the hidden layer, `manifest.json`, the run report, the seed, the settings and the code version. The column `run_id` is left out too, because the usual run id has the seed in it. The command prints which run the export came from, and the export does not say. A path that gives the run away is refused, because a model can see the whole path of what it is given. The run's name, its id, the first 8 characters of its fingerprint and a seed of 8 digits or more may not be in the export's folder name or in any folder above it. Neither may `seed42` when 42 is the seed. A short seed by itself and the word "seed" are only refused in the last folder, because higher up they can be there by accident.
++- **What is not in it:** the table `supplier_answers` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `order_id`, `variant_id` and `more_from_day`), the table `shifts` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `person_id`, `starts_at` and `ends_at`), the table `supplier_offers` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `offer_id`, `supplier_id`, `variant_id`, `units_left`, `unit_cost_cents`, `until_day` and `ordered`), the table `brand_deals` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `supplier_id`, `kind`, `variant_id`, `units`, `credit_cents` and `agreed`), the hidden layer, `manifest.json`, the run report, the seed, the settings and the code version. The column `run_id` is left out too, because the usual run id has the seed in it. The command prints which run the export came from, and the export does not say. A path that gives the run away is refused, because a model can see the whole path of what it is given. The run's name, its id, the first 8 characters of its fingerprint and a seed of 8 digits or more may not be in the export's folder name or in any folder above it. Neither may `seed42` when 42 is the seed. A short seed by itself and the word "seed" are only refused in the last folder, because higher up they can be there by accident.
+ - **What is refused:** a run in which any store had `adviser="all-requests"`. That adviser is told of every request that was not met, and the size of the store's orders gives it away. The run's manifest says so under `diagnostic`, and a run of older code is known by the settings of its stores.
+ - **`export.json`** has the moment (`as_of`, empty for a whole run), the rows and columns of every table, a fingerprint of the exported rows, the warning below, and `made_from`: a short code that is the same for every run of one seed. The seed cannot be read from the code. Someone can guess a seed and check it against the code, but the `stores` table and the catalog already allow that, and there a guess takes about a hundredth of the time. So the code has no secret salt: everyone who compares exports would need the same one, and it would protect nothing more.
+ - **What it says about later days** is only what a store would know: its planned launches, the days suppliers promised, the days bills are due, and that day's closing time. An export of one moment is the same however long the run went on after it.
+@@ -502,6 +504,20 @@
+ | `until_day` | The last day of the offer | Not on the list |
+ | `ordered` | How many the owner took, 0 for a refusal | Not on the list |
+ 
++#### `brand_deals`
++
++One size of a shoe that the owner asked a brand to take back, at closing time of the evening they asked, with the answer. Only with `brand_swaps`: a run without such a row has no file for this table. **The whole table is left out of an export,** because it is an email or a call and in no till system. What went back is a row in `adjustments` the next morning, and what came off a later bill is a credit in `postings`.
++
++| Column | What it means | May a model see it? |
++|---|---|---|
++| `day` | The evening the owner asked | Not on the list |
++| `supplier_id` | The brand | Not on the list |
++| `kind` | `swap`, for a credit on new orders, or `return`, for a credit less a fee | Not on the list |
++| `variant_id` | The shoe and size | Not on the list |
++| `units` | Pairs on the record that evening. What really went back can be fewer or more | Not on the list |
++| `credit_cents` | What the brand gives for each pair | Not on the list |
++| `agreed` | Whether the brand takes it | Not on the list |
++
+ ### The hidden layer
+ 
+ No column here may ever be an input of a model.
+diff --git a/ml/src/jambo_ml/simulate/assembly.py b/ml/src/jambo_ml/simulate/assembly.py
+--- a/ml/src/jambo_ml/simulate/assembly.py
++++ b/ml/src/jambo_ml/simulate/assembly.py
+@@ -797,6 +797,13 @@
+     # (supplier_offers.py, ml/docs/world/SUPPLIER-OFFERS.md). Off, no supplier ever offers anything.
+     # It needs core_styles, which knows whose season is over.
+     closeouts: bool = False
++    # Who orders a season ahead gets a discount by the size of the booking, and longer to pay
++    # (brand_deals.py, SUPPLIER-OFFERS.md). Off, a booking costs the list price. It needs
++    # season_orders.
++    booking_discount: bool = False
++    # An owner asks a brand to swap what nobody buys, and a few brands take new goods back for a fee
++    # (the same two). Off, there is no way back. It needs buying.
++    brand_swaps: bool = False
+     # The bills of every month that are neither rent nor staff: energy, insurance, phone, software,
+     # the accountant, advertising (overheads.py, ml/docs/world/COSTS-OF-SALES.md). They come off the
+     # wages, which held them. Off, there are none. It needs costs_of_sales.
+@@ -1171,6 +1178,13 @@
+                 "fair_beliefs is about what an owner believes of a shoe before it has sold, and "
+                 "without catalog_habits no owner believes anything. It needs catalog_habits"
+             )
++        if self.booking_discount and not (self.buying and self.season_orders and self.core_styles):
++            raise ValueError(
++                "booking_discount is about orders months ahead. It needs buying, core_styles and "
++                "season_orders"
++            )
++        if self.brand_swaps and not self.buying:
++            raise ValueError("brand_swaps is about what an owner bought. It needs buying")
+         if self.season_orders and not self.core_styles:
+             raise ValueError(
+                 "season_orders is about what is bought for a season, months ahead, and without "
+@@ -2855,6 +2869,14 @@
+                     for name in sorted({row.supplier_id for row in rows})
+                 },
+             }
++        if options.booking_discount or options.brand_swaps:
++            resolved["brand_deals"] = {
++                "owner": asdict(deal_habits(seed, store.store_id)),
++                "brands": {
++                    name: asdict(offer_habits(seed, name))
++                    for name in sorted({row.supplier_id for row in rows})
++                },
++            }
+         planned_week_cents = goods = 0.0
+         if options.owner_pay or options.season_orders:
+             # The goods of a usual week, by the owner's own plan.
+@@ -3014,6 +3036,8 @@
+             rent_if_rented_cents=as_rent,
+             every_month_cents=every_month,
+             deals=deals,
++            booking_discount=options.booking_discount,
++            brand_swaps=options.brand_swaps,
+             stock_rule=stock,
+             sales_rule=reasoned,
+             no_empty_signs=options.sale_draws,
+diff --git a/ml/src/jambo_ml/simulate/assembly_back_office.py b/ml/src/jambo_ml/simulate/assembly_back_office.py
+--- a/ml/src/jambo_ml/simulate/assembly_back_office.py
++++ b/ml/src/jambo_ml/simulate/assembly_back_office.py
+@@ -51,6 +51,7 @@
+     billing_rules,
+     scheduled_credit,
+ )
++from jambo_ml.simulate.world.brand_deals import Asked, BrandAccounts, UnsoldShoe, half_of
+ from jambo_ml.simulate.world.business import Store
+ from jambo_ml.simulate.world.buying import (
+     MOST_TIMES_USUAL,
+@@ -241,6 +242,7 @@
+     closeout_sizes,
+     closeout_style,
+     closeouts_open,
++    deal_habits,
+     offer_habits,
+     with_percent_off,
+ )
+@@ -398,6 +400,10 @@
+     return supplier_id if receipt else None
+ 
+ 
++# A shop that is younger than this in the run has no pace of buying yet.
++QUARTER_DAYS = 91
++
++
+ def first_campaign_day(seed: int, store_id: str, review_days: int = CAMPAIGN_REVIEW_DAYS) -> int:
+     """INTERIM: how many days into a run a store first thinks about an offer.
+ 
+@@ -508,6 +514,9 @@
+     every_month_cents: int = 0
+     # What this owner makes of a brand's closeouts (world/supplier_offers.py). None: there are none.
+     deals: DealHabits | None = None
++    # The same owner booking early, and sending back what nobody buys (world/brand_deals.py).
++    booking_discount: bool = False
++    brand_swaps: bool = False
+     # What it cost to find somebody for hours that nobody was there for, from one day to another at
+     # so much of the usual hours (world/thin_floor.py). None: nobody is paid for that.
+     cover: Callable[[date, date, int], int] | None = None
+@@ -865,6 +874,15 @@
+     # The closeouts this owner has made up their mind about, and those of tonight.
+     _offers_seen: set[str] = field(init=False, default_factory=set)
+     _offers_tonight: list[Offered] = field(init=False, default_factory=list)
++    # With booking_discount or brand_swaps: this shop's account with its brands, what it asked them
++    # tonight, and what went back this morning. By item: the boxes that came, and the variants of
++    # which some came from a closeout.
++    _accounts: BrandAccounts | None = field(init=False, default=None)
++    _asked_brands: list[Asked] = field(init=False, default_factory=list)
++    _went_back: set[str] = field(init=False, default_factory=set)
++    _boxes: dict[tuple[str, str], list[tuple[date, int]]] = field(init=False, default_factory=dict)
++    _bought_of: dict[str, list[tuple[date, int]]] = field(init=False, default_factory=dict)
++    _from_closeouts: set[tuple[str, str]] = field(init=False, default_factory=set)
+ 
+     def __post_init__(self) -> None:
+         self.policy = buyer(
+@@ -927,6 +945,15 @@
+             }
+             if self._core_rule is not None:
+                 self._ahead_rule = orders_ahead(self.seed, self.store_id)
++        if self.booking_discount or self.brand_swaps:
++            self._accounts = BrandAccounts(
++                self.seed,
++                self.store_id,
++                deal_habits(self.seed, self.store_id),
++                {row.supplier_id: offer_habits(self.seed, row.supplier_id) for row in self.rows},
++                sends_back=self.brand_swaps,
++                books_early=self.booking_discount,
++            )
+         if self.hits_again and self.style_seasons is None:
+             raise ValueError("Who orders a hit again needs to know what is seasonal")
+         if self.wanted_truly is not None and None in (self.style_seasons, self.stock_of):
+@@ -1427,6 +1454,7 @@
+         if invoice is not None:
+             self._posted.append(invoice)
+             self._unpaid.append(invoice)
++            self._note_for_the_brands(order, event, invoice, today)
+         ahead = self._ahead.pop(order_id, None)
+         if event.received > 0 and self._received[order_id] == 0 and ahead is None:
+             # The first box of this order. A later one says nothing new about the wait, and one
+@@ -1468,6 +1496,45 @@
+             event.event_id, order_id, variant_id, event.received, event.cancelled, answer
+         )
+ 
++    def _note_for_the_brands(
++        self, order: Order, event: Fulfillment, invoice: Posting, today: date
++    ) -> None:
++        """Remember this box for what may go back, and how its bill is to be paid."""
++        if self._accounts is None:
++            return
++        row, cents = self._row[order.variant_id], event.received * order.terms.unit_cents
++        self._boxes.setdefault((row.style_id, row.color), []).append((today, event.received))
++        self._bought_of.setdefault(row.supplier_id, []).append((today, cents))
++        days = self._accounts.bill(
++            invoice.reference,
++            row.supplier_id,
++            order.order_id,
++            order.placed,
++            cents,
++            standing=self._standing.get(row.supplier_id, "credit"),
++        )
++        if days is not None:
++            self._put_off[invoice.reference] = today + timedelta(days=days)
++
++    def _take_off_the_credits(self, today: date) -> None:
++        """What the brands take off the bills, for booking early and for what went back.
++
++        Once the owner is done comparing a bill with the box. What they dispute stays disputed: no
++        credit for something else may pay for it.
++        """
++        if self._accounts is None:
++            return
++        open_still = {one[2].reference for one in self._to_compare}
++        for bill in self._unpaid:
++            name = bill.reference
++            if name in open_still:
++                continue
++            cents = self._accounts.credit(name, self.book.payable_cents(name), today)
++            if cents:
++                held = self.book.held_cents(name)
++                self._post(f"deal/{name}", "credit", name, cents, today)
++                self.book.hold(name, held)
++
+     def _settle_with_a_bill(
+         self, supplier_id: str, order: Order, event: Fulfillment, today: date
+     ) -> Posting | None:
+@@ -1645,7 +1712,9 @@
+         for credit in self._credits.pop(today, ()):
+             self.book.post(credit)
+             self._posted.append(credit)
++        self._take_off_the_credits(today)
+         record_was_wrong = self._hear_from_suppliers(today)
++        self._see_what_went_back(today, visible)
+         clearings = self._sell_the_leftovers(today, visible)
+         self._owe_rent_and_wages(today, visible)
+         self._pay_bills(today)
+@@ -1670,6 +1739,7 @@
+         lent, self._lent = self._lent, []
+         offers, self._offers_tonight = self._offers_tonight, []
+         taken, self._taken = self._taken, []
++        asked, self._asked_brands = self._asked_brands, []
+         return Evening(
+             cash_cents=self.book.cash_cents,
+             payable_cents=self.book.due_through(date.max),
+@@ -1687,6 +1757,7 @@
+             wants_more=tuple(wants_more),
+             advice=self._advice_tonight,
+             offers=tuple(offers),
++            brand_deals=tuple(asked),
+             time_spent=None if self._time is None else self._time.spent(),
+             closes_for_good=closes,
+         )
+@@ -1702,6 +1773,15 @@
+         if kind == "payment":
+             self._paid_out[today] += cents
+ 
++    def _see_what_went_back(self, today: date, visible: Visible) -> None:
++        """Tell the brands' accounts how many pairs really left for them this morning."""
++        if self._accounts is not None:
++            self._went_back = {
++                gone.variant_id
++                for gone in visible.cleared_on(today)
++                if self._accounts.left(today, gone.variant_id, gone.units)
++            }
++
+     def _sell_the_leftovers(self, today: date, visible: Visible) -> tuple[BookPosting, ...]:
+         """Book the money for what was cleared out this morning, as a line of a kind of its own.
+ 
+@@ -1712,6 +1792,8 @@
+             return ()
+         lines = []
+         for gone in visible.cleared_on(today):
++            if gone.variant_id in self._went_back:
++                continue
+             cost_cents = self._row[gone.variant_id].cost_cents
+             cents = clearing_cents(self.level_shelves, cost_cents, gone.units)
+             if cents == 0:
+@@ -2533,6 +2615,9 @@
+             tonight = self._take_advice(today, visible, looked, tonight)
+         decided, too_small = self._as_large_as_the_brands_want(today, looked, tonight, fast, lines)
+         self._to_clear = self._leftovers(today, visible)
++        ordered = {order.variant_id for order in decided.orders}
++        ordered |= {order.variant_id for order, _ in ahead}
++        self._to_clear += self._send_back(today, visible, ordered)
+         self._to_count = tuple(
+             v
+             for v in decided.recounts
+@@ -2659,6 +2744,68 @@
+             )
+         return cuts_tonight(rule, shoes, self._cut_since, today)
+ 
++    def _send_back(self, today: date, visible: Visible, ordered: set[str]) -> tuple[str, ...]:
++        """Ask the brands to take back what nobody buys. What they agree to leaves in the morning.
++
++        The shoe is out of the range then, as if the owner had dropped it. Nobody sends back what
++        is still coming, what is not on sale yet, or what they got in a closeout.
++        """
++        if self._accounts is None or not self.brand_swaps or self._trouble.closes is not None:
++            return ()
++        own: dict[tuple[str, str], list[Variant]] = defaultdict(list)
++        for row in self._known(today):
++            own[row.style_id, row.color].append(row)
++        shoes = []
++        for item, rows in own.items():
++            there = [row for row in rows if visible.recorded_units(row.variant_id) > 0]
++            if (
++                not there
++                or item in self._dropped
++                or item in self._from_closeouts
++                or any(
++                    row.launch > today
++                    or row.variant_id in ordered
++                    or self._on_order(row.variant_id)
++                    for row in rows
++                )
++            ):
++                continue
++            boxes = tuple(self._boxes.get(item, ()))
++            sold = [visible.last_sale_day(row.variant_id) for row in rows]
++            since = [day for day in sold if day is not None]
++            since += [self.first_day, max(row.launch for row in rows)]
++            since += [day for day, _ in boxes[-1:]]
++            shoes.append(
++                UnsoldShoe(
++                    item="/".join(item),
++                    supplier_id=rows[0].supplier_id,
++                    sizes=tuple(
++                        (
++                            row.variant_id,
++                            visible.recorded_units(row.variant_id),
++                            self._as_drawn[row.variant_id].cost_cents,
++                        )
++                        for row in there
++                    ),
++                    quiet_days=(today - max(since)).days,
++                    boxes=boxes,
++                )
++            )
++        # A year of buying at the pace of this run: the brand has known the shop for longer.
++        begin = today - timedelta(days=363)
++        days = max(QUARTER_DAYS, min(364, (today - self.first_day).days + 1))
++        bought = {
++            name: sum(cents for day, cents in came if day >= begin) * 364 // days
++            for name, came in self._bought_of.items()
++        }
++        asked = self._accounts.ask(today, shoes, bought_a_year=bought, standing=self._standing)
++        self._asked_brands += asked
++        back = tuple(one.variant_id for one in asked if one.agreed)
++        for name in back:
++            item = self._row[name].style_id, self._row[name].color
++            self._dropped.setdefault(item, today)
++        return back
++
+     def _look_at_closeouts(
+         self,
+         today: date,
+@@ -2707,6 +2854,7 @@
+                 for v, deal in wanted.items():
+                     order = Order(f"{today}/{v}", v, today, deal.units, deal.terms)
+                     taken.append(self._place(order, has_it=True))
++                    self._from_closeouts.add((rows[v].style_id, rows[v].color))
+                     free_cents -= deal.units * deal.terms.unit_cents
+                     tonight.add(v)
+                 self._offers_tonight += [
+@@ -2796,8 +2944,27 @@
+                 free_cents=ANY_SUM_CENTS,
+             )
+         starts = {line.visible.variant_id: line.season.starts for line in wanted}
++        if self._accounts is not None:
++            sent = self._as_bookings(sent, starts)
+         return [self._place_ahead(order, starts[order.variant_id]) for order in sent]
+ 
++    def _as_bookings(self, sent: Sequence[Order], starts: Mapping[str, date]) -> list[Order]:
++        """Tonight's orders ahead, with what this owner adds to earn a brand's next discount."""
++        booked: dict[tuple[str, str], list[Order]] = defaultdict(list)
++        for order in sent:
++            name = self._row[order.variant_id].supplier_id
++            booked[name, half_of(starts[order.variant_id])].append(order)
++        return [
++            order
++            for (name, _), orders in booked.items()
++            for order in self._accounts.fill_up(
++                name,
++                starts[orders[0].variant_id],
++                orders,
++                standing=self._standing.get(name, "credit"),
++            )
++        ]
++
+     def _line_ahead(self, line: Line, today: date) -> Line | None:
+         """Tonight's line for the next season of a shoe, if its order goes out ahead tonight."""
+         name = line.visible.variant_id
+@@ -2850,6 +3017,9 @@
+         """Accept one order for the season that begins on this day."""
+         self._ahead[order.order_id] = order, order.units, starts
+         self._bought_ahead.add((order.variant_id, starts))
++        if self._accounts is not None:
++            name, cents = self._row[order.variant_id].supplier_id, _cents([order])
++            self._accounts.book(order.order_id, name, starts, cents)
+         return self._place(order)
+ 
+     def _note_what_is_far(self, today: date) -> None:
+diff --git a/ml/src/jambo_ml/simulate/core/interfaces.py b/ml/src/jambo_ml/simulate/core/interfaces.py
+--- a/ml/src/jambo_ml/simulate/core/interfaces.py
++++ b/ml/src/jambo_ml/simulate/core/interfaces.py
+@@ -30,6 +30,7 @@
+         WorkedShift,
+     )
+     from jambo_ml.simulate.world.adviser import Advice
++    from jambo_ml.simulate.world.brand_deals import Asked
+     from jambo_ml.simulate.world.supplier_offers import Offered
+ 
+ 
+@@ -749,6 +750,8 @@
+     advice: "tuple[Advice, ...]" = ()
+     # What brands offered cheaply tonight, and what the owner took of it (closeouts).
+     offers: "tuple[Offered, ...]" = ()
++    # What the owner asked brands tonight to take back, and what they said (brand_swaps).
++    brand_deals: "tuple[Asked, ...]" = ()
+     # What the owner had time for. None: for everything, as always. Hidden layer only.
+     time_spent: TimeSpent | None = None
+     # Whether the store closes for good tonight. The run then ends here for this store: tomorrow
+diff --git a/ml/src/jambo_ml/simulate/core/store_run.py b/ml/src/jambo_ml/simulate/core/store_run.py
+--- a/ml/src/jambo_ml/simulate/core/store_run.py
++++ b/ml/src/jambo_ml/simulate/core/store_run.py
+@@ -125,6 +125,7 @@
+ )
+ from jambo_ml.simulate.observations.observed import (
+     AdviceGiven,
++    BrandDeal,
+     CashBalance,
+     CatalogRow,
+     ObservedAdjustment,
+@@ -175,6 +176,7 @@
+     request_notes: list[RequestNote] = field(default_factory=list)
+     advice_given: list[AdviceGiven] = field(default_factory=list)
+     supplier_offers: list[ObservedOffer] = field(default_factory=list)
++    brand_deals: list[BrandDeal] = field(default_factory=list)
+     price_list_changes: list[PriceListChange] = field(default_factory=list)
+     shifts: list[WorkedShift] = field(default_factory=list)
+ 
+@@ -1684,6 +1686,24 @@
+                     ordered=one.ordered,
+                 )
+             )
++        for number, one in enumerate(evening.brand_deals, len(self.rows.brand_deals) + 1):
++            self.rows.brand_deals.append(
++                BrandDeal(
++                    run_id=self.run_id,
++                    store_id=self.scenario.store.store_id,
++                    event_id=f"brand-deal/{number}",
++                    sequence=number,
++                    at=day.closes_at,
++                    available_at=day.closes_at,
++                    day=day.day,
++                    supplier_id=one.supplier_id,
++                    kind=one.kind,
++                    variant_id=one.variant_id,
++                    units=one.units,
++                    credit_cents=one.credit_cents,
++                    agreed=one.agreed,
++                )
++            )
+         for number, one in enumerate(evening.offers, len(self.rows.supplier_offers) + 1):
+             self.rows.supplier_offers.append(
+                 ObservedOffer(
+diff --git a/ml/src/jambo_ml/simulate/export.py b/ml/src/jambo_ml/simulate/export.py
+--- a/ml/src/jambo_ml/simulate/export.py
++++ b/ml/src/jambo_ml/simulate/export.py
+@@ -309,6 +309,22 @@
+     "price_list_changes": ("run_id",),
+     "request_notes": ("run_id",),
+     "advice_given": ("run_id",),
++    # The whole table: what a shop asks its brands is an email or a call, and in no till system.
++    "brand_deals": (
++        "run_id",
++        "store_id",
++        "event_id",
++        "sequence",
++        "at",
++        "available_at",
++        "day",
++        "supplier_id",
++        "kind",
++        "variant_id",
++        "units",
++        "credit_cents",
++        "agreed",
++    ),
+     # The whole table: a brand's offer is an email or a call, and in no till system.
+     "supplier_offers": (
+         "run_id",
+diff --git a/ml/src/jambo_ml/simulate/observations/observed.py b/ml/src/jambo_ml/simulate/observations/observed.py
+--- a/ml/src/jambo_ml/simulate/observations/observed.py
++++ b/ml/src/jambo_ml/simulate/observations/observed.py
+@@ -243,6 +243,30 @@
+ 
+ 
+ @dataclass(frozen=True)
++class BrandDeal:
++    """One size of a shoe that the owner asked a brand to take back, and what the brand said.
++
++    The refused ones are here as well. What went back is in adjustments the next morning, and what
++    came off a later bill is a credit in postings. It is an email and in no till system, so an
++    export leaves the table out (export.py). Only a run with brand_swaps (WorldOptions) has these.
++    """
++
++    run_id: str
++    store_id: str
++    event_id: str
++    sequence: int
++    at: datetime  # closing time
++    available_at: datetime
++    day: date
++    supplier_id: str
++    kind: str  # swap or return
++    variant_id: str
++    units: int  # on the record that evening
++    credit_cents: int  # for each pair that arrives
++    agreed: bool
++
++
++@dataclass(frozen=True)
+ class RequestNote:
+     """A line in the shop's notebook: somebody asked for this and did not get it.
+ 
+@@ -445,6 +469,7 @@
+     advice_given: tuple[AdviceGiven, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+     shifts: tuple[WorkedShift, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+     supplier_offers: tuple[ObservedOffer, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
++    brand_deals: tuple[BrandDeal, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+ 
+     def for_store(self, store_id: str) -> "ObservedLog":
+         return self._where(lambda row: row.store_id == store_id)
+diff --git a/ml/src/jambo_ml/simulate/realism/gate.py b/ml/src/jambo_ml/simulate/realism/gate.py
+--- a/ml/src/jambo_ml/simulate/realism/gate.py
++++ b/ml/src/jambo_ml/simulate/realism/gate.py
+@@ -111,6 +111,7 @@
+         "next_versions trades_calendar departments size_runs economy neighbours "
+         "price_elsewhere sale_draws fits_its_sales sale_ladder steady_hours tired_owner "
+         "quiet_hours wall_room pays_first "
++        "booking_discount brand_swaps "
+         "opening_hours known_dates closeouts overheads mishaps staff_roster busy_floor "
+         "able_staff thin_floor paid_cover stretched_mistakes boxes_wait owner_evenings"
+     ).split()
+diff --git a/ml/tests/core/test_sim_back_office.py b/ml/tests/core/test_sim_back_office.py
+--- a/ml/tests/core/test_sim_back_office.py
++++ b/ml/tests/core/test_sim_back_office.py
+@@ -78,6 +78,7 @@
+ )
+ from jambo_ml.simulate.reconcile import reconcile
+ from jambo_ml.simulate.world.adviser import Advice
++from jambo_ml.simulate.world.brand_deals import Asked
+ from jambo_ml.simulate.world.supplier_offers import Offered
+ 
+ LIST_PRICE = 12000
+@@ -1254,6 +1255,7 @@
+             too_small=((SIZE_9, "sum"),),
+             advice=(Advice(SIZE_8, 2, "will run out", "approve", 2),),
+             offers=(Offered("deal", "brand", SIZE_8, 3, 2500, DAY_TWO, 0),),
++            brand_deals=(Asked("brand", "swap", SIZE_8, 3, 2500, False),),
+             wants_more=(WantsMore("boot", "black", 2.0, 3, DAY_ONE),),
+             time_spent=TimeSpent(None, 30.0, 12.5, 4, 2, 1, 0, 0, 0, 0),
+         )
+diff --git a/ml/tests/core/test_sim_export.py b/ml/tests/core/test_sim_export.py
+--- a/ml/tests/core/test_sim_export.py
++++ b/ml/tests/core/test_sim_export.py
+@@ -254,8 +254,8 @@
+ 
+ def test_an_export_is_the_observed_tables_and_one_note_and_nothing_else(whole: Path) -> None:
+     tables = {f"observed/synthetic_observed_{table}.parquet" for table in MAY_BE_THERE}
+-    # The three tables that stay behind as a whole.
+-    behind = {"supplier_answers", "shifts", "supplier_offers"}
++    # The four tables that stay behind as a whole.
++    behind = {"supplier_answers", "shifts", "supplier_offers", "brand_deals"}
+     assert set(OBSERVED) - set(MAY_BE_THERE) == behind
+     assert files_in(whole) == {"export.json", *tables}
+ 
+@@ -554,7 +554,7 @@
+ 
+ def test_the_tables_that_may_be_missing_are_those_that_a_run_may_lack() -> None:
+     marked = {table.name for table in fields(ObservedLog) if table.metadata.get("only_with_rows")}
+-    left_out = {"supplier_answers", "shifts", "supplier_offers"}
++    left_out = {"supplier_answers", "shifts", "supplier_offers", "brand_deals"}
+     assert (
+         set(EXPORTED_WITH_ROWS)
+         == {"price_list_changes", "request_notes", "advice_given"}
+diff --git a/ml/tests/core/test_sim_storage.py b/ml/tests/core/test_sim_storage.py
+--- a/ml/tests/core/test_sim_storage.py
++++ b/ml/tests/core/test_sim_storage.py
+@@ -53,6 +53,7 @@
+ ADVICE = ("observed", "advice_given")
+ SHIFTS = ("observed", "shifts")
+ OFFERS = ("observed", "supplier_offers")
++DEALS = ("observed", "brand_deals")
+ 
+ 
+ def with_a_file(layer: str) -> dict[str, type]:
+@@ -81,7 +82,7 @@
+         "waiting_boxes",
+         "owner_evenings",
+     )
+-    without = {ONLY_WITH_ROWS, ANSWERS, NEW_PRICES, NOTES, ADVICE, SHIFTS, OFFERS} | {
++    without = {ONLY_WITH_ROWS, ANSWERS, NEW_PRICES, NOTES, ADVICE, SHIFTS, OFFERS, DEALS} | {
+         ("hidden", name) for name in others
+     }
+     return {name: row for name, row in row_types(layer).items() if (layer, name) not in without}
+diff --git a/ml/tests/integration/test_sim_generate.py b/ml/tests/integration/test_sim_generate.py
+--- a/ml/tests/integration/test_sim_generate.py
++++ b/ml/tests/integration/test_sim_generate.py
+@@ -306,6 +306,7 @@
+     "stock_costs": ("fixed_costs",),
+     "mishaps": ("fixed_costs",),
+     "closeouts": ("core_styles",),
++    "booking_discount": ("core_styles", "season_orders"),
+     "overheads": ("fixed_costs", "costs_of_sales"),
+     "price_elsewhere": ("tag_price",),
+     "pays_first": ("supplier_credit",),
+diff --git a/ml/tests/integration/test_sim_world_brand_deals.py b/ml/tests/integration/test_sim_world_brand_deals.py
+--- a/ml/tests/integration/test_sim_world_brand_deals.py
++++ b/ml/tests/integration/test_sim_world_brand_deals.py
+@@ -0,0 +1,233 @@
++"""A booking earns its discount in a run, and what nobody buys goes back to its brand."""
++
++from collections import Counter, defaultdict
++from collections.abc import Sequence
++from dataclasses import replace
++from datetime import date, timedelta
++from functools import cache
++from pathlib import Path
++
++import pytest
++
++from jambo_ml.simulate.assembly import WorldOptions, world_store
++from jambo_ml.simulate.assembly_back_office import WorldBackOffice
++from jambo_ml.simulate.audit.dice import REBUILT
++from jambo_ml.simulate.core.interfaces import StoreScenario, Visible
++from jambo_ml.simulate.core.run import run_batch, run_stores
++from jambo_ml.simulate.observations.hidden import HiddenLog
++from jambo_ml.simulate.observations.observed import ObservedLog
++from jambo_ml.simulate.storage.parquet import read_hidden, read_observed, write_run
++from jambo_ml.simulate.world.brand_deals import Asked, UnsoldShoe, half_of
++from jambo_ml.simulate.world.supplier_offers import offer_habits
++
++FIRST = date(2026, 1, 5)
++OFF = WorldOptions(buying=True, core_styles=True, season_orders=True)
++BOOKS = replace(OFF, booking_discount=True)
++SWAPS = replace(OFF, brand_swaps=True)
++SHOPS = ((42, 0), (42, 3), (42, 5), (42, 11), (7, 0), (7, 2))  # seeds and places
++DAY = timedelta(days=1)
++type Life = tuple[StoreScenario, ObservedLog, HiddenLog]
++
++
++@cache
++def lived(options: WorldOptions) -> list[Life]:
++    shops = [world_store(seed, index, FIRST, 300, options) for seed, index in SHOPS]
++    lives = [next(iter(run_stores(run_id="deals", scenarios=[shop]))) for shop in shops]
++    return [(shop, *life) for shop, life in zip(shops, lives, strict=True)]
++
++
++def credits_by_brand(observed: ObservedLog) -> Counter[str]:
++    """Every bill here is right, so each credit is one of these deals."""
++    found: Counter[str] = Counter()
++    for row in observed.postings:
++        if row.kind == "credit":
++            found[row.reference.split("/")[0]] += row.cents
++    return found
++
++
++def test_without_the_settings_nothing_is_asked_and_the_options_need_others() -> None:
++    assert not any(observed.brand_deals for _, observed, _ in lived(OFF))
++    with pytest.raises(ValueError, match="season_orders"):
++        WorldOptions(buying=True, booking_discount=True)
++    with pytest.raises(ValueError, match="buying"):
++        WorldOptions(buying=False, brand_swaps=True)
++
++
++def test_in_the_rebuilt_world_brands_say_yes_and_no_and_once_in_half_a_year() -> None:
++    options = replace(REBUILT, booking_discount=True, brand_swaps=True)
++    shops = [world_store(seed, index, FIRST, 365, options) for seed, index in ((42, 0), (7, 3))]
++    answers = set()
++    for shop in shops:
++        ((observed, _),) = run_stores(run_id="deals", scenarios=[shop])
++        evenings = defaultdict(set)
++        for row in observed.brand_deals:
++            answers.add((row.kind, row.agreed))
++            if row.kind == "swap":
++                evenings[row.supplier_id, half_of(row.day)].add(row.day)
++        assert all(len(days) == 1 for days in evenings.values())
++    assert answers == {("swap", True), ("swap", False), ("return", True)}
++
++
++def test_what_a_brand_takes_leaves_the_next_morning_and_is_sold_to_nobody_else() -> None:
++    left = 0
++    for _, observed, hidden in lived(SWAPS):
++        gone = {(row.day, row.variant_id): row.units for row in hidden.clearances}
++        bulk = {row.reference for row in observed.postings if row.kind == "clearing"}
++        last = observed.store_days[-1].day
++        for row in observed.brand_deals:
++            morning = row.day + DAY
++            if not row.agreed:
++                assert (morning, row.variant_id) not in gone
++            elif morning <= last and (morning, row.variant_id) in gone:
++                left += gone[morning, row.variant_id]
++                assert not any(row.variant_id in name and str(morning) in name for name in bulk)
++    assert left > 20
++
++
++def test_nobody_gets_more_credit_than_went_back() -> None:
++    used = 0
++    for _, observed, hidden in lived(SWAPS):
++        worth: Counter[str] = Counter()
++        gone = {(row.day, row.variant_id): row.units for row in hidden.clearances}
++        for row in observed.brand_deals:
++            units = gone.get((row.day + DAY, row.variant_id), 0)
++            worth[row.supplier_id] += units * row.credit_cents * row.agreed
++        off = credits_by_brand(observed)
++        assert all(cents <= worth[name] for name, cents in off.items())
++        used += sum(off.values())
++    assert used > 0
++    assert not any(credits_by_brand(observed) for _, observed, _ in lived(OFF))
++
++
++def test_a_booking_has_its_percent_off_each_bill_and_longer_to_pay() -> None:
++    found = late = 0
++    for shop, observed, _ in lived(BOOKS):
++        office = shop.back_office.fresh()
++        bills = {row.reference: row for row in observed.postings if row.kind == "invoice"}
++        paid = {row.reference: row.day for row in observed.postings if row.kind == "payment"}
++        for row in observed.postings:
++            if row.kind != "credit":
++                continue
++            bill, name = bills[row.reference], row.reference.split("/")[0]
++            steps = offer_habits(office.seed, name).ladder
++            assert row.cents in {bill.cents * step.percent_off // 100 for step in steps}
++            assert row.day == bill.day
++            found += 1
++            late += row.reference in paid and paid[row.reference] > bill.due_day
++    assert found > 20 and late > 0
++
++
++def test_some_owners_order_more_to_earn_it_and_nobody_less() -> None:
++    def ahead(observed: ObservedLog) -> int:
++        rows = observed.purchase_orders
++        return sum(row.units for row in rows if row.day == FIRST)
++
++    both = list(zip(lived(OFF), lived(BOOKS), strict=True))
++    units = [(ahead(before), ahead(after)) for (_, before, _), (_, after, _) in both]
++    assert all(before <= after for before, after in units)
++    assert any(before < after for before, after in units)
++
++
++def test_what_went_back_is_not_bought_again_the_next_month() -> None:
++    for _, observed, _ in lived(SWAPS):
++        for row in observed.brand_deals:
++            if row.agreed:
++                item = row.variant_id.rsplit("/", 1)[0]
++                later = (
++                    order.variant_id
++                    for order in observed.purchase_orders
++                    if row.day <= order.day <= row.day + 28 * DAY
++                )
++                assert not any(name.rsplit("/", 1)[0] == item for name in later)
++
++
++def test_wrong_bills_and_deals_go_together() -> None:
++    """A bill in dispute, a box nobody opened and a discount all meet on one bill."""
++    messy = replace(
++        OFF,
++        booking_discount=True,
++        brand_swaps=True,
++        supplier_bills=True,
++        supplier_habits=True,
++        pays_by_record=True,
++    )
++    for _, observed, _ in lived(messy):
++        owed: Counter[str] = Counter()
++        for row in observed.postings:
++            if row.kind == "invoice":
++                owed[row.reference] += row.cents
++            elif row.kind in ("credit", "payment"):
++                owed[row.reference] -= row.cents
++                assert owed[row.reference] >= 0
++
++
++def test_a_run_with_deals_survives_the_disk(tmp_path: Path) -> None:
++    both = replace(OFF, booking_discount=True, brand_swaps=True)
++    shops = [world_store(42, index, FIRST, 215, both) for index in (0, 5)]
++    result = run_batch(run_id="deals", seed=42, scenarios=shops)
++    assert result.observed.brand_deals
++    folder = write_run(result, tmp_path)
++    assert (read_observed(folder), read_hidden(folder)) == (result.observed, result.hidden)
++
++
++def test_from_the_inside_only_what_may_go_back_is_offered(monkeypatch: pytest.MonkeyPatch) -> None:
++    """Every evening of one rebuilt shop, with what its back office knows at that moment."""
++    send, take, sell = (
++        WorldBackOffice._send_back,
++        WorldBackOffice._take_off_the_credits,
++        WorldBackOffice._sell_the_leftovers,
++    )
++    seen: Counter[str] = Counter()
++
++    def send_back(
++        self: WorldBackOffice, today: date, visible: Visible, ordered: set[str]
++    ) -> tuple[str, ...]:
++        ask = self._accounts.ask
++
++        def spy(day: date, shoes: Sequence[UnsoldShoe], **rest: object) -> tuple[Asked, ...]:
++            for shoe in shoes:
++                item = tuple(shoe.item.split("/"))
++                assert item not in self._from_closeouts
++                sizes = [row.variant_id for row in self.rows if (row.style_id, row.color) == item]
++                assert not any(name in ordered or self._on_order(name) for name in sizes)
++                if shoe.boxes:
++                    assert shoe.quiet_days <= (day - shoe.boxes[-1][0]).days
++                seen["shoes"] += 1
++            return ask(day, shoes, **rest)
++
++        monkeypatch.setattr(self._accounts, "ask", spy)
++        back = send(self, today, visible, ordered)
++        monkeypatch.setattr(self._accounts, "ask", ask)
++        return back
++
++    def take_off(self: WorldBackOffice, today: date) -> None:
++        waiting = {one[2].reference for one in self._to_compare}
++        before = len(self._posted)
++        credit, looked_at = self._accounts.credit, set()
++
++        def spy(name: str, cents: int, day: date) -> int:
++            looked_at.add(name)
++            return credit(name, cents, day)
++
++        monkeypatch.setattr(self._accounts, "credit", spy)
++        take(self, today)
++        monkeypatch.setattr(self._accounts, "credit", credit)
++        assert not waiting & looked_at, "the owner has not compared these with their boxes yet"
++        seen["waiting"] += len(waiting)
++        seen["credits"] += len(self._posted) - before
++
++    def sell_leftovers(self: WorldBackOffice, today: date, visible: Visible) -> tuple:
++        lines = sell(self, today, visible)
++        assert not {line.reference.split("/", 1)[1].rsplit("/", 1)[0] for line in lines} & (
++            self._went_back
++        )
++        seen["went back"] += len(self._went_back)
++        return lines
++
++    monkeypatch.setattr(WorldBackOffice, "_send_back", send_back)
++    monkeypatch.setattr(WorldBackOffice, "_take_off_the_credits", take_off)
++    monkeypatch.setattr(WorldBackOffice, "_sell_the_leftovers", sell_leftovers)
++    options = replace(REBUILT, booking_discount=True, brand_swaps=True)
++    for _ in run_stores(run_id="deals", scenarios=[world_store(42, 0, FIRST, 240, options)]):
++        pass
++    assert all(seen[what] for what in ("shoes", "waiting", "credits", "went back"))
+diff --git a/ml/tests/integration/test_sim_world_owner_habits.py b/ml/tests/integration/test_sim_world_owner_habits.py
+--- a/ml/tests/integration/test_sim_world_owner_habits.py
++++ b/ml/tests/integration/test_sim_world_owner_habits.py
+@@ -171,7 +171,7 @@
+             "always_follows settled_stock sound_shops sound_returns stock_is_bought reasoned_sales "
+             "carry_over next_versions trades_calendar departments size_runs "
+             "economy neighbours opening_hours known_dates mishaps overheads "
+-            "closeouts thin_floor paid_cover"
++            "closeouts booking_discount brand_swaps thin_floor paid_cover"
+         ).split():
+             assert listed.pop(name) is False
+         assert listed.pop("adviser") is None
+diff --git a/ml/tests/integration/test_sim_world_quarter.py b/ml/tests/integration/test_sim_world_quarter.py
+--- a/ml/tests/integration/test_sim_world_quarter.py
++++ b/ml/tests/integration/test_sim_world_quarter.py
+@@ -937,6 +937,7 @@
+             "request_notes",
+             "advice_given",
+             "supplier_offers",  # and test_sim_world_closeouts.py one with these
++            "brand_deals",  # and test_sim_world_brand_deals.py one with these
+             # and test_sim_world_staff.py one with these six
+             "shifts",
+             "not_served",
+diff --git a/ml/tests/integration/test_sim_world_store_range.py b/ml/tests/integration/test_sim_world_store_range.py
+--- a/ml/tests/integration/test_sim_world_store_range.py
++++ b/ml/tests/integration/test_sim_world_store_range.py
+@@ -164,7 +164,7 @@
+             "always_follows settled_stock sound_shops sound_returns stock_is_bought reasoned_sales "
+             "carry_over next_versions trades_calendar departments size_runs "
+             "economy neighbours opening_hours known_dates mishaps overheads "
+-            "closeouts thin_floor paid_cover"
++            "closeouts booking_discount brand_swaps thin_floor paid_cover"
+         ).split():
+             assert options.pop(name) is False
+         assert options.pop("adviser") is None
+diff --git a/ml/tests/integration/test_sim_world_supplier_bills.py b/ml/tests/integration/test_sim_world_supplier_bills.py
+--- a/ml/tests/integration/test_sim_world_supplier_bills.py
++++ b/ml/tests/integration/test_sim_world_supplier_bills.py
+@@ -368,7 +368,7 @@
+         # there are no shifts.
+         may_be_empty = ("supplier_answers", "price_list_changes", "request_notes", "advice_given")
+         assert len({type(row) for row in rows}) == (
+-            table.name not in (*may_be_empty, "shifts", "supplier_offers")
++            table.name not in (*may_be_empty, "shifts", "supplier_offers", "brand_deals")
+         )
+         columns |= {column.name for row in rows[:1] for column in fields(row)}
+     assert not columns & {field.name for field in fields(BillingRules)}
+diff --git a/ml/tests/integration/test_sim_world_week.py b/ml/tests/integration/test_sim_world_week.py
+--- a/ml/tests/integration/test_sim_world_week.py
++++ b/ml/tests/integration/test_sim_world_week.py
+@@ -206,6 +206,8 @@
+             "neighbours": False,
+             "mishaps": False,
+             "closeouts": False,
++            "booking_discount": False,
++            "brand_swaps": False,
+             "overheads": False,
+             "price_elsewhere": False,
+             "sale_draws": False,
+@@ -682,6 +684,8 @@
+         "neighbours": False,
+         "mishaps": False,
+         "closeouts": False,
++        "booking_discount": False,
++        "brand_swaps": False,
+         "overheads": False,
+         "price_elsewhere": False,
+         "sale_draws": False,
