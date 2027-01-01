@@ -100,7 +100,7 @@ KNOWN_OPTIONS: Final = frozenset(
         "order_days stock_counts wrong_rings one_shipment costs_of_sales new_openings "
         "wrong_boxes smallest_order price_rises runs_small "
         "steady_start season_orders credit_line supplier_kinds hits_again "
-        "brand_turns brand_taste broken_runs line_sheets"
+        "brand_turns brand_taste broken_runs line_sheets markdown_coin"
     ).split()
 )
 # Options that are being built. The builder may merge them, and a run that uses one is not judged

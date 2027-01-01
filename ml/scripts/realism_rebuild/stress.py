@@ -71,6 +71,14 @@ ARMS: Final[Mapping[str, Mapping[str, object]]] = {
     },
     "an adviser with the sales": {"adviser": "sales"},
     "an adviser with a notebook": {"adviser": "notes"},
+    # One of the newest rules taken away, or put in, and nothing else.
+    "no brand turns": {"brand_turns": False},
+    "no brand is liked more": {"brand_taste": False},
+    "picked-over shoes sell as ever": {"broken_runs": False},
+    "no more shoes shown than taken": {"line_sheets": False},
+    "broken pairs are written off": {"writes_off": True},
+    "trouble on days of its own": {"bad_spells": True},
+    "the range keeps up": {"keeps_up": True},
 }
 # Parts of the usual hours, in hundredths of a percent, from the first evening on.
 HOURS: Final = {"half the staff hours": 5_000, "nobody but the owner": 0}

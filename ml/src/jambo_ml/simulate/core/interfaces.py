@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     )
     from jambo_ml.simulate.world.adviser import Advice
     from jambo_ml.simulate.world.brand_deals import Asked
+    from jambo_ml.simulate.world.markdown_coin import Toss
     from jambo_ml.simulate.world.supplier_offers import Offered
 
 
@@ -773,6 +774,8 @@ class Evening:
     brand_deals: "tuple[Asked, ...]" = ()
     # What the owner had time for. None: for everything, as always. Hidden layer only.
     time_spent: TimeSpent | None = None
+    # The shoes whose first markdown a coin decided tonight (markdown_coin). Hidden layer only.
+    coins: "tuple[Toss, ...]" = ()
     # Whether the store closes for good tonight. The run then ends here for this store: tomorrow
     # has no shoppers, no owner and no rows.
     closes_for_good: bool = False

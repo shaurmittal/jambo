@@ -96,6 +96,7 @@ from jambo_ml.simulate.observations.hidden import (
     HiddenLog,
     HitAgain,
     LastingLossBegun,
+    MarkdownCoin,
     NotOnTheWall,
     NotServed,
     OpeningBalance,
@@ -223,6 +224,7 @@ class _Rows:
     employees: list[Employee] = field(default_factory=list)
     waiting_boxes: list[WaitingBox] = field(default_factory=list)
     owner_evenings: list[OwnerEvening] = field(default_factory=list)
+    markdown_coins: list[MarkdownCoin] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -1722,6 +1724,18 @@ class StoreRun:
                     day=day.day,
                     style_id=style_id,
                     color=color,
+                )
+            )
+        for toss in evening.coins:
+            self.rows.markdown_coins.append(
+                MarkdownCoin(
+                    **self._hidden(day.closes_at, key),
+                    day=day.day,
+                    style_id=toss.style_id,
+                    color=toss.color,
+                    markdown_bps=toss.bps,
+                    cut=toss.free_on is None,
+                    free_on=toss.free_on,
                 )
             )
         # Nor does what an owner tries when the money runs out.

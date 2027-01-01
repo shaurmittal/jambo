@@ -80,6 +80,7 @@ from jambo_ml.simulate.observations.observed import (
 from jambo_ml.simulate.reconcile import reconcile
 from jambo_ml.simulate.world.adviser import Advice
 from jambo_ml.simulate.world.brand_deals import Asked
+from jambo_ml.simulate.world.markdown_coin import Toss
 from jambo_ml.simulate.world.supplier_offers import Offered
 
 LIST_PRICE = 12000
@@ -1260,6 +1261,7 @@ def a_run_that_fills_every_table() -> RunResult:
             brand_deals=(Asked("brand", "swap", SIZE_8, 3, 2500, False),),
             wants_more=(WantsMore("boot", "black", 2.0, 3, DAY_ONE),),
             time_spent=TimeSpent(None, 30.0, 12.5, 4, 2, 1, 0, 0, 0, 0),
+            coins=(Toss("boot", "black", 2000, None),),
         )
         mornings = {DAY_ONE: cheap, DAY_TWO: cleared(SIZE_8)}
         office = WrittenOffice(mornings, {DAY_ONE: evening, DAY_TWO: last})

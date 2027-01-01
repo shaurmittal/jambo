@@ -146,6 +146,7 @@ from jambo_ml.simulate.world.lower_rent import (
     rent_due,
     yes_per_late,
 )
+from jambo_ml.simulate.world.markdown_coin import Toss, still_waits, tossed
 from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, Tagged, markdown_steps
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.mishaps import Mishaps, repair_bills
@@ -549,6 +550,8 @@ class WorldBackOffice:
     sales_rule: ReasonedSales | None = None
     # With sale_draws: a shoe of which no pair is left has no sign in the window, whoever cut it.
     no_empty_signs: bool = False
+    # Whether a coin decides which shoes get their first markdown (world/markdown_coin.py).
+    markdown_coin: bool = False
     # Whether this owner may be one who pays for fewer hours after a loss. It needs fixed_costs.
     cuts_hours: bool = False
     # Whether this owner tries to save the shop when the money runs out. It needs fixed_costs.
@@ -871,6 +874,9 @@ class WorldBackOffice:
     # What went into the books today. A bill is posted in the morning and handed over at night.
     _posted: list[Posting] = field(init=False, default_factory=list)
     _marked_down: dict[str, int] = field(init=False, default_factory=dict)
+    # With markdown_coin: the coin of each shoe, by style and colour, and those of this evening.
+    _coins: dict[tuple[str, str], Toss] = field(init=False, default_factory=dict)
+    _coins_tonight: list[Toss] = field(init=False, default_factory=list)
     # With markdown_steps: the evening on which the owner last changed the markdown of a variant,
     # up or down. The new price is there from the next morning on.
     _tag_changed: dict[str, date] = field(init=False, default_factory=dict)
@@ -1831,6 +1837,7 @@ class WorldBackOffice:
         taken, self._taken = self._taken, []
         asked, self._asked_brands = self._asked_brands, []
         ended, self._ended_tonight = self._ended_tonight, []
+        coins, self._coins_tonight = self._coins_tonight, []
         return Evening(
             cash_cents=self.book.cash_cents,
             payable_cents=self.book.due_through(date.max),
@@ -1850,6 +1857,7 @@ class WorldBackOffice:
             offers=tuple(offers),
             brand_deals=tuple(asked),
             time_spent=None if self._time is None else self._time.spent(),
+            coins=tuple(coins),
             closes_for_good=closes,
             ended_by=tuple(ended),
         )
@@ -2799,8 +2807,13 @@ class WorldBackOffice:
             proposed = dict(decided.discounts)
             if self.sales_rule is not None:
                 proposed = self._with_a_reason(self.sales_rule, lines, today)
+            if self.markdown_coin:
+                waits = still_waits(self._coins.values(), today)
+                proposed = {v: bps for v, bps in proposed.items() if self._shoe(v) not in waits}
             if self._time is not None:
                 proposed = self._time.tags_now(proposed)
+            if self.markdown_coin:
+                proposed = self._toss(proposed, marked, today)
             if any(effort == "clear" for effort, _ in self._trouble.begun):
                 # But not one that would take a tag back up: what this owner cleared is cheaper
                 # than that, and stays so when the clearing ends.
@@ -2849,6 +2862,21 @@ class WorldBackOffice:
         self._remember_the_advice(today, visible, orders)
         planned = [event for _, schedule in placed for event in schedule]
         return orders, planned, deferred, too_small
+
+    def _shoe(self, variant_id: str) -> tuple[str, str]:
+        row = self._row[variant_id]
+        return row.style_id, row.color
+
+    def _toss(
+        self, proposed: dict[str, int], marked: Mapping[str, int], today: date
+    ) -> dict[str, int]:
+        """The markdowns of tonight without those of shoes whose coin says to wait."""
+        known = self._coins.keys() | {self._shoe(v) for v, bps in marked.items() if bps}
+        shoe_of = {v: self._shoe(v) for v in proposed}
+        self._coins_tonight = tossed(self.seed, self.store_id, today, proposed, shoe_of, known)
+        self._coins |= {(toss.style_id, toss.color): toss for toss in self._coins_tonight}
+        waits = still_waits(self._coins_tonight, today)
+        return {v: bps for v, bps in proposed.items() if shoe_of[v] not in waits}
 
     def _with_a_reason(
         self, rule: ReasonedSales, lines: Sequence[Line], today: date

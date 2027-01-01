@@ -953,6 +953,11 @@ class WorldOptions:
     # Every number is an assumption. Refused without supplier_credit, and without fixed_costs, for
     # without rent no shop ever closes.
     supplier_ends_it: bool = False
+    # An experiment and no habit of shops (markdown_coin.py, ml/docs/world/MARKDOWN-COIN.md): a coin
+    # decides which shoes get their first markdown, and the others keep their price for 13 weeks.
+    # Without it nobody can tell what a markdown does from what the owner saw in the shoe. It means
+    # nothing without buying or without markdowns.
+    markdown_coin: bool = False
     # A seasonal shoe that is left over is last year's model when its season comes back
     # (ml/docs/world/CARRY-OVER.md): it is wanted a part of what it was the season before, and less
     # again the year after. Each item draws its part, so a classic comes back nearly as it was and
@@ -3295,6 +3300,7 @@ def world_store(
             stock_rule=stock,
             sales_rule=reasoned,
             no_empty_signs=options.sale_draws,
+            markdown_coin=options.markdown_coin,
             hears_as=0.0 if ears is None else ears.rule.taken_for,
             keeps_notebook=ears is not None and ears.notebook,
             adviser=options.adviser,

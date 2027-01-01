@@ -84,6 +84,7 @@ def with_a_file(layer: str) -> dict[str, type]:
         "waiting_boxes",
         "owner_evenings",
         "supplier_endings",
+        "markdown_coins",
     )
     emails = {OFFERS, DEALS, SHEETS}
     without = (

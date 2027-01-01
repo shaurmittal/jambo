@@ -740,6 +740,28 @@ class WaitingBox:
 
 
 @dataclass(frozen=True)
+class MarkdownCoin:
+    """A shoe whose first markdown a coin decided. Only a run with markdown_coin on has these.
+
+    Each shoe has at most one. cut says what the coin said, and not whether the shoe is ever cut:
+    from free_on a shoe that kept its price may be cut as any other, and an owner who clears out to
+    save the shop cuts it before. Compare by cut, and never by what became of the shoe.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    day: date  # the new price, if it gets one, holds from the next morning
+    style_id: str
+    color: str
+    markdown_bps: int  # what the owner had in mind
+    cut: bool
+    free_on: date | None  # when one that kept its price may be cut. None: it was cut
+
+
+@dataclass(frozen=True)
 class OwnerEvening:
     """What an owner had time for, on one evening. Only a run with owner_evenings on has these."""
 
@@ -798,6 +820,7 @@ class HiddenLog:
     waiting_boxes: tuple[WaitingBox, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     owner_evenings: tuple[OwnerEvening, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     supplier_endings: tuple[SupplierEnding, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    markdown_coins: tuple[MarkdownCoin, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.
