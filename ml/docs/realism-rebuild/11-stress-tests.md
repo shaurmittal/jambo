@@ -79,3 +79,35 @@ Not in this run: `closeouts`, which came after it.
 
 With `closeouts` on, a run stopped with an error: a box was cleared out on the same morning somebody was to unpack it. The fault was there before `closeouts` and could strike any run with
 staff who unpack. It is mended, with a test that fails without the mend (`tests/core/test_sim_staff.py`).
+
+## Third run: the mended tool, 24 shops (seeds 606, 707 and 313), on `711fe94e`
+
+Seeds 606 and 707 are the shops of the second run and 313 is new. `closeouts` and the mends after the audit are in it. "Reaches" counts the shops in which anything changed.
+
+| Changed | Shops it reaches | At cost | 26 weeks (90 of 100) | 13 weeks | Gain / lose over 1 point | Units | Closed |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| as it is | | | | | | | 3 |
+| never marks down | 24 | +2.2 | +1.0 (+0.2 to +1.7) | +1.0 | 12 / 3 | -1.7% | 3 |
+| holds no sales | 21 | +0.2 | +0.1 (+0.0 to +0.3) | +0.1 | 3 / 0 | -0.9% | 2 |
+| slow shoes stay at full price | 24 | +1.0 | +0.4 (-0.0 to +0.8) | +0.4 | 6 / 3 | -2.6% | 3 |
+| three times the stock, paid for | 24 | -24.7 | -41.1 (-61.9 to -37.6) | -42.4 | 0 / 24 | -5.9% | 7 |
+| three times the stock, in debt | 24 | -61.4 | -47.4 (-64.1 to -34.0) | -46.0 | 0 / 24 | -77.5% | 20 |
+| tags 10% lower | 24 | -4.9 | -4.3 (-4.8 to -2.2) | -4.3 | 1 / 20 | +9.7% | 3 |
+| tags 10% higher | 24 | -0.9 | -1.8 (-2.3 to -1.1) | -1.8 | 2 / 16 | -17.4% | 3 |
+| half the staff hours | 19 | +2.3 | +1.7 (+0.8 to +2.5) | +1.7 | 11 / 3 | -10.3% | 1 |
+| nobody but the owner | 19 | +0.3 | -0.9 (-3.3 to +3.8) | -0.7 | 8 / 9 | -22.3% | 1 |
+| refills to six weeks, the owner left whole | 24 | +0.2 | +0.5 (+0.1 to +0.7) | +0.6 | 6 / 4 | +0.7% | 3 |
+| a buyer who only knows six weeks | 24 | +2.0 | +3.3 (+0.7 to +4.2) | +2.9 | 16 / 6 | +4.5% | 2 |
+| an adviser with the sales | 24 | -0.0 | -0.1 (-0.3 to +0.2) | -0.1 | 3 / 3 | +0.5% | 3 |
+| an adviser with a notebook | 24 | +0.0 | -0.1 (-0.3 to +0.2) | -0.2 | 2 / 6 | +0.2% | 3 |
+
+The two rows on staff leave out five family shops, which have no paid hours. In this run they paid a few dollars for cover by a slip in the mend, found here and mended after it. Closed counts only the shops reached.
+
+**What stands after it**
+
+- **Deep stock loses by itself,** also when somebody gives the owner the money for it: 0 of 24 gain. A price change for good loses in most shops, either way.
+- **Two crude rules still lean the easy way.** Halving the staff's hours gains over a point in 11 of 19 and loses in 3. Never marking down gains in 12 of 24 and loses in 3. **A model trained here today would lean to both.**
+- **A buyer who knows no seasons does better than this owner** in 16 of 24, by about 3 points, while the size of a refill gives only 0.5. So the fault is not in how much the owner refills. It is in how they treat seasonal shoes: when they
+  buy, how deep, or when they mark down. Which of these was not taken apart. **This is the next thing to look at.**
+- **The plain adviser gains nothing here,** with a notebook or without.
+- 3 of 24 closed within the year.

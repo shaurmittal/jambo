@@ -247,7 +247,9 @@ class WorldStaff:
         # A day on which the shop is shut is part of the owner's week all the same.
         there = dict.fromkeys(days, ()) | {day: self.shifts_on(day, hours_bps) for day in open_days}
         # The wages hold the usual cover, and with fewer hours paid for they hold less of it.
-        held = self.usual_cover * len(open_days) * min(1.0, hours_bps / 10_000)
+        # A family without staff has none to cut.
+        part = min(1.0, hours_bps / 10_000) if self.team.paid_hours else 1.0
+        held = self.usual_cover * len(open_days) * part
         hours = cover_hours(there, self.owner_can) - held
         return round(max(0.0, hours) * self.team.hour_costs_cents)
 

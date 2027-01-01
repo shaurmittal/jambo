@@ -45,7 +45,7 @@ TASKS = [
     (
         "Markdowns",
         "markdown and clearance",
-        "Never marking down still earns a little more: 0.7 and 0.8 points of sales in the middle of 16 shops, two sets of seeds (`11-stress-tests.md`). It was 3.5. The owner cuts every pair of a shoe when a third are too many (NF-84). An offer brings nobody in off the street (RB-086).",
+        "Never marking down still earns a little more: 0.7 to 1.0 points of sales in the middle shop, in three runs (`11-stress-tests.md`). It was 3.5. The owner cuts every pair of a shoe when a third are too many (NF-84). An offer brings nobody in off the street (RB-086).",
         "Trust that a markdown can pay and can cost, by shop. Do not trust a gain of a point or two: an adviser that always said no would still look slightly good.",
     ),
     (
@@ -69,7 +69,7 @@ TASKS = [
     (
         "Staffing",
         "staffing and owner workflow",
-        "Sending everybody home gains over a point in 6 of 16 fresh shops and loses over one in 6. Halving the hours gains over a point in 7 of 12 with paid staff and loses in 1 (`11-stress-tests.md`). The owner's own hours have no price, and nobody leaves because their hours were cut. How sales go with hours is in the middle of what was found (`thin_floor`) and at the low end without it.",
+        "Of 19 shops with paid staff, sending everybody home gains over a point in 8 and loses in 9. Halving the hours gains in 11 and loses in 3 (`11-stress-tests.md`). The owner's own hours have no price, and nobody leaves because their hours were cut. How sales go with hours is in the middle of what was found (`thin_floor`) and at the low end without it.",
         "Trust that the same cut can help one shop and ruin another. Do not score advice to cut hours without running it with `thin_floor` on and off, and without a price on the owner's time.",
     ),
     (

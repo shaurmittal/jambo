@@ -52,7 +52,8 @@ They have to be run again on this version.
 
 | Fault | Who |
 | --- | --- |
-| **Half the staff hours still leans the easy way:** of 12 fresh shops with paid staff 7 gain over a point by it and 1 loses over one. Sending everybody home is even, 6 and 6. The owner's own hours have no price and nobody leaves over cut hours ([11-stress-tests.md](../realism-rebuild/11-stress-tests.md)) | Mac |
+| **Half the staff hours still leans the easy way:** of 19 shops with paid staff 11 gain over a point by it and 3 lose. The owner's own hours have no price ([11-stress-tests.md](../realism-rebuild/11-stress-tests.md)) | Mac |
+| **A buyer who knows no seasons does better than the simulated owner** in 16 of 24 shops, by about 3 points. The size of a refill explains 0.5 of it, and the rest was not taken apart | Mac |
 | How strongly shoppers mind a price does not look at the shop's own margin, so a plainly lower price pays in two shops of three | Rebuild lane |
 | The money in the bank on the first day does not look at when the year's buying falls: one shop of 32 fell over it | World lane |
 
