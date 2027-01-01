@@ -6,8 +6,8 @@ Every arm is a rule no careful owner has, or one that a shop could take from an 
 one wins nearly everywhere, a model trained here learns it, whatever is true outside. The table
 says for each: how many shops it reaches at all, and over those the middle change in what the shop
 earned, in points of its own sales, with what is left valued at cost, at 26 weeks and at 13; how
-many gained and lost more than a point; and how many closed. The range is the luck of which shops were
-drawn. It does not have the luck of a single year in it.
+many gained and lost more than a point; and how many closed. The range is the luck of which shops
+were drawn. It does not have the luck of a single year in it.
 
 A shop of one seed is the same shop with the same shoppers in every arm. Each run is a process of
 its own, since the arms on staff hours change a function for the whole process.

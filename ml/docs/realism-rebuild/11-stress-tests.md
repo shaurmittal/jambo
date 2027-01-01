@@ -40,6 +40,10 @@ Two things were outside of what is known about small shops, and one was at its e
 7), and 5 of 21 lose money (the founders' guide is 1 to 2 of 5). Four of 24 closed within the year. The founders' guide is 11 to 14 of 100 in 16 months, so that may still be too many;
 24 shops cannot tell. These are the seeds on which the faults were found.
 
+> **Read this before the two tables of runs one and two.** An independent check on 1 January ([13-third-audit.md](13-third-audit.md)) found three rows unfair. "Six weeks of stock" also took the owner's seasons, orders ahead
+> and markdowns away: with the owner left whole the same 16 shops gain 0.6 points and not 3.5. "Half the staff hours" and "nobody but the owner" count shops that have nobody to send home.
+> "Three times the stock" began in debt in 14 of 16 shops. "Hears more requests" was an adviser with a notebook. Run three, at the end, is on the mended tool.
+
 ## Second run: 16 shops nobody had looked at (seeds 606 and 707), on `a89c978e`, after the three mends
 
 "90 of 100" is where the middle lands when the 16 shops are drawn again. It has the luck of which shops, and not the luck of a single year.
@@ -64,8 +68,8 @@ Two things were outside of what is known about small shops, and one was at its e
 - **Half the hours still leans the easy way:** 7 shops gain more than a point and one loses more than one. Two things that would speak against it are not in the world: what the
   owner's own hours are worth to them, and people who leave because their hours were cut. So advice to cut hours must not be scored here without saying so.
 - **Never marking down** still gains a little, 0.8 points, where it once gained 3.5. Whether that is true outside is not known. An adviser that always says "no markdown" would look slightly good here.
-- **A plain rule of six weeks of stock beats the simulated owner in 13 of 16 shops, and this is the largest fault left.** The owner's skill was never set against a real one (RB-075). Until it is, beating
-  this owner proves nothing, and a method has to be set against the plain rule as well.
+- ~~A plain rule of six weeks of stock beats the simulated owner, the largest fault left.~~ **Withdrawn:** see the note above. What stands is that the owner's skill was never set against a real one
+  (RB-075), so beating this owner proves nothing.
 - **Hearing more of the requests is worth little** to this owner.
 - 1 of 16 closed in the year here, and 4 of 16 with the first seeds. 16 shops cannot tell those apart from the guide.
 
