@@ -332,6 +332,20 @@ The plan (every tag at the shop's middle markup) on the base as it is: +1.1 / +0
 
 Three readings in one night were made from seed 42 alone and did not hold on seed 7: this one, "money to spare has no use" and "pairs gain more than the sum". The rule this lane takes from it: no sentence about a direction goes into the handoff from one seed.
 
+### Batch 15, Jan 1, 2027 (05:50 IST): a third seed on the base, and the owner's pay read again
+
+Seed 11 on the base (`7912a77`), 12 runs of 12 shops for a year, each against its own control (report section 3, "Seed 11"). The control misses 28.7% of first wishes, 2 shops close, and 9 of 12 lose money at 26 weeks.
+
+- **Held on a third seed:** a tenth off pays in 2 or 3 shops of 12 (0 to 3 over three seeds); the six-week rule gains at cost and at 26 weeks and not sold up; the flat-markup plan is two-sided (4 to 7 of 12).
+- **Weaker on the third seed:** never marking down earns more in 9 / 7 / 8 shops of 12 and by half a point once the leftover is valued. "10 to 12 of 12" was two seeds' answer. Three to five shops gain from marking down here.
+- **Sharper:** a rule that buys what sold last month misses 44% of first wishes and earns 3.8 points more than the owner at 26 weeks and 7.9 sold up, in 8 shops of 12. It did on seed 7 too and not on seed 42. Every benchmark is measured against an owner who loses to that.
+- **Corrected: what the owner's pay does.** Batch 13 said that on seed 7 the pay left in the shops means 17% more pairs sold and no closures. Switching `owner_pay` off also sets the first day's money by the older rules, which is 2 to 20 times as much in most shops (N-99; the decision is in `docs/DECISIONS.md`, Dec 29, and this lane overlooked it). A diagnostic that keeps the first day's money and stops only the pay (`scripts/realism_rebuild/pay_only.py`; unchanged, it gives the control byte for byte) was run on seeds 42, 7 and 11: the pairs sold change in 3, 7 and 5 shops of 12, the middle result moves by nothing, by −0.1 / −1.1 / −2.6 points and by nothing, and no closing shop is saved. The 17% belongs to fuller banks.
+- The five shops that close in most runs on the three seeds take 53,000 to 104,000 a year and open with 13,000 to 22,000 in the bank.
+
+The register has 260 issues (NF-99 added; NF-01 and NF-97 carry the three-seed results) on `shaurya/mend-register-nf77` at `71f648d`, and its check passes. The new rows are in `rows/base-7912a77/`.
+
+This is the fourth reading in one night that a further run overturned. The first three were from one seed; this one was from a switch that changes two things, which the "one thing at a time" table should have caught before it was written.
+
 ### Running now
 
 Nothing. All of this session's queues have ended.
@@ -339,7 +353,7 @@ Nothing. All of this session's queues have ended.
 ### Next
 
 1. The founders' nine questions in `08-founder-handoff.md`. The one that unblocks most is what a shoe's price is measured against (question 7).
-2. A seed of shops with money and a seed without, chosen beforehand, for any question about cash: the two seeds here differ in exactly that and give opposite answers.
+2. For any question about cash: seeds chosen beforehand, and the first day's money and the owner's pay changed one at a time (N-99). The three seeds here differ in how many shops run dry (2, 9 and 7 of 12).
 3. A price on a bank below zero and a use for a balance (N-01), once the staff rule is settled and new rules may be started.
 4. The simulated owner set beside something real (RB-075): a retailer's order history, or a founder's stated target.
 5. The retailer questions in the handoff. No code replaces them.
