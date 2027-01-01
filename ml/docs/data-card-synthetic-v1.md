@@ -219,7 +219,7 @@ uv run python -m jambo_ml.simulate.export --run synthetic-v1-seed42-2stores-90da
 ```
 
 - **What is in it:** all 13 observed tables, with the rows whose `available_at` is strictly before the moment. Without `--as-of` it is every row of the run, also sales that were keyed in after its last day. The columns are the ones named in `EXPORTED` in `export.py`. A new column stays out until someone adds it there on purpose. The table `price_list_changes` is in it too, but only when it had a row by that moment. Before that the export has no file for it and `export.json` does not name it, because an empty file would say that prices are going to rise. The same goes for `request_notes`, the notebook that some shops keep, and `advice_given`, the log of an adviser.
-- **What is not in it:** the table `supplier_answers` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `order_id`, `variant_id` and `more_from_day`), the table `shifts` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `person_id`, `starts_at` and `ends_at`), the hidden layer, `manifest.json`, the run report, the seed, the settings and the code version. The column `run_id` is left out too, because the usual run id has the seed in it. The command prints which run the export came from, and the export does not say. A path that gives the run away is refused, because a model can see the whole path of what it is given. The run's name, its id, the first 8 characters of its fingerprint and a seed of 8 digits or more may not be in the export's folder name or in any folder above it. Neither may `seed42` when 42 is the seed. A short seed by itself and the word "seed" are only refused in the last folder, because higher up they can be there by accident.
+- **What is not in it:** the table `supplier_answers` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `order_id`, `variant_id` and `more_from_day`), the table `shifts` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `person_id`, `starts_at` and `ends_at`), the table `supplier_offers` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `offer_id`, `supplier_id`, `variant_id`, `units_left`, `unit_cost_cents`, `until_day` and `ordered`), the hidden layer, `manifest.json`, the run report, the seed, the settings and the code version. The column `run_id` is left out too, because the usual run id has the seed in it. The command prints which run the export came from, and the export does not say. A path that gives the run away is refused, because a model can see the whole path of what it is given. The run's name, its id, the first 8 characters of its fingerprint and a seed of 8 digits or more may not be in the export's folder name or in any folder above it. Neither may `seed42` when 42 is the seed. A short seed by itself and the word "seed" are only refused in the last folder, because higher up they can be there by accident.
 - **What is refused:** a run in which any store had `adviser="all-requests"`. That adviser is told of every request that was not met, and the size of the store's orders gives it away. The run's manifest says so under `diagnostic`, and a run of older code is known by the settings of its stores.
 - **`export.json`** has the moment (`as_of`, empty for a whole run), the rows and columns of every table, a fingerprint of the exported rows, the warning below, and `made_from`: a short code that is the same for every run of one seed. The seed cannot be read from the code. Someone can guess a seed and check it against the code, but the `stores` table and the catalog already allow that, and there a guess takes about a hundredth of the time. So the code has no secret salt: everyone who compares exports would need the same one, and it would protect nothing more.
 - **What it says about later days** is only what a store would know: its planned launches, the days suppliers promised, the days bills are due, and that day's closing time. An export of one moment is the same however long the run went on after it.
@@ -454,21 +454,6 @@ A line in the shop's notebook: somebody asked for this and did not get it. Only 
 | `day` | The day on which they asked | Not on the list |
 | `variant_id` | What was written down. Not always what was wanted | Not on the list |
 
-#### `supplier_offers`
-
-One size of a closeout as a shop was offered it, once, at closing time of the day it first saw it. Only with `closeouts`: a run without such a row has no file for this table. **The whole table is left out of an export,** because an offer is an email or a call and in no till system. What was taken is in `purchase_orders` as well.
-
-| Column | What it means | May a model see it? |
-|---|---|---|
-| `day` | The day the owner saw it and decided | Not on the list |
-| `offer_id` | The offer. Its sizes share it | Never |
-| `supplier_id` | The brand | Not on the list |
-| `variant_id` | The shoe and size | Not on the list |
-| `units_left` | How many pairs of it this shop could have | Not on the list |
-| `unit_cost_cents` | What one costs in the offer | Not on the list |
-| `until_day` | The last day of the offer | Not on the list |
-| `ordered` | How many the owner took, 0 for a refusal | Not on the list |
-
 #### `advice_given`
 
 The adviser's own log, with the setting `adviser`: one suggestion on one evening, and what the owner did with it. It is in no till system. What the owner orders without it is in `purchase_orders`. **A skipped suggestion says nothing about whether it was good.**
@@ -492,6 +477,21 @@ Some hours that somebody was on the floor, from the shop's own schedule. It says
 | `person_id` | `owner`, a number for each employee, or `stand-in` for somebody who opens the door when the owner is away and nobody else is there | Not on the list |
 | `starts_at` | When they began, in UTC | Not on the list |
 | `ends_at` | When they were done, in UTC | Not on the list |
+
+#### `supplier_offers`
+
+One size of a closeout as a shop was offered it, once, at closing time of the day it first saw it. Only with `closeouts`: a run without such a row has no file for this table. **The whole table is left out of an export,** because an offer is an email or a call and in no till system. What was taken is in `purchase_orders` as well.
+
+| Column | What it means | May a model see it? |
+|---|---|---|
+| `day` | The day the owner saw it and decided | Not on the list |
+| `offer_id` | The offer. Its sizes share it | Never |
+| `supplier_id` | The brand | Not on the list |
+| `variant_id` | The shoe and size | Not on the list |
+| `units_left` | How many pairs of it this shop could have | Not on the list |
+| `unit_cost_cents` | What one costs in the offer | Not on the list |
+| `until_day` | The last day of the offer | Not on the list |
+| `ordered` | How many the owner took, 0 for a refusal | Not on the list |
 
 ### The hidden layer
 
