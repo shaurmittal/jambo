@@ -67,6 +67,23 @@
 - **The setting by itself changes little:** 0.5% and 1.2% more pairs sold. One shop fewer closes on seed 42, and as many on seed 7.
 - **No finding here comes from one seed alone,** but two seeds are few.
 
+## With everything that is joined (`REBUILT`)
+
+The same 24 shops on `bec76cc`, a year, computed once. Earned at 26 weeks in points of sales, middle shop, then shops of 12 that earn more.
+
+| | Seed 42 | Seed 7 |
+| --- | --- | --- |
+| The setting on, beside off | **+3.0, 11** | **+1.2, 10** |
+| Pairs sold | +0.2% | +0.2% |
+| First wishes missed, of 100 | 23.5 to 22.7 | 35.6 to 36.0 |
+| Shops closed | 1 and 1 | 1 and 2 |
+| With it on, tags times 0.95 | 0.0, 6 | -0.9, 4 |
+| With it on, tags times 1.05 | -1.1, 3 | -0.3, 6 |
+
+- **The world is a little kinder with it: shops sell as many pairs, and dearer ones.** Without the setting a shoe that is dear beside the rest of its shop was asked for less, whatever made it dear. Now most of that has a reason. In shop 7/1 the middle wish on the first day goes to a shoe of 158 and no longer 148, where the shelf holds shoes of 162 on average.
+- **It is no gain of any plan,** since nobody in the shop did anything. But a run with it and a run without must never be compared as if an owner had done better.
+- **Neither 5% up nor 5% down wins nearly everywhere.**
+
 ## What it does not do
 
 - **No other shop is near.** This is one price for the whole trade, the same all year. Shops that open, close and hold sales near by are `neighbours` (THE-STREET.md), and their factor belongs in `Goods.usual`.
