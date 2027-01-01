@@ -49,7 +49,7 @@ takes in about what it loses (27).
 **We did not choose the numbers to make the second year level.** The middle
 is "what wears out is replaced", and nothing was moved after we saw the table.
 
-**Whole shops with their owners** are being run, and the table comes here.
+**Whole shops with their owners** were measured by the checks lane, which did not build it: 24 shops that nobody had seen (seeds 2121, 2222 and 2323), a year, each against itself, computed once. The middle shop earns +1.9 points of sales more (+0.2 to +3.8), 14 shops gain and 5 lose, 1 closes and 3 without it, 4 lose money and 8 without it. That is not why it is on. It is on because a range that doubles or dies out has no cause. My own run over two years was stopped after 8 shops and says nothing.
 
 ## What it does not do
 

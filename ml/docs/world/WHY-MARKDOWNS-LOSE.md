@@ -62,6 +62,7 @@ Two runs of the same shop, one with the owner's cuts on single shoes and one wit
 ## What a real shop may have that this one has not
 
 1. **Place.** Here old boots take no room from new sandals. No shelf is ever full.
+   (That was so on `b4f6f64`, when this was measured. Since the same afternoon `wall_room` gives a shop so many places, and it is on in `REBUILT`. The numbers on this page are from before it.)
 2. **A use for the money.** A shop with money to spare earns nothing with it here, and one without pays no price for that.
 3. **More people for a real clearance.** `sale_draws` has some of it.
 
