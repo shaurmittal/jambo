@@ -62,9 +62,9 @@ Ids in brackets are claims in `evidence/`. "Class" is the class of the evidence,
 | N-99 | **Shops were planned for twice the shoppers they serve.** Mended by `fits_its_sales` ([15](15-beside-the-founders-answers.md)) | Found by the checks lane, 1 January 2027 | - | - |
 | N-100 | **An owner had no time to order in the shop, so everyday shoes that sold stayed away.** Mended by `quiet_hours` | Found by the checks lane, 1 January 2027 | - | - |
 | N-101 | **A wall without an end.** `wall_room` ends it | Found by the checks lane, 1 January 2027 | - | - |
-| N-102 | **An owner bought every shoe of a fuller season as if nothing shared its shoppers.** Most allow for it with `shared_shoppers` | Found by the checks lane, 2 January 2027 | - | - |
-| N-103 | **The first half-year of every run is a run-in.** Not mended: nothing in the first 26 weeks may be a label or a score | Found by the World lane, the cause by the checks lane, 2 January 2027 | - | - |
-| N-104 | **The plain rules that a model has to beat were wrong for new shoes,** and five other calculators failed on a small case. Mended by their owner | Found by the checks lane, 2 January 2027 | - | - |
+| N-103 | **An owner bought every shoe of a fuller season as if nothing shared its shoppers.** Most allow for it with `shared_shoppers` | Found by the checks lane, 2 January 2027 | - | - |
+| N-104 | **The first half-year of every run is a run-in.** Not mended: nothing in the first 26 weeks may be a label or a score | Found by the World lane, the cause by the checks lane, 2 January 2027 | - | - |
+| N-105 | **The plain rules that a model has to beat were wrong for new shoes,** and five other calculators failed on a small case. Mended by their owner | Found by the checks lane, 2 January 2027 | - | - |
 
 ## Found in outside evidence
 

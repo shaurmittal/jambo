@@ -2803,7 +2803,7 @@ new(
     "Places for so many shoes. What does not fit waits in the back, where only who asks by name gets it.",
 )
 new(
-    "102",
+    "103",
     "WP-09",
     "An owner bought every shoe of a fuller season as if nothing shared its shoppers",
     "What a size sells now set the buy for a season in which two or three times as many sizes hang. In four shops looked at the owners expected 1.3 to 2.4 times what was then wished for, and one went from 796 pairs to 2,400. A buyer who knows no seasons earned more in 29 of 48 shops.",
@@ -2812,7 +2812,7 @@ new(
     "Most owners set what hangs now beside what will hang then. One in five never thinks of it, and the others allow for a part.",
 )
 new(
-    "103",
+    "104",
     "WP-12",
     "The first half-year of every run is a run-in",
     "On day 1 a shop holds less than its owner refills to, and orders nothing for the spring that it should have ordered in the autumn. It buys about 159 pairs for 100 sold in the first year and about 117 in the second. What the shelves lack lies in the bank, so nobody is poorer, but the buying is not that of a settled shop.",
@@ -2821,7 +2821,7 @@ new(
     "No label, no score and no feature window from the first 26 weeks of a run.",
 )
 new(
-    "104",
+    "105",
     "WP-12",
     "The plain rules that a model has to beat were wrong for new shoes",
     "The rule for demand and the list of slow shoes went by 91 days, also for a shoe a week old: 4 sold in its first week became 4 for the next 13. Five more of the sixteen calculators failed on a small case each.",
