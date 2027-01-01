@@ -61,6 +61,8 @@ On the same 60 shops (`b55f44eb`, seeds 3301, 3407, 3511). The calculators see o
 
 And pairs that a brand took back no longer count as vanished, where the shop knows of the deal.
 
+**What the counting list is worth over a month.** Measured on 55 shops of `b55f44eb`: 20 sizes counted each week, five weeks in a row, starting a year in. The old list named the same sizes again (95 of 100 on the later lists) and found 16 of 100 wrong dollars. The new one found 40, and 22 of 100 on its later lists were repeats, because they had moved. "Found" is against the wrong dollars of the first evening, and new mistakes of those weeks count too. The counts are only noted: nobody corrects the record in the made-up shop, so this is not what a shop would save.
+
 ## What was not checked
 
 - **Nothing here has met a real store's file.** The bill check needs a bill line for each size. Many real bills have one total.
