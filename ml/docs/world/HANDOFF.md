@@ -1,10 +1,11 @@
 # Store generator integration
 
-## 1 January, 06:18 IST • `price_elsewhere`, to be connected
+## 1 January, 12:10 IST • Nothing waits to be connected
 
-Branch `shaurya/world`, on top of `bec76cc`. Off by default, needs `tag_price` ([PRICE-ELSEWHERE.md](PRICE-ELSEWHERE.md)). The runtime's part, the data card's row and a test in `tests/integration` are one patch: [trial/price-elsewhere-runtime.diff](trial/price-elsewhere-runtime.diff). Whoever connects it decides whether it joins `REBUILT`.
-
-`opening-runtime.diff` is connected.
+- **`price_elsewhere` is connected** in `ishnoor/realism-rebuild` `b4f6f64` and in `REBUILT` ([PRICE-ELSEWHERE.md](PRICE-ELSEWHERE.md)). So are the two mends of the first day below. The patches in `trial/` are kept as they were made and need not be applied again.
+- **A finding, and no change:** why never marking down still wins ([WHY-MARKDOWNS-LOSE.md](WHY-MARKDOWNS-LOSE.md)). It waits for shop owners, question 37 in [NOTES-FOR-SHAURYA.md](NOTES-FOR-SHAURYA.md).
+- **Open with the checks lane:** sold-out shoes count in the window of `sale_draws` (issue #1, 1 January, 08:27 and 11:11 IST).
+- **Open for the founders:** questions 29, 31 to 37.
 
 ## 1 January, 00:43 IST • Two mends of the first day, to be connected
 
