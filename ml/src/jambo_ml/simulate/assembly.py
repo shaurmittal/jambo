@@ -11,10 +11,11 @@ meets the other side here and nowhere else.
 
 import math
 import re
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta
-from functools import lru_cache, partial
+from functools import cached_property, lru_cache, partial
 from itertools import count
 
 from jambo_ml.simulate.assembly_back_office import WorldBackOffice
@@ -37,6 +38,7 @@ from jambo_ml.simulate.core.interfaces import (
     StoreScenario,
     TryOn,
     VariantInfo,
+    Visible,
     WallDemand,
     listed_later,
 )
@@ -221,6 +223,13 @@ from jambo_ml.simulate.world.supplier_stock import (
 from jambo_ml.simulate.world.suppliers import opening_cash_cents, opening_pack_limit
 from jambo_ml.simulate.world.thin_floor import cover_hours, owner_can, thin_floor, usual_hours
 from jambo_ml.simulate.world.traffic import TrafficRules, traffic_day, traffic_rules
+from jambo_ml.simulate.world.wall_room import (
+    LOOKS_BACK_DAYS,
+    Shown,
+    WallRoom,
+    in_the_back,
+    wall_room,
+)
 from jambo_ml.simulate.world.worn_out import steady_hours, tired_owner
 from jambo_ml.simulate.world.wrong_boxes import (
     put_back_as,
@@ -457,6 +466,11 @@ class WorldOptions:
     # for as long as the run lasts. What people want stays what it is, and what they ask for goes by
     # the shelf. So two buying rules no longer hear the same requests.
     on_the_wall: bool = False
+    # The wall has places for the shoes a shop opened with and up to four in ten more. What does not
+    # fit waits in the back, where only those get it who ask for it by name
+    # (ml/docs/world/WALL-ROOM.md). Every range is an assumption. Off, a shop shows all it has. It
+    # needs on_the_wall.
+    wall_room: bool = False
     # A supplier has none of a size for weeks, and stops making some shoes for good
     # (ml/docs/world/SUPPLIER-STOCK.md). It refuses such an order within 5 days and says from when
     # there is more, and the owner goes by that. Fewer and fewer people want a shoe that is stopped.
@@ -850,6 +864,11 @@ class WorldOptions:
     # the owner gets to everything, every evening. It goes by the owner's hours on the floor and is
     # refused without staff_roster.
     owner_evenings: bool = False
+    # The owner also looks at the list, orders and does the bills in the shop while no shopper needs
+    # anybody (ml/docs/world/OWNER-EVENINGS.md). A full day leaves less of that, and so do fewer
+    # people on the floor. The range is an assumption. Off, all of it waits for the evening. It
+    # needs owner_evenings and busy_floor.
+    quiet_hours: bool = False
     # A seasonal shoe that is left over is last year's model when its season comes back
     # (ml/docs/world/CARRY-OVER.md): it is wanted a part of what it was the season before, and less
     # again the year after. Each item draws its part, so a classic comes back nearly as it was and
@@ -1062,6 +1081,11 @@ class WorldOptions:
                 "says that it has none. It needs core_styles and supplier_stock, and that needs "
                 "on_the_wall"
             )
+        if self.wall_room and not self.on_the_wall:
+            raise ValueError(
+                "wall_room is about shoes that shoppers do not see, and without on_the_wall they "
+                "ask for all of them. It needs on_the_wall"
+            )
         if self.supplier_stock and not self.on_the_wall:
             raise ValueError(
                 "supplier_stock is about shoes that are gone for good, and without on_the_wall "
@@ -1099,6 +1123,11 @@ class WorldOptions:
         # What builds on another comes first, so each says for itself what is missing.
         on_the_floor = ("fixed_costs", "staff_roster", "busy_floor")
         for name, what, needs in (
+            (
+                "quiet_hours",
+                "what an owner gets done while no shopper needs them",
+                (*on_the_floor, "owner_evenings"),
+            ),
             ("steady_hours", "people whose hours are cut", (*on_the_floor[:2], "paid_cover")),
             (
                 "tired_owner",
@@ -1489,6 +1518,40 @@ class WorldPatience:
                 for request, one in zip(back, today.comes, strict=True)
             },
         )
+
+
+@dataclass(frozen=True)
+class WorldPlaces:
+    """The places on one generated store's wall, by its owner's own records (world/wall_room.py)."""
+
+    rule: WallRoom
+    launched: Mapping[str, date]  # of every variant
+
+    @cached_property
+    def sizes(self) -> Mapping[str, int]:
+        """How many sizes each shoe comes in."""
+        return Counter(shoe_of(variant_id) for variant_id in self.launched)
+
+    def in_the_back(self, day: BusinessDay, there: Set[str], visible: Visible) -> frozenset[str]:
+        sizes = Counter(shoe_of(variant_id) for variant_id in there)
+        if len(sizes) <= self.rule.places:
+            return frozenset()
+        sold: Counter[str] = Counter()
+        for back in range(1, LOOKS_BACK_DAYS + 1):
+            for sale in visible.sales_on(day.day - timedelta(days=back)):
+                sold[shoe_of(sale.variant_id)] += sale.units
+        since: dict[str, date] = {}
+        for variant_id in there:
+            shoe, launch = shoe_of(variant_id), self.launched[variant_id]
+            since[shoe] = min(launch, since.get(shoe, launch))
+        back = in_the_back(
+            self.rule,
+            (
+                Shown(shoe, (day.day - since[shoe]).days, sold[shoe], n / self.sizes[shoe])
+                for shoe, n in sizes.items()
+            ),
+        )
+        return frozenset(v for v in there if shoe_of(v) in back)
 
 
 @dataclass(frozen=True)
@@ -2967,6 +3030,11 @@ def world_store(
             supplier_kinds=options.supplier_kinds,
             stock_counts=options.stock_counts,
             owner_evenings=options.owner_evenings,
+            quiet_minutes_each=busy_floor(
+                seed, store.store_id, shoes=store.segment != "apparel"
+            ).minutes_each
+            if options.quiet_hours
+            else None,
             typed_in_later=options.boxes_wait
             and not boxes_wait(seed, store.store_id).booked_at_the_door,
             store=store,
@@ -3118,6 +3186,14 @@ def world_store(
         if options.paid_cover:
             back_office = replace(back_office, cover=partial(crew.cover_cents, closed))
             resolved["paid_cover"] = {"owner_can": crew.owner_can, "usual_cover": crew.usual_cover}
+    places = None
+    if options.wall_room:
+        shown = {shoe_of(row.variant_id) for row in rows if row.opening_units > 0}
+        places = WorldPlaces(
+            wall_room(seed, store.store_id, len(shown)),
+            {row.variant_id: row.launch for row in rows},
+        )
+        resolved["wall_room"] = asdict(places.rule)
     source = {
         "generator": "world",
         "seed": seed,
@@ -3139,6 +3215,7 @@ def world_store(
         demand=wants,
         memory=memory,
         wall=None if wall_rule is None else WorldWall(seed, store.store_id, wall_rule, wants),
+        wall_places=places,
         patience=patience,
         hope=hope,
         exchanges=swaps,

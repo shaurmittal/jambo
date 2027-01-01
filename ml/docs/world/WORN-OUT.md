@@ -27,7 +27,7 @@ Two settings, `steady_hours` and `tired_owner`, **both off by default.** The cod
 | Mistakes | 1.2 to 2 times as many | Our assumption |
 | Falls ill | 2 to 12 of 100 weeks, for 2 to 6 days, and a stand-in is paid where nobody else is there | Our assumption |
 
-**An owner's evening gets shorter after a long day already** (`owner_evenings`).
+**An owner's evening gets shorter after a long day already** (`owner_evenings`), and with fewer people there are fewer quiet hours to order in (`quiet_hours`).
 
 ## What it does not do
 

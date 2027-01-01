@@ -143,7 +143,7 @@ from jambo_ml.simulate.world.network import deliveries
 from jambo_ml.simulate.world.new_openings import NewOpening, takes_a_pay, takes_home
 from jambo_ml.simulate.world.order_days import OrderDays, order_days
 from jambo_ml.simulate.world.other_costs import LAST_LOAN_DAY, OtherCosts, other_bills, rent_now
-from jambo_ml.simulate.world.owner_evenings import owner_evenings
+from jambo_ml.simulate.world.owner_evenings import owner_evenings, uses_quiet
 from jambo_ml.simulate.world.owner_pay import (
     LOOKS_BACK_DAYS as SPENDING_DAYS,
 )
@@ -556,6 +556,8 @@ class WorldBackOffice:
     # Whether this owner has only so much time in an evening (OWNER-EVENINGS.md). Off: the owner
     # gets to everything, every evening.
     owner_evenings: bool = False
+    # With quiet_hours: the minutes that a shopper takes here. None: the owner has the evening only.
+    quiet_minutes_each: float | None = None
     # Whether what lands is typed in only when somebody unpacks it (BOXES-WAIT.md). The owner sees
     # the box in the back room and does not order again what is in it.
     typed_in_later: bool = False
@@ -1004,7 +1006,12 @@ class WorldBackOffice:
         )
         if self.owner_evenings:
             rule = owner_evenings(self.seed, self.store_id)
-            self._time = OwnersTime(rule, self.seed, self.store_id, self.policy, self.first_day)
+            quiet = None
+            if self.quiet_minutes_each is not None:
+                quiet = (uses_quiet(self.seed, self.store_id), self.quiet_minutes_each)
+            self._time = OwnersTime(
+                rule, self.seed, self.store_id, self.policy, self.first_day, quiet
+            )
 
     def _judge_the_styles(self) -> dict[tuple[str, str], float]:
         """The belief behind the first buys, the same one that shaped the opening stock.
@@ -1243,6 +1250,9 @@ class WorldBackOffice:
             }
         if self._time is not None:
             settings["owner_evenings"] = asdict(self._time.rule)
+            if self._time.quiet is not None:
+                share, minutes_each = self._time.quiet
+                settings["quiet_hours"] = {"uses": share, "minutes_each": minutes_each}
         if self._counts_rule is not None:
             settings["stock_counts"] = _counts(self._counts_rule)
         if self._takes_more is not None:

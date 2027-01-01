@@ -250,6 +250,19 @@ class WallDemand:
     wanted: Mapping[str, Request] = field(default_factory=dict)
 
 
+class WallPlaces(Protocol):
+    """Which of the shoes that are there have no place on the wall. It keeps nothing."""
+
+    def in_the_back(
+        self, day: "BusinessDay", there: Set[str], visible: "Visible"
+    ) -> frozenset[str]:
+        """The variants nobody sees today: whole shoes, and all of them in there.
+
+        there has the variants with a unit at the opening. visible is what the owner knows by then.
+        """
+        ...
+
+
 class WallShoppers(Protocol):
     """What the day's shoppers ask for when they see which shoes are there.
 
@@ -915,6 +928,9 @@ class StoreScenario:
     # Has some of the others ask for something else when a shoe is not there, or for nothing. None:
     # everybody asks for what they came for.
     wall: WallShoppers | None = None
+    # Leaves some of what is there in the back, where only those see it who ask for it by name.
+    # It needs wall. None: everything that is there is shown.
+    wall_places: WallPlaces | None = None
     # Sends some of the others home to wait for a markdown, and brings some back. None: nobody
     # waits.
     patience: ShopperPatience | None = None

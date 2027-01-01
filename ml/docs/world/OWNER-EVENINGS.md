@@ -41,10 +41,25 @@ Rent, wages and the bank are paid without anybody sitting down for them.
 | Asking for one odd size to be counted | 0.5 to 3 minutes | By ratio | |
 | A supplier calls about a late bill after | 3 to 21 days | By ratio | |
 
+## The quiet hours: `quiet_hours`
+
+**Off by default. It needs `owner_evenings` and `busy_floor`.** An owner on the floor also works at the list, the orders and the bills while no shopper needs anybody.
+
+**Why it came.** On 1 January 2027 six of 24 shops missed over half of the first choices. In two of them most of the misses were everyday shoes that had sold and were not ordered again. Their owners had under ten minutes an evening for about 400 shoes. With six times the minutes the four larger shops of the six missed about 30 of 100 and not 60. Without careful refills nothing changed. The two smallest hardly changed by either. **The world also contradicted itself:** `tired_owner` counts 4 to 14 hours of office work a week, and here there were one to five.
+
+| What | Number | Where it comes from |
+| --- | --- | --- |
+| Of the quiet time on the floor an owner uses | 10 to 50 of 100 | Our assumption. With half of 38 hours quiet that is 2 to 10 hours a week, so about those of `tired_owner`. It was set by that, before any shop was run with it, and not by the misses |
+| Shoppers helped for each pair sold | 2 | Our assumption |
+
+**With it** two of the 24 shops miss over half, and not six.
+
+**A full day leaves less of it, and so do fewer people.** So a shop that cuts its hours also orders later.
+
 ## What it does not do
 
 - **Nobody helps the owner.** Many have a bookkeeper or a manager, and pay bills from a list that the bank works off.
 - **What is unpleasant is not put off for longer.** Owners are said to put off markdowns and hard talks (R7-056). Here price tags only come last.
-- **No mornings and no quiet hours.** A shop owner does much of this at the counter on a Tuesday.
+- **No mornings.** The quiet hours in the shop are a setting of their own, below.
 - **Campaigns, choosing next season's range and rescues cost no time yet.**
 - **A late bill costs nothing here but patience.** `supplier_credit` can make a supplier who waits too long stricter.

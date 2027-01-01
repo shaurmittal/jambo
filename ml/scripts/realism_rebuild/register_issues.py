@@ -2775,3 +2775,30 @@ new(
     "A year with price rises loses shoppers that the same shop would keep had its owner raised the tags. Any comparison of an owner's rise with a brand's carries it.",
     "One rule for a rise whoever makes it, and a usual price that follows the cost of the day.",
 )
+new(
+    "99",
+    "WP-08",
+    "Shops were planned for twice the shoppers they serve",
+    "Stock, the number of shoes, rent and wages all went by the visits a shop was made for times how many ask for something. Shops sell about half of that. The middle shop held 40 weeks of stock where a founder says 13 to 20, and staff cost 26 to 41 of 100 dollars sold in four shops where the founders say 15 to 25.",
+    "R M C",
+    "Cutting staff and buying less pay in the simulator for a reason that no real shop has.",
+    "An established shop knows what it sells, and its stock, range, rent and wages go by that.",
+)
+new(
+    "100",
+    "WP-07",
+    "An owner had no time to order in the shop, and everyday shoes that sold stayed away",
+    "The list, the orders and the bills had the evening only: under ten minutes for some 400 shoes in the shops that missed most. Another rule of the same world counts 4 to 14 hours of office work a week.",
+    "R D",
+    "An adviser looks good for finding what the owner would have seen on a quiet morning.",
+    "Part of the quiet time on the floor goes to office work. A full day, or fewer people, leaves less of it.",
+)
+new(
+    "101",
+    "WP-09",
+    "A wall without an end",
+    "Every shoe that is there is seen. Five of nine shops had over 15% more shoes than on their first day for most of a year, and one 65% more.",
+    "M T",
+    "An old shoe that hangs costs nothing in the sale of a new one, which speaks against clearing it.",
+    "Places for so many shoes. What does not fit waits in the back, where only who asks by name gets it.",
+)

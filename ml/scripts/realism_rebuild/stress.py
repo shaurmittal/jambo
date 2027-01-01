@@ -181,7 +181,9 @@ def main() -> None:
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--out", type=Path, required=True)
     given = parser.parse_args()
-    arms = list(dict.fromkeys([AS_IT_IS, *given.arms.split(";")]))
+    arms = list(dict.fromkeys([AS_IT_IS, *(arm.strip() for arm in given.arms.split(";"))]))
+    if unknown := [arm for arm in arms if arm not in ARMS]:
+        parser.error(f"there is no arm called {unknown[0]!r}")
     without = tuple(name for name in given.without.split(",") if name)
     jobs = [
         (arm, int(seed), index, given.days, without)
@@ -192,10 +194,13 @@ def main() -> None:
     with ProcessPoolExecutor(
         given.jobs, mp_context=get_context("spawn"), max_tasks_per_child=1
     ) as pool:
-        rows = list(pool.map(live, jobs))
-    given.out.mkdir(parents=True, exist_ok=True)
-    text = "".join(json.dumps(row) + "\n" for row in rows)
-    (given.out / "rows.jsonl").write_text(text)
+        given.out.mkdir(parents=True, exist_ok=True)
+        rows = []
+        with (given.out / "rows.jsonl").open("w") as file:
+            for row in pool.map(live, jobs):
+                rows.append(row)
+                file.write(json.dumps(row) + "\n")
+                file.flush()
     print("\n".join(table(rows)))
 
 
