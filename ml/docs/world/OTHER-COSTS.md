@@ -38,6 +38,8 @@ end up there.
 
 ## What it leaves out
 
+- **With `sound_shops` the loan is another one:** 0.5 to 7% of the sales, likeliest 2%, for the same shops (`world/sound_shops.py`). Without it, it takes 5 to 25%
+  of the sales of a shop that has one, which no bank would have lent (seen on 1 January 2027, 24 shops of seeds 101, 202 and 303).
 - **No new loans** during the run, and no cash advances.
 - **No tax,** and no salary for the owner.
 - **The owner does not raise prices** because of any of this.

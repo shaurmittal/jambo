@@ -16,6 +16,7 @@ from jambo_ml.simulate.core.interfaces import (
     DayDemand,
     Delivery,
     Evening,
+    FloorDay,
     LateEntry,
     LateSpell,
     Loss,
@@ -464,6 +465,55 @@ def check_typed_units(scenario: StoreScenario, delivery: Delivery, typed: int) -
         )
 
 
+def check_floor_day(
+    scenario: StoreScenario,
+    day: BusinessDay,
+    made: DayDemand,
+    said: FloorDay,
+    is_open: bool,
+) -> None:
+    """Refuse a day on which the staff did what they cannot do.
+
+    They can keep somebody waiting, or not speak of all there is. They make nobody and nothing up.
+    """
+
+    def is_less(ask: Request, whole: Request) -> bool:
+        """Whether this is the same wish, or the same with something left out."""
+        second = ask.second
+        if second is not None and (whole.second is None or not is_less(second, whole.second)):
+            return False
+        alike = replace(ask, alternatives=whole.alternatives, second=whole.second)
+        return alike == whole and ask.alternatives in ((), whole.alternatives)
+
+    store = f"{scenario.store.store_id} on {day.day}"
+    if not is_open and (said.shifts or said.on_the_shelf):
+        raise ValueError(f"{store} is shut, and somebody works")
+    for one in said.shifts:
+        if not day.opens_at <= one.starts_at < one.ends_at <= day.closes_at:
+            raise ValueError(f"{store}: {one.person_id} works while the store is closed")
+    came = {request.request_id: request for request in made.requests}
+    asks = [request.request_id for request in said.demand.requests]
+    left = [one.request.request_id for one in said.left]
+    if said.demand.visits != made.visits or sorted(asks + left) != sorted(came):
+        raise ValueError(f"{store}: everybody who came is served or leaves, and nobody else")
+    for request in said.demand.requests:
+        if not is_less(request, came[request.request_id]):
+            raise ValueError(f"{store}: {request.request_id} asks for what they did not want")
+    if any(one.request != came[one.request.request_id] for one in said.left):
+        raise ValueError(f"{store}: somebody leaves with another wish than they came with")
+    if not set(said.demand.tried_on) <= set(made.tried_on):
+        raise ValueError(f"{store}: somebody tries something on who did not mean to")
+    there = {one.person_id for one in said.shifts}
+    if not set(said.served) <= set(asks) or any(
+        one.person_id not in there or not isfinite(one.mistakes) or one.mistakes < 0
+        for one in said.served.values()
+    ):
+        raise ValueError(f"{store}: somebody is served who does not ask, or by nobody who is there")
+    for delivery_id, at in said.on_the_shelf.items():
+        if not day.opens_at <= at < day.closes_at:
+            raise ValueError(f"{store}: the box {delivery_id!r} is unpacked while it is closed")
+
+
 def check_morning(
     scenario: StoreScenario,
     day: date,
@@ -522,6 +572,9 @@ def check_morning(
     share = morning.more_visits
     if type(share) not in (int, float) or not isfinite(share) or share < 0:
         raise ValueError(f"{store} cannot have {share!r} more visits. It is a share, 0 or above")
+
+    if type(morning.hours_bps) is not int or not 0 <= morning.hours_bps <= 10_000:
+        raise ValueError(f"{store} cannot pay for {morning.hours_bps!r} of its usual hours")
 
     if unknown := sorted(set(morning.recounts) - set(scenario.opening_units)):
         raise ValueError(f"{store} cannot count {unknown}, which it does not carry")

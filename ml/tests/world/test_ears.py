@@ -1,44 +1,8 @@
-"""An owner who is not always there, and who hears of some of those they lost."""
-
-from datetime import date, timedelta
+"""An owner who hears of some of those they lost."""
 
 import pytest
 
 from jambo_ml.simulate.world.hears import Ears, HearsRule, as_sales, hears_rule
-from jambo_ml.simulate.world.owner_time import (
-    OwnerTime,
-    has_time,
-    is_away,
-    owner_time,
-    what_gets_counted,
-)
-
-FIRST = date(2026, 1, 1)
-YEAR = [FIRST + timedelta(days=n) for n in range(365)]
-RULE = OwnerTime(skips=0.1, busy_adds=0.4, away_a_year=2, counts=5)
-
-
-def evenings(rule: OwnerTime, sold: int) -> int:
-    return sum(has_time(rule, 42, "store-1", day, sold=sold, usual=10) for day in YEAR)
-
-
-def test_after_a_busy_day_fewer_evenings_are_left() -> None:
-    assert evenings(RULE, sold=30) < evenings(RULE, sold=10) < 365
-
-
-def test_nobody_orders_while_the_owner_is_away() -> None:
-    away = [day for day in YEAR if is_away(RULE, 42, "store-1", day)]
-    assert 4 <= len(away) <= 28
-    assert not any(has_time(RULE, 42, "store-1", day, sold=0, usual=10) for day in away)
-
-
-def test_only_so_many_sizes_are_counted() -> None:
-    assert what_gets_counted(RULE, [f"v{n}" for n in range(9)]) == ("v0", "v1", "v2", "v3", "v4")
-
-
-def test_owners_differ() -> None:
-    assert len({owner_time(42, f"store-{n}") for n in range(30)}) == 30
-
 
 NEXT = {"9": ("8", "10")}
 

@@ -149,6 +149,19 @@ class Closeout:
 
 
 @dataclass(frozen=True, slots=True)
+class Offered:
+    """One size of a closeout as a shop saw it, and how many pairs the owner took."""
+
+    offer_id: str
+    supplier_id: str
+    variant_id: str
+    units_left: int
+    unit_cost_cents: int
+    until: date
+    ordered: int
+
+
+@dataclass(frozen=True, slots=True)
 class BookingOffer:
     until: date  # the last evening
     ladder: tuple[Step, ...]

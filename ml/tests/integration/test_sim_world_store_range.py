@@ -90,6 +90,12 @@ LATER = (
     "price_rises",
     "season_orders",
     "hits_again",
+    "staff_roster",
+    "busy_floor",
+    "able_staff",
+    "stretched_mistakes",
+    "boxes_wait",
+    "owner_evenings",
     "seasonal_sells_out",
     "credit_line",
     "one_shipment",
@@ -153,9 +159,11 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
         assert options.pop("markdown_response_share") is None  # it came after too
         # The settings of the realism rebuild, all off.
         for name in (
-            "goods tag_price local_trade floor_staff stock_costs owner_time owner_hears "
-            "always_follows sound_shops sound_returns stock_is_bought reasoned_sales "
-            "carry_over next_versions trades_calendar departments size_runs"
+            "goods tag_price local_trade stock_costs owner_hears "
+            "always_follows settled_stock sound_shops sound_returns stock_is_bought reasoned_sales "
+            "carry_over next_versions trades_calendar departments size_runs "
+            "economy neighbours opening_hours known_dates mishaps overheads "
+            "closeouts thin_floor paid_cover"
         ).split():
             assert options.pop(name) is False
         assert options.pop("adviser") is None

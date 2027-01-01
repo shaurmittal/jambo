@@ -493,9 +493,9 @@ NOT_FOUND: Final = "not found"
 class WalkedOut:
     """Somebody who wanted something and left, and not because it was gone.
 
-    Either nobody had time for them (floor_staff in WorldOptions), or it was in the building and
-    nobody found it (stock_costs). They have no row in the outcomes. This is never a loss for want
-    of stock: buying more would not have helped.
+    It was in the building and nobody found it (stock_costs). They have no row in the outcomes. This
+    is never a loss for want of stock: buying more would not have helped. Who left because
+    nobody had time for them is in not_served.
     """
 
     run_id: str
@@ -505,7 +505,7 @@ class WalkedOut:
     at: datetime  # UTC
     wanted: str  # the variant they would have asked for
     was_there: bool  # in the store that morning. What more staff could have sold
-    why: str  # NOBODY_FREE or NOT_FOUND
+    why: str  # NOT_FOUND
 
 
 @dataclass(frozen=True)
@@ -629,6 +629,114 @@ class WaitingShopper:
     came_back_day: date | None  # None: not while the run lasted
 
 
+# Why somebody who wanted something left without asking for it (NotServed).
+NOT_WON: Final = "not won over"
+
+
+@dataclass(frozen=True)
+class NotServed:
+    """Somebody who came for something and left without asking for it, because of the staff.
+
+    The outcomes do not have them, and the traffic counts them among the visits. The shop heard
+    nothing: no till and no request log has them. Only a run with busy_floor on (WorldOptions) can
+    have these.
+
+    With NOBODY_FREE they wanted that shoe, so truth.py counts them as demand that was not met.
+    With NOT_WON (able_staff) nobody talked them into it, and they are like whoever only looked.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str  # the id their request would have had
+    sequence: int
+    at: datetime  # when they came
+    wanted: str  # the variant they wanted first
+    why: str
+    waited_minutes: float
+    person_id: str | None  # who helped them. None: nobody did
+
+
+@dataclass(frozen=True)
+class HelpedShopper:
+    """Who helped somebody that asked for something, and how much time there was for it.
+
+    One row for each request of a visitor, with busy_floor on (WorldOptions).
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str  # the request's id
+    sequence: int
+    at: datetime
+    person_id: str
+    waited_minutes: float
+    rush: float  # 0: nobody waited before them. 1: as many as there were people on the floor
+    # Whether somebody spoke of another size or style, or of a second thing. If not, what else they
+    # would have taken is in no row of theirs but, for a second thing, unspoken_wishes.
+    offered: bool
+
+
+@dataclass(frozen=True)
+class Employee:
+    """Somebody who worked in the shop, and how good they are at it. One row, on their first day.
+
+    The shop knows who they are and when they began. What it does not know is the number.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # the opening of the first day of the run on which they are there
+    person_id: str
+    # It can be long before the run. None: the owner, or somebody who only helps out.
+    began: date | None
+    # What they can do once they know the shop: 1 is the usual seller. None without able_staff.
+    ability: float | None
+
+
+@dataclass(frozen=True)
+class WaitingBox:
+    """A delivery of one variant that was not on the shelf when it landed.
+
+    Until on_shelf_at its units are in the building and nobody can buy them. They are not in the
+    physical units. Only a run with boxes_wait on (WorldOptions) has these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str  # the delivery's id
+    sequence: int
+    at: datetime  # when it landed
+    variant_id: str
+    units: int
+    # Whether the record had them from the moment they landed. If not, from on_shelf_at.
+    booked_at_the_door: bool
+    on_shelf_at: datetime | None  # None: not while the run lasted
+
+
+@dataclass(frozen=True)
+class OwnerEvening:
+    """What an owner had time for, on one evening. Only a run with owner_evenings on has these."""
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # closing time
+    day: date
+    away: str | None  # why the owner was not there. None: they were
+    minutes: float  # that there were
+    minutes_used: float
+    shoes_due: int  # that the owner would have liked to look at
+    shoes_seen: int  # that they did look at
+    orders_left: int  # orders to a brand that they did not get to
+    tags_left: int  # shoes whose price tag they did not get to change
+    checks_left: int  # suppliers with a bill that nobody laid beside what came
+    bills_left: int  # suppliers with a bill that was due and that nobody got to
+    counts_left: int  # odd sizes that nobody was told to count
+
+
 @dataclass(frozen=True)
 class HiddenLog:
     outcomes: tuple[RequestOutcome, ...] = ()
@@ -660,6 +768,11 @@ class HiddenLog:
     wrong_boxes: tuple[WrongBox, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     orders_too_small: tuple[OrderTooSmall, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     hits_again: tuple[HitAgain, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    not_served: tuple[NotServed, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    helped: tuple[HelpedShopper, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    employees: tuple[Employee, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    waiting_boxes: tuple[WaitingBox, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    owner_evenings: tuple[OwnerEvening, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "HiddenLog":
         # It goes over every table, so none is forgotten.

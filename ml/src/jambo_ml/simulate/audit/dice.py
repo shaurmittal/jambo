@@ -116,6 +116,41 @@ EVERYTHING: Final = replace(
     hits_again=True,
 )
 
+# And with the rules of the realism rebuild (docs/rebuild/CONSOLIDATION.md). Left out on purpose:
+# always_follows and adviser, which are experiments, and stock_is_bought, which is for one of them.
+REBUILT: Final = replace(
+    EVERYTHING,
+    goods=True,
+    tag_price=True,
+    staff_roster=True,
+    busy_floor=True,
+    able_staff=True,
+    thin_floor=True,
+    paid_cover=True,
+    stretched_mistakes=True,
+    boxes_wait=True,
+    owner_evenings=True,
+    stock_costs=True,
+    local_trade=True,
+    owner_hears=True,
+    sound_returns=True,
+    sound_shops=True,
+    settled_stock=True,
+    reasoned_sales=True,
+    carry_over=True,
+    next_versions=True,
+    trades_calendar=True,
+    departments=True,
+    size_runs=True,
+    economy=True,
+    neighbours=True,
+    opening_hours=True,
+    known_dates=True,
+    mishaps=True,
+    overheads=True,
+    closeouts=True,
+)
+
 # What stores share on purpose: the weather and the fashion of a region, and the suppliers.
 SHARED_ON_PURPOSE: Final[Mapping[str, str]] = {
     "weather-v1": "stores in one time zone have the same weather",
@@ -149,6 +184,17 @@ SHARED_WITH_SHOPS: Final[Mapping[str, str]] = {
     "smallest-shop-v1": "each run has its own line for the smallest shop",
     "largest-shop-v1": "each run has its own line for the largest shop",
 }
+# And with the rules of the rebuild.
+SHARED_WITH_REBUILT: Final[Mapping[str, str]] = {
+    "place-v1": "shops of one region have the same weather and the same months of trade",
+    "season-lean-v1": "a mild winter is mild for every shop of a region",
+    "refund-year-v1": "tax refunds are late for every store or for none",
+    "supplier-offers-v1": "a brand makes the same kind of offers to every store",
+    "closeout-v1": "a brand shows its closeout to all its stores on the same day",
+    "slumps-v1": "good and bad times are one for every store of a run",
+}
+
+SHARED: Final = SHARED_ON_PURPOSE | SHARED_WITH_HABITS | SHARED_WITH_SHOPS | SHARED_WITH_REBUILT
 
 # Two places that throw the same dice on purpose, by how the names end that they may share.
 SAME_LOOK: Final = frozenset(
@@ -230,7 +276,7 @@ def shared_by_stores(stores: Sequence[Dice], seed: int) -> dict[str, str]:
     found: dict[str, str] = {}
     for dice in stores:
         for name in sorted(seen & dice.keys()):
-            if effect(name, seed) not in SHARED_ON_PURPOSE | SHARED_WITH_HABITS | SHARED_WITH_SHOPS:
+            if effect(name, seed) not in SHARED:
                 found.setdefault(effect(name, seed), name)
         seen |= dice.keys()
     return found
@@ -286,9 +332,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--habits", action="store_true", help="switch every habit on")
     parser.add_argument("--shops", action="store_true", help="the habits, and the wider shops")
     parser.add_argument("--everything", action="store_true", help="every setting that is wired")
+    parser.add_argument("--rebuilt", action="store_true", help="and the rules of the rebuild")
     given = parser.parse_args(argv)
     options = WITH_SHOPS if given.shops else WITH_HABITS if given.habits else FOR_TRAINING
     options = EVERYTHING if given.everything else options
+    options = REBUILT if given.rebuilt else options
     dice = dice_of_stores(given.seed, given.stores, given.days, date(2026, 1, 5), options)
     print(f"{len(set().union(*dice)):,} names of dice in {given.stores} stores")
     by_stores, in_places = shared_by_stores(dice, given.seed), used_in_two_places(dice)
