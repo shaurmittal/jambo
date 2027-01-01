@@ -1,10 +1,10 @@
 # Store generator integration
 
-## 1 January, 17:19 IST • `counts_are_work` waits for the checks lane
+## 1 January, 17:19 IST • `counts_are_work` and `supplier_ends_it` wait for the checks lane
 
 - **Counts that take hours and can be wrong, and a weekly look at the best fifth** ([COUNTS-ARE-WORK.md](COUNTS-ARE-WORK.md), patch `trial/counts-are-work-runtime.diff`, cut from `d0ce9c0`). Off by default, needs `stock_counts` and `staff_roster`.
 - **`pays_first` is connected** and in `REBUILT` ([PAYS-FIRST.md](PAYS-FIRST.md)).
-- **Next: `supplier_ends_it`,** a supplier who has waited for months, asked for by the checks lane. The rule and the wiring are written and tested, and two years of 48 shops are running.
+- **`supplier_ends_it` is ready too,** a supplier who has waited for months ([ENDS-IT.md](ENDS-IT.md), patch `trial/ends-it-runtime.diff`, cut from `d0ce9c0`, and it brings a hidden table). Off by default. **It changes very little,** because the landlord closes such a shop first. We would leave it out of `REBUILT` until question 38 is answered.
 
 ## 1 January, 12:10 IST • Nothing waits to be connected
 
