@@ -60,6 +60,8 @@ ARMS: Final[Mapping[str, Mapping[str, object]]] = {
     },
     "an owner who is never careful": {"careful_refills": False},
     "an owner who knows no seasons": {},
+    # Beside "never marks down": what the seasons do to what is bought, and to nothing else.
+    "no seasons, and never marks down": {"markdowns": False, "campaigns": False},
     "an owner who orders nothing ahead": {"season_orders": False},
     # Set these two beside each other: a brand is often out of a seasonal shoe in its season.
     "brands run out in the season": {"seasonal_sells_out": True},
@@ -88,7 +90,7 @@ def live(job: tuple[str, int, int, int, tuple[str, ...]]) -> dict[str, object]:
         office.WorldBackOffice._review = keeps_the_records_open
     if arm == "six weeks, and nothing for what did not sell":
         rules._SIMPLE_RULES = {"weeks_of_stock": only_what_sold}
-    if arm == "an owner who knows no seasons":
+    if arm in ("an owner who knows no seasons", "no seasons, and never marks down"):
         office.WorldBackOffice.__post_init__ = forgets_the_seasons
     options = replace(REBUILT, **dict.fromkeys(without, False))
     return {"arm": arm, **one_shop((seed, index, days, replace(options, **ARMS[arm])))}
