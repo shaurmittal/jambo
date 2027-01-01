@@ -40,3 +40,38 @@ Two things were outside of what is known about small shops, and one was at its e
 7), and 5 of 21 lose money (the founders' guide is 1 to 2 of 5). Four of 24 closed within the year. The founders' guide is 11 to 14 of 100 in 16 months, so that may still be too many;
 24 shops cannot tell. These are the seeds on which the faults were found.
 
+## Second run: 16 shops nobody had looked at (seeds 606 and 707), on `a89c978e`, after the three mends
+
+"90 of 100" is where the middle lands when the 16 shops are drawn again. It has the luck of which shops, and not the luck of a single year.
+
+| Changed | At cost | 26 weeks (90 of 100) | 13 weeks | Better | Loses / gains over 1 point | Units | Closed |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| as it is | | | | | | | 1 |
+| never marks down | +1.9 | +0.8 (+0.2 to +1.3) | +0.7 | 12 of 16 | 2 / 6 | -3.7% | 1 |
+| holds no sales | +0.0 | +0.0 (-0.0 to +0.2) | +0.1 | 9 of 16 | 1 / 2 | -0.7% | 1 |
+| slow shoes stay at full price | +1.0 | +0.4 (+0.2 to +0.7) | +0.3 | 12 of 16 | 2 / 3 | -2.1% | 1 |
+| three times the stock | -78.8 | -60.9 (-71.8 to -44.3) | -57.5 | 0 of 16 | 16 / 0 | -78.7% | 14 |
+| tags 10% lower | -4.5 | -4.1 (-4.7 to -1.9) | -4.0 | 0 of 16 | 14 / 0 | +9.5% | 1 |
+| tags 10% higher | -0.7 | -1.9 (-2.9 to -0.8) | -2.0 | 3 of 16 | 9 / 1 | -16.3% | 1 |
+| half the staff hours | +2.0 | +0.8 (+0.2 to +2.7) | +1.0 | 11 of 16 | 1 / 7 | -7.9% | 1 |
+| nobody but the owner | +0.1 | +0.0 (-1.8 to +3.1) | +0.0 | 6 of 16 | 6 / 6 | -20.5% | 1 |
+| six weeks of stock | +3.8 | +3.5 (+1.9 to +6.0) | +2.9 | 13 of 16 | 3 / 12 | +6.4% | 0 |
+| hears more requests | +0.3 | +0.3 (-0.0 to +0.4) | +0.3 | 11 of 16 | 1 / 2 | +0.2% | 1 |
+
+**What it says**
+
+- **Sending everybody home** is now right in some shops and wrong in others: from +23 points to -40 in the largest shop of the lot.
+- **Half the hours still leans the easy way:** 7 shops gain more than a point and one loses more than one. Two things that would speak against it are not in the world: what the
+  owner's own hours are worth to them, and people who leave because their hours were cut. So advice to cut hours must not be scored here without saying so.
+- **Never marking down** still gains a little, 0.8 points, where it once gained 3.5. Whether that is true outside is not known. An adviser that always says "no markdown" would look slightly good here.
+- **A plain rule of six weeks of stock beats the simulated owner in 13 of 16 shops, and this is the largest fault left.** The owner's skill was never set against a real one (RB-075). Until it is, beating
+  this owner proves nothing, and a method has to be set against the plain rule as well.
+- **Hearing more of the requests is worth little** to this owner.
+- 1 of 16 closed in the year here, and 4 of 16 with the first seeds. 16 shops cannot tell those apart from the guide.
+
+Not in this run: `closeouts`, which came after it.
+
+## A fault that only a long run found
+
+With `closeouts` on, a run stopped with an error: a box was cleared out on the same morning somebody was to unpack it. The fault was there before `closeouts` and could strike any run with
+staff who unpack. It is mended, with a test that fails without the mend (`tests/core/test_sim_staff.py`).

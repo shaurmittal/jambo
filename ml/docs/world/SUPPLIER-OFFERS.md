@@ -63,6 +63,12 @@ What the rules give, 400 brands, a year, seeds 42 and 7, computed once: 2.5 to 2
 
 Tests: `tests/integration/test_sim_world_closeouts.py`.
 
+## What it did in the whole world
+
+16 shops of seeds 101 and 606, a year, `REBUILT` with and without `closeouts`, computed once. They saw 279 offers, 14 of the 16 saw any, and 9 took something: 55 offers
+and 240 pairs, of 222,487 bought in all. What a shop earned moved by less than a point in every one of them. **So the offers are there to be judged, and as this owner handles them they
+decide nothing.** The owner only takes what their own sales say they lack of a shoe whose season has just ended, and by then they mostly have enough. Whether real owners are as careful was not found.
+
 ## What the Mac has to do to connect it (point 1 for closeouts, and 3 to 5, are done)
 
 1. **A setting for each,** off by default: `closeouts`, `booking_discount`, `swaps`. `booking_discount` needs `season_orders`. Returns can go with swaps. They need `supplier_credit` only if a late payer is to lose them: without it pass "credit".
