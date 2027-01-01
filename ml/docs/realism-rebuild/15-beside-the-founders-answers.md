@@ -73,12 +73,39 @@ Seeds 1515, 1616 and 1717, which nobody had looked at. Points of a shop's own sa
 - **The simple adviser is worth nothing now.** It was +0.3 and +0.5 before. Much of what it gave was reminding an owner who had no time to look. This is the rule in `world/adviser.py` and no trained model. It is what a better one has to beat.
 - **The wall did not make marking down pay.** Most shops sell as many pairs with it as without.
 - At 20 dollars for the owner's own hour, halving the staff pays in 2 of 19 shops.
-- These are the shops in which the fault was found. They have not been run on fresh ones.
+- These are the shops in which the fault was found. Fresh ones are below.
+
+## Fresh shops, and whom an owner pays first
+
+24 shops nobody had looked at (seeds 1818, 1919, 2020), a year, computed once. [`pays_first`](../world/PAYS-FIRST.md) is the World lane's rule, joined the same evening.
+
+| The same 24 fresh shops | Without `quiet_hours` and `wall_room` | With both | And `pays_first` |
+| --- | ---: | ---: | ---: |
+| First choice missed, middle shop | 35 | 30 | 30 |
+| Shops that miss over half | 3 | 2 | 2 |
+| Lose money | 11 | 9 | 9 |
+| Close within the year | 3 | 2 | 1 |
+| The middle shop earns, of 100 dollars sold | 2.9 | 6.3 | 6.3 |
+
+**The quiet hours help here too, and less than in the shops where the fault was found.** `pays_first` moves few shops. The closing it takes away is put off and not avoided: that shop ends the year with $309 in the bank and owes $35,736. A supplier who ends it is being built by the World lane.
+
+| Changed, 26 weeks | Fresh 24 | All 48 of the day |
+| --- | --- | --- |
+| half the staff hours (18 and 37 shops with staff) | -0.4 (-2.5 to +0.8), 5 gain / 9 lose | -0.6 (-2.5 to +0.4), 9 / 17 |
+| never marks down | +0.8 (0.0 to +2.3), 10 / 3 | +0.8 (+0.3 to +1.3), 21 / 7 |
+| an adviser with the sales | +0.1 (-0.4 to +0.5), 2 / 4 | 0.0 (-0.3 to +0.2), 4 / 9 |
+| an adviser with a notebook | -0.1 (-0.5 to +0.4), 5 / 5 | 0.0 (-0.2 to +0.3), 9 / 10 |
+| a buyer who knows no seasons | **+4.7 (+2.7 to +6.4), 17 / 5** | **+2.7 (+0.4 to +4.7), 29 / 14** |
+
+(The first 24 of the 48 were run without `pays_first`.)
+
+- **The largest fault left is the buyer who knows no seasons.** On fresh shops it is plain.
+- **What we suspect and have not tested:** that plan also puts back one pair of every size that is gone, whether it sold or not (`_weeks_of_stock` in `assembly_buying_rules.py`), and it orders nothing ahead. So it may win by whole runs of sizes or by buying less at once, and not by knowing no seasons. Next: the same plan without that one pair, and the owner with it.
 
 ## What is still open
 
-1. **Never marking down pays more again,** in 11 shops of 24. What to do about it is a question for a shop owner.
+1. **Never marking down pays more again,** in 21 shops of 48. What to do about it is a question for a shop owner.
 2. **Two of 24 shops still miss over half of the first choices.** Both are small, hold far too many shoes for what they sell, and lose money.
 3. **One factor for all shops.** An owner here does not know their own last year.
-4. **A seasonless buyer does as well as the simulated owner.** The simulated owner gains nothing from knowing the seasons.
+4. **A seasonless buyer beats the simulated owner** in 29 of 48 shops and loses in 14. See the fresh shops above.
 5. **Who is paid first, and counts that cost and err:** World lane. Deals with brands: the third cloud session.

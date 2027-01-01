@@ -53,10 +53,11 @@ They have to be run again on this version.
 | Fault | Who |
 | --- | --- |
 | Half the staff hours: mended on 1 January. Of 19 shops with paid staff 4 gain over a point by it and 8 lose ([15-beside-the-founders-answers.md](../realism-rebuild/15-beside-the-founders-answers.md)) | Done |
-| **Never marking down still gains** over a point in 11 of 24 shops and loses in 4. Why: [WHY-MARKDOWNS-LOSE.md](../world/WHY-MARKDOWNS-LOSE.md) | Open, for a shop owner |
-| A buyer who knows no seasons does as well as the simulated owner: better in 12 of 24 shops and worse in 9 | Mac |
+| **Never marking down still gains** over a point in 21 of 48 shops and loses in 7. Why: [WHY-MARKDOWNS-LOSE.md](../world/WHY-MARKDOWNS-LOSE.md) | Open, for a shop owner |
+| **A buyer who knows no seasons beats the simulated owner** in 29 of 48 shops and loses in 14 (+2.7 points). The largest fault left | Mac |
 | Six of 24 shops missed over half of the first choices: two with `quiet_hours` | Done |
-| **The adviser by rules is worth nothing** since owners order in quiet hours (0.0 points, it was 0.3 to 0.5) | Mac |
+| **The adviser by rules is worth nothing** since owners order in quiet hours (0.0 points in 48 shops, it was 0.3 to 0.5) | Mac |
+| A shop can be open with $309 in the bank and owe $35,736: no supplier ever ends it | World lane |
 | How strongly shoppers mind a price does not look at the shop's own margin, so a plainly lower price pays in two shops of three | Rebuild lane |
 | The money in the bank on the first day does not look at when the year's buying falls: one shop of 32 fell over it | World lane |
 
