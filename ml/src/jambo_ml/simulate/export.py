@@ -262,6 +262,20 @@ EXPORTED_WITH_ROWS: Final[Mapping[str, Sequence[str]]] = {
         "cost_cents",
         "list_price_cents",
     ),
+    # A till asks why a pair is taken off the stock, and this is what was typed in. Only a shop
+    # that writes off what breaks has a row.
+    "write_offs": (
+        "store_id",
+        "event_id",
+        "sequence",
+        "at",
+        "available_at",
+        "day",
+        "adjustment_id",
+        "variant_id",
+        "units",
+        "reason",
+    ),
     # The shop's notebook of what people asked for in vain. Only a shop that keeps one has a row.
     "request_notes": (
         "store_id",
@@ -307,6 +321,7 @@ LEFT_OUT: Final[Mapping[str, Sequence[str]]] = {
     "stores": ("run_id",),
     "store_days": ("run_id",),
     "price_list_changes": ("run_id",),
+    "write_offs": ("run_id",),
     "request_notes": ("run_id",),
     "advice_given": ("run_id",),
     # The whole table: what a shop asks its brands is an email or a call, and in no till system.

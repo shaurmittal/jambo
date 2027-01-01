@@ -113,7 +113,7 @@ ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
         "next_versions trades_calendar departments size_runs economy neighbours "
         "price_elsewhere worn_range sale_draws fits_its_sales sale_ladder steady_hours tired_owner "
         "quiet_hours wall_room pays_first booking_discount brand_swaps supplier_ends_it "
-        "shared_shoppers "
+        "shared_shoppers writes_off bad_spells keeps_up "
         "opening_hours known_dates closeouts overheads mishaps staff_roster busy_floor "
         "able_staff thin_floor paid_cover stretched_mistakes boxes_wait owner_evenings"
     ).split()

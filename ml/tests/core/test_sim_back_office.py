@@ -1278,7 +1278,10 @@ def a_run_that_fills_every_table() -> RunResult:
             crowd_loss=CrowdLoss(DAY_TWO, 0.4, 0, None),
             return_visits={"r1": ReturnVisit(timedelta(hours=1), True, "unworn")},
             # Both pairs in the boxes of a 9: the 9, and the 8 that went into another box.
-            losses=(Loss("loss-1", at(DAY_ONE, 12), SIZE_9, 2, "theft"),),
+            losses=(
+                Loss("loss-1", at(DAY_ONE, 12), SIZE_9, 2, "theft"),
+                Loss("loss-2", at(DAY_ONE, 12), SIZE_8, 1, "damage", written_off=True),
+            ),
             typed_units={"po-1/final": 6},
             late_entries={"r1": LateEntry(timedelta(minutes=30), "connection down")},
             till=AlwaysTheOtherSize(),

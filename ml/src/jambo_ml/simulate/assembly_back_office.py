@@ -150,7 +150,7 @@ from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, Tagged, markdo
 from jambo_ml.simulate.world.merchant import Snapshot, Terms
 from jambo_ml.simulate.world.mishaps import Mishaps, repair_bills
 from jambo_ml.simulate.world.nearest_box import one_more_share
-from jambo_ml.simulate.world.network import deliveries
+from jambo_ml.simulate.world.network import SPELL_DAYS, deliveries
 from jambo_ml.simulate.world.new_openings import NewOpening, takes_a_pay, takes_home
 from jambo_ml.simulate.world.order_days import OrderDays, order_days
 from jambo_ml.simulate.world.other_costs import LAST_LOAN_DAY, OtherCosts, other_bills, rent_now
@@ -583,6 +583,9 @@ class WorldBackOffice:
     supplier_kinds: bool = False
     # Whether a brand can change for good on a day of the run (world/brand_turns.py).
     brand_turns: bool = False
+    # Whether a brand's trouble begins and ends on days of its own (BAD-SPELLS.md). It needs
+    # supplier_habits.
+    bad_spells: bool = False
     # What each brand sends at least, by id (SMALLEST-ORDER.md). It is on the brand's price list, so
     # the owner knows it. None: every brand sends any order.
     smallest_orders: Mapping[str, SmallestOrder] | None = None
@@ -1071,6 +1074,8 @@ class WorldBackOffice:
             name: supplier_habits(self.seed, name) if self.supplier_habits else None
             for name in sorted({row.supplier_id for row in self.rows})
         }
+        if self.bad_spells and not self.supplier_habits:
+            raise ValueError("A brand's bad spells go by its habits")
         if self.supplier_kinds:
             if not (self.supplier_habits and self.one_shipment):
                 raise ValueError("A kind of brand is about its habits and its boxes")
@@ -1300,6 +1305,9 @@ class WorldBackOffice:
         drawn = {name: _written(habits) for name, habits in self.habits_of.items() if habits}
         if drawn:
             settings["supplier_habits"] = drawn
+        if self.bad_spells:
+            # The days themselves are for nobody: they follow from the seed.
+            settings["bad_spells"] = {"days": list(SPELL_DAYS)}
         if self.one_shipment:
             settings["one_shipment"] = {
                 name: {"apart": rule.apart, "no_box_on": list(rule.no_box_on)}
@@ -4334,6 +4342,7 @@ class WorldBackOffice:
             habits=self.habits_of[supplier_id] if kind is None else kind.habits,
             one_shipment=self.one_shipment,
             short_boxes=None if kind is None else kind.short_boxes,
+            own_spells=self.bad_spells,
         )
         return self._expect(order, schedule)
 
@@ -4400,7 +4409,9 @@ class WorldBackOffice:
         habits = self.habits_of[quote.offer.supplier_id]
         if (kind := self._kind_on(today, quote.offer.supplier_id)) is not None:
             habits = kind.carton_habits
-        for order_id, event in carton_deliveries_by_habit(self.seed, quote, today, habits=habits):
+        for order_id, event in carton_deliveries_by_habit(
+            self.seed, quote, today, habits=habits, own_spells=self.bad_spells
+        ):
             schedule[order_id].append(event)
         return [self._expect(line, schedule[line.order_id]) for line in lines]
 

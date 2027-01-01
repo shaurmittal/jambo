@@ -109,7 +109,8 @@ class Loss:
     """Units that leave the shelf without anyone writing it down.
 
     If fewer are there by then, only those are lost, and with none left nothing happens. cause
-    is the true reason. The whole event is written to the hidden output only.
+    is the true reason. The whole event is written to the hidden output only. With written_off
+    somebody saw it happen, takes the units off the stock record at once and types in why.
     """
 
     loss_id: str
@@ -117,6 +118,8 @@ class Loss:
     variant_id: str
     units: int
     cause: str
+    # Not in the text of a loss, so that a run without the setting reads as it always did.
+    written_off: bool = field(default=False, repr=False)
 
 
 @dataclass(frozen=True)

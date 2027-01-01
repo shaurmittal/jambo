@@ -313,6 +313,8 @@ NEEDS = {
     "worn_range": ("goods", "core_styles", "demand_habits"),
     "pays_first": ("supplier_credit",),
     "shared_shoppers": ("core_styles",),
+    "keeps_up": ("collections", "core_styles", "carry_over"),
+    "bad_spells": ("supplier_habits",),
     "supplier_ends_it": ("supplier_credit", "fixed_costs"),
     "sale_draws": ("tag_price",),
     "settled_stock": ("catalog_habits",),

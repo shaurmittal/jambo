@@ -52,6 +52,7 @@ from jambo_ml.simulate.world.adviser import DIAGNOSIS, KNOWS
 from jambo_ml.simulate.world.baskets import Baskets, baskets, second_wish
 from jambo_ml.simulate.world.boxes_wait import boxes_wait
 from jambo_ml.simulate.world.brand_taste import brand_taste, maker_of, standing_of
+from jambo_ml.simulate.world.broken_pairs import is_written_off, writes_off
 from jambo_ml.simulate.world.broken_runs import (
     BrokenRuns,
     as_they_see_it,
@@ -81,7 +82,7 @@ from jambo_ml.simulate.world.catalog_habits import USUAL as USUAL_CATALOG
 from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
 from jambo_ml.simulate.world.choice import Offers, moved_by_a_discount, prepare, prepare_kinds
 from jambo_ml.simulate.world.climate import climate
-from jambo_ml.simulate.world.collections import LAUNCH_DAYS, collection_rule
+from jambo_ml.simulate.world.collections import LAUNCH_DAYS, CollectionRule, collection_rule
 from jambo_ml.simulate.world.comes_again import (
     ComesAgain,
     Hoping,
@@ -92,6 +93,7 @@ from jambo_ml.simulate.world.comes_again import (
 )
 from jambo_ml.simulate.world.core_styles import (
     StyleSeasons,
+    core_rule,
     is_out_of_season,
     season_of,
     style_seasons,
@@ -129,6 +131,7 @@ from jambo_ml.simulate.world.goods import (
     in_the_trades_seasons,
 )
 from jambo_ml.simulate.world.hears import Ears, hears_rule
+from jambo_ml.simulate.world.keeps_up import KeepsUp, keeps_up
 from jambo_ml.simulate.world.known_dates import KnownDates, known_dates, share_that_comes_on
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
 from jambo_ml.simulate.world.level_shelves import level_shelves, start_cents, usual_depth
@@ -310,6 +313,11 @@ class WorldOptions:
     # records list such a style from the day the store hears of it. All of it is an assumption and
     # comes from no real store. Off, every style is on sale by day 60 of a run and none comes later.
     collections: bool = False
+    # A shop takes in about as much new as its range loses in a year, and a few let it run down
+    # (ml/docs/world/KEEPS-UP.md). Off, how much comes has nothing to do with the shop, and one in
+    # five never takes in a new shoe. Every number is an assumption. It needs collections, and
+    # core_styles and carry_over, which say what wears out.
+    keeps_up: bool = False
     # A run begins with the shop's whole range on the shelf (ml/docs/world/STEADY-START.md). The
     # stock is as large as without it and spread over all of the range. What is new after the first
     # day comes only with the shop's own collections, also in the first 60 days. And with
@@ -699,6 +707,10 @@ class WorldOptions:
     # same paper). In some shops it makes no difference. Every range is an assumption. It needs
     # on_the_wall. Off, each size that is left sells as it did before.
     broken_runs: bool = False
+    # When a brand is in trouble, that begins and ends on days of its own and lasts 4 to 35 days
+    # (ml/docs/world/BAD-SPELLS.md). Off, it lasts for whole fortnights that begin on the same days
+    # for every brand. As often and for as much of the year either way. It needs supplier_habits.
+    bad_spells: bool = False
     # Most owners count the whole shop now and then, and between those they look into a few odd
     # sizes an evening, the oddest first (ml/docs/world/STOCK-COUNTS.md). Some do neither. And when
     # somebody asks for a size that the record has and the shelf has not, the staff often put that
@@ -706,6 +718,10 @@ class WorldOptions:
     # and comes from no real store. Off, every size that has not sold for some weeks is counted,
     # again and again, so the record is right on nearly every day.
     stock_counts: bool = False
+    # Somebody who breaks a pair takes it off the stock record and types in why, in most shops and
+    # never every time (ml/docs/world/BROKEN-PAIRS.md). Off, a broken pair and a stolen one leave
+    # the same trace: none, until a count. Every number is an assumption. It needs shrinkage.
+    writes_off: bool = False
     # Whoever counts is paid for the hours, or is the owner of a shop without staff. One to three
     # sizes of a hundred are written down wrong, mostly by one pair. And one owner in three has the
     # fifth of the shoes that sells best counted once a week (ml/docs/world/COUNTS-ARE-WORK.md).
@@ -1070,6 +1086,8 @@ class WorldOptions:
             raise ValueError(
                 "price_elsewhere is about shoppers who mind a price. It needs tag_price"
             )
+        if self.writes_off and not self.shrinkage:
+            raise ValueError("writes_off is about pairs that break in the shop. It needs shrinkage")
         if self.worn_range and not (self.goods and self.core_styles and self.demand_habits):
             raise ValueError(
                 "worn_range is about what an old shoe is worth to the range. It needs goods with "
@@ -1135,6 +1153,11 @@ class WorldOptions:
             raise ValueError(
                 "steady_start is about a range that is on the shelf from the first day, and "
                 "without collections nothing would ever be new after it. It needs collections"
+            )
+        if self.keeps_up and not (self.collections and self.core_styles and self.carry_over):
+            raise ValueError(
+                "keeps_up is about how much new a shop takes in for what wears out. It needs "
+                "collections, core_styles and carry_over"
             )
         if self.carry_over and not self.core_styles:
             raise ValueError(
@@ -1297,6 +1320,11 @@ class WorldOptions:
                 "broken_runs is about shoes that shoppers pass over, and without on_the_wall they "
                 "ask for all of them. It needs on_the_wall"
             )
+        if self.bad_spells and not self.supplier_habits:
+            raise ValueError(
+                "bad_spells is about when a brand's trouble begins and ends, and how much of it "
+                "there is stays with its habits. It needs supplier_habits"
+            )
         if self.one_shipment and not self.supplier_habits:
             raise ValueError(
                 "one_shipment is about how a supplier sends what it was going to send, and how "
@@ -1373,14 +1401,30 @@ def _range_settings(
     return settings
 
 
-def _collections_settings(seed: int, store: Store, coming: Sequence[Variant]) -> dict[str, object]:
+def _way_to_keep_up(seed: int, store_id: str) -> KeepsUp:
+    """How much of what wears out this shop replaces, with keeps_up."""
+    return keeps_up(seed, store_id, core_rule(seed, store_id), carry_rule(seed, store_id))
+
+
+def _renews(seed: int, store_id: str, options: WorldOptions) -> CollectionRule:
+    """How often new styles come to this shop, and how many."""
+    if options.keeps_up:
+        return _way_to_keep_up(seed, store_id).rule
+    return collection_rule(seed, store_id)
+
+
+def _collections_settings(
+    seed: int, store: Store, coming: Sequence[Variant], options: WorldOptions
+) -> dict[str, object]:
     """The store's habit and what the run lists because of it. Hidden truth, manifest only.
 
     coming is what comes after the opening range. A day of arrival after the run's last day is that
     of a collection of which the store has heard by then.
     """
-    return {
-        "rule": asdict(collection_rule(seed, store.store_id)),
+    way = _way_to_keep_up(seed, store.store_id) if options.keeps_up else None
+    kept = {} if way is None else {"wears_out": way.wears_out, "replaces": way.replaces}
+    return kept | {
+        "rule": asdict(_renews(seed, store.store_id, options)),
         "arrival_days": [day.isoformat() for day in sorted({row.launch for row in coming})],
         "styles_added": len({row.style_id for row in coming}),
     }
@@ -2678,6 +2722,7 @@ def world_store(
             # The earliest that a style is shown before it is on sale.
             days=days_of_news + (CLOSES_DAYS[1] + SHOWS_DAYS[1] if ahead else 0),
             collections=True,
+            renews=_renews(seed, store.store_id, options),
             when_the_trade_delivers=options.trades_calendar,
             for_the_cold=winters.for_the_cold if options.trades_calendar and winters else 0.5,
         )
@@ -2702,6 +2747,7 @@ def world_store(
         # not: the same ones as without it, and some more.
         own = operation_rules(seed, store.store_id, swaps=options.exchanges)
         operations = own.allowed_by(operations)
+    breakages = writes_off(seed, store.store_id) if options.writes_off else None
     troubles = DrawnTroubles(
         seed=seed,
         store_id=store.store_id,
@@ -2709,6 +2755,9 @@ def world_store(
         sellable_share=demand.sellable_share,
         habits=record_habits(seed, store.store_id) if options.record_habits else None,
         to_the_moment=options.exchanges,
+        writes_off=None
+        if breakages is None
+        else partial(is_written_off, breakages, seed, store.store_id),
     )
     interim = troubles.settings()
     # What the store really got, where the options alone do not say it.
@@ -2731,7 +2780,7 @@ def world_store(
             "place": place % AGAIN,
         }
     if options.collections:
-        resolved["collections"] = _collections_settings(seed, store, rows[len(opening) :])
+        resolved["collections"] = _collections_settings(seed, store, rows[len(opening) :], options)
     if options.demand_habits:
         resolved["demand_habits"] = asdict(demand)
     if options.store_calendar and options.conditions:
@@ -2992,6 +3041,8 @@ def world_store(
         }
         last_day = first_day + timedelta(days=days - 1)
         resolved["supplier_stock"] = _stock_settings(seed, stock_of, rows, last_day)
+    if breakages is not None and operations.shrinkage:
+        resolved["writes_off"] = asdict(breakages)
     # What is really there on the first morning, and what the record says of it.
     opening_units = {
         row.variant_id: round(row.opening_units * options.stock_multiplier) for row in rows
@@ -3268,6 +3319,7 @@ def world_store(
             one_shipment=options.one_shipment,
             supplier_kinds=options.supplier_kinds,
             brand_turns=options.brand_turns,
+            bad_spells=options.bad_spells,
             stock_counts=options.stock_counts,
             counts_are_work=options.counts_are_work,
             owner_evenings=options.owner_evenings,
@@ -3294,7 +3346,7 @@ def world_store(
             else None,
             launch_days=launch_days,
             renews_its_range=options.collections
-            and collection_rule(seed, store.store_id).a_year > 0,
+            and _renews(seed, store.store_id, options).a_year > 0,
             catalog_habits=habits,
             season_view=options.season_view,
             seasons=view,

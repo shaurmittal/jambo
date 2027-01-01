@@ -935,6 +935,7 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
             "price_list_changes",  # and test_sim_world_price_rises.py one with these
             # With stock_costs, with owner_hears, and with an adviser.
             "walked_out",
+            "write_offs",  # and test_sim_world_writes_off.py one with these
             "request_notes",
             "advice_given",
             "supplier_offers",  # and test_sim_world_closeouts.py one with these

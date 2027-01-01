@@ -37,6 +37,7 @@ from jambo_ml.simulate.core.interfaces import (
     Delivery,
     Evening,
     LateEntry,
+    Loss,
     NewPrice,
     PlacedOrder,
     PlannedDelivery,
@@ -146,6 +147,7 @@ def the_store(**changes: object) -> StoreScenario:
         variants=(replace(boot("8", 0, SIZE_8), new_prices=(DEARER,)), boot("9", 1, SIZE_9)),
         back_office=office,
         ears=Notebook(),
+        losses=(Loss("broke", at(DAY_TWO, 16), SIZE_8, 1, "damage", written_off=True),),
         late_entries={"late": LateEntry(timedelta(minutes=30), "written on paper")},
         return_visits={"on-time": ReturnVisit(timedelta(hours=2), True, "unworn")},
         **changes,
@@ -557,7 +559,7 @@ def test_the_tables_that_may_be_missing_are_those_that_a_run_may_lack() -> None:
     left_out = {"supplier_answers", "shifts", "supplier_offers", "brand_deals", "passed_over"}
     assert (
         set(EXPORTED_WITH_ROWS)
-        == {"price_list_changes", "request_notes", "advice_given"}
+        == {"price_list_changes", "write_offs", "request_notes", "advice_given"}
         == marked - left_out
     )
 

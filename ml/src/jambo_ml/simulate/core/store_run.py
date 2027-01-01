@@ -148,12 +148,15 @@ from jambo_ml.simulate.observations.observed import (
     StoreDay,
     StoreProfile,
     WorkedShift,
+    WriteOff,
 )
 
 # The hidden cause of a change to the record that came from counting the shelf.
 RECOUNT = "recount"
 # And the one of a change that came from clearing out what was left of an item.
 CLEARED = "cleared"
+# And the cause when somebody writes off what broke.
+WRITTEN_OFF = "written off"
 
 A_DAY = timedelta(days=1)
 
@@ -176,6 +179,7 @@ class _Rows:
     stores: list[StoreProfile] = field(default_factory=list)
     store_days: list[StoreDay] = field(default_factory=list)
     supplier_answers: list[ObservedAnswer] = field(default_factory=list)
+    write_offs: list[WriteOff] = field(default_factory=list)
     request_notes: list[RequestNote] = field(default_factory=list)
     advice_given: list[AdviceGiven] = field(default_factory=list)
     supplier_offers: list[ObservedOffer] = field(default_factory=list)
@@ -1329,7 +1333,7 @@ class StoreRun:
             self._put_off([sold], late)
 
     def _lose(self, event: Scheduled, loss: Loss) -> None:
-        """Take units off the shelf. The hidden row is the only trace of it."""
+        """Take units off the shelf. The hidden row is the only trace of what nobody writes off."""
         # Shoppers may have bought some of them since the morning.
         units = min(loss.units, self.inventory.physical(loss.variant_id))
         if units == 0:
@@ -1342,6 +1346,35 @@ class StoreRun:
                 variant_id=loss.variant_id,
                 units=units,
                 cause=loss.cause,
+            )
+        )
+        if loss.written_off:
+            self._write_off(event, loss, units)
+
+    def _write_off(self, event: Scheduled, loss: Loss, units: int) -> None:
+        """Somebody takes what broke off the record and types in why.
+
+        A till takes off no more than it says there is.
+        """
+        said = min(units, self.inventory.recorded(loss.variant_id))
+        if said <= 0:
+            return
+        self.inventory.adjust_record(f"{event.key}/written-off", loss.variant_id, -said)
+        seen = self._write_adjustment(event, loss.variant_id, -said, WRITTEN_OFF)
+        number = len(self.rows.write_offs) + 1
+        self.rows.write_offs.append(
+            WriteOff(
+                run_id=self.run_id,
+                store_id=self.scenario.store.store_id,
+                event_id=f"write-off/{number}",
+                sequence=number,
+                at=event.at,
+                available_at=event.at,
+                day=self._local_day(event.at),
+                adjustment_id=seen.event_id,
+                variant_id=loss.variant_id,
+                units=said,
+                reason=loss.cause,
             )
         )
 

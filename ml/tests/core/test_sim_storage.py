@@ -50,6 +50,7 @@ ONLY_WITH_ROWS = ("hidden", "range_drops")
 ANSWERS = ("observed", "supplier_answers")
 NEW_PRICES = ("observed", "price_list_changes")
 NOTES = ("observed", "request_notes")
+WRITE_OFFS = ("observed", "write_offs")
 ADVICE = ("observed", "advice_given")
 SHIFTS = ("observed", "shifts")
 OFFERS = ("observed", "supplier_offers")
@@ -86,7 +87,7 @@ def with_a_file(layer: str) -> dict[str, type]:
     )
     emails = {OFFERS, DEALS, SHEETS}
     without = (
-        {ONLY_WITH_ROWS, ANSWERS, NEW_PRICES, NOTES, ADVICE, SHIFTS}
+        {ONLY_WITH_ROWS, ANSWERS, NEW_PRICES, NOTES, WRITE_OFFS, ADVICE, SHIFTS}
         | emails
         | {("hidden", name) for name in others}
     )
