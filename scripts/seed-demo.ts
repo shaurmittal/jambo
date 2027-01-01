@@ -17,6 +17,7 @@ import { createClient } from "@supabase/supabase-js";
 import { demoAccounts } from "../src/lib/demo/accounts.ts";
 import { isLocalSupabaseUrl } from "../src/lib/demo/local-only.ts";
 import type { Database } from "../src/lib/supabase/database.types.ts";
+import { seedCatalog } from "./seed/catalog.ts";
 import { seedSchedule } from "./seed/schedule.ts";
 import { seedTenancy } from "./seed/tenancy.ts";
 import { seedToday } from "./seed/today.ts";
@@ -56,13 +57,18 @@ async function main() {
   const schedules = await seedSchedule(newClient(), userIds);
   // Part 3 (M5): the daily numbers, recommendations, activity. It must come
   // after part 2, which removes the shifts that point at recommendations.
-  const todays = await seedToday(newClient(), new Date());
+  const now = new Date();
+  const todays = await seedToday(newClient(), now);
+  // Part 4: the catalogue, requests, orders, bills and expenses. Same moment as
+  // part 3, because Priya's request is also an event on Today.
+  const catalogs = await seedCatalog(newClient(), now);
 
   console.log("Demo data is ready. It is for local development only.");
   for (const store of stores) {
     console.log(`  ${store.name} (${store.label}): ${store.people.join(", ")}`);
     console.log(`    ${schedules[store.key]}`);
     console.log(`    ${todays[store.key]}`);
+    console.log(`    ${catalogs[store.key]}`);
   }
   console.log(`Demo owner: ${demoAccounts.northsideOwner.email}`);
 }

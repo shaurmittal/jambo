@@ -95,6 +95,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"bills": {
+                  Row: {
+                    "amount_cents": number,"created_at": string,"due_on": string,"id": string,"kind": Database["public"]['Enums']["bill_kind"],"paid_on": string | null,"payee": string,"purchase_order_id": string | null,"store_id": string,"supplier_id": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents": number,"created_at"?: string,"due_on": string,"id"?: string,"kind": Database["public"]['Enums']["bill_kind"],"paid_on"?: string | null,"payee": string,"purchase_order_id"?: string | null,"store_id": string,"supplier_id"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "amount_cents"?: number,"created_at"?: string,"due_on"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["bill_kind"],"paid_on"?: string | null,"payee"?: string,"purchase_order_id"?: string | null,"store_id"?: string,"supplier_id"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bills_purchase_order_id_store_id_fkey"
+      columns: ["purchase_order_id","store_id"]
+isOneToOne: false
+      referencedRelation: "purchase_orders"
+      referencedColumns: ["id","store_id"]
+    },{
+      foreignKeyName: "bills_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bills_supplier_id_store_id_fkey"
+      columns: ["supplier_id","store_id"]
+isOneToOne: false
+      referencedRelation: "suppliers"
+      referencedColumns: ["id","store_id"]
+    }
+                  ]
                 },"cash_outlook": {
                   Row: {
                     "as_of_date": string,"cash_after_bills_cents": number,"created_at": string,"daily_points": NonNullable<Json>,"horizon_days": number,"id": string,"store_id": string,"updated_at": string
@@ -153,6 +185,32 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "stores"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"demand_requests": {
+                  Row: {
+                    "bought_instead": string | null,"created_at": string,"id": string,"logged_by_name": string,"outcome": Database["public"]['Enums']["demand_outcome"],"requested_at": string,"size": string | null,"store_id": string,"style_id": string | null,"style_name": string,"value_cents": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bought_instead"?: string | null,"created_at"?: string,"id"?: string,"logged_by_name": string,"outcome": Database["public"]['Enums']["demand_outcome"],"requested_at": string,"size"?: string | null,"store_id": string,"style_id"?: string | null,"style_name": string,"value_cents": number
+                  }
+                  Update: {
+                    "bought_instead"?: string | null,"created_at"?: string,"id"?: string,"logged_by_name"?: string,"outcome"?: Database["public"]['Enums']["demand_outcome"],"requested_at"?: string,"size"?: string | null,"store_id"?: string,"style_id"?: string | null,"style_name"?: string,"value_cents"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "demand_requests_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "demand_requests_style_id_store_id_fkey"
+      columns: ["style_id","store_id"]
+isOneToOne: false
+      referencedRelation: "styles"
+      referencedColumns: ["id","store_id"]
     }
                   ]
                 },"employee_availability": {
@@ -227,6 +285,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"expenses": {
+                  Row: {
+                    "amount_cents": number,"category": Database["public"]['Enums']["expense_category"],"created_at": string,"id": string,"note": string | null,"spent_on": string,"store_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents": number,"category": Database["public"]['Enums']["expense_category"],"created_at"?: string,"id"?: string,"note"?: string | null,"spent_on": string,"store_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "amount_cents"?: number,"category"?: Database["public"]['Enums']["expense_category"],"created_at"?: string,"id"?: string,"note"?: string | null,"spent_on"?: string,"store_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "expenses_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"memberships": {
                   Row: {
                     "created_at": string,"id": string,"role": Database["public"]['Enums']["store_role"],"store_id": string,"updated_at": string,"user_id": string
@@ -274,6 +352,64 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"purchase_order_lines": {
+                  Row: {
+                    "created_at": string,"id": string,"purchase_order_id": string,"quantity": number,"received_quantity": number,"size": string,"store_id": string,"style_id": string,"unit_cost_cents": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"purchase_order_id": string,"quantity": number,"received_quantity"?: number,"size": string,"store_id": string,"style_id": string,"unit_cost_cents": number,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"purchase_order_id"?: string,"quantity"?: number,"received_quantity"?: number,"size"?: string,"store_id"?: string,"style_id"?: string,"unit_cost_cents"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "purchase_order_lines_purchase_order_id_store_id_fkey"
+      columns: ["purchase_order_id","store_id"]
+isOneToOne: false
+      referencedRelation: "purchase_orders"
+      referencedColumns: ["id","store_id"]
+    },{
+      foreignKeyName: "purchase_order_lines_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "purchase_order_lines_style_id_store_id_fkey"
+      columns: ["style_id","store_id"]
+isOneToOne: false
+      referencedRelation: "styles"
+      referencedColumns: ["id","store_id"]
+    }
+                  ]
+                },"purchase_orders": {
+                  Row: {
+                    "created_at": string,"expected_on": string,"id": string,"number": string,"ordered_on": string,"received_on": string | null,"status": Database["public"]['Enums']["purchase_order_status"],"store_id": string,"supplier_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"expected_on": string,"id"?: string,"number": string,"ordered_on": string,"received_on"?: string | null,"status": Database["public"]['Enums']["purchase_order_status"],"store_id": string,"supplier_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"expected_on"?: string,"id"?: string,"number"?: string,"ordered_on"?: string,"received_on"?: string | null,"status"?: Database["public"]['Enums']["purchase_order_status"],"store_id"?: string,"supplier_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "purchase_orders_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "purchase_orders_supplier_id_store_id_fkey"
+      columns: ["supplier_id","store_id"]
+isOneToOne: false
+      referencedRelation: "suppliers"
+      referencedColumns: ["id","store_id"]
+    }
                   ]
                 },"recommendation_decisions": {
                   Row: {
@@ -413,6 +549,78 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"style_weekly_sales": {
+                  Row: {
+                    "created_at": string,"id": string,"sales_cents": number,"store_id": string,"style_id": string,"units": number,"updated_at": string,"week_start_date": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"sales_cents": number,"store_id": string,"style_id": string,"units": number,"updated_at"?: string,"week_start_date": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"sales_cents"?: number,"store_id"?: string,"style_id"?: string,"units"?: number,"updated_at"?: string,"week_start_date"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "style_weekly_sales_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "style_weekly_sales_style_id_store_id_fkey"
+      columns: ["style_id","store_id"]
+isOneToOne: false
+      referencedRelation: "styles"
+      referencedColumns: ["id","store_id"]
+    }
+                  ]
+                },"styles": {
+                  Row: {
+                    "category": Database["public"]['Enums']["style_category"],"created_at": string,"first_stocked_on": string,"id": string,"last_sold_on": string | null,"name": string,"price_cents": number,"store_id": string,"supplier_id": string,"unit_cost_cents": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category": Database["public"]['Enums']["style_category"],"created_at"?: string,"first_stocked_on": string,"id"?: string,"last_sold_on"?: string | null,"name": string,"price_cents": number,"store_id": string,"supplier_id": string,"unit_cost_cents": number,"updated_at"?: string
+                  }
+                  Update: {
+                    "category"?: Database["public"]['Enums']["style_category"],"created_at"?: string,"first_stocked_on"?: string,"id"?: string,"last_sold_on"?: string | null,"name"?: string,"price_cents"?: number,"store_id"?: string,"supplier_id"?: string,"unit_cost_cents"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "styles_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "styles_supplier_id_store_id_fkey"
+      columns: ["supplier_id","store_id"]
+isOneToOne: false
+      referencedRelation: "suppliers"
+      referencedColumns: ["id","store_id"]
+    }
+                  ]
+                },"suppliers": {
+                  Row: {
+                    "created_at": string,"id": string,"lead_time_days": number,"minimum_order_cents": number | null,"name": string,"notes": string | null,"order_email": string | null,"payment_terms_days": number,"store_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"lead_time_days": number,"minimum_order_cents"?: number | null,"name": string,"notes"?: string | null,"order_email"?: string | null,"payment_terms_days": number,"store_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"lead_time_days"?: number,"minimum_order_cents"?: number | null,"name"?: string,"notes"?: string | null,"order_email"?: string | null,"payment_terms_days"?: number,"store_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "suppliers_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"time_off": {
                   Row: {
                     "created_at": string,"employee_id": string,"ends_on": string,"id": string,"reason": string | null,"starts_on": string,"store_id": string,"updated_at": string
@@ -437,6 +645,32 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "stores"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"variants": {
+                  Row: {
+                    "created_at": string,"id": string,"on_hand": number,"size": string,"sold_last_28_days": number,"sort_order": number,"store_id": string,"style_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"on_hand": number,"size": string,"sold_last_28_days": number,"sort_order": number,"store_id": string,"style_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"on_hand"?: number,"size"?: string,"sold_last_28_days"?: number,"sort_order"?: number,"store_id"?: string,"style_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "variants_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "variants_style_id_store_id_fkey"
+      columns: ["style_id","store_id"]
+isOneToOne: false
+      referencedRelation: "styles"
+      referencedColumns: ["id","store_id"]
     }
                   ]
                 },"weather_daily": {
@@ -582,7 +816,7 @@ isOneToOne: false
       } }
           }
           Enums: {
-            "action_status": "pending"|"done"|"failed"|"needs_connection"|"undone","decision_kind": "approved"|"edited"|"skipped"|"undone","employee_color": "brand"|"mustard"|"lilac"|"success","forecast_source": "seed"|"rules"|"model","recommendation_category": "inventory"|"pricing"|"staffing","recommendation_confidence": "early"|"medium"|"high","recommendation_generator": "seed"|"rules"|"model","recommendation_kind": "reorder"|"markdown"|"add_shift","recommendation_status": "pending"|"approved"|"edited"|"skipped"|"expired","shift_source": "manual"|"jambo"|"copied","shift_status": "draft"|"published","skip_reason": "not_now"|"disagree_with_numbers"|"already_handled"|"other","store_role": "owner"|"manager"|"staff","weather_condition": "sunny"|"mostly_sunny"|"partly_cloudy"|"cloudy"|"fog"|"rain"|"snow"|"thunderstorm"
+            "action_status": "pending"|"done"|"failed"|"needs_connection"|"undone","bill_kind": "supplier"|"rent"|"wages"|"utilities"|"other","decision_kind": "approved"|"edited"|"skipped"|"undone","demand_outcome": "left"|"bought_other"|"will_wait","employee_color": "brand"|"mustard"|"lilac"|"success","expense_category": "rent"|"wages"|"owner_pay"|"card_fees"|"freight"|"marketing"|"utilities"|"software"|"insurance"|"other","forecast_source": "seed"|"rules"|"model","purchase_order_status": "sent"|"part_received"|"received","recommendation_category": "inventory"|"pricing"|"staffing","recommendation_confidence": "early"|"medium"|"high","recommendation_generator": "seed"|"rules"|"model","recommendation_kind": "reorder"|"markdown"|"add_shift","recommendation_status": "pending"|"approved"|"edited"|"skipped"|"expired","shift_source": "manual"|"jambo"|"copied","shift_status": "draft"|"published","skip_reason": "not_now"|"disagree_with_numbers"|"already_handled"|"other","store_role": "owner"|"manager"|"staff","style_category": "sneakers"|"running"|"boots"|"sandals"|"kids"|"accessories"|"apparel","weather_condition": "sunny"|"mostly_sunny"|"partly_cloudy"|"cloudy"|"fog"|"rain"|"snow"|"thunderstorm"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -702,7 +936,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "action_status": ["pending", "done", "failed", "needs_connection", "undone"],"decision_kind": ["approved", "edited", "skipped", "undone"],"employee_color": ["brand", "mustard", "lilac", "success"],"forecast_source": ["seed", "rules", "model"],"recommendation_category": ["inventory", "pricing", "staffing"],"recommendation_confidence": ["early", "medium", "high"],"recommendation_generator": ["seed", "rules", "model"],"recommendation_kind": ["reorder", "markdown", "add_shift"],"recommendation_status": ["pending", "approved", "edited", "skipped", "expired"],"shift_source": ["manual", "jambo", "copied"],"shift_status": ["draft", "published"],"skip_reason": ["not_now", "disagree_with_numbers", "already_handled", "other"],"store_role": ["owner", "manager", "staff"],"weather_condition": ["sunny", "mostly_sunny", "partly_cloudy", "cloudy", "fog", "rain", "snow", "thunderstorm"]
+            "action_status": ["pending", "done", "failed", "needs_connection", "undone"],"bill_kind": ["supplier", "rent", "wages", "utilities", "other"],"decision_kind": ["approved", "edited", "skipped", "undone"],"demand_outcome": ["left", "bought_other", "will_wait"],"employee_color": ["brand", "mustard", "lilac", "success"],"expense_category": ["rent", "wages", "owner_pay", "card_fees", "freight", "marketing", "utilities", "software", "insurance", "other"],"forecast_source": ["seed", "rules", "model"],"purchase_order_status": ["sent", "part_received", "received"],"recommendation_category": ["inventory", "pricing", "staffing"],"recommendation_confidence": ["early", "medium", "high"],"recommendation_generator": ["seed", "rules", "model"],"recommendation_kind": ["reorder", "markdown", "add_shift"],"recommendation_status": ["pending", "approved", "edited", "skipped", "expired"],"shift_source": ["manual", "jambo", "copied"],"shift_status": ["draft", "published"],"skip_reason": ["not_now", "disagree_with_numbers", "already_handled", "other"],"store_role": ["owner", "manager", "staff"],"style_category": ["sneakers", "running", "boots", "sandals", "kids", "accessories", "apparel"],"weather_condition": ["sunny", "mostly_sunny", "partly_cloudy", "cloudy", "fog", "rain", "snow", "thunderstorm"]
           }
         }
 } as const

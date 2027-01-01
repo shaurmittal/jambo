@@ -37,7 +37,7 @@ function userIdOf(account: AccountKey, userIds: UserIds) {
   return id;
 }
 
-async function readStoreFacts(db: Db, key: DemoStoreKey) {
+export async function readStoreFacts(db: Db, key: DemoStoreKey) {
   const { storeId, name } = demoStores[key];
   const { data, error } = await db
     .from("stores")
