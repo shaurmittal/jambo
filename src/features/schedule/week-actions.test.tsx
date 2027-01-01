@@ -17,6 +17,8 @@ import { copyLastWeek, postWeek } from "./actions/week";
 import { ScheduleBoard } from "./schedule-board";
 import type { CopyWeekResult, PostWeekResult } from "./week-schema";
 
+vi.mock("./actions/coverage", () => ({ checkCoverage: vi.fn() }));
+vi.mock("@/features/recommendations/actions", () => ({}));
 vi.mock("./actions/shifts", () => ({}));
 vi.mock("./actions/team", () => ({}));
 vi.mock("./actions/week", () => ({ copyLastWeek: vi.fn(), postWeek: vi.fn() }));
@@ -42,6 +44,7 @@ const board = (input: WeekViewInput, canManage = true) => (
     canManage={canManage}
     input={canManage ? input : { ...input, rates: null }}
     teamTimeOff={canManage ? [] : null}
+    suggestions={[]}
   />
 );
 const button = (name: RegExp | string) => screen.getByRole("button", { name });

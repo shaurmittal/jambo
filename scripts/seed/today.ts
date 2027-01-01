@@ -10,12 +10,19 @@
  * came from a recommendation would stop the recommendation from being deleted.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { readWeekInput } from "../../src/features/schedule/read-week.ts";
+import {
+  calibrationFor,
+  isCalibrating,
+} from "../../src/features/shell/calibration.ts";
+import type { CurrentStore } from "../../src/lib/auth/current-store.ts";
 import {
   parseRecommendationContent,
   reasonsSchema,
 } from "../../src/lib/domain/recommendation-payloads.ts";
 import { demoStores } from "../../src/lib/demo/accounts.ts";
-import type { DemoStoreKey } from "../../src/lib/demo/schedule.ts";
+import { suggestShifts } from "../../src/lib/domain/suggest-shifts.ts";
+import { demoWeeks, type DemoStoreKey } from "../../src/lib/demo/schedule.ts";
 import { buildDemoToday } from "../../src/lib/demo/today.ts";
 import type { Database } from "../../src/lib/supabase/database.types.ts";
 import { todayInTimeZone } from "../../src/lib/time/calendar-day.ts";
@@ -132,13 +139,89 @@ async function seedStoreToday(db: Db, key: DemoStoreKey, now: Date) {
   );
   mustWork(agenda.error, `saving the agenda of ${name}`);
 
-  // THE STAFFING RULE GOES HERE (M5). It adds Northside's third
-  // recommendation, "Add Sam on Saturday, 12 to 4 PM", by running the real
-  // rule on the schedule part 2 wrote. It is never typed in as a demo row.
+  // Only Northside: its week has the planned shortage. Lakeshore is there for
+  // the tests, which count on what it has.
+  const staffing =
+    key === "northside" ? await suggestStaffing(db, storeId, now) : 0;
 
-  const suggestions = rows.recommendations.length;
+  const suggestions = rows.recommendations.length + staffing;
   const events = rows.activity.length;
   return `${rows.dailyMetrics.length} days of sales, ${suggestions} recommendation${suggestions === 1 ? "" : "s"}, ${events} activity event${events === 1 ? "" : "s"}`;
+}
+
+/**
+ * Northside's third recommendation, "Add Sam on Saturday, 12 to 4 PM". It is
+ * never typed in as a demo row: this runs the real staffing rule on the week
+ * part 2 wrote, read the same way the Schedule page reads it, and saves the
+ * answer the same way Check coverage does.
+ */
+async function suggestStaffing(db: Db, storeId: string, now: Date) {
+  const store = await readStore(db, storeId);
+  const today = todayInTimeZone(store.timeZone, now);
+  const { thisWeekStart } = demoWeeks(today, store.weekStartsOn);
+  // The owner's view, because the cost of the shift is part of it.
+  const week = await readWeekInput(
+    { supabase: db, role: "owner", store },
+    thisWeekStart,
+    today,
+  );
+  const calibration = calibrationFor({
+    startedOn: store.calibrationStartedOn,
+    timeZone: store.timeZone,
+    now,
+  });
+  const { suggestions } = suggestShifts({
+    week,
+    now,
+    currency: store.currency,
+    isDemo: store.isDemo,
+    isCalibrating: !calibration || isCalibrating(calibration),
+    existing: [], // They were just cleared.
+  });
+
+  const saved = await db.rpc("save_staffing_suggestions", {
+    target_store: storeId,
+    new_suggestions: suggestions,
+    filled_suggestions: [],
+  });
+  mustWork(saved.error, "saving the staffing suggestions");
+
+  // The database made up the ids. Give them the ones they always have, so that
+  // running the seed again gives the same rows. Nothing points at them yet.
+  for (const { id, dedupe_key } of saved.data ?? []) {
+    const { error } = await db
+      .from("recommendations")
+      .update({ id: idFor("recommendations", storeId, dedupe_key) })
+      .eq("id", id);
+    mustWork(error, "giving a staffing suggestion its id");
+  }
+  return saved.data?.length ?? 0;
+}
+
+/** The store as the app knows it (`CurrentStore`). */
+async function readStore(db: Db, storeId: string): Promise<CurrentStore> {
+  const { data, error } = await db
+    .from("stores")
+    .select()
+    .eq("id", storeId)
+    .single();
+  mustWork(error, "reading the store for the staffing rule");
+  if (!data) throw new Error("The database returned no store");
+  return {
+    id: data.id,
+    name: data.name,
+    label: data.label,
+    timeZone: data.timezone,
+    currency: data.currency,
+    weekStartsOn: data.week_starts_on,
+    isDemo: data.is_demo,
+    calibrationStartedOn: data.calibration_started_on,
+    laborTargetPct: data.labor_target_pct,
+    minStaffOnFloor: data.min_staff_on_floor,
+    transactionsPerStaffHour: data.transactions_per_staff_hour,
+    overtimeWeeklyHours: data.overtime_weekly_hours,
+    minRestHours: data.min_rest_hours,
+  };
 }
 
 /** Runs part 3, and returns a line per store for the closing summary. */

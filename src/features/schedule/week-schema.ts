@@ -5,6 +5,7 @@
  */
 import { z } from "zod";
 import type { WeekCopySkip } from "@/lib/domain/copy-week";
+import type { CoverageCheck } from "@/lib/domain/coverage-report";
 import { isWeekStart } from "@/lib/domain/week-param";
 
 /** The page always sends a right week, so this only shows if it broke. */
@@ -33,3 +34,7 @@ export type CopyWeekResult =
   | { ok: false; error: string };
 
 export type PostWeekResult = { ok: true } | { ok: false; error: string };
+
+/** What `checkCoverage` answers. The suggestions come with the page's data. */
+export type CheckCoverageResult =
+  ({ ok: true } & CoverageCheck) | { ok: false; error: string };

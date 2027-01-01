@@ -5,20 +5,29 @@ import {
   type CurrentStore,
   type Viewer,
 } from "@/lib/auth/current-store";
-import { canManageSchedule } from "@/lib/domain/roles";
+import { canManageSchedule, type StoreRole } from "@/lib/domain/roles";
 
 /** Somebody who may change the schedule, and the store they are doing it in. */
-export type Scheduler = { supabase: Viewer["supabase"]; store: CurrentStore };
+export type Scheduler = {
+  supabase: Viewer["supabase"];
+  user: Viewer["user"];
+  role: StoreRole;
+  store: CurrentStore;
+};
 
 export type Refusal = { ok: false; error: string };
 
 /** What an action changes, as the refusal and the log say it. */
-type Subject = "the schedule" | "the team";
+type Subject =
+  | "the schedule"
+  | "the team"
+  | "Jambo's suggestions"
+  | "what customers asked for";
 
 /**
- * What every action on this page has in common: find out who is asking, stop
- * anyone who may not change the schedule, check the input, do the work, and
- * have the page read its data again.
+ * What every action on this page, every decision on a suggestion and logging a
+ * request have in common: find out who is asking, stop anyone but owners and
+ * managers, check the input, do the work, and have the page read its data again.
  *
  * The page is refreshed after a refusal too. "Sam already has a shift then"
  * usually means the page was out of date, and now it shows that shift. It is
@@ -40,17 +49,17 @@ export async function asScheduler<
   try {
     const viewer = await getViewer();
     if (!viewer) return refuse("You're signed out. Sign in again to go on.");
-    const { supabase, membership } = viewer;
+    const { supabase, user, membership } = viewer;
     if (!membership || !canManageSchedule(membership.role)) {
       return refuse(`Only an owner or a manager can change ${subject}.`);
     }
 
-    const { store } = membership;
+    const { role, store } = membership;
     const rules = typeof schema === "function" ? schema(store) : schema;
     const parsed = rules.safeParse(input);
     if (!parsed.success) return refuse(parsed.error.issues[0].message);
 
-    const result = await work({ supabase, store }, parsed.data);
+    const result = await work({ supabase, user, role, store }, parsed.data);
     refresh();
     return result;
   } catch (error) {

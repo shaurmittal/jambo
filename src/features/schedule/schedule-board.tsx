@@ -3,9 +3,11 @@
 import { useMemo, useRef, useState } from "react";
 import { printableWeek } from "@/lib/domain/print-week";
 import { buildWeekView } from "@/lib/domain/schedule-view";
+import { CheckCoverageButton } from "./check-coverage-button";
 import { CopyReport } from "./copy-report";
 import { CopyWeekButton } from "./copy-week-button";
 import { DayList } from "./day-list";
+import { JamboSuggests } from "./jambo-suggests";
 import { PostWeekButton } from "./post-week-button";
 import { PrintButton } from "./print-button";
 import { PrintWeek } from "./print-week";
@@ -42,6 +44,7 @@ export function ScheduleBoard({
   currency,
   canManage,
   teamTimeOff,
+  suggestions,
 }: ScheduleWeek) {
   const { input, editing, dialog } = useShiftEditor(serverInput);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -79,6 +82,7 @@ export function ScheduleBoard({
               <PrintButton />
               {canManage && (
                 <>
+                  <CheckCoverageButton weekStart={input.weekStart} />
                   <CopyWeekButton
                     hasShifts={view.hasShifts}
                     isBusy={copying.isBusy}
@@ -97,6 +101,14 @@ export function ScheduleBoard({
         </ScheduleHeader>
 
         <CopyReport notice={notice} onDismiss={copying.dismiss} />
+
+        {suggestions && (
+          <JamboSuggests
+            suggestions={suggestions}
+            input={input}
+            currency={currency}
+          />
+        )}
 
         {!view.hasShifts && (
           <p className="text-body text-ink-muted">

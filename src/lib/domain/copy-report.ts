@@ -7,6 +7,7 @@ import type { WeekCopySkip } from "./copy-week.ts";
 import type { TeamMember } from "./schedule-types.ts";
 import type { ShiftErrorCode } from "./shift-checks.ts";
 import { firstName } from "./shift-messages.ts";
+import { listOf } from "./words.ts";
 
 /** The rest of a sentence that starts with a name. `days` is "Thursday". */
 const reasons: Record<ShiftErrorCode, (days: string) => string> = {
@@ -61,10 +62,4 @@ function whyOf(skipped: readonly WeekCopySkip[]): string {
     },
   );
   return listOf(clauses);
-}
-
-/** "Monday", "Monday and Friday", "Monday, Tuesday and Friday". */
-function listOf(words: readonly string[]): string {
-  if (words.length < 2) return words.join("");
-  return `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 }

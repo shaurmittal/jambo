@@ -1,14 +1,8 @@
 "use server";
 
 import type { PlannedShift, TeamMember } from "@/lib/domain/schedule-types";
-import {
-  checkShiftInWeek,
-  editShift,
-  isInSameWeek,
-  newShift,
-} from "@/lib/domain/shift-edit";
+import { editShift, isInSameWeek, newShift } from "@/lib/domain/shift-edit";
 import { firstName, shiftErrorMessage } from "@/lib/domain/shift-messages";
-import { shiftWeekStart } from "@/lib/domain/shifts";
 import { mapShiftRow } from "../map-rows";
 import {
   createShiftSchema,
@@ -18,9 +12,8 @@ import {
   type SaveShiftInput,
   type ShiftActionResult,
 } from "../schema";
-import { shiftProblems } from "../shift-text";
-import { asScheduler, refuse, type Scheduler } from "./as-scheduler";
-import { loadCheckRows } from "./check-rows";
+import { asScheduler, refuse } from "./as-scheduler";
+import { checkBeforeSaving } from "./check-shift";
 
 /** Postgres's code for "an exclusion rule says no": here, a double booking. */
 const EXCLUSION_VIOLATION = "23P01";
@@ -142,34 +135,6 @@ export async function deleteShift(
 // Shared steps. This file is "use server", and only what it exports can be
 // called from a browser. None of these are exported.
 // ---------------------------------------------------------------------------
-
-/** The rules of `checkShift`, on fresh data. Warnings do not stop a save. */
-async function checkBeforeSaving(
-  { supabase, store }: Scheduler,
-  shift: PlannedShift,
-): Promise<{ refusal: ShiftActionResult | null; person: TeamMember | null }> {
-  const weekStart = shiftWeekStart(shift, store);
-  const rows = await loadCheckRows(
-    supabase,
-    store,
-    shift.employeeId,
-    weekStart,
-  );
-  const person = rows.employees[0] ?? null;
-  if (shift.employeeId !== null && !person) {
-    return { refusal: refuse("That person isn't on your team."), person };
-  }
-
-  const { errors } = shiftProblems(
-    checkShiftInWeek(shift, rows),
-    person,
-    store,
-  );
-  return {
-    refusal: errors.length > 0 ? refuse(errors.join(" ")) : null,
-    person,
-  };
-}
 
 /** The columns an edit can change. */
 function columnsOf(shift: PlannedShift) {

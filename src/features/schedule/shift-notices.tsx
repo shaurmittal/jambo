@@ -10,9 +10,12 @@ import type { ShiftProblems } from "./shift-text";
 export function ShiftNotices({
   id,
   problems: { errors, warnings },
+  isSuggestion = false,
 }: {
   id: string;
   problems: ShiftProblems;
+  /** In the form of a suggestion, which is approved and not saved. */
+  isSuggestion?: boolean;
 }) {
   return (
     // Always there, so that a screen reader says what appears in it.
@@ -23,7 +26,9 @@ export function ShiftNotices({
     >
       {errors.length > 0 && (
         <Notice
-          title="This can't be saved"
+          title={
+            isSuggestion ? "This can't be approved" : "This can't be saved"
+          }
           sentences={errors}
           icon={<OctagonXIcon />}
           className="bg-danger-tint text-danger-ink"
@@ -34,7 +39,7 @@ export function ShiftNotices({
           title={
             errors.length > 0
               ? "Also worth a look"
-              : "Worth a look. You can still save."
+              : `Worth a look. You can still ${isSuggestion ? "approve" : "save"}.`
           }
           sentences={warnings}
           icon={<TriangleAlertIcon />}

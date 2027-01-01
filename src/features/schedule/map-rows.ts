@@ -7,9 +7,12 @@
  * Instants go from text to `Date`. Days and times of day stay the text the
  * database wrote ("2026-12-26", "10:00:00"), because they belong to the store's
  * calendar and are not moments.
+ *
+ * The demo seed reads a week through here too, with plain Node, which cannot
+ * follow "@/". So whatever is not only a type is imported by its own path.
  */
 import type { CurrentStore } from "@/lib/auth/current-store";
-import { canManageSchedule, type StoreRole } from "@/lib/domain/roles";
+import { canManageSchedule, type StoreRole } from "../../lib/domain/roles.ts";
 import type {
   HourlyRates,
   PlannedShift,

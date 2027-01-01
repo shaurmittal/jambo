@@ -17,6 +17,8 @@ import { MOVE_INSTRUCTIONS } from "./move-text";
 import { ScheduleBoard } from "./schedule-board";
 import type { ShiftActionResult } from "./schema";
 
+vi.mock("./actions/coverage", () => ({ checkCoverage: vi.fn() }));
+vi.mock("@/features/recommendations/actions", () => ({}));
 vi.mock("./actions/shifts", () => ({
   createShift: vi.fn(),
   updateShift: vi.fn(),
@@ -56,6 +58,7 @@ const show = (input = week(), canManage = true) =>
       canManage={canManage}
       input={canManage ? input : { ...input, rates: null }}
       teamTimeOff={canManage ? [] : null}
+      suggestions={[]}
     />,
   );
 

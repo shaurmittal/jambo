@@ -100,7 +100,8 @@ describe("running the seed again", { timeout: SEED_TIMEOUT_MS }, () => {
       daily_store_metrics: 60,
       cash_outlook: 1,
       weather_daily: 1,
-      recommendations: 2,
+      // The reorder, the markdown, and the shift the staffing rule suggests.
+      recommendations: 3,
       activity_events: 3,
       agenda_items: 1,
     });
@@ -210,12 +211,61 @@ describe("running the seed again", { timeout: SEED_TIMEOUT_MS }, () => {
     for (const store of [after.northside, after.lakeshore]) {
       expect(store.recommendations.length).toBeGreaterThan(0);
       for (const row of store.recommendations) {
-        expect(row).toMatchObject({ generated_by: "seed", status: "pending" });
+        expect(row).toMatchObject({ status: "pending" });
       }
       expect(store.recommendation_decisions).toEqual([]);
       expect(store.actions).toEqual([]);
     }
     expect(after).toEqual(before);
+  });
+
+  // The rule's own test is in src/lib/domain/suggest-shifts.test.ts. This one
+  // proves that the seed ran it on the real rows, and saved the answer.
+  test("suggests Sam for the story Saturday, made by the staffing rule", async () => {
+    runSeed();
+    const timeZone = "America/New_York";
+    const { storySaturday } = demoWeeks(todayInTimeZone(timeZone), 1);
+    const { data, error } = await maya.db
+      .from("recommendations")
+      .select()
+      .eq("kind", "add_shift");
+    if (error) throw error;
+    expect(data).toHaveLength(1);
+    const startsAt = zonedTimeToUtc(storySaturday, "12:00", timeZone);
+    expect(data[0]).toMatchObject({
+      title: "Add Sam on Saturday, 12 to 4 PM",
+      generated_by: "rules",
+      generator_version: "rules-0",
+      status: "pending",
+      confidence: "early",
+      impact_cents: 7200,
+      dedupe_key: `add_shift:${storySaturday}:12:00-16:00`,
+      payload: {
+        employeeId: demoEmployees.sam.id,
+        startsAt: startsAt.toISOString(),
+        endsAt: zonedTimeToUtc(storySaturday, "16:00", timeZone).toISOString(),
+        breakMinutes: 0,
+      },
+    });
+    expect(Date.parse(data[0].expires_at ?? "")).toBe(startsAt.getTime());
+
+    // Approving and undoing the very card the demo shows.
+    const { id } = data[0];
+    const approved = await maya.db.rpc("approve_recommendation", {
+      target_recommendation: id,
+      outcome: "done",
+    });
+    expect(approved.error).toBeNull();
+    expect((await historyOf(maya, id)).shifts).toMatchObject([
+      { employee_id: demoEmployees.sam.id, status: "draft", source: "jambo" },
+    ]);
+    const undone = await maya.db.rpc("undo_recommendation", {
+      target_recommendation: id,
+    });
+    expect(undone.error).toBeNull();
+    const after = await historyOf(maya, id);
+    expect(after.shifts).toEqual([]);
+    expect(after.recommendations[0].status).toBe("pending");
   });
 
   test("keeps the three demo users, with the same ids", async () => {

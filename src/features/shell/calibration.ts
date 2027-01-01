@@ -1,4 +1,6 @@
-import { daysBetween, todayInTimeZone } from "@/lib/time/calendar-day";
+// By its own path, because the demo seed loads this file with plain Node, which
+// cannot follow "@/".
+import { daysBetween, todayInTimeZone } from "../../lib/time/calendar-day.ts";
 import type { Calibration } from "./types";
 
 /** How long Jambo watches a new store before its advice counts as settled. */

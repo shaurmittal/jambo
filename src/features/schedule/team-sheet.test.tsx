@@ -22,6 +22,8 @@ import {
 import { ScheduleBoard } from "./schedule-board";
 import type { TeamActionResult } from "./team-schema";
 
+vi.mock("./actions/coverage", () => ({ checkCoverage: vi.fn() }));
+vi.mock("@/features/recommendations/actions", () => ({}));
 vi.mock("./actions/shifts", () => ({}));
 vi.mock("./actions/week", () => ({}));
 vi.mock("./actions/team", () => ({
@@ -52,6 +54,7 @@ const board = (input: WeekViewInput, timeOff: SavedTimeOff[] | null) => (
     canManage={timeOff !== null}
     input={timeOff === null ? { ...input, rates: null } : input}
     teamTimeOff={timeOff}
+    suggestions={timeOff && []}
   />
 );
 

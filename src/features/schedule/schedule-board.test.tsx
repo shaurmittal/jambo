@@ -13,6 +13,8 @@ import { demoWeekInput, draftShift } from "@/lib/domain/test-support/demo-week";
 import { ScheduleBoard } from "./schedule-board";
 
 // The actions run on the server. shift-dialog.test.tsx covers what they answer.
+vi.mock("./actions/coverage", () => ({ checkCoverage: vi.fn() }));
+vi.mock("@/features/recommendations/actions", () => ({}));
 vi.mock("./actions/shifts", () => ({
   createShift: vi.fn(),
   updateShift: vi.fn(),
@@ -33,6 +35,7 @@ function show(input: WeekViewInput, as: "owner" | "staff" = "owner") {
       canManage={canManage}
       input={canManage ? input : { ...input, rates: null }}
       teamTimeOff={canManage ? [] : null}
+      suggestions={canManage ? [] : null}
     />,
   );
 }
