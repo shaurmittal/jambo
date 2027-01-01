@@ -53,7 +53,7 @@ Seeds 1515, 1616 and 1717, which nobody had looked at. Points of a shop's own sa
 ## What is still open
 
 1. **Six of 24 shops miss over half of the first choices,** and five did before. He said 20 to 40. In most of them the best sellers are out of stock more than half of the time. Not taken apart yet.
-2. **No hard limit on the wall.** A full back room costs rent and hides pairs (`stock_costs`), but no old boot keeps a new shoe from being shown. In the middle shop there are at most a tenth more shoes than on the first day, so it may matter little.
+2. **No hard limit on the wall.** A full back room costs rent and hides pairs (`stock_costs`), but no old boot keeps a new shoe from being shown. **I first wrote that it may matter little. Shop by shop that was wrong** ([WALL-ROOM.md](../world/WALL-ROOM.md)).
 3. **One factor for all shops.** An owner here does not know their own last year.
 4. **A seasonless buyer still does better in 14 of 24 shops.** The range touches zero now.
 5. **Who is paid first, and counts that cost and err:** World lane. Deals with brands: the third cloud session.
