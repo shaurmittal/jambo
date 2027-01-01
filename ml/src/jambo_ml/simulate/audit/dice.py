@@ -148,6 +148,7 @@ REBUILT: Final = replace(
     writes_off=True,
     bad_spells=True,
     keeps_up=True,
+    owner_leaves=True,
     stock_costs=True,
     local_trade=True,
     owner_hears=True,
