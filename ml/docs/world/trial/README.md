@@ -25,4 +25,4 @@ It is here to be read beside the list in that paper. Do not merge it: it switche
 1. **The founders' smallest and largest shop go by what shops really sell** (`is_left_out(..., sells=)` in `shop_limits.py`) when `fits_its_sales` is on. Without that setting nothing changes. About one shop in eight of a rebuilt run becomes another shop.
 2. **`owner_leaves`** ([OWNER-LEAVES.md](../OWNER-LEAVES.md)), off by default and **not** in `REBUILT`: another lane judges it first.
 
-`plans-runtime.diff` is cut for `57720e25` and has one thing: `plans_by_sales` ([ONE-PLAN.md](../ONE-PLAN.md)), off by default and not in `REBUILT`. Apply it with `git apply --3way`. The fingerprint `eb5db267` holds with it.
+`plans-runtime.diff` is cut for `57720e25`. Besides one sign in `owner_leaves`, so that an evening that was missed is made up for (the checker's point, nothing changes today), it has one thing: `plans_by_sales` ([ONE-PLAN.md](../ONE-PLAN.md)), off by default and not in `REBUILT`. Apply it with `git apply --3way`. The fingerprint `eb5db267` holds with it.

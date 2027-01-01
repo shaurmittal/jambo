@@ -24,6 +24,13 @@ Each run draws its own two chances. Every day is as likely as any other. The sho
 - **How often:** 6 to 10 of 100 shoe and clothing firms that exist for some years close in a year (R4-037, R4-038, US Census). 22 of 100 of that is 1.3 to 2.2, and 5.5 of 100 is 0.3 to 0.6. **The multiplication is ours.** It takes for granted that shoe shops close for the same reasons as all retail, and some owners gave more than one reason.
 - **How long and how deep the last sale is:** our assumption. What would settle it is two or three shops that really held one: the first day, the last day and the signs in the window.
 
+## For question 5.6, "will this shop close?"
+
+The independent checker read this rule and added two things.
+
+- **Score a forecast only up to the evening of the decision** (`tells`), not up to the last day. After it the shop orders nothing, so anybody can see the closing coming.
+- **Two owners in 100 a year are too few to measure in 60 shops.** Such a run cannot show whether a forecast of this works.
+
 ## Simple on purpose
 
 - **No shop is sold to somebody else.** It is the most common reason of all, and it is hard to do well: the shop goes on, with another owner's habits and often with other records. Left for later.
