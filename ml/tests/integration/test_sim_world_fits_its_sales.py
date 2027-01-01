@@ -16,7 +16,7 @@ FIRST = date(2026, 1, 5)
 def pairs() -> list[tuple]:
     return [
         tuple(
-            world_store(42, index, FIRST, 7, replace(REBUILT, fits_its_sales=on))
+            world_store(42, index, FIRST, 7, replace(REBUILT, fits_its_sales=on, plans_by_sales=on))
             for on in (False, True)
         )
         for index in range(12)

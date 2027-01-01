@@ -79,6 +79,8 @@ ARMS: Final[Mapping[str, Mapping[str, object]]] = {
     "broken pairs are written off": {"writes_off": True},
     "trouble on days of its own": {"bad_spells": True},
     "the range keeps up": {"keeps_up": True},
+    "older shops plan with twice their sales": {"plans_by_sales": False},
+    "the range goes by chance": {"keeps_up": False},
     # What counting more is worth (capability 1.8). The records of the first day stay the same.
     "nobody counts the best every week": {},
     "the best are counted every week": {},

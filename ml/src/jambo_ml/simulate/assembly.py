@@ -572,6 +572,12 @@ class WorldOptions:
     # weeks are of what people ask for, and a shop that sells 16 pairs a week can have 200 shoes in
     # every size. It needs settled_stock, shop_sizes and steady_start.
     fits_its_sales: bool = False
+    # What else the owner of a shop that exists already goes by (ml/docs/world/ONE-PLAN.md): the
+    # goods of a usual week, the money the shop begins with, what is left for their own pay, and
+    # what the brands expect it to buy. Without it these are twice what such a shop sells, while
+    # its stock, rent and staff fit. So it begins with money for a shop of twice its size, and the
+    # owner takes home what is over. A new opening still goes by what its owner hoped.
+    plans_by_sales: bool = False
     # Whether as much comes back as to a shop with a door, 2 to 16%, within the shop's own window,
     # and mostly not worn (world/sound_returns.py). Off, a shop draws any share up to 40%.
     sound_returns: bool = False
@@ -1062,6 +1068,19 @@ class WorldOptions:
             raise ValueError(
                 "sale_ladder is about owners who mark down for a reason. It needs reasoned_sales "
                 "and core_styles"
+            )
+        if self.plans_by_sales and not (
+            self.fits_its_sales
+            and self.catalog_habits
+            and self.settled_stock
+            and self.store_range
+            and self.shop_sizes
+            and self.collections
+            and self.steady_start
+        ):
+            raise ValueError(
+                "plans_by_sales is about the plans of a shop whose stock and rent fit what it "
+                "sells already. It needs fits_its_sales and all that this needs"
             )
         if self.fits_its_sales and not (
             self.catalog_habits
@@ -2471,15 +2490,13 @@ def _plain(value: object) -> object:
     return value
 
 
-def _expected_buying(
-    store: Store, opening: Sequence[Variant], shoppers: Preferences, habits: CatalogHabits | None
-) -> dict[str, int]:
+def _expected_buying(opening: Sequence[Variant], weekly: float) -> dict[str, int]:
     """What the owner expects to buy in a week from each supplier, at cost and by its id.
 
-    The requests the owner reckons with at the average cost of the opening range, shared out by
-    what each supplier has in it. A supplier that only comes later is not there, and gives none.
+    weekly is the units that the owner reckons with, at the average cost of the opening range,
+    shared out by what each supplier has in it. A supplier that only comes later is not there, and
+    gives none.
     """
-    weekly = store.weekly_visits * shoppers.conversion * (habits or USUAL_CATALOG).traffic_guess
     cost: dict[str, int] = {}
     for row in opening:
         cost[row.supplier_id] = cost.get(row.supplier_id, 0) + row.cost_cents
@@ -3119,12 +3136,17 @@ def world_store(
             floor = CASH_UNITS_OF_EACH_SIZE * sum(row.cost_cents for row in opening)
             opening_cash = max(opening_cash, floor)
             resolved["opening_cash_floor_cents"] = floor
+        # An older shop has seen what it sells of all that is asked for.
+        plans = 1.0
+        if options.plans_by_sales and not is_new_opening(seed, store.store_id):
+            plans = SOLD_OF_ASKED_NOW
+        planned_units = store.weekly_visits * shoppers.conversion * plans
+        planned_units *= (habits or USUAL_CATALOG).traffic_guess
         shelves = first_units = None
         if options.level_shelves:
             shelves = level_shelves(seed, store.store_id, owner)
             first_units = usual_depth(opening, first_day)
-            expected = store.weekly_visits * shoppers.conversion * habits.traffic_guess
-            start = start_cents(shelves, opening, first_day, expected)
+            start = start_cents(shelves, opening, first_day, planned_units)
             opening_cash = max(opening_cash, start)
             resolved["start_money_cents"] = start
         pack_limit = None
@@ -3158,10 +3180,7 @@ def world_store(
         planned_week_cents = goods = 0.0
         if options.owner_pay or options.season_orders:
             # The goods of a usual week, by the owner's own plan.
-            guess = (habits or USUAL_CATALOG).traffic_guess
-            goods = _goods_a_week(
-                opening, first_day, store.weekly_visits * shoppers.conversion * guess
-            )
+            goods = _goods_a_week(opening, first_day, planned_units)
         if options.fixed_costs:
             # A share of what the owner expects to earn, so what will not come back counts in full.
             keep = shoppers if operations.returns else replace(shoppers, return_probability=0.0)
@@ -3212,7 +3231,7 @@ def world_store(
                 resolved["mishaps"] = asdict(breaks)
             # Only now, or suppliers would agree to other packs because of the rent.
             opening_cash += costs.opening_reserve_cents
-            margin = expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
+            margin = plans * expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
             if options.other_costs:
                 others = other_costs(seed, store.store_id, margin)
                 if options.sound_shops:
@@ -3360,15 +3379,11 @@ def world_store(
             typed_in_later=options.boxes_wait
             and not boxes_wait(seed, store.store_id).booked_at_the_door,
             store=store,
-            expected_buying=_expected_buying(store, opening, shoppers, habits)
+            expected_buying=_expected_buying(opening, planned_units)
             if options.supplier_credit
             else None,
             # Not for a new opening: its suppliers do not know yet what it takes.
-            planned_sales_cents=_planned_sales(
-                opening,
-                first_day,
-                store.weekly_visits * shoppers.conversion * (habits or USUAL_CATALOG).traffic_guess,
-            )
+            planned_sales_cents=_planned_sales(opening, first_day, planned_units)
             if options.steady_start and begins is None
             else None,
             launch_days=launch_days,
