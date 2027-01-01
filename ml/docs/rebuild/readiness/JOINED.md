@@ -57,7 +57,7 @@ In brackets inside the middle shop.
 
 And of the arithmetic: 1.5 finds 99 of 100 typing mistakes as before, 2.6 finds 99.7 of 100 wrong bills as before. Shops hold fewer pairs that nobody asks for (51 of 100, and 58 before).
 
-**Bills go late more often:** in 60 of 100 evenings a bill is over a week late within 60 days, and in 30 before. Weeks in the bank say little about it any more (0.54, and 0.65 before).
+**Bills go late more often:** in 68 of 100 cases a bill goes over a week late within 60 days, and in 46 before. Weeks in the bank say little about it any more (0.56, and 0.66 before).
 
 ## 1.6: what vanishes
 
@@ -77,6 +77,32 @@ The audit's 60 shops were not looked at when the rule was changed.
 ## 3.5: why a shoe is dead
 
 9,619 dead shoes in 49 shops, by the rate the simulator itself gives each shoe (`arithmetic/rate.py`): 49 of 100 faded, 27 were never wanted, 11 were too many, 7 are out of season and 6 had bad luck. In 94 of 100 that faded it is the shoe itself, in 3 fewer people come, in 3 the others crowd it out. A rule by hand on the shop's own sales is right in 47 of 100, and always saying "faded" in 49. **So the rule by hand is worth nothing here, and a model would have to beat 49.**
+
+## 5.5: why a bill goes late, laid beside what the owner did
+
+I wrote down what each owner decided on the day a bill fell due, in 24 shops of 400 days: 12 as they come (seeds 6007, 6011, 6029) and 12 picked because they have little money. `why_late` sees only the books and how many days the owner looks ahead. It never sees the decision.
+
+| What `why_late` says | How often the owner's decision agrees |
+| --- | ---: |
+| "No time" | 4,491 of 4,635 in the usual shops, 941 of 990 in the tight ones |
+| "No money" or "kept back", taken together | 2,722 of 2,792 in the tight shops (the owner held it back or tried and had too little) |
+
+- **The two words "no money" and "kept back" cannot be held apart by this check.** The owner holds a bill back in both cases.
+- **It misses some:** of 2,489 bills that owners held back in the tight shops it calls 421 "other" and 45 "no time".
+- **The 12 usual shops held nothing back at all.** So everything about "kept back" comes from the 12 tight ones.
+- Together the two reasons come up within 60 days on 16 of 100 evenings, and weeks in the bank tell them at 0.88 (60 shops).
+
+## What an older shop sells of what its owner plans for
+
+First year of the 55 older shops. `plans_by_sales` takes 0.50 for all three. That half was read off 16 other shops.
+
+| Really sold, as a share of the plan | A quarter has less than | Middle | A quarter has more than |
+| --- | ---: | ---: | ---: |
+| Cost of the goods sold | 0.46 | 0.58 | 0.74 |
+| Takings | 0.41 | 0.54 | 0.71 |
+| What is left after the goods | 0.33 | 0.45 | 0.54 |
+
+Under $250,000 of sales the middle is 0.48, 0.44 and 0.34. So one half for everybody is about right in the middle, and too hopeful about what is left in small shops.
 
 ## What I could not check
 

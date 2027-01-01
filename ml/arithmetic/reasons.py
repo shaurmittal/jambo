@@ -86,6 +86,7 @@ def one_shop(job: tuple[str, str]) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataF
             {
                 "few": -weeks,
                 "any": soon.height > 0,
+                "short": soon["why"].is_in(["no money", "kept back"]).any(),
                 "no_money": (soon["why"] == "no money").any(),
                 "kept_back": (soon["why"] == "kept back").any(),
                 "no_time": (soon["why"] == "no time").any(),
@@ -120,7 +121,7 @@ def main(names: list[str]) -> None:
     )
     print(by.sort("bills", descending=True).rows(named=True))
     print(f"\n{money.height} evenings. A bill goes over a week late in the next 60 days:")
-    for truth in ("any", "no_money", "kept_back", "no_time"):
+    for truth in ("any", "short", "no_money", "kept_back", "no_time"):
         parts = [score(p, "few", truth) for p in money.partition_by("shop")]
         inside = [x for x in parts if x is not None]
         whole = money.with_columns(pl.col(truth).cast(pl.Int64))
