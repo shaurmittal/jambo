@@ -7,21 +7,23 @@ from math import ceil, floor
 
 import polars as pl
 
-from arithmetic.shop import Tables, shoes, sizes
+from arithmetic.shop import Tables, days_on_sale, shoes, sizes
 
 
 def usual_demand(known: Tables, evening: date, days: int) -> pl.DataFrame:
     """How many of each shoe will be wanted in the next days, by the rule that a model has to beat.
 
-    Half what sold in as many days before, half what sold in the same days of last year. A shoe
-    that was not there a year ago, or a shop without a year of sales, goes by the recent days.
+    Half the pace of the last 13 weeks, half what sold in the same days of last year. A shoe that
+    was not there a year ago, or a shop without a year of sales, goes by the recent pace, and a
+    shoe younger than 13 weeks by its own days on sale.
     """
     first = known["store_days"]["day"].min()
     a_year_ago = evening - timedelta(days=364)
-    rows = shoes(known, evening, {"recent": (-days, 0), "last_year": (-364, -364 + days)})
+    rows = shoes(known, evening, {"recent": (-91, 0), "last_year": (-364, -364 + days)})
     there = (pl.col("launch_day") <= a_year_ago) & pl.lit(first <= a_year_ago)
-    both = (pl.col("recent") + pl.col("last_year")) / 2
-    return rows.with_columns(expected=pl.when(there).then(both).otherwise(pl.col("recent")))
+    recent = pl.col("recent") * days / days_on_sale(known, evening, 91)
+    both = (recent + pl.col("last_year")) / 2
+    return rows.with_columns(expected=pl.when(there).then(both).otherwise(recent))
 
 
 def share_out(units: int, weights: Mapping[str, float]) -> dict[str, int]:
@@ -50,14 +52,33 @@ def size_shares(known: Tables, evening: date) -> pl.DataFrame:
     return rows.with_columns(share=share).sort("kind", "size")
 
 
+@dataclass(frozen=True)
+class Reorder:
+    units: int
+    weeks: float | None  # how long the stock then lasts at this pace. None: nothing sells
+    too_much: bool  # whole packs make it last longer than the owner wants to hold
+
+
 def how_many(
-    a_week: float, lead_days: float, weeks_to_cover: float, have: int, coming: int, pack: int = 1
-) -> int:
-    """Pairs to order now, so that the stock lasts until the order comes and some weeks after."""
+    a_week: float,
+    lead_days: float,
+    weeks_to_cover: float,
+    have: int,
+    coming: int,
+    pack: int = 1,
+    most_weeks: float = 26,
+) -> Reorder:
+    """Pairs to order now, so that the stock lasts until the order comes and some weeks after.
+
+    Where a brand sells whole packs only, the smallest one can be years of a slow size. Then the
+    answer says so, and the owner decides whether to wait or to do without.
+    """
     if min(a_week, lead_days, weeks_to_cover) < 0 or pack < 1:
         raise ValueError("needs no figure below zero, and a pack of one or more")
     short = a_week * (lead_days / 7 + weeks_to_cover) - max(have, 0) - coming
-    return pack * ceil(round(short / pack, 9)) if short > 0 else 0
+    units = pack * ceil(round(short / pack, 9)) if short > 0 else 0
+    weeks = (max(have, 0) + coming + units) / a_week if a_week else None
+    return Reorder(units, weeks, units > 0 and weeks is not None and weeks > most_weeks)
 
 
 @dataclass(frozen=True)

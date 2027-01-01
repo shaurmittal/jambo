@@ -14,6 +14,7 @@ Step 0 of the [readiness plan](../docs/rebuild/readiness/READINESS.md), 1 Januar
 | `answers.py` | **Only for scoring:** what was really so, for the five questions that are ready, and why a shoe is dead or a bill late | 1.1, 3.2, 3.4, 4.1, 4.5, 3.5, 5.5 |
 | `shop.py` | What one shop knew on one evening. A sale that was typed in later is not there yet | |
 | `benches.py` | The same for wrong records, money, late boxes and short boxes | 1.1, 2.1, 2.4, 5.1, 5.3 |
+| `coin.py` | What a first markdown does, from runs with the setting `markdown_coin` (a patch in `docs/rebuild/readiness/trial/`) | 3.8 |
 | `reasons.py` | How often each reason comes up, and whether a shop can tell | 3.5, 5.5 |
 | `check.py` | Runs all of it on made-up shops and scores it | |
 | `bench.py` | The test bench for the first experiment. Plain rules only, and what they reach is in [BENCH.md](BENCH.md) | |
@@ -29,7 +30,7 @@ On the same 60 shops (`b55f44eb`, seeds 3301, 3407, 3511). The calculators see o
 | 1.5 Typing mistakes found, of 100 | 99 | 99 |
 | 1.5 Of 100 questions to the owner, right | 84 | 89 |
 | 1.6 Ranking shops by what vanished | 0.87 | 0.86 |
-| 1.7 Wrong dollars caught by 20 counts (best possible 29 to 31) | 10 | 11 |
+| 1.7 Wrong dollars caught by 20 counts (best possible 29 to 31) | 10 | 13 |
 | 2.2 A week overdue: middle further wait, days | 8 | 8 |
 | 2.6 Wrong bills found, of 100 | 99.8 | 99.8 |
 | 3.1 Slow or not, in a shop | 0.90 | 0.91 |
@@ -37,7 +38,7 @@ On the same 60 shops (`b55f44eb`, seeds 3301, 3407, 3511). The calculators see o
 | 3.2 Pairs left, agreement in a shop | 0.78 | 0.78 |
 | 3.2 Dollars that the rule says, of 100 that are left | 74 | 74 |
 | 3.4 Asleep or dead, in a shop | 0.81 | 0.78 |
-| 4.1 Misses for each pair wanted, 4 and 13 weeks | 0.72, 0.66 | 0.72, 0.67 |
+| 4.1 Misses for each pair wanted, 4 and 13 weeks | 0.72, 0.66 | 0.74, 0.67 |
 | 4.3 Pairs at a wrong size, of 100 | 4 | 3 |
 | 5.2 Payments of a month whose bill was there, of 100 | 51 | 49 |
 | 5.3 Bank in 30 days by adding up, miss | 29% | 26% |
@@ -45,6 +46,22 @@ On the same 60 shops (`b55f44eb`, seeds 3301, 3407, 3511). The calculators see o
 | 5.4 Running low, not there yet | 0.91 | 0.90 |
 
 **Four mistakes of mine that the checks found,** all mended and with a test now: the rest of a bill that the shop had paid in part, because the brand had billed too much, counted as a late bill, a line that was missing from a box completely did not make the box a short one, a delivery typed in as *nothing* was not asked about, which lost a quarter of all typing mistakes, and pairs sold to a bulk buyer counted as vanished.
+
+**Seven faults that the checks lane (Mac) found by reading** on 2 January, each mended with its case as a test:
+
+| | It said | Now |
+| --- | --- | --- |
+| A brand's overdue 1,500 with 2,000 in the bank and 1,800 wages tomorrow | Can be paid | No: rent, wages and the like of two weeks come off first |
+| Weeks in the bank of a shop five weeks old | 5.2 | 2, and nothing at all in the first four weeks |
+| A shoe one week old, 4 sold, 20 left | 61 weeks of stock | 5 weeks, "too new", at the end of the list |
+| What that shoe will sell in 13 weeks | 4 | 52, by its own days on sale. The bench had it right already |
+| The dearest size, counted today | Count it again | Not until it moves |
+| One pair in 20 weeks, sold in boxes of 12 | 12 | 12, that is 240 weeks of stock, too much |
+| 4,800 short | 0 free | 0 free, and 4,800 short |
+
+And pairs that a brand took back no longer count as vanished, where the shop knows of the deal.
+
+**What the counting list is worth over a month.** Measured on 55 shops of `b55f44eb`: 20 sizes counted each week, five weeks in a row, starting a year in. The old list named the same sizes again (95 of 100 on the later lists) and found 16 of 100 wrong dollars. The new one found 40, and 22 of 100 on its later lists were repeats, because they had moved. "Found" is against the wrong dollars of the first evening, and new mistakes of those weeks count too. The counts are only noted: nobody corrects the record in the made-up shop, so this is not what a shop would save.
 
 ## What was not checked
 
