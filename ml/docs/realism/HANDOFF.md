@@ -2,6 +2,16 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 1 Jan 2027, 15:02 IST: the world beside Ishnoor's answers
+
+**On `ishnoor/realism-rebuild`. Start with `ml/docs/realism-rebuild/15-beside-the-founders-answers.md`.** No training, no dataset, nothing on `main`.
+
+- **Shops were planned for twice the shoppers they serve:** 40 weeks of stock where he said 13 to 20, and rent and staff a third too dear. Mended by `fits_its_sales`. New beside it: `sale_ladder`, `steady_hours`, `tired_owner`.
+- **Half the staff hours now hurts 8 of 19 shops and helps 4.** Never marking down still gains in 8 of 24 and loses in 3.
+- **Corrected:** not 6 of 24 shops lose money but 25 of 72.
+- **Next:** why 6 of 24 shops miss over half of the first choices, then room on the wall. Elsewhere: whom to pay first and counts (World lane), deals with brands (third cloud session).
+- **On this Mac:** the helper script in the temporary folder was cleaned away. Its replacement is `~/.local/share/jambo-tools/env.sh`.
+
 ## 1 Jan 2027, 09:00 IST: the night's work on the rebuilt world
 
 **The work is on `ishnoor/realism-rebuild`, not on this branch.** Start with `ml/docs/realism-rebuild/14-founder-handoff.md`, two pages in plain words. No training, no dataset, nothing on `main`.
