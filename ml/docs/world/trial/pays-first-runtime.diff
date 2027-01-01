@@ -1,8 +1,8 @@
 diff --git a/ml/docs/data-card-synthetic-v1.md b/ml/docs/data-card-synthetic-v1.md
-index 2486fba..4a34505 100644
+index 77df9c6..92850e8 100644
 --- a/ml/docs/data-card-synthetic-v1.md
 +++ b/ml/docs/data-card-synthetic-v1.md
-@@ -115,6 +115,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
+@@ -116,6 +116,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
  | `runs_small` | `--runs-small` | Off unless asked for. Some styles run small and fewer run large, in all their colours and for good. Of the people who want such a style, many need the size beside their own. Most of those find out in the shop and ask for that size, so the style sells larger or smaller sizes than the others. The rest ask for their own size, and most of them are back within two weeks. With `exchanges` they then ask for the size that fits and get it if it is there, before that setting's own rule is asked. Without it they only take their money, and in a store that takes nothing back they keep what does not fit. Each style draws how many need the other size, and each store draws how many find out and how many come back. **It changes the size that somebody asks for, and never which shoe they like or how many people come.** `first_choice` in `outcomes` is the size they asked for. For whoever found out, that is the size that fits, and it is what the answer key (`truth.py`) counts. What else they would take is still in their own size, except the next size of the same shoe (`next_size`), which goes by the size they asked for. Where the shop has no such size of the shoe, they ask for their own. With `baskets` one person has one foot for both things: whoever wants two of one shirt asks for one size of it. The plan to be back takes the place of the one they had, also when they leave with something else, and then the older rule says what they want. What shoppers want does not depend on the shelf, so the table that compares buying rules takes runs with it. **Which styles they are is in no table that a store has.** That more of them come back, and that their sizes are shifted, can be found in the sales and the returns, and is meant to be. The owner is told nothing: a refill follows what each size sells, and a first buy still goes by the sizes of the whole shop. What the styles and the store drew is in the manifest under `resolved`, and none of it is ever a feature. All of it is an assumption and comes from no real store. Off, a 9 is a 9 in every shoe. More in `ml/docs/world/RUNS-SMALL.md` |
  | `record_habits` | `--record-habits` | Off unless asked for. Each store keeps its records in its own way, which it draws once and keeps for the whole run: how often a delivery is typed in wrong, by how much and which way, how often sales are late and by how long, how much stock vanishes, and why. Off, every store goes by the numbers under [What goes wrong](#what-goes-wrong). The ranges are there too. All of them are assumptions and come from no real store. It never gives a store something that `returns`, `shrinkage`, `receipt_errors`, `late_entries` or `store_operation_rules` takes away |
  | `supplier_credit` | `--supplier-credit` | Off unless asked for. Owners buy on credit: on top of the cash they spend up to 8 weeks of the sales to come, as far as their suppliers' limits allow. One owner in five never does. A supplier whose bill is too late wants cash on delivery, and later takes no orders until it is paid. Off, an owner only orders what the cash covers after all that is owed and on order, so hardly a bill is ever late. What the store and its suppliers drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. Without an owner (`--no-buying`) it does nothing. More in `ml/docs/world/SUPPLIER-CREDIT.md` |
@@ -10,7 +10,7 @@ index 2486fba..4a34505 100644
  | `lasting_loss` | `--lasting-loss` | Off unless asked for. In three stores of ten fewer people come from one day on, for months or for good, as when a big neighbour leaves or a road is dug up. It begins 60 to 730 days after the run does, so a shorter run has fewer of them. The store's records do not say so. The hidden table `lasting_losses` says which day it begins, and what the store drew is in the manifest under `resolved`. Off, every good or bad stretch turns round by itself. All of it is an assumption and comes from no real store. More in `ml/docs/world/LASTING-LOSS.md` |
  | `other_costs` | `--other-costs` | Off unless asked for. It does nothing without `fixed_costs`. A store also pays card fees on what it sells, in most stores freight on what it buys, in 40% of stores a loan, and its rent goes up once a year. All of it is paid before any supplier, and a store that stays behind with it closes, as with rent. They are ordinary lines in `postings`, with a `reference` that begins with `bank/` or `carrier/`, so not every invoice there is for goods. Off, what is left after goods, rent and wages stays in the bank. What the store drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. More in `ml/docs/world/OTHER-COSTS.md` |
  | `goods` | `--goods` | Off unless asked for, and refused without `core_styles`. Seasonal shoes are for the cold or the warm months, begin when the trade puts them out, follow the weather, and are wanted less a year later. Every number is our assumption (`docs/rebuild/evidence/`) |
-@@ -1061,6 +1062,7 @@ These are the numbers without `supplier_habits`. With it each supplier draws its
+@@ -1067,6 +1068,7 @@ These are the numbers without `supplier_habits`. With it each supplier draws its
  | Money for them, with `fixed_costs` | In the bank on the first day: 0 to 6 months of both, on top of the opening cash above. Kept out of the money for stock: 0 to all of the next rent and payday. The owner's own: none in half of the stores, else 1 to 12 months of both | Assumption (world), `fixed_costs.py` |
  | When a store closes, with `fixed_costs` | When the oldest unpaid rent or wages are 30 to 90 days late, one value per store. It orders nothing on that evening | Assumption (world), `fixed_costs.py`. That it orders nothing is the runtime's, `assembly_back_office.py` |
  | Buying on credit, with `supplier_credit` | None in 20% of stores. In the others 1 to 8 weeks of coming sales, up to 4 to 16 weeks of expected buying per supplier. Cash on delivery once a bill is 5 to 45 days late, no more orders 10 to 60 days after that, and credit again after 30 to 180 days without a bill that late | Assumption (Ishnoor's checks lane), `supplier_credit.py` |
@@ -19,13 +19,13 @@ index 2486fba..4a34505 100644
  | Money that leaks away, with `other_costs` | Card fees of 1% to 3.5% of sales. Freight of 1% to 8% of what the goods cost, none in 30% of stores. A loan in 40% of stores: 3% to 20% of the margin the owner expects, a month, for 6 to 60 more months. A rent that goes up by 1% to 10% a year, and stays in 20% of stores | Assumption (Ishnoor's checks lane), `other_costs.py` |
  | Smallest carton order, with `cartons` | One of 1, 2 or 3 cartons per supplier and store | Assumption (world), `cartons.py` |
 diff --git a/ml/src/jambo_ml/simulate/assembly.py b/ml/src/jambo_ml/simulate/assembly.py
-index 440cf30..5c9b932 100644
+index 46c7680..7bd4315 100644
 --- a/ml/src/jambo_ml/simulate/assembly.py
 +++ b/ml/src/jambo_ml/simulate/assembly.py
-@@ -830,6 +830,13 @@ class WorldOptions:
-     # the owner gets to everything, every evening. It goes by the owner's hours on the floor and is
-     # refused without staff_roster.
-     owner_evenings: bool = False
+@@ -869,6 +869,13 @@ class WorldOptions:
+     # people on the floor. The range is an assumption. Off, all of it waits for the evening. It
+     # needs owner_evenings and busy_floor.
+     quiet_hours: bool = False
 +    # When the money does not cover everybody, most owners pay rent, wages and the one or two brands
 +    # they live on, and the small suppliers wait for some weeks (ml/docs/world/PAYS-FIRST.md). One
 +    # in five pays the oldest bill first, as without it. A large brand loses its patience sooner
@@ -36,7 +36,7 @@ index 440cf30..5c9b932 100644
      # A seasonal shoe that is left over is last year's model when its season comes back
      # (ml/docs/world/CARRY-OVER.md): it is wanted a part of what it was the season before, and less
      # again the year after. Each item draws its part, so a classic comes back nearly as it was and
-@@ -1100,6 +1107,11 @@ class WorldOptions:
+@@ -1174,6 +1181,11 @@ class WorldOptions:
                  "hits_again is about seasonal shoes that sell faster than planned, and without "
                  "core_styles no shoe is seasonal. It needs core_styles"
              )
@@ -48,16 +48,16 @@ index 440cf30..5c9b932 100644
          if self.supplier_kinds and not (self.supplier_habits and self.one_shipment):
              raise ValueError(
                  "supplier_kinds is about how late a supplier's boxes are, all causes together, and "
-@@ -2908,6 +2920,7 @@ def world_store(
-             supplier_kinds=options.supplier_kinds,
-             stock_counts=options.stock_counts,
-             owner_evenings=options.owner_evenings,
+@@ -3035,6 +3047,7 @@ def world_store(
+             ).minutes_each
+             if options.quiet_hours
+             else None,
 +            pays_first=options.pays_first,
              typed_in_later=options.boxes_wait
              and not boxes_wait(seed, store.store_id).booked_at_the_door,
              store=store,
 diff --git a/ml/src/jambo_ml/simulate/assembly_back_office.py b/ml/src/jambo_ml/simulate/assembly_back_office.py
-index 0882aaf..5d15fca 100644
+index 5340f41..16d6ce3 100644
 --- a/ml/src/jambo_ml/simulate/assembly_back_office.py
 +++ b/ml/src/jambo_ml/simulate/assembly_back_office.py
 @@ -100,6 +100,7 @@ from jambo_ml.simulate.world.credit_line import (
@@ -83,10 +83,10 @@ index 0882aaf..5d15fca 100644
  from jambo_ml.simulate.world.people import owner_away
  from jambo_ml.simulate.world.promotions import Campaign, Prices, campaign, prices
  from jambo_ml.simulate.world.range_drops import (
-@@ -554,6 +563,10 @@ class WorldBackOffice:
-     # Whether this owner has only so much time in an evening (OWNER-EVENINGS.md). Off: the owner
-     # gets to everything, every evening.
+@@ -558,6 +567,10 @@ class WorldBackOffice:
      owner_evenings: bool = False
+     # With quiet_hours: the minutes that a shopper takes here. None: the owner has the evening only.
+     quiet_minutes_each: float | None = None
 +    # Whether this owner picks whom to pay when the money is short, and a brand that waits for its
 +    # money keeps what is ready to go (PAYS-FIRST.md). Off: the oldest bill first, and every box
 +    # comes. It needs expected_buying.
@@ -94,7 +94,7 @@ index 0882aaf..5d15fca 100644
      # Whether what lands is typed in only when somebody unpacks it (BOXES-WAIT.md). The owner sees
      # the box in the back room and does not order again what is in it.
      typed_in_later: bool = False
-@@ -720,6 +733,12 @@ class WorldBackOffice:
+@@ -724,6 +737,12 @@ class WorldBackOffice:
      _credit_rules: dict[str, SupplierCredit] = field(init=False, default_factory=dict)
      # The last evening on which a supplier had waited too long for its money, by id.
      _last_late: dict[str, date] = field(init=False, default_factory=dict)
@@ -107,7 +107,7 @@ index 0882aaf..5d15fca 100644
      # How each supplier treats the store tonight, by id. Only what is not "credit".
      _standing: dict[str, Standing] = field(init=False, default_factory=dict)
      # What the owner may spend tonight on top of the cash.
-@@ -980,6 +999,16 @@ class WorldBackOffice:
+@@ -985,6 +1004,16 @@ class WorldBackOffice:
                  for name, habits in self.habits_of.items()
              }
              self.habits_of = {name: kind.habits for name, kind in self._kinds.items()}
@@ -124,7 +124,7 @@ index 0882aaf..5d15fca 100644
          self.suppliers = {
              name: supplier_terms(
                  self.seed,
-@@ -1253,6 +1282,11 @@ class WorldBackOffice:
+@@ -1266,6 +1295,11 @@ class WorldBackOffice:
                  "expected_buying_cents": dict(self.expected_buying),
                  "rules": {name: asdict(rule) for name, rule in self._credit_rules.items()},
              }
@@ -136,7 +136,7 @@ index 0882aaf..5d15fca 100644
          return settings
  
      def interim_settings(self) -> dict[str, object]:
-@@ -1329,7 +1363,8 @@ class WorldBackOffice:
+@@ -1342,7 +1376,8 @@ class WorldBackOffice:
      def morning(self, day: BusinessDay, visible: Visible) -> Morning:
          today = day.day
          arrived = tuple(
@@ -146,7 +146,7 @@ index 0882aaf..5d15fca 100644
          )
          self._read_the_new_lists(today)
          self._maybe_start_a_campaign(today)
-@@ -1346,6 +1381,28 @@ class WorldBackOffice:
+@@ -1359,6 +1394,28 @@ class WorldBackOffice:
              hours_bps=self._hours_bps,
          )
  
@@ -175,7 +175,7 @@ index 0882aaf..5d15fca 100644
      def _settle(self, order: Order, event: Fulfillment, today: date) -> Delivery:
          """Book one delivery in. Settling posts the bill for what came, so nothing else may."""
          order_id, variant_id = order.order_id, order.variant_id
-@@ -1871,7 +1928,11 @@ class WorldBackOffice:
+@@ -1884,7 +1941,11 @@ class WorldBackOffice:
          cash_cents, debt, helped = self.book.cash_cents, self._debt, set()
          for bill in self._unpaid:
              cents = self.book.payable_cents(bill.reference)
@@ -188,7 +188,7 @@ index 0882aaf..5d15fca 100644
                  continue
              taken = takes_cents(rule, debt, today, bill_cents=cents, cash_cents=cash_cents)
              if taken:
-@@ -2286,7 +2347,7 @@ class WorldBackOffice:
+@@ -2299,7 +2360,7 @@ class WorldBackOffice:
                  supplier_id = bill.reference.partition("/receipt/")[0]
                  due = self._due(bill)
                  oldest[supplier_id] = min(due, oldest.get(supplier_id, due))
@@ -197,7 +197,7 @@ index 0882aaf..5d15fca 100644
          for name, rule in self._credit_rules.items():
              due = oldest.get(name)
              now = standing(rule, today, oldest_due=due, last_late=self._last_late.get(name))
-@@ -2294,12 +2355,11 @@ class WorldBackOffice:
+@@ -2307,12 +2368,11 @@ class WorldBackOffice:
                  self._standing[name] = now
              if is_too_late(rule, today, due):
                  self._last_late[name] = today
@@ -214,7 +214,7 @@ index 0882aaf..5d15fca 100644
          limits = [
              int(self._credit_rules[name].limit_weeks * cents)
              for name, cents in self.expected_buying.items()
-@@ -2307,6 +2367,52 @@ class WorldBackOffice:
+@@ -2320,6 +2380,52 @@ class WorldBackOffice:
          ]
          self._credit += credit_cents(self._weeks_ahead, a_week, limits)
  
@@ -267,7 +267,7 @@ index 0882aaf..5d15fca 100644
      def _pay_bills(self, today: date) -> None:
          """INTERIM: pay each bill in full from its due day on, once the cash covers it.
  
-@@ -2324,10 +2430,11 @@ class WorldBackOffice:
+@@ -2337,10 +2443,11 @@ class WorldBackOffice:
          self._not_tonight = frozenset()
          if self._time is not None:
              self._not_tonight = self._time.not_tonight(self._to_pay_by_hand(today), today)
@@ -281,20 +281,19 @@ index 0882aaf..5d15fca 100644
                  continue
              cents = self.book.payable_cents(bill.reference)
 diff --git a/ml/src/jambo_ml/simulate/realism/gate.py b/ml/src/jambo_ml/simulate/realism/gate.py
-index 34bc00b..afd37c8 100644
+index b96fcc4..53519ab 100644
 --- a/ml/src/jambo_ml/simulate/realism/gate.py
 +++ b/ml/src/jambo_ml/simulate/realism/gate.py
-@@ -109,7 +109,7 @@ ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
-         "owner_hears adviser always_follows "
-         "sound_returns settled_stock sound_shops reasoned_sales stock_is_bought carry_over "
+@@ -111,6 +111,7 @@ ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
          "next_versions trades_calendar departments size_runs economy neighbours "
--        "price_elsewhere sale_draws "
-+        "price_elsewhere sale_draws pays_first "
+         "price_elsewhere sale_draws fits_its_sales sale_ladder steady_hours tired_owner "
+         "quiet_hours wall_room "
++        "pays_first "
          "opening_hours known_dates closeouts overheads mishaps staff_roster busy_floor "
          "able_staff thin_floor paid_cover stretched_mistakes boxes_wait owner_evenings"
      ).split()
 diff --git a/ml/tests/integration/test_sim_generate.py b/ml/tests/integration/test_sim_generate.py
-index 0c9a705..ec84871 100644
+index 37c4ddd..2ebbacf 100644
 --- a/ml/tests/integration/test_sim_generate.py
 +++ b/ml/tests/integration/test_sim_generate.py
 @@ -308,6 +308,7 @@ NEEDS = {
@@ -304,7 +303,7 @@ index 0c9a705..ec84871 100644
 +    "pays_first": ("supplier_credit",),
      "sale_draws": ("tag_price",),
      "settled_stock": ("catalog_habits",),
-     "sound_shops": ("fixed_costs", "costs_of_sales"),
+     "fits_its_sales": (
 diff --git a/ml/tests/integration/test_sim_world_pays_first.py b/ml/tests/integration/test_sim_world_pays_first.py
 new file mode 100644
 index 0000000..299e734
