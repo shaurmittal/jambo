@@ -10,9 +10,10 @@ Step 0 of the [readiness plan](../docs/rebuild/readiness/READINESS.md), 1 Januar
 | `buying.py` | The usual demand, the split over sizes, how many to order, filling up to a brand's minimum, closeouts | 4.1's plain rule, 4.3, 4.6, 4.8, 4.9 |
 | `stock.py` | Deliveries typed wrong, how much vanishes, what to count next | 1.5, 1.6, 1.7 |
 | `suppliers.py` | How long an overdue box still takes, wrong bills, a score for each brand | 2.2, 2.6, 2.7 |
-| `cash.py` | Bills that are coming, weeks left in the bank, what is free for stock | 5.2, 5.4, 5.8 |
-| `answers.py` | **Only for scoring:** what was really so, for the five questions that are ready | 1.1, 3.2, 3.4, 4.1, 4.5 |
+| `cash.py` | Bills that are coming, overdue bills that could be paid tonight, bills to ask a credit for, weeks left in the bank, what is free for stock | 5.2, 5.4, 5.5, 5.8 |
+| `answers.py` | **Only for scoring:** what was really so, for the five questions that are ready, and why a shoe is dead or a bill late | 1.1, 3.2, 3.4, 4.1, 4.5, 3.5, 5.5 |
 | `shop.py` | What one shop knew on one evening. A sale that was typed in later is not there yet | |
+| `reasons.py` | How often each reason comes up, and whether a shop can tell | 3.5, 5.5 |
 | `check.py` | Runs all of it on made-up shops and scores it | |
 | `bench.py` | The test bench for the first experiment. Plain rules only, and what they reach is in [BENCH.md](BENCH.md) | |
 
@@ -38,11 +39,11 @@ On the same 60 shops (`b55f44eb`, seeds 3301, 3407, 3511). The calculators see o
 | 4.1 Misses for each pair wanted, 4 and 13 weeks | 0.72, 0.66 | 0.72, 0.67 |
 | 4.3 Pairs at a wrong size, of 100 | 4 | 3 |
 | 5.2 Payments of a month whose bill was there, of 100 | 51 | 49 |
-| 5.3 Bank in 30 days by adding up, miss | 29% | **25%** |
+| 5.3 Bank in 30 days by adding up, miss | 29% | 26% |
 | 5.3 Bank in 30 days "as today", miss | 26% | 25% |
 | 5.4 Running low, not there yet | 0.91 | 0.90 |
 
-**Two mistakes of mine that the check found,** both mended and both with a test now: a delivery typed in as *nothing* was not asked about, which lost a quarter of all typing mistakes, and pairs sold to a bulk buyer counted as vanished.
+**Three mistakes of mine that the checks found,** all mended and with a test now: the rest of a bill that the shop had paid in part, because the brand had billed too much, counted as a late bill, a delivery typed in as *nothing* was not asked about, which lost a quarter of all typing mistakes, and pairs sold to a bulk buyer counted as vanished.
 
 ## What was not checked
 

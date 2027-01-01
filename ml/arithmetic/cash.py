@@ -9,14 +9,29 @@ from arithmetic.shop import Tables, between
 
 
 def open_bills(known: Tables, evening: date) -> pl.DataFrame:
-    """Bills that are not paid yet, the first due first. What a brand credited is taken off."""
+    """Bills that are not paid yet, the first due first. What a brand credited is taken off.
+
+    A bill that was paid in part is not in it. The shop paid what it thinks it owes, and the rest
+    is a question for the brand: `in_question`.
+    """
+    return _not_settled(known, evening).filter(pl.col("paid") == 0)
+
+
+def in_question(known: Tables, evening: date) -> pl.DataFrame:
+    """What is left of bills that were paid in part: ask the brand for a credit."""
+    return _not_settled(known, evening).filter(pl.col("paid") > 0)
+
+
+def _not_settled(known: Tables, evening: date) -> pl.DataFrame:
     lines = known["postings"]
     taken = lines.filter(pl.col("kind").is_in(["payment", "credit"]))
-    taken = taken.group_by("reference").agg(off=pl.col("cents").sum())
+    paid = pl.col("cents").filter(pl.col("kind") == "payment").sum()
+    taken = taken.group_by("reference").agg(off=pl.col("cents").sum(), paid=paid)
     return (
         lines.filter(pl.col("kind") == "invoice")
         .join(taken, on="reference", how="left")
-        .with_columns(open_cents=pl.col("cents") - pl.col("off").fill_null(0))
+        .with_columns(pl.col("off", "paid").fill_null(0))
+        .with_columns(open_cents=pl.col("cents") - pl.col("off"))
         .filter(pl.col("open_cents") > 0)
         .with_columns(days_left=(pl.col("due_day") - evening).dt.total_days())
         .sort("due_day", "reference")
@@ -101,3 +116,14 @@ def _on_the_way(known: Tables, evening: date, days: int, usual_terms: int = 30) 
     falls = pl.col("comes") + pl.duration(days=pl.col("terms").fill_null(usual_terms))
     rows = rows.filter(falls <= evening + timedelta(days=days))
     return rows.select((pl.col("rest") * pl.col("unit_cost_cents")).sum()).item()
+
+
+def overdue(known: Tables, evening: date) -> pl.DataFrame:
+    """Overdue bills, the oldest first, and whether the bank can pay each with those before it.
+
+    Most bills in our world go late with the money in the bank: nobody had got round to them.
+    What a shop disputes before it pays anything is in the list too: no record says so.
+    """
+    late = open_bills(known, evening).filter(pl.col("days_left") < 0)
+    can = pl.col("open_cents").cum_sum() <= bank(known, evening)
+    return late.with_columns(can_pay_now=can)

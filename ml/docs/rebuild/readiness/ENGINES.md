@@ -124,7 +124,10 @@ The evidence behind [READINESS.md](READINESS.md), which has the classes, the exa
 - **Shortcut:** two pairs reach "half" sooner than twenty, so small stock alone scores 0.76 (0.80). Use pairs asked for as the target, or judge within equal stock.
 
 ### 3.5 Why a shoe is dead
-- **Incomplete.** The causes are in the world (too many bought, season over, next version out, too dear), and no row says which one it was. There is no answer key.
+- **Diagnose:** of a shoe with over half its pairs left after 26 weeks: never wanted, faded, out of season, or too many bought. **Target:** `why_left` in `ml/arithmetic/answers.py`, from everybody's first wishes. (Corrected on 2 January: I had said that there was no answer key.)
+- **Frequency:** 13,300 dead shoes in 47 shops: 48 of 100 faded, 27 were never wanted, 16 were too many, 9 are out of season.
+- **Information:** some. A rule by hand on the shop's own sales is right in 56 of 100. It takes most faded shoes for "too many", because it cannot see a fade coming.
+- **Limit:** it says what the wishes did. Whether age, a newer version or the price did it still has no row.
 
 ### 3.6 Broken size runs: finding them
 - **Counting** the sizes that are left.
@@ -212,8 +215,9 @@ The evidence behind [READINESS.md](READINESS.md), which has the classes, the exa
 - **Predict:** the bank falls under one week of takings within 60 days. **Information:** weeks of bills in the bank 0.96, for shops not there yet 0.91. **A division does nearly all of it.** 24 of 100 cases, 29 shops.
 
 ### 5.5 Which bills will go late
-- **Two different things in one.** Of bills to brands that went 1 to 7 days late, the money was there in 88 of 100: the owner had not got round to it. Over 30 days late it was there in 17 of 100. No record says which.
-- **Information:** over a week late within 60 days: earlier lateness 0.72 to 0.79, and about 0.5 inside a shop. It tells shops apart and no more.
+- **Two different things in one.** Of bills to brands that went 1 to 7 days late, the money was there in 88 of 100: the owner had not got round to it. Over 30 days late it was there in 17 of 100. **The answer key has both** (corrected on 2 January): the hidden evenings of the owner say when bills were left for want of time. Of 27,178 late bills 21,365 had no time, 5,462 no money, and 351 something else, mostly a dispute.
+- **Information:** both together 0.65 by weeks in the bank. **For want of money alone 0.92,** for want of time 0.53. So the first is a division and the second a coin.
+- **For the owner:** of the bills that are overdue on an evening over half could be paid that evening (353 of 634). That list needs no model.
 
 ### 5.6 Will the shop close
 - **Information:** weeks of bills in the bank 0.92. **Frequency:** only 18 closings, and too common to believe (above).

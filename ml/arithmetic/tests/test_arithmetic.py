@@ -386,6 +386,27 @@ def test_bills_that_are_due() -> None:
     assert cash.bills_due(shop, DAY, 60) == 2000
 
 
+def test_overdue_bills_that_could_be_paid_tonight() -> None:
+    shop = money_shop()
+    extra = books(
+        (60, "invoice", "b/receipt/0", 2000, -30), (50, "invoice", "b/receipt/9", 2000, -5)
+    )
+    shop["postings"] = pl.concat([shop["postings"], extra])
+    got = cash.overdue(shop, DAY).select("reference", "can_pay_now").rows()
+    assert got == [("b/receipt/0", True), ("b/receipt/1", True), ("b/receipt/9", False)]
+
+
+def test_the_rest_of_a_bill_paid_in_part_is_a_question_and_no_late_bill() -> None:
+    shop = money_shop()
+    extra = books(
+        (60, "invoice", "b/receipt/0", 900, -30), (31, "payment", "b/receipt/0", 800, None)
+    )
+    shop["postings"] = pl.concat([shop["postings"], extra])
+    assert cash.in_question(shop, DAY)["open_cents"].to_list() == [100]
+    assert cash.overdue(shop, DAY)["open_cents"].to_list() == [700]
+    assert cash.bills_due(shop, DAY, 0) == 700
+
+
 def test_weeks_in_the_bank() -> None:
     # 300 + 1000 + 200 + 300 went out in 13 weeks.
     assert cash.weeks_in_the_bank(money_shop(), DAY) == pytest.approx(3600 / (1800 / 13))

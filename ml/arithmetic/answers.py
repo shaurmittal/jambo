@@ -62,3 +62,68 @@ def unpacked(run: Path, store_id: str, evening: date) -> pl.DataFrame:
     came, shelf = pl.col("at").dt.date(), pl.col("on_shelf_at").dt.date()
     rows = hidden["waiting_boxes"].filter("booked_at_the_door", came <= evening, shelf > evening)
     return rows.group_by("variant_id").agg(back=pl.col("units").sum().cast(pl.Int64))
+
+
+def why_late(run: Path, store_id: str, shop: Tables) -> pl.DataFrame:
+    """5.5: every goods bill that was paid late or never, and what stood in the way on its day.
+
+    `no time`: the money was there, and the owner did not get to all bills that evening.
+    `no money`: the bank held less than the bill once the evening's other bills were paid.
+    `other`: neither. Mostly a bill that the shop disputes, or one that may wait by agreement.
+    """
+    lines = shop["postings"]
+    paid = lines.filter(pl.col("kind") == "payment").group_by("reference")
+    bills = lines.filter(
+        pl.col("kind") == "invoice", pl.col("reference").str.contains("/receipt/", literal=True)
+    ).select("reference", "cents", "due_day")
+    bills = bills.join(paid.agg(paid=pl.col("day").min()), on="reference", how="left")
+    last = shop["cash"]["day"].max()
+    over = (pl.col("paid").fill_null(last) - pl.col("due_day")).dt.total_days()
+    bills = bills.with_columns(days_late=over).filter(pl.col("days_late") > 0)
+    evenings = load(run, store_id, ("owner_evenings",), "hidden")
+    left = pl.DataFrame(schema={"due_day": pl.Date, "bills_left": pl.Int64})
+    if "owner_evenings" in evenings:
+        left = evenings["owner_evenings"].select("bills_left", due_day="day")
+    bank = shop["cash"].select("cash_cents", due_day="day")
+    bills = bills.join(bank, on="due_day").join(left, on="due_day", how="left")
+    why = (
+        pl.when(pl.col("cash_cents") < pl.col("cents"))
+        .then(pl.lit("no money"))
+        .when(pl.col("bills_left").fill_null(0) > 0)
+        .then(pl.lit("no time"))
+        .otherwise(pl.lit("other"))
+    )
+    return bills.with_columns(why=why)
+
+
+def why_left(stock: pl.DataFrame, asked: pl.DataFrame, evening: date) -> pl.DataFrame:
+    """3.5: for shoes of which over half is left after 26 weeks, what the wishes say went wrong.
+
+    It reads what people asked for and not why they stopped: `faded` can be age, a new version or
+    a price. It needs a year of wishes before the evening, and a shoe that was there by then.
+
+    `never wanted`: under two wishes in its best half-year of the last two.
+    `faded`: under half of what the same 26 weeks of last year had.
+    `season over`: as last year, and under half of the 26 weeks before. It comes back.
+    `too many`: wanted as before. There are simply more pairs than that.
+    """
+    rows = left_over(stock, asked, evening).filter(~pl.col("wakes"))
+    for name, first, last in (("before", -182, 0), ("then", -364, -182)):
+        was = wanted(asked, evening, first, last).rename({"wanted": name})
+        rows = rows.join(was, on=SHOE, how="left", maintain_order="left")
+    rows = rows.with_columns(pl.col("before", "then").fill_null(0).cast(pl.Int64))
+    return rows.with_columns(why=reason("wanted"))
+
+
+def reason(ahead: str) -> pl.Expr:
+    """The four reasons, from `then` (a year ago), `before` (the last 26 weeks) and the next 26."""
+    x = pl.col(ahead)
+    return (
+        pl.when(pl.max_horizontal("before", "then") < 2)
+        .then(pl.lit("never wanted"))
+        .when(x < pl.col("then") / 2)
+        .then(pl.lit("faded"))
+        .when(x < pl.col("before") / 2)
+        .then(pl.lit("season over"))
+        .otherwise(pl.lit("too many"))
+    )
