@@ -14,6 +14,7 @@ Step 0 of the [readiness plan](../docs/rebuild/readiness/READINESS.md), 1 Januar
 | `answers.py` | **Only for scoring:** what was really so, for the five questions that are ready, and why a shoe is dead or a bill late | 1.1, 3.2, 3.4, 4.1, 4.5, 3.5, 5.5 |
 | `shop.py` | What one shop knew on one evening. A sale that was typed in later is not there yet | |
 | `benches.py` | The same for wrong records, money, late boxes and short boxes | 1.1, 2.1, 2.4, 5.1, 5.3 |
+| `coin.py` | What a first markdown does, from runs with the setting `markdown_coin` (a patch in `docs/rebuild/readiness/trial/`) | 3.8 |
 | `reasons.py` | How often each reason comes up, and whether a shop can tell | 3.5, 5.5 |
 | `check.py` | Runs all of it on made-up shops and scores it | |
 | `bench.py` | The test bench for the first experiment. Plain rules only, and what they reach is in [BENCH.md](BENCH.md) | |
