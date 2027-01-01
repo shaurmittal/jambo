@@ -19,9 +19,9 @@ from tempfile import TemporaryDirectory
 
 import polars as pl
 
-from arithmetic import answers, cash, suppliers
+from arithmetic import answers, cash, stock, suppliers
 from arithmetic.check import ROOT, score
-from arithmetic.shop import Tables, between, load, on_record, seen, sizes
+from arithmetic.shop import Tables, between, load, seen, sizes
 from jambo_ml.simulate.export import export_run, exports_that_share_a_seed
 
 TABLES = (
@@ -115,41 +115,19 @@ def middle_of_shops(gains: Sequence[float], draws: int = 1000) -> str:
 Lister = Callable[[Tables, date], pl.DataFrame]  # variant_id and `first`, the highest first
 
 
-def _counted(known: Tables, evening: date) -> pl.DataFrame:
-    """Each size on record with its cost, its last count and what moved since."""
-    counts = known["adjustments"].group_by("variant_id").agg(counted=pl.col("day").max())
-    rows = on_record(known, evening).join(
-        sizes(known).select("variant_id", "cost_cents", "launch_day"), on="variant_id"
-    )
-    rows = rows.join(counts, on="variant_id", how="left")
-    came = known["receipts"].filter(pl.col("received_units") > 0)
-    moves = pl.concat([x.select("variant_id", "day") for x in (known["sales"], came)])
-    moves = moves.join(counts, on="variant_id", how="left")
-    moves = moves.filter(pl.col("counted").is_null() | (pl.col("day") > pl.col("counted")))
-    moved = moves.group_by("variant_id").agg(moves=pl.len())
-    rows = rows.join(moved, on="variant_id", how="left")
-    opened = known["store_days"]["day"].min()
-    since = pl.coalesce("counted", pl.max_horizontal("launch_day", pl.lit(opened)))
-    return rows.with_columns(
-        pl.col("moves").fill_null(0).cast(pl.Int64),
-        days=(pl.lit(evening) - since).dt.total_days().clip(lower_bound=0),
-        units=pl.col("recorded_units").clip(lower_bound=0),
-    )
-
-
 def by(expression: pl.Expr) -> Lister:
     return partial(_by, expression)
 
 
 def _by(expression: pl.Expr, known: Tables, evening: date) -> pl.DataFrame:
-    return _counted(known, evening).select("variant_id", first=expression)
+    return stock.since_counted(known, evening).select("variant_id", first=expression)
 
 
 COST = pl.col("cost_cents")
 LISTS: Mapping[str, Lister] = {
     "units times cost": by(pl.col("units") * COST),
     "movements times cost": by(pl.col("moves") * COST),
-    "movements, units and cost": by((pl.col("moves") * (pl.col("units") + 1)).sqrt() * COST),
+    "movements, units and cost": by(stock.FIRST),
     "longest not counted": by(pl.col("days")),
     "chance": by(pl.col("variant_id").hash(7)),
 }

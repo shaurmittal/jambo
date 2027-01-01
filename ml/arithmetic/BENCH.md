@@ -91,3 +91,13 @@ PYTHONPATH=src uv run python -m arithmetic.benches ready-3301 ready-3407 ready-3
 **On the 58 other shops** the same rules win for money (0.26 and 0.24 for takings, 0.27 and 0.23 for the bank) and for a missing line (0.77, inside shops 0.74). The brand's share of late boxes is weaker there: 0.55 inside shops (0.51 to 0.59), hardly more than a coin.
 
 So a later comparison has to run all rules again on the shops it uses, and not copy these numbers.
+
+## How many shops a test needs
+
+`enough.py` takes the gains that the plain rules really have over each other and asks how far the middle shop's gain moves with so many shops (90 of 100 draws, 13 weeks ahead).
+
+| Shops that no method has seen | 15 | 30 | 60 | 120 | 240 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| The gain is known to about, points of 100 | 2 to 7 | 2 to 6 | 1 to 4 | 1 to 3 | 1 to 3 |
+
+**So 60 shops are enough to see a gain of 10,** which is what experiment 1 asks for, and 30 hardly. More than 120 say little more. This is about the test alone. How many shops a model needs to *learn* from cannot be known before one is trained.
