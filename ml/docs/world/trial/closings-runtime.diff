@@ -1,0 +1,434 @@
+diff --git a/ml/docs/data-card-synthetic-v1.md b/ml/docs/data-card-synthetic-v1.md
+index e4fd0fdb..92b00695 100644
+--- a/ml/docs/data-card-synthetic-v1.md
++++ b/ml/docs/data-card-synthetic-v1.md
+@@ -120,6 +120,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
+ | `markdown_coin` | `--markdown-coin` | Off unless asked for, and **an experiment that a made-up shop runs, no habit of shops**. It does nothing without `buying` or `markdowns`. On the evening on which a shoe would get its first markdown a coin is tossed, once for the shoe and all its sizes. Half are cut as usual. The others keep their price for 13 weeks, and then the owner does as they like. The hidden table `markdown_coins` has every coin. Without it a markdown cannot be told from what the owner saw in the shoe. More in `ml/docs/world/MARKDOWN-COIN.md` |
+ | `pays_first` | `--pays-first` | Off unless asked for, and refused without `supplier_credit`. When the money does not cover everybody, the owner picks. **Four owners in five look 7 to 21 days ahead,** day by day, and keep the money for the rent, the wages and the like. The one or two brands that the shop buys most from come next, and the small suppliers wait, each for 10 to 30 days at most while the rent and the wages are covered. One in five pays the oldest bill first, as every owner does without it. **With `supplier_kinds` a large brand loses patience sooner:** after 3 to 20 days late it wants cash, and a small one after 10 to 45. Whoever has waited that long keeps the boxes that are ready to go until the bill is paid, so a delivery can come later than `delivery_plans` says. What the owner and the brands drew is in the manifest under `resolved` and never in the store's records |
+ | `supplier_ends_it` | `--supplier-ends-it` | Off unless asked for, and refused without `supplier_credit` and `fixed_costs`. Without it only the landlord and the staff can close a shop, and a supplier who is not paid waits for ever. With it a supplier has had enough once its oldest bill is 60 to 120 days late (an established brand) or 90 to 240 (any other). **It never gives credit again,** and does one of three things: it lets the money go, it sends a collector, or it goes to court, if enough is late to be worth it. An owner who is chased pays that one before the other suppliers. 45 to 180 days after it sued, the court takes what was claimed from the bank before the rent and the wages. **A shop that does not have it closes for good.** Each ending is in the hidden table `supplier_endings`, and what each supplier drew is in the manifest under `resolved` (`supplier_ends_it`). Every number is an assumption, and none comes from a real store. More in `ml/docs/world/ENDS-IT.md` |
++| `owner_leaves` | `--owner-leaves` | Off unless asked for, and refused without `rescues` and `costs_of_sales`. Without it every shop that closes does so for want of money. With it 1.3 to 2.2 of 100 owners of shops that exist already retire in a year and 0.3 to 0.6 fall ill or die, a share of its own for each run. It is worked out from US census figures on why retailers close. Nothing is ordered after that evening. Who retires sells everything at 20 to 50% off for 42 to 120 days, and who falls ill closes within 28 days without a sale. The books do not say why, and the bank can be full. The day and the reason are in the hidden table `rescue_steps` and in the manifest under `resolved` (`owner_leaves`, empty for a new opening). How long and how deep is an assumption. More in `ml/docs/world/OWNER-LEAVES.md` |
+ | `lasting_loss` | `--lasting-loss` | Off unless asked for. In three stores of ten fewer people come from one day on, for months or for good, as when a big neighbour leaves or a road is dug up. It begins 60 to 730 days after the run does, so a shorter run has fewer of them. The store's records do not say so. The hidden table `lasting_losses` says which day it begins, and what the store drew is in the manifest under `resolved`. Off, every good or bad stretch turns round by itself. All of it is an assumption and comes from no real store. More in `ml/docs/world/LASTING-LOSS.md` |
+ | `other_costs` | `--other-costs` | Off unless asked for. It does nothing without `fixed_costs`. A store also pays card fees on what it sells, in most stores freight on what it buys, in 40% of stores a loan, and its rent goes up once a year. All of it is paid before any supplier, and a store that stays behind with it closes, as with rent. They are ordinary lines in `postings`, with a `reference` that begins with `bank/` or `carrier/`, so not every invoice there is for goods. Off, what is left after goods, rent and wages stays in the bank. What the store drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. More in `ml/docs/world/OTHER-COSTS.md` |
+ | `goods` | `--goods` | Off unless asked for, and refused without `core_styles`. Seasonal shoes are for the cold or the warm months, begin when the trade puts them out, follow the weather, and are wanted less a year later. Every number is our assumption (`docs/rebuild/evidence/`) |
+@@ -189,7 +190,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
+ | `wrong_boxes` | `--wrong-boxes` | Off unless asked for, and refused without `stock_counts` and `costs_of_sales`. Now and then a pair goes back into the box of the size beside it. By its boxes the shop then has one pair less of the one size and one more of the other. Nobody writes that down, and the record knows of neither until somebody counts. No unit is lost by it. It can happen after everybody who asked for something and got an answer, also when they come back for another size or for a markdown, and not after those who only try something on or leave without asking. In 10 of 100 stores it never happens, and with clothes it is less than a third as often. **The first day:** a shop that exists already has done this since it last counted everything, and has lost a unit now and then, so what its record says on the first day is wrong for some sizes. What is really there stays as it was drawn. A new opening begins with a record that is right. When a shop counted last is the owner's habit of `stock_counts`, and which shops are new is drawn by `costs_of_sales`, so it needs both. Without shrinkage (`--no-shrinkage`, or a store where `store_operation_rules` says so) nothing has vanished before the first day either. **The money:** with `owner_pay` the bank holds money for shelves with less than 20 weeks of goods, and that goes by the record, which is all an owner knows. Whose record says too much opens with less in the bank. **No row of the store says any of it:** `opening_stock` has what the record says and `opening_balances`, which is hidden, what is there. Which pair went into which box is in the hidden table `wrong_boxes`, and the store's share is in the manifest under `resolved` (`wrong_boxes`). Nobody gets the wrong size home, and no box is put on the wrong shelf. Every number is an assumption, and none comes from a real store. More in `ml/docs/world/WRONG-BOXES.md` |
+ | `costs_of_sales` | `--costs-of-sales` | Off unless asked for, and refused without `fixed_costs`. Without it rent and wages are shares of what the owner hopes to keep, and the middle shop paid about a quarter of all it sold for rent, which no shop can. With it both are shares of what a shop sells: rent mostly 5 to 12 of 100 dollars and staff mostly 15 to 25, with one shop in twenty drawn outside. **Both founders named the two ranges.** A shop that exists already pays a rent that fits what a shop like it sells, because its lease was signed long ago. The owner of a new opening signed for what they hope to sell, which can be far too much, and each run draws how many shops are new openings, 1 to 3 in 10 (the founders said mostly existing shops; the share is an assumption). Staff fits what a shop like it sells in both. One owner in ten owns the building, and in one shop in ten only the family works. Only the rent and the wages change, and everything that goes by them takes the new ones: the money kept back in the bank, the owner's pay (`owner_pay`) and what an owner in trouble tries (`rescues`). The loan of `other_costs` still goes by what the owner hopes to keep. A finished shop can still be outside the ranges, because one sells more of what it is asked for than the usual shop and another less. **A store shows its rent and wages in its books as before. Which shops are new openings is hidden** (the manifest). The rent of a shop that exists already now follows its true number of visits, so it says more about how busy the shop is than before, and it is in no feature a model is given. A new opening differs from the others only by its rent, but for a run with `new_openings` |
+ | `new_openings` | `--new-openings` | Off unless asked for, and refused without `costs_of_sales`, which draws the shops that are new. Without it all else is the same for both kinds: a new shop is known to everybody on its first day, and its owner knows as much of its sales as any other. **A new opening:** 30 to 100 of 100 people come on the first day, of those who will come once the shop is known, and a few more each day until all do after 90 to 540 days. Its owner buys the opening stock with half the eye for what sells (`eye`). With `owner_pay` the bank holds their cushion and nothing for the shelves, without the 1.7 times of the weeks after the holidays. Three in ten take a pay from the first month and the others wait for 60 to 365 days, and nobody takes home what is over in the first 365. **A shop that exists already:** its owner has seen how many come, so of a guess of twice as many 1.27 times is left (`traffic_guess`). As many come to it as without the setting. Everything that goes by what the owner knows takes the new habits: the opening stock, the rent and the wages, the opening cash and the later buys. Without `catalog_habits` no owner has a guess or an eye of their own and only the rest happens, and without `owner_pay` (or with `--no-buying`) nothing of the money. **With `smallest_shop` or `largest_shop`** what a shop is made to sell counts once it is known, so a new one can sell less than the line in its first year. With `shop_sizes` every place of a run keeps the shop it has without the setting. Without `shop_sizes` the number of styles goes by the owner's guess and the average price with it, so a shop close to a line can fall on the other side of it, and its place gets another shop (2 of the first 128 places of seed 42). **What a store shows and what is hidden:** its records show sales that grow in the first months, the money in the bank and months without an `owner` line, as those of a real new shop would, and no column, line or name says that it is new. Which shops are, how many know them on a day, and what the owner drew are in the manifest under `resolved`, **are hidden truth and must never be a feature of a model.** Every number is an assumption (Ishnoor's world lane), and none comes from a real store. More in `ml/docs/world/NEW-OPENINGS.md` |
+-| `smallest_shop` | `--smallest-shop` | Off unless asked for. Without it a third of the stores are made to sell less than a real storefront needs. With it a shop that is made to sell less than about 120,000 US dollars a year is drawn again as another shop, until one is large enough. It is not lifted to the line. Each run draws its own line between 100,000 and 140,000 dollars. **Both founders named the 120,000, and the range around it is an assumption.** What counts is what a shop is made to sell before its first day: its visits, how many of them ask for something and the average list price of the range it opens with, times 0.7, because about that much of what is asked for is sold. A shop that later sells less, or closes, stays in. **A shop that was drawn again has a number of its own:** the one in place 7 of the run becomes `store-1000007`, or `store-2000007` if that one is too small as well. That number is in every table and is `index` in the manifest. The place and the lines are there under `resolved` (`shop_limits`), and no record of the store has them. A shop within the lines is, to the row, the one it is without the setting. It does not go by the length of the run, but it does go by the first day and the settings of the range. The middle shop becomes about twice as large, so a run takes longer. More in `ml/docs/world/SHOP-LIMITS.md` |
++| `smallest_shop` | `--smallest-shop` | Off unless asked for. Without it a third of the stores are made to sell less than a real storefront needs. With it a shop that is made to sell less than about 120,000 US dollars a year is drawn again as another shop, until one is large enough. It is not lifted to the line. Each run draws its own line between 100,000 and 140,000 dollars. **Both founders named the 120,000, and the range around it is an assumption.** What counts is what a shop is made to sell before its first day: its visits, how many of them ask for something and the average list price of the range it opens with, times 0.7, because about that much of what is asked for is sold. With `fits_its_sales` it is times 0.5, which is what shops with the rebuilt settings really sell. A shop that later sells less, or closes, stays in. **A shop that was drawn again has a number of its own:** the one in place 7 of the run becomes `store-1000007`, or `store-2000007` if that one is too small as well. That number is in every table and is `index` in the manifest. The place and the lines are there under `resolved` (`shop_limits`), and no record of the store has them. A shop within the lines is, to the row, the one it is without the setting. It does not go by the length of the run, but it does go by the first day and the settings of the range. The middle shop becomes about twice as large, so a run takes longer. More in `ml/docs/world/SHOP-LIMITS.md` |
+ | `largest_shop` | `--largest-shop` | Off unless asked for. The same at the other end: a shop that is made to sell more than 3 to 5 million US dollars a year is drawn again. Each run draws its own line between the two. **Both founders named the two.** It works with or without `smallest_shop` |
+ | `stock_multiplier` | Only in code | Multiplies the opening stock, to ask how the same shoppers would have met another shelf |
+ | `stock_is_bought` | `--stock-is-bought` | With `stock_multiplier`: the shop paid for the stock it has. What is more than the stock as drawn comes out of the opening cash at cost, and what is less stays in the bank, so two runs of one shop begin with the same wealth. The bank can begin below nothing: that shop could not have bought so much. Off, more stock is a gift. The manifest has the amount under `resolved` (`stock_is_bought_cents`) |
+@@ -740,7 +741,7 @@ What an owner began or stopped on an evening to save a shop that runs out of mon
+ | Column | What it means | May a model see it? |
+ |---|---|---|
+ | `day` | The day after whose close the owner decided it, on the store's own calendar. It holds from the next morning on | Never |
+-| `effort` | What they tried: `own pay`, `loan`, `sale`, `freeze`, `clear`, `narrow`, `light season`, `ask for time`, `win back` or `close` | Never |
++| `effort` | What they tried: `own pay`, `loan`, `sale`, `freeze`, `clear`, `narrow`, `light season`, `ask for time`, `win back` or `close`. With `owner_leaves` also `retires` and `illness`, when the shop closes and money is not the reason | Never |
+ | `step` | `begins` or `ends`. A loan that the bank refused begins too: the books have no line of the kind `loan` that evening | Never |
+ 
+ #### `shopper_kinds`
+diff --git a/ml/src/jambo_ml/simulate/assembly.py b/ml/src/jambo_ml/simulate/assembly.py
+index 51a6081a..3f99d1b4 100644
+--- a/ml/src/jambo_ml/simulate/assembly.py
++++ b/ml/src/jambo_ml/simulate/assembly.py
+@@ -171,6 +171,7 @@ from jambo_ml.simulate.world.opening_hours import (
+ from jambo_ml.simulate.world.operations import OperationRules, operation_rules
+ from jambo_ml.simulate.world.other_costs import other_costs
+ from jambo_ml.simulate.world.overheads import overheads, wages_without
++from jambo_ml.simulate.world.owner_leaves import leaves
+ from jambo_ml.simulate.world.owner_pay import (
+     goods_to_come,
+     opening_cents,
+@@ -202,8 +203,10 @@ from jambo_ml.simulate.world.scenarios import conditions
+ from jambo_ml.simulate.world.season_orders import CLOSES_DAYS, SHOWS_DAYS, book_of, shown_on
+ from jambo_ml.simulate.world.season_view import season_view
+ from jambo_ml.simulate.world.settled_stock import REALLY_SELLS, settled_weeks
++from jambo_ml.simulate.world.settled_stock import SOLD_OF_ASKED as SOLD_OF_ASKED_NOW
+ from jambo_ml.simulate.world.shop_limits import (
+     AGAIN,
++    SOLD_OF_ASKED,
+     drawn_again,
+     is_left_out,
+     largest_year_cents,
+@@ -958,6 +961,11 @@ class WorldOptions:
+     # Without it nobody can tell what a markdown does from what the owner saw in the shoe. It means
+     # nothing without buying or without markdowns.
+     markdown_coin: bool = False
++    # About 2 in 100 owners of older shops a year retire or fall ill, and their shop closes with
++    # money in the bank (ml/docs/world/OWNER-LEAVES.md). Who retires holds a last sale of 6 to 17
++    # weeks. Refused without rescues, which closes a shop on purpose, and without costs_of_sales,
++    # which says which shop is new.
++    owner_leaves: bool = False
+     # A seasonal shoe that is left over is last year's model when its season comes back
+     # (ml/docs/world/CARRY-OVER.md): it is wanted a part of what it was the season before, and less
+     # again the year after. Each item draws its part, so a classic comes back nearly as it was and
+@@ -1293,6 +1301,11 @@ class WorldOptions:
+                 "supplier_ends_it is about suppliers who have waited for their money for months, "
+                 "and about shops that close over it. It needs supplier_credit and fixed_costs"
+             )
++        if self.owner_leaves and not (self.rescues and self.costs_of_sales):
++            raise ValueError(
++                "owner_leaves is about owners of older shops who close on purpose. It needs "
++                "rescues, which knows a last sale, and costs_of_sales, which draws the new shops"
++            )
+         if self.pays_first and not self.supplier_credit:
+             raise ValueError(
+                 "pays_first is about suppliers who wait for their money, and without "
+@@ -2412,6 +2425,7 @@ def _number_of_the_shop(seed: int, index: int, first_day: date, options: WorldOp
+             catalog(seed, store, first_day, options.styles, **range_rule),
+             smallest_shop=options.smallest_shop,
+             largest_shop=options.largest_shop,
++            sells=SOLD_OF_ASKED_NOW if options.fits_its_sales else SOLD_OF_ASKED,
+         ):
+             return number
+     raise AssertionError("count() has no end")
+@@ -3135,6 +3149,11 @@ def world_store(
+                     for name in sorted({row.supplier_id for row in rows})
+                 },
+             }
++        leaving = None
++        if options.owner_leaves:
++            if not is_new_opening(seed, store.store_id):
++                leaving = leaves(seed, store.store_id, first_day)
++            resolved["owner_leaves"] = _plain(leaving and asdict(leaving))
+         planned_week_cents = goods = 0.0
+         if options.owner_pay or options.season_orders:
+             # The goods of a usual week, by the owner's own plan.
+@@ -3336,6 +3355,7 @@ def world_store(
+             else None,
+             pays_first=options.pays_first,
+             supplier_ends_it=options.supplier_ends_it,
++            leaving=leaving,
+             typed_in_later=options.boxes_wait
+             and not boxes_wait(seed, store.store_id).booked_at_the_door,
+             store=store,
+diff --git a/ml/src/jambo_ml/simulate/assembly_back_office.py b/ml/src/jambo_ml/simulate/assembly_back_office.py
+index 43941538..dab5c17a 100644
+--- a/ml/src/jambo_ml/simulate/assembly_back_office.py
++++ b/ml/src/jambo_ml/simulate/assembly_back_office.py
+@@ -156,6 +156,7 @@ from jambo_ml.simulate.world.new_openings import NewOpening, takes_a_pay, takes_
+ from jambo_ml.simulate.world.order_days import OrderDays, order_days
+ from jambo_ml.simulate.world.other_costs import LAST_LOAN_DAY, OtherCosts, other_bills, rent_now
+ from jambo_ml.simulate.world.owner_evenings import owner_evenings, uses_quiet
++from jambo_ml.simulate.world.owner_leaves import Leaving, last_sale
+ from jambo_ml.simulate.world.owner_pay import (
+     LOOKS_BACK_DAYS as SPENDING_DAYS,
+ )
+@@ -610,6 +611,8 @@ class WorldBackOffice:
+     pays_first: bool = False
+     # Whether a supplier that has waited for months ends it (ENDS-IT.md). It needs expected_buying.
+     supplier_ends_it: bool = False
++    # When the owner retires or falls ill (OWNER-LEAVES.md). None: they stay.
++    leaving: Leaving | None = None
+     # Whether what lands is typed in only when somebody unpacks it (BOXES-WAIT.md). The owner sees
+     # the box in the back room and does not order again what is in it.
+     typed_in_later: bool = False
+@@ -832,6 +835,8 @@ class WorldBackOffice:
+     # have begun, and what the books said at their own last look. All three are hidden.
+     _rescue_rule: Rescues | None = field(init=False, default=None)
+     _trouble: Trouble = field(init=False, default_factory=Trouble)
++    # Whether it closes because the owner leaves, and not for want of money.
++    _leaves: bool = field(init=False, default=False)
+     _trouble_looked: Books | None = field(init=False, default=None)
+     # The loan they got: the evening it came in, what is due each month, and how many payments are
+     # left. And its line in tonight's books.
+@@ -2202,6 +2207,7 @@ class WorldBackOffice:
+         The owner has the store's own records and nothing else: the bank balance, the bills, and
+         what was earned and owed since they last looked. Asked after tonight's payments.
+         """
++        self._see_whether_the_owner_leaves(today)
+         rule = self._rescue_rule
+         if rule is None or not looks_at_the_bank(rule, self.first_day, today):
+             return
+@@ -2230,6 +2236,23 @@ class WorldBackOffice:
+         # Nothing begins or ends but in a look, so this is the only time to say so.
+         self._win_back(*self._trouble.since("win back"))
+ 
++    def _see_whether_the_owner_leaves(self, today: date) -> None:
++        """The evening on which an owner settles that they stop, whatever the bank says.
++
++        Nothing is bought after it, as for who closes for want of money. Who closes for that
++        already goes on with it.
++        """
++        gone = self.leaving
++        if gone is None or today != gone.tells or self._trouble.closes is not None:
++            return
++        self._rescue_steps += [(effort, "ends") for effort in sorted(self._trouble.on)]
++        self._rescue_steps.append((gone.why, "begins"))
++        self._trouble = replace(self._trouble, on=frozenset(), closes=gone.closes)
++        self._leaves = True
++        sale = last_sale(gone, self.store_id)
++        if sale is not None and self.campaigns:
++            self._campaigns.append(sale)
++
+     def _would_do_nothing(self, today: date, visible: Visible) -> frozenset[Effort]:
+         """What the owner passes over tonight, for in this shop it would change nothing.
+ 
+@@ -2528,7 +2551,8 @@ class WorldBackOffice:
+         if self.fixed_costs is None:
+             return False
+         if self.rescues and self._trouble.closes == today:
+-            self._rescue_steps.append(("close", "ends"))
++            why = self.leaving.why if self.leaving is not None and self._leaves else "close"
++            self._rescue_steps.append((why, "ends"))
+             return True
+         if self._court_closes:
+             return True
+diff --git a/ml/src/jambo_ml/simulate/audit/dice.py b/ml/src/jambo_ml/simulate/audit/dice.py
+index 1c67dc39..b10343ab 100644
+--- a/ml/src/jambo_ml/simulate/audit/dice.py
++++ b/ml/src/jambo_ml/simulate/audit/dice.py
+@@ -221,6 +221,7 @@ SHARED_WITH_REBUILT: Final[Mapping[str, str]] = {
+ SHARED_IF_ASKED: Final[Mapping[str, str]] = {
+     "network-spells-v1": "a brand's trouble begins on the same day for all its stores",
+     "network-spell-v1": "a brand in trouble is in trouble for all its stores",
++    "owner-leaves-shares-v1": "how many owners of a run retire in a year, and how many fall ill",
+ }
+ 
+ SHARED: Final = (
+diff --git a/ml/src/jambo_ml/simulate/observations/hidden.py b/ml/src/jambo_ml/simulate/observations/hidden.py
+index 81b21f0c..6ef5386e 100644
+--- a/ml/src/jambo_ml/simulate/observations/hidden.py
++++ b/ml/src/jambo_ml/simulate/observations/hidden.py
+@@ -430,7 +430,8 @@ class RescueStep:
+     not placed. They never say why. An effort that is done in one evening or ends by itself, such as
+     a sale, has no row for its end. One that the owner still goes on with has none either. "close"
+     begins with the last sale, and ends on the evening on which the shop closes on purpose. A store
+-    without that second row that closed for good did not do so on purpose. Only a run with rescues
++    without that second row that closed for good did not do so on purpose. With owner_leaves the
++    two rows say "retires" or "illness" when it was not the money. Only a run with rescues
+     on (WorldOptions) can have these.
+     """
+ 
+diff --git a/ml/src/jambo_ml/simulate/realism/gate.py b/ml/src/jambo_ml/simulate/realism/gate.py
+index 03d37d3d..945f174e 100644
+--- a/ml/src/jambo_ml/simulate/realism/gate.py
++++ b/ml/src/jambo_ml/simulate/realism/gate.py
+@@ -114,6 +114,7 @@ ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
+         "price_elsewhere worn_range sale_draws fits_its_sales sale_ladder steady_hours tired_owner "
+         "quiet_hours wall_room pays_first booking_discount brand_swaps supplier_ends_it "
+         "shared_shoppers writes_off bad_spells keeps_up "
++        "owner_leaves "
+         "opening_hours known_dates closeouts overheads mishaps staff_roster busy_floor "
+         "able_staff thin_floor paid_cover stretched_mistakes boxes_wait owner_evenings"
+     ).split()
+diff --git a/ml/src/jambo_ml/simulate/truth.py b/ml/src/jambo_ml/simulate/truth.py
+index afa2153f..fcdaf527 100644
+--- a/ml/src/jambo_ml/simulate/truth.py
++++ b/ml/src/jambo_ml/simulate/truth.py
+@@ -321,7 +321,8 @@ def closed_on_purpose(run_dir: Path) -> frozenset[str]:
+     if not has_hidden(run_dir, "rescue_steps"):  # only a run with an owner who tried something
+         return frozenset()
+     steps = hidden_table(run_dir, "rescue_steps")
+-    ended = steps.filter(pl.col("effort") == "close", pl.col("step") == "ends")
++    why = pl.col("effort").is_in(["close", "retires", "illness"])
++    ended = steps.filter(why, pl.col("step") == "ends")
+     return frozenset(ended.select("store_id").collect()["store_id"])
+ 
+ 
+diff --git a/ml/tests/integration/test_sim_generate.py b/ml/tests/integration/test_sim_generate.py
+index a01cb6b3..ec10c673 100644
+--- a/ml/tests/integration/test_sim_generate.py
++++ b/ml/tests/integration/test_sim_generate.py
+@@ -316,6 +316,7 @@ NEEDS = {
+     "keeps_up": ("collections", "core_styles", "carry_over"),
+     "bad_spells": ("supplier_habits",),
+     "supplier_ends_it": ("supplier_credit", "fixed_costs"),
++    "owner_leaves": ("rescues", "costs_of_sales"),
+     "sale_draws": ("tag_price",),
+     "settled_stock": ("catalog_habits",),
+     "fits_its_sales": (
+diff --git a/ml/tests/integration/test_sim_world_floor.py b/ml/tests/integration/test_sim_world_floor.py
+new file mode 100644
+index 00000000..af408cbd
+--- /dev/null
++++ b/ml/tests/integration/test_sim_world_floor.py
+@@ -0,0 +1,32 @@
++"""The founders' smallest shop is told in sales, so the line goes by what shops really sell."""
++
++from dataclasses import replace
++from datetime import date
++
++from jambo_ml.simulate.assembly import world_store
++from jambo_ml.simulate.audit.dice import REBUILT
++from jambo_ml.simulate.world.settled_stock import SOLD_OF_ASKED
++from jambo_ml.simulate.world.shop_limits import (
++    largest_year_cents,
++    made_to_sell_cents,
++    smallest_year_cents,
++)
++from jambo_ml.simulate.world.shopper import preferences
++
++SEED, MONDAY = 3401, date(2026, 1, 5)
++
++
++def test_a_rebuilt_shop_is_made_to_sell_enough_to_reach_the_line() -> None:
++    """It used to go by 0.7, and the smallest shops were made for a third less than the line."""
++    old = replace(REBUILT, fits_its_sales=False)
++    others = 0
++    for index in range(6):
++        shop = world_store(SEED, index, MONDAY, 7, REBUILT)
++        rows = [row for row in shop.back_office.rows if row.opening_units]
++        made = made_to_sell_cents(shop.store, preferences(SEED, shop.store).conversion, rows)
++        # These rows leave out what the range has and the shop had none of: a tenth either way.
++        sells = made * SOLD_OF_ASKED
++        assert sells > 0.9 * smallest_year_cents(SEED)
++        assert sells < 1.1 * largest_year_cents(SEED)
++        others += shop.store.store_id != world_store(SEED, index, MONDAY, 7, old).store.store_id
++    assert others >= 1
+diff --git a/ml/tests/integration/test_sim_world_owner_habits.py b/ml/tests/integration/test_sim_world_owner_habits.py
+index e71dfcfa..a64e0215 100644
+--- a/ml/tests/integration/test_sim_world_owner_habits.py
++++ b/ml/tests/integration/test_sim_world_owner_habits.py
+@@ -166,6 +166,7 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
+         assert listed.pop("owner_pay") is False
+         # The settings of the realism rebuild, all off.
+         for name in (
++            "owner_leaves "
+             "fits_its_sales sale_ladder steady_hours tired_owner quiet_hours wall_room pays_first "
+             "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "
+             "owner_hears supplier_ends_it counts_are_work shared_shoppers "
+diff --git a/ml/tests/integration/test_sim_world_owner_leaves.py b/ml/tests/integration/test_sim_world_owner_leaves.py
+new file mode 100644
+index 00000000..ddbc6fb0
+--- /dev/null
++++ b/ml/tests/integration/test_sim_world_owner_leaves.py
+@@ -0,0 +1,105 @@
++"""Owners who retire or fall ill: a shop that has the money closes too (OWNER-LEAVES.md)."""
++
++from dataclasses import replace
++from datetime import date, timedelta
++from functools import cache
++from pathlib import Path
++
++import pytest
++
++from jambo_ml.simulate import assembly
++from jambo_ml.simulate.assembly import WorldOptions, world_store
++from jambo_ml.simulate.audit.dice import REBUILT
++from jambo_ml.simulate.core.run import run_batch, run_stores
++from jambo_ml.simulate.storage.parquet import write_run
++from jambo_ml.simulate.truth import closed_on_purpose, closing_days
++from jambo_ml.simulate.world.owner_leaves import Leaving, leaves
++
++SEED, SHOP, FIRST, DAYS = 42, 0, date(2026, 1, 5), 90
++LEAVES = replace(REBUILT, owner_leaves=True)
++TELLS = FIRST + timedelta(days=30)
++RETIRES = Leaving("retires", TELLS, TELLS + timedelta(days=45), 3000)
++ILL = Leaving("illness", TELLS, TELLS, 0)
++
++
++@cache
++def lived(leaving: Leaving | None) -> tuple:
++    """One shop that has the money, with an owner who leaves like this. None: who stays."""
++    with pytest.MonkeyPatch.context() as patch:
++        if leaving is not None:
++            patch.setattr(assembly, "leaves", lambda *_: leaving)
++        scenario = world_store(SEED, SHOP, FIRST, DAYS, REBUILT if leaving is None else LEAVES)
++    ((observed, hidden),) = run_stores(run_id="run-1", scenarios=[scenario])
++    return observed, hidden
++
++
++def test_it_is_off_and_needs_owners_who_can_close_a_shop() -> None:
++    assert not WorldOptions().owner_leaves
++    with pytest.raises(ValueError, match="owner_leaves is about"):
++        WorldOptions(owner_leaves=True, fixed_costs=True)
++
++
++def test_the_manifest_says_when_and_why_and_a_new_shop_has_nobody_who_leaves() -> None:
++    kinds = set()
++    for index in range(6):
++        source = world_store(SEED, index, FIRST, 7, LEAVES).source
++        drawn = source["resolved"]["owner_leaves"]
++        is_new = source["resolved"]["costs_of_sales"]["new_opening"]
++        kinds.add(is_new)
++        if is_new:
++            assert drawn is None
++            continue
++        row = leaves(SEED, f"store-{source['index']}", FIRST)
++        assert drawn["tells"] == row.tells.isoformat() and drawn["why"] == row.why
++    assert kinds == {True, False}
++
++
++def test_a_shop_whose_owner_leaves_long_after_the_run_is_as_before() -> None:
++    later = replace(RETIRES, tells=date(2040, 1, 1), closes=date(2040, 3, 1))
++    assert lived(later)[0].sales == lived(None)[0].sales
++    assert lived(later)[1].closings == ()
++
++
++@pytest.mark.parametrize("leaving", [RETIRES, ILL])
++def test_the_shop_closes_on_that_day_with_money_in_the_bank(leaving: Leaving) -> None:
++    observed, hidden = lived(leaving)
++    (closing,) = hidden.closings
++    assert closing.day == leaving.closes
++    assert max(row.day for row in observed.store_days) == leaving.closes
++    assert [row.cash_cents for row in observed.cash if row.day == leaving.closes][0] > 0
++    steps = [(row.day, row.effort, row.step) for row in hidden.rescue_steps]
++    assert (leaving.tells, leaving.why, "begins") in steps
++    assert (leaving.closes, leaving.why, "ends") in steps
++    assert not any(effort == "close" for _, effort, _ in steps)
++
++
++def test_nothing_is_ordered_once_it_is_settled_and_all_is_cheaper() -> None:
++    observed, _ = lived(RETIRES)
++    before, _ = lived(None)
++    assert any(row.day > TELLS for row in before.purchase_orders)
++    assert not any(row.day > TELLS for row in observed.purchase_orders)
++    off = [row.discount_bps for row in observed.sales if TELLS < row.day <= RETIRES.closes]
++    assert off and min(off) >= 3000
++    # Until that evening it is the same shop.
++    for one, other in ((observed.sales, before.sales), (observed.cash, before.cash)):
++        assert [r for r in one if r.day < TELLS] == [r for r in other if r.day < TELLS]
++
++
++def test_who_already_closes_for_want_of_money_goes_on_with_that() -> None:
++    office = world_store(SEED, SHOP, FIRST, DAYS, LEAVES).back_office
++    office.leaving = RETIRES
++    soon = replace(office._trouble, closes=TELLS + timedelta(days=5))
++    office._trouble = soon
++    office._see_whether_the_owner_leaves(TELLS)
++    assert office._trouble == soon and not office._leaves and not office._campaigns
++
++
++def test_a_saved_run_says_that_it_was_on_purpose(
++    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    monkeypatch.setattr(assembly, "leaves", lambda *_: ILL)
++    scenario = world_store(SEED, SHOP, FIRST, 40, LEAVES)
++    result = run_batch(run_id="run-1", seed=SEED, scenarios=[scenario], code_revision="test")
++    saved = write_run(result, tmp_path)
++    assert closing_days(saved) == {scenario.store.store_id: ILL.closes}
++    assert closed_on_purpose(saved) == {scenario.store.store_id}
+diff --git a/ml/tests/integration/test_sim_world_store_range.py b/ml/tests/integration/test_sim_world_store_range.py
+index fab14eed..55154a7a 100644
+--- a/ml/tests/integration/test_sim_world_store_range.py
++++ b/ml/tests/integration/test_sim_world_store_range.py
+@@ -159,6 +159,7 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
+         assert options.pop("markdown_response_share") is None  # it came after too
+         # The settings of the realism rebuild, all off.
+         for name in (
++            "owner_leaves "
+             "fits_its_sales sale_ladder steady_hours tired_owner quiet_hours wall_room pays_first "
+             "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "
+             "owner_hears supplier_ends_it counts_are_work shared_shoppers "
+diff --git a/ml/tests/integration/test_sim_world_week.py b/ml/tests/integration/test_sim_world_week.py
+index 867b0a6f..c41a560d 100644
+--- a/ml/tests/integration/test_sim_world_week.py
++++ b/ml/tests/integration/test_sim_world_week.py
+@@ -227,6 +227,7 @@ def test_the_manifest_says_how_the_store_was_generated() -> None:
+             "wall_room": False,
+             "pays_first": False,
+             "supplier_ends_it": False,
++            "owner_leaves": False,
+             "counts_are_work": False,
+             "shared_shoppers": False,
+             "markdown_coin": False,
+@@ -717,6 +718,7 @@ def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
+         "wall_room": False,
+         "pays_first": False,
+         "supplier_ends_it": False,
++        "owner_leaves": False,
+         "counts_are_work": False,
+         "shared_shoppers": False,
+         "markdown_coin": False,
