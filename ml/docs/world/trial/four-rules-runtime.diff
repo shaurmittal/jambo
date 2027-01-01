@@ -906,14 +906,14 @@ index be080c26..952fa829 100644
      "hits_again": ("core_styles",),
      "staff_roster": ("fixed_costs",),
 diff --git a/ml/tests/integration/test_sim_world_owner_habits.py b/ml/tests/integration/test_sim_world_owner_habits.py
-index c8b8b8db..00a52984 100644
+index c8b8b8db..b03bbb73 100644
 --- a/ml/tests/integration/test_sim_world_owner_habits.py
 +++ b/ml/tests/integration/test_sim_world_owner_habits.py
 @@ -169,6 +169,7 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
              "fits_its_sales sale_ladder steady_hours tired_owner quiet_hours wall_room pays_first "
              "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "
              "owner_hears supplier_ends_it counts_are_work shared_shoppers "
-+            "owner_hears brand_turns brand_taste broken_runs line_sheets "
++            "brand_turns brand_taste broken_runs line_sheets "
              "always_follows settled_stock sound_shops sound_returns stock_is_bought reasoned_sales "
              "carry_over next_versions trades_calendar departments size_runs "
              "economy neighbours opening_hours known_dates mishaps overheads "
@@ -1250,14 +1250,14 @@ index 00000000..e8f33d14
 +    with pytest.raises(ValueError, match="take something else"):
 +        world_store(SEED, 2, MONDAY, 120, NONE, instead=(other.style_id,))
 diff --git a/ml/tests/integration/test_sim_world_store_range.py b/ml/tests/integration/test_sim_world_store_range.py
-index da391471..54ac922d 100644
+index da391471..c1261323 100644
 --- a/ml/tests/integration/test_sim_world_store_range.py
 +++ b/ml/tests/integration/test_sim_world_store_range.py
 @@ -162,6 +162,7 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
              "fits_its_sales sale_ladder steady_hours tired_owner quiet_hours wall_room pays_first "
              "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "
              "owner_hears supplier_ends_it counts_are_work shared_shoppers "
-+            "owner_hears brand_turns brand_taste broken_runs line_sheets "
++            "brand_turns brand_taste broken_runs line_sheets "
              "always_follows settled_stock sound_shops sound_returns stock_is_bought reasoned_sales "
              "carry_over next_versions trades_calendar departments size_runs "
              "economy neighbours opening_hours known_dates mishaps overheads "

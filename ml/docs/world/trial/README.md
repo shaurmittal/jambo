@@ -20,4 +20,7 @@ It is here to be read beside the list in that paper. Do not merge it: it switche
 
 `four-rules-runtime.diff` connects [THREE-SMALL-RULES.md](../THREE-SMALL-RULES.md) and [LINE-SHEETS.md](../LINE-SHEETS.md): `brand_taste`, `broken_runs`, `brand_turns` and `line_sheets`. It is cut for `c8930fef`. Apply it from the top of the repository with `patch -p1`. It has the tests, the data card and the four switches in `REBUILT`, and one new observed table, `passed_over`, which no export has. It changes `core/`: a shopper can now miss a shoe that is there.
 
-`smallest-shop-runtime.diff` lets the founders' smallest and largest shop go by what shops really sell (`is_left_out(..., sells=)` in `shop_limits.py`), with `fits_its_sales` on. It is cut for `c8930fef` and also goes on top of the four rules. Without that setting nothing changes.
+`closings-runtime.diff` is cut for `9aaab91c` and has two things. Apply it with `git apply --3way`.
+
+1. **The founders' smallest and largest shop go by what shops really sell** (`is_left_out(..., sells=)` in `shop_limits.py`) when `fits_its_sales` is on. Without that setting nothing changes. About one shop in eight of a rebuilt run becomes another shop.
+2. **`owner_leaves`** ([OWNER-LEAVES.md](../OWNER-LEAVES.md)), off by default and **not** in `REBUILT`: another lane judges it first.
