@@ -2,6 +2,17 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 1 Jan 2027, 09:00 IST: the night's work on the rebuilt world
+
+**The work is on `ishnoor/realism-rebuild`, not on this branch.** Start with `ml/docs/realism-rebuild/14-founder-handoff.md`, two pages in plain words. No training, no dataset, nothing on `main`.
+
+- **Added at Ishnoor's word:** good and bad years, rival shops that open and close, opening hours, public dates, repairs and closures, everyday bills, loans a bank would give, bargains from brands, prices in other shops (World lane), sales that bring people in, and the staff and owner rules of the rebuild lane joined with what a thin floor costs. `REBUILT` in `simulate/audit/dice.py` has all of it in one name.
+- **24 shops (606, 707, 313), a year, computed once:** the middle shop earns 8.8 of 100 dollars sold, with stock at cost on both days and before the owner takes their pay, which is about as much (8.7). 6 lose money and 3 close. 26 of 100 first wishes are missed in the middle shop, 13 to 71.
+- **Checked by an agent that built none of it.** It found ten things, one of which overturned a result of mine (`13-third-audit.md`). Nine are mended or corrected, and the tenth, that brand bargains reach hardly any shop, is left as it is and said.
+- **Largest fault left: never marking down still gains** in 10 of 24 shops and loses in 1. I expected `sale_draws` to mend part of it and was wrong. Next: NF-84, whether the owner cuts too many pairs too soon.
+- **Second: cutting staff hours** pays in 9 of 19 shops with staff and hurts 5.
+- **Waiting for the founders:** the questions in `14-founder-handoff.md`, and the six of 30 December below.
+
 ## 30 Dec 2026, 10:20 IST: the sixth column is whole, and everything waits for the founders
 
 The audit lane made it from `a37bec4` (comments 8209922503 and 8210196635): 34.1 of 100 first wishes missed in the average store, 17 of 128 stores over half, 26 closed, and every leak check holds. Row 6 still fails, since its limit is 2 of 100 stores. **No 1,000 stores, no dataset and no training before both founders have said yes.** No lane has anything open.
