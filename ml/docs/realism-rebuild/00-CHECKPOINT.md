@@ -358,6 +358,23 @@ The lesson is the one this lane had already written down and did not apply: no c
 
 **The base moved, and this lane saw it late.** The checks lane pushed a new joined base at 03:54 (`d9771cc`: this lane's two mends and the register joined) and at 06:10 (`bec76cc`: the staff package, `floor_staff` and `owner_time` out, eleven new settings, the preset `REBUILT`). This lane read only the last four comments of issue #1 through the night and fetched nothing after 03:38, so Batches 13 to 16 were run on `7912a77` without knowing that it was no longer the base. Nothing in them is wrong for that commit; all of it is one base behind. The handoff says so at its top, with what the checks lane measured on the new base (`11-stress-tests.md`, `12-missed-demand.md` there). The register branch has the new base merged in (`22beeae`) and its check passes against it.
 
+### Batch 17, Jan 2, 2027 (02:15 IST): the owner's pay over two years, and Batch 15 narrowed to one year
+
+The tracker's capability 5.6 said "2 of 16 close when owners take nothing, and not 7", from `owner_pay=false`, which changes two things (N-102). The same 16 shops (seeds 42, 7, 101, 606, 728 days, `REBUILT`, `b55f44eb`) were run in four versions, computed once (`pay_two_years.py`).
+
+| 16 shops, 728 days | Closed | Closing shops of the control that stay open |
+| --- | ---: | ---: |
+| As it is | 7 | |
+| Both (`owner_pay=false`) | 2 | 5 |
+| Only the pay stopped | 3 | 4 |
+| Only the first day's money changed | 5 | 2 |
+
+- **The 7 and the 2 came out again,** from another program on another machine.
+- **Mostly the pay, over two years.** It is a test in five shops. Four stay open and the fifth lasts five months longer. Batch 15's "no closing shop is saved" holds for one year and two shops, and is not to be quoted without that.
+- **Two of the seven owners took nothing.** One of those shops is saved by a fuller bank and the other closes in every version.
+- **Open is not healthy.** As it is, all seven lose money before any pay. The four that the pay keeps open lose at 26 weeks, two of them lose with the stock at cost too, and one ends with 21 dollars in the bank.
+- **No rule follows from it.** The four owners took 9,000 to 58,000 a year. These shops earn too little to feed anybody, which is a question of their size, rent and sales, and the third cloud Claude has that piece.
+
 ### Running now
 
 Nothing. All of this session's queues have ended.
