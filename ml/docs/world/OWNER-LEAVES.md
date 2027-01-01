@@ -1,6 +1,6 @@
 # Owners who stop although the shop could go on
 
-**The setting is `owner_leaves`, off by default, and in `REBUILT` since 2 January 2027** (read and judged by the independent checker). It needs `rescues`, which knows how a shop closes on purpose, and `costs_of_sales`, which says which shop is new. The code is `world/owner_leaves.py`, and the patch that connects it is `trial/closings-runtime.diff` (cut for `9aaab91c`).
+**The setting is `owner_leaves`, off by default, and in `REBUILT` since 2 January 2027** (read and judged by the independent checker). It needs `fixed_costs`, `rescues`, which knows how a shop closes on purpose, and `costs_of_sales`, which says which shop is new. The code is `world/owner_leaves.py`, and the patch that connects it is `trial/closings-runtime.diff` (cut for `9aaab91c`, and joined by the Mac on `57720e25`).
 
 ## Why
 
@@ -34,7 +34,3 @@ Each run draws its own two chances. Every day is as likely as any other. The sho
 ## What to expect
 
 About 2 more closings in 100 older shops a year, so 1 in 60 shops in one year. That is far too few to measure in a run of 60. It is there for the truth of the reasons, and it does not mend the second year, in which too many shops close for want of money.
-
-## Before anybody scores "will this shop close" (5.6)
-
-Added at the checker's word. **Score a forecast up to the evening of the decision (`tells`), and not up to the last day.** From that evening the shop orders nothing, so anybody can see the closing coming.
