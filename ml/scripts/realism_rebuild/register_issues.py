@@ -2775,3 +2775,12 @@ new(
     "A year with price rises loses shoppers that the same shop would keep had its owner raised the tags. Any comparison of an owner's rise with a brand's carries it.",
     "One rule for a rise whoever makes it, and a usual price that follows the cost of the day.",
 )
+new(
+    "99",
+    "WP-09",
+    "The owner's pay cannot be switched off without changing the first day's money",
+    "With `owner_pay` the bank on the first day is the owner's cushion, in the place of every older rule. Switched off, the older rules give 7 to 12 shops of 12 more money, 1.2 to 3.8 times as much in the middle shop and 12 to 21 times in the small shops that close in most runs.",
+    "P R",
+    "A run read as the owner's pay left in the shop is mostly a run with fuller banks. Which small shops close follows the money they are drawn with on the first day.",
+    "Keep the two apart in every test of cash: stop the pay with the rule on, and change the first day's money by itself. A retailer's figure for what a small shop has in the bank after the holidays.",
+)
