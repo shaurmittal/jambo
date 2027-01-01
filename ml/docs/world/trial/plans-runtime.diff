@@ -126,6 +126,19 @@ index fcb59c49..725e7b6e 100644
              if options.steady_start and begins is None
              else None,
              launch_days=launch_days,
+diff --git a/ml/src/jambo_ml/simulate/assembly_back_office.py b/ml/src/jambo_ml/simulate/assembly_back_office.py
+index dab5c17a..936f7bd4 100644
+--- a/ml/src/jambo_ml/simulate/assembly_back_office.py
++++ b/ml/src/jambo_ml/simulate/assembly_back_office.py
+@@ -2243,7 +2243,7 @@ class WorldBackOffice:
+         already goes on with it.
+         """
+         gone = self.leaving
+-        if gone is None or today != gone.tells or self._trouble.closes is not None:
++        if gone is None or today < gone.tells or self._trouble.closes is not None:
+             return
+         self._rescue_steps += [(effort, "ends") for effort in sorted(self._trouble.on)]
+         self._rescue_steps.append((gone.why, "begins"))
 diff --git a/ml/src/jambo_ml/simulate/realism/gate.py b/ml/src/jambo_ml/simulate/realism/gate.py
 index 945f174e..b60d76b7 100644
 --- a/ml/src/jambo_ml/simulate/realism/gate.py
