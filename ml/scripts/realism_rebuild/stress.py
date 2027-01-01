@@ -28,7 +28,7 @@ from typing import Final
 from jambo_ml.simulate import assembly_back_office as office
 from jambo_ml.simulate import assembly_buying_rules as rules
 from jambo_ml.simulate.assembly_buying_rules import refills
-from jambo_ml.simulate.audit.dice import REBUILT
+from jambo_ml.simulate.audit.dice import EVERYTHING, REBUILT
 from jambo_ml.simulate.audit.paired import one_shop
 from jambo_ml.simulate.core.interfaces import Visible
 from jambo_ml.simulate.world.buying import Line, Plan
@@ -85,11 +85,13 @@ HOURS: Final = {"half the staff hours": 5_000, "nobody but the owner": 0}
 OWNER_REVIEWS: Final = office.WorldBackOffice._review
 OWNER_DECIDES: Final = office.WorldBackOffice._decide
 OWNER_BEGINS: Final = office.WorldBackOffice.__post_init__
+# "before" is every setting that was there when the rebuild began on 31 December 2026.
+WORLDS: Final = {"rebuilt": REBUILT, "before": EVERYTHING}
 AT: Final = ("earned", "earned_26w", "earned_13w")
 
 
-def live(job: tuple[str, int, int, int, tuple[str, ...]]) -> dict[str, object]:
-    arm, seed, index, days, without = job
+def live(job: tuple[str, int, int, int, tuple[str, ...], str]) -> dict[str, object]:
+    arm, seed, index, days, without, world = job
     if arm in HOURS:
         office.hours_from_now_on = lambda rule, hours_bps, books: HOURS[arm]
         office.looks_tonight = lambda rule, first_day, today: True
@@ -100,7 +102,7 @@ def live(job: tuple[str, int, int, int, tuple[str, ...]]) -> dict[str, object]:
         rules._SIMPLE_RULES = {"weeks_of_stock": only_what_sold}
     if arm in ("an owner who knows no seasons", "no seasons, and never marks down"):
         office.WorldBackOffice.__post_init__ = forgets_the_seasons
-    options = replace(REBUILT, **dict.fromkeys(without, False))
+    options = replace(WORLDS[world], **dict.fromkeys(without, False))
     return {"arm": arm, **one_shop((seed, index, days, replace(options, **ARMS[arm])))}
 
 
@@ -224,6 +226,7 @@ def main() -> None:
     parser.add_argument("--shops", type=int, default=8)
     parser.add_argument("--days", type=int, default=365)
     parser.add_argument("--without", default="", help="settings to turn off, with commas")
+    parser.add_argument("--world", choices=WORLDS, default="rebuilt")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--out", type=Path, required=True)
     given = parser.parse_args()
@@ -232,7 +235,7 @@ def main() -> None:
         parser.error(f"there is no arm called {unknown[0]!r}")
     without = tuple(name for name in given.without.split(",") if name)
     jobs = [
-        (arm, int(seed), index, given.days, without)
+        (arm, int(seed), index, given.days, without, given.world)
         for arm in arms
         for seed in given.seeds.split(",")
         for index in range(given.shops)
