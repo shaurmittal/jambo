@@ -1104,6 +1104,11 @@ class WorldOptions:
         # What builds on another comes first, so each says for itself what is missing.
         on_the_floor = ("fixed_costs", "staff_roster", "busy_floor")
         for name, what, needs in (
+            (
+                "quiet_hours",
+                "what an owner gets done while no shopper needs them",
+                (*on_the_floor, "owner_evenings"),
+            ),
             ("steady_hours", "people whose hours are cut", (*on_the_floor[:2], "paid_cover")),
             (
                 "tired_owner",
@@ -1116,11 +1121,6 @@ class WorldOptions:
             ("stretched_mistakes", "mistakes when everybody has much to do", on_the_floor),
             ("boxes_wait", "boxes that wait until no shopper needs help", on_the_floor),
             ("busy_floor", "shoppers who wait for somebody", on_the_floor[:2]),
-            (
-                "quiet_hours",
-                "what an owner gets done while no shopper needs them",
-                (*on_the_floor, "owner_evenings"),
-            ),
             ("owner_evenings", "what is left of a day in the shop", on_the_floor[:2]),
             ("staff_roster", "the people that the wages of a shop pay for", on_the_floor[:1]),
         ):
