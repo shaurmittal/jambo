@@ -1,7 +1,7 @@
 """Synthetic assortment. All draws are stress-test assumptions."""
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from math import exp, log, sqrt
@@ -10,6 +10,7 @@ from random import Random
 from .business import Store
 from .catalog_habits import USUAL, CatalogHabits, believed_appeal
 from .collections import collection_rule, collections_in_run
+from .line_sheets import LineSheets, names_for, taken
 from .size_runs import ALWAYS_THERE, SizeRuns, always_there, comes_in, owners_guess, size_runs
 
 # A range drawn for the store. All four are assumptions and come from no real store.
@@ -346,6 +347,7 @@ def _style_rows(
     one_of_each: bool = False,
     steady_start: bool = False,
     comes: tuple[int, ...] | None = None,
+    name: str | None = None,
 ) -> list[Variant]:
     """Every row of one style, drawn from its key.
 
@@ -354,6 +356,7 @@ def _style_rows(
     habits of the store's own too: a habit makes something of a draw, or has a stream of its own.
     With a steady start what would launch in the first 60 days is there on the first.
     With comes, the style has only these places of labels, and mix is made to fit them.
+    With name it is called that, and not by its number.
     """
     places, sure = range(len(labels)), [True] * len(labels)
     if comes is not None:
@@ -392,7 +395,7 @@ def _style_rows(
             rows.append(
                 Variant(
                     store.store_id,
-                    f"style-{number}",
+                    name or f"style-{number}",
                     color,
                     places[j],
                     label,
@@ -434,6 +437,37 @@ def _for_the_same_money(
     return tuple(row for row in opening if (row.style_id, row.color) not in gone)
 
 
+def _picked(
+    seed: int,
+    sheets: LineSheets | None,
+    instead: Sequence[str],
+    habits: CatalogHabits,
+    number: int,
+    shown: Callable[[str | None], list[Variant]],
+) -> tuple[list[Variant], list[Variant]]:
+    """What a shop takes for one place in its range, and what it passes over (line_sheets.py).
+
+    shown gives every row of one of the shoes by its name. None is the one without line sheets.
+    """
+    if sheets is None:
+        return shown(None), []
+    rows = {name: shown(name) for name in names_for(sheets, number)}
+    # By the colour that is shown first. By all of them, those with few or with many would win.
+    believed = {
+        name: believed_appeal(
+            seed,
+            sizes[0].store_id,
+            name,
+            sizes[0].color,
+            habits.eye or 0,
+            spread=habits.appeal_spread,
+        )
+        for name, sizes in rows.items()
+    }
+    mine = taken(believed, instead)
+    return rows[mine], [row for name, sizes in rows.items() if name != mine for row in sizes]
+
+
 def catalog(
     seed: int,
     store: Store,
@@ -451,6 +485,9 @@ def catalog(
     for_the_cold: float = 0.5,
     own_sizes: bool = False,
     fits_sales: bool = False,
+    sheets: LineSheets | None = None,
+    instead: Sequence[str] = (),
+    passed: list[Variant] | None = None,
 ) -> tuple[Variant, ...]:
     """None sizes the range to traffic, and own_range draws it for the store instead.
 
@@ -478,6 +515,10 @@ def catalog(
 
     habits are the store's own (catalog_habits.py): how dear it is, how it prices, whom it buys
     from, and how deep and how well it buys. They hold for the styles of collections too.
+
+    With sheets there are more shoes than places, and the owner picks by their own eye
+    (line_sheets.py). instead names shoes of collections that are taken whatever the owner thinks.
+    What the collections show and the shop does not take is added to passed, if that is given.
     """
     if type(own_range) is not bool:
         raise ValueError("own_range must be a boolean")
@@ -540,20 +581,24 @@ def catalog(
         result = []
         for i in range(styles):
             key = f"catalog-v1/{seed}/{store.store_id}/{i}"
-            rows = _style_rows(
-                key,
-                store,
-                start,
-                i,
-                labels,
-                typical,
-                mix,
-                habits,
-                one_of_each=shop_sizes,
-                steady_start=steady,
-                comes=comes(i),
-            )
-            result.extend(rows)
+
+            def opens_with(name: str | None, key: str = key, i: int = i) -> list[Variant]:
+                return _style_rows(
+                    _key_of(key, i, name),
+                    store,
+                    start,
+                    i,
+                    labels,
+                    typical,
+                    mix,
+                    habits,
+                    one_of_each=shop_sizes,
+                    steady_start=steady,
+                    comes=comes(i),
+                    name=name,
+                )
+
+            result.extend(_picked(seed, sheets, (), habits, i, opens_with)[0])
         if habits.cover_weeks is not None:
             meant = habits.cover_weeks * habits.traffic_guess if fits_sales else None
             result = _limit_opening(
@@ -587,9 +632,16 @@ def catalog(
         announced = arriving.day - timedelta(days=rule.notice_days)
         for _ in range(arriving.styles):
             key = f"collections-v1/{seed}/{store.store_id}/style/{number}"
-            added.extend(
-                _style_rows(
-                    key,
+
+            def shows(
+                name: str | None,
+                key: str = key,
+                number: int = number,
+                arrives: date = arriving.day,
+                announced: date | None = announced if announced > start else None,
+            ) -> list[Variant]:
+                return _style_rows(
+                    _key_of(key, number, name),
                     store,
                     start,
                     number,
@@ -597,10 +649,22 @@ def catalog(
                     typical,
                     mix,
                     habits,
-                    arrives=arriving.day,
-                    announced=announced if announced > start else None,
+                    arrives=arrives,
+                    announced=announced,
                     comes=comes(number),
+                    name=name,
                 )
-            )
+
+            mine, others = _picked(seed, sheets, instead, habits, number, shows)
+            added.extend(mine)
+            if passed is not None:
+                passed.extend(others)
             number += 1
+    if wrong := set(instead) - {row.style_id for row in added}:
+        raise ValueError(f"none of the collections shows {sorted(wrong)}")
     return opening + tuple(added)
+
+
+def _key_of(key: str, number: int, name: str | None) -> str:
+    """The first shoe for a place is the one without line sheets, and the others are their own."""
+    return key if name in (None, f"style-{number}") else f"{key}/{name}"
