@@ -13,7 +13,7 @@ from statistics import median
 
 import polars as pl
 
-from arithmetic import answers, cash
+from arithmetic import answers, cash, rate
 from arithmetic.check import ROOT, TABLES, score
 from arithmetic.shop import SHOE, load, seen, shoes
 
@@ -41,6 +41,7 @@ def one_shop(job: tuple[str, str]) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataF
     first, last = shop["store_days"]["day"].min(), shop["store_days"]["day"].max()
     late = answers.why_late(run, store, shop)
     asked = answers.wishes(run, store, shop["catalog"])
+    rates = rate.shop_rates(job)
     dead, money = [], []
     for n in EVENINGS:
         day = first + timedelta(n)
@@ -52,13 +53,19 @@ def one_shop(job: tuple[str, str]) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataF
         sold = {"before": (-182, 0), "then": (-364, -182), "older": (-364, 0), "now": (-91, 0)}
         rows = shoes(known, day, sold | {"now_then": (-364, -273), "was": (-455, -364)})
         rows = rows.filter(pl.col("stock") > 0, pl.col("launch_day") <= day - timedelta(364))
-        real = answers.why_left(rows, asked, day).select(*SHOE, "why", "left")
+        real = answers.why_left(rows, asked, day).rename({"why": "counted"})
+        real = rate.why_dead(real, rates, day)
+        real = real.select(*SHOE, "why", "by", "counted", "left")
         fading = pl.col("now") < pl.col("was") / 2
         rows = rows.with_columns(
             ahead=pl.when(fading).then(pl.col("then") / 2 - 0.1).otherwise(pl.col("then"))
         )
         rows = rows.with_columns(said=guess("ahead")).join(real, on=SHOE)
-        dead.append(rows.select(*SHOE, "cost_cents", "why", "said", "left", evening=pl.lit(n)))
+        dead.append(
+            rows.select(
+                *SHOE, "cost_cents", "why", "by", "counted", "said", "left", evening=pl.lit(n)
+            )
+        )
     for n in range(182, 700, 60):
         day = first + timedelta(n)
         if day + timedelta(74) > last:
@@ -127,10 +134,14 @@ def main(names: list[str]) -> None:
         right=(pl.col("said") == pl.col("why")).mean(),
     )
     print(by.sort("shoes", descending=True).rows(named=True))
-    clear = dead.filter(pl.col("why") != "too few to say")
-    print("the shop's own guess right:", round((clear["said"] == clear["why"]).mean(), 2))
-    most = clear["why"].value_counts()["count"].max()
-    print("always the commonest reason:", round(most / clear.height, 2))
+    print("the shop's own guess right:", round((dead["said"] == dead["why"]).mean(), 2))
+    most = dead["why"].value_counts()["count"].max()
+    print("always the commonest reason:", round(most / dead.height, 2))
+    clear = dead.filter(pl.col("counted") != "too few to say")
+    print("the key from counted wishes, where it says something, agrees:", end=" ")
+    print(round((clear["counted"] == clear["why"]).mean(), 2), "of", clear.height)
+    faded = dead.filter(pl.col("why") == "faded")
+    print("faded by:", faded.group_by("by").len().sort("len", descending=True).rows())
     print(dead.group_by("why", "said").len().sort("why", "len").rows())
 
 
