@@ -18,6 +18,10 @@
 | A shoe is new for | 42 days | Our assumption |
 | Odd pairs | Under 35 of 100 of its sizes | He said 25 to 30 of 100 of the run |
 
+## What it changes
+
+24 shops (seeds 1515, 1616, 1717), a year, with every other setting of `REBUILT`, computed once: 20 sell as many pairs to within one of 100, one sells 20 of 100 fewer and one 7 more. First choices missed in the middle shop: 26 and 27 of 100. **Never marking down still pays with it,** in 11 shops of 24. An owner who chooses well hides the slow shoes in the back, and that is nearly free.
+
 ## What it does not do
 
 - **A shoe on sale takes as much room as any other.** In life it goes to a rack where many fit. That would speak for marking down, no number was found, and it is left out rather than guessed.

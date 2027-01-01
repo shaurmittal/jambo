@@ -50,10 +50,35 @@ Seeds 1515, 1616 and 1717, which nobody had looked at. Points of a shop's own sa
 
 **A correction.** The founders were told on the morning of 1 January that 6 of 24 shops lose money. In another 24 (1111, 1212, 1313), on the same version, it was 10. It goes by which shops are drawn: 25 in the three sets of 24 before today's settings, or about 35 of 100.
 
+## Later the same day: why six shops missed over half, and a wall with an end
+
+**In the shops that missed most, the owner had no time to order.** In the two where it was clearest, most misses were everyday shoes that had sold and were not ordered again. With six times the minutes the four larger shops missed about 30 of 100 and not 60. Without careful refills nothing changed. So an owner now orders in the quiet hours of the shop too: [`quiet_hours`](../world/OWNER-EVENINGS.md). A founder's other wish, a wall with so many places, is [`wall_room`](../world/WALL-ROOM.md).
+
+| The same 24 shops | Before | `quiet_hours` | And `wall_room` |
+| --- | ---: | ---: | ---: |
+| First choice missed, middle shop | 30 | 27 | 26 |
+| Shops that miss over half | 6 | 2 | 2 |
+| Lose money | 7 | 6 | 6 |
+| The middle shop earns, of 100 dollars sold | 11.3 | 10.9 | 10.2 |
+
+| Changed, 26 weeks, with both | Points of sales | Gain / lose over a point |
+| --- | --- | --- |
+| half the staff hours (19 shops) | -0.6 (-2.8 to -0.3) | 4 / 8 |
+| never marks down | **+0.8 (+0.3 to +1.4)** | 11 / 4 |
+| slow shoes stay at full price | +0.2 (0.0 to +0.9) | 8 / 2 |
+| a buyer who knows no seasons | +0.7 (-1.4 to +2.9) | 12 / 9 |
+| an adviser with the sales | **0.0 (-0.4 to +0.1)** | 2 / 5 |
+| an adviser with a notebook | 0.0 (-0.2 to +0.4) | 4 / 5 |
+
+- **The simple adviser is worth nothing now.** It was +0.3 and +0.5 before. Much of what it gave was reminding an owner who had no time to look. This is the rule in `world/adviser.py` and no trained model. It is what a better one has to beat.
+- **The wall did not make marking down pay.** Most shops sell as many pairs with it as without.
+- At 20 dollars for the owner's own hour, halving the staff pays in 2 of 19 shops.
+- These are the shops in which the fault was found. They have not been run on fresh ones.
+
 ## What is still open
 
-1. **Six of 24 shops miss over half of the first choices,** and five did before. He said 20 to 40. In most of them the best sellers are out of stock more than half of the time. Not taken apart yet.
-2. **No hard limit on the wall.** A full back room costs rent and hides pairs (`stock_costs`), but no old boot keeps a new shoe from being shown. **I first wrote that it may matter little. Shop by shop that was wrong** ([WALL-ROOM.md](../world/WALL-ROOM.md)).
+1. **Never marking down pays more again,** in 11 shops of 24. What to do about it is a question for a shop owner.
+2. **Two of 24 shops still miss over half of the first choices.** Both are small, hold far too many shoes for what they sell, and lose money.
 3. **One factor for all shops.** An owner here does not know their own last year.
-4. **A seasonless buyer still does better in 14 of 24 shops.** The range touches zero now.
+4. **A seasonless buyer does as well as the simulated owner.** The simulated owner gains nothing from knowing the seasons.
 5. **Who is paid first, and counts that cost and err:** World lane. Deals with brands: the third cloud session.

@@ -52,6 +52,8 @@ Rent, wages and the bank are paid without anybody sitting down for them.
 | Of the quiet time on the floor an owner uses | 10 to 50 of 100 | Our assumption. With half of 38 hours quiet that is 2 to 10 hours a week, so about those of `tired_owner`. It was set by that, before any shop was run with it, and not by the misses |
 | Shoppers helped for each pair sold | 2 | Our assumption |
 
+**With it** two of the 24 shops miss over half, and not six.
+
 **A full day leaves less of it, and so do fewer people.** So a shop that cuts its hours also orders later.
 
 ## What it does not do
