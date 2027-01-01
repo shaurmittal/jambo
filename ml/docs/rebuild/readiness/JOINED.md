@@ -104,6 +104,20 @@ First year of the 55 older shops. `plans_by_sales` takes 0.50 for all three. Tha
 
 Under $250,000 of sales the middle is 0.48, 0.44 and 0.34. So one half for everybody is about right in the middle, and too hopeful about what is left in small shops.
 
+## Days of outgoings in the bank
+
+JPMorgan Chase counted real small retailers on an average day from February to October (R4-039). `scripts/cushion.py` counts ours in the same way and the same months.
+
+| | Shops | A quarter has less than | Middle | A quarter has more than |
+| --- | ---: | ---: | ---: | ---: |
+| **Real, all small retail** | | **10** | **19** | **45** |
+| Ours, first year, under $250,000 | 24 | 13 | 34 | 53 |
+| Ours, first year, from $250,000 | 33 | 56 | 86 | 102 |
+| Ours, second year, under $250,000 | 18 | 12 | 17 | 24 |
+| Ours, second year, from $250,000 | 29 | 41 | 71 | 97 |
+
+**Our small shops are near the real figure already, and the large ones hold several times as much.** Most of the real firms are very small, so they compare with our small shops best. What a real shop of half a million dollars holds is not known to us. These shops are from before `plans_by_sales`.
+
 ## What I could not check
 
 - Whether any of this holds in a real shop.
