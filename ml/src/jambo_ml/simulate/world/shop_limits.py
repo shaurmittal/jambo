@@ -26,6 +26,8 @@ from .catalog import Variant
 SMALLEST_DOLLARS: Final = (100_000, 140_000)
 LARGEST_DOLLARS: Final = (3_000_000, 5_000_000)
 # A shop sells this much of what it is asked for: sizes are missing, and some is sold for less.
+# Read off this world on 29 December. With the rebuilt settings a shop sells less, and the runtime
+# gives the share of settled_stock.py instead (is_left_out, sells).
 SOLD_OF_ASKED: Final = 0.7
 CAD_PER_USD: Final = 1.4
 AGAIN: Final = 1_000_000  # far more stores than any run has
@@ -64,11 +66,18 @@ def is_left_out(
     *,
     smallest_shop: bool,
     largest_shop: bool,
+    sells: float = SOLD_OF_ASKED,
 ) -> bool:
-    """Whether another shop is drawn in the place of this one. The two are the settings."""
-    sells = made_to_sell_cents(store, conversion, opening) * SOLD_OF_ASKED
-    return (smallest_shop and sells < smallest_year_cents(seed)) or (
-        largest_shop and sells > largest_year_cents(seed)
+    """Whether another shop is drawn in the place of this one. The two are the settings.
+
+    sells is how much a usual shop of this world sells of what it is asked for. The founders' lines
+    are sales, so a share that is too high lets in shops that end far under the line.
+    """
+    if not isfinite(sells) or not 0 < sells <= 1:
+        raise ValueError("a share of what it is asked for is needed")
+    year = made_to_sell_cents(store, conversion, opening) * sells
+    return (smallest_shop and year < smallest_year_cents(seed)) or (
+        largest_shop and year > largest_year_cents(seed)
     )
 
 
