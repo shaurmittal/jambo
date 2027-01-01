@@ -1,6 +1,6 @@
 # An older shop plans by what it sells
 
-**The setting is `plans_by_sales`, off by default.** It needs `fits_its_sales` and all that this needs. The patch is `trial/plans-runtime.diff`, cut for `4ee5374e`.
+**The setting is `plans_by_sales`, off by default, and on in `REBUILT`.** It needs `fits_its_sales` and all that this needs. The patch is `trial/plans-runtime.diff`, cut for `4ee5374e`.
 
 ## What was wrong
 
@@ -31,9 +31,22 @@ All five go by the same half as the stock (`settled_stock.SOLD_OF_ASKED`). Nothi
 | Ours, first day 8 January, **with it** | 32 | 54 | 98 |
 
 - Most runs begin in January, when the bank is fuller after the holidays. That is meant (`FULLER`).
+- **The two sides do not count the same thing** (the independent checker's point). The study has an average day from February to October, and the table has a first day. Counted as the study counts, before this setting, our shops under 250,000 dollars of sales held 34 days in the middle of their first year and 17 in the second, and larger ones 86 and 71 (`../rebuild/readiness/JOINED.md` on `cloud/rebuild-check`). So the surplus was in the larger shops, and small ones may now be a little thin. Their new count with the setting is on its way.
 - **Still about twice the real middle.** `CUSHION_WEEKS` is 1 to 16 weeks and could be lower. I did not change it: the real figures are of all retail and of many very small firms, and an average day is not a first day.
 - What would settle it: the bank balance of two or three shoe shops at the end of each month of one year.
 
 ## What it does to closings and pay
 
-See the last section. It was chosen for the table above and not for this.
+It was chosen for the table above and not for this. Eight older shops of up to about 400,000 dollars, two years, each against itself (seeds 5401 to 5416, `57720e25`, computed once):
+
+| | Without | With |
+| --- | ---: | ---: |
+| Close in the first year | 0 | 1 |
+| Close in the second year | 2 | 1 |
+| Taken home by the owner in the first year, middle | $82,000 | $44,000 |
+| And in the second | $10,000 | $5,000 |
+| Second year's sales against the first, middle of the six that stay open | -8% | -16% |
+
+**No fewer shops close.** What is gone is a first year that looked better than it was. The steeper second year has a cause of its own, which the money of the first day had hidden: **older shops buy about 30% more than they sell**, year after year, and with less in the bank they run dry sooner. That is `OVERBUYING.md`, and the Mac has it.
+
+It is in `REBUILT` since `5b084950`.
