@@ -718,6 +718,11 @@ class WorldOptions:
     # change of a tag counts. A markdown moves shoppers in every shop then, not in some. Off, a
     # shop could triple every price and lose nobody.
     tag_price: bool = False
+    # Shoppers know what a shoe costs in other shops (ml/docs/world/PRICE-ELSEWHERE.md). A shop that
+    # is dearer than the trade can then be too dear, and one that is cheaper too cheap. Off, the
+    # usual price is what the shop's own middle markup makes of the cost, so no shop is dear as a
+    # whole. Every number is an assumption, and all of it is hidden. It needs tag_price.
+    price_elsewhere: bool = False
     # Every tag times this, for asking "what if this shop were dearer?". Without tag_price nobody
     # minds.
     price_level: float = 1.0
@@ -922,6 +927,10 @@ class WorldOptions:
             )
         if not math.isfinite(self.price_level) or self.price_level <= 0:
             raise ValueError(f"The price level cannot be {self.price_level}")
+        if self.price_elsewhere and not self.tag_price:
+            raise ValueError(
+                "price_elsewhere is about shoppers who mind a price. It needs tag_price"
+            )
         if self.trades_calendar and not (self.goods and self.core_styles and self.collections):
             raise ValueError(
                 "trades_calendar is about when new seasonal goods come. It needs goods, with "
@@ -1896,6 +1905,7 @@ class WorldDemand:
                 )
                 known["plain"] = partial(self.goods.plain, day)
                 known["new_buyers"] = self.goods.rule.new_buyers
+                known["at_usual"] = self.goods.at_usual
         if types is None:
             return prepare(seed, store, day, self.rows, self.policy, **known)
         policies = types.policies(self.policy)
@@ -2899,6 +2909,7 @@ def world_store(
             },
             price_level=options.price_level,
             prices_matter=options.tag_price,
+            price_elsewhere=options.price_elsewhere,
             appeal={
                 (row.style_id, row.color): product_lifecycle(
                     seed,
@@ -2921,6 +2932,8 @@ def world_store(
             sorts = replace(sorts, last_years=shoppers_seasons)
         # All of it is hidden.
         resolved["goods"] = asdict(sorts.rule) | {"kinds": dict(sorts.kinds)}
+        if sorts.elsewhere is not None:
+            resolved["goods"]["elsewhere"] = dict(sorts.elsewhere)
     if options.able_staff:
         # More people come in who could be won and who would hear of something else. The staff win
         # and tell about as many as buy and hear of it without this.
