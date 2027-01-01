@@ -2,7 +2,7 @@
 
 import pytest
 
-from jambo_ml.simulate.world.settled_stock import settled_weeks
+from jambo_ml.simulate.world.settled_stock import SOLD_OF_ASKED, settled_weeks
 
 
 def test_the_ends_and_the_middle() -> None:
@@ -22,3 +22,10 @@ def test_who_had_the_least_still_has_and_nobody_has_less_than_before() -> None:
 def test_other_weeks_are_refused(weeks: float) -> None:
     with pytest.raises(ValueError, match="no shop draws"):
         settled_weeks(weeks)
+
+
+def test_weeks_of_what_it_sells_are_about_half_as_many_of_what_is_asked_for() -> None:
+    assert settled_weeks(3.0, of_sales=True) == pytest.approx(9 * SOLD_OF_ASKED)
+    assert settled_weeks(40.0, of_sales=True) == pytest.approx(34 * SOLD_OF_ASKED)
+    # A founder said 13 to 20 weeks for most shops.
+    assert 13 < settled_weeks((3 * 40) ** 0.5, of_sales=True) / SOLD_OF_ASKED < 20

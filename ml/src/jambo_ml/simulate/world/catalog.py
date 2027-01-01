@@ -33,6 +33,10 @@ FAR_FEWER, FAR_FEWER_SHARE = (15, 50), 0.042
 FAR_MORE, FAR_MORE_SHARE = (170, 300), 0.08
 # No shop opens with more than this many weeks of sales only to have one of every size.
 WEEKS_OF_SINGLES = 40
+# With fits_sales: no more than the weeks this owner means to hold, give or take, and the least is
+# for a new shop whose owner means to begin with next to nothing.
+FITS_GIVE_OR_TAKE = (0.7, 1.2)
+LEAST_WEEKS_OF_SINGLES = 8
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,12 +113,20 @@ def drawn_range(seed: int, store: Store, *, habits: CatalogHabits = USUAL) -> Ra
 
 
 def sized_range(
-    seed: int, store: Store, *, habits: CatalogHabits = USUAL, own_sizes: bool = False
+    seed: int,
+    store: Store,
+    *,
+    habits: CatalogHabits = USUAL,
+    own_sizes: bool = False,
+    fits_sales: bool = False,
 ) -> RangeDraw:
     """The range of a smaller or a mid-sized shop, or of an exception.
 
     The stock stays the weeks the owner wants to cover, times what they expect to sell. So how
     many of a size a store holds follows from this, and a busy store holds more of each.
+
+    With fits_sales a shop too quiet for its kind has as many styles as the stock it means to hold
+    is enough for, one pair of a size. Without it that is 40 weeks of sales for everybody.
     """
 
     def draw(name: str) -> Random:
@@ -126,7 +138,13 @@ def sized_range(
     of_one_color = _opening_depth(seed, store, weekly, 1, replace(habits, cover_weeks=1))
     of_one_color *= WEEKS_OF_SINGLES / habits.traffic_guess
     singles = ALWAYS_THERE[store.segment] if own_sizes else len(store.size_weights)
-    most = max(FEWEST_STYLES, int(1 + (of_one_color / singles - 1) * 3 / 2))
+    if fits_sales:
+        # All the colours are there on the first day (steady_start).
+        weeks = max(LEAST_WEEKS_OF_SINGLES, habits.cover_weeks or WEEKS_OF_SINGLES)
+        weeks *= draw("fits").uniform(*FITS_GIVE_OR_TAKE)
+        most = max(FEWEST_STYLES, int(of_one_color * weeks / WEEKS_OF_SINGLES / singles))
+    else:
+        most = max(FEWEST_STYLES, int(1 + (of_one_color / singles - 1) * 3 / 2))
     kinds = [FAR_FEWER, SMALLER, MID_SIZED, FAR_MORE]
     share = next(share for below, share in MID_SIZED_SHARE if store.weekly_visits < below)
     kind = MID_SIZED if draw("size").random() < share else SMALLER
@@ -167,7 +185,12 @@ def _opening_depth(
 
 
 def _limit_opening(
-    seed: int, store: Store, weekly: float, rows: list[Variant], keep: int = 0
+    seed: int,
+    store: Store,
+    weekly: float,
+    rows: list[Variant],
+    keep: int = 0,
+    meant_weeks: float | None = None,
 ) -> list[Variant]:
     """Limit the realized total before reallocating stock within each size.
 
@@ -175,11 +198,16 @@ def _limit_opening(
 
     A single exact ceiling would reveal weekly demand for every capped store.
     Vary it privately from the longest usual buying horizon to one year.
+
+    meant_weeks is what the owner means to hold, which is their own draw and a secret too. One pair
+    of every size comes to more than that in a small shop, and there the deep lines give way.
     """
     total = sum(row.opening_units for row in rows)
-    if total <= 40 * weekly:
+    if total <= (40 if meant_weeks is None else meant_weeks) * weekly:
         return rows
-    weeks = Random(f"opening-limit-v1/{seed}/{store.store_id}").uniform(40, 52)
+    weeks = meant_weeks
+    if weeks is None:
+        weeks = Random(f"opening-limit-v1/{seed}/{store.store_id}").uniform(40, 52)
     budget = int(weekly * weeks)
     if total <= budget:
         return rows
@@ -422,6 +450,7 @@ def catalog(
     when_the_trade_delivers: bool = False,
     for_the_cold: float = 0.5,
     own_sizes: bool = False,
+    fits_sales: bool = False,
 ) -> tuple[Variant, ...]:
     """None sizes the range to traffic, and own_range draws it for the store instead.
 
@@ -445,6 +474,8 @@ def catalog(
     With own_sizes a style is for men, women or children and comes in the sizes of that run
     (size_runs.py). The store has to be the one that with_size_runs gives.
 
+    With fits_sales a quiet shop has no more styles than its stock is enough for (sized_range).
+
     habits are the store's own (catalog_habits.py): how dear it is, how it prices, whom it buys
     from, and how deep and how well it buys. They hold for the styles of collections too.
     """
@@ -460,6 +491,10 @@ def catalog(
         raise ValueError("own_sizes must be a boolean")
     if type(steady_start) is not bool:
         raise ValueError("steady_start must be a boolean")
+    if type(fits_sales) is not bool:
+        raise ValueError("fits_sales must be a boolean")
+    if fits_sales and not shop_sizes:
+        raise ValueError("fits_sales needs shop_sizes")
     if type(collections) is not bool:
         raise ValueError("collections must be a boolean")
     if type(habits) is not CatalogHabits:
@@ -478,7 +513,7 @@ def catalog(
     adaptive = styles is None
     if styles is None:
         draw = sized_range if shop_sizes else drawn_range if own_range else usual_range
-        own = {"own_sizes": own_sizes} if shop_sizes else {}
+        own = {"own_sizes": own_sizes, "fits_sales": fits_sales} if shop_sizes else {}
         styles = draw(seed, store, habits=habits, **own).styles
     if type(styles) is not int or styles < 1:
         raise ValueError("styles must be a positive integer or None")
@@ -520,7 +555,10 @@ def catalog(
             )
             result.extend(rows)
         if habits.cover_weeks is not None:
-            result = _limit_opening(seed, store, weekly, result, keep=int(shop_sizes))
+            meant = habits.cover_weeks * habits.traffic_guess if fits_sales else None
+            result = _limit_opening(
+                seed, store, weekly, result, keep=int(shop_sizes), meant_weeks=meant
+            )
         if informed_opening:
             return typical, _informed_opening(seed, result, habits, shallow=shop_sizes)
         return typical, tuple(result)
