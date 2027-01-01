@@ -44,7 +44,7 @@ From `ml/` in a clean checkout of `ishnoor/realism-rebuild`, with the script fro
 uv run python /path/to/jambo-sim-rebuild/ml/scripts/realism_rebuild/base_sample.py 42 2 90 /tmp/sample
 ```
 
-Two shops, 90 days, the audited settings with the 16 joined ones on. It takes about 15 seconds and 3 MB and writes the observed tables, the hidden tables, a manifest and a run report. Made twice, all 39 tables came out equal. **It is a sample for looking at, not a dataset for training.**
+Two shops, 90 days, the whole rebuilt world (`REBUILT`). On the base of Jan 1 (`bec76cc`) it takes about 11 seconds and 3 MB and writes 18 observed tables, 28 hidden tables, a manifest and a run report. Made twice there, all 46 tables and the manifest came out equal; the run report differs only in the time and memory it notes. On the base of Dec 31 (`7912a77`) the same script takes the audited settings with the 16 joined then, and made twice its 39 tables came out equal. **It is a sample for looking at, not a dataset for training.**
 
 For this lane's own line, from `ml/` in a checkout of `shaurya/realism-rebuild`: `uv run python scripts/realism_rebuild/run.py REBUILT 42 2 90 2 sample` (10 seconds, lands in `ml/data/rebuild/sample`).
 

@@ -1,6 +1,7 @@
 """A diagnostic, not a setting: every tag moved toward the shop's own middle markup on its cost.
 
     uv run python /path/to/flat_markup.py NAME SEED SHARE [--jobs N] [--stores N] [--days N]
+                                          [--rebuilt]
 
 Run from ml/ of a checkout of shaurya/mend-price-kink. An independent review of that mend found
 that, by the rule alone, an owner who puts every tag at the shop's middle markup times the shoe's
@@ -81,7 +82,12 @@ def one_shop(job: tuple[int, int, int, assembly.WorldOptions]) -> dict[str, obje
 
 
 if __name__ == "__main__":
-    options = paired.options_with([f"{x}=true" for x in JOINED])
+    if "--rebuilt" in sys.argv:  # the whole rebuilt world, on a base that has the name
+        from jambo_ml.simulate.audit.dice import REBUILT
+
+        options = paired.options_with([], REBUILT)
+    else:
+        options = paired.options_with([f"{x}=true" for x in JOINED])
     stores, days = given("--stores", 12), given("--days", 365)
     todo = [(SEED, i, days, options) for i in range(stores)]
     fork = multiprocessing.get_context("fork")

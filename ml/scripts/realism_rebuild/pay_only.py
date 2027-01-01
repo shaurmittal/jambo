@@ -1,6 +1,6 @@
 """A diagnostic, not a setting: the owner's pay and the first day's money, one at a time.
 
-    uv run python /path/to/pay_only.py NAME SEED MODE [--jobs N] [--stores N] [--days N]
+    uv run python /path/to/pay_only.py NAME SEED MODE [--jobs N] [--stores N] [--days N] [--rebuilt]
 
 Run from ml/ of a checkout of the joined base. Switching `owner_pay` off does two things at once:
 nobody is paid, and the first day's money is worked out another way (`assembly.py`, where
@@ -80,7 +80,12 @@ def one_shop(job: tuple[int, int, int, assembly.WorldOptions]) -> dict[str, obje
 
 if __name__ == "__main__":
     assembly.owner_pay = takes_nothing  # before the fork, so every worker has it
-    options = paired.options_with([f"{x}=true" for x in JOINED])
+    if "--rebuilt" in sys.argv:  # the whole rebuilt world, on a base that has the name
+        from jambo_ml.simulate.audit.dice import REBUILT
+
+        options = paired.options_with([], REBUILT)
+    else:
+        options = paired.options_with([f"{x}=true" for x in JOINED])
     stores, days = given("--stores", 12), given("--days", 365)
     todo = [(SEED, i, days, options) for i in range(stores)]
     fork = multiprocessing.get_context("fork")
