@@ -850,6 +850,11 @@ class WorldOptions:
     # the owner gets to everything, every evening. It goes by the owner's hours on the floor and is
     # refused without staff_roster.
     owner_evenings: bool = False
+    # The owner also looks at the list, orders and does the bills in the shop while no shopper needs
+    # anybody (ml/docs/world/OWNER-EVENINGS.md). A full day leaves less of that, and so do fewer
+    # people on the floor. The range is an assumption. Off, all of it waits for the evening. It
+    # needs owner_evenings and busy_floor.
+    quiet_hours: bool = False
     # A seasonal shoe that is left over is last year's model when its season comes back
     # (ml/docs/world/CARRY-OVER.md): it is wanted a part of what it was the season before, and less
     # again the year after. Each item draws its part, so a classic comes back nearly as it was and
@@ -1111,6 +1116,11 @@ class WorldOptions:
             ("stretched_mistakes", "mistakes when everybody has much to do", on_the_floor),
             ("boxes_wait", "boxes that wait until no shopper needs help", on_the_floor),
             ("busy_floor", "shoppers who wait for somebody", on_the_floor[:2]),
+            (
+                "quiet_hours",
+                "what an owner gets done while no shopper needs them",
+                (*on_the_floor, "owner_evenings"),
+            ),
             ("owner_evenings", "what is left of a day in the shop", on_the_floor[:2]),
             ("staff_roster", "the people that the wages of a shop pay for", on_the_floor[:1]),
         ):
@@ -2967,6 +2977,11 @@ def world_store(
             supplier_kinds=options.supplier_kinds,
             stock_counts=options.stock_counts,
             owner_evenings=options.owner_evenings,
+            quiet_minutes_each=busy_floor(
+                seed, store.store_id, shoes=store.segment != "apparel"
+            ).minutes_each
+            if options.quiet_hours
+            else None,
             typed_in_later=options.boxes_wait
             and not boxes_wait(seed, store.store_id).booked_at_the_door,
             store=store,

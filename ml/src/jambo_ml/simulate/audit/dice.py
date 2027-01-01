@@ -132,6 +132,7 @@ REBUILT: Final = replace(
     stretched_mistakes=True,
     boxes_wait=True,
     owner_evenings=True,
+    quiet_hours=True,
     stock_costs=True,
     local_trade=True,
     owner_hears=True,

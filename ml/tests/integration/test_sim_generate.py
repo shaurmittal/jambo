@@ -320,6 +320,7 @@ NEEDS = {
     ),
     "sale_ladder": ("core_styles", "reasoned_sales"),
     "steady_hours": ("fixed_costs", "staff_roster", "paid_cover"),
+    "quiet_hours": ("fixed_costs", "staff_roster", "busy_floor", "owner_evenings"),
     "tired_owner": ("fixed_costs", "staff_roster", "busy_floor", "able_staff", "paid_cover"),
     "sound_shops": ("fixed_costs", "costs_of_sales"),
     "reasoned_sales": ("core_styles",),
