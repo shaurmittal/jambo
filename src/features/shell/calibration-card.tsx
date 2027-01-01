@@ -8,7 +8,10 @@ export function CalibrationCard({ calibration }: { calibration: Calibration }) {
   const { day, totalDays } = calibration;
 
   return (
-    <div className="rounded-panel border border-border bg-surface p-4 shadow-card">
+    <section
+      aria-label="Calibration"
+      className="rounded-panel border border-border bg-surface p-4 shadow-card"
+    >
       <p className="text-small font-medium text-ink">
         Calibration, day {day} of {totalDays}
       </p>
@@ -29,6 +32,6 @@ export function CalibrationCard({ calibration }: { calibration: Calibration }) {
           style={{ width: `${calibrationPercent(calibration)}%` }}
         />
       </div>
-    </div>
+    </section>
   );
 }

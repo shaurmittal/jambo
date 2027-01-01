@@ -26,11 +26,12 @@ export function UserMenu({ user }: { user: ShellUser }) {
 
   return (
     <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
-      {/* The label carries the name on a phone, where only the initials fit. */}
-      <DropdownMenuTrigger
-        aria-label={`Account menu, ${user.name}`}
-        className="flex h-10 items-center gap-3 rounded-full p-1 text-body text-ink transition-colors duration-150 ease-out hover:bg-surface-inset aria-expanded:bg-surface-inset md:pl-3"
-      >
+      {/* The button is named by its own text and not by an aria-label, so what a
+          screen reader says always holds what is on the screen. On a phone only
+          the initials fit, and the name is there to be heard. */}
+      <DropdownMenuTrigger className="flex h-10 items-center gap-3 rounded-full p-1 text-body text-ink transition-colors duration-150 ease-out hover:bg-surface-inset aria-expanded:bg-surface-inset md:pl-3">
+        <span className="sr-only">Account menu, </span>
+        <span className="sr-only md:hidden">{user.name}</span>
         <span className="hidden max-w-60 truncate md:inline">{user.name}</span>
         <span
           aria-hidden
