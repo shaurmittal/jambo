@@ -12,6 +12,7 @@ from multiprocessing import get_context
 from statistics import median
 
 import polars as pl
+from jambo_ml.simulate.world.pays_first import pays_first
 
 from arithmetic import answers, cash, rate
 from arithmetic.check import ROOT, TABLES, score
@@ -39,7 +40,8 @@ def one_shop(job: tuple[str, str]) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataF
     run = ROOT / name
     shop = load(run, store, TABLES)
     first, last = shop["store_days"]["day"].min(), shop["store_days"]["day"].max()
-    late = answers.why_late(run, store, shop)
+    pays = pays_first(rate.scenarios(run)[store][0], store)
+    late = answers.why_late(run, store, shop, pays.looks_ahead_days if pays else None)
     asked = answers.wishes(run, store, shop["catalog"])
     rates = rate.shop_rates(job)
     dead, money = [], []
@@ -85,6 +87,7 @@ def one_shop(job: tuple[str, str]) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataF
                 "few": -weeks,
                 "any": soon.height > 0,
                 "no_money": (soon["why"] == "no money").any(),
+                "kept_back": (soon["why"] == "kept back").any(),
                 "no_time": (soon["why"] == "no time").any(),
                 "overdue": now.height,
                 "could_pay": now["can_pay_now"].sum(),
@@ -117,7 +120,7 @@ def main(names: list[str]) -> None:
     )
     print(by.sort("bills", descending=True).rows(named=True))
     print(f"\n{money.height} evenings. A bill goes over a week late in the next 60 days:")
-    for truth in ("any", "no_money", "no_time"):
+    for truth in ("any", "no_money", "kept_back", "no_time"):
         parts = [score(p, "few", truth) for p in money.partition_by("shop")]
         inside = [x for x in parts if x is not None]
         whole = money.with_columns(pl.col(truth).cast(pl.Int64))

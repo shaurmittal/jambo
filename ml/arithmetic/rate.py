@@ -136,6 +136,8 @@ def why_dead(dead: pl.DataFrame, known: pl.DataFrame, evening: date) -> pl.DataF
     shoe is itself (age, a newer one), the room that the others leave it, or the people who come.
     `season over`: as last year, and under half of the 26 weeks before. It comes back.
     `too many`: wanted as before, and there are more pairs than that.
+
+    Only for shoes that were on sale a year ago: half a last year makes a fade look like a season.
     """
     rows = dead
     for name, first, last in (("then", -364, -182), ("before", -182, 0), ("ahead", 0, 182)):

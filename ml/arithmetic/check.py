@@ -145,6 +145,8 @@ def whole_shop(run: Path, store: str, shop: Tables, asked: pl.DataFrame, first: 
     out["bills_found"] = bills.filter("bad_bill", pl.col("off_cents") != 0).height
     # 1.6, at the end of the run
     out["said"] = stock.vanished(shop)
+    sent = load(run, store, ("brand_deals",))
+    out["said_noted"] = stock.vanished(shop | sent)
     held = stock.usually_held(shop)
     lost = hidden["losses"]["units"].sum() if "losses" in hidden else 0
     out["lost"] = 100 * lost / held if held else None
@@ -211,6 +213,7 @@ def main(names: list[str]) -> None:
         ("1.5 typing mistakes that were asked about, of 100", lambda: part(w, "ask_right", "typed_wrong")),
         ("1.5 of 100 questions, right", lambda: part(w, "ask_right", "ask")),
         ("1.6 what counts say against what was lost, agreement over shops", lambda: agree(w, "said", "lost")),
+        ("1.6 the same, if the shop notes what it sent back", lambda: agree(w, "said_noted", "lost")),
         ("1.7 wrong dollars in 20 counts, of 100", lambda: part(e, "wrong_caught", "wrong_cents")),
         ("1.7 the best possible 20", lambda: part(e, "wrong_best", "wrong_cents")),
         ("2.2 a week over: middle further wait, middle shop", lambda: w["wait_middle"].median()),

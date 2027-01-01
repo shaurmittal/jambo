@@ -80,18 +80,21 @@ def why_missing(run: Path, store_id: str, shop: Tables) -> pl.DataFrame:
     return rows.select("delivery_id", why=why)
 
 
-def why_late(run: Path, store_id: str, shop: Tables) -> pl.DataFrame:
+def why_late(run: Path, store_id: str, shop: Tables, ahead: int | None = None) -> pl.DataFrame:
     """5.5: every goods bill that was paid late or never, and what stood in the way on its day.
 
-    `no time`: the money was there, and the owner did not get to all bills that evening.
     `no money`: the bank held less than the bill once the evening's other bills were paid.
-    `other`: neither. Mostly a bill that the shop disputes, or one that may wait by agreement.
+    `no time`: the money was there, and the owner did not get to all bills that evening.
+    `kept back`: the money was there, and with what usually comes in it would have been missing for
+    the rent and the wages of the next days, or for the brand the shop buys most from. The owner
+    looks `ahead` that many days, and None is an owner who pays the pile as it lies.
+    `other`: none of them. Mostly a bill that the shop disputes, or one that may wait by agreement.
     """
     lines = shop["postings"]
+    goods = pl.col("reference").str.contains("/receipt/", literal=True)
     paid = lines.filter(pl.col("kind") == "payment").group_by("reference")
-    bills = lines.filter(
-        pl.col("kind") == "invoice", pl.col("reference").str.contains("/receipt/", literal=True)
-    ).select("reference", "cents", "due_day")
+    every = lines.filter(pl.col("kind") == "invoice").select("reference", "cents", "due_day")
+    bills = every.filter(goods)
     bills = bills.join(paid.agg(paid=pl.col("day").min()), on="reference", how="left")
     last = shop["cash"]["day"].max()
     over = (pl.col("paid").fill_null(last) - pl.col("due_day")).dt.total_days()
@@ -102,14 +105,44 @@ def why_late(run: Path, store_id: str, shop: Tables) -> pl.DataFrame:
         left = evenings["owner_evenings"].select("bills_left", due_day="day")
     bank = shop["cash"].select("cash_cents", due_day="day")
     bills = bills.join(bank, on="due_day").join(left, on="due_day", how="left")
+    free = _to_spare(lines, every, goods, bills["due_day"].unique().to_list(), ahead)
+    bills = bills.join(free, on="due_day", how="left")
+    spare = pl.col("cash_cents") + pl.col("spare").fill_null(0)
     why = (
         pl.when(pl.col("cash_cents") < pl.col("cents"))
         .then(pl.lit("no money"))
         .when(pl.col("bills_left").fill_null(0) > 0)
         .then(pl.lit("no time"))
+        .when(spare < pl.col("cents"))
+        .then(pl.lit("kept back"))
         .otherwise(pl.lit("other"))
     )
-    return bills.with_columns(why=why)
+    return bills.with_columns(why=why).drop("spare")
+
+
+def _to_spare(
+    lines: pl.DataFrame, every: pl.DataFrame, goods: pl.Expr, days: list[date], ahead: int | None
+) -> pl.DataFrame:
+    """What the next days leave of tonight's money on their worst day: 0, or so many cents less."""
+    empty = pl.DataFrame(schema={"due_day": pl.Date, "spare": pl.Float64})
+    if ahead is None or not days:
+        return empty
+    brand = pl.col("reference").str.split("/receipt/").list.first()
+    bought = every.filter(goods).group_by(brand.alias("brand")).agg(pl.col("cents").sum())
+    main = bought.sort("cents", "brand", descending=[True, False])["brand"].head(1).to_list()
+    first = every.filter(~goods | brand.is_in(main))
+    due = dict(first.group_by("due_day").agg(pl.col("cents").sum()).iter_rows())
+    sold = lines.filter(pl.col("kind") == "sale").group_by("day").agg(pl.col("cents").sum())
+    sold = dict(sold.iter_rows())
+    rows = []
+    for day in days:
+        a_day = sum(sold.get(day - timedelta(n), 0) for n in range(28)) / 28
+        gone, worst = 0.0, 0.0
+        for n in range(1, ahead + 1):
+            gone += due.get(day + timedelta(n), 0)
+            worst = min(worst, n * a_day - gone)
+        rows.append((day, worst))
+    return pl.DataFrame(rows, schema=empty.schema, orient="row")
 
 
 def why_left(stock: pl.DataFrame, asked: pl.DataFrame, evening: date) -> pl.DataFrame:

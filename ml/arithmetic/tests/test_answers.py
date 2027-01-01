@@ -103,3 +103,30 @@ def test_why_late(tmp_path: Path) -> None:
         "b/receipt/poor": "no money",
     }
     assert got["days_late"].to_list() == [1, 15, 26, 5]
+
+
+def test_a_bill_that_is_kept_back_for_the_wages(tmp_path: Path) -> None:
+    def line(day: int, kind: str, name: str, cents: int, due: int | None = None) -> dict:
+        due_day = None if due is None else DAY + timedelta(due)
+        row = {"day": DAY + timedelta(day), "kind": kind, "reference": name, "cents": cents}
+        return row | {"due_day": due_day}
+
+    lines = [
+        line(0, "invoice", "big/receipt/1", 900, 2),
+        line(2, "payment", "big/receipt/1", 900),
+        line(0, "invoice", "small/receipt/1", 300, 3),
+        line(12, "payment", "small/receipt/1", 300),
+        line(8, "invoice", "staff/june", 900, 8),
+        line(8, "payment", "staff/june", 900),
+        *(line(n, "sale", f"s{n}", 28) for n in range(-28, 4)),
+    ]
+    shop = {
+        "postings": pl.DataFrame(lines, schema_overrides={"due_day": pl.Date}),
+        "cash": pl.DataFrame({"day": [DAY + timedelta(n) for n in range(20)], "cash_cents": 1000}),
+    }
+    (tmp_path / "hidden").mkdir()
+    # 1000 tonight and 28 a day for five days, less 900 of wages: 240 are free, and the bill is 300.
+    assert why_late(tmp_path, "s", shop, 7)["why"].to_list() == ["kept back"]
+    # Who looks four days ahead sees no wages, and who looks at nothing keeps nothing back.
+    assert why_late(tmp_path, "s", shop, 4)["why"].to_list() == ["other"]
+    assert why_late(tmp_path, "s", shop)["why"].to_list() == ["other"]

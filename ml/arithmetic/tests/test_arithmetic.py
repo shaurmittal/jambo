@@ -320,6 +320,15 @@ def test_what_a_bulk_buyer_or_a_brand_took_did_not_vanish() -> None:
     assert stock.vanished(counted_shop(brand_deals=asked(40, True))) == pytest.approx(22.5)
 
 
+def test_pairs_that_were_typed_in_and_never_came_are_not_stolen() -> None:
+    # Ordered 6, billed 4 and typed in as 7: 3 of the 9 pairs that a count misses were never there.
+    assert stock.typed_too_many(delivery(7, 4)) == pytest.approx(3)
+    # Two typed in too few. And a bill alone that says something else may be the wrong one.
+    assert stock.typed_too_many(delivery(4, 6)) == pytest.approx(-2)
+    assert stock.typed_too_many(delivery(6, 7)) == 0
+    assert stock.typed_too_many(delivery(7, None)) == 0
+
+
 def test_a_size_that_was_counted_does_not_come_again_until_it_moves() -> None:
     """The Mac's case. b is by far the dearer one, and nothing moved since its count."""
     assert stock.count_next(counted_shop(), DAY)["variant_id"].to_list() == ["a/mens-9"]

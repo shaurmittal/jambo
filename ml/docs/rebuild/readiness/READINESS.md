@@ -8,6 +8,8 @@
 
 **Corrected on 2 January:** 3.5 and 5.5 stood under C. Their answers can be worked out from rows that the simulator writes already, so they need no change to it (`ml/arithmetic/reasons.py`). The arithmetic of class E is written and tested in [`ml/arithmetic/`](../../../arithmetic/README.md), and the bench for experiment 1 stands beside it.
 
+**Measured again on the joined code,** on 60 fresh shops: no class changes. See [JOINED.md](JOINED.md).
+
 | Class | Meaning | How many |
 | :---: | --- | ---: |
 | **A** | Ready for experimental training, if you approve | 5 |
@@ -62,7 +64,7 @@
 | 3.2 Pairs left in 26 weeks | **A** | A plain rule ranks at 0.78 and comes out a quarter too low | Nothing for an experiment. Rates are too high to quote |
 | 3.3 New shoe that will not make it | **B** | 0.78 (0.83) | 23 shops have enough new shoes |
 | 3.4 Asleep or dead | **A** | 18 of 100 silent shoes wake up. Score 0.79 (0.81) | Needs a year of history |
-| 3.5 Why it is dead | **B, read by the third cloud Claude and mended** | 34 of 100 have too few wishes to say. Of the others a rule by hand gets 66 of 100 right, the commonest reason 41 | The answer says what the wishes did, and not why people stopped |
+| 3.5 Why it is dead | **B, read by the third cloud Claude** | On the joined code 49 of 100 faded, 27 were never wanted. A rule by hand gets 47 of 100 right, always saying "faded" 49 | The reason is worked out from the seed, and the shop never sees it |
 | 3.6 Broken size runs: finding them | **E** | Counting | |
 | 3.7 Broken size runs: what they cost | **C** | The sizes left sell as well or better | The effect does not exist |
 | 3.8 How much more sells at a discount | **B** | By a coin toss 2.4 times as much, and 1.43 on the joined code. Before-and-after says 1.1 and 0.82 | Only on runs made with the coin. Average effect, no best depth |

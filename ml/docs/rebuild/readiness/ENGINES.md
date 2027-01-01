@@ -127,7 +127,7 @@ The evidence behind [READINESS.md](READINESS.md), which has the classes, the exa
 - **Diagnose:** of a shoe with over half its pairs left after 26 weeks: never wanted, faded, out of season, or too many bought. **Target:** `why_left` in `ml/arithmetic/answers.py`, from everybody's first wishes. (Corrected on 2 January: I had said that there was no answer key.)
 - **Frequency:** 13,300 dead shoes in 47 shops: 27 of 100 were never wanted, 27 faded, 7 are out of season, 5 were too many, and **34 had too few wishes to say.** (Corrected on 2 January, after the third cloud Claude read it: I had called half of them faded. A slow shoe that is wanted as ever reaches half of last year by luck alone in up to 46 of 100 cases.)
 - **Information:** some. Where the answer is clear, a rule by hand on the shop's own sales is right in 66 of 100, and always saying the commonest reason in 41. It takes most faded shoes for "too many", because it cannot see a fade coming.
-- **Limit:** it says what the wishes did. Whether age, a newer version or the price did it still has no row.
+- **Better since:** `why_dead` in `ml/arithmetic/rate.py` goes by the rate behind the wishes and says what a fade came from: nearly always the shoe itself. Figures in [JOINED.md](JOINED.md).
 
 ### 3.6 Broken size runs: finding them
 - **Counting** the sizes that are left.
