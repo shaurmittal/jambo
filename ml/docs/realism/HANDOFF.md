@@ -2,6 +2,14 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 1 Jan 2027, 17:14 IST: fresh shops, and whom an owner pays first
+
+**On `ishnoor/realism-rebuild`, paper `ml/docs/realism-rebuild/15-beside-the-founders-answers.md`.** No training, no dataset, nothing on `main`.
+
+- **`pays_first` (World lane) is joined.** It puts closings off. The supplier who ends it is being built there.
+- **On 24 fresh shops the quiet hours hold, and help less:** 3 to 2 shops miss over half, and 11 to 9 lose money.
+- **Largest fault left: a buyer who knows no seasons beats the simulated owner** in 29 of 48 shops. That plan also puts back one pair of every size that is gone, so that may be why. Next: test which.
+
 ## 1 Jan 2027, 16:21 IST: why shops missed over half, and a wall with an end
 
 **On `ishnoor/realism-rebuild`, paper `ml/docs/realism-rebuild/15-beside-the-founders-answers.md`.** No training, no dataset, nothing on `main`.
