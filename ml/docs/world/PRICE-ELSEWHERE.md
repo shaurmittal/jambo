@@ -1,0 +1,48 @@
+# What a shoe costs in other shops
+
+**Without this no shop is ever too dear.** `tag_price` compares every tag with a "usual price", and that was the shop's own middle markup times what the shoe cost. So a shop that asks 3.2 times the cost was as normal to its shoppers as one that asks 1.7 times, and half of the shoes of every shop counted as cheap. Two reviewers found it on the same day (issue #1, 1 January 2027).
+
+**The setting is `price_elsewhere`, off by default.** It needs `tag_price`. The code is in `world/goods.py` and `world/choice.py`, and the runtime's part is `trial/price-elsewhere-runtime.diff`. Nobody has given us a number for any of this: **every range below is our assumption**.
+
+## How it works
+
+1. **Each shoe has a price elsewhere,** drawn on the first day and hidden. It lies between what the trade asks for goods of that cost and what this shop asks.
+2. **Part of what makes a shop dear has a reason** that shoppers accept: service, the place, better shoes. For that part others ask as much. The rest is only dear. The same goes for a shoe that stands out in its own shop, and for what is cheap.
+3. **Above the price elsewhere every buyer lost has gone to another shop,** and every buyer won back is new. Below it only a part of the buyers won is new (`NEW_BUYERS`, as before), and the others are taken from the shoes beside it.
+4. **A shop as it was drawn keeps the shoppers it was drawn with.** Being dear does not empty it on the first day. It says what happens when a price changes.
+5. **When a brand raises its price, it does so everywhere,** so nobody finds the shoe dear for that.
+
+| What | Range | Why |
+| --- | --- | --- |
+| What the trade asks for goods that cost 1 (`TRADE_MARKUP`) | 2.26 | The middle of what the shops here ask (1.6 to 3.2) |
+| How much of a difference has a reason (`HAS_A_REASON`), one draw for the shop and one for its shoes | 0.4 to 0.9 | A brand names the price of most shoes, so most of it |
+| How far one shoe is off for no reason (`ELSEWHERE_APART`) | up to 8% either way | Two shops seldom ask the very same |
+
+## By the rule alone
+
+48 shops (seeds 42, 7, 11 and 23, twelve each), the first morning, every wish served, computed once. The change is in gross margin, in points of sales. **A count like this does not predict a run,** as the rebuild lane has shown.
+
+| Plan | Middle shop, without | Shops of 48 that gain | Middle shop, with | Shops of 48 that gain |
+| --- | ---: | ---: | ---: | ---: |
+| Every tag times 0.8 | -7.8 | 4 | -6.4 | 11 |
+| times 0.9 | -3.0 | 6 | -1.7 | 17 |
+| times 0.95 | -1.3 | 7 | -0.4 | 19 |
+| times 1.05 | -1.8 | 2 | -0.7 | 18 |
+| times 1.1 | -4.0 | 1 | -2.3 | 14 |
+| times 1.25 | -11.9 | 0 | -10.7 | 4 |
+| times 2 | -40.9 | 0 | -46.4 | 0 |
+| Every tag at the shop's own middle markup | -0.4 | 19 | +0.4 | 31 |
+| Every tag at what the shoe costs elsewhere, which no owner knows | | | +4.1 | 48 |
+
+- **Which way pays now goes by the shop.** A tenth off gains in 12 of the 19 shops that ask over 2.5 times the cost, and in none of the 14 that ask less than twice. A tenth on gains in 9 of those 14, and in none of the 19.
+- **Before, hardly any shop could gain by any price.** Its own tags were the best it could ask.
+- **What got worse:** one markup for the whole shop gains in 31 of 48 shops and gained in 19. The middle gain is small.
+- **Knowing the prices elsewhere is worth a lot, 4 points.** That is what a look at other shops' prices would bring here. It hangs on the assumed ranges, so it is no finding about real shops.
+
+RUNS
+
+## What it does not do
+
+- **No other shop is near.** This is one price for the whole trade, the same all year. Shops that open, close and hold sales near by are `neighbours` (THE-STREET.md), and their factor belongs in `Goods.usual`.
+- **The owner knows nothing of it** and never looks at other shops' prices.
+- **Nobody leaves a dear shop for good.** Shoppers mind a price, and do not remember a shop as dear.
