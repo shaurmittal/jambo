@@ -79,6 +79,11 @@ ARMS: Final[Mapping[str, Mapping[str, object]]] = {
     "broken pairs are written off": {"writes_off": True},
     "trouble on days of its own": {"bad_spells": True},
     "the range keeps up": {"keeps_up": True},
+    # What counting more is worth (capability 1.8). The records of the first day stay the same.
+    "nobody counts the best every week": {},
+    "the best are counted every week": {},
+    "the whole shop is counted once a year": {},
+    "the whole shop is counted four times a year": {},
 }
 # Parts of the usual hours, in hundredths of a percent, from the first evening on.
 HOURS: Final = {"half the staff hours": 5_000, "nobody but the owner": 0}
@@ -88,6 +93,13 @@ OWNER_BEGINS: Final = office.WorldBackOffice.__post_init__
 # "before" is every setting that was there when the rebuild began on 31 December 2026.
 WORLDS: Final = {"rebuilt": REBUILT, "before": EVERYTHING}
 AT: Final = ("earned", "earned_26w", "earned_13w")
+
+
+WEEKLY: Final = {"nobody counts the best every week": None, "the best are counted every week": 1}
+A_YEAR: Final = {
+    "the whole shop is counted once a year": 1,
+    "the whole shop is counted four times a year": 4,
+}
 
 
 def live(job: tuple[str, int, int, int, tuple[str, ...], str]) -> dict[str, object]:
@@ -102,6 +114,16 @@ def live(job: tuple[str, int, int, int, tuple[str, ...], str]) -> dict[str, obje
         rules._SIMPLE_RULES = {"weeks_of_stock": only_what_sold}
     if arm in ("an owner who knows no seasons", "no seasons, and never marks down"):
         office.WorldBackOffice.__post_init__ = forgets_the_seasons
+    if arm in WEEKLY:
+        drawn = office.counts_are_work
+        office.counts_are_work = lambda seed, store: replace(
+            drawn(seed, store), weekday=WEEKLY[arm]
+        )
+    if arm in A_YEAR:
+        habit = office.stock_counts
+        office.stock_counts = lambda seed, store: replace(
+            habit(seed, store), times_a_year=A_YEAR[arm]
+        )
     options = replace(WORLDS[world], **dict.fromkeys(without, False))
     return {"arm": arm, **one_shop((seed, index, days, replace(options, **ARMS[arm])))}
 
