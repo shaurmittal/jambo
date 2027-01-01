@@ -45,13 +45,13 @@ TASKS = [
     (
         "Markdowns",
         "markdown and clearance",
-        "Never marking down still earns a little more: 0.7 to 1.0 points of sales in the middle shop, in three runs (`11-stress-tests.md`). It was 3.5. The owner cuts every pair of a shoe when a third are too many (NF-84). An offer brings nobody in off the street (RB-086).",
+        "Never marking down still earns a little more: 0.7 to 1.0 points of sales in the middle shop, in four runs (`11-stress-tests.md`). It was 3.5. The owner cuts every pair of a shoe when a third are too many (NF-84). How many people an offer brings in off the street is our assumption (RB-086).",
         "Trust that a markdown can pay and can cost, by shop. Do not trust a gain of a point or two: an adviser that always said no would still look slightly good.",
     ),
     (
         "Offers and campaigns",
         "supplier offers",
-        "Brands offer shoes whose season is over (`closeouts`, RB-049), and only shoes the shop already has. Booking early earns nothing (RB-047), nothing can be sent back (RB-050), no brand has a price floor (RB-051), and a sale brings nobody in off the street (RB-086).",
+        "Brands offer shoes whose season is over (`closeouts`, RB-049), and only shoes the shop already has. Booking early earns nothing (RB-047), nothing can be sent back (RB-050), no brand has a price floor (RB-051), and how many people a sale brings in is our assumption (RB-086).",
         "Trust that an offer, its deadline and its broken sizes are there to read. Do not trust what taking one is worth: depth, sizes and how often are our assumptions, and a cheap pair left over is valued at the full list cost.",
     ),
     (
@@ -69,7 +69,7 @@ TASKS = [
     (
         "Staffing",
         "staffing and owner workflow",
-        "Of 19 shops with paid staff, sending everybody home gains over a point in 8 and loses in 9. Halving the hours gains in 11 and loses in 3 (`11-stress-tests.md`). The owner's own hours have no price, and nobody leaves because their hours were cut. How sales go with hours is in the middle of what was found (`thin_floor`) and at the low end without it.",
+        "Of 19 shops with paid staff, sending everybody home gains over a point in 8 and loses in 9. Halving the hours gains in 9 and loses in 5 (`11-stress-tests.md`). The owner's own hours have no price, and nobody leaves because their hours were cut. How sales go with hours is in the middle of what was found (`thin_floor`) and at the low end without it.",
         "Trust that the same cut can help one shop and ruin another. Do not score advice to cut hours without running it with `thin_floor` on and off, and without a price on the owner's time.",
     ),
     (

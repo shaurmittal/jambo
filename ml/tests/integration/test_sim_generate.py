@@ -307,6 +307,8 @@ NEEDS = {
     "mishaps": ("fixed_costs",),
     "closeouts": ("core_styles",),
     "overheads": ("fixed_costs", "costs_of_sales"),
+    "price_elsewhere": ("tag_price",),
+    "sale_draws": ("tag_price",),
     "settled_stock": ("catalog_habits",),
     "sound_shops": ("fixed_costs", "costs_of_sales"),
     "reasoned_sales": ("core_styles",),

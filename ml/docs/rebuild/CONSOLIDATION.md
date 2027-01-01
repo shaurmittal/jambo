@@ -52,8 +52,9 @@ They have to be run again on this version.
 
 | Fault | Who |
 | --- | --- |
-| **Half the staff hours still leans the easy way:** of 19 shops with paid staff 11 gain over a point by it and 3 lose. The owner's own hours have no price ([11-stress-tests.md](../realism-rebuild/11-stress-tests.md)) | Mac |
-| **A buyer who knows no seasons does better than the simulated owner** in 16 of 24 shops, by about 3 points. The size of a refill explains 0.5 of it, and the rest was not taken apart | Mac |
+| **Half the staff hours still leans the easy way:** of 19 shops with paid staff 9 gain over a point by it and 5 lose. The owner's own hours have no price ([11-stress-tests.md](../realism-rebuild/11-stress-tests.md)) | Mac |
+| **Never marking down still gains** over a point in 10 of 24 shops and loses in 1. `sale_draws` was expected to mend part of it and did not | Mac |
+| **A buyer who knows no seasons does better than the simulated owner** in 16 of 24 shops, by about 3 points. Mostly because they mark down less: where nobody marks down the lead is 0.5 points ([11-stress-tests.md](../realism-rebuild/11-stress-tests.md)) | Mac |
 | How strongly shoppers mind a price does not look at the shop's own margin, so a plainly lower price pays in two shops of three | Rebuild lane |
 | The money in the bank on the first day does not look at when the year's buying falls: one shop of 32 fell over it | World lane |
 
@@ -61,7 +62,7 @@ They have to be run again on this version.
 
 Ishnoor lifted the stop on new rules for what surrounds a shop: `economy`, `neighbours`, `opening_hours`, `known_dates`, `mishaps`
 ([THE-STREET.md](../world/THE-STREET.md)), `settled_stock` (a shop that has been there for years does not open its first day with five weeks of stock), and the two
-staff rules above. Then `overheads` (energy, insurance and the like as a bill, out of the wages), a loan that a bank would have given (`sound_shops`) and `closeouts`. **`REBUILT` in `simulate/audit/dice.py` is the whole rebuilt world in one name**, and `--rebuilt` switches it on in `audit.paired` and `audit.dice`.
+staff rules above. Then `overheads` (energy, insurance and the like as a bill, out of the wages), a loan that a bank would have given (`sound_shops`) and `closeouts`, and last `price_elsewhere` (World lane) and `sale_draws`. **`REBUILT` in `simulate/audit/dice.py` is the whole rebuilt world in one name**, and `--rebuilt` switches it on in `audit.paired` and `audit.dice`.
 
 ## How it was checked
 

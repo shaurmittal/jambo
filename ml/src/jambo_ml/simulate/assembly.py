@@ -83,6 +83,7 @@ from jambo_ml.simulate.world.comes_again import (
 )
 from jambo_ml.simulate.world.core_styles import (
     StyleSeasons,
+    is_out_of_season,
     season_of,
     style_seasons,
     wanted_by_the_owner,
@@ -178,6 +179,12 @@ from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.reasoned_sales import reasoned_sales
 from jambo_ml.simulate.world.rescues import A_MONTH, weekly_cents
 from jambo_ml.simulate.world.runs_small import Asks, Fit, Fitting, asks_for, fits, fitting
+from jambo_ml.simulate.world.sale_draws import (
+    SaleDraws,
+    more_come,
+    sale_draws,
+    share_that_comes_for_it,
+)
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.season_orders import CLOSES_DAYS, SHOWS_DAYS, book_of, shown_on
 from jambo_ml.simulate.world.season_view import season_view
@@ -718,6 +725,11 @@ class WorldOptions:
     # change of a tag counts. A markdown moves shoppers in every shop then, not in some. Off, a
     # shop could triple every price and lose nobody.
     tag_price: bool = False
+    # Shoppers know what a shoe costs in other shops (ml/docs/world/PRICE-ELSEWHERE.md). A shop that
+    # is dearer than the trade can then be too dear, and one that is cheaper too cheap. Off, the
+    # usual price is what the shop's own middle markup makes of the cost, so no shop is dear as a
+    # whole. Every number is an assumption, and all of it is hidden. It needs tag_price.
+    price_elsewhere: bool = False
     # Every tag times this, for asking "what if this shop were dearer?". Without tag_price nobody
     # minds.
     price_level: float = 1.0
@@ -751,6 +763,10 @@ class WorldOptions:
     # Dates that everybody knows ahead (known_dates.py, THE-STREET.md): a tax holiday, the days
     # before Easter, the weeks in which refunds are paid, and a street fair. Off, none of them.
     known_dates: bool = False
+    # A sale that can be seen from the street brings people in (sale_draws.py, SALE-DRAWS.md), and
+    # some of them would have come later anyway. Off, a cut price moves only who is there.
+    # It needs tag_price.
+    sale_draws: bool = False
     # A brand that wants to be rid of a shoe offers it cheaply for a few days, in the sizes left
     # (supplier_offers.py, ml/docs/world/SUPPLIER-OFFERS.md). Off, no supplier ever offers anything.
     # It needs core_styles, which knows whose season is over.
@@ -922,6 +938,12 @@ class WorldOptions:
             )
         if not math.isfinite(self.price_level) or self.price_level <= 0:
             raise ValueError(f"The price level cannot be {self.price_level}")
+        if self.sale_draws and not self.tag_price:
+            raise ValueError("sale_draws is about shoppers who mind a price. It needs tag_price")
+        if self.price_elsewhere and not self.tag_price:
+            raise ValueError(
+                "price_elsewhere is about shoppers who mind a price. It needs tag_price"
+            )
         if self.trades_calendar and not (self.goods and self.core_styles and self.collections):
             raise ValueError(
                 "trades_calendar is about when new seasonal goods come. It needs goods, with "
@@ -1743,6 +1765,9 @@ class WorldDemand:
     around: Neighbours | None = None  # None: no shop near by opens or closes
     dates: KnownDates | None = None  # None: no date but the holidays of the calendar
     hours: OpeningHours | None = None  # None: the same hours on every day it opens
+    window: SaleDraws | None = None  # None: a sale brings nobody in off the street
+    # How many more each day of the run has drawn by what was on offer, as a part of a usual day.
+    _drawn: dict[date, float] = field(init=False, repr=False, compare=False, default_factory=dict)
     # The menu of the day that was asked for last. It only saves making it twice.
     _last: dict[object, Offers | MixedOffers] = field(
         init=False, repr=False, compare=False, default_factory=dict
@@ -1761,9 +1786,30 @@ class WorldDemand:
                     cuts[item] = max(off, cuts.get(item, 0))
             if self._known_cuts.note(self.goods.rule, day.day, cuts):
                 self._last.clear()
+                self._drawn.clear()
+            if self.window is not None:
+                self._drawn[day.day] = more_come(self.window, self._in_the_window(day.day, cuts))
         dice = stream(self.seed, "arrivals", self.store.store_id, day.day.isoformat())
         arrivals = arrival_times(dice, day.opens_at, self._traffic(day))
         return self._shoppers(day, discount_bps, arrivals, _visit_id)
+
+    def _in_the_window(
+        self, day: date, cuts: Mapping[tuple[str, str], int]
+    ) -> dict[tuple[str, str], tuple[float, bool]]:
+        """Of every shoe there is by now: what is off beyond the usual, and if its time is over."""
+        used_to, seasons, shoes = self._known_cuts.used_to, self.seasons, {}
+        for row in self.rows:
+            item = row.style_id, row.color
+            if item in shoes or row.launch > day:
+                continue
+            over = (
+                seasons is not None
+                and row.style_id not in seasons.called_core
+                and item in seasons.begins
+                and is_out_of_season(seasons.begins[item], seasons.rule.season_days, day)
+            )
+            shoes[item] = (max(0.0, cuts.get(item, 0) - used_to.get(item, 0.0)), over)
+        return shoes
 
     def more_requests(
         self, day: BusinessDay, discount_bps: Mapping[str, int], share: float
@@ -1792,6 +1838,9 @@ class WorldDemand:
             calendar = replace(calendar, calendar_factor=calendar.calendar_factor * comes)
         if self.dates is not None:
             comes = share_that_comes_on(self.dates, seed, day.day)
+            calendar = replace(calendar, calendar_factor=calendar.calendar_factor * comes)
+        if self.window is not None:
+            comes = share_that_comes_for_it(self.window, self._drawn, day.day)
             calendar = replace(calendar, calendar_factor=calendar.calendar_factor * comes)
         # Every effect on traffic is already in these numbers. Do not multiply them again.
         effects = {"seasonal": options.seasonal, "hourly": options.hourly}
@@ -1896,6 +1945,7 @@ class WorldDemand:
                 )
                 known["plain"] = partial(self.goods.plain, day)
                 known["new_buyers"] = self.goods.rule.new_buyers
+                known["at_usual"] = self.goods.at_usual
         if types is None:
             return prepare(seed, store, day, self.rows, self.policy, **known)
         policies = types.policies(self.policy)
@@ -2483,6 +2533,9 @@ def world_store(
     around = neighbours(seed, store.store_id, first_day) if options.neighbours else None
     if around is not None:
         resolved["neighbours"] = _plain(asdict(around))
+    window = sale_draws(seed, store.store_id) if options.sale_draws else None
+    if window is not None:
+        resolved["sale_draws"] = asdict(window)
     dates = known_dates(seed, store.store_id, store.currency) if options.known_dates else None
     if dates is not None:
         resolved["known_dates"] = _plain(asdict(dates))
@@ -2899,6 +2952,7 @@ def world_store(
             },
             price_level=options.price_level,
             prices_matter=options.tag_price,
+            price_elsewhere=options.price_elsewhere,
             appeal={
                 (row.style_id, row.color): product_lifecycle(
                     seed,
@@ -2921,6 +2975,8 @@ def world_store(
             sorts = replace(sorts, last_years=shoppers_seasons)
         # All of it is hidden.
         resolved["goods"] = asdict(sorts.rule) | {"kinds": dict(sorts.kinds)}
+        if sorts.elsewhere is not None:
+            resolved["goods"]["elsewhere"] = dict(sorts.elsewhere)
     if options.able_staff:
         # More people come in who could be won and who would hear of something else. The staff win
         # and tell about as many as buy and hear of it without this.
@@ -2983,6 +3039,7 @@ def world_store(
         around=around,
         hours=hours,
         dates=dates,
+        window=window,
     )
     crew = None
     if options.staff_roster:
