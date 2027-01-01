@@ -113,6 +113,15 @@ The same shops, begun 364 days later. Their first year has the same dates as yea
 
 By their count the start explains about a third (-10.1% becomes -7.0%), and the average most of the rest. My own proposal was the start alone, so it would not have been enough. **They are mending both, as settings that are off by default.**
 
+**Measured since (1 January, late).** With `worn_range`, which gives an older shop shoes of earlier seasons on its first day, 25 shops were run for two years with and without it, computed once:
+
+| | Without | With |
+| --- | ---: | ---: |
+| Closed within two years | 7 | 6 |
+| Second year against the first, middle of the 18 that stay open in both | -13.5% | -10.7% |
+
+Shop by shop the middle gain is 4.5 points (1.8 to 5.9), 13 of 18 do better and 2 worse. **So it is real and it is about a third of the decline at most.** It is in `REBUILT` now.
+
 ## What I would do next
 
 1. **Ageing:** wait for the World lane's two settings. Then run this page's first two tests again, on new seeds.
