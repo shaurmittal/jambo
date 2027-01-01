@@ -512,6 +512,8 @@ class WalkedOut:
 class NotOnTheWall:
     """A wish for a shoe that was there in no size that morning, and that was not asked for.
 
+    With wall_room also one for a shoe that was there and had no place on the wall.
+
     They saw that it was not there, and asked for another one or for nothing. The outcomes have what
     was asked for. What was wanted is here and in no other table, and the answer key (truth.py) goes
     by it. Who asked for the missing shoe by its name has no row. Nobody who comes back for a

@@ -581,9 +581,17 @@ class StoreRun:
         self.last_there |= dict.fromkeys(there, day.day)
         if not self._is_open(day):
             return made
-        said = self.scenario.wall.who_asks(
-            day, made, dict(self.discount_bps), dict(self.last_there)
-        )
+        last_there = dict(self.last_there)
+        if self.scenario.wall_places is not None:
+            visible = self.owner_records.view_at(day.opens_at)
+            back = self.scenario.wall_places.in_the_back(day, there, visible)
+            shoes = self.scenario.shoes
+            if not back <= there or {shoes[v] for v in back} & {shoes[v] for v in there - back}:
+                raise ValueError(f"{self.scenario.store.store_id}: half a shoe is on the wall")
+            there -= back
+            # To a shopper it is as if it had gone yesterday.
+            last_there |= dict.fromkeys(back, day.day - timedelta(days=1))
+        said = self.scenario.wall.who_asks(day, made, dict(self.discount_bps), last_there)
         check_who_asks(self.scenario, made, said, there)
         self.wanted_today = said.wanted
         self.on_the_wall = {self.scenario.shoes[variant_id] for variant_id in there}
