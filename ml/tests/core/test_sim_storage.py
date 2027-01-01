@@ -54,6 +54,7 @@ ADVICE = ("observed", "advice_given")
 SHIFTS = ("observed", "shifts")
 OFFERS = ("observed", "supplier_offers")
 DEALS = ("observed", "brand_deals")
+SHEETS = ("observed", "passed_over")
 
 
 def with_a_file(layer: str) -> dict[str, type]:
@@ -83,9 +84,12 @@ def with_a_file(layer: str) -> dict[str, type]:
         "owner_evenings",
         "supplier_endings",
     )
-    without = {ONLY_WITH_ROWS, ANSWERS, NEW_PRICES, NOTES, ADVICE, SHIFTS, OFFERS, DEALS} | {
-        ("hidden", name) for name in others
-    }
+    emails = {OFFERS, DEALS, SHEETS}
+    without = (
+        {ONLY_WITH_ROWS, ANSWERS, NEW_PRICES, NOTES, ADVICE, SHIFTS}
+        | emails
+        | {("hidden", name) for name in others}
+    )
     return {name: row for name, row in row_types(layer).items() if (layer, name) not in without}
 
 

@@ -249,6 +249,9 @@ class WallDemand:
     # What everybody wanted whose request is not the one the demand source made: that request as it
     # was, by its id.
     wanted: Mapping[str, Request] = field(default_factory=dict)
+    # Who did not see some of the shoes that are there, by the id of the request as it was made: the
+    # variants of their own wishes that they missed. To them it is as if those were gone.
+    overlooked: Mapping[str, frozenset[str]] = field(default_factory=dict)
 
 
 class WallPlaces(Protocol):
@@ -984,6 +987,9 @@ class StoreScenario:
     # The store's catalog. When given, it has to list exactly the variants in opening_units,
     # with the same prices and launch days, and it is written to the observed layer.
     variants: tuple[VariantInfo, ...] = ()
+    # What brands showed for the seasons to come and the owner did not take, each with the style
+    # that was taken for its place. None of it is in the catalog, and nobody asks for it.
+    passed_over: tuple[tuple[VariantInfo, str], ...] = ()
     # The owner's side. Without one nothing is ever delivered or counted, and every sale is at
     # the price in price_cents.
     back_office: BackOffice | None = None

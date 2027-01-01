@@ -141,6 +141,10 @@ REBUILT: Final = replace(
     shared_shoppers=True,
     booking_discount=True,
     brand_swaps=True,
+    brand_turns=True,
+    brand_taste=True,
+    broken_runs=True,
+    line_sheets=True,
     stock_costs=True,
     local_trade=True,
     owner_hears=True,
@@ -209,6 +213,8 @@ SHARED_WITH_REBUILT: Final[Mapping[str, str]] = {
     "slumps-v1": "good and bad times are one for every store of a run",
     "pays-first-v1": "a brand waits as long for its money from every store",
     "ends-it-v1": "a supplier has had enough after as long with every store, and does the same",
+    "brand-taste-v1": "most of what people think of a brand is the same in every town",
+    "brand-turns-v1": "a brand gets worse or better for all its stores on the same day",
 }
 
 SHARED: Final = SHARED_ON_PURPOSE | SHARED_WITH_HABITS | SHARED_WITH_SHOPS | SHARED_WITH_REBUILT

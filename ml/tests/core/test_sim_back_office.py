@@ -1269,6 +1269,7 @@ def a_run_that_fills_every_table() -> RunResult:
         return replace(
             listed,
             variants=(eight, dearer_to_buy),
+            passed_over=((replace(eight, style_id="clog", variant_id="clog-8"), "boot"),),
             store=FixtureStore(store_id=store_id),
             demand=OneOfEachKind(),
             memory=EverybodyComes(),

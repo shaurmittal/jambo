@@ -4,10 +4,17 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from functools import lru_cache
 from random import Random
+from typing import Final
 
 from .shipments import shipped
+from .spells import spell
 from .supplier_habits import SupplierHabits
 from .supply import LONGEST_DELAY_DAYS, Fulfillment, Order, supply
+
+# With own_spells, the shortest and the longest time for which a brand is as it is, in days. Short
+# ones are commoner. A time is 14 days on average, as long as one of the fortnights without it, so
+# a brand gets into trouble as often as before. Our assumption.
+SPELL_DAYS: Final = (4, 35)
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,10 +35,30 @@ class Disruption:
 
 @lru_cache(maxsize=4096)
 def disruption(
-    seed: int, supplier_id: str, promised: date, *, habits: SupplierHabits | None = None
+    seed: int,
+    supplier_id: str,
+    promised: date,
+    *,
+    habits: SupplierHabits | None = None,
+    own_spells: bool = False,
 ) -> Disruption:
+    """What holds up what this brand promised for this day, if anything does.
+
+    Without own_spells trouble lasts for one of the fortnights of the calendar, which begin on the
+    same days for every brand. With it each brand has spells of its own (docs/world/BAD-SPELLS.md).
+    Every spell is a bad one with the brand's trouble_probability, whatever its length, so a brand
+    is in trouble for the same share of its days either way.
+    """
     if not supplier_id:
         raise ValueError("missing supplier")
+    if own_spells:
+        if habits is None:
+            raise ValueError("a brand's own bad spells go by its habits")
+        began, _ = spell("network", seed, supplier_id, SPELL_DAYS, promised.toordinal())
+        rng = Random(f"network-spell-v1/{seed}/{supplier_id}/{began}")
+        if rng.random() >= habits.trouble_probability:
+            return Disruption()
+        return Disruption(rng.randint(3, 35), cancellation_risk=habits.trouble_cancel_probability)
     if habits is not None:
         rng = Random(f"network-habits-v1/{seed}/{supplier_id}/{promised.toordinal() // 14}")
         if rng.random() >= habits.trouble_probability:
@@ -57,18 +84,22 @@ def deliveries(
     habits: SupplierHabits | None = None,
     one_shipment: bool = False,
     short_boxes: float | None = None,
+    own_spells: bool = False,
 ) -> tuple[Fulfillment, ...]:
     """Use instead of supply. Never expose the future schedule to the merchant.
 
     With one_shipment all that a store orders from a supplier on one evening travels together
-    (shipments.py). It needs the supplier's habits. short_boxes is for such a box only.
+    (shipments.py). It needs the supplier's habits. short_boxes is for such a box only. With
+    own_spells a brand's trouble begins and ends on days of its own (disruption).
     """
     if not supplier_id:
         raise ValueError("missing supplier")
     if one_shipment:
         if habits is None:
             raise ValueError("a shipment goes by the supplier's own habits")
-        shock = override or disruption(seed, supplier_id, order.promised, habits=habits)
+        shock = override or disruption(
+            seed, supplier_id, order.promised, habits=habits, own_spells=own_spells
+        )
         return shipped(
             seed,
             supplier_id,
@@ -91,7 +122,7 @@ def deliveries(
     shock = (
         override
         if override is not None
-        else disruption(seed, supplier_id, order.promised, habits=habits)
+        else disruption(seed, supplier_id, order.promised, habits=habits, own_spells=own_spells)
     )
     hold = shock.hold_days
     if habits is not None:

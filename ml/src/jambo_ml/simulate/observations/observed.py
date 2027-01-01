@@ -267,6 +267,32 @@ class BrandDeal:
 
 
 @dataclass(frozen=True)
+class PassedOver:
+    """A shoe that a brand showed this shop for a later season and that the owner did not take.
+
+    It is never in the shop. What was taken of the same sheet is in the catalog. It is a paper from
+    a rep and in no till system, so an export leaves the table out (export.py). Only a run with
+    line_sheets (WorldOptions) has these.
+    """
+
+    run_id: str
+    store_id: str
+    event_id: str
+    sequence: int
+    at: datetime  # opening time
+    available_at: datetime
+    day: date
+    instead_of: str  # the style that was taken for the same place in the range
+    style_id: str
+    color: str
+    supplier_id: str
+    sizes: int  # how many it comes in
+    launch_day: date
+    cost_cents: int
+    list_price_cents: int
+
+
+@dataclass(frozen=True)
 class RequestNote:
     """A line in the shop's notebook: somebody asked for this and did not get it.
 
@@ -470,6 +496,7 @@ class ObservedLog:
     shifts: tuple[WorkedShift, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     supplier_offers: tuple[ObservedOffer, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
     brand_deals: tuple[BrandDeal, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+    passed_over: tuple[PassedOver, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
 
     def for_store(self, store_id: str) -> "ObservedLog":
         return self._where(lambda row: row.store_id == store_id)

@@ -1,5 +1,13 @@
 # Store generator integration
 
+## 2 January, 01:55 IST • Three small rules wait for the checks lane
+
+- **`writes_off`** ([BROKEN-PAIRS.md](BROKEN-PAIRS.md)): most shops take a part of their broken pairs off the record, with the reason. It brings an observed table, `write_offs`, that is in the export.
+- **`bad_spells`** ([BAD-SPELLS.md](BAD-SPELLS.md)): a brand's trouble begins and ends on days of its own. Needs `supplier_habits`.
+- **`keeps_up`** ([KEEPS-UP.md](KEEPS-UP.md)): a shop takes in about as much new as its range loses. Needs `collections`, `core_styles` and `carry_over`.
+
+All off by default. The patch is `trial/three-rules-runtime.diff`, cut from `c8930fef`. If `four-rules-runtime.diff` of `cloud/three-small-rules` goes in first, take `trial/three-rules-on-four-rules-runtime.diff` instead. **This branch holds `c8930fef` from today.** `worn_range`, `counts_are_work` and `supplier_ends_it` below are joined there.
+
 ## 1 January, 23:12 IST • `worn_range` waits for the checks lane too
 
 - **What:** an old shoe is less range and keeps nobody from asking for the new ones. It halves the slide of sales in year 2 (-17.7% becomes -8.4%, 33 shops that stay open). [WORN-RANGE.md](WORN-RANGE.md), patch `trial/worn-range-runtime.diff`, cut from `d0ce9c0`.

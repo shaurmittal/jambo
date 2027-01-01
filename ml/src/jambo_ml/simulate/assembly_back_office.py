@@ -53,6 +53,7 @@ from jambo_ml.simulate.world.billing import (
     scheduled_credit,
 )
 from jambo_ml.simulate.world.brand_deals import Asked, BrandAccounts, UnsoldShoe, half_of
+from jambo_ml.simulate.world.brand_turns import as_it_is_now, turns
 from jambo_ml.simulate.world.business import Store
 from jambo_ml.simulate.world.buying import (
     MOST_TIMES_USUAL,
@@ -279,6 +280,9 @@ ANY_SUM_CENTS = 10**15
 # The simple buying rules read four weeks of sales, whatever the owner's own habit is.
 SIMPLE_RULE_LOOK_BACK_DAYS = 28
 
+
+# The manifest has the turns of a brand for this long after the first day.
+TOLD_YEARS = 3
 
 # Habits that can do nothing when another one is 0. They are drawn all the same, so the manifest
 # has None for them and nobody takes them for numbers the store goes by.
@@ -577,6 +581,8 @@ class WorldBackOffice:
     # Whether each brand is established, small or badly run, and has its lateness from that
     # (SUPPLIER-KINDS.md). It needs supplier_habits and one_shipment.
     supplier_kinds: bool = False
+    # Whether a brand can change for good on a day of the run (world/brand_turns.py).
+    brand_turns: bool = False
     # What each brand sends at least, by id (SMALLEST-ORDER.md). It is on the brand's price list, so
     # the owner knows it. None: every brand sends any order.
     smallest_orders: Mapping[str, SmallestOrder] | None = None
@@ -1074,6 +1080,8 @@ class WorldBackOffice:
                 for name, habits in self.habits_of.items()
             }
             self.habits_of = {name: kind.habits for name, kind in self._kinds.items()}
+        elif self.brand_turns:
+            raise ValueError("A turn is about what kind a brand is. It needs supplier_kinds")
         if self.pays_first:
             if self.expected_buying is None:
                 raise ValueError("Who waits for their money needs the trust of the suppliers")
@@ -1303,6 +1311,16 @@ class WorldBackOffice:
             settings["supplier_kinds"] = {
                 name: {"kind": kind.kind, "short_boxes": kind.short_boxes}
                 for name, kind in self._kinds.items()
+            }
+        if self.brand_turns:
+            # All that it can meet in TOLD_YEARS, for it is not told here how long the run is.
+            until = self.first_day + timedelta(days=365 * TOLD_YEARS)
+            settings["brand_turns"] = {
+                name: [
+                    {"day": turn.day.isoformat(), "times": turn.times}
+                    for turn in turns(self.seed, name, self.first_day, until)
+                ]
+                for name in self._kinds
             }
         if self._drop_rule is not None:
             settings["range_drops"] = asdict(self._drop_rule)
@@ -4308,16 +4326,23 @@ class WorldBackOffice:
         if not has_it and (said := self._none_left(order)) is not None:
             self._answers[order.order_id] = said
             return self._expect(order, refused(self.seed, order))
-        kind = self._kinds.get(supplier_id)
+        kind = self._kind_on(order.placed, supplier_id)
         schedule = deliveries(
             self.seed,
             supplier_id,
             order,
-            habits=self.habits_of[supplier_id],
+            habits=self.habits_of[supplier_id] if kind is None else kind.habits,
             one_shipment=self.one_shipment,
             short_boxes=None if kind is None else kind.short_boxes,
         )
         return self._expect(order, schedule)
+
+    def _kind_on(self, today: date, supplier_id: str) -> SupplierKind | None:
+        """How this brand handles what is ordered today. None without supplier_kinds."""
+        kind = self._kinds.get(supplier_id)
+        if kind is None or not self.brand_turns:
+            return kind
+        return as_it_is_now(kind, self.seed, supplier_id, self.first_day, today)
 
     def _none_left(self, order: Order) -> NoneLeft | None:
         """What the supplier will say to this order if it has none. None: it has some.
@@ -4373,7 +4398,7 @@ class WorldBackOffice:
             return self._refuse_the_carton(lines, said)
         schedule: dict[str, list[Fulfillment]] = {line.order_id: [] for line in lines}
         habits = self.habits_of[quote.offer.supplier_id]
-        if (kind := self._kinds.get(quote.offer.supplier_id)) is not None:
+        if (kind := self._kind_on(today, quote.offer.supplier_id)) is not None:
             habits = kind.carton_habits
         for order_id, event in carton_deliveries_by_habit(self.seed, quote, today, habits=habits):
             schedule[order_id].append(event)

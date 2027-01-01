@@ -325,6 +325,24 @@ LEFT_OUT: Final[Mapping[str, Sequence[str]]] = {
         "credit_cents",
         "agreed",
     ),
+    # The whole table: what a rep showed is on paper.
+    "passed_over": (
+        "run_id",
+        "store_id",
+        "event_id",
+        "sequence",
+        "at",
+        "available_at",
+        "day",
+        "instead_of",
+        "style_id",
+        "color",
+        "supplier_id",
+        "sizes",
+        "launch_day",
+        "cost_cents",
+        "list_price_cents",
+    ),
     # The whole table: a brand's offer is an email or a call, and in no till system.
     "supplier_offers": (
         "run_id",

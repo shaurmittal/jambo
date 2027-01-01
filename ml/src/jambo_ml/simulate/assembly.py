@@ -11,7 +11,7 @@ meets the other side here and nowhere else.
 
 import math
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta
@@ -51,6 +51,13 @@ from jambo_ml.simulate.world.able_staff import able_staff, could_be, usual_skill
 from jambo_ml.simulate.world.adviser import DIAGNOSIS, KNOWS
 from jambo_ml.simulate.world.baskets import Baskets, baskets, second_wish
 from jambo_ml.simulate.world.boxes_wait import boxes_wait
+from jambo_ml.simulate.world.brand_taste import brand_taste, maker_of, standing_of
+from jambo_ml.simulate.world.broken_runs import (
+    BrokenRuns,
+    as_they_see_it,
+    broken_runs,
+    passed_over,
+)
 from jambo_ml.simulate.world.business import Store, business
 from jambo_ml.simulate.world.busy_floor import busy_floor
 from jambo_ml.simulate.world.calendar import USUAL_CALENDAR, StoreCalendar, store_calendar
@@ -125,7 +132,8 @@ from jambo_ml.simulate.world.hears import Ears, hears_rule
 from jambo_ml.simulate.world.known_dates import KnownDates, known_dates, share_that_comes_on
 from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
 from jambo_ml.simulate.world.level_shelves import level_shelves, start_cents, usual_depth
-from jambo_ml.simulate.world.lifecycle import product_lifecycle, range_appeal
+from jambo_ml.simulate.world.lifecycle import lifecycle, product_lifecycle, range_appeal
+from jambo_ml.simulate.world.line_sheets import line_sheets, place_of
 from jambo_ml.simulate.world.lost_shoppers import (
     LostShoppers,
     Memory,
@@ -671,6 +679,26 @@ class WorldOptions:
     # how many come on time, and the rest is an assumption. None comes from a real store. Off, half
     # of what is ordered comes after the day that was promised.
     supplier_kinds: bool = False
+    # Now and then a brand changes for good (ml/docs/world/THREE-SMALL-RULES.md): from one day on
+    # its boxes are late, short or never sent more often, or less often. It is so for every shop
+    # that buys from it. Every range is an assumption and comes from no real store. It needs
+    # supplier_kinds. Off, a brand delivers on its last day as on its first.
+    brand_turns: bool = False
+    # A brand that is liked makes more of the shoes that are wanted (the same paper). How much of it
+    # goes with the brand is drawn for the run, and nothing at all is in the range, which is an
+    # assumption. No shoe is wanted more or less by it. It needs catalog_habits. Off, the name of a
+    # brand says nothing about how its shoes sell.
+    brand_taste: bool = False
+    # A brand shows two to four shoes for each place in a range, and the owner takes the one they
+    # believe in most (ml/docs/world/LINE-SHEETS.md), in the opening range too. What they leave is
+    # written down, and another run can take it instead (world_store). The number is an assumption.
+    # It needs catalog_habits for the owner's eye, and demand_habits, which sets what people want
+    # beside the range that the shop opens with. Off, a shop takes all that it is shown.
+    line_sheets: bool = False
+    # A shoe with few sizes left is noticed by fewer people, also by those whose size is there (the
+    # same paper). In some shops it makes no difference. Every range is an assumption. It needs
+    # on_the_wall. Off, each size that is left sells as it did before.
+    broken_runs: bool = False
     # Most owners count the whole shop now and then, and between those they look into a few odd
     # sizes an evening, the oddest first (ml/docs/world/STOCK-COUNTS.md). Some do neither. And when
     # somebody asks for a size that the record has and the shelf has not, the staff often put that
@@ -1242,10 +1270,32 @@ class WorldOptions:
                 "pays_first is about suppliers who wait for their money, and without "
                 "supplier_credit none of them ever loses patience. It needs supplier_credit"
             )
+        if self.brand_turns and not (
+            self.supplier_kinds and self.supplier_habits and self.one_shipment
+        ):
+            raise ValueError(
+                "brand_turns is about how often a brand is late or short, from one day on. It "
+                "needs supplier_kinds, with supplier_habits and one_shipment"
+            )
         if self.supplier_kinds and not (self.supplier_habits and self.one_shipment):
             raise ValueError(
                 "supplier_kinds is about how late a supplier's boxes are, all causes together, and "
                 "how many of them are short. It needs supplier_habits and one_shipment"
+            )
+        if self.brand_taste and not self.catalog_habits:
+            raise ValueError(
+                "brand_taste is about which of a store's brands makes which shoe. It needs "
+                "catalog_habits"
+            )
+        if self.line_sheets and not (self.catalog_habits and self.demand_habits):
+            raise ValueError(
+                "line_sheets is about what an owner believes in, and how much more people want it. "
+                "It needs catalog_habits and demand_habits"
+            )
+        if self.broken_runs and not self.on_the_wall:
+            raise ValueError(
+                "broken_runs is about shoes that shoppers pass over, and without on_the_wall they "
+                "ask for all of them. It needs on_the_wall"
             )
         if self.one_shipment and not self.supplier_habits:
             raise ValueError(
@@ -1633,6 +1683,12 @@ class WorldWall:
     store_id: str
     rule: OnTheWall
     demand: "WorldDemand"  # for the menu that a shopper chose from
+    broken: BrokenRuns | None = None  # how a shoe with few sizes left fares here (broken_runs.py)
+
+    @cached_property
+    def sizes(self) -> Mapping[str, int]:
+        """How many sizes each shoe comes in."""
+        return Counter(shoe_of(row.variant_id) for row in self.demand.rows)
 
     def who_asks(
         self,
@@ -1643,25 +1699,57 @@ class WorldWall:
     ) -> WallDemand:
         gone_days = self._gone_days(day.day, last_there)
 
-        def asks(wish: Request) -> Request | None:
-            if shoe_of(wish.first_choice) not in gone_days:
+        sizes_there = {}
+        if self.broken is not None:
+            there = Counter(shoe_of(name) for name, seen in last_there.items() if seen == day.day)
+            sizes_there = {shoe: n / self.sizes[shoe] for shoe, n in there.items()}
+
+        def asks(wish: Request, missed: Set[str]) -> Request | None:
+            """missed are the shoes that are there and that they do not see."""
+            if shoe_of(wish.first_choice) not in gone_days.keys() | missed:
                 return wish
+            menu = self.demand.menu_of(day.day, discount_bps, wish)
+            if self.broken is not None:
+                menu = as_they_see_it(self.broken, menu, sizes_there)
             said = what_they_ask(
                 self.seed,
                 self.store_id,
                 self.rule,
                 Wants(wish.request_id, wish.first_choice, wish.alternatives, wish.kind == EXACT),
-                gone_days,
-                self.demand.menu_of(day.day, discount_bps, wish),
+                # Who came for it by its name asks for it all the same.
+                gone_days | dict.fromkeys(missed, 0),
+                menu,
             )
             if said is None:
                 return None
             return replace(wish, first_choice=said.first, alternatives=said.alternatives)
 
-        said = [(wants, _both_wishes(wants, asks)) for wants in demand.requests]
+        said, overlooked = [], {}
+        for wants in demand.requests:
+            missed = self._passed_over(wants, sizes_there)
+            ask = _both_wishes(wants, partial(asks, missed=missed))
+            said.append((wants, ask))
+            if missed and ask != wants:
+                overlooked[wants.request_id] = frozenset(
+                    one for one in _all_wishes(wants) if shoe_of(one) in missed
+                )
         return WallDemand(
             replace(demand, requests=tuple(ask for _, ask in said if ask is not None)),
             wanted={wants.request_id: wants for wants, ask in said if ask != wants},
+            overlooked=overlooked,
+        )
+
+    def _passed_over(self, wants: Request, sizes_there: Mapping[str, float]) -> frozenset[str]:
+        """The shoes this shopper thought of, that are there and that they do not see."""
+        if self.broken is None:
+            return frozenset()
+        return passed_over(
+            self.broken,
+            self.seed,
+            self.store_id,
+            wants.request_id,
+            _all_wishes(wants),
+            sizes_there,
         )
 
     def _gone_days(self, today: date, last_there: Mapping[str, date]) -> dict[str, int]:
@@ -1674,6 +1762,12 @@ class WorldWall:
                 last[shoe] = max(seen, last.get(shoe, seen))
         there = {shoe_of(name) for name, seen in last_there.items() if seen == today}
         return {shoe: (today - seen).days for shoe, seen in last.items() if shoe not in there}
+
+
+def _all_wishes(wants: Request) -> tuple[str, ...]:
+    """Every variant somebody thought of, of both things they may want."""
+    both = (wants,) if wants.second is None else (wants, wants.second)
+    return tuple(one for wish in both for one in (wish.first_choice, *wish.alternatives))
 
 
 def _both_wishes(wants: Request, asks: Callable[[Request], Request | None]) -> Request | None:
@@ -2220,6 +2314,8 @@ def _range_rule(
         range_rule["steady_start"] = True
     if options.fits_its_sales:
         range_rule["fits_sales"] = True
+    if options.line_sheets:
+        range_rule["sheets"] = line_sheets(seed, store.store_id)
     demand = _demand_habits(seed, store, options)
     habits = None
     if options.catalog_habits:
@@ -2270,6 +2366,21 @@ def _number_of_the_shop(seed: int, index: int, first_day: date, options: WorldOp
         ):
             return number
     raise AssertionError("count() has no end")
+
+
+def _made_by(seed: int, habits: CatalogHabits, rows: Sequence[Variant]) -> tuple[Variant, ...]:
+    """The same shoes, with more of the wanted ones from the brands that are liked here."""
+    rule, colors = brand_taste(seed), defaultdict(set)
+    brands = habits.suppliers or tuple((f"supplier-{n}", 1.0) for n in range(4))
+    for row in rows:
+        colors[row.store_id, row.style_id].add(row.color)
+    makers = {}
+    for (store_id, style_id), each in colors.items():
+        wanted = [lifecycle(seed, store_id, style_id, color).appeal for color in sorted(each)]
+        # One colour differs so much from the next, and the middle of several differs less.
+        liked = sum(map(math.log, wanted)) / (USUAL_DEMAND.appeal_spread * math.sqrt(len(each)))
+        makers[style_id] = maker_of(rule, seed, store_id, style_id, liked, brands)
+    return tuple(replace(row, supplier_id=makers[row.style_id]) for row in rows)
 
 
 def world_store_id(
@@ -2514,19 +2625,32 @@ def _share_who_ask(wants: WorldDemand) -> float:
 
 
 def world_store(
-    seed: int, index: int, first_day: date, days: int, options: WorldOptions = WorldOptions()
+    seed: int,
+    index: int,
+    first_day: date,
+    days: int,
+    options: WorldOptions = WorldOptions(),
+    *,
+    instead: Sequence[str] = (),
 ) -> StoreScenario:
     """Generate one store and everything a run needs to know about it.
+
+    With line_sheets, instead has styles that this owner was shown and passed over, and that they
+    now take for their place in the range. All else stays as it is.
 
     The same seed and index always give the same store. first_day matters too: the world
     builds the assortment, with its launch days, around the day the run starts.
     """
+    if instead and not (options.line_sheets and options.collections):
+        raise ValueError("only who is shown more than they take can take something else instead")
     place, index = index, _number_of_the_shop(seed, index, first_day, options)
     store = _profile(seed, index, options)
     informed_opening, demand, habits, range_rule = _range_rule(seed, store, options)
     winters = climate(seed, store) if options.departments else None
     closed = closed_days(seed, store, first_day, days, options)
     opening = catalog(seed, store, first_day, options.styles, **range_rule)
+    if options.brand_taste:
+        opening = _made_by(seed, habits, opening)
     # With steady_start a small shop has fewer shoes for the same money, and a whole style can be
     # missing from its range (catalog.py, _for_the_same_money). The others keep their numbers and
     # the collections are numbered and sized by the styles that were drawn. That number is the
@@ -2537,6 +2661,7 @@ def world_store(
             seed, store, first_day, options.styles, **(range_rule | {"steady_start": False})
         )
     rows = opening
+    left: Sequence[Variant] = []  # shown for the collections and not taken
     # Without an owner nobody orders ahead, and the brands show their styles as they did.
     ahead = options.season_orders and options.buying
     if options.collections:
@@ -2548,13 +2673,19 @@ def world_store(
             first_day,
             options.styles,
             **range_rule,
+            instead=instead,
+            passed=left,
             # The earliest that a style is shown before it is on sale.
             days=days_of_news + (CLOSES_DAYS[1] + SHOWS_DAYS[1] if ahead else 0),
             collections=True,
             when_the_trade_delivers=options.trades_calendar,
             for_the_cold=winters.for_the_cold if options.trades_calendar and winters else 0.5,
         )
+        if options.brand_taste:
+            rows = _made_by(seed, habits, rows)
+            left = _made_by(seed, habits, left)
         if ahead:
+            left = _shown_before_the_book_closes(seed, left, first_day, days_of_news)
             rows = _shown_before_the_book_closes(seed, rows, first_day, days_of_news)
     opening_appeal = None
     if options.demand_habits:
@@ -2611,6 +2742,15 @@ def world_store(
         }
     if habits is not None:
         resolved["catalog_habits"] = _catalog_settings(habits)
+    if options.line_sheets:
+        resolved["line_sheets"] = asdict(range_rule["sheets"]) | {"instead": list(instead)}
+    if options.brand_taste:
+        resolved["brand_taste"] = asdict(brand_taste(seed)) | {
+            "standing": {
+                name: standing_of(seed, store.store_id, name)
+                for name in sorted({row.supplier_id for row in rows})
+            }
+        }
     begins = None
     if options.new_openings:
         begins = new_opening(seed, store.store_id)
@@ -2652,6 +2792,10 @@ def world_store(
     if options.on_the_wall:
         wall_rule = on_the_wall(seed, store.store_id)
         resolved["on_the_wall"] = asdict(wall_rule)
+    broken = None
+    if options.broken_runs:
+        broken = broken_runs(seed, store.store_id)
+        resolved["broken_runs"] = asdict(broken)
     memory = None
     if options.lost_shoppers:
         rule = lost_shoppers(seed, store.store_id)
@@ -2751,8 +2895,9 @@ def world_store(
             style: [{"day": rise.day.isoformat(), "bps": rise.bps} for rise in found]
             for style, found in dearer.items()
         }
-    variants = tuple(
-        VariantInfo(
+
+    def listed(row: Variant) -> VariantInfo:
+        return VariantInfo(
             variant_id=row.variant_id,
             style_id=row.style_id,
             color=row.color,
@@ -2767,8 +2912,9 @@ def world_store(
                 _tag(row, options), dearer.get(row.style_id, ()), habits or USUAL_CATALOG
             ),
         )
-        for row in rows
-    )
+
+    variants = tuple(listed(row) for row in rows)
+    took = {place_of(row.style_id): row.style_id for row in rows} if options.line_sheets else {}
     # For how many days after the first one a launch is still of the opening range.
     launch_days = 0 if options.steady_start else LAUNCH_DAYS
     known_seasons, not_spent = None, 0
@@ -3121,6 +3267,7 @@ def world_store(
             else None,
             one_shipment=options.one_shipment,
             supplier_kinds=options.supplier_kinds,
+            brand_turns=options.brand_turns,
             stock_counts=options.stock_counts,
             counts_are_work=options.counts_are_work,
             owner_evenings=options.owner_evenings,
@@ -3315,7 +3462,9 @@ def world_store(
         launch_day={row.variant_id: row.launch for row in rows},
         demand=wants,
         memory=memory,
-        wall=None if wall_rule is None else WorldWall(seed, store.store_id, wall_rule, wants),
+        wall=None
+        if wall_rule is None
+        else WorldWall(seed, store.store_id, wall_rule, wants, broken=broken),
         wall_places=places,
         patience=patience,
         hope=hope,
@@ -3328,6 +3477,12 @@ def world_store(
         crowd_loss=None if loss is None else CrowdLoss(**asdict(loss)),
         source=source,
         variants=variants,
+        # Nobody has a place in mind for a shoe of a collection that the shop has not heard of.
+        passed_over=tuple(
+            (listed(row), took[place_of(row.style_id)])
+            for row in left
+            if place_of(row.style_id) in took
+        ),
         back_office=back_office,
         closed_days=closed,
         troubles=troubles
