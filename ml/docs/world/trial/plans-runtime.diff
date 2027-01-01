@@ -1,0 +1,296 @@
+diff --git a/ml/docs/data-card-synthetic-v1.md b/ml/docs/data-card-synthetic-v1.md
+index 2f289b09..568ce600 100644
+--- a/ml/docs/data-card-synthetic-v1.md
++++ b/ml/docs/data-card-synthetic-v1.md
+@@ -130,6 +130,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
+ | `shared_shoppers` | `--shared-shoppers` | Off unless asked for, and refused without `core_styles`. An owner who buys for a season sets the sizes that were on offer when their sales were made beside the sizes that will be on offer then, and expects less of each if there will be more. One owner in five never thinks of it, and the others allow for 30 to 100 of 100 of it. Without it every owner bought as if each of two or three times as many shoes would sell as much as one does now. It changes season buys only, and no refill. What was drawn is in the manifest under `resolved`. **It is the owner's private way and must never be a feature of a model.** Every number is an assumption. More in `ml/docs/world/SHARED-SHOPPERS.md` |
+ | `sale_draws` | `--sale-draws` | Off unless asked for, and refused without `tag_price`. A sale that can be seen from the street brings more people in: with the whole shop 20% off 0 to 35% more, likeliest 10%, which each shop draws. Nobody notices when fewer than a tenth of the shoes are on offer, shoes whose season is over draw 0.2 to 0.8 of that, and a cut that has been there for long draws little. 0.2 to 0.8 of those who come would have come in the four weeks after. That a sale draws, and a wide one most, is from a study; every number is our assumption. More in `ml/docs/world/SALE-DRAWS.md` |
+ | `fits_its_sales` | `--fits-its-sales` | Off unless asked for, and refused without `settled_stock`, `shop_sizes` and `steady_start`. A shop that exists already holds 9 to 34 weeks of what it really sells, 17 in the middle, has no more shoes than that is enough for, and pays rent and staff that fit. Without it the middle shop held 40 weeks. The guide is a founder's answer (13 to 20 weeks in most independent shoe shops), and two factors are read off this world. More in `ml/docs/world/FITS-ITS-SALES.md` |
++| `plans_by_sales` | `--plans-by-sales` | Off unless asked for, and refused without `fits_its_sales` and all that it needs. With that one the stock, the rent and the staff of a shop that exists already fit what it sells, and its owner's plans do not: the goods of a usual week, the money in the bank on the first day, what is left for the owner's pay and what the brands expect it to buy are all for about twice the sales. With this one they are for what such a shop sells, half of what it is asked for. A new opening still goes by what its owner hoped. The half is read off this world. More in `ml/docs/world/ONE-PLAN.md` |
+ | `sale_ladder` | `--sale-ladder` | Off unless asked for, and refused without `reasoned_sales`. First cut about 25 percent, then 45, then 65, a month or more apart. Half of the owners hold on 3 to 6 weeks too long, and 7 in 10 clear the last 1 to 3 odd pairs of a seasonal shoe in mid-season. The steps are a founder's answer, the shares our assumption. More in `ml/docs/world/SALE-LADDER.md` |
+ | `steady_hours` | `--steady-hours` | Off unless asked for, and refused without `staff_roster` and `paid_cover`. Somebody who loses more than 10 to 50 of 100 hours (likeliest 27) for some weeks may leave, and showing somebody new round is paid. More in `ml/docs/world/WORN-OUT.md` |
+ | `tired_owner` | `--tired-owner` | Off unless asked for, and refused without `able_staff` and `paid_cover`. An owner who works more than 45 to 65 hours a week, the office included, serves worse, makes more mistakes and is ill more often. What tiredness does is our assumption. More in `ml/docs/world/WORN-OUT.md` |
+diff --git a/ml/src/jambo_ml/simulate/assembly.py b/ml/src/jambo_ml/simulate/assembly.py
+index fcb59c49..725e7b6e 100644
+--- a/ml/src/jambo_ml/simulate/assembly.py
++++ b/ml/src/jambo_ml/simulate/assembly.py
+@@ -572,6 +572,12 @@ class WorldOptions:
+     # weeks are of what people ask for, and a shop that sells 16 pairs a week can have 200 shoes in
+     # every size. It needs settled_stock, shop_sizes and steady_start.
+     fits_its_sales: bool = False
++    # What else the owner of a shop that exists already goes by (ml/docs/world/ONE-PLAN.md): the
++    # goods of a usual week, the money the shop begins with, what is left for their own pay, and
++    # what the brands expect it to buy. Without it these are twice what such a shop sells, while
++    # its stock, rent and staff fit. So it begins with money for a shop of twice its size, and the
++    # owner takes home what is over. A new opening still goes by what its owner hoped.
++    plans_by_sales: bool = False
+     # Whether as much comes back as to a shop with a door, 2 to 16%, within the shop's own window,
+     # and mostly not worn (world/sound_returns.py). Off, a shop draws any share up to 40%.
+     sound_returns: bool = False
+@@ -1063,6 +1069,19 @@ class WorldOptions:
+                 "sale_ladder is about owners who mark down for a reason. It needs reasoned_sales "
+                 "and core_styles"
+             )
++        if self.plans_by_sales and not (
++            self.fits_its_sales
++            and self.catalog_habits
++            and self.settled_stock
++            and self.store_range
++            and self.shop_sizes
++            and self.collections
++            and self.steady_start
++        ):
++            raise ValueError(
++                "plans_by_sales is about the plans of a shop whose stock and rent fit what it "
++                "sells already. It needs fits_its_sales and all that this needs"
++            )
+         if self.fits_its_sales and not (
+             self.catalog_habits
+             and self.settled_stock
+@@ -2471,15 +2490,13 @@ def _plain(value: object) -> object:
+     return value
+ 
+ 
+-def _expected_buying(
+-    store: Store, opening: Sequence[Variant], shoppers: Preferences, habits: CatalogHabits | None
+-) -> dict[str, int]:
++def _expected_buying(opening: Sequence[Variant], weekly: float) -> dict[str, int]:
+     """What the owner expects to buy in a week from each supplier, at cost and by its id.
+ 
+-    The requests the owner reckons with at the average cost of the opening range, shared out by
+-    what each supplier has in it. A supplier that only comes later is not there, and gives none.
++    weekly is the units that the owner reckons with, at the average cost of the opening range,
++    shared out by what each supplier has in it. A supplier that only comes later is not there, and
++    gives none.
+     """
+-    weekly = store.weekly_visits * shoppers.conversion * (habits or USUAL_CATALOG).traffic_guess
+     cost: dict[str, int] = {}
+     for row in opening:
+         cost[row.supplier_id] = cost.get(row.supplier_id, 0) + row.cost_cents
+@@ -3119,12 +3136,17 @@ def world_store(
+             floor = CASH_UNITS_OF_EACH_SIZE * sum(row.cost_cents for row in opening)
+             opening_cash = max(opening_cash, floor)
+             resolved["opening_cash_floor_cents"] = floor
++        # An older shop has seen what it sells of all that is asked for.
++        plans = 1.0
++        if options.plans_by_sales and not is_new_opening(seed, store.store_id):
++            plans = SOLD_OF_ASKED_NOW
++        planned_units = store.weekly_visits * shoppers.conversion * plans
++        planned_units *= (habits or USUAL_CATALOG).traffic_guess
+         shelves = first_units = None
+         if options.level_shelves:
+             shelves = level_shelves(seed, store.store_id, owner)
+             first_units = usual_depth(opening, first_day)
+-            expected = store.weekly_visits * shoppers.conversion * habits.traffic_guess
+-            start = start_cents(shelves, opening, first_day, expected)
++            start = start_cents(shelves, opening, first_day, planned_units)
+             opening_cash = max(opening_cash, start)
+             resolved["start_money_cents"] = start
+         pack_limit = None
+@@ -3158,10 +3180,7 @@ def world_store(
+         planned_week_cents = goods = 0.0
+         if options.owner_pay or options.season_orders:
+             # The goods of a usual week, by the owner's own plan.
+-            guess = (habits or USUAL_CATALOG).traffic_guess
+-            goods = _goods_a_week(
+-                opening, first_day, store.weekly_visits * shoppers.conversion * guess
+-            )
++            goods = _goods_a_week(opening, first_day, planned_units)
+         if options.fixed_costs:
+             # A share of what the owner expects to earn, so what will not come back counts in full.
+             keep = shoppers if operations.returns else replace(shoppers, return_probability=0.0)
+@@ -3212,7 +3231,7 @@ def world_store(
+                 resolved["mishaps"] = asdict(breaks)
+             # Only now, or suppliers would agree to other packs because of the rent.
+             opening_cash += costs.opening_reserve_cents
+-            margin = expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
++            margin = plans * expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
+             if options.other_costs:
+                 others = other_costs(seed, store.store_id, margin)
+                 if options.sound_shops:
+@@ -3360,15 +3379,11 @@ def world_store(
+             typed_in_later=options.boxes_wait
+             and not boxes_wait(seed, store.store_id).booked_at_the_door,
+             store=store,
+-            expected_buying=_expected_buying(store, opening, shoppers, habits)
++            expected_buying=_expected_buying(opening, planned_units)
+             if options.supplier_credit
+             else None,
+             # Not for a new opening: its suppliers do not know yet what it takes.
+-            planned_sales_cents=_planned_sales(
+-                opening,
+-                first_day,
+-                store.weekly_visits * shoppers.conversion * (habits or USUAL_CATALOG).traffic_guess,
+-            )
++            planned_sales_cents=_planned_sales(opening, first_day, planned_units)
+             if options.steady_start and begins is None
+             else None,
+             launch_days=launch_days,
+diff --git a/ml/src/jambo_ml/simulate/realism/gate.py b/ml/src/jambo_ml/simulate/realism/gate.py
+index 945f174e..b60d76b7 100644
+--- a/ml/src/jambo_ml/simulate/realism/gate.py
++++ b/ml/src/jambo_ml/simulate/realism/gate.py
+@@ -114,7 +114,7 @@ ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
+         "price_elsewhere worn_range sale_draws fits_its_sales sale_ladder steady_hours tired_owner "
+         "quiet_hours wall_room pays_first booking_discount brand_swaps supplier_ends_it "
+         "shared_shoppers writes_off bad_spells keeps_up "
+-        "owner_leaves "
++        "owner_leaves plans_by_sales "
+         "opening_hours known_dates closeouts overheads mishaps staff_roster busy_floor "
+         "able_staff thin_floor paid_cover stretched_mistakes boxes_wait owner_evenings"
+     ).split()
+diff --git a/ml/tests/integration/test_sim_generate.py b/ml/tests/integration/test_sim_generate.py
+index 84a01349..37eeaa0c 100644
+--- a/ml/tests/integration/test_sim_generate.py
++++ b/ml/tests/integration/test_sim_generate.py
+@@ -327,6 +327,15 @@ NEEDS = {
+         "collections",
+         "steady_start",
+     ),
++    "plans_by_sales": (
++        "fits_its_sales",
++        "catalog_habits",
++        "settled_stock",
++        "store_range",
++        "shop_sizes",
++        "collections",
++        "steady_start",
++    ),
+     "sale_ladder": ("core_styles", "reasoned_sales"),
+     "steady_hours": ("fixed_costs", "staff_roster", "paid_cover"),
+     "quiet_hours": ("fixed_costs", "staff_roster", "busy_floor", "owner_evenings"),
+diff --git a/ml/tests/integration/test_sim_world_owner_habits.py b/ml/tests/integration/test_sim_world_owner_habits.py
+index a64e0215..fc070c6e 100644
+--- a/ml/tests/integration/test_sim_world_owner_habits.py
++++ b/ml/tests/integration/test_sim_world_owner_habits.py
+@@ -166,7 +166,7 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
+         assert listed.pop("owner_pay") is False
+         # The settings of the realism rebuild, all off.
+         for name in (
+-            "owner_leaves "
++            "owner_leaves plans_by_sales "
+             "fits_its_sales sale_ladder steady_hours tired_owner quiet_hours wall_room pays_first "
+             "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "
+             "owner_hears supplier_ends_it counts_are_work shared_shoppers "
+diff --git a/ml/tests/integration/test_sim_world_plans.py b/ml/tests/integration/test_sim_world_plans.py
+new file mode 100644
+index 00000000..7ea60e64
+--- /dev/null
++++ b/ml/tests/integration/test_sim_world_plans.py
+@@ -0,0 +1,83 @@
++"""An older shop plans by what it sells: its goods, its money, its owner's pay (ONE-PLAN.md)."""
++
++from dataclasses import replace
++from datetime import date
++
++import pytest
++
++from jambo_ml.simulate.assembly import WorldOptions, world_store
++from jambo_ml.simulate.audit.dice import REBUILT
++from jambo_ml.simulate.world.new_openings import is_new_opening
++from jambo_ml.simulate.world.settled_stock import SOLD_OF_ASKED
++
++SEED, FIRST = 42, date(2026, 1, 5)
++BY_SALES = replace(REBUILT, plans_by_sales=True)
++HOPES = replace(REBUILT, plans_by_sales=False)
++
++
++@pytest.fixture(scope="module")
++def pairs() -> list[tuple]:
++    return [
++        tuple(world_store(SEED, index, FIRST, 7, options) for options in (HOPES, BY_SALES))
++        for index in range(8)
++    ]
++
++
++def older(pairs: list[tuple]) -> list[tuple]:
++    return [pair for pair in pairs if not is_new_opening(SEED, pair[0].store.store_id)]
++
++
++def test_it_is_off_and_needs_a_shop_that_fits_its_sales() -> None:
++    assert not WorldOptions().plans_by_sales
++    with pytest.raises(ValueError, match="plans_by_sales is about"):
++        WorldOptions(plans_by_sales=True)
++
++
++def test_every_plan_of_an_older_shop_is_smaller_by_the_same_share(pairs: list[tuple]) -> None:
++    assert len(older(pairs)) >= 5
++    for hoped, now in older(pairs):
++        was, is_ = hoped.back_office, now.back_office
++        for plan in ("planned_goods_cents", "planned_sales_cents", "expected_margin"):
++            assert getattr(is_, plan) == pytest.approx(getattr(was, plan) * SOLD_OF_ASKED)
++        for name, cents in was.expected_buying.items():
++            assert is_.expected_buying[name] == pytest.approx(cents * SOLD_OF_ASKED, abs=1)
++        # The bills were by what it sells already.
++        assert is_.fixed_costs == was.fixed_costs
++        assert is_.every_month_cents == was.every_month_cents
++        bills = was.planned_week_cents - was.planned_goods_cents
++        assert is_.planned_week_cents - is_.planned_goods_cents == pytest.approx(bills)
++
++
++def test_the_owner_of_an_older_shop_wants_no_more_and_begins_with_less(pairs: list[tuple]) -> None:
++    less_cash = 0
++    for hoped, now in older(pairs):
++        was, is_ = hoped.back_office, now.back_office
++        assert is_.owner_pay.pay_cents <= was.owner_pay.pay_cents
++        assert is_.owner_pay.kind == was.owner_pay.kind
++        assert is_.book.cash_cents <= was.book.cash_cents
++        less_cash += is_.book.cash_cents < was.book.cash_cents
++    assert less_cash >= 4
++
++
++def test_a_new_opening_still_goes_by_what_its_owner_hoped(pairs: list[tuple]) -> None:
++    new = [pair for pair in pairs if is_new_opening(SEED, pair[0].store.store_id)]
++    assert new
++    for hoped, now in new:
++        for plan in ("planned_goods_cents", "planned_week_cents", "expected_margin", "owner_pay"):
++            assert getattr(now.back_office, plan) == getattr(hoped.back_office, plan)
++        assert now.back_office.book.cash_cents == hoped.back_office.book.cash_cents
++
++
++def test_the_shop_and_its_shelves_are_the_same(pairs: list[tuple]) -> None:
++    for hoped, now in pairs:
++        assert hoped.store == now.store and hoped.opening_units == now.opening_units
++        assert hoped.variants == now.variants
++
++
++def test_the_money_for_the_shelves_goes_by_what_it_sells(pairs: list[tuple]) -> None:
++    less = 0
++    for hoped, now in older(pairs):
++        was, is_ = (pair.source["resolved"]["start_money_cents"] for pair in (hoped, now))
++        assert is_ <= was
++        less += is_ < was
++    assert less >= 3
+diff --git a/ml/tests/integration/test_sim_world_store_range.py b/ml/tests/integration/test_sim_world_store_range.py
+index 55154a7a..585827db 100644
+--- a/ml/tests/integration/test_sim_world_store_range.py
++++ b/ml/tests/integration/test_sim_world_store_range.py
+@@ -159,7 +159,7 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
+         assert options.pop("markdown_response_share") is None  # it came after too
+         # The settings of the realism rebuild, all off.
+         for name in (
+-            "owner_leaves "
++            "owner_leaves plans_by_sales "
+             "fits_its_sales sale_ladder steady_hours tired_owner quiet_hours wall_room pays_first "
+             "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "
+             "owner_hears supplier_ends_it counts_are_work shared_shoppers "
+diff --git a/ml/tests/integration/test_sim_world_week.py b/ml/tests/integration/test_sim_world_week.py
+index c41a560d..eba5912f 100644
+--- a/ml/tests/integration/test_sim_world_week.py
++++ b/ml/tests/integration/test_sim_world_week.py
+@@ -228,6 +228,7 @@ def test_the_manifest_says_how_the_store_was_generated() -> None:
+             "pays_first": False,
+             "supplier_ends_it": False,
+             "owner_leaves": False,
++            "plans_by_sales": False,
+             "counts_are_work": False,
+             "shared_shoppers": False,
+             "markdown_coin": False,
+@@ -719,6 +720,7 @@ def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
+         "pays_first": False,
+         "supplier_ends_it": False,
+         "owner_leaves": False,
++        "plans_by_sales": False,
+         "counts_are_work": False,
+         "shared_shoppers": False,
+         "markdown_coin": False,

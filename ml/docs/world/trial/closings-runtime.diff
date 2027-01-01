@@ -1,12 +1,12 @@
 diff --git a/ml/docs/data-card-synthetic-v1.md b/ml/docs/data-card-synthetic-v1.md
-index e4fd0fdb..92b00695 100644
+index e4fd0fdb..aa223e53 100644
 --- a/ml/docs/data-card-synthetic-v1.md
 +++ b/ml/docs/data-card-synthetic-v1.md
 @@ -120,6 +120,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
  | `markdown_coin` | `--markdown-coin` | Off unless asked for, and **an experiment that a made-up shop runs, no habit of shops**. It does nothing without `buying` or `markdowns`. On the evening on which a shoe would get its first markdown a coin is tossed, once for the shoe and all its sizes. Half are cut as usual. The others keep their price for 13 weeks, and then the owner does as they like. The hidden table `markdown_coins` has every coin. Without it a markdown cannot be told from what the owner saw in the shoe. More in `ml/docs/world/MARKDOWN-COIN.md` |
  | `pays_first` | `--pays-first` | Off unless asked for, and refused without `supplier_credit`. When the money does not cover everybody, the owner picks. **Four owners in five look 7 to 21 days ahead,** day by day, and keep the money for the rent, the wages and the like. The one or two brands that the shop buys most from come next, and the small suppliers wait, each for 10 to 30 days at most while the rent and the wages are covered. One in five pays the oldest bill first, as every owner does without it. **With `supplier_kinds` a large brand loses patience sooner:** after 3 to 20 days late it wants cash, and a small one after 10 to 45. Whoever has waited that long keeps the boxes that are ready to go until the bill is paid, so a delivery can come later than `delivery_plans` says. What the owner and the brands drew is in the manifest under `resolved` and never in the store's records |
  | `supplier_ends_it` | `--supplier-ends-it` | Off unless asked for, and refused without `supplier_credit` and `fixed_costs`. Without it only the landlord and the staff can close a shop, and a supplier who is not paid waits for ever. With it a supplier has had enough once its oldest bill is 60 to 120 days late (an established brand) or 90 to 240 (any other). **It never gives credit again,** and does one of three things: it lets the money go, it sends a collector, or it goes to court, if enough is late to be worth it. An owner who is chased pays that one before the other suppliers. 45 to 180 days after it sued, the court takes what was claimed from the bank before the rent and the wages. **A shop that does not have it closes for good.** Each ending is in the hidden table `supplier_endings`, and what each supplier drew is in the manifest under `resolved` (`supplier_ends_it`). Every number is an assumption, and none comes from a real store. More in `ml/docs/world/ENDS-IT.md` |
-+| `owner_leaves` | `--owner-leaves` | Off unless asked for, and refused without `rescues` and `costs_of_sales`. Without it every shop that closes does so for want of money. With it 1.3 to 2.2 of 100 owners of shops that exist already retire in a year and 0.3 to 0.6 fall ill or die, a share of its own for each run. It is worked out from US census figures on why retailers close. Nothing is ordered after that evening. Who retires sells everything at 20 to 50% off for 42 to 120 days, and who falls ill closes within 28 days without a sale. The books do not say why, and the bank can be full. The day and the reason are in the hidden table `rescue_steps` and in the manifest under `resolved` (`owner_leaves`, empty for a new opening). How long and how deep is an assumption. More in `ml/docs/world/OWNER-LEAVES.md` |
++| `owner_leaves` | `--owner-leaves` | Off unless asked for, and refused without `fixed_costs`, `rescues` and `costs_of_sales`. Without it every shop that closes does so for want of money. With it 1.3 to 2.2 of 100 owners of shops that exist already retire in a year and 0.3 to 0.6 fall ill or die, a share of its own for each run. It is worked out from US census figures on why retailers close. Nothing is ordered after that evening. Who retires sells everything at 20 to 50% off for 42 to 120 days, and who falls ill closes within 28 days without a sale. The books do not say why, and the bank can be full. The day and the reason are in the hidden table `rescue_steps` and in the manifest under `resolved` (`owner_leaves`, empty for a new opening). How long and how deep is an assumption. More in `ml/docs/world/OWNER-LEAVES.md` |
  | `lasting_loss` | `--lasting-loss` | Off unless asked for. In three stores of ten fewer people come from one day on, for months or for good, as when a big neighbour leaves or a road is dug up. It begins 60 to 730 days after the run does, so a shorter run has fewer of them. The store's records do not say so. The hidden table `lasting_losses` says which day it begins, and what the store drew is in the manifest under `resolved`. Off, every good or bad stretch turns round by itself. All of it is an assumption and comes from no real store. More in `ml/docs/world/LASTING-LOSS.md` |
  | `other_costs` | `--other-costs` | Off unless asked for. It does nothing without `fixed_costs`. A store also pays card fees on what it sells, in most stores freight on what it buys, in 40% of stores a loan, and its rent goes up once a year. All of it is paid before any supplier, and a store that stays behind with it closes, as with rent. They are ordinary lines in `postings`, with a `reference` that begins with `bank/` or `carrier/`, so not every invoice there is for goods. Off, what is left after goods, rent and wages stays in the bank. What the store drew is in the manifest under `resolved`. All of it is an assumption and comes from no real store. More in `ml/docs/world/OTHER-COSTS.md` |
  | `goods` | `--goods` | Off unless asked for, and refused without `core_styles`. Seasonal shoes are for the cold or the warm months, begin when the trade puts them out, follow the weather, and are wanted less a year later. Every number is our assumption (`docs/rebuild/evidence/`) |
@@ -29,7 +29,7 @@ index e4fd0fdb..92b00695 100644
  
  #### `shopper_kinds`
 diff --git a/ml/src/jambo_ml/simulate/assembly.py b/ml/src/jambo_ml/simulate/assembly.py
-index 51a6081a..3f99d1b4 100644
+index 51a6081a..923355e7 100644
 --- a/ml/src/jambo_ml/simulate/assembly.py
 +++ b/ml/src/jambo_ml/simulate/assembly.py
 @@ -171,6 +171,7 @@ from jambo_ml.simulate.world.opening_hours import (
@@ -63,19 +63,20 @@ index 51a6081a..3f99d1b4 100644
      # A seasonal shoe that is left over is last year's model when its season comes back
      # (ml/docs/world/CARRY-OVER.md): it is wanted a part of what it was the season before, and less
      # again the year after. Each item draws its part, so a classic comes back nearly as it was and
-@@ -1293,6 +1301,11 @@ class WorldOptions:
-                 "supplier_ends_it is about suppliers who have waited for their money for months, "
-                 "and about shops that close over it. It needs supplier_credit and fixed_costs"
+@@ -1197,6 +1205,12 @@ class WorldOptions:
+                 "cuts_hours is about the wages a store owes, and without them there is nothing to "
+                 "cut. It needs fixed_costs"
              )
-+        if self.owner_leaves and not (self.rescues and self.costs_of_sales):
++        if self.owner_leaves and not (self.fixed_costs and self.rescues and self.costs_of_sales):
 +            raise ValueError(
 +                "owner_leaves is about owners of older shops who close on purpose. It needs "
-+                "rescues, which knows a last sale, and costs_of_sales, which draws the new shops"
++                "fixed_costs, rescues, which knows a last sale, and costs_of_sales, which draws "
++                "the new shops"
 +            )
-         if self.pays_first and not self.supplier_credit:
+         if self.rescues and not self.fixed_costs:
              raise ValueError(
-                 "pays_first is about suppliers who wait for their money, and without "
-@@ -2412,6 +2425,7 @@ def _number_of_the_shop(seed: int, index: int, first_day: date, options: WorldOp
+                 "rescues is about what an owner does when the money for the bills runs out, and "
+@@ -2412,6 +2426,7 @@ def _number_of_the_shop(seed: int, index: int, first_day: date, options: WorldOp
              catalog(seed, store, first_day, options.styles, **range_rule),
              smallest_shop=options.smallest_shop,
              largest_shop=options.largest_shop,
@@ -83,7 +84,7 @@ index 51a6081a..3f99d1b4 100644
          ):
              return number
      raise AssertionError("count() has no end")
-@@ -3135,6 +3149,11 @@ def world_store(
+@@ -3135,6 +3150,11 @@ def world_store(
                      for name in sorted({row.supplier_id for row in rows})
                  },
              }
@@ -95,7 +96,7 @@ index 51a6081a..3f99d1b4 100644
          planned_week_cents = goods = 0.0
          if options.owner_pay or options.season_orders:
              # The goods of a usual week, by the owner's own plan.
-@@ -3336,6 +3355,7 @@ def world_store(
+@@ -3336,6 +3356,7 @@ def world_store(
              else None,
              pays_first=options.pays_first,
              supplier_ends_it=options.supplier_ends_it,
@@ -227,15 +228,28 @@ index afa2153f..fcdaf527 100644
      return frozenset(ended.select("store_id").collect()["store_id"])
  
  
+diff --git a/ml/tests/audit/test_audit_dice.py b/ml/tests/audit/test_audit_dice.py
+index 100d49eb..aa455fcb 100644
+--- a/ml/tests/audit/test_audit_dice.py
++++ b/ml/tests/audit/test_audit_dice.py
+@@ -115,7 +115,7 @@ def test_the_rebuilt_world_shares_nothing_else_either() -> None:
+ 
+ 
+ def test_what_no_list_has_on_yet_shares_only_what_it_says() -> None:
+-    asked = replace(dice.REBUILT, bad_spells=True, writes_off=True)
++    asked = replace(dice.REBUILT, bad_spells=True, writes_off=True, owner_leaves=True)
+     made = dice.dice_of_stores(42, dice.STORES // 2, dice.DAYS, MONDAY, asked)
+     assert dice.shared_by_stores(made, 42) == {}
+     assert dice.used_in_two_places(made) == {}
 diff --git a/ml/tests/integration/test_sim_generate.py b/ml/tests/integration/test_sim_generate.py
-index a01cb6b3..ec10c673 100644
+index a01cb6b3..8d72adc5 100644
 --- a/ml/tests/integration/test_sim_generate.py
 +++ b/ml/tests/integration/test_sim_generate.py
 @@ -316,6 +316,7 @@ NEEDS = {
      "keeps_up": ("collections", "core_styles", "carry_over"),
      "bad_spells": ("supplier_habits",),
      "supplier_ends_it": ("supplier_credit", "fixed_costs"),
-+    "owner_leaves": ("rescues", "costs_of_sales"),
++    "owner_leaves": ("fixed_costs", "rescues", "costs_of_sales"),
      "sale_draws": ("tag_price",),
      "settled_stock": ("catalog_habits",),
      "fits_its_sales": (
