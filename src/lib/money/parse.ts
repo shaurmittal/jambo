@@ -1,5 +1,6 @@
 /**
- * Between the hourly rate a person types and the whole cents that are saved.
+ * Between an amount a person types, such as an hourly rate, and the whole cents
+ * that are saved.
  *
  * The cents are read from the digits themselves and never by multiplying a
  * typed amount by 100. A computer cannot hold 1.15 exactly, and 1.15 * 100
@@ -28,6 +29,11 @@ const SIGN_AND_CURRENCY = /^([-−]?)\s*(?:(?:CA)?\$)?\s*([-−]?)\s*/;
  * thousands, so "1,250" is refused as unclear and never guessed at.
  */
 export function parseHourlyRate(text: string): ParsedRate {
+  return parseAmount(text, MAX_HOURLY_RATE_CENTS);
+}
+
+/** The same for any amount. More than `maxCents` is refused as too high. */
+export function parseAmount(text: string, maxCents: number): ParsedRate {
   const typed = text.trim();
   const [before, minus, otherMinus] = SIGN_AND_CURRENCY.exec(typed) ?? [""];
   const amount = typed.slice(before.length);
@@ -40,7 +46,7 @@ export function parseHourlyRate(text: string): ParsedRate {
 
   const [, dollars, decimals = ""] = match;
   const cents = Number(dollars + decimals.padEnd(2, "0"));
-  return cents > MAX_HOURLY_RATE_CENTS
+  return cents > maxCents
     ? { ok: false, reason: "too_high" }
     : { ok: true, cents };
 }

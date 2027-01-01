@@ -1,4 +1,5 @@
 import "server-only";
+import { readDemand } from "@/features/missed-demand/read-demand";
 import { mapPosting, mapShiftRow } from "@/features/schedule/map-rows";
 import type { CurrentStore, Viewer } from "@/lib/auth/current-store";
 import {
@@ -14,6 +15,7 @@ import {
   type KpiPeriod,
   type Kpis,
 } from "@/lib/domain/kpis";
+import { countRequestsInto } from "@/lib/domain/missed-demand";
 import { weekStatus } from "@/lib/domain/schedule-status";
 import type { ForecastHour } from "@/lib/domain/schedule-types";
 import { timeAgo } from "@/lib/domain/today-words";
@@ -40,7 +42,7 @@ export async function readKpis(
   period: KpiPeriod,
 ): Promise<Kpis> {
   const { from, to } = kpiHistoryRange(period, today);
-  const [days, cash, settings] = await Promise.all([
+  const [days, cash, settings, requests] = await Promise.all([
     supabase
       .from("daily_store_metrics")
       .select(
@@ -64,17 +66,19 @@ export async function readKpis(
       .eq("id", store.id)
       .single()
       .throwOnError(),
+    readDemand({ supabase, store, today }),
   ]);
+  const stored = days.data.map((row) => ({
+    day: row.business_date,
+    salesCents: row.sales_cents,
+    cogsCents: row.cogs_cents,
+    missedDemandCents: row.missed_demand_cents,
+    missedDemandRequests: row.missed_demand_requests,
+  }));
   return buildKpis({
     period,
     today,
-    days: days.data.map((row) => ({
-      day: row.business_date,
-      salesCents: row.sales_cents,
-      cogsCents: row.cogs_cents,
-      missedDemandCents: row.missed_demand_cents,
-      missedDemandRequests: row.missed_demand_requests,
-    })),
+    days: countRequestsInto(stored, requests, today),
     cash: cash.data && {
       asOfDay: cash.data.as_of_date,
       horizonDays: cash.data.horizon_days,

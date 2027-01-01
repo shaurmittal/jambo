@@ -25,7 +25,8 @@ export function StatCard({
       <dd className="flex flex-col gap-2">
         <span
           className={cn(
-            "text-kpi wrap-break-word tabular-nums max-sm:text-greeting",
+            // On a phone "$116,718" has to fit in half the width.
+            "text-kpi wrap-break-word tabular-nums max-sm:text-2xl max-sm:leading-8",
             isMain && "text-brand",
           )}
         >

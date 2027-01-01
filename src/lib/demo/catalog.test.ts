@@ -293,12 +293,12 @@ describe.each(SEED_DAYS)("seeding on %s", (seedDay) => {
           ) === day,
       );
       expect(requests.length, day).toBe(metrics?.missed_demand_requests);
-      expect(sum(requests.map((row) => row.value_cents)), day).toBe(
+      expect(sum(requests.map((row) => row.value_cents ?? 0)), day).toBe(
         metrics?.missed_demand_cents,
       );
       if (ago === 1) {
         expect(requests).toHaveLength(9);
-        expect(sum(requests.map((row) => row.value_cents))).toBe(124_000);
+        expect(sum(requests.map((row) => row.value_cents ?? 0))).toBe(124_000);
       }
     }
   });

@@ -189,14 +189,14 @@ isOneToOne: false
                   ]
                 },"demand_requests": {
                   Row: {
-                    "bought_instead": string | null,"created_at": string,"id": string,"logged_by_name": string,"outcome": Database["public"]['Enums']["demand_outcome"],"requested_at": string,"size": string | null,"store_id": string,"style_id": string | null,"style_name": string,"value_cents": number
+                    "bought_instead": string | null,"created_at": string,"id": string,"logged_by_name": string,"outcome": Database["public"]['Enums']["demand_outcome"],"requested_at": string,"size": string | null,"store_id": string,"style_id": string | null,"style_name": string,"value_cents": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "bought_instead"?: string | null,"created_at"?: string,"id"?: string,"logged_by_name": string,"outcome": Database["public"]['Enums']["demand_outcome"],"requested_at": string,"size"?: string | null,"store_id": string,"style_id"?: string | null,"style_name": string,"value_cents": number
+                    "bought_instead"?: string | null,"created_at"?: string,"id"?: string,"logged_by_name": string,"outcome": Database["public"]['Enums']["demand_outcome"],"requested_at": string,"size"?: string | null,"store_id": string,"style_id"?: string | null,"style_name": string,"value_cents"?: number | null
                   }
                   Update: {
-                    "bought_instead"?: string | null,"created_at"?: string,"id"?: string,"logged_by_name"?: string,"outcome"?: Database["public"]['Enums']["demand_outcome"],"requested_at"?: string,"size"?: string | null,"store_id"?: string,"style_id"?: string | null,"style_name"?: string,"value_cents"?: number
+                    "bought_instead"?: string | null,"created_at"?: string,"id"?: string,"logged_by_name"?: string,"outcome"?: Database["public"]['Enums']["demand_outcome"],"requested_at"?: string,"size"?: string | null,"store_id"?: string,"style_id"?: string | null,"style_name"?: string,"value_cents"?: number | null
                   }
                   Relationships: [
                     {

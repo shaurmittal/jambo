@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 export function KidsShoeIllustration({ className }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 120 72"
+      viewBox="10 8 100 57"
       aria-hidden
       fill="none"
       stroke="var(--brand)"

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   formatRateInput,
   MAX_HOURLY_RATE_CENTS,
+  parseAmount,
   parseHourlyRate,
 } from "./parse";
 
@@ -88,5 +89,13 @@ describe("formatRateInput", () => {
 
   test.each([16.5, -1, Number.NaN])("refuses %d", (cents) => {
     expect(() => formatRateInput(cents)).toThrow(/Not a rate/);
+  });
+});
+
+test("parseAmount reads the same way, up to the limit it is given", () => {
+  expect(parseAmount("$420", 500_00)).toEqual({ ok: true, cents: 420_00 });
+  expect(parseAmount("500.01", 500_00)).toEqual({
+    ok: false,
+    reason: "too_high",
   });
 });
