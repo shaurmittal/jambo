@@ -102,6 +102,30 @@ def test_a_shoe_goes_by_its_own_dice_and_by_nothing_that_comes_later() -> None:
     assert len({round(found[style] / COSTS[style], 6) for style in COSTS}) == len(COSTS)
 
 
+@pytest.mark.parametrize("elsewhere", [True, False])
+def test_what_arrives_later_changes_no_price_of_today(elsewhere: bool) -> None:
+    goods, rows = _shop(3, price_elsewhere=elsewhere)
+    # Next year this shop takes in as many styles again, at twice the tag.
+    later = tuple(
+        replace(
+            row,
+            style_id=f"{row.style_id}-later",
+            price_cents=2 * row.price_cents,
+            launch=date(2027, 1, 5),
+        )
+        for row in rows
+    )
+    appeal = {(row.style_id, row.color): 1.0 for row in (*rows, *later)}
+    given = {"price_level": 1.0, "prices_matter": True, "price_elsewhere": elsewhere}
+    store = business(42, 3)
+    longer = goods_of(42, store, (*rows, *later), None, DAY, {}, appeal=appeal, **given)
+    assert len(longer.tags) == 2 * len(goods.tags)
+    assert longer.at_usual == goods.at_usual
+    for item in goods.launches:
+        assert longer.usual(item[0], DAY) == goods.usual(item[0], DAY)
+        assert longer.priced(DAY, item, 2000) == goods.priced(DAY, item, 2000)
+
+
 @pytest.mark.parametrize("costs, tags", [({}, {}), ({"a": 1}, {"b": 1}), ({"a": 1}, {"a": 0})])
 def test_a_style_without_a_cost_or_a_tag_is_refused(costs: dict, tags: dict) -> None:
     with pytest.raises(ValueError, match="cost and a tag"):

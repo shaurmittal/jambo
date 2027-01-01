@@ -1,5 +1,9 @@
 # Store generator integration
 
+## 1 January, 20:09 IST • Shoes of next year no longer change what is wanted today
+
+What shoppers find a usual price went by the middle markup of every style of the run, also those that arrive next year (`world/goods.py`, `usual_markup` and `prices_elsewhere`). So a short run was not the beginning of a longer one in `REBUILT`. Now it goes by the styles that are there on the first day. **Every shop with `tag_price` moves a little,** and the usual price by 0.3% or less. Both reference fingerprints hold.
+
 ## 1 January, 17:19 IST • `counts_are_work` and `supplier_ends_it` wait for the checks lane
 
 - **Counts that take hours and can be wrong, and a weekly look at the best fifth** ([COUNTS-ARE-WORK.md](COUNTS-ARE-WORK.md), patch `trial/counts-are-work-runtime.diff`, cut from `d0ce9c0`). Off by default, needs `stock_counts` and `staff_roster`.

@@ -300,6 +300,9 @@ class Goods:
     # What each style cost elsewhere on its first day (prices_elsewhere). None: what this shop's
     # own middle markup makes of its cost, so that no shop is dear or cheap as a whole.
     elsewhere: Mapping[str, float] | None = None
+    # The styles that are there on the first day. What is usual in this shop goes by these alone,
+    # so that no shoe of next year has a say today. Empty: by all of them.
+    opening: frozenset[str] = frozenset()
 
     @property
     def has_kinds(self) -> bool:
@@ -319,7 +322,7 @@ class Goods:
     @cached_property
     def usual_markup(self) -> float:
         """The middle tag of the shop as it was drawn, as a part of the cost."""
-        return median(self.tags[style] / self.costs[style] for style in self.tags)
+        return _middle_markup(self.costs, self.tags, self.opening)
 
     def tag(self, style: str, today: date) -> int:
         tag = self.tags[style]
@@ -481,14 +484,26 @@ def _nearest_start(
     return min(starts, key=lambda start: abs(start - launch))
 
 
+def _middle_markup(
+    costs: Mapping[str, int], tags: Mapping[str, int], opening: Collection[str]
+) -> float:
+    """The middle tag as a part of the cost, of the opening range. Empty: of all styles."""
+    return median(tags[style] / costs[style] for style in opening or tags)
+
+
 def prices_elsewhere(
-    seed: int, store_id: str, costs: Mapping[str, int], tags: Mapping[str, int]
+    seed: int,
+    store_id: str,
+    costs: Mapping[str, int],
+    tags: Mapping[str, int],
+    opening: Collection[str] = (),
 ) -> dict[str, float]:
     """What each style costs elsewhere, in cents. Hidden.
 
     It lies between what the trade asks for goods of that cost and what this shop asks. A shop
     whose tags are far above the trade's is dearer than others for a part of that, and a shoe that
-    is far above the rest of the shop is dearer than elsewhere for a part of that.
+    is far above the rest of the shop is dearer than elsewhere for a part of that. What is usual in
+    the shop goes by its opening range. Without one it goes by all the styles there are.
     """
     if not costs or set(costs) != set(tags) or min(*costs.values(), *tags.values()) <= 0:
         raise ValueError("every style needs a cost and a tag above 0")
@@ -498,7 +513,7 @@ def prices_elsewhere(
 
     of_the_shop = draw("of-the-shop").uniform(*HAS_A_REASON)
     of_a_shoe = draw("of-a-shoe").uniform(*HAS_A_REASON)
-    middle = median(tags[style] / costs[style] for style in tags)
+    middle = _middle_markup(costs, tags, opening)
     level = TRADE_MARKUP * (middle / TRADE_MARKUP) ** of_the_shop
     found = {}
     for style, cost in costs.items():
@@ -543,11 +558,12 @@ def goods_of(
         new_tags=new_tags,
         price_level=price_level,
         prices_matter=prices_matter,
+        opening=frozenset(style for (style, _), day in launches.items() if day <= first),
     )
     if not prices_matter:
         return goods
     if price_elsewhere:
-        known = prices_elsewhere(seed, store.store_id, goods.costs, goods.tags)
+        known = prices_elsewhere(seed, store.store_id, goods.costs, goods.tags, goods.opening)
         goods = replace(goods, elsewhere=known)
     there = [item for item, day in launches.items() if day <= first]
     wanted = sum(appeal[item] for item in there)
