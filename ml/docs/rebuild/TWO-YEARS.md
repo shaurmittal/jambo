@@ -2,7 +2,7 @@
 
 1 January 2027. Ishnoor asked for four tests after 28 of 60 made-up shops closed within two years (the independent checker's run on `6c7b99e0`) and the others sold less each half-year. This page has the answers. Nothing was tuned and no rule was changed for it.
 
-> **Correction, 1 January, late evening.** The row "owners take no money out" was run with `owner_pay=false`. Shaurya's lane found that this switch changes two things: it stops the pay **and** works out the money of the first day by an older rule. So the 2 of 16 is not the effect of the pay, and nothing here shows what the pay does by itself. In four shops that Shaurya's lane took apart on an older version, all four stayed open when only the first day's money was changed, and all four closed when only the pay was stopped. They run the same 16 shops again with the two kept apart. Until then, read "the owner takes out what would have carried them" below as a guess.
+> **Correction, 1 January, late evening.** The row "owners take no money out" was run with `owner_pay=false`, and that switch also works out the money of the first day by an older rule. Shaurya's lane found this and ran the same 16 shops again with the two kept apart (`shaurya/realism-rebuild`, `633f056`): **7 close as it is, 3 when only the pay is stopped, 5 when only the first day's money is changed, 2 with both.** So the sentence below holds, and the number for the pay alone is 3 and not 2. The four shops that it keeps open still lose money, and their owners took 9,000 to 58,000 dollars a year, which is no lavish pay. They earn too little.
 
 **In short**
 
@@ -38,7 +38,7 @@ First wishes that were there, by half-year: 74, 75, 78 and 79 of 100. So the she
 | A: cash never runs out | **0** | -12% | 0.0 | 0 / 0 |
 | B: nothing stolen or broken, no mistakes in the records | 6 | -13% | -0.5 | 0 / 3 |
 | C: the buyer sees what people first asked for, not what sold | 4 | -11% | -0.5 | 1 / 2 |
-| Added: owners take no money out (**see the correction below**) | **2** | -11% | 0.0 | 0 / 0 |
+| Added: owners take no money out (**and the first day's money changed, see the correction above**) | **2** | -11% | 0.0 | 0 / 0 |
 | Added: shoes do not age at all | 5 | **-1%** | **+8.3** | **9 / 0** |
 
 The change in points is the middle of the nine differences, so it need not be the difference of the two middles.
