@@ -639,6 +639,13 @@ class WorldOptions:
     # and a simple buying_rule knows no season. Off, one throw for each shoe decides, whatever the
     # size of the hit.
     hits_again: bool = False
+    # An owner who buys for a season knows that more shoes on offer share the same shoppers
+    # (ml/docs/world/SHARED-SHOPPERS.md): they set the sizes on offer then against those that sell
+    # now. Four owners in five allow for a part of the difference, and one in five never thinks of
+    # it. Both numbers are assumptions, and none comes from a real store. It needs core_styles. It
+    # means nothing without buying, and a simple buying_rule knows no season. Off, every shoe of
+    # the next season is bought as if it would sell as one does today.
+    shared_shoppers: bool = False
     # A brand is often out of a seasonal shoe in its season (ml/docs/world/HITS-AGAIN.md). A refill
     # finds the full run, some sizes or none, and that is one answer for the season. The more wanted
     # the shoe truly is, the less is left, whatever this store sells or orders. The brand says it as
@@ -1214,6 +1221,11 @@ class WorldOptions:
             raise ValueError(
                 "season_orders is about what is bought for a season, months ahead, and without "
                 "core_styles no shoe has one. It needs core_styles"
+            )
+        if self.shared_shoppers and not self.core_styles:
+            raise ValueError(
+                "shared_shoppers is about what an owner buys for a season, and without core_styles "
+                "no shoe is seasonal. It needs core_styles"
             )
         if self.hits_again and not self.core_styles:
             raise ValueError(
@@ -3066,6 +3078,7 @@ def world_store(
             last_years_sells=1.0 if carries is None else carries.owner_reckons,
             season_orders=options.season_orders,
             hits_again=options.hits_again,
+            shared_shoppers=options.shared_shoppers,
             wanted_truly={item: profile.appeal for item, profile in profiles.items()}
             if options.seasonal_sells_out
             else None,

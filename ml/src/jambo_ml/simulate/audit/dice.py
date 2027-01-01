@@ -138,6 +138,7 @@ REBUILT: Final = replace(
     supplier_ends_it=True,
     counts_are_work=True,
     worn_range=True,
+    shared_shoppers=True,
     booking_discount=True,
     brand_swaps=True,
     stock_costs=True,

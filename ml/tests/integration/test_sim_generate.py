@@ -312,6 +312,7 @@ NEEDS = {
     "price_elsewhere": ("tag_price",),
     "worn_range": ("goods", "core_styles", "demand_habits"),
     "pays_first": ("supplier_credit",),
+    "shared_shoppers": ("core_styles",),
     "supplier_ends_it": ("supplier_credit", "fixed_costs"),
     "sale_draws": ("tag_price",),
     "settled_stock": ("catalog_habits",),

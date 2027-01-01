@@ -218,6 +218,7 @@ from jambo_ml.simulate.world.season_orders import (
     orders_ahead,
 )
 from jambo_ml.simulate.world.season_view import SeasonView
+from jambo_ml.simulate.world.shared_shoppers import SharedShoppers, shared_shoppers
 from jambo_ml.simulate.world.shipments import ships
 from jambo_ml.simulate.world.size_runs import in_its_run
 from jambo_ml.simulate.world.smallest_order import (
@@ -498,6 +499,9 @@ class WorldBackOffice:
     # Whether this owner goes by how fast a seasonal hit sells against their plan when they order it
     # again in its season (HITS-AGAIN.md). It needs style_seasons.
     hits_again: bool = False
+    # Whether this owner knows that more shoes share the same shoppers, when they buy for a season
+    # (SHARED-SHOPPERS.md). It needs style_seasons. Off: each sells as one does today.
+    shared_shoppers: bool = False
     # How this owner keeps the shelves from filling up, and how many units of a size a first buy is
     # while nothing tells what sells. None: what is left of a dropped item stays until it is sold,
     # and such a first buy is the usual number of packs.
@@ -887,6 +891,10 @@ class WorldBackOffice:
     # had something on the record then. It is written down once and never changed, also when the
     # record turns out to have been wrong.
     _in_stock: deque[tuple[date, frozenset[str]]] = field(init=False)
+    # With shared_shoppers: how far this owner allows for it, and tonight's answers by the day a
+    # season begins.
+    _shares: SharedShoppers | None = field(init=False, default=None)
+    _parts: tuple[date, dict[date, float]] = field(init=False, default=(date.min, {}))
     # The same for the evenings of this owner's days of proof.
     _had_stock: deque[tuple[date, frozenset[str]]] = field(init=False)
     # What sells fast tonight, and the sizes of it that were there since it began to.
@@ -980,6 +988,11 @@ class WorldBackOffice:
                 sends_back=self.brand_swaps,
                 books_early=self.booking_discount,
             )
+        if self.shared_shoppers:
+            if self.style_seasons is None:
+                raise ValueError("Who shares the shoppers of a season needs to know the seasons")
+            if self._core_rule is not None:
+                self._shares = shared_shoppers(self.seed, self.store_id)
         if self.hits_again and self.style_seasons is None:
             raise ValueError("Who orders a hit again needs to know what is seasonal")
         if self.wanted_truly is not None and None in (self.style_seasons, self.stock_of):
@@ -1349,6 +1362,8 @@ class WorldBackOffice:
                 settings["quiet_hours"] = {"uses": share, "minutes_each": minutes_each}
         if self._counts_rule is not None:
             settings["stock_counts"] = _counts(self._counts_rule)
+        if self.shared_shoppers:
+            settings["shared_shoppers"] = None if self._shares is None else asdict(self._shares)
         if self._count_work is not None:
             settings["counts_are_work"] = asdict(self._count_work)
         if self._takes_more is not None:
@@ -4175,7 +4190,51 @@ class WorldBackOffice:
         """
         begins = self._seasons_begin[row.style_id, row.color]
         new_in = first_season(begins, self._core_rule.season_days, row.launch, self.first_day)
-        return self.last_years_sells if starts > new_in else 1.0
+        last_years = self.last_years_sells if starts > new_in else 1.0
+        return last_years * self._part_of_the_shoppers(starts)
+
+    def _part_of_the_shoppers(self, starts: date) -> float:
+        """What a size sells in the season that begins then, against the days that its pace is from.
+
+        By the owner's own list: the sizes that were in stock and in season on the evenings they
+        look back on, against those that will be on offer over that season. INTERIM: the evenings
+        are the first and the last of them, and the season is five days spread over it.
+        """
+        if self._shares is None or not self._in_stock:
+            return 1.0
+        today = self._in_stock[-1][0]
+        if self._parts[0] != today:
+            self._parts = today, {}
+        part = self._parts[1].get(starts)
+        if part is None:
+            rows = self._known(today)
+            seen = (self._in_stock[0], self._in_stock[-1])
+            now = [
+                sum(row.variant_id in there and self._is_wanted_on(row, day) for row in rows)
+                for day, there in seen
+            ]
+            # Who buys late buys for what is left of it.
+            ends = starts + timedelta(days=self._core_rule.season_days - 1)
+            begins = min(max(starts, today), ends)
+            step = (ends - begins).days / 4
+            days = [begins + timedelta(days=round(n * step)) for n in range(5)]
+            then = [
+                sum(
+                    row.launch <= day
+                    and (row.style_id, row.color) not in self._dropped
+                    and self._is_wanted_on(row, day)
+                    for row in rows
+                )
+                for day in days
+            ]
+            part = self._shares.part(now=sum(now) / len(now), then=sum(then) / len(then))
+            self._parts[1][starts] = part
+        return part
+
+    def _is_wanted_on(self, row: Variant, day: date) -> bool:
+        """Whether its owner thinks that day is in its season. A core shoe is always wanted."""
+        starts = self._season_start(row, day)
+        return starts is None or starts <= day
 
     def _sold_out_of_season(self, row: Variant, today: date) -> bool:
         """Whether the middle of the days this owner looks back on is outside the item's season."""
