@@ -63,7 +63,7 @@ jambo/
       (app)/layout.tsx              app shell: top bar and sidebar
       (app)/today/page.tsx
       (app)/schedule/page.tsx
-      (app)/[...soon]/page.tsx      or one page per coming-soon route
+      (app)/stock, /missed-demand, /purchasing, /suppliers, /profit-and-loss, /ask
       globals.css                   design tokens
     features/
       shell/                        TopBar, Sidebar, CalibrationCard, ComingSoon
@@ -188,14 +188,29 @@ alter table shifts add constraint shifts_no_overlap
 | `activity_events` | `id`, `store_id`, `occurred_at`, `actor_name`, `verb`, `summary`, `kind` | Feeds "On the floor now". Seeded in Phase 1. |
 | `agenda_items` | `id`, `store_id`, `title`, `detail`, `due_on`, `kind` | Feeds "Coming up". Seeded in Phase 1. |
 
+### Catalog and money (added Jan 2, 2027 for the first versions of the other pages)
+
+Owners and managers can read all of these, and staff none. The app writes only new `demand_requests`. The seed fills the rest.
+
+| Table | Key columns | Notes |
+| --- | --- | --- |
+| `suppliers` | `store_id`, `name`, `lead_time_days`, `payment_terms_days`, `minimum_order_cents`, `order_email`, `notes` | The usual terms. How long orders really took follows from `purchase_orders`. |
+| `styles` | `store_id`, `supplier_id`, `name`, `category`, `price_cents`, `unit_cost_cents`, `first_stocked_on`, `last_sold_on` | One product, whatever its size. |
+| `variants` | `style_id`, `size`, `sort_order`, `on_hand`, `sold_last_28_days` | One size. What is there now: it does not say since when a size is out. |
+| `style_weekly_sales` | `style_id`, `week_start_date`, `units`, `sales_cents` | 12 blocks of seven days counted back from yesterday, not the store's own weeks. |
+| `demand_requests` | `requested_at`, `style_id` (nullable), `style_name`, `size`, `outcome`, `bought_instead`, `value_cents` (nullable), `logged_by_name` | What a customer asked for and the store could not sell. Rows are only added. The database sets the moment and the name itself when a signed-in person adds one. An empty value means nobody knows the price. |
+| `purchase_orders`, `purchase_order_lines` | `supplier_id`, `number`, `status`, `ordered_on`, `expected_on`, `received_on`, and per size `quantity`, `received_quantity`, `unit_cost_cents` | `received_on` is set only when all of it is here. |
+| `bills` | `payee`, `kind`, `amount_cents`, `due_on`, `paid_on` | When cash leaves. |
+| `expenses` | `category`, `spent_on`, `amount_cents`, `note` | What running the store cost, on the day it belongs to. Never add bills and expenses: the same rent is in both. |
+
 ### Later tables (do not create in Phase 1)
 
 - **Connections:** `pos_connections`, `sync_runs`, `raw_events` (every payload from a POS, kept for replay).
-- **Catalog:** `brands`, `suppliers`, `styles`, `variants` (style, color, size, SKU, barcode, cost, price), `locations`.
-- **Facts:** `sales`, `sale_lines`, `returns`, `inventory_levels`, `inventory_snapshots_daily` (needed to know when an item was out of stock), `price_history`, `purchase_orders`, `purchase_order_lines`, `receipts`.
-- **Missed demand:** `demand_signals` (who asked for what size, the outcome: saved, substituted, walked out, notify me), `stock_lookups`, `substitutions`, `notify_requests`.
+- **Catalog:** `brands`, `locations`, and on `variants` the color, SKU, barcode, cost and price.
+- **Facts:** `sales`, `sale_lines`, `returns`, `inventory_levels`, `inventory_snapshots_daily` (needed to know when an item was out of stock), `price_history`, `receipts`.
+- **Missed demand:** `stock_lookups`, `substitutions`, `notify_requests`.
 - **Forecasts:** `demand_forecast_daily` (per variant and day, with quantiles and `model_version`), `forecast_runs`.
-- **Money:** `bills`, `bank_balances`, `expenses`, `supplier_terms`.
+- **Money:** `bank_balances`.
 
 ## How recommendations work
 
@@ -206,7 +221,7 @@ A recommendation is data, not code. The generator (seed in Phase 1, rules in Pha
 3. An **applier** for that `kind` runs. Appliers live in `src/features/recommendations/apply/` and share one interface: `apply(payload, context)` returns `done`, `needs_connection` or `failed`, plus an `undo` where possible.
 4. An `actions` row records the outcome.
 
-In Phase 1 only the `add_shift` applier does real work (it creates a draft shift). The `reorder` and `markdown` appliers return `needs_connection`, and the UI says "Approved. Jambo will send this once your POS is connected." This keeps the product honest and means later phases only have to add appliers.
+In Phase 1 only the `add_shift` applier does real work (it creates a draft shift). The `reorder` and `markdown` appliers return `needs_connection`, and the UI says that nothing was sent or changed and what the owner does now (the exact words are in `docs/04-phase-1.md`). This keeps the product honest and means later phases only have to add appliers.
 
 ## The AI layer
 

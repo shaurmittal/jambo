@@ -106,7 +106,7 @@ Use sentence case everywhere except the small uppercase section labels.
 - **Sidebar** (248px, `--bg`, right border): nav items are 40px tall with a 20px line icon and a 15px label. The active item is a `--surface` pill with a border and the soft card shadow. Section labels (INVENTORY, MONEY, TEAM) use the section label style. The reference shows count badges at the right edge of some items (mustard tint when the count needs attention, neutral otherwise). They are notification counts: things the owner has not seen yet. Do not show them until Jambo has notifications. The (9) and (2) in the sketch above only show where they will sit.
 - **Icons** (lucide): Today `Sun`, Ask Jambo the bear mark, Stock and sizes `Package`, Missed demand `Search`, Purchasing `Truck`, Profit and loss `TrendingUp`, Suppliers `Building2`, Schedule `CalendarDays`.
 - **Calibration card:** pinned to the bottom of the sidebar. Title "Calibration, day 5 of 7", one line of muted text, and a brown progress bar. Hidden once calibration ends.
-- **Coming-soon pages:** the nav item is visible and clickable. The page shows the bear, the page name, one sentence on what it will do and "Coming soon". No fake data.
+- **Coming-soon pages:** there are none since Jan 2, 2027. If one is needed again, the nav item is visible and clickable, and the page shows the bear, the page name, one sentence on what it will do and "Coming soon". No fake data.
 - **Mobile (under 768px):** the sidebar becomes a slide-in drawer opened from a menu button in the top bar. Page content becomes a single column.
 
 ## Components
@@ -120,7 +120,7 @@ Start from shadcn/ui and restyle to the tokens. Build these Jambo components in 
 - **Recommendation card:** described in `docs/04-phase-1.md`.
 - **Segmented control:** Today / Week / Month. The active segment is a `--surface` pill.
 - **List panel:** a card with a section label and rows whose first words are bold ("**Saturday** forecast traffic is 38% above normal.").
-- **Ask bar:** the bear mark, a single-line input and a black Ask button. Built in Phase 7 with Ask Jambo. Do not render it before it works.
+- **Ask bar:** the bear mark, a single-line input and a black Ask button. On Today since Jan 2, 2027: it opens Ask Jambo with the question.
 - **Toast:** bottom center, with an Undo action where the change can be undone.
 - **Empty state:** the bear, one sentence, one action.
 
@@ -137,7 +137,7 @@ Use Recharts.
 ## The bear
 
 - **Logo mark:** a simple, friendly bear face in `--brand` with a lighter muzzle. A placeholder is at `public/brand/jambo-bear.svg`. Use it for the top bar, favicon, the Ask Jambo nav icon and empty states until the founders supply final art, then swap the file and keep the name.
-- **Mascot:** the Ask Jambo reference shows a 3D cartoon bear waving, wearing a staff name badge. That image is the founders' art. When they export it with a transparent background, save it as `public/brand/jambo-mascot.png` and use it on the Ask Jambo page and on coming-soon pages. Until then, use the logo mark at a larger size.
+- **Mascot:** the Ask Jambo reference shows a 3D cartoon bear waving, wearing a staff name badge. That image is the founders' art. When they export it with a transparent background, save it as `public/brand/jambo-mascot.png` and use it on the Ask Jambo page. Until then, use the logo mark at a larger size.
 - Use the bear where Jambo is speaking or suggesting: next to "3 recommendations from last night", in the Ask bar, and on suggested shifts. Do not scatter it elsewhere.
 
 ## Writing in the UI
@@ -165,7 +165,6 @@ The Today image:
 - Spring stock arrives "in 5w" on one card and in "3 weeks" in Coming up. Use 5 weeks.
 - "Uses 6% of Jan budget" and "Under 30 hrs total" refer to data Phase 1 does not have. Leave out the budget, and show the employee's real weekly hours.
 - The macOS window dots, product photos of real shoes and a staff photo. This is a web app with no photos yet: no window dots, illustration tiles for products, initial circles for people.
-- The Ask bar at the bottom. It arrives with Ask Jambo in Phase 7.
 
 The Ask Jambo image:
 

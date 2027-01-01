@@ -23,7 +23,7 @@ Do not build these yet. Each has a later phase in `docs/05-roadmap.md`.
 - Language models and the Ask Jambo chat.
 - Staff logins, the shop floor app, texting or emailing the schedule.
 - Time clocks, payroll, tips, or checking labor law.
-- The other sidebar pages (they are "coming soon" pages).
+- The other sidebar pages (they are "coming soon" pages). Changed on Jan 2, 2027: Shaurya asked for first versions of all of them on demo data, see `docs/phases/first-pages.md`.
 - Billing, multi-store switching UI, settings pages beyond the team sheet.
 - Dark theme.
 
@@ -196,7 +196,7 @@ The shell reads real data too. The store name, label and user come from the data
 - Subline: the weather in words and the number of pending recommendations: "Mostly sunny today, 42° · 3 decisions need your approval." With none pending: "You're all caught up."
 - Weather card: icon, current temperature, and "Mostly sunny · High 52°". Weather comes from `weather_daily` through the `WeatherProvider` interface in `src/lib/weather/`. The demo store uses its seeded row. A real provider adapter (Open-Meteo is a simple one to start with; check its terms for commercial use before launch) refreshes the cache for non-demo stores. If there is no weather, hide the chip and drop the weather words. Never block the page on a weather request.
 - Period control: Today, Week, Month. Stored in the URL (`?period=week`) so it survives a reload.
-- **Ask Jambo** button: links to `/ask`, which is a coming-soon page in this phase. The Ask bar at the bottom of the reference image is built in Phase 7. Do not render a text box that does nothing.
+- **Ask Jambo** button: links to `/ask`, which answers a fixed list of questions since Jan 2, 2027 (`docs/phases/first-pages.md`). The Ask bar at the bottom of the reference image opens it. Do not render a text box that does nothing.
 
 ### KPI cards
 
@@ -234,7 +234,7 @@ Product images: the reference shows product photos. There are no product images 
 
 - Writes a decision (`approved`), sets the status, runs the applier for the kind, writes an `actions` row. All in one Server Action.
 - `add_shift`: creates a draft shift with `source = 'jambo'` and the recommendation's id. The card collapses to a resolved row: "Approved. Sam is on the schedule for Sat 12 to 4 PM as a draft. **View schedule** · **Undo**".
-- `reorder` and `markdown`: the applier returns `needs_connection`. The resolved row says: "Approved. Nothing was sent, because no POS is connected yet. Jambo will carry this out once it is. **Undo**". Do not write "Order placed" or "Price changed".
+- `reorder` and `markdown`: the applier returns `needs_connection`. The resolved row says what did not happen and what the owner does now. For a reorder: "Approved. Nothing was sent, because no supplier is connected. Copy the order on Purchasing and send it yourself. **Undo**". For a markdown: "Approved. No price was changed, because no POS is connected. Change it at your register. **Undo**". (Changed on Jan 2, 2027. It used to promise that Jambo would carry it out later, while Purchasing told the owner to send the order.) Do not write "Order placed" or "Price changed".
 - If the applier fails (for example the employee now has an overlapping shift), nothing is saved, the card stays, and a toast explains why in plain words with a suggestion ("Sam already has a shift then. Edit the suggestion or skip it.").
 
 **Edit**

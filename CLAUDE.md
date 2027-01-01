@@ -6,7 +6,7 @@ The team is two founders. Shaurya builds the product with Claude Code and is new
 
 ## Current phase: Phase 1
 
-Build the web app with two working pages, **Today** and **Schedule**, on a real database with seeded demo data. Everything else in the sidebar is a "coming soon" page. The full spec, task order and acceptance criteria are in `docs/04-phase-1.md`. Read it before writing Phase 1 code.
+Build the web app on a real database with seeded demo data. **Today** and **Schedule** are the two pages Phase 1 is about. The other six sidebar pages exist as first versions on demo data since Jan 2, 2027, at Shaurya's request (`docs/phases/first-pages.md`). The full spec, task order and acceptance criteria are in `docs/04-phase-1.md`. Read it before writing Phase 1 code.
 
 Do not build features from later phases early. If a later phase seems to need a hook now (a column, an interface), add the smallest hook and note it in `docs/DECISIONS.md`.
 
@@ -23,6 +23,7 @@ Read the doc that matches the task before starting. Do not read all of them ever
 | Building or changing any UI | `docs/02-design-system.md` and the images in `docs/design/` |
 | Touching the database, auth, folders or the AI layer | `docs/03-architecture.md` |
 | Working on Phase 1 | `docs/04-phase-1.md` |
+| Changing Stock, Missed demand, Purchasing, Suppliers, Profit or Ask | `docs/phases/first-pages.md` |
 | Planning beyond Phase 1 | `docs/05-roadmap.md` (write each new phase's spec in `docs/phases/`) |
 | Working in `ml/` | `docs/06-ml-plan.md` |
 | About to make a choice the docs don't cover | `docs/DECISIONS.md` (check first, then add yours) |
@@ -81,8 +82,20 @@ What Milestone 4 added (reasons are in `docs/DECISIONS.md`):
 - **Display formatting lives in `src/lib/time/format.ts` and `src/lib/money/format.ts`**, with the time zone or currency passed in. Typed money becomes cents in `src/lib/money/parse.ts`.
 - **An edit to a posted shift sets `status` to draft and keeps `published_at`.** A database trigger counts a deleted shift only when `published_at` is set. A shift never moves to another week.
 - **`save_employee` does not write `is_active`.** Switching a person off or on is its own update (`setEmployeeActive`).
-- **Still not installed: `date-fns` and Recharts.** Drag and drop is `@dnd-kit/core` (the classic package). Forms are `react-hook-form` with zod.
+- **Still not installed: `date-fns`.** Recharts is, for the charts in `src/components/charts/`. Drag and drop is `@dnd-kit/core` (the classic package). Forms are `react-hook-form` with zod.
 - **CI runs the database tests and the browser tests** in a second job that starts Supabase in Docker on the runner (`.github/workflows/ci.yml`).
+
+What Milestones 5 and 6 and the other pages added (reasons are in `docs/DECISIONS.md`):
+
+- **Every page with store money or stock is for owners and managers only.** Its `queries.ts` checks the role before it reads anything and answers `not_allowed` for staff, who see `OwnersOnly` from `src/features/pages/`. The shared title, stat cards, skeleton and load error are there too.
+- **Approve, Skip and Undo are in `src/features/recommendations/`.** What approving a kind does is one file in `apply/`. An applier decides and never writes: one Postgres function writes everything. `useDecisions` and `DecisionSlot` draw the buttons and the answer on every page that shows a suggestion.
+- **Read a list that can grow with `everyRow` from `src/lib/supabase/every-row.ts`.** Supabase cuts an answer at 1,000 rows without an error, and a total is then quietly too low.
+- **A price nobody knows is `null`, never 0** (`demand_requests.value_cents`).
+- **Count missed demand from `demand_requests`** (`readDemand`, `countRequestsInto`), so every page agrees about a day.
+- **Never add `bills` and `expenses`:** the same rent is in both. Goods sold are in neither (`cogs_cents`).
+- **Ask Jambo has no language model.** A new question is an entry in `src/lib/domain/ask/questions.ts`, an answer in `answers/` and its reads in `src/features/ask/answer-question.ts`. Never log or store what an owner types.
+- **The browser tests run in an order:** `chromium`, then `today`, then `suggestions`, because the last two approve a shift in the seeded week. If one fails, the later ones do not run.
+- **A button's spoken name must hold the words on it.** `tests/e2e/accessibility.spec.ts` scans every sidebar page and fails otherwise.
 
 What the ML track added (ML-0, reasons are in `docs/DECISIONS.md` under "ML track"):
 
