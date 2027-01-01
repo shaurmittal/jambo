@@ -1,5 +1,9 @@
 # Store generator integration
 
+## 1 January, 15:14 IST • `pays_first` waits for the checks lane
+
+Whom an owner pays first, and brands that keep their boxes until they are paid ([PAYS-FIRST.md](PAYS-FIRST.md), patch `trial/pays-first-runtime.diff`, cut from `b4f6f64`). Off by default, needs `supplier_credit`. **Fewer shops close with it (3 of 48 in a year, not 7), and most of those only later:** look at that before it is joined. `counts_are_work` is being measured and comes next.
+
 ## 1 January, 12:10 IST • Nothing waits to be connected
 
 - **`price_elsewhere` is connected** in `ishnoor/realism-rebuild` `b4f6f64` and in `REBUILT` ([PRICE-ELSEWHERE.md](PRICE-ELSEWHERE.md)). So are the two mends of the first day below. The patches in `trial/` are kept as they were made and need not be applied again.
