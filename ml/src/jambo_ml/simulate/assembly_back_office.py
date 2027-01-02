@@ -548,6 +548,8 @@ class WorldBackOffice:
     # The same owner booking early, and sending back what nobody buys (world/brand_deals.py).
     booking_discount: bool = False
     brand_swaps: bool = False
+    # Whether a place that a shoe left by going back to its brand counts as room for a new one.
+    fills_gaps: bool = False
     # What it cost to find somebody for hours that nobody was there for, from one day to another at
     # so much of the usual hours (world/thin_floor.py). None: nobody is paid for that.
     cover: Callable[[date, date, int], int] | None = None
@@ -926,6 +928,8 @@ class WorldBackOffice:
     _drop_rule: DropRule | None = field(init=False)  # None without range_drops
     # The evening each item was dropped from the range, by style and colour. It never comes back.
     _dropped: dict[tuple[str, str], date] = field(init=False, default_factory=dict)
+    # With fills_gaps: the places of shoes that went back to a brand and that nothing new has taken.
+    _empty_places: int = field(init=False, default=0)
     # Of those, the items whose leftovers were cleared out, and the variants that go tomorrow.
     _cleared: set[tuple[str, str]] = field(init=False, default_factory=set)
     _to_clear: tuple[str, ...] = field(init=False, default=())
@@ -3096,6 +3100,7 @@ class WorldBackOffice:
         back = tuple(one.variant_id for one in asked if one.agreed)
         for name in back:
             item = self._row[name].style_id, self._row[name].color
+            self._empty_places += self.fills_gaps and item not in self._dropped
             self._dropped.setdefault(item, today)
         return back
 
@@ -3560,7 +3565,12 @@ class WorldBackOffice:
         if not is_review(self._drop_rule, today, arrived=arrived):
             return
         items = self._range_items(today, visible, launch)
-        gone = drops(self.seed, self.store_id, today, self._drop_rule, items, arrived=arrived)
+        rule, room = self._drop_rule, 0
+        if arrived:
+            # Who makes no room for what comes in has none to count either.
+            room = min(self._empty_places, round(rule.per_arrival * arrived))
+            self._empty_places -= room
+        gone = drops(*(self.seed, self.store_id, today, rule, items), arrived=arrived, room=room)
         self._dropped |= dict.fromkeys(gone, today)
 
     def _too_slow(self, today: date, visible: Visible) -> frozenset[tuple[str, str]]:

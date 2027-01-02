@@ -192,3 +192,12 @@ def test_what_is_left_is_still_counted_and_marked_down() -> None:
 def test_dropped_is_yes_or_no() -> None:
     with pytest.raises(ValueError, match="dropped"):
         Line(seen(1), T, dropped=1)
+
+
+def test_a_place_that_is_empty_already_saves_an_old_shoe() -> None:
+    items = a_range(*range(20))
+    all_go = drops(1, "s", D, ONE_FOR_ONE, items, arrived=5)
+    fewer = drops(1, "s", D, ONE_FOR_ONE, items, arrived=5, room=2)
+    assert len(all_go) == 5 and len(fewer) == 3 and set(fewer) < set(all_go)
+    assert drops(1, "s", D, ONE_FOR_ONE, items, arrived=5, room=5) == ()
+    assert drops(1, "s", D, ONE_FOR_ONE, items, arrived=5, room=9) == ()

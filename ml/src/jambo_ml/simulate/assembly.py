@@ -630,6 +630,11 @@ class WorldOptions:
     # likely as any other, and nothing about the shop says why. It needs catalog_habits and
     # fixed_costs, for a shop that asks little lives by a cheap place or few staff.
     price_levels: bool = False
+    # A shoe that went back to its brand leaves a place, and the next new shoe takes it
+    # (ml/docs/world/FILLS-GAPS.md). Off, the owner drops another old shoe for the new one all the
+    # same, so a shop that sends shoes back gets smaller every year. It needs brand_swaps,
+    # range_drops and collections.
+    fills_gaps: bool = False
     # A street has a past. What can take people from it or bring them happens at the same pace in
     # every year, before the first day too (ml/docs/world/OLD-STREET.md). Off, an older shop begins
     # with a street where nothing ever happened, and then loses people in its second year. It needs
@@ -1254,6 +1259,11 @@ class WorldOptions:
             raise ValueError(
                 "trades_calendar is about when new seasonal goods come. It needs goods, with "
                 "core_styles, and the new styles of collections"
+            )
+        if self.fills_gaps and not (self.brand_swaps and self.range_drops and self.collections):
+            raise ValueError(
+                "fills_gaps is about the places of shoes that went back. It needs brand_swaps, "
+                "range_drops and collections"
             )
         if self.old_street and not self.lasting_loss:
             raise ValueError(
@@ -3676,6 +3686,7 @@ def world_store(
             deals=deals,
             booking_discount=options.booking_discount,
             brand_swaps=options.brand_swaps,
+            fills_gaps=options.fills_gaps,
             stock_rule=stock,
             sales_rule=reasoned,
             no_empty_signs=options.sale_draws,

@@ -125,12 +125,14 @@ def drops(
     items: Sequence[RangeItem],
     *,
     arrived: int | None,
+    room: int = 0,
 ) -> tuple[tuple[str, str], ...]:
     """The items to drop tonight, by style and colour. Ask on a review only.
 
     items is everything on sale that is not dropped yet, with what arrived today. What sold least
     a day goes first, as this owner's liking has it. Nothing goes that is new, or that sells
-    better than half of the range, and the last few always stay.
+    better than half of the range, and the last few always stay. room is how many places are empty
+    already, because a shoe went back to its brand since the last look: so many fewer have to go.
     """
     if len({(item.style_id, item.color) for item in items}) < len(items):
         raise ValueError("an item is there twice")
@@ -139,6 +141,7 @@ def drops(
     # A half is rounded up or down by chance.
     luck = Random(f"range-drops-half-v1/{seed}/{store_id}/{day}").random()
     count = int(wanted) + (luck < wanted - int(wanted))
+    count -= room
     slower = sorted(items, key=lambda item: (item.pace, item.style_id, item.color))
     slower = slower[: len(items) // 2]
 
