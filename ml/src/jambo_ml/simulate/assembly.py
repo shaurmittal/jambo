@@ -149,6 +149,7 @@ from jambo_ml.simulate.world.lost_shoppers import (
 from jambo_ml.simulate.world.markdown import markdown_profile
 from jambo_ml.simulate.world.markdown_steps import shoe_of
 from jambo_ml.simulate.world.mishaps import A_USUAL_RENT, is_shut, mishaps, rent_without
+from jambo_ml.simulate.world.moves_on import MovesOn, in_mind, moves_on
 from jambo_ml.simulate.world.neighbours import (
     Neighbours,
     minds_a_rival,
@@ -628,6 +629,10 @@ class WorldOptions:
     # likely as any other, and nothing about the shop says why. It needs catalog_habits and
     # fixed_costs, for a shop that asks little lives by a cheap place or few staff.
     price_levels: bool = False
+    # Shoppers forget a shoe that left the shop, and want one that is there (ml/docs/world/
+    # MOVES-ON.md). Off, every shoe a shop ever had goes on having people who want it, so a shop
+    # that changes its range loses more people every year. It needs on_the_wall.
+    moves_on: bool = False
     # Goods for the cold wait for the first snow, which in some years is little or late
     # (ml/docs/world/WINTERS.md). Off, a mild winter takes some 15 of 100 from them. It needs
     # departments, which says which goods are for the cold and where.
@@ -1243,6 +1248,10 @@ class WorldOptions:
             raise ValueError(
                 "trades_calendar is about when new seasonal goods come. It needs goods, with "
                 "core_styles, and the new styles of collections"
+            )
+        if self.moves_on and not self.on_the_wall:
+            raise ValueError(
+                "moves_on is about shoes that are not on the wall any more. It needs on_the_wall"
             )
         if self.price_levels and not (self.catalog_habits and self.fixed_costs):
             raise ValueError(
@@ -1912,6 +1921,7 @@ class WorldWall:
     rule: OnTheWall
     demand: "WorldDemand"  # for the menu that a shopper chose from
     broken: BrokenRuns | None = None  # how a shoe with few sizes left fares here (broken_runs.py)
+    forgets: MovesOn | None = None  # how soon people forget a shoe that left (moves_on.py)
 
     @cached_property
     def sizes(self) -> Mapping[str, int]:
@@ -1926,6 +1936,10 @@ class WorldWall:
         last_there: Mapping[str, date],
     ) -> WallDemand:
         gone_days = self._gone_days(day.day, last_there)
+        made = None
+        if self.forgets is not None:
+            made = self._in_mind(self.forgets, day.day, demand, discount_bps, gone_days)
+            demand = made
 
         sizes_there = {}
         if self.broken is not None:
@@ -1965,7 +1979,69 @@ class WorldWall:
             replace(demand, requests=tuple(ask for _, ask in said if ask is not None)),
             wanted={wants.request_id: wants for wants, ask in said if ask != wants},
             overlooked=overlooked,
+            made=made,
         )
+
+    def _in_mind(
+        self,
+        rule: MovesOn,
+        today: date,
+        demand: DayDemand,
+        discount_bps: Mapping[str, int],
+        gone_days: Mapping[str, int],
+    ) -> DayDemand:
+        """These shoppers with what they have in mind, now that some have forgotten a shoe."""
+
+        def thinks(wish: Request) -> Request | None:
+            if shoe_of(wish.first_choice) not in gone_days:
+                return wish
+            mind = in_mind(
+                self.seed,
+                self.store_id,
+                rule,
+                Wants(wish.request_id, wish.first_choice, wish.alternatives, wish.kind == EXACT),
+                gone_days,
+                self.demand.menu_of(today, discount_bps, wish),
+            )
+            if mind is None:
+                return None
+            return replace(wish, first_choice=mind.first, alternatives=mind.alternatives)
+
+        found = []
+        for wants in demand.requests:
+            first, second = thinks(wants), wants.second
+            if second is None:
+                found.append(first)
+            elif second.first_choice == wants.first_choice:  # two of the same stay two of it
+                if first is not None:
+                    both = {"first_choice": first.first_choice, "alternatives": first.alternatives}
+                    first = replace(first, second=replace(second, **both))
+                found.append(first)
+            else:
+                also = thinks(second)
+                if first is None:
+                    # They came for the other thing alone, and it is all they ask for.
+                    if also is not None:
+                        both = {
+                            "first_choice": also.first_choice,
+                            "alternatives": also.alternatives,
+                            "return_after_days": also.return_after_days,
+                        }
+                        first = replace(wants, **both, second=None, second_anyway=False)
+                    found.append(first)
+                    continue
+                taken = (first.first_choice, *first.alternatives)
+                if also is not None and also != second:
+                    if also.first_choice in taken:
+                        also = None
+                    else:
+                        rest = tuple(one for one in also.alternatives if one not in taken)
+                        also = replace(also, alternatives=rest)
+                elif also is not None and first != wants and also.first_choice in taken:
+                    also = None
+                anyway = wants.second_anyway and also is not None
+                found.append(replace(first, second=also, second_anyway=anyway))
+        return replace(demand, requests=tuple(one for one in found if one is not None))
 
     def _passed_over(self, wants: Request, sizes_there: Mapping[str, float]) -> frozenset[str]:
         """The shoes this shopper thought of, that are there and that they do not see."""
@@ -3069,6 +3145,10 @@ def world_store(
     if options.on_the_wall:
         wall_rule = on_the_wall(seed, store.store_id)
         resolved["on_the_wall"] = asdict(wall_rule)
+    forgets = None
+    if options.moves_on:
+        forgets = moves_on(seed, store.store_id, demand.range_pull)
+        resolved["moves_on"] = asdict(forgets)
     broken = None
     if options.broken_runs:
         broken = broken_runs(seed, store.store_id)
@@ -3804,7 +3884,7 @@ def world_store(
         memory=memory,
         wall=None
         if wall_rule is None
-        else WorldWall(seed, store.store_id, wall_rule, wants, broken=broken),
+        else WorldWall(*(seed, store.store_id, wall_rule, wants), broken=broken, forgets=forgets),
         wall_places=places,
         patience=patience,
         hope=hope,

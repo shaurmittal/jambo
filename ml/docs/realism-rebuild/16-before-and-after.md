@@ -84,3 +84,15 @@ Counting, only in the rebuilt world: the best shoes every week -0.4 (-0.6 to -0.
 | An owner who knows no seasons | +0.5 | +1.1 | +0.7 (-0.2 to +1.1) |
 
 So the nicer numbers on these shops come from the shops. **In larger and healthier shops the lazy rules pay less.** That was not looked for, and it is one group of 24. The two lazy rules, never marking down and a plain six-week buyer, are as open as they were.
+
+## The lazy rules with the new seasons (2 January, 15:48 IST)
+
+`0cecfe7f` with and without `place_year` and `winters`, 24 shops of seeds 4040, 4141 and 4242, a year, computed once. Result at cost before the owner's pay, points of sales against the owner as they are. February and the winters had the two faults then that are mended since.
+
+| | Without the seasons | With them |
+| --- | ---: | ---: |
+| Never marks down | +1.8 (13 shops better, 2 worse at 26 weeks) | +1.6 (16 better, 0 worse) |
+| Replaces what it sold in six weeks | +3.0 (19 better, 3 worse) | +3.4 (16 better, 4 worse) |
+| An owner who knows no seasons | +1.5 (14 better, 4 worse) | +1.6 (15 better, 5 worse) |
+
+**The new seasons do not mend this.** An owner who knows no seasons still does better than ours, also in a world with stronger seasons. By Ishnoor's order the shoe that is no longer there is mended first, and then all three are measured again.

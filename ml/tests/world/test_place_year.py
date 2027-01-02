@@ -8,8 +8,10 @@ import pytest
 
 from jambo_ml.simulate.world.business import business
 from jambo_ml.simulate.world.calendar import holidays, months_of, season_factor, store_calendar
+from jambo_ml.simulate.world.goods import Goods, GoodsRule
 from jambo_ml.simulate.world.place import season_lean
 from jambo_ml.simulate.world.place_year import (
+    DAYS,
     HARD,
     MILD,
     month_factor,
@@ -30,8 +32,12 @@ TORONTO = "America/Toronto"
 
 
 def test_the_founders_months_are_those_of_a_middling_shop() -> None:
-    assert usual_months(0, "USD") == pytest.approx(MILD, rel=0.001)
-    assert usual_months(1, "CAD") == pytest.approx(HARD, rel=0.001)
+    """His numbers are whole months. A day of February stands above its month, being one of few."""
+    for winter, currency, his in ((0, "USD", MILD), (1, "CAD", HARD)):
+        days = usual_months(winter, currency)
+        whole = [a_day * n for a_day, n in zip(days, DAYS, strict=True)]
+        assert [month / mean(whole) for month in whole] == pytest.approx(his, rel=0.005)
+        assert days[1] / his[1] > 1.05
     years = [place_year(seed, store, 1.0) for seed, store in STORES]
     for month in (0, 1, 3, 6, 11):
         middle = median(year.months[month] for year in years)
@@ -40,8 +46,9 @@ def test_the_founders_months_are_those_of_a_middling_shop() -> None:
 
 def test_february_goes_by_the_country() -> None:
     usa, canada = usual_months(0.5, "USD"), usual_months(0.5, "CAD")
-    assert usa[1] / usa[0] > 1.1
-    assert canada[1] / canada[0] < 1
+    shorter = DAYS[1] / DAYS[0]
+    assert usa[1] / usa[0] * shorter > 1.1
+    assert canada[1] / canada[0] * shorter < 1
 
 
 def test_shops_differ_and_a_few_stand_at_a_campus() -> None:
@@ -167,3 +174,22 @@ def test_a_shop_has_as_many_visits_a_year_as_without() -> None:
         open_days = [day for day in days if shut.get(day) not in calendar.closed_on]
         seasons = sum(season_factor(calendar, store.currency, day) for day in open_days) / 365
         assert calendar.level * seasons == pytest.approx(calendar.year_factor)
+
+
+def test_a_december_without_snow_takes_what_the_founder_said_and_not_more() -> None:
+    """40 to 60 of 100 from a boot that feels all of it, the warm weather of such a winter in it."""
+    rule, left = GoodsRule(2.0, 1.0, 0.2, 0.7), []
+    days = [date(2026, 12, 1) + timedelta(days=n) for n in range(31)]
+    item = ("boot", "black")
+    for seed in range(1500):
+        if kind(seed, 1.0) != "none":
+            continue
+        boots = Goods(
+            *(seed, TORONTO, rule, {"boot": "cold"}, {item: date(2026, 9, 1)}),
+            *({item: date(2026, 9, 1)}, {"boot": 5000}, {"boot": 12_000}),
+        )
+        snowy = replace(boots, snow={"boot": 1.0}, hard=1.0)
+        calm = snow_factor(seed, TORONTO, date(2026, 10, 1), 1.0, 1.0)
+        left.append(mean(snowy.draws(day)[item] for day in days) / calm)
+    assert len(left) > 30
+    assert 0.4 < median(left) < 0.6

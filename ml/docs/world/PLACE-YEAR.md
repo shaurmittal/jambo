@@ -51,3 +51,7 @@ Seeds 4040, 4141 and 4242, a year, each shop against itself, computed once. Both
 | Closed | 1 and 1 of 24 | |
 
 **The line was written before:** pairs and closings within 5%, for no trade is added. It holds. One year holds one winter, so this says nothing about what a winter without snow does to a shop. Whether the lazy buyers still win is being run. Both stay off until somebody who did not build them has judged them.
+
+## Mended on 2 January 2027, after the independent checker
+
+**February was 8 of 100 too low.** Ishnoor's twelve numbers are whole months, and we took them for a mean day of each. So a short month lost its days twice. Now each is divided by its days first. Of 231 and 249 shops of fresh seeds (9201 to 9240) the middle one is within 5 of 100 of his numbers in every month, but for December in the hardest places, which is 6 too low because some of these shops sell for running or stand at a campus.

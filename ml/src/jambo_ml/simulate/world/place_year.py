@@ -30,6 +30,9 @@ Months = tuple[float, ...]
 
 MILD: Final[Months] = (0.70, 0.78, 0.92, 0.98, 1.02, 1.00, 0.96, 1.12, 1.06, 1.00, 1.10, 1.36)
 HARD: Final[Months] = (0.66, 0.64, 0.80, 0.92, 1.06, 1.04, 0.98, 1.14, 1.12, 1.04, 1.18, 1.42)
+# The numbers are what a whole month sells against a mean month, so a short February is already low
+# in them. A day of it is what has to come out of them (_a_day).
+DAYS: Final[Months] = (31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
 # One shop feels its year more than another: 1 is as above, and 0.5 a shop that is nearly flat.
 FEELS: Final = (0.5, 1.5)
 OWN_MONTHS: Final = 0.06  # how far a month of one shop is off for reasons of its own
@@ -65,13 +68,18 @@ def _level(months: Sequence[float]) -> Months:
     return tuple(month / mean for month in months)
 
 
+def _a_day(months: Sequence[float]) -> Months:
+    """What a day of each month has, of months that are given whole."""
+    return _level([month / days for month, days in zip(months, DAYS, strict=True)])
+
+
 def _is_a_year(months: Sequence[float]) -> bool:
     return len(months) == 12 and all(isfinite(month) and month > 0 for month in months)
 
 
 @dataclass(frozen=True, slots=True)
 class PlaceYear:
-    """What the months of one shop are, against its own mean month. Hidden."""
+    """What a mean day of each month is in one shop, against its own mean day. Hidden."""
 
     months: Months  # with its holidays in them
     usual: Months  # of a middling shop in this place, which everybody in the trade knows
@@ -84,7 +92,11 @@ class PlaceYear:
 
 
 def usual_months(winter: float, currency: str) -> Months:
-    """The year of a middling shop where the winters are so hard, from 0 to 1."""
+    """A mean day of each month in a middling shop where the winters are so hard, from 0 to 1."""
+    return _a_day(_whole_months(winter, currency))
+
+
+def _whole_months(winter: float, currency: str) -> Months:
     if not isfinite(winter) or not 0 <= winter <= 1:
         raise ValueError(f"impossible winter: {winter!r}")
     months = [exp((1 - winter) * log(a) + winter * log(b)) for a, b in zip(MILD, HARD, strict=True)]
@@ -98,7 +110,7 @@ def place_year(seed: int, store: Store, winter: float) -> PlaceYear:
     def draw(name: str) -> Random:
         return Random(f"place-year-v1/{seed}/{store.store_id}/{name}")
 
-    usual = usual_months(winter, store.currency)
+    usual = _whole_months(winter, store.currency)
     feels = draw("feels").uniform(*FEELS)
     own = draw("own")
     months = [month**feels * exp(own.gauss(0, OWN_MONTHS)) for month in usual]
@@ -114,7 +126,7 @@ def place_year(seed: int, store: Store, winter: float) -> PlaceYear:
         three = store.currency == "CAD" and draw("terms").random() < HAS_THREE
         campus, by = ("three terms", THREE_TERMS) if three else ("two terms", TWO_TERMS)
         months = [month * more for month, more in zip(months, by, strict=True)]
-    return PlaceYear(_level(months), usual, sells_for, campus)
+    return PlaceYear(_a_day(months), _a_day(usual), sells_for, campus)
 
 
 def left_for_the_months(of_holidays: Sequence[float], months: Sequence[float]) -> Months:

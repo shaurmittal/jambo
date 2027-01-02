@@ -256,6 +256,10 @@ class WallDemand:
     # Who did not see some of the shoes that are there, by the id of the request as it was made: the
     # variants of their own wishes that they missed. To them it is as if those were gone.
     overlooked: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    # The day's demand once those who forgot a shoe that left the shop want another one or nothing
+    # (moves_on.py). All of the above is then said of this. None: everybody wants what the demand
+    # source made.
+    made: DayDemand | None = None
 
 
 class WallPlaces(Protocol):

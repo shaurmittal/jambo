@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from datetime import date, timedelta
+from math import exp
 
 import pytest
 
@@ -9,6 +10,7 @@ from jambo_ml.simulate.assembly import WorldOptions, world_store
 from jambo_ml.simulate.audit.dice import REBUILT
 from jambo_ml.simulate.core.clock import business_days
 from jambo_ml.simulate.world.climate import climate
+from jambo_ml.simulate.world.place import warm_spell, warmth
 from jambo_ml.simulate.world.winters import snow_factor
 
 SEED, FIRST = 42, date(2026, 1, 5)
@@ -67,5 +69,9 @@ def test_the_snow_is_in_the_wish_for_goods_for_the_cold_and_in_no_other() -> Non
         for item, factor in before.items():
             snow = 1.0
             if was.kinds[item[0]] == "cold":
-                snow = snow_factor(SEED, now.region, day, now.snow[item[0]], now.hard)
+                # How warm the whole winter is goes out of the weather and the season. It is what
+                # says whether there is snow, and must not count twice.
+                lean = warmth(SEED, now.region, day) - warm_spell(SEED, now.region, day)
+                snow = exp(now.rule.weather * lean) / was._season("cold", day)
+                snow *= snow_factor(SEED, now.region, day, now.snow[item[0]], now.hard)
             assert after[item] == pytest.approx(factor * snow)
