@@ -36,3 +36,18 @@
 - No town has a name. A race, a festival or a parade is a fair in `known_dates.py`.
 - San Francisco and Walnut Creek differ only by how hard their winters are. A cold August is not there.
 - A single shop can still have its best month in another month than December. `swing` in `calendar.py` gives good and bad weeks of any size up to 0.8 on a log scale, and that is not touched here.
+
+## With `winters`, on 24 fresh shops
+
+Seeds 4040, 4141 and 4242, a year, each shop against itself, computed once. Both settings on (`0cecfe7f`) against both off (`ad6a672b`, which is the same world without them). 23 shops that stayed open, middle shop, 90 of 100 draws in brackets:
+
+| With them | | Up / down |
+| --- | ---: | ---: |
+| Visits | +0.3% (-0.4 to +1.7) | 14 / 9 |
+| Pairs sold | +1.4% (-0.7 to +2.7) | 14 / 9 |
+| Stock after a year | +1.0% (-5.4 to +2.6) | 13 / 10 |
+| First choice not there | +0.1 points (-1.4 to +1.1) | 12 / 11 |
+| Earned | +0.5 points (-0.1 to +1.3) | 14 / 9 |
+| Closed | 1 and 1 of 24 | |
+
+**The line was written before:** pairs and closings within 5%, for no trade is added. It holds. One year holds one winter, so this says nothing about what a winter without snow does to a shop. Whether the lazy buyers still win is being run. Both stay off until somebody who did not build them has judged them.
