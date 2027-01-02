@@ -13,4 +13,4 @@
 
 It was stopped after six of the shops. That is few, but none of them moved as expected.
 
-**What is the cause then.** The stock of an older shop grows once and then stays: 1.55 times the first day after a year, and 0.97 times that after another (37 shops). The first day that we write down is not the one that the shop's own rules would make. The proposal for that is on issue #1: let an older shop live for a year before its records begin.
+**What is the cause then.** Most of the growth comes once: 1.55 times the first day after a year, and 0.97 times that after another (37 shops). After that it creeps, by some 6 to 9% a year in the third and the fourth year (12 to 14 shops, `TWO-YEARS.md` on `cloud/two-years`). The first day that we write down is not the one that the shop's own rules would make. The proposal for that is on issue #1: let an older shop live for a year before its records begin.
