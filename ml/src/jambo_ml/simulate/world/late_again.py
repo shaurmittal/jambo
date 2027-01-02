@@ -32,7 +32,7 @@ CLEAN_DAYS: Final = (90, 210)  # without a late bill, until the shop has days to
 REMEMBERS_DAYS: Final = (365, 730)  # after a slip: another one within them is a second time
 CHARGES: Final = 0.5  # of large brands add a fee
 FEE_BPS: Final = (100, 150)  # of what is late, for every month
-A_MONTH: Final = 30  # days, for the fee
+A_MONTH: Final = 30  # days late, until a bill costs a fee
 CANCELS_AFTER: Final = (20, 60)  # days that a season's order lies ready and the bill is not paid
 SCARCE: Final = 0.15  # of a brand's styles are ones that it has too few of
 OTHERS_FIRST: Final = (0.4, 0.8)  # of the orders for those, from a shop that was late twice
@@ -133,14 +133,13 @@ def is_last_in_line(rule: LateRule, slips: Slips, today: date) -> bool:
 def fee_cents(rule: LateRule, today: date, late: Iterable[tuple[date, int]]) -> int:
     """What is added tonight, for bills by the day they were due and what is still to pay of them.
 
-    A bill costs something on every thirtieth day that it is late.
+    It stands on the statement of the first of the month, for what is a month late or more.
     """
     owed = 0
     for due, cents in late:
         if cents < 0:
             raise ValueError("nobody owes less than nothing")
-        days = (today - due).days
-        if days > 0 and days % A_MONTH == 0:
+        if today.day == 1 and (today - due).days >= A_MONTH:
             owed += cents
     return round(owed * rule.fee_bps / 10_000)
 

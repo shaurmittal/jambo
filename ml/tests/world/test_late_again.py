@@ -77,11 +77,15 @@ def test_one_long_slip_is_one_slip_and_ends_in_no_orders() -> None:
     assert seen[120][0] == "credit"
 
 
-def test_a_fee_falls_on_every_thirtieth_day() -> None:
-    bill = [(D, 100_000)]
-    assert [day for day in range(95) if fee_cents(RULE, evening(day), bill)] == [30, 60, 90]
-    assert fee_cents(RULE, evening(30), bill) == 1_200
-    assert fee_cents(RULE, evening(30), [*bill, (evening(1), 50_000)]) == 1_200
+def test_a_fee_stands_on_every_statement_while_a_bill_is_a_month_late() -> None:
+    bill = [(D, 100_000)]  # due on 5 January
+    days = [evening(day) for day in range(120)]
+    charged = [day for day in days if fee_cents(RULE, day, bill)]
+    assert charged == [date(2026, 3, 1), date(2026, 4, 1), date(2026, 5, 1)]
+    march = date(2026, 3, 1)
+    assert fee_cents(RULE, march, bill) == 1_200
+    thirty, fewer = march - timedelta(days=30), march - timedelta(days=29)
+    assert fee_cents(RULE, march, [*bill, (thirty, 50_000), (fewer, 70_000)]) == 1_800
     with pytest.raises(ValueError, match="less than nothing"):
         fee_cents(RULE, D, [(D, -1)])
 

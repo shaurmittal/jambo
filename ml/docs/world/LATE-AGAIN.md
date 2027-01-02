@@ -19,7 +19,7 @@ says what really happens, and that the second time is another matter than the fi
 | A season's order that is ready | Waits for the money | **Cancelled** once it has waited 20 to 60 days |
 | 15 to 60 days later still not paid | No orders at all | The same |
 
-Half of the large brands also add 1 to 1.5 of 100 for every 30 days that a bill is late.
+Half of the large brands also add 1 to 1.5 of 100 on the first of every month, for bills that are a month late or more.
 
 ## What is Ishnoor's and what is mine
 
