@@ -80,6 +80,8 @@ ARMS: Final[Mapping[str, Mapping[str, object]]] = {
     "trouble on days of its own": {"bad_spells": True},
     "the range keeps up": {"keeps_up": True},
     "older shops plan with twice their sales": {"plans_by_sales": False},
+    "the first day lies evenly": {"settled_mix": False},
+    "slow shoes are kept full": {"slow_shoes": False},
     "the range goes by chance": {"keeps_up": False},
     # What counting more is worth (capability 1.8). The records of the first day stay the same.
     "nobody counts the best every week": {},

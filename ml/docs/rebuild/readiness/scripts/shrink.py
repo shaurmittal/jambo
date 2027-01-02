@@ -102,10 +102,14 @@ g = p.group_by(KEY).agg(
     take=pl.col("cents").filter(pl.col("kind") == "sale").sum()
     - pl.col("cents").filter(pl.col("kind") == "refund").sum(),
     fixed=pl.col("cents")
-    .filter((pl.col("kind") == "invoice") & ~pl.col("reference").str.starts_with("supplier"))
+    .filter(
+        (pl.col("kind") == "invoice") & ~pl.col("reference").str.contains("/receipt/", literal=True)
+    )
     .sum(),
     goods=pl.col("cents")
-    .filter((pl.col("kind") == "invoice") & pl.col("reference").str.starts_with("supplier"))
+    .filter(
+        (pl.col("kind") == "invoice") & pl.col("reference").str.contains("/receipt/", literal=True)
+    )
     .sum(),
     home=pl.col("cents").filter(pl.col("kind") == "owner").sum(),
 )

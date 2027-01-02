@@ -171,6 +171,7 @@ from jambo_ml.simulate.world.owner_pay import (
     weekly_spending,
 )
 from jambo_ml.simulate.world.owner_types import OwnerType
+from jambo_ml.simulate.world.pay_by_books import PayPlan, pay_by_books
 from jambo_ml.simulate.world.pays_first import (
     Owed,
     PaysFirst,
@@ -224,6 +225,7 @@ from jambo_ml.simulate.world.season_view import SeasonView
 from jambo_ml.simulate.world.shared_shoppers import SharedShoppers, shared_shoppers
 from jambo_ml.simulate.world.shipments import ships
 from jambo_ml.simulate.world.size_runs import in_its_run
+from jambo_ml.simulate.world.slow_shoes import SlowShoes, is_slow
 from jambo_ml.simulate.world.smallest_order import (
     Sells,
     SmallestOrder,
@@ -570,6 +572,11 @@ class WorldBackOffice:
     owner_pay: OwnerPay | None = None
     planned_week_cents: float = 0.0
     planned_goods_cents: float = 0.0
+    # With pay_by_books: what the owner lives on and what a month leaves by their plan. None: the
+    # pay of owner_pay holds for the whole run.
+    pay_plan: PayPlan | None = None
+    # When this owner stops refilling an all-year shoe that hardly sells. None: no owner does.
+    slow_shoes: SlowShoes | None = None
     # Whether this shop may have a card or a credit line for bills that the bank does not cover. It
     # needs owner_pay, for the limit goes by planned_week_cents.
     credit_line: bool = False
@@ -775,6 +782,8 @@ class WorldBackOffice:
     # Of those orders, what is too far away for the owner to count tonight, by variant and in cents.
     _far_units: Counter[str] = field(init=False, default_factory=Counter)
     _far_cents: int = field(init=False, default=0)
+    # With slow_shoes: the items that the owner does not refill tonight.
+    _slow: frozenset[tuple[str, str]] = field(init=False, default=frozenset())
     # The units that tonight's buys for a season were meant to have.
     _season_wants: dict[str, int] = field(init=False, default_factory=dict)
     # When the books were last brought up to date. Sales entered from then on are not in them.
@@ -919,6 +928,8 @@ class WorldBackOffice:
     # With smallest_orders: how much more than they need this owner takes to get an order through.
     # Hidden. None: no brand asks for that.
     _takes_more: TakesMore | None = field(init=False, default=None)
+    # With pay_by_books: the owner with the pay that the books allowed on the last evening.
+    _pays: OwnerPay | None = field(init=False, default=None)
     # The evening each variant was last put down for a count.
     _count_asked: dict[str, date] = field(init=False, default_factory=dict)
     _first_campaign_day: int = field(init=False)
@@ -2290,7 +2301,8 @@ class WorldBackOffice:
         a year. Passed over, it is still on their list for a later look.
         """
         idle: set[Effort] = set()
-        if self.owner_pay is None or self.owner_pay.pay_cents == 0:
+        pays = self._pays or self.owner_pay
+        if pays is None or pays.pay_cents == 0:
             idle.add("own pay")  # nobody has a pay to cut
         if not self._whom_to_ask(today):
             idle.add("ask for time")
@@ -2404,7 +2416,10 @@ class WorldBackOffice:
         owed_cents = sum(cents for _, cents in unpaid) + self._debt.open_cents
         a_week = weekly_cents(self._costs_now(today), self._monthly_cents())
         days = min((today - self.first_day).days + 1, SPENDING_DAYS)
-        in_a_loss = takes_nothing(rule, days, self._left_lately_cents(today))
+        left_cents = self._left_lately_cents(today)
+        in_a_loss = takes_nothing(rule, days, left_cents)
+        if self.pay_plan is not None:
+            rule = self._pays = pay_by_books(self.pay_plan, rule, days, left_cents)
         pay = pay_tonight(
             rule,
             self.seed,
@@ -2813,6 +2828,7 @@ class WorldBackOffice:
         fast = frozenset(item for item in self._fast if item not in self._dropped)
         came_in = self._typed_in(today, visible)
         self._note_what_is_far(today)
+        self._slow = self._too_slow(today, visible)
         lines = [self._line(row, today, visible, fast, came_in) for row in self._known(today)]
         ahead = self._order_ahead(today, lines)
         if ahead:
@@ -2918,7 +2934,11 @@ class WorldBackOffice:
             coming = {name for quote in choice.quotes for name in quote.quantities}
             too_small = tuple(waits for waits in too_small if waits[0] not in coming)
         placed = ahead + placed + [self._place_elsewhere(order) for order in others]
-        placed += self._look_at_closeouts(today, visible, placed, free_cents)
+        leftovers = self._look_at_closeouts(today, visible, placed, free_cents)
+        placed += leftovers
+        # What a brand sells off brings some of it after all, and wants no smallest order.
+        taken = {order.variant_id for order, _ in leftovers}
+        too_small = tuple(waits for waits in too_small if waits[0] not in taken)
         orders = [order for order, _ in placed]
         self._remember_the_advice(today, visible, orders)
         planned = [event for _, schedule in placed for event in schedule]
@@ -3525,6 +3545,34 @@ class WorldBackOffice:
         items = self._range_items(today, visible, launch)
         gone = drops(self.seed, self.store_id, today, self._drop_rule, items, arrived=arrived)
         self._dropped |= dict.fromkeys(gone, today)
+
+    def _too_slow(self, today: date, visible: Visible) -> frozenset[tuple[str, str]]:
+        """The all-year shoes of which the owner puts nothing back tonight (slow_shoes.py).
+
+        By the store's own records, and only once a shoe has been on sale for as long as they look
+        back. INTERIM: a simple rule in the owner's place has no such habit, and while a shoe is
+        slow an adviser says nothing about it either.
+        """
+        rule = self.slow_shoes
+        if rule is None or rule.most_weeks is None or self.buying_rule != "owner":
+            return frozenset()
+        since = today - timedelta(days=LOOKS_BACK_DAYS - 1)
+        if since < self.first_day:
+            return frozenset()
+        sold: Counter[tuple[str, str]] = Counter()
+        there: Counter[tuple[str, str]] = Counter()
+        for row in self._known(today):
+            item = row.style_id, row.color
+            if item in self._seasons_begin or row.launch > since:
+                continue
+            sold[item] += visible.units_sold(row.variant_id, since, today)
+            there[item] += max(0, visible.recorded_units(row.variant_id))
+            there[item] += self._on_order(row.variant_id)
+        return frozenset(
+            item
+            for item, units in there.items()
+            if is_slow(rule, sold=sold[item], there_or_coming=units)
+        )
 
     def _make_the_range_smaller(self, today: date, visible: Visible) -> None:
         """Drop a part of the range at once, on the evening an owner in trouble decides to."""
@@ -4258,7 +4306,9 @@ class WorldBackOffice:
             belief=self._beliefs.get((row.style_id, row.color)),
             # A supplier that sends nothing gets no orders, and neither does one that has said it
             # has none until some day. Everything else goes on as before.
-            dropped=self._is_given_up(row) or self._more_from.get(variant_id, today) > today,
+            dropped=self._is_given_up(row)
+            or self._more_from.get(variant_id, today) > today
+            or (row.style_id, row.color) in self._slow,
             marked_bps=self._marked_down.get(variant_id, 0),
             tag_days=None if tag_changed is None else (today - tag_changed).days,
             came_in=variant_id in came_in,

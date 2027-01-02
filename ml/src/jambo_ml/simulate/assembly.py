@@ -174,6 +174,7 @@ from jambo_ml.simulate.world.overheads import overheads, wages_without
 from jambo_ml.simulate.world.owner_leaves import leaves
 from jambo_ml.simulate.world.owner_pay import (
     goods_to_come,
+    lives_on_cents,
     opening_cents,
     owner_pay,
     season_cents,
@@ -186,6 +187,7 @@ from jambo_ml.simulate.world.patient_shoppers import (
     one_day,
     patient_shoppers,
 )
+from jambo_ml.simulate.world.pay_by_books import PayPlan
 from jambo_ml.simulate.world.people import OWNER, people, team
 from jambo_ml.simulate.world.place import place_rule
 from jambo_ml.simulate.world.price_rises import Rise, cost_on, price_on, rises
@@ -202,6 +204,7 @@ from jambo_ml.simulate.world.sale_draws import (
 from jambo_ml.simulate.world.scenarios import conditions
 from jambo_ml.simulate.world.season_orders import CLOSES_DAYS, SHOWS_DAYS, book_of, shown_on
 from jambo_ml.simulate.world.season_view import season_view
+from jambo_ml.simulate.world.settled_mix import seen_to_sell, settled_mix
 from jambo_ml.simulate.world.settled_stock import REALLY_SELLS, settled_weeks
 from jambo_ml.simulate.world.settled_stock import SOLD_OF_ASKED as SOLD_OF_ASKED_NOW
 from jambo_ml.simulate.world.shop_limits import (
@@ -221,6 +224,7 @@ from jambo_ml.simulate.world.shopper_types import (
     shopper_types,
 )
 from jambo_ml.simulate.world.size_runs import size_runs, with_size_runs
+from jambo_ml.simulate.world.slow_shoes import slow_shoes
 from jambo_ml.simulate.world.smallest_order import smallest_order
 from jambo_ml.simulate.world.sound_returns import return_rule
 from jambo_ml.simulate.world.sound_shops import sound_costs, sound_loan
@@ -578,6 +582,21 @@ class WorldOptions:
     # its stock, rent and staff fit. So it begins with money for a shop of twice its size, and the
     # owner takes home what is over. A new opening still goes by what its owner hoped.
     plans_by_sales: bool = False
+    # Whether the first day's stock of a shop that exists already lies where a year of sales has
+    # shown that it sells (world/settled_mix.py), for the same money. Without it the sizes that
+    # sell most begin with 6 weeks and those that hardly sell with 37, and the stock grows by a
+    # third in the first nine months. A new opening is left alone. It needs fits_its_sales.
+    settled_mix: bool = False
+    # The owner's pay goes by what the shop's own books left in the last 91 days, and no longer by
+    # the plan of the first day for the whole run (ml/docs/world/PAY-BY-BOOKS.md). Days that the
+    # shop has not had yet go by the plan. Never more than the owner lives on. Who takes money as
+    # it comes looks at no books. It needs owner_pay, and no number in it is new.
+    pay_by_books: bool = False
+    # An owner does not refill an all-year shoe that hardly sells, once what is there lasts longer
+    # than 20 to 40 weeks of it, each with a line of their own (ml/docs/world/SLOW-SHOES.md). One in
+    # five never looks. Off, the slowest shoe is kept full until a new one pushes it out. It needs
+    # core_styles, which says what sells all year, and range_drops, by which it leaves in the end.
+    slow_shoes: bool = False
     # Whether as much comes back as to a shop with a door, 2 to 16%, within the shop's own window,
     # and mostly not worn (world/sound_returns.py). Off, a shop draws any share up to 40%.
     sound_returns: bool = False
@@ -1074,6 +1093,25 @@ class WorldOptions:
                 "sale_ladder is about owners who mark down for a reason. It needs reasoned_sales "
                 "and core_styles"
             )
+        if self.settled_mix and not (
+            self.fits_its_sales
+            and self.core_styles
+            and self.catalog_habits
+            and self.settled_stock
+            and self.store_range
+            and self.shop_sizes
+            and self.collections
+            and self.steady_start
+        ):
+            raise ValueError(
+                "settled_mix is about a shop that knows what it sells. It needs core_styles, "
+                "fits_its_sales and all that this needs"
+            )
+        if self.slow_shoes and not (self.core_styles and self.range_drops):
+            raise ValueError(
+                "slow_shoes is about all-year shoes that run out of sizes and leave. It needs "
+                "core_styles and range_drops"
+            )
         if self.plans_by_sales and not (
             self.fits_its_sales
             and self.catalog_habits
@@ -1250,6 +1288,11 @@ class WorldOptions:
             raise ValueError(
                 "credit_line is about bills that the bank does not cover, and its limit goes by "
                 "all that the owner plans to pay in a month. It needs owner_pay, and that needs "
+                "fixed_costs"
+            )
+        if self.pay_by_books and not (self.fixed_costs and self.owner_pay):
+            raise ValueError(
+                "pay_by_books is about the pay that owners take. It needs owner_pay with "
                 "fixed_costs"
             )
         if self.owner_pay and not self.fixed_costs:
@@ -2462,6 +2505,29 @@ def _number_of_the_shop(seed: int, index: int, first_day: date, options: WorldOp
     raise AssertionError("count() has no end")
 
 
+def _where_it_sells(
+    seed: int,
+    store: Store,
+    rows: Sequence[Variant],
+    habits: CatalogHabits,
+    seasons: StyleSeasons,
+    today: date,
+) -> tuple[Variant, ...]:
+    """The first day's stock by what the owner has seen each shoe sell, and by what is in season."""
+    there = [row for row in rows if row.opening_units]
+    appeal = {
+        (row.style_id, row.color): lifecycle(
+            seed, store.store_id, row.style_id, row.color, spread=habits.appeal_spread
+        ).appeal
+        for row in there
+    }
+    asked = store.weekly_visits * preferences(seed, store).conversion
+    seen = seen_to_sell(seed, store.store_id, appeal, 52 * asked * SOLD_OF_ASKED_NOW)
+    wanted = wanted_by_the_owner(seasons, today, just_opened=False)
+    now = {item: units * wanted[item] for item, units in seen.items()}
+    return settled_mix(rows, now, store.size_weights)
+
+
 def _made_by(seed: int, habits: CatalogHabits, rows: Sequence[Variant]) -> tuple[Variant, ...]:
     """The same shoes, with more of the wanted ones from the brands that are liked here."""
     rule, colors = brand_taste(seed), defaultdict(set)
@@ -3051,6 +3117,8 @@ def world_store(
             rows, wanted_by_the_owner(known_seasons, first_day, just_opened=just_opened)
         )
         not_spent = not_spent_cents(drawn_rows, rows)
+        if options.settled_mix and not just_opened:
+            rows = _where_it_sells(seed, store, rows, habits, known_seasons, first_day)
         opening = rows[: len(opening)]
     # What the shoppers go by. The owner has the seasons without what is hidden here.
     shoppers_seasons, carries = known_seasons, None
@@ -3188,7 +3256,12 @@ def world_store(
             if not is_new_opening(seed, store.store_id):
                 leaving = leaves(seed, store.store_id, first_day)
             resolved["owner_leaves"] = _plain(leaving and asdict(leaving))
+        slow = None
+        if options.slow_shoes:
+            slow = slow_shoes(seed, store.store_id)
+            resolved["slow_shoes"] = asdict(slow)
         planned_week_cents = goods = 0.0
+        pay_plan = None
         if options.owner_pay or options.season_orders:
             # The goods of a usual week, by the owner's own plan.
             goods = _goods_a_week(opening, first_day, planned_units)
@@ -3252,7 +3325,12 @@ def world_store(
                 # Rent, wages and the loan of a usual week.
                 loan_cents = 0 if others is None else others.loan_cents
                 bills = weekly_cents(costs, loan_cents + every_month)
-                takes = owner_pay(seed, store.store_id, (margin - bills) / 7 * A_MONTH)
+                left_by_plan = (margin - bills) / 7 * A_MONTH
+                takes = owner_pay(seed, store.store_id, left_by_plan)
+                if options.pay_by_books:
+                    lives_on = lives_on_cents(seed, store.store_id)
+                    pay_plan = PayPlan(lives_on_cents=lives_on, planned_cents=left_by_plan)
+                    resolved["pay_by_books"] = asdict(pay_plan)
                 # What the seasons to come will cost, at the depth of what is in season today.
                 starts = {}
                 if known_seasons is not None:
@@ -3362,6 +3440,8 @@ def world_store(
             new_opening=begins,
             planned_week_cents=planned_week_cents,
             planned_goods_cents=goods,
+            pay_plan=pay_plan,
+            slow_shoes=slow,
             credit_line=options.credit_line,
             fair_beliefs=options.fair_beliefs,
             nearest_box=options.nearest_box,

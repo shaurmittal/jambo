@@ -2827,7 +2827,7 @@ new(
     "On day 1 a shop holds less than its owner refills to, and orders nothing for the spring that it should have ordered in the autumn. It buys about 159 pairs for 100 sold in the first year and about 117 in the second. What the shelves lack lies in the bank, so nobody is poorer, but the buying is not that of a settled shop.",
     "R D",
     "A model would learn that shops buy twice what they sell every spring.",
-    "No label, no score and no feature window from the first 26 weeks of a run.",
+    "Older shops run two years and the first is cut off: no label and no score from the first 52 weeks. A feature may look back into them, as into a real shop's past. A new opening keeps its first day.",
 )
 new(
     "105",

@@ -1,5 +1,7 @@
 # The world beside a founder's answers, 1 January 2027
 
+**Newer numbers, from 24 fresh shops on 2 January, are in [16-before-and-after.md](16-before-and-after.md).** This page stays as it was written.
+
 Ishnoor answered the questions we had for shop owners. **His numbers are directions for independent shoe shops in the US and Canada, with exceptions, and no measurements.** Nothing here has been compared with a real shop. Every run is computed once.
 
 ## Where the world was wrong

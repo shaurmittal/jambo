@@ -34,7 +34,7 @@ b = (
     .join(bank, on=[*KEY, "due_day"])
     .with_columns(
         over=(pl.col("paid") - pl.col("due_day")).dt.total_days(),
-        goods=pl.col("reference").str.starts_with("supplier"),
+        goods=pl.col("reference").str.contains("/receipt/", literal=True),
     )
 )
 b = b.with_columns(there=pl.col("bank") >= pl.col("cents"))

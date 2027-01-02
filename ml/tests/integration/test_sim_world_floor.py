@@ -18,7 +18,7 @@ SEED, MONDAY = 3401, date(2026, 1, 5)
 
 def test_a_rebuilt_shop_is_made_to_sell_enough_to_reach_the_line() -> None:
     """It used to go by 0.7, and the smallest shops were made for a third less than the line."""
-    old = replace(REBUILT, fits_its_sales=False, plans_by_sales=False)
+    old = replace(REBUILT, fits_its_sales=False, plans_by_sales=False, settled_mix=False)
     others = 0
     for index in range(6):
         shop = world_store(SEED, index, MONDAY, 7, REBUILT)
