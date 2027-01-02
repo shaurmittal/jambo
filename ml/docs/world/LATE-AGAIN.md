@@ -33,7 +33,7 @@ Half of the large brands also add 1 to 1.5 of 100 on the first of every month, f
 
 ## What it costs a shop
 
-24 older shops of seeds 7, 11, 23 and 42 that have a large brand, 480 days, each against itself (`7e45c777` with the patch, computed once, 2 January 2027). Their largest large brand is not paid for 45 days on end, once, twice or four times, 70 days apart. The money was there. In brackets 90 of 100.
+24 older shops of seeds 7, 11, 23 and 42 that have a large brand, 480 days, each against itself (`7e45c777` with the patch, computed once, 2 January 2027). Their largest large brand is not paid for 45 days on end, once, twice or four times, 70 days apart. The bills are kept back on purpose, whatever is in the bank. In brackets 90 of 100.
 
 | | Once | Twice | Four times |
 | --- | ---: | ---: | ---: |
@@ -44,7 +44,7 @@ Half of the large brands also add 1 to 1.5 of 100 on the first of every month, f
 | Goods and money at the end, of a year's sales | 0.0 | 0.0 (-0.2 to 0) | -0.1 (-0.3 to 0) |
 | Shops that closed, 4 without | 4 | 4 | 4 |
 
-**The brand now does what Ishnoor says, and a shop that has money hardly feels it.** It pays at the door and sells the same. Before this rule being late cost nothing either, so the lesson "pay late, it is free" would still be there for a shop with money. What the trial does not show is a shop that is short, for which days to pay are what keeps it open. All of these had the money and kept it back.
+**The brand now does what Ishnoor says, and a shop that has money hardly feels it.** It pays at the door and sells the same. Before this rule being late cost nothing either, so the lesson "pay late, it is free" would still be there for a shop with money. What the trial does not show is a shop that is short, for which days to pay are what keeps it open. 20 of the 24 stayed open all along, so most of these had money.
 
 ## What is hidden
 
