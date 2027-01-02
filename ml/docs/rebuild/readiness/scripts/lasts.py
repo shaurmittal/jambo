@@ -1,4 +1,4 @@
-# ruff: noqa: ANN001, ANN201, E501
+# ruff: noqa: ANN001, ANN201, ANN202, E501
 """Does an owner's habit still show in the shop's records in the second year? By rank, over shops.
 
 PYTHONPATH=src:. python docs/rebuild/readiness/scripts/lasts.py RUN-SEED [RUN-SEED ...]

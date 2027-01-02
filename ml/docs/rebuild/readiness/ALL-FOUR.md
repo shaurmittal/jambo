@@ -66,7 +66,7 @@ In `5b084950`, 46 other older shops: 0.64 on the first day and 0.28 after a year
 
 This is the third cloud Claude's finding, that tight owners end at twice what they mean to hold, seen from both ends in more shops. The code says why: a refill goes by the last weeks' sales, the wait and a margin, and never asks how much this owner means to hold.
 
-**Correction, the same morning.** I first wrote that all owners become the same owner, and that is too strong. Shops do differ after a year, and they stay different: stock for each pair sold goes together between year one and year two by 0.69 (43 shops) and 0.72 (49). So there is something lasting to learn. What is lost is that it comes from the owner's intent. It comes from what the shop sells and how long it waits for its brands.
+**Correction, the same morning.** I first wrote that all owners become the same owner, and that is too strong. Shops do differ after a year, and they stay different: stock for each pair sold goes together between year one and year two by 0.69 (43 shops) and 0.72 (49). So there is something lasting to learn. What is lost is that it comes from the owner's intent. It goes with how thinly the sales are spread: the fewer pairs a size sells in a year, the more weeks of stock (-0.64 and -0.53 over shops, and a part of that is only that both have the sales in them). The wait for the brands hardly shows (0.02 and 0.19), nor the owner's margin (-0.09 and 0.27).
 
 **Other things a shop's own records say, year one against year two** (`scripts/lasts.py`, 1 is the same order of shops in both years):
 
