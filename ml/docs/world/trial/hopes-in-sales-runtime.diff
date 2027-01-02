@@ -1,17 +1,17 @@
 diff --git a/ml/docs/data-card-synthetic-v1.md b/ml/docs/data-card-synthetic-v1.md
-index c3ed7f9e..fb13e089 100644
+index c3ed7f9e..620ce63e 100644
 --- a/ml/docs/data-card-synthetic-v1.md
 +++ b/ml/docs/data-card-synthetic-v1.md
 @@ -131,6 +131,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
  | `sale_draws` | `--sale-draws` | Off unless asked for, and refused without `tag_price`. A sale that can be seen from the street brings more people in: with the whole shop 20% off 0 to 35% more, likeliest 10%, which each shop draws. Nobody notices when fewer than a tenth of the shoes are on offer, shoes whose season is over draw 0.2 to 0.8 of that, and a cut that has been there for long draws little. 0.2 to 0.8 of those who come would have come in the four weeks after. That a sale draws, and a wide one most, is from a study; every number is our assumption. More in `ml/docs/world/SALE-DRAWS.md` |
  | `fits_its_sales` | `--fits-its-sales` | Off unless asked for, and refused without `settled_stock`, `shop_sizes` and `steady_start`. A shop that exists already holds 9 to 34 weeks of what it really sells, 17 in the middle, has no more shoes than that is enough for, and pays rent and staff that fit. Without it the middle shop held 40 weeks. The guide is a founder's answer (13 to 20 weeks in most independent shoe shops), and two factors are read off this world. More in `ml/docs/world/FITS-ITS-SALES.md` |
  | `plans_by_sales` | `--plans-by-sales` | Off unless asked for, and refused without `fits_its_sales` and all that it needs. With that one the stock, the rent and the staff of a shop that exists already fit what it sells, and its owner's plans do not: the goods of a usual week, the money in the bank on the first day, what is left for the owner's pay and what the brands expect it to buy are all for about twice the sales. With this one they are for what such a shop sells, half of what it is asked for. A new opening still goes by what its owner hoped. The half is read off this world. More in `ml/docs/world/ONE-PLAN.md` |
-+| `hopes_in_sales` | `--hopes-in-sales` | Off unless asked for, and refused without `new_openings` and `plans_by_sales` with all that they need. Without it a new owner plans, stocks up and signs the lease by all that the shop could be asked for, about twice what any shop here sells. With it those are by what such a shop sells. What the owner hopes on top stays whole, and older shops are not touched. There is no new number in it. More in `ml/docs/world/HOPES-IN-SALES.md` |
++| `hopes_in_sales` | `--hopes-in-sales` | Off unless asked for, and refused without `new_openings` and `plans_by_sales` with all that they need. Without it a new owner plans, stocks up and signs the lease by all that the shop could be asked for, about twice what any shop here sells. With it those are by what such a shop sells. The first stock is as many weeks of that as older shops hold. What the owner hopes on top stays whole, and older shops are not touched. There is no new number in it. More in `ml/docs/world/HOPES-IN-SALES.md` |
  | `settled_mix` | `--settled-mix` | Off unless asked for, and refused without `core_styles` and `fits_its_sales`. Without it the first day of an older shop is spread nearly evenly: 37 weeks of a size that hardly sells and 6 of the ones that sell most, so the stock grows by a third in nine months. With it the same money lies where a year of sales has shown that it sells, as well as a year can tell, and every size keeps one pair. A new opening is left alone. What it does is in [its page](world/SETTLED-MIX.md) |
  | `pay_by_books` | `--pay-by-books` | Off unless asked for, and refused without `owner_pay`, which needs `fixed_costs`. Without it an owner's monthly pay is worked out once, from the plan of the first day, and holds for the whole run. With it the pay is what a month left by the shop's own books in the last 91 days: the margin of what was sold, less rent, wages and the other bills. Days that the shop has not had yet go by the plan, and nobody takes more than they live on. Who takes money as it comes looks at no books. It has no new number. More in `ml/docs/world/PAY-BY-BOOKS.md` |
  | `slow_shoes` | `--slow-shoes` | Off unless asked for, and refused without `core_styles` and `range_drops`. Without it every size that sells is put back, also of a shoe that sells once a month. With it 80 of 100 owners put nothing back of an all-year shoe while what is there and on its way lasts longer than their own line of 20 to 40 weeks, by its last 91 days. It starts on the 91st day of a run, and seasonal shoes stay as they are. Every number is an assumption around a founder's guide. More in `ml/docs/world/SLOW-SHOES.md` |
 diff --git a/ml/src/jambo_ml/simulate/assembly.py b/ml/src/jambo_ml/simulate/assembly.py
-index 17fc9687..f1076ad5 100644
+index 17fc9687..9a90ac32 100644
 --- a/ml/src/jambo_ml/simulate/assembly.py
 +++ b/ml/src/jambo_ml/simulate/assembly.py
 @@ -131,6 +131,7 @@ from jambo_ml.simulate.world.goods import (
@@ -58,17 +58,18 @@ index 17fc9687..f1076ad5 100644
          if self.plans_by_sales and not (
              self.fits_its_sales
              and self.catalog_habits
-@@ -2471,6 +2494,9 @@ def _range_rule(
+@@ -2471,6 +2494,10 @@ def _range_rule(
          ):
              weeks = settled_weeks(habits.cover_weeks, of_sales=options.fits_its_sales)
              habits = replace(habits, cover_weeks=weeks)
 +        if options.hopes_in_sales and is_new_opening(seed, store.store_id):
-+            # As many weeks as were drawn, of what the shop sells.
-+            habits = replace(habits, cover_weeks=habits.cover_weeks * SOLD_OF_ASKED_NOW)
++            # Nobody opens with empty shelves: as many weeks of what it sells as an older shop.
++            weeks = settled_weeks(habits.cover_weeks, of_sales=True)
++            habits = replace(habits, cover_weeks=weeks)
      if habits is not None:
          range_rule["habits"] = habits
      return informed_opening, demand, habits, range_rule
-@@ -3215,9 +3241,12 @@ def world_store(
+@@ -3215,9 +3242,12 @@ def world_store(
              floor = CASH_UNITS_OF_EACH_SIZE * sum(row.cost_cents for row in opening)
              opening_cash = max(opening_cash, floor)
              resolved["opening_cash_floor_cents"] = floor
@@ -83,7 +84,7 @@ index 17fc9687..f1076ad5 100644
              plans = SOLD_OF_ASKED_NOW
          planned_units = store.weekly_visits * shoppers.conversion * plans
          planned_units *= (habits or USUAL_CATALOG).traffic_guess
-@@ -3271,7 +3300,9 @@ def world_store(
+@@ -3271,7 +3301,9 @@ def world_store(
              costs = fixed_costs(seed, store, opening, keep, habits=habits or USUAL_CATALOG)
              # A new opening goes by what its owner hoped, and never saw a year of it.
              knows = 1.0
@@ -94,7 +95,7 @@ index 17fc9687..f1076ad5 100644
                  knows = REALLY_SELLS
              if options.costs_of_sales:
                  # The same shop with another rent and other wages. All that follows takes these:
-@@ -3280,6 +3311,8 @@ def world_store(
+@@ -3280,6 +3312,8 @@ def world_store(
                  costs = costs_of_sales(
                      seed, store, costs, opening, keep, habits=habits or USUAL_CATALOG
                  )
@@ -103,7 +104,7 @@ index 17fc9687..f1076ad5 100644
                  if options.sound_shops and not is_new_opening(seed, store.store_id):
                      full = sum(row.opening_units * row.price_cents for row in opening)
                      paid = sum(row.opening_units * row.cost_cents for row in opening)
-@@ -3609,7 +3642,9 @@ def world_store(
+@@ -3609,7 +3643,9 @@ def world_store(
              habits=habits or USUAL_CATALOG,
              hoped=False,
          )
@@ -152,10 +153,10 @@ index 19969b15..e160d77a 100644
          "fits_its_sales",
 diff --git a/ml/tests/integration/test_sim_world_hopes_in_sales.py b/ml/tests/integration/test_sim_world_hopes_in_sales.py
 new file mode 100644
-index 00000000..3040f3a0
+index 00000000..d01b3ea4
 --- /dev/null
 +++ b/ml/tests/integration/test_sim_world_hopes_in_sales.py
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,117 @@
 +"""The runtime gives a new owner a plan in sales, and leaves older shops alone."""
 +
 +from dataclasses import replace
@@ -167,7 +168,12 @@ index 00000000..3040f3a0
 +from jambo_ml.simulate.assembly import WorldOptions, world_store
 +from jambo_ml.simulate.audit.dice import REBUILT
 +from jambo_ml.simulate.world.new_openings import is_new_opening
-+from jambo_ml.simulate.world.settled_stock import REALLY_SELLS, SOLD_OF_ASKED
++from jambo_ml.simulate.world.settled_stock import (
++    REALLY_SELLS,
++    SOLD_OF_ASKED,
++    WEEKS_OF_SALES,
++    settled_weeks,
++)
 +
 +FIRST = date(2026, 1, 5)
 +OFF, ON = replace(REBUILT, hopes_in_sales=False), replace(REBUILT, hopes_in_sales=True)
@@ -216,7 +222,7 @@ index 00000000..3040f3a0
 +    for was, now in new:
 +        before, after = was.back_office, now.back_office
 +        assert after.planned_goods_cents == pytest.approx(
-+            before.planned_goods_cents * SOLD_OF_ASKED, rel=0.01
++            before.planned_goods_cents * SOLD_OF_ASKED, rel=0.03
 +        )
 +        # Who pays less for the shop also plans less for its bills.
 +        bills = [each.planned_week_cents - each.planned_goods_cents for each in (before, after)]
@@ -224,8 +230,6 @@ index 00000000..3040f3a0
 +        if before.fixed_costs.rent_cents:
 +            assert after.fixed_costs.rent_cents < 0.6 * before.fixed_costs.rent_cents
 +        assert after.fixed_costs.wages_cents <= 0.8 * before.fixed_costs.wages_cents
-+    stocks = [sum(s.opening_units.values()) for s in (*[a for a, _ in new], *[b for _, b in new])]
-+    assert sum(stocks[len(new) :]) < 0.8 * sum(stocks[: len(new)])
 +
 +
 +def test_the_staff_and_the_small_bills_are_for_what_it_sells_too(pairs: list[tuple]) -> None:
@@ -253,6 +257,23 @@ index 00000000..3040f3a0
 +        world_store(7, 0, FIRST, 7, options)
 +    assert is_new_opening(7, world_store(7, 0, FIRST, 7, ON).store.store_id)
 +    assert told[1] == pytest.approx(told[0] * REALLY_SELLS, rel=0.05)
++
++
++def test_nobody_opens_with_empty_shelves(pairs: list[tuple]) -> None:
++    """As many weeks of what it sells as an older shop that drew the same."""
++    low, high = WEEKS_OF_SALES
++    for was, now in of(pairs, new=True):
++        drawn = was.back_office.catalog_habits.cover_weeks
++        weeks = now.back_office.catalog_habits.cover_weeks
++        assert weeks == pytest.approx(settled_weeks(drawn, of_sales=True))
++        assert low <= weeks / SOLD_OF_ASKED <= high * 1.001
++    # Who drew the fewest weeks has more on the shelves than with the plan of their hopes.
++    lean = [
++        pair for pair in of(pairs, new=True) if pair[0].back_office.catalog_habits.cover_weeks < 5
++    ]
++    assert lean
++    for was, now in lean:
++        assert sum(now.opening_units.values()) > sum(was.opening_units.values())
 diff --git a/ml/tests/integration/test_sim_world_owner_habits.py b/ml/tests/integration/test_sim_world_owner_habits.py
 index 4c6fc068..3e111713 100644
 --- a/ml/tests/integration/test_sim_world_owner_habits.py

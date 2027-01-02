@@ -8,6 +8,10 @@ So in the trial none of 22 new owners sold what they had planned, and the middle
 With this the plan of a new owner, the first stock, the rent and the staff are in what such a shop
 sells. What the owner hopes on top (traffic_guess) stays whole, and so does their poorer eye.
 
+Their first stock is as many weeks of that as older shops hold (settled_stock.py). It was 3 to 40
+weeks for new ones alone, so a third of them opened with less than five weeks on the shelves. A
+franchise of running shops asks for 12 to 21 (R4-093).
+
 There is no number of its own in here. docs/world/HOPES-IN-SALES.md says what it changes.
 """
 
