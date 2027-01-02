@@ -20,7 +20,15 @@ from random import Random
 from typing import Final
 
 from .business import Store
-from .calendar import RANGES, USUAL_CALENDAR, StoreCalendar, season_factor, season_ranges
+from .calendar import (
+    RANGES,
+    USUAL_CALENDAR,
+    StoreCalendar,
+    months_of,
+    season_factor,
+    season_ranges,
+    with_months,
+)
 from .owner_types import OwnerType, stream
 
 # The share of owners who see no season coming, as every owner today.
@@ -102,4 +110,12 @@ def season_view(
     first, last = (int(days) for days in RANGES["christmas_days"])
     guess = draw("christmas_days").randint(first, last)
     days = round(sight * calendar.christmas_days + (1 - sight) * guess)
-    return SeasonView(store.currency, StoreCalendar(**believed, christmas_days=days), sight)
+    seasons = StoreCalendar(**believed, christmas_days=days)
+    if calendar.months is not None and calendar.usual_months is not None:
+        # Of the months everybody knows what is usual in their town. What is their own shop's
+        # alone they see as well as they see the rest.
+        own = months_of(calendar, store.currency)
+        both = zip(own, calendar.usual_months, strict=True)
+        seen = tuple(exp(sight * log(o) + (1 - sight) * log(u)) for o, u in both)
+        seasons = with_months(seasons, store.currency, seen)
+    return SeasonView(store.currency, seasons, sight)

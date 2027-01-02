@@ -115,7 +115,7 @@ ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
         "quiet_hours wall_room pays_first booking_discount brand_swaps supplier_ends_it "
         "shared_shoppers writes_off bad_spells keeps_up "
         "owner_leaves two_sellers plans_by_sales settled_mix pay_by_books slow_shoes year_memory "
-        "stocks_as_meant hopes_in_sales "
+        "stocks_as_meant hopes_in_sales place_year winters "
         "opening_hours known_dates closeouts overheads mishaps staff_roster busy_floor "
         "able_staff thin_floor paid_cover stretched_mistakes boxes_wait owner_evenings"
     ).split()

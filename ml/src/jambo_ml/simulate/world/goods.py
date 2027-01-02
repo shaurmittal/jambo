@@ -25,6 +25,7 @@ from .carry_over import AgeingSeasons
 from .catalog import Variant
 from .core_styles import StyleSeasons, season_of, wanted_now
 from .place import season_lean, warmth
+from .winters import snow_factor
 
 Kind = Literal["cold", "warm", "all_year"]
 
@@ -305,6 +306,8 @@ class Goods:
     opening: frozenset[str] = frozenset()
     # A worn shoe is less range, and keeps nobody from asking for the others (worn_range.py).
     worn_range: bool = False
+    # How strongly each style for the cold waits for the first snow (winters.py). None: no style.
+    snow: Mapping[str, float] | None = None
 
     @property
     def has_kinds(self) -> bool:
@@ -421,6 +424,8 @@ class Goods:
                 way = 1 if kind == "warm" else -1
                 factor *= exp(way * self.rule.weather * lean)
                 factor *= self._season(kind, today) * worn.get(item, 1.0)
+                if kind == "cold" and self.snow is not None:
+                    factor *= snow_factor(self.seed, self.region, today, self.snow[style])
             else:
                 factor *= worn.get(item, 1.0)
             found[item] = factor

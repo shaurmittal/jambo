@@ -191,6 +191,7 @@ from jambo_ml.simulate.world.patient_shoppers import (
 from jambo_ml.simulate.world.pay_by_books import PayPlan
 from jambo_ml.simulate.world.people import OWNER, people, team
 from jambo_ml.simulate.world.place import place_rule
+from jambo_ml.simulate.world.place_year import place_year
 from jambo_ml.simulate.world.price_rises import Rise, cost_on, price_on, rises
 from jambo_ml.simulate.world.product import ProductRules
 from jambo_ml.simulate.world.reasoned_sales import reasoned_sales
@@ -250,6 +251,7 @@ from jambo_ml.simulate.world.wall_room import (
     in_the_back,
     wall_room,
 )
+from jambo_ml.simulate.world.winters import how_a_style_feels
 from jambo_ml.simulate.world.worn_out import steady_hours, tired_owner
 from jambo_ml.simulate.world.worn_range import left_of_range
 from jambo_ml.simulate.world.wrong_boxes import (
@@ -615,6 +617,15 @@ class WorldOptions:
     # not. Off, every owner goes by the last two to eight weeks alone. It needs core_styles, which
     # says what sells all year.
     year_memory: bool = False
+    # A shop's twelve months follow its place and its trade, and its owner has an opinion on them
+    # (ml/docs/world/PLACE-YEAR.md). Off, two shops in three have a wave over the year whose best
+    # day is any day, and which no owner ever hears of. It takes that wave away. It needs
+    # store_calendar with conditions, and departments, which says how hard the winters are.
+    place_year: bool = False
+    # Goods for the cold wait for the first snow, which some years does not come before January
+    # (ml/docs/world/WINTERS.md). Off, a mild winter takes some 15 of 100 from them. It needs
+    # departments, which says which goods are for the cold and where.
+    winters: bool = False
     # Whether as much comes back as to a shop with a door, 2 to 16%, within the shop's own window,
     # and mostly not worn (world/sound_returns.py). Off, a shop draws any share up to 40%.
     sound_returns: bool = False
@@ -1125,6 +1136,13 @@ class WorldOptions:
                 "settled_mix is about a shop that knows what it sells. It needs core_styles, "
                 "fits_its_sales and all that this needs"
             )
+        if self.place_year and not (self.store_calendar and self.conditions and self.departments):
+            raise ValueError(
+                "place_year gives the months of a shop's own calendar, by how hard the winters are "
+                "there. It needs store_calendar, conditions and departments"
+            )
+        if self.winters and not self.departments:
+            raise ValueError("winters are about goods for the cold. It needs departments")
         if self.slow_shoes and not (self.core_styles and self.range_drops):
             raise ValueError(
                 "slow_shoes is about all-year shoes that run out of sizes and leave. It needs "
@@ -1623,7 +1641,10 @@ def _calendar(seed: int, store: Store, options: WorldOptions) -> StoreCalendar:
     # The traffic rules make every day alike in some stores. The calendar has to know that, or the
     # week of such a store with a day off would not add up.
     seen = store if rules is None or rules.weekly else replace(store, weekend_weight=1.0)
-    return store_calendar(seed, seen)
+    year = None
+    if options.place_year:
+        year = place_year(seed, store, climate(seed, store).winter)
+    return store_calendar(seed, seen, year)
 
 
 def _conditions(seed: int, store: Store, day: date, options: WorldOptions) -> Conditions:
@@ -1657,7 +1678,7 @@ def _traffic_rules(seed: int, store: Store, options: WorldOptions) -> TrafficRul
     rules = traffic_rules(seed, store.store_id)
     # The older switches for the year and the hours count here too, so that the manifest never
     # names an effect that the run did not have.
-    if not (options.traffic_yearly and options.seasonal):
+    if options.place_year or not (options.traffic_yearly and options.seasonal):
         rules = replace(rules, annual="none")
     if not (options.traffic_hours and options.hourly):
         rules = replace(rules, hourly=False)
@@ -2970,6 +2991,13 @@ def world_store(
         resolved["store_calendar"] = {
             name: list(value) if isinstance(value, tuple) else value
             for name, value in calendar.items()
+            if value is not None or name not in ("months", "usual_months")
+        }
+    if options.place_year:
+        of_the_place = place_year(seed, store, winters.winter)
+        resolved["place_year"] = {
+            name: list(value) if isinstance(value, tuple) else value
+            for name, value in asdict(of_the_place).items()
         }
     if habits is not None:
         resolved["catalog_habits"] = _catalog_settings(habits)
@@ -3615,6 +3643,14 @@ def world_store(
             # Their seasons come from the goods then, and so does the one loss by age.
             sorts = replace(sorts, last_years=shoppers_seasons)
         sorts = replace(sorts, worn_range=options.worn_range)
+        if options.winters:
+            feels = {
+                style: how_a_style_feels(seed, store.store_id, style, winters.winter)
+                for style, kind in sorts.kinds.items()
+                if kind == "cold"
+            }
+            sorts = replace(sorts, snow=feels)
+            resolved["winters"] = feels
         # All of it is hidden.
         resolved["goods"] = asdict(sorts.rule) | {"kinds": dict(sorts.kinds)}
         if sorts.elsewhere is not None:

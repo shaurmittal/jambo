@@ -21,6 +21,7 @@ from types import MappingProxyType
 from typing import Final
 
 from .business import Store
+from .place_year import PlaceYear, left_for_the_months, month_factor
 from .spells import spell
 
 HOLIDAYS: Final = (
@@ -101,6 +102,10 @@ class StoreCalendar:
     # An ordinary day against a year without seasons, and the whole year against the same.
     level: float = 1.0
     year_factor: float = 1.0
+    # What the twelve months bring on top of the seasons above (place_year.py). None: nothing.
+    months: tuple[float, ...] | None = None
+    # The months that any shop of such a place has, which is what an owner starts from.
+    usual_months: tuple[float, ...] | None = None
 
     def __post_init__(self) -> None:
         def right(value: object, least: float, most: float) -> bool:
@@ -118,6 +123,11 @@ class StoreCalendar:
             or self.closed_weekday not in (None, 0, 1, 2, 3, 4, 5, 6)
             or not isinstance(self.week, tuple)
             or len(self.week) != 7
+            or any(
+                months is not None
+                and (len(months) != 12 or not all(right(x, 0.01, 100) for x in months))
+                for months in (self.months, self.usual_months)
+            )
             or not all(right(value, 0, 100) for value in self.week)
             or not all(right(value, 0, 2) for value in (self.drift, self.swing))
         ):
@@ -187,7 +197,38 @@ def season_factor(calendar: StoreCalendar, currency: str, day: date) -> float:
         factor *= calendar.back_to_school ** _back_to_school(day)
     if calendar.quiet_winter != 1:
         factor *= calendar.quiet_winter ** _quiet_winter(day)
+    if calendar.months is not None:
+        factor *= month_factor(calendar.months, day)
     return factor
+
+
+# After so many times every month is within one part in a hundred of what it should be.
+_SET_RIGHT: Final = 8
+
+
+def months_of(calendar: StoreCalendar, currency: str) -> tuple[float, ...]:
+    """What the seasons make of each month, as a mean of its days."""
+    found = []
+    for month in range(1, 13):
+        first = date(_A_YEAR, month, 1)
+        days = ((first + timedelta(days=31)).replace(day=1) - first).days
+        every = [season_factor(calendar, currency, first + timedelta(days=n)) for n in range(days)]
+        found.append(sum(every) / days)
+    return tuple(found)
+
+
+def with_months(calendar: StoreCalendar, currency: str, months: tuple[float, ...]) -> StoreCalendar:
+    """The same seasons, with what is missing of these months on top of them.
+
+    A day between two months takes from both, so the first answer is a little off and is set right
+    a few times.
+    """
+    found = replace(calendar, months=(1.0,) * 12)
+    for _ in range(_SET_RIGHT):
+        missing = left_for_the_months(months_of(found, currency), months)
+        so_far = zip(found.months or (), missing, strict=True)
+        found = replace(found, months=tuple(has * more for has, more in so_far))
+    return found
 
 
 # --- Good and bad months ---
@@ -314,11 +355,13 @@ def _drawn_week(rng: Random, weekend_weight: float, shut: int | None) -> tuple[f
     return tuple(week)
 
 
-def store_calendar(seed: int, store: Store) -> StoreCalendar:
+def store_calendar(seed: int, store: Store, year: PlaceYear | None = None) -> StoreCalendar:
     """One store's calendar, the same for the whole run.
 
     The store has to be the one whose traffic is worked out. Where the traffic rules take the
     weekend away, give it with a weekend_weight of 1. Each part has a random stream of its own.
+
+    With the year of its place the months are those. It has as many visits a year as without.
     """
 
     def draw(name: str) -> Random:
@@ -359,12 +402,20 @@ def store_calendar(seed: int, store: Store) -> StoreCalendar:
         swing=size("swing", 1),
     )
     # The seasons move visits about, and a drawn part of what they bring comes on top.
-    year = [date(_A_YEAR, 1, 1) + timedelta(days=n) for n in range(365)]
+    days_of_it = [date(_A_YEAR, 1, 1) + timedelta(days=n) for n in range(365)]
     shut_for = holidays(store.currency, _A_YEAR)
-    mean = sum(
-        season_factor(calendar, store.currency, day)
-        for day in year
-        if shut_for.get(day) not in closed_on
-    ) / len(year)
+
+    def mean_of(seasons: StoreCalendar) -> float:
+        return sum(
+            season_factor(seasons, store.currency, day)
+            for day in days_of_it
+            if shut_for.get(day) not in closed_on
+        ) / len(days_of_it)
+
+    mean = mean_of(calendar)
     year_factor = mean ** draw("on_top").random()
+    if year is not None:
+        calendar = with_months(calendar, store.currency, year.months)
+        calendar = replace(calendar, usual_months=year.usual)
+        mean = mean_of(calendar)
     return replace(calendar, level=year_factor / mean, year_factor=year_factor)
