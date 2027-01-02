@@ -4,13 +4,14 @@ Without this a brand sends one pair of one size whenever somebody asks. One orde
 
 **The founders' answer (Ishnoor, 29 December, for both founders):** most brands have a smallest order. Small brands want 100 to 150 dollars, others something like 500 an order. Established ones want 6 to 12 pairs a style, larger ones 24 to 36, and for clothes it is 5 to 24 pieces or more.
 
-**The setting is `smallest_order`, off by default and not wired yet.** The code is `world/smallest_order.py`.
+**The setting is `smallest_order`, off by default and on in `REBUILT`.** The code is `world/smallest_order.py`.
 
 ## How it works
 
 - **A brand has a smallest sum for an order, or none.** It is the same for all its shops.
 - **Some brands also want so many pairs of a new style.** A refill needs no number of pairs.
 - **An owner who needs less than that fills the order up** with what sells of that brand and will run out first. They add no more than they think is right: what the shop sells of the brand in some weeks, or a share of what they need, whichever is more.
+- **Nothing that they fill up with may then last for longer than those same weeks,** with what is there already (mended on 2 January 2027, see below).
 - **If that is not enough, the whole order waits** for another evening. By then more is needed, and the order is large enough by itself.
 - **A new style that is too small an order for the brand** stays away, and the rest of the order goes without it.
 
@@ -43,6 +44,25 @@ Without this a brand sends one pair of one size whenever somebody asks. One orde
 - **My first try was worse, and I changed it.** There the owner could only take more of the sizes they were ordering already. In the one store I tried it on, sales fell by a quarter. No owner fills an order up like that.
 
 **Two things were decided after this count** (29 December, 21:37 IST, on a question of the integrator). My trial let an owner fill an order up with seasonal shoes they do not buy again, and every new size counted for the pairs of its style anew. Both are mended below. The integrator tried the first on 8 stores: 35.3% missed and not 34.5%, and 36.9% without the setting.
+
+## The mend of 2 January 2027: an owner does not fill up again with what they have plenty of
+
+**The fault.** An owner adds at most what the brand sells in so many weeks. The rule asked that of each order and never looked at what was there from the last time. An owner who lacked one pair of a brand every few days filled up every time. One shop did so 294 times in a year. In the three shops where it mattered most, 39 to 58 of 100 added pairs brought a size above the owner's own limit.
+
+**The mend needs no new number.** The same weeks are now also the most that a size may last for once it is filled up. When nothing fits any more, the order waits.
+
+A year, each shop against itself, `5b084950` with every rule of `REBUILT`, computed once. In brackets is where the middle shop lands in 90 of 100 draws of shops.
+
+| | The three shops it was found in | 18 other shops that stayed open |
+| --- | ---: | ---: |
+| Stock after a year | -16% (-20 to -15) | **-4% (-6 to -1)** |
+| Pairs bought | -12% (-14 to -9) | -2% (-4 to -1) |
+| Pairs sold | -1% (-4 to +0) | **-0.3% (-1.4 to 0)** |
+| Part of the wishes met | -2% (-4 to -1) | -0.2% (-1.7 to 0) |
+| Shops that close, without and with it | 0 and 0 | 2 and 2, of 20 |
+
+- **It costs some sales.** More orders wait now: twice as many sizes are put off. The worst of the 18 sells 12% less, and the best 6% more.
+- **It is a small part of the overbuying.** In the 18 shops the stock after a year is 1.28 times the first, and it was 1.35.
 
 ## What the runtime has to change to switch it on
 
