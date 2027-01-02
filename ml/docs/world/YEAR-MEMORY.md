@@ -37,7 +37,26 @@ The real refill rule, 60 owners, four years, a box after 12 days, customers at r
 
 ## In whole shops
 
-(The trial is running: two years, each shop against itself.)
+29 shops with up to 800,000 dollars, two years, each against itself (`15d67b59`, seeds 42, 7, 11, 23, computed once). 8 of the 29 owners never look at last year, and their shops stay the same to the last pair. Of the other 21, the middle shop with it against the same shop without it, and the range that 90 of 100 resamples give:
+
+| | First year, 19 shops | Second year, 17 shops |
+| --- | ---: | ---: |
+| Stock at the end of the year | 0.96 (0.95 to 0.98) | **0.94 (0.90 to 0.96)** |
+| Pairs sold | 1.00 (0.99 to 1.00) | 0.99 (0.99 to 1.01) |
+| Pairs that came in | 0.98 (0.97 to 1.00) | 0.99 (0.98 to 1.01) |
+| Wishes met, points of 100 | -0.1 (-0.6 to 0.3) | -0.3 (-1.0 to 0.4) |
+| Shops closed, of all 29, in the two years | 4 without, 3 with | |
+
+A year counts only the shops that were open through it in both runs.
+
+- **About 6% less stock after two years, for the same sales.** It was not built to do that, and it does not end the creep by itself.
+- **No sign that shoppers find less.** For one size they do (above), so a loss of up to a point is not ruled out.
+- One more or one fewer closing says nothing in 29 shops.
+- **Not measured:** the third and the fourth year, where the third cloud Claude saw the stock creep, and shops above 800,000 dollars.
+
+## Tests
+
+Eight of the rule and five of the runtime. One of those counts the memory again from the exported tables, for every line of every evening. Of 21 planted mistakes 19 were caught. The other two change nothing today: a sales row is always one pair, and a year in which nothing sold stays nothing in any season. Off, both reference fingerprints are as they were.
 
 ## What is left out (INTERIM)
 
