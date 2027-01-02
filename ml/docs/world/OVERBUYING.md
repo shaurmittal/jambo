@@ -1,6 +1,6 @@
 # The shops buy more than they sell
 
-**In work (checks lane, 2 January 2027). Nothing is in the world yet.** The find is the third cloud Claude's (issue #1): small older shops on `4ee5374e` bought 1.28 times the goods they sold in a year, and their stock went from 646 to 941 thousand dollars.
+**In work (checks lane, 2 January 2027). Where it ended is at the bottom.** The find is the third cloud Claude's (issue #1): small older shops on `4ee5374e` bought 1.28 times the goods they sold in a year, and their stock went from 646 to 941 thousand dollars.
 
 ## What a mend is held to, written before building
 
@@ -35,3 +35,13 @@ Next step: for each buy for a season, lay what was planned beside what the seaso
 ## Tried and refused
 
 A buying budget (third cloud Claude, issue #1): it held the stock, and cost 19% of the first year's sales and closed 6 of 10 shops instead of 4. Old shoes fill the budget and nothing is left for refills.
+
+## Where it ended, 2 January 2027
+
+**It is a run-in of one year and no drift.** In 37 older shops that stayed open for two years (third cloud Claude) the stock was 1.55 times the first after one year, and 0.97 (0.91 to 1.04) times that after two. The shop goes once from the first day that we wrote down to the one that its own owner would make.
+
+**There is no single cause.** What each part takes off the stock after a year when it is mended or off: the margin for a late box 12%, empty sizes that are always filled 9%, the smallest order 4%, slow shoes 3%, the mix of the first day 0%, and luck in what a size sells. The first two are habits of real owners and stay. `slow_shoes`, the mended smallest order and `settled_mix` are in `REBUILT`.
+
+**What follows:** older shops run two years and the first is cut off (NF-104). **What stays wrong:** the level. The middle shop holds more than the founder's 13 to 20 weeks, and an owner who means to hold 10 ends at 20. Nobody turns a number until it fits.
+
+**The goal was changed after we had seen our numbers,** and that is said here on purpose. It was 2.7 to 2.9 turns (US, mostly chains). It is now written beside Canada's 1.85 to 2.13, and nothing is called met because of it.
