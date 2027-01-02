@@ -6,7 +6,7 @@ By the independent checker, 2 January 2027. Code `4ea005a5`: the settled mix, th
 
 1. **No sign that fewer shops close or that the slide is mended.** Both look a little worse, within what luck does.
 2. **The stock sits a little lower and still grows through the first year.**
-3. **An owner's own way with stock is gone after a year.** Who means to hold 9 weeks and who means to hold 27 both end at about 20. This is the finding I would mend first.
+3. **How much stock an owner means to hold makes no difference after a year.** Who means to hold 9 weeks and who means to hold 27 both end at about 20, in the middle. This is the finding I would mend first.
 4. **No class changes.**
 
 ## Closings
@@ -64,9 +64,23 @@ Weeks of their own sales, at cost, middle shop. "Means to hold" is what the simu
 
 In `5b084950`, 46 other older shops: 0.64 on the first day and 0.28 after a year. After two years it is -0.06 (37 shops) and 0.30 (40). So over both sets there is next to nothing left.
 
-This is the third cloud Claude's finding, that tight owners end at twice what they mean to hold, seen from both ends in more shops. **It matters for a model beyond the level of the stock:** what a shop holds should tell something lasting about its owner. Here it tells that for the first months only, and then every owner orders by nearly the same rule. A model could not learn to know a careful owner from a full-shelf one.
+This is the third cloud Claude's finding, that tight owners end at twice what they mean to hold, seen from both ends in more shops. The code says why: a refill goes by the last weeks' sales, the wait and a margin, and never asks how much this owner means to hold.
 
-I would mend it for that reason and hold the mend to one thing: **the agreement after a year, and not the turns.** Nobody should turn it until a number fits the Census. I do not know how strong it is in real shops, and it should not be made 1: a real owner misses their own aim too.
+**Correction, the same morning.** I first wrote that all owners become the same owner, and that is too strong. Shops do differ after a year, and they stay different: stock for each pair sold goes together between year one and year two by 0.69 (43 shops) and 0.72 (49). So there is something lasting to learn. What is lost is that it comes from the owner's intent. It comes from what the shop sells and how long it waits for its brands.
+
+**Other things a shop's own records say, year one against year two** (`scripts/lasts.py`, 1 is the same order of shops in both years):
+
+| | These shops (43) | `5b084950` (49) |
+| --- | ---: | ---: |
+| How often it counts a shoe | 0.98 | 0.99 |
+| Bank, in weeks of what goes out | 0.87 | 0.64 |
+| How deep it marks down | 0.82 | 0.68 |
+| How much it sells marked down | 0.68 | 0.68 |
+| How many days before its day a goods bill is paid | 0.40 | 0.23 |
+
+So shops have a character that lasts, and paying early or late is the weakest part of it. I also set these beside the habits that the simulator drew for each owner, and found little agreement (0.4 at most). **I draw nothing from that:** my traces are crude, for campaigns and later markdowns lie on top of a habit.
+
+I would mend the refills so that the intent counts, and hold the mend to one thing: **the agreement after a year, and not the turns.** Nobody should turn it until a number fits the Census. I do not know how strong it is in real shops, and it should not be made 1: a real owner misses their own aim too.
 
 ## The arithmetic and the questions to learn
 
@@ -92,4 +106,4 @@ The plain rules are a little worse at what shoes will do (3.1, 3.2, 3.4, 4.1), s
 - Which of the mends does what. The other lanes' runs of one shop against itself say that.
 - Years three and four. 60 shops over four years are being made now, on `3759ff7e`.
 
-`scripts/closings.py`, `cushion.py`, `drift.py`, `mean_stock.py` and `meant.py` repeat the tables.
+`scripts/closings.py`, `cushion.py`, `drift.py`, `mean_stock.py`, `meant.py` and `lasts.py` repeat the tables.
