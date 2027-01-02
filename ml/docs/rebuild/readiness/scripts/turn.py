@@ -1,3 +1,4 @@
+# ruff: noqa: ANN001, ANN201, E401, E501, I001
 """How soon could the best possible reader notice a brand_turns turn for the worse? No simulator."""
 
 import random, math

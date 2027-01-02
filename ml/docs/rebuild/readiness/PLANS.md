@@ -4,7 +4,7 @@ By the independent checker. Code `5b084950` (all seven new rules, `owner_leaves`
 
 ## What matters
 
-1. **Fewer shops close, and the slide is smaller.** Both may be chance with 60 shops, and both point the right way.
+1. **Fewer shops closed, which 60 shops cannot tell from chance. The slide is still there.**
 2. **No class changes.**
 3. **The stock grows for about nine months and then stays.** It does not run away. Where it stays is about 30% too high by the Census.
 
@@ -20,7 +20,7 @@ By the independent checker. Code `5b084950` (all seven new rules, `owner_leaves`
 
 The Census has 6 to 10 of 100 a year for older shoe and clothing firms.
 
-In shops that stayed open, takings of the third half-year were 0.93 of the first (0.84 before), and of the fourth 0.86 of the second (0.91 before). 32 of 49 fell, both times.
+In shops that stayed open, takings of the third half-year were 0.93 of the first (0.84 before), and of the fourth 0.86 of the second (0.91 before). 32 of 49 fell, both times. So one half-year looks better and the other worse, and nothing is mended.
 
 ## Days of outgoings in the bank, counted as the bank study does
 
@@ -53,17 +53,17 @@ In shops open to the last day it is the same picture, so it is not the closed on
 - **The first day is right by the Census, and the level after it is not.** For 2.8 turns the stock after a year would have to be about 1.1 times the first day's, and it is 1.44.
 - **They hold no more shoes, but more of each:** as many shoes as on the first day (1.01), and 3.8 pairs in a size where there were 3.0.
 - **Small stocks grow most:** by what was there on the first day, the lowest third comes to 1.59 times, the middle one 1.41 and the highest 1.11. A part of that is only that a shop which drew little goes back to the usual.
-- **Most of it sits in sizes that sell well.** Of 100 dollars of first stock, after a year:
+- **Good sizes are filled up, and slow ones do not go away.** Of 100 dollars of first stock, and how many weeks of the year's own sales that is:
 
-| Pairs of the size sold in the year | First day | After a year |
-| --- | ---: | ---: |
-| None | 20 | 29 |
-| 1 to 2 | 25 | 28 |
-| 3 to 6 | 17 | 23 |
-| 7 to 20 | 18 | 31 |
-| Over 20 | 20 | 39 |
+| Pairs of the size sold in the year | First day | After a year | Weeks, first day | Weeks, after a year |
+| --- | ---: | ---: | ---: | ---: |
+| None | 20 | 29 | | |
+| 1 to 2 | 25 | 28 | 37 | 41 |
+| 3 to 6 | 17 | 23 | 18 | 26 |
+| 7 to 20 | 18 | 31 | 12 | 21 |
+| Over 20 | 20 | 39 | 6 | 10 |
 
-So 32 of the 51 dollars that came on top are in sizes that sell seven pairs or more, and 9 in sizes that sold none. Before, it was 30 and 12 of 63. **Look at how deep a good size is refilled first, and at the sizes that never sell second.**
+32 of the 51 dollars on top are in sizes that sell seven pairs or more. But six weeks of a best seller is thin and ten is nothing strange. So the first day has too little of what sells and too much of what does not, and the owner mends only the first half. **Sizes that sell two pairs a year or none are 57 of the 151 dollars after a year, and they were 45 of 100 on the first day. Nothing takes them away.** This fits what the third cloud Claude saw with the buying budget: with the slow shoes still there, a lid on buying starves the good ones.
 
 ## The arithmetic and the questions to learn
 
