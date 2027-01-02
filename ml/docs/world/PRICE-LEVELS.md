@@ -28,3 +28,16 @@
 **How it was checked:** 8 tests, and 9 planted mistakes. Two slipped through at first, the tests were made stricter, and now all nine are found. A test also found a real fault: rent was drawn anew after the discount and wiped it out.
 
 **Written before the comparison was run (2 January, 14:12 IST):** 24 fresh shops, seeds 5050, 5151, 5252, one year, with and without it. It is not taken in if the middle shop's earnings before owner's pay move by more than 3 points of sales, or if more than 2 more shops close. The prices of most shops move, so no shop is expected to stay as it was. Shops that ask little are expected to do worse than the others, and that is reported either way. One year says nothing about living ten years.
+
+## What came out (2 January, 16:00 IST, `3daff81b`, computed once)
+
+| 24 shops, a year, middle of the 22 older ones still open | Without | With it |
+| --- | ---: | ---: |
+| Result at cost before the owner's pay, of 100 dollars sold | 22.3 | 22.2 |
+| Missed, of 100 who asked | 26.7 | 25.8 |
+| Times the stock is sold in a year | 3.2 | 3.5 |
+| Closed, of 24 | 1 | 1 |
+
+**It holds the line written before.** Single shops move a lot, since most of them ask other prices now: one that went from about 1.5 to 2.15 times cost earns far more, and one that fell to 2.27 earns less. Two cheap places and one own label are too few to say how the ends do.
+
+**The independent checker found a fault in it:** in 92 of 103 older cheap places nothing at all is left of the cheaper rent, and in 87 of 103 of those with few staff nothing of the lower wages. `sound_shops` sets both to what the goods can bear and never asks why they were low. So in an older shop `price_levels` changes the tags and no more, and its two ends live as well as the middle for another reason than Ishnoor's. Rent also comes to 1 or 2 of 100 dollars there, where he says 8 to 12 is usual and a cheap place is well below. **Open: a floor for rent in `sound_shops`.**
