@@ -13,6 +13,6 @@
 | Sales of the first year against the same shop as it is, middle | | -19% |
 | Closed in two years | 4 | 6 |
 
-**Why it is wrong.** The stock comes down and the shop starves. Shoes that hardly sell stay and fill the budget, so nothing is left for the sizes that are empty. Then the shop sells less, and the budget goes by what it sells, so it shrinks too. In the two shops that were looked at closely the goods sold in a week fell by a half or more in eight months.
+**Why it is wrong.** The stock comes down and the shop starves. Shoes that hardly sell stay and fill the budget, so nothing is left for the sizes that are empty. Then the shop sells less, and the budget goes by what it sells, so it shrinks too. In the two shops that were looked at closely the goods sold in a week fell to half and to a third of what they were within eight months.
 
 **What a better one would need.** A way for old shoes to leave first, a first day that is not too thin, and the rules that buy too much found and mended. Only then is there something for a budget to hold.
