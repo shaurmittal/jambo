@@ -30,3 +30,5 @@ It is here to be read beside the list in that paper. Do not merge it: it switche
 `pay-by-books-runtime.diff` is cut for `5b084950` and has one thing: `pay_by_books` ([PAY-BY-BOOKS.md](../PAY-BY-BOOKS.md)), off by default and not in `REBUILT`. It needs `world/pay_by_books.py` and the changed `world/owner_pay.py` of the same commit. Apply it with `git apply --3way`. The fingerprint `eb5db267` holds with it.
 
 `buying-budget-trial.diff` is the trial of [BUYING-BUDGET.md](../BUYING-BUDGET.md), on `5b084950`. **Do not merge it.** It made small shops starve.
+
+`slow-shoes-runtime.diff` is cut for `5b084950` and has one thing: `slow_shoes` ([SLOW-SHOES.md](../SLOW-SHOES.md)), off by default and not in `REBUILT`. It needs `world/slow_shoes.py` of the same commit. Apply it with `git apply --3way`. The fingerprint `eb5db267` holds with it.

@@ -1,0 +1,352 @@
+diff --git a/ml/docs/data-card-synthetic-v1.md b/ml/docs/data-card-synthetic-v1.md
+index 568ce600..89d76b78 100644
+--- a/ml/docs/data-card-synthetic-v1.md
++++ b/ml/docs/data-card-synthetic-v1.md
+@@ -131,6 +131,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
+ | `sale_draws` | `--sale-draws` | Off unless asked for, and refused without `tag_price`. A sale that can be seen from the street brings more people in: with the whole shop 20% off 0 to 35% more, likeliest 10%, which each shop draws. Nobody notices when fewer than a tenth of the shoes are on offer, shoes whose season is over draw 0.2 to 0.8 of that, and a cut that has been there for long draws little. 0.2 to 0.8 of those who come would have come in the four weeks after. That a sale draws, and a wide one most, is from a study; every number is our assumption. More in `ml/docs/world/SALE-DRAWS.md` |
+ | `fits_its_sales` | `--fits-its-sales` | Off unless asked for, and refused without `settled_stock`, `shop_sizes` and `steady_start`. A shop that exists already holds 9 to 34 weeks of what it really sells, 17 in the middle, has no more shoes than that is enough for, and pays rent and staff that fit. Without it the middle shop held 40 weeks. The guide is a founder's answer (13 to 20 weeks in most independent shoe shops), and two factors are read off this world. More in `ml/docs/world/FITS-ITS-SALES.md` |
+ | `plans_by_sales` | `--plans-by-sales` | Off unless asked for, and refused without `fits_its_sales` and all that it needs. With that one the stock, the rent and the staff of a shop that exists already fit what it sells, and its owner's plans do not: the goods of a usual week, the money in the bank on the first day, what is left for the owner's pay and what the brands expect it to buy are all for about twice the sales. With this one they are for what such a shop sells, half of what it is asked for. A new opening still goes by what its owner hoped. The half is read off this world. More in `ml/docs/world/ONE-PLAN.md` |
++| `slow_shoes` | `--slow-shoes` | Off unless asked for, and refused without `core_styles` and `range_drops`. Without it every size that sells is put back, also of a shoe that sells once a month. With it 80 of 100 owners put nothing back of an all-year shoe while what is there and on its way lasts longer than their own line of 20 to 40 weeks, by its last 91 days. It starts on the 91st day of a run, and seasonal shoes stay as they are. Every number is an assumption around a founder's guide. More in `ml/docs/world/SLOW-SHOES.md` |
+ | `sale_ladder` | `--sale-ladder` | Off unless asked for, and refused without `reasoned_sales`. First cut about 25 percent, then 45, then 65, a month or more apart. Half of the owners hold on 3 to 6 weeks too long, and 7 in 10 clear the last 1 to 3 odd pairs of a seasonal shoe in mid-season. The steps are a founder's answer, the shares our assumption. More in `ml/docs/world/SALE-LADDER.md` |
+ | `steady_hours` | `--steady-hours` | Off unless asked for, and refused without `staff_roster` and `paid_cover`. Somebody who loses more than 10 to 50 of 100 hours (likeliest 27) for some weeks may leave, and showing somebody new round is paid. More in `ml/docs/world/WORN-OUT.md` |
+ | `tired_owner` | `--tired-owner` | Off unless asked for, and refused without `able_staff` and `paid_cover`. An owner who works more than 45 to 65 hours a week, the office included, serves worse, makes more mistakes and is ill more often. What tiredness does is our assumption. More in `ml/docs/world/WORN-OUT.md` |
+diff --git a/ml/src/jambo_ml/simulate/assembly.py b/ml/src/jambo_ml/simulate/assembly.py
+index 725e7b6e..12ba7cff 100644
+--- a/ml/src/jambo_ml/simulate/assembly.py
++++ b/ml/src/jambo_ml/simulate/assembly.py
+@@ -221,6 +221,7 @@ from jambo_ml.simulate.world.shopper_types import (
+     shopper_types,
+ )
+ from jambo_ml.simulate.world.size_runs import size_runs, with_size_runs
++from jambo_ml.simulate.world.slow_shoes import slow_shoes
+ from jambo_ml.simulate.world.smallest_order import smallest_order
+ from jambo_ml.simulate.world.sound_returns import return_rule
+ from jambo_ml.simulate.world.sound_shops import sound_costs, sound_loan
+@@ -578,6 +579,11 @@ class WorldOptions:
+     # its stock, rent and staff fit. So it begins with money for a shop of twice its size, and the
+     # owner takes home what is over. A new opening still goes by what its owner hoped.
+     plans_by_sales: bool = False
++    # An owner does not refill an all-year shoe that hardly sells, once what is there lasts longer
++    # than 20 to 40 weeks of it, each with a line of their own (ml/docs/world/SLOW-SHOES.md). One in
++    # five never looks. Off, the slowest shoe is kept full until a new one pushes it out. It needs
++    # core_styles, which says what sells all year, and range_drops, by which it leaves in the end.
++    slow_shoes: bool = False
+     # Whether as much comes back as to a shop with a door, 2 to 16%, within the shop's own window,
+     # and mostly not worn (world/sound_returns.py). Off, a shop draws any share up to 40%.
+     sound_returns: bool = False
+@@ -1069,6 +1075,11 @@ class WorldOptions:
+                 "sale_ladder is about owners who mark down for a reason. It needs reasoned_sales "
+                 "and core_styles"
+             )
++        if self.slow_shoes and not (self.core_styles and self.range_drops):
++            raise ValueError(
++                "slow_shoes is about all-year shoes that run out of sizes and leave. It needs "
++                "core_styles and range_drops"
++            )
+         if self.plans_by_sales and not (
+             self.fits_its_sales
+             and self.catalog_habits
+@@ -3177,6 +3188,10 @@ def world_store(
+             if not is_new_opening(seed, store.store_id):
+                 leaving = leaves(seed, store.store_id, first_day)
+             resolved["owner_leaves"] = _plain(leaving and asdict(leaving))
++        slow = None
++        if options.slow_shoes:
++            slow = slow_shoes(seed, store.store_id)
++            resolved["slow_shoes"] = asdict(slow)
+         planned_week_cents = goods = 0.0
+         if options.owner_pay or options.season_orders:
+             # The goods of a usual week, by the owner's own plan.
+@@ -3351,6 +3366,7 @@ def world_store(
+             new_opening=begins,
+             planned_week_cents=planned_week_cents,
+             planned_goods_cents=goods,
++            slow_shoes=slow,
+             credit_line=options.credit_line,
+             fair_beliefs=options.fair_beliefs,
+             nearest_box=options.nearest_box,
+diff --git a/ml/src/jambo_ml/simulate/assembly_back_office.py b/ml/src/jambo_ml/simulate/assembly_back_office.py
+index dab5c17a..cffca538 100644
+--- a/ml/src/jambo_ml/simulate/assembly_back_office.py
++++ b/ml/src/jambo_ml/simulate/assembly_back_office.py
+@@ -224,6 +224,7 @@ from jambo_ml.simulate.world.season_view import SeasonView
+ from jambo_ml.simulate.world.shared_shoppers import SharedShoppers, shared_shoppers
+ from jambo_ml.simulate.world.shipments import ships
+ from jambo_ml.simulate.world.size_runs import in_its_run
++from jambo_ml.simulate.world.slow_shoes import SlowShoes, is_slow
+ from jambo_ml.simulate.world.smallest_order import (
+     Sells,
+     SmallestOrder,
+@@ -563,6 +564,8 @@ class WorldBackOffice:
+     owner_pay: OwnerPay | None = None
+     planned_week_cents: float = 0.0
+     planned_goods_cents: float = 0.0
++    # When this owner stops refilling an all-year shoe that hardly sells. None: no owner does.
++    slow_shoes: SlowShoes | None = None
+     # Whether this shop may have a card or a credit line for bills that the bank does not cover. It
+     # needs owner_pay, for the limit goes by planned_week_cents.
+     credit_line: bool = False
+@@ -760,6 +763,8 @@ class WorldBackOffice:
+     # Of those orders, what is too far away for the owner to count tonight, by variant and in cents.
+     _far_units: Counter[str] = field(init=False, default_factory=Counter)
+     _far_cents: int = field(init=False, default=0)
++    # With slow_shoes: the items that the owner does not refill tonight.
++    _slow: frozenset[tuple[str, str]] = field(init=False, default=frozenset())
+     # The units that tonight's buys for a season were meant to have.
+     _season_wants: dict[str, int] = field(init=False, default_factory=dict)
+     # When the books were last brought up to date. Sales entered from then on are not in them.
+@@ -2782,6 +2787,7 @@ class WorldBackOffice:
+         fast = frozenset(item for item in self._fast if item not in self._dropped)
+         came_in = self._typed_in(today, visible)
+         self._note_what_is_far(today)
++        self._slow = self._too_slow(today, visible)
+         lines = [self._line(row, today, visible, fast, came_in) for row in self._known(today)]
+         ahead = self._order_ahead(today, lines)
+         if ahead:
+@@ -3485,6 +3491,34 @@ class WorldBackOffice:
+         gone = drops(self.seed, self.store_id, today, self._drop_rule, items, arrived=arrived)
+         self._dropped |= dict.fromkeys(gone, today)
+ 
++    def _too_slow(self, today: date, visible: Visible) -> frozenset[tuple[str, str]]:
++        """The all-year shoes of which the owner puts nothing back tonight (slow_shoes.py).
++
++        By the store's own records, and only once a shoe has been on sale for as long as they look
++        back. INTERIM: a simple rule in the owner's place has no such habit, and while a shoe is
++        slow an adviser says nothing about it either.
++        """
++        rule = self.slow_shoes
++        if rule is None or rule.most_weeks is None or self.buying_rule != "owner":
++            return frozenset()
++        since = today - timedelta(days=LOOKS_BACK_DAYS - 1)
++        if since < self.first_day:
++            return frozenset()
++        sold: Counter[tuple[str, str]] = Counter()
++        there: Counter[tuple[str, str]] = Counter()
++        for row in self._known(today):
++            item = row.style_id, row.color
++            if item in self._seasons_begin or row.launch > since:
++                continue
++            sold[item] += visible.units_sold(row.variant_id, since, today)
++            there[item] += max(0, visible.recorded_units(row.variant_id))
++            there[item] += self._on_order(row.variant_id)
++        return frozenset(
++            item
++            for item, units in there.items()
++            if is_slow(rule, sold=sold[item], there_or_coming=units)
++        )
++
+     def _make_the_range_smaller(self, today: date, visible: Visible) -> None:
+         """Drop a part of the range at once, on the evening an owner in trouble decides to."""
+         if ("narrow", today) not in self._trouble.begun:
+@@ -4216,7 +4250,9 @@ class WorldBackOffice:
+             belief=self._beliefs.get((row.style_id, row.color)),
+             # A supplier that sends nothing gets no orders, and neither does one that has said it
+             # has none until some day. Everything else goes on as before.
+-            dropped=self._is_given_up(row) or self._more_from.get(variant_id, today) > today,
++            dropped=self._is_given_up(row)
++            or self._more_from.get(variant_id, today) > today
++            or (row.style_id, row.color) in self._slow,
+             marked_bps=self._marked_down.get(variant_id, 0),
+             tag_days=None if tag_changed is None else (today - tag_changed).days,
+             came_in=variant_id in came_in,
+diff --git a/ml/src/jambo_ml/simulate/realism/gate.py b/ml/src/jambo_ml/simulate/realism/gate.py
+index b60d76b7..ace963d4 100644
+--- a/ml/src/jambo_ml/simulate/realism/gate.py
++++ b/ml/src/jambo_ml/simulate/realism/gate.py
+@@ -114,7 +114,7 @@ ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
+         "price_elsewhere worn_range sale_draws fits_its_sales sale_ladder steady_hours tired_owner "
+         "quiet_hours wall_room pays_first booking_discount brand_swaps supplier_ends_it "
+         "shared_shoppers writes_off bad_spells keeps_up "
+-        "owner_leaves plans_by_sales "
++        "owner_leaves plans_by_sales slow_shoes "
+         "opening_hours known_dates closeouts overheads mishaps staff_roster busy_floor "
+         "able_staff thin_floor paid_cover stretched_mistakes boxes_wait owner_evenings"
+     ).split()
+diff --git a/ml/tests/integration/test_sim_generate.py b/ml/tests/integration/test_sim_generate.py
+index 37eeaa0c..778b1c07 100644
+--- a/ml/tests/integration/test_sim_generate.py
++++ b/ml/tests/integration/test_sim_generate.py
+@@ -336,6 +336,7 @@ NEEDS = {
+         "collections",
+         "steady_start",
+     ),
++    "slow_shoes": ("core_styles", "range_drops"),
+     "sale_ladder": ("core_styles", "reasoned_sales"),
+     "steady_hours": ("fixed_costs", "staff_roster", "paid_cover"),
+     "quiet_hours": ("fixed_costs", "staff_roster", "busy_floor", "owner_evenings"),
+diff --git a/ml/tests/integration/test_sim_world_owner_habits.py b/ml/tests/integration/test_sim_world_owner_habits.py
+index fc070c6e..88e93802 100644
+--- a/ml/tests/integration/test_sim_world_owner_habits.py
++++ b/ml/tests/integration/test_sim_world_owner_habits.py
+@@ -166,7 +166,7 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
+         assert listed.pop("owner_pay") is False
+         # The settings of the realism rebuild, all off.
+         for name in (
+-            "owner_leaves plans_by_sales "
++            "owner_leaves plans_by_sales slow_shoes "
+             "fits_its_sales sale_ladder steady_hours tired_owner quiet_hours wall_room pays_first "
+             "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "
+             "owner_hears supplier_ends_it counts_are_work shared_shoppers "
+diff --git a/ml/tests/integration/test_sim_world_slow_shoes.py b/ml/tests/integration/test_sim_world_slow_shoes.py
+new file mode 100644
+index 00000000..b9cede1b
+--- /dev/null
++++ b/ml/tests/integration/test_sim_world_slow_shoes.py
+@@ -0,0 +1,124 @@
++"""The runtime refills no shoe that lasts longer than its owner's line (SLOW-SHOES.md)."""
++
++from collections import Counter
++from dataclasses import replace
++from datetime import date, timedelta
++
++import pytest
++
++from jambo_ml.simulate.assembly import WorldOptions, world_store
++from jambo_ml.simulate.audit.dice import REBUILT
++from jambo_ml.simulate.core.run import run_stores
++from jambo_ml.simulate.world.slow_shoes import SlowShoes
++
++SEED, FIRST, DAYS = 42, date(2026, 1, 5), 150
++ON, OFF = replace(REBUILT, slow_shoes=True), replace(REBUILT, slow_shoes=False)
++SHOPS = (3, 5)  # small ones, which are quick to run
++
++
++def run(index: int, options: WorldOptions, rule: SlowShoes | None = None) -> tuple:
++    scenario = world_store(SEED, index, FIRST, DAYS, options)
++    if rule is not None:
++        scenario.back_office.slow_shoes = rule
++    ((observed, _),) = run_stores(run_id="x", scenarios=[scenario])
++    return scenario, observed
++
++
++@pytest.fixture(scope="module")
++def runs() -> dict[str, list]:
++    return {
++        "off": [run(index, OFF) for index in SHOPS],
++        "strict": [run(index, ON, SlowShoes(0.001)) for index in SHOPS],
++        "never": [run(index, ON, SlowShoes(None)) for index in SHOPS],
++    }
++
++
++def refills_of_all_year_shoes(one: tuple, since: date) -> Counter[str]:
++    """Units ordered of what was on sale on the first day, by variant."""
++    scenario, observed = one
++    office = scenario.back_office
++    of = {row.variant_id: row for row in office.rows}
++    found: Counter[str] = Counter()
++    for order in observed.purchase_orders:
++        row = of[order.variant_id]
++        if (
++            row.launch <= FIRST
++            and (row.style_id, row.color) not in office._seasons_begin
++            and order.at.date() > since
++        ):
++            found[order.variant_id] += order.units
++    return found
++
++
++def test_it_is_off_and_needs_all_year_shoes_that_can_leave() -> None:
++    assert not WorldOptions().slow_shoes
++    with pytest.raises(ValueError, match="slow_shoes is about"):
++        WorldOptions(slow_shoes=True)
++
++
++def test_an_owner_who_never_looks_changes_nothing(runs: dict[str, list]) -> None:
++    for (_, was), (_, now) in zip(runs["off"], runs["never"], strict=True):
++        assert was.sales == now.sales
++        assert was.purchase_orders == now.purchase_orders
++
++
++def test_nothing_changes_before_they_can_look_back(runs: dict[str, list]) -> None:
++    day = FIRST + timedelta(days=89)
++    for (_, was), (_, now) in zip(runs["off"], runs["strict"], strict=True):
++        early = [
++            [order for order in one.purchase_orders if order.at.date() < day] for one in (was, now)
++        ]
++        assert early[0] == early[1] != []
++
++
++def test_a_strict_owner_refills_no_all_year_shoe_that_is_there(runs: dict[str, list]) -> None:
++    since = FIRST + timedelta(days=91)
++    was = sum(refills_of_all_year_shoes(one, since).total() for one in runs["off"])
++    now = sum(refills_of_all_year_shoes(one, since).total() for one in runs["strict"])
++    # What is left are shoes that were gone in every size.
++    assert was > 50
++    assert now < was / 4
++
++
++class Records:
++    """What the system says on one evening, when nothing has sold."""
++
++    def __init__(self, units: int) -> None:
++        self.units = units
++
++    def units_sold(self, variant_id: str, first_day: date, last_day: date) -> int:
++        return 0
++
++    def recorded_units(self, variant_id: str) -> int:
++        return self.units
++
++
++def test_only_all_year_shoes_that_are_there_for_long_are_judged(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    office = world_store(SEED, 3, FIRST, DAYS, ON).back_office
++    office.slow_shoes = SlowShoes(26.0)
++    today = FIRST + timedelta(days=140)
++    known = {(row.style_id, row.color): row.launch for row in office._known(today)}
++    old = {item for item, launch in known.items() if launch <= today - timedelta(days=90)}
++    all_year = {item for item in old if item not in office._seasons_begin}
++    # There are seasonal shoes and new all-year ones, or this would show nothing.
++    assert all_year < old
++    assert any(item not in old and item not in office._seasons_begin for item in known)
++    assert office._too_slow(today, Records(1)) == all_year
++    assert office._too_slow(today, Records(0)) == frozenset()
++    # What is ordered counts like what is there.
++    monkeypatch.setattr(type(office), "_on_order", lambda self, variant_id: 1)
++    assert office._too_slow(today, Records(0)) == all_year
++    office.buying_rule = "base stock"
++    assert office._too_slow(today, Records(1)) == frozenset()
++
++
++def test_the_setting_gives_each_owner_their_own_line() -> None:
++    for index in SHOPS:
++        scenario = world_store(SEED, index, FIRST, 7, ON)
++        assert scenario.back_office.slow_shoes is not None
++        assert scenario.source["resolved"]["slow_shoes"] == {
++            "most_weeks": scenario.back_office.slow_shoes.most_weeks
++        }
++        assert world_store(SEED, index, FIRST, 7, OFF).back_office.slow_shoes is None
+diff --git a/ml/tests/integration/test_sim_world_store_range.py b/ml/tests/integration/test_sim_world_store_range.py
+index 585827db..47790f12 100644
+--- a/ml/tests/integration/test_sim_world_store_range.py
++++ b/ml/tests/integration/test_sim_world_store_range.py
+@@ -159,7 +159,7 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
+         assert options.pop("markdown_response_share") is None  # it came after too
+         # The settings of the realism rebuild, all off.
+         for name in (
+-            "owner_leaves plans_by_sales "
++            "owner_leaves plans_by_sales slow_shoes "
+             "fits_its_sales sale_ladder steady_hours tired_owner quiet_hours wall_room pays_first "
+             "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "
+             "owner_hears supplier_ends_it counts_are_work shared_shoppers "
+diff --git a/ml/tests/integration/test_sim_world_week.py b/ml/tests/integration/test_sim_world_week.py
+index eba5912f..ec600b8a 100644
+--- a/ml/tests/integration/test_sim_world_week.py
++++ b/ml/tests/integration/test_sim_world_week.py
+@@ -229,6 +229,7 @@ def test_the_manifest_says_how_the_store_was_generated() -> None:
+             "supplier_ends_it": False,
+             "owner_leaves": False,
+             "plans_by_sales": False,
++            "slow_shoes": False,
+             "counts_are_work": False,
+             "shared_shoppers": False,
+             "markdown_coin": False,
+@@ -721,6 +722,7 @@ def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
+         "supplier_ends_it": False,
+         "owner_leaves": False,
+         "plans_by_sales": False,
++        "slow_shoes": False,
+         "counts_are_work": False,
+         "shared_shoppers": False,
+         "markdown_coin": False,
