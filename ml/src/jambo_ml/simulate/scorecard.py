@@ -134,8 +134,8 @@ def _shops(run: Run) -> pl.DataFrame:
 def _who(reference: pl.Expr) -> pl.Expr:
     """Who a line of the books is about, by the first parts of its name.
 
-    "goods" for a supplier's, "bank" and "owner" for money that only moves, and the name of the
-    cost for every bill of trading.
+    "goods" for a supplier's or a second seller's (two_sellers.py), "bank" and "owner" for money
+    that only moves, and the name of the cost for every bill of trading.
     """
     parts = reference.str.split("/")
     first, second = parts.list.first(), parts.list.get(1, null_on_oob=True)
@@ -147,7 +147,7 @@ def _who(reference: pl.Expr) -> pl.Expr:
         .otherwise(pl.lit(_UNKNOWN))
     )
     return (
-        pl.when(first.str.starts_with("supplier-"))
+        pl.when(first.str.contains(r"^(wholesaler-of-)?supplier-"))
         .then(pl.lit("goods"))
         .when(first == "bank")
         .then(bank)

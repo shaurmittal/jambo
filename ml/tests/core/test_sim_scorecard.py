@@ -71,6 +71,7 @@ def test_rent_wages_and_card_fees_are_each_in_the_result(run: Path, card: pl.Dat
 def test_each_name_in_the_books_is_somebodys() -> None:
     names = {
         "supplier-3/po-12": "goods",
+        "wholesaler-of-supplier-3/po-12": "goods",
         "landlord/rent": "landlord",
         "staff/wages": "staff",
         "carrier/freight": "carrier",
