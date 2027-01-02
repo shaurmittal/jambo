@@ -2,6 +2,19 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 2 Jan 2027, 08:14 IST: the night
+
+**Tested base: `4ea005a5` on `ishnoor/realism-rebuild` (6,698 tests, both fingerprints). Mended since, whole suite still to run: `ishnoor/gaps-prices`.** No training, no dataset, nothing on `main`.
+
+- **Joined in the night:** `shared_shoppers`, the seven rules of the third cloud Claude and the World lane, `owner_leaves`, `plans_by_sales`, `pay_by_books`, `two_sellers`, `slow_shoes`, `settled_mix` and the mended smallest order. All are in `REBUILT` and each was judged or read by somebody who did not build it.
+- **Before and after on 24 fresh shops:** `realism-rebuild/16-before-and-after.md`. Half the staff and higher prices are no longer free money. Never marking down and a plain six-week rule still beat the owner.
+- **The stock grows in the first year of a run and then stands still.** Older shops are to run two years, and the first is cut off. `world/OVERBUYING.md`.
+- **Two faults that the tests did not see:** the scorecard stopped at a second seller's bill, and a run stopped when a closeout brought a size whose order was too small. Both are mended, each with a test.
+- **The 47 tasks:** `rebuild/readiness/TRACKER.md`. No class has moved.
+- **Running here:** `r.sh` in the scratch folder: 24 shops with the new rules, then eight decisions on 24 more (3737, 3838, 3939), then the whole suite.
+- **Elsewhere:** the checker's 60 shops on `4ea005a5`; the World lane's long memory; the third cloud Claude's four years of 64 shops.
+- **Not owned by anybody:** what part of a markdown's sales is new (searched twice, no number found).
+
 ## 1 Jan 2027, 17:14 IST: fresh shops, and whom an owner pays first
 
 **On `ishnoor/realism-rebuild`, paper `ml/docs/realism-rebuild/15-beside-the-founders-answers.md`.** No training, no dataset, nothing on `main`.
