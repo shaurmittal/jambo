@@ -158,3 +158,23 @@ The same 30 places with `moves_on`, four years. 13 older shops open to the end i
 In the 13 shops of the 30 places that were split above, the same two parts took 0.08 and 0.05 off in year two. **So a good part of the fall that I have been trying to mend is the luck of 30 places that I looked at again and again.** What the shop itself loses is there too (who asks: -0.05, -0.08, -0.11), and it is the same under any buyer.
 
 **Running:** one older shop from each of the towns 9801 to 9845 (small ones), `moves_on` and `old_street`. Each shop's world is then divided out, by year. Only what is left is a leak.
+
+## Fresh small shops over four years (2 January, 21:00 IST, `4a569943`, computed once)
+
+One shop from each of the towns 9801 to 9845, `moves_on` and `old_street`. Only shops that open with at most 3,500 pairs were run, so **these are small shops and not all shops.** 31 ran, 29 of them older.
+
+**Sales against year one, each shop's own world divided out** (`fresh.py`, `fresh2.py`):
+
+| | Year 2 | Year 3 | Year 4 |
+| --- | ---: | ---: | ---: |
+| Every older shop open all that year, how many | 17 | 13 | 10 |
+| mean | 0.83 | 0.85 | 0.91 |
+| middle | 0.90 | 0.84 | 0.89 |
+
+The 10 that stay open to the end, with the range of 95 of 100 redraws: 0.92 [0.86, 0.99], 0.85 [0.74, 0.96], 0.91 [0.81, 1.01]. In them who asks is at 0.96, 0.91 and 0.93, visits at 0.97, 0.96 and 0.96, and dollars per ask at 0.99, 0.97 and 1.03. **So there is a leak, a step of 10 to 15 of 100 after year one that does not grow after that, and it is in who asks and who comes.** Before dividing, sales are at 0.93, 0.93 and 1.01.
+
+**The closings are the larger fault here.** Of 29 older shops 6, 6, 4 and 3 closed in years one to four: 10 are left, about 23 of 100 a year. Ishnoor's middles are 10 to 12 in years two to five and 5 to 8 for older shops. The 30 places before had about 11 a year (9 of 24), with shops of up to 5,000 pairs.
+
+**Who closes:** the 13 that closed in years two to four sold 228 thousand dollars in year one in the middle, the 10 that stayed 702 thousand. Of each 100 dollars sold the goods cost them 49 against 41. Half a year of bills of eight shops (`books.py`): two of the four that closed pay 28 of 100 for wages, and two take 23 and 28 for the owner. Four shops are too few to say which of these it is.
+
+**Not known:** whether small shops really close this much more often. No number of Ishnoor's is by size.
