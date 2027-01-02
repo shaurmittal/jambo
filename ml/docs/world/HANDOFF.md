@@ -1,5 +1,11 @@
 # Store generator integration
 
+## 2 January, 23:20 IST • `opening_bills` is measured, and single pairs are a question for the founders
+
+- [OPENING-BILLS.md](OPENING-BILLS.md): right as told, moves no closing. So do `late_again` and `near_enough`.
+- [ONE-OF-EACH.md](ONE-OF-EACH.md): shops with one pair of every size. Nothing built. Waits for questions 49 and 50.
+- The independent checker tests `buys_again` and what an owner takes home in the first weeks.
+
 ## 2 January, 21:20 IST • Four patches are ready, one trial runs
 
 In `trial/`: `opening-bills`, `late-again`, `near-enough` (in this order, on each other) and `buys-again` (on its own). All off. `late_again` and `near_enough` are measured and cost next to nothing. `buys_again` is being tested by the independent checker. Running here: `opening_bills` on 30 towns. Found today: the fall without end comes from shops that let their range run down (`KEEPS-UP.md`), and small shops close far too often, which the Mac looks at.
