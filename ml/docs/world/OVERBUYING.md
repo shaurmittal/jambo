@@ -38,7 +38,7 @@ A buying budget (third cloud Claude, issue #1): it held the stock, and cost 19% 
 
 ## Where it ended, 2 January 2027
 
-**It is a run-in of one year and no drift.** In 37 older shops that stayed open for two years (third cloud Claude) the stock was 1.55 times the first after one year, and 0.97 (0.91 to 1.04) times that after two. The shop goes once from the first day that we wrote down to the one that its own owner would make.
+**It is a run-in of one year, and a slow drift after it.** (Corrected the same morning. It said "no drift" here. Over four years the 12 shops that lived through them turn their stock 2.8, 2.6, 2.3 and 2.1 times a year, `TWO-YEARS.md`. Their sales are about flat from the second year on, 0.97 and 0.96 of the year before.) In 37 older shops that stayed open for two years (third cloud Claude) the stock was 1.55 times the first after one year, and 0.97 (0.91 to 1.04) times that after two. The shop goes once from the first day that we wrote down to the one that its own owner would make.
 
 **There is no single cause.** What each part takes off the stock after a year when it is mended or off: the margin for a late box 12%, empty sizes that are always filled 9%, the smallest order 4%, slow shoes 3%, the mix of the first day 0%, and luck in what a size sells. The first two are habits of real owners and stay. `slow_shoes`, the mended smallest order and `settled_mix` are in `REBUILT`.
 

@@ -50,3 +50,18 @@ Counting, only in the rebuilt world: the best shoes every week -0.4 (-0.6 to -0.
 2. **The six-week buyer does not win by holding less.** Its stock after a year is 1.47 times the first, and the owner's is 1.41. It turns it faster (2.55 times against 2.27) and misses fewer wishes (26.5 of 100 against 33.9). It looks at every size every evening, forgets none, and pays nothing for the time. Whether a plain rule beats a buyer by that much in real shops is open. Two field tests give no clear answer: at a US chain for car parts the published result is that what people changed in the forecasts **raised** profit by 4.92% (Management Science 2026, doi 10.1287/mnsc.2024.06321), and a university's news page about the same work says that the shops with the changes earned 5.77% **less**. Only the summaries were read.
 3. **Nobody may compare Jambo with this owner.** Jambo would win against a weak buyer, and a plain six-week rule already does. Any claim has to beat that rule.
 4. Nothing here says that a real shop is like this. No real shop's books have been seen.
+
+## Later the same day: the newest rules, on other shops
+
+24 fresh shops (seeds 3737, 3838 and 3939), the world of the morning (`3759ff7e`), a year, computed once. **Do not read this beside the table above as an improvement:** these shops are larger (762,000 dollars a year in the middle against 477,000) and fewer lose money (2 of 24). The same shops in the world of the night are being run, and only that comparison counts.
+
+| The decision | Points of sales, 26 weeks | Gain / lose |
+| --- | ---: | ---: |
+| Half the staff hours | -2.9 (-4.9 to -1.1) | 2 / 16 |
+| Prices 10% higher | 0.0 (-0.8 to +2.6) | 9 / 8 |
+| Prices 10% lower | -4.2 (-5.9 to -2.4) | 3 / 18 |
+| Three times the stock, in debt | -23.7 (-35.8 to -14.7) | 2 / 22, and 10 close |
+| Never marks down | +0.8 (+0.5 to +2.5) | 11 / 1 |
+| An owner who knows no seasons | +1.1 (-0.4 to +4.7) | 12 / 7 |
+| Refills to six weeks | +0.9 (-0.2 to +1.5) | 12 / 4 |
+| A buyer who knows only six weeks | +2.4 (+0.7 to +5.5) | 16 / 6 |
