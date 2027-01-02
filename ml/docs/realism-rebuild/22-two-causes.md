@@ -96,3 +96,24 @@ Same 30 places, four years. 15 older shops were open to the end both times. Sale
 **What is left.** Of 100 who would come, 33 ask in year one and 29 in year two. Since the wishes alone are flat, something that the shop does takes them away. Next suspicion, being measured: what a collection brings makes up for the shoes that go out of fashion (`keeps_up`), and nothing makes up for those that the owner lets go as well.
 
 Scripts: `../rebuild/scripts/two_causes/`.
+
+## Where the fall sits (2 January, 17:45 IST)
+
+**Corrected:** I wrote above that wishes alone are level. That was the middle of 18 shops and too strong. In the shops that were compared they fall too.
+
+13 older shops that stayed open four years (`moves_on` on, the larger ones left out), each split into what the rules alone would give and what the shop did. Logs of the change against the first year, so they add up, mean of the shops:
+
+| | Year 2 | Year 3 | Year 4 |
+| --- | ---: | ---: | ---: |
+| Fewer people on the street (the world) | -0.08 | -0.06 | -0.02 |
+| Fewer of them want anything (the world) | -0.05 | -0.08 | -0.14 |
+| Visits, the shop's own doing | -0.01 | -0.01 | -0.01 |
+| **Who asks, the shop's own doing** | **-0.05** | **-0.08** | **-0.11** |
+| Who gets a pair, of those who ask | +0.01 | -0.02 | -0.12 |
+| Price | -0.02 | -0.01 | -0.03 |
+| Sales | -0.21 | -0.26 | -0.43 |
+
+- **It is no single cause.** Year two is the street, the wishes and the shop, each about a part.
+- **What grows year after year is the shop's own: fewer find anything to ask for.** In the middle shop it is -0.04, -0.07 and -0.11. That is the ratchet that Ishnoor named.
+- The means of year four are pulled down by four shops that collapse (-0.8 to -1.4), one of them a shop in which nothing new ever comes (8311, place 0). The middle of sales is -0.28.
+- `fills_gaps`, 9 shops in so far: no difference in sales. `older_range`: small, see OLDER-RANGE.md.
