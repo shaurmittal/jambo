@@ -53,7 +53,7 @@ is "what wears out is replaced", and nothing was moved after we saw the table.
 
 ## Nobody lets it run down for ever: `buys_again` (2 January 2027)
 
-**Off, and it waits for the checks lane.** In code: `keeps_up(..., ends=True)` and `buys_again` in `world/keeps_up.py`, `LessNew` in `world/collections.py`.
+**Off, and it waits for the checks lane.** The runtime is `trial/buys-again-runtime.diff`. In code: `keeps_up(..., ends=True)` and `buys_again` in `world/keeps_up.py`, `LessNew` in `world/collections.py`.
 
 **What was wrong.** 12 of 100 shops let their range run down for the whole run, and half of those never took in a new shoe. In 60 older shops of 60 towns over four years ten were drawn so. By the rules alone 35 of 100 fewer of their visitors want anything in year four (logs). In the run the eight that stayed open sold 44 of 100 of year one (mean), and the other shops 87. They hardly ever closed: 2 in 26 shop-years, where the others had 21 in 107. No shoe shop sells last year's models for four years.
 
