@@ -51,9 +51,21 @@ is "what wears out is replaced", and nothing was moved after we saw the table.
 
 **Whole shops with their owners** were measured by the checks lane, which did not build it: 24 shops that nobody had seen (seeds 2121, 2222 and 2323), a year, each against itself, computed once. The middle shop earns +1.9 points of sales more (+0.2 to +3.8), 14 shops gain and 5 lose, 1 closes and 3 without it, 4 lose money and 8 without it. That is not why it is on. It is on because a range that doubles or dies out has no cause. My own run over two years was stopped after 8 shops and says nothing.
 
+## Nobody lets it run down for ever: `buys_again` (2 January 2027)
+
+**Off, and it waits for the checks lane.** In code: `keeps_up(..., ends=True)` and `buys_again` in `world/keeps_up.py`, `LessNew` in `world/collections.py`.
+
+**What was wrong.** 12 of 100 shops let their range run down for the whole run, and half of those never took in a new shoe. In 60 older shops of 60 towns over four years ten were drawn so. By the rules alone 35 of 100 fewer of their visitors want anything in year four (logs). In the run the eight that stayed open sold 44 of 100 of year one (mean), and the other shops 87. They hardly ever closed: 2 in 26 shop-years, where the others had 21 in 107. No shoe shop sells last year's models for four years.
+
+**What it does.** The same shops let their range go, and by as much. But it lasts 365 to 730 days, and the run begins on any day of that time. After it they take in what such a shop takes in otherwise. What did not come is not made up for, so the range stays smaller than it was.
+
+**Ours:** the 365 to 730 days. No founder was asked.
+
+**INTERIM:** no shop *begins* to let its range go during a run. So there are fewer of them in later years than in the first.
+
 ## What it does not do
 
-- An owner does not see that the range runs down and react. The way of a shop is the same for the whole run.
+- An owner does not see that the range runs down and react. The way of a shop is the same for the whole run, but with `buys_again` (below).
 - It counts styles and not money. A shop that is short of cash hears of as many new styles as one that is not.
 - What sold well has no say in what comes.
 

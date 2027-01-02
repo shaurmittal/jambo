@@ -9,7 +9,7 @@ from random import Random
 
 from .business import Store
 from .catalog_habits import USUAL, CatalogHabits, believed_appeal
-from .collections import CollectionRule, collection_rule, collections_in_run
+from .collections import CollectionRule, LessNew, collection_rule, collections_in_run
 from .line_sheets import LineSheets, names_for, taken
 from .size_runs import ALWAYS_THERE, SizeRuns, always_there, comes_in, owners_guess, size_runs
 
@@ -486,6 +486,7 @@ def catalog(
     days: int | None = None,
     collections: bool = False,
     renews: CollectionRule | None = None,
+    less_new: LessNew | None = None,
     habits: CatalogHabits = USUAL,
     shop_sizes: bool = False,
     steady_start: bool = False,
@@ -508,7 +509,7 @@ def catalog(
     With collections, the styles that the store hears of in a run of this many days come after
     the opening range (collections.py), also those that launch after it. The rows of the opening
     range stay as they are without it. renews says how much comes and how often (keeps_up.py). None:
-    what collection_rule draws.
+    what collection_rule draws. less_new is the time in which the store lets its range run down.
 
     Without steady_start a third of the opening range goes on sale within the first 60 days, in
     every store, and nothing else is new until then. With it the whole opening range is there on
@@ -547,6 +548,8 @@ def catalog(
         raise ValueError("fits_sales must be a boolean")
     if renews is not None and not collections:
         raise ValueError("renews is about what collections bring")
+    if less_new is not None and not collections:
+        raise ValueError("less_new is about what collections bring")
     if fits_sales and not shop_sizes:
         raise ValueError("fits_sales needs shop_sizes")
     if place is not None and not (fits_sales and 0 <= place <= 1):
@@ -645,6 +648,7 @@ def catalog(
         steady_start=steady_start,
         when_the_trade_delivers=when_the_trade_delivers,
         for_the_cold=for_the_cold,
+        less=less_new,
     ):
         announced = arriving.day - timedelta(days=rule.notice_days)
         for _ in range(arriving.styles):

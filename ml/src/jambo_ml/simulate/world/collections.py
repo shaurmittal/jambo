@@ -73,6 +73,21 @@ class Collection:
     styles: int
 
 
+@dataclass(frozen=True, slots=True)
+class LessNew:
+    """Until this day a collection brings only this part of its styles (keeps_up.buys_again)."""
+
+    until: date
+    part: float
+
+    def __post_init__(self) -> None:
+        if not 0 <= self.part <= 1:
+            raise ValueError(f"impossible part of a collection: {self!r}")
+
+    def of(self, day: date, styles: int) -> int:
+        return round(styles * self.part) if day < self.until else styles
+
+
 def _draw(seed: int, store_id: str, field: str) -> Random:
     return Random(f"collections-v1/{seed}/{store_id}/{field}")
 
@@ -169,6 +184,7 @@ def collections_in_run(
     steady_start: bool = False,
     when_the_trade_delivers: bool = False,
     for_the_cold: float = 0.5,
+    less: LessNew | None = None,
 ) -> tuple[Collection, ...]:
     """The collections of arrival_days that bring at least one style, first to last.
 
@@ -179,18 +195,23 @@ def collections_in_run(
     With when_the_trade_delivers they come in late winter and late summer, with smaller ones
     between, and not on any day of the year. A year brings as many styles as without it. The part
     for_the_cold of them comes in the second half of the year.
+
+    less is the time in which the store lets its range run down. What does not come then is gone,
+    and nothing makes up for it later.
     """
     if rule.a_year == 0:
         return ()
+    come = less.of if less is not None else lambda day, styles: styles
     if when_the_trade_delivers:
         trade = _in_the_trade(seed, store_id, rule, for_the_cold)
         styles = _whole_styles(round(opening_styles * rule.renewed_share), [w for _, w in trade])
         found = _calendar(rule, first_day, days, steady_start, [day for day, _ in trade])
-        return tuple(Collection(day, styles[number]) for day, number in found if styles[number])
+        made = [Collection(day, come(day, styles[number])) for day, number in found]
+        return tuple(collection for collection in made if collection.styles)
     each, left_over = divmod(round(opening_styles * rule.renewed_share), rule.a_year)
     one_more = set(_draw(seed, store_id, "left-over").sample(range(rule.a_year), left_over))
     made = [
-        Collection(day, each + (number in one_more))
+        Collection(day, come(day, each + (number in one_more)))
         for day, number in _calendar(rule, first_day, days, steady_start)
     ]
     return tuple(collection for collection in made if collection.styles)

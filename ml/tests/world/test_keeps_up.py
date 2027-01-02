@@ -1,7 +1,8 @@
 """How much new a shop takes in, by how much of its range wears out."""
 
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
+from functools import partial
 from statistics import mean
 
 import pytest
@@ -9,14 +10,16 @@ import pytest
 from jambo_ml.simulate.world.business import business
 from jambo_ml.simulate.world.carry_over import CarryRule, carry_rule
 from jambo_ml.simulate.world.catalog import catalog
-from jambo_ml.simulate.world.collections import A_YEAR, collection_rule
+from jambo_ml.simulate.world.collections import A_YEAR, LessNew, collection_rule, collections_in_run
 from jambo_ml.simulate.world.core_styles import CoreRule, core_rule
 from jambo_ml.simulate.world.keeps_up import (
     KEEPS_UP,
+    LETS_GO_DAYS,
     NOTHING,
     RUNS_DOWN,
     TOO_LITTLE,
     KeepsUp,
+    buys_again,
     keeps_up,
     wears_out,
 )
@@ -116,3 +119,66 @@ def test_without_it_the_shop_s_own_draw_holds() -> None:
     )
     with pytest.raises(ValueError, match="collections"):
         catalog(42, shop, MONDAY, 40, renews=collection_rule(42, shop.store_id))
+
+
+def buying_again(shop: str) -> KeepsUp:
+    return keeps_up(42, shop, core_rule(42, shop), carry_rule(42, shop), ends=True)
+
+
+def test_nobody_lets_the_range_run_down_for_ever(ways: dict) -> None:
+    left, parts, days = 0, [], []
+    for shop, way in ways.items():
+        later, less = buying_again(shop), buys_again(42, shop, buying_again(shop), MONDAY)
+        assert KEEPS_UP[0] <= later.replaces <= KEEPS_UP[1]
+        if way.replaces >= KEEPS_UP[0]:
+            assert later == way and less is None
+            continue
+        left += 1
+        # Until then it takes in what it did, and after that what it would have all along.
+        assert less.part * later.replaces == pytest.approx(way.replaces)
+        parts.append(less.part)
+        days.append((less.until - MONDAY).days)
+    assert left / len(ways) == pytest.approx(RUNS_DOWN, abs=0.02)
+    assert mean(part == 0 for part in parts) == pytest.approx(NOTHING, abs=0.08)
+    assert min(days) >= 0 and LETS_GO_DAYS[0] < max(days) <= LETS_GO_DAYS[1]
+    # The run begins on any day of the time that it lasts.
+    assert mean(days) == pytest.approx(sum(LETS_GO_DAYS) / 4, rel=0.1)
+    # Later is another day, and nothing else.
+    one = next(shop for shop, way in ways.items() if way.replaces < KEEPS_UP[0])
+    moved = buys_again(42, one, buying_again(one), MONDAY + timedelta(days=50))
+    assert moved.until == buys_again(42, one, buying_again(one), MONDAY).until + timedelta(days=50)
+
+
+def test_less_comes_until_that_day_and_then_all_of_it() -> None:
+    until = MONDAY + timedelta(days=400)
+    for trade in (False, True):
+        for shop in SHOPS[:40]:
+            rule = buying_again(shop).rule
+            brings = partial(
+                collections_in_run,
+                *(42, shop, rule, 120, MONDAY, 1456),
+                when_the_trade_delivers=trade,
+            )
+            usual = {one.day: one.styles for one in brings()}
+            for part in (0.0, 0.3):
+                found = {one.day: one.styles for one in brings(less=LessNew(until, part))}
+                wanted = {d: round(n * part) if d < until else n for d, n in usual.items()}
+                assert found == {d: n for d, n in wanted.items() if n}
+    with pytest.raises(ValueError, match="impossible part"):
+        LessNew(until, 1.1)
+
+
+def test_a_range_gets_its_new_styles_back() -> None:
+    store = business(42, 5)
+    less = LessNew(MONDAY + timedelta(days=500), 0.0)
+    find = partial(catalog, 42, store, MONDAY, 60, days=1456, collections=True)
+    usual, found = (
+        {(row.style_id, row.color): row.launch for row in find(less_new=one)}
+        for one in (None, less)
+    )
+    first, later = {d for d in usual.values()}, {d for d in found.values()}
+    assert {d for d in later if d >= less.until} == {d for d in first if d >= less.until} != set()
+    assert any(MONDAY + timedelta(days=60) < d < less.until for d in first)
+    assert not any(MONDAY + timedelta(days=60) < d < less.until for d in later)
+    with pytest.raises(ValueError, match="less_new is about"):
+        catalog(42, store, MONDAY, 60, days=100, less_new=less)
