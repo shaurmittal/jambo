@@ -1,8 +1,10 @@
 # Store generator integration
 
-## 2 January, 05:00 IST • `two_sellers` waits for the checks lane
+## 2 January, 05:00 IST • `two_sellers` is joined
 
-- **Some shoes can be had from a second seller too** ([TWO-SELLERS.md](TWO-SELLERS.md), patch `trial/two-sellers-runtime.diff`, cut from `5b084950`). Off by default, needs `supplier_stock`. It is 2.9 after Shaurya's answer. Somebody who did not build it should judge it.
+- **Some shoes can be had from a second seller too** ([TWO-SELLERS.md](TWO-SELLERS.md), patch `trial/two-sellers-runtime.diff`, cut from `5b084950`). It is 2.9 after Shaurya's answer. The third cloud Claude judged it, and the checks lane joined it on 2 January (`ac1f4361`, on in `REBUILT`).
+- **Where the sales of the third half-year go:** [THE-THIRD-HALF-YEAR.md](THE-THIRD-HALF-YEAR.md). No rule changed.
+- **In work: which rule makes the shops buy more than they sell** ([OVERBUYING.md](OVERBUYING.md)). Measuring only, the buying rules are the checks lane's.
 - **Paying the largest brand late costs nothing in this world** ([PAYING-LATE.md](PAYING-LATE.md)). A finding for 5.7, and no change.
 - The three small rules below are connected and in `REBUILT`.
 
