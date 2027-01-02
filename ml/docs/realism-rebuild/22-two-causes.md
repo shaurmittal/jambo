@@ -132,3 +132,29 @@ Scripts: `../rebuild/scripts/two_causes/`.
 **They do not mend it.** With `old_street` these 14 shops happen to draw streets that fall, to 0.88 of the people in year four, where 3,000 and 4,000 streets stay at 1.00. So year four looks worse, and that is luck. Without the street the two are alike. Whoever compares sales with `old_street` on has to divide each shop's street out (`two_causes/str2.py`), as with `drift`.
 
 Next: `season_ends` (SEASON-ENDS.md), on the same places.
+
+## Taking things away instead of adding them (2 January, 20:25 IST, `4a569943`, computed once)
+
+The same 30 places with `moves_on`, four years. 13 older shops open to the end in all three:
+
+| Sales against year one, middle and mean | Year 2 | Year 3 | Year 4 | Older shops closed, of 24 | New ones, of 6 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| As it is | 0.86, 0.83 | 0.77, 0.84 | 0.87, 0.79 | 9 | 5 |
+| Five million dollars more in the bank | 0.86, 0.83 | 0.77, 0.84 | 0.87, 0.81 | 7 | 0 |
+| The six-week buyer orders | 0.91, 0.84 | 0.88, 0.87 | 0.79, 0.81 | 10 | 5 |
+
+**Neither money nor how the owner orders stops the fall.** Most shops end near the same place in all three (0.28, 0.28, 0.25 and 1.50, 1.50, 1.47). Money does decide whether new openings live.
+
+**And the world alone does not fall.** 63 older shops of fresh seeds (9801 to 9845), no shop run, against year one, mean of the shops:
+
+| | Year 2 | Year 3 | Year 4 |
+| --- | ---: | ---: | ---: |
+| Visitors, all together | 1.01 | 1.05 | 1.07 |
+| of that `lasting_loss` | 0.95 | 0.96 | 0.96 |
+| of that the economy | 1.00 | 0.99 | 0.99 |
+| of that the shops near by | 0.99 | 0.99 | 1.00 |
+| Who asks, of those who come | 0.99 | 0.97 | 0.97 |
+
+In the 13 shops of the 30 places that were split above, the same two parts took 0.08 and 0.05 off in year two. **So a good part of the fall that I have been trying to mend is the luck of 30 places that I looked at again and again.** What the shop itself loses is there too (who asks: -0.05, -0.08, -0.11), and it is the same under any buyer.
+
+**Running:** one older shop from each of the towns 9801 to 9845 (small ones), `moves_on` and `old_street`. Each shop's world is then divided out, by year. Only what is left is a leak.
