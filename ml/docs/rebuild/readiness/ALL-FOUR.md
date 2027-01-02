@@ -104,6 +104,6 @@ The plain rules are a little worse at what shoes will do (3.1, 3.2, 3.4, 4.1), s
 
 - Whether any of it holds in a real shop.
 - Which of the mends does what. The other lanes' runs of one shop against itself say that.
-- Years three and four. 60 shops over four years are being made now, on `3759ff7e`.
+- Years three and four of this base. 60 shops over four years, on the next one, are in [FOUR-YEARS.md](FOUR-YEARS.md).
 
 `scripts/closings.py`, `cushion.py`, `drift.py`, `mean_stock.py`, `meant.py` and `lasts.py` repeat the tables.

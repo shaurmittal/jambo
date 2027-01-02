@@ -1,65 +1,66 @@
-# ruff: noqa: ANN001, ANN003, ANN201, ANN202, B023, B905, E501, E731, E741
-"""Is the second year like the first? The same half of the year, one year later, shops still open."""
+# ruff: noqa: ANN001, ANN201, E501
+"""Year by year: who closes, of those open at its start, and the takings of those who lived to the end.
+
+PYTHONPATH=src:. python docs/rebuild/readiness/scripts/years.py RUN-SEED [RUN-SEED ...]
+"""
+
+import sys
 
 import polars as pl
-from common import KEY, first_day, hidden, show, table
 
-days = first_day()
-half = ((pl.col("day") - pl.col("start")).dt.total_days() // 182).alias("half")
-
-
-def per(frame, what, name):
-    return frame.join(days, on=KEY).with_columns(half).group_by(*KEY, "half").agg(what.alias(name))
+from arithmetic.check import ROOT
+from jambo_ml.simulate.world.new_openings import is_new_opening
 
 
-cost = table("catalog").select(*KEY, "variant_id", "cost_cents").collect()
-stock = (
-    table("snapshots")
-    .filter(pl.col("day").dt.day() == 1)
-    .collect()
-    .join(cost, on=[*KEY, "variant_id"])
-)
-on = stock.group_by(*KEY, "day").agg(
-    stock=(pl.col("recorded_units").clip(0) * pl.col("cost_cents")).sum(),
-    sizes=(pl.col("recorded_units") > 0).sum(),
-)
-parts = [
-    per(hidden("traffic").collect(), pl.col("visits").sum(), "visits"),
-    per(hidden("stayed_home").collect(), pl.col("visits").sum(), "stayed_home"),
-    per(hidden("outcomes").collect().with_columns(day=pl.col("at").dt.date()), pl.len(), "asked"),
-    per(table("sales").collect(), pl.col("paid_cents").sum() / 100, "takings"),
-    per(on, pl.col("stock").mean() / 100, "stock_at_cost"),
-    per(on, pl.col("sizes").mean(), "sizes_in_stock"),
-    per(
-        table("purchase_orders").collect(),
-        (pl.col("units") * pl.col("unit_cost_cents")).sum() / 100,
-        "ordered",
-    ),
-    per(table("cash").collect(), pl.col("cash_cents").sort_by("day").last() / 100, "bank_at_end"),
-]
-d = parts[0]
-for p in parts[1:]:
-    d = d.join(p, on=[*KEY, "half"], how="left").fill_null(0)
-d = d.with_columns(set_out=pl.col("visits") + pl.col("stayed_home"))
-whole = days.filter(pl.col("end") >= pl.col("start") + pl.duration(days=727)).select(KEY)
-print("shops", days.height, "open for the whole two years", whole.height)
-names = ["set_out", "visits", "asked", "takings", "stock_at_cost", "sizes_in_stock", "ordered"]
-for a, b in ((0, 2), (1, 3)):
-    x = (
-        d.join(whole, on=KEY)
-        .filter(pl.col("half") == a)
-        .join(d.filter(pl.col("half") == b), on=KEY, suffix="_2")
+def one_run(run):
+    seen, hidden = ROOT / run / "observed", ROOT / run / "hidden"
+    days = pl.read_parquet(
+        seen / "synthetic_observed_store_days.parquet", columns=["store_id", "day"]
     )
-    show(
-        f"Half-year {b + 1} against half-year {a + 1}: middle of the shops' ratios, and how many of {x.height} fell",
-        pl.DataFrame(
-            [
-                {
-                    "what": n,
-                    "ratio": x.select((pl.col(n + "_2") / pl.col(n)).median()).item(),
-                    "fell": x.select((pl.col(n + "_2") < pl.col(n)).sum()).item(),
-                }
-                for n in names
-            ]
-        ),
+    start = days["day"].min()
+    n = (pl.col("day") - start).dt.total_days()
+    shut = pl.read_parquet(hidden / "synthetic_hidden_closings.parquet").select("store_id", shut=n)
+    shops = days.select("store_id").unique().join(shut, on="store_id", how="left")
+    sold = (
+        pl.scan_parquet(seen / "synthetic_observed_postings.parquet")
+        .filter(pl.col("kind") == "sale")
+        .group_by("store_id", y=n // 364)
+        .agg(c=pl.col("cents").sum())
+        .filter(pl.col("y") < 4)
+        .collect()
+        .pivot(on="y", index="store_id", values="c")
     )
+    t = shops.join(sold, on="store_id", how="left")
+    seed = int(run.split("-")[1])
+    new = pl.Series([is_new_opening(seed, x) for x in t["store_id"]], dtype=pl.Boolean)
+    return t.with_columns(new=new).select("new", "shut", *map(str, range(4)))
+
+
+if __name__ == "__main__":
+    t = pl.concat([one_run(x) for x in sys.argv[1:]])
+    end = pl.col("shut").fill_null(10**6)
+    for name, part in (
+        ("older", t.filter(~pl.col("new"))),
+        ("older, under $400,000 in year one", t.filter(~pl.col("new"), pl.col("0") < 400_000_00)),
+        ("new", t.filter("new")),
+    ):
+        print(f"\n{name}: {part.height} shops")
+        for y in range(4):
+            there = part.filter(end >= 364 * y)
+            gone = there.filter(end < 364 * (y + 1))
+            line = f"year {y + 1}: closed {gone.height} of {there.height}"
+            if y:
+                r = there.filter(end >= 364 * (y + 1)).select(
+                    x=pl.col(str(y)) / pl.col(str(y - 1))
+                )["x"]
+                line += (
+                    f"; takings against the year before {r.quantile(0.25):.2f} {r.median():.2f} {r.quantile(0.75):.2f} ({r.len()} shops)"
+                    if r.len()
+                    else ""
+                )
+            print(line)
+        lived = part.filter(end >= 364 * 4).select(x=(pl.col("3") / pl.col("1")) ** 0.5)["x"]
+        if lived.len():
+            print(
+                f"open all four years: {lived.len()}, a year from the second to the fourth {lived.quantile(0.25):.2f} {lived.median():.2f} {lived.quantile(0.75):.2f}"
+            )

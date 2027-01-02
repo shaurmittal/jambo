@@ -1,0 +1,78 @@
+# 60 shops over four years
+
+2 January 2027, independent checker. Base `3759ff7e`, seeds 8303, 8311 and 8317, 20 shops each, all sizes, four years of 364 days. Computed once. 47 older shops and 13 new openings. Ranges in brackets hold 90 of 100. They treat every shop as on its own, and shops of one seed share a town's economy, so **the true ranges are wider: these are three towns.**
+
+The first try broke off when the machine ran out of memory. 21 shops were saved from it and the other 39 were made one by one. None of the 39 failed.
+
+## In short
+
+1. **Shops that stay open do not hold their sales. They lose about 7% a year.** That misses the line written down before the run (0.95 a year or more), and it misses Ishnoor's first rule.
+2. **Older shops here close about as often as Ishnoor asks for: 7 of 100 a year, 4 of 100 out of money.** That is not what the two builders found in small shops (17 and 23 of 100, out of money). The code is the same in all that touches a closing, so the places differ. Nobody should call the closings right or wrong from one of the three sets.
+3. **There is no cliff after the first year.**
+4. The stock grows in the second year and then stays, while sales go on falling.
+
+## Who closes
+
+**The goal changed on 2 January, after all of us had seen our own numbers.** It was "no cliff, about 14 of 100 a year". It is now Ishnoor's: for shops of ten years and more 4 to 8 of 100 a year for all reasons, and 3 to 6 out of money.
+
+| Of those open at its start | Year 1 | Year 2 | Year 3 | Year 4 | Years 2 to 4, a year |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Older, all | 3 of 47 | 2 of 44 | 5 of 42 | 1 of 37 | **8 of 123: 7%** (4 to 11) |
+| of these out of money | 3 | 2 | 2 | 1 | **5 of 123: 4%** (2 to 8) |
+| of these the owner left, as the world had planned it | 0 | 0 | 3 | 0 | 3 |
+| Older, under 200 wishes a week | 2 of 21 | 2 of 19 | 2 of 17 | 0 of 15 | 4 of 51: 8% (4 to 16) |
+| Older, 200 wishes a week or more | 1 of 26 | 0 of 25 | 3 of 25 | 1 of 22 | 4 of 72: 6% (3 to 12) |
+| New openings | 1 of 13 | 1 of 12 | 1 of 11 | 1 of 10 | 3 of 33 |
+
+"The owner left" means that the shop closed on the very day which `owner_leaves` had set. All others count as out of money. I did not look up each one's bank account.
+
+**Beside the other lanes**, older shops with few wishes, out of money, years 2 to 4:
+
+| | A year | Seeds |
+| --- | ---: | ---: |
+| World lane (`15d67b59`) | 24 of 104: 23% | 4 |
+| Third cloud Claude (`4ea005a5`, up to 400,000 dollars) | 9 of 53: 17% | 32 |
+| Here | 3 of 51: 6% | 3 |
+
+Luck among single shops hardly explains 3 of 51 beside 24 of 104 (about 1 chance in 200). Luck among towns may. The set over 32 seeds is the one to trust most, since it has the most towns. It is still two to four times too many.
+
+New openings: closings do not fall with age here, and 13 shops are too few to say so.
+
+## Do shops hold their sales?
+
+Takings of older shops that were open all four years, 36 shops:
+
+| | Middle shop |
+| --- | ---: |
+| Year 2 against year 1 | 0.94 (0.88 to 1.01) |
+| Year 3 against year 2 | 0.90 (0.87 to 1.00) |
+| Year 4 against year 3 | 0.90 (0.86 to 0.98) |
+| **A year, from the second to the fourth** | **0.93** (0.87 to 0.95) |
+| Year 4 against year 1 | 0.83 (0.75 to 0.96) |
+
+27 of the 36 sell less in year four than in year two. By seed it is 0.93, 0.89 and 0.99. This is money taken in. Brands here raise prices by 1 to 2% a year (`price_rises`), so pairs probably fall a little more.
+
+These are the shops that lived. The ones that closed are left out, so the fall of all shops together is larger.
+
+**Cutting off the first year does not mend this.** The fall goes on in years three and four.
+
+## Stock
+
+The same 36 older shops:
+
+| | Year 1 | Year 2 | Year 3 | Year 4 |
+| --- | ---: | ---: | ---: | ---: |
+| Times the stock is sold in the year | 3.2 | 2.7 | 2.2 | 2.2 |
+| Weeks of sales in stock at the end of the year | 17 | 21 | 22 | 21 |
+
+Against the year before, among all older shops open through both years, the stock is 1.15, 1.04 and 0.97 and the goods sold are 0.92, 0.90 and 0.91. So from year three on the stock no longer grows, and the sales still fall.
+
+## What I could not check
+
+- Whether any of it holds in a real shop.
+- **Why sales fall.** This measures it and explains nothing.
+- The rules that came after this base (`year_memory`, `stocks_as_meant`, `hopes_in_sales`, `place_year`, `winters`). They are off here.
+- How old the older shops are. The world gives them no age, so the goal for shops of ten years is the nearest there is.
+- Ishnoor's labour office figures. Nobody here has opened the source.
+
+`scripts/years.py` and `mean_stock.py` make the tables for a run that is saved whole. The 39 shops that were made one by one went through the same sums in a throwaway script.
