@@ -57,3 +57,10 @@ def test_a_large_shop_has_seen_more_clearly() -> None:
     assert min(seen_to_sell(1, "s", appeal, 50).values()) >= 0
     with pytest.raises(ValueError, match="less than nothing"):
         seen_to_sell(1, "s", appeal, -1)
+
+
+def test_each_shoe_has_a_luck_of_its_own() -> None:
+    seen = seen_to_sell(1, "s", {(f"s{n}", "red"): 1.0 for n in range(50)}, 50 * 25.0)
+    off = [x / 25 - 1 for x in seen.values()]
+    assert min(off) < -0.2 and max(off) > 0.2
+    assert abs(sum(off) / 50) < 0.1
