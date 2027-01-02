@@ -1,6 +1,6 @@
 # The first day of an older shop lies where it sells
 
-**The setting is `settled_mix`, off by default.** It needs `fits_its_sales`, `core_styles` and all that these need. Built by the checks lane on 2 January 2027. Not judged by anybody else yet.
+**The setting is `settled_mix`, off by default, and in `REBUILT` since 2 January 2027.** It needs `fits_its_sales`, `core_styles` and all that these need. Built by the checks lane on 2 January 2027. Read and laid beside 47 shops by the independent checker, who would let it in. The World lane is still judging it.
 
 ## What was wrong
 

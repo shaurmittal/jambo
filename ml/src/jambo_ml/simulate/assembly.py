@@ -224,6 +224,7 @@ from jambo_ml.simulate.world.shopper_types import (
     shopper_types,
 )
 from jambo_ml.simulate.world.size_runs import size_runs, with_size_runs
+from jambo_ml.simulate.world.slow_shoes import slow_shoes
 from jambo_ml.simulate.world.smallest_order import smallest_order
 from jambo_ml.simulate.world.sound_returns import return_rule
 from jambo_ml.simulate.world.sound_shops import sound_costs, sound_loan
@@ -591,6 +592,11 @@ class WorldOptions:
     # shop has not had yet go by the plan. Never more than the owner lives on. Who takes money as
     # it comes looks at no books. It needs owner_pay, and no number in it is new.
     pay_by_books: bool = False
+    # An owner does not refill an all-year shoe that hardly sells, once what is there lasts longer
+    # than 20 to 40 weeks of it, each with a line of their own (ml/docs/world/SLOW-SHOES.md). One in
+    # five never looks. Off, the slowest shoe is kept full until a new one pushes it out. It needs
+    # core_styles, which says what sells all year, and range_drops, by which it leaves in the end.
+    slow_shoes: bool = False
     # Whether as much comes back as to a shop with a door, 2 to 16%, within the shop's own window,
     # and mostly not worn (world/sound_returns.py). Off, a shop draws any share up to 40%.
     sound_returns: bool = False
@@ -1100,6 +1106,11 @@ class WorldOptions:
             raise ValueError(
                 "settled_mix is about a shop that knows what it sells. It needs core_styles, "
                 "fits_its_sales and all that this needs"
+            )
+        if self.slow_shoes and not (self.core_styles and self.range_drops):
+            raise ValueError(
+                "slow_shoes is about all-year shoes that run out of sizes and leave. It needs "
+                "core_styles and range_drops"
             )
         if self.plans_by_sales and not (
             self.fits_its_sales
@@ -3245,6 +3256,10 @@ def world_store(
             if not is_new_opening(seed, store.store_id):
                 leaving = leaves(seed, store.store_id, first_day)
             resolved["owner_leaves"] = _plain(leaving and asdict(leaving))
+        slow = None
+        if options.slow_shoes:
+            slow = slow_shoes(seed, store.store_id)
+            resolved["slow_shoes"] = asdict(slow)
         planned_week_cents = goods = 0.0
         pay_plan = None
         if options.owner_pay or options.season_orders:
@@ -3426,6 +3441,7 @@ def world_store(
             planned_week_cents=planned_week_cents,
             planned_goods_cents=goods,
             pay_plan=pay_plan,
+            slow_shoes=slow,
             credit_line=options.credit_line,
             fair_beliefs=options.fair_beliefs,
             nearest_box=options.nearest_box,

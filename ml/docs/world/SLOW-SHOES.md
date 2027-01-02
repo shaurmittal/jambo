@@ -1,6 +1,6 @@
 # A shoe that hardly sells is not refilled
 
-**The setting is `slow_shoes`, off by default and not connected yet.** It needs `core_styles` and `range_drops`. The code is `world/slow_shoes.py`, and the patch for the runtime is [trial/slow-shoes-runtime.diff](trial/slow-shoes-runtime.diff), cut for `f47cbbab` of `ishnoor/gaps-prices`. The numbers below are from `5b084950`.
+**The setting is `slow_shoes`, off by default, and in `REBUILT` since 2 January 2027 (read by the checks lane).** It needs `core_styles` and `range_drops`. The code is `world/slow_shoes.py`, and the patch for the runtime is [trial/slow-shoes-runtime.diff](trial/slow-shoes-runtime.diff), cut for `f47cbbab` of `ishnoor/gaps-prices`. The numbers below are from `5b084950`.
 
 ## Why
 

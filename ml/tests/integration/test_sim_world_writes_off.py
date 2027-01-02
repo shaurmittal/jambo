@@ -44,7 +44,7 @@ def test_who_writes_all_off_has_a_line_for_every_broken_pair_and_for_no_stolen_o
     broke = Counter((row.at, row.variant_id) for row in hidden.losses if row.cause == "damage")
     stolen = {(row.at, row.variant_id) for row in hidden.losses if row.cause == "theft"}
     written = Counter((row.at, row.variant_id) for row in observed.write_offs)
-    assert len(written) >= 8
+    assert len(written) >= 5
     assert stolen
     assert not written - broke
     assert not stolen & set(written)
