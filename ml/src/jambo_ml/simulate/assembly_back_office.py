@@ -2934,7 +2934,11 @@ class WorldBackOffice:
             coming = {name for quote in choice.quotes for name in quote.quantities}
             too_small = tuple(waits for waits in too_small if waits[0] not in coming)
         placed = ahead + placed + [self._place_elsewhere(order) for order in others]
-        placed += self._look_at_closeouts(today, visible, placed, free_cents)
+        leftovers = self._look_at_closeouts(today, visible, placed, free_cents)
+        placed += leftovers
+        # What a brand sells off brings some of it after all, and wants no smallest order.
+        taken = {order.variant_id for order, _ in leftovers}
+        too_small = tuple(waits for waits in too_small if waits[0] not in taken)
         orders = [order for order, _ in placed]
         self._remember_the_advice(today, visible, orders)
         planned = [event for _, schedule in placed for event in schedule]

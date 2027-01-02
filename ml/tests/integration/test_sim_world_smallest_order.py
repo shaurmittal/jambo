@@ -871,6 +871,33 @@ def test_no_order_is_smaller_than_its_brand_wants(options: WorldOptions) -> None
     assert min(counts.values()) > 5 and len(counts) == 3
 
 
+def test_what_a_closeout_brings_that_evening_does_not_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A brand sold off a size on the evening its order was too small, and that stopped the run."""
+    waits: list[str] = []
+    brought: set[tuple[date, str]] = set()
+    ask = WorldBackOffice._as_large_as_the_brands_want
+
+    def asked(office: WorldBackOffice, *evening: object) -> tuple:
+        answer = ask(office, *evening)
+        waits[:] = [name for name, _ in answer[1]]
+        return answer
+
+    def sold_off(office: WorldBackOffice, today: date, *_: object) -> list:
+        if not waits:
+            return []
+        brought.add((today, waits[0]))
+        terms = replace(office.terms[waits[0]], pack=1, minimum=1)
+        return [office._place(Order(f"{today}/{waits[0]}", waits[0], today, 1, terms))]
+
+    monkeypatch.setattr(WorldBackOffice, "_as_large_as_the_brands_want", asked)
+    monkeypatch.setattr(WorldBackOffice, "_look_at_closeouts", sold_off)
+    scenario = world_store(SEED, STORES[-1], MONDAY, LONG, ON)
+    hidden = run_batch(run_id="r", seed=SEED, scenarios=[scenario], code_revision="t").hidden
+    still = {(row.day, row.variant_id) for row in hidden.orders_too_small}
+    assert len(brought) >= 2
+    assert not brought & still
+
+
 def put_off_in(result: RunResult) -> set[tuple[date, str]]:
     """Every evening and variant that was put off, for either reason."""
     rows = (*result.hidden.deferred_orders, *result.hidden.orders_too_small)
