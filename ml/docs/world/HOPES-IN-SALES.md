@@ -67,8 +67,20 @@ Shop against shop 2 closed only without it and 1 only with it. What was written 
 
 **Two leads from older runs were looked at in these fresh shops.**
 - *Goods that take 42 of 100 dollars or more:* does not hold. 2 of 10 below it closed and 6 of 23 above it.
-- *Small shops:* **holds.** Under 200,000 dollars a year at the pace of the first year 8 of 16 closed, above it none of 17. With `price_levels` 6 of 15 and 1 of 18. In life small firms close more often too (R4-038), but not so that one size hardly ever does.
+- *Small shops:* **holds.** Under 200,000 dollars a year at the pace of the first year 8 of 16 closed, above it none of 17. (Before refunds. After them 8 of 17 and none of 16.) With `price_levels` 6 of 15 and 1 of 18. In life small firms close more often too (R4-038), but not so that one size hardly ever does.
 
 **When they close is wrong.** Of 79 new openings with this rule (the 46 above and these 33) 6 closed in year one and 18 of the 73 left in year two: 8 and 25 of 100. Ishnoor asks for 15 to 20 and then 10 to 12.
+
+**Where their money goes, and why they close late.** The first half-year of the same 33 shops, of 100 dollars sold after refunds, middle shop (the three sizes are by sales before refunds):
+
+| | Small, closed (8) | Small, open (8) | Over 200,000 (17) |
+| --- | ---: | ---: | ---: |
+| Goods sold | 50 | 45 | 44 |
+| Wages | 25 | 25 | 13 |
+| Overheads | 15 | 7 | 6 |
+| Left before the owner's pay | **-16** | 9 | 22 |
+| Boxes that came in | **84** | 73 | 59 |
+
+They lose money from the start, and buy more than they sell. Of the 24 of 79 that closed within two years, 21 had a bank under half a week of sales at some time in year one. Of the 55 that stayed open it was 12. From that day to the closing it takes about 290 days in the middle, because a shop closes only when rent or wages are 30 to 90 days late (`closes_down`), and never for a brand's bill. A line that closes them sooner is no mend: 14 of the 55 owed more than they had for 90 days on end and came through.
 
 **What real shop data would settle it:** what a pilot owner wrote in the plan for the bank or the landlord, beside the sales of the first year.
