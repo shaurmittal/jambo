@@ -171,7 +171,7 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
             "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "
             "owner_hears supplier_ends_it counts_are_work shared_shoppers "
             "brand_turns brand_taste broken_runs line_sheets markdown_coin "
-            "writes_off bad_spells keeps_up "
+            "writes_off bad_spells keeps_up two_sellers "
             "always_follows settled_stock sound_shops sound_returns stock_is_bought reasoned_sales "
             "carry_over next_versions trades_calendar departments size_runs "
             "economy neighbours opening_hours known_dates mishaps overheads "

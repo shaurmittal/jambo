@@ -720,6 +720,11 @@ class WorldOptions:
     # (ml/docs/world/BAD-SPELLS.md). Off, it lasts for whole fortnights that begin on the same days
     # for every brand. As often and for as much of the year either way. It needs supplier_habits.
     bad_spells: bool = False
+    # Some shoes can be had from a second seller too (ml/docs/world/TWO-SELLERS.md). Some owners buy
+    # more of a shoe there when it is cheaper, and most once the brand has said that it has none.
+    # Who has which shoe and at what price is an assumption and comes from no real store. Off, a
+    # shoe comes from its brand or not at all. It needs supplier_stock.
+    two_sellers: bool = False
     # Most owners count the whole shop now and then, and between those they look into a few odd
     # sizes an evening, the oddest first (ml/docs/world/STOCK-COUNTS.md). Some do neither. And when
     # somebody asks for a size that the record has and the shelf has not, the staff often put that
@@ -1207,6 +1212,12 @@ class WorldOptions:
             raise ValueError(
                 "seasonal_sells_out is about what a brand still has of a seasonal shoe, and how it "
                 "says that it has none. It needs core_styles and supplier_stock, and that needs "
+                "on_the_wall"
+            )
+        if self.two_sellers and not (self.supplier_stock and self.on_the_wall):
+            raise ValueError(
+                "two_sellers is about where an owner goes when the brand has none, and without "
+                "supplier_stock it always has some. It needs supplier_stock, and that needs "
                 "on_the_wall"
             )
         if self.wall_room and not self.on_the_wall:
@@ -3365,6 +3376,7 @@ def world_store(
             supplier_kinds=options.supplier_kinds,
             brand_turns=options.brand_turns,
             bad_spells=options.bad_spells,
+            two_sellers=options.two_sellers,
             stock_counts=options.stock_counts,
             counts_are_work=options.counts_are_work,
             owner_evenings=options.owner_evenings,

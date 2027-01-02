@@ -150,6 +150,7 @@ REBUILT: Final = replace(
     keeps_up=True,
     owner_leaves=True,
     plans_by_sales=True,
+    two_sellers=True,
     stock_costs=True,
     local_trade=True,
     owner_hears=True,
@@ -210,6 +211,7 @@ SHARED_WITH_SHOPS: Final[Mapping[str, str]] = {
 }
 # And with the rules of the rebuild.
 SHARED_WITH_REBUILT: Final[Mapping[str, str]] = {
+    "two-sellers-v1": "a brand sells through the same wholesaler to every store",
     "place-v1": "shops of one region have the same weather and the same months of trade",
     "season-lean-v1": "a mild winter is mild for every shop of a region",
     "refund-year-v1": "tax refunds are late for every store or for none",

@@ -315,6 +315,7 @@ NEEDS = {
     "shared_shoppers": ("core_styles",),
     "keeps_up": ("collections", "core_styles", "carry_over"),
     "bad_spells": ("supplier_habits",),
+    "two_sellers": ("supplier_stock", "on_the_wall"),
     "supplier_ends_it": ("supplier_credit", "fixed_costs"),
     "owner_leaves": ("rescues", "costs_of_sales", "fixed_costs"),
     "sale_draws": ("tag_price",),

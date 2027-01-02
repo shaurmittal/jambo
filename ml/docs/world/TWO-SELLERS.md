@@ -1,6 +1,6 @@
 # The same shoe from a second seller
 
-**The setting is `two_sellers`, off by default. It needs `supplier_stock`** (and that needs `on_the_wall`). The code is `world/two_sellers.py`.
+**The setting is `two_sellers`, off by default, and in `REBUILT` since 2 January 2027 (judged by the third cloud Claude). It needs `supplier_stock`** (and that needs `on_the_wall`). The code is `world/two_sellers.py`.
 
 **A founder's answer** (Shaurya, 2 January 2027, for both founders): yes, a shop can buy the same shoe from two sellers. It bought from X and finds the shoe cheaper at Y. Or X has run out of the shoe or of a size while it is selling, and the shop buys from Y so as not to lose the sales. **How often, for which brands and at what price was not answered** (question 42 in [NOTES-FOR-SHAURYA.md](NOTES-FOR-SHAURYA.md)).
 
