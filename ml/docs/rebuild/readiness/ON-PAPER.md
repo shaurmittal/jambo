@@ -66,3 +66,20 @@ From `ml/` of a checkout of `19c3b6eb`, with `D` the folder `scripts` beside thi
 ```bash
 for t in year winter no_snow trade street price; do PYTHONPATH=src python $D/on_paper_$t.py; done
 ```
+
+# Whole shops: a snowless winter beside a full one
+
+2 January 2027, evening. 12 older Ontario shops of fresh towns (seeds 9303 to 9316), two years, each run twice with `place_year` and `winters` on `19c3b6eb`. All is the same but the second winter: snow from 18 November on, or none before 18 January. One shop had closed in March, before any of it, so 11 count. The lines were written before anything had run (issue #1). Computed once.
+
+| Line | What came out | |
+| --- | --- | --- |
+| 6. Until the winters part, every sale and every order is the same | The first difference is on 18 or 19 November in all 11 | **holds** |
+| 7. In the snowless December the middle shop sells 20 to 60 of 100 fewer pairs for the cold | 38 fewer (22 to 55 in single shops) | **holds** |
+| 7. In 9 of 12 more of them are left on 1 February | 6 of 11, and 3% more in the middle shop | **misses** |
+
+- **Nobody knows the winter beforehand.** That was the line that mattered most.
+- **But a bad winter hardly hurts the owner.** From November to January they order 24% fewer pairs for the cold, for they see that fewer sell. So on 1 January only 5% more are left (in all 11), and by April 2%.
+- Takings from November to February are 6% lower in the middle shop, and those of the next year the same. No shop closed for it. Next autumn they order as many boots as after a full winter (0.99).
+- **Is that how it is?** In the middle shop a third of the pairs for the cold that are ordered from March to January are ordered from November on, and the rest before. Those orders are what an owner can still cut. **A question for Ishnoor and Shaurya: how much of the winter boots is bought before the season, and can an owner still stop or cut orders in December?**
+
+`scripts/winter_whole_run.py` and `winter_whole_read.py` repeat it.
