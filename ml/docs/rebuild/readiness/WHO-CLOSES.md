@@ -40,6 +40,7 @@ Older shops that were open after year one, by what they sold in it. Three sets, 
 | 10 of 100 or more | 50 | **1** |
 | less | 20 | **9** |
 
+- **Too high, corrected the same evening:** sales here are before refunds and bills are those of the first day. Every dollar of 20 of these shops was then counted. After refunds and all real bills, before the owner, the middle open shop keeps 14 of 100 and the middle one that closes keeps nothing. The World lane counted 60: 17 left for larger shops that stay open, 3 for small ones, after the owner.
 - **So closings are no luck. They can be read from the first day's plan and the first year's sales.** I looked for the line of 10 in the numbers, so somebody else has to see it in other towns.
 - **Two things are odd at once.** The middle shop keeps 25 of 100 dollars after its owner is paid, before refunds. That looks far too good for a shoe shop. And the thin ones die within a year. In life, I would think, most shops are thin and go on for years. **The world seems to have too many rich shops and too few that live on little.** That is my reading and no measurement of real shops.
 - Rent and staff are low against the founders' answers (rent 5 to 12 of 100, staff 15 to 25). Dearer bills alone would make the rich ones normal and kill more of the thin ones.
