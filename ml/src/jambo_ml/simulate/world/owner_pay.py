@@ -89,6 +89,15 @@ class OwnerPay:
             raise ValueError(f"impossible pay: {self!r}")
 
 
+def lives_on_cents(seed: int, store_id: str) -> float:
+    """What this owner takes a month if the shop leaves enough. 0: they live on something else."""
+    draw = f"owner-pay-v1/{seed}/{store_id}"
+    if Random(f"{draw}/no-pay").random() < NO_PAY:
+        return 0.0
+    least, most = PAY_DOLLARS
+    return exp(Random(f"{draw}/pay").uniform(log(least), log(most))) * 100
+
+
 def owner_pay(seed: int, store_id: str, left_by_plan_cents: float) -> OwnerPay:
     """One owner's draw, the same for the whole run. Each part has a stream of its own.
 
@@ -104,10 +113,7 @@ def owner_pay(seed: int, store_id: str, left_by_plan_cents: float) -> OwnerPay:
         return Random(f"owner-pay-v1/{seed}/{store_id}/{name}")
 
     kind = draw("kind").choices(tuple(KINDS), tuple(KINDS.values()))[0]
-    least, most = PAY_DOLLARS
-    lives_on = exp(draw("pay").uniform(log(least), log(most))) * 100
-    if draw("no-pay").random() < NO_PAY:
-        lives_on = 0.0
+    lives_on = lives_on_cents(seed, store_id)
     when = draw("home-when").choices(tuple(HOME_WHEN), tuple(HOME_WHEN.values()))[0]
     low, high = CUSHION_WEEKS
     more = draw("more-stock").uniform(*MORE_STOCK)

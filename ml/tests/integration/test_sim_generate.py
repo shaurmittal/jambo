@@ -328,6 +328,7 @@ NEEDS = {
         "collections",
         "steady_start",
     ),
+    "pay_by_books": ("fixed_costs", "owner_pay"),
     "plans_by_sales": (
         "fits_its_sales",
         "catalog_habits",

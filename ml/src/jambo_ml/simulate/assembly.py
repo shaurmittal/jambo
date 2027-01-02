@@ -174,6 +174,7 @@ from jambo_ml.simulate.world.overheads import overheads, wages_without
 from jambo_ml.simulate.world.owner_leaves import leaves
 from jambo_ml.simulate.world.owner_pay import (
     goods_to_come,
+    lives_on_cents,
     opening_cents,
     owner_pay,
     season_cents,
@@ -186,6 +187,7 @@ from jambo_ml.simulate.world.patient_shoppers import (
     one_day,
     patient_shoppers,
 )
+from jambo_ml.simulate.world.pay_by_books import PayPlan
 from jambo_ml.simulate.world.people import OWNER, people, team
 from jambo_ml.simulate.world.place import place_rule
 from jambo_ml.simulate.world.price_rises import Rise, cost_on, price_on, rises
@@ -584,6 +586,11 @@ class WorldOptions:
     # sell most begin with 6 weeks and those that hardly sell with 37, and the stock grows by a
     # third in the first nine months. A new opening is left alone. It needs fits_its_sales.
     settled_mix: bool = False
+    # The owner's pay goes by what the shop's own books left in the last 91 days, and no longer by
+    # the plan of the first day for the whole run (ml/docs/world/PAY-BY-BOOKS.md). Days that the
+    # shop has not had yet go by the plan. Never more than the owner lives on. Who takes money as
+    # it comes looks at no books. It needs owner_pay, and no number in it is new.
+    pay_by_books: bool = False
     # Whether as much comes back as to a shop with a door, 2 to 16%, within the shop's own window,
     # and mostly not worn (world/sound_returns.py). Off, a shop draws any share up to 40%.
     sound_returns: bool = False
@@ -1270,6 +1277,11 @@ class WorldOptions:
             raise ValueError(
                 "credit_line is about bills that the bank does not cover, and its limit goes by "
                 "all that the owner plans to pay in a month. It needs owner_pay, and that needs "
+                "fixed_costs"
+            )
+        if self.pay_by_books and not (self.fixed_costs and self.owner_pay):
+            raise ValueError(
+                "pay_by_books is about the pay that owners take. It needs owner_pay with "
                 "fixed_costs"
             )
         if self.owner_pay and not self.fixed_costs:
@@ -3234,6 +3246,7 @@ def world_store(
                 leaving = leaves(seed, store.store_id, first_day)
             resolved["owner_leaves"] = _plain(leaving and asdict(leaving))
         planned_week_cents = goods = 0.0
+        pay_plan = None
         if options.owner_pay or options.season_orders:
             # The goods of a usual week, by the owner's own plan.
             goods = _goods_a_week(opening, first_day, planned_units)
@@ -3297,7 +3310,12 @@ def world_store(
                 # Rent, wages and the loan of a usual week.
                 loan_cents = 0 if others is None else others.loan_cents
                 bills = weekly_cents(costs, loan_cents + every_month)
-                takes = owner_pay(seed, store.store_id, (margin - bills) / 7 * A_MONTH)
+                left_by_plan = (margin - bills) / 7 * A_MONTH
+                takes = owner_pay(seed, store.store_id, left_by_plan)
+                if options.pay_by_books:
+                    lives_on = lives_on_cents(seed, store.store_id)
+                    pay_plan = PayPlan(lives_on_cents=lives_on, planned_cents=left_by_plan)
+                    resolved["pay_by_books"] = asdict(pay_plan)
                 # What the seasons to come will cost, at the depth of what is in season today.
                 starts = {}
                 if known_seasons is not None:
@@ -3407,6 +3425,7 @@ def world_store(
             new_opening=begins,
             planned_week_cents=planned_week_cents,
             planned_goods_cents=goods,
+            pay_plan=pay_plan,
             credit_line=options.credit_line,
             fair_beliefs=options.fair_beliefs,
             nearest_box=options.nearest_box,

@@ -171,6 +171,7 @@ from jambo_ml.simulate.world.owner_pay import (
     weekly_spending,
 )
 from jambo_ml.simulate.world.owner_types import OwnerType
+from jambo_ml.simulate.world.pay_by_books import PayPlan, pay_by_books
 from jambo_ml.simulate.world.pays_first import (
     Owed,
     PaysFirst,
@@ -570,6 +571,9 @@ class WorldBackOffice:
     owner_pay: OwnerPay | None = None
     planned_week_cents: float = 0.0
     planned_goods_cents: float = 0.0
+    # With pay_by_books: what the owner lives on and what a month leaves by their plan. None: the
+    # pay of owner_pay holds for the whole run.
+    pay_plan: PayPlan | None = None
     # Whether this shop may have a card or a credit line for bills that the bank does not cover. It
     # needs owner_pay, for the limit goes by planned_week_cents.
     credit_line: bool = False
@@ -919,6 +923,8 @@ class WorldBackOffice:
     # With smallest_orders: how much more than they need this owner takes to get an order through.
     # Hidden. None: no brand asks for that.
     _takes_more: TakesMore | None = field(init=False, default=None)
+    # With pay_by_books: the owner with the pay that the books allowed on the last evening.
+    _pays: OwnerPay | None = field(init=False, default=None)
     # The evening each variant was last put down for a count.
     _count_asked: dict[str, date] = field(init=False, default_factory=dict)
     _first_campaign_day: int = field(init=False)
@@ -2290,7 +2296,8 @@ class WorldBackOffice:
         a year. Passed over, it is still on their list for a later look.
         """
         idle: set[Effort] = set()
-        if self.owner_pay is None or self.owner_pay.pay_cents == 0:
+        pays = self._pays or self.owner_pay
+        if pays is None or pays.pay_cents == 0:
             idle.add("own pay")  # nobody has a pay to cut
         if not self._whom_to_ask(today):
             idle.add("ask for time")
@@ -2404,7 +2411,10 @@ class WorldBackOffice:
         owed_cents = sum(cents for _, cents in unpaid) + self._debt.open_cents
         a_week = weekly_cents(self._costs_now(today), self._monthly_cents())
         days = min((today - self.first_day).days + 1, SPENDING_DAYS)
-        in_a_loss = takes_nothing(rule, days, self._left_lately_cents(today))
+        left_cents = self._left_lately_cents(today)
+        in_a_loss = takes_nothing(rule, days, left_cents)
+        if self.pay_plan is not None:
+            rule = self._pays = pay_by_books(self.pay_plan, rule, days, left_cents)
         pay = pay_tonight(
             rule,
             self.seed,

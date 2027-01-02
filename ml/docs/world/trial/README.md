@@ -26,3 +26,7 @@ It is here to be read beside the list in that paper. Do not merge it: it switche
 2. **`owner_leaves`** ([OWNER-LEAVES.md](../OWNER-LEAVES.md)), off by default and **not** in `REBUILT`: another lane judges it first.
 
 `plans-runtime.diff` is cut for `4ee5374e`. Besides one sign in `owner_leaves`, so that an evening that was missed is made up for (the checker's point, nothing changes today), it has one thing: `plans_by_sales` ([ONE-PLAN.md](../ONE-PLAN.md)), off by default and not in `REBUILT`. Apply it with `git apply --3way`. The fingerprint `eb5db267` holds with it.
+
+`pay-by-books-runtime.diff` is cut for `5b084950` and has one thing: `pay_by_books` ([PAY-BY-BOOKS.md](../PAY-BY-BOOKS.md)), off by default and not in `REBUILT`. It needs `world/pay_by_books.py` and the changed `world/owner_pay.py` of the same commit. Apply it with `git apply --3way`. The fingerprint `eb5db267` holds with it.
+
+`buying-budget-trial.diff` is the trial of [BUYING-BUDGET.md](../BUYING-BUDGET.md), on `5b084950`. **Do not merge it.** It made small shops starve.
