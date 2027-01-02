@@ -2,6 +2,17 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 2 January 2027, 20:20 IST: why sales shrink, what it is not
+
+All on `ishnoor/gaps-prices` (`8c615a32`). Nothing was trained, no dataset was made, `main` is untouched. Numbers: `ml/docs/realism-rebuild/22-two-causes.md`.
+
+- **Five repairs do not stop the fall, and all stay off:** `moves_on`, `old_street`, `fills_gaps`, `older_range`, `season_ends`.
+- **Nor does money or the buyer:** the same 30 places with five million dollars more, and with the six-week buyer, end near the same sales.
+- **The world alone does not fall in fresh towns:** visitors of 63 older shops are at 1.01, 1.05 and 1.07 of year one. So part of the fall was the luck of 30 places looked at again and again. Who asks still falls by 3 of 100 there.
+- **Running on the Mac:** one small older shop from each of the towns 9801 to 9845, four years, `moves_on` and `old_street` (`two_causes/leak3.py`, result in the scratch folder as `fresh.jsonl`). Next, divide out each shop's own world by year with the parts in `world.py`. What is left is the leak.
+- **Not run yet on this branch:** the full suite and the fingerprints. Only the tests near each change ran, and they pass.
+- **If this Mac goes quiet** (weekly limit at 77 of 100, back on 4 January 10:30 IST): take the last two points.
+
 ## 2 January 2027, 14:20 IST: three tests done, prices by Ishnoor's answer
 
 All on `ishnoor/gaps-prices` (`18aa6edb`). Nothing was trained, no dataset was made, `main` is untouched.
