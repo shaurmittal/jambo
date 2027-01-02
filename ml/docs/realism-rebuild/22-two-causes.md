@@ -117,3 +117,18 @@ Scripts: `../rebuild/scripts/two_causes/`.
 - **What grows year after year is the shop's own: fewer find anything to ask for.** In the middle shop it is -0.04, -0.07 and -0.11. That is the ratchet that Ishnoor named.
 - The means of year four are pulled down by four shops that collapse (-0.8 to -1.4), one of them a shop in which nothing new ever comes (8311, place 0). The middle of sales is -0.28.
 - `fills_gaps`, 9 shops in so far: no difference in sales. `older_range`: small, see OLDER-RANGE.md.
+
+## Four repairs together (2 January, 18:50 IST, `4540555d`, computed once)
+
+`moves_on`, `old_street`, `fills_gaps` and `older_range` on the same 30 places, against `moves_on` alone. 14 older shops were open to the end both times, 8 and 9 of 24 closed.
+
+| Sales against year one | Year 2 | Year 3 | Year 4 |
+| --- | ---: | ---: | ---: |
+| `moves_on` alone, middle shop | 0.86 | 0.78 | 0.84 |
+| All four, middle shop | 0.91 | 0.75 | 0.62 |
+| Each shop's street divided out: alone, middle and mean | 0.87, 0.86 | 0.94, 0.88 | 0.84, 0.80 |
+| The same, all four | 0.87, 0.89 | 0.93, 0.89 | 0.73, 0.79 |
+
+**They do not mend it.** With `old_street` these 14 shops happen to draw streets that fall, to 0.88 of the people in year four, where 3,000 and 4,000 streets stay at 1.00. So year four looks worse, and that is luck. Without the street the two are alike. Whoever compares sales with `old_street` on has to divide each shop's street out (`two_causes/str2.py`), as with `drift`.
+
+Next: `season_ends` (SEASON-ENDS.md), on the same places.
