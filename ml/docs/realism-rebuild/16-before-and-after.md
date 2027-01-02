@@ -1,6 +1,6 @@
 # The same shops before and after the rebuild
 
-**Checks lane, 2 January 2027. Measured, and the rebuilt world still has one large fault: its owners buy too much.**
+**Checks lane, 2 January 2027. Measured, and the rebuilt world still has faults: too much stock at the end of a year, and markdowns that do not pay.**
 
 24 shops nobody had looked at (seeds 2424, 2525 and 2626, 8 each), 365 days from 5 January 2026. Computed once, on `5b084950`. The same seeds make the shops in both worlds, but the rebuilt world draws some of them differently (range, size, owner). So read the columns as two groups of 24, and not shop by shop. The world "before" is `EVERYTHING` in `audit/dice.py`, and the world "after" is `REBUILT`. To run it again:
 
@@ -24,7 +24,7 @@ Middle shop, with the 10th and 90th of 100 in brackets. The founders' numbers ar
 | Shops that lose money | 4 of 24 | 5 of 24 | 1 to 2 of 5 |
 | Closed within the year | 3 of 24 | 1 of 24 | Too few shops to say. The checker's 60: 5 in the first year, 11 of 55 in the second |
 
-In the shops that stayed open the stock at cost after a year is 1.75 times the first in the middle shop before, and **1.41 times after**. So the rebuild made it less and did not end it.
+In the shops that stayed open the stock at cost after a year is 1.75 times the first in the middle shop before, and **1.41 times after**. So the rebuild made it less and did not end it. About half of that growth is a first day with too little stock (`docs/world/OVERBUYING.md`).
 
 ## Does a decision cost what it should?
 
@@ -47,6 +47,6 @@ Counting, only in the rebuilt world: the best shoes every week -0.4 (-0.6 to -0.
 ## What follows
 
 1. Two ways to earn for nothing are gone: fewer staff, and higher prices.
-2. **The four rows that are no better may share one cause,** an owner who buys too much (`docs/world/OVERBUYING.md`). That is a guess until the mend is measured.
-3. **Until then nobody may compare Jambo with this owner.** Jambo would win against a weak buyer, and a plain six-week rule already does. Any claim has to beat that rule.
+2. **The six-week buyer does not win by holding less.** Its stock after a year is 1.47 times the first, and the owner's is 1.41. It turns it faster (2.55 times against 2.27) and misses fewer wishes (26.5 of 100 against 33.9). It looks at every size every evening, forgets none, and pays nothing for the time. Whether a plain rule beats a buyer by that much in real shops is open. Two field tests give no clear answer: at a US chain for car parts the published result is that what people changed in the forecasts **raised** profit by 4.92% (Management Science 2026, doi 10.1287/mnsc.2024.06321), and a university's news page about the same work says that the shops with the changes earned 5.77% **less**. Only the summaries were read.
+3. **Nobody may compare Jambo with this owner.** Jambo would win against a weak buyer, and a plain six-week rule already does. Any claim has to beat that rule.
 4. Nothing here says that a real shop is like this. No real shop's books have been seen.
