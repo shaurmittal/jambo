@@ -8,10 +8,14 @@ from jambo_ml.simulate.world.fixed_costs import FixedCosts
 from jambo_ml.simulate.world.other_costs import other_costs
 from jambo_ml.simulate.world.sound_shops import (
     LEAST,
+    LEAST_CHEAP_RENT,
+    LEAST_RENT,
+    LEAST_STAFF,
     LOAN,
     LOST,
     MOST,
     OTHERS,
+    real_rent,
     sound_costs,
     sound_loan,
 )
@@ -80,3 +84,52 @@ def test_a_loan_is_one_that_a_bank_would_give() -> None:
             with_one += 1
             assert LOAN[0] - 0.001 <= now.loan_cents / a_month <= LOAN[1] + 0.001
     assert with_one > 80
+
+
+def parts(costs: FixedCosts) -> tuple[float, float]:
+    """Rent and staff, each as a share of sales."""
+    a_year = WEEK * 365 / 7
+    return costs.rent_cents * 12 / a_year, costs.wages_cents * 365 / 14 / a_year
+
+
+def drawn(rent: float, staff: float) -> FixedCosts:
+    a_year = WEEK * 365 / 7
+    return replace(
+        COSTS,
+        rent_cents=round(a_year / 12 * rent),
+        wages_cents=round(a_year * 14 / 365 * staff),
+    )
+
+
+def test_a_rent_of_next_to_nothing_goes_up_and_the_staff_pays_for_it() -> None:
+    before, shares, cheap = drawn(0.01, 0.20), [], []
+    for n in range(300):
+        after = real_rent(42, f"s{n}", before, week_cents=WEEK)
+        assert share(after) == pytest.approx(share(before), abs=0.0002)
+        shares.append(parts(after)[0])
+        cheap.append(parts(real_rent(42, f"s{n}", before, week_cents=WEEK, cheap_place=True))[0])
+    for found, (least, most) in ((shares, LEAST_RENT), (cheap, LEAST_CHEAP_RENT)):
+        assert least - 0.0002 < min(found) < least + 0.002
+        assert most - 0.002 < max(found) < most + 0.0002
+        # No two landlords take the same, so that no model can find a line.
+        assert len({round(one, 4) for one in found}) > 100
+
+
+def test_somebody_still_stands_in_the_shop_and_the_owner_pays_the_rest() -> None:
+    rent, staff = parts(real_rent(42, "s1", drawn(0.01, 0.085), week_cents=WEEK))
+    assert rent >= LEAST_RENT[0]
+    assert staff == pytest.approx(LEAST_STAFF, abs=0.0002)
+    # Who had fewer than that before keeps them.
+    few = real_rent(42, "s1", drawn(0.01, 0.05), week_cents=WEEK)
+    assert parts(few)[1] == pytest.approx(0.05, abs=0.0002)
+
+
+def test_a_real_rent_and_an_owned_building_stay_as_they_are() -> None:
+    for costs in (drawn(LEAST_RENT[1] + 0.001, 0.1), drawn(0.12, 0.2), drawn(0, 0.1)):
+        assert real_rent(42, "s1", costs, week_cents=WEEK) == costs
+    family = parts(real_rent(42, "s1", drawn(0.01, 0), week_cents=WEEK))
+    assert family[0] >= LEAST_RENT[0]
+    assert family[1] == 0
+    assert real_rent(42, "s1", COSTS, week_cents=0) == COSTS
+    with pytest.raises(ValueError, match="impossible sales"):
+        real_rent(42, "s1", COSTS, week_cents=-1)

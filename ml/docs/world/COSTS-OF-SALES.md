@@ -73,3 +73,19 @@ With the setting they are one bill on the first of the month, 2 to 9% of what th
 staff is no dearer in all, but for one with so few paid hours that the wages cannot hold it (at least 60 of 100 of them stay): two of 16 shops paid about 5,000 dollars a year more.
 A family shop pays it on top, and `sound_shops` allows for that in its rent. **The 2 to 9% is of planned sales.** Of what was really sold it was over 9% in 4 of 16 shops, at most 21%. Nobody can cut it, and an owner reckons with it. **The share is our assumption:** it is what is left of those 20 to 23 when rent,
 cards, freight and the keeping of stock are paid. No source for small shoe shops was found (R4-066, R4-076 and R4-077 have pieces of it).
+
+## A rent that a landlord would take (`real_rent` in `sound_shops.py`, 2 January 2027)
+
+Only with `price_levels`, so every run without it stays as it was. The independent checker found rents of 1 to 2 of 100 dollars sold in older shops that ask little. `sound_shops` shrinks the rent and the staff by one factor until the goods can carry them. Then the keeping of stock and the repairs come off the rent too. The checks lane asked for a floor.
+
+The rent now ends at 4 to 7 of 100 dollars sold at the least, and at 2 to 4 in a cheap place. Each shop draws its own, so there is no line on which many shops sit. What it goes up by comes off the staff, down to 8 of 100, and the rest is the owner's.
+
+| Older shops with rent and staff, 16 towns, of 100 dollars that a shop like it sells | Rent before | Rent now | Staff before | Staff now |
+| --- | ---: | ---: | ---: | ---: |
+| All 74, the middle one | 5.3 | 6.3 | 15.0 | 14.4 |
+| All 74, the lowest tenth | 1.4 | 4.2 | 8.9 | 8.0 |
+| 7 cheap places, the middle one | 0.8 | 3.3 | 8.8 | 8.0 |
+
+Computed once, on paper: no shop was run. **The founders said 5 to 12 for rent and 15 to 25 for staff, and the middle shop is at the low end of both.** The floor is theirs at the low end. The two ranges around it and the 8 for the staff are our assumption.
+
+**Not mended, and worth a thought:** even with no reason, a shop that asks little has little staff. An older shop that lives on a thin margin must have low costs, or it would not be old. So the low costs are the reason, and only their split was wrong.

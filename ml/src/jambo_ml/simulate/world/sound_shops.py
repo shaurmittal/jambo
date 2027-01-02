@@ -20,9 +20,13 @@ times what is paid back (R4-067), and hardly any shop has that for 5 of 100. Sma
 anything mostly owe 25,000 to 250,000 dollars (R4-040), the shops of one state far less (R4-028).
 Over five to ten years with 7 to 11% of interest (R4-082, R4-083) that is about 1 to 6 of 100
 dollars sold for a shop that sells half a million. The sum is ours, and so is LOAN.
+
+With real_rent nobody rents a shop for next to nothing. The factor above made rents of 1 of 100
+dollars sold in shops that ask little. The founders named 5 to 12, and a cheap place well below.
 """
 
 from dataclasses import replace
+from math import inf
 from random import Random
 from typing import Final
 
@@ -34,6 +38,12 @@ LOST: Final = 0.15  # of sales: what markdowns and losses take off the margin on
 OTHERS: Final = 0.07  # of sales: cards, freight, a loan, keeping and unpacking stock
 LOAN: Final = (0.005, 0.07, 0.02)  # of sales, what goes back to the bank: least, most, likeliest
 LEAST, MOST = 0.12, 0.42  # of sales, rent and staff together
+# Of sales, what a landlord gets at the least. Each shop draws its own, around the low end that the
+# founders named, and lower in a place that is known to be cheap, which is OUR ASSUMPTION. So is
+# what the staff gets before the owner pays.
+LEAST_RENT: Final = (0.04, 0.07)
+LEAST_CHEAP_RENT: Final = (0.02, 0.04)
+LEAST_STAFF: Final = 0.08
 
 
 def sound_costs(
@@ -70,6 +80,38 @@ def sound_costs(
         costs,
         rent_cents=round(costs.rent_cents * factor / 1000) * 1000,
         wages_cents=round(costs.wages_cents * factor),
+    )
+
+
+def real_rent(
+    seed: int,
+    store_id: str,
+    costs: FixedCosts,
+    *,
+    week_cents: float,
+    cheap_place: bool = False,
+) -> FixedCosts:
+    """The same shop with a rent that a landlord would take. Asked last, once all else is off it.
+
+    What the rent goes up by comes off the staff, as far as somebody still stands in the shop. The
+    rest comes out of what the owner is left with, also when that is nothing. Who owns the building
+    pays no rent, and a family that draws no wages has nothing to take it from.
+    """
+    if not store_id.strip() or not 0 <= week_cents < inf:
+        raise ValueError("missing store identity or impossible sales")
+    a_year = week_cents * 365 / 7
+    share = LEAST_CHEAP_RENT if cheap_place else LEAST_RENT
+    least = a_year / 12 * Random(f"real-rent-v1/{seed}/{store_id}").uniform(*share)
+    if not costs.rent_cents or costs.rent_cents >= least:
+        return costs
+    rent = round(least / 1000) * 1000
+    paydays = 365 / costs.pay_every
+    off = max(0, rent - costs.rent_cents) * 12 / paydays
+    for_staff = min(costs.wages_cents, a_year / paydays * LEAST_STAFF)
+    return replace(
+        costs,
+        rent_cents=max(rent, costs.rent_cents),
+        wages_cents=round(max(for_staff, costs.wages_cents - off)),
     )
 
 
