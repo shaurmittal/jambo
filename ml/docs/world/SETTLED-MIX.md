@@ -22,4 +22,29 @@ An owner who has sold a shoe for a year knows what it sells. The first day did n
 
 ## What came out
 
-See the end of this page once 24 shops have been run with and without it. What it is held to was written down before: stock after a year over the first day near 1.1 in the middle older shop, together with the two other mends, and not how any buyer does against the owner.
+**It does not stop the stock from growing, which is what it was built for.** It does make the shops a little better at the start.
+
+24 shops (seeds 3131, 3232 and 3333, 8 each), a year from January, each against itself, computed once. Counted are the 17 older ones that stayed open. Middle shop, with 90 of 100 draws in brackets:
+
+| | With it, against the same shop | Shops up / down |
+| --- | ---: | ---: |
+| Stock after a year over the first day | -0.01 (-0.06 to +0.05) | 7 / 9 |
+| Stock after a year, per cent | -0.9 (-4.9 to +3.0) | 7 / 9 |
+| Pairs sold, per cent | +2.7 (+1.4 to +3.7) | 13 / 3 |
+| First choice not there, points | -2.5 (-3.3 to -1.0) | 2 / 14 |
+| Earned, points of sales | +1.7 (+1.0 to +2.0) | 14 / 2 |
+
+Closed: 1 of 24 with it and without it. Turns on the mean stock of the year: 2.87 in the middle shop, 2.58 without (Census 2.7 to 2.9).
+
+Where the stock lies, in weeks of what those sizes sell, first day and a year later:
+
+| Pairs of the size sold in the year | Without | With |
+| --- | ---: | ---: |
+| 1 to 2 | 35, then 41 | 28, then 39 |
+| 3 to 6 | 18, then 23 | 17, then 23 |
+| 7 to 20 | 13, then 19 | 14, then 20 |
+| Over 20 | 7, then 11 | 10, then 12 |
+
+**What that says:** wherever the stock begins, the owner's own refills bring it to the same place after a year, and that place is too high for slow sizes. So the cause is in what is refilled and in what never leaves, and not in the first day. The guess above ("and nothing takes the slow ones away. So the stock was 1.44 times the first") was half right.
+
+**It earns the owner more, and that is no reason to have it.** The reason is that a shop knows what it sold last year.
