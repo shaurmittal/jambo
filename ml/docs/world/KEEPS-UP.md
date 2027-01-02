@@ -61,7 +61,11 @@ is "what wears out is replaced", and nothing was moved after we saw the table.
 
 **Ours:** the 365 to 730 days. No founder was asked.
 
-**What renewing does to them.** The ten shops again, with only that draw changed (`9713feb2`, computed once). The 7 that stayed open both times sell -0.72 in year four as it is and -0.42 when they renew (logs against year one, mean). The line written before was -0.35, so it is **missed**: a large part of their fall and not all of it. With each shop's own street divided out it is -0.49 and -0.20, which was looked up afterwards. Three of ten closed, and two before. `buys_again` itself was not run over four years here.
+**What renewing does to them.** The ten shops again, with only that draw changed (`9713feb2`, computed once). The 7 that stayed open both times sell -0.72 in year four as it is and -0.42 when they renew (logs against year one, mean). The line written before was -0.35, so it is **missed**: a large part of their fall and not all of it. With each shop's own street divided out it is -0.49 and -0.20, which was looked up afterwards. Three of ten closed, and two before.
+
+**Judged by the independent checker on 18 fresh shops** (`docs/rebuild/readiness/BUYS-AGAIN.md` on `cloud/rebuild-check`): sales hold (0.98 in year four against year two, street divided out, 0.84 without). But 7 of 18 close, 4 without it, and the line was fewer than three more. **So it stays off.**
+
+**Why those three close** (each run again with every dollar, computed once). In one both halves are out of money from July 2028 on. In one the trade halves in early 2029 while the owner buys the spring by the spring before. In the third the new shoes do not pay for themselves, and the room elsewhere for too many boxes costs 79,000 dollars more in four years, with a rent of 12,500 for the whole shop. That price is a fault of `stock_costs.py` and not of this rule.
 
 **INTERIM:** no shop *begins* to let its range go during a run. So there are fewer of them in later years than in the first.
 
