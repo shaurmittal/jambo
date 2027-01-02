@@ -41,13 +41,13 @@ Three years, 40 places drawn (seeds 4343, 4444, 4545, 4646, 4747), 21 of them sm
 
 13 of the 21 closed in three years: 8 of 15 older ones, 5 of 6 new ones.
 
-| Of the 11 that were worth less at the end | |
+| Of the 12 that were worth less at the end | |
 | --- | ---: |
-| Costs without any owner's pay were more than what the goods brought | 7 |
+| Costs without any owner's pay were more than what the goods brought | 8 |
 | The goods paid the costs, and not the owner as well | 4 |
 | Their money lay in more stock than on the first day, by more than 5 of 100 of sales | 1, and it also lost money |
 
-The other two closed with more cash than they began with.
+The other one closed with more than it began with, so money was not its reason. The scripts are in `docs/rebuild/scripts/three_tests/`.
 
 | Of 100 dollars of sales, middle shop | Closed (13) | Open (8) |
 | --- | ---: | ---: |
