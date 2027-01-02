@@ -308,6 +308,8 @@ class Goods:
     worn_range: bool = False
     # How strongly each style for the cold waits for the first snow (winters.py). None: no style.
     snow: Mapping[str, float] | None = None
+    # How hard the winters are where the shop stands (climate.py). Only the snow asks.
+    hard: float = 0.0
 
     @property
     def has_kinds(self) -> bool:
@@ -425,7 +427,9 @@ class Goods:
                 factor *= exp(way * self.rule.weather * lean)
                 factor *= self._season(kind, today) * worn.get(item, 1.0)
                 if kind == "cold" and self.snow is not None:
-                    factor *= snow_factor(self.seed, self.region, today, self.snow[style])
+                    factor *= snow_factor(
+                        *(self.seed, self.region, today, self.snow[style], self.hard)
+                    )
             else:
                 factor *= worn.get(item, 1.0)
             found[item] = factor

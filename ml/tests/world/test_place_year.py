@@ -20,6 +20,7 @@ from jambo_ml.simulate.world.season_view import season_view
 from jambo_ml.simulate.world.winters import (
     SEASON,
     how_a_style_feels,
+    little_snow,
     snow_factor,
     winter_of,
 )
@@ -96,41 +97,58 @@ def test_an_owner_knows_the_town_and_their_shop_as_well_as_they_see() -> None:
     assert mean(far) < 0.35
 
 
-def test_a_late_winter_is_a_warm_one_and_comes_one_year_in_five() -> None:
-    late = []
-    for seed in range(600):
-        winter = winter_of(seed, TORONTO, 2026)
-        late.append(winter.first.year == 2027)
-        assert date(2026, 10, 19) <= winter.first <= date(2027, 2, 5)
-        assert late[-1] == (season_lean(seed, TORONTO, 2026, "cold-half") > 0.84)
-    assert 0.15 < mean(late) < 0.25
+def kind(seed: int, hard: float) -> str:
+    winter = winter_of(seed, TORONTO, 2026)
+    if winter.first.year == 2027:
+        return "none"
+    return "light" if winter.warmer > 1 - little_snow(hard) else "full"
 
 
-def winters_by_kind(feels: float) -> dict[bool, list[float]]:
-    found: dict[bool, list[float]] = {True: [], False: []}
+def test_winters_are_as_often_bare_as_the_founder_says() -> None:
+    toronto = [kind(seed, 0.7) for seed in range(3000)]
+    ottawa = [kind(seed, 1.0) for seed in range(3000)]
+    assert 0.03 <= toronto.count("none") / 3000 <= 0.05
+    assert 0.4 < toronto.count("light") / 3000 < 0.6
+    assert 0.2 < ottawa.count("light") / 3000 < 0.3
+    assert ottawa.count("none") == toronto.count("none")
     for seed in range(300):
-        late = winter_of(seed, TORONTO, 2026).first.year == 2027
-        days = [date(2026, 9, 7) + timedelta(days=n) for n in range(SEASON)]
-        found[late].append(mean(snow_factor(seed, TORONTO, day, feels) for day in days))
-    return found
+        winter = winter_of(seed, TORONTO, 2026)
+        assert date(2026, 10, 19) <= winter.first <= date(2027, 2, 5)
+        warm = season_lean(seed, TORONTO, 2026, "cold-half") > 1.75
+        assert warm == (kind(seed, 0.7) == "none")
 
 
-def test_a_normal_winter_adds_no_trade_and_a_late_one_loses_some() -> None:
-    found = winters_by_kind(1.0)
-    assert mean(found[False]) == pytest.approx(1, abs=0.04)
-    assert mean(found[True]) < 0.95
+def test_many_winters_add_no_trade_and_one_without_snow_loses_some() -> None:
+    found: dict[str, list[float]] = {"none": [], "light": [], "full": []}
+    days = [date(2026, 9, 7) + timedelta(days=n) for n in range(SEASON)]
+    for seed in range(900):
+        sold = mean(snow_factor(seed, TORONTO, day, 1.0, 0.7) for day in days)
+        found[kind(seed, 0.7)].append(sold)
+    assert mean(x for xs in found.values() for x in xs) == pytest.approx(1, abs=0.03)
+    assert mean(found["none"]) < 0.95 * mean(found["light"])
+    assert mean(found["light"]) < 0.95 * mean(found["full"])
 
 
 def test_the_first_snow_brings_what_the_founder_said() -> None:
-    for seed in range(200):
-        winter = winter_of(seed, TORONTO, 2026)
-        before = snow_factor(seed, TORONTO, date(2026, 10, 1), 1.0)
-        assert 2 <= snow_factor(seed, TORONTO, winter.first, 1.0) / before <= 4.001
+    seen = set()
+    for seed in range(400):
+        winter, place = winter_of(seed, TORONTO, 2026), (seed, TORONTO)
+        before = snow_factor(*place, date(2026, 10, 1), 1.0, 0.7)
+        brings = snow_factor(*place, winter.first, 1.0, 0.7) / before
+        seen.add(kind(seed, 0.7))
+        if kind(seed, 0.7) != "full":
+            assert brings == pytest.approx(winter.more**0.5)
+        else:
+            assert brings == pytest.approx(winter.more)
+            assert 2 <= brings <= 4.001
         after = winter.first + timedelta(days=40)
-        assert snow_factor(seed, TORONTO, after, 1.0) == pytest.approx(before)
-        if winter.first.year == 2027:
-            less = snow_factor(seed, TORONTO, date(2026, 12, 20), 1.0) / before
+        assert snow_factor(*place, after, 1.0, 0.7) == pytest.approx(before)
+        less = snow_factor(*place, date(2026, 12, 20), 1.0, 0.7) / before
+        if kind(seed, 0.7) == "none":
             assert 0.4 <= less <= 0.6
+        else:
+            assert less >= 1
+    assert seen == {"none", "light", "full"}
 
 
 def test_a_style_feels_it_by_itself_and_less_where_it_rains() -> None:
@@ -138,7 +156,7 @@ def test_a_style_feels_it_by_itself_and_less_where_it_rains() -> None:
     mild = [how_a_style_feels(1, "store-1", f"style-{n}", 0.0) for n in range(200)]
     assert min(hard) < 0.3 < 0.9 < max(hard) <= 1
     assert all(m == pytest.approx(0.7 * h) for m, h in zip(mild, hard, strict=True))
-    assert snow_factor(1, TORONTO, date(2026, 12, 1), 0.0) == 1
+    assert snow_factor(1, TORONTO, date(2026, 12, 1), 0.0, 0.7) == pytest.approx(1)
 
 
 def test_a_shop_has_as_many_visits_a_year_as_without() -> None:

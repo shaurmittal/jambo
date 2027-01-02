@@ -622,7 +622,7 @@ class WorldOptions:
     # day is any day, and which no owner ever hears of. It takes that wave away. It needs
     # store_calendar with conditions, and departments, which says how hard the winters are.
     place_year: bool = False
-    # Goods for the cold wait for the first snow, which some years does not come before January
+    # Goods for the cold wait for the first snow, which in some years is little or late
     # (ml/docs/world/WINTERS.md). Off, a mild winter takes some 15 of 100 from them. It needs
     # departments, which says which goods are for the cold and where.
     winters: bool = False
@@ -3653,7 +3653,7 @@ def world_store(
                 for style, kind in sorts.kinds.items()
                 if kind == "cold"
             }
-            sorts = replace(sorts, snow=feels)
+            sorts = replace(sorts, snow=feels, hard=winters.winter)
             resolved["winters"] = feels
         # All of it is hidden.
         resolved["goods"] = asdict(sorts.rule) | {"kinds": dict(sorts.kinds)}

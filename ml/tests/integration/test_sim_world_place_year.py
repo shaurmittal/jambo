@@ -64,5 +64,5 @@ def test_the_snow_is_in_the_wish_for_goods_for_the_cold_and_in_no_other() -> Non
         for item, factor in before.items():
             snow = 1.0
             if was.kinds[item[0]] == "cold":
-                snow = snow_factor(SEED, now.region, day, now.snow[item[0]])
+                snow = snow_factor(SEED, now.region, day, now.snow[item[0]], now.hard)
             assert after[item] == pytest.approx(factor * snow)
