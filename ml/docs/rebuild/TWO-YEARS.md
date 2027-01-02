@@ -173,3 +173,23 @@ No training label before that holds, and before sales stay flat in years two to 
 **What is still not right:** the stock goes on creeping up. In the 12 shops a year's sales are 2.8 times the stock at the end of the first year, then 2.6, 2.3 and 2.1. So "the stock stays after the first year", which I wrote from the second year alone, is true of the second year only.
 
 **What it means for the data:** records of older shops should begin after 52 weeks that nobody sees. **Neither of Ishnoor's two conditions holds, so no training label is made.** Sales looked flat in these 21 shops. In the independent checker's 36 shops that stayed open they fall by 7 of 100 a year, 0.93 (0.87 to 0.95) (`readiness/FOUR-YEARS.md` on `cloud/rebuild-check`). That is more shops, and it counts.
+
+## Four years of sales in four parts, new and older shops apart
+
+Ishnoor asked for this split on 2 January 2027. The places are those of a 90-place run (seeds 6801 to 6830, three each, `aa33f17b`, none of the three new rules) that were open for two years or more: 27 older shops and 5 new openings, up to about 400,000 dollars a year. Computed once. The mean change a year, on a log scale, so that the parts multiply to the whole.
+
+| Older shops | To year two, 27 shops | To year four, the 17 still open | Each of the three steps |
+| --- | ---: | ---: | --- |
+| Visits | 0.98 (0.93 to 1.03) | 0.96 (0.93 to 1.00) | 0.99, **0.88**, 1.02 |
+| **Of these, who ask for a shoe** | **0.93** (0.89 to 0.97) | **0.95** (0.91 to 0.99) | 0.94, 0.96, 0.94 |
+| Pairs for each who asks | 0.98 (0.94 to 1.02) | 1.00 (0.97 to 1.02) | 1.02, 0.97, 1.00 |
+| Price of a pair | 1.02 (0.99 to 1.04) | 1.02 (1.00 to 1.03) | 1.03, 0.99, 1.02 |
+| **Sales** | **0.91** (0.84 to 0.97) | **0.92** (0.87 to 0.98) | 0.98, 0.81, 0.98 |
+
+- **The one part that falls in every step is how many visitors ask for a shoe.** Who asks is served as well as in year one.
+- **It falls by as much as the missing shoes rise.** Of 100 visits 34.2 asked in year one and 30.0 in year four. Those whose shoe was there in no size, or not to be seen, went from 2.4 to 6.5. The sum stands still: 36.7, 36.1, 36.6, 36.5.
+- **That is so for the mean and not shop by shop** (correlation -0.17 in 17 shops), and the range of the sum is wide (-4.0 to +3.5). So it is a strong lead and no proof. `moves_on` and `fills_gaps` are the test of it.
+- **Visits fall in one step,** from year two to year three, and not every year. Why in that year was not looked at.
+- **New openings cannot be judged:** 5 lived two years and 2 lived four. In the 5, sales were 0.82 of year one (0.63 to 1.10).
+
+What is left out: larger shops, shops that closed in the first two years, and any real shop. A shop that stays open to year four has done better than the rest, so the last column is too kind if anything.
