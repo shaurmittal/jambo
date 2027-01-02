@@ -1136,13 +1136,6 @@ class WorldOptions:
                 "settled_mix is about a shop that knows what it sells. It needs core_styles, "
                 "fits_its_sales and all that this needs"
             )
-        if self.place_year and not (self.store_calendar and self.conditions and self.departments):
-            raise ValueError(
-                "place_year is about the months of a shop's own calendar, by how hard winters are "
-                "there. It needs store_calendar, conditions and departments"
-            )
-        if self.winters and not self.departments:
-            raise ValueError("winters is about goods for the cold. It needs departments")
         if self.slow_shoes and not (self.core_styles and self.range_drops):
             raise ValueError(
                 "slow_shoes is about all-year shoes that run out of sizes and leave. It needs "
@@ -1244,6 +1237,17 @@ class WorldOptions:
             raise ValueError(
                 "trades_calendar is about when new seasonal goods come. It needs goods, with "
                 "core_styles, and the new styles of collections"
+            )
+        kinds = self.departments and self.goods and self.core_styles
+        if self.place_year and not (self.store_calendar and self.conditions and kinds):
+            raise ValueError(
+                "place_year is about the months of a shop's own calendar, by how hard winters are "
+                "there. It needs store_calendar with conditions, and departments, goods and "
+                "core_styles"
+            )
+        if self.winters and not kinds:
+            raise ValueError(
+                "winters is about goods for the cold. It needs departments, goods and core_styles"
             )
         if self.departments and not (self.goods and self.core_styles):
             raise ValueError(
