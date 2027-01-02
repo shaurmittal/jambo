@@ -45,3 +45,17 @@ A buying budget (third cloud Claude, issue #1): it held the stock, and cost 19% 
 **What follows:** older shops run two years and the first is cut off (NF-104). **What stays wrong:** the level. The middle shop holds more than the founder's 13 to 20 weeks, and an owner who means to hold 10 ends at 20. Nobody turns a number until it fits.
 
 **The goal was changed after we had seen our numbers,** and that is said here on purpose. It was 2.7 to 2.9 turns (US, mostly chains). It is now written beside Canada's 1.85 to 2.13, and nothing is called met because of it.
+
+## The new rules together, on 24 fresh shops
+
+`settled_mix`, `slow_shoes` and `pay_by_books` on against off, each shop against itself, a year, computed once (seeds 3434, 3535 and 3636; 20 older shops that stayed open; the mended smallest order and `two_sellers` are in both). Middle shop, 90 of 100 draws in brackets:
+
+| With them | | Up / down |
+| --- | ---: | ---: |
+| Stock after a year | -3.6% (-6.4 to -0.5) | 5 / 15 |
+| Pairs sold | +2.4% (+0.9 to +3.7) | 15 / 5 |
+| First choice not there | -1.6 points (-2.7 to -0.9) | 4 / 16 |
+| Earned | +1.4 points (+0.4 to +1.7) | 15 / 5 |
+| Closed | 3 of 24 both times | |
+
+The third cloud Claude has -9% stock and +3% pairs on 16 other shops, with the smallest order among what was off. In these 20 shops the stock after a year is 1.07 times the first, and 1.09 without the rules. It was 1.41 to 1.44 in other groups of shops. So how much a group grows goes by which shops are in it, and 20 shops are too few to say.
