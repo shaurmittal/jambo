@@ -1,6 +1,6 @@
 # The last gate: what has to hold before a training label is allowed
 
-2 January 2027, independent checker. **Written before any place of it was run.** It turns Ishnoor's goals of 2 January into lines that a script judges. Passing it allows nobody to train or to make a dataset. Only Ishnoor and Shaurya decide that.
+2 January 2027, independent checker. **Written before any place of it was run, and changed once, the same evening, still before any was run** (see "What was changed"). It turns Ishnoor's goals of 2 January into lines that a script judges. Passing it allows nobody to train or to make a dataset. Only Ishnoor and Shaurya decide that.
 
 ## When it is run
 
@@ -22,27 +22,33 @@ Ranges hold 90 of 100.
 | New openings, years two to four | 10 to 12 a year | the same | the same |
 | Older shops, all reasons | 4 to 8 a year | the same | the same |
 | Older shops, out of money | 3 to 6 a year | the same | the same |
-| Older shops open all four years: sales from year two to year four | the same as before | The mean is within 2 of 100 a year, and its range within 4 | The whole range is more than 2 of 100 off, **or more than two thirds of the shops go the same way** |
+| Older shops open all four years: sales from year two to year four, each one's street divided out | about the same | The mean is within 2 of 100 a year, and its range within 4 | The whole range is more than 2 of 100 off, **or more than two thirds of the shops go the same way** |
+| Visitors by the street alone, years two to four, **all** older shops, also those that closed | about the same | the same as for sales | the same as for sales |
 
 - **The second way to fail is Ishnoor's ratchet:** 15 shops of 15 that all fall a little have to fail, however small it is.
-- Each shop's own good and bad stretches (`drift`) are divided out of the sales first, as the third cloud Claude proposed. They are luck, and can be worked out without a run.
-- **It passes** if nothing fails and the three lines about older shops hold. New openings may stay open, and then that has to be said.
+- **Each shop's street is divided out of its sales.** The run script works out who would come by the rules alone, with no owner and no shelf in it. That is luck of the place, and it moves sales by about 11 of 100 a year.
+- **The street has a line of its own,** or a world whose streets all empty would pass.
+- **It passes** if nothing fails and the four lines about older shops hold (two about closings, one about sales, one about streets). New openings may stay open, and then that has to be said.
 - **If it can neither pass nor fail,** the second hundred towns are run and all 200 are read together, once. No third hundred.
 
 ## How sure it is
 
-Worked out on made-up numbers of closings and sales, with no shop run. Sales of single shops were given the spread of my 24 older shops in `FOUR-YEARS.md` that were run one by one (about 15 of 100 a year). Of 100 tests:
+Worked out on made-up numbers of closings and sales, with no shop run. Shops were given the spread that I measured in the 47 older shops of `FOUR-YEARS.md`: 13 of 100 a year in sales with the street divided out, 11 in streets. Of 100 tests:
 
 | If the truth were | 100 towns: passes, open, fails | 200 towns: passes, open, fails |
 | --- | --- | --- |
-| Just as the goals say | 41, 54, 6 | 84, 13, 3 |
-| Half as many closings again | 2, 15, 83 | 1, 3, 96 |
+| Just as the goals say | 50, 44, 7 | 86, 11, 3 |
+| Half as many closings again | 4, 14, 82 | 1, 3, 96 |
 | Twice as many closings | 0, 0, 100 | 0, 0, 100 |
-| The right closings, but sales fall 4 of 100 a year in the mean | 4, 56, 39 | 4, 41, 56 |
+| The right closings, but sales fall 4 of 100 a year in the mean | 4, 52, 44 | 2, 36, 62 |
 
 - **A world that is right will mostly need the 200 towns.** A world that is clearly wrong is caught with 100.
-- **Weak spot:** a fall of 4 of 100 a year that hits only some shops passes 4 times in 100 and often stays open. Dividing out the good and bad stretches should make the spread smaller and the test sharper. By how much I do not know.
+- **Weak spot:** a fall of 4 of 100 a year that hits only some shops passes 2 to 4 times in 100 and often stays open.
 - The goal of 10 to 12 is so narrow that even 200 towns cannot prove it. They can only show that it is missed.
+
+## What was changed
+
+On the evening of 2 January, with no place of it run. At first only `drift` was divided out. The World lane, the Mac and I then saw that the whole street decides a good part of what single shops sell, in sets of up to 30 places. So the whole street is divided out, and it got a line of its own. Nothing else changed. **From now on nothing changes without all lanes knowing it.**
 
 ## Beside the lines
 

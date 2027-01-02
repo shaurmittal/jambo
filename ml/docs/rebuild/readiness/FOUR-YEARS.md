@@ -4,7 +4,27 @@
 
 The first try broke off when the machine ran out of memory. 21 shops were saved from it and the other 39 were made one by one. None of the 39 failed.
 
-## In short
+## Corrected on the evening of 2 January: most of the fall is streets and one kind of shop
+
+Points 1 and 4 below are what I wrote in the morning. **They blamed the owner for more than the owner does.** The World lane found two things in its 60 towns, and I tested both on these 47 shops, which are from other towns:
+
+- `keeps_up` draws about 12 of 100 shops that let their range run down, and half of those never take in a new shoe. Who they are is drawn before the first day.
+- Each shop's street has luck of its own. It can be worked out without an owner, so it can be divided out.
+
+| Shops open all four years | Sales, year 4 of 2 | Their street | **Sales, street divided out** | Fell |
+| --- | ---: | ---: | ---: | ---: |
+| 8 that let their range run down, mean | 0.65 (0.49 to 0.86) | 1.00 | **0.65** (0.50 to 0.84) | 7 of 8 |
+| 28 that keep up, middle | 0.88 | 0.93 | **0.99** | |
+| the same, mean | 0.85 (0.77 to 0.94) | 0.89 | **0.96** (0.88 to 1.03) | 16 of 28 |
+
+- **So shops that keep up hold their sales from year two to year four, as far as 28 shops of three towns can show it.** These towns had bad streets. A slow fall of up to 6 of 100 a year still fits the numbers.
+- **The eight that run down lose a third in two years, and not one of them closed.** That is no real shop, as the World lane says itself.
+- **One step is left: year two against year one,** 0.91 with the street divided out (0.88 to 0.94), in 24 of 28. It is there in every set of shops so far. In 45 other older shops with 200 wishes a week or more (seeds 9001 to 9015) year two sells 0.86 of year one in the middle, street not divided out.
+- What I found about sizes that stay empty is still so. It is where the eight lose their sales, and hardly what moves the others.
+
+`scripts/streets_apart.py` repeats it.
+
+## In short, as written in the morning
 
 1. **Shops that stay open do not hold their sales. They lose about 7% a year.** That misses the line written down before the run (0.95 a year or more), and it misses Ishnoor's first rule.
 2. **Older shops here close about as often as Ishnoor asks for: 7 of 100 a year, 4 of 100 out of money.** That is not what the two builders found in small shops (17 and 23 of 100, out of money). The code is the same in all that touches a closing, so the places differ. Nobody should call the closings right or wrong from one of the three sets.

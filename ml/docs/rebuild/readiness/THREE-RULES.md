@@ -43,4 +43,4 @@ I had written that an owner who is short of money and stops buying may never beg
 
 It saved none, and in the shop where I had found it sales were 37% lower. **So the stop is a sign of a shop in trouble and not its cause.** No rule needs to change for it.
 
-(One of the 20 had not ended when this was written. It cannot turn the result.)
+The limit never took hold in the other 14.

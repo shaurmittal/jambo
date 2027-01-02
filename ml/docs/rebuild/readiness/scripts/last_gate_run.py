@@ -7,14 +7,13 @@ PYTHONPATH=src python last_gate_run.py SEED INDEX OUT.json [setting=value ...]
 import json
 import sys
 from collections import Counter, defaultdict
-from datetime import date, timedelta
-from statistics import mean
+from datetime import date
 
 from jambo_ml.simulate.assembly import world_store
 from jambo_ml.simulate.audit.dice import REBUILT
 from jambo_ml.simulate.audit.paired import options_with
+from jambo_ml.simulate.core.clock import business_days
 from jambo_ml.simulate.core.run import run_stores
-from jambo_ml.simulate.world.calendar import StoreCalendar, momentum
 from jambo_ml.simulate.world.new_openings import is_new_opening
 
 FIRST, YEAR, YEARS = date(2026, 1, 5), 364, 4
@@ -24,15 +23,18 @@ def year(day):
     return (day - FIRST).days // YEAR
 
 
-def how_it_went(seed, drift, store, shut):
-    """The mean of the place's own good and bad stretches, over the days of each year it was open."""
-    plain = StoreCalendar(drift=drift, swing=0.0)
-    last = YEAR * YEARS if shut is None else shut + 1
-    days = defaultdict(list)
-    for n in range(0, last, 7):
-        day = FIRST + timedelta(n)
-        days[year(day)].append(momentum(seed, store, day, plain))
-    return {y: mean(v) for y, v in days.items()}
+def the_street(scenario):
+    """Who would come and who would want something, year by year, by the rules alone.
+
+    No owner, no shelf and no closing is in it: every second open day of all four years.
+    """
+    found = defaultdict(Counter)
+    for day in business_days(scenario.store, FIRST, YEAR * YEARS)[::2]:
+        who = scenario.demand.requests_for(day, {})
+        found[year(day.day)]["days"] += 1
+        found[year(day.day)]["visits"] += who.visits
+        found[year(day.day)]["wishes"] += len(who.requests)
+    return {y: dict(v) for y, v in found.items()}
 
 
 def one_place(seed, index, settings, length=YEAR * YEARS):
@@ -99,7 +101,7 @@ def one_place(seed, index, settings, length=YEAR * YEARS):
         "styles": drawn["styles"],
         "shut": shut,
         "owner_left": shut is not None and any(r.effort in chose for r in hidden.rescue_steps),
-        "stretch": how_it_went(seed, drawn["store_calendar"]["drift"], store, shut),
+        "street": the_street(scenario),
         "years": {y: dict(v) for y, v in sums.items() if 0 <= y < YEARS},
     }
 

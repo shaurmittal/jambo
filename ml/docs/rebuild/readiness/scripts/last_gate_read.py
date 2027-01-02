@@ -23,6 +23,8 @@ GOALS = {
     "older shops, out of money": (0.03, 0.06),
 }
 LEVEL, AT_MOST = 0.02, 0.04
+# Of the logs of one year, between shops: measured in FOUR-YEARS.md. Only --strength uses it.
+SPREAD = {"sales": 0.13, "street": 0.11}
 
 
 @lru_cache(None)
@@ -75,11 +77,15 @@ def closings(rows, first, last, *, money=False):
     return closed, of
 
 
+def street(r, a, b, what="visits"):
+    """What the street of one shop did from year a to year b, a year, whatever the shop did."""
+    return log(r["street"][str(b)][what] / r["street"][str(a)][what]) / (b - a)
+
+
 def step(r, what, a, b, *, even=True):
-    """What one shop did from year a to year b, a year, without its own good and bad stretches."""
+    """What one shop did from year a to year b, a year, its own street divided out."""
     x, y = r["years"][str(a)], r["years"][str(b)]
-    lucky = r["stretch"][str(b)] / r["stretch"][str(a)] if even else 1
-    return log(y[what] / x[what] / lucky) / (b - a)
+    return log(y[what] / x[what]) / (b - a) - (street(r, a, b) if even else 0)
 
 
 def judge(rows):
@@ -124,6 +130,11 @@ def judge(rows):
         else:
             print(f"{len(lived)} shops, too few")
 
+    # Of all older shops, closed ones too, or only those on good streets would be counted.
+    word, seen = level_verdict([street(r, 1, 3) for r in old])
+    verdicts.append(word)
+    print(f"{word:<11}visitors by the street alone, all older shops, years two to four:", end=" ")
+    print("{:.2f} ({:.2f} to {:.2f}), falls in {} of {}".format(*seen) if seen else "too few")
     print("\nTHE WHOLE GATE:", together(verdicts))
     print("\nBeside the lines, older shops")
     if not lived:
@@ -209,7 +220,7 @@ def strength():
 
 
 def whole(rng, a_year, step_mean, towns=100):
-    """One made-up gate. Spread of sales between shops as in the shops of FOUR-YEARS.md, 0.15."""
+    """One made-up gate. Spread between shops as in the shops of FOUR-YEARS.md."""
     first, later, money, left = a_year
     counts, lived = Counter(), 0
     for _ in range(towns):
@@ -235,12 +246,13 @@ def whole(rng, a_year, step_mean, towns=100):
             ("new first", "new later", "old", "money"), GOALS.values(), strict=True
         )
     ]
-    verdicts.append(level_verdict([rng.gauss(step_mean, 0.15) for _ in range(lived)])[0])
+    verdicts.append(level_verdict([rng.gauss(step_mean, SPREAD["sales"]) for _ in range(lived)])[0])
+    verdicts.append(level_verdict([rng.gauss(0, SPREAD["street"]) for _ in range(towns)])[0])
     return together(verdicts)
 
 
 def together(verdicts):
-    """In the order of GOALS, and then level sales. The three about older shops have to hold."""
+    """In the order of GOALS, then level sales and level streets. All about older shops must hold."""
     if "FAILS" in verdicts:
         return "FAILS"
     return "passes" if all(v == "holds" for v in verdicts[2:]) else "cannot say"
