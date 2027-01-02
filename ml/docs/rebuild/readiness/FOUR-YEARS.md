@@ -95,7 +95,22 @@ Of 100 people who want a shoe, mean of the 9 shops that take in new ones:
 - In the last year and a half it gets worse quarter by quarter (from 68 to 49 of 100). I do not know why it begins then.
 - **People go on wanting shoes that the shop has dropped.** That part grows from 1 to 7 of 100. Most of them ask for another shoe or leave without a word. Whether a real shopper still misses a shoe that left years ago is a question for the founders.
 
-`scripts/who_asks.py` and `wishes_end.py` repeat this.
+### When the shoe is there and the size is not
+
+Looked at on the afternoon of 2 January, in the same 12 shops (`scripts/empty_size.py`). Of 100 people who want a shoe, mean of the shops:
+
+| The size is missing, and | Year 1 | Year 2 | Year 3 | Year 4 |
+| --- | ---: | ---: | ---: | ---: |
+| **9 shops that take in new shoes:** it is on its way | 12 | 10 | 9 | 9 |
+| out for three months at most, none on its way | 11 | 11 | 11 | 12 |
+| **out for longer, none on its way** | 2 | 3 | 3 | **5** |
+| **3 shops that never do:** it is on its way | 9 | 6 | 5 | 4 |
+| out for three months at most, none on its way | 13 | 12 | 10 | 7 |
+| **out for longer, none on its way** | 3 | 13 | 21 | **22** |
+
+So a part of it is sizes that run out and that nobody orders for months, and that part only grows. The three shops that never take in a new shoe show it most. Why it is not ordered this cannot say: the brand may have stopped making the shoe, its season may be over, or the owner may not want it.
+
+`scripts/who_asks.py`, `wishes_end.py` and `empty_size.py` repeat this.
 
 ## What I could not check
 
