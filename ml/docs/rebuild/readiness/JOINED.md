@@ -2,6 +2,8 @@
 
 2 January 2027, by the independent checker. Code `c8930fef`, seeds 4001, 4003 and 4007, 20 shops each, two years, everything in `REBUILT` on. Each figure was computed once. Beside it stand the 60 shops of the audit (`b55f44eb`, seeds 3301, 3407, 3511). They are other shops, so small differences say nothing. Nothing was trained, and no real shop was compared.
 
+**Newer:** the base of 2 January is measured in [PLANS.md](PLANS.md).
+
 **This is a "before".** On 1 January the seven new rules went into `REBUILT` (`c1407458`), and they are not in here.
 
 ## What matters
@@ -102,7 +104,7 @@ First year of the 55 older shops. `plans_by_sales` takes 0.50 for all three. Tha
 | Takings | 0.41 | 0.54 | 0.71 |
 | What is left after the goods | 0.33 | 0.45 | 0.54 |
 
-Under $250,000 of sales the middle is 0.48, 0.44 and 0.34. So one half for everybody is about right in the middle, and too hopeful about what is left in small shops.
+Under $250,000 of sales the middle is 0.48, 0.44 and 0.34. So one half for everybody is about right in the middle. **The low figure for small shops is mostly the sorting:** a shop that sells far below its plan lands among the small ones because of it. Sorted by the plan, 60 newer shops show nothing of the kind ([PLANS.md](PLANS.md)).
 
 ## Days of outgoings in the bank
 

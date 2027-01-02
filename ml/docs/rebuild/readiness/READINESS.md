@@ -8,7 +8,7 @@
 
 **Corrected on 2 January:** 3.5 and 5.5 stood under C. Their answers can be worked out from rows that the simulator writes already, so they need no change to it (`ml/arithmetic/reasons.py`). The arithmetic of class E is written and tested in [`ml/arithmetic/`](../../../arithmetic/README.md), and the bench for experiment 1 stands beside it.
 
-**Measured again on the joined code,** on 60 fresh shops: no class changes. See [JOINED.md](JOINED.md).
+**Measured again on the joined code,** on 60 fresh shops: no class changes. See [JOINED.md](JOINED.md). And once more on the base of 2 January: [PLANS.md](PLANS.md).
 
 | Class | Meaning | How many |
 | :---: | --- | ---: |
