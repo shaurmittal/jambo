@@ -216,7 +216,6 @@ SHARED_WITH_SHOPS: Final[Mapping[str, str]] = {
 SHARED_WITH_REBUILT: Final[Mapping[str, str]] = {
     "two-sellers-v1": "a brand sells through the same wholesaler to every store",
     "place-v1": "shops of one region have the same weather and the same months of trade",
-    "winters-v1": "the first snow falls on the same day for every shop of a region",
     "season-lean-v1": "a mild winter is mild for every shop of a region",
     "refund-year-v1": "tax refunds are late for every store or for none",
     "supplier-offers-v1": "a brand makes the same kind of offers to every store",
