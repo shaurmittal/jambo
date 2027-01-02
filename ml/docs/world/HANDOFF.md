@@ -1,5 +1,9 @@
 # Store generator integration
 
+## 2 January, 21:20 IST • Four patches are ready, one trial runs
+
+In `trial/`: `opening-bills`, `late-again`, `near-enough` (in this order, on each other) and `buys-again` (on its own). All off. `late_again` and `near_enough` are measured and cost next to nothing. `buys_again` is being tested by the independent checker. Running here: `opening_bills` on 30 towns. Found today: the fall without end comes from shops that let their range run down (`KEEPS-UP.md`), and small shops close far too often, which the Mac looks at.
+
 ## 2 January, 17:45 IST • Three options wait for their trials
 
 `opening_bills`, `late_again` and `near_enough` are written and tested here. Nothing uses them yet. Their runtime is done and tested in a copy on `7e45c777`, and the diffs come into `trial/` with the results of the trials. `old_street` and `real_rent` are joined by the checks lane. Running: 60 older shops from 60 towns over four years (seeds 12001 to 12060), then the trials of the three.
