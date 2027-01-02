@@ -1,6 +1,6 @@
 # Store generator integration
 
-## 2 January, 23:20 IST • `opening_bills` is measured, and single pairs are a question for the founders
+## 2 January, 23:00 IST • `opening_bills` is measured, and single pairs are a question for the founders
 
 - [OPENING-BILLS.md](OPENING-BILLS.md): right as told, moves no closing. So do `late_again` and `near_enough`.
 - [ONE-OF-EACH.md](ONE-OF-EACH.md): shops with one pair of every size. Nothing built. Waits for questions 49 and 50.
