@@ -2,6 +2,17 @@
 
 Newest entry first. Times are IST. This lane edits only `simulate/realism/`, `tests/realism/` and `docs/realism/`.
 
+## 2 January 2027, 14:20 IST: three tests done, prices by Ishnoor's answer
+
+All on `ishnoor/gaps-prices` (`18aa6edb`). Nothing was trained, no dataset was made, `main` is untouched.
+
+- **Ishnoor's three tests** (`ml/docs/realism-rebuild/19-three-tests.md`): 13 of 21 small shops closed in three years. 12 were worth less at the end, 8 of them because costs were more than the goods brought. Only one had clearly more stock than at first. The six-week buyer wins by better sizes, and not by less stock.
+- **`price_levels`, new and off:** most shops ask 2.2 to 2.5 times cost, and the two ends have a reason. 8 tests, 9 planted mistakes found.
+- **Waiting on this Mac:** the full suite of the joined folder (label `jan2k`), then the lazy rules with and without the new seasons, then 24 fresh shops with and without the new prices.
+- **Off until the independent checker has judged them:** `year_memory`, `stocks_as_meant`, `hopes_in_sales`, `place_year`, `winters`, `price_levels`.
+- **Next here:** why owners buy a worse mix of sizes than the six-week buyer. World lane has the older shops' closings, the third cloud Claude has new openings, the checker looks for why open shops lose 7% of sales a year.
+- **No training before both founders say go,** and that goes for the five in class A too.
+
 ## 2 Jan 2027, 08:14 IST: the night
 
 **Tested base: `4ea005a5` on `ishnoor/realism-rebuild` (6,698 tests, both fingerprints). Mended since, whole suite still to run: `ishnoor/gaps-prices`.** No training, no dataset, nothing on `main`.
