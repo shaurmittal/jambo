@@ -39,8 +39,13 @@ In six of the 17, over year one, half the styles changed the number of people wh
 and +7 of 100. The visits did not move either. **So a shop with half as many shoes to choose from loses hardly anybody.** In life some people
 come because there is much to choose from. Part of the 15% is therefore a gift of the world, and nobody knows how large a part.
 
-**This matters beyond the closings.** An adviser that learns here would learn that fewer shoes and more pairs of each
-always pays. That is true only as far as a smaller choice costs no customers.
+**Why it is free:** the world does have a pull of the range (`range_pull`, [DEMAND-HABITS.md](DEMAND-HABITS.md)), but it
+compares today's shoes with those of the **first day**. So shoes that are added later bring people, and how many a shop
+*opens* with does not count. Issue RB-104 of the rebuild has the other half of this.
+
+**How far it goes.** It spoils every comparison of the same shop opened with more or fewer shoes, like the one above. It
+does not say that an adviser may drop shoes for nothing: whoever wanted a shoe that was dropped still asks for it and
+leaves, or with `moves_on` partly looks for another one. That was not measured here.
 
 ## What was not done
 
