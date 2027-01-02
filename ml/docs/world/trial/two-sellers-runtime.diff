@@ -1,0 +1,666 @@
+diff --git a/ml/docs/data-card-synthetic-v1.md b/ml/docs/data-card-synthetic-v1.md
+index 568ce60..29b2624 100644
+--- a/ml/docs/data-card-synthetic-v1.md
++++ b/ml/docs/data-card-synthetic-v1.md
+@@ -184,6 +184,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
+ | `broken_runs` | `--broken-runs` | Off unless asked for, and refused without `on_the_wall`. Fewer people notice a shoe with few sizes left, also those whose size is there. They do what they would do if it were gone, and have a row in `synthetic_hidden_not_on_the_wall`. In some stores it makes no difference. Every number is our assumption (the same paper). Off, each size that is left sells as it did before |
+ | `line_sheets` | `--line-sheets` | Off unless asked for, and refused without `catalog_habits` and `demand_habits`. A brand shows two to four shoes for each place in a range and the owner takes the one they believe in most, in the opening range too. What they pass over is in `passed_over`, and another run can take it instead. The number is our assumption (`docs/world/LINE-SHEETS.md`). Off, a shop takes all that it is shown |
+ | `bad_spells` | `--bad-spells` | Off unless asked for, and refused without `supplier_habits`. **When a brand is in trouble, that begins and ends on days of its own.** Without it trouble lasts for whole fortnights, and they begin on the same days for every brand, which no real trouble does and a model could learn. With it each brand's time is cut into spells of 4 to 35 days, short ones being commoner, 14 on average, and each spell is a bad one with the brand's own chance. So a brand is in trouble as often and for as much of the year as before, and what trouble does to a box is the same. Every number is our assumption. More in `ml/docs/world/BAD-SPELLS.md` |
++| `two_sellers` | `--two-sellers` | Off unless asked for, and refused without `supplier_stock`. **Some shoes can be had from a second seller too.** Without it a shoe comes from its brand or not at all. With it about a third of the brands also sell through a wholesaler, who has 20 to 80% of their shoes at 0.85 to 1.3 times the brand's price, mostly above it. It sends what it has in 2 to 10 days, wants the money with the box, and is out of a size for weeks at a time. Four owners in ten buy more of a shoe there when it is cheaper, and three in four once the brand has said that it has none. What is bought for a launch or a season comes from the brand. Such an order is in `purchase_orders` with the wholesaler as its supplier. That a shop has the choice, and the two reasons, are a founder's answer. Every number is an assumption (`ml/docs/world/TWO-SELLERS.md`) |
+ | `stock_counts` | `--stock-counts` | Off unless asked for. Every owner has a way of their own to keep the stock record right. Without it every size that the buying routine finds odd is counted, and again after some weeks, so a shop counts its slow shelves all year and the record is right on nearly every day. **Three things are counted.** The whole shop: once a year in 50 of 100 shops, twice in 36, four times in 7 and never in 7, shoe by shoe over as many mornings as it takes, 150 to 1,500 sizes each. It begins in January or February for 60 of 100, and on any day for the others. A few odd sizes an evening, the oddest first: 1 to 20 at most, and none for 30 of 100 owners. And what somebody asked for today that was gone, although the record had some: 20% to 100% of those times it is put down to be counted before the shop opens again. That last one is the only thing here that does not come from the records. Whoever served the shopper stood at the empty shelf, so the owner hears which size it was and nothing else. A record below zero is still counted at once by everybody. **So a record that is wrong stays wrong for longer,** and in some shops that is common. A count is in `adjustments` as before, and no row says why it was made. What the owner drew is in the manifest under `resolved` (`stock_counts`) and in no record of the store. Every number is an assumption, and none comes from a real store. Without an owner (`--no-buying`) it does nothing. More in `ml/docs/world/STOCK-COUNTS.md` |
+ | `counts_are_work` | `--counts-are-work` | Off unless asked for, and refused without `stock_counts` and `staff_roster`. **A count takes hours.** Somebody counts 150 to 600 pairs an hour, and a shop with paid staff owes them for it on payday (`staff/count/` in `postings`). In a shop without staff the owner does it, and nobody is paid. An odd size that is looked up in passing costs nothing. **A count can be wrong.** Of 100 sizes that are counted, 0.5 to 3.5 are written down wrong, mostly by one pair and more often too few than too many. An empty shelf is counted right, and no row says that a count was wrong. **One owner in three has every size of the best-selling fifth of the shoes counted once a week,** on a fixed evening. What was drawn is in the manifest under `resolved` (`counts_are_work`). Every width is an assumption around what a founder said, and none comes from a real store. More in `ml/docs/world/COUNTS-ARE-WORK.md` |
+ | `writes_off` | `--writes-off` | Off unless asked for, and refused without `shrinkage`. **Somebody who breaks a pair takes it off the stock record at once and types in why.** Three shops in ten never do. The others do it with 30 to 95 of 100 broken pairs, each with a share of its own. The change is in `adjustments` like any other, and the reason in `write_offs`. Without it a broken pair and a stolen one leave the same trace: none, until a count. How many pairs break or are stolen does not change. What the shop drew is in the manifest under `resolved`. Every number is our assumption. More in `ml/docs/world/BROKEN-PAIRS.md` |
+diff --git a/ml/src/jambo_ml/simulate/assembly.py b/ml/src/jambo_ml/simulate/assembly.py
+index 725e7b6..6f9e57c 100644
+--- a/ml/src/jambo_ml/simulate/assembly.py
++++ b/ml/src/jambo_ml/simulate/assembly.py
+@@ -720,6 +720,11 @@ class WorldOptions:
+     # (ml/docs/world/BAD-SPELLS.md). Off, it lasts for whole fortnights that begin on the same days
+     # for every brand. As often and for as much of the year either way. It needs supplier_habits.
+     bad_spells: bool = False
++    # Some shoes can be had from a second seller too (ml/docs/world/TWO-SELLERS.md). Some owners buy
++    # more of a shoe there when it is cheaper, and most once the brand has said that it has none.
++    # Who has which shoe and at what price is an assumption and comes from no real store. Off, a
++    # shoe comes from its brand or not at all. It needs supplier_stock.
++    two_sellers: bool = False
+     # Most owners count the whole shop now and then, and between those they look into a few odd
+     # sizes an evening, the oddest first (ml/docs/world/STOCK-COUNTS.md). Some do neither. And when
+     # somebody asks for a size that the record has and the shelf has not, the staff often put that
+@@ -1209,6 +1214,12 @@ class WorldOptions:
+                 "says that it has none. It needs core_styles and supplier_stock, and that needs "
+                 "on_the_wall"
+             )
++        if self.two_sellers and not (self.supplier_stock and self.on_the_wall):
++            raise ValueError(
++                "two_sellers is about where an owner goes when the brand has none, and without "
++                "supplier_stock it always has some. It needs supplier_stock, and that needs "
++                "on_the_wall"
++            )
+         if self.wall_room and not self.on_the_wall:
+             raise ValueError(
+                 "wall_room is about shoes that shoppers do not see, and without on_the_wall they "
+@@ -3365,6 +3376,7 @@ def world_store(
+             supplier_kinds=options.supplier_kinds,
+             brand_turns=options.brand_turns,
+             bad_spells=options.bad_spells,
++            two_sellers=options.two_sellers,
+             stock_counts=options.stock_counts,
+             counts_are_work=options.counts_are_work,
+             owner_evenings=options.owner_evenings,
+diff --git a/ml/src/jambo_ml/simulate/assembly_back_office.py b/ml/src/jambo_ml/simulate/assembly_back_office.py
+index dab5c17..86ad8e3 100644
+--- a/ml/src/jambo_ml/simulate/assembly_back_office.py
++++ b/ml/src/jambo_ml/simulate/assembly_back_office.py
+@@ -261,6 +261,13 @@ from jambo_ml.simulate.world.supplier_offers import (
+ from jambo_ml.simulate.world.supplier_stock import NoneLeft, SupplierStock, none_left, refused
+ from jambo_ml.simulate.world.suppliers import SupplierTerms, supplier_terms
+ from jambo_ml.simulate.world.supply import Fulfillment, Order
++from jambo_ml.simulate.world.two_sellers import (
++    LooksAround,
++    SecondSeller,
++    has_it,
++    looks_around,
++    second_seller,
++)
+ from jambo_ml.simulate.world.wins_back import WinsBack, visits_factor, win_back_bills, wins_back
+ 
+ # --- INTERIM values: the world has no generator for these yet (see handoff-for-ishnoor.md) ---
+@@ -590,6 +597,8 @@ class WorldBackOffice:
+     # Whether a brand's trouble begins and ends on days of its own (BAD-SPELLS.md). It needs
+     # supplier_habits.
+     bad_spells: bool = False
++    # Whether some shoes can be had from a second seller too (TWO-SELLERS.md). It needs stock_of.
++    two_sellers: bool = False
+     # What each brand sends at least, by id (SMALLEST-ORDER.md). It is on the brand's price list, so
+     # the owner knows it. None: every brand sends any order.
+     smallest_orders: Mapping[str, SmallestOrder] | None = None
+@@ -682,6 +691,12 @@ class WorldBackOffice:
+     _patience: LatePatience | None = field(init=False)
+     # Of tonight's orders, those the owner will cancel. As private as _coming.
+     _cuts: list[OwnerCancels] = field(init=False, default_factory=list)
++    # With two_sellers: what brings this owner to a second seller, who sells each shoe besides its
++    # brand, what of tonight's list goes there by variant, and who got each such order.
++    _around: LooksAround | None = field(init=False, default=None)
++    _seconds: dict[tuple[str, str], SecondSeller | None] = field(init=False, default_factory=dict)
++    _elsewhere: dict[str, SecondSeller] = field(init=False, default_factory=dict)
++    _sold_by: dict[str, str] = field(init=False, default_factory=dict)
+     # Credits the suppliers will give, by the day they come. As private as _coming.
+     _credits: dict[date, list[Posting]] = field(init=False, default_factory=dict)
+     # With owner_evenings: what this owner has time for. None: for everything. And the
+@@ -937,6 +952,7 @@ class WorldBackOffice:
+     _boxes: dict[tuple[str, str], list[tuple[date, int]]] = field(init=False, default_factory=dict)
+     _bought_of: dict[str, list[tuple[date, int]]] = field(init=False, default_factory=dict)
+     _from_closeouts: set[tuple[str, str]] = field(init=False, default_factory=set)
++    _from_others: set[tuple[str, str]] = field(init=False, default_factory=set)  # two_sellers
+ 
+     def __post_init__(self) -> None:
+         self.policy = buyer(
+@@ -1087,6 +1103,10 @@ class WorldBackOffice:
+         }
+         if self.bad_spells and not self.supplier_habits:
+             raise ValueError("A brand's bad spells go by its habits")
++        if self.two_sellers:
++            if self.stock_of is None:
++                raise ValueError("Who asks a second seller goes by what the brand has")
++            self._around = looks_around(self.seed, self.store_id)
+         if self.supplier_kinds:
+             if not (self.supplier_habits and self.one_shipment):
+                 raise ValueError("A kind of brand is about its habits and its boxes")
+@@ -1319,6 +1339,15 @@ class WorldBackOffice:
+         if self.bad_spells:
+             # The days themselves are for nobody: they follow from the seed.
+             settings["bad_spells"] = {"days": list(SPELL_DAYS)}
++        if self._around is not None:
++            shoes = {(row.style_id, row.color): row for row in self.rows}
++            sellers = [one for row in shoes.values() if (one := self._second_of(row)) is not None]
++            settings["two_sellers"] = {
++                "owner": asdict(self._around),
++                "shoes": len(sellers),
++                "of": len(shoes),
++                "lead_days": {one.supplier_id: one.lead_days for one in sellers},
++            }
+         if self.one_shipment:
+             settings["one_shipment"] = {
+                 name: {"apart": rule.apart, "no_box_on": list(rule.no_box_on)}
+@@ -1530,7 +1559,7 @@ class WorldBackOffice:
+         """
+         comes, kept, orders = [], [], set()
+         for order, event in coming:
+-            keeps = self._row[order.variant_id].supplier_id in self._keeps_boxes
++            keeps = self._seller_of(order) in self._keeps_boxes
+             if (event.received and keeps) or order.order_id in orders:
+                 orders.add(order.order_id)
+                 kept.append((order, replace(event, due=today + timedelta(days=1))))
+@@ -1545,15 +1574,16 @@ class WorldBackOffice:
+     def _settle(self, order: Order, event: Fulfillment, today: date) -> Delivery:
+         """Book one delivery in. Settling posts the bill for what came, so nothing else may."""
+         order_id, variant_id = order.order_id, order.variant_id
+-        supplier_id = self._row[variant_id].supplier_id
+-        if self.supplier_bills:
++        supplier_id, of_the_brand = self._seller_of(order), order_id not in self._sold_by
++        if self.supplier_bills and of_the_brand:
+             invoice = self._settle_with_a_bill(supplier_id, order, event, today)
+         else:
+             invoice = self.book.settle(order_id, event, day=today)
+         if invoice is not None:
+             self._posted.append(invoice)
+             self._unpaid.append(invoice)
+-            self._note_for_the_brands(order, event, invoice, today)
++            if of_the_brand:
++                self._note_for_the_brands(order, event, invoice, today)
+         ahead = self._ahead.pop(order_id, None)
+         if event.received > 0 and self._received[order_id] == 0 and ahead is None:
+             # The first box of this order. A later one says nothing new about the wait, and one
+@@ -2768,6 +2798,7 @@ class WorldBackOffice:
+         """
+         self._advice_tonight = ()
+         self._changed_tonight = {}
++        self._elsewhere = {}
+         self._see_what_became_of_advice(today, visible)
+         self._read_the_answers(today, visible)
+         for variant_id in visible.heard_on(today):
+@@ -2810,9 +2841,14 @@ class WorldBackOffice:
+             tonight = self._decide(today, looked, everything=lines)
+         if self.adviser:
+             tonight = self._take_advice(today, visible, looked, tonight)
++        # No brand is asked about what goes to a second seller, who sends any order.
++        others = [order for order in tonight.orders if order.variant_id in self._elsewhere]
++        if others:
++            tonight = replace(tonight, orders=tuple(o for o in tonight.orders if o not in others))
+         decided, too_small = self._as_large_as_the_brands_want(today, looked, tonight, fast, lines)
+         self._to_clear = self._leftovers(today, visible)
+         ordered = {order.variant_id for order in decided.orders}
++        ordered |= {order.variant_id for order in others}
+         ordered |= {order.variant_id for order, _ in ahead}
+         self._to_clear += self._send_back(today, visible, ordered)
+         self._to_count = tuple(
+@@ -2870,6 +2906,7 @@ class WorldBackOffice:
+         else:
+             gone = frozenset(v for v, day in self._more_from.items() if day > today)
+             gone |= {order.variant_id for order, _ in ahead}
++            gone |= {order.variant_id for order in others}
+             choice = cartons_instead(decided, self.carton_offers, gone)
+             placed = [self._place(order) for order in choice.orders]
+             free_cents = choice.free_cents
+@@ -2880,7 +2917,7 @@ class WorldBackOffice:
+             # A carton brings some of it after all.
+             coming = {name for quote in choice.quotes for name in quote.quantities}
+             too_small = tuple(waits for waits in too_small if waits[0] not in coming)
+-        placed = ahead + placed
++        placed = ahead + placed + [self._place_elsewhere(order) for order in others]
+         placed += self._look_at_closeouts(today, visible, placed, free_cents)
+         orders = [order for order, _ in placed]
+         self._remember_the_advice(today, visible, orders)
+@@ -2965,7 +3002,8 @@ class WorldBackOffice:
+         """Ask the brands to take back what nobody buys. What they agree to leaves in the morning.
+ 
+         The shoe is out of the range then, as if the owner had dropped it. Nobody sends back what
+-        is still coming, what is not on sale yet, or what they got in a closeout.
++        is still coming, what is not on sale yet, or what they got in a closeout. Nor a shoe that
++        came from a second seller too: no brand pays for a pair that it did not sell.
+         """
+         if self._accounts is None or not self.brand_swaps or self._trouble.closes is not None:
+             return ()
+@@ -2979,6 +3017,7 @@ class WorldBackOffice:
+                 not there
+                 or item in self._dropped
+                 or item in self._from_closeouts
++                or item in self._from_others
+                 or any(
+                     row.launch > today
+                     or row.variant_id in ordered
+@@ -3186,6 +3225,8 @@ class WorldBackOffice:
+         """Tonight's line for the next season of a shoe, if its order goes out ahead tonight."""
+         name = line.visible.variant_id
+         row = self._row[name]
++        # What is made for a season is made by the brand, whoever else is asked tonight.
++        line = replace(line, terms=self.terms[name], supplier_id=row.supplier_id)
+         starts = self._next_season(row, today)
+         if starts is None or self._is_given_up(row) or (name, starts) in self._bought_ahead:
+             return None
+@@ -3834,6 +3875,7 @@ class WorldBackOffice:
+         """
+         if self.smallest_orders is None:
+             return decided, ()
++        lines = [line for line in lines if line.visible.variant_id not in self._elsewhere]
+         brand_of = {line.visible.variant_id: line.supplier_id for line in lines}
+         ask = partial(
+             large_enough,
+@@ -4207,7 +4249,7 @@ class WorldBackOffice:
+             observed_lead_days=self._observed_lead_days(row.supplier_id),
+             look_back_days=self.policy.habits.look_back_days,
+         )
+-        return Line(
++        line = Line(
+             self._with_what_was_heard(seen, today),
+             self.terms[variant_id],
+             announced_launch=announced_launch,
+@@ -4225,6 +4267,43 @@ class WorldBackOffice:
+             out_of_season=self._sold_out_of_season(row, today),
+             last_season=self._last_season.get((row.style_id, row.color)),
+         )
++        return line if self._around is None else self._or_elsewhere(line, row, today)
++
++    def _second_of(self, row: Variant) -> SecondSeller | None:
++        """Who sells this shoe besides its brand."""
++        item = row.style_id, row.color
++        if item not in self._seconds:
++            self._seconds[item] = second_seller(self.seed, self.store_id, row.supplier_id, item)
++        return self._seconds[item]
++
++    def _or_elsewhere(self, line: Line, row: Variant, today: date) -> Line:
++        """The same line at a second seller's terms, when the owner would order it there tonight.
++
++        It is about more of a shoe that the shop has sold. What is bought for a launch or a season
++        comes from the brand. The brand is out of it only when it has said so. INTERIM: whoever asks
++        a second seller is told at once whether it is there, and asking costs no time.
++        """
++        name, item = row.variant_id, (row.style_id, row.color)
++        seller = self._second_of(row)
++        first_buy = row.launch > self.first_day and name not in self._first_buy
++        if seller is None or first_buy or line.season is not None or item in self._dropped:
++            return line
++        if self._standing.get(row.supplier_id) == "stopped":
++            return line
++        out = item in self._not_made or self._more_from.get(name, today) > today
++        if not self._around.goes_there(seller, brand_is_out=out):
++            return line
++        if not has_it(self.seed, seller, name, today):
++            return line
++        self._elsewhere[name] = seller
++        waited = self._observed_lead_days(seller.supplier_id)
++        return replace(
++            line,
++            visible=replace(line.visible, observed_lead_days=waited),
++            terms=Terms(seller.cents(line.terms.unit_cents), 1, 1, seller.lead_days),
++            supplier_id=seller.supplier_id,
++            dropped=False,
++        )
+ 
+     def _season_start(self, row: Variant, today: date) -> date | None:
+         """The first day of this item's season that is on, or of the next one. None: it has none."""
+@@ -4405,6 +4484,23 @@ class WorldBackOffice:
+             return kind
+         return as_it_is_now(kind, self.seed, supplier_id, self.first_day, today)
+ 
++    def _seller_of(self, order: Order) -> str:
++        """Who got this order: the brand, or a second seller."""
++        return self._sold_by.get(order.order_id, self._row[order.variant_id].supplier_id)
++
++    def _place_elsewhere(self, order: Order) -> tuple[PlacedOrder, list[PlannedDelivery]]:
++        """Accept one order with a second seller, who has it and wants the money with the box.
++
++        INTERIM: what it has it sends in full and on the day it says, and its bill is right.
++        """
++        who = self._elsewhere[order.variant_id].supplier_id
++        self._sold_by[order.order_id] = who
++        row = self._row[order.variant_id]
++        self._from_others.add((row.style_id, row.color))
++        self.book.accept(order, who, net_days=0)
++        event = Fulfillment(f"{order.order_id}/final", order.promised, order.units, 0)
++        return self._expect(order, [event])
++
+     def _none_left(self, order: Order) -> NoneLeft | None:
+         """What the supplier will say to this order if it has none. None: it has some.
+ 
+@@ -4508,7 +4604,7 @@ class WorldBackOffice:
+         placed = PlacedOrder(
+             order_id=order.order_id,
+             variant_id=order.variant_id,
+-            supplier_id=row.supplier_id,
++            supplier_id=self._seller_of(order),
+             units=order.units,
+             unit_cost_cents=order.terms.unit_cents,
+             placed_day=order.placed,
+diff --git a/ml/src/jambo_ml/simulate/realism/gate.py b/ml/src/jambo_ml/simulate/realism/gate.py
+index b60d76b..dc4f720 100644
+--- a/ml/src/jambo_ml/simulate/realism/gate.py
++++ b/ml/src/jambo_ml/simulate/realism/gate.py
+@@ -114,7 +114,7 @@ ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
+         "price_elsewhere worn_range sale_draws fits_its_sales sale_ladder steady_hours tired_owner "
+         "quiet_hours wall_room pays_first booking_discount brand_swaps supplier_ends_it "
+         "shared_shoppers writes_off bad_spells keeps_up "
+-        "owner_leaves plans_by_sales "
++        "owner_leaves two_sellers plans_by_sales "
+         "opening_hours known_dates closeouts overheads mishaps staff_roster busy_floor "
+         "able_staff thin_floor paid_cover stretched_mistakes boxes_wait owner_evenings"
+     ).split()
+diff --git a/ml/tests/integration/test_sim_generate.py b/ml/tests/integration/test_sim_generate.py
+index 37eeaa0..b94cb3d 100644
+--- a/ml/tests/integration/test_sim_generate.py
++++ b/ml/tests/integration/test_sim_generate.py
+@@ -315,6 +315,7 @@ NEEDS = {
+     "shared_shoppers": ("core_styles",),
+     "keeps_up": ("collections", "core_styles", "carry_over"),
+     "bad_spells": ("supplier_habits",),
++    "two_sellers": ("supplier_stock", "on_the_wall"),
+     "supplier_ends_it": ("supplier_credit", "fixed_costs"),
+     "owner_leaves": ("rescues", "costs_of_sales", "fixed_costs"),
+     "sale_draws": ("tag_price",),
+diff --git a/ml/tests/integration/test_sim_world_owner_habits.py b/ml/tests/integration/test_sim_world_owner_habits.py
+index fc070c6..4270a4a 100644
+--- a/ml/tests/integration/test_sim_world_owner_habits.py
++++ b/ml/tests/integration/test_sim_world_owner_habits.py
+@@ -171,7 +171,7 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
+             "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "
+             "owner_hears supplier_ends_it counts_are_work shared_shoppers "
+             "brand_turns brand_taste broken_runs line_sheets markdown_coin "
+-            "writes_off bad_spells keeps_up "
++            "writes_off bad_spells keeps_up two_sellers "
+             "always_follows settled_stock sound_shops sound_returns stock_is_bought reasoned_sales "
+             "carry_over next_versions trades_calendar departments size_runs "
+             "economy neighbours opening_hours known_dates mishaps overheads "
+diff --git a/ml/tests/integration/test_sim_world_store_range.py b/ml/tests/integration/test_sim_world_store_range.py
+index 585827d..ca2ad70 100644
+--- a/ml/tests/integration/test_sim_world_store_range.py
++++ b/ml/tests/integration/test_sim_world_store_range.py
+@@ -164,7 +164,7 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
+             "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "
+             "owner_hears supplier_ends_it counts_are_work shared_shoppers "
+             "brand_turns brand_taste broken_runs line_sheets markdown_coin "
+-            "writes_off bad_spells keeps_up "
++            "writes_off bad_spells keeps_up two_sellers "
+             "always_follows settled_stock sound_shops sound_returns stock_is_bought reasoned_sales "
+             "carry_over next_versions trades_calendar departments size_runs "
+             "economy neighbours opening_hours known_dates mishaps overheads "
+diff --git a/ml/tests/integration/test_sim_world_two_sellers.py b/ml/tests/integration/test_sim_world_two_sellers.py
+new file mode 100644
+index 0000000..faa0d41
+--- /dev/null
++++ b/ml/tests/integration/test_sim_world_two_sellers.py
+@@ -0,0 +1,275 @@
++"""The same shoe from a second seller, in a run (ml/docs/world/TWO-SELLERS.md)."""
++
++from collections import defaultdict
++from collections.abc import Sequence
++from dataclasses import asdict, replace
++from datetime import date, timedelta
++from functools import lru_cache
++
++import pytest
++
++from jambo_ml.simulate import assembly_back_office
++from jambo_ml.simulate.assembly import WorldOptions, world_store
++from jambo_ml.simulate.assembly_back_office import WorldBackOffice
++from jambo_ml.simulate.audit.dice import REBUILT
++from jambo_ml.simulate.core.interfaces import Visible
++from jambo_ml.simulate.core.run import RunResult, run_batch
++from jambo_ml.simulate.generate import parse
++from jambo_ml.simulate.reconcile import reconcile
++from jambo_ml.simulate.world.brand_deals import Asked, UnsoldShoe
++from jambo_ml.simulate.world.buying import Line
++from jambo_ml.simulate.world.catalog import Variant
++from jambo_ml.simulate.world.supply import Order
++from jambo_ml.simulate.world.two_sellers import (
++    LooksAround,
++    SecondSeller,
++    has_it,
++    looks_around,
++    second_seller,
++)
++
++SEED, MONDAY, DAYS = 42, date(2026, 1, 5), 150
++OFF = WorldOptions(on_the_wall=True, supplier_stock=True, owner_habits=True, supplier_habits=True)
++ON = replace(OFF, two_sellers=True)
++# With everything that is joined: bills that go wrong, trust, smallest orders, seasons, staff.
++ALL = replace(REBUILT, two_sellers=True)
++WHOLESALER = SecondSeller("wholesaler-of-somebody", 0.9, 3)
++EAGER = LooksAround(worth_it=0.05, pays=1.3)
++
++
++@lru_cache(maxsize=8)
++def lived(index: int, options: WorldOptions, days: int = DAYS) -> RunResult:
++    scenario = world_store(SEED, index, MONDAY, days, options)
++    return run_batch(run_id="run-1", seed=SEED, scenarios=[scenario], code_revision="test")
++
++
++def everywhere(
++    monkeypatch: pytest.MonkeyPatch, seller: SecondSeller, owner: LooksAround = EAGER
++) -> None:
++    """Every shoe of the shop is at this seller too, in every size, and this owner buys."""
++    monkeypatch.setattr(assembly_back_office, "second_seller", lambda *_: seller)
++    monkeypatch.setattr(assembly_back_office, "looks_around", lambda *_: owner)
++    monkeypatch.setattr(assembly_back_office, "has_it", lambda *_: True)
++
++
++def from_there(result: RunResult, who: str = "wholesaler-of-") -> list:
++    return [row for row in result.observed.purchase_orders if row.supplier_id.startswith(who)]
++
++
++def test_it_is_refused_without_brands_that_run_out() -> None:
++    assert WorldOptions().two_sellers is False
++    with pytest.raises(ValueError, match="two_sellers is about .* It needs supplier_stock"):
++        WorldOptions(two_sellers=True)
++    office = world_store(SEED, 1, MONDAY, 5, OFF).back_office
++    with pytest.raises(ValueError, match="second seller"):
++        replace(office, stock_of=None, wanted_truly=None, two_sellers=True)
++
++
++def test_switched_off_nobody_asks_for_a_second_seller(monkeypatch: pytest.MonkeyPatch) -> None:
++    def never(*_: object) -> None:
++        raise AssertionError("somebody asked for a second seller")
++
++    for name in ("second_seller", "looks_around", "has_it"):
++        monkeypatch.setattr(assembly_back_office, name, never)
++    lived.__wrapped__(1, OFF, 40)
++    with pytest.raises(AssertionError, match="second seller"):
++        lived.__wrapped__(1, ON, 40)
++
++
++def test_the_manifest_says_what_the_owner_is_like() -> None:
++    was, now = (
++        dict(world_store(SEED, 0, MONDAY, 1, options).source["resolved"]) for options in (OFF, ON)
++    )
++    told = now.pop("two_sellers")
++    assert now == was
++    assert told["owner"] == asdict(
++        looks_around(SEED, world_store(SEED, 0, MONDAY, 1, ON).store.store_id)
++    )
++    assert 0 < told["shoes"] < told["of"]
++
++
++@pytest.mark.parametrize("index", [0, 3])
++def test_every_order_there_has_a_reason(index: int, monkeypatch: pytest.MonkeyPatch) -> None:
++    """Cheaper, or the brand had said that it has none, and the wholesaler had the size."""
++    monkeypatch.setattr(assembly_back_office, "looks_around", lambda *_: EAGER)
++    result = lived.__wrapped__(index, ALL)
++    store = world_store(SEED, index, MONDAY, DAYS, ALL).store.store_id
++    rows = {row.variant_id: row for row in result.observed.catalog}
++    answers = defaultdict(list)
++    for row in result.observed.supplier_answers:
++        answers[row.variant_id].append(row)
++    for row in from_there(result):
++        item = rows[row.variant_id]
++        seller = second_seller(SEED, store, item.supplier_id, (item.style_id, item.color))
++        assert row.supplier_id == seller.supplier_id != item.supplier_id
++        assert (row.promised_day - row.day).days == seller.lead_days
++        assert has_it(SEED, seller, row.variant_id, row.day)
++        said = any(
++            answer.day <= row.day and (answer.more_from_day or date.max) > row.day
++            for name, listed in answers.items()
++            for answer in listed
++            # A shoe that is not made any more is gone in every size. A size comes back.
++            if name == row.variant_id
++            or (
++                answer.more_from_day is None
++                and (rows[name].style_id, rows[name].color) == (item.style_id, item.color)
++            )
++        )
++        assert EAGER.goes_there(seller, brand_is_out=said), row
++    assert from_there(result)
++    assert not reconcile(result.observed, result.hidden)
++
++
++def test_what_is_cheaper_is_bought_there(monkeypatch: pytest.MonkeyPatch) -> None:
++    everywhere(monkeypatch, WHOLESALER)
++    result = lived.__wrapped__(3, ALL)
++    there = from_there(result)
++    assert len(there) > 30
++    # A brand can send a new price list during the run.
++    brand_asks = defaultdict(set)
++    for row in (*result.observed.catalog, *result.observed.price_list_changes):
++        brand_asks[row.variant_id].add(row.cost_cents)
++    for row in there:
++        known = {WHOLESALER.cents(cents) for cents in brand_asks[row.variant_id]}
++        assert row.unit_cost_cents in known - brand_asks[row.variant_id]
++    plans = {row.order_id: row for row in result.hidden.delivery_plans}
++    bills = {
++        row.reference: row
++        for row in result.observed.postings
++        if row.kind == "invoice" and row.reference.startswith("wholesaler-of-")
++    }
++    last = max(row.day for row in result.observed.store_days)
++    assert sum(row.units * row.unit_cost_cents for row in there if row.promised_day < last) <= sum(
++        bill.cents for bill in bills.values()
++    )
++    for row in there:
++        plan = plans[row.order_id]
++        assert (plan.arrives_day, plan.units_to_receive) == (row.promised_day, row.units)
++        assert plan.units_to_cancel == 0
++    # It gives no credit: what it sends is due on the day it comes.
++    assert all(bill.due_day == bill.day for bill in bills.values())
++    assert not reconcile(result.observed, result.hidden)
++
++
++def test_seasons_and_launches_still_come_from_the_brand(monkeypatch: pytest.MonkeyPatch) -> None:
++    everywhere(monkeypatch, WHOLESALER)
++    result = lived.__wrapped__(3, ALL)
++    launch = {row.variant_id: row.launch_day for row in result.observed.catalog}
++    first = {}
++    for row in sorted(result.observed.purchase_orders, key=lambda row: row.day):
++        if launch[row.variant_id] > MONDAY:
++            first.setdefault(row.variant_id, row)
++    assert first
++    assert not [row for row in first.values() if row.supplier_id.startswith("wholesaler-of-")]
++    far = [r for r in result.observed.purchase_orders if r.promised_day - r.day > timedelta(45)]
++    assert far
++    assert not [row for row in far if row.supplier_id.startswith("wholesaler-of-")]
++
++
++def test_what_is_due_for_a_season_is_never_asked_for_elsewhere(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    everywhere(monkeypatch, WHOLESALER)
++    asks, seen = WorldBackOffice._or_elsewhere, []
++
++    def watched(office: WorldBackOffice, line: Line, row: Variant, today: date) -> Line:
++        got = asks(office, line, row, today)
++        seen.append((line.season is not None, got is line))
++        return got
++
++    monkeypatch.setattr(WorldBackOffice, "_or_elsewhere", watched)
++    lived.__wrapped__(3, ALL, 90)
++    for_a_season = [same for due, same in seen if due]
++    assert for_a_season
++    assert all(for_a_season)
++    assert not all(same for due, same in seen if not due)
++
++
++def test_who_only_asks_when_the_brand_is_out_waits_for_its_answer(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    everywhere(monkeypatch, WHOLESALER, LooksAround(worth_it=None, pays=1.3))
++    result = lived.__wrapped__(3, ALL)
++    there = from_there(result)
++    assert there
++    rows = {row.variant_id: row for row in result.observed.catalog}
++    told = {}
++    for row in result.observed.supplier_answers:
++        shoe = rows[row.variant_id].style_id, rows[row.variant_id].color
++        told[shoe] = min(row.day, told.get(shoe, row.day))
++    for row in there:
++        item = rows[row.variant_id]
++        assert told[item.style_id, item.color] <= row.day
++
++
++def test_no_brand_takes_back_what_came_from_somebody_else(monkeypatch: pytest.MonkeyPatch) -> None:
++    everywhere(monkeypatch, WHOLESALER)
++    send, offered, kept = WorldBackOffice._send_back, set(), set()
++
++    def watched(
++        office: WorldBackOffice, today: date, visible: Visible, ordered: set[str]
++    ) -> tuple[str, ...]:
++        ask = office._accounts.ask
++
++        def spy(day: date, shoes: Sequence[UnsoldShoe], **rest: object) -> tuple[Asked, ...]:
++            offered.update(shoe.item for shoe in shoes)
++            assert not {tuple(shoe.item.split("/")) for shoe in shoes} & office._from_others
++            return ask(day, shoes, **rest)
++
++        monkeypatch.setattr(office._accounts, "ask", spy)
++        back = send(office, today, visible, ordered)
++        monkeypatch.setattr(office._accounts, "ask", ask)
++        kept.update("/".join(item) for item in office._from_others)
++        return back
++
++    monkeypatch.setattr(WorldBackOffice, "_send_back", watched)
++    lived.__wrapped__(3, ALL, 90)
++    assert offered & kept, "no shoe was offered to its brand before some came from elsewhere"
++
++
++def test_no_carton_brings_what_is_ordered_elsewhere(monkeypatch: pytest.MonkeyPatch) -> None:
++    everywhere(monkeypatch, WHOLESALER)
++    swap, place, told = assembly_back_office.cartons_instead, WorldBackOffice._place_elsewhere, []
++
++    def cartons(*given: object) -> object:
++        told.append(given[2])
++        return swap(*given)
++
++    def elsewhere(office: WorldBackOffice, order: Order) -> object:
++        assert order.variant_id in told[-1]
++        return place(office, order)
++
++    monkeypatch.setattr(assembly_back_office, "cartons_instead", cartons)
++    monkeypatch.setattr(WorldBackOffice, "_place_elsewhere", elsewhere)
++    result = lived.__wrapped__(3, replace(ALL, cartons=True), 60)
++    assert told
++    assert from_there(result)
++
++
++def test_nobody_goes_there_who_does_not_want_to(monkeypatch: pytest.MonkeyPatch) -> None:
++    everywhere(monkeypatch, WHOLESALER, LooksAround(worth_it=None, pays=None))
++    never = lived.__wrapped__(3, ALL, 60)
++    without = lived.__wrapped__(3, replace(ALL, two_sellers=False), 60)
++    assert never.observed == without.observed
++    assert never.hidden == without.hidden
++
++
++def test_a_short_run_is_the_beginning_of_a_longer_one(monkeypatch: pytest.MonkeyPatch) -> None:
++    monkeypatch.setattr(assembly_back_office, "looks_around", lambda *_: EAGER)
++    short, long = lived.__wrapped__(3, ALL, 60), lived.__wrapped__(3, ALL, 90)
++
++    def orders(result: RunResult) -> list[tuple]:
++        last = MONDAY + timedelta(days=59)
++        rows = [row for row in result.observed.purchase_orders if row.day <= last]
++        return [(r.day, r.variant_id, r.supplier_id, r.units, r.unit_cost_cents) for r in rows]
++
++    assert orders(short) == orders(long)
++    assert any(row[2].startswith("wholesaler-of-") for row in orders(short))
++
++
++def test_the_command_takes_it() -> None:
++    small = ["--seed", "42", "--stores", "1", "--days", "7", "--first-day", "2026-01-05"]
++    on = parse([*small, "--on-the-wall", "--supplier-stock", "--two-sellers"])
++    assert on.settings.options == WorldOptions(
++        on_the_wall=True, supplier_stock=True, two_sellers=True
++    )
+diff --git a/ml/tests/integration/test_sim_world_week.py b/ml/tests/integration/test_sim_world_week.py
+index eba5912..fd6fb3c 100644
+--- a/ml/tests/integration/test_sim_world_week.py
++++ b/ml/tests/integration/test_sim_world_week.py
+@@ -217,6 +217,7 @@ def test_the_manifest_says_how_the_store_was_generated() -> None:
+             "worn_range": False,
+             "writes_off": False,
+             "bad_spells": False,
++            "two_sellers": False,
+             "keeps_up": False,
+             "sale_draws": False,
+             "fits_its_sales": False,
+@@ -709,6 +710,7 @@ def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
+         "worn_range": False,
+         "writes_off": False,
+         "bad_spells": False,
++        "two_sellers": False,
+         "keeps_up": False,
+         "sale_draws": False,
+         "fits_its_sales": False,

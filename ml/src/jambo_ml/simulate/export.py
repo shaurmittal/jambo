@@ -262,7 +262,34 @@ EXPORTED_WITH_ROWS: Final[Mapping[str, Sequence[str]]] = {
         "cost_cents",
         "list_price_cents",
     ),
+    # A till asks why a pair is taken off the stock, and this is what was typed in. Only a shop
+    # that writes off what breaks has a row.
+    "write_offs": (
+        "store_id",
+        "event_id",
+        "sequence",
+        "at",
+        "available_at",
+        "day",
+        "adjustment_id",
+        "variant_id",
+        "units",
+        "reason",
+    ),
     # The shop's notebook of what people asked for in vain. Only a shop that keeps one has a row.
+    # What a supplier said to an order it refused. Shaurya decided on 2 January 2027 that Jambo may
+    # see it. A row has the event_id and the number of its row in receipts: one piece of news.
+    "supplier_answers": (
+        "store_id",
+        "event_id",
+        "sequence",
+        "at",
+        "available_at",
+        "day",
+        "order_id",
+        "variant_id",
+        "more_from_day",
+    ),
     "request_notes": (
         "store_id",
         "event_id",
@@ -307,6 +334,7 @@ LEFT_OUT: Final[Mapping[str, Sequence[str]]] = {
     "stores": ("run_id",),
     "store_days": ("run_id",),
     "price_list_changes": ("run_id",),
+    "write_offs": ("run_id",),
     "request_notes": ("run_id",),
     "advice_given": ("run_id",),
     # The whole table: what a shop asks its brands is an email or a call, and in no till system.
@@ -325,6 +353,24 @@ LEFT_OUT: Final[Mapping[str, Sequence[str]]] = {
         "credit_cents",
         "agreed",
     ),
+    # The whole table: what a rep showed is on paper.
+    "passed_over": (
+        "run_id",
+        "store_id",
+        "event_id",
+        "sequence",
+        "at",
+        "available_at",
+        "day",
+        "instead_of",
+        "style_id",
+        "color",
+        "supplier_id",
+        "sizes",
+        "launch_day",
+        "cost_cents",
+        "list_price_cents",
+    ),
     # The whole table: a brand's offer is an email or a call, and in no till system.
     "supplier_offers": (
         "run_id",
@@ -342,21 +388,7 @@ LEFT_OUT: Final[Mapping[str, Sequence[str]]] = {
         "until_day",
         "ordered",
     ),
-    # The whole table. What a supplier says is usually an email and in no till system, and the
-    # founders have not decided whether Jambo would be told. Its rows have the numbers of rows in
-    # receipts, so nothing in an export shows that a table is missing.
-    "supplier_answers": (
-        "run_id",
-        "store_id",
-        "event_id",
-        "sequence",
-        "at",
-        "available_at",
-        "day",
-        "order_id",
-        "variant_id",
-        "more_from_day",
-    ),
+    "supplier_answers": ("run_id",),
     # The whole table. A shop has its schedule on paper or in a system of its own, and nobody has
     # decided whether Jambo would be told.
     "shifts": (

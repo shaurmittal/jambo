@@ -31,6 +31,7 @@ they can react to a price the owner set the evening before, and the owner can on
 to days that have already been.
 """
 
+from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import date, datetime, timedelta
@@ -95,6 +96,7 @@ from jambo_ml.simulate.observations.hidden import (
     HiddenLog,
     HitAgain,
     LastingLossBegun,
+    MarkdownCoin,
     NotOnTheWall,
     NotServed,
     OpeningBalance,
@@ -139,6 +141,7 @@ from jambo_ml.simulate.observations.observed import (
     ObservedReturn,
     ObservedSale,
     OpeningStock,
+    PassedOver,
     PriceChange,
     PriceListChange,
     RequestNote,
@@ -146,12 +149,15 @@ from jambo_ml.simulate.observations.observed import (
     StoreDay,
     StoreProfile,
     WorkedShift,
+    WriteOff,
 )
 
 # The hidden cause of a change to the record that came from counting the shelf.
 RECOUNT = "recount"
 # And the one of a change that came from clearing out what was left of an item.
 CLEARED = "cleared"
+# And the cause when somebody writes off what broke.
+WRITTEN_OFF = "written off"
 
 A_DAY = timedelta(days=1)
 
@@ -174,10 +180,12 @@ class _Rows:
     stores: list[StoreProfile] = field(default_factory=list)
     store_days: list[StoreDay] = field(default_factory=list)
     supplier_answers: list[ObservedAnswer] = field(default_factory=list)
+    write_offs: list[WriteOff] = field(default_factory=list)
     request_notes: list[RequestNote] = field(default_factory=list)
     advice_given: list[AdviceGiven] = field(default_factory=list)
     supplier_offers: list[ObservedOffer] = field(default_factory=list)
     brand_deals: list[BrandDeal] = field(default_factory=list)
+    passed_over: list[PassedOver] = field(default_factory=list)
     price_list_changes: list[PriceListChange] = field(default_factory=list)
     shifts: list[WorkedShift] = field(default_factory=list)
 
@@ -216,6 +224,7 @@ class _Rows:
     employees: list[Employee] = field(default_factory=list)
     waiting_boxes: list[WaitingBox] = field(default_factory=list)
     owner_evenings: list[OwnerEvening] = field(default_factory=list)
+    markdown_coins: list[MarkdownCoin] = field(default_factory=list)
 
     def as_logs(self) -> tuple[ObservedLog, HiddenLog]:
         """The two output layers. A table without a list here is an error, never a gap."""
@@ -332,6 +341,8 @@ class StoreRun:
         # Today's: the shoes that are there, who leaves unheard, what everybody wanted whose request
         # is another one now, by its id, and each wish that is asked for another shoe, by its own.
         self.on_the_wall: set[tuple[str, ...]] = set()
+        # The shoes that are there and that somebody did not see today, by the id of each wish.
+        self.overlooked: dict[str, set[tuple[str, ...]]] = {}
         self.unheard: list[_LeavesUnheard] = []
         self.asks_today = 0
         self.answered_from = 0  # the row of outcomes that the shopper at the till begins
@@ -396,6 +407,7 @@ class StoreRun:
             # finds it in the system in the morning, so it is processed before the day is planned.
             self._process([event for event in adjustments if event.at < day.opens_at])
             self._write_catalog(self.to_list.pop(day.day, ()), day)
+            self._write_passed_over(day)
             self._write_new_prices(day)
             if self.crew is None:
                 self.late_spell = self._late_spell_of(day)
@@ -579,6 +591,7 @@ class StoreRun:
     def _who_asks(self, day: BusinessDay, made: DayDemand) -> DayDemand:
         """These shoppers with what they ask for, now that they see which shoes are there."""
         self.unheard, self.wanted_today, self.wanted_instead = [], {}, {}
+        self.overlooked = {}
         if self.scenario.wall is None:
             return made
         there = self._there_at_the_opening()
@@ -599,6 +612,11 @@ class StoreRun:
         check_who_asks(self.scenario, made, said, there)
         self.wanted_today = said.wanted
         self.on_the_wall = {self.scenario.shoes[variant_id] for variant_id in there}
+        for wants in made.requests:
+            if unseen := said.overlooked.get(wants.request_id):
+                for wish in (wants, wants.second):
+                    if wish is not None:
+                        self.overlooked[wish.request_id] = {self.scenario.shoes[v] for v in unseen}
         asks = {request.request_id: request for request in said.demand.requests}
         for name, wants in said.wanted.items():
             ask, second = asks.get(name), wants.second
@@ -1052,8 +1070,10 @@ class StoreRun:
         the first, so it falls away like one whose turn never came.
         """
         self._take_id(second.request_id)
+        shoe = self.scenario.shoes[second.first_choice]
         sees_it = self.scenario.wall is None or (
-            self.scenario.shoes[second.first_choice] in self.on_the_wall
+            shoe in self.on_the_wall
+            and shoe not in self.overlooked.get(second.request_id, frozenset())
         )
         if its_turn and not sees_it:
             self._write_not_on_the_wall(second, None)
@@ -1315,7 +1335,7 @@ class StoreRun:
             self._put_off([sold], late)
 
     def _lose(self, event: Scheduled, loss: Loss) -> None:
-        """Take units off the shelf. The hidden row is the only trace of it."""
+        """Take units off the shelf. The hidden row is the only trace of what nobody writes off."""
         # Shoppers may have bought some of them since the morning.
         units = min(loss.units, self.inventory.physical(loss.variant_id))
         if units == 0:
@@ -1328,6 +1348,35 @@ class StoreRun:
                 variant_id=loss.variant_id,
                 units=units,
                 cause=loss.cause,
+            )
+        )
+        if loss.written_off:
+            self._write_off(event, loss, units)
+
+    def _write_off(self, event: Scheduled, loss: Loss, units: int) -> None:
+        """Somebody takes what broke off the record and types in why.
+
+        A till takes off no more than it says there is.
+        """
+        said = min(units, self.inventory.recorded(loss.variant_id))
+        if said <= 0:
+            return
+        self.inventory.adjust_record(f"{event.key}/written-off", loss.variant_id, -said)
+        seen = self._write_adjustment(event, loss.variant_id, -said, WRITTEN_OFF)
+        number = len(self.rows.write_offs) + 1
+        self.rows.write_offs.append(
+            WriteOff(
+                run_id=self.run_id,
+                store_id=self.scenario.store.store_id,
+                event_id=f"write-off/{number}",
+                sequence=number,
+                at=event.at,
+                available_at=event.at,
+                day=self._local_day(event.at),
+                adjustment_id=seen.event_id,
+                variant_id=loss.variant_id,
+                units=said,
+                reason=loss.cause,
             )
         )
 
@@ -1506,6 +1555,30 @@ class StoreRun:
         self.rows.catalog.extend(rows)
         return rows
 
+    def _write_passed_over(self, day: BusinessDay) -> None:
+        """Write down what the owner saw and left, on the day on which they list what they took."""
+        sizes: dict[tuple[str, str], list[tuple[VariantInfo, str]]] = defaultdict(list)
+        for variant, taken in self.scenario.passed_over:
+            heard = max(variant.announced_day or self.scenario.first_day, self.scenario.first_day)
+            if first_open_day(heard, self.scenario.closed_days) == day.day:
+                sizes[variant.style_id, variant.color].append((variant, taken))
+        for shoe in sorted(sizes):
+            one, taken = sizes[shoe][0]
+            self.rows.passed_over.append(
+                PassedOver(
+                    **self._observed(day.opens_at),
+                    day=day.day,
+                    instead_of=taken,
+                    style_id=one.style_id,
+                    color=one.color,
+                    supplier_id=one.supplier_id,
+                    sizes=len(sizes[shoe]),
+                    launch_day=one.launch_day,
+                    cost_cents=one.cost_cents,
+                    list_price_cents=one.list_price_cents,
+                )
+            )
+
     def _write_new_prices(self, day: BusinessDay) -> None:
         """Write down what costs something else from today on, of what is in the records already.
 
@@ -1651,6 +1724,18 @@ class StoreRun:
                     day=day.day,
                     style_id=style_id,
                     color=color,
+                )
+            )
+        for toss in evening.coins:
+            self.rows.markdown_coins.append(
+                MarkdownCoin(
+                    **self._hidden(day.closes_at, key),
+                    day=day.day,
+                    style_id=toss.style_id,
+                    color=toss.color,
+                    markdown_bps=toss.bps,
+                    cut=toss.free_on is None,
+                    free_on=toss.free_on,
                 )
             )
         # Nor does what an owner tries when the money runs out.

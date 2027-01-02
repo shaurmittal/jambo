@@ -237,15 +237,41 @@ def test_an_order_is_filled_up_with_what_runs_out_first() -> None:
         "a/black/8": 1,
         "c/black/8": 1,
     }
-    # Two weeks of it are 250 dollars.
-    assert send(orders, SmallestOrder(30_000, 0), more=0, weeks=2, sells=sells)[1] == ()
-    assert send(orders, SmallestOrder(30_001, 0), more=0, weeks=2, sells=sells)[0] == {}
+    # Six weeks of it are 750 dollars, but not when three are there of one of them.
+    assert send(orders, SmallestOrder(60_000, 0), more=0, weeks=6, sells=sells)[0] == {
+        "a/black/8": 6,
+        "a/black/9": 3,
+        "c/black/8": 3,
+    }
+    assert send(orders, SmallestOrder(60_001, 0), more=0, weeks=6, sells=sells)[0] == {}
     # What is large enough stays as it is.
     assert send(orders, SmallestOrder(5_000, 0), weeks=10, sells=sells)[0] == {"a/black/8": 1}
     # Another brand's shoes do not help.
     other = {"c": "other"}
     found, _ = send(orders, SmallestOrder(20_000, 0), more=0, weeks=10, sells=sells, brands=other)
     assert found == {"a/black/8": 4}
+
+
+def test_nobody_fills_up_again_with_what_they_have_plenty_of() -> None:
+    """One pair is short every few days, and the brand wants six. The rest is still there."""
+    orders, rule = [order("a", 8, 1)], SmallestOrder(30_000, 0)
+
+    def after(there: int, **owner: float) -> dict[str, int]:
+        sells = (sold("a", 8, 1.0, 0), sold("a", 9, 1.0, there), sold("c", 8, 1.0, there))
+        return send(orders, rule, sells=sells, **owner)[0]
+
+    # Up to four weeks of each: three more of the size they need, and one of both others.
+    assert after(3, more=0, weeks=4) == {"a/black/8": 4, "a/black/9": 1, "c/black/8": 1}
+    assert after(4, more=0, weeks=4) == {}
+    # It holds too for an owner who would spend ten times what they need on it.
+    assert after(4, more=10, weeks=4) == {}
+    # A whole pack has to fit, and the smallest number that the brand sends of a size.
+    full = (sold("a", 9, 1.0, 0, pack=6),)
+    assert send(orders, rule, more=9, weeks=5.9, sells=full)[0] == {}
+    assert send(orders, rule, more=9, weeks=6, sells=full)[0] == {"a/black/8": 1, "a/black/9": 6}
+    least = (sold("a", 9, 1.0, 0, minimum=5),)
+    assert send(orders, rule, more=9, weeks=4, sells=least)[0] == {}
+    assert send(orders, rule, more=9, weeks=5, sells=least)[0] == {"a/black/8": 1, "a/black/9": 5}
 
 
 def test_a_record_below_nothing_and_whole_packs() -> None:

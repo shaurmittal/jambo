@@ -236,10 +236,10 @@ def test_a_carton_is_a_box_by_itself(monkeypatch: pytest.MonkeyPatch) -> None:
     sends = assembly_back_office.carton_deliveries_by_habit
 
     def watched(
-        seed: int, quote: CartonQuote, placed: date, *, habits: SupplierHabits
+        seed: int, quote: CartonQuote, placed: date, *, habits: SupplierHabits, **more: bool
     ) -> tuple[tuple[str, Fulfillment], ...]:
         asked.append((quote.offer.supplier_id, habits))
-        return sends(seed, quote, placed, habits=habits)
+        return sends(seed, quote, placed, habits=habits, **more)
 
     monkeypatch.setattr(assembly_back_office, "carton_deliveries_by_habit", watched)
     options = replace(ON, cartons=True, owner_habits=False, order_days=False)

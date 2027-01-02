@@ -2,7 +2,7 @@
 
 With `stock_counts` every owner has a way to keep the stock record right. **But a count cost nothing and was never wrong.** In a real shop somebody is paid for it, and they miscount now and then.
 
-**The setting is `counts_are_work`, off by default and not connected yet.** It needs `stock_counts` and `staff_roster`. The code is `world/counts_are_work.py`, the patch for the runtime is [trial/counts-are-work-runtime.diff](trial/counts-are-work-runtime.diff).
+**The setting is `counts_are_work`, off by default and in `REBUILT`.** It needs `stock_counts` and `staff_roster`. The code is `world/counts_are_work.py`, the patch for the runtime is [trial/counts-are-work-runtime.diff](trial/counts-are-work-runtime.diff).
 
 ## What Ishnoor said (1 January 2027), as the checks lane wrote it down
 

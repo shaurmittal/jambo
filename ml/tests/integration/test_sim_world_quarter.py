@@ -935,16 +935,19 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
             "price_list_changes",  # and test_sim_world_price_rises.py one with these
             # With stock_costs, with owner_hears, and with an adviser.
             "walked_out",
+            "write_offs",  # and test_sim_world_writes_off.py one with these
             "request_notes",
             "advice_given",
             "supplier_offers",  # and test_sim_world_closeouts.py one with these
             "brand_deals",  # and test_sim_world_brand_deals.py one with these
+            "passed_over",  # and test_sim_world_small_rules.py one with these
             # and test_sim_world_staff.py one with these six
             "shifts",
             "not_served",
             "helped",
             "employees",
             "waiting_boxes",
+            "markdown_coins",
             "owner_evenings",
         }
         names = {table.name for table in fields(log)} - with_a_setting

@@ -8,6 +8,8 @@
 
 **Corrected on 2 January:** 3.5 and 5.5 stood under C. Their answers can be worked out from rows that the simulator writes already, so they need no change to it (`ml/arithmetic/reasons.py`). The arithmetic of class E is written and tested in [`ml/arithmetic/`](../../../arithmetic/README.md), and the bench for experiment 1 stands beside it.
 
+**Measured again on the joined code,** on 60 fresh shops: no class changes. See [JOINED.md](JOINED.md). And once more on the base of 2 January: [PLANS.md](PLANS.md), and on the same base with the stock mends: [ALL-FOUR.md](ALL-FOUR.md).
+
 | Class | Meaning | How many |
 | :---: | --- | ---: |
 | **A** | Ready for experimental training, if you approve | 5 |
@@ -62,10 +64,10 @@
 | 3.2 Pairs left in 26 weeks | **A** | A plain rule ranks at 0.78 and comes out a quarter too low | Nothing for an experiment. Rates are too high to quote |
 | 3.3 New shoe that will not make it | **B** | 0.78 (0.83) | 23 shops have enough new shoes |
 | 3.4 Asleep or dead | **A** | 18 of 100 silent shoes wake up. Score 0.79 (0.81) | Needs a year of history |
-| 3.5 Why it is dead | **B** | 48 of 100 faded, 27 were never wanted, 16 were too many, 9 are out of season. A rule by hand gets 56 of 100 right | The answer says what the wishes did, and not why people stopped |
+| 3.5 Why it is dead | **B, read by the third cloud Claude** | On the joined code 49 of 100 faded, 27 were never wanted. A rule by hand gets 47 of 100 right, always saying "faded" 49 | The reason is worked out from the seed, and the shop never sees it |
 | 3.6 Broken size runs: finding them | **E** | Counting | |
 | 3.7 Broken size runs: what they cost | **C** | The sizes left sell as well or better | The effect does not exist |
-| 3.8 How much more sells at a discount | **B** | By a coin toss 2.4 times as much. Before-and-after says 1.1 | Only on runs made with the coin. Average effect, no best depth |
+| 3.8 How much more sells at a discount | **B** | By a coin toss 2.4 times as much, and 1.50 on the joined code. Before-and-after says 1.1 and 0.83 | Only on runs made with the coin. Average effect, no best depth |
 | 3.9 Whether and when to mark down | **C** | Never doing it wins | Freed money earns nothing |
 | 3.10 What leftovers still fetch | **D** | One price a shop, for ever | Real offers |
 
@@ -92,7 +94,7 @@
 | 5.2 Bills that are coming | **E** | Half of a month's payments are in the books already | |
 | 5.3 Bank balance in 30 and 60 days | **B** | "As today" misses by 26%. With takings and goods known, 10% | The same |
 | 5.4 Running low within 60 days | **E** | Weeks of bills in the bank: 0.91 | |
-| 5.5 Which bills go late | **E** | Told apart: late for want of *money* 0.92 by weeks in the bank. Late for want of *time* 0.53, a coin | |
+| 5.5 Which bills go late | **E, read by the third cloud Claude** | Told apart: late for want of *money* 0.92 by weeks in the bank. Late for want of *time* 0.53, a coin | |
 | 5.6 Will the shop close | **C** | Score 0.92 on 18 closings | Too many closings to believe |
 | 5.7 Whom to pay first | **C** | Two weeks late costs nothing | No choice yet, and paying late is nearly free |
 | 5.8 Free for stock | **E** | | |

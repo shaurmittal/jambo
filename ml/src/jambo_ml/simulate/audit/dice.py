@@ -141,6 +141,19 @@ REBUILT: Final = replace(
     shared_shoppers=True,
     booking_discount=True,
     brand_swaps=True,
+    brand_turns=True,
+    brand_taste=True,
+    broken_runs=True,
+    line_sheets=True,
+    writes_off=True,
+    bad_spells=True,
+    keeps_up=True,
+    owner_leaves=True,
+    plans_by_sales=True,
+    pay_by_books=True,
+    settled_mix=True,
+    slow_shoes=True,
+    two_sellers=True,
     stock_costs=True,
     local_trade=True,
     owner_hears=True,
@@ -201,6 +214,7 @@ SHARED_WITH_SHOPS: Final[Mapping[str, str]] = {
 }
 # And with the rules of the rebuild.
 SHARED_WITH_REBUILT: Final[Mapping[str, str]] = {
+    "two-sellers-v1": "a brand sells through the same wholesaler to every store",
     "place-v1": "shops of one region have the same weather and the same months of trade",
     "season-lean-v1": "a mild winter is mild for every shop of a region",
     "refund-year-v1": "tax refunds are late for every store or for none",
@@ -209,6 +223,11 @@ SHARED_WITH_REBUILT: Final[Mapping[str, str]] = {
     "slumps-v1": "good and bad times are one for every store of a run",
     "pays-first-v1": "a brand waits as long for its money from every store",
     "ends-it-v1": "a supplier has had enough after as long with every store, and does the same",
+    "brand-taste-v1": "most of what people think of a brand is the same in every town",
+    "brand-turns-v1": "a brand gets worse or better for all its stores on the same day",
+    "network-spells-v1": "a brand's trouble begins on the same day for all its stores",
+    "network-spell-v1": "a brand in trouble is in trouble for all its stores",
+    "owner-leaves-shares-v1": "how many owners of a run retire in a year, and how many fall ill",
 }
 
 SHARED: Final = SHARED_ON_PURPOSE | SHARED_WITH_HABITS | SHARED_WITH_SHOPS | SHARED_WITH_REBUILT

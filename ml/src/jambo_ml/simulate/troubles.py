@@ -15,8 +15,8 @@ a late spell from the store and the day.
 So nothing here changes with the batch, with other stores or with the length of the run.
 """
 
-from collections.abc import Mapping
-from dataclasses import asdict, dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import asdict, dataclass, replace
 from datetime import timedelta
 from random import Random
 from typing import Final
@@ -95,6 +95,8 @@ class DrawnTroubles:
     # no till makes its sales on the whole second. So the return then gets a part of a second,
     # from dice of its own: every other draw stays as it was.
     to_the_moment: bool = False
+    # Whether somebody writes off the loss of this id and cause when it happens. None: nobody does.
+    writes_off: Callable[[str, str], bool] | None = None
     # Whether worn goods get their money back. Otherwise the buyer keeps them.
     takes_worn: bool = True
 
@@ -136,14 +138,17 @@ class DrawnTroubles:
 
     def _loss(self, day: BusinessDay, variant_id: str) -> Loss:
         rng = stream(self.seed, "loss", self.store_id, day.day.isoformat(), variant_id)
-        causes = self._loss_causes()
-        return Loss(
-            loss_id=f"loss/{day.day}/{variant_id}",
+        causes, loss_id = self._loss_causes(), f"loss/{day.day}/{variant_id}"
+        loss = Loss(
+            loss_id=loss_id,
             at=day.opens_at + _during(rng, day),
             variant_id=variant_id,
             units=1,
             cause=rng.choices(list(causes), weights=list(causes.values()))[0],
         )
+        if self.writes_off is None:
+            return loss
+        return replace(loss, written_off=self.writes_off(loss_id, loss.cause))
 
     def typed_units(self, delivery: Delivery, likelier: float = 1.0) -> int:
         """What someone types in for this delivery."""

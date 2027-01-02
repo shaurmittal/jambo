@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     )
     from jambo_ml.simulate.world.adviser import Advice
     from jambo_ml.simulate.world.brand_deals import Asked
+    from jambo_ml.simulate.world.markdown_coin import Toss
     from jambo_ml.simulate.world.supplier_offers import Offered
 
 
@@ -109,7 +110,8 @@ class Loss:
     """Units that leave the shelf without anyone writing it down.
 
     If fewer are there by then, only those are lost, and with none left nothing happens. cause
-    is the true reason. The whole event is written to the hidden output only.
+    is the true reason. The whole event is written to the hidden output only. With written_off
+    somebody saw it happen, takes the units off the stock record at once and types in why.
     """
 
     loss_id: str
@@ -117,6 +119,8 @@ class Loss:
     variant_id: str
     units: int
     cause: str
+    # Not in the text of a loss, so that a run without the setting reads as it always did.
+    written_off: bool = field(default=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -249,6 +253,9 @@ class WallDemand:
     # What everybody wanted whose request is not the one the demand source made: that request as it
     # was, by its id.
     wanted: Mapping[str, Request] = field(default_factory=dict)
+    # Who did not see some of the shoes that are there, by the id of the request as it was made: the
+    # variants of their own wishes that they missed. To them it is as if those were gone.
+    overlooked: Mapping[str, frozenset[str]] = field(default_factory=dict)
 
 
 class WallPlaces(Protocol):
@@ -767,6 +774,8 @@ class Evening:
     brand_deals: "tuple[Asked, ...]" = ()
     # What the owner had time for. None: for everything, as always. Hidden layer only.
     time_spent: TimeSpent | None = None
+    # The shoes whose first markdown a coin decided tonight (markdown_coin). Hidden layer only.
+    coins: "tuple[Toss, ...]" = ()
     # Whether the store closes for good tonight. The run then ends here for this store: tomorrow
     # has no shoppers, no owner and no rows.
     closes_for_good: bool = False
@@ -984,6 +993,9 @@ class StoreScenario:
     # The store's catalog. When given, it has to list exactly the variants in opening_units,
     # with the same prices and launch days, and it is written to the observed layer.
     variants: tuple[VariantInfo, ...] = ()
+    # What brands showed for the seasons to come and the owner did not take, each with the style
+    # that was taken for its place. None of it is in the catalog, and nobody asks for it.
+    passed_over: tuple[tuple[VariantInfo, str], ...] = ()
     # The owner's side. Without one nothing is ever delivered or counted, and every sale is at
     # the price in price_cents.
     back_office: BackOffice | None = None

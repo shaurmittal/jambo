@@ -25,6 +25,7 @@ def why_missing(known: Tables) -> pl.DataFrame:
     The records have one column for three things. `short`: the box came and the pairs were not in
     it. `called off`: the shop gave up on a line that was a week late. `refused`: the brand said no
     within days of the order. A shop that notes who cancelled does better than this.
+    A box that was lost on the way and a brand that shut down are called `short` too.
     """
     made = ("supplier_id", "promised_day")
     orders = known["purchase_orders"].select("order_id", *made, "units", ordered="day")

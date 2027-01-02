@@ -2,6 +2,8 @@
 
 1 January 2027. Ishnoor asked for four tests after 28 of 60 made-up shops closed within two years (the independent checker's run on `6c7b99e0`) and the others sold less each half-year. This page has the answers. Nothing was tuned and no rule was changed for it.
 
+> **Correction, 1 January, late evening.** The row "owners take no money out" was run with `owner_pay=false`, and that switch also works out the money of the first day by an older rule. Shaurya's lane found this and ran the same 16 shops again with the two kept apart (`shaurya/realism-rebuild`, `633f056`): **7 close as it is, 3 when only the pay is stopped, 5 when only the first day's money is changed, 2 with both.** So the sentence below holds, and the number for the pay alone is 3 and not 2. The four shops that it keeps open still lose money, and their owners took 9,000 to 58,000 dollars a year, which is no lavish pay. They earn too little.
+
 **In short**
 
 - **The shops that stay open shrink because their seasonal shoes grow old.** Without that, year 2 is as good as year 1. It is not a lack of cash, not orders that follow lost sales, not wrong records, and nothing leaks.
@@ -36,7 +38,7 @@ First wishes that were there, by half-year: 74, 75, 78 and 79 of 100. So the she
 | A: cash never runs out | **0** | -12% | 0.0 | 0 / 0 |
 | B: nothing stolen or broken, no mistakes in the records | 6 | -13% | -0.5 | 0 / 3 |
 | C: the buyer sees what people first asked for, not what sold | 4 | -11% | -0.5 | 1 / 2 |
-| Added: owners take no money out | **2** | -11% | 0.0 | 0 / 0 |
+| Added: owners take no money out (**and the first day's money changed, see the correction above**) | **2** | -11% | 0.0 | 0 / 0 |
 | Added: shoes do not age at all | 5 | **-1%** | **+8.3** | **9 / 0** |
 
 The change in points is the middle of the nine differences, so it need not be the difference of the two middles.
@@ -111,6 +113,15 @@ The same shops, begun 364 days later. Their first year has the same dates as yea
 
 By their count the start explains about a third (-10.1% becomes -7.0%), and the average most of the rest. My own proposal was the start alone, so it would not have been enough. **They are mending both, as settings that are off by default.**
 
+**Measured since (1 January, late).** With `worn_range`, which gives an older shop shoes of earlier seasons on its first day, 25 shops were run for two years with and without it, computed once:
+
+| | Without | With |
+| --- | ---: | ---: |
+| Closed within two years | 7 | 6 |
+| Second year against the first, middle of the 18 that stay open in both | -13.5% | -10.7% |
+
+Shop by shop the middle gain is 4.5 points (1.8 to 5.9), 13 of 18 do better and 2 worse. **So it is real and it is about a third of the decline at most.** It is in `REBUILT` now.
+
 ## What I would do next
 
 1. **Ageing:** wait for the World lane's two settings. Then run this page's first two tests again, on new seeds.
@@ -125,3 +136,27 @@ By their count the start explains about a third (-10.1% becomes -7.0%), and the 
 - **Credit terms alone** were not switched.
 
 The scripts are in `scripts/two_years/`. The rows are not kept in git.
+
+## Four years, with the first one cut off (2 January 2027)
+
+**The question is Ishnoor's:** no training label until the shops that stay open are about flat over years 2 to 4, and closings fall after the first year. 64 fresh places, four years, `4ea005a5` (seeds 6401 to 6432). 21 of them are older shops of up to about 400,000 dollars, and only those were run. Computed once.
+
+| | Year 2 | Year 3 | Year 4 |
+| --- | ---: | ---: | ---: |
+| Sales against the year before, shops open to the end of that year, middle | **0.87** (0.64 to 0.94) | **0.97** (0.85 to 1.14) | **0.96** (0.81 to 1.13) |
+| Stock against the year before, the same shops | 0.96 (0.86 to 1.03) | 1.09 (0.97 to 1.13) | 1.06 (0.87 to 1.19) |
+| Closed, of those open at the start | 3 of 21 | 4 of 18 | 2 of 14 |
+
+In the first year none of the 21 closed.
+
+**Flat after the first year: yes, as far as so few shops can tell.** The line was written down before: no more than about 5% a year. In the 12 shops that were open for all four years, sales go by 0.98 a year from the second to the fourth (0.91 to 1.04). The fall of 13% lies between the first year and the second, so cutting off the first year takes it away.
+
+**Closings fall after the first year: no.** They begin there. That is not what Ishnoor asked for, and two things belong beside it:
+- What falls with age in real life is the closing of **new** shops: 19, 16, 14 and 10 of 100 in their first four years (R4-037). These 21 are older shops, and for those it hardly moves with age.
+- Real clothing shops with 1 to 4 staff close at 14 of 100 a year, and with 5 to 9 staff at 6 to 7 (R4-038). Ours close at 17 of 100 in years 2 to 4 (9 of 53 shop-years, 9 to 29). That fits small shops. **What does not fit is the first year, with none:** every shop begins with money enough to get through it. Cutting it off mends that too.
+
+**Who closes:** of the 7 shops that sold less than their owner's plan in the first year 6 closed, and of the 14 others 3. A real older shop that is far under its own plan would mostly be gone already. One hidden year does not sort all of them out. This was looked at afterwards and not written down before.
+
+**What is still not right:** the stock goes on creeping up. In the 12 shops a year's sales are 2.8 times the stock at the end of the first year, then 2.6, 2.3 and 2.1. So "the stock stays after the first year", which I wrote from the second year alone, is true of the second year only.
+
+**What it means for the data:** records of older shops should begin after 52 weeks that nobody sees. The condition is met in its first half. The second half asks for something that real older shops do not do, and new openings need their own test.

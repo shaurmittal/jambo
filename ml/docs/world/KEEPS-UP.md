@@ -1,0 +1,61 @@
+# A shop that replaces what wears out
+
+*World lane, 2 January 2027. `world/keeps_up.py`, setting `keeps_up`, off by default, and in `REBUILT` since the same day. Every number is our assumption.*
+
+**What was wrong.** Every shop has a habit of taking in new shoes: none, one, two, four or six times a year, and
+between 10 and 80 of 100 of its styles again in a year. Both were drawn without looking at the shop. So a shop in
+which almost nothing lasts longer than a season could bring in nothing for years, and a shop that sells the same work
+boot for ever could bring in most of its range again. One shop in five never took in a new shoe at all.
+
+**What it does.** First: how much wears out in this shop in a year, if nothing new comes? Two things say so, and the
+shop has both already:
+
+- how many of its styles go with a season ([CORE-STYLES.md](CORE-STYLES.md)),
+- and how many of those are classics that come back ([CARRY-OVER.md](CARRY-OVER.md)).
+
+Of what sells all year we take 8 of 100 a year, for shoes that their brand stops. On average 28 of 100 of a range
+wear out in a year.
+
+Then the shop replaces a part of that:
+
+| Shops | What they replace, of what wears out |
+| --- | --- |
+| 88 of 100 | 70 to 140 of 100, mostly about all of it |
+| 6 of 100 | 10 to 60 of 100. They let their range run down |
+| 6 of 100 | Nothing |
+
+When new shoes come, how many collections there are, what is in them and what they cost stays as it was. Only a shop
+that had no collection and takes in new shoes now gets some.
+
+## What it changes
+
+Without any owner, the chance that a visitor asks for something, over two years. 48 shops (12 of each of the seeds 42,
+7, 11 and 23), `REBUILT` on `c8930fef`, computed once.
+
+| | Without | With |
+| --- | ---: | ---: |
+| The range after two years against the first day, middle shop | 1.01 | 0.92 |
+| The same, 8 shops in 10 lie between | 0.54 and 1.62 | **0.61 and 1.08** |
+| Shops whose range lost more than 30 of 100 | 17 | 6 |
+| Shops whose range grew by more than 20 of 100 | 13 | 2 |
+| Shops that take in nothing new | 10 | 3 |
+| Who asks, second year against the first, middle shop | -4.2% (-5.3 to -2.2) | -4.5% (-6.0 to -3.6) |
+| The same, 8 shops in 10 lie between | -17.4% and +2.4% | -11.9% and +2.1% |
+
+**It does not take away what is left of the slide in the second year.** What it does is make the shops more alike: the worst no longer wear out for no reason, and ranges no
+longer grow by half. The middle shop took in a little more than it lost before (36 of 100 styles a year), and now
+takes in about what it loses (27).
+
+**We did not choose the numbers to make the second year level.** The middle
+is "what wears out is replaced", and nothing was moved after we saw the table.
+
+**Whole shops with their owners** were measured by the checks lane, which did not build it: 24 shops that nobody had seen (seeds 2121, 2222 and 2323), a year, each against itself, computed once. The middle shop earns +1.9 points of sales more (+0.2 to +3.8), 14 shops gain and 5 lose, 1 closes and 3 without it, 4 lose money and 8 without it. That is not why it is on. It is on because a range that doubles or dies out has no cause. My own run over two years was stopped after 8 shops and says nothing.
+
+## What it does not do
+
+- An owner does not see that the range runs down and react. The way of a shop is the same for the whole run.
+- It counts styles and not money. A shop that is short of cash hears of as many new styles as one that is not.
+- What sold well has no say in what comes.
+
+**Question 39 for the founders** moves the middle of this, and not the rule: how many of the models on the shelf were
+not there a year ago, and is there a shoe shop that takes in no new model for a year?

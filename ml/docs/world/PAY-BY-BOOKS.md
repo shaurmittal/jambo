@@ -1,6 +1,6 @@
 # The owner's pay goes by the shop's books
 
-**The setting is `pay_by_books`, off by default and not connected yet.** It needs `owner_pay` with `fixed_costs`. The code is `world/pay_by_books.py`, with a few lines in `world/owner_pay.py`. The patch for the runtime is [trial/pay-by-books-runtime.diff](trial/pay-by-books-runtime.diff), cut for `5b084950`.
+**The setting is `pay_by_books`, off by default, and in `REBUILT` since 2 January 2027 (read by the checks lane).** It needs `owner_pay` with `fixed_costs`. The code is `world/pay_by_books.py`, with a few lines in `world/owner_pay.py`. The patch for the runtime is [trial/pay-by-books-runtime.diff](trial/pay-by-books-runtime.diff), cut for `5b084950`.
 
 ## Why
 

@@ -1,6 +1,6 @@
 # An older shop plans by what it sells
 
-**The setting is `plans_by_sales`, off by default, and on in `REBUILT`.** It needs `fits_its_sales` and all that this needs. The patch is `trial/plans-runtime.diff`, cut for `4ee5374e`.
+**The setting is `plans_by_sales`, off by default, and in `REBUILT` since 2 January 2027** (read by the checks lane and the independent checker). It needs `fits_its_sales` and all that this needs. The patch is `trial/plans-runtime.diff`, cut for `4ee5374e`.
 
 ## What was wrong
 

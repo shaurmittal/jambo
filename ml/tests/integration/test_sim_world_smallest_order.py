@@ -679,7 +679,7 @@ def test_what_another_brand_took_from_the_purse_first_counts(
     """
     old, new = sizes(2), new_style(3, "brand-1")
     # Fourteen pairs are wanted. There is money for five more.
-    office = an_office(monkeypatch, old + new, more=TakesMore(0, 1), opening_cash=19_000)
+    office = an_office(monkeypatch, old + new, more=TakesMore(52, 1), opening_cash=19_000)
     office.policy = replace(office.policy, cash_buffer_bps=0)
     office.smallest_orders = {
         "brand-0": SmallestOrder(12_000 if spent_before else 90_000, 0),
@@ -833,7 +833,8 @@ def test_in_a_whole_store_no_shoe_that_is_bought_once_fills_an_order(
     monkeypatch.setattr(WorldBackOffice, "_as_large_as_the_brands_want", watched)
     for index in STORES:
         lived.__wrapped__(index, options)
-    assert counts["core"] > 20
+    # Few, since an owner adds no size that would then last beyond their own weeks.
+    assert counts["core"] > 3
 
 
 @pytest.mark.parametrize("options", BOTH, ids=IDS)
@@ -866,7 +867,35 @@ def test_no_order_is_smaller_than_its_brand_wants(options: WorldOptions) -> None
                 counts["waits"] += sum(bool(a.waits) for a in life.asked)
             else:
                 counts["too small without it"] += len(small)
-    assert min(counts.values()) > 20 and len(counts) == 3
+    # An owner seldom fills up: what would last beyond their own weeks is not added.
+    assert min(counts.values()) > 5 and len(counts) == 3
+
+
+def test_what_a_closeout_brings_that_evening_does_not_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A brand sold off a size on the evening its order was too small, and that stopped the run."""
+    waits: list[str] = []
+    brought: set[tuple[date, str]] = set()
+    ask = WorldBackOffice._as_large_as_the_brands_want
+
+    def asked(office: WorldBackOffice, *evening: object) -> tuple:
+        answer = ask(office, *evening)
+        waits[:] = [name for name, _ in answer[1]]
+        return answer
+
+    def sold_off(office: WorldBackOffice, today: date, *_: object) -> list:
+        if not waits:
+            return []
+        brought.add((today, waits[0]))
+        terms = replace(office.terms[waits[0]], pack=1, minimum=1)
+        return [office._place(Order(f"{today}/{waits[0]}", waits[0], today, 1, terms))]
+
+    monkeypatch.setattr(WorldBackOffice, "_as_large_as_the_brands_want", asked)
+    monkeypatch.setattr(WorldBackOffice, "_look_at_closeouts", sold_off)
+    scenario = world_store(SEED, STORES[-1], MONDAY, LONG, ON)
+    hidden = run_batch(run_id="r", seed=SEED, scenarios=[scenario], code_revision="t").hidden
+    still = {(row.day, row.variant_id) for row in hidden.orders_too_small}
+    assert len(brought) >= 2
+    assert not brought & still
 
 
 def put_off_in(result: RunResult) -> set[tuple[date, str]]:

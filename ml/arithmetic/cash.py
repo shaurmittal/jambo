@@ -53,9 +53,13 @@ def _moved(known: Tables, evening: date, days: int, *kinds: str) -> int:
 
 
 def weeks_in_the_bank(known: Tables, evening: date, look_back: int = 91) -> float | None:
-    """How many usual weeks of payments the bank holds, if nothing more came in."""
-    out = _moved(known, evening, look_back, "payment", "owner", "refund")
-    return bank(known, evening) / (out / (look_back / 7)) if out > 0 else None
+    """How many usual weeks of payments the bank holds, if nothing more came in.
+
+    A young shop is judged by the days it has. None in its first four weeks: no rent was paid yet.
+    """
+    days = min(look_back, (evening - known["store_days"]["day"].min()).days + 1)
+    out = _moved(known, evening, days, "payment", "owner", "refund")
+    return bank(known, evening) / (out / (days / 7)) if out > 0 and days >= 28 else None
 
 
 @dataclass(frozen=True)
@@ -70,9 +74,18 @@ class Free:
     reserve: int
 
     @property
-    def cents(self) -> int:
+    def left(self) -> int:
+        """What is left after all of it. Below zero the shop is that much short."""
         out = self.refunds + self.bills + self.other + self.owner + self.on_the_way + self.reserve
-        return max(0, self.bank + self.takings - out)
+        return self.bank + self.takings - out
+
+    @property
+    def cents(self) -> int:
+        return max(0, self.left)
+
+    @property
+    def short_cents(self) -> int:
+        return max(0, -self.left)
 
 
 def free_for_stock(known: Tables, evening: date, reserve_cents: int, days: int = 30) -> Free:
@@ -118,12 +131,27 @@ def _on_the_way(known: Tables, evening: date, days: int, usual_terms: int = 30) 
     return rows.select((pl.col("rest") * pl.col("unit_cost_cents")).sum()).item()
 
 
-def overdue(known: Tables, evening: date) -> pl.DataFrame:
-    """Overdue bills, the oldest first, and whether the bank can pay each with those before it.
+def cannot_wait(known: Tables, evening: date, days: int = 14) -> int:
+    """Cents for rent, wages and the like in the next days, which come before any brand.
 
-    Most bills in our world go late with the money in the bank: nobody had got round to them.
-    What a shop disputes before it pays anything is in the list too: no record says so.
+    Few of these bills are in the books before their day. So it is the larger of two: what is in
+    the books, and what was paid on the same days of last month.
     """
-    late = open_bills(known, evening).filter(pl.col("days_left") < 0)
-    can = pl.col("open_cents").cum_sum() <= bank(known, evening)
-    return late.with_columns(can_pay_now=can)
+    goods = pl.col("reference").str.contains("/receipt/", literal=True)
+    booked = open_bills(known, evening).filter(~goods, pl.col("days_left") <= days)
+    before = between(known["postings"], evening, -30, days - 30)
+    before = before.filter(pl.col("kind") == "payment", ~goods)
+    return max(booked["open_cents"].sum(), before["cents"].sum())
+
+
+def overdue(known: Tables, evening: date) -> pl.DataFrame:
+    """Overdue bills of brands, the oldest first, and whether each can be paid with those before it.
+
+    What cannot wait for the next two weeks is set aside first. Most bills in our world go late with
+    the money in the bank: nobody had got round to them. What a shop disputes before it pays
+    anything is in the list too: no record says so.
+    """
+    goods = pl.col("reference").str.contains("/receipt/", literal=True)
+    late = open_bills(known, evening).filter(pl.col("days_left") < 0, goods)
+    has = bank(known, evening) - cannot_wait(known, evening)
+    return late.with_columns(can_pay_now=pl.col("open_cents").cum_sum() <= has)

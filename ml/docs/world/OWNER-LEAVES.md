@@ -1,6 +1,6 @@
 # Owners who stop although the shop could go on
 
-**The setting is `owner_leaves`, off by default.** It needs `fixed_costs`, `rescues`, which knows how a shop closes on purpose, and `costs_of_sales`, which says which shop is new. The code is `world/owner_leaves.py`, and the patch that connects it is `trial/closings-runtime.diff` (cut for `9aaab91c`, and joined by the Mac on `57720e25`).
+**The setting is `owner_leaves`, off by default, and in `REBUILT` since 2 January 2027** (read and judged by the independent checker). It needs `fixed_costs`, `rescues`, which knows how a shop closes on purpose, and `costs_of_sales`, which says which shop is new. The code is `world/owner_leaves.py`, and the patch that connects it is `trial/closings-runtime.diff` (cut for `9aaab91c`, and joined by the Mac on `57720e25`).
 
 ## Why
 

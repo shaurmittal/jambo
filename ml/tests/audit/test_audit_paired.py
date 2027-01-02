@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from jambo_ml.simulate.assembly import world_store
-from jambo_ml.simulate.audit.dice import EVERYTHING
+from jambo_ml.simulate.audit.dice import EVERYTHING, REBUILT
 from jambo_ml.simulate.audit.paired import FIRST_DAY, RESULTS, boiled_down, compared, one_shop
 from jambo_ml.simulate.core.run import run_batch
 from jambo_ml.simulate.generate import Settings, make_dataset
@@ -32,6 +32,15 @@ def test_a_shop_in_memory_has_the_scorecard_of_the_same_shop_in_a_folder(tmp_pat
             name: card[column] for name, column in RESULTS.items()
         }
         assert row["earned_sold_up"] < row["earned_13w"] <= row["earned_26w"] <= row["earned"]
+
+
+def test_the_scorecard_knows_every_name_in_the_books_of_the_rebuilt_world() -> None:
+    """This shop buys from a wholesaler within three weeks, and that stopped the scorecard."""
+    scenario = world_store(3131, 0, FIRST_DAY, 30, REBUILT)
+    kept = run_batch(run_id="r", seed=3131, scenarios=[scenario], code_revision="test")
+    bills = [row.reference for row in kept.observed.postings if row.kind == "invoice"]
+    assert any(name.startswith("wholesaler-of-") for name in bills)
+    assert boiled_down(kept.observed, kept.hidden, 30, scenario.source["resolved"])["billed"] > 0
 
 
 def test_what_changed_is_given_in_points_of_what_the_shop_sold_before() -> None:

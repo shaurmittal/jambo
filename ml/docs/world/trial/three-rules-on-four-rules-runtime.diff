@@ -1,0 +1,1124 @@
+diff --git a/ml/docs/data-card-synthetic-v1.md b/ml/docs/data-card-synthetic-v1.md
+index d6accb4..8b119d5 100644
+--- a/ml/docs/data-card-synthetic-v1.md
++++ b/ml/docs/data-card-synthetic-v1.md
+@@ -82,6 +82,7 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
+ | `traffic_counts` | `--no-traffic-counts` | Only with `store_traffic_rules`: no store has days that are more uneven than plain chance makes them |
+ | `flat_weekends_27` | `--flat-weekends-27` | Off unless asked for. Fewer stores whose weekends are like their weekdays. Off, the world gives a third of all stores a weekend that expects exactly what a weekday expects, and `store_traffic_rules` takes the weekly pattern away from another fifth, so about 47% of stores have such weekends. On, the world gives it to 8.75% of stores, and with `store_traffic_rules` that makes 27%. The 27% is a founder's judgement (Ishnoor, Dec 28, 2026) and comes from no real store. Use it with `store_traffic_rules`: without them only the 8.75% are flat. The stores that lose their flat weekend become busier or quieter at weekends, half each, and nothing else about any store changes |
+ | `collections` | `--collections` | Off unless asked for. New styles arrive through the year. Each store draws how many collections a year it brings in (none, 1, 2, 4 or 6), what share of its range they renew in a year (10% to 80%), and how long before each one it hears of it (30 to 120 days). A style is in the `catalog` table from the day the store hears of it, also when it launches after the run, and has no row in `opening_stock`. The opening range and the money a store opens with stay as they are. All of it is an assumption and comes from no real store. Off, every style is on sale by day 60 of a run and none comes later. Nothing is dropped, on or off, without `range_drops`. More in `ml/docs/world/COLLECTIONS.md` |
++| `keeps_up` | `--keeps-up` | Off unless asked for, and refused without `collections`, `core_styles` and `carry_over`. **A shop takes in about as much new as its range loses in a year.** Without it how much comes has nothing to do with the shop, and one shop in five never takes in a new shoe. With it what wears out follows from how many of its styles go with a season and how many of those come back, and most shops replace 70 to 140 of 100 of that. 12 shops in 100 let their range run down, and half of them take in nothing. The dates stay. What the shop drew is in the manifest under `resolved`, in `collections`. Every number is our assumption. More in `ml/docs/world/KEEPS-UP.md` |
+ | `steady_start` | `--steady-start` | Off unless asked for, and refused without `collections`. A run begins with the shop's whole range on the shelf. The stock costs what it costs without it and is spread over the whole range, and one size in eight is missing on the first day, as everywhere. A small shop, whose shoes cannot get thinner than one pair of a size, has fewer shoes instead, so a whole style can be missing from its range; the others keep their numbers, and the manifest has both the styles the shop opens with (`styles`) and the styles that were drawn (`styles_drawn`). What is new after the first day comes only with the shop's own collections, which can now come in the first 60 days too, and many shops have none then. With `supplier_credit` the days before the run count as the owner had planned them, and not as days without a sale, so a shop that exists already has credit from the first evening. The plan is hidden. A new opening (`new_openings`) has no such days, and its credit grows from nothing as without the setting. No table says that the setting is on: the launch days in `catalog` are the ones the shop has. It assumes no new number. Off, every shop gets a third of its opening range in the first 60 days, whatever its habits, and has next to no credit in the first four weeks. More in `ml/docs/world/STEADY-START.md` |
+ | `catalog_habits` | `--catalog-habits` | Off unless asked for. Each store has a catalog of its own: cheap or dear, its own markup and price endings, 3 to 40 weeks of stock at the opening, 1 to 5 colours at most, and 1 to 6 suppliers out of 40. Its owner guesses the traffic wrong by up to a factor of two, and judges a style before it sells anywhere from not at all to well, which shapes the opening stock and the first buys. All of it is an assumption and comes from no real store. The habits are in the manifest under `resolved` and never in the store's tables. Off, every store draws these in one way from the same four suppliers. More in `ml/docs/world/CATALOG-HABITS.md` |
+ | `demand_habits` | `--demand-habits` | Off unless asked for. Each store has demand of its own: how unequal its styles are, how fast they age, how far trends reach it, how often it is shut or has an odd day, what a holiday and the weather do, how late things are brought back (up to 120 days), how many of them can be sold again (50% to 100%), how far a style sells in other sizes than the store does, and how many more people ask for something when the range grows. All of it is an assumption and comes from no real store. The habits are in the manifest under `resolved` and never in the store's tables. It lowers the number of requests by about 5%, so do not compare such a run with one without it as if nothing else had changed. More in `ml/docs/world/DEMAND-HABITS.md` |
+@@ -178,8 +179,10 @@ uv run python -m jambo_ml.simulate.generate --seed 42 --stores 32 --days 365 --f
+ | `brand_taste` | `--brand-taste` | Off unless asked for, and refused without `catalog_habits`. A brand that is liked makes more of the wanted shoes. No shoe is wanted more or less by it, and no price or pair moves, only the name of the brand. A run draws how much of it goes with the brand, and nothing at all is in the range. Every number is our assumption (the same paper). Off, the name of a brand says nothing about how its shoes sell |
+ | `broken_runs` | `--broken-runs` | Off unless asked for, and refused without `on_the_wall`. Fewer people notice a shoe with few sizes left, also those whose size is there. They do what they would do if it were gone, and have a row in `synthetic_hidden_not_on_the_wall`. In some stores it makes no difference. Every number is our assumption (the same paper). Off, each size that is left sells as it did before |
+ | `line_sheets` | `--line-sheets` | Off unless asked for, and refused without `catalog_habits` and `demand_habits`. A brand shows two to four shoes for each place in a range and the owner takes the one they believe in most, in the opening range too. What they pass over is in `passed_over`, and another run can take it instead. The number is our assumption (`docs/world/LINE-SHEETS.md`). Off, a shop takes all that it is shown |
++| `bad_spells` | `--bad-spells` | Off unless asked for, and refused without `supplier_habits`. **When a brand is in trouble, that begins and ends on days of its own.** Without it trouble lasts for whole fortnights, and they begin on the same days for every brand, which no real trouble does and a model could learn. With it each brand's time is cut into spells of 4 to 35 days, short ones being commoner, 14 on average, and each spell is a bad one with the brand's own chance. So a brand is in trouble as often and for as much of the year as before, and what trouble does to a box is the same. Every number is our assumption. More in `ml/docs/world/BAD-SPELLS.md` |
+ | `stock_counts` | `--stock-counts` | Off unless asked for. Every owner has a way of their own to keep the stock record right. Without it every size that the buying routine finds odd is counted, and again after some weeks, so a shop counts its slow shelves all year and the record is right on nearly every day. **Three things are counted.** The whole shop: once a year in 50 of 100 shops, twice in 36, four times in 7 and never in 7, shoe by shoe over as many mornings as it takes, 150 to 1,500 sizes each. It begins in January or February for 60 of 100, and on any day for the others. A few odd sizes an evening, the oddest first: 1 to 20 at most, and none for 30 of 100 owners. And what somebody asked for today that was gone, although the record had some: 20% to 100% of those times it is put down to be counted before the shop opens again. That last one is the only thing here that does not come from the records. Whoever served the shopper stood at the empty shelf, so the owner hears which size it was and nothing else. A record below zero is still counted at once by everybody. **So a record that is wrong stays wrong for longer,** and in some shops that is common. A count is in `adjustments` as before, and no row says why it was made. What the owner drew is in the manifest under `resolved` (`stock_counts`) and in no record of the store. Every number is an assumption, and none comes from a real store. Without an owner (`--no-buying`) it does nothing. More in `ml/docs/world/STOCK-COUNTS.md` |
+ | `counts_are_work` | `--counts-are-work` | Off unless asked for, and refused without `stock_counts` and `staff_roster`. **A count takes hours.** Somebody counts 150 to 600 pairs an hour, and a shop with paid staff owes them for it on payday (`staff/count/` in `postings`). In a shop without staff the owner does it, and nobody is paid. An odd size that is looked up in passing costs nothing. **A count can be wrong.** Of 100 sizes that are counted, 0.5 to 3.5 are written down wrong, mostly by one pair and more often too few than too many. An empty shelf is counted right, and no row says that a count was wrong. **One owner in three has every size of the best-selling fifth of the shoes counted once a week,** on a fixed evening. What was drawn is in the manifest under `resolved` (`counts_are_work`). Every width is an assumption around what a founder said, and none comes from a real store. More in `ml/docs/world/COUNTS-ARE-WORK.md` |
++| `writes_off` | `--writes-off` | Off unless asked for, and refused without `shrinkage`. **Somebody who breaks a pair takes it off the stock record at once and types in why.** Three shops in ten never do. The others do it with 30 to 95 of 100 broken pairs, each with a share of its own. The change is in `adjustments` like any other, and the reason in `write_offs`. Without it a broken pair and a stolen one leave the same trace: none, until a count. How many pairs break or are stolen does not change. What the shop drew is in the manifest under `resolved`. Every number is our assumption. More in `ml/docs/world/BROKEN-PAIRS.md` |
+ | `wrong_rings` | `--wrong-rings` | Off unless asked for. Now and then a pair is rung up as another size or colour of the same shoe, because somebody scanned the wrong box or touched the wrong line. Without it the till always knows what went out of the door. **The books then have what was rung up:** the row in `sales`, its price and its markdown, which the shopper pays, and the stock record goes down for that one. The shelf goes down for what was really bought. So one mistake makes two records wrong, one unit too many and one too few, until somebody counts. The till may say that there was none left, and then the record goes below zero. **If the item comes back,** the return has the variant and the money of the sale, the record of that one goes up again, and the shelf gets what was really bought. Who asks for another size (`exchanges`) goes by what they have at home. A sale that is keyed in late can be wrong as well: they paid the price of the day they bought it, and the record of the wrong one goes down on the day of the entry. In 25 of 100 stores it never happens. No row of the store says for which sales it did: that is in the hidden table `wrong_rings`, and the share of the store's sales is in the manifest under `resolved` (`wrong_rings`). Nobody rings up another style or a shoe that is not on sale yet, and nobody notices while the shopper is still there. Every number is an assumption, and none comes from a real store. More in `ml/docs/world/WRONG-RINGS.md` |
+ | `wrong_boxes` | `--wrong-boxes` | Off unless asked for, and refused without `stock_counts` and `costs_of_sales`. Now and then a pair goes back into the box of the size beside it. By its boxes the shop then has one pair less of the one size and one more of the other. Nobody writes that down, and the record knows of neither until somebody counts. No unit is lost by it. It can happen after everybody who asked for something and got an answer, also when they come back for another size or for a markdown, and not after those who only try something on or leave without asking. In 10 of 100 stores it never happens, and with clothes it is less than a third as often. **The first day:** a shop that exists already has done this since it last counted everything, and has lost a unit now and then, so what its record says on the first day is wrong for some sizes. What is really there stays as it was drawn. A new opening begins with a record that is right. When a shop counted last is the owner's habit of `stock_counts`, and which shops are new is drawn by `costs_of_sales`, so it needs both. Without shrinkage (`--no-shrinkage`, or a store where `store_operation_rules` says so) nothing has vanished before the first day either. **The money:** with `owner_pay` the bank holds money for shelves with less than 20 weeks of goods, and that goes by the record, which is all an owner knows. Whose record says too much opens with less in the bank. **No row of the store says any of it:** `opening_stock` has what the record says and `opening_balances`, which is hidden, what is there. Which pair went into which box is in the hidden table `wrong_boxes`, and the store's share is in the manifest under `resolved` (`wrong_boxes`). Nobody gets the wrong size home, and no box is put on the wrong shelf. Every number is an assumption, and none comes from a real store. More in `ml/docs/world/WRONG-BOXES.md` |
+ | `costs_of_sales` | `--costs-of-sales` | Off unless asked for, and refused without `fixed_costs`. Without it rent and wages are shares of what the owner hopes to keep, and the middle shop paid about a quarter of all it sold for rent, which no shop can. With it both are shares of what a shop sells: rent mostly 5 to 12 of 100 dollars and staff mostly 15 to 25, with one shop in twenty drawn outside. **Both founders named the two ranges.** A shop that exists already pays a rent that fits what a shop like it sells, because its lease was signed long ago. The owner of a new opening signed for what they hope to sell, which can be far too much, and each run draws how many shops are new openings, 1 to 3 in 10 (the founders said mostly existing shops; the share is an assumption). Staff fits what a shop like it sells in both. One owner in ten owns the building, and in one shop in ten only the family works. Only the rent and the wages change, and everything that goes by them takes the new ones: the money kept back in the bank, the owner's pay (`owner_pay`) and what an owner in trouble tries (`rescues`). The loan of `other_costs` still goes by what the owner hopes to keep. A finished shop can still be outside the ranges, because one sells more of what it is asked for than the usual shop and another less. **A store shows its rent and wages in its books as before. Which shops are new openings is hidden** (the manifest). The rent of a shop that exists already now follows its true number of visits, so it says more about how busy the shop is than before, and it is in no feature a model is given. A new opening differs from the others only by its rent, but for a run with `new_openings` |
+@@ -236,7 +239,7 @@ The baselines can be scored against the answer key as well as against sales: add
+ uv run python -m jambo_ml.simulate.export --run synthetic-v1-seed42-2stores-90days-20260105 --as-of 2026-03-01T00:00:00Z --out <a new folder>
+ ```
+ 
+-- **What is in it:** all 13 observed tables, with the rows whose `available_at` is strictly before the moment. Without `--as-of` it is every row of the run, also sales that were keyed in after its last day. The columns are the ones named in `EXPORTED` in `export.py`. A new column stays out until someone adds it there on purpose. The table `price_list_changes` is in it too, but only when it had a row by that moment. Before that the export has no file for it and `export.json` does not name it, because an empty file would say that prices are going to rise. The same goes for `request_notes`, the notebook that some shops keep, and `advice_given`, the log of an adviser.
++- **What is in it:** all 13 observed tables, with the rows whose `available_at` is strictly before the moment. Without `--as-of` it is every row of the run, also sales that were keyed in after its last day. The columns are the ones named in `EXPORTED` in `export.py`. A new column stays out until someone adds it there on purpose. The table `price_list_changes` is in it too, but only when it had a row by that moment. Before that the export has no file for it and `export.json` does not name it, because an empty file would say that prices are going to rise. The same goes for `write_offs`, what a shop wrote off when it broke, `request_notes`, the notebook that some shops keep, and `advice_given`, the log of an adviser.
+ - **What is not in it:** the table `supplier_answers` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `order_id`, `variant_id` and `more_from_day`), the table `shifts` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `person_id`, `starts_at` and `ends_at`), the table `supplier_offers` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `offer_id`, `supplier_id`, `variant_id`, `units_left`, `unit_cost_cents`, `until_day` and `ordered`), the table `brand_deals` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `supplier_id`, `kind`, `variant_id`, `units`, `credit_cents` and `agreed`), the table `passed_over` with all its columns (`store_id`, `event_id`, `sequence`, `at`, `available_at`, `day`, `instead_of`, `style_id`, `color`, `supplier_id`, `sizes`, `launch_day`, `cost_cents` and `list_price_cents`), the hidden layer, `manifest.json`, the run report, the seed, the settings and the code version. The column `run_id` is left out too, because the usual run id has the seed in it. The command prints which run the export came from, and the export does not say. A path that gives the run away is refused, because a model can see the whole path of what it is given. The run's name, its id, the first 8 characters of its fingerprint and a seed of 8 digits or more may not be in the export's folder name or in any folder above it. Neither may `seed42` when 42 is the seed. A short seed by itself and the word "seed" are only refused in the last folder, because higher up they can be there by accident.
+ - **What is refused:** a run in which any store had `adviser="all-requests"`. That adviser is told of every request that was not met, and the size of the store's orders gives it away. The run's manifest says so under `diagnostic`, and a run of older code is known by the settings of its stores.
+ - **`export.json`** has the moment (`as_of`, empty for a whole run), the rows and columns of every table, a fingerprint of the exported rows, the warning below, and `made_from`: a short code that is the same for every run of one seed. The seed cannot be read from the code. Someone can guess a seed and check it against the code, but the `stores` table and the catalog already allow that, and there a guess takes about a hundredth of the time. So the code has no secret salt: everyone who compares exports would need the same one, and it would protect nothing more.
+@@ -463,6 +466,18 @@ A variant that is listed on that day or later has the new amounts in its `catalo
+ | `cost_cents` | What the store pays for one unit that it orders from this day on. It is there also when only the price is new | Not on the list |
+ | `list_price_cents` | The full price on the new list. It is there also when only the cost is new | Not on the list |
+ 
++#### `write_offs`
++
++Units that somebody took off the stock record when they broke, and the reason they typed in. Only with `writes_off`, and only in the shops that do it. **No row does not mean that nothing broke,** and a pair that is missing without a row was not always stolen. This table has a file only in a run with at least one such row.
++
++| Column | What it means | May a model see it? |
++|---|---|---|
++| `day` | The day on which it broke and was typed in | Not on the list |
++| `adjustment_id` | The `event_id` of the change in `adjustments` | To find rows |
++| `variant_id` | The variant | To find rows |
++| `units` | How many were taken off. Never more than the record had | Not on the list |
++| `reason` | `damage` | Not on the list |
++
+ #### `request_notes`
+ 
+ A line in the shop's notebook: somebody asked for this and did not get it. Only with `owner_hears`, and only in the shops that keep a notebook, about one in four. It has a part of those who asked, a smaller part on busy days, and now and then the size beside the right one. **No note does not mean that nobody asked.** `event_id` only counts the notes and leads to no shopper. A line is there from closing time on.
+@@ -585,7 +600,7 @@ Why the stock record was changed.
+ |---|---|---|
+ | `variant_id` | The variant | Never |
+ | `observed_event_id` | The row of the adjustments table this explains | Never |
+-| `cause` | The true reason: a recount, or `cleared` for leftovers that left the store | Never |
++| `cause` | The true reason: a recount, `cleared` for leftovers that left the store, or `written off` for a pair that broke | Never |
+ 
+ #### `traffic`
+ 
+diff --git a/ml/src/jambo_ml/simulate/assembly.py b/ml/src/jambo_ml/simulate/assembly.py
+index 39db910..50520d5 100644
+--- a/ml/src/jambo_ml/simulate/assembly.py
++++ b/ml/src/jambo_ml/simulate/assembly.py
+@@ -52,6 +52,7 @@ from jambo_ml.simulate.world.adviser import DIAGNOSIS, KNOWS
+ from jambo_ml.simulate.world.baskets import Baskets, baskets, second_wish
+ from jambo_ml.simulate.world.boxes_wait import boxes_wait
+ from jambo_ml.simulate.world.brand_taste import brand_taste, maker_of, standing_of
++from jambo_ml.simulate.world.broken_pairs import is_written_off, writes_off
+ from jambo_ml.simulate.world.broken_runs import (
+     BrokenRuns,
+     as_they_see_it,
+@@ -81,7 +82,7 @@ from jambo_ml.simulate.world.catalog_habits import USUAL as USUAL_CATALOG
+ from jambo_ml.simulate.world.catalog_habits import CatalogHabits, catalog_habits
+ from jambo_ml.simulate.world.choice import Offers, moved_by_a_discount, prepare, prepare_kinds
+ from jambo_ml.simulate.world.climate import climate
+-from jambo_ml.simulate.world.collections import LAUNCH_DAYS, collection_rule
++from jambo_ml.simulate.world.collections import LAUNCH_DAYS, CollectionRule, collection_rule
+ from jambo_ml.simulate.world.comes_again import (
+     ComesAgain,
+     Hoping,
+@@ -92,6 +93,7 @@ from jambo_ml.simulate.world.comes_again import (
+ )
+ from jambo_ml.simulate.world.core_styles import (
+     StyleSeasons,
++    core_rule,
+     is_out_of_season,
+     season_of,
+     style_seasons,
+@@ -129,6 +131,7 @@ from jambo_ml.simulate.world.goods import (
+     in_the_trades_seasons,
+ )
+ from jambo_ml.simulate.world.hears import Ears, hears_rule
++from jambo_ml.simulate.world.keeps_up import KeepsUp, keeps_up
+ from jambo_ml.simulate.world.known_dates import KnownDates, known_dates, share_that_comes_on
+ from jambo_ml.simulate.world.lasting_loss import LastingLoss, lasting_loss, share_that_comes
+ from jambo_ml.simulate.world.level_shelves import level_shelves, start_cents, usual_depth
+@@ -310,6 +313,11 @@ class WorldOptions:
+     # records list such a style from the day the store hears of it. All of it is an assumption and
+     # comes from no real store. Off, every style is on sale by day 60 of a run and none comes later.
+     collections: bool = False
++    # A shop takes in about as much new as its range loses in a year, and a few let it run down
++    # (ml/docs/world/KEEPS-UP.md). Off, how much comes has nothing to do with the shop, and one in
++    # five never takes in a new shoe. Every number is an assumption. It needs collections, and
++    # core_styles and carry_over, which say what wears out.
++    keeps_up: bool = False
+     # A run begins with the shop's whole range on the shelf (ml/docs/world/STEADY-START.md). The
+     # stock is as large as without it and spread over all of the range. What is new after the first
+     # day comes only with the shop's own collections, also in the first 60 days. And with
+@@ -699,6 +707,10 @@ class WorldOptions:
+     # same paper). In some shops it makes no difference. Every range is an assumption. It needs
+     # on_the_wall. Off, each size that is left sells as it did before.
+     broken_runs: bool = False
++    # When a brand is in trouble, that begins and ends on days of its own and lasts 4 to 35 days
++    # (ml/docs/world/BAD-SPELLS.md). Off, it lasts for whole fortnights that begin on the same days
++    # for every brand. As often and for as much of the year either way. It needs supplier_habits.
++    bad_spells: bool = False
+     # Most owners count the whole shop now and then, and between those they look into a few odd
+     # sizes an evening, the oddest first (ml/docs/world/STOCK-COUNTS.md). Some do neither. And when
+     # somebody asks for a size that the record has and the shelf has not, the staff often put that
+@@ -706,6 +718,10 @@ class WorldOptions:
+     # and comes from no real store. Off, every size that has not sold for some weeks is counted,
+     # again and again, so the record is right on nearly every day.
+     stock_counts: bool = False
++    # Somebody who breaks a pair takes it off the stock record and types in why, in most shops and
++    # never every time (ml/docs/world/BROKEN-PAIRS.md). Off, a broken pair and a stolen one leave
++    # the same trace: none, until a count. Every number is an assumption. It needs shrinkage.
++    writes_off: bool = False
+     # Whoever counts is paid for the hours, or is the owner of a shop without staff. One to three
+     # sizes of a hundred are written down wrong, mostly by one pair. And one owner in three has the
+     # fifth of the shoes that sells best counted once a week (ml/docs/world/COUNTS-ARE-WORK.md).
+@@ -1070,6 +1086,8 @@ class WorldOptions:
+             raise ValueError(
+                 "price_elsewhere is about shoppers who mind a price. It needs tag_price"
+             )
++        if self.writes_off and not self.shrinkage:
++            raise ValueError("writes_off is about pairs that break in the shop. It needs shrinkage")
+         if self.worn_range and not (self.goods and self.core_styles and self.demand_habits):
+             raise ValueError(
+                 "worn_range is about what an old shoe is worth to the range. It needs goods with "
+@@ -1136,6 +1154,11 @@ class WorldOptions:
+                 "steady_start is about a range that is on the shelf from the first day, and "
+                 "without collections nothing would ever be new after it. It needs collections"
+             )
++        if self.keeps_up and not (self.collections and self.core_styles and self.carry_over):
++            raise ValueError(
++                "keeps_up is about how much new a shop takes in for what wears out. It needs "
++                "collections, core_styles and carry_over"
++            )
+         if self.carry_over and not self.core_styles:
+             raise ValueError(
+                 "carry_over is about seasonal shoes whose season comes back, and without "
+@@ -1297,6 +1320,11 @@ class WorldOptions:
+                 "broken_runs is about shoes that shoppers pass over, and without on_the_wall they "
+                 "ask for all of them. It needs on_the_wall"
+             )
++        if self.bad_spells and not self.supplier_habits:
++            raise ValueError(
++                "bad_spells is about when a brand's trouble begins and ends, and how much of it "
++                "there is stays with its habits. It needs supplier_habits"
++            )
+         if self.one_shipment and not self.supplier_habits:
+             raise ValueError(
+                 "one_shipment is about how a supplier sends what it was going to send, and how "
+@@ -1373,14 +1401,30 @@ def _range_settings(
+     return settings
+ 
+ 
+-def _collections_settings(seed: int, store: Store, coming: Sequence[Variant]) -> dict[str, object]:
++def _way_to_keep_up(seed: int, store_id: str) -> KeepsUp:
++    """How much of what wears out this shop replaces, with keeps_up."""
++    return keeps_up(seed, store_id, core_rule(seed, store_id), carry_rule(seed, store_id))
++
++
++def _renews(seed: int, store_id: str, options: WorldOptions) -> CollectionRule:
++    """How often new styles come to this shop, and how many."""
++    if options.keeps_up:
++        return _way_to_keep_up(seed, store_id).rule
++    return collection_rule(seed, store_id)
++
++
++def _collections_settings(
++    seed: int, store: Store, coming: Sequence[Variant], options: WorldOptions
++) -> dict[str, object]:
+     """The store's habit and what the run lists because of it. Hidden truth, manifest only.
+ 
+     coming is what comes after the opening range. A day of arrival after the run's last day is that
+     of a collection of which the store has heard by then.
+     """
+-    return {
+-        "rule": asdict(collection_rule(seed, store.store_id)),
++    way = _way_to_keep_up(seed, store.store_id) if options.keeps_up else None
++    kept = {} if way is None else {"wears_out": way.wears_out, "replaces": way.replaces}
++    return kept | {
++        "rule": asdict(_renews(seed, store.store_id, options)),
+         "arrival_days": [day.isoformat() for day in sorted({row.launch for row in coming})],
+         "styles_added": len({row.style_id for row in coming}),
+     }
+@@ -2678,6 +2722,7 @@ def world_store(
+             # The earliest that a style is shown before it is on sale.
+             days=days_of_news + (CLOSES_DAYS[1] + SHOWS_DAYS[1] if ahead else 0),
+             collections=True,
++            renews=_renews(seed, store.store_id, options),
+             when_the_trade_delivers=options.trades_calendar,
+             for_the_cold=winters.for_the_cold if options.trades_calendar and winters else 0.5,
+         )
+@@ -2702,6 +2747,7 @@ def world_store(
+         # not: the same ones as without it, and some more.
+         own = operation_rules(seed, store.store_id, swaps=options.exchanges)
+         operations = own.allowed_by(operations)
++    breakages = writes_off(seed, store.store_id) if options.writes_off else None
+     troubles = DrawnTroubles(
+         seed=seed,
+         store_id=store.store_id,
+@@ -2709,6 +2755,9 @@ def world_store(
+         sellable_share=demand.sellable_share,
+         habits=record_habits(seed, store.store_id) if options.record_habits else None,
+         to_the_moment=options.exchanges,
++        writes_off=None
++        if breakages is None
++        else partial(is_written_off, breakages, seed, store.store_id),
+     )
+     interim = troubles.settings()
+     # What the store really got, where the options alone do not say it.
+@@ -2731,7 +2780,7 @@ def world_store(
+             "place": place % AGAIN,
+         }
+     if options.collections:
+-        resolved["collections"] = _collections_settings(seed, store, rows[len(opening) :])
++        resolved["collections"] = _collections_settings(seed, store, rows[len(opening) :], options)
+     if options.demand_habits:
+         resolved["demand_habits"] = asdict(demand)
+     if options.store_calendar and options.conditions:
+@@ -2992,6 +3041,8 @@ def world_store(
+         }
+         last_day = first_day + timedelta(days=days - 1)
+         resolved["supplier_stock"] = _stock_settings(seed, stock_of, rows, last_day)
++    if breakages is not None and operations.shrinkage:
++        resolved["writes_off"] = asdict(breakages)
+     # What is really there on the first morning, and what the record says of it.
+     opening_units = {
+         row.variant_id: round(row.opening_units * options.stock_multiplier) for row in rows
+@@ -3268,6 +3319,7 @@ def world_store(
+             one_shipment=options.one_shipment,
+             supplier_kinds=options.supplier_kinds,
+             brand_turns=options.brand_turns,
++            bad_spells=options.bad_spells,
+             stock_counts=options.stock_counts,
+             counts_are_work=options.counts_are_work,
+             owner_evenings=options.owner_evenings,
+@@ -3294,7 +3346,7 @@ def world_store(
+             else None,
+             launch_days=launch_days,
+             renews_its_range=options.collections
+-            and collection_rule(seed, store.store_id).a_year > 0,
++            and _renews(seed, store.store_id, options).a_year > 0,
+             catalog_habits=habits,
+             season_view=options.season_view,
+             seasons=view,
+diff --git a/ml/src/jambo_ml/simulate/assembly_back_office.py b/ml/src/jambo_ml/simulate/assembly_back_office.py
+index 437a15d..6aed1e9 100644
+--- a/ml/src/jambo_ml/simulate/assembly_back_office.py
++++ b/ml/src/jambo_ml/simulate/assembly_back_office.py
+@@ -150,7 +150,7 @@ from jambo_ml.simulate.world.markdown_steps import MarkdownSteps, Tagged, markdo
+ from jambo_ml.simulate.world.merchant import Snapshot, Terms
+ from jambo_ml.simulate.world.mishaps import Mishaps, repair_bills
+ from jambo_ml.simulate.world.nearest_box import one_more_share
+-from jambo_ml.simulate.world.network import deliveries
++from jambo_ml.simulate.world.network import SPELL_DAYS, deliveries
+ from jambo_ml.simulate.world.new_openings import NewOpening, takes_a_pay, takes_home
+ from jambo_ml.simulate.world.order_days import OrderDays, order_days
+ from jambo_ml.simulate.world.other_costs import LAST_LOAN_DAY, OtherCosts, other_bills, rent_now
+@@ -583,6 +583,9 @@ class WorldBackOffice:
+     supplier_kinds: bool = False
+     # Whether a brand can change for good on a day of the run (world/brand_turns.py).
+     brand_turns: bool = False
++    # Whether a brand's trouble begins and ends on days of its own (BAD-SPELLS.md). It needs
++    # supplier_habits.
++    bad_spells: bool = False
+     # What each brand sends at least, by id (SMALLEST-ORDER.md). It is on the brand's price list, so
+     # the owner knows it. None: every brand sends any order.
+     smallest_orders: Mapping[str, SmallestOrder] | None = None
+@@ -1071,6 +1074,8 @@ class WorldBackOffice:
+             name: supplier_habits(self.seed, name) if self.supplier_habits else None
+             for name in sorted({row.supplier_id for row in self.rows})
+         }
++        if self.bad_spells and not self.supplier_habits:
++            raise ValueError("A brand's bad spells go by its habits")
+         if self.supplier_kinds:
+             if not (self.supplier_habits and self.one_shipment):
+                 raise ValueError("A kind of brand is about its habits and its boxes")
+@@ -1300,6 +1305,9 @@ class WorldBackOffice:
+         drawn = {name: _written(habits) for name, habits in self.habits_of.items() if habits}
+         if drawn:
+             settings["supplier_habits"] = drawn
++        if self.bad_spells:
++            # The days themselves are for nobody: they follow from the seed.
++            settings["bad_spells"] = {"days": list(SPELL_DAYS)}
+         if self.one_shipment:
+             settings["one_shipment"] = {
+                 name: {"apart": rule.apart, "no_box_on": list(rule.no_box_on)}
+@@ -4334,6 +4342,7 @@ class WorldBackOffice:
+             habits=self.habits_of[supplier_id] if kind is None else kind.habits,
+             one_shipment=self.one_shipment,
+             short_boxes=None if kind is None else kind.short_boxes,
++            own_spells=self.bad_spells,
+         )
+         return self._expect(order, schedule)
+ 
+@@ -4400,7 +4409,9 @@ class WorldBackOffice:
+         habits = self.habits_of[quote.offer.supplier_id]
+         if (kind := self._kind_on(today, quote.offer.supplier_id)) is not None:
+             habits = kind.carton_habits
+-        for order_id, event in carton_deliveries_by_habit(self.seed, quote, today, habits=habits):
++        for order_id, event in carton_deliveries_by_habit(
++            self.seed, quote, today, habits=habits, own_spells=self.bad_spells
++        ):
+             schedule[order_id].append(event)
+         return [self._expect(line, schedule[line.order_id]) for line in lines]
+ 
+diff --git a/ml/src/jambo_ml/simulate/audit/dice.py b/ml/src/jambo_ml/simulate/audit/dice.py
+index 90b76d5..1c67dc3 100644
+--- a/ml/src/jambo_ml/simulate/audit/dice.py
++++ b/ml/src/jambo_ml/simulate/audit/dice.py
+@@ -217,7 +217,19 @@ SHARED_WITH_REBUILT: Final[Mapping[str, str]] = {
+     "brand-turns-v1": "a brand gets worse or better for all its stores on the same day",
+ }
+ 
+-SHARED: Final = SHARED_ON_PURPOSE | SHARED_WITH_HABITS | SHARED_WITH_SHOPS | SHARED_WITH_REBUILT
++# And with settings that are in no list yet (bad_spells). When one joins REBUILT, its names go up.
++SHARED_IF_ASKED: Final[Mapping[str, str]] = {
++    "network-spells-v1": "a brand's trouble begins on the same day for all its stores",
++    "network-spell-v1": "a brand in trouble is in trouble for all its stores",
++}
++
++SHARED: Final = (
++    SHARED_ON_PURPOSE
++    | SHARED_WITH_HABITS
++    | SHARED_WITH_SHOPS
++    | SHARED_WITH_REBUILT
++    | SHARED_IF_ASKED
++)
+ 
+ # Two places that throw the same dice on purpose, by how the names end that they may share.
+ SAME_LOOK: Final = frozenset(
+diff --git a/ml/src/jambo_ml/simulate/core/interfaces.py b/ml/src/jambo_ml/simulate/core/interfaces.py
+index 8cbce0e..8fb4333 100644
+--- a/ml/src/jambo_ml/simulate/core/interfaces.py
++++ b/ml/src/jambo_ml/simulate/core/interfaces.py
+@@ -109,7 +109,8 @@ class Loss:
+     """Units that leave the shelf without anyone writing it down.
+ 
+     If fewer are there by then, only those are lost, and with none left nothing happens. cause
+-    is the true reason. The whole event is written to the hidden output only.
++    is the true reason. The whole event is written to the hidden output only. With written_off
++    somebody saw it happen, takes the units off the stock record at once and types in why.
+     """
+ 
+     loss_id: str
+@@ -117,6 +118,8 @@ class Loss:
+     variant_id: str
+     units: int
+     cause: str
++    # Not in the text of a loss, so that a run without the setting reads as it always did.
++    written_off: bool = field(default=False, repr=False)
+ 
+ 
+ @dataclass(frozen=True)
+diff --git a/ml/src/jambo_ml/simulate/core/store_run.py b/ml/src/jambo_ml/simulate/core/store_run.py
+index 22c7949..f1991fe 100644
+--- a/ml/src/jambo_ml/simulate/core/store_run.py
++++ b/ml/src/jambo_ml/simulate/core/store_run.py
+@@ -148,12 +148,15 @@ from jambo_ml.simulate.observations.observed import (
+     StoreDay,
+     StoreProfile,
+     WorkedShift,
++    WriteOff,
+ )
+ 
+ # The hidden cause of a change to the record that came from counting the shelf.
+ RECOUNT = "recount"
+ # And the one of a change that came from clearing out what was left of an item.
+ CLEARED = "cleared"
++# And the cause when somebody writes off what broke.
++WRITTEN_OFF = "written off"
+ 
+ A_DAY = timedelta(days=1)
+ 
+@@ -176,6 +179,7 @@ class _Rows:
+     stores: list[StoreProfile] = field(default_factory=list)
+     store_days: list[StoreDay] = field(default_factory=list)
+     supplier_answers: list[ObservedAnswer] = field(default_factory=list)
++    write_offs: list[WriteOff] = field(default_factory=list)
+     request_notes: list[RequestNote] = field(default_factory=list)
+     advice_given: list[AdviceGiven] = field(default_factory=list)
+     supplier_offers: list[ObservedOffer] = field(default_factory=list)
+@@ -1329,7 +1333,7 @@ class StoreRun:
+             self._put_off([sold], late)
+ 
+     def _lose(self, event: Scheduled, loss: Loss) -> None:
+-        """Take units off the shelf. The hidden row is the only trace of it."""
++        """Take units off the shelf. The hidden row is the only trace of what nobody writes off."""
+         # Shoppers may have bought some of them since the morning.
+         units = min(loss.units, self.inventory.physical(loss.variant_id))
+         if units == 0:
+@@ -1344,6 +1348,35 @@ class StoreRun:
+                 cause=loss.cause,
+             )
+         )
++        if loss.written_off:
++            self._write_off(event, loss, units)
++
++    def _write_off(self, event: Scheduled, loss: Loss, units: int) -> None:
++        """Somebody takes what broke off the record and types in why.
++
++        A till takes off no more than it says there is.
++        """
++        said = min(units, self.inventory.recorded(loss.variant_id))
++        if said <= 0:
++            return
++        self.inventory.adjust_record(f"{event.key}/written-off", loss.variant_id, -said)
++        seen = self._write_adjustment(event, loss.variant_id, -said, WRITTEN_OFF)
++        number = len(self.rows.write_offs) + 1
++        self.rows.write_offs.append(
++            WriteOff(
++                run_id=self.run_id,
++                store_id=self.scenario.store.store_id,
++                event_id=f"write-off/{number}",
++                sequence=number,
++                at=event.at,
++                available_at=event.at,
++                day=self._local_day(event.at),
++                adjustment_id=seen.event_id,
++                variant_id=loss.variant_id,
++                units=said,
++                reason=loss.cause,
++            )
++        )
+ 
+     def _clear_out(self, event: Scheduled, variant_id: str) -> None:
+         """What is left of this variant leaves the store, and the owner hears how many it was."""
+diff --git a/ml/src/jambo_ml/simulate/export.py b/ml/src/jambo_ml/simulate/export.py
+index e36ddc2..c6983e8 100644
+--- a/ml/src/jambo_ml/simulate/export.py
++++ b/ml/src/jambo_ml/simulate/export.py
+@@ -262,6 +262,20 @@ EXPORTED_WITH_ROWS: Final[Mapping[str, Sequence[str]]] = {
+         "cost_cents",
+         "list_price_cents",
+     ),
++    # A till asks why a pair is taken off the stock, and this is what was typed in. Only a shop
++    # that writes off what breaks has a row.
++    "write_offs": (
++        "store_id",
++        "event_id",
++        "sequence",
++        "at",
++        "available_at",
++        "day",
++        "adjustment_id",
++        "variant_id",
++        "units",
++        "reason",
++    ),
+     # The shop's notebook of what people asked for in vain. Only a shop that keeps one has a row.
+     "request_notes": (
+         "store_id",
+@@ -307,6 +321,7 @@ LEFT_OUT: Final[Mapping[str, Sequence[str]]] = {
+     "stores": ("run_id",),
+     "store_days": ("run_id",),
+     "price_list_changes": ("run_id",),
++    "write_offs": ("run_id",),
+     "request_notes": ("run_id",),
+     "advice_given": ("run_id",),
+     # The whole table: what a shop asks its brands is an email or a call, and in no till system.
+diff --git a/ml/src/jambo_ml/simulate/observations/observed.py b/ml/src/jambo_ml/simulate/observations/observed.py
+index ac5c8f7..5308f91 100644
+--- a/ml/src/jambo_ml/simulate/observations/observed.py
++++ b/ml/src/jambo_ml/simulate/observations/observed.py
+@@ -292,6 +292,28 @@ class PassedOver:
+     list_price_cents: int
+ 
+ 
++@dataclass(frozen=True)
++class WriteOff:
++    """Units that somebody took off the stock record when they broke, with the reason typed in.
++
++    The change itself is in adjustments, like every other. Only some shops do this, and none does
++    it every time (writes_off in WorldOptions). No row says nothing: the pair may have been stolen,
++    or broken and not written down.
++    """
++
++    run_id: str
++    store_id: str
++    event_id: str  # counts the write-offs
++    sequence: int
++    at: datetime
++    available_at: datetime
++    day: date
++    adjustment_id: str  # event_id in adjustments
++    variant_id: str
++    units: int
++    reason: str
++
++
+ @dataclass(frozen=True)
+ class RequestNote:
+     """A line in the shop's notebook: somebody asked for this and did not get it.
+@@ -491,6 +513,7 @@ class ObservedLog:
+     store_days: tuple[StoreDay, ...] = ()
+     supplier_answers: tuple[ObservedAnswer, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+     price_list_changes: tuple[PriceListChange, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
++    write_offs: tuple[WriteOff, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+     request_notes: tuple[RequestNote, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+     advice_given: tuple[AdviceGiven, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+     shifts: tuple[WorkedShift, ...] = field(default=(), metadata=ONLY_WITH_ROWS)
+diff --git a/ml/src/jambo_ml/simulate/realism/gate.py b/ml/src/jambo_ml/simulate/realism/gate.py
+index 6b9730f..91ada4b 100644
+--- a/ml/src/jambo_ml/simulate/realism/gate.py
++++ b/ml/src/jambo_ml/simulate/realism/gate.py
+@@ -113,7 +113,7 @@ ANNOUNCED_OPTIONS: Final[frozenset[str]] = frozenset(
+         "next_versions trades_calendar departments size_runs economy neighbours "
+         "price_elsewhere worn_range sale_draws fits_its_sales sale_ladder steady_hours tired_owner "
+         "quiet_hours wall_room pays_first booking_discount brand_swaps supplier_ends_it "
+-        "shared_shoppers "
++        "shared_shoppers writes_off bad_spells keeps_up "
+         "opening_hours known_dates closeouts overheads mishaps staff_roster busy_floor "
+         "able_staff thin_floor paid_cover stretched_mistakes boxes_wait owner_evenings"
+     ).split()
+diff --git a/ml/src/jambo_ml/simulate/troubles.py b/ml/src/jambo_ml/simulate/troubles.py
+index 4fb4d72..22a326e 100644
+--- a/ml/src/jambo_ml/simulate/troubles.py
++++ b/ml/src/jambo_ml/simulate/troubles.py
+@@ -15,8 +15,8 @@ a late spell from the store and the day.
+ So nothing here changes with the batch, with other stores or with the length of the run.
+ """
+ 
+-from collections.abc import Mapping
+-from dataclasses import asdict, dataclass
++from collections.abc import Callable, Mapping
++from dataclasses import asdict, dataclass, replace
+ from datetime import timedelta
+ from random import Random
+ from typing import Final
+@@ -95,6 +95,8 @@ class DrawnTroubles:
+     # no till makes its sales on the whole second. So the return then gets a part of a second,
+     # from dice of its own: every other draw stays as it was.
+     to_the_moment: bool = False
++    # Whether somebody writes off the loss of this id and cause when it happens. None: nobody does.
++    writes_off: Callable[[str, str], bool] | None = None
+     # Whether worn goods get their money back. Otherwise the buyer keeps them.
+     takes_worn: bool = True
+ 
+@@ -136,14 +138,17 @@ class DrawnTroubles:
+ 
+     def _loss(self, day: BusinessDay, variant_id: str) -> Loss:
+         rng = stream(self.seed, "loss", self.store_id, day.day.isoformat(), variant_id)
+-        causes = self._loss_causes()
+-        return Loss(
+-            loss_id=f"loss/{day.day}/{variant_id}",
++        causes, loss_id = self._loss_causes(), f"loss/{day.day}/{variant_id}"
++        loss = Loss(
++            loss_id=loss_id,
+             at=day.opens_at + _during(rng, day),
+             variant_id=variant_id,
+             units=1,
+             cause=rng.choices(list(causes), weights=list(causes.values()))[0],
+         )
++        if self.writes_off is None:
++            return loss
++        return replace(loss, written_off=self.writes_off(loss_id, loss.cause))
+ 
+     def typed_units(self, delivery: Delivery, likelier: float = 1.0) -> int:
+         """What someone types in for this delivery."""
+diff --git a/ml/tests/audit/test_audit_dice.py b/ml/tests/audit/test_audit_dice.py
+index 81fe0f8..100d49e 100644
+--- a/ml/tests/audit/test_audit_dice.py
++++ b/ml/tests/audit/test_audit_dice.py
+@@ -1,6 +1,7 @@
+ """No two stores and no two effects may share dice, unless they are meant to."""
+ 
+ import random
++from dataclasses import replace
+ from datetime import date
+ from random import Random
+ from types import ModuleType
+@@ -111,3 +112,12 @@ def test_the_rebuilt_world_shares_nothing_else_either() -> None:
+     assert dice.used_in_two_places(made) == {}
+     effects = {dice.effect(name, 42) for names in made for name in names}
+     assert dice.SHARED_WITH_REBUILT.keys() <= effects
++
++
++def test_what_no_list_has_on_yet_shares_only_what_it_says() -> None:
++    asked = replace(dice.REBUILT, bad_spells=True, writes_off=True)
++    made = dice.dice_of_stores(42, dice.STORES // 2, dice.DAYS, MONDAY, asked)
++    assert dice.shared_by_stores(made, 42) == {}
++    assert dice.used_in_two_places(made) == {}
++    effects = {dice.effect(name, 42) for names in made for name in names}
++    assert dice.SHARED_IF_ASKED.keys() <= effects
+diff --git a/ml/tests/core/test_sim_back_office.py b/ml/tests/core/test_sim_back_office.py
+index 3d5409c..73e1746 100644
+--- a/ml/tests/core/test_sim_back_office.py
++++ b/ml/tests/core/test_sim_back_office.py
+@@ -1278,7 +1278,10 @@ def a_run_that_fills_every_table() -> RunResult:
+             crowd_loss=CrowdLoss(DAY_TWO, 0.4, 0, None),
+             return_visits={"r1": ReturnVisit(timedelta(hours=1), True, "unworn")},
+             # Both pairs in the boxes of a 9: the 9, and the 8 that went into another box.
+-            losses=(Loss("loss-1", at(DAY_ONE, 12), SIZE_9, 2, "theft"),),
++            losses=(
++                Loss("loss-1", at(DAY_ONE, 12), SIZE_9, 2, "theft"),
++                Loss("loss-2", at(DAY_ONE, 12), SIZE_8, 1, "damage", written_off=True),
++            ),
+             typed_units={"po-1/final": 6},
+             late_entries={"r1": LateEntry(timedelta(minutes=30), "connection down")},
+             till=AlwaysTheOtherSize(),
+diff --git a/ml/tests/core/test_sim_export.py b/ml/tests/core/test_sim_export.py
+index 9605d2e..0f63cf6 100644
+--- a/ml/tests/core/test_sim_export.py
++++ b/ml/tests/core/test_sim_export.py
+@@ -37,6 +37,7 @@ from jambo_ml.simulate.core.interfaces import (
+     Delivery,
+     Evening,
+     LateEntry,
++    Loss,
+     NewPrice,
+     PlacedOrder,
+     PlannedDelivery,
+@@ -146,6 +147,7 @@ def the_store(**changes: object) -> StoreScenario:
+         variants=(replace(boot("8", 0, SIZE_8), new_prices=(DEARER,)), boot("9", 1, SIZE_9)),
+         back_office=office,
+         ears=Notebook(),
++        losses=(Loss("broke", at(DAY_TWO, 16), SIZE_8, 1, "damage", written_off=True),),
+         late_entries={"late": LateEntry(timedelta(minutes=30), "written on paper")},
+         return_visits={"on-time": ReturnVisit(timedelta(hours=2), True, "unworn")},
+         **changes,
+@@ -557,7 +559,7 @@ def test_the_tables_that_may_be_missing_are_those_that_a_run_may_lack() -> None:
+     left_out = {"supplier_answers", "shifts", "supplier_offers", "brand_deals", "passed_over"}
+     assert (
+         set(EXPORTED_WITH_ROWS)
+-        == {"price_list_changes", "request_notes", "advice_given"}
++        == {"price_list_changes", "write_offs", "request_notes", "advice_given"}
+         == marked - left_out
+     )
+ 
+diff --git a/ml/tests/core/test_sim_storage.py b/ml/tests/core/test_sim_storage.py
+index 9f39378..c349a85 100644
+--- a/ml/tests/core/test_sim_storage.py
++++ b/ml/tests/core/test_sim_storage.py
+@@ -50,6 +50,7 @@ ONLY_WITH_ROWS = ("hidden", "range_drops")
+ ANSWERS = ("observed", "supplier_answers")
+ NEW_PRICES = ("observed", "price_list_changes")
+ NOTES = ("observed", "request_notes")
++WRITE_OFFS = ("observed", "write_offs")
+ ADVICE = ("observed", "advice_given")
+ SHIFTS = ("observed", "shifts")
+ OFFERS = ("observed", "supplier_offers")
+@@ -86,7 +87,7 @@ def with_a_file(layer: str) -> dict[str, type]:
+     )
+     emails = {OFFERS, DEALS, SHEETS}
+     without = (
+-        {ONLY_WITH_ROWS, ANSWERS, NEW_PRICES, NOTES, ADVICE, SHIFTS}
++        {ONLY_WITH_ROWS, ANSWERS, NEW_PRICES, NOTES, WRITE_OFFS, ADVICE, SHIFTS}
+         | emails
+         | {("hidden", name) for name in others}
+     )
+diff --git a/ml/tests/core/test_sim_troubles.py b/ml/tests/core/test_sim_troubles.py
+index 90d40f6..7d8e943 100644
+--- a/ml/tests/core/test_sim_troubles.py
++++ b/ml/tests/core/test_sim_troubles.py
+@@ -17,6 +17,7 @@ from sim_fixture import two_size_store as plain_store
+ from jambo_ml.simulate import troubles as troubles_module
+ from jambo_ml.simulate.core.clock import BusinessDay, business_days
+ from jambo_ml.simulate.core.interfaces import (
++    Adjustment,
+     BookPosting,
+     Delivery,
+     Evening,
+@@ -322,6 +323,29 @@ def test_nothing_the_store_can_see_changes_when_a_unit_is_lost() -> None:
+     assert lost.hidden != kept.hidden
+ 
+ 
++def test_somebody_who_writes_off_what_broke_takes_it_off_the_record_too() -> None:
++    broke = Loss("loss-1", at(DAY_ONE, 12), SIZE_8, 2, "damage", written_off=True)
++    result = run(store_with(size_8_units=3, losses=(broke,)))
++    assert closing(result) == [(1, 1), (1, 1), (1, 1)]
++    (row,), (change,) = result.observed.write_offs, result.observed.adjustments
++    assert (row.units, row.reason, row.adjustment_id) == (2, "damage", change.event_id)
++    assert [loss.units for loss in result.hidden.losses] == [2]
++    assert adds_up(result)
++
++
++def test_a_till_takes_off_no_more_than_it_says_there_is() -> None:
++    # The record has one pair less than the shelf, by a mistake made before.
++    mistake = Adjustment("wrong", at(DAY_ONE, 11), SIZE_8, -1, "typed in wrong")
++    for units, said in ((2, 1), (1, 0)):
++        broke = Loss("loss-1", at(DAY_ONE, 12), SIZE_8, units, "damage", written_off=True)
++        scenario = store_with(size_8_units=units, losses=(broke,))
++        result = run(replace(scenario, adjustments=(mistake,)))
++        assert closing(result)[0] == (0, 0)
++        assert [row.units for row in result.observed.write_offs] == [said][: bool(said)]
++        assert len(result.observed.adjustments) == 1 + bool(said)
++        assert adds_up(result)
++
++
+ def test_a_shopper_after_the_loss_finds_an_empty_shelf_while_the_record_says_one() -> None:
+     before = Request("r1", at(DAY_ONE, 11), SIZE_8)
+     same_minute = Request("r1", at(DAY_ONE, 12), SIZE_8)
+diff --git a/ml/tests/integration/test_sim_generate.py b/ml/tests/integration/test_sim_generate.py
+index 952fa82..a01cb6b 100644
+--- a/ml/tests/integration/test_sim_generate.py
++++ b/ml/tests/integration/test_sim_generate.py
+@@ -313,6 +313,8 @@ NEEDS = {
+     "worn_range": ("goods", "core_styles", "demand_habits"),
+     "pays_first": ("supplier_credit",),
+     "shared_shoppers": ("core_styles",),
++    "keeps_up": ("collections", "core_styles", "carry_over"),
++    "bad_spells": ("supplier_habits",),
+     "supplier_ends_it": ("supplier_credit", "fixed_costs"),
+     "sale_draws": ("tag_price",),
+     "settled_stock": ("catalog_habits",),
+diff --git a/ml/tests/integration/test_sim_world_bad_spells.py b/ml/tests/integration/test_sim_world_bad_spells.py
+new file mode 100644
+index 0000000..2d1b575
+--- /dev/null
++++ b/ml/tests/integration/test_sim_world_bad_spells.py
+@@ -0,0 +1,110 @@
++"""A brand whose trouble begins and ends on days of its own, in a run (world/network.py)."""
++
++from collections import defaultdict
++from dataclasses import replace
++from datetime import date
++from functools import lru_cache
++
++import pytest
++
++from jambo_ml.simulate import assembly_back_office
++from jambo_ml.simulate.assembly import WorldOptions, world_store
++from jambo_ml.simulate.core.run import RunResult, run_batch
++from jambo_ml.simulate.generate import parse
++from jambo_ml.simulate.reconcile import reconcile
++from jambo_ml.simulate.world import network
++from jambo_ml.simulate.world.merchant import Terms
++from jambo_ml.simulate.world.network import SPELL_DAYS, deliveries
++from jambo_ml.simulate.world.supplier_habits import supplier_habits
++from jambo_ml.simulate.world.supplier_kinds import supplier_kind
++from jambo_ml.simulate.world.supply import Order
++
++SEED, MONDAY = 42, date(2026, 1, 5)
++OFF = WorldOptions(supplier_habits=True, one_shipment=True, supplier_kinds=True, owner_habits=True)
++ON = replace(OFF, bad_spells=True)
++
++
++@lru_cache(maxsize=8)
++def lived(index: int, options: WorldOptions, days: int = 200) -> RunResult:
++    scenario = world_store(SEED, index, MONDAY, days, options)
++    return run_batch(run_id="run-1", seed=SEED, scenarios=[scenario], code_revision="test")
++
++
++def test_it_is_refused_without_the_habits() -> None:
++    assert WorldOptions().bad_spells is False
++    with pytest.raises(ValueError, match="bad_spells is about .* It needs supplier_habits"):
++        WorldOptions(bad_spells=True)
++    office = world_store(SEED, 1, MONDAY, 5, OFF).back_office
++    with pytest.raises(ValueError, match="bad spells"):
++        replace(office, supplier_habits=False, supplier_kinds=False, bad_spells=True)
++
++
++def test_switched_off_nobody_asks_for_a_spell(monkeypatch: pytest.MonkeyPatch) -> None:
++    def never(*_: object, **__: object) -> None:
++        raise AssertionError("somebody asked when a spell began")
++
++    monkeypatch.setattr(network, "spell", never)
++    lived.__wrapped__(3, OFF, 40)
++    with pytest.raises(AssertionError, match="spell"):
++        lived.__wrapped__(3, ON, 40)
++
++
++def test_the_manifest_says_how_long_and_never_when() -> None:
++    was, now = (
++        dict(world_store(SEED, 3, MONDAY, 1, options).source["resolved"]) for options in (OFF, ON)
++    )
++    assert now.pop("bad_spells") == {"days": list(SPELL_DAYS)}
++    assert now == was
++
++
++@pytest.mark.parametrize("index", [1, 3])
++def test_every_box_of_a_run_comes_as_its_brand_s_own_spell_says(index: int) -> None:
++    result = lived(index, ON)
++    plans = defaultdict(list)
++    for plan in result.hidden.delivery_plans:
++        plans[plan.order_id].append((plan.arrives_day, plan.units_to_receive, plan.units_to_cancel))
++    another = 0
++    for row in result.observed.purchase_orders:
++        kind = supplier_kind(SEED, row.supplier_id, supplier_habits(SEED, row.supplier_id))
++        terms = Terms(row.unit_cost_cents, 1, 1, (row.promised_day - row.day).days)
++        order = Order(row.order_id, row.variant_id, row.day, row.units, terms)
++        own, calendar = (
++            [
++                (event.due, event.received, event.cancelled)
++                for event in deliveries(
++                    SEED,
++                    row.supplier_id,
++                    order,
++                    habits=kind.habits,
++                    one_shipment=True,
++                    short_boxes=kind.short_boxes,
++                    own_spells=spells,
++                )
++            ]
++            for spells in (True, False)
++        )
++        assert plans[row.order_id] == own, row
++        another += own != calendar
++    assert another > 0
++    assert not reconcile(result.observed, result.hidden)
++
++
++def test_a_carton_goes_by_them_too(monkeypatch: pytest.MonkeyPatch) -> None:
++    asked = []
++    sends = assembly_back_office.carton_deliveries_by_habit
++
++    def watched(*given: object, **named: object) -> object:
++        asked.append(named["own_spells"])
++        return sends(*given, **named)
++
++    monkeypatch.setattr(assembly_back_office, "carton_deliveries_by_habit", watched)
++    for index in (0, 6, 10):  # their owners take cartons
++        lived.__wrapped__(index, replace(ON, cartons=True, owner_habits=False), 91)
++    assert asked
++    assert all(asked)
++
++
++def test_the_command_takes_it() -> None:
++    small = ["--seed", "42", "--stores", "1", "--days", "7", "--first-day", "2026-01-05"]
++    on = parse([*small, "--supplier-habits", "--bad-spells"])
++    assert on.settings.options == WorldOptions(supplier_habits=True, bad_spells=True)
+diff --git a/ml/tests/integration/test_sim_world_keeps_up.py b/ml/tests/integration/test_sim_world_keeps_up.py
+new file mode 100644
+index 0000000..818546a
+--- /dev/null
++++ b/ml/tests/integration/test_sim_world_keeps_up.py
+@@ -0,0 +1,64 @@
++"""A shop that replaces what wears out, in the runtime (world/keeps_up.py)."""
++
++from dataclasses import asdict, replace
++from datetime import date
++
++import pytest
++
++from jambo_ml.simulate.assembly import WorldOptions, world_store
++from jambo_ml.simulate.audit.dice import REBUILT
++from jambo_ml.simulate.core.interfaces import StoreScenario, VariantInfo
++from jambo_ml.simulate.core.run import run_stores
++from jambo_ml.simulate.reconcile import reconcile
++from jambo_ml.simulate.world.carry_over import carry_rule
++from jambo_ml.simulate.world.collections import collection_rule
++from jambo_ml.simulate.world.core_styles import core_rule
++from jambo_ml.simulate.world.keeps_up import keeps_up
++from jambo_ml.simulate.world.line_sheets import place_of
++
++SEED, MONDAY, YEAR = 42, date(2026, 1, 5), 364
++OFF, ON = replace(REBUILT, keeps_up=False), replace(REBUILT, keeps_up=True)
++
++
++def test_it_is_refused_without_what_says_what_wears_out() -> None:
++    assert WorldOptions().keeps_up is False
++    with pytest.raises(ValueError, match="keeps_up is about .* core_styles and carry_over"):
++        WorldOptions(keeps_up=True)
++
++
++def first_range(shop: StoreScenario) -> dict[VariantInfo, int]:
++    """What is there before any collection, with how many of each."""
++    drawn = shop.source["resolved"]["styles_drawn"]
++    return {
++        replace(row, new_prices=()): shop.opening_units[row.variant_id]
++        for row in shop.variants
++        if place_of(row.style_id) < drawn
++    }
++
++
++def test_every_shop_gets_what_its_own_way_says_and_keeps_its_first_range() -> None:
++    another = 0
++    for index in range(8):
++        was, now = (world_store(SEED, index, MONDAY, YEAR, options) for options in (OFF, ON))
++        shop = now.store.store_id
++        way = keeps_up(SEED, shop, core_rule(SEED, shop), carry_rule(SEED, shop))
++        said, old = (run.source["resolved"]["collections"] for run in (now, was))
++        assert said["rule"] == asdict(way.rule)
++        assert (said["wears_out"], said["replaces"]) == (way.wears_out, way.replaces)
++        assert old["rule"] == asdict(collection_rule(SEED, shop))
++        assert "wears_out" not in old
++        assert first_range(now) == first_range(was)
++        assert bool(said["styles_added"]) is bool(way.rule.a_year)
++        assert now.back_office.renews_its_range is bool(way.rule.a_year)
++        another += said["styles_added"] != old["styles_added"]
++    assert another > 5
++
++
++def test_a_run_adds_up_and_the_new_shoes_sell() -> None:
++    scenario = world_store(SEED, 0, MONDAY, YEAR, ON)
++    assert collection_rule(SEED, "store-0").a_year == 0  # without it nothing new ever came
++    assert scenario.source["resolved"]["collections"]["rule"]["a_year"] > 0
++    ((observed, hidden),) = run_stores(run_id="up", scenarios=[scenario])
++    assert reconcile(observed, hidden) == ()
++    new = {row.variant_id for row in observed.catalog if row.launch_day > MONDAY}
++    assert sum(row.units for row in observed.sales if row.variant_id in new) > 0
+diff --git a/ml/tests/integration/test_sim_world_owner_habits.py b/ml/tests/integration/test_sim_world_owner_habits.py
+index 00a5298..68720ed 100644
+--- a/ml/tests/integration/test_sim_world_owner_habits.py
++++ b/ml/tests/integration/test_sim_world_owner_habits.py
+@@ -170,6 +170,7 @@ def test_switched_off_the_manifest_says_what_it_said(options: WorldOptions) -> N
+             "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "
+             "owner_hears supplier_ends_it counts_are_work shared_shoppers "
+             "owner_hears brand_turns brand_taste broken_runs line_sheets "
++            "writes_off bad_spells keeps_up "
+             "always_follows settled_stock sound_shops sound_returns stock_is_bought reasoned_sales "
+             "carry_over next_versions trades_calendar departments size_runs "
+             "economy neighbours opening_hours known_dates mishaps overheads "
+diff --git a/ml/tests/integration/test_sim_world_quarter.py b/ml/tests/integration/test_sim_world_quarter.py
+index 824f022..e91f2b3 100644
+--- a/ml/tests/integration/test_sim_world_quarter.py
++++ b/ml/tests/integration/test_sim_world_quarter.py
+@@ -935,6 +935,7 @@ def test_a_quarter_survives_the_disk(tmp_path: Path) -> None:
+             "price_list_changes",  # and test_sim_world_price_rises.py one with these
+             # With stock_costs, with owner_hears, and with an adviser.
+             "walked_out",
++            "write_offs",  # and test_sim_world_writes_off.py one with these
+             "request_notes",
+             "advice_given",
+             "supplier_offers",  # and test_sim_world_closeouts.py one with these
+diff --git a/ml/tests/integration/test_sim_world_store_range.py b/ml/tests/integration/test_sim_world_store_range.py
+index 54ac922..dab9030 100644
+--- a/ml/tests/integration/test_sim_world_store_range.py
++++ b/ml/tests/integration/test_sim_world_store_range.py
+@@ -163,6 +163,7 @@ def test_switched_off_the_manifest_says_what_it_said() -> None:
+             "goods tag_price price_elsewhere worn_range sale_draws local_trade stock_costs "
+             "owner_hears supplier_ends_it counts_are_work shared_shoppers "
+             "owner_hears brand_turns brand_taste broken_runs line_sheets "
++            "writes_off bad_spells keeps_up "
+             "always_follows settled_stock sound_shops sound_returns stock_is_bought reasoned_sales "
+             "carry_over next_versions trades_calendar departments size_runs "
+             "economy neighbours opening_hours known_dates mishaps overheads "
+diff --git a/ml/tests/integration/test_sim_world_supplier_bills.py b/ml/tests/integration/test_sim_world_supplier_bills.py
+index a2eea0e..5c37f44 100644
+--- a/ml/tests/integration/test_sim_world_supplier_bills.py
++++ b/ml/tests/integration/test_sim_world_supplier_bills.py
+@@ -366,7 +366,8 @@ def test_the_suppliers_habits_are_in_the_manifest_and_not_in_what_the_store_sees
+         # Without supplier_stock no supplier says why it calls off an order, and without
+         # owner_hears or an adviser there is no request book and no advice. Without staff_roster
+         # there are no shifts.
+-        may_be_empty = ("supplier_answers", "price_list_changes", "request_notes", "advice_given")
++        may_be_empty = ("supplier_answers", "price_list_changes", "write_offs")
++        may_be_empty += ("request_notes", "advice_given")
+         assert len({type(row) for row in rows}) == (
+             table.name
+             not in (*may_be_empty, "shifts", "supplier_offers", "brand_deals", "passed_over")
+diff --git a/ml/tests/integration/test_sim_world_supplier_kinds.py b/ml/tests/integration/test_sim_world_supplier_kinds.py
+index 4c468bb..5c443af 100644
+--- a/ml/tests/integration/test_sim_world_supplier_kinds.py
++++ b/ml/tests/integration/test_sim_world_supplier_kinds.py
+@@ -236,10 +236,10 @@ def test_a_carton_is_a_box_by_itself(monkeypatch: pytest.MonkeyPatch) -> None:
+     sends = assembly_back_office.carton_deliveries_by_habit
+ 
+     def watched(
+-        seed: int, quote: CartonQuote, placed: date, *, habits: SupplierHabits
++        seed: int, quote: CartonQuote, placed: date, *, habits: SupplierHabits, **more: bool
+     ) -> tuple[tuple[str, Fulfillment], ...]:
+         asked.append((quote.offer.supplier_id, habits))
+-        return sends(seed, quote, placed, habits=habits)
++        return sends(seed, quote, placed, habits=habits, **more)
+ 
+     monkeypatch.setattr(assembly_back_office, "carton_deliveries_by_habit", watched)
+     options = replace(ON, cartons=True, owner_habits=False, order_days=False)
+diff --git a/ml/tests/integration/test_sim_world_week.py b/ml/tests/integration/test_sim_world_week.py
+index 89b80bd..eebec9e 100644
+--- a/ml/tests/integration/test_sim_world_week.py
++++ b/ml/tests/integration/test_sim_world_week.py
+@@ -215,6 +215,9 @@ def test_the_manifest_says_how_the_store_was_generated() -> None:
+             "overheads": False,
+             "price_elsewhere": False,
+             "worn_range": False,
++            "writes_off": False,
++            "bad_spells": False,
++            "keeps_up": False,
+             "sale_draws": False,
+             "fits_its_sales": False,
+             "sale_ladder": False,
+@@ -701,6 +704,9 @@ def test_the_options_say_what_the_world_leaves_on_by_default() -> None:
+         "overheads": False,
+         "price_elsewhere": False,
+         "worn_range": False,
++        "writes_off": False,
++        "bad_spells": False,
++        "keeps_up": False,
+         "sale_draws": False,
+         "fits_its_sales": False,
+         "sale_ladder": False,
+diff --git a/ml/tests/integration/test_sim_world_writes_off.py b/ml/tests/integration/test_sim_world_writes_off.py
+new file mode 100644
+index 0000000..cd87bf0
+--- /dev/null
++++ b/ml/tests/integration/test_sim_world_writes_off.py
+@@ -0,0 +1,122 @@
++"""A shop that writes off what breaks, in a run (world/broken_pairs.py)."""
++
++from collections import Counter
++from dataclasses import replace
++from datetime import date
++from functools import lru_cache
++from pathlib import Path
++
++import pytest
++
++from jambo_ml.simulate.assembly import WorldOptions, world_store
++from jambo_ml.simulate.audit.dice import REBUILT
++from jambo_ml.simulate.core.run import run_batch, run_stores
++from jambo_ml.simulate.observations.hidden import HiddenLog
++from jambo_ml.simulate.observations.observed import ObservedLog
++from jambo_ml.simulate.reconcile import reconcile
++from jambo_ml.simulate.storage.parquet import read_observed, write_run
++from jambo_ml.simulate.world import broken_pairs
++from jambo_ml.simulate.world.broken_pairs import WritesOff
++
++MONDAY = date(2026, 1, 5)
++DAYS = 120
++
++
++@lru_cache(maxsize=8)
++def ran(on: bool, index: int = 2, share: float | None = None) -> tuple[ObservedLog, HiddenLog]:
++    with pytest.MonkeyPatch.context() as patch:
++        if share is not None:
++            patch.setattr(
++                "jambo_ml.simulate.assembly.writes_off", lambda seed, store_id: WritesOff(share)
++            )
++        scenario = world_store(42, index, MONDAY, DAYS, replace(REBUILT, writes_off=on))
++        ((observed, hidden),) = run_stores(run_id="broken", scenarios=[scenario])
++    return observed, hidden
++
++
++def test_it_needs_pairs_that_get_lost() -> None:
++    with pytest.raises(ValueError, match="shrinkage"):
++        WorldOptions(writes_off=True, shrinkage=False)
++
++
++def test_who_writes_all_off_has_a_line_for_every_broken_pair_and_for_no_stolen_one() -> None:
++    observed, hidden = ran(True, share=1.0)
++    broke = Counter((row.at, row.variant_id) for row in hidden.losses if row.cause == "damage")
++    stolen = {(row.at, row.variant_id) for row in hidden.losses if row.cause == "theft"}
++    written = Counter((row.at, row.variant_id) for row in observed.write_offs)
++    assert len(written) >= 8
++    assert stolen
++    assert not written - broke
++    assert not stolen & set(written)
++    # Only what the till said was not there has none.
++    assert sum(written.values()) > 0.9 * sum(broke.values())
++    assert {row.reason for row in observed.write_offs} == {broken_pairs.BROKEN}
++
++
++def test_each_line_has_its_change_of_the_record_and_its_hidden_cause() -> None:
++    observed, hidden = ran(True, share=1.0)
++    changes = {row.event_id: row for row in observed.adjustments}
++    causes = {row.observed_event_id: row.cause for row in hidden.adjustment_causes}
++    for row in observed.write_offs:
++        change = changes[row.adjustment_id]
++        assert change.delta_units == -row.units < 0
++        assert (change.variant_id, change.at, change.day) == (row.variant_id, row.at, row.day)
++        assert row.available_at == change.available_at
++        assert causes[row.adjustment_id] == "written off"
++    assert list(causes.values()).count("written off") == len(observed.write_offs)
++    assert [row.event_id for row in observed.write_offs[:2]] == ["write-off/1", "write-off/2"]
++
++
++def test_the_record_never_goes_below_nothing_by_it() -> None:
++    observed, hidden = ran(True, share=1.0)
++    assert not reconcile(observed, hidden)
++    assert all(row.recorded_units >= 0 for row in observed.snapshots) == all(
++        row.recorded_units >= 0 for row in ran(False)[0].snapshots
++    )
++
++
++def test_without_it_and_in_a_shop_that_never_does_nothing_is_there() -> None:
++    off, never = ran(False), ran(True, share=0.0)
++    assert not off[0].write_offs
++    # Such a shop lives the same life to the last row.
++    assert off == never
++
++
++def test_what_breaks_and_what_is_stolen_is_drawn_as_before() -> None:
++    first = date(2026, 1, 20)
++    lost = [
++        [(row.at, row.variant_id, row.cause) for row in hidden.losses if row.day <= first]
++        for _, hidden in (ran(False), ran(True, share=1.0))
++    ]
++    assert lost[0] and lost[0] == lost[1]
++
++
++def test_which_ones_are_written_off_is_what_the_world_says() -> None:
++    observed, hidden = ran(True, share=0.5)
++    (shop,) = {row.store_id for row in observed.sales}
++    broke = [row for row in hidden.losses if row.cause == "damage"]
++    said = {
++        (row.at, row.variant_id)
++        for row in broke
++        if broken_pairs.is_written_off(WritesOff(0.5), 42, shop, row.event_id, row.cause)
++    }
++    written = {(row.at, row.variant_id) for row in observed.write_offs}
++    assert written and written <= said
++    assert len(said) < len(broke)
++
++
++def test_what_the_shop_drew_is_in_the_manifest() -> None:
++    shops = [world_store(42, n, MONDAY, 7, replace(REBUILT, writes_off=True)) for n in range(4)]
++    for shop in shops:
++        drawn = broken_pairs.writes_off(42, shop.store.store_id).share
++        assert shop.source["resolved"]["writes_off"] == {"share": drawn}
++    assert "writes_off" not in world_store(42, 0, MONDAY, 7, REBUILT).source["resolved"]
++
++
++def test_a_run_with_them_is_saved_and_read(tmp_path: Path) -> None:
++    options = replace(REBUILT, writes_off=True)
++    scenario = world_store(42, 2, MONDAY, DAYS, options)
++    result = run_batch(run_id="broken", seed=42, scenarios=[scenario], code_revision="test")
++    assert result.observed.write_offs
++    folder = write_run(result, tmp_path)
++    assert read_observed(folder).write_offs == result.observed.write_offs

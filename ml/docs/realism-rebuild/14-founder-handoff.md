@@ -1,23 +1,21 @@
 # For Shaurya and Ishnoor: where the simulator stands, in two pages
 
-Written 1 January 2027. Plain words, no formulas. **Everything below is about shops we made up.** Nothing has been compared with a real shop yet, so nothing here says how good Jambo would be in one.
-
-**Added the same evening: Ishnoor answered the questions below, and the shops were set beside his answers.** They held 40 weeks of stock where he said 13 to 20, and paid too much rent and staff. That is mended. Halving the staff hours now hurts more shops (8) than it helps (4). Never marking down still pays a little. **The newer numbers are in [15-beside-the-founders-answers.md](15-beside-the-founders-answers.md), and where they differ from this page they count.**
+Written 1 January 2027, brought up to date on 2 January. Plain words, no formulas. **Everything below is about shops we made up.** Nothing has been compared with a real shop yet, so nothing here says how good Jambo would be in one. The numbers are from 24 fresh shops over one year, and [16-before-and-after.md](16-before-and-after.md) has all of them.
 
 ## In one paragraph
 
-The simulated shops now live in a world with other shops, good and bad years, staff who differ, owners who are away, bills that surprise, and money that runs out. A clearly bad decision hurts: three times the stock lost money in all 24
-shops tried, and closed 20 of them when it was bought on credit. The same decision can help one shop and hurt another. But two lazy rules still pay a little too often, and the simulated owner has never been set against a real one. **It is not ready for training or for a final dataset.**
+The simulated shops live in a world with other shops, good and bad years, staff who differ, owners who are away, bills that surprise, and money that runs out. Three times the stock on credit lost money in 21 of 24 shops and closed 12. Halving the staff hours and raising every price by 10% used to be free money. Now each helps some shops and hurts others. But never marking down still pays, and a plain six-week rule still beats our owner in most shops. **It is not ready for training or for a final dataset.**
 
 ## Which advice could still hurt a real shop, if a model learned it here
 
-| Advice a model could pick up | Why it would | What it could do to a real shop |
+| Advice a model could pick up | What we see here | What it could do to a real shop |
 | --- | --- | --- |
-| **"Cut your staff's hours"** | Here it pays in 9 of 19 shops with staff and hurts 5. The owner's own extra hours cost nothing, and nobody quits over it | Worn-out owner, good people gone, worse service than we count |
-| **"Never mark down"** | Here it gains a little in 10 of 24 shops and hurts one. We thought it was because a sale brought nobody in off the street. We mended that, and it changed almost nothing. We do not know the reason yet | Old shoes pile up, and no room or cash for the new ones |
-| **"Don't bother with seasons"** | A buyer who knows no seasons does better here than our owner in 16 of 24 shops. Mostly because that buyer marks down less, so it is the line above in another dress | Winter boots bought in February |
+| **"Never mark down"** | It earns 2.3 dollars more for every 100 sold, in 15 of 24 shops, and hurts none | Old shoes pile up, and no room or cash for the new ones |
+| **"Don't bother with seasons"** | A buyer who knows no seasons does better than our owner in 17 of 24 shops | Winter boots bought in February |
+| **"Let the big brand wait for its money"** | Paying the largest brand a month late, six times, costs nothing. The brand asks for cash and keeps boxes back, and nothing else | The brand stops delivering, or ends it |
+| **"Halve the staff hours"** | Helps 11 of 24 shops and hurts 6 | Worn-out owner, good people gone |
+| **"Counting is not worth it"** | Counting the best shoes every week costs a little more than it brings | Our records may be wrong less often than real ones |
 | **"Writing down what people ask for changes nothing"** | Here the notebook adds almost nothing: it holds one in seven of the people who left | The opposite may be true, and it is the heart of the product. **Do not read our result as a verdict on it** |
-| **"Count more often", "pay this brand first"** | Counts are always right here and cost nothing, and owners cannot choose whom to pay | Advice that was never tested |
 
 ## Which guesses matter most
 
@@ -29,13 +27,14 @@ shops tried, and closed 20 of them when it was bought on credit. The same decisi
 
 ## What we need next, and from whom
 
-**From a shop owner, twenty minutes:**
-1. Of ten people who come for a shoe, how many leave because the size is gone? What did you notice, and what do you write down?
-2. When do you first mark a shoe down, by how much, and what happens to what is left after that?
-3. When you are short of money, whom do you pay late, and what do you stop buying first?
-4. What keeps you from giving your staff fewer hours?
-5. How many weeks of stock do you hold, and how much of it would you be glad to be rid of?
-6. In which months does most of the new stock come, and how long before did you order it?
+**From the two of you, or a shop owner, twenty minutes.** Ishnoor answered the first six on 1 January. These are left:
+1. What does a large brand do to a shop that pays a month late, and then again? And in the end, after months?
+2. How many of the shoes on your shelves today were not there a year ago? And what happens to the last pairs of a shoe that you stop selling?
+3. In a week with a markdown, do the shoes at full price sell less?
+4. When a brand lets you down with late or missing boxes, how long does that last?
+5. Does somebody write off a pair that is broken or has lost its partner?
+6. How often do you buy the same shoe from a second seller, and is it cheaper or dearer there?
+7. **A choice for you two:** may Jambo see what a shop sent back to a brand? A till usually has it, and without it Jambo takes those pairs for lost ones.
 
 **From a shop's records, twelve months or more** (only with the owner's written yes, and no names of customers): every sale with date, size and price paid; every delivery with date and cost; stock as of one day and, if there are any, the corrections after counts; markdowns with their dates; the staff plan by week. **No AI session opens such a file until both of you have agreed on how.**
 
@@ -43,7 +42,7 @@ shops tried, and closed 20 of them when it was bought on credit. The same decisi
 
 ## What has to be true before "ready"
 
-- The two lazy rules stop paying more often than they should, **for a reason that a retailer would recognise,** and not because we turned a knob until they lost.
+- The lazy rules (never mark down, forget the seasons) stop paying more often than they should, **for a reason that a retailer would recognise,** and not because we turned a knob until they lost.
 - The simulated owner's orders were set beside a real owner's.
 - Both of you say yes. Nobody trains anything before that.
 

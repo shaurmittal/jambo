@@ -5,7 +5,7 @@ from datetime import date, timedelta
 import polars as pl
 import pytest
 
-from arithmetic import bench, benches
+from arithmetic import bench, benches, stock
 
 DAY = date(2027, 6, 1)
 
@@ -57,7 +57,7 @@ def counting() -> dict[str, pl.DataFrame]:
 
 
 def test_what_moved_since_the_last_count() -> None:
-    rows = benches._counted(counting(), DAY).sort("variant_id")
+    rows = stock.since_counted(counting(), DAY).sort("variant_id")
     assert rows["moves"].to_list() == [1, 3]
     assert rows["days"].to_list() == [10, 40]
     assert rows["units"].to_list() == [3, 0]  # a record below nothing is worth nothing

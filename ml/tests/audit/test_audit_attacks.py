@@ -207,14 +207,14 @@ def test_an_honest_owner_reads_the_bill_of_an_order_in_two_boxes(
 
 
 def suppliers(
-    late: dict[str, int | None], tmp_path: Path, cancelled: str = ""
+    late: dict[str, int | None], tmp_path: Path, cancelled: str = "", first: int = 7
 ) -> tuple[Export, Truth]:
     """Orders of one supplier, all promised on one day, that come this many days late.
 
     None: the order has not come by the end, and comes 9 days late in truth. The orders named in
     cancelled end on that day and bring nothing.
     """
-    promised = MONDAY + timedelta(days=7)
+    promised = MONDAY + timedelta(days=first)
     orders, boxes, plans = [], [], []
     for number, (name, days) in enumerate(late.items()):
         line = {"order_id": name, "variant_id": SHOE, "supplier_id": "supplier-1"}
@@ -245,6 +245,17 @@ def test_neighbours_give_away_the_day_a_late_order_comes(tmp_path: Path) -> None
     export, truth = suppliers({"a": 4, "b": 4, "c": 4, "d": 4}, tmp_path)
     result = attacks.when_a_late_order_comes(export, truth)
     assert (result.score, result.honest, result.verdict) == (1.0, 0.0, "leaks")
+
+
+def test_trouble_that_keeps_to_no_calendar_is_found_on_every_day(tmp_path: Path) -> None:
+    """The others were promised 5 days earlier. Seen by fortnights that is often another one."""
+    verdicts = {"near": set(), "calendar": set()}
+    for first in range(7, 21):
+        where = tmp_path / str(first)
+        export, truth = suppliers({"a": 4, "b": 4, "c": 4, "d": 4}, where, first=first)
+        verdicts["near"].add(attacks.when_an_order_in_trouble_comes(export, truth).verdict)
+        verdicts["calendar"].add(attacks.when_a_late_order_comes(export, truth).verdict)
+    assert verdicts == {"near": {"leaks"}, "calendar": {"leaks", "nothing to test"}}
 
 
 def test_one_neighbour_on_time_means_no_guess(tmp_path: Path) -> None:
