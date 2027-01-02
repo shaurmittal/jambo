@@ -52,7 +52,9 @@ print(
 
 who = pl.col("reference").str.split("/").list.first()
 post = post.with_columns(
-    who=pl.when(who.str.starts_with("supplier")).then(pl.lit("supplier")).otherwise(who)
+    who=pl.when(pl.col("reference").str.contains("/receipt/", literal=True))
+    .then(pl.lit("supplier"))
+    .otherwise(who)
 )
 inv = post.filter(pl.col("kind") == "invoice")
 show(
