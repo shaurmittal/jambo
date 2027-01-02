@@ -189,7 +189,8 @@ Ishnoor asked for this split on 2 January 2027. The places are those of a 90-pla
 - **The one part that falls in every step is how many visitors ask for a shoe.** Who asks is served as well as in year one.
 - **It falls by as much as the missing shoes rise.** Of 100 visits 34.2 asked in year one and 30.0 in year four. Those whose shoe was there in no size, or not to be seen, went from 2.4 to 6.5. The sum stands still: 36.7, 36.1, 36.6, 36.5.
 - **That is so for the mean and not shop by shop** (correlation -0.17 in 17 shops), and the range of the sum is wide (-4.0 to +3.5). So it is a strong lead and no proof. `moves_on` and `fills_gaps` are the test of it.
-- **Visits fall in one step,** from year two to year three, and not every year. Why in that year was not looked at.
+- **Visits fall in one step, from year two to year three, and that step is mostly luck of these 17 shops.** Every shop's calendar has good and bad stretches of 250 to 500 days (`drift` in `world/calendar.py`). Worked out for these shops alone they give 1.05, **0.90** and 1.04, where the visits went 0.99, 0.88 and 1.02, and shop by shop the two go together (0.82). Over 300 other shops the drift is fair: the middle step is 1.00 in every year. **Without it visits go 0.94, 0.97, 0.98:** most of the loss comes at first, as a street with a clean past would have it.
+- **The drift alone is strong in some shops:** in a year it takes more than a fifth of the visits from 8 of 100 shops and adds as much to 6 of 100 (300 shops, computed once). Its size is our assumption, and no founder was asked.
 - **New openings cannot be judged:** 5 lived two years and 2 lived four. In the 5, sales were 0.82 of year one (0.63 to 1.10).
 
 What is left out: larger shops, shops that closed in the first two years, and any real shop. A shop that stays open to year four has done better than the rest, so the last column is too kind if anything.
