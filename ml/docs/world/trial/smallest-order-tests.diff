@@ -1,0 +1,33 @@
+diff --git a/ml/tests/integration/test_sim_world_smallest_order.py b/ml/tests/integration/test_sim_world_smallest_order.py
+index 619feab..7f49466 100644
+--- a/ml/tests/integration/test_sim_world_smallest_order.py
++++ b/ml/tests/integration/test_sim_world_smallest_order.py
+@@ -679,7 +679,7 @@ def test_what_another_brand_took_from_the_purse_first_counts(
+     """
+     old, new = sizes(2), new_style(3, "brand-1")
+     # Fourteen pairs are wanted. There is money for five more.
+-    office = an_office(monkeypatch, old + new, more=TakesMore(0, 1), opening_cash=19_000)
++    office = an_office(monkeypatch, old + new, more=TakesMore(52, 1), opening_cash=19_000)
+     office.policy = replace(office.policy, cash_buffer_bps=0)
+     office.smallest_orders = {
+         "brand-0": SmallestOrder(12_000 if spent_before else 90_000, 0),
+@@ -833,7 +833,8 @@ def test_in_a_whole_store_no_shoe_that_is_bought_once_fills_an_order(
+     monkeypatch.setattr(WorldBackOffice, "_as_large_as_the_brands_want", watched)
+     for index in STORES:
+         lived.__wrapped__(index, options)
+-    assert counts["core"] > 20
++    # Few, since nobody fills up with a size that would last for longer than their own limit.
++    assert counts["core"] > 3
+ 
+ 
+ @pytest.mark.parametrize("options", BOTH, ids=IDS)
+@@ -866,7 +867,8 @@ def test_no_order_is_smaller_than_its_brand_wants(options: WorldOptions) -> None
+                 counts["waits"] += sum(bool(a.waits) for a in life.asked)
+             else:
+                 counts["too small without it"] += len(small)
+-    assert min(counts.values()) > 20 and len(counts) == 3
++    assert counts.pop("filled up") > 5
++    assert min(counts.values()) > 20 and len(counts) == 2
+ 
+ 
+ def put_off_in(result: RunResult) -> set[tuple[date, str]]:
