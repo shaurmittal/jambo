@@ -22,8 +22,40 @@ Ishnoor's reading (`18-closings-stock-and-snow.md`): the closings, the stock and
 
 Closings say nothing here, for none of these shops closed in a year.
 
-## Tests 1 and 3: stock by age, and where the money went
+## Test 1: what the stock is made of. Both parts climb
 
-Three years, 40 fresh places up to 2,500 pairs (4343, 4444, 4545, 4646, 4747), `439577c4`. Running. The table comes when all are in.
+Three years, 40 places drawn (seeds 4343, 4444, 4545, 4646, 4747), 21 of them small enough to follow (up to 2,500 pairs), `439577c4`, computed once. Old: no sale of that size and no box of it in 180 days. Broken: fewer than half of the sizes are there. At cost, against all stock of the first day.
 
-**One thing is sure already, for it is how a shop begins:** an older shop opens with no open bill at any supplier, no shoe that lay for long and hardly a broken run. Ishnoor guessed that. A real shop has all three on any day.
+| The 7 older shops that lived three years | Old | Broken | Whole runs |
+| --- | ---: | ---: | ---: |
+| After half a year | 0.17 | 0.05 | 0.97 |
+| One year | 0.30 | 0.02 | 0.94 |
+| Two | 0.25 | 0.05 | 1.14 |
+| Three | 0.33 | 0.05 | 1.24 |
+
+- **In the first year old stock takes the place of good stock. After it both climb.** By the founder's own key that is buying too much, and a missing way out is the smaller part: about a third is old, and that share stands still from the second year on.
+- Weeks of stock of all that were open: 23, 21, 20, 21, 23, 21, 23. So their sales grew with it.
+- **Seven shops, and the ones that lived.** They say how a healthy shop grows, and nothing about those that closed.
+
+## Test 3: what closed shops died of. Of running costs, and not of boxes
+
+13 of the 21 closed in three years: 8 of 15 older ones, 5 of 6 new ones.
+
+| Of the 11 that were worth less at the end | |
+| --- | ---: |
+| Costs without any owner's pay were more than what the goods brought | 7 |
+| The goods paid the costs, and not the owner as well | 4 |
+| Their money lay in more stock than on the first day, by more than 5 of 100 of sales | 1, and it also lost money |
+
+The other two closed with more cash than they began with.
+
+| Of 100 dollars of sales, middle shop | Closed (13) | Open (8) |
+| --- | ---: | ---: |
+| The goods bring | 46 | 52 |
+| Wages | 19 | 12 |
+| Overheads | 10 | 5 |
+| Rent | 8 | 5 |
+
+**So they lose money, they are not rich on paper.** That speaks against the loop as the cause of death. And **they are too small: 7 of 13 sell under 100,000 dollars a year,** where Ishnoor's smallest real shop sells about 120,000. Costs that do not get smaller with the shop eat them. It is the same as the World lane's first cause: rent, staff and plans are made for a shop that sells more.
+
+**What of the founder's reading holds:** the first day is too kind (no open bill, no old stock, and new shops with twice their stock in cash), so a loss needs a year or more to show. The stock does creep. **What does not:** that the creep kills them, and that lean rules win because they stop it.
