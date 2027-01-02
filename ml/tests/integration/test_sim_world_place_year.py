@@ -8,6 +8,7 @@ import pytest
 from jambo_ml.simulate.assembly import WorldOptions, world_store
 from jambo_ml.simulate.audit.dice import REBUILT
 from jambo_ml.simulate.core.clock import business_days
+from jambo_ml.simulate.world.climate import climate
 from jambo_ml.simulate.world.winters import snow_factor
 
 SEED, FIRST = 42, date(2026, 1, 5)
@@ -58,6 +59,8 @@ def test_the_snow_is_in_the_wish_for_goods_for_the_cold_and_in_no_other() -> Non
     was = world_store(SEED, 1, FIRST, 365, OFF).demand.goods
     now = world_store(SEED, 1, FIRST, 365, SNOW).demand.goods
     assert was.snow is None and now.snow
+    store = world_store(SEED, 1, FIRST, 7, SNOW).store
+    assert now.hard == climate(SEED, store).winter > 0
     for n in range(300, 365, 7):
         day = FIRST + timedelta(days=n)
         before, after = was.draws(day), now.draws(day)
