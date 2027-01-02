@@ -25,3 +25,9 @@ A mild winter took some 15 of 100 from goods for the cold, and a hard one brough
 - No rain shoes as a kind of their own. Goods for the cold are boots, coats and knitwear together.
 - A cold August by the sea and a hot September are not there.
 - El Nino does not make two regions warm in the same year.
+
+## Mended on 2 January 2027, after the independent checker
+
+**A winter without snow was counted up to three times.** Such a winter is always a warm one, and two older rules take from goods for the cold for that already: the weather of the day and the lean of the season. Together a boot that feels the snow fully lost 76 to 78 of 100 in such a December, where Ishnoor says 40 to 60. With `winters` on, goods for the cold now feel the warm and cold spells of the days, and how warm the whole winter is only through the snow. A test holds it to his 40 to 60.
+
+Not changed: in a quarter of full winters the first three weeks bring a little less than twice as much as the same days without the rule, and two to four times as much as the days just before. That is how we read him.

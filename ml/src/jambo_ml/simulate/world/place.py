@@ -58,6 +58,11 @@ def warmth(seed: int, region: str, day: date) -> float:
     )
 
 
+def warm_spell(seed: int, region: str, day: date) -> float:
+    """The same without how warm the whole half-year is: only the days."""
+    return _spells(seed, region, "warmth", day)
+
+
 @lru_cache(maxsize=8192)
 def fair_weather(seed: int, region: str, day: date) -> float:
     """From -1, nobody goes out, to 1, everybody does. In spells, and even over a year."""

@@ -66,7 +66,7 @@ From the 15 older shops of [21-shrinking-sales.md](21-shrinking-sales.md) that w
 
 ## The first mend: `moves_on`
 
-[MOVES-ON.md](../world/MOVES-ON.md). Off until judged. **Written before it was run, 2 January, 15:55 IST:**
+[MOVES-ON.md](../world/MOVES-ON.md). Off until judged. **Written before it was run, 2 January, 15:47 IST:**
 
 - The same 33 places with it, beside the run without it, and 16 places in eight fresh towns with and without it, four years each.
 - **It works if** in shops that keep their styles the row above no longer rises by more than a fifth.

@@ -24,7 +24,7 @@ from .business import Store
 from .carry_over import AgeingSeasons
 from .catalog import Variant
 from .core_styles import StyleSeasons, season_of, wanted_now
-from .place import season_lean, warmth
+from .place import season_lean, warm_spell, warmth
 from .winters import snow_factor
 
 Kind = Literal["cold", "warm", "all_year"]
@@ -416,6 +416,7 @@ class Goods:
         know the markdown too. With worn_range the age is not in it either, but in wishes.
         """
         lean = warmth(self.seed, self.region, today)
+        spell = warm_spell(self.seed, self.region, today)
         worn = {} if self.worn_range else self.left(today)
         found = {}
         for item in self.launches:
@@ -423,10 +424,12 @@ class Goods:
             factor = 1.0
             kind = self.kinds[style]
             if kind != "all_year":
-                way = 1 if kind == "warm" else -1
-                factor *= exp(way * self.rule.weather * lean)
-                factor *= self._season(kind, today) * worn.get(item, 1.0)
-                if kind == "cold" and self.snow is not None:
+                way, snow = 1 if kind == "warm" else -1, kind == "cold" and self.snow is not None
+                # What kind of winter it is says the snow (winters.py). Taken from the weather and
+                # the season as well, one warm December would be counted three times.
+                factor *= exp(way * self.rule.weather * (spell if snow else lean))
+                factor *= worn.get(item, 1.0) * (1.0 if snow else self._season(kind, today))
+                if snow:
                     factor *= snow_factor(
                         *(self.seed, self.region, today, self.snow[style], self.hard)
                     )
