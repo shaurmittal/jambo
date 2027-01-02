@@ -7,7 +7,7 @@ from statistics import mean, median
 import pytest
 
 from jambo_ml.simulate.world.business import business
-from jambo_ml.simulate.world.calendar import months_of, store_calendar
+from jambo_ml.simulate.world.calendar import holidays, months_of, season_factor, store_calendar
 from jambo_ml.simulate.world.place import season_lean
 from jambo_ml.simulate.world.place_year import (
     HARD,
@@ -139,3 +139,13 @@ def test_a_style_feels_it_by_itself_and_less_where_it_rains() -> None:
     assert min(hard) < 0.3 < 0.9 < max(hard) <= 1
     assert all(m == pytest.approx(0.7 * h) for m, h in zip(mild, hard, strict=True))
     assert snow_factor(1, TORONTO, date(2026, 12, 1), 0.0) == 1
+
+
+def test_a_shop_has_as_many_visits_a_year_as_without() -> None:
+    days = [date(2026, 1, 1) + timedelta(days=n) for n in range(365)]
+    for seed, store in STORES[:40]:
+        calendar = store_calendar(seed, store, place_year(seed, store, 0.7))
+        shut = holidays(store.currency, 2026)
+        open_days = [day for day in days if shut.get(day) not in calendar.closed_on]
+        seasons = sum(season_factor(calendar, store.currency, day) for day in open_days) / 365
+        assert calendar.level * seasons == pytest.approx(calendar.year_factor)
