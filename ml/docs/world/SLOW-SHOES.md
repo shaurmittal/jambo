@@ -51,4 +51,21 @@ Off, the reference fingerprint `eb5db267` holds. Eight mistakes were planted, an
 - While a shoe is slow an adviser says nothing about it either. A simple buying rule in the owner's place does not have the habit at all.
 - It starts on the 91st day of a run, because the records begin with the run.
 
-**A question for a founder: does an owner refill a shoe that sells less than a pair a month?** I searched twice and found only vendors' advice without a number. **What would settle it:** the orders and sales of a pilot shop by shoe, for a year.
+## The founder's answer, and what is there already
+
+I had asked whether an owner refills a shoe that sells less than a pair a month. Ishnoor, 2 January 2027: **let it run out.** Exceptions are single pairs without a box, a loyal niche, and a staple that never ages. Refilling from habit is a real mistake that some owners make.
+
+**No second rule was built, because this one does it already.** The rebuilt world was looked at for a year, 9 shops (seeds 6901 to 6916, one place each, `9713feb2`, computed once. 6 larger shops were left out, and one place was not finished):
+
+| All-year shoes on sale for 91 days or more | |
+| --- | --- |
+| Share that sold less than a pair a month | 4 to 83 of 100, by shop |
+| Of these, already called slow and not refilled | most of them in every shop |
+| **Share of all pairs ordered that went to them** | **0 to 1 of 100 in 8 of the 9 shops. 11 in the one that sells 1,162 pairs a year from 253 shoes** |
+
+- The owners who refill from habit are the 1 in 5 who never look.
+- **What is still against his answer:** a shoe that has run out in every size does not count as slow any more, so it can be bought again. That is inside the share above, so it is small.
+- The exceptions are not modelled.
+- The other side of the table is worth more thought: in most of the smaller shops a fifth to a half of the all-year shoes sell less than a pair a month. Nobody has said whether that is so in life.
+
+**What would settle it:** the orders and sales of a pilot shop by shoe, for a year.
