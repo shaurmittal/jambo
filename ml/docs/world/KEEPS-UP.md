@@ -61,6 +61,8 @@ is "what wears out is replaced", and nothing was moved after we saw the table.
 
 **Ours:** the 365 to 730 days. No founder was asked.
 
+**What renewing does to them.** The ten shops again, with only that draw changed (`9713feb2`, computed once). The 7 that stayed open both times sell -0.72 in year four as it is and -0.42 when they renew (logs against year one, mean). The line written before was -0.35, so it is **missed**: a large part of their fall and not all of it. With each shop's own street divided out it is -0.49 and -0.20, which was looked up afterwards. Three of ten closed, and two before. `buys_again` itself was not run over four years here.
+
 **INTERIM:** no shop *begins* to let its range go during a run. So there are fewer of them in later years than in the first.
 
 ## What it does not do
