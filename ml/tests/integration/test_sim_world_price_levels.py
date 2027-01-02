@@ -58,3 +58,35 @@ def test_a_shop_that_asks_little_has_the_rent_and_the_staff_for_it(
     assert (own.rent_cents, own.wages_cents) == (plain.rent_cents, plain.wages_cents)
     # At 1.75 the trade asks more for the same brand, and nobody else has the shop's own label.
     assert median(label.elsewhere.values()) < 0.98 * median(goods.elsewhere.values())
+
+
+def test_no_older_shop_rents_its_place_for_next_to_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked = []
+    real = assembly.real_rent
+
+    def noted(*args: object, **more: object) -> object:
+        asked.append((args[2], more["week_cents"], more["cheap_place"], real(*args, **more)))
+        return asked[-1][-1]
+
+    monkeypatch.setattr(assembly, "real_rent", noted)
+    for level in (PriceLevel("cheap place", 1.6, *CHEAP_PLACE), PriceLevel("brands", 1.6)):
+        monkeypatch.setattr(assembly, "price_level", lambda *_, level=level: level)
+        for index in range(6):
+            before = len(asked)
+            costs = world_store(SEED, index, FIRST, 7, ON).back_office.fixed_costs
+            # A new opening signed for what its owner hoped, and is not asked.
+            assert [one[-1].rent_cents for one in asked[before:]] in ([], [costs.rent_cents])
+    shares = {cheap: [] for cheap in (True, False)}
+    for before, week_cents, cheap, after in asked:
+        if before.rent_cents:
+            shares[cheap].append(after.rent_cents * 12 / (week_cents * 365 / 7))
+            assert after.rent_cents >= before.rent_cents
+    assert min(shares[True]) > 0.019
+    assert min(shares[False]) > 0.039
+    assert median(shares[True]) < median(shares[False])
+    # Without price_levels nothing is asked, and every run from before stays as it was.
+    asked.clear()
+    world_store(SEED, 2, FIRST, 7, OFF)
+    assert not asked

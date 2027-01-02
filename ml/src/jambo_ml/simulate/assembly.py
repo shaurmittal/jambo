@@ -232,7 +232,7 @@ from jambo_ml.simulate.world.size_runs import size_runs, with_size_runs
 from jambo_ml.simulate.world.slow_shoes import slow_shoes
 from jambo_ml.simulate.world.smallest_order import smallest_order
 from jambo_ml.simulate.world.sound_returns import return_rule
-from jambo_ml.simulate.world.sound_shops import sound_costs, sound_loan
+from jambo_ml.simulate.world.sound_shops import real_rent, sound_costs, sound_loan
 from jambo_ml.simulate.world.stock_costs import BackRoom, stock_rule, without_keeping
 from jambo_ml.simulate.world.stock_counts import stock_counts
 from jambo_ml.simulate.world.stocks_as_meant import place_among_owners, spare_pct
@@ -3573,6 +3573,20 @@ def world_store(
                     as_rent = round(A_USUAL_RENT * sells * 365 / 7 / 12)
                 costs = replace(costs, rent_cents=rent_without(breaks, costs.rent_cents))
                 resolved["mishaps"] = asdict(breaks)
+            if (
+                options.price_levels
+                and options.sound_shops
+                and not is_new_opening(seed, store.store_id)
+            ):
+                # Once all else is off it. A new opening signed for what its owner hoped.
+                sells = usual_week_cents(store, opening, keep, hoped=False) * knows
+                costs = real_rent(
+                    seed,
+                    store.store_id,
+                    costs,
+                    week_cents=sells,
+                    cheap_place=asks.kind == "cheap place",
+                )
             # Only now, or suppliers would agree to other packs because of the rent.
             opening_cash += costs.opening_reserve_cents
             margin = plans * expected_margin(store, opening, keep, habits=habits or USUAL_CATALOG)
