@@ -1,5 +1,9 @@
 # Store generator integration
 
+## 2 January, 17:45 IST • Three options wait for their trials
+
+`opening_bills`, `late_again` and `near_enough` are written and tested here. Nothing uses them yet. Their runtime is done and tested in a copy on `7e45c777`, and the diffs come into `trial/` with the results of the trials. `old_street` and `real_rent` are joined by the checks lane. Running: 60 older shops from 60 towns over four years (seeds 12001 to 12060), then the trials of the three.
+
 ## 2 January, 10:25 IST • `year_memory` waits for the checks lane
 
 An owner also goes by what an all-year size sold in the year before the last weeks ([YEAR-MEMORY.md](YEAR-MEMORY.md)). It was asked for as `remembers_a_year`. The runtime is `trial/year-memory-runtime.diff`, which fits `gaps-prices` after this branch is merged. After two years the middle shop holds 6% less stock and sells the same.
