@@ -32,3 +32,5 @@ It is here to be read beside the list in that paper. Do not merge it: it switche
 `buying-budget-trial.diff` is the trial of [BUYING-BUDGET.md](../BUYING-BUDGET.md), on `5b084950`. **Do not merge it.** It made small shops starve.
 
 `slow-shoes-runtime.diff` is cut for `f47cbbab` of `ishnoor/gaps-prices` and has one thing: `slow_shoes` ([SLOW-SHOES.md](../SLOW-SHOES.md)), off by default and not in `REBUILT`. It needs `world/slow_shoes.py` of the same commit. Apply it with `git apply --3way`. The fingerprint `eb5db267` holds with it.
+
+`leaves-gaps-trial.diff` is the trial of [LEAVES-GAPS.md](../LEAVES-GAPS.md), on `afa77fd4` of `ishnoor/gaps-prices`. **Do not merge it.** It does nothing.
